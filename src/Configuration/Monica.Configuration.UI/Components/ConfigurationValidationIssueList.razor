@@ -1,109 +1,35 @@
-@using Monica.Configuration.UI.Localization
 @inject IStringLocalizer<ConfigurationUIResource> L
 
 @if (Issues.Count > 0)
 {
     <ul class="configuration-validation-issue-list">
-        @foreach (var issue in OrderedIssues)
+        @foreach (var issue in Issues)
         {
-            var issueKey = IssueKey(issue);
-            var hideCodeMessage = IsSensitiveCodeIssue(issue) && !_revealedCodeIssues.Contains(issueKey);
-            <li class="configuration-validation-issue-card">
-                <div class="configuration-validation-issue-copy">
-                    <div class="configuration-validation-issue-identity">
-                        @if (ShowDefinition) { <strong>@issue.DefinitionDisplayName</strong> }
-                        <code title="@IssueTitle(issue)">@PathLabel(issue, issue.LogicalPath)</code>
-                        <MudTooltip Text="@RuleTip(issue)" Placement="Placement.Top">
-                            <ConfigurationBadge Role="@(issue.Kind == ConfigurationValidationIssueKind.Code ? MoVisualRole.Warning : MoVisualRole.Error)">@L[RuleKey(issue.Kind)]</ConfigurationBadge>
-                        </MudTooltip>
+            <li class="configuration-validation-issue">
+                <div class="configuration-validation-issue-main">
+                    <div>
+                        @if (ShowDefinition && issue.DefinitionKey is { } definition)
+                        {
+                            <strong>@definition</strong>
+                        }
+                        <ConfigurationBadge Role="MoVisualRole.Error">@issue.Code</ConfigurationBadge>
                     </div>
-                    <p>
-                        @if (ReasonLabel is not null) { <span class="configuration-validation-reason-label">@ReasonLabel</span> }
-                        @if (IsSensitiveCodeIssue(issue))
-                        {
-                            <span class="cfg-issue-sensitive-row">
-                                @if (hideCodeMessage)
-                                {
-                                    <span oncopy="return false" oncut="return false">@L["Sensitive:Validation:CodeRuleHidden"]</span>
-                                }
-                                else
-                                {
-                                    <span>@issue.ValidationError</span>
-                                }
-                                <button type="button"
-                                        class="cfg-issue-eye-btn"
-                                        aria-pressed="@(!hideCodeMessage ? "true" : "false")"
-                                        aria-label="@L[hideCodeMessage ? "Sensitive:Validation:RevealDetail" : "Sensitive:Validation:HideDetail"]"
-                                        title="@L[hideCodeMessage ? "Sensitive:Validation:RevealDetail" : "Sensitive:Validation:HideDetail"]"
-                                        @onclick="() => ToggleCodeIssue(issueKey)">
-                                    <MoIcon Icon="@(hideCodeMessage ? MoIcons.Eye : MoIcons.EyeOff)" Size="14px" />
-                                </button>
-                            </span>
-                        }
-                        else
-                        {
-                            @issue.ValidationError
-                        }
-                    </p>
-                    @if (issue.HasDisplayValue || ShowSourceFor(issue))
+                    <code>@(issue.LogicalPath.Depth == 0 ? L["State:Tree:Root"].Value : issue.LogicalPath.ToCanonicalString())</code>
+                    <p>@issue.Message</p>
+                    @foreach (var path in issue.LogicalPaths.Where(path => !path.Equals(issue.LogicalPath)))
                     {
-                        <dl class="configuration-validation-issue-facts">
-                            @if (issue.HasDisplayValue)
-                            {
-                                <div>
-                                    <dt>@ValueLabelText</dt>
-                                    <dd>
-                                        @if (CanToggleInvalidValue(issue))
-                                        {
-                                            <ConfigurationSensitiveText Value="@issue.InvalidDisplayValue" IsSensitive="true" ResetKey="@issueKey" />
-                                        }
-                                        else
-                                        {
-                                            <code>@DisplayInvalidValue(issue)</code>
-                                        }
-                                    </dd>
-                                </div>
-                            }
-                            @if (ShowSourceFor(issue))
-                            {
-                                <div><dt>@L["State:RuntimeValidation:EffectiveSource"]</dt><dd>@DisplayEffectiveSource(issue)</dd></div>
-                                @if (!string.IsNullOrWhiteSpace(issue.ConfigurationPath))
-                                {
-                                    <div><dt>@L["State:RuntimeValidation:ConfigurationPath"]</dt><dd><code>@ConfigurationUiSensitivity.DisplayProjectedPath(issue.ConfigurationPath, issue.LogicalPath, issue.PathSchemaRoot ?? SchemaRoot)</code></dd></div>
-                                }
-                            }
-                        </dl>
-                    }
-                    @foreach (var relatedPath in RelatedLocations(issue))
-                    {
-                        <div class="configuration-validation-related">
-                            <code>@PathLabel(issue, relatedPath)</code>
-                            @if (ShowJump && JumpRequested.HasDelegate)
-                            {
-                                <MudButton Size="Size.Small" Variant="Variant.Text" Disabled="ActionsDisabled"
-                                           OnClick="() => JumpRequested.InvokeAsync(issue with { LogicalPath = relatedPath })">
-                                    @L["Common:Actions:Jump"]
-                                </MudButton>
-                            }
-                        </div>
+                        <code>@path.ToCanonicalString()</code>
                     }
                 </div>
                 <div class="configuration-validation-issue-actions">
-                    @if (ShowSourceChain && ShowSourceFor(issue) && !string.IsNullOrWhiteSpace(issue.ConfigurationPath))
+                    @if (ShowJump && JumpRequested.HasDelegate && issue.DefinitionKey is not null)
                     {
-                        <MudIconButton Icon="@MoIcons.Workflow" Size="Size.Small" Color="Color.Primary" Variant="Variant.Outlined"
-                                       title="@L["State:RuntimeValidation:Actions:SourceChain"]" aria-label="@L["State:RuntimeValidation:Actions:SourceChain"]"
-                                       Disabled="ActionsDisabled" OnClick="() => SourceChainRequested.InvokeAsync(issue)" />
+                        <MudButton Size="Size.Small" Variant="Variant.Outlined" Disabled="ActionsDisabled" OnClick="() => JumpRequested.InvokeAsync(issue)">@L["Common:Actions:Jump"]</MudButton>
                     }
-                    @if (ShowJump && JumpRequested.HasDelegate)
+                    @if (UndoRequested.HasDelegate && issue.DefinitionKey is not null)
                     {
-                        <MudButton Variant="Variant.Outlined" Size="Size.Small" StartIcon="@MoIcons.ArrowRight" Disabled="ActionsDisabled"
-                                   OnClick="() => JumpRequested.InvokeAsync(issue)">@L["Common:Actions:Jump"]</MudButton>
-                    }
-                    @if (UndoRequested.HasDelegate)
-                    {
-                        <MudIconButton Icon="@UndoIcon" Size="Size.Small" Color="@UndoColor" title="@UndoLabelText" aria-label="@UndoLabelText"
-                                       Disabled="ActionsDisabled" OnClick="() => UndoRequested.InvokeAsync(ConfigurationPendingReviewUndoRequest.ForValidationIssue(issue))" />
+                        <MudIconButton Icon="@MoIcons.Undo" Size="Size.Small" aria-label="@L["State:Actions:Undo"]" Disabled="ActionsDisabled"
+                                       OnClick="() => UndoRequested.InvokeAsync(ConfigurationPendingReviewUndoRequest.ForValidationIssue(issue))" />
                     }
                 </div>
             </li>
@@ -114,122 +40,8 @@
 @code {
     [Parameter] public IReadOnlyList<ConfigurationValidationIssue> Issues { get; set; } = [];
     [Parameter] public bool ShowDefinition { get; set; } = true;
-    [Parameter] public ConfigurationNodeDefinition? SchemaRoot { get; set; }
     [Parameter] public bool ShowJump { get; set; } = true;
-    [Parameter] public bool ShowRuntimeMetadata { get; set; }
-    [Parameter] public bool ShowSourceChain { get; set; }
-    [Parameter] public string? ValueLabel { get; set; }
-    [Parameter] public string? ReasonLabel { get; set; }
-    [Parameter] public string? UndoLabel { get; set; }
-    [Parameter] public string UndoIcon { get; set; } = MoIcons.Undo;
-    [Parameter] public Color UndoColor { get; set; } = Color.Warning;
     [Parameter] public bool ActionsDisabled { get; set; }
     [Parameter] public EventCallback<ConfigurationValidationIssue> JumpRequested { get; set; }
-    [Parameter] public EventCallback<ConfigurationValidationIssue> SourceChainRequested { get; set; }
     [Parameter] public EventCallback<ConfigurationPendingReviewUndoRequest> UndoRequested { get; set; }
-
-    private readonly HashSet<string> _revealedCodeIssues = new(StringComparer.Ordinal);
-    private string? _lastIssueSignature;
-
-    protected override void OnParametersSet()
-    {
-        var signature = string.Join('|', Issues.Select(IssueKey));
-        if (!string.Equals(_lastIssueSignature, signature, StringComparison.Ordinal))
-        {
-            _revealedCodeIssues.Clear();
-            _lastIssueSignature = signature;
-        }
-    }
-
-    private string ValueLabelText => ValueLabel ?? L["PendingReview:Validation:InvalidValue"].Value;
-
-    private string UndoLabelText => UndoLabel ?? L["PendingReview:Actions:UndoIssue"].Value;
-
-    private bool ShowSourceFor(ConfigurationValidationIssue issue) =>
-        ShowRuntimeMetadata && issue.HasDisplayValue && issue.Kind == ConfigurationValidationIssueKind.Schema;
-
-    private bool IsSensitiveCodeIssue(ConfigurationValidationIssue issue) =>
-        issue.Kind == ConfigurationValidationIssueKind.Code
-        && (issue.IsSensitive || !MaskPath(issue, issue.LogicalPath).Equals(issue.LogicalPath)
-            || issue.LogicalPaths.Any(path => !MaskPath(issue, path).Equals(path)));
-
-    private bool CanToggleInvalidValue(ConfigurationValidationIssue issue) =>
-        !issue.IsMissing
-        && issue.IsSensitive
-        && ConfigurationUiSensitivity.HasNonEmptyText(issue.InvalidDisplayValue)
-        && !string.Equals(issue.InvalidDisplayValue, L["State:Value:Sensitive"].Value, StringComparison.Ordinal)
-        && !string.Equals(issue.InvalidDisplayValue, ConfigurationUiSensitivity.MASK_TEXT, StringComparison.Ordinal);
-
-    private static string IssueKey(ConfigurationValidationIssue issue) =>
-        $"{issue.DefinitionKey}|{issue.LogicalPath.ToCanonicalString()}|{issue.Kind}|{issue.ValidationError}";
-
-    private void ToggleCodeIssue(string key)
-    {
-        if (!_revealedCodeIssues.Remove(key))
-        {
-            _revealedCodeIssues.Add(key);
-        }
-    }
-
-    private IEnumerable<LogicalPath> RelatedLocations(ConfigurationValidationIssue issue) =>
-        issue.LogicalPaths.Where(path => !path.Equals(issue.LogicalPath)).Distinct();
-
-    private LogicalPath MaskPath(ConfigurationValidationIssue issue, LogicalPath path) =>
-        ConfigurationUiSensitivity.MaskPath(path, issue.PathSchemaRoot ?? SchemaRoot);
-
-    private string IssueTitle(ConfigurationValidationIssue issue) =>
-        MaskPath(issue, issue.LogicalPath).Equals(issue.LogicalPath) ? issue.NodeDisplayName : PathLabel(issue, issue.LogicalPath);
-
-    private string PathLabel(ConfigurationValidationIssue issue, LogicalPath path) => path.Depth == 0
-        ? L["State:Tree:Root"].Value : MaskPath(issue, path).ToCanonicalString();
-
-    private IEnumerable<ConfigurationValidationIssue> OrderedIssues =>
-        Issues
-            .OrderBy(issue => issue.DefinitionDisplayName, StringComparer.OrdinalIgnoreCase)
-            .ThenBy(issue => issue.LogicalPath.ToCanonicalString(), StringComparer.OrdinalIgnoreCase);
-
-    private string DisplayInvalidValue(ConfigurationValidationIssue issue)
-    {
-        if (issue.IsMissing)
-        {
-            return L["State:RuntimeValidation:MissingValue"].Value;
-        }
-
-        if (issue.IsSensitive)
-        {
-            return ConfigurationUiSensitivity.HasNonEmptyText(issue.InvalidDisplayValue)
-                ? L["State:Value:Sensitive"].Value
-                : L["Value:States:Empty"].Value;
-        }
-
-        return string.IsNullOrWhiteSpace(issue.InvalidDisplayValue)
-            ? L["Value:States:Empty"].Value
-            : issue.InvalidDisplayValue;
-    }
-
-    private string DisplayEffectiveSource(ConfigurationValidationIssue issue)
-    {
-        return issue.EffectiveSource is null
-            ? L["State:RuntimeValidation:NoEffectiveSource"].Value
-            : issue.EffectiveSource.DisplayName;
-    }
-
-    private static string RuleKey(ConfigurationValidationIssueKind kind) => kind switch
-    {
-        ConfigurationValidationIssueKind.Schema => "Validation:RuleSchema",
-        ConfigurationValidationIssueKind.Code => "Validation:RuleCode",
-        ConfigurationValidationIssueKind.Contract => "Validation:RuleContract",
-        _ => "Validation:RuleExecution"
-    };
-
-    private string RuleTip(ConfigurationValidationIssue issue)
-    {
-        var label = L[RuleKey(issue.Kind)].Value;
-        if (issue.Kind != ConfigurationValidationIssueKind.Schema) return label;
-        if (issue.ValidationRules.Count == 0) return L["PendingReview:Validation:NoRuleTip"];
-
-        return label + Environment.NewLine + string.Join(
-            Environment.NewLine,
-            issue.ValidationRules.Select(rule => ConfigurationValidationRuleFormatter.Format(rule, L)));
-    }
 }

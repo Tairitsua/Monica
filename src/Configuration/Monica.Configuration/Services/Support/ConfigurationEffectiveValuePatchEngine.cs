@@ -8,7 +8,7 @@ namespace Monica.Configuration.Services.Support;
 /// <summary>
 /// Applies nested path mutations to one effective-value JSON document.
 /// </summary>
-public sealed class ConfigurationEffectiveValuePatchEngine
+internal sealed class ConfigurationEffectiveValuePatchEngine
 {
     /// <summary>
     /// Replaces one nested value inside an effective-value document.
@@ -59,7 +59,7 @@ public sealed class ConfigurationEffectiveValuePatchEngine
 
     private static JsonNode ParseDocument(string documentJson)
     {
-        return JsonNode.Parse(documentJson) ?? new JsonObject();
+        return JsonNode.Parse(documentJson, new JsonNodeOptions { PropertyNameCaseInsensitive = true }) ?? new JsonObject(new JsonNodeOptions { PropertyNameCaseInsensitive = true });
     }
 
     private static void PatchNode(
@@ -341,7 +341,7 @@ public sealed class ConfigurationEffectiveValuePatchEngine
     {
         return schema.NodeKind switch
         {
-            ConfigurationNodeKind.Object or ConfigurationNodeKind.Dictionary => new JsonObject(),
+            ConfigurationNodeKind.Object or ConfigurationNodeKind.Dictionary => new JsonObject(new JsonNodeOptions { PropertyNameCaseInsensitive = true }),
             ConfigurationNodeKind.List => new JsonArray(),
             _ => throw new ConfigurationValidationFailedException($"Cannot patch through scalar schema node '{schema.Name}'.")
         };

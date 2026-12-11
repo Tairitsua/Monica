@@ -120,5 +120,5 @@ public enum ConfigurationMutationTargetKind
     /// <summary>
     /// The mutation writes one external Microsoft configuration source.
     /// </summary>
-    ExternalConfigurationSource
+    ManagedJsonFile
 }

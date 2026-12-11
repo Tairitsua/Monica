@@ -1,14 +1,1 @@
-.configuration-history-diff-preview {
-    container-type: inline-size;
-    min-width: 0;
-}
-.configuration-history-diff-direction {
-    margin: 0 0 12px;
-    font-size: 13px;
-    line-height: 1.65;
-    color: color-mix(in srgb, var(--mud-palette-text-secondary) 25%, var(--mud-palette-text-primary));
-    overflow-wrap: anywhere;
-}
-.configuration-history-diff-paint-owner {
-    min-width: 0;
-}
+.configuration-history-diff-preview { display: grid; gap: 12px; min-width: 0; overflow-wrap: anywhere; }

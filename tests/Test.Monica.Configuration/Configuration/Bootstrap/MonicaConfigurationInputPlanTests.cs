@@ -14,50 +14,42 @@ namespace Test.Monica.Configuration.Bootstrap;
 public sealed class MonicaConfigurationInputPlanTests
 {
     [Fact]
-    public void Create_WhenStoreIsMissing_ShouldRejectPlan()
+    public void Create_WhenNoDestinationIsDeclared_ShouldRejectPlan()
     {
-        Action create = () => MonicaConfigurationInputPlan.Create(inputs => inputs
-            .AddManagedJsonFile("appsettings.json"));
+        Action create = () => MonicaConfigurationInputPlan.Create(inputs => { });
 
         create.Should().Throw<InvalidOperationException>()
-            .WithMessage("*exactly one store composition*");
+            .WithMessage("*store or register*");
     }
 
     [Fact]
     public void Create_WhenSecondStoreIsSelected_ShouldRejectAmbiguousComposition()
     {
-        var first = new RecordingStoreComposition("First");
-        var second = new RecordingStoreComposition("Second");
-
         Action create = () => MonicaConfigurationInputPlan.Create(inputs => inputs
-            .UseConfigurationStore(first)
-            .UseConfigurationStore(second));
+            .UseFileConfigurationStore()
+            .UseFileConfigurationStore());
 
         create.Should().Throw<InvalidOperationException>()
-            .WithMessage("*First*Second*");
+            .WithMessage("*Only one*");
     }
 
     [Fact]
     public void Create_WhenManagedJsonPathDiffersOnlyByCase_ShouldRejectDuplicateSource()
     {
-        var composition = new RecordingStoreComposition("Recording");
-
         Action create = () => MonicaConfigurationInputPlan.Create(inputs => inputs
-            .UseConfigurationStore(composition)
+            .UseFileConfigurationStore()
             .AddManagedJsonFile("settings.json")
             .AddManagedJsonFile("SETTINGS.JSON"));
 
         create.Should().Throw<InvalidOperationException>()
-            .WithMessage("*already declared*");
+            .WithMessage("*Duplicate*");
     }
 
     [Fact]
     public void Create_WhenSectionPathConventionIsDeclaredTwice_ShouldRejectAmbiguousConvention()
     {
-        var composition = new RecordingStoreComposition("Recording");
-
         Action create = () => MonicaConfigurationInputPlan.Create(inputs => inputs
-            .UseConfigurationStore(composition)
+            .UseFileConfigurationStore()
             .UseSectionPathConvention(ConfigurationSectionPathConvention.ClrFullName)
             .UseSectionPathConvention(ConfigurationSectionPathConvention.ShortTypeName));
 
@@ -72,7 +64,7 @@ public sealed class MonicaConfigurationInputPlanTests
         _ = MonicaConfigurationInputPlan.Create(inputs =>
         {
             declaration = inputs;
-            inputs.UseConfigurationStore(new RecordingStoreComposition("Recording"));
+            inputs.UseFileConfigurationStore();
         });
 
         Action mutate = () => declaration!.AddManagedJsonFile("late.json");
@@ -118,12 +110,6 @@ public sealed class MonicaConfigurationInputPlanTests
         secondBuilder.Configuration["InputPlan:FirstOnly"].Should().BeNull();
         Directory.Exists(firstStore).Should().BeFalse();
         Directory.Exists(secondStore).Should().BeFalse();
-    }
-
-    private sealed class RecordingStoreComposition(string name) : IMonicaConfigurationStoreComposition
-    {
-        public string Name { get; } = name;
-        public void ConfigureRuntime(ModuleRegistration<ModuleConfiguration, ModuleConfigurationOption> module) { }
     }
 
     private sealed class TemporaryConfigurationDirectory : IDisposable

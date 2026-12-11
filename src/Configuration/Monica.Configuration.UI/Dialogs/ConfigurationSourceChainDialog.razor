@@ -1,361 +1,85 @@
-@using Monica.Configuration.UI.Localization
-@using Monica.UI.Shared.Components.Dialogs
 @inject ConfigurationFacade Facade
-@inject IDialogService DialogService
-@inject ISnackbar Snackbar
 @inject IStringLocalizer<ConfigurationUIResource> L
 @implements IAsyncDisposable
 
-<MoSideSheet Width="640px" Compact="true" FocusHeadingOnOpen="true" Dismissible="@(!_saving)" DismissRequested="Dismiss">
-    <TitleContent>
-        <ConfigurationEvidenceHeading Title="@($"{L["Sources:Chain:Title"]} · {FieldName}")" Icon="@MoIcons.Workflow" Role="MoVisualRole.Info">
-            <Identity><code class="configuration-source-chain-identity" title="@ConfigurationUiSensitivity.DisplayProjectedPath(_chain?.ConfigurationPath, _path, _definition.Root)">@FieldIdentity</code></Identity>
-        </ConfigurationEvidenceHeading>
-    </TitleContent>
-    <ChildContent>
-        <div class="configuration-source-chain" aria-busy="@(_loading || _saving ? "true" : "false")">
-            <MoSemanticCallout Compact="true" Severity="MoVisualRole.Info">@L["Sources:Chain:PrecedenceHelp"]</MoSemanticCallout>
-            @if (!_loading && _chain is not null && HasContainerSensitiveContent)
-            {
-                <div class="d-flex justify-end">
-                    <MudButton Size="Size.Small" Variant="Variant.Outlined"
-                               StartIcon="@(_revealContainerSensitive ? MoIcons.EyeOff : MoIcons.Eye)"
-                               aria-pressed="@(_revealContainerSensitive ? "true" : "false")"
-                               aria-label="@ContainerEyeLabel"
-                               OnClick="ToggleContainerSensitive">
-                        @ContainerEyeLabel
-                    </MudButton>
-                </div>
-            }
+<MudDialog Style="width:min(840px,95vw)">
+    <TitleContent><MoDialogHeading Text="@L["Sources:Chain:Title"]" /></TitleContent>
+    <DialogContent>
+        <div class="configuration-source-chain">
+            <div><strong>@(Node.DisplayName ?? Node.Name)</strong> · <code>@(LogicalPath ?? Node.RelativePath)</code></div>
+            <MudAlert Severity="Severity.Info" Dense="true">@L["Sources:Chain:PrecedenceHelp"]</MudAlert>
             @if (_loading)
             {
-                <div role="status"><MudProgressLinear Indeterminate="true" /><p>@L["Common:States:Loading"]</p></div>
+                <MudProgressLinear Indeterminate="true" />
             }
             else if (_error is not null)
             {
-                <MoSemanticCallout Compact="true" Severity="MoVisualRole.Error">@_error</MoSemanticCallout>
+                <MudAlert Severity="Severity.Error">@_error</MudAlert>
             }
-            else if (_chain is null || (_chain.Values.Count == 0 && _chain.StartupActualValue is null))
+            else if (_chain is { } chain)
             {
-                <MoSemanticCallout Compact="true" Severity="MoVisualRole.Neutral">@L["Sources:Chain:Empty"]</MoSemanticCallout>
-            }
-            else
-            {
-                @if (_chain.Kind == ConfigurationKind.Startup)
+                @if (chain.Kind == ConfigurationKind.Startup)
                 {
-                    <ConfigurationStartupStatus Candidate="@_chain.StartupActualValue?.StartupCandidate" Admission="@_chain.StartupActualValue?.StartupStatus" />
+                    <ConfigurationStartupValues Definition="Definition" Node="Node" Value="chain.StartupActualValue" />
                 }
-                @foreach (var group in SourceGroups)
+                @if (chain.AncestorBarrierSource is { } barrier)
                 {
-                    <section class="configuration-source-chain-group">
-                        @if (group.Label is not null) { <h3>@group.Label</h3> }
-                        @if (group.Values.Count == 0) { <p>@L["Sources:Chain:Empty"]</p> }
-                        @foreach (var value in group.Values.OrderByDescending(value => value.Source.PriorityIndex))
-                        {
-                            var editable = CanEdit(value);
-                            var editing = _editingKey == value.Source.SourceKey;
-                            var winner = group.Values.FirstOrDefault(item => item.IsEffective);
-                            <article class="configuration-source-card-shell @(value.IsEffective ? "effective-source" : null)" @key="value.Source.SourceKey">
-                                <header class="configuration-source-card-head">
-                                    <code class="configuration-source-priority">@($"P{value.Source.PriorityIndex}")</code>
-                                    <div>
-                                        <strong>@value.Source.DisplayName</strong>
-                                        <code class="configuration-source-chain-path">@SourcePath(value.Source)</code>
-                                    </div>
-                                    <div class="configuration-source-card-badges">
-                                        @if (value.IsEffective)
-                                        {
-                                            <span class="mo-vl-status mo-vl-status--pill mo-vl-role--info"><i class="mo-vl-status-dot" aria-hidden="true"></i>@L["Startup:WinningInput"]</span>
-                                        }
-                                        <span class="configuration-source-access">@L[_chain.Kind != ConfigurationKind.Startup && value.Source.IsWritable ? "Sources:Writable" : "Sources:ReadOnly"]</span>
-                                        @if (value.IsUnpersisted) { <ConfigurationBadge Role="MoVisualRole.Info">@L["Manual:Unpersisted"]</ConfigurationBadge> }
-                                    </div>
-                                </header>
-                                @if (IsContainerValue(value))
-                                {
-                                    var formatted = FormatContainerValue(value, out var containerHasSensitive);
-                                    var blockCopy = containerHasSensitive && !_revealContainerSensitive;
-                                    <code class="configuration-source-chain-value"
-                                          oncopy="@(blockCopy ? "return false" : null)"
-                                          oncut="@(blockCopy ? "return false" : null)">@formatted</code>
-                                }
-                                else
-                                {
-                                    <div class="configuration-source-chain-value">
-                                        <ConfigurationSensitiveText Value="@value.DisplayValue"
-                                                                    IsSensitive="@(IsPathSensitive || value.IsSensitive)"
-                                                                    ResetKey="@($"{_definition.DefinitionKey}:{_path.ToCanonicalString()}:{value.Source.SourceKey}")" />
-                                    </div>
-                                }
-                                @if (!value.IsEffective && winner is not null && winner.Source.PriorityIndex > value.Source.PriorityIndex)
-                                {
-                                    <p class="configuration-source-chain-note">@L["Sources:Chain:ShadowedBy", winner.Source.DisplayName, winner.Source.PriorityIndex]</p>
-                                }
-                                @if (!string.IsNullOrWhiteSpace(value.Source.ReadOnlyReason))
-                                {
-                                    <p class="configuration-source-chain-note">@value.Source.ReadOnlyReason</p>
-                                }
-                                @if (editable)
-                                {
-                                    <div class="configuration-source-inline-controls">
-                                        <MudButton @ref="_editButtons[value.Source.SourceKey]" Variant="Variant.Outlined" Size="Size.Small" StartIcon="@MoIcons.Edit"
-                                                   aria-expanded="@(editing ? "true" : "false")" Disabled="@(_saving && !editing)"
-                                                   OnClick="() => BeginEdit(value)">
-                                            @L["Sources:Actions:EditSource"]
-                                        </MudButton>
-                                        @if (editing)
-                                        {
-                                            <ConfigurationSourceValueEditor @key="value.Source.SourceKey"
-                                                                            Definition="_definition"
-                                                                            Node="_node"
-                                                                            SourceValue="value"
-                                                                            ExpectedSourceRevision="@ResolveSourceRevision(value.Source.SourceKey)"
-                                                                            ExpectedSourceChainRevision="@(_editableSnapshot?.Scope.SourceChainRevision)"
-                                                                            Cancelled="CancelEdit"
-                                                                            SavingChanged="SetSaving"
-                                                                            Applied="OnAppliedAsync" />
-                                        }
-                                    </div>
-                                }
-                            </article>
-                        }
-                    </section>
+                    <MudAlert Severity="Severity.Info">@barrier.DisplayName</MudAlert>
+                }
+                @foreach (var value in chain.Kind == ConfigurationKind.Startup ? chain.StartupValues.Concat(chain.Values) : chain.Values)
+                {
+                    <MudPaper Outlined="true" Class="pa-3 mb-2">
+                        <MudStack Spacing="1">
+                            <MudStack Row="true" AlignItems="AlignItems.Center" Wrap="Wrap.Wrap">
+                                <strong>@value.Source.DisplayName</strong>
+                                <code>@value.Source.SourceKey</code>
+                                <ConfigurationBadge>@value.Source.PriorityIndex</ConfigurationBadge>
+                                @if (value.IsEffective) { <ConfigurationBadge Role="MoVisualRole.Success">@L["Sources:Effective"]</ConfigurationBadge> }
+                                <ConfigurationBadge Role="@(value.Source.IsWritable ? MoVisualRole.Info : MoVisualRole.Neutral)">
+                                    @L[value.Source.IsWritable ? "Sources:Writable" : "Sources:ReadOnly"]
+                                </ConfigurationBadge>
+                            </MudStack>
+                            <ConfigurationSensitiveText Value="@value.DisplayValue" IsSensitive="@(value.IsSensitive || ConfigurationNodes.ContainsSensitiveValue(Node))"
+                                                        EmptyText="@L["Value:States:Empty"]" ResetKey="@value.Source.SourceKey" />
+                            @if (value.Source.ReadOnlyReason is { } reason) { <MudText Typo="Typo.caption">@reason</MudText> }
+                        </MudStack>
+                    </MudPaper>
+                }
+                @if (chain.Values.Count + chain.StartupValues.Count == 0)
+                {
+                    <MudText>@L["Sources:Chain:Empty"]</MudText>
                 }
             }
         </div>
-    </ChildContent>
-</MoSideSheet>
+    </DialogContent>
+    <DialogActions><MudButton OnClick="() => MudDialog.Cancel()">@L["Common:Actions:Close"]</MudButton></DialogActions>
+</MudDialog>
 
 @code {
     [CascadingParameter] private IMudDialogInstance MudDialog { get; set; } = null!;
-    /// <summary>Gets the locally discovered authoritative definition inspected by this native dialog.</summary>
     [Parameter, EditorRequired] public ConfigurationDefinition Definition { get; set; } = null!;
-    /// <summary>Gets the schema node used by an explicitly permitted scalar source editor.</summary>
     [Parameter, EditorRequired] public ConfigurationNodeDefinition Node { get; set; } = null!;
-    /// <summary>Gets an optional exact diagnostic path; it may inspect a path beyond the supplied ancestor schema.</summary>
     [Parameter] public LogicalPath? LogicalPath { get; set; }
-    /// <summary>Gets whether the caller permits editing writable JSON sources; the default is true.</summary>
-    /// <remarks>Diagnostic paths without an exact matching schema node remain inspectable and cannot be edited here.</remarks>
-    [Parameter] public bool AllowSourceEdit { get; set; } = true;
-
     private readonly ConfigurationOperationLifetime _operations = new();
-    private ConfigurationDefinition _definition = null!;
-    private ConfigurationNodeDefinition _node = null!;
-    private LogicalPath _path = null!;
-    private bool _allowSourceEdit;
     private ConfigurationSourceChain? _chain;
-    private ConfigurationEditableScopeSnapshot? _editableSnapshot;
-    private bool _revealContainerSensitive;
     private string? _error;
     private bool _loading = true;
-    private string? _editingKey;
-    private bool _saving;
-    private string? _focusEditButton;
-    private readonly Dictionary<string, MudButton> _editButtons = new(StringComparer.Ordinal);
-    private string FieldName => _node.RelativePath.Equals(_path) && !string.IsNullOrWhiteSpace(_node.DisplayName)
-        ? _node.DisplayName : ConfigurationUiSensitivity.DisplayPath(_path, _definition.Root);
-    private string FieldIdentity => $"{_definition.DefinitionKey}:{ConfigurationUiSensitivity.DisplayPath(_path, _definition.Root)}";
-    private long _loadGeneration;
 
     protected override async Task OnInitializedAsync()
     {
-        // Native parameters define one frozen diagnostic target for this dialog's lifetime.
-        _definition = Definition;
-        _node = Node;
-        _path = LogicalPath ?? Node.RelativePath;
-        _allowSourceEdit = AllowSourceEdit;
-        await LoadAsync();
-    }
-
-    private bool CanEdit(ConfigurationSourceValue value) => !_operations.IsRetired && _allowSourceEdit
-        && _definition.Kind != ConfigurationKind.Startup
-        && _node.RelativePath.Equals(_path) && _node.NodeKind == ConfigurationNodeKind.Scalar && value.Source.IsWritable
-        && value.Source.Kind == ConfigurationSourceKind.JsonFile
-        && !string.IsNullOrWhiteSpace(ResolveSourceRevision(value.Source.SourceKey))
-        && !string.IsNullOrWhiteSpace(_editableSnapshot?.Scope.SourceChainRevision);
-
-    private IEnumerable<(string? Label, IReadOnlyList<ConfigurationSourceValue> Values)> SourceGroups
-    {
-        get
-        {
-            if (_chain is null) yield break;
-            if (_chain.Kind == ConfigurationKind.Startup)
-            {
-                yield return (L["Startup:ActualSources"], _chain.StartupValues);
-                yield return (L["Startup:CandidateSources"], _chain.Values);
-            }
-            else
-            {
-                yield return (null, _chain.Values);
-            }
-        }
-    }
-
-    private ConfigurationNodeDefinition ResolvedSchema =>
-        ConfigurationUiSensitivity.ResolveNode(_definition.Root, _path) ?? _node;
-
-    private bool IsPathSensitive =>
-        ConfigurationUiSensitivity.IsSensitivePath(_definition.Root, _path);
-
-    private bool IsAncestorSensitive =>
-        !ResolvedSchema.IsSensitive && IsPathSensitive;
-
-    private string ContainerEyeLabel =>
-        L[_revealContainerSensitive ? "Sensitive:Actions:Hide" : "Sensitive:Actions:Reveal"].Value;
-
-    private bool HasContainerSensitiveContent
-    {
-        get
-        {
-            if (_chain is null) return false;
-            foreach (var group in SourceGroups)
-            {
-                foreach (var item in group.Values)
-                {
-                    if (IsContainerValue(item))
-                    {
-                        FormatContainerValue(item, out var hasSensitive);
-                        if (hasSensitive) return true;
-                    }
-                }
-            }
-
-            return false;
-        }
-    }
-
-    private void ToggleContainerSensitive() => _revealContainerSensitive = !_revealContainerSensitive;
-
-    private bool IsContainerValue(ConfigurationSourceValue value) =>
-        ResolvedSchema.NodeKind != ConfigurationNodeKind.Scalar
-        || (value.DisplayValue is { Length: > 0 } text && text.AsSpan().TrimStart() is ['{' or '[', ..]);
-
-    private string FormatContainerValue(ConfigurationSourceValue value, out bool hasSensitive)
-    {
-        hasSensitive = false;
-        if (string.IsNullOrWhiteSpace(value.DisplayValue))
-        {
-            return L["Value:States:Empty"].Value;
-        }
-
-        return ConfigurationJsonDisplayFormatter.FormatWithMetadata(
-            value.DisplayValue,
-            ResolvedSchema,
-            ConfigurationUiSensitivity.MASK_TEXT,
-            _revealContainerSensitive,
-            IsAncestorSensitive || value.IsSensitive,
-            out hasSensitive);
-    }
-
-    private string? ResolveSourceRevision(string sourceKey) =>
-        _editableSnapshot is not null && _editableSnapshot.FileSources.TryGetValue(sourceKey, out var file)
-            ? file.Revision
-            : null;
-
-    private async Task LoadAsync()
-    {
-        if (_operations.IsRetired) return;
-        var generation = ++_loadGeneration;
-        var definitionKey = _definition.DefinitionKey;
-        var path = _path;
-        _revealContainerSensitive = false;
-        _editableSnapshot = null;
-        _chain = null;
-        _error = null;
-        _loading = true;
         try
         {
-            await _operations.RunAsync(async token =>
+            await _operations.RunAsync(async _ =>
             {
-                if (_definition.Kind == ConfigurationKind.Managed && _allowSourceEdit
-                    && _node.NodeKind == ConfigurationNodeKind.Scalar && _node.RelativePath.Equals(path))
-                {
-                    var result = await Facade.GetEditableScopeSnapshotAsync(definitionKey, path);
-                    token.ThrowIfCancellationRequested();
-                    _operations.TryApply(() =>
-                    {
-                        if (generation != _loadGeneration) return;
-                        if (result.IsFailure() || result.Data is not { } snapshot)
-                            _error = result.Message ?? L["Common:Errors:LoadFailed"].Value;
-                        else
-                        {
-                            _definition = snapshot.Definition;
-                            _node = (ConfigurationUiSensitivity.ResolveNode(_definition.Root, path) ?? _node) with { RelativePath = path };
-                            _chain = snapshot.Scope.SourceChain;
-                            _editableSnapshot = snapshot;
-                        }
-                        _loading = false;
-                    });
-                }
-                else
-                {
-                    var result = await Facade.GetSourceChainAsync(definitionKey, path);
-                    token.ThrowIfCancellationRequested();
-                    _operations.TryApply(() =>
-                    {
-                        if (generation != _loadGeneration) return;
-                        if (result.IsFailure() || result.Data is null)
-                            _error = result.Message ?? L["Common:Errors:LoadFailed"].Value;
-                        else _chain = result.Data;
-                        _loading = false;
-                    });
-                }
+                var result = await Facade.GetSourceChainAsync(Definition.DefinitionKey, LogicalPath ?? Node.RelativePath);
+                if (_operations.IsRetired) return;
+                _chain = result.Data;
+                _error = result.IsFailure() ? result.Message ?? L["Common:Errors:LoadFailed"] : null;
+                _loading = false;
             });
         }
         catch (OperationCanceledException) when (_operations.IsRetired) { }
     }
 
-    private void BeginEdit(ConfigurationSourceValue value)
-    {
-        if (!_saving && CanEdit(value)) _editingKey = value.Source.SourceKey;
-    }
-
-    private void SetSaving(bool saving) => _saving = saving;
-
-    private void CancelEdit()
-    {
-        if (_saving) return;
-        _focusEditButton = _editingKey;
-        _editingKey = null;
-    }
-
-    private void Dismiss()
-    {
-        if (_saving || _operations.IsRetired) return;
-        if (_editingKey is not null) CancelEdit();
-        else MudDialog.Close();
-    }
-
-    protected override async Task OnAfterRenderAsync(bool firstRender)
-    {
-        if (_focusEditButton is not { } id || _operations.IsRetired || _loading) return;
-        _focusEditButton = null;
-        try
-        {
-            if (_editButtons.TryGetValue(id, out var button)) await button.FocusAsync();
-        }
-        catch (Microsoft.JSInterop.JSDisconnectedException) { }
-    }
-
-    private async Task OnAppliedAsync(ConfigurationMutationGroupApplyResult applied)
-    {
-        if (_operations.IsRetired) return;
-        _saving = false;
-        CancelEdit();
-        Snackbar.Add(applied.Status == ConfigurationMutationGroupApplyStatus.PartiallyApplied
-                ? L["Group:PartiallyApplied"] : L["Sources:Edit:Saved"],
-            applied.PostCommitIssues.Count == 0 && applied.Status == ConfigurationMutationGroupApplyStatus.Applied ? Severity.Success : Severity.Warning);
-        await LoadAsync();
-        if (_operations.IsRetired || applied.PostCommitIssues.Count == 0) return;
-        var issueParameters = new DialogParameters<ConfigurationPostCommitIssuesDialog>();
-        issueParameters.Add(dialog => dialog.Issues, applied.PostCommitIssues);
-        await _operations.ShowDialogAsync(() => DialogService.ShowAsync<ConfigurationPostCommitIssuesDialog>(
-            L["Dialogs:PostCommitIssues:Title"], issueParameters, ConfigurationPostCommitIssuesDialog.DefaultOptions));
-    }
-
-    private static string SourcePath(ConfigurationSourceDescriptor source) => source.PhysicalPath ?? source.SourcePath ?? source.ProviderType;
-
-    /// <summary>Closes and drains actual nested native results and in-flight source reads exactly once.</summary>
-    /// <remarks>Facade, dialog service and snackbar are borrowed; retirement never disposes them.</remarks>
     public ValueTask DisposeAsync() => _operations.RetireAsync();
 }

@@ -1,116 +1,53 @@
 namespace Monica.Configuration.Models;
 
-/// <summary>
-/// Describes the current runtime validation state of Monica-managed configuration definitions.
-/// </summary>
+/// <summary>Structured findings produced by instance or candidate validation.</summary>
 public sealed record ConfigurationValidationReport
 {
-    /// <summary>
-    /// Gets when this report was generated.
-    /// </summary>
     public DateTimeOffset GeneratedAt { get; init; } = DateTimeOffset.UtcNow;
-
-    /// <summary>
-    /// Gets all runtime validation issues discovered in the current process.
-    /// </summary>
-    public IReadOnlyList<ConfigurationRuntimeValidationIssue> Issues { get; init; } = [];
-
-    /// <summary>Gets how much of the applicable contracts was evaluated.</summary>
-    public ConfigurationValidationCoverage Coverage { get; init; } = ConfigurationValidationCoverage.SchemaOnly;
-    /// <summary>Gets the complete source-snapshot boundary.</summary>
-    public ConfigurationValidationScope Scope { get; init; } = ConfigurationValidationScope.CompleteAggregate;
-    /// <summary>Gets the executable revision for a single-owner report; aggregate reports use DefinitionReports.</summary>
-    public string? ValidationRevision { get; init; }
-    /// <summary>Gets coverage and executable revision for every evaluated owner.</summary>
-    public IReadOnlyList<ConfigurationValidationDefinitionReport> DefinitionReports { get; init; } = [];
-    /// <summary>Gets whether portable schema checks passed without operational faults.</summary>
-    public bool IsSchemaValid => Coverage != ConfigurationValidationCoverage.Failed
-        && Issues.All(issue => issue.Kind != ConfigurationValidationIssueKind.Schema);
-
-    /// <summary>
-    /// Gets whether every local configuration definition is valid.
-    /// </summary>
-    public bool IsValid => Coverage == ConfigurationValidationCoverage.Complete && Issues.Count == 0
-        && DefinitionReports.All(report => report.IsValid);
-
-    /// <summary>
-    /// Gets the total number of runtime validation issues.
-    /// </summary>
+    public IReadOnlyList<ConfigurationValidationIssue> Issues { get; init; } = [];
+    public bool IsValid => Issues.Count == 0;
     public int IssueCount => Issues.Count;
 }
 
-/// <summary>
-/// Describes one source-aware runtime validation issue for a managed configuration value.
-/// </summary>
-public sealed record ConfigurationRuntimeValidationIssue
+/// <summary>A stable validation category suitable for localization by callers.</summary>
+public enum ConfigurationValidationIssueCode
 {
-    /// <summary>
-    /// Gets the owning configuration definition key.
-    /// </summary>
-    public required string DefinitionKey { get; init; }
+    Required,
+    Range,
+    Regex,
+    MinLength,
+    MaxLength,
+    AllowedValues,
+    InvalidType,
+    UnknownProperty,
+    DuplicateProperty,
+    DuplicateItem,
+    InvalidKey,
+    ObjectRule,
+    InvalidPath
+}
 
-    /// <summary>
-    /// Gets the display name of the owning configuration definition.
-    /// </summary>
-    public required string DefinitionDisplayName { get; init; }
+/// <summary>Constraint arguments associated with an issue code.</summary>
+public sealed record ConfigurationValidationIssueParameters
+{
+    public object? Min { get; init; }
+    public object? Max { get; init; }
+    public int? Length { get; init; }
+    public string? Pattern { get; init; }
+    public IReadOnlyList<string>? AllowedValues { get; init; }
+    public string? PropertyName { get; init; }
+    public string? ExpectedType { get; init; }
+}
 
-    /// <summary>
-    /// Gets the optional category of the owning configuration definition.
-    /// </summary>
-    public string? DefinitionCategory { get; init; }
-
-    /// <summary>
-    /// Gets the target logical path inside the definition.
-    /// </summary>
+/// <summary>A validation finding retaining its original path, constraint and English or developer-provided message.</summary>
+public sealed record ConfigurationValidationIssue
+{
+    public string? DefinitionKey { get; init; }
     public required LogicalPath LogicalPath { get; init; }
-
-    /// <summary>Gets all associated locations for a multi-member object rule.</summary>
+    /// <summary>All member locations returned by a multi-member object rule.</summary>
     public IReadOnlyList<LogicalPath> LogicalPaths { get; init; } = [];
-    /// <summary>Gets the owner of this problem.</summary>
-    public ConfigurationValidationIssueKind Kind { get; init; } = ConfigurationValidationIssueKind.Schema;
-
-    /// <summary>
-    /// Gets the target node display name.
-    /// </summary>
-    public required string NodeDisplayName { get; init; }
-
-    /// <summary>
-    /// Gets the projected Microsoft configuration key.
-    /// </summary>
-    public required string ConfigurationPath { get; init; }
-
-    /// <summary>
-    /// Gets the human-readable validation problem.
-    /// </summary>
-    public required string Problem { get; init; }
-
-    /// <summary>
-    /// Gets the display-safe effective value. Sensitive and missing values are represented by metadata instead.
-    /// </summary>
-    public string? EffectiveDisplayValue { get; init; }
-
-    /// <summary>
-    /// Gets whether the effective value is missing.
-    /// </summary>
-    public bool IsMissing { get; init; }
-
-    /// <summary>
-    /// Gets whether the effective value was redacted because the schema marks the node sensitive.
-    /// </summary>
-    public bool IsSensitive { get; init; }
-
-    /// <summary>
-    /// Gets the source that currently supplies the effective value, when one exists.
-    /// </summary>
-    public ConfigurationSourceDescriptor? EffectiveSource { get; init; }
-
-    /// <summary>
-    /// Gets the source chain for the target configuration key.
-    /// </summary>
-    public required ConfigurationSourceChain SourceChain { get; init; }
-
-    /// <summary>
-    /// Gets the schema validation rules that constrain this value.
-    /// </summary>
-    public IReadOnlyList<ConfigurationValidationRule> ValidationRules { get; init; } = [];
+    public required ConfigurationValidationIssueCode Code { get; init; }
+    /// <summary>Rule arguments suitable for programmatic localization.</summary>
+    public ConfigurationValidationIssueParameters Parameters { get; init; } = new();
+    public required string Message { get; init; }
 }

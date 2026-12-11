@@ -17,12 +17,7 @@ public class ConfigurationDefinitionScannerTests
     {
         var act = () => CreateScanner().Scan(typeof(PrivateConstructorOptions));
 
-        var fault = act.Should().Throw<ConfigurationValidationExecutionException>().Which;
-        fault.Kind.Should().Be(ConfigurationValidationIssueKind.Contract);
-        fault.Stage.Should().Be("options-constructor");
-        fault.LogicalPath.Should().Be(LogicalPath.Root);
-        fault.InnerException.Should().BeNull();
-        fault.ToString().Should().NotContain("synthetic-secret");
+        act.Should().Throw<InvalidOperationException>().WithMessage("*parameterless constructor*");
     }
 
     [Fact]
@@ -444,7 +439,7 @@ public class ConfigurationDefinitionScannerTests
         public string Value { get; set; } = "";
     }
 
-    [Configuration("Sample:Depth")]
+    [Configuration("Sample:Depth", DefinitionKey = "depth.options")]
     private sealed class DepthOptions<T>
     {
         public T Value { get; set; } = default!;

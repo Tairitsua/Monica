@@ -13,7 +13,7 @@ public sealed partial class DatabaseConfigurationStorePublishTests
     {
         var databasePath = await CreateMigratedDatabaseAsync();
         await using var provider = CreateProvider(databasePath);
-        var store = provider.GetRequiredService<IConfigurationEffectiveValueStore>();
+        var store = provider.GetRequiredService<IConfigurationStore>();
         var existing = CreateDefinition("Test.Seeds.Existing");
         var missing = CreateDefinition("Test.Seeds.Missing");
         await store.EnsureCreatedAsync(
@@ -45,7 +45,7 @@ public sealed partial class DatabaseConfigurationStorePublishTests
         missingFactoryCalls.Should().Be(1);
         existingFactoryCalls.Should().Be(0);
         documents.Select(static document => document.DefinitionKey)
-            .Should().Equal(missing.DefinitionKey, existing.DefinitionKey);
+            .Should().Equal(ConfigurationDefinitionKey.Normalize(missing.DefinitionKey), ConfigurationDefinitionKey.Normalize(existing.DefinitionKey));
         documents[0].Json.Should().Contain("false");
         documents[1].Json.Should().Contain("true");
     }

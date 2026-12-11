@@ -11,7 +11,7 @@ public sealed class ConfigurationHistoryPageQueryTests
     [Theory]
     [InlineData("all", null)]
     [InlineData("monica", ConfigurationMutationTargetKind.MonicaEffectiveStore)]
-    [InlineData("external", ConfigurationMutationTargetKind.ExternalConfigurationSource)]
+    [InlineData("external", ConfigurationMutationTargetKind.ManagedJsonFile)]
     public void CreateRequests_WhenFiltersAreAdmitted_ShouldPreserveExactIdentityAndScopeTargetsToHistory(
         string target, ConfigurationMutationTargetKind? expectedTarget)
     {

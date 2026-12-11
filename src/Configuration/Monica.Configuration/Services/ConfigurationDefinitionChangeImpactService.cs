@@ -1,4 +1,5 @@
 using Monica.Configuration.Abstractions;
+using Monica.Configuration.Abstractions.Internal;
 using Monica.Configuration.Exceptions;
 using Monica.Configuration.Models;
 
@@ -8,7 +9,7 @@ namespace Monica.Configuration.Services;
 /// Builds deterministic parameter-level change impact from current definitions and logical-publisher state.
 /// </summary>
 internal sealed class ConfigurationDefinitionChangeImpactService(
-    IConfigurationMetadataStore metadataStore,
+    IConfigurationStore metadataStore,
     ConfigurationDefinitionResolver definitionResolver)
     : IConfigurationDefinitionChangeImpactService
 {
@@ -177,7 +178,7 @@ internal sealed class ConfigurationDefinitionChangeImpactService(
         ConfigurationReloadBehavior? ReloadBehaviorOverride)
     {
         internal string Identity =>
-            $"{ConfigurationDefinitionIdentity.Compute(Definition.DefinitionKey)}\0{LogicalPath.ToCanonicalString()}";
+            $"{ConfigurationDefinitionKey.Normalize(Definition.DefinitionKey)}\0{LogicalPath.ToCanonicalString()}";
 
         internal ConfigurationAffectedParameter ToAffectedParameter(
             ConfigurationReloadBehaviorObservation observation)

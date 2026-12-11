@@ -84,20 +84,6 @@ public sealed class ConfigurationPublishedDefinitionEntry
                 DefinitionRevision = metadata.DefinitionRevision
             };
 
-            var computedSchemaHash = ConfigurationDefinitionSchemaCodec.ComputeSchemaHash(
-                definition.DefinitionKey,
-                definition.SectionPath,
-                definition.Root);
-            if (!string.Equals(metadata.SchemaHash, computedSchemaHash, StringComparison.Ordinal))
-            {
-                return Unavailable(
-                    metadata,
-                    ConfigurationDefinitionMetadataIssueKind.SchemaHashMismatch,
-                    nameof(ConfigurationDefinitionMetadataIssueKind.SchemaHashMismatch),
-                    $"Persisted schema hash '{metadata.SchemaHash}' does not match the canonical schema payload hash "
-                    + $"'{computedSchemaHash}'. Republish the definition metadata before using it.");
-            }
-
             return new ConfigurationPublishedDefinitionEntry(metadata, definition, null);
         }
         catch (ConfigurationPersistedSchemaException ex)
@@ -220,24 +206,6 @@ public sealed class ConfigurationPublishedDefinitionEntry
         if (string.IsNullOrWhiteSpace(metadata.FromProject))
         {
             problem = $"Persisted definition '{metadata.DefinitionKey}' is missing its publishing project.";
-            return true;
-        }
-
-        if (metadata.SchemaVersion < 1)
-        {
-            problem = $"Persisted definition '{metadata.DefinitionKey}' has invalid schema version {metadata.SchemaVersion}.";
-            return true;
-        }
-
-        if (metadata.DefinitionRevision < 1)
-        {
-            problem = $"Persisted definition '{metadata.DefinitionKey}' has invalid definition revision {metadata.DefinitionRevision}.";
-            return true;
-        }
-
-        if (string.IsNullOrWhiteSpace(metadata.SchemaHash))
-        {
-            problem = $"Persisted definition '{metadata.DefinitionKey}' is missing its schema hash.";
             return true;
         }
 

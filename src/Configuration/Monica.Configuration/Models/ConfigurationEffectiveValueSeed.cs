@@ -1,7 +1,7 @@
 namespace Monica.Configuration.Models;
 
 /// <summary>
-/// Carries the seed document used when an effective configuration value does not exist yet.
+/// Carries the raw initial document for a missing Monica Store target.
 /// </summary>
 public sealed class ConfigurationEffectiveValueSeed
 {

@@ -39,7 +39,7 @@ public sealed class ConfigurationStoragePageStateTests
         Assert.False(state.Loading);
         Assert.True(state.HasAcceptedEvidence);
         Assert.Equal("available", Assert.IsType<ConfigurationStorageOverview>(state.Overview.Value)
-            .EffectiveValueStore.StoreKey);
+            .Store.StoreKey);
         Assert.NotNull(state.Overview.ObservedAtUtc);
         Assert.False(state.StoreStates.HasLoaded);
         Assert.Null(state.StoreStates.Value);
@@ -98,7 +98,7 @@ public sealed class ConfigurationStoragePageStateTests
         pending.SetResult(olderFails ? Result.Failure<ConfigurationStorageOverview>("old failure") : Result.Success(Overview("old")));
         await ObserveAsync(older);
 
-        Assert.Equal("new", Assert.IsType<ConfigurationStorageOverview>(state.Overview.Value).EffectiveValueStore.StoreKey);
+        Assert.Equal("new", Assert.IsType<ConfigurationStorageOverview>(state.Overview.Value).Store.StoreKey);
         Assert.Null(state.Overview.Error);
         Assert.True(state.Overview.HasLoaded);
     }
@@ -124,7 +124,7 @@ public sealed class ConfigurationStoragePageStateTests
         await ObserveAsync(state.LoadAsync());
         await ObserveAsync(Assert.IsAssignableFrom<Task>(nestedRefresh));
 
-        Assert.Equal("new", Assert.IsType<ConfigurationStorageOverview>(state.Overview.Value).EffectiveValueStore.StoreKey);
+        Assert.Equal("new", Assert.IsType<ConfigurationStorageOverview>(state.Overview.Value).Store.StoreKey);
         Assert.Equal("new", Assert.Single(Assert.IsAssignableFrom<IReadOnlyList<ConfigurationStoreState>>(
             state.StoreStates.Value)).StoreKey);
     }
@@ -172,7 +172,7 @@ public sealed class ConfigurationStoragePageStateTests
     private static ConfigurationStorageOverview Overview(string key)
     {
         var descriptor = new ConfigurationStoreDescriptor { StoreKey = key, DisplayName = key };
-        return new() { EffectiveValueStore = descriptor, HistoryStore = descriptor, MetadataStore = descriptor };
+        return new() { Store = descriptor };
     }
 
     private static Result<IReadOnlyList<ConfigurationStoreState>> States(params ConfigurationStoreState[] values) => Result.Success<IReadOnlyList<ConfigurationStoreState>>(values);

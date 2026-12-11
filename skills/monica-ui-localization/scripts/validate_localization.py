@@ -47,7 +47,7 @@ COMMENT_PATTERNS = (
     re.compile(r'(?m)^[ \t]*//.*$'),
 )
 LOCALIZATION_KEY_PATTERN = re.compile(
-    r'^[A-Z][A-Za-z0-9]*(?::[A-Z][A-Za-z0-9]*)+$',
+    r'^[A-Z][A-Za-z0-9]*(?::[A-Za-z][A-Za-z0-9]*(?:\.[A-Za-z0-9]+)*)+$',
 )
 LOCALIZER_DECLARATION_PATTERN = re.compile(
     r'IStringLocalizer\s*<\s*'
@@ -552,7 +552,7 @@ class LocalizationValidator:
         placeholder_count = 0
         for match in INTERPOLATION_PATTERN.finditer(template):
             parts.append(re.escape(template[last_index:match.start()]))
-            parts.append(r'[A-Za-z0-9]+')
+            parts.append(r'[A-Za-z0-9]+(?:\.[A-Za-z0-9]+)*')
             last_index = match.end()
             placeholder_count += 1
 

@@ -102,7 +102,7 @@ public sealed class ModuleConfigurationUI : MonicaModule<ModuleConfigurationUIOp
     {
         var services = context.Services;
         services.AddScoped<ConfigurationStateStore>();
-        services.AddScoped<ConfigurationPendingChangeCompactor>();
+
         services.AddScoped<ConfigurationJsonDraftService>();
         services.AddScoped<ConfigurationParameterPackageService>();
 
@@ -115,14 +115,12 @@ public sealed class ModuleConfigurationUI : MonicaModule<ModuleConfigurationUIOp
 public class ModuleConfigurationUIOption : ModuleOptions<ModuleConfigurationUI>
 {
     /// <summary>
-    /// Gets or sets whether saving a configuration mutation group requires an additional confirmation that lists
-    /// the logical services affected by the changed definitions.
+    /// Gets or sets whether the save review includes a summary of logical services affected by the changed definitions.
     /// </summary>
     /// <remarks>
     /// This option is intended for microservice architectures in which multiple logical services share a Monica
-    /// configuration store. It is enabled by default. A host can explicitly opt out of the service-impact step. The displayed impact is a point-in-time view of publisher
-    /// metadata, not proof of service liveness or reload delivery. If impact analysis is unavailable, the operator
-    /// may explicitly choose to save anyway; normal validation and optimistic-concurrency checks still apply.
+    /// configuration store. It is enabled by default. The summary reflects current publisher metadata.
+    /// Saving confirms the displayed review, and the mutation pipeline checks validation and concurrency.
     /// </remarks>
     public bool EnableAffectedServiceConfirmation { get; set; } = true;
 }

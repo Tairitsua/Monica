@@ -100,7 +100,7 @@ public sealed class ConfigurationObjectMaterializerTests
         try
         {
             var act = () => materializer.Materialize(definition, configuration);
-            act.Should().Throw<ConfigurationValidationExecutionException>().Which.Kind.Should().Be(ConfigurationValidationIssueKind.Contract);
+            act.Should().Throw<InvalidOperationException>();
             materializer.ReadConfigurationJson(definition, configuration).Should().Be(json);
         }
         finally { (configuration as IDisposable)?.Dispose(); }
@@ -111,7 +111,7 @@ public sealed class ConfigurationObjectMaterializerTests
     {
         var (definition, materializer) = CreateMaterializer();
         var act = () => materializer.Project(definition, """{"entries":["first"],"ENTRIES":["second"]}""");
-        act.Should().Throw<ConfigurationValidationExecutionException>().Which.Stage.Should().Be("ambiguous-value-projection");
+        act.Should().Throw<InvalidOperationException>().WithMessage("*Duplicate*");
     }
 
     [Fact]
@@ -156,9 +156,9 @@ public sealed class ConfigurationObjectMaterializerTests
             ConfigurationValueProjectionFactory.Create(definition.SectionPath, document.RootElement))).Build();
         try
         {
-            var result = ConfigurationValidationTestServices.CreateCoordinator(typeof(SetOptions)).ValidateConfiguration(definition, configuration);
-            result.IsValid.Should().BeFalse();
-            result.Issues.Should().Contain(issue => issue.Message.Contains("duplicate", StringComparison.OrdinalIgnoreCase));
+            var result = new ConfigurationValidator().ValidateFragment(definition, LogicalPath.Root,
+                ConfigurationMutationKind.Set, document.RootElement.GetRawText());
+            result.Should().Contain(issue => issue.Code == ConfigurationValidationIssueCode.DuplicateItem);
         }
         finally { (configuration as IDisposable)?.Dispose(); }
     }

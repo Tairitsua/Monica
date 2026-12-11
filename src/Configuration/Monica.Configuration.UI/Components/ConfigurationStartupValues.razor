@@ -88,67 +88,12 @@
     private RenderedStartupValue FormatValue(string? snapshotOrRaw, string? displayFallback)
     {
         var raw = snapshotOrRaw ?? displayFallback;
-        var isAncestorSensitive = Definition is not null
-                                  && Node is not null
-                                  && !Node.IsSensitive
-                                  && ConfigurationUiSensitivity.IsSensitivePath(Definition.Root, Node.RelativePath);
-        var isPathSensitive = Definition is not null && Node is not null
-            ? ConfigurationUiSensitivity.IsSensitivePath(Definition.Root, Node.RelativePath)
-            : Value?.IsSensitive == true;
-
-        if (Node is not null && Node.NodeKind != ConfigurationNodeKind.Scalar)
-        {
-            if (string.IsNullOrWhiteSpace(raw))
-            {
-                return new RenderedStartupValue(null, false, false);
-            }
-
-            var formatted = ConfigurationJsonDisplayFormatter.FormatWithMetadata(
-                raw,
-                Node,
-                ConfigurationUiSensitivity.MASK_TEXT,
-                _revealSensitive,
-                isAncestorSensitive,
-                out var hasSensitive);
-            return new RenderedStartupValue(formatted, IsJson: true, HasSensitiveContent: hasSensitive);
-        }
-
-        if (raw is not null && raw.AsSpan().TrimStart() is ['{' or '[', ..])
-        {
-            if (Node is not null)
-            {
-                var formatted = ConfigurationJsonDisplayFormatter.FormatWithMetadata(
-                    raw,
-                    Node,
-                    ConfigurationUiSensitivity.MASK_TEXT,
-                    _revealSensitive,
-                    isAncestorSensitive,
-                    out var hasSensitive);
-                return new RenderedStartupValue(formatted, IsJson: true, HasSensitiveContent: hasSensitive);
-            }
-
-            var hasContent = isPathSensitive && ConfigurationUiSensitivity.HasNonEmptyText(raw);
-            return new RenderedStartupValue(
-                hasContent && !_revealSensitive ? ConfigurationUiSensitivity.MASK_TEXT : raw,
-                IsJson: !(hasContent && !_revealSensitive),
-                HasSensitiveContent: hasContent);
-        }
-
-        var scalarText = displayFallback ?? raw;
-        if (!ConfigurationUiSensitivity.HasNonEmptyText(scalarText))
-        {
-            return new RenderedStartupValue(null, IsJson: false, HasSensitiveContent: false);
-        }
-
-        if (isPathSensitive)
-        {
-            return new RenderedStartupValue(
-                _revealSensitive ? scalarText : ConfigurationUiSensitivity.MASK_TEXT,
-                IsJson: false,
-                HasSensitiveContent: true);
-        }
-
-        return new RenderedStartupValue(scalarText, IsJson: false, HasSensitiveContent: false);
+        if (raw is null) return new(null, false, false);
+        if (Node is { NodeKind: not ConfigurationNodeKind.Scalar })
+            return new(ConfigurationJsonDisplayFormatter.Format(raw, Node, ConfigurationDisplayValue.Mask, _revealSensitive),
+                true, ConfigurationNodes.ContainsSensitiveValue(Node));
+        var sensitive = Node?.IsSensitive == true || Value?.IsSensitive == true;
+        return new(sensitive && !_revealSensitive ? ConfigurationDisplayValue.Mask : displayFallback ?? raw, false, sensitive);
     }
 
     private RenderFragment RenderDisplayValue(RenderedStartupValue rendered, string label) => @<text>

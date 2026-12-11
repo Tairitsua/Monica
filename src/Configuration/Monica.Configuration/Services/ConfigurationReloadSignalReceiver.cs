@@ -91,13 +91,6 @@ internal sealed class ConfigurationReloadSignalReceiver(
             return false;
         }
 
-        if (definition.Version is { } version
-            && reloadCoordinator.GetLoadedMonicaProjectionVersion(definition.DefinitionKey) is { } loadedVersion
-            && loadedVersion >= version)
-        {
-            return false;
-        }
-
         return true;
     }
 
@@ -139,13 +132,13 @@ internal sealed class ConfigurationReloadSignalReceiver(
         {
             if (reloadAll)
             {
-                await reloadCoordinator.ReloadMonicaProjectionAsync(CancellationToken.None);
+                await reloadCoordinator.ReloadRuntimeConfigurationAsync(CancellationToken.None);
             }
             else
             {
                 foreach (var (definitionKey, version) in pending.OrderBy(item => item.Key, StringComparer.OrdinalIgnoreCase))
                 {
-                    await reloadCoordinator.ReloadMonicaProjectionAsync(definitionKey, version, CancellationToken.None);
+                    await reloadCoordinator.ReloadMonicaProjectionAsync(definitionKey, null, CancellationToken.None);
                 }
             }
         }

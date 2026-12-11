@@ -5,7 +5,7 @@ namespace Monica.Configuration.Models;
 /// </summary>
 public sealed record ConfigurationDefinitionState
 {
-    /// <summary>Whether this Manual process projects a validated temporary seed because the managed document is absent.</summary>
+    /// <summary>Whether the configured write target currently has no document.</summary>
     public bool IsUnpersisted { get; init; }
 
     /// <summary>Gets the process-local Startup admission outcome, or null for Managed settings.</summary>
@@ -24,6 +24,18 @@ public sealed record ConfigurationDefinitionState
     /// persisted document exists.
     /// </summary>
     public long? EffectiveValueVersion { get; init; }
+
+    /// <summary>The configured physical destination; null for Startup definitions.</summary>
+    public ConfigurationMutationTargetKind? WriteTargetKind { get; init; }
+
+    /// <summary>The stable logical identity of that destination.</summary>
+    public string? TargetSourceKey { get; init; }
+
+    /// <summary>The observed content revision of a managed JSON file.</summary>
+    public string? TargetRevision { get; init; }
+
+    /// <summary>The target's own JSON projected to the current schema, with omissions preserved. Null means absent.</summary>
+    public string? TargetJson { get; init; }
 
     /// <summary>
     /// Gets effective values for every statically declared non-root schema node in preorder.

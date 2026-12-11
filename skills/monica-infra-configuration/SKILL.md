@@ -1,17 +1,17 @@
 ---
 name: monica-infra-configuration
-description: Use when integrating Monica frozen Startup or Managed configuration, deployment inputs, file or EF Core stores, pure object validation, options diagnostics, reviewed mutations and rollback, or the configuration operator UI.
+description: Use when integrating Monica frozen Startup or Managed configuration, explicit store or JSON write targets, deployment inputs, instance validation, runtime mutation and rollback, or the Configuration workbench.
 ---
 
 # Monica configuration
 
-Choose `ConfigurationKind.Startup` for deployment inputs needed during host construction, and `ConfigurationKind.Managed` for store-backed runtime settings changed by operators.
+Choose `ConfigurationKind.Startup` for deployment inputs required during host construction. Choose `ConfigurationKind.Managed` for operator-editable options with a single registered write target.
 
 | Task | Read |
 | --- | --- |
-| Read frozen Startup options before DI, configure deployment files, or compose a managed store and input plan | [Bootstrap and stores](references/bootstrap-and-stores.md) |
-| Choose Startup or Managed ownership, declare validation rules, validate an instance, or interpret validation reports | [Options and validation](references/options-and-validation.md) |
-| Inspect source precedence, preview and apply mutation groups, handle Manual writes, roll back, or configure distributed reload | [Runtime changes](references/runtime-changes.md) |
-| Expose the Configuration operator UI, inspect sensitive configuration values, or interpret workspace diagnostics | [Configuration workbench](references/configuration-workbench.md) |
+| Bind frozen Startup options before DI, configure deployment files, select a store, or map Managed definitions to writable JSON files | [Bootstrap and stores](references/bootstrap-and-stores.md) |
+| Declare options and rules, validate an instance, or choose startup and runtime validation behavior | [Options and validation](references/options-and-validation.md) |
+| Inspect sources and targets, apply changes, interpret commit outcomes, roll back history or versions, or configure distributed reload | [Runtime changes](references/runtime-changes.md) |
+| Register the Configuration workbench, edit and review configuration, or inspect diagnostics | [Configuration workbench](references/configuration-workbench.md) |
 
-For module implementation, use `$monica-framework`, then `$monica-development`; for authoring configuration UI components, use `$monica-ui-development`.
+For framework implementation use `$monica-framework` and the routed companion skill. For workbench component development use `$monica-ui-development`.

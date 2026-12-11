@@ -1,18 +1,1 @@
-.configuration-validation-sheet-heading ::deep h2 { font-size: 17px; font-weight: 600; line-height: 1.3; }
-.configuration-validation-sheet-body { display: grid; gap: 10px; min-width: 0; }
-.configuration-validation-sheet-body ::deep .mo-vl-callout:first-child { margin-bottom: 6px; }
-.configuration-validation-sheet-card {
-    display: grid;
-    gap: 8px;
-    min-width: 0;
-    padding: 12px 14px;
-    border-radius: 8px;
-    background: var(--mud-palette-background-gray);
-    box-shadow: inset 0 0 0 1px var(--mud-palette-lines-default);
-}
-.configuration-validation-sheet-card-head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 6px 10px; }
-.configuration-validation-sheet-card-head > div { flex: 1 1 210px; min-width: 0; }
-.configuration-validation-sheet-card h3 { margin: 0; font-size: 13.5px; font-weight: 600; }
-.configuration-validation-sheet-card code { color: var(--mud-palette-text-secondary); font: 400 12px/1.55 var(--mo-font-family-mono); overflow-wrap: anywhere; }
-.configuration-validation-sheet-card p, .configuration-validation-empty { margin: 0; color: var(--mud-palette-text-secondary); font-size: 12.5px; }
-.configuration-validation-attempt { display: flex; flex-wrap: wrap; gap: 4px 8px; color: var(--mud-palette-text-secondary); font: 400 11.5px/1.45 var(--mo-font-family-mono); overflow-wrap: anywhere; }
+.configuration-validation-sheet { display: grid; gap: 10px; min-width: 0; }

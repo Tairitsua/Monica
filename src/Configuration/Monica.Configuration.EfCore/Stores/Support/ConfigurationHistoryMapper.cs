@@ -11,10 +11,6 @@ internal static class ConfigurationHistoryMapper
         ConfigurationDefinitionPublishHistoryEntity entity)
     {
         var changeKind = Enum.Parse<ConfigurationDefinitionPublishChangeKind>(entity.ChangeKind);
-        var isInitialPublication = changeKind == ConfigurationDefinitionPublishChangeKind.Created
-            && entity.PreviousSchemaVersion is null;
-
-        // Relational insert defaults can persist absent initial schema strings as empty values.
         return new ConfigurationDefinitionPublishHistory
         {
             HistoryId = entity.HistoryId,
@@ -28,13 +24,9 @@ internal static class ConfigurationHistoryMapper
             DefinitionRevision = entity.DefinitionRevision,
             PreviousSchemaVersion = entity.PreviousSchemaVersion,
             NewSchemaVersion = entity.NewSchemaVersion,
-            PreviousSchemaHash = isInitialPublication && entity.PreviousSchemaHash is ""
-                ? null
-                : entity.PreviousSchemaHash,
+            PreviousSchemaHash = entity.PreviousSchemaHash,
             NewSchemaHash = entity.NewSchemaHash,
-            PreviousSchemaJson = isInitialPublication && entity.PreviousSchemaJson is ""
-                ? null
-                : entity.PreviousSchemaJson,
+            PreviousSchemaJson = entity.PreviousSchemaJson,
             NewSchemaJson = entity.NewSchemaJson,
             ChangeSummaryJson = entity.ChangeSummaryJson,
             PublisherId = entity.PublisherId,
@@ -44,73 +36,28 @@ internal static class ConfigurationHistoryMapper
         };
     }
 
-    internal static ConfigurationValueHistoryEntity ToEntity(ConfigurationValueHistory history)
+    internal static ConfigurationValueHistoryEntity ToEntity(ConfigurationValueHistory history) => new()
     {
-        return new ConfigurationValueHistoryEntity
-        {
-            HistoryId = history.HistoryId,
-            DefinitionIdentity = ConfigurationDefinitionIdentity.Compute(history.DefinitionKey),
-            DefinitionKey = history.DefinitionKey,
-            LogicalPath = history.LogicalPath.ToCanonicalString(),
-            PathDepth = history.LogicalPath.Depth,
-            ConfigurationPath = history.ConfigurationPath,
-            TargetKind = history.TargetKind.ToString(),
-            SourceProviderType = history.SourceProviderType,
-            SourceDisplayName = history.SourceDisplayName,
-            SourcePhysicalPath = history.SourcePhysicalPath,
-            SourceConfigurationPath = history.SourceConfigurationPath,
-            MutationKind = history.MutationKind.ToString(),
-            Granularity = history.Granularity.ToString(),
-            State = history.State.ToString(),
-            OldValueJson = history.OldValue is null
-                ? null
-                : JsonSerializer.Serialize(history.OldValue, ConfigurationPersistedJsonOptions.CompactValue),
-            NewValueJson = JsonSerializer.Serialize(history.NewValue, ConfigurationPersistedJsonOptions.CompactValue),
-            Version = history.Version,
-            SourceRevisionBefore = history.SourceRevisionBefore,
-            SourceRevisionAfter = history.SourceRevisionAfter,
-            SchemaVersion = history.SchemaVersion,
-            SchemaHash = history.SchemaHash,
-            ModifiedTime = history.ModifiedTime.UtcDateTime,
-            ModifierId = history.ModifierId,
-            ModifierName = history.ModifierName,
-            Reason = history.Reason,
-            MutationGroupId = history.MutationGroupId
-        };
-    }
+        HistoryId = history.HistoryId, DefinitionKey = ConfigurationDefinitionKey.Normalize(history.DefinitionKey),
+        LogicalPath = history.LogicalPath.ToCanonicalString(), ConfigurationPath = history.ConfigurationPath,
+        TargetKind = history.TargetKind.ToString(), TargetSourceKey = history.TargetSourceKey,
+        MutationKind = history.MutationKind.ToString(), State = history.State.ToString(),
+        OldValueJson = history.OldValue?.Json, NewValueJson = history.NewValue.Json, Version = history.Version,
+        ModifiedTime = history.ModifiedTime.UtcDateTime, ModifierId = history.ModifierId, ModifierName = history.ModifierName,
+        Reason = history.Reason, MutationGroupId = history.MutationGroupId
+    };
 
-    internal static ConfigurationValueHistory ToHistory(ConfigurationValueHistoryEntity entity)
+    internal static ConfigurationValueHistory ToHistory(ConfigurationValueHistoryEntity entity) => new()
     {
-        return new ConfigurationValueHistory
-        {
-            HistoryId = entity.HistoryId,
-            DefinitionKey = entity.DefinitionKey,
-            LogicalPath = LogicalPath.Parse(entity.LogicalPath),
-            ConfigurationPath = entity.ConfigurationPath,
-            TargetKind = string.IsNullOrWhiteSpace(entity.TargetKind)
-                ? ConfigurationMutationTargetKind.MonicaEffectiveStore
-                : Enum.Parse<ConfigurationMutationTargetKind>(entity.TargetKind),
-            SourceProviderType = entity.SourceProviderType,
-            SourceDisplayName = entity.SourceDisplayName,
-            SourcePhysicalPath = entity.SourcePhysicalPath,
-            SourceConfigurationPath = entity.SourceConfigurationPath,
-            MutationKind = Enum.Parse<ConfigurationMutationKind>(entity.MutationKind),
-            Granularity = Enum.Parse<ConfigurationMutationGranularity>(entity.Granularity),
-            State = Enum.Parse<ConfigurationValueState>(entity.State),
-            OldValue = JsonToStoredValue(entity.OldValueJson),
-            NewValue = JsonToStoredValue(entity.NewValueJson) ?? ConfigurationStoredValue.Null,
-            Version = entity.Version,
-            SourceRevisionBefore = entity.SourceRevisionBefore,
-            SourceRevisionAfter = entity.SourceRevisionAfter,
-            SchemaVersion = entity.SchemaVersion,
-            SchemaHash = entity.SchemaHash,
-            ModifiedTime = ConfigurationPersistenceValueConverter.ToUtcOffset(entity.ModifiedTime),
-            ModifierId = entity.ModifierId,
-            ModifierName = entity.ModifierName,
-            Reason = entity.Reason,
-            MutationGroupId = entity.MutationGroupId
-        };
-    }
+        HistoryId = entity.HistoryId, DefinitionKey = entity.DefinitionKey, LogicalPath = LogicalPath.Parse(entity.LogicalPath),
+        ConfigurationPath = entity.ConfigurationPath, TargetKind = Enum.Parse<ConfigurationMutationTargetKind>(entity.TargetKind),
+        TargetSourceKey = entity.TargetSourceKey, MutationKind = Enum.Parse<ConfigurationMutationKind>(entity.MutationKind),
+        State = Enum.Parse<ConfigurationValueState>(entity.State),
+        OldValue = entity.OldValueJson is null ? null : ConfigurationStoredValue.FromJson(entity.OldValueJson),
+        NewValue = ConfigurationStoredValue.FromJson(entity.NewValueJson), Version = entity.Version,
+        ModifiedTime = ConfigurationPersistenceValueConverter.ToUtcOffset(entity.ModifiedTime),
+        ModifierId = entity.ModifierId, ModifierName = entity.ModifierName, Reason = entity.Reason, MutationGroupId = entity.MutationGroupId
+    };
 
     internal static ConfigurationMutationGroup ToGroup(ConfigurationMutationGroupEntity entity)
     {
@@ -162,12 +109,4 @@ internal static class ConfigurationHistoryMapper
         entity.Status = group.Status.ToString();
     }
 
-    private static ConfigurationStoredValue? JsonToStoredValue(string? json)
-    {
-        return string.IsNullOrWhiteSpace(json)
-            ? null
-            : JsonSerializer.Deserialize<ConfigurationStoredValue>(
-                json,
-                ConfigurationPersistedJsonOptions.CompactValue);
-    }
 }

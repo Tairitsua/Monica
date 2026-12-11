@@ -47,8 +47,6 @@ internal static class ConfigurationDefinitionMetadataDiagnosticFormatter
                 localizer["State:Definitions:MetadataIssues:InvalidReloadBehavior"],
             ConfigurationDefinitionMetadataIssueKind.InvalidSchemaJson =>
                 localizer["State:Definitions:MetadataIssues:InvalidSchemaJson"],
-            ConfigurationDefinitionMetadataIssueKind.SchemaHashMismatch =>
-                localizer["State:Definitions:MetadataIssues:SchemaHashMismatch"],
             ConfigurationDefinitionMetadataIssueKind.OutdatedSchemaContract =>
                 localizer["State:Definitions:MetadataIssues:OutdatedSchemaContract"],
             _ => localizer["State:Definitions:MetadataIssues:InvalidSchema"]

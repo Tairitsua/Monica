@@ -7,7 +7,7 @@ namespace Test.Monica.Configuration.UI.Components;
 
 public sealed class ConfigurationUnifiedVersionDiffPreparationTests
 {
-    private static readonly Panel.DisplayLabels Labels = new("sensitive", "hidden", "hidden before change", "hidden after change");
+    private const string Labels = "absent";
 
     [Fact]
     public async Task Preparation_WhenOlderSchemaReadCompletesLast_ShouldKeepNewPairAndValues()
@@ -44,7 +44,6 @@ public sealed class ConfigurationUnifiedVersionDiffPreparationTests
         pending.SetResult(UnifiedVersionPrivacyTestData.Definition());
         await ObserveAsync(preparing);
         var row = Assert.Single(Assert.IsType<Panel.PreparedComparison>(owner.Prepared).Rows);
-        Assert.False(row.HasSchemaDrift);
         Assert.Contains("before-marker", row.OriginText);
         Assert.Contains("after-marker", row.TargetText);
     }
@@ -66,14 +65,13 @@ public sealed class ConfigurationUnifiedVersionDiffPreparationTests
     }
 
     [Fact]
-    public async Task Preparation_WhenSchemaUnavailable_ShouldKeepRedactedChangesInsteadOfEmptySuccess()
+    public async Task Preparation_WhenSchemaUnavailable_ShouldKeepArchivedValues()
     {
         await using var owner = new Panel.PreparationSession(_ => Task.FromResult<ConfigurationDefinition?>(null));
         await ObserveAsync(owner.PrepareAsync(UnifiedVersionPrivacyTestData.Comparison(), Labels));
         var row = Assert.Single(Assert.IsType<Panel.PreparedComparison>(owner.Prepared).Rows);
-        Assert.True(row.HasSchemaDrift);
-        Assert.DoesNotContain("before-marker", row.OriginText);
-        Assert.DoesNotContain("after-marker", row.TargetText);
+        Assert.Contains("before-marker", row.OriginText);
+        Assert.Contains("after-marker", row.TargetText);
     }
 
     [Fact]

@@ -162,7 +162,7 @@ public partial class ConfigurationSourceFileDialog
         _formattedContent = ConfigurationJsonDisplayFormatter.FormatSourceFile(
             _fileView.Content,
             _activeDefinitions,
-            ConfigurationUiSensitivity.MASK_TEXT,
+            ConfigurationDisplayValue.Mask,
             _revealSensitive,
             out _hasSensitiveContent);
     }

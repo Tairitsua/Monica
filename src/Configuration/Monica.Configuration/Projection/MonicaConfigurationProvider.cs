@@ -31,7 +31,6 @@ internal sealed class MonicaConfigurationProvider(MonicaConfigurationProviderAcc
     private DateTimeOffset? _lastFailedAt;
     private TimeSpan? _lastReloadDuration;
     private string? _lastFailureMessage;
-    private long _successfulProjectionRevision;
 
     /// <inheritdoc />
     public override void Load()
@@ -53,9 +52,7 @@ internal sealed class MonicaConfigurationProvider(MonicaConfigurationProviderAcc
 
         var started = TimeProvider.System.GetTimestamp();
         var definitionRegistry = accessor.ServiceProvider.GetRequiredService<IConfigurationDefinitionRegistry>();
-        var effectiveValueStore = accessor.ServiceProvider.GetRequiredService<IConfigurationEffectiveValueStore>();
-        var seedFactory = accessor.ServiceProvider.GetRequiredService<ConfigurationEffectiveValueSeedFactory>();
-        var materializer = accessor.ServiceProvider.GetRequiredService<ConfigurationObjectMaterializer>();
+        var effectiveValueStore = accessor.ServiceProvider.GetRequiredService<IConfigurationStore>();
         var metricsRecorder = accessor.ServiceProvider.GetRequiredService<ConfigurationMetricsRecorder>();
         var stateTracker = accessor.ServiceProvider.GetRequiredService<IConfigurationStoreStateTracker>();
 
@@ -63,8 +60,10 @@ internal sealed class MonicaConfigurationProvider(MonicaConfigurationProviderAcc
         {
             var projected = new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase);
             var shapes = new Dictionary<string, ConfigurationValueShape>(StringComparer.OrdinalIgnoreCase);
-            var definitions = definitionRegistry.GetAll().Where(definition => definition.Kind == ConfigurationKind.Managed).ToArray();
-            var documents = await ReadProjectionValuesAsync(definitions, effectiveValueStore, seedFactory, cancellationToken);
+            var runtime = accessor.ServiceProvider.GetRequiredService<ConfigurationRuntimeContext>();
+            var definitions = definitionRegistry.GetAll().Where(definition => definition.Kind == ConfigurationKind.Managed
+                && ManagedJsonConfigurationSourceRegistry.Resolve(runtime.Configuration, definition) is null).ToArray();
+            var documents = await ReadProjectionValuesAsync(definitions, effectiveValueStore, cancellationToken);
 
             var projectedKeysByDefinitionKey = new Dictionary<string, IReadOnlyCollection<string>>(StringComparer.OrdinalIgnoreCase);
             var loadedVersionsByDefinitionKey = new Dictionary<string, long?>(StringComparer.OrdinalIgnoreCase);
@@ -72,7 +71,7 @@ internal sealed class MonicaConfigurationProvider(MonicaConfigurationProviderAcc
             foreach (var (definition, document) in definitions.Zip(documents))
             {
                 var definitionKeys = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-                var projection = materializer.Project(definition, document.Json);
+                var projection = ConfigurationTargetReader.ProjectTarget(definition, document.Json, store: true);
                 foreach (var (key, value) in projection.Values)
                 {
                     projected[key] = value;
@@ -104,7 +103,6 @@ internal sealed class MonicaConfigurationProvider(MonicaConfigurationProviderAcc
                     _loadedVersionsByDefinitionKey[definitionKey] = version;
                 }
 
-                _successfulProjectionRevision++;
             }
 
             stateTracker.RecordSuccess(effectiveValueStore.Descriptor.StoreKey);
@@ -134,11 +132,6 @@ internal sealed class MonicaConfigurationProvider(MonicaConfigurationProviderAcc
             return;
         }
 
-        if (minimumVersion is not null && GetLoadedVersion(definitionKey) >= minimumVersion)
-        {
-            return;
-        }
-
         var started = TimeProvider.System.GetTimestamp();
         var definitionRegistry = accessor.ServiceProvider.GetRequiredService<IConfigurationDefinitionRegistry>();
         if (!definitionRegistry.TryGet(definitionKey, out var definition))
@@ -148,23 +141,17 @@ internal sealed class MonicaConfigurationProvider(MonicaConfigurationProviderAcc
         if (definition!.Kind == ConfigurationKind.Startup)
             throw new InvalidOperationException("Startup configuration is frozen and cannot be reloaded from the managed store.");
 
-        var effectiveValueStore = accessor.ServiceProvider.GetRequiredService<IConfigurationEffectiveValueStore>();
-        var seedFactory = accessor.ServiceProvider.GetRequiredService<ConfigurationEffectiveValueSeedFactory>();
-        var materializer = accessor.ServiceProvider.GetRequiredService<ConfigurationObjectMaterializer>();
+        var effectiveValueStore = accessor.ServiceProvider.GetRequiredService<IConfigurationStore>();
         var metricsRecorder = accessor.ServiceProvider.GetRequiredService<ConfigurationMetricsRecorder>();
         var stateTracker = accessor.ServiceProvider.GetRequiredService<IConfigurationStoreStateTracker>();
 
         try
         {
             var resolvedDefinition = definition!;
-            var document = (await ReadProjectionValuesAsync([resolvedDefinition], effectiveValueStore, seedFactory, cancellationToken))[0];
-            var loadedVersion = GetLoadedVersion(definitionKey);
-            if (loadedVersion is not null && document.Version is not null && document.Version <= loadedVersion)
-            {
-                return;
-            }
-
-            var projected = materializer.Project(resolvedDefinition, document.Json);
+            var runtime = accessor.ServiceProvider.GetRequiredService<ConfigurationRuntimeContext>();
+            if (ManagedJsonConfigurationSourceRegistry.Resolve(runtime.Configuration, resolvedDefinition) is not null) return;
+            var document = (await ReadProjectionValuesAsync([resolvedDefinition], effectiveValueStore, cancellationToken))[0];
+            var projected = ConfigurationTargetReader.ProjectTarget(resolvedDefinition, document.Json, store: true);
             lock (_projectionLock)
             {
                 var nextData = new Dictionary<string, string?>(Data, StringComparer.OrdinalIgnoreCase);
@@ -190,7 +177,6 @@ internal sealed class MonicaConfigurationProvider(MonicaConfigurationProviderAcc
                 _projectedShapesByDefinitionKey[resolvedDefinition.DefinitionKey] = projected.Shapes.Keys.ToArray();
                 _projectedKeysByDefinitionKey[resolvedDefinition.DefinitionKey] = projected.Values.Keys.ToArray();
                 _loadedVersionsByDefinitionKey[resolvedDefinition.DefinitionKey] = document.Version;
-                _successfulProjectionRevision++;
             }
 
             stateTracker.RecordSuccess(effectiveValueStore.Descriptor.StoreKey);
@@ -238,59 +224,22 @@ internal sealed class MonicaConfigurationProvider(MonicaConfigurationProviderAcc
                     string.Equals(path, section, StringComparison.OrdinalIgnoreCase)
                     || path.StartsWith($"{section}:", StringComparison.OrdinalIgnoreCase)).ToArray();
             }
-            Interlocked.Increment(ref _successfulProjectionRevision);
         }
     }
 
-    private async Task<IReadOnlyList<ProjectionValue>> ReadProjectionValuesAsync(
-        IReadOnlyList<ConfigurationDefinition> definitions, IConfigurationEffectiveValueStore store,
-        ConfigurationEffectiveValueSeedFactory seedFactory, CancellationToken cancellationToken)
+    private static async Task<IReadOnlyList<ProjectionValue>> ReadProjectionValuesAsync(
+        IReadOnlyList<ConfigurationDefinition> definitions, IConfigurationStore store, CancellationToken cancellationToken)
     {
-        if (accessor.ServiceProvider!.GetRequiredService<ConfigurationRuntimeContext>().AutonomousWork)
-        {
-            var documents = await store.EnsureCreatedAsync(definitions.Select(definition =>
-                new ConfigurationEffectiveValueSeed(definition,
-                    () => CreateValidatedSeed(definition, seedFactory, includeProvisioningSeed: true))).ToArray(), cancellationToken);
-            return documents.Select(document => new ProjectionValue(document.Json, document.Version)).ToArray();
-        }
-
-        var existing = await store.GetManyAsync(definitions.Select(definition => definition.DefinitionKey).ToArray(), cancellationToken);
-        if (existing.Count != definitions.Count)
-            throw new InvalidOperationException("The effective-value store returned an incomplete document batch.");
-        return definitions.Select((definition, index) => existing[index] is { } document
-            ? new ProjectionValue(document.Json, document.Version)
-            : new ProjectionValue(CreateValidatedSeed(definition, seedFactory, requireValid: true), null)).ToArray();
+        var documents = await store.GetManyAsync(definitions.Select(definition => definition.DefinitionKey).ToArray(), cancellationToken);
+        return documents.Select(document => new ProjectionValue(document?.Json, document?.Version)).ToArray();
     }
 
-    private sealed record ProjectionValue(string Json, long? Version);
+    private sealed record ProjectionValue(string? Json, long? Version);
 
     internal bool IsUnpersisted(string definitionKey)
     {
         lock (_projectionLock)
             return _loadedVersionsByDefinitionKey.TryGetValue(definitionKey, out var version) && version is null;
-    }
-
-    private string CreateValidatedSeed(ConfigurationDefinition definition, ConfigurationEffectiveValueSeedFactory seedFactory,
-        bool requireValid = false, bool includeProvisioningSeed = false)
-    {
-        var provider = accessor.ServiceProvider!;
-        var hasProvisioningSeed = includeProvisioningSeed && seedFactory.HasProvisioningSeed(definition);
-        requireValid |= hasProvisioningSeed;
-        var json = seedFactory.CreateSeedJson(definition, hasProvisioningSeed);
-        var result = provider.GetRequiredService<ConfigurationValidationCoordinator>().ValidateCompleteValue(
-            definition, json, ConfigurationValidationProfile.Seed);
-        if (result.Coverage == ConfigurationValidationCoverage.Failed
-            || requireValid && result.Coverage != ConfigurationValidationCoverage.Complete)
-            throw new ConfigurationValidationExecutionException(definition.DefinitionKey, LogicalPath.Root, "seed-materialization");
-        if (!result.IsValid)
-        {
-            var report = ConfigurationValidationReportFactory.Create(definition, result);
-            if (requireValid || provider.GetRequiredService<ConfigurationValidationPolicy>().Behavior == ConfigurationRuntimeValidationBehavior.FailFast)
-                throw new ConfigurationRuntimeValidationException(report);
-            provider.GetRequiredService<ILogger<MonicaConfigurationProvider>>().LogWarning("{ConfigurationSeedDiagnostic}",
-                ConfigurationRuntimeValidationMessageFormatter.FormatDiagnosticReport(report));
-        }
-        return json;
     }
 
     /// <summary>
@@ -303,20 +252,6 @@ internal sealed class MonicaConfigurationProvider(MonicaConfigurationProviderAcc
         lock (_projectionLock)
         {
             return _loadedVersionsByDefinitionKey.GetValueOrDefault(definitionKey);
-        }
-    }
-
-    /// <summary>
-    /// Gets the monotonic revision of the last successfully committed runtime projection.
-    /// </summary>
-    internal long SuccessfulProjectionRevision
-    {
-        get
-        {
-            lock (_projectionLock)
-            {
-                return _successfulProjectionRevision;
-            }
         }
     }
 

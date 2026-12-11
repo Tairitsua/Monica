@@ -98,7 +98,7 @@ public sealed class ModuleConfiguration : MonicaModule<ModuleConfigurationOption
     private static readonly MethodInfo BIND_OPTIONS_METHOD = GetRequiredGenericMethod(
         typeof(MonicaConfigurationBinder),
         nameof(MonicaConfigurationBinder.BindOptions),
-        [typeof(OptionsBuilder<>), typeof(IConfiguration), typeof(string), typeof(string)]);
+        [typeof(OptionsBuilder<>), typeof(IConfiguration), typeof(string)]);
 
     private readonly ConfigurationDefinitionRegistry _definitionRegistry = new();
     private readonly ConfigurationLocalDefinitionRegistry _localDefinitionRegistry = new();
@@ -130,9 +130,6 @@ public sealed class ModuleConfiguration : MonicaModule<ModuleConfigurationOption
             _schemaHasher,
             Option.DefaultSectionPathConvention);
         _runtimeContext.Capture(builder.Configuration);
-        // This appends Monica's effective-value projection after the host's bootstrap providers.
-        // If callers add more Microsoft configuration providers later, their ordering relative to Monica
-        // should become an explicit module option or guide method instead of relying on call order.
         builder.Configuration.Add(new MonicaConfigurationSource(_providerAccessor));
     }
 
@@ -150,59 +147,36 @@ public sealed class ModuleConfiguration : MonicaModule<ModuleConfigurationOption
         _runtimeContext.AutonomousWork = Application.Application.AutonomousWork;
         services.TryAddSingleton<IConfigurationDefinitionRegistry>(_definitionRegistry);
         services.TryAddSingleton(_localDefinitionRegistry);
-        services.TryAddSingleton(new ConfigurationValidationPolicy(Option.RuntimeValidationBehavior));
+        services.TryAddSingleton(_runtimeContext);
+        services.TryAddSingleton(_providerAccessor);
+        services.TryAddSingleton(_schemaHasher);
+        services.TryAddSingleton<ConfigurationValidator>();
+        services.TryAddSingleton<IConfigurationValidator>(provider => provider.GetRequiredService<ConfigurationValidator>());
         services.TryAddSingleton<ConfigurationObjectMaterializer>();
-        services.TryAddSingleton<ConfigurationObjectValidationWalker>();
-        services.TryAddSingleton<ConfigurationOptionsValidationDiagnostics>();
-        services.TryAddSingleton<IConfigurationOptionsValidationDiagnostics>(provider =>
-            provider.GetRequiredService<ConfigurationOptionsValidationDiagnostics>());
-        services.TryAddSingleton<IConfigurationOptionsInstanceValidationService, ConfigurationOptionsInstanceValidationService>();
-        services.TryAddSingleton<IConfigurationEffectiveValueReader>(serviceProvider =>
-            serviceProvider.GetRequiredService<IConfigurationEffectiveValueStore>());
+        services.TryAddSingleton(provider => new ConfigurationEffectiveValueSeedFactory(_runtimeContext,
+            provider.GetRequiredService<ConfigurationObjectMaterializer>(), provider.GetService<ManagedConfigurationSeedInput>()?.Snapshot));
         services.TryAddSingleton(provider => new ConfigurationDefinitionResolver(
-            provider.GetRequiredService<IConfigurationDefinitionRegistry>(),
-            () => provider.GetService<IConfigurationMetadataStore>()));
+            provider.GetRequiredService<IConfigurationDefinitionRegistry>(), () => provider.GetService<IConfigurationStore>()));
         services.TryAddSingleton<ConfigurationEffectiveStateReader>();
+        services.TryAddSingleton<ConfigurationTargetReader>();
         services.TryAddSingleton<IConfigurationStoreStateTracker, ConfigurationStoreStateTracker>();
-        // Store capabilities are resolved on use so Startup-only hosts remain valid with service validation enabled.
-        services.TryAddSingleton(provider => ActivatorUtilities.CreateInstance<ConfigurationEditableScopeReader>(provider));
-        services.TryAddSingleton<IConfigurationHistoryService>(provider => ActivatorUtilities.CreateInstance<ConfigurationHistoryService>(provider));
-        services.TryAddSingleton<IConfigurationDefinitionChangeImpactService>(provider =>
-            ActivatorUtilities.CreateInstance<ConfigurationDefinitionChangeImpactService>(provider));
-        services.TryAddSingleton<IConfigurationMutationBatchStore>(provider => ActivatorUtilities.CreateInstance<SequentialConfigurationMutationBatchStore>(provider));
-        services.TryAddSingleton<IConfigurationMutationGroupService>(provider => ActivatorUtilities.CreateInstance<ConfigurationMutationGroupService>(provider));
+        services.TryAddSingleton<IConfigurationDefinitionChangeImpactService>(provider => ActivatorUtilities.CreateInstance<ConfigurationDefinitionChangeImpactService>(provider));
         services.TryAddSingleton<ConfigurationRuntimeSnapshotLock>();
-        services.TryAddSingleton<IConfigurationMutationGroupApplyService>(provider => ActivatorUtilities.CreateInstance<ConfigurationMutationGroupApplyService>(provider));
-        services.TryAddSingleton<IConfigurationRollbackService>(provider => ActivatorUtilities.CreateInstance<ConfigurationRollbackService>(provider));
-        services.TryAddSingleton<IConfigurationUnifiedVersionService>(provider => ActivatorUtilities.CreateInstance<ConfigurationUnifiedVersionService>(provider));
-        services.TryAddSingleton<IConfigurationUnifiedVersionCoordinator>(provider => ActivatorUtilities.CreateInstance<ConfigurationUnifiedVersionCoordinator>(provider));
-        services.TryAddSingleton(provider => ActivatorUtilities.CreateInstance<ConfigurationEffectiveSnapshotReader>(provider));
-        services.TryAddSingleton<ConfigurationUnifiedVersionSnapshotFactory>();
-        services.TryAddSingleton<ConfigurationUnifiedVersionRollbackPreviewFactory>();
-        services.TryAddSingleton<ConfigurationRollbackPersistencePlanner>();
+        services.TryAddSingleton<ConfigurationMutationGroupApplyService>(provider => ActivatorUtilities.CreateInstance<ConfigurationMutationGroupApplyService>(provider));
+        services.TryAddSingleton<ConfigurationRollbackService>(provider => ActivatorUtilities.CreateInstance<ConfigurationRollbackService>(provider));
+        services.TryAddSingleton<ConfigurationUnifiedVersionService>(provider => ActivatorUtilities.CreateInstance<ConfigurationUnifiedVersionService>(provider));
+        services.TryAddSingleton<ConfigurationUnifiedVersionCoordinator>(provider => ActivatorUtilities.CreateInstance<ConfigurationUnifiedVersionCoordinator>(provider));
         services.TryAddSingleton<IConfigurationReloadCoordinator, ConfigurationProviderReloadCoordinator>();
         services.TryAddSingleton<IConfigurationReloadSignalReceiver, ConfigurationReloadSignalReceiver>();
         services.TryAddSingleton<ConfigurationReloadNotificationDispatcher>();
         services.TryAddSingleton<IConfigurationReloadBroadcastService>(provider => ActivatorUtilities.CreateInstance<ConfigurationReloadBroadcastService>(provider));
-        services.TryAddSingleton(_schemaHasher);
         services.TryAddSingleton<ConfigurationStoredValueCodec>();
-        services.TryAddSingleton<ConfigurationValueValidationEngine>();
-        services.TryAddSingleton<ConfigurationValidationCoordinator>();
-        services.TryAddSingleton<IConfigurationCandidateValidationService, ConfigurationCandidateValidationService>();
-        services.TryAddSingleton<ConfigurationMutationPlanner>();
-        services.TryAddSingleton<ConfigurationWriteAuthority>();
         services.TryAddSingleton<ConfigurationPathProjector>();
         services.TryAddSingleton<ConfigurationEffectiveValuePatchEngine>();
         services.TryAddSingleton<ConfigurationEffectiveValueDocumentEditor>();
-        services.TryAddSingleton(provider => new ConfigurationEffectiveValueSeedFactory(
-            _runtimeContext, _localDefinitionRegistry, provider.GetRequiredService<ConfigurationObjectMaterializer>(),
-            provider.GetService<ManagedConfigurationSeedInput>()?.Snapshot));
         services.TryAddSingleton<IConfigurationSourceInspector, ConfigurationSourceInspector>();
-        services.TryAddSingleton<IConfigurationRuntimeValidationService, ConfigurationRuntimeValidationService>();
+        services.TryAddSingleton<ConfigurationRuntimeValidationService>();
         services.TryAddSingleton<IConfigurationRuntimeReloadService, ConfigurationRuntimeReloadService>();
-        services.TryAddSingleton<IConfigurationJsonFileSourceWriter, ConfigurationJsonFileSourceWriter>();
-        services.TryAddSingleton(_runtimeContext);
-        services.TryAddSingleton(_providerAccessor);
         services.TryAddSingleton<ConfigurationMetricsRecorder>();
         services.TryAddSingleton<ConfigurationPublisherIdentityProvider>();
         services.TryAddSingleton(provider => ActivatorUtilities.CreateInstance<MonicaConfigurationProviderActivationCoordinator>(provider));
@@ -235,24 +209,7 @@ public sealed class ModuleConfiguration : MonicaModule<ModuleConfigurationOption
             activationCoordinator.ActivateAsync(CancellationToken.None).GetAwaiter().GetResult();
         }
 
-        var validationService = app.ApplicationServices.GetRequiredService<IConfigurationRuntimeValidationService>();
-        var metricsRecorder = app.ApplicationServices.GetRequiredService<ConfigurationMetricsRecorder>();
-        var report = metricsRecorder.MeasureStartupStage(
-            ConfigurationStartupStage.RuntimeValidation,
-            () => validationService.GetEnforcementReport());
-        if (report.IsValid)
-        {
-            return;
-        }
 
-        if (Option.RuntimeValidationBehavior == ConfigurationRuntimeValidationBehavior.FailFast)
-        {
-            throw new ConfigurationRuntimeValidationException(report);
-        }
-
-        Logger.LogWarning(
-            "{ConfigurationRuntimeValidationDiagnostic}",
-            ConfigurationRuntimeValidationMessageFormatter.FormatDiagnosticReport(report));
     }
 
     /// <inheritdoc />
@@ -401,19 +358,18 @@ public sealed class ModuleConfiguration : MonicaModule<ModuleConfigurationOption
             ?? throw new InvalidOperationException($"Failed to create OptionsBuilder for '{optionsType.FullName}'.");
 
         BIND_OPTIONS_METHOD.MakeGenericMethod(optionsType).Invoke(null,
-            [optionsBuilder, _runtimeContext.Configuration, sectionPath, definitionKey]);
-        RegisterOptionsValidator(services, optionsType, definitionKey, Option.RuntimeValidationBehavior);
+            [optionsBuilder, _runtimeContext.Configuration, sectionPath]);
+        if (Option.RuntimeValidationBehavior == ConfigurationRuntimeValidationBehavior.FailFast)
+            RegisterOptionsValidator(services, optionsType);
     }
 
     private static void RegisterOptionsValidator(
         IServiceCollection services,
-        Type optionsType,
-        string definitionKey,
-        ConfigurationRuntimeValidationBehavior behavior)
+        Type optionsType)
     {
         var serviceType = typeof(IValidateOptions<>).MakeGenericType(optionsType);
         var validatorType = typeof(MonicaConfigurationOptionsValidator<>).MakeGenericType(optionsType);
-        services.AddSingleton(serviceType, provider => ActivatorUtilities.CreateInstance(provider, validatorType, behavior, definitionKey));
+        services.AddSingleton(serviceType, provider => ActivatorUtilities.CreateInstance(provider, validatorType));
     }
 
     private static MethodInfo GetRequiredGenericMethod(Type extensionType, string methodName, IReadOnlyList<Type> parameterTypeDefinitions)
@@ -606,14 +562,9 @@ public sealed class ModuleConfigurationOption : ModuleOptions<ModuleConfiguratio
     /// application failures.
     /// </summary>
     /// <remarks>
-    /// The default is <see cref="ConfigurationRuntimeValidationBehavior.DiagnosticOnly"/>. Monica still activates the
-    /// configured provider, generates the source-aware validation report, logs one warning, and exposes the findings
-    /// through its facade and UI, but it does not prevent application startup or managed options resolution. Invalid
-    /// values are not made safe by this setting; consumers must tolerate them until an operator corrects the source.
-    /// Set this to <see cref="ConfigurationRuntimeValidationBehavior.FailFast"/> when the host must reject startup and
-    /// subsequent Microsoft options resolution whenever a managed definition is invalid. Store access, provider
-    /// activation, report generation, binding conversion, and definition registration failures remain fatal in both
-    /// modes.
+    /// DiagnosticOnly logs invalid Managed values and exposes a fresh validation report on demand.
+    /// FailFast rejects invalid startup candidates and registers an IValidateOptions adapter for later resolution.
+    /// Missing Manual targets and explicitly provisioned seeds must pass validation before use.
     /// </remarks>
     public ConfigurationRuntimeValidationBehavior RuntimeValidationBehavior { get; set; } =
         ConfigurationRuntimeValidationBehavior.DiagnosticOnly;

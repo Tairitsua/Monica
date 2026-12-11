@@ -1,270 +1,110 @@
 using Monica.Configuration.Abstractions;
-using Monica.Configuration.Exceptions;
 using Monica.Configuration.Models;
 using Monica.Configuration.Services.Support;
 
 namespace Monica.Configuration.Services;
 
 internal sealed class ConfigurationUnifiedVersionService(
-    IConfigurationUnifiedVersionStore versionStore,
-    IConfigurationMutationGroupApplyService mutationGroupApplyService,
-    ConfigurationUnifiedVersionRollbackPreviewFactory rollbackPreviewFactory,
-    ConfigurationRuntimeSnapshotLock runtimeSnapshotLock,
-    ConfigurationRuntimeContext? runtimeContext = null)
-    : IConfigurationUnifiedVersionService
+    IConfigurationStore store,
+    ConfigurationDefinitionResolver resolver,
+    ConfigurationTargetReader targets,
+    ConfigurationMutationGroupApplyService mutations,
+    ConfigurationRuntimeContext runtime)
 {
-    public Task<IReadOnlyList<ConfigurationUnifiedVersionSummary>> ListVersionsAsync(
-        DateTimeOffset? from,
-        DateTimeOffset? to,
-        string? definitionKey,
-        int limit,
-        CancellationToken cancellationToken)
-    {
-        return versionStore.ListVersionsAsync(from, to, definitionKey, limit, cancellationToken);
-    }
+    internal Task<IReadOnlyList<ConfigurationUnifiedVersionSummary>> ListVersionsAsync(DateTimeOffset? from,
+        DateTimeOffset? to, string? definitionKey, int limit, CancellationToken ct) =>
+        store.ListVersionsAsync(from, to, definitionKey, limit, ct);
 
-    public Task<ConfigurationUnifiedVersionSnapshot?> GetVersionAsync(long version, CancellationToken cancellationToken)
-    {
-        return versionStore.GetVersionAsync(version, cancellationToken);
-    }
+    internal Task<ConfigurationUnifiedVersionSnapshot?> GetVersionAsync(long version, CancellationToken ct) => store.GetVersionAsync(version, ct);
 
-    public Task DeleteVersionAsync(long version, CancellationToken cancellationToken)
-    {
-        if (runtimeContext?.MaintenanceReadOnlyReason is { } reason)
-            throw new ConfigurationValidationFailedException(reason);
-        return versionStore.DeleteVersionAsync(version, cancellationToken);
-    }
+    private async Task<ConfigurationUnifiedVersionSnapshot> RequireVersionAsync(long version, CancellationToken ct) =>
+        await store.GetVersionAsync(version, ct) ?? throw new KeyNotFoundException($"Unified version {version} was not found.");
 
-    public async Task<ConfigurationUnifiedVersionComparison> CompareVersionsAsync(
-        long originVersion,
-        long targetVersion,
-        CancellationToken cancellationToken)
+    internal async Task<ConfigurationUnifiedVersionComparison> CompareVersionsAsync(long originVersion, long targetVersion, CancellationToken ct)
     {
-        var origin = await GetRequiredVersionAsync(originVersion, cancellationToken);
-        var target = await GetRequiredVersionAsync(targetVersion, cancellationToken);
-        var originByKey = origin.Definitions.ToDictionary(
-            static definition => definition.DefinitionKey,
-            StringComparer.OrdinalIgnoreCase);
-        var targetByKey = target.Definitions.ToDictionary(
-            static definition => definition.DefinitionKey,
-            StringComparer.OrdinalIgnoreCase);
-        var keys = originByKey.Keys.Concat(targetByKey.Keys)
-            .Distinct(StringComparer.OrdinalIgnoreCase)
-            .OrderBy(static key => key, StringComparer.OrdinalIgnoreCase);
+        var origin = await RequireVersionAsync(originVersion, ct);
+        var target = await RequireVersionAsync(targetVersion, ct);
+        var previous = origin.Definitions.ToDictionary(definition => definition.DefinitionKey, StringComparer.OrdinalIgnoreCase);
+        var next = target.Definitions.ToDictionary(definition => definition.DefinitionKey, StringComparer.OrdinalIgnoreCase);
         var changes = new List<ConfigurationUnifiedVersionDefinitionChange>();
-
-        foreach (var key in keys)
+        foreach (var key in previous.Keys.Concat(next.Keys).Distinct(StringComparer.OrdinalIgnoreCase))
         {
-            originByKey.TryGetValue(key, out var originDefinition);
-            targetByKey.TryGetValue(key, out var targetDefinition);
-            if (originDefinition is not null
-                && targetDefinition is not null
-                && ConfigurationJsonSemanticComparer.Equals(originDefinition.Json, targetDefinition.Json))
+            var before = previous.GetValueOrDefault(key);
+            var after = next.GetValueOrDefault(key);
+            if (before is not null && after is not null && SameJson(before.RawJson, after.RawJson)
+                && before.TargetSourceKey == after.TargetSourceKey) continue;
+            changes.Add(new()
             {
-                continue;
-            }
-
-            changes.Add(new ConfigurationUnifiedVersionDefinitionChange
-            {
-                DefinitionKey = key,
-                DisplayName = targetDefinition?.DisplayName ?? originDefinition?.DisplayName ?? key,
-                OriginJson = originDefinition?.Json,
-                TargetJson = targetDefinition?.Json,
-                ChangeKind = originDefinition is null
-                    ? ConfigurationUnifiedVersionDefinitionChangeKind.Added
-                    : targetDefinition is null
-                        ? ConfigurationUnifiedVersionDefinitionChangeKind.Removed
-                        : ConfigurationUnifiedVersionDefinitionChangeKind.Modified
+                DefinitionKey = key, DisplayName = (after ?? before)!.DisplayName,
+                OriginJson = before?.RawJson, TargetJson = after?.RawJson,
+                ChangeKind = before is null ? ConfigurationUnifiedVersionDefinitionChangeKind.Added
+                    : after is null ? ConfigurationUnifiedVersionDefinitionChangeKind.Removed : ConfigurationUnifiedVersionDefinitionChangeKind.Modified
             });
         }
+        return new() { Origin = origin, Target = target, Changes = changes };
+    }
 
-        return new ConfigurationUnifiedVersionComparison
+    internal async Task<ConfigurationUnifiedVersionApplyPreview> PreviewRollbackAsync(long version, CancellationToken ct)
+    {
+        var plan = await PrepareAsync(version, ct);
+        var preview = await mutations.PreviewAsync(plan.Request, ct, historical: true, observedTargets: plan.Documents);
+        return new() { Version = version, Targets = plan.Changes, SkippedDefinitionKeys = plan.Skipped, Issues = preview.Issues };
+    }
+
+    internal async Task<ConfigurationUnifiedVersionRollbackResult> RollbackToVersionAsync(ConfigurationUnifiedVersionRollbackRequest request, CancellationToken ct)
+    {
+        var plan = await PrepareAsync(request.Version, ct);
+        var result = await mutations.ApplyAsync(plan.Request with { Label = request.Label ?? plan.Request.Label, Reason = request.Reason },
+            ct, historical: true, observedTargets: plan.Documents);
+        return new()
         {
-            Origin = origin,
-            Target = target,
-            Changes = changes
+            Version = request.Version, MutationGroup = result.MutationGroup, ApplyResult = result,
+            Results = result.Outcomes.Select(outcome => outcome.Result).OfType<ConfigurationMutationResult>().ToArray(),
+            SkippedDefinitionKeys = plan.Skipped
         };
     }
 
-    public async Task<ConfigurationUnifiedVersionApplyPreview> PreviewRollbackAsync(
-        long version,
-        CancellationToken cancellationToken)
+    internal Task DeleteVersionAsync(long version, CancellationToken ct)
     {
-        var snapshot = await GetRequiredVersionAsync(version, cancellationToken);
-        return await runtimeSnapshotLock.ExecuteAsync(
-            token => rollbackPreviewFactory.CreateAsync(snapshot, token),
-            cancellationToken);
+        if (runtime.MaintenanceReadOnlyReason is { } reason) throw new InvalidOperationException(reason);
+        return store.DeleteVersionAsync(version, ct);
     }
 
-    public async Task<ConfigurationUnifiedVersionRollbackResult> RollbackToVersionAsync(
-        ConfigurationUnifiedVersionRollbackRequest request,
-        CancellationToken cancellationToken)
+    private async Task<RollbackPlan> PrepareAsync(long version, CancellationToken ct)
     {
-        var snapshot = await GetRequiredVersionAsync(request.Version, cancellationToken);
-        var preview = await runtimeSnapshotLock.ExecuteAsync(
-            token => rollbackPreviewFactory.CreateAsync(snapshot, token),
-            cancellationToken);
-        if (!string.Equals(preview.PreviewFingerprint, request.PreviewFingerprint, StringComparison.Ordinal))
+        var snapshot = await RequireVersionAsync(version, ct);
+        var definitions = (await resolver.ResolveActiveAsync(snapshot.Definitions.Select(item => item.DefinitionKey).ToArray(), ct))
+            .Where(pair => pair.Value.Kind == ConfigurationKind.Managed).ToDictionary(StringComparer.OrdinalIgnoreCase);
+        var active = snapshot.Definitions.Where(item => definitions.ContainsKey(item.DefinitionKey)).ToArray();
+        var skipped = snapshot.Definitions.Where(item => !definitions.ContainsKey(item.DefinitionKey)).Select(item => item.DefinitionKey).ToArray();
+        var documents = await targets.ReadAsync(active.Select(item => definitions[item.DefinitionKey]).ToArray(), ct);
+        var changes = new List<ConfigurationUnifiedVersionTargetChange>();
+        var commands = new List<ConfigurationMutationCommand>();
+        foreach (var item in active)
         {
-            throw new ConfigurationConcurrencyConflictException(
-                "The unified-version rollback preview is stale because current configuration values, schemas, persistence destinations, or concurrency revisions changed. Request and review a new preview before applying the rollback.");
-        }
-
-        if (!preview.CanApply)
-        {
-            throw new InvalidOperationException(BuildApplyBlockMessage(preview));
-        }
-
-        var commands = BuildCommands(request.Version, preview);
-        var applyResult = await mutationGroupApplyService.ApplyAsync(new ConfigurationMutationGroupApplyRequest
-        {
-            Label = string.IsNullOrWhiteSpace(request.Label)
-                ? $"Apply configuration version v{request.Version}"
-                : request.Label.Trim(),
-            Reason = request.Reason,
-            Context = new ConfigurationMutationContext { Reason = request.Reason },
-            Commands = commands,
-            ExpectedValidationFingerprint = preview.ValidationFingerprint,
-            // Skipped definitions (unknown or schema-incompatible) must not participate in post-commit
-            // verification, which requires a resolvable definition and effective value.
-            ExpectedEffectiveValues = preview.Targets
-                .Where(static target => !target.IsSkipped)
-                .Select(static target => new ConfigurationExpectedEffectiveValue
-                {
-                    DefinitionKey = target.DefinitionKey,
-                    Json = target.TargetJson
-                }).ToArray()
-        }, cancellationToken);
-        if (applyResult.Status == ConfigurationMutationGroupApplyStatus.Rejected)
-            throw new InvalidOperationException("Complete configuration validation rejected the rollback before persistence.");
-        var results = applyResult.Outcomes
-            .Where(static outcome => outcome is
-                { Status: ConfigurationMutationOutcomeStatus.Applied, Result: not null })
-            .Select(outcome => outcome.Result! with { PostCommitIssues = applyResult.PostCommitIssues })
-            .ToArray();
-
-        return new ConfigurationUnifiedVersionRollbackResult
-        {
-            Version = request.Version,
-            MutationGroup = applyResult.MutationGroup ?? throw new InvalidOperationException("The applied rollback has no persisted mutation group."),
-            Results = results,
-            ApplyResult = applyResult,
-            SkippedDefinitionKeys = preview.SkippedDefinitionKeys
-        };
-    }
-
-    internal static IReadOnlyList<ConfigurationMutationCommand> BuildCommands(
-        long version,
-        ConfigurationUnifiedVersionApplyPreview preview)
-    {
-        var commands = new List<ConfigurationMutationCommand>(preview.MutationCount);
-        var requestIndex = 0;
-        foreach (var target in preview.ChangedTargets)
-        {
-            foreach (var mutation in target.Mutations)
+            var target = documents[item.DefinitionKey];
+            if (SameJson(target.RawJson, item.RawJson)) continue;
+            changes.Add(new()
             {
-                commands.Add(new ConfigurationMutationCommand
-                {
-                    RequestId = $"unified-version:{version}:{requestIndex++}",
-                    DefinitionKey = target.DefinitionKey,
-                    LogicalPath = LogicalPath.Parse(mutation.LogicalPath),
-                    MutationKind = mutation.MutationKind,
-                    Value = mutation.MutationKind == ConfigurationMutationKind.Set
-                        ? ConfigurationStoredValue.FromJson(mutation.TargetJson
-                            ?? throw new InvalidOperationException(
-                                $"Rollback path '{mutation.LogicalPath}' has no target value."))
-                        : ConfigurationStoredValue.Null,
-                    ExpectedSchemaVersion = target.CurrentSchemaVersion
-                        ?? throw new InvalidOperationException(
-                            $"Definition '{target.DefinitionKey}' has no reviewed schema version."),
-                    ExpectedSchemaHash = target.CurrentSchemaHash,
-                    ExpectedSourceChainRevision = mutation.ExpectedSourceChainRevision,
-                    Target = CreateMutationTarget(target.DefinitionKey, mutation)
-                });
-            }
-        }
-
-        return commands;
-    }
-
-    private async Task<ConfigurationUnifiedVersionSnapshot> GetRequiredVersionAsync(
-        long version,
-        CancellationToken cancellationToken)
-    {
-        return await versionStore.GetVersionAsync(version, cancellationToken)
-               ?? throw new KeyNotFoundException($"Unified configuration version '{version}' was not found.");
-    }
-
-    private static ConfigurationMutationTarget CreateMutationTarget(
-        string definitionKey,
-        ConfigurationUnifiedVersionApplyMutation mutation)
-    {
-        return mutation.SourceKind switch
-        {
-            ConfigurationSourceKind.JsonFile when mutation.SourceKey is { Length: > 0 } sourceKey =>
-                new ConfigurationExternalSourceMutationTarget
-                {
-                    SourceKey = sourceKey,
-                    ExpectedRevision = mutation.ExpectedSourceRevision
-                },
-            ConfigurationSourceKind.MonicaEffectiveStore => new ConfigurationEffectiveStoreMutationTarget
+                DefinitionKey = item.DefinitionKey, DisplayName = item.DisplayName, TargetSourceKey = target.SourceKey,
+                CurrentRawJson = target.RawJson, TargetRawJson = item.RawJson,
+                ExpectedVersion = target.Source is null ? target.Version ?? 0 : null, ExpectedRevision = target.Revision
+            });
+            commands.Add(new()
             {
-                ExpectedVersion = mutation.ExpectedValueVersion
-            },
-            _ => throw new InvalidOperationException(
-                $"Definition '{definitionKey}' path '{mutation.LogicalPath}' does not have a supported rollback destination.")
-        };
-    }
-
-    private static string BuildApplyBlockMessage(ConfigurationUnifiedVersionApplyPreview preview)
-    {
-        if (!preview.HasChanges)
-        {
-            return preview.SkippedCount > 0
-                ? $"Configuration version v{preview.Version} has no changes that can be applied. " +
-                  $"{preview.SkippedCount} captured definition(s) are skipped because they are unknown to the " +
-                  "current process or incompatible with the current schema."
-                : $"Configuration version v{preview.Version} already matches the current effective values.";
+                RequestId = item.DefinitionKey, DefinitionKey = item.DefinitionKey, LogicalPath = LogicalPath.Root,
+                MutationKind = item.RawJson is null ? ConfigurationMutationKind.Remove : ConfigurationMutationKind.Set,
+                Value = item.RawJson is null ? ConfigurationStoredValue.Null : ConfigurationStoredValue.FromJson(item.RawJson),
+                ExpectedVersion = target.Source is null ? target.Version ?? 0 : null, ExpectedRevision = target.Revision
+            });
         }
-
-        var target = preview.ChangedTargets.First(static candidate => !candidate.CanApply());
-        return target.Status switch
-        {
-            ConfigurationUnifiedVersionApplyTargetStatus.RuntimeOutOfSync
-                when target.Mutations.FirstOrDefault() is { } drift =>
-                $"Definition '{target.DisplayName}' has {DescribeDriftSource(drift)} values that differ " +
-                $"from the currently loaded runtime values (path '{DisplayBlockPath(target, drift.LogicalPath)}'). " +
-                "Reload or reconcile the runtime before rolling back.",
-            ConfigurationUnifiedVersionApplyTargetStatus.RuntimeOutOfSync =>
-                $"Definition '{target.DisplayName}' has physical source values that differ from the currently " +
-                "loaded runtime values. Reload or reconcile the runtime before rolling back.",
-            ConfigurationUnifiedVersionApplyTargetStatus.ReadOnlyOverride when
-                target.Mutations.FirstOrDefault(static mutation =>
-                    mutation.Status == ConfigurationUnifiedVersionApplyMutationStatus.ReadOnlyOverride) is { } blocked =>
-                $"Read-only source '{blocked.BlockingSourceDisplayName}' controls path '{DisplayBlockPath(target, blocked.LogicalPath)}' in '{target.DisplayName}'.",
-            ConfigurationUnifiedVersionApplyTargetStatus.CompositeSourceConflict when
-                target.Mutations.FirstOrDefault(static mutation =>
-                    mutation.Status == ConfigurationUnifiedVersionApplyMutationStatus.CompositeSourceConflict) is { } composite =>
-                $"Path '{DisplayBlockPath(target, composite.LogicalPath)}' in '{target.DisplayName}' is composed from multiple sources and cannot be replaced in one source without creating unreviewed overrides.",
-            ConfigurationUnifiedVersionApplyTargetStatus.LowerPriorityFallback when
-                target.Mutations.FirstOrDefault(static mutation =>
-                    mutation.Status == ConfigurationUnifiedVersionApplyMutationStatus.LowerPriorityFallback) is { } fallback =>
-                $"Removing path '{DisplayBlockPath(target, fallback.LogicalPath)}' in '{target.DisplayName}' would reveal a value from lower-priority source '{fallback.BlockingSourceDisplayName}'.",
-            _ => $"Definition '{target.DisplayName}' does not have a supported writable rollback destination."
-        };
+        return new(new() { Label = $"Restore configuration version {version}", Commands = commands }, documents, changes, skipped);
     }
 
-    private static string DescribeDriftSource(ConfigurationUnifiedVersionApplyMutation drift)
-    {
-        return string.IsNullOrWhiteSpace(drift.SourceDisplayName)
-            ? "physical source"
-            : $"'{drift.SourceDisplayName}'";
-    }
+    private static bool SameJson(string? first, string? second) => first is null || second is null
+        ? first == second : ConfigurationJsonSemanticComparer.Equals(first, second);
 
-    private static string DisplayBlockPath(ConfigurationUnifiedVersionApplyTarget target, string logicalPath)
-    {
-        return string.Equals(target.CapturedSchemaHash, target.CurrentSchemaHash, StringComparison.Ordinal)
-            ? logicalPath
-            : "<hidden because schema metadata changed>";
-    }
+    private sealed record RollbackPlan(ConfigurationMutationGroupApplyRequest Request,
+        IReadOnlyDictionary<string, ConfigurationTargetDocument> Documents,
+        IReadOnlyList<ConfigurationUnifiedVersionTargetChange> Changes, IReadOnlyList<string> Skipped);
 }

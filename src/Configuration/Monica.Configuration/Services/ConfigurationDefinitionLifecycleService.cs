@@ -10,7 +10,7 @@ namespace Monica.Configuration.Services;
 /// </summary>
 internal sealed class ConfigurationDefinitionLifecycleService(
     IConfigurationDefinitionRegistry definitionRegistry,
-    IConfigurationDefinitionMaintenanceStore maintenanceStore,
+    IConfigurationStore maintenanceStore,
     ConfigurationDefinitionResolver definitionResolver,
     ConfigurationRuntimeContext? runtimeContext = null)
 {

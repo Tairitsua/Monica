@@ -1,16 +1,15 @@
-@using Monica.Configuration.UI.Pages
 @inject ConfigurationFacade Facade
-@inject IDialogService DialogService
 @inject ISnackbar Snackbar
 @inject IStringLocalizer<ConfigurationUIResource> L
 
 @inject NavigationManager Navigation
-<ConfigurationGate Label="@L["Console:State:GateReload"]" Summary="@GateSummary" Icon="@StatusIcon" Role="@ConfigurationStatePage.VisualRole(StatusColor)" OnClick="TogglePopover" />
+@implements IAsyncDisposable
+<ConfigurationGate Label="@L["Console:State:GateReload"]" Summary="@GateSummary" Icon="@StatusIcon" Role="@VisualRole(StatusColor)" OnClick="TogglePopover" />
 @if (_popoverOpen)
 {
     <MoSideSheet Open="true" OpenChanged="SheetChanged" Width="640px" Compact="true" FocusHeadingOnOpen="true">
         <TitleContent>
-            <ConfigurationEvidenceHeading Title="@L["Console:State:GateReload"]" Icon="@MoIcons.Refresh" Role="@ConfigurationStatePage.VisualRole(StatusColor)" />
+            <ConfigurationEvidenceHeading Title="@L["Console:State:GateReload"]" Icon="@MoIcons.Refresh" Role="@VisualRole(StatusColor)" />
         </TitleContent>
         <ChildContent>
             <div class="configuration-reload-evidence" aria-busy="@(_loading ? "true" : "false")">
@@ -39,14 +38,14 @@
                     }
                     @if (!report.IsCurrent && HasManagedStore)
                     {
-                        <MoSemanticCallout Compact="true" Severity="@ConfigurationStatePage.VisualRole(StatusColor)">@StatusSummary</MoSemanticCallout>
+                        <MoSemanticCallout Compact="true" Severity="@VisualRole(StatusColor)">@StatusSummary</MoSemanticCallout>
                     }
 
                     <section class="configuration-reload-versions">
                         <h3>@L["State:ReloadStatus:VersionComparison"]</h3>
                         @if (report.Definitions.Count == 0)
                         {
-                            <p>@L["State:ReloadStatus:NoManagedDefinitions"]</p>
+                            <p>@L[HasManagedStore ? "State:ReloadStatus:NoStoreDefinitions" : "State:ReloadStatus:NoManagedDefinitions"]</p>
                         }
                         else
                         {
@@ -110,6 +109,7 @@
     private bool _broadcasting;
     private bool _hasChangeNotifier;
     private bool _popoverOpen;
+    private readonly ConfigurationOperationLifetime _operations = new();
 
     private int DriftCount => _report?.DriftCount ?? 0;
 
@@ -159,14 +159,18 @@
         await RefreshAsync();
     }
 
-    public async Task RefreshAsync()
+    public Task RefreshAsync() => RunAsync(RefreshAsyncCore);
+
+    private async Task RefreshAsyncCore()
     {
         _loading = true;
         try
         {
-            var capability = await Facade.GetStorageOverviewAsync();
-            _hasChangeNotifier = !capability.IsFailure() && capability.Data?.HasChangeNotifier == true;
+            var capability = Facade.HasManagedStore ? await Facade.GetStorageOverviewAsync() : null;
+            if (_operations.IsRetired) return;
+            _hasChangeNotifier = capability?.Data?.HasChangeNotifier == true;
             var result = await Facade.GetRuntimeReloadStatusAsync();
+            if (_operations.IsRetired) return;
             var error = result;
             var report = result.Data;
             if (result.IsFailure() || report is null)
@@ -181,25 +185,20 @@
         finally
         {
             _loading = false;
-            await ReportChanged.InvokeAsync(_report);
+            if (!_operations.IsRetired) await ReportChanged.InvokeAsync(_report);
         }
     }
 
-    public async Task OpenAsync(ConfigurationReloadStatusReport report)
-    {
-        _report = report;
-        ToggleSheet(true);
-        await ReportChanged.InvokeAsync(report);
-        await InvokeAsync(StateHasChanged);
-    }
+    private Task ReloadAsync() => RunAsync(ReloadAsyncCore);
 
-    private async Task ReloadAsync()
+    private async Task ReloadAsyncCore()
     {
         if (!CanReload) return;
         _reloading = true;
         try
         {
             var result = await Facade.ReloadRuntimeConfigurationAsync();
+            if (_operations.IsRetired) return;
             var error = result;
             var report = result.Data;
             if (result.IsFailure() || report is null)
@@ -218,13 +217,16 @@
         }
     }
 
-    private async Task BroadcastReloadAllAsync()
+    private Task BroadcastReloadAllAsync() => RunAsync(BroadcastReloadAllAsyncCore);
+
+    private async Task BroadcastReloadAllAsyncCore()
     {
         if (!CanReload || !_hasChangeNotifier) return;
         _broadcasting = true;
         try
         {
             var result = await Facade.BroadcastReloadAllAsync();
+            if (_operations.IsRetired) return;
             var error = result;
             var broadcast = result.Data;
             if (result.IsFailure() || broadcast is null)
@@ -233,7 +235,8 @@
                 return;
             }
 
-            await RefreshAsync();
+            await RefreshAsyncCore();
+            if (_operations.IsRetired) return;
             await Reloaded.InvokeAsync();
             if (broadcast.PostCommitIssues.Count == 0)
             {
@@ -242,14 +245,7 @@
             }
 
             Snackbar.Add(L["State:ReloadStatus:BroadcastWarning"], Severity.Warning);
-            var parameters = new DialogParameters<ConfigurationPostCommitIssuesDialog>();
-            parameters.Add(dialog => dialog.Issues, broadcast.PostCommitIssues);
-            parameters.Add(dialog => dialog.SummaryText, L["State:ReloadStatus:BroadcastIssueSummary"].Value);
-            var dialog = await DialogService.ShowAsync<ConfigurationPostCommitIssuesDialog>(
-                L["State:ReloadStatus:BroadcastWarningTitle"],
-                parameters,
-                ConfigurationPostCommitIssuesDialog.DefaultOptions);
-            await dialog.Result;
+            foreach (var issue in broadcast.PostCommitIssues) Snackbar.Add(issue.Detail, Severity.Warning);
         }
         finally
         {
@@ -307,4 +303,18 @@
             _ => MoVisualRole.Neutral
         };
     }
+    private static MoVisualRole VisualRole(Color color) => color switch
+    {
+        Color.Success => MoVisualRole.Success, Color.Error => MoVisualRole.Error, Color.Warning => MoVisualRole.Warning,
+        Color.Primary => MoVisualRole.Primary, Color.Info => MoVisualRole.Info, _ => MoVisualRole.Neutral
+    };
+
+    private async Task RunAsync(Func<Task> action)
+    {
+        if (_operations.IsRetired) return;
+        try { await _operations.RunAsync(_ => action()); }
+        catch (OperationCanceledException) when (_operations.IsRetired) { }
+    }
+
+    public ValueTask DisposeAsync() => _operations.RetireAsync();
 }

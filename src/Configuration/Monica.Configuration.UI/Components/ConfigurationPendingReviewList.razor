@@ -1,114 +1,52 @@
-@using Monica.Configuration.UI.Localization
 @inject IStringLocalizer<ConfigurationUIResource> L
 
-@if (!Review.HasItems)
-{
-    <MudAlert Icon="@MoIcons.Info" Severity="Severity.Info">@L["PendingReview:Empty"]</MudAlert>
-}
-else
-{
-    <div class="configuration-pending-review-list">
-        <div class="configuration-review-filters" role="group" aria-label="@L["PendingReview:Tabs:ItemList"]">
-            @FilterButton(ItemFilter.All, L["PendingReview:Filters:All"], Review.ValidationIssues.Count + Review.Changes.Count)
-            @FilterButton(ItemFilter.Issues, L["PendingReview:Filters:Issues"], Review.ValidationIssues.Count)
-            @FilterButton(ItemFilter.Changes, L["PendingReview:Filters:Changes"], Review.Changes.Count)
-        </div>
-        @if (_filter != ItemFilter.Changes && Review.ValidationIssues.Count > 0)
-        {
-            <section class="configuration-pending-review-issues">
-                <h3>@L["PendingReview:IssueCount", Review.ValidationIssues.Count]</h3>
-                <ConfigurationValidationIssueList Issues="Review.ValidationIssues" ShowJump="JumpIssueRequested.HasDelegate"
-                                                  JumpRequested="JumpIssueRequested" UndoRequested="UndoRequested"
-                                                  UndoLabel="@IssueRemovalText" UndoIcon="@RemovalIcon" UndoColor="@RemovalColor"
-                                                  ActionsDisabled="ActionsDisabled" />
-            </section>
-        }
-        @if (_filter != ItemFilter.Issues && Review.Changes.Count > 0)
-        {
-            <div class="configuration-pending-review-table">
-                <table>
-                    <thead><tr>
-                        <th scope="col">@L["History:Workbench:Configuration"]</th>
-                        <th scope="col">@L["Dialogs:CurrentValue:PendingDiffDirection"]</th>
-                        @if (HasItemActions) { <th scope="col" class="is-actions">@L["PendingReview:Columns:Actions"]</th> }
-                    </tr></thead>
-                    <tbody>
-                        @foreach (var change in Review.Changes)
+<div class="configuration-pending-review-list">
+    @foreach (var group in Changes.GroupBy(change => change.DefinitionKey, StringComparer.OrdinalIgnoreCase))
+    {
+        <section class="configuration-pending-review-definition">
+            <header class="configuration-pending-definition-heading">
+                <strong>@group.First().DefinitionDisplayName</strong>
+                <ConfigurationBadge>@group.Count()</ConfigurationBadge>
+                @if (UndoRequested.HasDelegate)
+                {
+                    <MudIconButton Icon="@MoIcons.Undo" Size="Size.Small" Disabled="ActionsDisabled"
+                                   aria-label="@L["State:Actions:Undo"]" OnClick="() => UndoRequested.InvokeAsync(ConfigurationPendingReviewUndoRequest.ForDefinition(group.Key))" />
+                }
+            </header>
+            @foreach (var change in group)
+            {
+                <div class="configuration-pending-review-item" @key="change.RequestId">
+                    <div>
+                        <strong>@change.NodeDisplayName</strong>
+                        <code>@change.LogicalPath.ToCanonicalString()</code>
+                        <ConfigurationPendingChangeTargetChip Change="change" />
+                        <ConfigurationPendingChangeValue Change="change" />
+                    </div>
+                    <div>
+                        @if (JumpChange.HasDelegate)
                         {
-                            <tr @key="change.RequestId">
-                                <td>
-                                    <strong>@change.DefinitionDisplayName</strong>
-                                    <code>@(change.PresentationPath ?? ConfigurationUiSensitivity.MaskPath(change.LogicalPath))</code>
-                                    <ConfigurationPendingChangeTargetChip Change="change" />
-                                    @if (change.IsBaselineDrifted)
-                                    {
-                                        <ConfigurationBadge Role="MoVisualRole.Warning">@L["State:Baseline:DriftedBadge"]</ConfigurationBadge>
-                                    }
-                                </td>
-                                <td>
-                                    <div class="configuration-pending-diff-pair">
-                                        <ConfigurationPendingChangeValue Change="change" Value="@change.OriginalDisplayValue" />
-                                        <span aria-hidden="true">→</span>
-                                        <ConfigurationPendingChangeValue Change="change" Value="@change.NewDisplayValue" IsNewValue="true" />
-                                    </div>
-                                </td>
-                                @if (HasItemActions)
-                                {
-                                    <td class="is-actions">
-                                        <div>
-                                            @if (JumpChangeRequested.HasDelegate)
-                                            {
-                                                <MudIconButton Icon="@MoIcons.ArrowRight" Size="Size.Small" title="@L["PendingReview:Actions:JumpToChange"]"
-                                                               aria-label="@L["PendingReview:Actions:JumpToChange"]" Disabled="ActionsDisabled"
-                                                               OnClick="() => JumpChangeRequested.InvokeAsync(change)" />
-                                            }
-                                            @if (UndoRequested.HasDelegate)
-                                            {
-                                                <MudIconButton Icon="@RemovalIcon" Size="Size.Small" Color="@RemovalColor" title="@ChangeRemovalText"
-                                                               aria-label="@ChangeRemovalText" Disabled="ActionsDisabled"
-                                                               OnClick="() => UndoRequested.InvokeAsync(ConfigurationPendingReviewUndoRequest.ForChange(change))" />
-                                            }
-                                        </div>
-                                    </td>
-                                }
-                            </tr>
+                            <MudIconButton Icon="@MoIcons.ArrowRight" Size="Size.Small" aria-label="@L["Common:Actions:Jump"]"
+                                           Disabled="ActionsDisabled" OnClick="() => JumpChange.InvokeAsync(change)" />
                         }
-                    </tbody>
-                </table>
-            </div>
-        }
-        @if ((_filter == ItemFilter.Issues && Review.ValidationIssues.Count == 0) || (_filter == ItemFilter.Changes && Review.Changes.Count == 0))
-        {
-            <MoSemanticCallout Compact="true" Severity="MoVisualRole.Neutral">@L["Common:States:Empty"]</MoSemanticCallout>
-        }
-    </div>
-}
+                        @if (UndoRequested.HasDelegate)
+                        {
+                            <MudIconButton Icon="@MoIcons.Undo" Size="Size.Small" aria-label="@L["State:Actions:Undo"]"
+                                           Disabled="ActionsDisabled" OnClick="() => UndoRequested.InvokeAsync(ConfigurationPendingReviewUndoRequest.ForChange(change))" />
+                        }
+                    </div>
+                </div>
+            }
+        </section>
+    }
+    @if (Changes.Count == 0)
+    {
+        <MudText Typo="Typo.caption">@L["PendingReview:Empty"]</MudText>
+    }
+</div>
 
 @code {
-    [Parameter, EditorRequired] public ConfigurationPendingReviewState Review { get; set; } = null!;
-    [Parameter] public ConfigurationPendingReviewActionMode ActionMode { get; set; }
+    [Parameter] public IReadOnlyList<PendingChange> Changes { get; set; } = [];
     [Parameter] public bool ActionsDisabled { get; set; }
-    [Parameter] public EventCallback<ConfigurationValidationIssue> JumpIssueRequested { get; set; }
-    [Parameter] public EventCallback<PendingChange> JumpChangeRequested { get; set; }
     [Parameter] public EventCallback<ConfigurationPendingReviewUndoRequest> UndoRequested { get; set; }
-
-    private enum ItemFilter { All, Issues, Changes }
-    private ItemFilter _filter;
-    private RenderFragment FilterButton(ItemFilter filter, string label, int count) => @<button type="button"
-        aria-pressed="@(_filter == filter ? "true" : "false")" @onclick="() => _filter = filter">@label <b>@count</b>
-    </button>;
-
-    private bool HasItemActions => JumpChangeRequested.HasDelegate || UndoRequested.HasDelegate;
-    private bool IsExclusion => ActionMode == ConfigurationPendingReviewActionMode.Exclude;
-    private string ChangeRemovalText => IsExclusion
-        ? L["PendingReview:Actions:ExcludeChange"]
-        : L["PendingReview:Actions:UndoChange"];
-    private string IssueRemovalText => IsExclusion
-        ? L["PendingReview:Actions:ExcludeIssue"]
-        : L["PendingReview:Actions:UndoIssue"];
-    private string RemovalIcon => IsExclusion
-        ? MoIcons.MinusCircle
-        : MoIcons.Undo;
-    private Color RemovalColor => IsExclusion ? Color.Error : Color.Warning;
-
+    [Parameter] public EventCallback<PendingChange> JumpChange { get; set; }
 }

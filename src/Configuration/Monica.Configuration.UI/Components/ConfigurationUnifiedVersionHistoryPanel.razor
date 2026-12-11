@@ -140,7 +140,7 @@
             {
                 var parameters = new DialogParameters<ConfigurationSavedVersionDeleteDialog>();
                 parameters.Add(dialog => dialog.Version, captured);
-                var label = ConfigurationUnifiedVersionJsonFormatter.VersionLabel(captured.Version);
+                var label = ConfigurationUnifiedVersionDisplayFormatter.VersionLabel(captured.Version);
                 var result = await _lifetime.ShowDialogAsync(() => DialogService.ShowAsync<ConfigurationSavedVersionDeleteDialog>(
                     L["Versions:Delete:ConfirmTitle", label], parameters,
                     new DialogOptions { MaxWidth = MaxWidth.Small, FullWidth = true, CloseButton = true, CloseOnEscapeKey = true }));

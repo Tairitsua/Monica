@@ -5,7 +5,7 @@ namespace Monica.Configuration.Services.Support;
 /// </summary>
 internal sealed class ConfigurationRuntimeSnapshotLock
 {
-    private static readonly SemaphoreSlim PROCESS_RUNTIME_LOCK = new(1, 1);
+    private readonly SemaphoreSlim _gate = new(1, 1);
 
     public async Task ExecuteAsync(
         Func<CancellationToken, Task> operation,
@@ -13,14 +13,14 @@ internal sealed class ConfigurationRuntimeSnapshotLock
     {
         ArgumentNullException.ThrowIfNull(operation);
 
-        await PROCESS_RUNTIME_LOCK.WaitAsync(cancellationToken);
+        await _gate.WaitAsync(cancellationToken);
         try
         {
             await operation(cancellationToken);
         }
         finally
         {
-            PROCESS_RUNTIME_LOCK.Release();
+            _gate.Release();
         }
     }
 
@@ -30,14 +30,14 @@ internal sealed class ConfigurationRuntimeSnapshotLock
     {
         ArgumentNullException.ThrowIfNull(operation);
 
-        await PROCESS_RUNTIME_LOCK.WaitAsync(cancellationToken);
+        await _gate.WaitAsync(cancellationToken);
         try
         {
             return await operation(cancellationToken);
         }
         finally
         {
-            PROCESS_RUNTIME_LOCK.Release();
+            _gate.Release();
         }
     }
 }

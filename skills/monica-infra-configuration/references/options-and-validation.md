@@ -1,26 +1,19 @@
 # Configuration ownership and validation
 
-`ConfigurationKind.Managed` is the default for store-backed runtime settings; select `ConfigurationKind.Startup` explicitly for deployment-owned construction inputs. Both share the same schema, binder, portable constraints, pure object rules, and sensitivity annotations.
+Startup and Managed options share annotations, schema, and shape-aware binding. Managed definitions declare editable settings; Startup definitions explicitly select deployment ownership and restart-only consumption.
 
-## Startup vs Managed ownership
+## Declare options and rules
 
-- **Startup owners** require an explicit section path, force `RequiresRestart`, validate eagerly, and have no managed document, mutation, history, or unified-version capture.
-- **Role-scoped Startup:** under `AddApplicationModel()`, declare `[Configuration("Reporting", Kind = ConfigurationKind.Startup, RequiredByRoles = ["ordering.reporting"])]` so preflight binds and validates only when a listed role is assigned locally. Read role-scoped options inside the owning active registration or later (never in top-level bootstrap before placement freezes). Accessing an unassigned (`NotRequiredOnHost`) or isolated (`Faulted`) definition throws `StartupConfigurationUnavailableException`; see [startup fault policy](../../monica-infra-hosting/references/application-model.md#startup-fault-policy).
-- **Switching Managed to Startup:** reads ignore the old managed document without deleting historical audit rows; attempts to mutate or roll back a Startup target fail.
-- **`Application:DebugMode`:** owned by Core's [shared debug policy](../../monica-infra-hosting/references/debug-mode.md). Managed definitions overlapping that key are rejected.
-
-## Declare options and pure rules
-
-Register `AddConfiguration(plan)` from [bootstrap and stores](bootstrap-and-stores.md), then annotate a concrete closed class (which must expose a public parameterless constructor) with `[Configuration]`:
+Register a plan from [bootstrap and stores](bootstrap-and-stores.md). A concrete options class has a public parameterless constructor and uses `[Configuration]`.
 
 ```csharp
 using System.ComponentModel.DataAnnotations;
-using Microsoft.Extensions.Configuration;
 using Monica.Configuration.Annotations;
 using Monica.Configuration.Models;
+using Microsoft.Extensions.Configuration;
 
 [Configuration("Orders", DefinitionKey = "orders",
-    ReloadBehavior = ConfigurationReloadBehavior.RequiresRestart)]
+    ReloadBehavior = ConfigurationReloadBehavior.OnlineReloadable)]
 public sealed class OptionsOrders : IValidatableObject
 {
     [ConfigurationKeyName("minimum"), Range(1, 1000)]
@@ -29,73 +22,60 @@ public sealed class OptionsOrders : IValidatableObject
     [ConfigurationKeyName("maximum"), Range(1, 1000)]
     public int MaximumBatchSize { get; set; } = 20;
 
+    [OptionSetting(IsSensitive = true)]
+    public string? AccessKey { get; set; }
+
     public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
     {
         if (MinimumBatchSize > MaximumBatchSize)
-        {
             yield return new ValidationResult(
                 "Minimum batch size must not exceed maximum batch size.",
                 [nameof(MinimumBatchSize), nameof(MaximumBatchSize)]);
-        }
     }
 }
 ```
 
-Key declaration and rule traps:
-- **Section vs DefinitionKey vs aliases:** `Orders` is the binding section; `DefinitionKey` (`orders`, defaulting to CLR full name) identifies the definition in `ConfigurationFacade` calls. Configuration keys and logical paths use aliases (`minimum`), whereas `ValidationResult.MemberNames` must return immediate **CLR property names** (`nameof(MinimumBatchSize)`). Unknown member names cause a contract fault.
-- **Pure rules only:** `IValidatableObject.Validate` runs synchronously with a value-only `ValidationContext` (no DI, no I/O). Supported portable attributes are `Required`, `Range`, `RegularExpression`, `MaxLength`, `MinLength`, `StringLength`, and enum allowed values; custom `ValidationAttribute` types are rejected during scanning.
-- **Sensitive values:** mark sensitive fields with `[OptionSetting]`; keep rule error messages value-free. Workbench preflight retains the original rule message. Runtime and Startup diagnostics suppress sensitive object-rule messages, including failures attached to an ordinary sibling.
-- **Binding shape:** provider precedence preserves explicit `null` and empty containers (a higher empty/null container clears lower descendants).
+`SectionPath` identifies the binding section. `DefinitionKey` identifies Facade operations and defaults to the CLR full name. Logical property paths follow configuration-key aliases; `ValidationResult.MemberNames` use CLR property names. Rules are synchronous, value-only operations.
 
-## Validation coverage and runtime policies
+`[OptionSetting]` supplies editor labels, description, sensitivity, text semantics, editor hints, reload behavior, and collection semantics. Use `IsListItemKey` on a stable property for individually addressable list items. Scalar lists disallow duplicates by default; set `AllowDuplicateListItems` on the collection when repetitions are valid.
 
-Never infer validity from `IssueCount == 0` alone—inspect coverage and scope together:
+## Validate a specific instance
 
-| Value | Meaning |
-| --- | --- |
-| `Complete` | Both portable rules and locally owned `IValidatableObject` rules ran (result may still be invalid). |
-| `SchemaOnly` | Only a fragment or portable schema ran; zero issues does **not** prove whole-object validity. |
-| `Failed` | A structural, binding, contract, or execution fault prevented validation. |
-| `IsSchemaValid` vs `IsValid` | `IsSchemaValid` allows `SchemaOnly` or failing object rules; `IsValid` requires `Complete` coverage with zero issues. |
-
-Remote authority: a published `PortableOnly` contract can reach `Complete` without the local options assembly; `ObjectCode` or `Unknown` remote metadata stays `SchemaOnly` without a local descriptor and cannot authorize writes or rollbacks.
-
-`ModuleConfigurationOption.RuntimeValidationBehavior` defaults to `DiagnosticOnly`:
-
-| Boundary | `DiagnosticOnly` | `FailFast` |
-| --- | --- | --- |
-| Automatic first seed has ordinary rule failures | Persists materialized seed with warning | Rejects before creating document |
-| Manual missing document | Requires complete valid local fallback (fails otherwise) | Same |
-| Existing stored values are invalid | Reports failure without rewriting document | Rejects startup without rewriting |
-| Actual default options invalid after `Configure`/`PostConfigure` | Records failed attempt and allows resolution | Records attempt and throws `OptionsValidationException` |
-| Binding, contract, or rule execution exception | Fatal (`ConfigurationValidationExecutionException`) | Fatal |
-
-Duplicate resolved section paths fail by default unless explicitly relaxed. Use `RequiresRestart` or `StaticAfterStartup` when consumers cache values (e.g. `IOptions<T>`); `OnlineReloadable` requires consumers using `IOptionsMonitor<T>` / `IOptionsSnapshot<T>` to handle live changes.
-
-## Source reports vs observed attempts and instance validation
-
-- **Source report:** `ConfigurationFacade.GetRuntimeValidationReportAsync()` validates the current effective configuration stack (cached until reload). It does **not** run consumer `Configure`/`PostConfigure` callbacks or resolve options.
-- **Observed default-options attempt:** `ConfigurationFacade.GetOptionsValidationReportAsync(definitionKey)` returns the latest observed default-options creation attempt (`null` means **unobserved**, not valid). Named options other than the default are not observed.
-- **Validate a supplied instance:** inject `IConfigurationOptionsInstanceValidationService` to validate an exact locally discovered options object synchronously without touching the observer cache or authorizing persistence:
+Inject `IConfigurationValidator` from `Monica.Configuration.Abstractions`. It validates the exact supplied object, including properties of nested objects and collection elements. It runs DataAnnotations (including custom `ValidationAttribute` implementations), `IValidatableObject`, enum checks, and collection uniqueness rules.
 
 ```csharp
 using Microsoft.Extensions.Options;
 using Monica.Configuration.Abstractions;
+using Monica.Configuration.Models;
 
-public sealed class OrdersStartupGate(
+public sealed class OrdersValidation(
     IOptions<OptionsOrders> options,
-    IConfigurationOptionsInstanceValidationService validation)
+    IConfigurationValidator validator)
 {
-    public void EnsureValid()
-    {
-        var report = validation.Validate(options.Value);
-        if (!report.IsValid)
-        {
-            throw new OptionsValidationException(
-                Options.DefaultName,
-                typeof(OptionsOrders),
-                report.Issues.Select(issue => issue.Problem));
-        }
-    }
+    public IReadOnlyList<ConfigurationValidationIssue> Validate() =>
+        validator.Validate(options.Value);
 }
 ```
+
+Each issue exposes `Code` (`ConfigurationValidationIssueCode`), `LogicalPath` and optional related `LogicalPaths`, `Parameters` (such as bounds, length, pattern, or property name), and a readable `Message`. Use the code and parameters for application-specific translations. Custom attribute and object-rule messages retain their original content; keep them free of credential values.
+
+## Runtime validation behavior
+
+`ModuleConfigurationOption.RuntimeValidationBehavior` defaults to `DiagnosticOnly`. The Startup activation path checks the bound source values. In `FailFast`, invalid Managed source values reject startup. The module also registers an `IValidateOptions<T>` adapter over the instance validator for the default Managed options name.
+
+- Startup validation (the validate-on-start behavior) runs before Managed projection activation. Host-wide Startup definitions always validate eagerly.
+- Validation on reload follows Microsoft Options instance recreation. In FailFast, a newly created default-name instance, including one recreated by `IOptionsMonitor<T>` or a new snapshot scope, must pass the instance validator. A host using additional Microsoft options validations can use the standard `OptionsBuilder<T>.ValidateOnStart()` registration. Monica selects its start/reload behavior with `RuntimeValidationBehavior`; no separate `ValidateOnReload` registration is needed.
+- In DiagnosticOnly, ordinary findings on existing Managed values are reported without rewriting the source. Explicit provisioning seeds and Manual temporary values must validate before use. `GetRuntimeValidationReportAsync()` binds the current effective configuration and returns a report; use the instance validator to check values changed by `Configure` or `PostConfigure`.
+- Choose `RequiresRestart` or `StaticAfterStartup` for cached consumers. `OnlineReloadable` requires consumers that react to refreshed options.
+
+## Validation during edits
+
+The target document and effective aggregate have distinct roles. Edit raw target paths and let the binder combine the candidate target with other host providers. `MonicaConfigurationBinder` preserves explicit null and empty arrays, allowing those shapes to clear lower-priority values. Omitted properties can inherit provider values or CLR defaults.
+
+A preview or apply checks the submitted fragment for invalid paths, types, and unknown or duplicate properties, then validates the bound candidate once per affected local definition. Untouched unknown members already present in the raw document are tolerated. Public reads project to the current schema, and raw patches preserve fields outside the submitted scope. Remote published definitions use portable JSON Schema rules when there is no local CLR descriptor. See [runtime changes](runtime-changes.md) for result and concurrency semantics.
+
+## Role-scoped Startup configuration
+
+Under `AddApplicationModel()`, declare `RequiredByRoles = ["ordering.reporting"]` on a Startup definition and read it after placement has frozen (inside the owning active registration or later). The assigned roles validate before startup. Accessing an unassigned (`NotRequiredOnHost`) or isolated faulted definition raises `StartupConfigurationUnavailableException`. See [startup fault policy](../../monica-infra-hosting/references/application-model.md#startup-fault-policy).
+
+`Application:DebugMode` belongs to Core's [shared debug policy](../../monica-infra-hosting/references/debug-mode.md).

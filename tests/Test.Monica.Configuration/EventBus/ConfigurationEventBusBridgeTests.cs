@@ -3,6 +3,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using Microsoft.Extensions.Logging.Abstractions;
 using Monica.Configuration.Abstractions;
+using Monica.Configuration.Abstractions.Internal;
 using Monica.Modules;
 using Monica.Configuration.EventBus.Services;
 using Monica.Configuration.Models;

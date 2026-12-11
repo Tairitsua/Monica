@@ -22,9 +22,6 @@ namespace Test.Monica.Configuration.EfCore;
 
 public sealed partial class DatabaseConfigurationStorePublishTests
 {
-    private const string DEFINITION_PUBLICATION_LOCK_KEY = "DefinitionPublication";
-    private const string MUTATION_GROUPS_LOCK_KEY = "MutationGroups";
-    private const string UNIFIED_VERSIONS_LOCK_KEY = "UnifiedVersions";
 
     [Fact]
     public async Task PublishAsync_WhenManyStoresPublishSameNewDefinition_ShouldCreateSingleDefinition()
@@ -49,39 +46,7 @@ public sealed partial class DatabaseConfigurationStorePublishTests
         overview.RevisionHistories[0].ChangeKind.Should().Be(ConfigurationDefinitionPublishChangeKind.Created);
     }
 
-    [Fact]
-    public async Task ApplyMigrationsAsync_WhenDatabaseIsEmpty_ShouldSeedEveryStoreLock()
-    {
-        var databasePath = await CreateMigratedDatabaseAsync();
 
-        var locks = await ReadStoreLocksAsync(databasePath);
-        locks.Should().BeEquivalentTo(
-        [
-            new StoreLockRow(DEFINITION_PUBLICATION_LOCK_KEY, 0),
-            new StoreLockRow(MUTATION_GROUPS_LOCK_KEY, 0),
-            new StoreLockRow(UNIFIED_VERSIONS_LOCK_KEY, 0)
-        ]);
-        var legacyMarkerTableCount = await CountConfigurationTablesAsync(
-            databasePath,
-            "ConfigurationSchemaMarkers");
-        legacyMarkerTableCount.Should().Be(0);
-    }
-
-    [Fact]
-    public async Task PublishAsync_WhenDefinitionPublicationLockIsMissing_ShouldRejectIncompatibleSchema()
-    {
-        var databasePath = await CreateMigratedDatabaseAsync();
-        await DeleteStoreLockAsync(databasePath, DEFINITION_PUBLICATION_LOCK_KEY);
-        await using var stores = CreateStores(databasePath, 1);
-        var definition = CreateDefinition("Test.Concurrent.MissingLock");
-
-        var act = () => stores.Items[0].PublishAsync(
-            CreatePublication([definition]),
-            TestContext.Current.CancellationToken);
-
-        await act.Should().ThrowAsync<ConfigurationStoreSchemaException>()
-            .WithMessage("*EF Core migration*");
-    }
 
     [Fact]
     public async Task PublishAsync_WhenManyStoresPublishSameBatch_ShouldPublishEveryDefinitionWithoutConcurrencyFailure()
@@ -161,28 +126,6 @@ public sealed partial class DatabaseConfigurationStorePublishTests
             .Should().Contain([ConfigurationDefinitionPublishChangeKind.Created, ConfigurationDefinitionPublishChangeKind.MetadataChanged]);
     }
 
-    [Fact]
-    public async Task PublishAsync_WhenValidationRevisionChanges_ShouldIdentifyItWithoutChangingStructuralSchema()
-    {
-        var databasePath = await CreateMigratedDatabaseAsync();
-        await using var stores = CreateStores(databasePath, 1);
-        var original = CreateDefinition("Test.ValidationRevision") with
-        {
-            ValidationContract = new() { Capability = ConfigurationValidationCapability.ObjectCode, Revision = "before-code" }
-        };
-        var changed = original with { ValidationContract = original.ValidationContract with { Revision = "after-code" } };
-
-        await stores.Items[0].PublishAsync(CreatePublication([original]), TestContext.Current.CancellationToken);
-        await stores.Items[0].PublishAsync(CreatePublication([changed]), TestContext.Current.CancellationToken);
-
-        var overview = await GetOverviewAsync(stores, original.DefinitionKey);
-        overview.SchemaVersion.Should().Be(1);
-        overview.DefinitionRevision.Should().Be(2);
-        var history = overview.RevisionHistories[0];
-        history.ChangeKind.Should().Be(ConfigurationDefinitionPublishChangeKind.MetadataChanged);
-        history.ChangeSummaryJson.Should().Contain("ValidationContract.Revision").And.Contain("before-code").And.Contain("after-code");
-        history.PreviousSchemaHash.Should().Be(history.NewSchemaHash);
-    }
 
     [Fact]
     public async Task PublishAsync_WhenSchemaChanges_ShouldIncrementSchemaVersionAndRecordSchemaHistory()
@@ -285,39 +228,6 @@ public sealed partial class DatabaseConfigurationStorePublishTests
         return databasePath;
     }
 
-    private static async Task<IReadOnlyList<StoreLockRow>> ReadStoreLocksAsync(string databasePath)
-    {
-        await using var provider = CreateProvider(databasePath);
-        await using var scope = provider.CreateAsyncScope();
-        var dbContext = scope.ServiceProvider.GetRequiredService<ConfigurationDbContext>();
-        var connection = dbContext.Database.GetDbConnection();
-        await dbContext.Database.OpenConnectionAsync(TestContext.Current.CancellationToken);
-        await using var command = connection.CreateCommand();
-        command.CommandText = """
-                              SELECT "LockKey", "LockVersion"
-                              FROM "ConfigurationStoreLocks"
-                              ORDER BY "LockKey"
-                              """;
-        await using var reader = await command.ExecuteReaderAsync(TestContext.Current.CancellationToken);
-        var rows = new List<StoreLockRow>();
-        while (await reader.ReadAsync(TestContext.Current.CancellationToken))
-        {
-            rows.Add(new StoreLockRow(reader.GetString(0), reader.GetInt64(1)));
-        }
-
-        return rows;
-    }
-
-    private static async Task DeleteStoreLockAsync(string databasePath, string lockKey)
-    {
-        await using var provider = CreateProvider(databasePath);
-        await using var scope = provider.CreateAsyncScope();
-        var dbContext = scope.ServiceProvider.GetRequiredService<ConfigurationDbContext>();
-        await dbContext.Database.ExecuteSqlInterpolatedAsync(
-            $"DELETE FROM \"ConfigurationStoreLocks\" WHERE \"LockKey\" = {lockKey}",
-            TestContext.Current.CancellationToken);
-    }
-
     private static async Task<int> CountConfigurationTablesAsync(
         string databasePath,
         string? exactTableName = null)
@@ -350,7 +260,7 @@ public sealed partial class DatabaseConfigurationStorePublishTests
             .ToArray();
         return new StoreSet(
             providers,
-            providers.Select(provider => provider.GetRequiredService<IConfigurationMetadataStore>()).ToArray());
+            providers.Select(provider => provider.GetRequiredService<IConfigurationStore>()).ToArray());
     }
 
     private static ServiceProvider CreateProvider(
@@ -383,7 +293,7 @@ public sealed partial class DatabaseConfigurationStorePublishTests
     {
         var definition = new ConfigurationDefinition
         {
-            DefinitionKey = definitionKey,
+            DefinitionKey = ConfigurationDefinitionKey.Normalize(definitionKey),
             SectionPath = definitionKey.Replace(".", ":", StringComparison.Ordinal),
             DisplayName = definitionKey,
             ClrTypeName = typeof(DatabaseConfigurationStorePublishTests).AssemblyQualifiedName!,
@@ -466,9 +376,9 @@ public sealed partial class DatabaseConfigurationStorePublishTests
         return Path.Combine(directory, "configuration.db");
     }
 
-    private sealed class StoreSet(ServiceProvider[] providers, IConfigurationMetadataStore[] items) : IAsyncDisposable
+    private sealed class StoreSet(ServiceProvider[] providers, IConfigurationStore[] items) : IAsyncDisposable
     {
-        public IConfigurationMetadataStore[] Items { get; } = items;
+        public IConfigurationStore[] Items { get; } = items;
 
         public async ValueTask DisposeAsync()
         {
@@ -479,7 +389,6 @@ public sealed partial class DatabaseConfigurationStorePublishTests
         }
     }
 
-    private sealed record StoreLockRow(string LockKey, long LockVersion);
 
     private sealed class NoOpAuditPropertySetter : IAuditPropertySetter
     {

@@ -39,6 +39,7 @@ internal sealed class ConfigurationDefinitionScanner(
             (ConfigurationReloadBehavior.Unknown or ConfigurationReloadBehavior.Inherit or ConfigurationReloadBehavior.RequiresRestart))
             throw new InvalidOperationException($"Startup configuration definition '{definitionKey}' must require restart.");
         ConfigurationLocalDefinitionDescriptor.EnsureRootConstructible(optionsType, definitionKey);
+        ConfigurationDefinitionKey.Normalize(definitionKey);
         var sectionPath = ConfigurationSectionPathResolver.Resolve(optionsType, attribute, sectionPathConvention);
         var root = ScanNode(
             optionsType,
@@ -73,7 +74,6 @@ internal sealed class ConfigurationDefinitionScanner(
                     ? ConfigurationReloadBehaviorObservationKind.Declared
                     : ConfigurationReloadBehaviorObservationKind.Unresolved,
             Root = root,
-            ValidationContract = ConfigurationLocalDefinitionDescriptor.CreateContract(optionsType, root),
             SchemaHash = hasher.ComputeHash(definitionKey, sectionPath, root)
         };
     }
@@ -167,12 +167,10 @@ internal sealed class ConfigurationDefinitionScanner(
             .Where(property => property.GetMethod is { IsPublic: true } && property.GetIndexParameters().Length == 0)
             .ToArray();
         if (properties.GroupBy(GetConfigurationPropertyName, StringComparer.OrdinalIgnoreCase).Any(group => group.Count() > 1))
-            throw new ConfigurationValidationExecutionException(type.FullName ?? type.Name, parentPath,
-                "duplicate-configuration-alias", ConfigurationValidationIssueKind.Contract);
+            throw new InvalidOperationException($"Duplicate configuration aliases at {parentPath} in {type.FullName}.");
         if (properties.Any(property => string.IsNullOrWhiteSpace(GetConfigurationPropertyName(property))
             || GetConfigurationPropertyName(property).Contains(':')))
-            throw new ConfigurationValidationExecutionException(type.FullName ?? type.Name, parentPath,
-                "invalid-configuration-alias", ConfigurationValidationIssueKind.Contract);
+            throw new InvalidOperationException($"Invalid configuration alias at {parentPath} in {type.FullName}.");
         return properties
             .Select(property =>
             {
@@ -482,22 +480,11 @@ internal sealed class ConfigurationDefinitionScanner(
         var rules = new List<ConfigurationValidationRule>();
         foreach (var attribute in attributes)
         {
-            var supported = attribute.GetType() == typeof(RequiredAttribute)
-                || attribute.GetType() == typeof(RangeAttribute)
-                || attribute.GetType() == typeof(RegularExpressionAttribute)
-                || attribute.GetType() == typeof(MaxLengthAttribute)
-                || attribute.GetType() == typeof(MinLengthAttribute)
-                || attribute.GetType() == typeof(StringLengthAttribute);
-            if (!supported)
-            {
-                throw new ConfigurationValidationExecutionException(
-                    nodeType.FullName ?? nodeType.Name, LogicalPath.Root, "unsupported-validation-attribute",
-                    ConfigurationValidationIssueKind.Contract);
-            }
-
             var rule = attribute switch
             {
                 RequiredAttribute required => new RequiredRule { ErrorMessage = required.ErrorMessage },
+                AllowedValuesAttribute allowed => new AllowedValuesRule(allowed.Values.Select(value =>
+                    Convert.ToString(value, CultureInfo.InvariantCulture) ?? string.Empty).ToArray()) { ErrorMessage = allowed.ErrorMessage },
                 RangeAttribute range => new RangeRule(ToDecimal(range.Minimum), ToDecimal(range.Maximum)) { ErrorMessage = range.ErrorMessage },
                 RegularExpressionAttribute regex => new RegexRule(ConfigurationRegexTextCodec.NormalizePattern(regex.Pattern)) { ErrorMessage = regex.ErrorMessage },
                 MaxLengthAttribute max => new MaxLengthRule(max.Length) { ErrorMessage = max.ErrorMessage },

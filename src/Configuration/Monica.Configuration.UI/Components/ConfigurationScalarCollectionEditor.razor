@@ -1,1166 +1,211 @@
-@using Microsoft.AspNetCore.Components.Web
 @using System.Text.Json.Nodes
-@using System.Text.RegularExpressions
-@using Monica.Configuration.UI.Localization
 @inject IStringLocalizer<ConfigurationUIResource> L
 
-<div class="@EditorClass">
+<div class="configuration-scalar-collection-editor @(PendingChange is not null ? "is-staged" : null)">
+    <div class="configuration-scalar-count">
+        @L["Console:State:CollectionSummary", _items.Count]
+        @if (Sensitive)
+        {
+            <MudIconButton Icon="@(_revealed ? MoIcons.EyeOff : MoIcons.Eye)" Size="Size.Small" aria-label="@L[_revealed ? "Sensitive:Actions:Hide" : "Sensitive:Actions:Reveal"]"
+                           OnClick="() => _revealed = !_revealed" />
+        }
+    </div>
     @if (Node.IsScalarList())
     {
-        <MudStack Spacing="1">
-            @CollectionSummary(_listItems.Select(GetListItemChangeState))
-            @if (_listItems.Count == 0)
+        <div class="configuration-scalar-list-items">
+            @foreach (var entry in _items)
             {
-                <MudText Typo="Typo.caption" Color="Color.Secondary">@L["State:Collections:EmptyList"]</MudText>
-            }
-            else
-            {
-                <div class="configuration-scalar-list-items">
-                    @foreach (var item in _listItems)
+                var index = _items.IndexOf(entry);
+                var path = Node.RelativePath.Append(new ListIndexSegment(index));
+                <div class="configuration-scalar-list-item" @key="entry" data-invalid="@HasIssue(path)">
+                    @if (ReferenceEquals(_editing, entry) && !Disabled)
                     {
-                        var itemId = item.Id;
-                        var itemIndex = _listItems.IndexOf(item);
-                        var itemPath = Node.RelativePath.Append(new ListIndexSegment(itemIndex));
-                        var change = GetListItemChangeState(item);
-                        <div class="@ListItemClass(item)" tabindex="-1" @ref="_chips[itemPath]" data-invalid="@HasItemIssue(itemPath)" @key="item.Id">
-                            @if (_editingListItemId == itemId)
-                            {
-                                <div class="configuration-scalar-list-inline">@ListDraftField</div>
-                                <button type="button" class="configuration-scalar-chip-action" title="@L["Common:Actions:Apply"]" aria-label="@L["Common:Actions:Apply"]" @onclick="ApplyListDraftAsync">
-                                    <MoIcon Icon="@MoIcons.Check" Size="14px" />
-                                </button>
-                                <button type="button" class="configuration-scalar-chip-action" title="@L["Common:Actions:Cancel"]" aria-label="@L["Common:Actions:Cancel"]" @onclick="CancelListEdit">
-                                    <MoIcon Icon="@MoIcons.Close" Size="14px" />
-                                </button>
-                                <button type="button" class="configuration-scalar-chip-action" title="@L["State:Collections:MoveUp"]" aria-label="@L["State:Collections:MoveUp"]"
-                                        disabled="@(itemIndex == 0)" @onclick="() => MoveListItem(itemId, -1)">
-                                    <MoIcon Icon="@MoIcons.ChevronUp" Size="14px" />
-                                </button>
-                                <button type="button" class="configuration-scalar-chip-action" title="@L["State:Collections:MoveDown"]" aria-label="@L["State:Collections:MoveDown"]"
-                                        disabled="@(itemIndex == _listItems.Count - 1)" @onclick="() => MoveListItem(itemId, 1)">
-                                    <MoIcon Icon="@MoIcons.ChevronDown" Size="14px" />
-                                </button>
-                            }
-                            else
-                            {
-                                @if (change != CollectionItemChangeState.Unchanged)
-                                {
-                                    <span class="configuration-scalar-chip-sign" aria-label="@ChangeName(change)">@ChangeSign(change)</span>
-                                }
-                                @if (Disabled || item.IsDeleted)
-                                {
-                                    <span class="configuration-scalar-chip-value"
-                                          oncopy="@(IsItemMasked(item.Value) ? "return false" : null)"
-                                          oncut="@(IsItemMasked(item.Value) ? "return false" : null)">@DisplayListItem(item)</span>
-                                }
-                                else
-                                {
-                                    <button type="button" class="configuration-scalar-chip-value" @ref="_listButtons[itemId]"
-                                            oncopy="@(IsItemMasked(item.Value) ? "return false" : null)"
-                                            oncut="@(IsItemMasked(item.Value) ? "return false" : null)"
-                                            title="@L["State:Collections:EditItemPlaceholder"]" @onclick="() => BeginEditListItem(itemId)">@DisplayListItem(item)</button>
-                                }
-                                @if (!Disabled)
-                                {
-                                    var action = item.IsDeleted ? L["State:Collections:RestoreItem"] : L["Common:Actions:Delete"];
-                                    <button type="button" class="configuration-scalar-chip-action configuration-scalar-chip-remove"
-                                            title="@action" aria-label="@action"
-                                            @onclick="() => item.IsDeleted ? RestoreListItem(itemId) : RemoveListItem(itemId)">
-                                        <MoIcon Icon="@(item.IsDeleted ? MoIcons.Restore : MoIcons.Close)" Size="13px" />
-                                    </button>
-                                }
-                            }
+                        <div class="configuration-scalar-list-inline">
+                            <MudTextField T="string" Value="@entry.Text" ValueChanged="value => EditAsync(entry, value)" Margin="Margin.Dense"
+                                          InputType="@InputTypeForValue" aria-label="@L["State:Collections:Value"]" Variant="Variant.Outlined" />
                         </div>
+                        <MudIconButton Icon="@MoIcons.Check" Size="Size.Small" aria-label="@L["Common:Actions:Apply"]" OnClick="() => _editing = null" />
+                    }
+                    else
+                    {
+                        <button type="button" class="configuration-scalar-chip-value" disabled="@Disabled" @onclick="() => _editing = entry">
+                            @(Sensitive && !_revealed ? ConfigurationDisplayValue.Mask : entry.Text)
+                        </button>
+                    }
+                    @if (!Disabled)
+                    {
+                        <MudIconButton Icon="@MoIcons.ChevronUp" Size="Size.Small" Disabled="@(index == 0)" aria-label="@L["State:Collections:MoveUp"]" OnClick="() => MoveAsync(entry, -1)" />
+                        <MudIconButton Icon="@MoIcons.ChevronDown" Size="Size.Small" Disabled="@(index == _items.Count - 1)" aria-label="@L["State:Collections:MoveDown"]" OnClick="() => MoveAsync(entry, 1)" />
+                        <MudIconButton Icon="@MoIcons.Close" Size="Size.Small" aria-label="@L["Common:Actions:Delete"]" OnClick="() => RemoveAsync(entry)" />
                     }
                 </div>
             }
-
-            @if (_editingListItemId is null)
-            {
-                <div class="configuration-scalar-collection-draft">
-                    @ListDraftField
-                    <MudButton Variant="Variant.Outlined" Color="Color.Primary" Size="Size.Small" Class="configuration-scalar-collection-action"
-                               StartIcon="@MoIcons.Add" Disabled="@Disabled" OnClick="ApplyListDraftAsync">
-                        @L["State:Collections:AddItem"]
-                    </MudButton>
-                </div>
-            }
-
-            @if (!string.IsNullOrWhiteSpace(_listDraftError))
-            {
-                <MudText Typo="Typo.caption" Color="Color.Error">@_listDraftError</MudText>
-            }
-            @if (ActiveIssue is not null)
-            {
-                <MudText Typo="Typo.caption" Color="Color.Error">@ActiveIssue.ValidationError</MudText>
-            }
-        </MudStack>
+        </div>
     }
-    else if (Node.IsScalarDictionary())
+    else
     {
-        <MudStack Spacing="1">
-            @CollectionSummary(_dictionaryItems.Select(GetDictionaryItemChangeState))
-            @if (_dictionaryItems.Count == 0)
+        <div class="configuration-scalar-dictionary-items">
+            @foreach (var entry in _items)
             {
-                <MudText Typo="Typo.caption" Color="Color.Secondary">@L["State:Collections:EmptyDictionary"]</MudText>
-            }
-            else
-            {
-                <div class="configuration-scalar-dictionary-items">
-                    @foreach (var item in _dictionaryItems)
+                var path = Node.RelativePath.Append(new DictionaryKeySegment(entry.Key));
+                <div class="configuration-scalar-dictionary-row" @key="entry" data-invalid="@HasIssue(path)">
+                    <MudTextField T="string" Value="@entry.Key" ValueChanged="value => EditKeyAsync(entry, value)" Disabled="Disabled" Margin="Margin.Dense"
+                                  InputType="@InputTypeForValue" aria-label="@L["State:Collections:Key"]" Variant="Variant.Outlined" />
+                    <MudTextField T="string" Value="@entry.Text" ValueChanged="value => EditAsync(entry, value)" Disabled="Disabled" Margin="Margin.Dense"
+                                  InputType="@InputTypeForValue" aria-label="@L["State:Collections:Value"]" Variant="Variant.Outlined" />
+                    @if (!Disabled)
                     {
-                        var itemId = item.Id;
-                        var itemPath = Node.RelativePath.Append(new DictionaryKeySegment(item.Key));
-                        <div class="@DictionaryRowClass(item)" tabindex="-1" @ref="_chips[itemPath]" data-invalid="@HasItemIssue(itemPath)" @key="item.Id">
-                            <MudTextField T="string" Class="configuration-scalar-dictionary-key"
-                                          aria-label="@L["State:Collections:Key"]"
-                                          title="@L["State:Collections:Key"]"
-                                          Value="@item.Key"
-                                          ValueChanged="@((string? value) => OnDictionaryKeyChanged(itemId, value))"
-                                          Variant="Variant.Outlined"
-                                          Margin="Margin.Dense"
-                                          Immediate="true"
-                                          Placeholder="@L["State:Collections:Key"]"
-                                          Error="@(!string.IsNullOrWhiteSpace(item.KeyError))"
-                                          Disabled="@(Disabled || item.IsDeleted)" />
-                            @if (DictionaryValueChoices.Count > 0)
-                            {
-                                @if (IsItemMasked(item.Value))
-                                {
-                                    <span class="configuration-scalar-masked-value" oncopy="return false" oncut="return false">@ConfigurationUiSensitivity.MASK_TEXT</span>
-                                }
-                                else
-                                {
-                                    <MudSelect OpenIcon="@MoIcons.ChevronDown" CloseIcon="@MoIcons.ChevronUp" CheckedIcon="@MoIcons.SquareCheck" UncheckedIcon="@MoIcons.Square" IndeterminateIcon="@MoIcons.SquareMinus" T="string"
-                                               Value="@item.Value"
-                                               ValueChanged="@((string? value) => OnDictionaryValueChanged(itemId, value))"
-                                               Variant="Variant.Outlined"
-                                               Margin="Margin.Dense"
-                                               Dense="true"
-                                               Error="@(!string.IsNullOrWhiteSpace(item.ValueError))"
-                                               Disabled="@(Disabled || item.IsDeleted)">
-                                        @foreach (var value in DictionaryValueChoices)
-                                        {
-                                            <MudSelectItem T="string" Value="@value">@value</MudSelectItem>
-                                        }
-                                    </MudSelect>
-                                }
-                            }
-                            else
-                            {
-                                <MudTextField T="string"
-                                              Value="@item.Value"
-                                              ValueChanged="@((string? value) => OnDictionaryValueChanged(itemId, value))"
-                                              Variant="Variant.Outlined"
-                                              Margin="Margin.Dense"
-                                              Immediate="true"
-                                              InputType="@(IsMasked ? InputType.Password : InputType.Text)"
-                                              oncopy="@(IsMasked ? "return false" : null)"
-                                              oncut="@(IsMasked ? "return false" : null)"
-                                              Placeholder="@L["State:Collections:Value"]"
-                                              Error="@(!string.IsNullOrWhiteSpace(item.ValueError))"
-                                              Disabled="@(Disabled || item.IsDeleted)" />
-                            }
-                            <MudTooltip Text="@(item.IsDeleted ? L["State:Collections:RestoreEntry"] : L["Common:Actions:Delete"])">
-                                <MudIconButton Icon="@(item.IsDeleted ? MoIcons.Restore : MoIcons.Delete)"
-                                               Size="Size.Small"
-                                               Color="@(item.IsDeleted ? Color.Success : Color.Error)"
-                                               Class="configuration-scalar-dictionary-delete"
-                                               aria-label="@(item.IsDeleted ? L["State:Collections:RestoreEntry"] : L["Common:Actions:Delete"])"
-                                               Disabled="@Disabled"
-                                               OnClick="@(() => ToggleDictionaryItemDeletedAsync(itemId))" />
-                            </MudTooltip>
-                            @if (GetDictionaryItemChangeState(item) == CollectionItemChangeState.Modified && item.OriginalStoredJson is { } original)
-                            {
-                                var formattedOriginal = FormatDictionaryOriginal(original);
-                                <p class="configuration-scalar-dictionary-original">
-                                    @L["State:Collections:OriginalItem"]
-                                    @if (IsItemMasked(formattedOriginal))
-                                    {
-                                        <del oncopy="return false" oncut="return false">@ConfigurationUiSensitivity.MASK_TEXT</del>
-                                    }
-                                    else
-                                    {
-                                        <del>@formattedOriginal</del>
-                                    }
-                                </p>
-                            }
-                        </div>
-                        @if (!item.IsDeleted && (!string.IsNullOrWhiteSpace(item.KeyError) || !string.IsNullOrWhiteSpace(item.ValueError)))
-                        {
-                            <MudText Typo="Typo.caption" Color="Color.Error" Class="configuration-scalar-dictionary-error">
-                                @(item.KeyError ?? item.ValueError)
-                            </MudText>
-                        }
+                        <MudIconButton Icon="@MoIcons.Close" Size="Size.Small" aria-label="@L["Common:Actions:Delete"]" OnClick="() => RemoveAsync(entry)" />
                     }
                 </div>
             }
-
-            <div class="configuration-scalar-dictionary-add-row">
-                <MudTextField T="string"
-                              Value="@_newDictionaryKey"
-                              ValueChanged="@((string? value) => _newDictionaryKey = value ?? string.Empty)"
-                              Variant="Variant.Outlined"
-                              Margin="Margin.Dense"
-                              Immediate="true"
-                              Placeholder="@L["State:Collections:Key"]"
-                              Error="@(!string.IsNullOrWhiteSpace(_newDictionaryKeyError))"
-                              Disabled="@Disabled" />
-                @if (DictionaryValueChoices.Count > 0)
-                {
-                    <MudSelect OpenIcon="@MoIcons.ChevronDown" CloseIcon="@MoIcons.ChevronUp" CheckedIcon="@MoIcons.SquareCheck" UncheckedIcon="@MoIcons.Square" IndeterminateIcon="@MoIcons.SquareMinus" T="string"
-                               Value="@_newDictionaryValue"
-                               ValueChanged="@((string? value) => _newDictionaryValue = value ?? string.Empty)"
-                               Variant="Variant.Outlined"
-                               Margin="Margin.Dense"
-                               Dense="true"
-                               Error="@(!string.IsNullOrWhiteSpace(_newDictionaryValueError))"
-                               Disabled="@Disabled">
-                        @foreach (var value in DictionaryValueChoices)
-                        {
-                            <MudSelectItem T="string" Value="@value">@value</MudSelectItem>
-                        }
-                    </MudSelect>
-                }
-                else
-                {
-                    <MudTextField T="string"
-                                  Value="@_newDictionaryValue"
-                                  ValueChanged="@((string? value) => _newDictionaryValue = value ?? string.Empty)"
-                                  Variant="Variant.Outlined"
-                                  Margin="Margin.Dense"
-                                  Immediate="true"
-                                  InputType="@(IsMasked ? InputType.Password : InputType.Text)"
-                                  oncopy="@(IsMasked ? "return false" : null)"
-                                  oncut="@(IsMasked ? "return false" : null)"
-                                  Placeholder="@L["State:Collections:Value"]"
-                                  Error="@(!string.IsNullOrWhiteSpace(_newDictionaryValueError))"
-                                  Disabled="@Disabled" />
-                }
-                <MudButton Variant="Variant.Outlined"
-                           Color="Color.Primary"
-                           Size="Size.Small"
-                           Class="configuration-scalar-collection-action"
-                           StartIcon="@MoIcons.Add"
-                           Disabled="@Disabled"
-                           OnClick="AddDictionaryItemAsync">
-                    @L["State:Collections:AddEntry"]
-                </MudButton>
-            </div>
-
-            @if (!string.IsNullOrWhiteSpace(_newDictionaryKeyError) || !string.IsNullOrWhiteSpace(_newDictionaryValueError))
-            {
-                <MudText Typo="Typo.caption" Color="Color.Error">@(_newDictionaryKeyError ?? _newDictionaryValueError)</MudText>
-            }
-            @if (ActiveIssue is not null)
-            {
-                <MudText Typo="Typo.caption" Color="Color.Error">@ActiveIssue.ValidationError</MudText>
-            }
-        </MudStack>
+        </div>
     }
     @if (!Disabled)
     {
-        <details class="cfg-collection-paste"><summary>@L["Console:State:Paste"]</summary>
-            <label>@L[Node.IsScalarList() ? "Console:State:PasteList" : "Console:State:PasteDict"]<textarea @bind="_pasteText"></textarea></label>
-            @if (_pasteError is not null) { <p role="alert">@_pasteError</p> }
-            <MudButton Size="Size.Small" OnClick="ApplyPasteAsync">@L["Console:State:Paste"]</MudButton>
-        </details>
+        <div class="@(Node.IsScalarList() ? "configuration-scalar-collection-draft" : "configuration-scalar-dictionary-add-row")">
+            @if (!Node.IsScalarList())
+            {
+                <MudTextField T="string" @bind-Value="_newKey" Margin="Margin.Dense" Variant="Variant.Outlined" InputType="@InputTypeForValue"
+                              Placeholder="@L["State:Collections:Key"]" aria-label="@L["State:Collections:Key"]" />
+            }
+            <MudTextField T="string" @bind-Value="_newValue" Margin="Margin.Dense" Variant="Variant.Outlined" InputType="@InputTypeForValue"
+                          Placeholder="@L["State:Collections:Value"]" aria-label="@L["State:Collections:Value"]" />
+            <MudButton Variant="Variant.Outlined" Size="Size.Small" StartIcon="@MoIcons.Add" OnClick="AddAsync">@L[Node.IsScalarList() ? "State:Collections:AddItem" : "State:Collections:AddEntry"]</MudButton>
+        </div>
+        @if (!Sensitive || _revealed)
+        {
+            <details class="cfg-collection-paste">
+                <summary>@L["Console:State:Paste"]</summary>
+                <label>@L[Node.IsScalarList() ? "Console:State:PasteList" : "Console:State:PasteDict"]<textarea @bind="_pasteText"></textarea></label>
+                <MudButton Size="Size.Small" OnClick="PasteAsync">@L["Console:State:Paste"]</MudButton>
+            </details>
+        }
     }
-
+    @if ((_error ?? ValidationIssue?.Message) is { } error)
+    {
+        <MudText Typo="Typo.caption" Color="Color.Error">@error</MudText>
+    }
 </div>
 
 @code {
     [Parameter, EditorRequired] public ConfigurationNodeDefinition Node { get; set; } = null!;
-    [Parameter] public ConfigurationEffectiveValue? EffectiveValue { get; set; }
+    [Parameter] public ConfigurationStoredValue? TargetValue { get; set; }
     [Parameter] public PendingChange? PendingChange { get; set; }
-    [Parameter] public IReadOnlyList<PendingChange> ScopedPendingChanges { get; set; } = [];
     [Parameter] public bool Disabled { get; set; }
     [Parameter] public bool IsSensitive { get; set; }
     [Parameter] public string? ResetScopeKey { get; set; }
     [Parameter] public int RevealResetVersion { get; set; }
     [Parameter] public ConfigurationValidationIssue? ValidationIssue { get; set; }
+    [Parameter] public IReadOnlyList<ConfigurationValidationIssue> Issues { get; set; } = [];
     [Parameter] public EventCallback<ConfigurationScalarCollectionEditResult> ValueChanged { get; set; }
 
-    [Parameter] public LogicalPath? FocusPath { get; set; }
-    [Parameter] public IReadOnlyList<ConfigurationValidationIssue> Issues { get; set; } = [];
-    private readonly Dictionary<LogicalPath, ElementReference> _chips = [];
-    private readonly Dictionary<int, ElementReference> _listButtons = [];
-    private MudTextField<string>? _listTextField;
-    private MudSelect<string>? _listSelectField;
-    private bool _focusListDraft;
-    private int? _focusListItem;
-    private LogicalPath? _focused;
-    private bool HasItemIssue(LogicalPath path) => Issues.Any(i => i.LogicalPath.Equals(path) || i.LogicalPaths.Contains(path));
-    protected override async Task OnAfterRenderAsync(bool firstRender)
-    {
-        try
-        {
-            if (_focusListDraft)
-            {
-                _focusListDraft = false;
-                if (ListChoices.Count == 0 && _listTextField is not null) await _listTextField.FocusAsync();
-                else if (ListChoices.Count > 0 && _listSelectField is not null) await _listSelectField.FocusAsync();
-            }
-
-            if (_focusListItem is { } itemId)
-            {
-                _focusListItem = null;
-                if (_listButtons.TryGetValue(itemId, out var item)) await item.FocusAsync();
-            }
-        }
-        catch (Microsoft.JSInterop.JSDisconnectedException) { }
-
-        if (Equals(_focused, FocusPath)) return;
-        _focused = FocusPath;
-        if (FocusPath is { } path && _chips.TryGetValue(path, out var element))
-        {
-            try { await element.FocusAsync(); }
-            catch (Microsoft.JSInterop.JSDisconnectedException) { }
-        }
-    }
-
-    private readonly List<ScalarListItem> _listItems = [];
-    private readonly List<ScalarDictionaryItem> _dictionaryItems = [];
-    private int _nextItemId = 1;
-    private int? _editingListItemId;
+    private readonly List<Entry> _items = [];
+    private Entry? _editing;
+    private string _newKey = string.Empty;
+    private string _newValue = string.Empty;
     private string _pasteText = string.Empty;
-    private string? _pasteError;
-    private async Task ApplyPasteAsync()
-    {
-        _pasteError = null;
-        var tokens = _pasteText.Split([',', '\r', '\n'], StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
-        if (tokens.Length == 0) return;
-        if (Node.IsScalarList())
-        {
-            var added = new List<string>();
-            foreach (var item in tokens)
-            {
-                if (ValidateListDraft(item) is { Length: > 0 } error) { _pasteError = error; return; }
-                var value = ConfigurationScalarValueCodec.NormalizeDisplayValue(ListItemNode, item);
-                if (!Node.ListTemplate!.AllowDuplicateItems && added.Contains(value)) { _pasteError = L["Console:State:Duplicate", value]; return; }
-                added.Add(value);
-            }
-            foreach (var value in added) _listItems.Add(new ScalarListItem(_nextItemId++, value));
-            await EmitListAsync();
-        }
-        else
-        {
-            var added = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-            foreach (var item in tokens)
-            {
-                var equals = item.IndexOf('=');
-                if (equals < 1) { _pasteError = L["Console:State:PasteError", item]; return; }
-                var key = item[..equals].Trim();
-                var value = item[(equals + 1)..].Trim();
-                var error = ValidateDictionaryKey(key, null) ?? ValidateDictionaryValue(value);
-                if (!string.IsNullOrEmpty(error)) { _pasteError = error; return; }
-                if (!added.TryAdd(key, ConfigurationScalarValueCodec.NormalizeDisplayValue(DictionaryValueNode, value))) { _pasteError = L["Console:State:Duplicate", key]; return; }
-            }
-            foreach (var (key, value) in added) _dictionaryItems.Add(new ScalarDictionaryItem(_nextItemId++, key, value));
-            await EmitDictionaryAsync();
-        }
-        _pasteText = string.Empty;
-    }
-
-    private string _listDraftValue = string.Empty;
-    private string? _listDraftError;
-    private string _newDictionaryKey = string.Empty;
-    private string _newDictionaryValue = string.Empty;
-    private string? _newDictionaryKeyError;
-    private string? _newDictionaryValueError;
-    private string? _lastNodePath;
-    private string? _lastResetScopeKey;
-    private int _lastRevealResetVersion;
-    private bool _showSensitive;
-    private string? _lastEffectiveJson;
-    private string? _lastPendingChangeKey;
-    private string? _lastScopedPendingChangeKey;
-    private string? _lastLocalPendingChangeKey;
-    private string? _lastValidationIssueKey;
-    private bool _hasLocalState;
-
-    private ConfigurationNodeDefinition ListItemNode => Node.ListTemplate?.ItemTemplate ?? Node;
-
-    private ConfigurationNodeDefinition DictionaryValueNode => Node.DictionaryTemplate?.ValueTemplate ?? Node;
-
-    private bool EffectiveIsSensitive => IsSensitive
-        || Node.IsSensitive
-        || ListItemNode.IsSensitive
-        || DictionaryValueNode.IsSensitive
-        || EffectiveValue?.IsSensitive == true;
-
-    private bool IsMasked => EffectiveIsSensitive && !_showSensitive;
-
-    private bool HasNonEmptyCollectionValue => Node.IsScalarList()
-        ? _listItems.Any(static item => !item.IsDeleted && ConfigurationUiSensitivity.HasNonEmptyText(item.Value))
-        : _dictionaryItems.Any(static item => !item.IsDeleted && ConfigurationUiSensitivity.HasNonEmptyText(item.Value));
-
-    private bool IsItemMasked(string? value) => IsMasked && ConfigurationUiSensitivity.HasNonEmptyText(value);
-
-    private string EyeLabel => L[_showSensitive ? "Sensitive:Actions:Hide" : "Sensitive:Actions:Reveal"].Value;
-
-    private void ToggleSensitiveVisibility() => _showSensitive = !_showSensitive;
-
-    private IReadOnlyList<string> ListChoices => ChoicesFor(ListItemNode);
-
-    private IReadOnlyList<string> DictionaryValueChoices => ChoicesFor(DictionaryValueNode);
-
-    private ConfigurationValidationIssue? ActiveIssue => ValidationIssue;
-
-    private IReadOnlyList<PendingChange> ScopedPendingChangesForDisplay => PendingChange is null
-        ? ScopedPendingChanges
-        : [];
-
-    private string EditorClass => ActiveIssue is null
-        ? "configuration-scalar-collection-editor"
-        : "configuration-scalar-collection-editor invalid-input";
-
-    private string ListDraftPlaceholder => _editingListItemId is null
-        ? L["State:Collections:AddItemPlaceholder"].Value
-        : L["State:Collections:EditItemPlaceholder"].Value;
-
-    private string ListItemClass(ScalarListItem item)
-    {
-        return string.Join(' ', new[]
-        {
-            "configuration-scalar-list-item",
-            ChangeStateClass(GetListItemChangeState(item)),
-            item.Id == _editingListItemId ? "editing" : null,
-            !string.IsNullOrWhiteSpace(item.Error) ? "invalid" : null
-        }.Where(static value => !string.IsNullOrWhiteSpace(value)));
-    }
-
-    private string DictionaryRowClass(ScalarDictionaryItem item)
-    {
-        return string.Join(' ', new[]
-        {
-            "configuration-scalar-dictionary-row",
-            ChangeStateClass(GetDictionaryItemChangeState(item))
-        }.Where(static value => !string.IsNullOrWhiteSpace(value)));
-    }
+    private string? _error;
+    private string? _observedJson;
+    private (LogicalPath Path, string? Scope, int Reset)? _identity;
+    private bool _revealed;
+    private bool _hadIssue;
+    private ConfigurationNodeDefinition ItemNode => Node.ListTemplate?.ItemTemplate ?? Node.DictionaryTemplate!.ValueTemplate;
+    private bool Sensitive => IsSensitive || Node.IsSensitive || ItemNode.IsSensitive;
+    private InputType InputTypeForValue => Sensitive && !_revealed ? InputType.Password : InputType.Text;
 
     protected override void OnParametersSet()
     {
-        var nodePath = Node.RelativePath.ToCanonicalString();
-        var effectiveJson = EffectiveValue?.SnapshotValue?.Json ?? EffectiveValue?.DisplayValue;
-        var pendingChangeKey = BuildPendingChangeKey(PendingChange);
-        var scopedPendingChangeKey = BuildScopedPendingChangeKey();
-        var validationIssueKey = BuildValidationIssueKey();
-        var pathChanged = !string.Equals(_lastNodePath, nodePath, StringComparison.Ordinal);
-        var scopeResetChanged = !string.Equals(_lastResetScopeKey, ResetScopeKey, StringComparison.Ordinal);
-        var revealEpochChanged = _lastRevealResetVersion != RevealResetVersion;
-        if (pathChanged || scopeResetChanged || revealEpochChanged)
-        {
-            _showSensitive = false;
-            _lastResetScopeKey = ResetScopeKey;
-            _lastRevealResetVersion = RevealResetVersion;
-        }
-
-        var effectiveChanged = !string.Equals(_lastEffectiveJson, effectiveJson, StringComparison.Ordinal);
-        var pendingChanged = !string.Equals(_lastPendingChangeKey, pendingChangeKey, StringComparison.Ordinal);
-        var scopedPendingChanged = !string.Equals(_lastScopedPendingChangeKey, scopedPendingChangeKey, StringComparison.Ordinal);
-        var issueChanged = !string.Equals(_lastValidationIssueKey, validationIssueKey, StringComparison.Ordinal);
-
-        if (pathChanged
-            || effectiveChanged
-            || pendingChanged && !IsLocalPendingChange(pendingChangeKey)
-            || scopedPendingChanged && ScopedPendingChangesForDisplay.Count > 0
-            || !_hasLocalState && (pendingChanged || scopedPendingChanged || issueChanged)
-            || PendingChange is null
-            && ScopedPendingChangesForDisplay.Count == 0
-            && ValidationIssue is null
-            && (pendingChanged || scopedPendingChanged || issueChanged || effectiveChanged))
-        {
-            SyncFromParameters(discardInvalidInput: !pathChanged && effectiveChanged);
-        }
-
-        _lastNodePath = nodePath;
-        _lastEffectiveJson = effectiveJson;
-        _lastPendingChangeKey = pendingChangeKey;
-        _lastScopedPendingChangeKey = scopedPendingChangeKey;
-        if (PendingChange is null)
-        {
-            _lastLocalPendingChangeKey = null;
-        }
-
-        _lastValidationIssueKey = validationIssueKey;
+        var identity = (Node.RelativePath, ResetScopeKey, RevealResetVersion);
+        var value = PendingChange is null ? TargetValue : PendingChange.MutationKind == ConfigurationMutationKind.Remove ? null : PendingChange.Value;
+        if (_identity == identity && _observedJson == value?.Json && !(_hadIssue && ValidationIssue is null)) return;
+        if (_identity != identity) _revealed = false;
+        _identity = identity;
+        _observedJson = value?.Json;
+        _hadIssue = ValidationIssue is not null;
+        _editing = null;
+        _items.Clear();
+        _error = null;
+        var json = value is null ? null : JsonNode.Parse(value.Json);
+        if (json is JsonArray array)
+            foreach (var item in array) _items.Add(new(string.Empty, Display(item)) { Stored = Stored(item) });
+        if (json is JsonObject obj)
+            foreach (var (key, item) in obj) _items.Add(new(key, Display(item)) { Stored = Stored(item) });
     }
 
-    private void SyncFromParameters(bool discardInvalidInput = false)
+    private static ConfigurationStoredValue Stored(JsonNode? item) => ConfigurationStoredValue.FromJson(item?.ToJsonString() ?? "null");
+    private static string Display(JsonNode? item) => ConfigurationDisplayValue.Scalar(Stored(item)) ?? string.Empty;
+
+    private bool HasIssue(LogicalPath path) => Issues.Any(issue => issue.LogicalPath.Equals(path) || issue.LogicalPaths.Contains(path));
+
+    private Task EditAsync(Entry item, string? value) { item.Text = value ?? string.Empty; item.Stored = null; return EmitAsync(); }
+    private Task EditKeyAsync(Entry item, string? value) { item.Key = value ?? string.Empty; return EmitAsync(); }
+    private Task RemoveAsync(Entry item) { _items.Remove(item); return EmitAsync(); }
+
+    private Task MoveAsync(Entry item, int direction)
     {
-        var baselineJson = EffectiveValue?.SnapshotValue?.Json ?? EffectiveValue?.DisplayValue;
-        var json = PendingChange?.NewValue.Json
-                   ?? (discardInvalidInput || ValidationIssue?.IsSensitive is true ? null : ValidationIssue?.InvalidDisplayValue)
-                   ?? BuildScopedPendingJson()
-                   ?? baselineJson;
-
-        if (Node.IsScalarList())
-        {
-            SyncList(json, baselineJson);
-        }
-        else if (Node.IsScalarDictionary())
-        {
-            SyncDictionary(json, baselineJson);
-        }
-
-        _editingListItemId = null;
-        _listDraftValue = string.Empty;
-        _listDraftError = null;
-        _newDictionaryKey = string.Empty;
-        _newDictionaryValue = string.Empty;
-        _newDictionaryKeyError = null;
-        _newDictionaryValueError = null;
-        _hasLocalState = PendingChange is not null || ScopedPendingChangesForDisplay.Count > 0 || ValidationIssue is not null;
+        var index = _items.IndexOf(item);
+        _items.RemoveAt(index);
+        _items.Insert(index + direction, item);
+        return EmitAsync();
     }
 
-    private void SyncList(string? json, string? baselineJson)
+    private Task AddAsync()
     {
-        _listItems.Clear();
-        _nextItemId = 1;
-        var snapshots = ConfigurationScalarCollectionDiff.BuildListItems(json, baselineJson, ListItemNode, L);
-        foreach (var snapshot in snapshots)
+        _items.Add(new(_newKey, _newValue));
+        _newKey = _newValue = string.Empty;
+        return EmitAsync();
+    }
+
+    private Task PasteAsync()
+    {
+        var entries = new List<Entry>();
+        foreach (var token in _pasteText.Split([',', '\r', '\n'], StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries))
         {
-            _listItems.Add(new ScalarListItem(_nextItemId++, snapshot.DisplayValue)
+            if (Node.IsScalarList()) entries.Add(new(string.Empty, token));
+            else
             {
-                OriginalStoredJson = snapshot.OriginalStoredJson,
-                IsDeleted = snapshot.IsDeleted
-            });
-        }
-    }
-
-    private void SyncDictionary(string? json, string? baselineJson)
-    {
-        _dictionaryItems.Clear();
-        _nextItemId = 1;
-        var snapshots = ConfigurationScalarCollectionDiff.BuildDictionaryItems(json, baselineJson, DictionaryValueNode, L);
-        foreach (var snapshot in snapshots)
-        {
-            _dictionaryItems.Add(new ScalarDictionaryItem(_nextItemId++, snapshot.Key, snapshot.DisplayValue)
-            {
-                OriginalKey = snapshot.OriginalKey,
-                OriginalStoredJson = snapshot.OriginalStoredJson,
-                IsDeleted = snapshot.IsDeleted
-            });
-        }
-    }
-
-    private string? BuildValidationIssueKey()
-    {
-        return ValidationIssue is null
-            ? null
-            : $"{ValidationIssue.LogicalPath.ToCanonicalString()}:{ValidationIssue.InvalidDisplayValue}:{ValidationIssue.ValidationError}";
-    }
-
-    private bool IsLocalPendingChange(string? pendingChangeKey)
-    {
-        return pendingChangeKey is not null
-               && string.Equals(pendingChangeKey, _lastLocalPendingChangeKey, StringComparison.Ordinal);
-    }
-
-    private static string? BuildPendingChangeKey(PendingChange? change)
-    {
-        return change is null
-            ? null
-            : $"{change.LogicalPath.ToCanonicalString()}:{change.MutationKind}:{change.NewValue.Json}:{change.NewDisplayValue}";
-    }
-
-    private string? BuildScopedPendingChangeKey()
-    {
-        return ScopedPendingChangesForDisplay.Count == 0
-            ? null
-            : string.Join(
-                '|',
-                ScopedPendingChangesForDisplay
-                    .OrderBy(static change => change.LogicalPath.ToCanonicalString(), StringComparer.Ordinal)
-                    .Select(static change => $"{change.LogicalPath.ToCanonicalString()}:{change.MutationKind}:{change.NewValue.Json}:{change.NewDisplayValue}"));
-    }
-
-    private string? BuildScopedPendingJson()
-    {
-        if (ScopedPendingChangesForDisplay.Count == 0)
-        {
-            return null;
-        }
-
-        var definitionKey = ScopedPendingChangesForDisplay[0].DefinitionKey;
-        var node = ConfigurationPendingValueDocumentBuilder.Build(
-            Node,
-            definitionKey,
-            EffectiveValue?.SnapshotValue?.Json ?? EffectiveValue?.DisplayValue,
-            ScopedPendingChangesForDisplay);
-        return node?.ToJsonString() ?? "null";
-    }
-
-    private static JsonNode? ParseJson(string? json)
-    {
-        if (string.IsNullOrWhiteSpace(json))
-        {
-            return null;
-        }
-
-        try
-        {
-            return JsonNode.Parse(json);
-        }
-        catch (JsonException)
-        {
-            return null;
-        }
-    }
-
-    private IReadOnlyList<string> ChoicesFor(ConfigurationNodeDefinition node)
-    {
-        var allowedValues = ConfigurationScalarValueCodec.GetAllowedValues(node);
-        if (allowedValues.Count > 0)
-        {
-            return allowedValues;
-        }
-
-        return node.ValueKind == ConfigurationValueKind.Boolean
-            ? ["true", "false"]
-            : [];
-    }
-
-    private RenderFragment ListDraftField => @<div class="configuration-scalar-list-draft-field">
-        @if (ListChoices.Count > 0)
-        {
-            <MudSelect T="string" @ref="_listSelectField" OpenIcon="@MoIcons.ChevronDown" CloseIcon="@MoIcons.ChevronUp"
-                       Value="@_listDraftValue" ValueChanged="OnListDraftChanged" aria-label="@ListDraftPlaceholder"
-                       Variant="Variant.Outlined" Margin="Margin.Dense" Dense="true"
-                       Error="@(!string.IsNullOrWhiteSpace(_listDraftError))" Disabled="@Disabled">
-                @foreach (var value in ListChoices)
-                {
-                    <MudSelectItem T="string" Value="@value">@value</MudSelectItem>
-                }
-            </MudSelect>
-        }
-        else
-        {
-            <MudTextField T="string" @ref="_listTextField" Value="@_listDraftValue" ValueChanged="OnListDraftChanged"
-                          Variant="Variant.Outlined" Margin="Margin.Dense" Immediate="true" Placeholder="@ListDraftPlaceholder"
-                          InputType="@(IsMasked ? InputType.Password : InputType.Text)"
-                          oncopy="@(IsMasked ? "return false" : null)"
-                          oncut="@(IsMasked ? "return false" : null)"
-                          aria-label="@ListDraftPlaceholder" Error="@(!string.IsNullOrWhiteSpace(_listDraftError))" Disabled="@Disabled"
-                          OnKeyDown="OnListDraftKeyDownAsync" />
-        }
-    </div>;
-
-    private RenderFragment CollectionSummary(IEnumerable<CollectionItemChangeState> states) => @<div class="configuration-scalar-count">
-        @{
-            var counts = states.GroupBy(state => state).ToDictionary(group => group.Key, group => group.Count());
-        }
-        <span>@L["State:Collections:ItemCount", counts.Where(entry => entry.Key != CollectionItemChangeState.Deleted).Sum(entry => entry.Value)]</span>
-        <div class="configuration-scalar-count-meta">
-            @foreach (var state in new[] { CollectionItemChangeState.Added, CollectionItemChangeState.Modified, CollectionItemChangeState.Deleted })
-            {
-                if (counts.TryGetValue(state, out var count))
-                {
-                    <span class="@ChangeStateClass(state)" title="@ChangeName(state)">@ChangeSign(state)@count</span>
-                }
-            }
-            @if (EffectiveIsSensitive && (HasNonEmptyCollectionValue || _showSensitive || !Disabled))
-            {
-                <button type="button"
-                        class="configuration-scalar-eye-btn"
-                        aria-pressed="@(_showSensitive ? "true" : "false")"
-                        aria-label="@EyeLabel"
-                        title="@EyeLabel"
-                        @onclick="ToggleSensitiveVisibility">
-                    <MoIcon Icon="@(_showSensitive ? MoIcons.EyeOff : MoIcons.Eye)" Size="14px" />
-                </button>
-            }
-        </div>
-    </div>;
-
-    private string ChangeName(CollectionItemChangeState state) => L[$"State:Collections:ItemStates:{state}"];
-
-    private static string ChangeSign(CollectionItemChangeState state) => state switch
-    {
-        CollectionItemChangeState.Added => "+",
-        CollectionItemChangeState.Modified => "~",
-        CollectionItemChangeState.Deleted => "−",
-        _ => string.Empty
-    };
-
-    private Task OnListDraftKeyDownAsync(KeyboardEventArgs args)
-    {
-        if (Disabled) return Task.CompletedTask;
-        if (args.Key == "Enter") return ApplyListDraftAsync();
-        if (args.Key == "Escape" && _editingListItemId is not null) CancelListEdit();
-        return Task.CompletedTask;
-    }
-
-    private string DisplayListItem(ScalarListItem item)
-    {
-        if (string.IsNullOrEmpty(item.Value))
-        {
-            return L["Common:States:Empty"].Value;
-        }
-
-        return IsMasked ? ConfigurationUiSensitivity.MASK_TEXT : item.Value;
-    }
-
-    private Task OnListDraftChanged(string? value)
-    {
-        _listDraftValue = value ?? string.Empty;
-        _listDraftError = ValidateListDraft(_listDraftValue);
-        return Task.CompletedTask;
-    }
-
-    private void BeginEditListItem(int itemId)
-    {
-        if (_listItems.FirstOrDefault(item => item.Id == itemId) is not { } item)
-        {
-            return;
-        }
-
-        if (item.IsDeleted)
-        {
-            return;
-        }
-
-        _editingListItemId = item.Id;
-        _focusListDraft = true;
-        _listDraftValue = item.Value;
-        _listDraftError = null;
-    }
-
-    private void CancelListEdit()
-    {
-        _focusListItem = _editingListItemId;
-        _editingListItemId = null;
-        _listDraftValue = string.Empty;
-        _listDraftError = null;
-    }
-
-    private async Task ApplyListDraftAsync()
-    {
-        _listDraftError = ValidateListDraft(_listDraftValue);
-        if (!string.IsNullOrWhiteSpace(_listDraftError))
-        {
-            return;
-        }
-
-        var normalizedValue = ConfigurationScalarValueCodec.NormalizeDisplayValue(ListItemNode, _listDraftValue);
-        if (_editingListItemId is { } editingId)
-        {
-            var item = _listItems.FirstOrDefault(candidate => candidate.Id == editingId);
-            if (item is not null)
-            {
-                item.Value = normalizedValue;
+                var separator = token.IndexOf('=');
+                if (separator <= 0) { _error = L["Console:State:PasteError", token]; return Task.CompletedTask; }
+                entries.Add(new(token[..separator].Trim(), token[(separator + 1)..].Trim()));
             }
         }
-        else
-        {
-            _listItems.Add(new ScalarListItem(_nextItemId++, normalizedValue));
-        }
-
-        CancelListEdit();
-        await EmitListAsync();
+        _items.AddRange(entries);
+        _pasteText = string.Empty;
+        return EmitAsync();
     }
 
-    private string? ValidateListDraft(string value)
+    private async Task EmitAsync()
     {
-        if (string.IsNullOrWhiteSpace(value))
-        {
-            return L["State:Collections:ItemRequired"];
-        }
-
-        var conversion = ConfigurationScalarValueCodec.ConvertDisplayValue(ListItemNode, value, L);
-        if (!conversion.IsValid)
-        {
-            return conversion.ValidationError;
-        }
-
-        if (Node.ListTemplate?.AllowDuplicateItems is true)
-        {
-            return null;
-        }
-
-        var currentStoredJson = conversion.StoredValue?.Json;
-        var duplicates = _listItems.Where(item => !item.IsDeleted && _editingListItemId != item.Id)
-            .Select(item => ConfigurationScalarValueCodec.ConvertDisplayValue(ListItemNode, item.Value, L).StoredValue?.Json)
-            .Where(storedJson => storedJson is not null);
-        return duplicates.Contains(currentStoredJson, StringComparer.Ordinal)
-            ? L["State:Collections:DuplicateItem"].Value
-            : null;
-    }
-
-    private async Task RemoveListItem(int itemId)
-    {
-        var index = _listItems.FindIndex(item => item.Id == itemId);
-        if (index < 0)
-        {
-            return;
-        }
-
-        var item = _listItems[index];
-        if (item.OriginalStoredJson is null)
-        {
-            _listItems.RemoveAt(index);
-        }
-        else
-        {
-            item.IsDeleted = true;
-        }
-
-        if (_editingListItemId == itemId)
-        {
-            CancelListEdit();
-        }
-
-        _showSensitive = false;
-        await EmitListAsync();
-    }
-
-    private async Task RestoreListItem(int itemId)
-    {
-        if (_listItems.FirstOrDefault(item => item.Id == itemId) is not { } item)
-        {
-            return;
-        }
-
-        item.IsDeleted = false;
-        await EmitListAsync();
-    }
-
-    private async Task MoveListItem(int itemId, int direction)
-    {
-        var index = _listItems.FindIndex(item => item.Id == itemId);
-        var targetIndex = index + direction;
-        if (index < 0 || targetIndex < 0 || targetIndex >= _listItems.Count)
-        {
-            return;
-        }
-
-        var item = _listItems[index];
-        _listItems.RemoveAt(index);
-        _listItems.Insert(targetIndex, item);
-        _showSensitive = false;
-        await EmitListAsync();
-    }
-
-    private async Task EmitListAsync()
-    {
-        _hasLocalState = true;
+        _error = null;
         var array = new JsonArray();
-        var seenValues = new Dictionary<string, int>(StringComparer.Ordinal);
-        foreach (var item in _listItems)
+        var obj = new JsonObject();
+        foreach (var entry in _items)
         {
-            item.Error = null;
-            if (item.IsDeleted)
+            if (entry.Stored is null)
             {
-                continue;
+                var scalar = ConfigurationScalarValueCodec.ConvertDisplayValue(ItemNode, entry.Text, L);
+                if (!scalar.IsValid || scalar.StoredValue is null) { _error = scalar.ValidationError; break; }
+                entry.Stored = scalar.StoredValue;
             }
-
-            var conversion = ConfigurationScalarValueCodec.ConvertDisplayValue(ListItemNode, item.Value, L);
-            if (!conversion.IsValid || conversion.StoredValue is null)
-            {
-                item.Error = conversion.ValidationError;
-                await EmitInvalidAsync(ItemErrorLabel(item.Value, conversion.ValidationError));
-                return;
-            }
-
-            if (Node.ListTemplate?.AllowDuplicateItems is not true)
-            {
-                if (seenValues.ContainsKey(conversion.StoredValue.Json))
-                {
-                    item.Error = L["State:Collections:DuplicateItem"];
-                    await EmitInvalidAsync(ItemErrorLabel(item.Value, item.Error));
-                    return;
-                }
-
-                seenValues[conversion.StoredValue.Json] = item.Id;
-            }
-
-            array.Add(ParseJson(conversion.StoredValue.Json));
+            var value = JsonNode.Parse(entry.Stored.Json);
+            if (Node.IsScalarList()) array.Add(value);
+            else if (!obj.TryAdd(entry.Key, value)) { _error = L["Console:State:Duplicate", entry.Key]; break; }
         }
-
-        await EmitValidAsync(array);
-    }
-
-    private static string FormatDictionaryOriginal(string json)
-    {
-        var value = JsonNode.Parse(json);
-        return value is JsonValue scalar && scalar.TryGetValue<string>(out var text)
-            ? text
-            : value?.ToJsonString() ?? "null";
-    }
-
-    private Task OnDictionaryKeyChanged(int itemId, string? value)
-    {
-        if (_dictionaryItems.FirstOrDefault(item => item.Id == itemId) is { } item)
-        {
-            item.Key = value ?? string.Empty;
-        }
-
-        return EmitDictionaryAsync();
-    }
-
-    private Task OnDictionaryValueChanged(int itemId, string? value)
-    {
-        if (_dictionaryItems.FirstOrDefault(item => item.Id == itemId) is { } item)
-        {
-            item.Value = value ?? string.Empty;
-        }
-
-        return EmitDictionaryAsync();
-    }
-
-    private async Task AddDictionaryItemAsync()
-    {
-        _newDictionaryKeyError = ValidateDictionaryKey(_newDictionaryKey, null);
-        _newDictionaryValueError = ValidateDictionaryValue(_newDictionaryValue);
-        if (!string.IsNullOrWhiteSpace(_newDictionaryKeyError) || !string.IsNullOrWhiteSpace(_newDictionaryValueError))
-        {
-            return;
-        }
-
-        var normalizedValue = ConfigurationScalarValueCodec.NormalizeDisplayValue(DictionaryValueNode, _newDictionaryValue);
-        _dictionaryItems.Add(new ScalarDictionaryItem(_nextItemId++, _newDictionaryKey, normalizedValue));
-        _newDictionaryKey = string.Empty;
-        _newDictionaryValue = string.Empty;
-        _newDictionaryKeyError = null;
-        _newDictionaryValueError = null;
-        await EmitDictionaryAsync();
-    }
-
-    private async Task ToggleDictionaryItemDeletedAsync(int itemId)
-    {
-        if (_dictionaryItems.FirstOrDefault(item => item.Id == itemId) is not { } item)
-        {
-            return;
-        }
-
-        if (item.IsDeleted)
-        {
-            item.IsDeleted = false;
-        }
-        else if (item.OriginalKey is null)
-        {
-            _dictionaryItems.Remove(item);
-        }
-        else
-        {
-            item.IsDeleted = true;
-        }
-
-        _showSensitive = false;
-        await EmitDictionaryAsync();
-    }
-
-    private async Task EmitDictionaryAsync()
-    {
-        _hasLocalState = true;
-        var jsonObject = new JsonObject();
-        foreach (var item in _dictionaryItems)
-        {
-            item.KeyError = null;
-            item.ValueError = null;
-            if (item.IsDeleted)
-            {
-                continue;
-            }
-
-            item.KeyError = ValidateDictionaryKey(item.Key, item.Id);
-            item.ValueError = ValidateDictionaryValue(item.Value);
-            if (!string.IsNullOrWhiteSpace(item.KeyError) || !string.IsNullOrWhiteSpace(item.ValueError))
-            {
-                await EmitInvalidAsync(DictionaryErrorLabel(item));
-                return;
-            }
-
-            var conversion = ConfigurationScalarValueCodec.ConvertDisplayValue(DictionaryValueNode, item.Value, L);
-            jsonObject[item.Key] = ParseJson(conversion.StoredValue!.Json);
-        }
-
-        await EmitValidAsync(jsonObject);
-    }
-
-    private string? ValidateDictionaryKey(string key, int? currentItemId)
-    {
-        if (string.IsNullOrWhiteSpace(key))
-        {
-            return L["State:Collections:KeyRequired"];
-        }
-
-        if (Node.DictionaryTemplate is { DisallowColonInKey: true } && key.Contains(':', StringComparison.Ordinal))
-        {
-            return L["Dialogs:ComplexEditor:Errors:ColonNotAllowed"];
-        }
-
-        if (Node.DictionaryTemplate is { KeyRegexPattern: { Length: > 0 } pattern } && !Regex.IsMatch(key, pattern))
-        {
-            return L["State:Editor:InvalidPattern"];
-        }
-
-        return _dictionaryItems.Any(item => !item.IsDeleted && item.Id != currentItemId && string.Equals(item.Key, key, StringComparison.Ordinal))
-            ? L["State:Collections:DuplicateKey"].Value
-            : null;
-    }
-
-    private string? ValidateDictionaryValue(string value)
-    {
-        return ConfigurationScalarValueCodec.ConvertDisplayValue(DictionaryValueNode, value, L) switch
-        {
-            { IsValid: true } => null,
-            var result => result.ValidationError
-        };
-    }
-
-    private async Task EmitValidAsync(JsonNode value)
-    {
-        var displayValue = ConfigurationJsonDisplayFormatter.Format(value, Node, L["State:Value:Sensitive"]);
-        var storedValue = ConfigurationStoredValue.FromJson(value.ToJsonString());
-        _lastLocalPendingChangeKey = BuildLocalPendingChangeKey(storedValue, displayValue);
+        _hadIssue = _error is not null;
+        var json = _error is null ? (Node.IsScalarList() ? array.ToJsonString() : obj.ToJsonString()) : null;
+        if (json is not null) _observedJson = json;
         await ValueChanged.InvokeAsync(new ConfigurationScalarCollectionEditResult
         {
-            IsValid = true,
-            StoredValue = storedValue,
-            DisplayValue = displayValue
+            IsValid = json is not null, StoredValue = json is null ? null : ConfigurationStoredValue.FromJson(json),
+            ValidationError = _error, DisplayValue = json
         });
     }
 
-    private async Task EmitInvalidAsync(string? error)
+    private sealed class Entry(string key, string text)
     {
-        await ValueChanged.InvokeAsync(new ConfigurationScalarCollectionEditResult
-        {
-            IsValid = false,
-            DisplayValue = BuildInvalidDisplayJson(),
-            InvalidDisplayValue = BuildInvalidDisplayJson(),
-            ValidationError = error ?? L["State:Editor:InvalidPattern"]
-        });
-    }
-
-    private string BuildLocalPendingChangeKey(ConfigurationStoredValue storedValue, string? displayValue)
-    {
-        return $"{Node.RelativePath.ToCanonicalString()}:{ConfigurationMutationKind.Set}:{storedValue.Json}:{displayValue}";
-    }
-
-    private string BuildInvalidDisplayJson()
-    {
-        if (Node.IsScalarList())
-        {
-            var array = new JsonArray();
-            foreach (var item in _listItems.Where(static item => !item.IsDeleted))
-            {
-                array.Add(item.Value);
-            }
-
-            return array.ToJsonString(ConfigurationJsonDisplayFormatter.ReadableJsonOptions);
-        }
-
-        var jsonObject = new JsonObject();
-        foreach (var item in _dictionaryItems.Where(item => !item.IsDeleted && !string.IsNullOrWhiteSpace(item.Key)))
-        {
-            jsonObject[item.Key] = item.Value;
-        }
-
-        return jsonObject.ToJsonString(ConfigurationJsonDisplayFormatter.ReadableJsonOptions);
-    }
-
-    private string ItemErrorLabel(string value, string? error)
-    {
-        return L["State:Collections:ItemError", string.IsNullOrEmpty(value) ? L["Common:States:Empty"].Value : value, error ?? L["State:Editor:InvalidPattern"].Value];
-    }
-
-    private string DictionaryErrorLabel(ScalarDictionaryItem item)
-    {
-        return L["State:Collections:EntryError", item.Key, item.KeyError ?? item.ValueError ?? L["State:Editor:InvalidPattern"].Value];
-    }
-
-    private CollectionItemChangeState GetListItemChangeState(ScalarListItem item)
-    {
-        if (item.IsDeleted)
-        {
-            return CollectionItemChangeState.Deleted;
-        }
-
-        if (item.OriginalStoredJson is null)
-        {
-            return CollectionItemChangeState.Added;
-        }
-
-        var currentStoredJson = ConfigurationScalarCollectionDiff.TryConvertDisplayValue(ListItemNode, item.Value, L);
-        return currentStoredJson is not null && !ConfigurationScalarCollectionDiff.StoredJsonEquals(item.OriginalStoredJson, currentStoredJson)
-            ? CollectionItemChangeState.Modified
-            : CollectionItemChangeState.Unchanged;
-    }
-
-    private CollectionItemChangeState GetDictionaryItemChangeState(ScalarDictionaryItem item)
-    {
-        if (item.IsDeleted)
-        {
-            return CollectionItemChangeState.Deleted;
-        }
-
-        if (item.OriginalKey is null)
-        {
-            return CollectionItemChangeState.Added;
-        }
-
-        if (!string.Equals(item.OriginalKey, item.Key, StringComparison.Ordinal))
-        {
-            return CollectionItemChangeState.Modified;
-        }
-
-        var currentStoredJson = ConfigurationScalarCollectionDiff.TryConvertDisplayValue(DictionaryValueNode, item.Value, L);
-        return item.OriginalStoredJson is not null
-               && currentStoredJson is not null
-               && !ConfigurationScalarCollectionDiff.StoredJsonEquals(item.OriginalStoredJson, currentStoredJson)
-            ? CollectionItemChangeState.Modified
-            : CollectionItemChangeState.Unchanged;
-    }
-
-    private string ChangeStateClass(CollectionItemChangeState state)
-    {
-        return state switch
-        {
-            CollectionItemChangeState.Added => "collection-item-added",
-            CollectionItemChangeState.Modified => "collection-item-modified",
-            CollectionItemChangeState.Deleted => "collection-item-deleted",
-            _ => string.Empty
-        };
-    }
-
-    private enum CollectionItemChangeState
-    {
-        Unchanged,
-        Added,
-        Modified,
-        Deleted
-    }
-
-    private sealed class ScalarListItem(int id, string value)
-    {
-        public int Id { get; } = id;
-
-        public string Value { get; set; } = value;
-
-        public string? Error { get; set; }
-
-        public string? OriginalStoredJson { get; set; }
-
-        public bool IsDeleted { get; set; }
-    }
-
-    private sealed class ScalarDictionaryItem(int id, string key, string value)
-    {
-        public int Id { get; } = id;
-
         public string Key { get; set; } = key;
-
-        public string Value { get; set; } = value;
-
-        public string? KeyError { get; set; }
-
-        public string? ValueError { get; set; }
-
-        public string? OriginalKey { get; set; }
-
-        public string? OriginalStoredJson { get; set; }
-
-        public bool IsDeleted { get; set; }
+        public string Text { get; set; } = text;
+        public ConfigurationStoredValue? Stored { get; set; }
     }
 }

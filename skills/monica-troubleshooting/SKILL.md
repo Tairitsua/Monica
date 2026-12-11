@@ -36,7 +36,7 @@ Identify the running Monica and .NET versions, actual host/environment, failed U
 | --- | --- |
 | Save, transaction rollback, outbox/inbox, or migration behaves unexpectedly | `$monica-infra-persistence` → `references/troubleshooting.md` |
 | EventBus delivery, Kafka batch, API invocation, DataChannel, or SignalR fails | `$monica-infra-messaging` reference for that transport |
-| Startup/Managed configuration is missing, read-only, `RuntimeOutOfSync`, or rejected | `$monica-infra-configuration` → `references/bootstrap-and-stores.md`, `options-and-validation.md`, or `runtime-changes.md` |
+| Startup/Managed configuration is missing, a target conflicts, validation rejects a change, or runtime reload fails | `$monica-infra-configuration` → `references/bootstrap-and-stores.md`, `options-and-validation.md`, or `runtime-changes.md` |
 | Job never runs, stays queued, or fails GaussDB/Vastbase analytics casting | `$monica-infra-jobs` → `references/scheduler.md#troubleshooting` or `references/scheduler-operations.md#troubleshooting` |
 | Startup seeder hangs or readiness stays unhealthy | `$monica-infra-jobs` → `references/startup-seeding.md#readiness-and-operator-workbench` |
 | Logs, traces, metrics, or health evidence are missing | `$monica-infra-observability` reference for that signal |

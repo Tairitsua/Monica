@@ -3,14 +3,20 @@ using Monica.Configuration.Models;
 
 namespace Monica.Configuration.UI.Support;
 
-/// <summary>Describes the net changes in a structured draft against its effective configuration baseline.</summary>
+/// <summary>Describes edits to the target's original JSON document.</summary>
 internal static class ConfigurationComplexDraftDiff
 {
     internal static IReadOnlyList<ConfigurationComplexDraftPatch> Compare(
         ConfigurationNodeDefinition scope, JsonNode? original, JsonNode? draft)
     {
+        return Compare(scope, new ConfigurationDraftValue(true, original), new ConfigurationDraftValue(true, draft));
+    }
+
+    internal static IReadOnlyList<ConfigurationComplexDraftPatch> Compare(
+        ConfigurationNodeDefinition scope, ConfigurationDraftValue original, ConfigurationDraftValue draft)
+    {
         var patches = new List<ConfigurationComplexDraftPatch>();
-        Collect(scope, scope.RelativePath, new(true, original), new(true, draft), patches);
+        Collect(scope, scope.RelativePath, original, draft, patches);
         return patches.OrderBy(patch => patch.Path.ToCanonicalString(), StringComparer.Ordinal).ToArray();
     }
 
@@ -60,6 +66,14 @@ internal static class ConfigurationComplexDraftDiff
         {
             if (schema.NodeKind == ConfigurationNodeKind.Object)
             {
+                // Pass unrecognized submitted members to runtime validation as part of this fragment.
+                if (draftObject.Select(pair => pair.Key).Distinct(StringComparer.OrdinalIgnoreCase).Count() != draftObject.Count
+                    || draftObject.Any(pair => !schema.Children.Any(child =>
+                        string.Equals(child.Name, pair.Key, StringComparison.OrdinalIgnoreCase))))
+                {
+                    patches.Add(new(path, schema, before, after));
+                    return;
+                }
                 foreach (var child in schema.Children)
                 {
                     Collect(child, path.Append(new PropertySegment(child.Name)), ReadPropertyIgnoreCase(originalObject, child.Name),

@@ -11,15 +11,6 @@ public sealed record ConfigurationUnifiedVersionRollbackRequest
     public required long Version { get; init; }
 
     /// <summary>
-    /// Gets the fingerprint of the exact rollback preview reviewed by the caller.
-    /// </summary>
-    /// <remarks>
-    /// This is an optimistic-concurrency value, not an authentication credential. The apply operation rejects the
-    /// request when current values, schemas, destinations, or concurrency revisions no longer match the preview.
-    /// </remarks>
-    public required string PreviewFingerprint { get; init; }
-
-    /// <summary>
     /// Gets the optional operator-facing label recorded with the rollback mutation group.
     /// </summary>
     /// <remarks>

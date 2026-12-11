@@ -33,23 +33,19 @@ public partial class ConfigurationHistoryPage
         }
     }
 
-    private readonly HashSet<string> _expandedRemovedRows = new(StringComparer.Ordinal);
-
     private void ToggleExpanded(string id)
     {
         if (!ExpandedHistory.Add(id)) ExpandedHistory.Remove(id);
     }
 
-    private void ToggleRemovedRow(string historyId)
-    {
-        if (!_expandedRemovedRows.Remove(historyId)) _expandedRemovedRows.Add(historyId);
-    }
+    private bool HistorySensitive(ConfigurationValueHistory row) =>
+        ConfigurationNodes.ContainsSensitiveValue(ConfigurationNodes.Resolve(ResolveDefinition(row.DefinitionKey)?.Root, row.LogicalPath));
 
-    private HistoryRowSensitivity ClassifyHistoryRow(ConfigurationValueHistory row) =>
-        ConfigurationUiSensitivity.ClassifyHistoryRow(row, _definitionDetails);
+    private string? HistoryValue(ConfigurationStoredValue? value) =>
+        value?.Json == "null" ? L["Value:States:Null"] : ConfigurationDisplayValue.Scalar(value);
 
     private static string HistoryTargetClass(IReadOnlyList<ConfigurationValueHistory> rows) =>
-        rows.Any(row => row.TargetKind == ConfigurationMutationTargetKind.ExternalConfigurationSource)
+        rows.Any(row => row.TargetKind == ConfigurationMutationTargetKind.ManagedJsonFile)
             ? "configuration-history-badge configuration-history-badge--external"
             : "configuration-history-badge configuration-history-badge--monica";
 
@@ -61,7 +57,7 @@ public partial class ConfigurationHistoryPage
     };
 
     private string DisplayPath(LogicalPath path, string? definitionKey) => path.Depth == 0 ? L["History:Workbench:Root"].Value
-        : ConfigurationUiSensitivity.DisplayPath(path, definitionKey is null ? null : ResolveDefinition(definitionKey)?.Root);
+        : path.ToCanonicalString();
 
     private string AuditOperator(string? name, string? id) => !string.IsNullOrWhiteSpace(name)
         ? name : !string.IsNullOrWhiteSpace(id) ? id : L["History:Workbench:UnknownOperator"].Value;
@@ -72,7 +68,7 @@ public partial class ConfigurationHistoryPage
             .Concat([TargetFilterText(_loadedHistoryRequest.TargetKind switch
             {
                 ConfigurationMutationTargetKind.MonicaEffectiveStore => TARGET_FILTER_MONICA,
-                ConfigurationMutationTargetKind.ExternalConfigurationSource => TARGET_FILTER_EXTERNAL,
+                ConfigurationMutationTargetKind.ManagedJsonFile => TARGET_FILTER_EXTERNAL,
                 _ => TARGET_FILTER_ALL
             })])
             .Concat(_loadedHistoryRequest.LogicalPath is null ? [] : new[] { DisplayPath(_loadedHistoryRequest.LogicalPath, _loadedHistoryRequest.DefinitionKey) }));

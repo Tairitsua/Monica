@@ -1,5 +1,6 @@
 using Microsoft.Extensions.DependencyInjection;
 using Monica.Configuration.Abstractions;
+using Monica.Configuration.Abstractions.Internal;
 using Monica.Configuration.Models;
 using Monica.Core.Execution;
 using Monica.Core.Modularity.Annotations;

@@ -1,68 +1,21 @@
-@using Monica.Configuration.UI.Localization
 @inject IStringLocalizer<ConfigurationUIResource> L
 
-@if (ShouldUseSensitiveToggle)
-{
-    <span class="@CssClass">
-        <ConfigurationSensitiveText Value="@RawValueText" IsSensitive="true" ResetKey="@ResetKey" />
+<div class="configuration-pending-change-value">
+    <span class="cfg-old">
+        <small>@L["Console:Diff:Before"]</small>
+        <ConfigurationSensitiveText Value="@Display(Change.OriginalValue)" IsSensitive="@Change.IsSensitive"
+                                    EmptyText="@L["Console:Diff:Absent"]" ResetKey="@Change.RequestId" />
     </span>
-}
-else
-{
-    <span class="@CssClass">@DisplayValue</span>
-}
+    <MoIcon Icon="@MoIcons.ArrowRight" Size="14px" />
+    <span class="cfg-new">
+        <small>@L["Console:Diff:After"]</small>
+        <ConfigurationSensitiveText Value="@(Change.MutationKind == ConfigurationMutationKind.Remove ? null : Display(Change.Value))"
+                                    IsSensitive="@Change.IsSensitive" EmptyText="@L["Console:Diff:Absent"]" ResetKey="@Change.RequestId" />
+    </span>
+</div>
 
 @code {
     [Parameter, EditorRequired] public PendingChange Change { get; set; } = null!;
-    [Parameter] public string? Value { get; set; }
-    [Parameter] public bool IsNewValue { get; set; }
-
-    private string CssClass => IsNewValue
-        ? "configuration-pending-change-value configuration-pending-change-value-new"
-        : "configuration-pending-change-value configuration-pending-change-value-old";
-
-    private string ResetKey => $"{Change.RequestId}:{(IsNewValue ? "new" : "old")}:{RawValueText}";
-
-    private bool IsRemoveMarker => IsNewValue && Change.MutationKind == ConfigurationMutationKind.Remove;
-
-    private ConfigurationStoredValue? StoredValue => IsNewValue ? Change.NewValue : Change.OriginalValue;
-
-    private string? RawValueText => ResolveRawValueText();
-
-    private bool ShouldUseSensitiveToggle => Change.IsSensitive
-        && !IsRemoveMarker
-        && (StoredValue is not null
-            ? ConfigurationUiSensitivity.HasNonEmptyStoredValue(StoredValue)
-            : ConfigurationUiSensitivity.HasNonEmptyDisplayValue(RawValueText));
-
-    private string DisplayValue
-    {
-        get
-        {
-            if (IsRemoveMarker)
-            {
-                return string.IsNullOrWhiteSpace(Value) ? L["Mutation:Kinds:Remove"].Value : Value;
-            }
-
-            if (Change.IsSensitive)
-            {
-                return string.IsNullOrEmpty(RawValueText)
-                    ? L["Value:States:Empty"].Value
-                    : RawValueText;
-            }
-
-            return string.IsNullOrWhiteSpace(Value) ? L["Value:States:Empty"].Value : Value;
-        }
-    }
-
-    private string? ResolveRawValueText()
-    {
-        var stored = StoredValue;
-        if (stored is null)
-        {
-            return IsNewValue || !Change.IsSensitive ? Value : null;
-        }
-
-        return ConfigurationUiSensitivity.UnwrapStoredValueForDisplay(stored);
-    }
+    private string? Display(ConfigurationStoredValue? value) =>
+        value?.Json == "null" ? L["Value:States:Null"] : ConfigurationDisplayValue.Text(value, Change.NodeKind);
 }

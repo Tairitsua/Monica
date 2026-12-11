@@ -1,158 +1,51 @@
+@using Monica.UI.Shared.Components.Dialogs
 @using Monica.UI.Shared.Components.Json
-@using Monica.Configuration.UI.Localization
 @inject IStringLocalizer<ConfigurationUIResource> L
 
-<MoSideSheet Title="@Definition.DisplayName" Width="860px" Compact="true" FocusCloseOnOpen="true">
-    <ChildContent>
-        <MudStack Spacing="3">
-            <MudPaper Outlined="true" Class="pa-3">
-                <MudStack Row="true" Wrap="Wrap.Wrap" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween" Spacing="2">
-                    <MudStack Spacing="0">
-                        <MudText Typo="Typo.subtitle2">@Definition.DisplayName</MudText>
-                        <MudText Typo="Typo.caption" Color="Color.Secondary">@L["Mutation:DefinitionKey"]: @Definition.DefinitionKey</MudText>
-                    </MudStack>
-                    <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="1">
-                        @if (DisplayPair.HasSensitiveFields)
-                        {
-                            <MudButton Size="Size.Small"
-                                       Variant="Variant.Outlined"
-                                       StartIcon="@(_revealSensitive ? MoIcons.EyeOff : MoIcons.Eye)"
-                                       aria-pressed="@(_revealSensitive ? "true" : "false")"
-                                       aria-label="@EyeLabel"
-                                       OnClick="ToggleRevealSensitive">
-                                @EyeLabel
-                            </MudButton>
-                        }
-                        <MudChip T="string" Size="Size.Small" Color="Color.Primary" Variant="Variant.Outlined">@VersionText</MudChip>
-                    </MudStack>
-                </MudStack>
-                <div class="configuration-current-value-path">
-                    <MudText Typo="Typo.caption" Color="Color.Secondary">@L["Mutation:LogicalPath"]</MudText>
-                    <code>@ConfigurationUiSensitivity.DisplayPath(Node.RelativePath, Definition.Root)</code>
-                </div>
-            </MudPaper>
-
-            @{
-                var blockCopy = DisplayPair.HasSensitiveFields && !_revealSensitive;
-            }
-            @if (ScopedPendingChanges.Count == 0)
+<MudDialog Class="configuration-current-value-dialog" Style="width:min(900px,95vw)">
+    <TitleContent><MoDialogHeading Text="@L["State:Actions:PreviewValue"]" /></TitleContent>
+    <DialogContent>
+        <MudStack Spacing="2">
+            <div><strong>@DefinitionState.Definition.DisplayName</strong> · <code>@Node.RelativePath</code></div>
+            @if (ConfigurationNodes.ContainsSensitiveValue(Schema))
             {
-                <div class="configuration-current-value-json"
-                     oncopy="@(blockCopy ? "return false" : null)"
-                     oncut="@(blockCopy ? "return false" : null)">
-                    <MoJson Value="@DisplayPair.TargetText" />
-                </div>
+                <MudButton Variant="Variant.Outlined" StartIcon="@(_reveal ? MoIcons.EyeOff : MoIcons.Eye)"
+                           OnClick="() => _reveal = !_reveal">@L[_reveal ? "Sensitive:Actions:Hide" : "Sensitive:Actions:Reveal"]</MudButton>
             }
-            else
-            {
-                <div class="configuration-current-value-diff"
-                     oncopy="@(blockCopy ? "return false" : null)"
-                     oncut="@(blockCopy ? "return false" : null)">
-                    <MudPaper Outlined="true" Class="pa-3">
-                        <MudStack Spacing="2">
-                            <MudStack Row="true" Wrap="Wrap.Wrap" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween" Spacing="1">
-                                <MudText Typo="Typo.caption" Color="Color.Secondary">@L["Dialogs:CurrentValue:PendingDiffDirection"]</MudText>
-                                <MudChip T="int" Size="Size.Small" Color="Color.Primary" Variant="Variant.Outlined">@ScopedPendingChanges.Count</MudChip>
-                            </MudStack>
-                            <ConfigurationJsonDiff OriginText="@DisplayPair.OriginText"
-                                                   NewText="@DisplayPair.TargetText"
-                                                   Options="@DiffOptions"
-                                                   ViewMode="EDiffViewMode.Split"
-                                                   OriginalLabel="@L["Console:Diff:Current"]"
-                                                   UpdatedLabel="@L["Console:Diff:Staged"]" />
-                        </MudStack>
-                    </MudPaper>
-                </div>
-            }
+            <MudText Typo="Typo.subtitle2">@L["State:Target:CurrentEffective"]</MudText>
+            <MoJson Value="@DisplayEffective" ReadOnly="true" MaxHeight="240px" />
+            <MudText Typo="Typo.subtitle2">@L["State:Target:WriteTarget"] · @DefinitionState.TargetSourceKey</MudText>
+            <ConfigurationJsonDiff OriginText="@Pair.OriginText" NewText="@Pair.TargetText"
+                                   OriginalLabel="@L["Console:Diff:Before"]" UpdatedLabel="@L["Console:Diff:After"]" MaxBodyHeight="300px" />
         </MudStack>
-    </ChildContent>
-    <FooterContent>
+    </DialogContent>
+    <DialogActions>
+        <MudButton OnClick="() => MudDialog.Close(DialogResult.Ok(ConfigurationCurrentValuePreviewResult.Closed))">@L["Common:Actions:Close"]</MudButton>
         @if (AllowJsonEdit)
         {
-            <MudButton Variant="Variant.Outlined"
-                       StartIcon="@MoIcons.Braces"
-                       OnClick="EditJson">
-                @L["Common:Actions:EditJson"]
-            </MudButton>
+            <MudButton Color="Color.Primary" Variant="Variant.Filled" OnClick="() => MudDialog.Close(DialogResult.Ok(ConfigurationCurrentValuePreviewResult.EditJson))">@L["Common:Actions:EditJson"]</MudButton>
         }
-        <MudButton OnClick="Close">@L["Common:Actions:Close"]</MudButton>
-    </FooterContent>
-</MoSideSheet>
+    </DialogActions>
+</MudDialog>
 
 @code {
+    internal static DialogOptions Options => new() { MaxWidth = MaxWidth.False, CloseOnEscapeKey = true };
     [CascadingParameter] private IMudDialogInstance MudDialog { get; set; } = null!;
-    [Parameter, EditorRequired] public ConfigurationDefinition Definition { get; set; } = null!;
+    [Parameter, EditorRequired] public ConfigurationDefinitionState DefinitionState { get; set; } = null!;
     [Parameter, EditorRequired] public ConfigurationNodeDefinition Node { get; set; } = null!;
     [Parameter] public ConfigurationEffectiveValue? EffectiveValue { get; set; }
     [Parameter] public IReadOnlyList<PendingChange> PendingChanges { get; set; } = [];
     [Parameter] public bool AllowJsonEdit { get; set; }
-
-    private bool _revealSensitive;
-    private string? _lastScopeKey;
-
-    private readonly DiffHighlightOptions DiffOptions = new()
+    private bool _reveal;
+    private ConfigurationNodeDefinition Schema => ConfigurationNodes.Resolve(DefinitionState.Definition.Root, Node.RelativePath) ?? Node;
+    private string DisplayEffective => ConfigurationJsonDisplayFormatter.Format(EffectiveValue?.SnapshotValue?.Json, Schema, ConfigurationDisplayValue.Mask, _reveal);
+    private ConfigurationUnifiedVersionJsonDisplayPair Pair
     {
-        Mode = EDiffHighlightMode.Line,
-        ContextLines = 4,
-        MaxCharacterDiffLength = 8000
-    };
-
-    private string EyeLabel => L[_revealSensitive ? "Sensitive:Actions:Hide" : "Sensitive:Actions:Reveal"].Value;
-
-    private string VersionText => EffectiveValue?.Version is { } version
-        ? $"v{version}"
-        : L["Common:States:Empty"].Value;
-
-    private IReadOnlyList<PendingChange> ScopedPendingChanges => PendingChanges
-        .Where(change => ConfigurationPendingValueDocumentBuilder.IsInScope(change, Definition.DefinitionKey, Node.RelativePath))
-        .OrderBy(change => change.LogicalPath.ToCanonicalString(), StringComparer.OrdinalIgnoreCase)
-        .ToArray();
-
-    private ConfigurationUnifiedVersionJsonDisplayPair DisplayPair { get; set; } = default!;
-
-    protected override void OnParametersSet()
-    {
-        var scopeKey = $"{Definition.DefinitionKey}|{Node.RelativePath.ToCanonicalString()}";
-        if (!string.Equals(_lastScopeKey, scopeKey, StringComparison.Ordinal))
+        get
         {
-            _revealSensitive = false;
-            _lastScopeKey = scopeKey;
+            var raw = ConfigurationNodes.ReadTarget(DefinitionState, Node.RelativePath);
+            var draft = ConfigurationPendingValueDocumentBuilder.Apply(Node, DefinitionState.Definition.DefinitionKey, raw?.Json, PendingChanges);
+            return ConfigurationJsonDisplayFormatter.Compare(raw?.Json, draft.Exists ? draft.Json?.ToJsonString() ?? "null" : null, Schema, L, _reveal);
         }
-
-        RebuildDisplayPair();
-    }
-
-    private void ToggleRevealSensitive()
-    {
-        _revealSensitive = !_revealSensitive;
-        RebuildDisplayPair();
-    }
-
-    private void RebuildDisplayPair()
-    {
-        var rawJson = EffectiveValue?.SnapshotValue?.Json ?? EffectiveValue?.DisplayValue;
-        string Document(IReadOnlyList<PendingChange> changes) => ConfigurationPendingValueDocumentBuilder.Build(
-            Node, Definition.DefinitionKey, rawJson, changes)?.ToJsonString() ?? "null";
-        var schema = ConfigurationUiSensitivity.ResolveNode(Definition.Root, Node.RelativePath) ?? Node;
-        var isAncestorSensitive = !schema.IsSensitive
-                                  && ConfigurationUiSensitivity.IsSensitivePath(Definition.Root, Node.RelativePath);
-        DisplayPair = ConfigurationJsonDisplayFormatter.Compare(
-            Document([]),
-            Document(ScopedPendingChanges),
-            schema,
-            L,
-            revealSensitive: _revealSensitive,
-            revealDrifted: false,
-            isAncestorSensitive: isAncestorSensitive);
-    }
-
-    private void Close()
-    {
-        MudDialog.Close(DialogResult.Ok(ConfigurationCurrentValuePreviewResult.Closed));
-    }
-
-    private void EditJson()
-    {
-        MudDialog.Close(DialogResult.Ok(ConfigurationCurrentValuePreviewResult.EditJson));
     }
 }

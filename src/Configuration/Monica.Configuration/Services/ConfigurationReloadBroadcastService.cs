@@ -10,7 +10,7 @@ namespace Monica.Configuration.Services;
 internal sealed class ConfigurationReloadBroadcastService(
     IConfigurationReloadCoordinator reloadCoordinator,
     ConfigurationReloadNotificationDispatcher notificationDispatcher,
-    IConfigurationEffectiveValueStore effectiveValueStore,
+    IConfigurationStore effectiveValueStore,
     IOptions<ModuleConfigurationOption> moduleOptions,
     ILogger<ConfigurationReloadBroadcastService> logger)
     : IConfigurationReloadBroadcastService
@@ -32,7 +32,7 @@ internal sealed class ConfigurationReloadBroadcastService(
                 Kind = ConfigurationPostCommitIssueKind.LocalReload,
                 Source = nameof(ConfigurationReloadBroadcastService),
                 Message = "The current process could not reload its Monica configuration projection.",
-                Detail = "Review server logs for the local projection reload failure."
+                Detail = ex.ToString()
             });
         }
 

@@ -67,7 +67,7 @@ public sealed class StartupOptionsTests
     [InlineData(false, "0")]
     [InlineData(true, "invalid-startup-value")]
     [InlineData(false, "invalid-startup-value")]
-    public async Task Composition_WhenStartupInputIsInvalid_ShouldFailBeforeHostStartupWithoutDisclosingTheValue(
+    public async Task Composition_WhenStartupInputIsInvalid_ShouldFailBeforeHostStartup(
         bool readEarly, string attempts)
     {
         var factory = new StartupApplicationFactory(readEarly: readEarly, attempts: attempts);
@@ -78,21 +78,17 @@ public sealed class StartupOptionsTests
 
         var failure = await compose.Should().ThrowAsync<Exception>();
 
-        failure.Which.ToString().Should().NotContain("invalid-startup-value");
         if (readEarly)
         {
             EnumerateFailures(failure.Which).Any(exception =>
-                exception is ConfigurationValidationExecutionException execution
-                    && execution.DefinitionKey == StartupApplicationFactory.DEFINITION_KEY
-                || exception is ConfigurationRuntimeValidationException validation
-                    && validation.Report.DefinitionReports.Any(report => report.DefinitionKey == StartupApplicationFactory.DEFINITION_KEY))
+                exception is ConfigurationRuntimeValidationException validation
+                    && validation.Report.Issues.Any(issue => issue.DefinitionKey == StartupApplicationFactory.DEFINITION_KEY))
                 .Should().BeTrue("the failure must belong to the startup definition");
         }
         else
         {
             failure.Which.Should().BeOfType<ModuleRegistrationException>();
-            failure.Which.Message.Should().Contain("[startup-options] OptionsStartupFixture")
-                .And.Contain("Configuration key: StartupFixture");
+            failure.Which.ToString().Should().Contain(StartupApplicationFactory.DEFINITION_KEY);
         }
         factory.ConfigurationCallbackCompleted.Should().Be(!readEarly);
         factory.ServicesConfigured.Should().BeFalse();
@@ -212,9 +208,7 @@ public sealed class StartupOptionsTests
     {
         var factory = new StartupApplicationFactory();
         await using var application = await factory.CreateAsync(cancellationToken: TestContext.Current.CancellationToken);
-        application.Services.GetService<IConfigurationEffectiveValueStore>().Should().BeNull();
-        application.Services.GetService<IConfigurationMetadataStore>().Should().BeNull();
-        application.Services.GetService<IConfigurationHistoryStore>().Should().BeNull();
+        application.Services.GetService<IConfigurationStore>().Should().BeNull();
         var facade = application.Services.GetRequiredService<ConfigurationFacade>();
 
         var definitions = RequireSuccess(await facade.GetDefinitionsAsync());
@@ -271,11 +265,9 @@ public sealed class StartupOptionsTests
         var invalid = RequireSuccess(await facade.GetDefinitionStateAsync(StartupApplicationFactory.DEFINITION_KEY));
         invalid.StartupCandidate!.RequiresRestart.Should().BeTrue();
         invalid.StartupCandidate.ValidationReport.IsValid.Should().BeFalse();
-        invalid.StartupCandidate.ValidationReport.Issues.Should().NotBeEmpty().And.AllSatisfy(issue =>
-        {
-            issue.EffectiveDisplayValue.Should().BeNull();
-            issue.Problem.Should().NotContain("invalid-candidate-value");
-        });
+        invalid.StartupCandidate.ValidationReport.Issues.Should().NotBeEmpty();
+        invalid.StartupCandidate.ValidationReport.Issues.Should().Contain(issue =>
+            issue.Code == ConfigurationValidationIssueCode.Range || issue.Code == ConfigurationValidationIssueCode.InvalidType);
         invalid.EffectiveValues.Single(value => value.LogicalPath.Equals(path)).DisplayValue.Should().Be("3");
         factory.Access(application.Services).Options.Should().BeSameAs(actual);
         actual.Attempts.Should().Be(3);

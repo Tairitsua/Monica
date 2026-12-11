@@ -1,6 +1,5 @@
 using System.Globalization;
 using System.Text.Json;
-using System.Text.RegularExpressions;
 using Microsoft.Extensions.Localization;
 using Monica.Configuration.Models;
 using Monica.Configuration.Serialization;
@@ -11,70 +10,36 @@ namespace Monica.Configuration.UI.Support;
 internal static class ConfigurationScalarValueCodec
 {
     public static ConfigurationScalarValueResult ConvertDisplayValue(
-        ConfigurationNodeDefinition node,
-        string? displayValue,
-        IStringLocalizer<ConfigurationUIResource> localizer,
-        string? rawJson = null)
+        ConfigurationNodeDefinition node, string? displayValue,
+        IStringLocalizer<ConfigurationUIResource> localizer, string? rawJson = null)
     {
-        displayValue ??= string.Empty;
+        var value = NormalizeDisplayValue(node, displayValue ?? string.Empty);
+        if (rawJson is null && string.IsNullOrWhiteSpace(value)
+            && node.ValueKind is ConfigurationValueKind.Integer or ConfigurationValueKind.Decimal
+                or ConfigurationValueKind.Floating or ConfigurationValueKind.TimeSpan or ConfigurationValueKind.DateTime)
+            rawJson = "null";
 
-        var normalizedDisplayValue = NormalizeDisplayValue(node, displayValue);
-        var validationError = ValidateDisplayValue(node, normalizedDisplayValue, localizer);
-        if (!string.IsNullOrWhiteSpace(validationError))
+        if (rawJson is null && ValidateDisplayValue(node, value, localizer) is { } error)
+            return ConfigurationScalarValueResult.Invalid(value, error);
+
+        var json = rawJson ?? CreateDefaultStoredJson(node, value);
+        try
         {
-            return ConfigurationScalarValueResult.Invalid(displayValue, validationError);
+            using var document = JsonDocument.Parse(json);
+            return ConfigurationScalarValueResult.Valid(ConfigurationStoredValue.FromJson(json), value);
         }
-
-        var storedJson = rawJson ?? CreateDefaultStoredJson(node, normalizedDisplayValue);
-        return ConfigurationScalarValueResult.Valid(
-            ConfigurationStoredValue.FromJson(storedJson),
-            normalizedDisplayValue);
+        catch (JsonException exception)
+        {
+            return ConfigurationScalarValueResult.Invalid(value, localizer["ImportExport:Diagnostics:InvalidJson", exception.Message]);
+        }
     }
 
-    public static string? ValidateDisplayValue(
-        ConfigurationNodeDefinition node,
-        string? value,
+    // Conversion checks keep editable text representable as JSON. Runtime validation owns the rules.
+    public static string? ValidateDisplayValue(ConfigurationNodeDefinition node, string? value,
         IStringLocalizer<ConfigurationUIResource> localizer)
     {
-        value ??= string.Empty;
-        value = NormalizeDisplayValue(node, value);
-
-        if (string.IsNullOrWhiteSpace(value))
-        {
-            return RequiresValue(node)
-                ? localizer["State:Editor:Required"].Value
-                : null;
-        }
-
-        var kindError = ValidateValueKind(node, value, localizer);
-        if (!string.IsNullOrWhiteSpace(kindError))
-        {
-            return kindError;
-        }
-
-        foreach (var rule in node.ValidationRules)
-        {
-            switch (rule)
-            {
-                case AllowedValuesRule allowedValuesRule when !allowedValuesRule.Values.Contains(value, StringComparer.OrdinalIgnoreCase):
-                    return rule.ErrorMessage ?? localizer["State:Editor:InvalidPattern"];
-                case RegexRule regexRule when !Regex.IsMatch(value, regexRule.Pattern):
-                    return rule.ErrorMessage ?? localizer["State:Editor:InvalidPattern"];
-                case RangeRule rangeRule when decimal.TryParse(value, NumberStyles.Any, CultureInfo.InvariantCulture, out var decimalValue):
-                    if (rangeRule.Min is not null && decimalValue < rangeRule.Min || rangeRule.Max is not null && decimalValue > rangeRule.Max)
-                    {
-                        return rule.ErrorMessage ?? localizer["State:Editor:OutOfRange"];
-                    }
-
-                    break;
-                case MaxLengthRule maxLengthRule when value.Length > maxLengthRule.Max:
-                    return rule.ErrorMessage ?? localizer["State:Editor:TooLong"];
-                case MinLengthRule minLengthRule when value.Length < minLengthRule.Min:
-                    return rule.ErrorMessage ?? localizer["State:Editor:TooShort"];
-            }
-        }
-
-        return null;
+        if (string.IsNullOrWhiteSpace(value)) return null;
+        return ValidateValueKind(node, value, localizer);
     }
 
     public static IReadOnlyList<string> GetAllowedValues(ConfigurationNodeDefinition node)
@@ -129,13 +94,10 @@ internal static class ConfigurationScalarValueCodec
         string value,
         IStringLocalizer<ConfigurationUIResource> localizer)
     {
-        if (node.IsRegexPatternText && !ConfigurationRegexTextCodec.TryValidatePattern(value, out var regexError))
-        {
-            return localizer["State:Editor:InvalidRegexPattern", regexError ?? localizer["State:Editor:InvalidPattern"].Value].Value;
-        }
-
         return node.ValueKind switch
         {
+            ConfigurationValueKind.Boolean when !bool.TryParse(value, out _) =>
+                localizer["ImportExport:Diagnostics:ExpectedBoolean"].Value,
             ConfigurationValueKind.TimeSpan when !ConfigurationScalarTextCodec.TryParseTimeSpan(value, out _) =>
                 localizer["State:Editor:InvalidTimeSpan"].Value,
             ConfigurationValueKind.DateTime when !DateTime.TryParse(value, CultureInfo.InvariantCulture, DateTimeStyles.AssumeLocal, out _) =>
@@ -147,17 +109,6 @@ internal static class ConfigurationScalarValueCodec
                 localizer["ImportExport:Diagnostics:ExpectedNumber"].Value,
             _ => null
         };
-    }
-
-    private static bool RequiresValue(ConfigurationNodeDefinition node)
-    {
-        return node.ValidationRules.OfType<RequiredRule>().Any()
-               || !node.IsNullable
-               && node.ValueKind is ConfigurationValueKind.TimeSpan
-                   or ConfigurationValueKind.DateTime
-                   or ConfigurationValueKind.Integer
-                   or ConfigurationValueKind.Decimal
-                   or ConfigurationValueKind.Floating;
     }
 
     private static IReadOnlyList<string> ExtractRegexEnumValues(ConfigurationNodeDefinition node)

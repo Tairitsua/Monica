@@ -19,12 +19,11 @@ public sealed class ConfigurationPortableValidationTests
         var remote = ConfigurationDefinitionSchemaCodec.DeserializeDefinition(local.DefinitionKey, local.SectionPath,
             local.DisplayName, null, "Remote.PortableOptions", local.FromProject, null, local.SchemaVersion, local.SchemaHash,
             local.ReloadBehavior, ConfigurationDefinitionSchemaCodec.SerializeSchema(local), ConfigurationDefinitionOrigin.PublishedMetadata);
-        var coordinator = ConfigurationValidationTestServices.CreateCoordinator();
+        var validator = new ConfigurationValidator();
 
-        var valid = coordinator.ValidateCompleteValue(remote, """{"Mode":"One","Map":{"One":1}}""");
-        valid.Coverage.Should().Be(ConfigurationValidationCoverage.Complete);
-        valid.IsValid.Should().BeTrue();
-        coordinator.ValidateCompleteValue(remote, """{"Mode":"One","Map":{"Unknown":1}}""").IsValid.Should().BeFalse();
+        var valid = validator.ValidatePortable(remote, """{"Mode":"One","Map":{"One":1}}""");
+        valid.Should().BeEmpty();
+        validator.ValidatePortable(remote, """{"Mode":"One","Map":{"Unknown":1}}""").Should().Contain(issue => issue.Code == ConfigurationValidationIssueCode.InvalidKey);
     }
 
     [Fact]
@@ -36,20 +35,11 @@ public sealed class ConfigurationPortableValidationTests
             Root = TestConfigurationFactory.ScalarNode("Value", typeof(PoisonScalar), ConfigurationValueKind.String,
                 LogicalPath.Root, "Poison")
         };
-        var result = ConfigurationValidationTestServices.CreateCoordinator().ValidateCompleteValue(definition, "\"candidate\"");
-        result.IsValid.Should().BeFalse();
+        var result = new ConfigurationValidator().ValidatePortable(definition, "\"candidate\"");
+        result.Should().BeEmpty();
         PoisonConverter.Attempts.Should().Be(0);
     }
 
-    [Fact]
-    public void SerializeSchema_WhenCodeRevisionChanges_ShouldPublishItWithoutChangingTheStructuralHash()
-    {
-        var definition = new ConfigurationDefinitionScanner(new ConfigurationSchemaHasher()).Scan(typeof(PortableOptions));
-        var updated = definition with { ValidationContract = definition.ValidationContract with { Revision = "sha256:new-code-revision" } };
-        ConfigurationDefinitionSchemaCodec.SerializeSchema(updated).Should().NotBe(ConfigurationDefinitionSchemaCodec.SerializeSchema(definition));
-        ConfigurationDefinitionSchemaCodec.ComputeSchemaHash(updated.DefinitionKey, updated.SectionPath, updated.Root)
-            .Should().Be(definition.SchemaHash);
-    }
 
     [Fact]
     public void MetadataFormatting_WhenTheNamedAssemblyIsUnavailable_ShouldFormatWithoutResolvingIt()

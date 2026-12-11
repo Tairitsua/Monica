@@ -1,102 +1,38 @@
+using Microsoft.Extensions.Options;
 using Monica.Configuration.Abstractions;
-using Monica.Configuration.Abstractions.Internal;
 using Monica.Configuration.Models;
 using Monica.Configuration.Services.Support;
+using Monica.Modules;
 
 namespace Monica.Configuration.Services;
 
 internal sealed class ConfigurationUnifiedVersionCoordinator(
-    IConfigurationUnifiedVersionStore versionStore,
-    IConfigurationHistoryService historyService,
-    ConfigurationUnifiedVersionSnapshotFactory snapshotFactory)
-    : IConfigurationUnifiedVersionCoordinator
+    IConfigurationStore store,
+    ConfigurationDefinitionResolver resolver,
+    ConfigurationTargetReader targets,
+    IOptions<ModuleConfigurationOption> options,
+    IEnumerable<IConfigurationUnifiedVersionFilter> filters)
 {
-    public async Task CaptureStandaloneMutationAsync(ConfigurationValueHistory history, CancellationToken cancellationToken)
+    internal async Task CaptureAsync(ConfigurationMutationGroup group, CancellationToken ct)
     {
-        var request = await snapshotFactory.CreateRequestAsync(
-            [history.DefinitionKey],
-            null,
-            new ConfigurationMutationContext
+        if (!options.Value.UnifiedVersionControl.Enabled) return;
+        var definitions = (await resolver.GetMergedDefinitionsAsync(ct)).Where(definition => definition.Kind == ConfigurationKind.Managed
+            && filters.Any(filter => filter.ShouldInclude(definition))).ToArray();
+        if (!definitions.Any(definition => group.DefinitionKeys.Contains(definition.DefinitionKey, StringComparer.OrdinalIgnoreCase))) return;
+        var documents = await targets.ReadAsync(definitions, ct);
+        await store.AppendVersionAsync(new ConfigurationUnifiedVersionCreateRequest
+        {
+            MutationGroupId = group.GroupId, TriggerDefinitionKeys = group.DefinitionKeys, CreatedTime = group.CreatedTime,
+            ModifierId = group.ModifierId, ModifierName = group.ModifierName, Reason = group.Reason,
+            Definitions = definitions.Select(definition =>
             {
-                ModifierId = history.ModifierId,
-                ModifierName = history.ModifierName,
-                Reason = history.Reason
-            },
-            history.ModifiedTime,
-            cancellationToken);
-        if (request is null)
-        {
-            return;
-        }
-
-        await versionStore.AppendVersionAsync(request, cancellationToken);
-    }
-
-    public async Task CaptureMutationGroupAsync(
-        ConfigurationMutationGroup group,
-        IReadOnlyList<ConfigurationExpectedEffectiveValue> expectedValues,
-        CancellationToken cancellationToken)
-    {
-        if (!snapshotFactory.IsEnabled || !string.IsNullOrWhiteSpace(group.RolledBackGroupId))
-        {
-            return;
-        }
-
-        if (await versionStore.GetVersionByMutationGroupAsync(group.GroupId, cancellationToken) is not null)
-        {
-            return;
-        }
-
-        var histories = await historyService.QueryHistoryAsync(
-            null,
-            null,
-            null,
-            null,
-            group.GroupId,
-            cancellationToken);
-        var triggerDefinitionKeys = histories
-            .Select(static history => history.DefinitionKey)
-            .Distinct(StringComparer.OrdinalIgnoreCase)
-            .ToArray();
-        var request = await snapshotFactory.CreateRequestAsync(
-            triggerDefinitionKeys,
-            group.GroupId,
-            new ConfigurationMutationContext
-            {
-                ModifierId = group.ModifierId,
-                ModifierName = group.ModifierName,
-                Reason = group.Reason
-            },
-            group.CreatedTime,
-            cancellationToken);
-        if (request is null)
-        {
-            return;
-        }
-
-        ValidateCapturedExpectedValues(request, expectedValues);
-        await versionStore.AppendVersionAsync(request, cancellationToken);
-    }
-
-    private static void ValidateCapturedExpectedValues(
-        ConfigurationUnifiedVersionCreateRequest request,
-        IReadOnlyList<ConfigurationExpectedEffectiveValue> expectedValues)
-    {
-        if (expectedValues.Count == 0)
-        {
-            return;
-        }
-
-        var expectedByDefinition = expectedValues.ToDictionary(
-            static expected => expected.DefinitionKey,
-            StringComparer.OrdinalIgnoreCase);
-        var mismatch = request.Definitions.FirstOrDefault(definition =>
-            expectedByDefinition.TryGetValue(definition.DefinitionKey, out var expected)
-            && !ConfigurationJsonSemanticComparer.Equals(definition.Json, expected.Json));
-        if (mismatch is not null)
-        {
-            throw new InvalidOperationException(
-                $"Unified-version capture for '{mismatch.DefinitionKey}' no longer matches the verified effective value.");
-        }
+                var target = documents[definition.DefinitionKey];
+                return new ConfigurationUnifiedVersionDefinitionSnapshot
+                {
+                    DefinitionKey = definition.DefinitionKey, DisplayName = definition.DisplayName, Category = definition.Category,
+                    TargetSourceKey = target.SourceKey, RawJson = target.RawJson
+                };
+            }).ToArray()
+        }, ct);
     }
 }

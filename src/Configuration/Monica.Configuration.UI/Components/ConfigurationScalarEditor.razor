@@ -7,14 +7,14 @@
         @if (IsNonStringMasked)
         {
             <div class="cfg-scalar-masked-box" oncopy="return false" oncut="return false">
-                <span>@ConfigurationUiSensitivity.MASK_TEXT</span>
+                <span>@ConfigurationDisplayValue.Mask</span>
             </div>
         }
         else if (Node.ValueKind == ConfigurationValueKind.Boolean)
         {
             <div class="cfg-bool-segment" role="group" aria-label="@EditorLabel">
-                <button type="button" aria-pressed="@(_boolValue ? "true" : "false")" disabled="@Disabled" @onclick="() => OnBoolChanged(true)">true</button>
-                <button type="button" aria-pressed="@(_boolValue ? "false" : "true")" disabled="@Disabled" @onclick="() => OnBoolChanged(false)">false</button>
+                <button type="button" aria-pressed="@(HasBooleanValue && _boolValue ? "true" : "false")" disabled="@Disabled" @onclick="() => OnBoolChanged(true)">@L["State:Editor:True"]</button>
+                <button type="button" aria-pressed="@(HasBooleanValue && !_boolValue ? "true" : "false")" disabled="@Disabled" @onclick="() => OnBoolChanged(false)">@L["State:Editor:False"]</button>
             </div>
         }
         else if (IsNumeric)
@@ -158,17 +158,17 @@
             </MudTooltip>
         </div>
     }
-    @if (IsModified && (OriginalText ?? PendingChange?.OriginalDisplayValue) is { } original)
+    @if (IsModified && Original is { } original)
     {
         <div class="cfg-original">
             <span>@L["Console:State:Original"]</span>
-            @if (IsMasked && ConfigurationUiSensitivity.HasNonEmptyText(original))
+            @if (IsMasked && !string.IsNullOrEmpty(original))
             {
-                <del oncopy="return false" oncut="return false">@ConfigurationUiSensitivity.MASK_TEXT</del>
+                <del oncopy="return false" oncut="return false">@ConfigurationDisplayValue.Mask</del>
             }
             else
             {
-                <del>@FormatOriginal(original)</del>
+                <del>@original</del>
             }
         </div>
     }
@@ -177,7 +177,7 @@
 @code {
     [Parameter] public string? OriginalText { get; set; }
     [Parameter, EditorRequired] public ConfigurationNodeDefinition Node { get; set; } = null!;
-    [Parameter] public ConfigurationEffectiveValue? EffectiveValue { get; set; }
+    [Parameter] public ConfigurationStoredValue? TargetValue { get; set; }
     [Parameter] public bool IsModified { get; set; }
     [Parameter] public PendingChange? PendingChange { get; set; }
     [Parameter] public bool Disabled { get; set; }
@@ -196,390 +196,99 @@
     private bool _timePickerOpen;
     private bool _showSensitive;
     private string? _error;
-    private string? _lastNodePath;
-    private string? _lastResetScopeKey;
-    private int _lastRevealResetVersion;
-    private string? _lastEffectiveDisplayValue;
-    private string? _lastPendingChangeKey;
-    private string? _lastLocalPendingChangeKey;
-    private string? _lastValidationIssueKey;
-    private bool _lastIsModified;
-    private bool _hasInvalidLocalEdit;
-    private bool _preserveCurrentValueOnValidationClear;
-    private int _editorResetVersion;
-
-    private bool EffectiveIsSensitive => IsSensitive
-        || Node.IsSensitive
-        || EffectiveValue?.IsSensitive == true
-        || PendingChange?.IsSensitive == true;
-
+    private string? _lastValue;
+    private (LogicalPath, string?, int)? _identity;
+    private int _editorVersion;
+    private bool _hadIssue;
+    private bool EffectiveIsSensitive => IsSensitive || Node.IsSensitive;
     private bool IsMasked => EffectiveIsSensitive && !_showSensitive;
-
     private bool IsNumeric => Node.ValueKind is ConfigurationValueKind.Integer or ConfigurationValueKind.Decimal or ConfigurationValueKind.Floating;
-
-    private bool IsStringLike => Node.ValueKind != ConfigurationValueKind.Boolean
-        && !IsNumeric
-        && Node.ValueKind != ConfigurationValueKind.DateTime
-        && Node.ValueKind != ConfigurationValueKind.TimeSpan
-        && EnumValues.Count == 0;
-
-    private bool HasCurrentValue => Node.ValueKind switch
-    {
-        ConfigurationValueKind.Boolean => true,
-        ConfigurationValueKind.Integer or ConfigurationValueKind.Decimal or ConfigurationValueKind.Floating => _decimalValue is not null,
-        ConfigurationValueKind.DateTime => _dateValue is not null,
-        ConfigurationValueKind.TimeSpan => _timeValue is not null || !string.IsNullOrEmpty(_textValue),
-        _ => !string.IsNullOrEmpty(_textValue)
-    };
-
+    private bool IsStringLike => !IsNumeric && Node.ValueKind is not (ConfigurationValueKind.Boolean or ConfigurationValueKind.DateTime or ConfigurationValueKind.TimeSpan) && EnumValues.Count == 0;
+    private bool HasCurrentValue => Node.ValueKind == ConfigurationValueKind.Boolean ? HasBooleanValue
+        : _textValue.Length > 0 || _decimalValue is not null || _dateValue is not null || _timeValue is not null;
     private bool IsNonStringMasked => IsMasked && !IsStringLike && HasCurrentValue;
-
-    private bool ShowEyeToggle => EffectiveIsSensitive && (HasCurrentValue || _showSensitive || (!Disabled && IsStringLike));
-
-    private string EyeLabel => L[_showSensitive ? "Sensitive:Actions:Hide" : "Sensitive:Actions:Reveal"].Value;
-
-    private string EditorLabel => string.IsNullOrWhiteSpace(Node.DisplayName) ? Node.Name : Node.DisplayName;
-
-    private IReadOnlyList<string> EnumValues =>
-        ConfigurationScalarValueCodec.GetAllowedValues(Node);
-
-    private InputType TextInputType => IsMasked && HasCurrentValue ? InputType.Password
-        : IsMasked && !Disabled ? InputType.Password
-        : InputType.Text;
-
-    private string? ActiveError => _error ?? ValidationIssue?.ValidationError;
-
-    private bool HasError => !string.IsNullOrWhiteSpace(ActiveError);
-
+    private bool ShowEyeToggle => EffectiveIsSensitive && (HasCurrentValue || _showSensitive || !Disabled);
+    private string EyeLabel => L[_showSensitive ? "Sensitive:Actions:Hide" : "Sensitive:Actions:Reveal"];
+    private string EditorLabel => Node.DisplayName ?? Node.Name;
+    private IReadOnlyList<string> EnumValues => Node.EnumValues.Count > 0
+        ? Node.EnumValues.Select(value => value.Name).ToArray() : ConfigurationScalarValueCodec.GetAllowedValues(Node);
+    private InputType TextInputType => IsMasked ? InputType.Password : InputType.Text;
+    private string? ActiveError => _error ?? ValidationIssue?.Message;
+    private bool HasError => ActiveError is not null;
     private bool CanShowRegexPreview => !IsMasked;
-
-    private string EditorClass => string.Join(' ', new[]
-    {
-        "configuration-scalar-editor",
-        IsModified ? "is-staged" : null,
-        HasError ? "is-invalid" : null
-    }.Where(static value => !string.IsNullOrWhiteSpace(value)));
-
-    private string FormatOriginal(string value)
-    {
-        if (Node.ValueKind == ConfigurationValueKind.Boolean && bool.TryParse(value, out var boolean))
-            return boolean ? "true" : "false";
-        return value.Length == 0 ? "—" : value;
-    }
-
-    private string EditorInstanceKey => $"{Node.RelativePath.ToCanonicalString()}:{Node.ValueKind}:{_editorResetVersion}";
+    private string EditorClass => $"configuration-scalar-editor {(IsModified ? "is-staged" : null)} {(HasError ? "is-invalid" : null)}";
+    private string EditorInstanceKey => $"{Node.RelativePath}:{_editorVersion}";
+    private string? Original => OriginalText ?? ConfigurationDisplayValue.Scalar(PendingChange?.OriginalValue);
+    private bool HasBooleanValue => _lastValue is not null and not "null";
 
     protected override void OnParametersSet()
     {
-        var displayValue = PendingChange?.NewDisplayValue ?? EffectiveValue?.DisplayValue ?? string.Empty;
-        var nodePath = Node.RelativePath.ToCanonicalString();
-        var pendingChangeKey = BuildPendingChangeKey(PendingChange);
-        var validationIssueKey = BuildValidationIssueKey();
-
-        var pathChanged = !string.Equals(_lastNodePath, nodePath, StringComparison.Ordinal);
-        var scopeResetChanged = !string.Equals(_lastResetScopeKey, ResetScopeKey, StringComparison.Ordinal);
-        var revealEpochChanged = _lastRevealResetVersion != RevealResetVersion;
-        if (pathChanged || scopeResetChanged || revealEpochChanged)
-        {
-            _showSensitive = false;
-            _lastResetScopeKey = ResetScopeKey;
-            _lastRevealResetVersion = RevealResetVersion;
-        }
-
-        var displayChanged = !string.Equals(_lastEffectiveDisplayValue, displayValue, StringComparison.Ordinal);
-        var pendingChanged = !string.Equals(_lastPendingChangeKey, pendingChangeKey, StringComparison.Ordinal);
-        var validationIssueChanged = !string.Equals(_lastValidationIssueKey, validationIssueKey, StringComparison.Ordinal);
-        var modifiedChanged = _lastIsModified != IsModified;
-        if (!pathChanged && !displayChanged && !pendingChanged && !validationIssueChanged && !modifiedChanged)
-        {
-            return;
-        }
-
-        if (pathChanged)
-        {
-            if (ValidationIssue is not null)
-            {
-                SyncFromValidationIssue(ValidationIssue);
-            }
-            else
-            {
-                SyncFromEffectiveValue(displayValue, resetSensitiveVisibility: true);
-            }
-        }
-        else if (displayChanged && PendingChange is null && !pendingChanged)
-        {
-            SyncFromEffectiveValue(displayValue, resetSensitiveVisibility: true);
-        }
-        else if (PendingChange is not null && pendingChanged && !IsLocalPendingChange(pendingChangeKey))
-        {
-            SyncFromEffectiveValue(displayValue, resetSensitiveVisibility: false);
-        }
-        else if (ValidationIssue is not null && validationIssueChanged)
-        {
-            SyncFromValidationIssue(ValidationIssue);
-        }
-        else if (ValidationIssue is null && validationIssueChanged)
-        {
-            if (_preserveCurrentValueOnValidationClear)
-            {
-                _error = null;
-                _hasInvalidLocalEdit = false;
-                _preserveCurrentValueOnValidationClear = false;
-            }
-            else
-            {
-                SyncFromEffectiveValue(displayValue, resetSensitiveVisibility: false);
-            }
-        }
-        else if (!IsModified && !_hasInvalidLocalEdit)
-        {
-            SyncFromEffectiveValue(displayValue, resetSensitiveVisibility: false);
-        }
-
-        _lastNodePath = nodePath;
-        _lastEffectiveDisplayValue = displayValue;
-        _lastPendingChangeKey = pendingChangeKey;
-        if (PendingChange is null)
-        {
-            _lastLocalPendingChangeKey = null;
-        }
-
-        _lastValidationIssueKey = validationIssueKey;
-        _lastIsModified = IsModified;
-    }
-
-    private bool IsLocalPendingChange(string? pendingChangeKey)
-    {
-        return pendingChangeKey is not null
-               && string.Equals(pendingChangeKey, _lastLocalPendingChangeKey, StringComparison.Ordinal);
-    }
-
-    private static string? BuildPendingChangeKey(PendingChange? change)
-    {
-        return change is null
-            ? null
-            : $"{change.LogicalPath.ToCanonicalString()}:{change.MutationKind}:{change.NewValue.Json}:{change.NewDisplayValue}";
-    }
-
-    private string? BuildValidationIssueKey()
-    {
-        return ValidationIssue is null
-            ? null
-            : $"{ValidationIssue.DefinitionKey}:{ValidationIssue.LogicalPath.ToCanonicalString()}:{ValidationIssue.InvalidDisplayValue}:{ValidationIssue.ValidationError}";
-    }
-
-    private void SyncFromEffectiveValue(string displayValue, bool resetSensitiveVisibility)
-    {
-        if (resetSensitiveVisibility)
-        {
-            _showSensitive = false;
-        }
-
+        var identity = (Node.RelativePath, ResetScopeKey, RevealResetVersion);
+        var value = PendingChange is null ? TargetValue
+            : PendingChange.MutationKind == ConfigurationMutationKind.Remove ? null : PendingChange.Value;
+        if (_identity == identity && _lastValue == value?.Json && !(_hadIssue && ValidationIssue is null)) return;
+        if (_identity != identity) _showSensitive = false;
+        _identity = identity;
+        _lastValue = value?.Json;
+        _hadIssue = ValidationIssue is not null;
         _error = null;
-        _hasInvalidLocalEdit = false;
-        _preserveCurrentValueOnValidationClear = false;
-        SyncScalarFields(displayValue);
-        _editorResetVersion++;
+        var display = ConfigurationScalarValueCodec.NormalizeDisplayValue(Node, ConfigurationDisplayValue.Scalar(value) ?? string.Empty);
+        _textValue = display;
+        _boolValue = bool.TryParse(display, out var boolean) && boolean;
+        _decimalValue = decimal.TryParse(display, NumberStyles.Any, CultureInfo.InvariantCulture, out var number) ? number : null;
+        _dateValue = DateTime.TryParse(display, CultureInfo.InvariantCulture, DateTimeStyles.AssumeLocal, out var date) ? date : null;
+        _timeValue = ConfigurationScalarTextCodec.TryParseTimeSpan(display, out var time) ? time : null;
+        _editorVersion++;
     }
 
-    private void SyncFromValidationIssue(ConfigurationValidationIssue issue)
-    {
-        var displayValue = issue.IsSensitive
-            ? (_hasInvalidLocalEdit ? _textValue : EffectiveValue?.DisplayValue ?? string.Empty)
-            : issue.InvalidDisplayValue ?? string.Empty;
-        SyncScalarFields(displayValue);
-        _error = issue.ValidationError;
-        _hasInvalidLocalEdit = true;
-        _preserveCurrentValueOnValidationClear = false;
-    }
-
-    private void SyncScalarFields(string displayValue)
-    {
-        displayValue = ConfigurationScalarValueCodec.NormalizeDisplayValue(Node, displayValue);
-        _textValue = Node.ValueKind == ConfigurationValueKind.TimeSpan
-            ? ConfigurationScalarTextCodec.NormalizeTimeSpanDisplay(displayValue)
-            : displayValue;
-        _boolValue = bool.TryParse(displayValue, out var parsedBool) && parsedBool;
-        _decimalValue = decimal.TryParse(displayValue, NumberStyles.Any, CultureInfo.InvariantCulture, out var parsedDecimal)
-            ? parsedDecimal
-            : null;
-        _dateValue = DateTime.TryParse(displayValue, CultureInfo.InvariantCulture, DateTimeStyles.AssumeLocal, out var parsedDate)
-            ? parsedDate
-            : null;
-        _timeValue = ConfigurationScalarTextCodec.TryParseTimeSpan(displayValue, out var parsedTime)
-            ? parsedTime
-            : null;
-    }
-
-    private async Task OnTextChanged(string value)
-    {
-        if (EffectiveIsSensitive && !IsStringLike && !_showSensitive && !string.IsNullOrEmpty(value))
-        {
-            _showSensitive = true;
-        }
-
-        _textValue = value;
-        await EmitAsync(value);
-    }
-
-    private async Task OnBoolChanged(bool value)
+    private Task OnTextChanged(string value) { _textValue = value; return EmitAsync(value); }
+    private Task OnBoolChanged(bool value)
     {
         _boolValue = value;
-        await EmitAsync(value ? "true" : "false", rawJson: value ? "true" : "false");
+        return EmitAsync(value ? "true" : "false", value ? "true" : "false");
     }
-
-    private async Task OnDecimalChanged(decimal? value)
+    private Task OnDecimalChanged(decimal? value)
     {
-        if (EffectiveIsSensitive && !IsStringLike && !_showSensitive && value is not null)
-        {
-            _showSensitive = true;
-        }
-
         _decimalValue = value;
-        await EmitAsync(value?.ToString(CultureInfo.InvariantCulture) ?? string.Empty, rawJson: value?.ToString(CultureInfo.InvariantCulture) ?? "null");
+        return EmitAsync(value?.ToString(CultureInfo.InvariantCulture) ?? string.Empty, value?.ToString(CultureInfo.InvariantCulture) ?? "null");
     }
-
-    private async Task OnDateChanged(DateTime? value)
+    private Task OnDateChanged(DateTime? value)
     {
-        if (EffectiveIsSensitive && !IsStringLike && !_showSensitive && value is not null)
-        {
-            _showSensitive = true;
-        }
-
         _dateValue = value;
-        var text = value?.ToString("O", CultureInfo.InvariantCulture) ?? string.Empty;
-        await EmitAsync(text);
+        return EmitAsync(value?.ToString("O", CultureInfo.InvariantCulture) ?? string.Empty, value is null ? "null" : null);
     }
 
-    private void OpenTimePicker()
-    {
-        if (Disabled)
-        {
-            return;
-        }
-
-        if (EffectiveIsSensitive && !IsStringLike && !_showSensitive)
-        {
-            _showSensitive = true;
-        }
-
-        _pickerDraftTime = _timeValue;
-        _timePickerOpen = true;
-    }
-
-    private void CloseTimePicker()
-    {
-        _timePickerOpen = false;
-    }
-
-    private Task OnTimePickerDraftChanged(TimeSpan? value)
-    {
-        _pickerDraftTime = value;
-        return Task.CompletedTask;
-    }
-
-    private async Task ApplyTimePickerDraft()
+    private void OpenTimePicker() { _pickerDraftTime = _timeValue; _timePickerOpen = true; }
+    private void CloseTimePicker() => _timePickerOpen = false;
+    private Task OnTimePickerDraftChanged(TimeSpan? value) { _pickerDraftTime = value; return Task.CompletedTask; }
+    private Task ApplyTimePickerDraft()
     {
         _timeValue = _pickerDraftTime;
-        if (_timeValue is null)
-        {
-            _textValue = string.Empty;
-            await EmitAsync(string.Empty);
-        }
-        else
-        {
-            var displayValue = ConfigurationScalarTextCodec.FormatTimeSpan(_timeValue.Value);
-            _textValue = displayValue;
-            await EmitAsync(displayValue, ConfigurationScalarTextCodec.ToTimeSpanJson(_timeValue.Value));
-        }
-
+        _textValue = _timeValue is { } time ? ConfigurationScalarTextCodec.FormatTimeSpan(time) : string.Empty;
         _timePickerOpen = false;
+        return EmitAsync(_textValue, _timeValue is { } selected ? ConfigurationScalarTextCodec.ToTimeSpanJson(selected) : "null");
     }
 
-    private async Task OnTimeTextChanged(string? value)
+    private Task OnTimeTextChanged(string? value)
     {
-        value ??= string.Empty;
-        if (EffectiveIsSensitive && !IsStringLike && !_showSensitive && !string.IsNullOrEmpty(value))
-        {
-            _showSensitive = true;
-        }
-
-        _textValue = value;
-        if (!Validate(value))
-        {
-            await EmitInvalidAsync(value);
-            return;
-        }
-
-        if (string.IsNullOrWhiteSpace(value))
-        {
-            await EmitAsync(value);
-            return;
-        }
-
-        if (!ConfigurationScalarTextCodec.TryParseTimeSpan(value, out var parsedValue))
-        {
-            _error = L["State:Editor:InvalidTimeSpan"];
-            await EmitInvalidAsync(value);
-            return;
-        }
-
-        await EmitAsync(
-            ConfigurationScalarTextCodec.FormatTimeSpan(parsedValue),
-            ConfigurationScalarTextCodec.ToTimeSpanJson(parsedValue));
+        _textValue = value ?? string.Empty;
+        return EmitAsync(_textValue);
     }
 
-    private Task OnTimeTextBlurred(FocusEventArgs _)
-    {
-        return OnTimeTextChanged(_textValue);
-    }
+    private Task OnTimeTextBlurred(FocusEventArgs _) => Task.CompletedTask;
 
-    private async Task EmitAsync(string displayValue, string? rawJson = null)
+    private Task EmitAsync(string displayValue, string? rawJson = null)
     {
         var conversion = ConfigurationScalarValueCodec.ConvertDisplayValue(Node, displayValue, L, rawJson);
-        if (!conversion.IsValid || conversion.StoredValue is null)
+        _error = conversion.ValidationError;
+        _hadIssue = !conversion.IsValid;
+        if (conversion.IsValid) _lastValue = conversion.StoredValue?.Json;
+        return ValueChanged.InvokeAsync(new ConfigurationScalarEditResult
         {
-            await EmitInvalidAsync(conversion.DisplayValue, conversion.ValidationError);
-            return;
-        }
-
-        _hasInvalidLocalEdit = false;
-        _preserveCurrentValueOnValidationClear = true;
-        _lastLocalPendingChangeKey = BuildLocalPendingChangeKey(conversion.StoredValue, conversion.DisplayValue);
-        await ValueChanged.InvokeAsync(new ConfigurationScalarEditResult
-        {
-            IsValid = true,
-            StoredValue = conversion.StoredValue,
-            DisplayValue = conversion.DisplayValue
+            IsValid = conversion.IsValid, StoredValue = conversion.StoredValue,
+            DisplayValue = displayValue, ValidationError = conversion.ValidationError
         });
     }
 
-    private async Task EmitInvalidAsync(string displayValue, string? validationError = null)
-    {
-        _error = validationError ?? _error;
-        _hasInvalidLocalEdit = true;
-        _preserveCurrentValueOnValidationClear = false;
-        await ValueChanged.InvokeAsync(new ConfigurationScalarEditResult
-        {
-            IsValid = false,
-            DisplayValue = displayValue,
-            ValidationError = _error
-        });
-    }
-
-    private string BuildLocalPendingChangeKey(ConfigurationStoredValue storedValue, string? displayValue)
-    {
-        return $"{Node.RelativePath.ToCanonicalString()}:{ConfigurationMutationKind.Set}:{storedValue.Json}:{displayValue}";
-    }
-
-    private bool Validate(string value)
-    {
-        _error = ConfigurationScalarValueCodec.ValidateDisplayValue(Node, value, L);
-        return string.IsNullOrWhiteSpace(_error);
-    }
-
-    private void ToggleSensitiveVisibility()
-    {
-        _showSensitive = !_showSensitive;
-    }
+    private void ToggleSensitiveVisibility() => _showSensitive = !_showSensitive;
 }

@@ -44,7 +44,7 @@ internal static class ConfigurationCatalogSearch
         if (terms.Count == 0) return [];
 
         var safeValues = values?.Where(value => !value.IsSensitive &&
-                !ConfigurationUiSensitivity.IsPathOrSubtreeSensitive(definition.Root, value.LogicalPath))
+                !ConfigurationNodes.ContainsSensitiveValue(ConfigurationNodes.Resolve(definition.Root, value.LogicalPath)))
             .ToDictionary(value => value.LogicalPath);
         var matches = new List<ConfigurationNodeSearchMatch>();
         foreach (var node in EnumerateNodes(definition.Root).Skip(1))

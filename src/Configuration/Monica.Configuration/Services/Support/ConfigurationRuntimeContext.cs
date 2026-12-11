@@ -5,7 +5,7 @@ namespace Monica.Configuration.Services.Support;
 /// <summary>
 /// Holds the host configuration instance captured during Monica.Configuration module initialization.
 /// </summary>
-public sealed class ConfigurationRuntimeContext
+internal sealed class ConfigurationRuntimeContext
 {
     private IConfiguration? _configuration;
 

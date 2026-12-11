@@ -44,13 +44,13 @@ public sealed partial class DatabaseConfigurationStorePublishTests
             .Should().BeEquivalentTo(
             new[]
             {
-                "Service.Online",
-                "Service.Unresolved",
-                "Service.Restart",
-                "Service.Static",
-                "Service.NotConsumed"
+                "SERVICE.ONLINE",
+                "SERVICE.UNRESOLVED",
+                "SERVICE.RESTART",
+                "SERVICE.STATIC",
+                "SERVICE.NOTCONSUMED"
             });
-        overview.PublisherStates.Single(state => state.PublisherKey == "Service.NotConsumed")
+        overview.PublisherStates.Single(state => state.PublisherKey == "SERVICE.NOTCONSUMED")
             .ObservationKind.Should().Be(ConfigurationReloadBehaviorObservationKind.NotConsumed);
         overview.RevisionHistories.Select(static history => history.DefinitionRevision)
             .Should().Equal(4, 3, 2, 1);
@@ -75,7 +75,7 @@ public sealed partial class DatabaseConfigurationStorePublishTests
         var overview = await GetOverviewAsync(stores, definition.DefinitionKey);
 
         overview.PublisherStates.Should().ContainSingle();
-        overview.PublisherStates[0].PublisherKey.Should().Be("Service.Replicated");
+        overview.PublisherStates[0].PublisherKey.Should().Be("SERVICE.REPLICATED");
         overview.PublisherStates[0].ReloadBehavior.Should().Be(ConfigurationReloadBehavior.RequiresRestart);
         overview.ReloadBehavior.Should().Be(ConfigurationReloadBehavior.RequiresRestart);
         overview.DefinitionRevision.Should().Be(2);
@@ -107,7 +107,7 @@ public sealed partial class DatabaseConfigurationStorePublishTests
         overview.ReloadBehavior.Should().Be(ConfigurationReloadBehavior.StaticAfterStartup);
         overview.DefinitionRevision.Should().Be(1);
         overview.RevisionHistories.Should().ContainSingle();
-        overview.PublisherStates.Single(state => state.PublisherKey == "Service.Changing")
+        overview.PublisherStates.Single(state => state.PublisherKey == "SERVICE.CHANGING")
             .ReloadBehavior.Should().Be(ConfigurationReloadBehavior.RequiresRestart);
     }
 
@@ -152,11 +152,11 @@ public sealed partial class DatabaseConfigurationStorePublishTests
         var retainedOverview = await GetOverviewAsync(stores, retained.DefinitionKey);
 
         removedOverview.PublisherStates.Should().ContainSingle();
-        removedOverview.PublisherStates[0].PublisherKey.Should().Be("Service.B");
+        removedOverview.PublisherStates[0].PublisherKey.Should().Be("SERVICE.B");
         removedOverview.ReloadBehavior.Should().Be(ConfigurationReloadBehavior.OnlineReloadable);
         removedOverview.DefinitionRevision.Should().Be(2);
         retainedOverview.PublisherStates.Should().ContainSingle();
-        retainedOverview.PublisherStates[0].PublisherKey.Should().Be("Service.A");
+        retainedOverview.PublisherStates[0].PublisherKey.Should().Be("SERVICE.A");
         retainedOverview.DefinitionRevision.Should().Be(1);
     }
 
@@ -188,7 +188,7 @@ public sealed partial class DatabaseConfigurationStorePublishTests
         var overview = await GetOverviewAsync(stores, definition.DefinitionKey);
 
         overview.PublisherStates.Should().ContainSingle();
-        overview.PublisherStates[0].PublisherKey.Should().Be("Service.Remaining");
+        overview.PublisherStates[0].PublisherKey.Should().Be("SERVICE.REMAINING");
         overview.ReloadBehavior.Should().Be(ConfigurationReloadBehavior.OnlineReloadable);
         overview.DefinitionRevision.Should().Be(2);
         overview.RevisionHistories.Select(static history => history.DefinitionRevision)

@@ -54,7 +54,7 @@ public sealed record ConfigurationPendingReviewUndoRequest
     {
         return new ConfigurationPendingReviewUndoRequest(
             ConfigurationPendingReviewUndoTarget.ValidationIssue,
-            issue.DefinitionKey,
+            issue.DefinitionKey!,
             issue.LogicalPath);
     }
 

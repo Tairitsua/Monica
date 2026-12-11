@@ -28,20 +28,6 @@
                 <dt>@L["State:Definitions:SchemaHashDetail"]</dt>
                 <dd><code aria-label="@SchemaHash" title="@SchemaHash">@ShortHash</code></dd>
             </div>
-            @if (ValidationContract is not null)
-            {
-                <div>
-                    <dt>@L["State:Definitions:SchemaValidationCapability"]</dt>
-                    <dd>@L[CapabilityKey]</dd>
-                </div>
-                @if (ValidationContract.Revision is { Length: > 0 } revision)
-                {
-                    <div>
-                        <dt>@L["State:Definitions:SchemaValidationRevision"]</dt>
-                        <dd><code aria-label="@revision" title="@revision">@ConfigurationSchemaIdentity.ShortHash(revision)</code></dd>
-                    </div>
-                }
-            }
         </dl>
         @if (OnClick.HasDelegate)
         {
@@ -63,19 +49,10 @@
     [Parameter] public int DefinitionRevision { get; set; }
     /// <summary>Gets or sets the full schema hash. The hover card displays a shortened hash.</summary>
     [Parameter] public string? SchemaHash { get; set; }
-    /// <summary>Gets or sets the owner's validation contract when full metadata is available.</summary>
-    [Parameter] public ConfigurationValidationContract? ValidationContract { get; set; }
     /// <summary>Gets or sets the optional action that opens publication history from the schema badge.</summary>
     [Parameter] public EventCallback OnClick { get; set; }
 
     private string ChipLabel => L["State:Definitions:SchemaVersionChip", SchemaVersion, DefinitionRevision];
-
-    private string CapabilityKey => ValidationContract?.Capability switch
-    {
-        ConfigurationValidationCapability.PortableOnly => "Validation:CapabilityPortableOnly",
-        ConfigurationValidationCapability.ObjectCode => "Validation:CapabilityObjectCode",
-        _ => "Validation:CapabilityUnknown"
-    };
 
     private string ShortHash => string.IsNullOrWhiteSpace(SchemaHash)
         ? L["State:Definitions:SchemaHashMissing"].Value

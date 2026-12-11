@@ -8,6 +8,7 @@ using Monica.Configuration.Models;
 using Monica.Core;
 using Monica.Core.Configuration;
 using Monica.Core.ApplicationRoles;
+using Monica.Configuration.Services;
 
 namespace Monica.Configuration.Services.Support;
 
@@ -18,7 +19,7 @@ internal sealed class ConfigurationStartupOptionsReader
     private readonly ConfigurationLocalDefinitionRegistry _localRegistry = new();
     private readonly ConfigurationDefinitionScanner _scanner = new(new ConfigurationSchemaHasher());
     private readonly ConfigurationObjectMaterializer _materializer;
-    private readonly ConfigurationValidationCoordinator _validation;
+    private readonly ConfigurationValidator _validator = new();
     private readonly Dictionary<Type, ConfigurationStartupEntry> _entries = [];
     private readonly Lock _gate = new();
     private IReadOnlyList<ConfigurationDefinition> _definitions = [];
@@ -28,8 +29,6 @@ internal sealed class ConfigurationStartupOptionsReader
     {
         _composition = composition;
         _materializer = new ConfigurationObjectMaterializer(_localRegistry);
-        _validation = new ConfigurationValidationCoordinator(new ConfigurationValueValidationEngine(), _localRegistry,
-            _materializer, new ConfigurationObjectValidationWalker());
         composition.OnServicesFinalized(FinalizeServices, ValidateFinalServices);
     }
 
@@ -66,7 +65,7 @@ internal sealed class ConfigurationStartupOptionsReader
             }
 
             var issues = entry.ValidationReport.Issues.Select(issue => new RoleConfigValidationIssueRef(
-                entry.Definition.DefinitionKey, entry.Definition.SectionPath, issue.LogicalPath.ToCanonicalString(), issue.Problem)).ToArray();
+                entry.Definition.DefinitionKey, entry.Definition.SectionPath, issue.LogicalPath.ToCanonicalString(), issue.Message)).ToArray();
             var fault = new RoleFaultRecord(RoleFaultStage.StartupConfiguration,
                 $"Startup validation failed for '{entry.Definition.DefinitionKey}'.", DateTimeOffset.UtcNow, Array.AsReadOnly(issues));
             Func<bool> validateCandidate = () => ReadCandidate(entry.Definition).ValidationReport.IsValid;
@@ -76,10 +75,7 @@ internal sealed class ConfigurationStartupOptionsReader
         if (mustStop)
             throw new ConfigurationRuntimeValidationException(new ConfigurationValidationReport
             {
-                Coverage = faults.Any(report => report.Coverage == ConfigurationValidationCoverage.Failed)
-                    ? ConfigurationValidationCoverage.Failed : ConfigurationValidationCoverage.Complete,
-                Issues = faults.SelectMany(report => report.Issues).ToArray(),
-                DefinitionReports = faults.SelectMany(report => report.DefinitionReports).ToArray()
+                Issues = faults.SelectMany(report => report.Issues).ToArray()
             }, startup: true);
     }
 
@@ -101,10 +97,7 @@ internal sealed class ConfigurationStartupOptionsReader
                 throw new InvalidOperationException($"Startup configuration key '{definition.DefinitionKey}' has more than one CLR owner.");
             _localRegistry.RegisterRange([new ConfigurationDefinitionRegistration(optionsType, definition)]);
             var entry = assigned is { Count: 0 }
-                ? new ConfigurationStartupEntry(optionsType, definition, null, null, new ConfigurationValidationReport
-                {
-                    Coverage = ConfigurationValidationCoverage.NotApplicable
-                }, ConfigurationStartupStatus.NotRequiredOnHost)
+                ? new ConfigurationStartupEntry(optionsType, definition, null, null, new ConfigurationValidationReport(), ConfigurationStartupStatus.NotRequiredOnHost)
                 : BindStartup(optionsType, definition);
             _entries.Add(optionsType, entry);
             return entry;
@@ -116,14 +109,14 @@ internal sealed class ConfigurationStartupOptionsReader
         ConfigurationValidationReport report;
         try
         {
-            var (instance, validation) = _validation.MaterializeAndValidate(definition, Snapshot);
-            report = CreateStartupReport(definition, validation);
+            var instance = _materializer.Materialize(definition, Snapshot);
+            report = new ConfigurationValidationReport { Issues = _validator.Validate(instance) };
             if (report.IsValid)
                 return new(optionsType, definition, instance, _materializer.Snapshot(definition, instance), report, ConfigurationStartupStatus.Valid);
         }
-        catch (ConfigurationValidationExecutionException fault)
+        catch (Exception fault)
         {
-            report = CreateFailureReport(definition, fault, "The Startup input could not be bound or validated.");
+            report = CreateFailureReport(definition, fault);
         }
         return new(optionsType, definition, null, null, report, ConfigurationStartupStatus.Faulted);
     }
@@ -165,16 +158,15 @@ internal sealed class ConfigurationStartupOptionsReader
             source = ConfigurationSnapshot.Capture((IConfigurationRoot)_composition.LiveConfiguration);
             if (actual.Status == ConfigurationStartupStatus.NotRequiredOnHost)
                 return new(_materializer.ReadConfigurationJson(definition, source), actual.ValidationReport, source);
-            var (instance, validation) = _validation.MaterializeAndValidate(definition, source);
+            var instance = _materializer.Materialize(definition, source);
             var json = _materializer.Snapshot(definition, instance);
-            var report = CreateStartupReport(definition, validation);
+            var report = new ConfigurationValidationReport { Issues = _validator.Validate(instance) };
             return new(json, report, source);
         }
         catch (Exception exception)
         {
             var report = actual.Status == ConfigurationStartupStatus.NotRequiredOnHost ? actual.ValidationReport
-                : CreateFailureReport(definition, exception as ConfigurationValidationExecutionException,
-                    "The deployment candidate could not be bound or validated.");
+                : CreateFailureReport(definition, exception);
             string json;
             try { json = source is null ? "null" : _materializer.ReadConfigurationJson(definition, source); }
             catch { json = "null"; }
@@ -182,46 +174,8 @@ internal sealed class ConfigurationStartupOptionsReader
         }
     }
 
-    // Startup issues can cross the configuration disclosure boundary into health snapshots and boot logs.
-    // Use schema-owned paths, never dynamic dictionary/list keys, unknown keys or user-written validation messages.
-    private static ConfigurationValidationReport CreateStartupReport(ConfigurationDefinition definition,
-        ConfigurationCompleteValidationResult validation)
-    {
-        var safeIssues = validation.Issues.Select(issue =>
-        {
-            var node = ConfigurationSchemaNavigator.ResolveNode(definition.Root, issue.LogicalPath);
-            var path = node?.RelativePath ?? definition.Root.RelativePath;
-            return issue with
-            {
-                Node = node ?? definition.Root,
-                LogicalPath = path,
-                LogicalPaths = issue.LogicalPaths.Select(location => ConfigurationSchemaNavigator.ResolveNode(
-                    definition.Root, location)?.RelativePath ?? LogicalPath.Root).ToArray(),
-                IsSensitive = issue.IsSensitive || node is null,
-                Message = issue.Kind == ConfigurationValidationIssueKind.Code
-                    ? "A configuration object rule failed." : issue.Message
-            };
-        }).ToArray();
-        return ConfigurationValidationReportFactory.Create(definition, validation with { Issues = safeIssues });
-    }
-
-    private static ConfigurationValidationReport CreateFailureReport(ConfigurationDefinition definition,
-        ConfigurationValidationExecutionException? fault, string message)
-    {
-        var path = fault?.LogicalPath ?? LogicalPath.Root;
-        return CreateStartupReport(definition, new ConfigurationCompleteValidationResult
-        {
-            Coverage = ConfigurationValidationCoverage.Failed,
-            ValidationRevision = definition.ValidationContract.Revision,
-            Issues = [new ConfigurationValueValidationIssue
-            {
-                LogicalPath = path,
-                Node = ConfigurationSchemaNavigator.ResolveNode(definition.Root, path) ?? definition.Root,
-                Kind = fault?.Kind ?? ConfigurationValidationIssueKind.Execution,
-                Message = message
-            }]
-        });
-    }
+    private static ConfigurationValidationReport CreateFailureReport(ConfigurationDefinition definition, Exception fault) =>
+        new() { Issues = [ConfigurationValidator.InvalidType(definition.DefinitionKey, LogicalPath.Root, fault.Message)] };
 
     internal ConfigurationEffectiveValue ProjectValue(ConfigurationDefinition definition, LogicalPath path,
         ConfigurationStartupCandidateSnapshot candidate, ConfigurationSourceChain actualChain,
@@ -290,8 +244,7 @@ internal sealed class ConfigurationStartupOptionsReader
     {
         if (discovered.Kind != ConfigurationKind.Startup
             || !string.Equals(expected.SectionPath, discovered.SectionPath, StringComparison.OrdinalIgnoreCase)
-            || !string.Equals(expected.SchemaHash, discovered.SchemaHash, StringComparison.Ordinal)
-            || expected.ValidationContract != discovered.ValidationContract)
+            || !string.Equals(expected.SchemaHash, discovered.SchemaHash, StringComparison.Ordinal))
             throw new InvalidOperationException($"Early and discovered startup contracts disagree for '{expected.DefinitionKey}'.");
     }
 

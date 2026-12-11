@@ -82,11 +82,6 @@ public sealed record ConfigurationDefinition
     public required ConfigurationNodeDefinition Root { get; init; }
 
     /// <summary>
-    /// Gets the owner's validation capability and executable revision. Missing historical metadata remains unknown.
-    /// </summary>
-    public ConfigurationValidationContract ValidationContract { get; init; } = new();
-
-    /// <summary>
     /// Gets where this definition was resolved from for the current process.
     /// </summary>
     public ConfigurationDefinitionOrigin Origin { get; init; } = ConfigurationDefinitionOrigin.LocalScan;
@@ -104,7 +99,7 @@ public sealed record ConfigurationDefinition
             return false;
 
         var current = Root;
-        if (current.IsSensitive) return true;
+        var sensitive = current.IsSensitive;
         for (var index = sectionSegments.Length; index < pathSegments.Length; index++)
         {
             current = current.NodeKind switch
@@ -116,9 +111,9 @@ public sealed record ConfigurationDefinition
                 _ => null
             };
             if (current is null) return false;
-            if (current.IsSensitive) return true;
+            sensitive |= current.IsSensitive;
         }
 
-        return false;
+        return sensitive;
     }
 }

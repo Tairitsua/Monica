@@ -14,7 +14,7 @@ public sealed record ConfigurationUnifiedVersionRollbackResult
     /// <summary>
     /// Gets the mutation group created by the rollback.
     /// </summary>
-    public required ConfigurationMutationGroup MutationGroup { get; init; }
+    public ConfigurationMutationGroup? MutationGroup { get; init; }
 
     /// <summary>
     /// Gets the mutation results produced by applying captured definitions.

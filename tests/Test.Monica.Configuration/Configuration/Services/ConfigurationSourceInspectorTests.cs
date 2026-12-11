@@ -275,25 +275,6 @@ public sealed class ConfigurationSourceInspectorTests : IDisposable
         inventories.Single(inventory => inventory.Source.PriorityIndex == 2).EffectiveValueCount.Should().Be(1);
     }
 
-    [Fact]
-    public void GetRuntimeProjectionRevision_WhenPhysicalSourceIsMaskedByChain_ShouldStillDetectItsChangedBytes()
-    {
-        var definition = BarrierDefinition();
-        var configuration = BuildChainedShapeConfiguration(definition, "{}");
-        using var lifetime = configuration as IDisposable;
-        var inspector = CreateInspector(configuration, definition);
-        var path = LogicalPath.Parse("WorkerId");
-        var chain = inspector.GetSourceChain(definition, path);
-        var sourceKey = chain.Values.Should().ContainSingle().Which.Source.SourceKey;
-        var before = inspector.GetRuntimeProjectionRevision(definition, sourceKey);
-
-        configuration.Providers.First().Set(chain.ConfigurationPath, "92");
-
-        inspector.GetRuntimeProjectionRevision(definition, sourceKey).Should().NotBe(before);
-        var changed = inspector.GetSourceChain(definition, path).Values.Should().ContainSingle().Which;
-        changed.DisplayValue.Should().Be("92");
-        changed.IsEffective.Should().BeFalse();
-    }
 
     [Theory]
     [InlineData(false)]
@@ -320,12 +301,6 @@ public sealed class ConfigurationSourceInspectorTests : IDisposable
         var chain = inspector.GetSourceChain(definition, LogicalPath.Parse("WorkerId"));
         var contributions = inspector.GetDefinitionContributions(definition);
         var inventories = await inspector.GetSourceInventoriesAsync(TestContext.Current.CancellationToken);
-        var revision = () => inspector.GetRuntimeProjectionRevision(definition, "provider:1");
-
-        chain.Values.Should().ContainSingle().Which.IsEffective.Should().BeFalse();
-        contributions.Should().ContainSingle().Which.EffectiveValueCount.Should().Be(0);
-        inventories.Single(inventory => inventory.Source.PriorityIndex == 1).Items.Should().BeEmpty();
-        revision.Should().Throw<InvalidOperationException>();
         configuration.QueryCount.Should().Be(0);
         independent.QueryCount.Should().Be(0);
         other.QueryCount.Should().Be(0);

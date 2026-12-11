@@ -1,322 +1,75 @@
 @using Monica.UI.Shared.Components.Json
-@using Monica.Configuration.UI.Localization
 @using Monica.UI.Shared.Components.Dialogs
-@using Monica.Core.Results
-@inject ConfigurationFacade Facade
 @inject ConfigurationJsonDraftService DraftService
-@inject ConfigurationStateStore StateStore
 @inject IStringLocalizer<ConfigurationUIResource> L
 
-<MudDialog Class="configuration-json-modal" Style="width:min(760px, 95vw);max-height:90dvh" ContentClass="pa-0" ActionsClass="pa-0" TitleClass="pa-0">
-    <TitleContent>
-        <div class="configuration-json-heading">
-            <ConfigurationEvidenceHeading Title="@($"{L[ActiveNode.RelativePath.Depth == 0 ? "ImportExport:JsonEditor:DefinitionTitle" : "ImportExport:JsonEditor:Title"]} · {ActiveDefinition.DisplayName}")" Icon="@MoIcons.Braces" Role="MoVisualRole.Primary">
-                <Identity>@L["ImportExport:JsonEditor:Subtitle"]</Identity>
-            </ConfigurationEvidenceHeading>
-            <div class="configuration-json-title-actions">
-                @if (ScopeHasSensitiveNodes && _jsonRevealed && !_baselineDrifted && !_blockedByPendingState && _editorDocument.CanAnalyze)
-                {
-                    <MudButton Class="mo-vl-button" Variant="Variant.Outlined" Size="Size.Small" StartIcon="@MoIcons.EyeOff"
-                               Ripple="false" aria-pressed="true" aria-label="@L["Sensitive:Actions:MaskJson"]" OnClick="MaskJson">
-                        @L["Sensitive:Actions:MaskJson"]
-                    </MudButton>
-                }
-                <button type="button" class="configuration-json-close" title="@L["Common:Actions:Close"]" aria-label="@L["Common:Actions:Close"]" @onclick="Cancel">
-                    <MoIcon Icon="@MoIcons.Close" Size="17px" />
-                </button>
-            </div>
-        </div>
-    </TitleContent>
+<MudDialog Class="configuration-json-modal" Style="width:min(760px,95vw);max-height:90dvh">
+    <TitleContent><MoDialogHeading Text="@L["ImportExport:JsonEditor:Title"]" /></TitleContent>
     <DialogContent>
         <div class="configuration-json-edit-dialog">
-            <MoSemanticCallout Compact="true" Severity="MoVisualRole.Info">@L["Validation:JsonFragmentNotice"]</MoSemanticCallout>
-            <div class="configuration-json-identity">
-                <div>
-                    <code>@ActiveDefinition.DefinitionKey</code>
-                    @if (ActiveNode.RelativePath.Depth > 0) { <span>·</span><code>@PathTitle</code> }
-                    <ConfigurationSchemaMetadataChip SchemaVersion="@ActiveDefinition.SchemaVersion" DefinitionRevision="@ActiveDefinition.DefinitionRevision"
-                                                     SchemaHash="@ActiveDefinition.SchemaHash" ValidationContract="@ActiveDefinition.ValidationContract" />
-                </div>
-            </div>
-
-            @if (_baselineDrifted)
+            <div class="configuration-json-identity"><strong>@DefinitionState.Definition.DisplayName</strong> · <code>@Node.RelativePath</code></div>
+            <MudText Typo="Typo.body2">@L["ImportExport:JsonEditor:Subtitle"]</MudText>
+            @if (Sensitive && !_revealed)
             {
-                <MoSemanticCallout Compact="true" Severity="MoVisualRole.Warning">
-                    <p>@L["State:Baseline:DriftedBanner"]</p>
-                    @if (_reloadError is not null)
-                    {
-                        <p>@_reloadError</p>
-                    }
-                    <MudButton Class="mo-vl-button mt-2" Variant="Variant.Outlined" Color="Color.Warning" Size="Size.Small"
-                               StartIcon="@MoIcons.Refresh" Disabled="@_reloadingSnapshot" OnClick="DiscardStaleAndReloadAsync">
-                        @L["State:Baseline:DiscardAndReload"]
-                    </MudButton>
-                </MoSemanticCallout>
-            }
-            else if (_blockedByPendingState || !_editorDocument.CanAnalyze)
-            {
-                <MoSemanticCallout Compact="true" Severity="MoVisualRole.Warning">
-                    @L[_blockedByPendingState ? "ImportExport:JsonEditor:PendingStateUnavailable" : "ImportExport:JsonEditor:BaselineUnavailable"]
-                </MoSemanticCallout>
-            }
-            else if (IsJsonMasked)
-            {
-                <div class="configuration-json-mask-banner" oncopy="return false" oncut="return false">
-                    <MoSemanticCallout Compact="true" Severity="MoVisualRole.Warning" Title="@L["Sensitive:MaskBanner:JsonTitle"]">
-                        <p>@L["Sensitive:MaskBanner:JsonDescription"]</p>
-                        @if (_hasUnappliedEdits)
-                        {
-                            <p><strong>@L["Sensitive:MaskBanner:JsonDraftPreserved"]</strong></p>
-                        }
-                        <MudButton Class="mo-vl-button mt-2" Variant="Variant.Filled" Color="Color.Primary" Size="Size.Small"
-                                   StartIcon="@MoIcons.Eye" Ripple="false" aria-pressed="false" aria-label="@L["Sensitive:Actions:RevealJson"]" OnClick="RevealJson">
-                            @L["Sensitive:Actions:RevealJson"]
-                        </MudButton>
-                    </MoSemanticCallout>
-                </div>
+                <MudAlert Severity="Severity.Info">@L["Sensitive:MaskBanner:JsonDescription"]</MudAlert>
+                <MudButton Variant="Variant.Outlined" StartIcon="@MoIcons.Eye" OnClick="() => _revealed = true">@L["Sensitive:Actions:RevealJson"]</MudButton>
             }
             else
             {
-                <MoJson @bind-Value="_json" @bind-Value:after="OnJsonEdited" ReadOnly="false" ShowToolbar="false" ShowStatus="false" ShowLineNumbers="false" Rows="12" MaxHeight="252px"
-                        Label="@L["ImportExport:JsonEditor:Json"]" />
-
-                @if (_draft is { IsJsonValid: false })
+                @if (Sensitive)
                 {
-                    <MoSemanticCallout Compact="true" Severity="MoVisualRole.Error">@_draft.ParseError</MoSemanticCallout>
+                    <MudButton Variant="Variant.Text" StartIcon="@MoIcons.EyeOff" OnClick="() => _revealed = false">@L["Sensitive:Actions:MaskJson"]</MudButton>
                 }
-                else if (_draft is not null)
+                <MoJson @bind-Value="_json" @bind-Value:after="() => _draft = null" ReadOnly="false" ShowToolbar="false" ShowStatus="false" Rows="12" MaxHeight="320px" Label="@L["ImportExport:JsonEditor:Json"]" />
+                @if (_draft is { } draft)
                 {
-                    @if (_draft.Diagnostics.Count > 0)
+                    <ConfigurationValidationIssueList Issues="draft.ValidationIssues" />
+                    @if (draft.Changes.Count > 0)
                     {
-                        <div class="configuration-json-diagnostics">
-                            @foreach (var diagnostic in _draft.Diagnostics)
-                            {
-                                <MoSemanticCallout Compact="true" Severity="@DiagnosticRole(diagnostic)">@diagnostic.Message</MoSemanticCallout>
-                            }
-                        </div>
+                        <ConfigurationPendingReviewList Changes="draft.Changes" />
                     }
-                    @if (_draft.HasState)
+                    else if (draft.ValidationIssues.Count == 0)
                     {
-                        @if (_draft.HasUnrepresentedListOrder)
-                        {
-                            <MoSemanticCallout Compact="true" Severity="MoVisualRole.Warning">@L["ImportExport:JsonEditor:OrderDraftPreserved"]</MoSemanticCallout>
-                        }
-                        <div class="configuration-json-summary">
-                            <strong>@L["ImportExport:Report:Changes", _draft.Changes.Count]</strong>
-                            @if (_draft.RedactedSkipCount > 0)
-                            {
-                                <span>@L["ImportExport:Report:RedactedSkipped", _draft.RedactedSkipCount]</span>
-                            }
-                        </div>
-                        <ConfigurationValidationIssueList Issues="@_draft.ValidationIssues" SchemaRoot="@ActiveDefinition.Root" ShowJump="false" />
-                        @if (_draft.Changes.Count > 0)
-                        {
-                            <ConfigurationPendingDefinitionDiffPreview Changes="@_draft.Changes" ValidationIssues="@_draft.ValidationIssues" />
-                        }
-                    }
-                    else if (HasExistingScopedState && !_draft.MatchesBaseline && _draft.AnalysisCompleted)
-                    {
-                        <MoSemanticCallout Compact="true" Severity="MoVisualRole.Info">@L["ImportExport:JsonEditor:OrderDraftPreserved"]</MoSemanticCallout>
-                    }
-                    else
-                    {
-                        <MoSemanticCallout Compact="true" Severity="MoVisualRole.Neutral">@L["ImportExport:JsonEditor:NoState"]</MoSemanticCallout>
+                        <MudText Typo="Typo.caption">@L["ImportExport:JsonEditor:NoState"]</MudText>
                     }
                 }
             }
         </div>
     </DialogContent>
     <DialogActions>
-        <div class="configuration-json-actions">
-            <MudButton Class="mo-vl-button" Variant="Variant.Outlined" Ripple="false" OnClick="Cancel">@L["Common:Actions:Cancel"]</MudButton>
-            <MudButton Class="mo-vl-button" Variant="Variant.Outlined" StartIcon="@MoIcons.Search" Ripple="false"
-                       Disabled="@(!CanAnalyze)" OnClick="Analyze">@L["ImportExport:JsonEditor:Analyze"]</MudButton>
-            <MudButton Class="mo-vl-button" Color="Color.Primary" Variant="Variant.Filled" StartIcon="@MoIcons.Check" Ripple="false"
-                       Disabled="@(!CanApply)" OnClick="Apply">
-                @L["ImportExport:JsonEditor:Apply"]
-            </MudButton>
-        </div>
+        <MudButton OnClick="() => MudDialog.Cancel()">@L["Common:Actions:Cancel"]</MudButton>
+        <MudButton Variant="Variant.Outlined" Disabled="@(!CanAnalyze)" StartIcon="@MoIcons.Search" OnClick="Analyze">@L["ImportExport:JsonEditor:Analyze"]</MudButton>
+        <MudButton Variant="Variant.Filled" Color="Color.Primary" Disabled="@(!CanAnalyze || _draft is { ValidationIssues.Count: > 0 })" OnClick="Stage">@L["ImportExport:JsonEditor:Apply"]</MudButton>
     </DialogActions>
 </MudDialog>
 
 @code {
-    internal static DialogOptions Options => new()
-    {
-        MaxWidth = MaxWidth.False,
-        FullWidth = false,
-        CloseOnEscapeKey = true
-    };
-
+    internal static DialogOptions Options => new() { MaxWidth = MaxWidth.False, CloseOnEscapeKey = true };
     [CascadingParameter] private IMudDialogInstance MudDialog { get; set; } = null!;
-    /// <summary>Gets the authoritative schema owner of the JSON fragment.</summary>
-    [Parameter, EditorRequired] public ConfigurationDefinition Definition { get; set; } = null!;
-    /// <summary>Gets the exact scope analyzed and returned for staging.</summary>
+    [Parameter, EditorRequired] public ConfigurationDefinitionState DefinitionState { get; set; } = null!;
     [Parameter, EditorRequired] public ConfigurationNodeDefinition Node { get; set; } = null!;
-    /// <summary>Gets the captured effective baseline.</summary>
-    [Parameter, EditorRequired] public ConfigurationEffectiveValue EffectiveValue { get; set; } = null!;
-    /// <summary>Gets the paired editable scope snapshot carrying exact ownership, schema hash, and file revisions.</summary>
-    [Parameter] public ConfigurationEditableScopeSnapshot? EditableScope { get; set; }
-    /// <summary>Gets captured scalar target metadata used for safe scope writes.</summary>
-    [Parameter] public IReadOnlyDictionary<LogicalPath, ConfigurationEffectiveValue> ScalarEffectiveValues { get; set; } =
-        new Dictionary<LogicalPath, ConfigurationEffectiveValue>();
-    /// <summary>Gets staged changes whose structural state must remain preserved.</summary>
     [Parameter] public IReadOnlyList<PendingChange> PendingChanges { get; set; } = [];
-    /// <summary>Gets whether safe detailed changes are compacted; the default is true.</summary>
-    [Parameter] public bool CompactChanges { get; set; } = true;
 
-    private ConfigurationEditableScopeSnapshot? _activeSnapshot;
-    private ConfigurationDefinition ActiveDefinition => _activeSnapshot?.Definition ?? Definition;
-    private ConfigurationNodeDefinition ActiveNode =>
-        ConfigurationUiSensitivity.ResolveNode(ActiveDefinition.Root, Node.RelativePath) ?? Node;
-    private ConfigurationEffectiveValue ActiveEffectiveValue => _activeSnapshot?.Scope.Value ?? EffectiveValue;
-    private IReadOnlyDictionary<LogicalPath, ConfigurationEffectiveValue> ActiveScalarValues =>
-        _activeSnapshot is not null
-            ? _activeSnapshot.Values.ToDictionary(entry => entry.Value.LogicalPath, entry => entry.Value)
-            : ScalarEffectiveValues;
-
-    private ConfigurationJsonEditorDocument _editorDocument = new("{}");
+    private string _json = string.Empty;
     private ConfigurationJsonDraftResult? _draft;
-    private string _json = "{}";
-    private string _initialEditorJson = "{}";
-    private bool _blockedByPendingState;
-    private bool _baselineDrifted;
-    private bool _reloadingSnapshot;
-    private string? _reloadError;
-    private bool _jsonRevealed;
-
-    private string PathTitle => ConfigurationUiSensitivity.DisplayPath(ActiveNode.RelativePath, ActiveDefinition.Root);
-
-    private bool ScopeHasSensitiveNodes =>
-        ConfigurationUiSensitivity.IsPathOrSubtreeSensitive(ActiveDefinition.Root, ActiveNode.RelativePath);
-
-    private bool IsJsonMasked => ScopeHasSensitiveNodes && !_jsonRevealed;
-
-    private bool _hasUnappliedEdits => !string.Equals(_json, _initialEditorJson, StringComparison.Ordinal) || _draft is not null;
-
-    private bool HasExistingScopedState =>
-        StateStore.GetScope(ActiveDefinition.DefinitionKey, ActiveNode.RelativePath).Count > 0
-        || StateStore.GetValidationIssues().Any(issue =>
-            string.Equals(issue.DefinitionKey, ActiveDefinition.DefinitionKey, StringComparison.Ordinal)
-            && IsPrefix(ActiveNode.RelativePath, issue.LogicalPath));
-
-    private bool CanAnalyze => !_baselineDrifted && _editorDocument.CanAnalyze && !_blockedByPendingState && !IsJsonMasked;
-
-    private bool CanApply => CanAnalyze
-                             && _draft is { IsJsonValid: true, AnalysisCompleted: true, HasUnrepresentedListOrder: false }
-                             && (_draft.HasState || (HasExistingScopedState && _draft.MatchesBaseline));
+    private bool _revealed;
+    private bool Sensitive => ConfigurationNodes.ContainsSensitiveValue(ConfigurationNodes.Resolve(DefinitionState.Definition.Root, Node.RelativePath));
+    private bool CanAnalyze => (!Sensitive || _revealed) && !string.IsNullOrWhiteSpace(_json);
 
     protected override void OnInitialized()
     {
-        _activeSnapshot = EditableScope;
-        InitializeFromState(PendingChanges);
+        var raw = ConfigurationNodes.ReadTarget(DefinitionState, Node.RelativePath);
+        var draft = ConfigurationPendingValueDocumentBuilder.Apply(Node, DefinitionState.Definition.DefinitionKey, raw?.Json, PendingChanges);
+        _json = draft.Exists
+            ? draft.Json?.ToJsonString(ConfigurationJsonDisplayFormatter.ReadableJsonOptions) ?? "null"
+            : string.Empty;
     }
 
-    private void InitializeFromState(IReadOnlyList<PendingChange> incomingPendingChanges)
+    private void Analyze() => _draft = DraftService.Analyze(DefinitionState, Node, _json);
+
+    private void Stage()
     {
-        var scopedChanges = incomingPendingChanges
-            .Where(change => ConfigurationPendingValueDocumentBuilder.IsInScope(change, ActiveDefinition.DefinitionKey, ActiveNode.RelativePath))
-            .ToArray();
-        _baselineDrifted = ConfigurationPendingBaselineVerifier.HasDrift(scopedChanges, _activeSnapshot);
-        _draft = null;
-        _jsonRevealed = false;
-        if (_baselineDrifted)
-        {
-            _editorDocument = new ConfigurationJsonEditorDocument(string.Empty);
-            _json = string.Empty;
-            _initialEditorJson = string.Empty;
-            _blockedByPendingState = false;
-            return;
-        }
-
-        _editorDocument = DraftService.BuildEditorDocument(ActiveDefinition, ActiveNode, ActiveEffectiveValue, incomingPendingChanges);
-        _blockedByPendingState = _editorDocument.PendingStateUnavailable
-            || !StateStore.CanEditJsonScope(ActiveDefinition.DefinitionKey, ActiveNode.RelativePath);
-        _json = _editorDocument.Json;
-        _initialEditorJson = _json;
-    }
-
-    private async Task DiscardStaleAndReloadAsync()
-    {
-        if (_reloadingSnapshot) return;
-        _reloadingSnapshot = true;
-        _reloadError = null;
-        try
-        {
-            var result = await Facade.GetEditableScopeSnapshotAsync(ActiveDefinition.DefinitionKey, ActiveNode.RelativePath);
-            if (result.IsFailure() || result.Data is not { } fresh)
-            {
-                _reloadError = result.Message ?? L["Common:Errors:LoadFailed"].Value;
-                return;
-            }
-
-            StateStore.UndoScope(ActiveDefinition.DefinitionKey, ActiveNode.RelativePath);
-            _activeSnapshot = fresh;
-            InitializeFromState([]);
-        }
-        finally
-        {
-            _reloadingSnapshot = false;
-        }
-    }
-
-    private void RevealJson() => _jsonRevealed = true;
-
-    private void MaskJson() => _jsonRevealed = false;
-
-    private void Analyze()
-    {
-        if (!CanAnalyze)
-        {
-            return;
-        }
-
-        _draft = DraftService.Analyze(new ConfigurationJsonDraftRequest
-        {
-            Definition = ActiveDefinition,
-            ScopeNode = ActiveNode,
-            EffectiveValue = ActiveEffectiveValue,
-            EditableScope = _activeSnapshot,
-            ScalarEffectiveValues = ActiveScalarValues,
-            Json = _json,
-            CompactChanges = CompactChanges
-        }, _editorDocument);
-    }
-
-    private void OnJsonEdited() => _draft = null;
-
-    private void Apply()
-    {
-        if (!CanApply)
-        {
-            return;
-        }
-
-        MudDialog.Close(DialogResult.Ok(_draft!));
-    }
-
-    private void Cancel()
-    {
-        MudDialog.Cancel();
-    }
-
-    private static MoVisualRole DiagnosticRole(ConfigurationImportDiagnostic diagnostic)
-    {
-        return diagnostic.Severity switch
-        {
-            ConfigurationImportDiagnosticSeverity.Error => MoVisualRole.Error,
-            ConfigurationImportDiagnosticSeverity.Warning => MoVisualRole.Warning,
-            _ => MoVisualRole.Info
-        };
-    }
-
-    private static bool IsPrefix(LogicalPath ancestor, LogicalPath path)
-    {
-        if (ancestor.Depth > path.Depth) return false;
-        for (var i = 0; i < ancestor.Depth; i++)
-        {
-            if (!ancestor.Segments[i].Equals(path.Segments[i])) return false;
-        }
-
-        return true;
+        _draft ??= DraftService.Analyze(DefinitionState, Node, _json);
+        if (_draft.ValidationIssues.Count == 0) MudDialog.Close(DialogResult.Ok(_draft));
     }
 }

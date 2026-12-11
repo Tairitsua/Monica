@@ -1,5 +1,4 @@
 @using Monica.Configuration.Serialization
-@using Monica.Configuration.Utils
 @attribute [Route(PAGE_URL)]
 @implements IAsyncDisposable
 @inject ConfigurationFacade Facade
@@ -12,441 +11,204 @@
 <PageTitle>@L["Pages:ConfigurationState:Title"]</PageTitle>
 
 <div class="mo-workbench-container">
-<div class="configuration-state-page mo-page-shell mo-page-shell--workbench">
-    @{
-        var reviewIssues = ConsoleIssues;
-        var showReviewActions = _pendingCount > 0 || reviewIssues.Count > 0;
-    }
-    <ConfigurationPageHeader Icon="@MoIcons.Sliders" ObservedAt="@_catalogObservedAt" Title="@L["Pages:ConfigurationState:Title"]" Subtitle="@L["State:Subtitle"]"
-                             RefreshRequested="LoadDefinitionsAsync" Refreshing="@_loadingDefinitions" RefreshIsSecondary="@showReviewActions">
-        <Actions>
-            @if (showReviewActions)
-            {
+    <div class="configuration-state-page mo-page-shell mo-page-shell--workbench">
+        <ConfigurationPageHeader Icon="@MoIcons.Sliders" Title="@L["Pages:ConfigurationState:Title"]" Subtitle="@L["State:Subtitle"]"
+                                 ObservedAt="@_observedAt" RefreshRequested="LoadCatalogAsync" Refreshing="@_loadingCatalog" RefreshIsSecondary="@(Pending.Count > 0)">
+            <Actions>
                 <div class="configuration-state-actions">
                     <MudButton Class="mo-vl-button cfg-dock-toggle" Variant="Variant.Outlined" StartIcon="@MoIcons.Columns"
-                               Ripple="false" aria-pressed="@(Docked ? "true" : "false")" OnClick="ToggleDock">
-                        @L["Console:State:Dock"]@if (_pendingCount == 0) { <text> (@reviewIssues.Count)</text> }
-                    </MudButton>
-                    @if (_pendingCount > 0)
+                               aria-pressed="@(Docked ? "true" : "false")" OnClick="ToggleDock">@L["Console:State:Dock"]</MudButton>
+                    @if (Pending.Count > 0)
                     {
                         <MudButton Class="mo-vl-button cfg-review-save" Variant="Variant.Filled" Color="Color.Primary" StartIcon="@MoIcons.Save"
-                                   Ripple="false" Disabled="@(!CanSavePendingGroup)" OnClick="OpenSaveGroupDialog">@L["Console:State:ReviewCount", _pendingCount]</MudButton>
+                                   OnClick="ReviewAsync">@L["Console:State:ReviewCount", Pending.Count]</MudButton>
                     }
                 </div>
-            }
-        </Actions>
-    </ConfigurationPageHeader>
-
-            <ConfigurationWorkbenchNavigation ActiveRoute="@ConfigurationUiRoutes.STATE_ROUTE" />
-
-    @if (_catalogReadFailure is { } failure)
-    {
-        <MudAlert Severity="@(_catalogObservedAt.HasValue ? Severity.Warning : Severity.Error)">@if (_catalogObservedAt is { } at) { @L["Console:Stale", TimeDisplay.Format(at)] } @failure</MudAlert>
-    }
-            @if (_metadataStoreDiagnostic is not null)
-            {
-                <ConfigurationMetadataStoreDiagnosticAlert Diagnostic="@_metadataStoreDiagnostic" />
-            }
-
-    <ConfigurationSignature Label="@L["Console:State:AttentionLabel"]" Value="@(_catalogObservedAt.HasValue ? AttentionKeys.Count.ToString() : "—")" Unit="@L["Console:State:OfRegistered", _definitions.Count]">
-        <Reasons><div class="cfg-reasons">@foreach (var reason in AttentionReasons)
-        { <span class="@reason.Role.ToCssClass()" data-empty="@(reason.Keys.Count == 0 ? "true" : "false")"><i aria-hidden="true"></i>@L[reason.Label] <b>@reason.Keys.Count</b></span> }</div></Reasons>
-        <Finding>
-            @if (AttentionKeys.Count > 0)
-            {
-                @foreach (var reason in AttentionReasons.Where(r => r.Keys.Count > 0))
-                {
-                    var key = reason.Keys[0];
-                    var link = NavigationManager.GetUriWithQueryParameters(new Dictionary<string, object?> { ["definitionKey"] = key, ["path"] = null });
-                    @MoRichFinding.Compose(L["Console:State:ReasonFinding"], ConfigurationSignature.Mark(ValidationDefinitionName(key), reason.Role, link),
-                        ConfigurationSignature.Mark(L[reason.Label], reason.Role), ConfigurationSignature.Mark(L["Console:State:AffectedDefinitions", reason.Keys.Count], reason.Role))
-
-                }
-            }
-            else if (_catalogObservedAt.HasValue) {
-                @MoRichFinding.Compose(L["Console:State:CalmFinding"], ConfigurationSignature.Mark(L["Console:State:ActiveDefinitions", _definitions.Count(d => d.CanManage && d.LifecycleState == ConfigurationDefinitionLifecycleState.Active)], MoVisualRole.Success),
-                    ConfigurationSignature.Mark(L["Console:State:StartupBaselines", _definitions.Count(d => d.Kind == ConfigurationKind.Startup)], MoVisualRole.Info))
-                <span>&nbsp;@RuntimeValidationSummary</span>
-            }
-        </Finding>
-        <ChildContent>
-            <div class="cfg-gates">
-                <ConfigurationGate Label="@L["Console:State:GateSourceVal"]" Icon="@RuntimeValidationStatusIcon" Summary="@SourceGateSummary" Role="@VisualRole(RuntimeValidationStatusColor)" OnClick="() => OpenGate(SOURCE_VALIDATION_PANEL)" />
-                <ConfigurationGate Label="@L["Console:State:GateOptionsVal"]" Icon="@OptionsValidationStatusIcon" Summary="@OptionsGateSummary" Role="@VisualRole(OptionsValidationStatusColor)" OnClick="() => OpenGate(OPTIONS_VALIDATION_PANEL)" />
-                <ConfigurationReloadStatusButton @ref="_reloadStatusButton" ReportChanged="AcceptReloadReport" Reloaded="OnRuntimeConfigurationReloadedAsync" />
-            </div>
-        </ChildContent>
-    </ConfigurationSignature>
-    @if (_runtimeValidationPopoverOpen)
-    {
-        <ConfigurationValidationSheet ActivePanelIndex="@_validationPanelIndex" ActivePanelIndexChanged="OpenGate"
-                                      Dismissed="CloseRuntimeValidationPopover" Loading="@_validationLoading"
-                                      RuntimeReport="@_runtimeValidationReport" RuntimeIssues="@RuntimeValidationIssues"
-                                      RuntimeError="@_runtimeValidationError" OptionsReports="@_optionsValidationReports"
-                                      OptionsError="@_optionsValidationError" Definitions="@_definitions"
-                                      JumpRequested="JumpToRuntimeValidationIssueAsync" SourceChainRequested="OpenRuntimeIssueSourceChainAsync" />
-    }
-
-    @if (_selectedDefinition is { } publication && Sheet is "publication" or "contributors")
-    {
-        <ConfigurationDefinitionPublicationDialog @key="publication.DefinitionKey" Definition="@publication"
-                                                   SelectedTab="@PublicationTab" SelectedTabChanged="SelectPublicationTab"
-                                                   Revision="@PublicationRevision" RevisionChanged="SelectPublicationRevision"
-                                                   Dismissed="ClosePublication" />
-    }
-
-            @if (!_catalogObservedAt.HasValue && _loadingDefinitions)
-            {
-                <MudPaper Outlined="true">
-                    <MoContentState Loading="true">
-                    <MudProgressCircular Indeterminate="true" />
-                    <MudText>@L["Common:States:Loading"]</MudText>
-                    </MoContentState>
-                </MudPaper>
-            }
-            else
-            {
-                <div class="configuration-state-grid @(Docked ? "cfg-is-docked" : null)">
-                    <aside class="configuration-state-catalog" aria-label="@L["Workbench:Catalog"]">
-                                                <ConfigurationDefinitionList Actions="@PackageActions" Definitions="@_definitions"
-                                                     SelectedDefinition="@_selectedSummary"
-                                                     SelectedDefinitionChanged="SelectDefinitionAsync"
-                                                     PurgeRequested="OpenDefinitionPurgeAsync" ProblemDetailsRequested="ShowDefinitionMetadataProblemAsync"
-                                                     LifecycleFilter="@_lifecycleFilter"
-                                                     LifecycleFilterChanged="OnLifecycleFilterChangedAsync"
-                                                     NodeSearchMatches="@_nodeSearchMatches"
-                                                     DefinitionDetails="@_definitionDetails"
-                                                     DriftedDefinitionKeys="@DriftedDefinitionKeys"
-                                                     RestartDefinitionKeys="@RestartDefinitionKeys"
-                                                     IndexingSearch="@_indexingSearch"
-                                                     IndexedDefinitionCount="@_indexedDefinitionCount"
-                                                     TotalIndexableDefinitions="@_totalIndexableDefinitions"
-                                                     NodeSearchMatchSelected="SelectSearchMatchAsync"
-                                                     SearchText="@_searchText"
-                                                     SearchTextChanged="OnSearchChanged"
-                                                     PendingCountsByDefinition="@PendingCountsByDefinition"
-                                                     RuntimeValidationCountsByDefinition="@ConsoleIssueCounts" />
-                    </aside>
-
-                    <section class="configuration-state-editor" aria-label="@L["Workbench:Editor"]">
-                        @if (_selectedSummary is null)
-                        {
-                            @if (_selectionNotice is not null) { <MudAlert Severity="Severity.Warning">@_selectionNotice</MudAlert> }
-                            else if (_definitions.Count == 0)
-                            {
-                                <MudAlert Icon="@MoIcons.Info" Severity="Severity.Info">@L["State:Definitions:Empty"]</MudAlert>
-                            }
-                            else if (!_definitions.Any(static definition => definition.CanManage))
-                            {
-                                <MudAlert Icon="@MoIcons.Warning" Severity="Severity.Warning">@L["State:Definitions:NoAvailableDefinitions"]</MudAlert>
-                            }
-                            else if (!_definitions.Any(definition =>
-                                         definition.CanManage && _lifecycleFilter.Includes(definition.LifecycleState)))
-                            {
-                                <MudAlert Icon="@MoIcons.Info" Severity="Severity.Info">@L["State:Definitions:NoMatches"]</MudAlert>
-                            }
-                            else
-                            {
-                                <MudAlert Icon="@MoIcons.Info" Severity="Severity.Info">@L["State:Definitions:SelectPrompt"]</MudAlert>
-                            }
-                        }
-                        else
-                        {
-                            var loadedDef = _selectedDefinition is not null && SameDefinition(_selectedDefinition.DefinitionKey, _selectedSummary.DefinitionKey)
-                                ? _selectedDefinition : null;
-                            var kind = loadedDef?.Kind ?? _selectedSummary.Kind;
-                            var displayName = loadedDef?.DisplayName ?? _selectedSummary.DisplayName;
-                            var definitionKey = loadedDef?.DefinitionKey ?? _selectedSummary.DefinitionKey;
-                            var clrTypeName = ConfigurationDefinitionSchemaCodec.ToCompactClrTypeName(loadedDef?.ClrTypeName ?? _selectedSummary.ClrTypeName);
-                            var description = loadedDef?.Description ?? _selectedSummary.Description;
-                            <section class="configuration-definition-shell" aria-busy="@(_loadingDefinition ? "true" : "false")">
-                                    <header class="configuration-definition-header">
-                                        <div class="cfg-editor-top">
-                                            <div class="cfg-editor-title">
-                                                <h2 class="configuration-definition-name">@displayName</h2>
-                                                @if (kind == ConfigurationKind.Startup)
-                                                {
-                                                    <ConfigurationBadge Role="MoVisualRole.Info">@L["Startup:Kind"]</ConfigurationBadge>
-                                                }
-                                                @if ((loadedDef?.Origin ?? _selectedSummary.Origin) == ConfigurationDefinitionOrigin.PublishedMetadata)
-                                                {
-                                                    <MudTooltip Text="@L["State:Definitions:PublishedMetadataTooltip"]">
-                                                        <ConfigurationBadge Outline="true">@L["State:Definitions:PublishedMetadata"]</ConfigurationBadge>
-                                                    </MudTooltip>
-                                                }
-                                                @if (IsSelectedDefinitionRetired)
-                                                {
-                                                    <ConfigurationBadge>@L["State:Definitions:Retired"]</ConfigurationBadge>
-                                                }
-                                            </div>
-                                            <div class="configuration-definition-meta-actions">
-                                                <div class="cfg-editor-capsules">
-                                                    @if (loadedDef is { Kind: not ConfigurationKind.Startup })
-                                                    {
-                                                        <button type="button" class="cfg-reload-capsule @ConfigurationReloadBehaviorFormatter.Role(loadedDef.ReloadBehavior).ToCssClass()"
-                                                                aria-haspopup="dialog" title="@L["State:Definitions:ReloadContributorsTooltip", ReloadBehaviorLabel(loadedDef.ReloadBehavior)]"
-                                                                @onclick='() => OpenDefinitionSheet("contributors")'>
-                                                            <MoIcon Icon="@(loadedDef.ReloadBehavior == ConfigurationReloadBehavior.OnlineReloadable ? MoIcons.Refresh : MoIcons.Lock)" Size="12px" />
-                                                            @ReloadBehaviorLabel(loadedDef.ReloadBehavior)
-                                                        </button>
-                                                    }
-                                                    @if (kind != ConfigurationKind.Startup)
-                                                    {
-                                                        <ConfigurationSchemaMetadataChip SchemaVersion="@(loadedDef?.SchemaVersion ?? _selectedSummary.SchemaVersion)"
-                                                                                         DefinitionRevision="@(loadedDef?.DefinitionRevision ?? _selectedSummary.DefinitionRevision)"
-                                                                                         SchemaHash="@(loadedDef?.SchemaHash ?? _selectedSummary.SchemaHash)"
-                                                                                         ValidationContract="@loadedDef?.ValidationContract"
-                                                                                         OnClick='@(loadedDef is null ? default(EventCallback) : EventCallback.Factory.Create(this, () => OpenDefinitionSheet("publication")))' />
-                                                    }
-                                                </div>
-                                                @if (loadedDef is not null)
-                                                {
-                                                <div class="cfg-editor-icons" role="group" aria-label="@L["History:Workbench:Actions"]">
-                                                    @if (CanMutateSelectedDefinition)
-                                                    {
-                                                        <MudTooltip Text="@L["Common:Actions:EditJson"]">
-                                                            <MudIconButton Icon="@MoIcons.Braces"
-                                                                           Size="Size.Small"
-                                                                           Variant="Variant.Outlined"
-                                                                           aria-label="@L["Common:Actions:EditJson"]"
-                                                                           OnClick="OpenSelectedDefinitionJsonEditAsync" />
-                                                        </MudTooltip>
-                                                    }
-                                                    @if (loadedDef.Kind != ConfigurationKind.Startup)
-                                                    {
-                                                        <MudTooltip Text="@L["History:Actions:ViewDefinitionHistory"]">
-                                                            <MudIconButton Icon="@MoIcons.History"
-                                                                           Size="Size.Small"
-                                                                           Variant="Variant.Outlined"
-                                                                           aria-label="@L["History:Actions:ViewDefinitionHistory"]"
-                                                                               OnClick="OpenSelectedDefinitionHistory" />
-                                                        </MudTooltip>
-                                                    }
-                                                    @if (CanMutateSelectedDefinition)
-                                                    {
-                                                        <MudTooltip Text="@L["ImportExport:Export:DefinitionAction"]">
-                                                            <MudIconButton Icon="@MoIcons.Download"
-                                                                           Size="Size.Small"
-                                                                           Variant="Variant.Outlined"
-                                                                           aria-label="@L["ImportExport:Export:DefinitionAction"]"
-                                                                           OnClick="() => OpenExportDialog(loadedDef.DefinitionKey, loadedDef.DisplayName)" />
-                                                        </MudTooltip>
-                                                    }
-                                                    @if (CanInspectSelectedDefinitionSources)
-                                                    {
-                                                        <MudTooltip Text="@L["Sources:Definition:Title"]">
-                                                            <MudIconButton Icon="@MoIcons.Workflow"
-                                                                           Size="Size.Small"
-                                                                           Variant="Variant.Outlined"
-                                                                           aria-label="@L["Sources:Definition:Title"]"
-                                                                           OnClick="OpenDefinitionSources" />
-                                                        </MudTooltip>
-                                                    }
-                                                    @if (IsSelectedDefinitionRetired)
-                                                    {
-                                                        <MudTooltip Text="@L["DefinitionPurge:Actions:Preview"]">
-                                                            <MudIconButton Icon="@MoIcons.Delete"
-                                                                           Size="Size.Small"
-                                                                           Color="Color.Error"
-                                                                           Variant="Variant.Outlined"
-                                                                           aria-label="@L["DefinitionPurge:Actions:PreviewAria", loadedDef.DisplayName]"
-                                                                           OnClick="OpenSelectedDefinitionPurgeAsync" />
-                                                        </MudTooltip>
-                                                    }
-                                                </div>
-                                                }
-                                            </div>
-                                        </div>
-                                        <div class="cfg-editor-identity">
-                                            <code class="configuration-definition-key">@definitionKey</code>
-                                            <MoCopyButton Value="@definitionKey" Label="@L["Console:State:CopyDefinition"]" />
-                                            @if (loadedDef is { Kind: not ConfigurationKind.Startup })
+            </Actions>
+        </ConfigurationPageHeader>
+        <ConfigurationWorkbenchNavigation ActiveRoute="@ConfigurationUiRoutes.STATE_ROUTE" />
+        @if (_catalogError is not null)
+        {
+            <MudAlert Severity="Severity.Error">@_catalogError</MudAlert>
+        }
+        @if (_metadataDiagnostic is not null)
+        {
+            <ConfigurationMetadataStoreDiagnosticAlert Diagnostic="_metadataDiagnostic" />
+        }
+        <ConfigurationSignature Label="@L["Console:State:AttentionLabel"]" Value="@(_observedAt is null ? "—" : AttentionKeys.Count.ToString())"
+                                Unit="@L["Console:State:OfRegistered", _definitions.Count]">
+            <Reasons>
+                <div class="cfg-reasons">
+                    <span class="mo-vl-role-error">@L["Console:State:Validation"] <b>@Issues.Count</b></span>
+                    <span class="mo-vl-role-warning">@L["Console:State:Restart"] <b>@_restartKeys.Count</b></span>
+                    <span class="mo-vl-role-primary">@L["Console:State:Drafts"] <b>@Pending.Count</b></span>
+                </div>
+            </Reasons>
+            <ChildContent>
+                <div class="cfg-gates">
+                    <ConfigurationGate Label="@L["Console:State:GateSourceVal"]" Icon="@(_runtimeReport?.IsValid == true ? MoIcons.Success : MoIcons.Warning)"
+                                       Summary="@ValidationSummary" Role="@(_runtimeReport is null ? MoVisualRole.Neutral : _runtimeReport.IsValid ? MoVisualRole.Success : MoVisualRole.Error)"
+                                       OnClick='() => SetQuery("sheet", "validation")' />
+                    <ConfigurationReloadStatusButton ReportChanged="AcceptReloadReport" Reloaded="ReloadSelectionAsync" />
+                </div>
+            </ChildContent>
+        </ConfigurationSignature>
+        @if (Sheet == "validation")
+        {
+            <ConfigurationValidationSheet RuntimeReport="@_runtimeReport" RuntimeError="@_validationError" Loading="@_loadingCatalog"
+                                          Dismissed='() => SetQuery("sheet", null)' JumpRequested="JumpIssueAsync" />
+        }
+        @if (_state is { } publication && Sheet is "publication" or "contributors")
+        {
+            <ConfigurationDefinitionPublicationDialog @key="publication.Definition.DefinitionKey" Definition="@publication.Definition"
+                SelectedTab="@PublicationTab" SelectedTabChanged="SelectPublicationTab" Revision="@PublicationRevision" RevisionChanged="SelectPublicationRevision"
+                Dismissed="ClosePublication" PurgeRequested="OpenSelectedPurgeAsync" />
+        }
+        @if (_loadingCatalog && _observedAt is null)
+        {
+            <MoContentState Loading="true"><MudText>@L["Common:States:Loading"]</MudText></MoContentState>
+        }
+        else
+        {
+            <div class="configuration-state-grid @(Docked ? "cfg-is-docked" : null)">
+                <aside class="configuration-state-catalog" aria-label="@L["Workbench:Catalog"]">
+                    <ConfigurationDefinitionList Actions="@PackageActions" Definitions="_definitions" SelectedDefinition="_selected"
+                        SelectedDefinitionChanged="SelectDefinitionAsync" PurgeRequested="OpenPurgeAsync" ProblemDetailsRequested="SelectDefinitionAsync"
+                        LifecycleFilter="_lifecycle" LifecycleFilterChanged="ChangeLifecycleAsync" NodeSearchMatches="_nodeMatches"
+                        DefinitionDetails="_details" DriftedDefinitionKeys="@DriftedKeys" RestartDefinitionKeys="_restartKeys"
+                        IndexingSearch="_indexing" IndexedDefinitionCount="@_details.Count" TotalIndexableDefinitions="@_definitions.Count(definition => definition.CanManage)"
+                        NodeSearchMatchSelected="SelectMatchAsync" SearchText="@_searchText" SearchTextChanged="SearchAsync"
+                        PendingCountsByDefinition="@PendingCounts" RuntimeValidationCountsByDefinition="@IssueCounts" />
+                </aside>
+                <section class="configuration-state-editor" aria-label="@L["Workbench:Editor"]">
+                    @if (_selected is null)
+                    {
+                        <MudAlert Severity="Severity.Info">@(_selectionError ?? L["State:Definitions:SelectPrompt"].Value)</MudAlert>
+                    }
+                    else
+                    {
+                        <section class="configuration-definition-shell" aria-busy="@(_loadingDefinition ? "true" : "false")">
+                            <header class="configuration-definition-header">
+                                <div class="cfg-editor-top">
+                                    <div class="cfg-editor-title">
+                                        <h2 class="configuration-definition-name">@_selected.DisplayName</h2>
+                                        @if (_selected.Kind == ConfigurationKind.Startup) { <ConfigurationBadge Role="MoVisualRole.Info">@L["Startup:Kind"]</ConfigurationBadge> }
+                                        @if (_selected.Origin == ConfigurationDefinitionOrigin.PublishedMetadata) { <ConfigurationBadge Outline="true">@L["State:Definitions:PublishedMetadata"]</ConfigurationBadge> }
+                                        @if (_selected.LifecycleState == ConfigurationDefinitionLifecycleState.Retired) { <ConfigurationBadge>@L["State:Definitions:Retired"]</ConfigurationBadge> }
+                                    </div>
+                                    <div class="configuration-definition-meta-actions">
+                                        <div class="cfg-editor-capsules">
+                                            @if (_state?.Definition is { Kind: ConfigurationKind.Managed } definition)
                                             {
-                                                <span class="cfg-store-receipt">@(_selectedStoreVersion is { } stored ? L["Console:State:StoreDocument", stored] : L["Console:State:NoStoreDocument"])</span>
-                                            }
-                                            @if (!string.Equals(definitionKey, clrTypeName, StringComparison.Ordinal))
-                                            {
-                                                <code class="cfg-type-name">@clrTypeName</code>
+                                                <button type="button" class="cfg-reload-capsule @ConfigurationReloadBehaviorFormatter.Role(definition.ReloadBehavior).ToCssClass()"
+                                                        @onclick='() => SetQuery("sheet", "contributors")'>@ConfigurationReloadBehaviorFormatter.Label(definition.ReloadBehavior, L)</button>
+                                                <ConfigurationSchemaMetadataChip SchemaVersion="definition.SchemaVersion" DefinitionRevision="definition.DefinitionRevision"
+                                                    SchemaHash="@definition.SchemaHash" OnClick='() => SetQuery("sheet", "publication")' />
                                             }
                                         </div>
-                                        @if (!string.IsNullOrWhiteSpace(description))
-                                        {
-                                            <p class="configuration-definition-description">@description</p>
-                                        }
-                                        @if (_loadingDefinition)
-                                        {
-                                            <div class="cfg-ed-progress" role="progressbar" aria-label="@L["Console:State:LoadingDefinition"]"><span></span></div>
-                                        }
-                                    </header>
-                                <div class="configuration-definition-content">
-
-                                    @if (_selectedSummary is { CanManage: false } faultSummary)
+                                        <div class="cfg-editor-icons">
+                                            @if (CanEdit)
+                                            {
+                                                <MudTooltip Text="@L["Common:Actions:EditJson"]"><MudIconButton Icon="@MoIcons.Braces" Size="Size.Small" aria-label="@L["Common:Actions:EditJson"]" OnClick="EditRootJsonAsync" /></MudTooltip>
+                                                <MudTooltip Text="@L["ImportExport:Export:DefinitionAction"]"><MudIconButton Icon="@MoIcons.Download" Size="Size.Small" aria-label="@L["ImportExport:Export:DefinitionAction"]"
+                                                    OnClick="() => OpenExportAsync(_selected.DefinitionKey, _selected.DisplayName)" /></MudTooltip>
+                                            }
+                                            @if (_state is not null)
+                                            {
+                                                @if (_selected.Kind == ConfigurationKind.Managed)
+                                                {
+                                                    <MudTooltip Text="@L["History:Title"]"><MudIconButton Icon="@MoIcons.History" Size="Size.Small" aria-label="@L["History:Title"]" OnClick='() => SetQuery("sheet", "history")' /></MudTooltip>
+                                                }
+                                                <MudTooltip Text="@L["Sources:Definition:Title"]"><MudIconButton Icon="@MoIcons.Workflow" Size="Size.Small" aria-label="@L["Sources:Definition:Title"]" OnClick='() => SetQuery("sheet", "sources")' /></MudTooltip>
+                                            }
+                                            @if (_selected.LifecycleState == ConfigurationDefinitionLifecycleState.Retired)
+                                            {
+                                                <MudTooltip Text="@L["DefinitionPurge:Actions:Preview"]"><MudIconButton Icon="@MoIcons.Delete" Color="Color.Error" Size="Size.Small" aria-label="@L["DefinitionPurge:Actions:Preview"]" OnClick="OpenSelectedPurgeAsync" /></MudTooltip>
+                                            }
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="cfg-editor-identity">
+                                    <code class="configuration-definition-key">@_selected.DefinitionKey</code>
+                                    <MoCopyButton Value="@_selected.DefinitionKey" Label="@L["Console:State:CopyDefinition"]" />
+                                    @if (_state?.WriteTargetKind is { } target)
                                     {
-                                        <MudAlert Icon="@MoIcons.Error" Severity="Severity.Error" Variant="Variant.Outlined">
-                                            <strong>@ConfigurationDefinitionMetadataDiagnosticFormatter.AvailabilityLabel(faultSummary.Availability, L)</strong>
-                                            <p>@(faultSummary.MetadataDiagnostic is { } diagnostic
-                                                ? ConfigurationDefinitionMetadataDiagnosticFormatter.IssueLabel(diagnostic.Kind, L)
-                                                : L["State:Definitions:MetadataStoreUnavailableForDefinition"].Value)</p>
-                                            @if (faultSummary.MetadataDiagnostic is not null)
+                                        <span class="cfg-store-receipt">@L["State:Target:WriteTarget"] · @_state.TargetSourceKey</span>
+                                        @if (target == ConfigurationMutationTargetKind.MonicaEffectiveStore && _state.EffectiveValueVersion is { } version)
+                                        { <span class="cfg-store-receipt">@L["Console:State:StoreDocument", version]</span> }
+                                    }
+                                    <code class="cfg-type-name">@ConfigurationDefinitionSchemaCodec.ToCompactClrTypeName(_selected.ClrTypeName)</code>
+                                </div>
+                                @if (_selected.Description is { Length: > 0 } description) { <p class="configuration-definition-description">@description</p> }
+                                @if (_loadingDefinition) { <MudProgressLinear Indeterminate="true" Color="Color.Primary" /> }
+                            </header>
+                            <div class="configuration-definition-content">
+                                @if (!_selected.CanManage)
+                                {
+                                    <MudAlert Severity="Severity.Error">
+                                        @ConfigurationDefinitionMetadataDiagnosticFormatter.AvailabilityLabel(_selected.Availability, L)
+                                        @if (_selected.MetadataDiagnostic is { } diagnostic) { <p>@diagnostic.Message</p> }
+                                    </MudAlert>
+                                }
+                                else if (_selectionError is not null) { <MudAlert Severity="Severity.Error">@_selectionError</MudAlert> }
+                                else if (_state is { } state)
+                                {
+                                    @if (state.Definition.Kind == ConfigurationKind.Startup)
+                                    { <ConfigurationStartupStatus Candidate="@state.StartupCandidate" Admission="@state.StartupStatus" /> }
+                                    @if (_selected.LifecycleState == ConfigurationDefinitionLifecycleState.Retired)
+                                    { <MudAlert Severity="Severity.Warning">@L["State:Definitions:RetiredReadOnly"]</MudAlert> }
+                                    @if (state.IsUnpersisted && state.Definition.Kind == ConfigurationKind.Managed)
+                                    { <MudAlert Severity="Severity.Info">@L["Manual:UnpersistedDescription"]</MudAlert> }
+                                    <nav class="configuration-section-navigation" aria-label="@L["State:Sections:Title"]">
+                                        <div class="configuration-section-list">
+                                            @foreach (var node in SectionNodes)
                                             {
-                                                <MudButton Class="mo-vl-button mt-2" Variant="Variant.Outlined" Color="Color.Error" Size="Size.Small"
-                                                           StartIcon="@MoIcons.ScanSearch" OnClick="() => ShowDefinitionMetadataProblemAsync(faultSummary)">
-                                                    @L["State:Definitions:ViewProblemDetails"]
+                                                var isSelected = _section?.RelativePath.Equals(node.RelativePath) == true;
+                                                <MudButton Class="@(isSelected ? "configuration-section-button is-selected" : "configuration-section-button")" Variant="Variant.Text"
+                                                    Color="@(isSelected ? Color.Primary : Color.Default)" OnClick="() => SelectPathAsync(node.RelativePath)" aria-pressed="@isSelected">
+                                                    <span class="configuration-section-title">@(node.RelativePath.Depth == 0 ? L["State:Tree:Root"].Value : node.DisplayName ?? node.Name)</span>
                                                 </MudButton>
                                             }
-                                        </MudAlert>
-                                    }
-                                    else if (_loadingDefinition && loadedDef is null)
-                                    {
-                                        <div class="cfg-ed-skeleton" aria-hidden="true">
-                                            <div class="cfg-ed-skel-pills">
-                                                <span class="cfg-skel-bar is-pill"></span>
-                                                <span class="cfg-skel-bar is-pill is-short"></span>
-                                                <span class="cfg-skel-bar is-pill is-short"></span>
-                                            </div>
-                                            <div class="cfg-ed-skel-panel">
-                                                @for (var row = 0; row < 4; row++)
-                                                {
-                                                    <div class="cfg-ed-skel-row">
-                                                        <div class="cfg-ed-skel-meta">
-                                                            <span class="cfg-skel-bar is-title"></span>
-                                                            <span class="cfg-skel-bar is-code"></span>
-                                                            <span class="cfg-skel-bar is-desc"></span>
-                                                        </div>
-                                                        <div class="cfg-ed-skel-ctrl">
-                                                            <span class="cfg-skel-bar is-input"></span>
-                                                            <span class="cfg-skel-bar is-ic"></span>
-                                                            <span class="cfg-skel-bar is-ic"></span>
-                                                        </div>
-                                                    </div>
-                                                }
-                                            </div>
                                         </div>
-                                    }
-                                    else if (_selectionNotice is not null)
-                                    {
-                                        <MudAlert Severity="Severity.Error">@_selectionNotice</MudAlert>
-                                    }
-                                    else if (loadedDef is not null)
-                                    {
-                                    @if (kind == ConfigurationKind.Startup)
-                                    {
-                                        <ConfigurationStartupStatus Candidate="@_startupCandidate" Admission="@_startupStatus" />
-                                    }
-
-                                    @if (IsSelectedDefinitionRetired)
-                                    {
-                                        <MudAlert Icon="@MoIcons.Warning" Severity="Severity.Warning" Variant="Variant.Outlined">
-                                            @L["State:Definitions:RetiredReadOnly"]
-                                        </MudAlert>
-                                    }
-
-                                    @if (_isUnpersisted)
-                                    {
-                                        <MudAlert Severity="Severity.Info" Variant="Variant.Outlined">@L["Manual:UnpersistedDescription"]</MudAlert>
-                                    }
-                                    @if (_selectedSummary?.MutationReadOnlyReason is { } mutationReadOnlyReason)
-                                    {
-                                        <MudAlert Severity="Severity.Info" Variant="Variant.Outlined">@mutationReadOnlyReason</MudAlert>
-                                    }
-                                    @if (_editableScopeNeedsReload)
-                                    {
-                                        <MudAlert Icon="@MoIcons.Warning" Severity="Severity.Warning" Variant="Variant.Outlined">
-                                            @L["Console:State:EditableScopeNeedsReload", L["Console:State:GateReload"], L["State:ReloadStatus:ManualReload"]]
-                                        </MudAlert>
-                                    }
-                                    @if (HasSelectedDefinitionDriftedDrafts)
-                                    {
-                                        <MudAlert Icon="@MoIcons.Warning" Severity="Severity.Warning" Variant="Variant.Outlined">
-                                            <p>@L["State:Baseline:DriftedBanner"]</p>
-                                            <MudButton Class="mo-vl-button mt-2" Variant="Variant.Outlined" Color="Color.Warning" Size="Size.Small"
-                                                       StartIcon="@MoIcons.Refresh" OnClick="DiscardSelectedDefinitionStaleDraftsAsync">
-                                                @L["State:Baseline:DiscardAndReload"]
-                                            </MudButton>
-                                        </MudAlert>
-                                    }
-
-                                        <nav class="configuration-section-navigation" aria-label="@L["State:Sections:Title"]">
-                                            <div class="configuration-section-list">
-                                                @foreach (var sectionItem in SectionItems)
-                                                {
-                                                    var isSelectedSection = IsSelectedNode(sectionItem.Node);
-                                                    <MudTooltip Text="@sectionItem.Description">
-                                                        <MudButton Variant="Variant.Text"
-                                                                   Color="@(isSelectedSection ? Color.Primary : Color.Default)"
-                                                                   Class="@(isSelectedSection ? "configuration-section-button is-selected" : "configuration-section-button")"
-                                                                   aria-pressed="@isSelectedSection"
-                                                                   OnClick="() => OnSelectedNodeChanged(sectionItem.Node)">
-                                                            <span class="configuration-section-content">
-                                                                <span class="configuration-section-title">
-                                                                    <MudHighlighter Text="@sectionItem.Title" HighlightedTexts="@SearchTerms" />
-                                                                    @if (sectionItem.ScalarCount > 0)
-                                                                    {
-                                                                        <span class="configuration-section-count" title="@L["Workbench:ScalarFields", sectionItem.ScalarCount]">@sectionItem.ScalarCount</span>
-                                                                    }
-                                                                </span>
-                                                            </span>
-                                                        </MudButton>
-                                                    </MudTooltip>
-                                                }
-                                            </div>
-                                        </nav>
-                                        <div class="configuration-values-panel">
-                                            @foreach (var node in VisibleNodes)
-                                            {
-                                                <ConfigurationValueRow @key="(loadedDef.DefinitionKey, node.RelativePath)" Definition="@loadedDef"
-                                                                       Node="@node"
-                                                                       EffectiveValue="@GetEffectiveValue(node)"
-                                                                       EditableScope="@_selectedEditableScope"
-                                                                       ExternalEffectiveSource="@GetExternalEffectiveSource(node)"
-                                                                       HighlightedPath="@(_highlightedRowPath?.Equals(node.RelativePath) == true ? _highlightedPath : null)" Issues="@reviewIssues"
-                                                                       ReadOnly="@(!CanMutateSelectedDefinition)"
-                                                                       Changed="RefreshPendingCount"
-                                                                       ReloadRequired="@(() => ClearEditableScope(needsReload: true))"
-                                                                       CommittedChanged="ReloadSelectedEffectiveValuesAndValidationAsync" />
-                                            }
-                                        </div>
-                                    }
-                                </div>
-                            </section>
-                        }
-                    </section>
-                    @if (Docked)
-                    {
-                        <ConfigurationDockedReview DefinitionDetails="@_definitionDetails" Changes="StateStore.GetPending()" Issues="reviewIssues" DraftIssues="StateStore.GetValidationIssues()"
-                                                   RuntimeIssues="RuntimeValidationIssues" CanReview="CanSavePendingGroup"
-                                                   JumpIssue="JumpToValidationIssueAsync" JumpChange="JumpToPendingChangeAsync"
-                                                   Undo="UndoDocked" UndoAll="UndoAll" Review="OpenSaveGroupDialog" Closed="ToggleDock" />
+                                    </nav>
+                                    <div class="configuration-values-panel">
+                                        @foreach (var node in VisibleNodes)
+                                        {
+                                            <ConfigurationValueRow @key="(state.Definition.DefinitionKey, node.RelativePath)" DefinitionState="state" Node="node"
+                                                EffectiveValue="@state.EffectiveValues.FirstOrDefault(value => value.LogicalPath.Equals(node.RelativePath))"
+                                                HighlightedPath="@(_highlight is { } path && ConfigurationNodes.Contains(node.RelativePath, path) ? path : null)"
+                                                Issues="@Issues" ReadOnly="@(!CanEdit)" Changed="RefreshDraftsAsync" CommittedChanged="ReloadSelectionAsync" />
+                                        }
+                                    </div>
+                                }
+                            </div>
+                        </section>
                     }
-                </div>
-            }
-            @if (!Docked && (_pendingCount > 0 || _validationIssueCount > 0))
-            {
-                <section class="configuration-draft-dock" aria-label="@L["Workbench:Pending"]">
-                    <div class="configuration-draft-summary">
-                        <MoIcon Icon="@MoIcons.NotebookEdit" Style="color:var(--mud-palette-primary)" Size="1.5rem" />
-                        <div><strong>@L["Workbench:PendingCount", _pendingCount]</strong><p>@L["Workbench:PendingHelp"]</p></div>
-                        @if (_validationIssueCount > 0) { <span class="configuration-draft-errors">@L["Workbench:DraftIssues", _validationIssueCount]</span> }
-                    </div>
-                    <div class="configuration-draft-actions">
-                        <MudButton Class="mo-vl-button" Variant="Variant.Outlined" Size="Size.Small" StartIcon="@MoIcons.Columns" Ripple="false" OnClick="ToggleDock">@L["Console:State:Dock"]</MudButton>
-                        <MudButton Class="mo-vl-button" Size="Size.Small" StartIcon="@MoIcons.Undo" Ripple="false" OnClick="UndoAll">@L["State:Actions:UndoAll"]</MudButton>
-                        <MudTooltip Text="@(CanSavePendingGroup ? L["Workbench:Review"] : L["State:Footer:SaveBlockedMetadata"])">
-                            <MudButton Class="mo-vl-button" Variant="Variant.Filled" Color="Color.Primary" Size="Size.Small" StartIcon="@MoIcons.Save" Ripple="false" Disabled="@(!CanSavePendingGroup)" OnClick="OpenSaveGroupDialog">@L["Workbench:Review"]</MudButton>
-                        </MudTooltip>
-                    </div>
                 </section>
-            }
-</div>
+                @if (Docked)
+                {
+                    <ConfigurationDockedReview Changes="@Pending" Issues="@Issues" CanReview="@(Pending.Count > 0)"
+                        JumpIssue="JumpIssueAsync" JumpChange="JumpChangeAsync" Undo="UndoAsync" UndoAll="UndoAllAsync" Review="ReviewAsync" Closed="ToggleDock" />
+                }
+            </div>
+        }
+        @if (!Docked && Pending.Count > 0)
+        {
+            <section class="configuration-draft-dock" aria-label="@L["Workbench:Pending"]">
+                <div class="configuration-draft-summary"><MoIcon Icon="@MoIcons.NotebookEdit" Size="1.5rem" /><strong>@L["Workbench:PendingCount", Pending.Count]</strong></div>
+                <div class="configuration-draft-actions">
+                    <MudButton Variant="Variant.Outlined" StartIcon="@MoIcons.Columns" OnClick="ToggleDock">@L["Console:State:Dock"]</MudButton>
+                    <MudButton OnClick="UndoAllAsync" StartIcon="@MoIcons.Undo">@L["State:Actions:UndoAll"]</MudButton>
+                    <MudButton Color="Color.Primary" Variant="Variant.Filled" StartIcon="@MoIcons.Save" OnClick="ReviewAsync">@L["Workbench:Review"]</MudButton>
+                </div>
+            </section>
+        }
+    </div>
 </div>
 
 @code {
     private RenderFragment PackageActions => @<div class="cfg-package-actions">
-        <button type="button" class="cfg-package-action" disabled="@(!CanUseCatalogOperations)" @onclick="OpenImportDialog">
-            <MoIcon Icon="@MoIcons.FileUpload" Size="12px" />@L["Common:Actions:Import"]
-        </button>
-        <button type="button" class="cfg-package-action" disabled="@(!CanUseCatalogOperations)" @onclick="() => OpenExportDialog(null, null)">
-            <MoIcon Icon="@MoIcons.Download" Size="12px" />@L["Common:Actions:Export"]
-        </button>
+        <button type="button" class="cfg-package-action" disabled="@_loadingCatalog" @onclick="OpenImportAsync"><MoIcon Icon="@MoIcons.FileUpload" Size="12px" />@L["Common:Actions:Import"]</button>
+        <button type="button" class="cfg-package-action" disabled="@_loadingCatalog" @onclick="() => OpenExportAsync(null, null)"><MoIcon Icon="@MoIcons.Download" Size="12px" />@L["Common:Actions:Export"]</button>
     </div>;
 }

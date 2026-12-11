@@ -2,6 +2,7 @@ using Monica.Configuration.Abstractions;
 using Monica.Configuration.Abstractions.Internal;
 using Monica.Configuration.Models;
 using Monica.Configuration.Projection;
+using Monica.Configuration.Services.Support;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Monica.Configuration.Services;
@@ -13,20 +14,24 @@ internal sealed class ConfigurationRuntimeReloadService(
     IConfigurationDefinitionRegistry definitionRegistry,
     IServiceProvider services,
     IConfigurationReloadCoordinator reloadCoordinator,
-    MonicaConfigurationProviderAccessor providerAccessor)
+    MonicaConfigurationProviderAccessor providerAccessor,
+    ConfigurationRuntimeContext runtimeContext)
     : IConfigurationRuntimeReloadService
 {
     /// <inheritdoc />
     public async Task<ConfigurationReloadStatusReport> GetStatusAsync(CancellationToken cancellationToken)
     {
         var statuses = new List<ConfigurationDefinitionReloadStatus>();
-        var definitions = definitionRegistry.GetAll().Where(static definition => definition.Kind == ConfigurationKind.Managed)
+        var managedDefinitions = definitionRegistry.GetAll().Where(static definition => definition.Kind == ConfigurationKind.Managed)
             .OrderBy(static definition => definition.DisplayName, StringComparer.OrdinalIgnoreCase).ToArray();
-        var effectiveValueStore = definitions.Length == 0 ? null : services.GetRequiredService<IConfigurationEffectiveValueStore>();
-        foreach (var definition in definitions)
+        var effectiveValueStore = managedDefinitions.Length == 0 ? null : services.GetRequiredService<IConfigurationStore>();
+        // Managed JSON files reload through the host configuration chain, not the versioned store projection.
+        var definitions = managedDefinitions.Where(definition =>
+            ManagedJsonConfigurationSourceRegistry.Resolve(runtimeContext.Configuration, definition) is null).ToArray();
+        var documents = definitions.Length == 0 ? [] : await effectiveValueStore!.GetManyAsync(
+            definitions.Select(definition => definition.DefinitionKey).ToArray(), cancellationToken);
+        foreach (var (definition, document) in definitions.Zip(documents))
         {
-            cancellationToken.ThrowIfCancellationRequested();
-            var document = await effectiveValueStore!.GetAsync(definition.DefinitionKey, cancellationToken);
             var runtimeVersion = providerAccessor.Provider?.GetLoadedVersion(definition.DefinitionKey);
             statuses.Add(new ConfigurationDefinitionReloadStatus
             {
@@ -36,7 +41,9 @@ internal sealed class ConfigurationRuntimeReloadService(
                 RuntimeLoadedVersion = runtimeVersion,
                 EffectiveStoreVersion = document?.Version,
                 EffectiveLastModifiedAt = document?.LastModifiedTime,
-                Status = ResolveStatus(runtimeVersion, document?.Version)
+                Status = document is null && providerAccessor.Provider?.IsUnpersisted(definition.DefinitionKey) == true
+                    ? ConfigurationReloadVersionStatus.Current
+                    : ResolveStatus(runtimeVersion, document?.Version)
             });
         }
 

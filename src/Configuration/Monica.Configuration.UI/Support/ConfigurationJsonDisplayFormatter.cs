@@ -3,280 +3,123 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using Microsoft.Extensions.Localization;
 using Monica.Configuration.Models;
-using Monica.Configuration.Serialization;
 using Monica.Configuration.UI.Localization;
 
 namespace Monica.Configuration.UI.Support;
 
+/// <summary>Formats JSON for display and masks only fields marked sensitive in the current schema.</summary>
 internal static class ConfigurationJsonDisplayFormatter
 {
-    private static readonly JsonDocumentOptions PermissiveDocumentOptions = new()
-    {
-        CommentHandling = JsonCommentHandling.Skip,
-        AllowTrailingCommas = true
-    };
-
     public static JsonSerializerOptions ReadableJsonOptions { get; } = new()
     {
-        WriteIndented = true,
-        Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping
+        WriteIndented = true, Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping
     };
 
-    public static string Format(
-        JsonNode? node,
-        ConfigurationNodeDefinition schema,
-        string redactedLabel,
-        bool showSensitiveValues = false,
-        bool isAncestorSensitive = false)
+    public static string Format(JsonNode? value, ConfigurationNodeDefinition? schema, string mask, bool showSensitiveValues = false)
+        => Render(value?.DeepClone(), schema, mask, showSensitiveValues);
+
+    public static string Format(string? json, ConfigurationNodeDefinition? schema, string mask, bool showSensitiveValues = false)
+        => json is null ? "null" : Render(JsonNode.Parse(json), schema, mask, showSensitiveValues);
+
+    internal static ConfigurationUnifiedVersionJsonDisplayPair Compare(string? before, string? after,
+        ConfigurationNodeDefinition? schema, IStringLocalizer<ConfigurationUIResource> text, bool revealSensitive = false)
     {
-        return FormatWithMetadata(node, schema, redactedLabel, showSensitiveValues, isAncestorSensitive, out _);
+        return Compare(before, after, schema, text["Console:Diff:Absent"].Value, revealSensitive);
     }
 
-    public static string Format(
-        string? json,
-        ConfigurationNodeDefinition schema,
-        string redactedLabel,
-        bool showSensitiveValues = false,
-        bool isAncestorSensitive = false)
+    internal static ConfigurationUnifiedVersionJsonDisplayPair Compare(string? before, string? after,
+        ConfigurationNodeDefinition? schema, string absentLabel, bool revealSensitive = false)
     {
-        return FormatWithMetadata(ParseJson(json), schema, redactedLabel, showSensitiveValues, isAncestorSensitive, out _);
+        var sensitive = ConfigurationNodes.ContainsSensitiveValue(schema);
+        var oldText = before is null ? absentLabel : Format(before, schema, ConfigurationDisplayValue.Mask, revealSensitive);
+        var newText = after is null ? absentLabel : Format(after, schema, ConfigurationDisplayValue.Mask, revealSensitive);
+        return new(oldText, newText, sensitive && !revealSensitive && before != after, sensitive);
     }
 
-    public static string FormatWithMetadata(
-        string? json,
-        ConfigurationNodeDefinition schema,
-        string redactedLabel,
-        bool showSensitiveValues,
-        bool isAncestorSensitive,
-        out bool hasSensitiveContent)
-    {
-        return FormatWithMetadata(ParseJson(json), schema, redactedLabel, showSensitiveValues, isAncestorSensitive, out hasSensitiveContent);
-    }
-
-    public static string FormatWithMetadata(
-        JsonNode? node,
-        ConfigurationNodeDefinition schema,
-        string redactedLabel,
-        bool showSensitiveValues,
-        bool isAncestorSensitive,
-        out bool hasSensitiveContent)
+    public static string FormatSourceFile(string rawContent, IReadOnlyList<ConfigurationDefinition> definitions,
+        string redactedLabel, bool revealSensitive, out bool hasSensitiveContent)
     {
         hasSensitiveContent = false;
-        var normalized = ConfigurationRegexTextCodec.NormalizeJsonNode(schema, node);
-        var formatted = RedactSensitive(normalized, schema, redactedLabel, isAncestorSensitive, showSensitiveValues, ref hasSensitiveContent);
-        return formatted?.ToJsonString(ReadableJsonOptions) ?? "null";
-    }
-
-    /// <summary>
-    /// Formats a raw JSON configuration source file by masking all known sensitive paths across all active definitions
-    /// using case-insensitive section and property matching.
-    /// </summary>
-    public static string FormatSourceFile(
-        string rawContent,
-        IReadOnlyList<ConfigurationDefinition> definitions,
-        string redactedLabel,
-        bool revealSensitive,
-        out bool hasSensitiveContent)
-    {
-        hasSensitiveContent = false;
-        if (string.IsNullOrWhiteSpace(rawContent) || definitions.Count == 0)
-        {
-            return rawContent;
-        }
-
+        if (string.IsNullOrWhiteSpace(rawContent)) return rawContent;
         JsonNode? root;
-        try
+        try { root = JsonNode.Parse(rawContent, documentOptions: new() { CommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true }); }
+        catch (JsonException) { return rawContent; }
+        var found = false;
+        var formatted = Visit(root, string.Empty);
+        hasSensitiveContent = found;
+        return found && !revealSensitive ? formatted?.ToJsonString(ReadableJsonOptions) ?? "null" : rawContent;
+
+        JsonNode? Visit(JsonNode? value, string path)
         {
-            root = JsonNode.Parse(rawContent, documentOptions: PermissiveDocumentOptions);
-        }
-        catch (JsonException)
-        {
-            hasSensitiveContent = true;
-            return revealSensitive ? rawContent : redactedLabel;
-        }
-
-        root = RedactSourceNode(root, string.Empty, definitions, redactedLabel, revealSensitive, ref hasSensitiveContent);
-        return !revealSensitive && hasSensitiveContent
-            ? root?.ToJsonString(ReadableJsonOptions) ?? "null"
-            : rawContent;
-    }
-
-    internal static ConfigurationUnifiedVersionJsonDisplayPair Compare(
-        string? before,
-        string? after,
-        ConfigurationNodeDefinition? schema,
-        IStringLocalizer<ConfigurationUIResource> text,
-        bool revealSensitive = false,
-        bool revealDrifted = false,
-        bool isAncestorSensitive = false)
-    {
-        string? Normalize(string? json) => json is null || schema is null
-            ? json
-            : ConfigurationRegexTextCodec.NormalizeJsonNode(schema, ParseJson(json))?.ToJsonString() ?? "null";
-
-        return ConfigurationUnifiedVersionJsonFormatter.FormatNodeComparison(
-            Normalize(before),
-            Normalize(after),
-            schema,
-            text["State:Value:Sensitive"],
-            text["State:Value:SchemaRemoved"],
-            text["State:Value:HiddenBeforeChange"],
-            text["State:Value:HiddenAfterChange"],
-            revealSensitive,
-            revealDrifted,
-            isAncestorSensitive);
-    }
-
-    private static JsonNode? RedactSourceNode(JsonNode? node, string path,
-        IReadOnlyList<ConfigurationDefinition> definitions, string redactedLabel, bool revealSensitive,
-        ref bool hasSensitiveContent)
-    {
-        if (node is null) return null;
-        if (definitions.Any(definition => definition.IsSensitiveConfigurationPath(path)))
-        {
-            if (!ConfigurationUiSensitivity.HasNonEmptyJson(node)) return node;
-            hasSensitiveContent = true;
-            return revealSensitive ? node : JsonValue.Create(redactedLabel);
-        }
-
-        // The configuration provider concatenates object keys (including embedded colons) and array indices.
-        if (node is JsonObject obj)
-        {
-            foreach (var (key, value) in obj.ToArray())
+            if (value is null) return null;
+            if (HasContent(value) && definitions.Any(definition => definition.IsSensitiveConfigurationPath(path)))
             {
-                var child = RedactSourceNode(value, Join(path, key), definitions, redactedLabel, revealSensitive, ref hasSensitiveContent);
-                if (!ReferenceEquals(child, value)) obj[key] = child;
+                found = true;
+                return revealSensitive ? value : JsonValue.Create(redactedLabel);
+            }
+            if (value is JsonObject obj)
+            {
+                foreach (var (key, child) in obj.ToArray())
+                {
+                    var next = Visit(child, Join(path, key));
+                    if (!ReferenceEquals(child, next)) obj[key] = next;
+                }
+            }
+            else if (value is JsonArray array)
+            {
+                for (var index = 0; index < array.Count; index++)
+                {
+                    var child = array[index];
+                    var next = Visit(child, Join(path, index.ToString(System.Globalization.CultureInfo.InvariantCulture)));
+                    if (!ReferenceEquals(child, next)) array[index] = next;
+                }
+            }
+            return value;
+        }
+    }
+
+    private static string Render(JsonNode? value, ConfigurationNodeDefinition? schema, string mask, bool reveal)
+    {
+        if (!reveal) value = Mask(value, schema, mask);
+        return value?.ToJsonString(ReadableJsonOptions) ?? "null";
+    }
+
+    private static JsonNode? Mask(JsonNode? value, ConfigurationNodeDefinition? node, string mask)
+    {
+        if (value is null || node is null) return value;
+        if (node.IsSensitive) return HasContent(value) ? JsonValue.Create(mask) : value;
+        if (value is JsonObject obj)
+        {
+            foreach (var (key, child) in obj.ToArray())
+            {
+                var childNode = node.NodeKind == ConfigurationNodeKind.Dictionary ? node.DictionaryTemplate?.ValueTemplate
+                    : node.Children.FirstOrDefault(candidate => string.Equals(candidate.Name, key, StringComparison.OrdinalIgnoreCase));
+                var next = Mask(child, childNode, mask);
+                if (!ReferenceEquals(child, next)) obj[key] = next;
             }
         }
-        else if (node is JsonArray array)
+        else if (value is JsonArray array && node.ListTemplate is { } list)
         {
             for (var index = 0; index < array.Count; index++)
             {
-                var value = array[index];
-                var child = RedactSourceNode(value, Join(path, index.ToString(System.Globalization.CultureInfo.InvariantCulture)),
-                    definitions, redactedLabel, revealSensitive, ref hasSensitiveContent);
-                if (!ReferenceEquals(child, value)) array[index] = child;
+                var child = array[index];
+                var next = Mask(child, list.ItemTemplate, mask);
+                if (!ReferenceEquals(child, next)) array[index] = next;
             }
         }
-
-        return node;
+        return value;
     }
 
-    private static string Join(string parent, string key) => parent.Length == 0 ? key : $"{parent}:{key}";
+    private static string Join(string parent, string child) => parent.Length == 0 ? child : $"{parent}:{child}";
 
-    private static JsonNode? RedactSensitive(
-        JsonNode? node,
-        ConfigurationNodeDefinition schema,
-        string redactedLabel,
-        bool isAncestorSensitive,
-        bool revealSensitive,
-        ref bool hasSensitiveContent)
+    private static bool HasContent(JsonNode value) => value switch
     {
-        if (node is null)
-        {
-            return null;
-        }
-
-        if (isAncestorSensitive || schema.IsSensitive)
-        {
-            if (!ConfigurationUiSensitivity.HasNonEmptyJson(node))
-            {
-                return node;
-            }
-
-            hasSensitiveContent = true;
-            return revealSensitive ? node : JsonValue.Create(redactedLabel);
-        }
-
-        switch (node)
-        {
-            case JsonObject jsonObject when schema.NodeKind == ConfigurationNodeKind.Object:
-                RedactObject(jsonObject, schema, redactedLabel, revealSensitive, ref hasSensitiveContent);
-                break;
-            case JsonObject jsonObject when schema.NodeKind == ConfigurationNodeKind.Dictionary && schema.DictionaryTemplate is not null:
-                RedactDictionary(jsonObject, schema.DictionaryTemplate.ValueTemplate, redactedLabel, revealSensitive, ref hasSensitiveContent);
-                break;
-            case JsonArray jsonArray when schema.NodeKind == ConfigurationNodeKind.List && schema.ListTemplate is not null:
-                RedactList(jsonArray, schema.ListTemplate.ItemTemplate, redactedLabel, revealSensitive, ref hasSensitiveContent);
-                break;
-        }
-
-        return node;
-    }
-
-    private static void RedactObject(
-        JsonObject jsonObject,
-        ConfigurationNodeDefinition schema,
-        string redactedLabel,
-        bool revealSensitive,
-        ref bool hasSensitiveContent)
-    {
-        foreach (var pair in jsonObject.ToArray())
-        {
-            var child = schema.Children.FirstOrDefault(candidate =>
-                string.Equals(candidate.Name, pair.Key, StringComparison.OrdinalIgnoreCase));
-            if (child is null)
-            {
-                continue;
-            }
-
-            var redacted = RedactSensitive(pair.Value, child, redactedLabel, isAncestorSensitive: false, revealSensitive, ref hasSensitiveContent);
-            if (!ReferenceEquals(pair.Value, redacted))
-            {
-                jsonObject[pair.Key] = redacted;
-            }
-        }
-    }
-
-    private static void RedactDictionary(
-        JsonObject jsonObject,
-        ConfigurationNodeDefinition valueSchema,
-        string redactedLabel,
-        bool revealSensitive,
-        ref bool hasSensitiveContent)
-    {
-        foreach (var pair in jsonObject.ToArray())
-        {
-            var redacted = RedactSensitive(pair.Value, valueSchema, redactedLabel, isAncestorSensitive: false, revealSensitive, ref hasSensitiveContent);
-            if (!ReferenceEquals(pair.Value, redacted))
-            {
-                jsonObject[pair.Key] = redacted;
-            }
-        }
-    }
-
-    private static void RedactList(
-        JsonArray jsonArray,
-        ConfigurationNodeDefinition itemSchema,
-        string redactedLabel,
-        bool revealSensitive,
-        ref bool hasSensitiveContent)
-    {
-        for (var index = 0; index < jsonArray.Count; index++)
-        {
-            var current = jsonArray[index];
-            var redacted = RedactSensitive(current, itemSchema, redactedLabel, isAncestorSensitive: false, revealSensitive, ref hasSensitiveContent);
-            if (!ReferenceEquals(current, redacted))
-            {
-                jsonArray[index] = redacted;
-            }
-        }
-    }
-
-    private static JsonNode? ParseJson(string? json)
-    {
-        if (string.IsNullOrWhiteSpace(json))
-        {
-            return null;
-        }
-
-        try
-        {
-            return JsonNode.Parse(json);
-        }
-        catch (JsonException)
-        {
-            return JsonValue.Create(json);
-        }
-    }
+        JsonArray array => array.Count > 0,
+        JsonObject obj => obj.Count > 0,
+        JsonValue scalar when scalar.TryGetValue<string>(out var text) => text.Length > 0,
+        _ => true
+    };
 }
+
+internal sealed record ConfigurationUnifiedVersionJsonDisplayPair(
+    string OriginText, string TargetText, bool HasHiddenChanges, bool HasSensitiveFields);

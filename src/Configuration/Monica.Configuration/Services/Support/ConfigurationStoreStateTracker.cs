@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using Monica.Configuration.Abstractions;
+using Monica.Configuration.Abstractions.Internal;
 using Monica.Configuration.Models;
 
 namespace Monica.Configuration.Services.Support;

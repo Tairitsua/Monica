@@ -3,6 +3,7 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using Monica.Configuration.Abstractions;
+using Monica.Configuration.Abstractions.Internal;
 using Monica.Configuration.Metrics;
 using Monica.Configuration.Models;
 using Monica.Configuration.Projection;
@@ -29,8 +30,6 @@ public sealed class MonicaConfigurationProviderPartialReloadTests : IDisposable
         await provider.ReloadAsync(CancellationToken.None);
         provider.GetChildKeys([], "Test:A").Should().Equal("Extra", "Value");
         provider.GetChildKeys([], "Test:B").Should().Equal("Extra", "Value");
-        await provider.ReloadDefinitionAsync(definitionA.DefinitionKey, minimumVersion: 1, CancellationToken.None);
-        provider.SuccessfulProjectionRevision.Should().Be(1);
         await store.SaveAsync(new ConfigurationEffectiveValueSaveRequest
         {
             Definition = definitionA,
@@ -47,7 +46,6 @@ public sealed class MonicaConfigurationProviderPartialReloadTests : IDisposable
         unchangedValue.Should().Be("b1");
         provider.GetLoadedVersion(definitionA.DefinitionKey).Should().Be(2);
         provider.GetLoadedVersion(definitionB.DefinitionKey).Should().Be(1);
-        provider.SuccessfulProjectionRevision.Should().Be(2);
         provider.GetChildKeys([], "Test:A").Should().Equal("Value");
         provider.GetChildKeys([], "Test:B").Should().Equal("Extra", "Value");
 
@@ -67,7 +65,7 @@ public sealed class MonicaConfigurationProviderPartialReloadTests : IDisposable
     }
 
     private MonicaConfigurationProvider CreateProvider(
-        IConfigurationEffectiveValueStore store,
+        IConfigurationStore store,
         params ConfigurationDefinition[] definitions)
     {
         var registry = new ConfigurationDefinitionRegistry();
@@ -84,8 +82,7 @@ public sealed class MonicaConfigurationProviderPartialReloadTests : IDisposable
         services.AddMetrics();
         services.AddSingleton(runtimeContext);
         services.AddSingleton<IConfigurationDefinitionRegistry>(registry);
-        services.AddSingleton(store);
-        services.AddSingleton<IConfigurationEffectiveValueStore>(store);
+        services.AddSingleton<IConfigurationStore>(store);
         ConfigurationValidationTestServices.AddCoreServices(services);
         services.AddSingleton<ConfigurationStoredValueCodec>();
         services.AddSingleton<ConfigurationEffectiveValuePatchEngine>();

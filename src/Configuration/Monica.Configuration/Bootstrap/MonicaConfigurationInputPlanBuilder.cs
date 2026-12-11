@@ -1,131 +1,72 @@
-using System.Collections.Immutable;
-using Monica.Configuration.Abstractions;
 using Monica.Configuration.Models;
+using Monica.Core.Modularity.Abstractions;
+using Monica.Modules;
 
 namespace Monica.Configuration.Bootstrap;
 
-/// <summary>
-/// Collects one bounded declaration for an immutable <see cref="MonicaConfigurationInputPlan"/>.
-/// </summary>
+/// <summary>Declares the store and explicit JSON file ownership of Managed definitions.</summary>
 public sealed class MonicaConfigurationInputPlanBuilder
 {
     private readonly List<ManagedJsonConfigurationSourceRegistration> _managedJsonSources = [];
-    private IMonicaConfigurationStoreComposition? _storeComposition;
+    private Action<ModuleRegistration<ModuleConfiguration, ModuleConfigurationOption>>? _store;
     private string? _managedSeedJsonFile;
-    private ConfigurationSectionPathConvention _sectionPathConvention =
-        ConfigurationSectionPathConvention.ShortTypeName;
-    private bool _sectionPathConventionConfigured;
+    private string _metadataDirectory = ".monica-config";
+    private ConfigurationSectionPathConvention _convention = ConfigurationSectionPathConvention.ShortTypeName;
+    private bool _conventionConfigured;
     private bool _isSealed;
 
-    internal MonicaConfigurationInputPlanBuilder()
-    {
-    }
+    internal MonicaConfigurationInputPlanBuilder() { }
 
-    /// <summary>
-    /// Selects the single store composition for runtime managed configuration.
-    /// </summary>
-    /// <param name="storeComposition">The runtime store composition.</param>
-    /// <returns>This declaration builder.</returns>
-    public MonicaConfigurationInputPlanBuilder UseConfigurationStore(
-        IMonicaConfigurationStoreComposition storeComposition)
+    internal MonicaConfigurationInputPlanBuilder UseStore(Action<ModuleRegistration<ModuleConfiguration, ModuleConfigurationOption>> configure)
     {
         EnsureOpen();
-        ArgumentNullException.ThrowIfNull(storeComposition);
-        ArgumentException.ThrowIfNullOrWhiteSpace(storeComposition.Name);
-
-        if (_storeComposition is not null)
-        {
-            throw new InvalidOperationException(
-                $"Configuration input plan already uses store '{_storeComposition.Name}' and cannot also use '{storeComposition.Name}'.");
-        }
-
-        _storeComposition = storeComposition;
+        if (_store is not null) throw new InvalidOperationException("Only one configuration store can be selected.");
+        _store = configure;
         return this;
     }
 
-    /// <summary>
-    /// Selects the section-path convention for Managed definitions without explicit section paths.
-    /// </summary>
-    /// <param name="convention">The convention to use for types without explicit section paths.</param>
-    /// <returns>This declaration builder.</returns>
-    public MonicaConfigurationInputPlanBuilder UseSectionPathConvention(
-        ConfigurationSectionPathConvention convention)
+    /// <summary>Selects the default definition section-path convention.</summary>
+    public MonicaConfigurationInputPlanBuilder UseSectionPathConvention(ConfigurationSectionPathConvention convention)
     {
         EnsureOpen();
-        if (!Enum.IsDefined(convention))
-        {
-            throw new ArgumentOutOfRangeException(nameof(convention), convention, "Unknown section-path convention.");
-        }
-
-        if (_sectionPathConventionConfigured)
-        {
-            throw new InvalidOperationException("The Configuration section-path convention was already declared.");
-        }
-
-        _sectionPathConvention = convention;
-        _sectionPathConventionConfigured = true;
+        if (_conventionConfigured) throw new InvalidOperationException("The section path convention is already declared.");
+        _conventionConfigured = true;
+        _convention = convention;
         return this;
     }
 
-    /// <summary>
-    /// Appends a managed JSON source at the highest current source priority.
-    /// </summary>
-    /// <param name="registration">The immutable source registration.</param>
-    /// <returns>This declaration builder.</returns>
-    public MonicaConfigurationInputPlanBuilder AddManagedJsonSource(
-        ManagedJsonConfigurationSourceRegistration registration)
+    /// <summary>Registers a writable JSON file with a stable source key and explicit definition or section mapping.</summary>
+    /// <remarks>When the plan contains just one JSON file and no store, that file owns every Managed definition.
+    /// With several files every definition must be assigned. A selected store owns all otherwise unmapped definitions.</remarks>
+    public MonicaConfigurationInputPlanBuilder AddManagedJsonFile(string path, bool optional = true,
+        bool reloadOnChange = true, Action<ManagedJsonConfigurationSourceOptions>? configure = null)
     {
         EnsureOpen();
-        ArgumentNullException.ThrowIfNull(registration);
-        ArgumentException.ThrowIfNullOrWhiteSpace(registration.Path);
-        ArgumentException.ThrowIfNullOrWhiteSpace(registration.DisplayName);
-
-        if (_managedJsonSources.Any(source =>
-                string.Equals(source.Path, registration.Path, StringComparison.OrdinalIgnoreCase)))
-        {
-            throw new InvalidOperationException(
-                $"Managed JSON source path '{registration.Path}' is already declared.");
-        }
-
-        _managedJsonSources.Add(registration);
+        var source = ManagedJsonConfigurationSourceRegistration.Create(path, optional, reloadOnChange, configure);
+        if (_managedJsonSources.Any(existing => string.Equals(existing.SourceKey, source.SourceKey, StringComparison.OrdinalIgnoreCase)
+            || string.Equals(existing.Path, source.Path, StringComparison.OrdinalIgnoreCase)))
+            throw new InvalidOperationException($"Duplicate managed JSON source '{source.SourceKey}'.");
+        if (string.Equals(source.SourceKey, "monica:effective", StringComparison.OrdinalIgnoreCase))
+            throw new InvalidOperationException("The JSON source key is reserved for the Monica Store.");
+        _managedJsonSources.Add(source);
         return this;
     }
 
-    /// <summary>
-    /// Appends a managed JSON file at the highest current source priority.
-    /// </summary>
-    /// <param name="path">The JSON file path resolved from the host content root.</param>
-    /// <param name="optional">Whether the file may be absent.</param>
-    /// <param name="reloadOnChange">
-    /// Whether the runtime Microsoft configuration provider watches the file for changes.
-    /// </param>
-    /// <param name="configure">Optional operator-facing source metadata configuration.</param>
-    /// <returns>This declaration builder.</returns>
-    public MonicaConfigurationInputPlanBuilder AddManagedJsonFile(
-        string path,
-        bool optional = true,
-        bool reloadOnChange = true,
-        Action<ManagedJsonConfigurationSourceOptions>? configure = null)
+    /// <summary>Sets the metadata and audit directory for a JSON-only plan. Defaults to .monica-config under the content root.</summary>
+    public MonicaConfigurationInputPlanBuilder UseManagedJsonMetadataDirectory(string directory)
     {
-        return AddManagedJsonSource(
-            ManagedJsonConfigurationSourceRegistration.Create(
-                path,
-                optional,
-                reloadOnChange,
-                configure));
+        EnsureOpen();
+        ArgumentException.ThrowIfNullOrWhiteSpace(directory);
+        _metadataDirectory = directory;
+        return this;
     }
 
-    /// <summary>
-    /// Supplies an optional JSON file used exclusively to initialize missing managed documents.
-    /// </summary>
-    /// <remarks>The path is resolved from the content root. Existing documents and the runtime source stack are preserved.</remarks>
+    /// <summary>Declares a raw provisioning file for initial store documents; it is not a runtime configuration provider.</summary>
     public MonicaConfigurationInputPlanBuilder AddManagedSeedJsonFile(string path)
     {
         EnsureOpen();
         ArgumentException.ThrowIfNullOrWhiteSpace(path);
-        if (_managedSeedJsonFile is not null)
-            throw new InvalidOperationException("A managed configuration seed file was already declared.");
-
+        if (_managedSeedJsonFile is not null) throw new InvalidOperationException("A seed file is already declared.");
         _managedSeedJsonFile = path;
         return this;
     }
@@ -134,22 +75,13 @@ public sealed class MonicaConfigurationInputPlanBuilder
     {
         EnsureOpen();
         _isSealed = true;
-
-        var storeComposition = _storeComposition
-            ?? throw new InvalidOperationException(
-                "Configuration input plan must select exactly one store composition.");
-        return new MonicaConfigurationInputPlan(
-            storeComposition,
-            _managedJsonSources.ToImmutableArray(),
-            _managedSeedJsonFile,
-            _sectionPathConvention);
+        if (_store is null && _managedJsonSources.Count == 0)
+            throw new InvalidOperationException("Select a configuration store or register a managed JSON file.");
+        return new MonicaConfigurationInputPlan(_store, _managedJsonSources.ToArray(), _managedSeedJsonFile, _metadataDirectory, _convention);
     }
 
     private void EnsureOpen()
     {
-        if (_isSealed)
-        {
-            throw new InvalidOperationException("The Configuration input-plan declaration is sealed.");
-        }
+        if (_isSealed) throw new InvalidOperationException("The configuration input plan is sealed.");
     }
 }

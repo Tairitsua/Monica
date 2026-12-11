@@ -12,6 +12,7 @@ using Microsoft.Extensions.Configuration.Json;
 using Microsoft.Extensions.Configuration.Memory;
 using Microsoft.Extensions.Options;
 using Monica.Configuration.Abstractions;
+using Monica.Configuration.Abstractions.Internal;
 using Monica.Configuration.Binding;
 using Monica.Configuration.Models;
 using Monica.Configuration.Projection;
@@ -167,24 +168,6 @@ internal sealed class ConfigurationSourceInspector(
         }
 
         return physical;
-    }
-
-    /// <inheritdoc />
-    public string GetRuntimeProjectionRevision(ConfigurationDefinition definition, string sourceKey)
-    {
-        if (runtimeContext.Root is not { } root)
-        {
-            throw new InvalidOperationException("The runtime configuration root is not available.");
-        }
-
-        var source = GetRequiredSource(sourceKey);
-        var provider = root.Providers.ElementAtOrDefault(source.PriorityIndex)
-                       ?? throw new KeyNotFoundException($"Configuration source '{sourceKey}' is no longer active.");
-        if (provider is ChainedConfigurationProvider)
-        {
-            throw new InvalidOperationException("Chained configuration aliases do not have a physical source projection revision.");
-        }
-        return ConfigurationProviderProjectionRevision.Compute(provider, definition);
     }
 
     /// <summary>
@@ -428,10 +411,6 @@ internal sealed class ConfigurationSourceInspector(
         var text = File.Exists(source.PhysicalPath)
             ? await File.ReadAllTextAsync(source.PhysicalPath, cancellationToken)
             : "{}";
-        ConfigurationJsonStructureValidator.ValidateNoCaseInsensitiveDuplicates(
-            text,
-            JSON_DOCUMENT_OPTIONS,
-            source.DisplayName);
         var definitions = await GetKnownDefinitionsAsync(cancellationToken);
         var root = NormalizeKnownRegexPatternPaths(
             JsonNode.Parse(text, documentOptions: JSON_DOCUMENT_OPTIONS) ?? new JsonObject(),
@@ -832,24 +811,18 @@ internal sealed class ConfigurationSourceInspector(
             : source.FileProvider?.GetFileInfo(sourcePath)?.PhysicalPath;
         var normalizedPhysicalPath = string.IsNullOrWhiteSpace(physicalPath) ? null : Path.GetFullPath(physicalPath);
         var managed = FindManagedRegistration(sourcePath, normalizedPhysicalPath, managedSources);
-        var deploymentOwned = provider is IDeploymentConfigurationProvider;
-        var canWrite = runtimeContext.AutonomousWork && !deploymentOwned && !string.IsNullOrWhiteSpace(normalizedPhysicalPath)
-                       && CanWriteJsonFile(normalizedPhysicalPath)
-                       && (managed?.IsWritable ?? true);
+        var canWrite = managed is not null && provider is not IDeploymentConfigurationProvider;
 
         return new ConfigurationSourceDescriptor
         {
-            SourceKey = normalizedPhysicalPath is null ? $"json:{index}" : $"json:{index}:{Hash(normalizedPhysicalPath)}",
+            SourceKey = managed?.SourceKey ?? $"json:{index}",
             PriorityIndex = index,
             DisplayName = managed?.DisplayName ?? Path.GetFileName(sourcePath),
             ProviderType = provider.GetType().FullName ?? provider.GetType().Name,
             Kind = ConfigurationSourceKind.JsonFile,
             IsManagedByMonica = managed is not null,
             IsWritable = canWrite,
-            ReadOnlyReason = !runtimeContext.AutonomousWork
-                ? "External JSON sources are read-only in Manual mode. Use the guarded Monica effective-store target."
-                : deploymentOwned ? "Deployment configuration sources are read-only. Change the deployment input outside this process."
-                : canWrite ? null : ResolveJsonReadOnlyReason(normalizedPhysicalPath, managed),
+            ReadOnlyReason = canWrite ? null : "Only explicitly managed JSON files can be written.",
             SourcePath = sourcePath,
             PhysicalPath = normalizedPhysicalPath,
             Optional = source.Optional,
@@ -864,70 +837,7 @@ internal sealed class ConfigurationSourceInspector(
         IReadOnlyList<ManagedJsonConfigurationSourceRegistration> registrations)
     {
         return registrations.FirstOrDefault(registration =>
-            string.Equals(registration.Path, sourcePath, StringComparison.OrdinalIgnoreCase)
-            || physicalPath is not null
-            && string.Equals(Path.GetFullPath(registration.Path), physicalPath, StringComparison.OrdinalIgnoreCase));
-    }
-
-    // Writability of one physical path rarely changes within a process lifetime, and descriptors are
-    // rebuilt on every GetSources call, so probe results are cached per path.
-    private static readonly ConcurrentDictionary<string, bool> WritableProbeCache = new(StringComparer.OrdinalIgnoreCase);
-
-    /// <summary>
-    /// Probes whether a JSON file path is actually writable, beyond its directory existing.
-    /// Read-only bind mounts (for example ConfigMap subPath volumes) must not register as writable
-    /// mutation destinations that would always fail at write time. Results are cached per path.
-    /// </summary>
-    internal static bool CanWriteJsonFile(string physicalPath)
-    {
-        return WritableProbeCache.GetOrAdd(physicalPath, static path =>
-        {
-            try
-            {
-                var directory = Path.GetDirectoryName(path);
-                if (string.IsNullOrWhiteSpace(directory) || !Directory.Exists(directory))
-                {
-                    return false;
-                }
-
-                // A directory check alone misclassifies read-only bind mounts (for example ConfigMap
-                // subPath volumes) as writable, which would let mutation planning offer destinations
-                // that always fail at write time. Probe the actual file system instead.
-                if (File.Exists(path))
-                {
-                    using var _ = new FileStream(path, FileMode.Open, FileAccess.Write, FileShare.Read);
-                    return true;
-                }
-
-                var probePath = Path.Combine(directory, $".monica-write-probe-{Guid.NewGuid():N}.tmp");
-                try
-                {
-                    using var _ = new FileStream(probePath, FileMode.CreateNew, FileAccess.Write, FileShare.None);
-                    return true;
-                }
-                finally
-                {
-                    File.Delete(probePath);
-                }
-            }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException
-                                           or NotSupportedException or PathTooLongException)
-            {
-                return false;
-            }
-        });
-    }
-
-    private static string ResolveJsonReadOnlyReason(string? physicalPath, ManagedJsonConfigurationSourceRegistration? managed)
-    {
-        if (managed is { IsWritable: false })
-        {
-            return "This Monica-managed source was registered as read-only.";
-        }
-
-        return string.IsNullOrWhiteSpace(physicalPath)
-            ? "The JSON provider does not expose a physical file path."
-            : "The JSON file directory does not exist or is not writable.";
+            string.Equals(registration.PhysicalPath, physicalPath, StringComparison.OrdinalIgnoreCase));
     }
 
     private static JsonNode NormalizeKnownRegexPatternPaths(

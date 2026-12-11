@@ -47,52 +47,24 @@ internal static class ConfigurationUnifiedVersionMapper
         };
     }
 
-    internal static ConfigurationUnifiedVersionDocumentEntity ToEntity(
-        long version,
-        ConfigurationUnifiedVersionDefinitionSnapshot definition)
+    internal static ConfigurationUnifiedVersionDocumentEntity ToEntity(long version, ConfigurationUnifiedVersionDefinitionSnapshot definition) => new()
     {
-        return new ConfigurationUnifiedVersionDocumentEntity
-        {
-            Version = version,
-            DefinitionIdentity = ConfigurationDefinitionIdentity.Compute(definition.DefinitionKey),
-            DefinitionKey = definition.DefinitionKey,
-            DisplayName = definition.DisplayName,
-            Category = definition.Category,
-            FromProject = definition.FromProject,
-            SchemaVersion = definition.SchemaVersion,
-            SchemaHash = definition.SchemaHash,
-            EffectiveValueVersion = definition.EffectiveValueVersion,
-            Json = ConfigurationPersistenceValueConverter.NormalizeJson(definition.Json),
-            SourceContributionsJson = JsonSerializer.Serialize(
-                definition.SourceContributions,
-                ConfigurationPersistedJsonOptions.CompactValue)
-        };
-    }
+        Version = version, DefinitionKey = ConfigurationDefinitionKey.Normalize(definition.DefinitionKey),
+        DisplayName = definition.DisplayName, Category = definition.Category, TargetSourceKey = definition.TargetSourceKey,
+        RawJson = definition.RawJson
+    };
 
-    internal static ConfigurationUnifiedVersionDefinitionSnapshot ToDefinitionSnapshot(
-        ConfigurationUnifiedVersionDocumentEntity entity)
+    internal static ConfigurationUnifiedVersionDefinitionSnapshot ToDefinitionSnapshot(ConfigurationUnifiedVersionDocumentEntity entity) => new()
     {
-        return new ConfigurationUnifiedVersionDefinitionSnapshot
-        {
-            DefinitionKey = entity.DefinitionKey,
-            DisplayName = entity.DisplayName,
-            Category = entity.Category,
-            FromProject = entity.FromProject,
-            SchemaVersion = entity.SchemaVersion,
-            SchemaHash = entity.SchemaHash,
-            EffectiveValueVersion = entity.EffectiveValueVersion,
-            Json = entity.Json,
-            SourceContributions = JsonSerializer.Deserialize<
-                                      IReadOnlyList<ConfigurationUnifiedVersionSourceContribution>>(
-                                      entity.SourceContributionsJson,
-                                      ConfigurationPersistedJsonOptions.CompactValue) ?? []
-        };
-    }
+        DefinitionKey = entity.DefinitionKey, DisplayName = entity.DisplayName, Category = entity.Category,
+        TargetSourceKey = entity.TargetSourceKey, RawJson = entity.RawJson
+    };
 
     internal static IReadOnlyList<string> NormalizeKeys(IEnumerable<string> keys)
     {
         return keys
             .Where(static key => !string.IsNullOrWhiteSpace(key))
+            .Select(ConfigurationDefinitionKey.Normalize)
             .Distinct(StringComparer.OrdinalIgnoreCase)
             .OrderBy(static key => key, StringComparer.OrdinalIgnoreCase)
             .ToArray();

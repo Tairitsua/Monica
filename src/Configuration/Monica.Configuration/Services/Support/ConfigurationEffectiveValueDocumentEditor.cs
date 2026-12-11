@@ -9,31 +9,33 @@ namespace Monica.Configuration.Services.Support;
 /// <summary>
 /// Reads and edits effective value JSON documents by Monica logical path.
 /// </summary>
-public sealed class ConfigurationEffectiveValueDocumentEditor(
+internal sealed class ConfigurationEffectiveValueDocumentEditor(
     ConfigurationEffectiveValuePatchEngine patchEngine,
     ConfigurationStoredValueCodec codec)
 {
     /// <summary>
     /// Applies one mutation to a complete effective value document.
     /// </summary>
-    public string ApplyMutation(ConfigurationDefinition definition, string currentJson, ConfigurationMutationRequest request)
+    public string? ApplyMutation(ConfigurationDefinition definition, string? currentJson, ConfigurationMutationRequest request)
     {
         if (request.LogicalPath.Depth == 0)
         {
             return request.MutationKind == ConfigurationMutationKind.Remove
-                ? "{}"
+                ? null
                 : RequireJson(request.Value);
         }
+
+        if (currentJson is null && request.MutationKind == ConfigurationMutationKind.Remove) return null;
 
         var updated = request.MutationKind switch
         {
             ConfigurationMutationKind.Set => patchEngine.Patch(
-                NormalizeJson(currentJson),
+                NormalizeJson(currentJson ?? "{}"),
                 definition,
                 request.LogicalPath,
                 RequireJson(request.Value)),
             ConfigurationMutationKind.Remove => patchEngine.Remove(
-                NormalizeJson(currentJson),
+                NormalizeJson(currentJson ?? "{}"),
                 definition,
                 request.LogicalPath),
             _ => throw new ArgumentOutOfRangeException(nameof(request), request.MutationKind, "Unsupported mutation kind.")
@@ -42,13 +44,70 @@ public sealed class ConfigurationEffectiveValueDocumentEditor(
         return NormalizeJson(updated);
     }
 
+
+    /// <summary>
+    /// Carries forward fields absent from the local schema when an editor replaces an object or a keyed collection.
+    /// Known members still obey Set semantics, and removed collection items remain removed.
+    /// </summary>
+    internal static ConfigurationStoredValue PreserveUnknownFields(ConfigurationNodeDefinition schema,
+        ConfigurationStoredValue? current, ConfigurationStoredValue replacement)
+    {
+        if (current is null || schema.NodeKind == ConfigurationNodeKind.Scalar) return replacement;
+        var options = new JsonNodeOptions { PropertyNameCaseInsensitive = true };
+        var old = JsonNode.Parse(current.Json, options);
+        var next = JsonNode.Parse(replacement.Json, options);
+        PreserveUnknownFields(schema, old, next);
+        return ConfigurationStoredValue.FromJson(next?.ToJsonString() ?? "null");
+    }
+
+    private static void PreserveUnknownFields(ConfigurationNodeDefinition schema, JsonNode? old, JsonNode? next)
+    {
+        if (old is JsonObject previous && next is JsonObject proposed)
+        {
+            if (schema.NodeKind == ConfigurationNodeKind.Object)
+            {
+                foreach (var property in previous)
+                {
+                    var child = schema.Children.FirstOrDefault(child => string.Equals(child.Name, property.Key, StringComparison.OrdinalIgnoreCase));
+                    if (child is null)
+                    {
+                        if (!proposed.ContainsKey(property.Key)) proposed[property.Key] = property.Value?.DeepClone();
+                    }
+                    else if (proposed.TryGetPropertyValue(property.Key, out var value))
+                        PreserveUnknownFields(child, property.Value, value);
+                }
+            }
+            else if (schema.DictionaryTemplate is { } dictionary)
+            {
+                foreach (var property in proposed)
+                    if (previous.TryGetPropertyValue(property.Key, out var value))
+                        PreserveUnknownFields(dictionary.ValueTemplate, value, property.Value);
+            }
+        }
+        else if (old is JsonArray previousItems && next is JsonArray proposedItems
+            && schema.ListTemplate is { ItemKeyPropertyName: { } keyName } list)
+        {
+            var byKey = new Dictionary<string, JsonObject>(StringComparer.OrdinalIgnoreCase);
+            foreach (var item in previousItems.OfType<JsonObject>())
+                if (ScalarKey(item[keyName]) is { } key) byKey.TryAdd(key, item);
+            foreach (var item in proposedItems.OfType<JsonObject>())
+                if (ScalarKey(item[keyName]) is { } key && byKey.TryGetValue(key, out var previousItem))
+                    PreserveUnknownFields(list.ItemTemplate, previousItem, item);
+        }
+    }
+
+    private static string? ScalarKey(JsonNode? node) => node is JsonValue value
+        ? value.TryGetValue<string>(out var text) ? text : value.ToJsonString() : null;
+
     /// <summary>
     /// Reads one logical path from a complete effective value document.
     /// </summary>
-    public ConfigurationStoredValue? ReadValue(ConfigurationDefinition definition, string json, LogicalPath logicalPath)
+    public ConfigurationStoredValue? ReadValue(ConfigurationDefinition definition, string? json, LogicalPath logicalPath)
     {
-        var root = JsonNode.Parse(string.IsNullOrWhiteSpace(json) ? "{}" : json) ?? new JsonObject();
-        return ReadValue(definition, root, logicalPath);
+        if (json is null) return null;
+        if (logicalPath.Depth == 0) return ConfigurationStoredValue.FromJson(json);
+        var root = JsonNode.Parse(json);
+        return root is null ? null : ReadValue(definition, root, logicalPath);
     }
 
     /// <summary>

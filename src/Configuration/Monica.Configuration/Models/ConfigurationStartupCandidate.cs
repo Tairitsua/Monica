@@ -12,6 +12,6 @@ public sealed record ConfigurationStartupCandidate
     /// <summary>Gets whether the candidate differs semantically from the frozen running value or is invalid.</summary>
     public bool RequiresRestart { get; init; }
 
-    /// <summary>Gets the complete, display-safe validation report for the candidate definition.</summary>
+    /// <summary>Gets the candidate definition's structured validation report with the original rule messages and paths.</summary>
     public required ConfigurationValidationReport ValidationReport { get; init; }
 }

@@ -186,7 +186,7 @@ public partial class ConfigurationHistoryPage
             TargetKind = targetFilter switch
             {
                 TARGET_FILTER_MONICA => ConfigurationMutationTargetKind.MonicaEffectiveStore,
-                TARGET_FILTER_EXTERNAL => ConfigurationMutationTargetKind.ExternalConfigurationSource,
+                TARGET_FILTER_EXTERNAL => ConfigurationMutationTargetKind.ManagedJsonFile,
                 _ => null
             },
             PageSize = PAGE_SIZE
@@ -446,18 +446,9 @@ public partial class ConfigurationHistoryPage
 
     private async Task HandleRollbackResultAsync(DialogResult? result, ConfigurationOperationLifetime owner)
     {
-        if (_disposed || owner.IsRetired || result is not { Canceled: false, Data: ConfigurationHistoryRollbackDialogResult rollback }) return;
-        var summary = L[rollback.PostCommitIssues.Count == 0 ? "Rollback:Success" : "Rollback:AppliedWithIssues"].Value;
-        Snackbar.Add(summary, rollback.PostCommitIssues.Count == 0 ? Severity.Success : Severity.Warning);
-        if (rollback.PostCommitIssues.Count > 0)
-        {
-            var parameters = new DialogParameters<ConfigurationPostCommitIssuesDialog>();
-            parameters.Add(dialog => dialog.Issues, rollback.PostCommitIssues);
-            parameters.Add(dialog => dialog.SummaryText, summary);
-            await owner.ShowDialogAsync(() => DialogService.ShowAsync<ConfigurationPostCommitIssuesDialog>(
-                L["Dialogs:PostCommitIssues:Title"], parameters, ConfigurationPostCommitIssuesDialog.DefaultOptions));
-        }
-        if (!_disposed && !owner.IsRetired) await LoadAsync();
+        if (_disposed || owner.IsRetired || result is not { Canceled: false, Data: ConfigurationMutationGroupApplyResult applied }) return;
+        ConfigurationMutationFeedback.Show(applied, Snackbar, L);
+        await LoadAsync();
     }
 
     private string DefinitionDisplay(string definitionKey)
@@ -527,18 +518,17 @@ public partial class ConfigurationHistoryPage
         var definition = ResolveDefinition(representative.DefinitionKey);
         var node = definition is null ? null : ResolveNodeByPath(definition.Root, row.DisplayPath);
         var configurationPath = node?.ConfigurationPath
-                                ?? representative.SourceConfigurationPath
                                 ?? representative.ConfigurationPath;
 
         var lines = new List<string>
         {
-            L["History:PathTooltip:LogicalPath", ConfigurationUiSensitivity.DisplayPath(row.DisplayPath, definition?.Root)]
+            L["History:PathTooltip:LogicalPath", row.DisplayPath.ToCanonicalString()]
         };
 
         if (!string.IsNullOrWhiteSpace(configurationPath))
         {
             lines.Add(L["History:PathTooltip:ConfigurationPath",
-                ConfigurationUiSensitivity.DisplayProjectedPath(configurationPath, row.DisplayPath, definition?.Root) ?? string.Empty]);
+                configurationPath]);
         }
 
         if (node is not null)
@@ -600,18 +590,10 @@ public partial class ConfigurationHistoryPage
 
     private bool CanRollbackGroup(ConfigurationMutationGroup group)
     {
-        return group.Status != ConfigurationMutationGroupStatus.RolledBack
-               && group.DefinitionKeys.All(CanMutateDefinition);
+        return group.DefinitionKeys.All(CanMutateDefinition);
     }
 
-    private bool CanRollbackRow(ConfigurationValueHistory row)
-    {
-        var definition = ResolveDefinitionSummary(row.DefinitionKey);
-        return definition is { CanMutate: true }
-               && definition.SchemaVersion == row.SchemaVersion
-               && !string.IsNullOrWhiteSpace(row.SchemaHash)
-               && string.Equals(definition.SchemaHash, row.SchemaHash, StringComparison.Ordinal);
-    }
+    private bool CanRollbackRow(ConfigurationValueHistory row) => CanMutateDefinition(row.DefinitionKey);
 
     private string RollbackTooltip(bool canRollback)
     {
@@ -703,33 +685,17 @@ public partial class ConfigurationHistoryPage
             return L["History:Targets:MonicaShort"];
         }
 
-        return rows.All(row => row.TargetKind == ConfigurationMutationTargetKind.ExternalConfigurationSource)
+        return rows.All(row => row.TargetKind == ConfigurationMutationTargetKind.ManagedJsonFile)
             ? L["History:Targets:ExternalShort"]
             : L["History:Targets:Mixed"];
     }
 
-    private string HistoryTargetTooltip(IReadOnlyList<ConfigurationValueHistory> rows)
-    {
-        if (rows.Count != 1)
-        {
-            return HistoryTargetLabel(rows);
-        }
-
-        var history = rows[0];
-        if (history.TargetKind != ConfigurationMutationTargetKind.ExternalConfigurationSource)
-        {
-            return L["History:Targets:Monica"];
-        }
-
-        var sourceName = history.SourceDisplayName ?? L["History:Targets:External"];
-        var sourcePath = history.SourcePhysicalPath ?? L["Common:States:Empty"];
-        var configurationPath = history.SourceConfigurationPath ?? history.ConfigurationPath ?? L["Common:States:Empty"];
-        return L["History:Targets:ExternalTooltip", sourceName, configurationPath, sourcePath];
-    }
+    private string HistoryTargetTooltip(IReadOnlyList<ConfigurationValueHistory> rows) =>
+        string.Join(" · ", rows.Select(row => row.TargetSourceKey).Distinct(StringComparer.OrdinalIgnoreCase));
 
     private static string HistoryTargetIcon(IReadOnlyList<ConfigurationValueHistory> rows)
     {
-        return rows.Any(row => row.TargetKind == ConfigurationMutationTargetKind.ExternalConfigurationSource)
+        return rows.Any(row => row.TargetKind == ConfigurationMutationTargetKind.ManagedJsonFile)
             ? MoIcons.FileText
             : MoIcons.Database;
     }

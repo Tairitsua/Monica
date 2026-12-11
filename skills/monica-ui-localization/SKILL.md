@@ -25,6 +25,8 @@ python skills/monica-ui-localization/scripts/validate_localization.py --strict
 
 The strict result must have zero JSON integrity errors, missing keys, invalid navigation resource keys, unused keys, and language sync issues. A non-strict `PASSED` result with unused-key warnings is not acceptable for completed i18n work.
 
+The validator resolves literal and interpolated keys within their owning resource, including existing keys with dotted segments. Follow the colon-separated naming convention below for new resources.
+
 ## Core Rules
 
 - Prefer nested JSON objects and access them with colon-separated keys such as `Page:Title` or `RuntimeConfigDialog:Intro`.

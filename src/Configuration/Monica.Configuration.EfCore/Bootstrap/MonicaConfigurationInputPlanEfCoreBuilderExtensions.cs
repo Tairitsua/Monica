@@ -30,21 +30,7 @@ public static class MonicaConfigurationInputPlanEfCoreBuilderExtensions
         ArgumentNullException.ThrowIfNull(builder);
         ArgumentNullException.ThrowIfNull(configureDbContext);
 
-        return builder.UseConfigurationStore(
-            new DatabaseConfigurationStoreComposition(configureDbContext));
-    }
-
-    private sealed class DatabaseConfigurationStoreComposition(
-        Action<DbContextOptionsBuilder> configureDbContext)
-        : IMonicaConfigurationStoreComposition
-    {
-        public string Name => "EF Core";
-
-        public void ConfigureRuntime(
-            ModuleRegistration<ModuleConfiguration, ModuleConfigurationOption> module)
-        {
-            module.Include<ModuleConfigurationEfCore, ModuleConfigurationEfCoreOption>()
-                .UseDbContext((_, options) => configureDbContext(options));
-        }
+        return builder.UseStore(module => module.Include<ModuleConfigurationEfCore, ModuleConfigurationEfCoreOption>()
+            .UseDbContext((_, options) => configureDbContext(options)));
     }
 }

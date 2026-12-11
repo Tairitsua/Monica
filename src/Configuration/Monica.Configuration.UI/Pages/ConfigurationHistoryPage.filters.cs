@@ -17,7 +17,7 @@ public partial class ConfigurationHistoryPage
     [SupplyParameterFromQuery(Name = "selected")] private string[]? SelectedIds { get; set; }
     private HashSet<string> Selection => new(SelectedIds ?? [], StringComparer.OrdinalIgnoreCase);
     private ConfigurationValueHistory[] SelectedRecords => _history.Where(r => Selection.Contains(r.HistoryId)).ToArray();
-    private int MonicaRows => _history.Count(r => r.TargetKind != ConfigurationMutationTargetKind.ExternalConfigurationSource);
+    private int MonicaRows => _history.Count(r => r.TargetKind != ConfigurationMutationTargetKind.ManagedJsonFile);
     private static readonly (int Days, string Key)[] DatePresets = [(0, "Console:History:All"), (1, "Console:History:Today"), (7, "Console:History:Week"), (30, "Console:History:Month")];
     private DateTime HostToday => TimeDisplay.ToDisplayTime(DateTimeOffset.UtcNow).Date;
     private int? ActivePreset => _fromDate is null && _toDate is null ? 0 :

@@ -139,49 +139,27 @@
                                                     <button type="button" class="cfg-collapse-chip" aria-expanded="@(ExpandedHistory.Contains(context.Id) ? "true" : "false")" @onclick="() => ToggleExpanded(context.Id)">@L["History:CollapsedCount", context.Rows.Count]</button>
                                                 }
                                                 <MudTooltip Text="@string.Join(Environment.NewLine, PathMetadataLines(context))"><button type="button" class="cfg-audit-path" @onclick="() => NavigateToDefinition(context.Representative.DefinitionKey, context.DisplayPath)">@DisplayPath(context.DisplayPath, context.Representative.DefinitionKey)</button></MudTooltip>
-                                                @{
-                                                    var rowClassification = ClassifyHistoryRow(context.Representative);
-                                                    var removedExpanded = _expandedRemovedRows.Contains(context.Representative.HistoryId);
-                                                }
-                                                @if (rowClassification.IsSchemaRemovedField)
-                                                {
-                                                    <div class="cfg-value-preview">
-                                                        <ConfigurationBadge Role="MoVisualRole.Neutral">@L["State:Value:SchemaChangedBadge"]</ConfigurationBadge>
-                                                        @if (removedExpanded)
-                                                        {
-                                                            <small><del>@(context.Representative.OldValue?.Json ?? "—")</del> → <ins>@(context.Representative.NewValue?.Json ?? "—")</ins></small>
-                                                        }
-                                                        else
-                                                        {
-                                                            <small>@L["State:Value:SchemaRemoved"]</small>
-                                                        }
-                                                        <button type="button" class="cfg-collapse-chip" aria-expanded="@(removedExpanded ? "true" : "false")" @onclick="() => ToggleRemovedRow(context.Representative.HistoryId)">
-                                                            @L[removedExpanded ? "State:Value:CollapseSchemaRemoved" : "State:Value:ExpandSchemaRemoved"]
-                                                        </button>
-                                                    </div>
-                                                }
-                                                else
-                                                {
-                                                    <small class="cfg-value-preview">
-                                                        <del><ConfigurationSensitiveText Value="@ConfigurationUiSensitivity.UnwrapStoredValueForDisplay(context.Representative.OldValue)" IsSensitive="@(rowClassification.IsSensitive && ConfigurationUiSensitivity.HasNonEmptyStoredValue(context.Representative.OldValue))" EmptyText="—" ResetKey="@($"{context.Representative.HistoryId}:old")" /></del>
-                                                        →
-                                                        <ins><ConfigurationSensitiveText Value="@ConfigurationUiSensitivity.UnwrapStoredValueForDisplay(context.Representative.NewValue)" IsSensitive="@(rowClassification.IsSensitive && ConfigurationUiSensitivity.HasNonEmptyStoredValue(context.Representative.NewValue))" EmptyText="—" ResetKey="@($"{context.Representative.HistoryId}:new")" /></ins>
-                                                    </small>
-                                                }
+                                                <small class="cfg-value-preview">
+                                                    <del><ConfigurationSensitiveText Value="@HistoryValue(context.Representative.OldValue)" IsSensitive="@HistorySensitive(context.Representative)" EmptyText="@L["Console:Diff:Absent"]" ResetKey="@($"{context.Representative.HistoryId}:old")" /></del>
+                                                    →
+                                                    <ins><ConfigurationSensitiveText Value="@(context.Representative.MutationKind == ConfigurationMutationKind.Remove ? null : HistoryValue(context.Representative.NewValue))" IsSensitive="@HistorySensitive(context.Representative)" EmptyText="@L["Console:Diff:Absent"]" ResetKey="@($"{context.Representative.HistoryId}:new")" /></ins>
+                                                </small>
                                             </div>
                                         </MudTd>
                                         <MudTd DataLabel="@L["History:Columns:Kind"]"><ConfigurationBadge Role="@(context.Representative.MutationKind == ConfigurationMutationKind.Remove ? MoVisualRole.Error : MoVisualRole.Info)">@L[$"Mutation:Kinds:{context.Representative.MutationKind}"]</ConfigurationBadge></MudTd>
                                         <MudTd DataLabel="@L["History:Columns:Target"]">
                                             <div class="configuration-history-source">
                                                 <MudTooltip Text="@HistoryTargetTooltip(context.Rows)"><span class="@HistoryTargetClass(context.Rows)"><MoIcon Icon="@HistoryTargetIcon(context.Rows)" Size="1.25rem" />@HistoryTargetLabel(context.Rows)</span></MudTooltip>
-                                                @if (!string.IsNullOrWhiteSpace(context.Representative.SourceDisplayName)) { <span>@context.Representative.SourceDisplayName</span> }
-                                                @if (!string.IsNullOrWhiteSpace(context.Representative.SourceConfigurationPath)) { <code>@ConfigurationUiSensitivity.DisplayProjectedPath(context.Representative.SourceConfigurationPath,
-                                                    context.Representative.LogicalPath, ResolveDefinition(context.Representative.DefinitionKey)?.Root)</code> }
+                                                <code>@context.Representative.TargetSourceKey</code>
                                             </div>
                                         </MudTd>
                                         <MudTd DataLabel="@L["Console:History:RevisionAudit"]">
                                             <div class="configuration-history-audit">
-                                                <div class="cfg-audit-revision"><code>@L["History:Dialog:Version", context.Version]</code><span aria-hidden="true">·</span><span>@AuditOperator(context.Representative.ModifierName, context.Representative.ModifierId)</span></div>
+                                                <div class="cfg-audit-revision">
+                                                    @if (context.Representative.TargetKind == ConfigurationMutationTargetKind.MonicaEffectiveStore)
+                                                    { <code>@L["History:Dialog:Version", context.Version]</code><span aria-hidden="true">·</span> }
+                                                    <span>@AuditOperator(context.Representative.ModifierName, context.Representative.ModifierId)</span>
+                                                </div>
                                                 @if (!string.IsNullOrWhiteSpace(context.Representative.MutationGroupId)) { <strong>@GroupLabel(context.Representative.MutationGroupId)</strong> }
                                                 @if (!string.IsNullOrWhiteSpace(context.Representative.Reason)) { <p>@context.Representative.Reason</p> }
                                             </div>

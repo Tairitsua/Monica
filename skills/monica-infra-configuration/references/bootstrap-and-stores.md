@@ -1,10 +1,10 @@
-# Startup inputs and managed stores
+# Startup inputs and Managed write targets
 
-Use frozen Startup options for host-construction inputs (connections, providers, topology) and managed input plans for store-backed runtime settings.
+Use frozen Startup options for host construction. Managed definitions have one physical write target each.
 
-## Deployment-owned startup options
+## Deployment-owned Startup options
 
-Annotate deployment-owned options with `[Configuration("Section", Kind = ConfigurationKind.Startup)]`. Supply standard host configuration before `AddMonica`; Core captures one immutable provider snapshot before invoking its callback. Read the validated frozen instance with `GetStartupOptions<T>()` from `Monica.Configuration.Bootstrap`:
+Declare Startup ownership and an explicit section path before Monica captures the startup snapshot.
 
 ```csharp
 using Monica.Configuration.Annotations;
@@ -15,7 +15,7 @@ builder.AddMonica(monica =>
 {
     var resources = monica.GetStartupOptions<OptionsResources>();
     monica.AddConfiguration();
-    // Compose resource providers from the validated frozen object.
+    // Compose providers using the frozen resources.
 });
 
 [Configuration("Deployment:Resources", Kind = ConfigurationKind.Startup)]
@@ -26,34 +26,69 @@ public sealed class OptionsResources
 }
 ```
 
-Key Startup constraints:
-- The first host-wide read binds and validates immediately (discovered host-wide Startup owners validate even without an explicit read). Invalid host-wide inputs always fail startup, regardless of managed `RuntimeValidationBehavior`.
-- Default-name `IOptions<T>`, `IOptionsSnapshot<T>`, and `IOptionsMonitor<T>` all return the same frozen object. Treat it as read-only; named options, `Configure`/`PostConfigure`, custom options validators, and monitor reload callbacks are unsupported for Startup owners.
-- `Application:EnvironmentFiles` selects host-owned JSON deployment files (see [host composition](../../monica-infra-hosting/references/host-composition.md)). Deployment files are read-only for managed mutations and cannot own Managed sections; reloading them updates only the visible deployment candidate until restart.
-- A Startup-only `AddConfiguration()` host requires **no** managed store; `ConfigurationReloadStatusReport.EffectiveValueStore` is `null` when no local Managed owners exist.
+Default-name `IOptions<T>`, `IOptionsSnapshot<T>`, and `IOptionsMonitor<T>` share the read-only frozen Startup object. No Managed store is required. After reload, the workbench compares deployment candidates (including `Application:EnvironmentFiles`) with frozen values. See [host composition](../../monica-infra-hosting/references/host-composition.md) and [role admission](options-and-validation.md).
 
-## Managed input plans and stores
+## Managed input plans
 
-`MonicaConfigurationInputPlan.Create` declares one store composition, an optional section-path convention, and ordered managed JSON files without performing store I/O. Pass the plan to `AddConfiguration(plan)`:
+`MonicaConfigurationInputPlan.Create` declares store and provider ownership. For a store-backed host with a managed JSON section:
 
 ```csharp
+using Monica.Configuration.Bootstrap;
+
 var plan = MonicaConfigurationInputPlan.Create(inputs => inputs
     .UseFileConfigurationStore(options => options.RootDirectory = "configuration-store")
-    .AddManagedJsonFile("appsettings.Managed.json", optional: true));
+    .AddManagedJsonFile("settings/operational.json", configure: file =>
+    {
+        file.SourceKey = "operational";
+        file.SectionPaths = ["Operations"];
+    }));
 
 builder.AddMonica(monica => monica.AddConfiguration(plan));
 ```
 
-- **Managed JSON files:** `AddManagedJsonFile` resolves from the content root (defaults: `optional: true`, `reloadOnChange: true`) and applies after the managed effective-value provider in declaration order. Avoid duplicating the same file path.
-- **One-time provisioning:** `AddManagedSeedJsonFile(path)` seeds a missing managed document once in Automatic mode without entering the runtime provider stack (existing documents win; Manual hosts ignore it).
-- **File store:** stores identity-addressed files under `RootDirectory` and retains the newest 200 publication revisions per definition.
-- **EF Core store:** reference `Monica.Configuration.EfCore` and call `UseDbConfigurationStore(db => ...)` inside the plan using validated Startup connection inputs. The host owns `ConfigurationDbContext` migrations. For schema placement, apply `UseMonicaTableLayout` and `UseMonicaMigrationHistory` from the [common infrastructure table layout](../../monica-infra-persistence/references/infrastructure-table-layout.md) in both the runtime callback and design-time factory.
-- **Automatic first seed:** in Automatic mode, a missing managed document is seeded from declared defaults and current sources under the configured [runtime validation policy](options-and-validation.md). Existing documents are never rewritten as startup repair.
+Unmapped Managed definitions belong to the Store. Map file ownership by `DefinitionKeys` or `SectionPaths` (including descendants); each definition has one target. JSON providers follow Monica's value provider in declaration order. The host configuration chain determines effective precedence.
 
-## Manual hosts and shared environments
+`SourceKey` is a stable logical identity. The default is the normalized relative path, or the file name for an absolute path; specify a key explicitly when deployments use different mount locations. `optional` and `reloadOnChange` default to true.
 
-Set `monica.ConfigureApplication(options => options.AutonomousWork = false)` for a local host that must not publish metadata, create missing effective documents, or migrate shared stores.
+### JSON-only composition
 
-- Missing documents for locally discovered Managed owners use a temporary, **completely validated** local fallback (`IsUnpersisted = true`, no stored version). Even under `DiagnosticOnly`, an invalid or unvalidated temporary fallback is fatal.
-- File and EF Core reads in Manual mode perform no directory creation, table creation, or interrupted-delete repair. External JSON sources are reported read-only; see [Manual managed values](runtime-changes.md#manual-managed-values) for guarded edits.
-- **Startup latency diagnostics:** measure `monica.configuration.startup.stage.duration` (milliseconds, `stage` and `result` tags) from meter `Monica.Configuration`. Attach the listener before `UseMonica()` to capture web activation measurements.
+To keep business values in a mounted JSON file without a database, use:
+
+```csharp
+var plan = MonicaConfigurationInputPlan.Create(inputs => inputs
+    .AddManagedJsonFile("settings/managed.json")
+    .UseManagedJsonMetadataDirectory("settings/.monica-config"));
+
+builder.AddMonica(monica => monica.AddConfiguration(plan));
+```
+
+A single file without an explicit store owns the Managed definitions. Multiple files in a JSON-only plan require ownership mappings. A lightweight File Store holds definition metadata, publication history, audit groups, and unified versions. Its default directory is `.monica-config/` under the host content root. The mounted files hold business values.
+
+Ordinary appsettings files, environment variables, command-line values, and deployment files remain read-only providers. A higher-priority provider can shadow a Managed target. Editing that target does not copy the override into storage.
+
+### File and database stores
+
+- `UseFileConfigurationStore` persists the metadata, value, and audit state under `RootDirectory` using atomic file replacement.
+- `UseDbConfigurationStore(db => ...)` is provided by `Monica.Configuration.EfCore`. Configure the provider and connection using frozen Startup inputs. The host owns `ConfigurationDbContext` migrations; apply them before accessing the store. Use the common [infrastructure table layout and migration-history policy](../../monica-infra-persistence/references/infrastructure-table-layout.md) in runtime and design-time configuration.
+- `AddManagedSeedJsonFile(path)` optionally provides the initial Store document for missing definitions in Automatic mode. It is a provisioning input, outside the runtime provider chain. Existing documents are reused.
+
+### EF Core schema
+
+Eight tables:
+
+| Table | Purpose |
+| --- | --- |
+| `ConfigurationDefinitions` | Canonical definition metadata and revision |
+| `ConfigurationDefinitionPublishers` | Current publisher observations |
+| `ConfigurationDefinitionPublishHistories` | Definition revisions, previous/new schemas, and change summaries |
+| `ConfigurationEffectiveValues` | Raw Store documents and optimistic versions |
+| `ConfigurationMutationGroups` | Committed audit groups |
+| `ConfigurationValueHistories` | Changed raw paths with stable target keys |
+| `ConfigurationUnifiedVersions` | Database-generated version numbers and capture metadata |
+| `ConfigurationUnifiedVersionDocuments` | Nullable restorable target JSON per captured definition |
+
+Store keys use a shared case-insensitive definition identity with a normalized maximum length of 256 characters. EF uses concurrency tokens for `DefinitionRevision` and effective-value `Version`. One database transaction commits the value history and mutation group with the changed documents. See [runtime changes](runtime-changes.md) for expected versions and separate physical commit boundaries.
+
+## Manual hosts
+
+Set `monica.ConfigureApplication(options => options.AutonomousWork = false)` for Manual operation. Missing local documents use validated temporary values (`IsUnpersisted`); explicit edits remain available. See [Manual mode](runtime-changes.md#definition-publication-and-manual-managed-values) for lifecycle rules.

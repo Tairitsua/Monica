@@ -14,17 +14,16 @@ public sealed partial class DatabaseConfigurationStorePublishTests
     {
         var databasePath = await CreateMigratedDatabaseAsync();
         await using var provider = CreateProvider(databasePath);
-        var values = provider.GetRequiredService<IConfigurationEffectiveValueStore>();
-        var histories = provider.GetRequiredService<IConfigurationHistoryStore>();
-        var batchStore = provider.GetRequiredService<IConfigurationMutationBatchStore>();
+        var values = provider.GetRequiredService<IConfigurationStore>();
+        var histories = provider.GetRequiredService<IConfigurationStore>();
+        var batchStore = provider.GetRequiredService<IConfigurationStore>();
         var definition = CreateDefinition("Test.Batch.Paired");
         var initial = await values.EnsureCreatedAsync(definition, "{\"Enabled\":false}", TestContext.Current.CancellationToken);
         var request = CreatePairedBatch(definition, initial.Version);
 
         var result = await batchStore.CommitAsync(request, TestContext.Current.CancellationToken);
 
-        result.AppliedRequestIds.Should().Equal("enable", "disable");
-        result.Documents[definition.DefinitionKey].Version.Should().Be(initial.Version + 1);
+        result.Documents[definition.DefinitionKey]!.Version.Should().Be(initial.Version + 1);
         var saved = await values.GetAsync(definition.DefinitionKey, TestContext.Current.CancellationToken);
         saved.Should().NotBeNull();
         saved!.Version.Should().Be(initial.Version + 1);
@@ -47,9 +46,9 @@ public sealed partial class DatabaseConfigurationStorePublishTests
     {
         var databasePath = await CreateMigratedDatabaseAsync();
         await using var provider = CreateProvider(databasePath);
-        var values = provider.GetRequiredService<IConfigurationEffectiveValueStore>();
-        var histories = provider.GetRequiredService<IConfigurationHistoryStore>();
-        var batchStore = provider.GetRequiredService<IConfigurationMutationBatchStore>();
+        var values = provider.GetRequiredService<IConfigurationStore>();
+        var histories = provider.GetRequiredService<IConfigurationStore>();
+        var batchStore = provider.GetRequiredService<IConfigurationStore>();
         var firstDefinition = CreateDefinition("Test.Batch.Atomic.First");
         var secondDefinition = CreateDefinition("Test.Batch.Atomic.Second");
         var first = await values.EnsureCreatedAsync(firstDefinition, "{\"Enabled\":false}", TestContext.Current.CancellationToken);
@@ -78,18 +77,17 @@ public sealed partial class DatabaseConfigurationStorePublishTests
     {
         var databasePath = await CreateMigratedDatabaseAsync();
         await using var provider = CreateProvider(databasePath);
-        var values = provider.GetRequiredService<IConfigurationEffectiveValueStore>();
-        var histories = provider.GetRequiredService<IConfigurationHistoryStore>();
-        var batchStore = provider.GetRequiredService<IConfigurationMutationBatchStore>();
+        var values = provider.GetRequiredService<IConfigurationStore>();
+        var histories = provider.GetRequiredService<IConfigurationStore>();
+        var batchStore = provider.GetRequiredService<IConfigurationStore>();
         var definition = CreateDefinition("Test.Batch.Idempotent");
         var initial = await values.EnsureCreatedAsync(definition, "{\"Enabled\":false}", TestContext.Current.CancellationToken);
         var request = CreatePairedBatch(definition, initial.Version);
 
         await batchStore.CommitAsync(request, TestContext.Current.CancellationToken);
-        var retried = await batchStore.CommitAsync(request, TestContext.Current.CancellationToken);
-
-        retried.AppliedRequestIds.Should().Equal("enable", "disable");
-        retried.Documents[definition.DefinitionKey].Version.Should().Be(initial.Version + 1);
+        var retry = () => batchStore.CommitAsync(request, TestContext.Current.CancellationToken);
+        await retry.Should().ThrowAsync<ConfigurationConcurrencyConflictException>();
+        (await values.GetAsync(definition.DefinitionKey, TestContext.Current.CancellationToken))!.Version.Should().Be(initial.Version + 1);
         (await histories.QueryHistoryAsync(null, null, null, null, request.MutationGroup.GroupId,
             TestContext.Current.CancellationToken)).Should().HaveCount(2);
         (await histories.ListGroupsAsync(null, null, null, TestContext.Current.CancellationToken))
@@ -124,7 +122,7 @@ public sealed partial class DatabaseConfigurationStorePublishTests
                             LogicalPath = LogicalPath.FromProperties("Enabled"),
                             OldValue = ConfigurationStoredValue.FromJson(stage.Old),
                             NewValue = ConfigurationStoredValue.FromJson(stage.New), Version = version + 1,
-                            SchemaVersion = definition.SchemaVersion, SchemaHash = definition.SchemaHash,
+                            TargetSourceKey = "monica:effective",
                             MutationGroupId = groupId, ModifiedTime = timestamp.AddTicks(index)
                         }).ToArray()
                 }

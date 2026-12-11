@@ -131,24 +131,12 @@ public partial class ConfigurationVersionsPage
                 var parameters = new DialogParameters<ConfigurationUnifiedVersionRollbackDialog>();
                 parameters.Add(dialog => dialog.Version, version);
                 var result = await _operations.ShowDialogAsync(() => DialogService.ShowAsync<ConfigurationUnifiedVersionRollbackDialog>(
-                    L["Versions:Rollback:Title", ConfigurationUnifiedVersionJsonFormatter.VersionLabel(version)], parameters,
+                    L["Versions:Rollback:Title", ConfigurationUnifiedVersionDisplayFormatter.VersionLabel(version)], parameters,
                     new DialogOptions { MaxWidth = MaxWidth.ExtraLarge, FullWidth = true, CloseButton = true, CloseOnEscapeKey = true }));
                 if (_operations.IsRetired || result is not { Canceled: false, Data: ConfigurationUnifiedVersionRollbackResult rollback }) return;
-                if (rollback.ApplyResult.Status == ConfigurationMutationGroupApplyStatus.PartiallyApplied)
-                    Snackbar.Add(L["Versions:Rollback:Messages:PartiallyApplied", rollback.MutationGroup.GroupId], Severity.Error);
-                else if (rollback.ApplyResult.PostCommitIssues.Count > 0)
-                    Snackbar.Add(L["Versions:Rollback:Messages:AppliedWithIssues", rollback.MutationGroup.GroupId], Severity.Warning);
-                else Snackbar.Add(L["Rollback:Success"], Severity.Success);
-
-                if (rollback.ApplyResult.PostCommitIssues.Count > 0)
-                {
-                    token.ThrowIfCancellationRequested();
-                    var issues = new DialogParameters<ConfigurationPostCommitIssuesDialog>();
-                    issues.Add(dialog => dialog.Issues, rollback.ApplyResult.PostCommitIssues);
-                    issues.Add(dialog => dialog.SummaryText, L["Versions:Rollback:Messages:AppliedWithIssues", rollback.MutationGroup.GroupId].Value);
-                    await _operations.ShowDialogAsync(() => DialogService.ShowAsync<ConfigurationPostCommitIssuesDialog>(
-                        L["Dialogs:PostCommitIssues:Title"], issues, ConfigurationPostCommitIssuesDialog.DefaultOptions));
-                }
+                ConfigurationMutationFeedback.Show(rollback.ApplyResult, Snackbar, L);
+                if (rollback.SkippedDefinitionKeys.Count > 0)
+                    Snackbar.Add(L["Versions:Rollback:Messages:Skipped", rollback.SkippedDefinitionKeys.Count], Severity.Warning);
                 if (!_operations.IsRetired) await ReloadAsync();
             });
         }

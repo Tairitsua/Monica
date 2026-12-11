@@ -1,19 +1,4 @@
-.configuration-pending-change-value {
-    display: inline-block;
-    max-width: 100%;
-    padding: 2px 5px;
-    border-radius: 4px;
-    font: 400 12px/1.45 var(--mo-font-family-mono);
-    overflow-wrap: anywhere;
-    white-space: pre-wrap;
-}
-
-.configuration-pending-change-value-old {
-    background-color: color-mix(in srgb, var(--mud-palette-error) 10%, var(--mud-palette-surface));
-    color: color-mix(in srgb, var(--mud-palette-error) 78%, var(--mud-palette-text-primary));
-}
-
-.configuration-pending-change-value-new {
-    background-color: color-mix(in srgb, var(--mud-palette-success) 11%, var(--mud-palette-surface));
-    color: color-mix(in srgb, var(--mud-palette-success) 80%, var(--mud-palette-text-primary));
-}
+.configuration-pending-change-value { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-width: 0; font: 400 12px/1.45 var(--mo-font-family-mono); overflow-wrap: anywhere; }
+.cfg-old, .cfg-new { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px; max-width: 100%; border-radius: 4px; padding: 2px 5px; }
+.cfg-old { background: color-mix(in srgb, var(--mud-palette-error) 9%, var(--mud-palette-surface)); color: var(--mo-color-state-error-soft-text); }
+.cfg-new { background: color-mix(in srgb, var(--mud-palette-success) 10%, var(--mud-palette-surface)); color: var(--mo-color-state-success-soft-text); }

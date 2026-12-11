@@ -10,7 +10,7 @@ namespace Monica.Configuration.EventBus.Services;
 /// <summary>
 /// Publishes Monica configuration reload notifications to the distributed EventBus.
 /// </summary>
-public sealed class ConfigurationEventBusChangeNotifier(
+internal sealed class ConfigurationEventBusChangeNotifier(
     IServiceScopeFactory serviceScopeFactory,
     IOptions<ModuleConfigurationEventBusOption> options)
     : IConfigurationChangeNotifier

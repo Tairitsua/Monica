@@ -59,9 +59,9 @@
         {
             DefinitionKeys = snapshot.Summary.DefinitionKeys.ToArray(), TriggerDefinitionKeys = snapshot.Summary.TriggerDefinitionKeys.ToArray()
         },
-        Definitions = snapshot.Definitions.Select(definition => definition with { SourceContributions = definition.SourceContributions.ToArray() }).ToArray()
+        Definitions = snapshot.Definitions.ToArray()
     };
-    private static string VersionLabel(long version) => ConfigurationUnifiedVersionJsonFormatter.VersionLabel(version);
+    private static string VersionLabel(long version) => ConfigurationUnifiedVersionDisplayFormatter.VersionLabel(version);
     private string FormatTime(DateTimeOffset value) => TimeDisplay.Format(value);
     private string ValueOrEmpty(string? value) => string.IsNullOrWhiteSpace(value) ? L["Common:States:Empty"] : value;
     private void Close() => MudDialog.Close();

@@ -21,7 +21,7 @@ public sealed class ConfigurationDefinitionLifecycleTests
         var definition = TestConfigurationFactory.Definition();
         var registry = new ConfigurationDefinitionRegistry();
         if (locallyRegistered) registry.Register(definition);
-        var maintenance = Substitute.For<IConfigurationDefinitionMaintenanceStore>();
+        var maintenance = Substitute.For<IConfigurationStore>();
         maintenance.PreviewDefinitionPurgeAsync(definition.DefinitionKey, token).Returns(CreateRetiredPreview(definition));
         var service = new ConfigurationDefinitionLifecycleService(registry, maintenance,
             new ConfigurationDefinitionResolver(registry), new ConfigurationRuntimeContext { AutonomousWork = false });
@@ -50,7 +50,7 @@ public sealed class ConfigurationDefinitionLifecycleTests
         var startup = CreatePersistableDefinition("Test.Startup.Ownership") with { Kind = ConfigurationKind.Startup };
         var registry = new ConfigurationDefinitionRegistry();
         registry.Register(startup);
-        var store = Substitute.For<IConfigurationMetadataStore>();
+        var store = Substitute.For<IConfigurationStore>();
         var remote = CreatePersistableDefinition("Test.Remote.Managed");
         store.ListPublishedDefinitionEntriesAsync(Arg.Any<CancellationToken>()).Returns(
             [CreateEntry(startup with { Kind = ConfigurationKind.Managed, SchemaVersion = 31 }, ConfigurationDefinitionLifecycleState.Retired),
@@ -95,7 +95,7 @@ public sealed class ConfigurationDefinitionLifecycleTests
     {
         var active = CreatePersistableDefinition("Test.Lifecycle.Active");
         var retired = CreatePersistableDefinition("Test.Lifecycle.Retired");
-        var metadataStore = Substitute.For<IConfigurationMetadataStore>();
+        var metadataStore = Substitute.For<IConfigurationStore>();
         metadataStore.ListPublishedDefinitionEntriesAsync(Arg.Any<CancellationToken>())
             .Returns(
             [
@@ -138,7 +138,7 @@ public sealed class ConfigurationDefinitionLifecycleTests
         };
         var registry = new ConfigurationDefinitionRegistry();
         registry.Register(local);
-        var metadataStore = Substitute.For<IConfigurationMetadataStore>();
+        var metadataStore = Substitute.For<IConfigurationStore>();
         metadataStore.ListPublishedDefinitionEntriesAsync(Arg.Any<CancellationToken>())
             .Returns([CreateEntry(published, ConfigurationDefinitionLifecycleState.Retired)]);
         metadataStore.GetPublishedDefinitionEntryAsync(local.DefinitionKey, Arg.Any<CancellationToken>())
@@ -164,7 +164,7 @@ public sealed class ConfigurationDefinitionLifecycleTests
         var definition = TestConfigurationFactory.Definition();
         var registry = new ConfigurationDefinitionRegistry();
         registry.Register(definition);
-        var maintenanceStore = Substitute.For<IConfigurationDefinitionMaintenanceStore>();
+        var maintenanceStore = Substitute.For<IConfigurationStore>();
         maintenanceStore.PreviewDefinitionPurgeAsync(definition.DefinitionKey, Arg.Any<CancellationToken>())
             .Returns(CreateRetiredPreview(definition));
         var service = new ConfigurationDefinitionLifecycleService(

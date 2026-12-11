@@ -42,30 +42,17 @@ internal static class ConfigurationSchemaNavigator
 
     public static bool IsSensitivePath(
         ConfigurationNodeDefinition root,
-        LogicalPath logicalPath,
-        bool treatUnknownAsSensitive = true)
+        LogicalPath logicalPath)
     {
         var current = root;
-        if (current.IsSensitive)
-        {
-            return true;
-        }
-
+        var sensitive = root.IsSensitive;
         foreach (var segment in logicalPath.Segments)
         {
             current = ResolveChild(current, segment);
-            if (current is null)
-            {
-                return treatUnknownAsSensitive;
-            }
-
-            if (current.IsSensitive)
-            {
-                return true;
-            }
+            if (current is null) return false;
+            sensitive |= current.IsSensitive;
         }
-
-        return false;
+        return sensitive;
     }
 
     private static ConfigurationNodeDefinition? ResolveChild(

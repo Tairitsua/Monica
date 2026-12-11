@@ -33,7 +33,7 @@ public sealed partial class DatabaseConfigurationStorePublishTests
         overview.DefinitionRevision.Should().Be(1);
         overview.SchemaVersion.Should().Be(7);
         overview.PublisherStates.Should().ContainSingle();
-        overview.PublisherStates[0].PublisherKey.Should().Be(publisher.PublisherKey);
+        overview.PublisherStates[0].PublisherKey.Should().Be(publisher.PublisherKey.ToUpperInvariant());
         overview.RevisionHistories.Should().ContainSingle();
         var history = overview.RevisionHistories[0];
         row.HistoryId.Should().NotBeNullOrWhiteSpace();
@@ -113,104 +113,7 @@ public sealed partial class DatabaseConfigurationStorePublishTests
         persistedAfterRepeat.Should().BeEquivalentTo(persistedBeforeRepeat);
     }
 
-    [Theory]
-    [InlineData("", "", null, null)]
-    [InlineData(null, null, null, null)]
-    [InlineData("", null, null, null)]
-    [InlineData(null, "", null, null)]
-    [InlineData("", "\t\r\n", null, "\t\r\n")]
-    [InlineData("  ", "", "  ", null)]
-    public async Task GetDefinitionPublicationOverviewAsync_WhenInitialPublicationHasLegacyAbsenceValues_ShouldCanonicalizeWithoutWriting(
-        string? storedHash,
-        string? storedJson,
-        string? expectedHash,
-        string? expectedJson)
-    {
-        var databasePath = await CreateMigratedDatabaseAsync();
-        await using var stores = CreateStores(databasePath, 1);
-        var definition = CreateDefinition("Test.InitialPublication.LegacyAbsence");
-        await stores.Items[0].PublishAsync(
-            CreatePublication([definition]),
-            TestContext.Current.CancellationToken);
-        var created = await ReadInitialPublicationHistoryRowsAsync(databasePath, definition.DefinitionKey);
-        created.Should().ContainSingle();
-        await SetInitialPublicationPriorEvidenceAsync(
-            databasePath,
-            created[0].HistoryId,
-            ConfigurationDefinitionPublishChangeKind.Created,
-            null,
-            storedHash,
-            storedJson);
-        var persistedBeforeRead = await ReadInitialPublicationHistoryRowsAsync(databasePath, definition.DefinitionKey);
-        persistedBeforeRead[0].PreviousSchemaHash.Should().Be(storedHash);
-        persistedBeforeRead[0].PreviousSchemaJson.Should().Be(storedJson);
 
-        var overview = await ReadInitialPublicationOverviewInFreshScopeAsync(databasePath, definition.DefinitionKey);
-        var repeated = await ReadInitialPublicationOverviewInFreshScopeAsync(databasePath, definition.DefinitionKey);
-        var persistedAfterRead = await ReadInitialPublicationHistoryRowsAsync(databasePath, definition.DefinitionKey);
-
-        // Canonical DTO reads must not rewrite the retained SQL sentinel or any other audit evidence.
-        persistedAfterRead.Should().BeEquivalentTo(persistedBeforeRead);
-        repeated.Should().BeEquivalentTo(overview);
-        overview.DefinitionRevision.Should().Be(1);
-        overview.RevisionHistories.Should().ContainSingle();
-        var history = overview.RevisionHistories[0];
-        history.HistoryId.Should().Be(created[0].HistoryId);
-        history.ChangeKind.Should().Be(ConfigurationDefinitionPublishChangeKind.Created);
-        history.PreviousSchemaVersion.Should().BeNull();
-        history.PreviousSchemaHash.Should().Be(expectedHash);
-        history.PreviousSchemaJson.Should().Be(expectedJson);
-        history.NewSchemaJson.Should().Be(ConfigurationDefinitionSchemaCodec.SerializeSchema(definition));
-        history.NewSchemaHash.Should().Be(definition.SchemaHash);
-    }
-
-    [Theory]
-    [InlineData(ConfigurationDefinitionPublishChangeKind.Created, null, " ", "\t\r\n")]
-    [InlineData(ConfigurationDefinitionPublishChangeKind.Created, null, "sha256:legacy-initial", "\n{\"legacy\":true}\n")]
-    [InlineData(ConfigurationDefinitionPublishChangeKind.Created, 7, "", "")]
-    [InlineData(ConfigurationDefinitionPublishChangeKind.SchemaChanged, null, "", "")]
-    [InlineData(ConfigurationDefinitionPublishChangeKind.MetadataChanged, null, "", "")]
-    [InlineData(ConfigurationDefinitionPublishChangeKind.SchemaChanged, 7, " \t ", "\r\n")]
-    [InlineData(ConfigurationDefinitionPublishChangeKind.MetadataChanged, 7, "sha256:legacy-prior", "\n{\"legacy\":false}\n")]
-    public async Task GetDefinitionPublicationOverviewAsync_WhenPriorEvidenceIsNotAnInitialPublicationSentinel_ShouldPreserveItVerbatim(
-        ConfigurationDefinitionPublishChangeKind changeKind,
-        int? previousVersion,
-        string storedHash,
-        string storedJson)
-    {
-        var databasePath = await CreateMigratedDatabaseAsync();
-        await using var stores = CreateStores(databasePath, 1);
-        var definition = CreateDefinition("Test.InitialPublication.RetainedEvidence");
-        await stores.Items[0].PublishAsync(
-            CreatePublication([definition]),
-            TestContext.Current.CancellationToken);
-        var created = await ReadInitialPublicationHistoryRowsAsync(databasePath, definition.DefinitionKey);
-        created.Should().ContainSingle();
-
-        // Arrange retained, potentially inconsistent evidence; reading must not repair or conceal it.
-        await SetInitialPublicationPriorEvidenceAsync(
-            databasePath,
-            created[0].HistoryId,
-            changeKind,
-            previousVersion,
-            storedHash,
-            storedJson);
-        var persistedBeforeRead = await ReadInitialPublicationHistoryRowsAsync(databasePath, definition.DefinitionKey);
-
-        var overview = await ReadInitialPublicationOverviewInFreshScopeAsync(databasePath, definition.DefinitionKey);
-        var persistedAfterRead = await ReadInitialPublicationHistoryRowsAsync(databasePath, definition.DefinitionKey);
-
-        persistedAfterRead.Should().BeEquivalentTo(persistedBeforeRead);
-        overview.RevisionHistories.Should().ContainSingle();
-        var history = overview.RevisionHistories[0];
-        history.HistoryId.Should().Be(created[0].HistoryId);
-        history.ChangeKind.Should().Be(changeKind);
-        history.PreviousSchemaVersion.Should().Be(previousVersion);
-        history.PreviousSchemaHash.Should().Be(storedHash);
-        history.PreviousSchemaJson.Should().Be(storedJson);
-        history.NewSchemaJson.Should().Be(persistedBeforeRead[0].NewSchemaJson);
-        history.NewSchemaHash.Should().Be(persistedBeforeRead[0].NewSchemaHash);
-    }
 
     private static async Task<ConfigurationDefinitionPublicationOverview> ReadInitialPublicationOverviewInFreshScopeAsync(
         string databasePath,
@@ -218,7 +121,7 @@ public sealed partial class DatabaseConfigurationStorePublishTests
     {
         await using var provider = CreateProvider(databasePath);
         await using var scope = provider.CreateAsyncScope();
-        var store = scope.ServiceProvider.GetRequiredService<IConfigurationMetadataStore>();
+        var store = scope.ServiceProvider.GetRequiredService<IConfigurationStore>();
         return await store.GetDefinitionPublicationOverviewAsync(
             definitionKey,
             200,
@@ -234,7 +137,7 @@ public sealed partial class DatabaseConfigurationStorePublishTests
         var dbContext = scope.ServiceProvider.GetRequiredService<ConfigurationDbContext>();
         return await dbContext.ConfigurationDefinitionPublishHistories
             .AsNoTracking()
-            .Where(history => history.DefinitionKey == definitionKey)
+            .Where(history => history.DefinitionKey == ConfigurationDefinitionKey.Normalize(definitionKey))
             .OrderByDescending(static history => history.DefinitionRevision)
             .ThenByDescending(static history => history.HistoryId)
             .ToArrayAsync(TestContext.Current.CancellationToken);

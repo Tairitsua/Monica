@@ -19,10 +19,7 @@ public static class ConfigurationDefinitionSchemaCodec
     /// <returns>The compact schema JSON.</returns>
     public static string SerializeSchema(ConfigurationDefinition definition)
     {
-        return JsonSerializer.Serialize(ToNodeDto(definition.Root, 0) with
-        {
-            ValidationContract = definition.ValidationContract
-        }, ConfigurationPersistedJsonOptions.CompactSchema);
+        return JsonSerializer.Serialize(ToNodeDto(definition.Root, 0), ConfigurationPersistedJsonOptions.CompactSchema);
     }
 
     /// <summary>
@@ -55,7 +52,7 @@ public static class ConfigurationDefinitionSchemaCodec
         string sectionPath,
         ConfigurationNodeDefinition root)
     {
-        var json = SerializeHashInput(definitionKey, sectionPath, root);
+        var json = SerializeHashInput(ConfigurationDefinitionKey.Normalize(definitionKey), sectionPath, root);
         var hash = SHA256.HashData(Encoding.UTF8.GetBytes(json));
         return $"sha256:{Convert.ToHexString(hash).ToLowerInvariant()}";
     }
@@ -109,7 +106,6 @@ public static class ConfigurationDefinitionSchemaCodec
             Category = category,
             SchemaVersion = schemaVersion,
             SchemaHash = schemaHash,
-            ValidationContract = rootDto.ValidationContract ?? new ConfigurationValidationContract(),
             ReloadBehavior = reloadBehavior,
             Root = FromNodeDto(rootDto, LogicalPath.Root, sectionPath, clrTypeName),
             Origin = origin
@@ -696,8 +692,6 @@ public static class ConfigurationDefinitionSchemaCodec
 
     private sealed record NodeDto
     {
-        public ConfigurationValidationContract? ValidationContract { get; init; }
-
         public string? NodeKey { get; init; }
 
         public string Name { get; init; } = "";

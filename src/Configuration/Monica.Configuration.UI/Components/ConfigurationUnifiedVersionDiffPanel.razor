@@ -1,5 +1,4 @@
 @inject NavigationManager Navigation
-@using Monica.Configuration.UI.Localization
 @inject ConfigurationFacade Facade
 @inject IStringLocalizer<ConfigurationUIResource> L
 @implements IAsyncDisposable
@@ -11,297 +10,132 @@
     }
     else if (_session?.Prepared is not { } prepared)
     {
-        <MudAlert Icon="@MoIcons.Error" Severity="Severity.Error">@L["Common:Errors:LoadFailed"]</MudAlert>
+        <MudAlert Severity="Severity.Error">@L["Common:Errors:LoadFailed"]</MudAlert>
     }
     else if (prepared.Rows.Count == 0)
     {
-        <MudAlert Icon="@MoIcons.Info" Severity="Severity.Info">@L["Versions:Diff:NoChanges"]</MudAlert>
+        <MudAlert Severity="Severity.Info">@L["Versions:Diff:NoChanges"]</MudAlert>
     }
     else
     {
-        <MudStack Spacing="2">
-            @if (ShowSummaryHeader)
-            {
-                <MudStack Row="true" Wrap="Wrap.Wrap" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween" Spacing="2">
-                    <MudStack Spacing="0">
-                        <MudText Typo="Typo.subtitle1">
-                            @L["Versions:Diff:Title", VersionLabel(prepared.OriginVersion), VersionLabel(prepared.TargetVersion)]
-                        </MudText>
-                        <MudText Typo="Typo.caption">@L["Versions:Diff:ChangedDefinitions", prepared.Rows.Count]</MudText>
-                    </MudStack>
-                    <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Color="Color.Primary">
-                        @L["Versions:Diff:UnifiedView"]
-                    </MudChip>
-                </MudStack>
-            }
-
-            <div class="cfg-diff-comparison-controls">
-                <div class="cfg-diff-filters" role="group">
-                    <button type="button" aria-pressed="@((ActiveFilter is null) ? "true" : "false")" @onclick="() => SetFilter(null)">@L["Console:Versions:DiffFilterAll"]</button>
-                    @foreach (var kind in prepared.Rows.Select(r => r.ChangeKind).Distinct())
-                    { <button type="button" aria-pressed="@((ActiveFilter == kind.ToString()) ? "true" : "false")" @onclick="() => SetFilter(kind.ToString())">@ChangeKindText(kind)</button> }
-                </div>
-                <div class="cfg-diff-views" role="group" aria-label="@L["Console:Diff:View"]">
-                    <button type="button" aria-pressed="@(!DisplayJson ? "true" : "false")" @onclick="() => SetJson(false)">@L["Console:Diff:Structured"]</button>
-                    <button type="button" aria-pressed="@(DisplayJson ? "true" : "false")" @onclick="() => SetJson(true)">@L["Console:Diff:Json"]</button>
-                </div>
+        @if (ShowSummaryHeader)
+        {
+            <MudText Typo="Typo.subtitle1">@L["Versions:Diff:Title", VersionLabel(prepared.OriginVersion), VersionLabel(prepared.TargetVersion)]</MudText>
+        }
+        <div class="cfg-diff-comparison-controls">
+            <div class="cfg-diff-filters" role="group">
+                <button type="button" aria-pressed="@(ActiveFilter is null ? "true" : "false")" @onclick="() => SetFilter(null)">@L["Console:Versions:DiffFilterAll"]</button>
+                @foreach (var kind in prepared.Rows.Select(row => row.ChangeKind).Distinct())
+                {
+                    <button type="button" aria-pressed="@(ActiveFilter == kind.ToString() ? "true" : "false")" @onclick="() => SetFilter(kind.ToString())">@KindText(kind)</button>
+                }
             </div>
-            @foreach (var row in prepared.Rows.Where(r => ActiveFilter is null || r.ChangeKind.ToString() == ActiveFilter))
-            {
-                var revealSensitive = _revealedDefinitions.Contains(row.DefinitionKey);
-                var revealDrifted = _expandedDriftedDefinitions.Contains(row.DefinitionKey);
-                var display = FormatRow(row, revealSensitive, revealDrifted);
-                var blockCopy = display.HasSensitiveFields && !revealSensitive;
-                <section class="configuration-unified-version-diff-definition" @key="row.DefinitionKey">
-                    <header class="cfg-diff-card-heading">
-                        <div class="cfg-diff-card-title">
-                            <a href="@Navigation.Inspect(row.DefinitionKey)">@row.DisplayName <MoIcon Icon="@MoIcons.Eye" Size="12px" /></a>
-                            <code>· @row.DefinitionKey</code>
-                        </div>
-                        <div class="d-flex align-center gap-1">
-                            @if (display.HasDriftedFields)
-                            {
-                                <ConfigurationBadge Role="MoVisualRole.Neutral">@L["State:Value:SchemaChangedBadge"]</ConfigurationBadge>
-                                <MudButton Size="Size.Small" Variant="Variant.Text" aria-expanded="@(revealDrifted ? "true" : "false")" OnClick="() => ToggleDrifted(row.DefinitionKey)">
-                                    @L[revealDrifted ? "State:Value:CollapseSchemaRemoved" : "State:Value:ExpandSchemaRemoved"]
-                                </MudButton>
-                            }
-                            @if (display.HasSensitiveFields)
-                            {
-                                <MudIconButton Icon="@(revealSensitive ? MoIcons.EyeOff : MoIcons.Eye)"
-                                               Size="Size.Small"
-                                               aria-pressed="@(revealSensitive ? "true" : "false")"
-                                               aria-label="@L[revealSensitive ? "Sensitive:Actions:Hide" : "Sensitive:Actions:Reveal"]"
-                                               title="@L[revealSensitive ? "Sensitive:Actions:Hide" : "Sensitive:Actions:Reveal"]"
-                                               OnClick="() => ToggleSensitive(row.DefinitionKey)" />
-                            }
-                            <MudChip T="string" Size="Size.Small" Color="@ChangeColor(row.ChangeKind)" Variant="Variant.Text">
-                                @ChangeKindText(row.ChangeKind)
-                            </MudChip>
-                        </div>
-                    </header>
-                    @if (row.HasSchemaDrift || display.HasHiddenChanges)
-                    {
-                    <div class="cfg-diff-card-notices">
-                        @if (row.HasSchemaDrift)
-                        {
-                            <MudAlert Icon="@MoIcons.Warning" Severity="Severity.Warning" Variant="Variant.Outlined" Dense="true">
-                                @L["State:Value:SchemaDriftNotice"]
-                            </MudAlert>
-                        }
-                        @if (display.HasHiddenChanges)
-                        {
-                            <MudAlert Icon="@MoIcons.Info" Severity="Severity.Info" Variant="Variant.Outlined" Dense="true">
-                                @L["State:Value:HiddenChangedNotice"]
-                            </MudAlert>
-                        }
+            <div class="cfg-diff-views" role="group" aria-label="@L["Console:Diff:View"]">
+                <button type="button" aria-pressed="@(!DisplayJson ? "true" : "false")" @onclick="() => SetJson(false)">@L["Console:Diff:Structured"]</button>
+                <button type="button" aria-pressed="@(DisplayJson ? "true" : "false")" @onclick="() => SetJson(true)">@L["Console:Diff:Json"]</button>
+            </div>
+        </div>
+        @foreach (var row in prepared.Rows.Where(row => ActiveFilter is null || row.ChangeKind.ToString() == ActiveFilter))
+        {
+            var reveal = _revealed.Contains(row.DefinitionKey);
+            var pair = reveal ? ConfigurationJsonDisplayFormatter.Compare(row.OriginRawJson, row.TargetRawJson, row.Definition?.Root, L, true)
+                : new ConfigurationUnifiedVersionJsonDisplayPair(row.OriginText, row.TargetText, row.HasHiddenChanges, row.HasSensitiveFields);
+            <section class="configuration-unified-version-diff-definition" @key="row.DefinitionKey">
+                <header class="cfg-diff-card-heading">
+                    <div class="cfg-diff-card-title">
+                        <a href="@Navigation.Inspect(row.DefinitionKey)">@row.DisplayName <MoIcon Icon="@MoIcons.Eye" Size="12px" /></a>
+                        <code>@row.DefinitionKey</code>
                     </div>
-                    }
-                    <div oncopy="@(blockCopy ? "return false" : null)" oncut="@(blockCopy ? "return false" : null)">
-                        <ConfigurationJsonDiff OriginText="@display.OriginText"
-                                               NewText="@display.TargetText"
-                                               Options="@_diffOptions"
-                                               ViewMode="EDiffViewMode.Split"
-                                               OriginalLabel="@VersionLabel(prepared.OriginVersion)"
-                                               UpdatedLabel="@VersionLabel(prepared.TargetVersion)"
-                                               Structured="@(!DisplayJson)"
-                                               ShowJson="() => SetJson(true)"
-                                               Flush="true"
-                                               MaxBodyHeight="22rem" />
+                    <div class="d-flex align-center gap-1">
+                        @if (pair.HasSensitiveFields)
+                        {
+                            <MudIconButton Icon="@(reveal ? MoIcons.EyeOff : MoIcons.Eye)" Size="Size.Small" aria-label="@L[reveal ? "Sensitive:Actions:Hide" : "Sensitive:Actions:Reveal"]"
+                                           OnClick="() => Toggle(row.DefinitionKey)" />
+                        }
+                        <ConfigurationBadge>@KindText(row.ChangeKind)</ConfigurationBadge>
                     </div>
-                </section>
-            }
-        </MudStack>
+                </header>
+                @if (pair.HasHiddenChanges) { <MudAlert Severity="Severity.Info" Dense="true">@L["State:Target:SensitiveMasked"]</MudAlert> }
+                <ConfigurationJsonDiff OriginText="@pair.OriginText" NewText="@pair.TargetText" Structured="@(!DisplayJson)"
+                                       ShowJson="() => SetJson(true)" MaxBodyHeight="340px" />
+            </section>
+        }
     }
 </div>
 
 @code {
-    private readonly DiffHighlightOptions _diffOptions = new()
-    {
-        Mode = EDiffHighlightMode.Line,
-        ContextLines = 4,
-        MaxCharacterDiffLength = 20000
-    };
-    private readonly HashSet<string> _revealedDefinitions = new(StringComparer.OrdinalIgnoreCase);
-    private readonly HashSet<string> _expandedDriftedDefinitions = new(StringComparer.OrdinalIgnoreCase);
-
+    [Parameter, EditorRequired] public ConfigurationUnifiedVersionComparison Comparison { get; set; } = null!;
+    [Parameter] public bool ShowSummaryHeader { get; set; } = true;
     [Parameter] public string? ChangeFilter { get; set; }
     [Parameter] public EventCallback<string?> ChangeFilterChanged { get; set; }
-    /// <summary>Whether to show the embedded JSON reader in each snapshot card.</summary>
     [Parameter] public bool ShowJson { get; set; }
-    /// <summary>Lets the page persist the selected comparison view in its route.</summary>
     [Parameter] public EventCallback<bool> ShowJsonChanged { get; set; }
-    private bool _localJson;
-    private bool DisplayJson => ShowJsonChanged.HasDelegate ? ShowJson : _localJson;
-    private Task SetJson(bool value)
-    {
-        _localJson = value;
-        return ShowJsonChanged.InvokeAsync(value);
-    }
-
-    private string? _localFilter;
-    private string? ActiveFilter => ChangeFilterChanged.HasDelegate ? ChangeFilter : _localFilter;
-    private Task SetFilter(string? filter)
-    {
-        _localFilter = filter;
-        return ChangeFilterChanged.InvokeAsync(filter);
-    }
 
     private PreparationSession? _session;
     private ConfigurationUnifiedVersionComparison? _lastComparison;
-    private DisplayLabels? _lastLabels;
+    private readonly HashSet<string> _revealed = new(StringComparer.OrdinalIgnoreCase);
+    private bool _localJson;
+    private string? _localFilter;
+    private bool DisplayJson => ShowJsonChanged.HasDelegate ? ShowJson : _localJson;
+    private string? ActiveFilter => ChangeFilterChanged.HasDelegate ? ChangeFilter : _localFilter;
 
-    /// <summary>Gets or sets the raw saved-snapshot comparison to prepare for schema-aware display.</summary>
-    /// <remarks>Changed comparisons must be supplied as a new record. The admitted snapshot is copied before awaiting schema reads.</remarks>
-    [Parameter, EditorRequired] public ConfigurationUnifiedVersionComparison Comparison { get; set; } = null!;
-
-    /// <summary>Gets or sets whether to show the captured comparison's summary heading; defaults to true.</summary>
-    [Parameter] public bool ShowSummaryHeader { get; set; } = true;
-
-    protected override void OnInitialized() => _session = new(async key =>
-    {
-        var result = await Facade.GetDefinitionAsync(key);
-        var detail = result.Data;
-        return result.IsFailure() ? null : detail?.Definition;
-    });
+    protected override void OnInitialized() => _session = new(async key => (await Facade.GetDefinitionAsync(key)).Data?.Definition);
 
     protected override Task OnParametersSetAsync()
     {
-        var labels = new DisplayLabels(L["State:Value:Sensitive"], L["State:Value:SchemaRemoved"],
-            L["State:Value:HiddenBeforeChange"], L["State:Value:HiddenAfterChange"]);
-        if (ReferenceEquals(_lastComparison, Comparison) && _lastLabels == labels) return Task.CompletedTask;
+        if (ReferenceEquals(_lastComparison, Comparison)) return Task.CompletedTask;
         _lastComparison = Comparison;
-        _lastLabels = labels;
-        _revealedDefinitions.Clear();
-        _expandedDriftedDefinitions.Clear();
-        return _session!.PrepareAsync(Comparison, labels);
+        _revealed.Clear();
+        return _session!.PrepareAsync(Comparison, L["Console:Diff:Absent"]);
     }
 
-    private void ToggleSensitive(string definitionKey)
-    {
-        if (!_revealedDefinitions.Remove(definitionKey)) _revealedDefinitions.Add(definitionKey);
-    }
-
-    private void ToggleDrifted(string definitionKey)
-    {
-        if (!_expandedDriftedDefinitions.Remove(definitionKey)) _expandedDriftedDefinitions.Add(definitionKey);
-    }
-
-    private ConfigurationUnifiedVersionJsonDisplayPair FormatRow(PreparedRow row, bool revealSensitive, bool revealDrifted)
-    {
-        if (!revealSensitive && !revealDrifted)
-        {
-            return new ConfigurationUnifiedVersionJsonDisplayPair(
-                row.OriginText,
-                row.TargetText,
-                row.HasHiddenChanges,
-                row.HasSensitiveFields,
-                row.HasDriftedFields);
-        }
-
-        var labels = _lastLabels ?? new DisplayLabels(L["State:Value:Sensitive"], L["State:Value:SchemaRemoved"],
-            L["State:Value:HiddenBeforeChange"], L["State:Value:HiddenAfterChange"]);
-        return ConfigurationUnifiedVersionJsonFormatter.FormatComparisonForDisplay(
-            row.OriginRawJson,
-            row.TargetRawJson,
-            row.Definition,
-            labels.Sensitive,
-            labels.Hidden,
-            labels.BeforeChange,
-            labels.AfterChange,
-            revealSensitive,
-            revealDrifted);
-    }
-
-    public ValueTask DisposeAsync() => _session?.DisposeAsync() ?? ValueTask.CompletedTask;
-
-    private string ChangeKindText(ConfigurationUnifiedVersionDefinitionChangeKind kind) => kind switch
+    private void Toggle(string key) { if (!_revealed.Add(key)) _revealed.Remove(key); }
+    private Task SetJson(bool value) { _localJson = value; return ShowJsonChanged.InvokeAsync(value); }
+    private Task SetFilter(string? filter) { _localFilter = filter; return ChangeFilterChanged.InvokeAsync(filter); }
+    private string KindText(ConfigurationUnifiedVersionDefinitionChangeKind kind) => kind switch
     {
         ConfigurationUnifiedVersionDefinitionChangeKind.Added => L["Versions:Diff:Kinds:Added"],
         ConfigurationUnifiedVersionDefinitionChangeKind.Removed => L["Versions:Diff:Kinds:Removed"],
         _ => L["Versions:Diff:Kinds:Modified"]
     };
+    private static string VersionLabel(long version) => ConfigurationUnifiedVersionDisplayFormatter.VersionLabel(version);
+    public ValueTask DisposeAsync() => _session?.DisposeAsync() ?? ValueTask.CompletedTask;
 
-    private static Color ChangeColor(ConfigurationUnifiedVersionDefinitionChangeKind kind) => kind switch
-    {
-        ConfigurationUnifiedVersionDefinitionChangeKind.Added => Color.Success,
-        ConfigurationUnifiedVersionDefinitionChangeKind.Removed => Color.Error,
-        _ => Color.Info
-    };
-
-    private static string VersionLabel(long version) => ConfigurationUnifiedVersionJsonFormatter.VersionLabel(version);
-
-    internal sealed record DisplayLabels(string Sensitive, string Hidden, string BeforeChange, string AfterChange);
     internal sealed record PreparedComparison(long OriginVersion, long TargetVersion, IReadOnlyList<PreparedRow> Rows);
-    internal sealed record PreparedRow(
-        string DefinitionKey,
-        string DisplayName,
-        ConfigurationUnifiedVersionDefinitionChangeKind ChangeKind,
-        string OriginText,
-        string TargetText,
-        bool HasHiddenChanges,
-        bool HasSchemaDrift,
-        bool HasSensitiveFields = false,
-        bool HasDriftedFields = false,
-        string? OriginRawJson = null,
-        string? TargetRawJson = null,
-        ConfigurationDefinition? Definition = null);
+    internal sealed record PreparedRow(string DefinitionKey, string DisplayName, ConfigurationUnifiedVersionDefinitionChangeKind ChangeKind,
+        string OriginText, string TargetText, bool HasHiddenChanges, bool HasSensitiveFields,
+        string? OriginRawJson, string? TargetRawJson, ConfigurationDefinition? Definition);
 
-    /// <summary>Owns actual tokenless schema reads and publishes only the current schema-aware comparison.</summary>
+    /// <summary>Owns current comparison preparation and drains actual schema reads on retirement.</summary>
     internal sealed class PreparationSession(Func<string, Task<ConfigurationDefinition?>> loadDefinition) : IAsyncDisposable
     {
         private readonly ConfigurationOperationLifetime _lifetime = new();
         private long _generation;
-        internal bool Loading { get; private set; }
-        internal PreparedComparison? Prepared { get; private set; }
+        public PreparedComparison? Prepared { get; private set; }
+        public bool Loading { get; private set; } = true;
 
-        internal Task PrepareAsync(ConfigurationUnifiedVersionComparison comparison, DisplayLabels labels)
+        public Task PrepareAsync(ConfigurationUnifiedVersionComparison comparison, string absentLabel)
         {
-            var captured = comparison with
-            {
-                Origin = comparison.Origin with { Definitions = comparison.Origin.Definitions.ToArray() },
-                Target = comparison.Target with { Definitions = comparison.Target.Definitions.ToArray() },
-                Changes = comparison.Changes.ToArray()
-            };
+            var changes = comparison.Changes.ToArray();
+            var origin = comparison.Origin.Summary.Version;
+            var target = comparison.Target.Summary.Version;
+            long generation = 0;
+            if (!_lifetime.TryApply(() => { generation = ++_generation; Loading = true; })) return Task.CompletedTask;
             return _lifetime.RunAsync(async _ =>
             {
-                long generation = 0;
-                _lifetime.TryApply(() => { generation = ++_generation; Loading = true; Prepared = null; });
-                var definitions = new Dictionary<string, ConfigurationDefinition>(StringComparer.OrdinalIgnoreCase);
-                foreach (var key in captured.Changes.Select(change => change.DefinitionKey).Distinct(StringComparer.OrdinalIgnoreCase))
+                var rows = new List<PreparedRow>();
+                foreach (var change in changes)
                 {
-                    ConfigurationDefinition? definition;
-                    try { definition = await loadDefinition(key); }
-                    catch (Exception) { definition = null; }
+                    var definition = await loadDefinition(change.DefinitionKey);
                     if (_lifetime.IsRetired || generation != _generation) return;
-                    if (definition is not null) definitions[key] = definition;
+                    var pair = ConfigurationJsonDisplayFormatter.Compare(change.OriginJson, change.TargetJson, definition?.Root, absentLabel);
+                    rows.Add(new(change.DefinitionKey, change.DisplayName, change.ChangeKind, pair.OriginText, pair.TargetText,
+                        pair.HasHiddenChanges, pair.HasSensitiveFields, change.OriginJson, change.TargetJson, definition));
                 }
-
-                var rows = captured.Changes.Select(change =>
-                {
-                    definitions.TryGetValue(change.DefinitionKey, out var definition);
-                    var unproven = ConfigurationUiSensitivity.HasUnifiedVersionSchemaDrift(captured, change, definition);
-                    var display = ConfigurationUnifiedVersionJsonFormatter.FormatComparisonForDisplay(
-                        change.OriginJson, change.TargetJson, definition, labels.Sensitive, labels.Hidden,
-                        labels.BeforeChange, labels.AfterChange);
-                    return new PreparedRow(
-                        change.DefinitionKey,
-                        string.IsNullOrWhiteSpace(change.DisplayName) ? change.DefinitionKey : change.DisplayName,
-                        change.ChangeKind,
-                        display.OriginText,
-                        display.TargetText,
-                        display.HasHiddenChanges,
-                        unproven,
-                        display.HasSensitiveFields,
-                        display.HasDriftedFields,
-                        change.OriginJson,
-                        change.TargetJson,
-                        definition);
-                }).ToArray();
                 _lifetime.TryApply(() =>
                 {
                     if (generation != _generation) return;
-                    Prepared = new(captured.Origin.Summary.Version, captured.Target.Summary.Version, Array.AsReadOnly(rows));
+                    Prepared = new(origin, target, rows);
                     Loading = false;
                 });
             });

@@ -1,5 +1,6 @@
 using AwesomeAssertions;
 using Monica.Configuration.Abstractions;
+using Monica.Configuration.Abstractions.Internal;
 using Monica.Configuration.Facades;
 using Monica.Configuration.Models;
 using Monica.Configuration.Services;
@@ -24,7 +25,7 @@ public sealed class ConfigurationDefinitionChangeImpactServiceTests
             CreateDefinition("Only.Neutral", "Neutral options"),
             CreateDefinition("No.State", "Unclaimed options")
         };
-        var metadataStore = Substitute.For<IConfigurationMetadataStore>();
+        var metadataStore = Substitute.For<IConfigurationStore>();
         metadataStore.GetDefinitionPublisherStatesAsync(
                 Arg.Any<IReadOnlyCollection<string>>(),
                 Arg.Any<CancellationToken>())
@@ -109,7 +110,7 @@ public sealed class ConfigurationDefinitionChangeImpactServiceTests
     public async Task GetImpactAsync_WhenAllParametersAreOnline_ShouldNotRequireRestart()
     {
         var definition = CreateDefinition("Online.Definition", "Online options");
-        var metadataStore = Substitute.For<IConfigurationMetadataStore>();
+        var metadataStore = Substitute.For<IConfigurationStore>();
         metadataStore.GetDefinitionPublisherStatesAsync(
                 Arg.Any<IReadOnlyCollection<string>>(),
                 Arg.Any<CancellationToken>())
@@ -154,7 +155,7 @@ public sealed class ConfigurationDefinitionChangeImpactServiceTests
             nodeBehavior == ConfigurationReloadBehavior.OnlineReloadable
                 ? ConfigurationReloadBehavior.RequiresRestart
                 : ConfigurationReloadBehavior.OnlineReloadable);
-        var metadataStore = Substitute.For<IConfigurationMetadataStore>();
+        var metadataStore = Substitute.For<IConfigurationStore>();
         metadataStore.GetDefinitionPublisherStatesAsync(
                 Arg.Any<IReadOnlyCollection<string>>(),
                 Arg.Any<CancellationToken>())
@@ -190,7 +191,7 @@ public sealed class ConfigurationDefinitionChangeImpactServiceTests
         NestedContainerKind containerKind)
     {
         var (definition, targetPath) = CreateNestedDefinition(containerKind);
-        var metadataStore = Substitute.For<IConfigurationMetadataStore>();
+        var metadataStore = Substitute.For<IConfigurationStore>();
         metadataStore.GetDefinitionPublisherStatesAsync(
                 Arg.Any<IReadOnlyCollection<string>>(),
                 Arg.Any<CancellationToken>())
@@ -232,7 +233,7 @@ public sealed class ConfigurationDefinitionChangeImpactServiceTests
     public async Task GetImpactAsync_WhenTargetsDifferOnlyBySchemaCasing_ShouldReturnOneCanonicalParameter()
     {
         var definition = CreateDefinition("Canonical.Definition", "Canonical options");
-        var metadataStore = Substitute.For<IConfigurationMetadataStore>();
+        var metadataStore = Substitute.For<IConfigurationStore>();
         metadataStore.GetDefinitionPublisherStatesAsync(
                 Arg.Any<IReadOnlyCollection<string>>(),
                 Arg.Any<CancellationToken>())
@@ -269,7 +270,7 @@ public sealed class ConfigurationDefinitionChangeImpactServiceTests
     public async Task GetImpactAsync_WhenTargetsAreEmpty_ShouldRejectRequestBeforeReadingDefinitionsOrStore()
     {
         var registry = Substitute.For<IConfigurationDefinitionRegistry>();
-        var metadataStore = Substitute.For<IConfigurationMetadataStore>();
+        var metadataStore = Substitute.For<IConfigurationStore>();
         var service = new ConfigurationDefinitionChangeImpactService(
             metadataStore,
             new ConfigurationDefinitionResolver(registry));
@@ -288,7 +289,7 @@ public sealed class ConfigurationDefinitionChangeImpactServiceTests
     public async Task GetImpactAsync_WhenTargetPathIsMissing_ShouldFailBeforeReadingPublisherState()
     {
         var definition = CreateDefinition("Test.Definition", "Test options");
-        var metadataStore = Substitute.For<IConfigurationMetadataStore>();
+        var metadataStore = Substitute.For<IConfigurationStore>();
         var service = CreateService(metadataStore, [definition]);
 
         var act = () => service.GetImpactAsync(
@@ -312,7 +313,7 @@ public sealed class ConfigurationDefinitionChangeImpactServiceTests
     public async Task GetImpactAsync_WhenStoreOmitsRequestedDefinition_ShouldFailClosed()
     {
         var definition = CreateDefinition("Test.Omitted", "Omitted options");
-        var metadataStore = Substitute.For<IConfigurationMetadataStore>();
+        var metadataStore = Substitute.For<IConfigurationStore>();
         metadataStore.GetDefinitionPublisherStatesAsync(
                 Arg.Any<IReadOnlyCollection<string>>(),
                 Arg.Any<CancellationToken>())
@@ -330,13 +331,7 @@ public sealed class ConfigurationDefinitionChangeImpactServiceTests
     [Fact]
     public async Task GetDefinitionChangeImpactAsync_WhenStoreFails_ShouldReturnRecursiveDiagnostic()
     {
-        var impactService = Substitute.For<IConfigurationDefinitionChangeImpactService>();
-        impactService.GetImpactAsync(
-                Arg.Any<IReadOnlyCollection<ConfigurationParameterChangeTarget>>(),
-                Arg.Any<CancellationToken>())
-            .Returns(Task.FromException<ConfigurationDefinitionChangeImpact>(new InvalidOperationException(
-                "outer impact failure",
-                new InvalidDataException("inner metadata failure"))));
+        var impactService = new FailingImpactService();
         var facade = CreateFacade(impactService);
 
         var result = await facade.GetDefinitionChangeImpactAsync([Target("Test.Definition")]);
@@ -347,7 +342,7 @@ public sealed class ConfigurationDefinitionChangeImpactServiceTests
     }
 
     private static ConfigurationDefinitionChangeImpactService CreateService(
-        IConfigurationMetadataStore metadataStore,
+        IConfigurationStore metadataStore,
         IReadOnlyList<ConfigurationDefinition> definitions)
     {
         var registry = Substitute.For<IConfigurationDefinitionRegistry>();
@@ -534,5 +529,12 @@ public sealed class ConfigurationDefinitionChangeImpactServiceTests
         var provider = Substitute.For<IServiceProvider>();
         provider.GetService(typeof(IConfigurationDefinitionChangeImpactService)).Returns(definitionChangeImpactService);
         return new ConfigurationFacade(provider);
+    }
+
+    private sealed class FailingImpactService : IConfigurationDefinitionChangeImpactService
+    {
+        public Task<ConfigurationDefinitionChangeImpact> GetImpactAsync(IReadOnlyCollection<ConfigurationParameterChangeTarget> targets,
+            CancellationToken cancellationToken) => Task.FromException<ConfigurationDefinitionChangeImpact>(
+                new InvalidOperationException("outer impact failure", new InvalidDataException("inner metadata failure")));
     }
 }

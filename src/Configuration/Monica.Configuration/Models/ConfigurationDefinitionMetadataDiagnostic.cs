@@ -21,11 +21,6 @@ public enum ConfigurationDefinitionMetadataIssueKind
     InvalidSchemaJson,
 
     /// <summary>
-    /// The persisted schema payload does not match its published structural hash.
-    /// </summary>
-    SchemaHashMismatch,
-
-    /// <summary>
     /// The persisted schema was produced by an older contract and must be republished.
     /// </summary>
     OutdatedSchemaContract,

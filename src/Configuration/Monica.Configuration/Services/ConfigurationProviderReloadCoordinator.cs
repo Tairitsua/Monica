@@ -1,4 +1,6 @@
 using Monica.Configuration.Abstractions.Internal;
+using Monica.Configuration.Abstractions;
+using Microsoft.Extensions.DependencyInjection;
 using Monica.Configuration.Projection;
 using Monica.Configuration.Services.Support;
 
@@ -32,9 +34,12 @@ internal sealed class ConfigurationProviderReloadCoordinator(
             return;
         }
 
-        await runtimeSnapshotLock.ExecuteAsync(
-            token => provider.ReloadDefinitionAsync(definitionKey, minimumVersion, token),
-            cancellationToken);
+        var definitions = accessor.ServiceProvider?.GetRequiredService<IConfigurationDefinitionRegistry>();
+        if (definitions?.TryGet(definitionKey, out var definition) == true
+            && ManagedJsonConfigurationSourceRegistry.Resolve(runtimeContext.Configuration, definition!) is not null)
+            await ReloadRuntimeConfigurationAsync(cancellationToken);
+        else
+            await runtimeSnapshotLock.ExecuteAsync(token => provider.ReloadDefinitionAsync(definitionKey, minimumVersion, token), cancellationToken);
     }
 
     /// <inheritdoc />

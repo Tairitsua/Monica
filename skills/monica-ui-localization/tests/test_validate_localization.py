@@ -71,6 +71,37 @@ class LocalizationValidatorTests(unittest.TestCase):
         self.assertNotIn((resource_a, 'Shared:Title'), validator.unused_keys)
         self.assertEqual(1, report['summary']['missing_count'])
 
+    def test_dotted_literal_and_interpolated_keys_are_resource_scoped(self) -> None:
+        self._add_project(
+            'MixedPackage',
+            resources={
+                'ResourceA': {
+                    'en-US': {'Knowledge': {'sample.title': 'Title', 'legend.entry.1': 'Entry'}},
+                    'zh-CN': {'Knowledge': {'sample.title': '标题', 'legend.entry.1': '条目'}},
+                },
+                'ResourceB': {
+                    'en-US': {'Knowledge': {'sample.title': 'Other'}},
+                    'zh-CN': {'Knowledge': {'sample.title': '其他'}},
+                },
+            },
+            sources={
+                'Pages/Page.razor': (
+                    '@inject IStringLocalizer<ResourceA> L\n'
+                    '<h1>@L["Knowledge:sample.title"]</h1>\n'
+                    '<p>@L[$"Knowledge:legend.{entry}"]</p>\n'
+                    '<p>@L["Knowledge:missing.title"]</p>\n'
+                ),
+            },
+        )
+
+        validator, _ = self._validate()
+        resource_a = self._resource_path('MixedPackage', 'ResourceA')
+        resource_b = self._resource_path('MixedPackage', 'ResourceB')
+        self.assertNotIn((resource_a, 'Knowledge:sample.title'), validator.unused_keys)
+        self.assertNotIn((resource_a, 'Knowledge:legend.entry.1'), validator.unused_keys)
+        self.assertIn((resource_a, 'Knowledge:missing.title'), validator.missing_keys)
+        self.assertIn((resource_b, 'Knowledge:sample.title'), validator.unused_keys)
+
     def test_language_sync_is_scoped_to_each_resource(self) -> None:
         self._add_project(
             'MixedPackage',

@@ -40,24 +40,12 @@ internal static class MonicaConfigurationBinder
     }
 
     public static OptionsBuilder<TOptions> BindOptions<TOptions>(OptionsBuilder<TOptions> optionsBuilder,
-        IConfiguration configuration, string sectionPath, string definitionKey) where TOptions : class
+        IConfiguration configuration, string sectionPath) where TOptions : class
     {
         optionsBuilder.Services.AddSingleton<IOptionsChangeTokenSource<TOptions>>(
             new ConfigurationChangeTokenSource<TOptions>(optionsBuilder.Name, configuration));
-        optionsBuilder.Services.AddSingleton<IConfigureOptions<TOptions>>(provider =>
-            new ConfigureNamedOptions<TOptions>(optionsBuilder.Name, options =>
-            {
-                try { Bind(configuration, sectionPath, options); }
-                catch (Exception exception)
-                {
-                    var fault = exception is ConfigurationValidationExecutionException typed
-                        ? new ConfigurationValidationExecutionException(definitionKey, typed.LogicalPath, typed.Stage, typed.Kind)
-                        : new ConfigurationValidationExecutionException(definitionKey, LogicalPath.Root, "options-binding",
-                            innerException: exception);
-                    provider.GetRequiredService<ConfigurationOptionsValidationDiagnostics>().RecordFault(definitionKey, fault);
-                    throw fault;
-                }
-            }));
+        optionsBuilder.Services.AddSingleton<IConfigureOptions<TOptions>>(
+            new ConfigureNamedOptions<TOptions>(optionsBuilder.Name, options => Bind(configuration, sectionPath, options)));
         return optionsBuilder;
     }
 
@@ -75,8 +63,7 @@ internal static class MonicaConfigurationBinder
         var view = new ConfigurationShapeView(configuration);
         if (view.TryGetShape(sectionPath, out var shape)
             && shape is not (ConfigurationValueShape.Object or ConfigurationValueShape.Container))
-            throw new ConfigurationValidationExecutionException(string.Empty, LogicalPath.Root, "root-configuration-shape",
-                ConfigurationValidationIssueKind.Contract);
+            throw new InvalidOperationException($"Configuration section '{sectionPath}' requires an object.");
         BindObject(view.GetSection(sectionPath), options, new HashSet<object>(ReferenceEqualityComparer.Instance), view);
     }
 
@@ -110,8 +97,7 @@ internal static class MonicaConfigurationBinder
         var shape = default(ConfigurationValueShape);
         var hasShape = view?.TryGetShape(section.Path, out shape) == true;
         if (hasShape && shape == ConfigurationValueShape.AmbiguousNull && !IsScalar(Nullable.GetUnderlyingType(type) ?? type))
-            throw new ConfigurationValidationExecutionException(string.Empty, LogicalPath.Root, "ambiguous-container-shape",
-                ConfigurationValidationIssueKind.Contract);
+            throw new InvalidOperationException($"Configuration section '{section.Path}' has an ambiguous container shape.");
         if (hasShape && shape is ConfigurationValueShape.Null or ConfigurationValueShape.AmbiguousNull)
         {
             if (type.IsValueType && Nullable.GetUnderlyingType(type) is null)

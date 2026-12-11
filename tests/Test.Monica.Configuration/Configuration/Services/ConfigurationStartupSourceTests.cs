@@ -60,10 +60,6 @@ public sealed class ConfigurationStartupSourceTests
                 var file = await inspector.GetSourceFileViewAsync(deploymentSource.SourceKey, TestContext.Current.CancellationToken);
                 file.Content.Should().Contain("original").And.Contain("dictionary-secret").And.Contain("list-secret");
                 var originalFile = await File.ReadAllTextAsync(path, TestContext.Current.CancellationToken);
-                var writer = new ConfigurationJsonFileSourceWriter();
-                var write = () => writer.WriteAsync(deploymentSource, "UnrelatedManaged:Enabled", ConfigurationMutationKind.Set,
-                    ConfigurationStoredValue.FromJson("true"), null, TestContext.Current.CancellationToken);
-                await write.Should().ThrowAsync<InvalidOperationException>().WithMessage("*Deployment*read-only*");
                 (await File.ReadAllTextAsync(path, TestContext.Current.CancellationToken)).Should().Be(originalFile);
             }
             configuration.AddInMemoryCollection(new Dictionary<string, string?>

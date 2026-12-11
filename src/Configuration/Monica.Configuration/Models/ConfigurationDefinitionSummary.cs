@@ -5,16 +5,13 @@ namespace Monica.Configuration.Models;
 /// </summary>
 public sealed record ConfigurationDefinitionSummary
 {
-    /// <summary>Gets an authority restriction that prevents this process from changing managed values.</summary>
-    public string? MutationReadOnlyReason { get; init; }
-
     /// <summary>Gets whether values belong to deployment inputs or the Monica managed store.</summary>
     public ConfigurationKind Kind { get; init; } = ConfigurationKind.Managed;
 
     /// <summary>Gets why the definition's values cannot be changed through Monica.</summary>
     public string? ReadOnlyReason => Kind == ConfigurationKind.Startup
         ? "Startup configuration is deployment-owned. Change deployment inputs and restart the process."
-        : MutationReadOnlyReason;
+        : null;
 
     /// <summary>
     /// Gets the definition key.
@@ -90,11 +87,11 @@ public sealed record ConfigurationDefinitionSummary
     /// <summary>
     /// Gets whether Configuration UI operations that require a complete schema are allowed.
     /// </summary>
-    public bool CanManage => Availability == ConfigurationDefinitionAvailability.Available;
+    public bool CanManage => Availability != ConfigurationDefinitionAvailability.Unavailable;
 
     /// <summary>
     /// Gets whether operations that change configuration values are allowed.
     /// </summary>
     public bool CanMutate => Kind == ConfigurationKind.Managed && CanManage
-        && LifecycleState == ConfigurationDefinitionLifecycleState.Active && MutationReadOnlyReason is null;
+        && LifecycleState == ConfigurationDefinitionLifecycleState.Active;
 }

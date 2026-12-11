@@ -1,6 +1,7 @@
 using Monica.Configuration.Models;
 using Monica.Configuration.UI.State;
 using Monica.Configuration.UI.Support;
+using Monica.Core.Results;
 
 namespace Monica.Configuration.UI.Pages;
 
@@ -17,24 +18,20 @@ public partial class ConfigurationStoragePage
     private ConfigurationStoragePageState? _state;
     private ConfigurationStorageOverview? _overview => _state?.Overview.Value ?? _state?.Overview.StaleValue;
     private IReadOnlyList<ConfigurationStoreState> _states => _state?.StoreStates.Value ?? _state?.StoreStates.StaleValue ?? [];
-    private bool _loading => _state?.Loading ?? true;
+    private bool _loading => _loadingValidation || Facade.HasManagedStore && (_state?.Loading ?? true);
+    private bool _loadingValidation;
+    private ConfigurationValidationReport? _validationReport;
+    private string? _validationError;
     private bool _hasLoadedOverview => _state?.Overview.HasLoaded == true || _state?.Overview.StaleValue is not null;
-    private bool _hasLoadedStoreStates => _state?.StoreStates.HasLoaded == true || _state?.StoreStates.StaleValue is not null;
     private string? _overviewLoadError => _state?.Overview.Error;
     private string? _storeStateLoadError => _state?.StoreStates.Error;
     private DateTimeOffset? _overviewObservedAtUtc => _state?.Overview.ObservedAtUtc ?? _state?.Overview.StaleAt;
     private DateTimeOffset? _storeStatesObservedAtUtc => _state?.StoreStates.ObservedAtUtc ?? _state?.StoreStates.StaleAt;
 
-    private IReadOnlyList<StoreDossier> StoreDossiers => _overview is not { } overview ? []
-        : new[]
-        {
-            (Label: L["Storage:Roles:EffectiveValues"].Value, Store: overview.EffectiveValueStore),
-            (Label: L["Storage:Roles:History"].Value, Store: overview.HistoryStore),
-            (Label: L["Storage:Roles:Metadata"].Value, Store: overview.MetadataStore)
-        }
-        .GroupBy(static role => role.Store.StoreKey, StringComparer.OrdinalIgnoreCase)
-        .Select(static group => new StoreDossier(group.First().Store, group.Select(static role => role.Label).ToArray()))
-        .ToArray();
+    private ConfigurationStoreDescriptor? Store => _overview?.Store;
+    private ConfigurationStoreState? LatestOperation => _states.FirstOrDefault(state =>
+        (Store is null || string.Equals(state.StoreKey, Store.StoreKey, StringComparison.OrdinalIgnoreCase))
+        && HasRecordedOperation(state));
 
     protected override async Task OnInitializedAsync()
     {
@@ -44,9 +41,21 @@ public partial class ConfigurationStoragePage
 
     private async Task LoadAsync()
     {
-        if (_operations.IsRetired || _state is null || !Facade.HasManagedStore) return;
-        try { await _state.LoadAsync(); }
+        if (_operations.IsRetired || _state is null) return;
+        _loadingValidation = true;
+        try
+        {
+            await _operations.RunAsync(async token =>
+            {
+                if (Facade.HasManagedStore) await _state.LoadAsync();
+                var report = await Facade.GetRuntimeValidationReportAsync(token);
+                if (_operations.IsRetired) return;
+                _validationReport = report.Data;
+                _validationError = report.IsFailure() ? report.Message ?? L["Common:Errors:LoadFailed"] : null;
+            });
+        }
         catch (OperationCanceledException) when (_operations.IsRetired) { }
+        finally { if (!_operations.IsRetired) _loadingValidation = false; }
     }
 
     private static bool HasRecordedOperation(ConfigurationStoreState? state) =>
@@ -57,5 +66,4 @@ public partial class ConfigurationStoragePage
     /// <summary>Joins admitted storage reads before releasing the page.</summary>
     public ValueTask DisposeAsync() => _operations.RetireAsync();
 
-    private sealed record StoreDossier(ConfigurationStoreDescriptor Store, IReadOnlyList<string> Roles);
 }

@@ -16,7 +16,7 @@ public sealed partial class DatabaseConfigurationStorePublishTests
     {
         var databasePath = await CreateMigratedDatabaseAsync();
         await using var provider = CreateProvider(databasePath);
-        var metadataStore = provider.GetRequiredService<IConfigurationMetadataStore>();
+        var metadataStore = provider.GetRequiredService<IConfigurationStore>();
         var definition = CreateDefinition("Test.Lifecycle.Reactivation");
         var publisher = CreatePublisher("Test.Lifecycle.Service", "instance:1");
 
@@ -58,8 +58,8 @@ public sealed partial class DatabaseConfigurationStorePublishTests
     {
         var databasePath = await CreateMigratedDatabaseAsync();
         await using var provider = CreateProvider(databasePath);
-        var metadataStore = provider.GetRequiredService<IConfigurationMetadataStore>();
-        var maintenanceStore = provider.GetRequiredService<IConfigurationDefinitionMaintenanceStore>();
+        var metadataStore = provider.GetRequiredService<IConfigurationStore>();
+        var maintenanceStore = provider.GetRequiredService<IConfigurationStore>();
         var definition = CreateDefinition("Test.Lifecycle.ActivePurge");
         await metadataStore.PublishAsync(
             CreatePublication([definition]),
@@ -86,8 +86,8 @@ public sealed partial class DatabaseConfigurationStorePublishTests
     {
         var databasePath = await CreateMigratedDatabaseAsync();
         await using var provider = CreateProvider(databasePath);
-        var metadataStore = provider.GetRequiredService<IConfigurationMetadataStore>();
-        var maintenanceStore = provider.GetRequiredService<IConfigurationDefinitionMaintenanceStore>();
+        var metadataStore = provider.GetRequiredService<IConfigurationStore>();
+        var maintenanceStore = provider.GetRequiredService<IConfigurationStore>();
         var definition = CreateDefinition("Test.Lifecycle.StalePurge");
         var publisher = CreatePublisher("Test.Lifecycle.StaleService", "instance:1");
         await metadataStore.PublishAsync(
@@ -123,11 +123,11 @@ public sealed partial class DatabaseConfigurationStorePublishTests
     {
         var databasePath = await CreateMigratedDatabaseAsync();
         await using var provider = CreateProvider(databasePath);
-        var metadataStore = provider.GetRequiredService<IConfigurationMetadataStore>();
-        var maintenanceStore = provider.GetRequiredService<IConfigurationDefinitionMaintenanceStore>();
-        var effectiveValueStore = provider.GetRequiredService<IConfigurationEffectiveValueStore>();
-        var historyStore = provider.GetRequiredService<IConfigurationHistoryStore>();
-        var unifiedVersionStore = provider.GetRequiredService<IConfigurationUnifiedVersionStore>();
+        var metadataStore = provider.GetRequiredService<IConfigurationStore>();
+        var maintenanceStore = provider.GetRequiredService<IConfigurationStore>();
+        var effectiveValueStore = provider.GetRequiredService<IConfigurationStore>();
+        var historyStore = provider.GetRequiredService<IConfigurationStore>();
+        var unifiedVersionStore = provider.GetRequiredService<IConfigurationStore>();
         var definition = CreateDefinition("Test.Lifecycle.PurgeAudit");
         var publisher = CreatePublisher("Test.Lifecycle.PurgeService", "instance:1");
         var group = CreateAuditGroup(definition.DefinitionKey);
@@ -232,12 +232,10 @@ public sealed partial class DatabaseConfigurationStorePublishTests
             DefinitionKey = definition.DefinitionKey,
             LogicalPath = LogicalPath.FromProperties("Enabled"),
             MutationKind = ConfigurationMutationKind.Set,
-            Granularity = ConfigurationMutationGranularity.Scalar,
+            TargetSourceKey = "monica:effective",
             State = ConfigurationValueState.Active,
             NewValue = ConfigurationStoredValue.FromJson("true"),
             Version = 1,
-            SchemaVersion = definition.SchemaVersion,
-            SchemaHash = definition.SchemaHash,
             ModifiedTime = DateTimeOffset.UtcNow,
             MutationGroupId = groupId
         };
@@ -259,11 +257,8 @@ public sealed partial class DatabaseConfigurationStorePublishTests
                     DefinitionKey = definition.DefinitionKey,
                     DisplayName = definition.DisplayName,
                     Category = definition.Category,
-                    FromProject = definition.FromProject,
-                    SchemaVersion = definition.SchemaVersion,
-                    SchemaHash = definition.SchemaHash,
-                    EffectiveValueVersion = effectiveValue.Version,
-                    Json = effectiveValue.Json
+                    TargetSourceKey = "monica:effective",
+                    RawJson = effectiveValue.Json
                 }
             ]
         };

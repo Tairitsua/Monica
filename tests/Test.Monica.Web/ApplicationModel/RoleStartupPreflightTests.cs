@@ -11,7 +11,6 @@ using Microsoft.Extensions.Logging;
 using Monica.Core.HostedService.Abstractions;
 using Monica.Core.ObservableInstance.Abstractions;
 using Monica.ApplicationModel.Models;
-using Monica.Configuration.Abstractions;
 using Monica.Configuration.Annotations;
 using Monica.Configuration.Bootstrap;
 using Monica.Configuration.Exceptions;
@@ -49,9 +48,12 @@ public sealed class RoleStartupPreflightTests
         Assert.Equal(RoleCriticality.Optional, worker.EffectiveCriticality);
         var issue = Assert.Single(Assert.Single(worker.Faults).ConfigurationIssues);
         Assert.Equal(WorkerStartupOptions.KEY, issue.DefinitionKey);
-        var validation = app.Services.GetRequiredService<IConfigurationRuntimeValidationService>();
-        Assert.False(validation.GetReport().IsValid);
-        Assert.True(validation.GetEnforcementReport().IsValid);
+        var validation = await app.Services.GetRequiredService<ConfigurationFacade>()
+            .GetRuntimeValidationReportAsync(TestContext.Current.CancellationToken);
+        Assert.NotNull(validation.Data);
+        Assert.False(validation.Data.IsValid);
+        Assert.Contains(validation.Data.Issues, finding => finding.DefinitionKey == WorkerStartupOptions.KEY
+            && finding.Code == ConfigurationValidationIssueCode.Range);
         Assert.Null(issue.CandidateObservedValidInThisInstance);
         Assert.False(roles.GetSnapshot(true).Roles.Single(role => role.RoleId == WORKER_ROLE)
             .Faults.Single().ConfigurationIssues.Single().CandidateObservedValidInThisInstance);
@@ -137,7 +139,7 @@ public sealed class RoleStartupPreflightTests
         var result = await app.Services.GetRequiredService<ConfigurationFacade>().GetDefinitionStateAsync(WorkerStartupOptions.KEY);
         Assert.Equal(ConfigurationStartupStatus.NotRequiredOnHost, result.Data?.StartupStatus);
         Assert.False(result.Data?.StartupCandidate?.RequiresRestart);
-        Assert.Equal(ConfigurationValidationCoverage.NotApplicable, result.Data?.StartupCandidate?.ValidationReport.Coverage);
+        Assert.Empty(result.Data!.StartupCandidate!.ValidationReport.Issues);
     }
 
     [Fact]
@@ -153,18 +155,22 @@ public sealed class RoleStartupPreflightTests
     }
 
     [Fact]
-    public async Task RoleFaults_ExcludeValidatorMessagesAndDictionaryKeysFromDiagnosticEvidence()
+    public async Task RoleFaults_PreserveValidatorMessagesAndLogicalPaths()
     {
         await using var app = await new Factory(unsafeValidator: true).CreateAsync(cancellationToken: TestContext.Current.CancellationToken);
         var role = app.Services.GetRequiredService<IRoleHealthStateProvider>().GetSnapshot(true).Roles.Single(entry => entry.RoleId == WORKER_ROLE);
         var diagnostic = Assert.Single(role.Faults.SelectMany(fault => fault.ConfigurationIssues),
             issue => issue.DefinitionKey == "test.nested-startup");
-        Assert.DoesNotContain("private-key", diagnostic.LogicalPath);
-        Assert.DoesNotContain("private-input", diagnostic.Problem);
-        var report = app.Services.GetRequiredService<IConfigurationRuntimeValidationService>().GetReport("test.nested-startup");
-        var issue = Assert.Single(report.Issues);
-        Assert.DoesNotContain("private-key", issue.LogicalPath.ToCanonicalString());
-        Assert.DoesNotContain("private-input", issue.Problem);
+        var report = await app.Services.GetRequiredService<ConfigurationFacade>()
+            .GetRuntimeValidationReportAsync(TestContext.Current.CancellationToken);
+        Assert.NotNull(report.Data);
+        var issue = Assert.Single(report.Data.Issues, finding => finding.DefinitionKey == "test.nested-startup");
+        Assert.Equal(ConfigurationValidationIssueCode.ObjectRule, issue.Code);
+        Assert.Equal(LogicalPath.Root.Append(new PropertySegment("Values")).Append(new DictionaryKeySegment("private-key"))
+            .Append(new PropertySegment("Value")), issue.LogicalPath);
+        Assert.Equal("Unexpected input private-input", issue.Message);
+        Assert.Equal(issue.LogicalPath.ToCanonicalString(), diagnostic.LogicalPath);
+        Assert.Equal(issue.Message, diagnostic.Problem);
     }
 
     [Theory]

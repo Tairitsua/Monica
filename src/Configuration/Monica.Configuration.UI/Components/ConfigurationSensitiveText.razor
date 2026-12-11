@@ -32,7 +32,7 @@ else
         }
         else
         {
-            <span class="cfg-sensitive-masked" oncopy="return false" oncut="return false">@ConfigurationUiSensitivity.MASK_TEXT</span>
+            <span class="cfg-sensitive-masked" oncopy="return false" oncut="return false">@ConfigurationDisplayValue.Mask</span>
         }
         <button type="button"
                 class="cfg-sensitive-eye"
@@ -58,8 +58,10 @@ else
     private bool _revealed;
     private string? _lastResetKey;
     private int _lastResetVersion;
+    private string? _lastValue;
+    private bool _lastSensitive;
 
-    private bool HasValue => ConfigurationUiSensitivity.HasNonEmptyText(Value);
+    private bool HasValue => !string.IsNullOrEmpty(Value);
 
     private string EmptyLabel => EmptyText ?? L["Value:States:Empty"].Value;
 
@@ -67,11 +69,14 @@ else
 
     protected override void OnParametersSet()
     {
-        if (!string.Equals(_lastResetKey, ResetKey, StringComparison.Ordinal) || _lastResetVersion != ResetVersion)
+        if (!string.Equals(_lastResetKey, ResetKey, StringComparison.Ordinal) || _lastResetVersion != ResetVersion
+            || !string.Equals(_lastValue, Value, StringComparison.Ordinal) || _lastSensitive != IsSensitive)
         {
             _revealed = false;
             _lastResetKey = ResetKey;
             _lastResetVersion = ResetVersion;
+            _lastValue = Value;
+            _lastSensitive = IsSensitive;
         }
     }
 

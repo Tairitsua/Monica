@@ -16,11 +16,6 @@ internal sealed class ConfigurationObjectMaterializer(ConfigurationLocalDefiniti
     internal ConfigurationValueProjection Project(ConfigurationDefinition definition, string json)
     {
         using var document = JsonDocument.Parse(json);
-        var projectionIssues = new ConfigurationValueValidationEngine().Validate(definition.Root, LogicalPath.Root,
-            document.RootElement, new ConfigurationValueValidationOptions()).Where(issue => issue.BlocksProjection).ToArray();
-        if (projectionIssues.FirstOrDefault() is { } invalid)
-            throw new ConfigurationValidationExecutionException(definition.DefinitionKey, invalid.LogicalPath,
-                "ambiguous-value-projection", ConfigurationValidationIssueKind.Contract);
         var node = Prune(definition.Root, document.RootElement);
         using var normalized = JsonDocument.Parse(node?.ToJsonString() ?? "null");
         return ConfigurationValueProjectionFactory.Create(definition.SectionPath, normalized.RootElement);
@@ -29,37 +24,16 @@ internal sealed class ConfigurationObjectMaterializer(ConfigurationLocalDefiniti
     internal object Materialize(ConfigurationDefinition definition, IConfiguration fullRoot)
     {
         var descriptor = localRegistry.GetRequired(definition);
-        try
-        {
-            var instance = Activator.CreateInstance(descriptor.OptionsType)!;
-            MonicaConfigurationBinder.Bind(fullRoot, definition.SectionPath, instance);
-            return instance;
-        }
-        catch (ConfigurationValidationExecutionException fault)
-        {
-            throw new ConfigurationValidationExecutionException(definition.DefinitionKey, fault.LogicalPath, fault.Stage, fault.Kind);
-        }
-        catch (Exception exception)
-        {
-            throw new ConfigurationValidationExecutionException(definition.DefinitionKey, LogicalPath.Root,
-                "object-materialization", innerException: exception);
-        }
+        var instance = Activator.CreateInstance(descriptor.OptionsType)!;
+        MonicaConfigurationBinder.Bind(fullRoot, definition.SectionPath, instance);
+        return instance;
     }
 
     internal string Snapshot(ConfigurationDefinition definition, object instance)
     {
         var descriptor = localRegistry.GetRequired(definition);
-        try
-        {
-            return SnapshotNode(definition, descriptor.Root, instance, LogicalPath.Root,
-                new HashSet<object>(ReferenceEqualityComparer.Instance))?.ToJsonString() ?? "null";
-        }
-        catch (ConfigurationValidationExecutionException) { throw; }
-        catch (Exception exception)
-        {
-            throw new ConfigurationValidationExecutionException(definition.DefinitionKey, LogicalPath.Root,
-                "object-snapshot", innerException: exception);
-        }
+        return SnapshotNode(definition, descriptor.Root, instance, LogicalPath.Root,
+            new HashSet<object>(ReferenceEqualityComparer.Instance))?.ToJsonString() ?? "null";
     }
 
     internal string ReadConfigurationJson(ConfigurationDefinition definition, IConfiguration configuration)
@@ -77,8 +51,7 @@ internal sealed class ConfigurationObjectMaterializer(ConfigurationLocalDefiniti
         present |= children.Length > 0;
         if (!present) return null;
         if (shape == ConfigurationValueShape.AmbiguousNull && schema.NodeKind != ConfigurationNodeKind.Scalar)
-            throw new ConfigurationValidationExecutionException(string.Empty, schema.RelativePath, "ambiguous-container-shape",
-                ConfigurationValidationIssueKind.Contract);
+            throw new InvalidOperationException($"Configuration path '{path}' has an ambiguous container shape.");
         if (shape == ConfigurationValueShape.Null) return null;
         if (schema.NodeKind == ConfigurationNodeKind.Scalar)
         {
@@ -125,23 +98,13 @@ internal sealed class ConfigurationObjectMaterializer(ConfigurationLocalDefiniti
         var actualType = Nullable.GetUnderlyingType(node.Type) ?? node.Type;
         if (node.Schema.NodeKind == ConfigurationNodeKind.Scalar)
         {
-            try
-            {
-                if (actualType.IsEnum) return JsonValue.Create(Convert.ToString(value, CultureInfo.InvariantCulture));
-                return JsonSerializer.SerializeToNode(value, actualType);
-            }
-            catch (Exception exception)
-            {
-                throw new ConfigurationValidationExecutionException(definition.DefinitionKey, path,
-                    "object-snapshot", innerException: exception);
-            }
+            if (actualType.IsEnum) return JsonValue.Create(Convert.ToString(value, CultureInfo.InvariantCulture));
+            return JsonSerializer.SerializeToNode(value, actualType);
         }
         if (node.Schema.NodeKind == ConfigurationNodeKind.Object && value.GetType() != actualType)
-            throw new ConfigurationValidationExecutionException(definition.DefinitionKey, path, "undeclared-object-shape",
-                ConfigurationValidationIssueKind.Contract);
+            throw new InvalidOperationException($"Unexpected CLR shape at '{path}'.");
         if (!ancestors.Add(value))
-            throw new ConfigurationValidationExecutionException(definition.DefinitionKey, path, "recursive-object-value",
-                ConfigurationValidationIssueKind.Contract);
+            throw new InvalidOperationException($"Recursive configuration object at '{path}'.");
         try
         {
             if (node.Schema.NodeKind == ConfigurationNodeKind.Object)
@@ -150,13 +113,7 @@ internal sealed class ConfigurationObjectMaterializer(ConfigurationLocalDefiniti
                 foreach (var property in node.Properties)
                 {
                     var childPath = path.Append(new PropertySegment(property.Node.Schema.Name));
-                    object? child;
-                    try { child = property.Property.GetValue(value); }
-                    catch (Exception exception)
-                    {
-                        throw new ConfigurationValidationExecutionException(definition.DefinitionKey, childPath,
-                            "property-read", innerException: exception);
-                    }
+                    var child = property.Property.GetValue(value);
                     result[property.Node.Schema.Name] = SnapshotNode(definition, property.Node, child, childPath, ancestors);
                 }
                 return result;
@@ -176,8 +133,7 @@ internal sealed class ConfigurationObjectMaterializer(ConfigurationLocalDefiniti
                     result.Add(SnapshotNode(definition, list, item, path.Append(new ListIndexSegment(index++)), ancestors));
                 return result;
             }
-            throw new ConfigurationValidationExecutionException(definition.DefinitionKey, path, "unsupported-object-shape",
-                ConfigurationValidationIssueKind.Contract);
+            throw new InvalidOperationException($"Unsupported CLR shape at '{path}'.");
         }
         finally { ancestors.Remove(value); }
     }
@@ -185,20 +141,12 @@ internal sealed class ConfigurationObjectMaterializer(ConfigurationLocalDefiniti
     internal static (string Key, object? Value)[] ReadDictionaryEntries(ConfigurationDefinition definition,
         object value, LogicalPath path, string stage)
     {
-        try { return EnumerateDictionary(value).ToArray(); }
-        catch (Exception exception)
-        {
-            throw new ConfigurationValidationExecutionException(definition.DefinitionKey, path, stage, innerException: exception);
-        }
+        return EnumerateDictionary(value).ToArray();
     }
 
     internal static object?[] ReadListItems(ConfigurationDefinition definition, IEnumerable value, LogicalPath path, string stage)
     {
-        try { return value.Cast<object?>().ToArray(); }
-        catch (Exception exception)
-        {
-            throw new ConfigurationValidationExecutionException(definition.DefinitionKey, path, stage, innerException: exception);
-        }
+        return value.Cast<object?>().ToArray();
     }
 
     private static IEnumerable<(string Key, object? Value)> EnumerateDictionary(object value)
@@ -213,6 +161,12 @@ internal sealed class ConfigurationObjectMaterializer(ConfigurationLocalDefiniti
         }
     }
 
+    internal static string ProjectJson(ConfigurationDefinition definition, string json)
+    {
+        using var document = JsonDocument.Parse(json);
+        return Prune(definition.Root, document.RootElement)?.ToJsonString() ?? "null";
+    }
+
     private static JsonNode? Prune(ConfigurationNodeDefinition schema, JsonElement value)
     {
         if (value.ValueKind is JsonValueKind.Null or JsonValueKind.Undefined) return null;
@@ -222,7 +176,10 @@ internal sealed class ConfigurationObjectMaterializer(ConfigurationLocalDefiniti
             foreach (var property in value.EnumerateObject())
             {
                 var child = schema.Children.FirstOrDefault(child => string.Equals(child.Name, property.Name, StringComparison.OrdinalIgnoreCase));
-                if (child is not null) result[child.Name] = Prune(child, property.Value);
+                if (child is null) continue;
+                if (result.ContainsKey(child.Name))
+                    throw new InvalidOperationException($"Duplicate configuration property '{property.Name}'.");
+                result[child.Name] = Prune(child, property.Value);
             }
             return result;
         }

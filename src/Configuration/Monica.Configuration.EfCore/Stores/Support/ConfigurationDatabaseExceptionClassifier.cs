@@ -1,4 +1,5 @@
 using System.Data.Common;
+using Microsoft.EntityFrameworkCore;
 
 namespace Monica.Configuration.EfCore.Stores.Support;
 
@@ -15,6 +16,13 @@ internal static class ConfigurationDatabaseExceptionClassifier
                && (databaseException.Message.Contains("no such table", StringComparison.OrdinalIgnoreCase)
                    || databaseException.Message.Contains("no such column", StringComparison.OrdinalIgnoreCase)));
     }
+
+    internal static bool IsWriteConflict(Exception exception) =>
+        exception is DbUpdateConcurrencyException || ContainsDatabaseException(exception, static databaseException =>
+            GetStringProperty(databaseException, "SqlState") is "23505" or "40001" or "40P01"
+            || GetIntProperty(databaseException, "Number") is 2601 or 2627 or 1062 or 1205
+            || GetIntProperty(databaseException, "SqliteExtendedErrorCode") is 1555 or 2067
+            || GetIntProperty(databaseException, "SqliteErrorCode") is 5 or 6);
 
     private static bool ContainsDatabaseException(
         Exception exception,

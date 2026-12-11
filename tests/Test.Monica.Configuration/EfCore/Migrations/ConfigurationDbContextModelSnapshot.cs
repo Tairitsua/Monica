@@ -15,18 +15,17 @@ namespace Test.Monica.Configuration.EfCore.Migrations
         protected override void BuildModel(ModelBuilder modelBuilder)
         {
 #pragma warning disable 612, 618
-            modelBuilder.HasAnnotation("ProductVersion", "10.0.2");
+            modelBuilder.HasAnnotation("ProductVersion", "10.0.12");
 
             modelBuilder.Entity("Monica.Configuration.EfCore.Entities.ConfigurationDefinitionEntity", b =>
                 {
                     b.Property<string>("DefinitionKey")
+                        .HasMaxLength(256)
                         .HasColumnType("TEXT");
 
                     b.Property<string>("Category")
-                        .ValueGeneratedOnAdd()
                         .HasMaxLength(200)
-                        .HasColumnType("TEXT")
-                        .HasDefaultValue("");
+                        .HasColumnType("TEXT");
 
                     b.Property<string>("ClrTypeName")
                         .IsRequired()
@@ -34,23 +33,12 @@ namespace Test.Monica.Configuration.EfCore.Migrations
                         .HasColumnType("TEXT")
                         .HasDefaultValue("");
 
-                    b.Property<string>("DefinitionIdentity")
-                        .IsRequired()
-                        .ValueGeneratedOnAdd()
-                        .HasMaxLength(64)
-                        .IsUnicode(false)
-                        .HasColumnType("TEXT")
-                        .HasDefaultValue("")
-                        .IsFixedLength();
-
                     b.Property<int>("DefinitionRevision")
                         .IsConcurrencyToken()
                         .HasColumnType("INTEGER");
 
                     b.Property<string>("Description")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("TEXT")
-                        .HasDefaultValue("");
+                        .HasColumnType("TEXT");
 
                     b.Property<string>("DisplayName")
                         .IsRequired()
@@ -96,13 +84,11 @@ namespace Test.Monica.Configuration.EfCore.Migrations
 
                     b.HasIndex("Category");
 
-                    b.HasIndex("DefinitionIdentity")
-                        .IsUnique()
-                        .HasDatabaseName("UX_ConfigDef_Identity");
-
                     b.HasIndex("FromProject");
 
-                    b.ToTable("ConfigurationDefinitions");
+                    b.ToTable("ConfigurationDefinitions", (string)null);
+
+                    b.HasAnnotation("Monica:InfrastructureTable", "ConfigurationDefinitions");
                 });
 
             modelBuilder.Entity("Monica.Configuration.EfCore.Entities.ConfigurationDefinitionPublishHistoryEntity", b =>
@@ -111,10 +97,8 @@ namespace Test.Monica.Configuration.EfCore.Migrations
                         .HasColumnType("TEXT");
 
                     b.Property<string>("Category")
-                        .ValueGeneratedOnAdd()
                         .HasMaxLength(200)
-                        .HasColumnType("TEXT")
-                        .HasDefaultValue("");
+                        .HasColumnType("TEXT");
 
                     b.Property<string>("ChangeKind")
                         .IsRequired()
@@ -128,18 +112,10 @@ namespace Test.Monica.Configuration.EfCore.Migrations
                         .HasColumnType("TEXT")
                         .HasDefaultValue("");
 
-                    b.Property<string>("DefinitionIdentity")
-                        .IsRequired()
-                        .ValueGeneratedOnAdd()
-                        .HasMaxLength(64)
-                        .IsUnicode(false)
-                        .HasColumnType("TEXT")
-                        .HasDefaultValue("")
-                        .IsFixedLength();
-
                     b.Property<string>("DefinitionKey")
                         .IsRequired()
                         .ValueGeneratedOnAdd()
+                        .HasMaxLength(256)
                         .HasColumnType("TEXT")
                         .HasDefaultValue("");
 
@@ -147,9 +123,7 @@ namespace Test.Monica.Configuration.EfCore.Migrations
                         .HasColumnType("INTEGER");
 
                     b.Property<string>("Description")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("TEXT")
-                        .HasDefaultValue("");
+                        .HasColumnType("TEXT");
 
                     b.Property<string>("DisplayName")
                         .IsRequired()
@@ -180,14 +154,10 @@ namespace Test.Monica.Configuration.EfCore.Migrations
                         .HasColumnType("INTEGER");
 
                     b.Property<string>("PreviousSchemaHash")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("TEXT")
-                        .HasDefaultValue("");
+                        .HasColumnType("TEXT");
 
                     b.Property<string>("PreviousSchemaJson")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("TEXT")
-                        .HasDefaultValue("");
+                        .HasColumnType("TEXT");
 
                     b.Property<int?>("PreviousSchemaVersion")
                         .HasColumnType("INTEGER");
@@ -209,9 +179,7 @@ namespace Test.Monica.Configuration.EfCore.Migrations
                         .HasDefaultValue("");
 
                     b.Property<string>("PublisherVersion")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("TEXT")
-                        .HasDefaultValue("");
+                        .HasColumnType("TEXT");
 
                     b.Property<string>("SectionPath")
                         .IsRequired()
@@ -221,26 +189,23 @@ namespace Test.Monica.Configuration.EfCore.Migrations
 
                     b.HasKey("HistoryId");
 
-                    b.HasIndex("DefinitionIdentity", "DefinitionRevision")
-                        .IsUnique()
-                        .HasDatabaseName("UX_ConfigDefPub_Identity_Revision");
+                    b.HasIndex("DefinitionKey", "DefinitionRevision")
+                        .IsUnique();
 
-                    b.ToTable("ConfigurationDefinitionPublishHistories");
+                    b.ToTable("ConfigurationDefinitionPublishHistories", (string)null);
+
+                    b.HasAnnotation("Monica:InfrastructureTable", "ConfigurationDefinitionPublishHistories");
                 });
 
             modelBuilder.Entity("Monica.Configuration.EfCore.Entities.ConfigurationDefinitionPublisherStateEntity", b =>
                 {
-                    b.Property<string>("DefinitionIdentity")
-                        .HasMaxLength(64)
-                        .IsUnicode(false)
-                        .HasColumnType("TEXT")
-                        .IsFixedLength();
+                    b.Property<string>("DefinitionKey")
+                        .HasMaxLength(256)
+                        .HasColumnType("TEXT");
 
-                    b.Property<string>("PublisherIdentity")
-                        .HasMaxLength(64)
-                        .IsUnicode(false)
-                        .HasColumnType("TEXT")
-                        .IsFixedLength();
+                    b.Property<string>("PublisherKey")
+                        .HasMaxLength(191)
+                        .HasColumnType("TEXT");
 
                     b.Property<string>("ObservationKind")
                         .IsRequired()
@@ -249,12 +214,8 @@ namespace Test.Monica.Configuration.EfCore.Migrations
                         .HasColumnType("TEXT")
                         .HasDefaultValue("");
 
-                    b.Property<string>("PublisherKey")
-                        .IsRequired()
-                        .ValueGeneratedOnAdd()
-                        .HasMaxLength(191)
-                        .HasColumnType("TEXT")
-                        .HasDefaultValue("");
+                    b.Property<string>("PublisherVersion")
+                        .HasColumnType("TEXT");
 
                     b.Property<string>("ReloadBehavior")
                         .IsRequired()
@@ -263,27 +224,20 @@ namespace Test.Monica.Configuration.EfCore.Migrations
                         .HasColumnType("TEXT")
                         .HasDefaultValue("");
 
-                    b.HasKey("DefinitionIdentity", "PublisherIdentity");
+                    b.HasKey("DefinitionKey", "PublisherKey");
 
-                    b.HasIndex("PublisherIdentity")
-                        .HasDatabaseName("IX_ConfigDefPublisher_Publisher");
+                    b.HasIndex("PublisherKey");
 
-                    b.ToTable("ConfigurationDefinitionPublisherStates", (string)null);
+                    b.ToTable("ConfigurationDefinitionPublishers", (string)null);
+
+                    b.HasAnnotation("Monica:InfrastructureTable", "ConfigurationDefinitionPublishers");
                 });
 
             modelBuilder.Entity("Monica.Configuration.EfCore.Entities.ConfigurationEffectiveValueEntity", b =>
                 {
                     b.Property<string>("DefinitionKey")
+                        .HasMaxLength(256)
                         .HasColumnType("TEXT");
-
-                    b.Property<string>("DefinitionIdentity")
-                        .IsRequired()
-                        .ValueGeneratedOnAdd()
-                        .HasMaxLength(64)
-                        .IsUnicode(false)
-                        .HasColumnType("TEXT")
-                        .HasDefaultValue("")
-                        .IsFixedLength();
 
                     b.Property<string>("Json")
                         .IsRequired()
@@ -296,14 +250,10 @@ namespace Test.Monica.Configuration.EfCore.Migrations
                         .HasColumnType("timestamp");
 
                     b.Property<string>("LastModifierId")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("TEXT")
-                        .HasDefaultValue("");
+                        .HasColumnType("TEXT");
 
                     b.Property<string>("LastModifierName")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("TEXT")
-                        .HasDefaultValue("");
+                        .HasColumnType("TEXT");
 
                     b.Property<int>("SchemaVersion")
                         .HasColumnType("INTEGER");
@@ -314,11 +264,9 @@ namespace Test.Monica.Configuration.EfCore.Migrations
 
                     b.HasKey("DefinitionKey");
 
-                    b.HasIndex("DefinitionIdentity")
-                        .IsUnique()
-                        .HasDatabaseName("UX_ConfigValue_Identity");
+                    b.ToTable("ConfigurationEffectiveValues", (string)null);
 
-                    b.ToTable("ConfigurationEffectiveValues");
+                    b.HasAnnotation("Monica:InfrastructureTable", "ConfigurationEffectiveValues");
                 });
 
             modelBuilder.Entity("Monica.Configuration.EfCore.Entities.ConfigurationMutationGroupEntity", b =>
@@ -343,27 +291,19 @@ namespace Test.Monica.Configuration.EfCore.Migrations
                         .HasDefaultValue("");
 
                     b.Property<string>("ModifierId")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("TEXT")
-                        .HasDefaultValue("");
+                        .HasColumnType("TEXT");
 
                     b.Property<string>("ModifierName")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("TEXT")
-                        .HasDefaultValue("");
+                        .HasColumnType("TEXT");
 
                     b.Property<int>("MutationCount")
                         .HasColumnType("INTEGER");
 
                     b.Property<string>("Reason")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("TEXT")
-                        .HasDefaultValue("");
+                        .HasColumnType("TEXT");
 
                     b.Property<string>("RolledBackGroupId")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("TEXT")
-                        .HasDefaultValue("");
+                        .HasColumnType("TEXT");
 
                     b.Property<DateTime?>("RolledBackTime")
                         .HasPrecision(6)
@@ -379,38 +319,9 @@ namespace Test.Monica.Configuration.EfCore.Migrations
 
                     b.HasIndex("CreatedTime");
 
-                    b.ToTable("ConfigurationMutationGroups");
-                });
+                    b.ToTable("ConfigurationMutationGroups", (string)null);
 
-            modelBuilder.Entity("Monica.Configuration.EfCore.Entities.ConfigurationStoreLockEntity", b =>
-                {
-                    b.Property<string>("LockKey")
-                        .HasMaxLength(100)
-                        .HasColumnType("TEXT");
-
-                    b.Property<long>("LockVersion")
-                        .HasColumnType("INTEGER");
-
-                    b.HasKey("LockKey");
-
-                    b.ToTable("ConfigurationStoreLocks", (string)null);
-
-                    b.HasData(
-                        new
-                        {
-                            LockKey = "DefinitionPublication",
-                            LockVersion = 0L
-                        },
-                        new
-                        {
-                            LockKey = "MutationGroups",
-                            LockVersion = 0L
-                        },
-                        new
-                        {
-                            LockKey = "UnifiedVersions",
-                            LockVersion = 0L
-                        });
+                    b.HasAnnotation("Monica:InfrastructureTable", "ConfigurationMutationGroups");
                 });
 
             modelBuilder.Entity("Monica.Configuration.EfCore.Entities.ConfigurationUnifiedVersionDocumentEntity", b =>
@@ -419,21 +330,11 @@ namespace Test.Monica.Configuration.EfCore.Migrations
                         .HasColumnType("INTEGER");
 
                     b.Property<string>("DefinitionKey")
+                        .HasMaxLength(256)
                         .HasColumnType("TEXT");
 
                     b.Property<string>("Category")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("TEXT")
-                        .HasDefaultValue("");
-
-                    b.Property<string>("DefinitionIdentity")
-                        .IsRequired()
-                        .ValueGeneratedOnAdd()
-                        .HasMaxLength(64)
-                        .IsUnicode(false)
-                        .HasColumnType("TEXT")
-                        .HasDefaultValue("")
-                        .IsFixedLength();
+                        .HasColumnType("TEXT");
 
                     b.Property<string>("DisplayName")
                         .IsRequired()
@@ -441,31 +342,10 @@ namespace Test.Monica.Configuration.EfCore.Migrations
                         .HasColumnType("TEXT")
                         .HasDefaultValue("");
 
-                    b.Property<long?>("EffectiveValueVersion")
-                        .HasColumnType("INTEGER");
+                    b.Property<string>("RawJson")
+                        .HasColumnType("TEXT");
 
-                    b.Property<string>("FromProject")
-                        .IsRequired()
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("TEXT")
-                        .HasDefaultValue("");
-
-                    b.Property<string>("Json")
-                        .IsRequired()
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("TEXT")
-                        .HasDefaultValue("");
-
-                    b.Property<string>("SchemaHash")
-                        .IsRequired()
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("TEXT")
-                        .HasDefaultValue("");
-
-                    b.Property<int>("SchemaVersion")
-                        .HasColumnType("INTEGER");
-
-                    b.Property<string>("SourceContributionsJson")
+                    b.Property<string>("TargetSourceKey")
                         .IsRequired()
                         .ValueGeneratedOnAdd()
                         .HasColumnType("TEXT")
@@ -473,16 +353,17 @@ namespace Test.Monica.Configuration.EfCore.Migrations
 
                     b.HasKey("Version", "DefinitionKey");
 
-                    b.HasIndex("DefinitionIdentity", "Version")
-                        .IsUnique()
-                        .HasDatabaseName("UX_ConfigVerDoc_Identity_Version");
+                    b.HasIndex("DefinitionKey", "Version");
 
-                    b.ToTable("ConfigurationUnifiedVersionDocuments");
+                    b.ToTable("ConfigurationUnifiedVersionDocuments", (string)null);
+
+                    b.HasAnnotation("Monica:InfrastructureTable", "ConfigurationUnifiedVersionDocuments");
                 });
 
             modelBuilder.Entity("Monica.Configuration.EfCore.Entities.ConfigurationUnifiedVersionEntity", b =>
                 {
                     b.Property<long>("Version")
+                        .ValueGeneratedOnAdd()
                         .HasColumnType("INTEGER");
 
                     b.Property<DateTime>("CreatedTime")
@@ -499,24 +380,16 @@ namespace Test.Monica.Configuration.EfCore.Migrations
                         .HasDefaultValue("");
 
                     b.Property<string>("ModifierId")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("TEXT")
-                        .HasDefaultValue("");
+                        .HasColumnType("TEXT");
 
                     b.Property<string>("ModifierName")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("TEXT")
-                        .HasDefaultValue("");
+                        .HasColumnType("TEXT");
 
                     b.Property<string>("MutationGroupId")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("TEXT")
-                        .HasDefaultValue("");
+                        .HasColumnType("TEXT");
 
                     b.Property<string>("Reason")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("TEXT")
-                        .HasDefaultValue("");
+                        .HasColumnType("TEXT");
 
                     b.Property<string>("TriggerDefinitionKeysJson")
                         .IsRequired()
@@ -530,7 +403,9 @@ namespace Test.Monica.Configuration.EfCore.Migrations
 
                     b.HasIndex("MutationGroupId");
 
-                    b.ToTable("ConfigurationUnifiedVersions");
+                    b.ToTable("ConfigurationUnifiedVersions", (string)null);
+
+                    b.HasAnnotation("Monica:InfrastructureTable", "ConfigurationUnifiedVersions");
                 });
 
             modelBuilder.Entity("Monica.Configuration.EfCore.Entities.ConfigurationValueHistoryEntity", b =>
@@ -539,28 +414,12 @@ namespace Test.Monica.Configuration.EfCore.Migrations
                         .HasColumnType("TEXT");
 
                     b.Property<string>("ConfigurationPath")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("TEXT")
-                        .HasDefaultValue("");
-
-                    b.Property<string>("DefinitionIdentity")
-                        .IsRequired()
-                        .ValueGeneratedOnAdd()
-                        .HasMaxLength(64)
-                        .IsUnicode(false)
-                        .HasColumnType("TEXT")
-                        .HasDefaultValue("")
-                        .IsFixedLength();
+                        .HasColumnType("TEXT");
 
                     b.Property<string>("DefinitionKey")
                         .IsRequired()
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("TEXT")
-                        .HasDefaultValue("");
-
-                    b.Property<string>("Granularity")
-                        .IsRequired()
-                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(256)
                         .HasColumnType("TEXT")
                         .HasDefaultValue("");
 
@@ -575,19 +434,13 @@ namespace Test.Monica.Configuration.EfCore.Migrations
                         .HasColumnType("timestamp");
 
                     b.Property<string>("ModifierId")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("TEXT")
-                        .HasDefaultValue("");
+                        .HasColumnType("TEXT");
 
                     b.Property<string>("ModifierName")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("TEXT")
-                        .HasDefaultValue("");
+                        .HasColumnType("TEXT");
 
                     b.Property<string>("MutationGroupId")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("TEXT")
-                        .HasDefaultValue("");
+                        .HasColumnType("TEXT");
 
                     b.Property<string>("MutationKind")
                         .IsRequired()
@@ -596,60 +449,16 @@ namespace Test.Monica.Configuration.EfCore.Migrations
                         .HasDefaultValue("");
 
                     b.Property<string>("NewValueJson")
+                        .IsRequired()
                         .ValueGeneratedOnAdd()
                         .HasColumnType("TEXT")
                         .HasDefaultValue("");
 
                     b.Property<string>("OldValueJson")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("TEXT")
-                        .HasDefaultValue("");
-
-                    b.Property<int>("PathDepth")
-                        .HasColumnType("INTEGER");
+                        .HasColumnType("TEXT");
 
                     b.Property<string>("Reason")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("TEXT")
-                        .HasDefaultValue("");
-
-                    b.Property<string>("SchemaHash")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("TEXT")
-                        .HasDefaultValue("");
-
-                    b.Property<int>("SchemaVersion")
-                        .HasColumnType("INTEGER");
-
-                    b.Property<string>("SourceConfigurationPath")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("TEXT")
-                        .HasDefaultValue("");
-
-                    b.Property<string>("SourceDisplayName")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("TEXT")
-                        .HasDefaultValue("");
-
-                    b.Property<string>("SourcePhysicalPath")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("TEXT")
-                        .HasDefaultValue("");
-
-                    b.Property<string>("SourceProviderType")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("TEXT")
-                        .HasDefaultValue("");
-
-                    b.Property<string>("SourceRevisionAfter")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("TEXT")
-                        .HasDefaultValue("");
-
-                    b.Property<string>("SourceRevisionBefore")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("TEXT")
-                        .HasDefaultValue("");
+                        .HasColumnType("TEXT");
 
                     b.Property<string>("State")
                         .IsRequired()
@@ -663,6 +472,12 @@ namespace Test.Monica.Configuration.EfCore.Migrations
                         .HasColumnType("TEXT")
                         .HasDefaultValue("");
 
+                    b.Property<string>("TargetSourceKey")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT")
+                        .HasDefaultValue("");
+
                     b.Property<long>("Version")
                         .HasColumnType("INTEGER");
 
@@ -670,10 +485,11 @@ namespace Test.Monica.Configuration.EfCore.Migrations
 
                     b.HasIndex("MutationGroupId");
 
-                    b.HasIndex("DefinitionIdentity", "PathDepth", "ModifiedTime")
-                        .HasDatabaseName("IX_ConfigHist_Identity_Depth_Time");
+                    b.HasIndex("DefinitionKey", "ModifiedTime");
 
-                    b.ToTable("ConfigurationValueHistories");
+                    b.ToTable("ConfigurationValueHistories", (string)null);
+
+                    b.HasAnnotation("Monica:InfrastructureTable", "ConfigurationValueHistories");
                 });
 #pragma warning restore 612, 618
         }

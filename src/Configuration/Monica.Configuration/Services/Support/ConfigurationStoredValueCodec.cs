@@ -6,7 +6,7 @@ namespace Monica.Configuration.Services.Support;
 /// <summary>
 /// Converts CLR values and stored payloads.
 /// </summary>
-public sealed class ConfigurationStoredValueCodec
+internal sealed class ConfigurationStoredValueCodec
 {
     /// <summary>
     /// Encodes a CLR value as a JSON stored value.

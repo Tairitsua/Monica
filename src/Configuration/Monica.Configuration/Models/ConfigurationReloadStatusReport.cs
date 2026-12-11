@@ -11,7 +11,7 @@ public sealed record ConfigurationReloadStatusReport
     public DateTimeOffset GeneratedAt { get; init; } = DateTimeOffset.UtcNow;
 
     /// <summary>
-    /// Gets the effective value store used for local Managed comparisons, or null when no local Managed owner exists.
+    /// Gets the store used for local Managed definitions, or null when there are no local Managed definitions.
     /// </summary>
     public ConfigurationStoreDescriptor? EffectiveValueStore { get; init; }
 
@@ -21,7 +21,8 @@ public sealed record ConfigurationReloadStatusReport
     public required ConfigurationRuntimeReloadState Runtime { get; init; }
 
     /// <summary>
-    /// Gets per-definition runtime/store version comparisons.
+    /// Gets per-definition runtime/store version comparisons for definitions owned by the Monica store.
+    /// Managed JSON files use file revisions instead of numeric store versions.
     /// </summary>
     public IReadOnlyList<ConfigurationDefinitionReloadStatus> Definitions { get; init; } = [];
 

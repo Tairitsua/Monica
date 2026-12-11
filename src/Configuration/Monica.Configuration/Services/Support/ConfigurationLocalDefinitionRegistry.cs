@@ -1,11 +1,6 @@
-using System.ComponentModel.DataAnnotations;
 using System.Reflection;
-using System.Security.Cryptography;
-using System.Text;
 using Microsoft.Extensions.Configuration;
-using Monica.Configuration.Exceptions;
 using Monica.Configuration.Models;
-using Monica.Configuration.Serialization;
 
 namespace Monica.Configuration.Services.Support;
 
@@ -25,20 +20,9 @@ internal sealed class ConfigurationLocalDefinitionRegistry
 
     internal ConfigurationLocalDefinitionDescriptor GetRequired(ConfigurationDefinition definition)
     {
-        if (TryGet(definition.DefinitionKey, out var descriptor))
-        {
-            if (definition.Origin != ConfigurationDefinitionOrigin.LocalScan
-                || !string.Equals(definition.SchemaHash, descriptor.Definition.SchemaHash, StringComparison.Ordinal)
-                || !string.Equals(definition.SectionPath, descriptor.Definition.SectionPath, StringComparison.OrdinalIgnoreCase)
-                || !string.Equals(definition.ValidationContract.Revision, descriptor.Definition.ValidationContract.Revision, StringComparison.Ordinal)
-                || definition.ValidationContract.Capability != descriptor.Definition.ValidationContract.Capability)
-                throw new ConfigurationValidationExecutionException(definition.DefinitionKey, LogicalPath.Root,
-                    "local-validation-contract", ConfigurationValidationIssueKind.Contract);
-            return descriptor;
-        }
-
-        throw new ConfigurationValidationExecutionException(
-            definition.DefinitionKey, LogicalPath.Root, "local-descriptor", ConfigurationValidationIssueKind.Contract);
+        return TryGet(definition.DefinitionKey, out var descriptor)
+            ? descriptor
+            : throw new InvalidOperationException($"Definition '{definition.DefinitionKey}' has no local CLR type.");
     }
 
     internal ConfigurationLocalDefinitionDescriptor GetRequired(Type optionsType)
@@ -49,8 +33,7 @@ internal sealed class ConfigurationLocalDefinitionRegistry
                 return descriptor;
         }
 
-        throw new ConfigurationValidationExecutionException(string.Empty, LogicalPath.Root,
-            "local-options-owner", ConfigurationValidationIssueKind.Contract);
+        throw new InvalidOperationException($"Options type '{optionsType.FullName}' was not discovered locally.");
     }
 
     internal void RegisterRange(IEnumerable<ConfigurationDefinitionRegistration> registrations)
@@ -76,10 +59,6 @@ internal sealed record ConfigurationLocalDefinitionDescriptor(
     internal static ConfigurationLocalDefinitionDescriptor Create(Type type, ConfigurationDefinition definition)
     {
         EnsureRootConstructible(type, definition.DefinitionKey);
-        var contract = CreateContract(type, definition.Root);
-        if (contract != definition.ValidationContract)
-            throw new ConfigurationValidationExecutionException(definition.DefinitionKey, LogicalPath.Root,
-                "local-discovery-contract", ConfigurationValidationIssueKind.Contract);
         return new(type, definition, Build(type, definition.Root));
     }
 
@@ -87,27 +66,7 @@ internal sealed record ConfigurationLocalDefinitionDescriptor(
     {
         if (!type.IsClass || type.IsAbstract || type.ContainsGenericParameters
             || type.GetConstructor(Type.EmptyTypes) is null)
-            throw new ConfigurationValidationExecutionException(definitionKey, LogicalPath.Root,
-                "options-constructor", ConfigurationValidationIssueKind.Contract);
-    }
-
-    internal static ConfigurationValidationContract CreateContract(Type type, ConfigurationNodeDefinition schema)
-    {
-        var root = Build(type, schema);
-        var nodes = Enumerate(root).ToArray();
-        var code = nodes.Any(node => typeof(IValidatableObject).IsAssignableFrom(node.Type));
-        // Portable contracts are fully described by their schema. Build IDs belong only to executable
-        // object rules; including them for ordinary options creates publication churn after every rebuild.
-        var revisionInput = code
-            ? string.Join("\n", nodes.Select(node =>
-                    $"{node.Type.AssemblyQualifiedName}|{node.Type.Module.ModuleVersionId:D}")
-                .Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal))
-            : ConfigurationDefinitionSchemaCodec.SerializeHashInput(string.Empty, string.Empty, schema);
-        return new ConfigurationValidationContract
-        {
-            Capability = code ? ConfigurationValidationCapability.ObjectCode : ConfigurationValidationCapability.PortableOnly,
-            Revision = $"sha256:{Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(revisionInput))).ToLowerInvariant()}"
-        };
+            throw new InvalidOperationException($"Configuration definition '{definitionKey}' requires a public parameterless constructor.");
     }
 
     private static ConfigurationObjectNodeDescriptor Build(Type type, ConfigurationNodeDefinition schema)
@@ -142,18 +101,6 @@ internal sealed record ConfigurationLocalDefinitionDescriptor(
             : type.GetInterfaces().FirstOrDefault(candidate => candidate.IsGenericType && candidate.GetGenericTypeDefinition() == generic);
     }
 
-    private static IEnumerable<ConfigurationObjectNodeDescriptor> Enumerate(ConfigurationObjectNodeDescriptor node)
-    {
-        yield return node;
-        foreach (var property in node.Properties)
-        {
-            foreach (var child in Enumerate(property.Node)) yield return child;
-        }
-        foreach (var template in new[] { node.ListItem, node.DictionaryValue }.OfType<ConfigurationObjectNodeDescriptor>())
-        {
-            foreach (var child in Enumerate(template)) yield return child;
-        }
-    }
 }
 
 internal sealed record ConfigurationObjectNodeDescriptor(

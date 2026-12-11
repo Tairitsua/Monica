@@ -33,9 +33,6 @@
     "ActualValue": "Running value · frozen at startup",
     "CandidateValue": "Candidate value · current startup input",
     "ActualUnavailable": "The frozen running value is unavailable.",
-    "ActualSources": "Inputs captured at startup",
-    "WinningInput": "Highest-priority input",
-    "CandidateSources": "Current candidate sources",
     "SourceContributions": "These contribution counts describe the current candidate providers. Running values remain frozen; inspect a field's source chain to see its startup sources."
   },
   "State": {
@@ -67,34 +64,12 @@
       "DefinitionRevisionDetail": "Definition revision r{0}",
       "SchemaHashDetail": "Hash",
       "SchemaHashMissing": "No hash available",
-      "ReloadContributorsTooltip": "Effective behavior: {0}. Click to inspect publishing-service contributions.",
       "Unavailable": "Definition unavailable",
       "MetadataFault": "Metadata problem",
-      "NoAvailableDefinitions": "No configuration definition currently has complete authoritative metadata. Review the reported problems and refresh after they are repaired.",
       "RequestedDefinitionNotFound": "Requested configuration definition '{0}' was not found.",
-      "RequestedDefinitionUnresolved": "Requested configuration definition '{0}' could not be resolved while the metadata store is unavailable. Refresh after the store is repaired.",
-      "CatalogOperationBlocked": "Import and export require a complete definition catalog. Repair the reported metadata problems and refresh first.",
-      "FromProjectLabel": "Publishing project",
-      "UnknownProject": "Unknown project",
       "MetadataStoreUnavailableForDefinition": "Authoritative published metadata is currently unavailable, so management operations are disabled for this definition.",
       "ViewProblemDetails": "View problem details",
       "ViewProblemDetailsAria": "View metadata problem details for {0}",
-      "ProblemDetailsTitle": "Metadata problem: {0}",
-      "ProblemSummary": "This persisted definition cannot be managed safely. Other valid definitions remain available.",
-      "SectionPathLabel": "Configuration section",
-      "SchemaVersionLabel": "Schema version",
-      "SchemaHashLabel": "Schema hash",
-      "MetadataStoreLabel": "Metadata store",
-      "ProblemKindLabel": "Problem type",
-      "SchemaPathLabel": "Affected schema path",
-      "JsonPathLabel": "Persisted JSON path",
-      "ErrorTypeLabel": "Technical error type",
-      "TechnicalDetailsTitle": "Technical details",
-      "RepairTitle": "Recommended repair",
-      "RepublishGuidance": "Deploy or restart the service from project '{0}' using the current Monica.Configuration runtime so it republishes definition '{1}'. Do not hand-edit the stored schema JSON.",
-      "RepublishGuidanceUnknownOwner": "Identify the service that owns definition '{0}', then deploy or restart it using the current Monica.Configuration runtime so it republishes the definition. Do not hand-edit the stored schema JSON.",
-      "RepairMetadataStoreGuidance": "Metadata store '{0}' contains conflicting or incorrectly keyed records for definition '{1}'. Back up the store, repair the conflicting record identity, and then republish the owning definition. Republishing alone cannot remove the conflict.",
-      "RefreshAfterRepublish": "After publication succeeds, refresh this page. Existing effective configuration values are not changed by metadata publication.",
       "StoreFailureTitle": "Published metadata store is unavailable",
       "StoreFailureSummary": "Monica could not read '{0}' completely: {1}. Locally discovered definitions are shown for diagnosis but management operations remain disabled until authoritative metadata is available.",
       "StoreKeyValue": "Store: {0}",
@@ -103,7 +78,6 @@
         "InvalidEnvelope": "Invalid metadata envelope",
         "InvalidReloadBehavior": "Invalid reload behavior",
         "InvalidSchemaJson": "Malformed schema JSON",
-        "SchemaHashMismatch": "Schema hash does not match payload",
         "OutdatedSchemaContract": "Outdated schema contract",
         "InvalidSchema": "Invalid persisted schema"
       },
@@ -113,43 +87,25 @@
         "IncompatibleSchema": "physical store schema is incompatible",
         "ReadFailed": "catalog read failed"
       },
-      "SchemaValidationCapability": "Validation capability",
-      "SchemaValidationRevision": "Validation revision",
       "SchemaPublicationHint": "Open revision history and Schema JSON diff"
     },
     "Tree": {
       "Root": "Root"
     },
     "Sections": {
-      "Title": "Configuration sections",
-      "RootDescription": "Shows every scalar option in this configuration definition."
+      "Title": "Configuration sections"
     },
     "Footer": {
-      "PendingCount": "Staged changes",
-      "SaveBlockedMetadata": "Save is unavailable because at least one staged definition no longer has complete authoritative metadata. Repair and refresh it first."
+      "PendingCount": "Staged changes"
     },
     "RuntimeValidation": {
-      "ValidSummary": "No runtime validation issues were found.",
-      "InvalidSummary": "{0} runtime validation issues across {1} definitions.",
-      "Unavailable": "Runtime validation diagnostics are unavailable.",
-      "DefinitionIssueCount": "Runtime validation issues for this definition",
-      "CurrentValue": "Current value",
-      "Problem": "Problem",
-      "ConfigurationPath": "Configuration key",
-      "EffectiveSource": "Effective source",
-      "NoEffectiveSource": "None",
-      "MissingValue": "<missing>",
-      "SourceChainUnavailable": "Source-chain diagnostics are unavailable for this issue.",
-      "JumpFailed": "Failed to jump to the runtime validation issue.",
-      "Actions": {
-        "SourceChain": "View source chain"
-      }
+      "DefinitionIssueCount": "Runtime validation issues for this definition"
     },
     "ReloadStatus": {
       "Unavailable": "Reload status is unavailable.",
       "NoManagedDefinitions": "This service has no local Managed configuration to reload. Startup configuration changes require a restart.",
       "ProviderInactive": "The Monica runtime configuration provider is not active.",
-      "CurrentSummary": "Runtime configuration versions match the effective value store.",
+      "CurrentSummary": "All store-backed runtime versions match their stored documents.",
       "DriftSummary": "{0} configuration definitions differ from the effective value store.",
       "ReloadCount": "Reload count",
       "LastReloadedAt": "Last reload",
@@ -158,8 +114,6 @@
       "RuntimeVersion": "Runtime version",
       "StoreVersion": "Store version",
       "StoreModifiedAt": "Store modified",
-      "SaveBlockedPendingDefinitions": "Save blocked because pending changes depend on definitions whose runtime version differs from the effective value store: {0}. Reload now, then review the pending changes before saving.",
-      "SaveBlockedDefinitionVersion": "{0} (runtime {1}, store {2})",
       "LastFailure": "Last failure: {0}, {1}",
       "ManualReload": "Reload now",
       "Reloading": "Reloading",
@@ -167,8 +121,6 @@
       "Broadcasting": "Broadcasting",
       "BroadcastPublished": "The reload-all signal was published. This broadcast does not confirm that every service reloaded.",
       "BroadcastWarning": "Reload-all completed with warnings. Review the details before retrying.",
-      "BroadcastWarningTitle": "Reload Broadcast Warnings",
-      "BroadcastIssueSummary": "The local reload and distributed publication are best-effort operations. One or more steps failed; the broadcast does not confirm that every service reloaded.",
       "BroadcastFailed": "Failed to start the reload-all broadcast",
       "RefreshStatus": "Refresh status",
       "ReloadSuccess": "Runtime configuration reloaded.",
@@ -187,7 +139,8 @@
       },
       "VersionComparison": "Runtime and store versions",
       "BroadcastHelp": "Broadcast asks every registered service to reload its own runtime projection.",
-      "BroadcastUnavailable": "No change notifier is registered for a cross-service reload."
+      "BroadcastUnavailable": "No change notifier is registered for a cross-service reload.",
+      "NoStoreDefinitions": "No local Monica-store definitions require a numeric version comparison. Managed JSON files use file revisions."
     },
     "Actions": {
       "UndoAll": "Undo all",
@@ -200,74 +153,54 @@
     },
     "Value": {
       "Sensitive": "Sensitive",
-      "HiddenBeforeChange": "Hidden value (before change)",
-      "HiddenAfterChange": "Hidden value (after change)",
-      "HiddenChangedNotice": "One or more hidden values changed. Their contents are not shown.",
-      "SchemaDriftNotice": "The captured schema differs from the current definition. Current field sensitivity rules apply; unrecognized fields remain hidden.",
       "Required": "Required",
-      "RestartNeeded": "Restart needed",
-      "SchemaRemoved": "Schema changed (field no longer in current structure)",
-      "SchemaChangedBadge": "Schema changed",
-      "ExpandSchemaRemoved": "Show historical value",
-      "CollapseSchemaRemoved": "Hide historical value"
+      "RestartNeeded": "Restart needed"
     },
     "Editor": {
       "Required": "Value is required.",
       "InvalidPattern": "Value does not match the required pattern.",
-      "InvalidRegexPattern": "Invalid regular expression: {0}",
       "InvalidTimeSpan": "Value must be a valid time value, for example 00:15 or 00:15:00.",
-      "OutOfRange": "Value is outside the allowed range.",
       "TimeSpanPlaceholder": "00:15 or 00:15:00",
-      "RegexPattern": "Regex",
       "RegexPreview": "Regular expression escape preview",
       "RegexPreviewDecoded": "Decoded",
       "RegexPreviewEscaped": "Escaped",
       "RegexPreviewShowDecoded": "Show decoded Unicode characters",
       "RegexPreviewShowEscaped": "Show \\uXXXX escapes",
       "EditorHintTooltip": "The application declares a dedicated editor for this parameter ({0}). The generic Monica UI still edits it as plain text; business frontends render a dedicated picker based on this hint.",
-      "TooLong": "Value is too long.",
-      "TooShort": "Value is too short."
+      "True": "True",
+      "False": "False"
     },
     "Collections": {
-      "EmptyList": "No items.",
-      "EmptyDictionary": "No entries.",
       "AddItem": "Add item",
       "AddEntry": "Add entry",
-      "AddItemPlaceholder": "New item",
-      "EditItemPlaceholder": "Edit item",
       "Key": "Key",
       "Value": "Value",
-      "ItemRequired": "Item value is required.",
-      "KeyRequired": "Key is required.",
-      "DuplicateItem": "Duplicate items are not allowed.",
-      "DuplicateKey": "Duplicate keys are not allowed.",
-      "ItemError": "{0}: {1}",
-      "EntryError": "{0}: {1}",
-      "RestoreItem": "Restore item",
-      "RestoreEntry": "Restore entry",
       "MoveUp": "Move up",
       "MoveDown": "Move down",
-      "ItemCount": "{0} items",
-      "OriginalItem": "Original",
-      "ItemStates": {
-        "Added": "Added item",
-        "Modified": "Modified item",
-        "Deleted": "Removed item"
-      }
+      "ItemCount": "{0} items"
     },
-    "Baseline": {
-      "DriftedBanner": "The underlying configuration changed after these drafts were staged. Discard stale drafts to load the latest values.",
-      "DiscardAndReload": "Discard stale drafts and load latest values",
-      "DriftedBadge": "Baseline drifted"
+    "Target": {
+      "CurrentEffective": "Effective value",
+      "CurrentTarget": "Current target value",
+      "PartialCommit": "Some targets were saved; others failed. Review target outcomes before retrying.",
+      "ReloadConflict": "Reload and discard reviewed drafts",
+      "Remove": "Remove from target (inherit lower-priority inputs)",
+      "Saved": "Configuration saved.",
+      "SavedWithIssues": "Configuration saved, but subsequent reload or notification reported a problem. Do not resubmit the saved changes.",
+      "SensitiveMasked": "Sensitive values are masked.",
+      "SetNull": "Set explicit null",
+      "Store": "Monica store",
+      "TargetFailure": "Target {0}: {1}",
+      "WriteTarget": "Write target"
     }
   },
   "Value": {
     "States": {
-      "Empty": "No value."
+      "Empty": "No value.",
+      "Null": "null"
     }
   },
   "Mutation": {
-    "DefinitionKey": "Definition key",
     "LogicalPath": "Logical path",
     "Kinds": {
       "Set": "Set",
@@ -381,8 +314,6 @@
       "Purge": "Purge permanently"
     },
     "Messages": {
-      "PreviewFailed": "Failed to load the purge preview: {0}",
-      "PurgeFailed": "Failed to purge the retired definition: {0}",
       "Succeeded": "Retired definition '{0}' was purged. Immutable audit records were retained."
     }
   },
@@ -392,10 +323,8 @@
     "CollapsedCount": "{0} fields",
     "Actions": {
       "ViewChange": "View change",
-      "ViewDefinitionHistory": "View definition history",
       "LoadMore": "Load more",
-      "RollbackBlockedMetadata": "Rollback requires active definitions with complete matching metadata. Repair, reactivate, or refresh the affected definitions first.",
-      "RollbackBlockedRetired": "Rollback is unavailable because this definition is retired and read-only."
+      "RollbackBlockedMetadata": "Rollback requires an active managed definition."
     },
     "Tabs": {
       "Mutations": "By mutation",
@@ -407,7 +336,7 @@
       "Target": "Target",
       "TargetAll": "All targets",
       "TargetMonica": "Monica store",
-      "TargetExternal": "External sources",
+      "TargetExternal": "Managed JSON files",
       "UnavailableDefinition": "{0} (metadata unavailable)",
       "RetiredDefinition": "{0} (retired)",
       "ReversedDates": "The start date must be on or before the end date.",
@@ -423,12 +352,9 @@
       "Target": "Target"
     },
     "Targets": {
-      "Monica": "Monica effective store",
       "MonicaShort": "Monica",
-      "External": "External source",
-      "ExternalShort": "External",
-      "Mixed": "Mixed targets",
-      "ExternalTooltip": "Source: {0}\nConfiguration path: {1}\nFile: {2}"
+      "ExternalShort": "Managed JSON",
+      "Mixed": "Mixed targets"
     },
     "DefinitionTooltip": {
       "DisplayName": "Definition: {0}",
@@ -453,35 +379,11 @@
       "Title": "Configuration History",
       "MutationTitle": "Configuration History - {0}",
       "GroupTitle": "Configuration Group History - {0}",
-      "Timeline": "Timeline",
-      "GroupSummary": "Group summary",
-      "GroupSubtitle": "{0} mutations across {1} definitions",
-      "TimelineFocusedSubtitle": "{0} · v{1}",
-      "TimelineRowSubtitle": "{0} · {1}",
-      "CollapsedTimelineSubtitle": "{0} field changes · {1}",
       "Version": "v{0}",
-      "Target": "Target",
-      "SourceProvider": "Source provider",
-      "SourceConfigurationPath": "Source configuration path",
-      "SourcePhysicalPath": "Source file",
-      "SourceRevisionBefore": "Revision before",
-      "SourceRevisionAfter": "Revision after",
-      "MonicaTargetCount": "Monica {0}",
-      "ExternalTargetCount": "External {0}",
       "Operator": "Operator",
-      "DiffDirection": "Old value -> new value",
-      "RollbackDirection": "Current target value -> rollback target",
       "NoPreview": "No history rows are available for diff preview.",
-      "Definition": "Definition",
-      "LogicalPath": "Logical path",
-      "HistoryRecord": "History record",
       "MutationGroup": "Mutation group",
-      "IndividualChange": "Individual change",
-      "ComparisonBaseline": "Comparison baseline",
-      "LiveDirection": "Saved value → current effective value",
-      "OpenLedger": "Open change history",
-      "FieldTimelineTitle": "Configuration History Timeline · {0}",
-      "FieldTimelineOpenFull": "Open in Change history"
+      "FieldTimelineTitle": "Configuration History Timeline · {0}"
     },
     "Workbench": {
       "Records": "Change ledger",
@@ -504,16 +406,15 @@
       "Actions": "Actions",
       "OpenFrom": "Open start date",
       "OpenTo": "Open end date"
+    },
+    "Table": {
+      "Empty": "No change history."
     }
   },
   "Group": {
     "Label": "Group label",
     "Reason": "Reason",
     "DefaultLabel": "Changes {0}",
-    "SaveCount": "Save {0} changes",
-    "Saved": "Configuration group saved.",
-    "PartiallyApplied": "Some configuration changes were saved. Failed or skipped changes remain staged with refreshed baselines.",
-    "ConcurrencyConflict": "Configuration changed after these edits were staged. Baselines were refreshed while preserving desired values; review the changes before retrying.",
     "Empty": "No mutation groups were found.",
     "MutationCount": "Mutations",
     "Definitions": "Definitions",
@@ -529,16 +430,11 @@
     "SingleTitle": "Roll Back Mutation",
     "GroupTitle": "Roll Back Group",
     "SelectionTitle": "Roll Back Selected Changes",
-    "SingleWarning": "This will apply a new mutation that restores the previous value for this history row.",
-    "GroupWarning": "This will apply rollback mutations in reverse group order. If one mutation fails, the rollback group will be partial.",
-    "SelectionWarning": "This will roll back the selected history rows in reverse order as one rollback group. If one mutation fails, the rollback group will be partial.",
-    "PreviewTitle": "Change preview",
     "Confirm": "Roll back",
-    "Success": "Rollback completed.",
-    "AppliedWithIssues": "The rollback values were saved, but reload, notification, audit, or verification follow-up work reported a problem."
+    "TargetLabel": "Rollback target"
   },
   "Versions": {
-    "Subtitle": "Review automatic captures, compare retained snapshots, and preview a restore against current effective values.",
+    "Subtitle": "Review automatic captures, compare retained snapshots, and preview a restore against current target documents.",
     "Empty": "No unified configuration versions were found.",
     "Current": {
       "Title": "Latest captured snapshot",
@@ -550,7 +446,7 @@
     "Compare": {
       "AgainstCurrent": "{0} → latest saved {1}",
       "AgainstPrevious": "{0} -> {1}",
-      "CurrentOnly": "The target is the latest saved snapshot, not the live effective configuration.",
+      "CurrentOnly": "The comparison target is the latest saved snapshot, not the current target documents.",
       "PreviousPair": "The origin is the preceding retained snapshot; deleted version numbers may leave gaps.",
       "NoSelection": "Choose an origin and target snapshot",
       "Unavailable": "Unable to load the selected saved-snapshot comparison."
@@ -580,7 +476,6 @@
       "Title": "{0} -> {1}",
       "ChangedDefinitions": "{0} changed definitions",
       "NoChanges": "No definition values changed between these versions.",
-      "UnifiedView": "All definitions",
       "Kinds": {
         "Added": "Added",
         "Removed": "Removed",
@@ -592,69 +487,8 @@
     "Rollback": {
       "Title": "Roll Back {0}",
       "Messages": {
-        "Ready": "The changed values are compatible with the current configuration definitions and can be restored.",
-        "Blocked": "This version cannot be restored because one or more changed values are incompatible or have no safe writable target.",
-        "NoChanges": "This version already matches the current effective configuration. No values will be changed.",
-        "Skipped": "The rollback will skip {0} definition(s) that are unknown to the current process or incompatible with the current schema; their captured values will not be restored.",
-        "NoChangesSkipped": "No rollback changes can be applied; {0} definition(s) unknown to the current process or incompatible with the current schema were skipped.",
-        "MissingDefinitionSkipped": "This definition is no longer known to the current process. The rollback skips it and will not restore its captured value.",
-        "IncompatibleValueSkipped": "This captured value is hard-incompatible with the current schema (for example a missing required property, a type change, or a rule violation). The rollback skips it and will not restore the captured value.",
-        "CompatibleSchemaDrift": "Some definitions only changed schema metadata after this version. Their rollback values still pass the current schema and will be restored under it directly; no acknowledgement is required.",
-        "RuntimeOutOfSync": "The loaded runtime value and its physical source disagree. Reload or reconcile the runtime before rolling back so Monica does not plan against stale state.",
-        "PartiallyApplied": "The rollback was only partially applied. Review mutation group {0} before retrying.",
-        "AppliedWithIssues": "The rollback values were saved, but reload, notification, audit, or version-capture follow-up work reported a problem. Review mutation group {0}."
-      },
-      "Summary": {
-        "Changes": "{0} affected definitions",
-        "Writes": "{0} path operations",
-        "Findings": "{0} blocking findings",
-        "Unchanged": "{0} unchanged",
-        "CompatibleSchemaDrift": "{0} compatible schema drift",
-        "Blocked": "{0} blocked",
-        "Skipped": "{0} skipped (unknown or incompatible)"
-      },
-      "Fields": {
-        "PlannedWrites": "Exact persistence plan",
-        "BlockingFindings": "Blocking source findings (no writes will run)",
-        "DefinitionRoot": "Definition root",
-        "ConfigurationPath": "Physical configuration path: {0}",
-        "BlockingSource": "Controlled by read-only source {0}",
-        "CompositeSourceConflict": "This container also receives values from {0}; replacing it would create unreviewed overrides",
-        "LowerPriorityFallback": "Removal would reveal lower-priority source {0}",
-        "NoWritableTarget": "No writable target",
-        "DiffDirection": "Current effective value -> rollback target",
-        "PreviewFingerprint": "Reviewed plan fingerprint",
-        "CapturedSchemaHash": "Captured schema hash",
-        "CurrentSchemaHash": "Current schema hash",
-        "CurrentSchemaVersion": "Current schema version",
-        "SourceKey": "Source key",
-        "ExpectedValueVersion": "Expected store version",
-        "ExpectedSourceRevision": "Expected source revision",
-        "ExpectedSourceChainRevision": "Expected source-chain revision"
-      },
-      "MutationKinds": {
-        "Set": "Set",
-        "Remove": "Remove"
-      },
-      "Validation": {
-        "IssueCount": "{0} validation issues",
-        "Incompatible": "The captured value is not valid under the current configuration schema."
-      },
-      "Actions": {
-        "Apply": "Roll back version",
-        "ReloadAndRefresh": "Reload runtime and refresh"
-      },
-      "Statuses": {
-        "Unchanged": "Unchanged",
-        "Ready": "Ready",
-        "CompatibleSchemaDrift": "Compatible schema drift",
-        "IncompatibleValue": "Incompatible value (skipped)",
-        "MissingDefinition": "Unknown definition (skipped)",
-        "RuntimeOutOfSync": "Runtime/source mismatch",
-        "ReadOnlyOverride": "Read-only override",
-        "CompositeSourceConflict": "Multiple-source container",
-        "LowerPriorityFallback": "Lower-priority fallback",
-        "UnsupportedSource": "Unsupported source"
+        "NoChanges": "This version already matches the current target documents. No values will be changed.",
+        "Skipped": "Rollback skips {0} definitions that are no longer active or available; their captured documents will not be restored."
       }
     },
     "Workbench": {
@@ -675,7 +509,7 @@
       "LoadedLimit": "This view loads the newest 200 retained snapshots. The loaded count is not a total retained count.",
       "EmptyHelp": "Snapshots are captured automatically after successful mutation groups affecting definitions included in the host's capture configuration. There is no manual capture action here.",
       "Comparison": "Comparison",
-      "PairHelp": "This compares saved values only. Definitions and sensitivity are checked against the currently loaded schemas."
+      "PairHelp": "This compares captured raw target documents. Sensitivity follows the current definition schema."
     }
   },
   "Debug": {
@@ -701,15 +535,10 @@
     }
   },
   "Storage": {
-    "Subtitle": "Review registered store capabilities and recorded operations.",
+    "Subtitle": "Inspect the configuration store, recorded operations, reload and validation.",
     "Empty": "No configuration storage is registered.",
-    "Roles": {
-      "EffectiveValues": "Effective values",
-      "History": "History",
-      "Metadata": "Metadata"
-    },
     "Capabilities": {
-      "EffectiveValues": "Effective values",
+      "EffectiveValues": "Managed Store documents",
       "History": "History",
       "Metadata": "Metadata"
     },
@@ -725,10 +554,8 @@
       "NotRegistered": "Not registered"
     },
     "Workbench": {
-      "AcceptedAt": "Accepted at",
       "Supported": "Supported",
       "NotSupported": "Not supported",
-      "StoreKey": "Store key",
       "LatestOperation": "Latest recorded operation",
       "OperationTime": "Recorded at",
       "OperationError": "Recorded failure detail",
@@ -739,8 +566,7 @@
       "Required": "Required",
       "SearchSources": "Search provider name, key, type, or path",
       "SourcesShowing": "Showing {0} / {1} loaded sources",
-      "NoSourcesMatch": "No sources match this search.",
-      "OperationEvidenceHelp": "Recorded outcomes are shown independently of store registration details."
+      "NoSourcesMatch": "No sources match this search."
     }
   },
   "Sources": {
@@ -780,8 +606,7 @@
     "Chain": {
       "Title": "Source precedence chain",
       "Empty": "No source supplies this configuration value.",
-      "PrecedenceHelp": "Sources are ordered from highest to lowest precedence. A higher-priority source can shadow a lower-priority value.",
-      "ShadowedBy": "Overridden by {0} (P{1})."
+      "PrecedenceHelp": "Sources are ordered from highest to lowest precedence. A higher-priority source can shadow a lower-priority value."
     },
     "Columns": {
       "Priority": "Priority",
@@ -796,7 +621,6 @@
     },
     "Actions": {
       "ViewFile": "View file",
-      "EditSource": "Edit source",
       "ViewFileFor": "View file for {0}"
     },
     "File": {
@@ -806,38 +630,13 @@
       "DeclaredPath": "Declared source path",
       "ProviderType": "Provider type",
       "Content": "Normalized JSON"
-    },
-    "Edit": {
-      "Title": "Edit Source Value",
-      "Saved": "Source value saved.",
-      "LowerPriorityWarning": "This source is not currently effective. A higher-priority source may continue to override the runtime value."
-    },
-    "EffectiveSource": {
-      "ExternalReadOnly": "The effective value comes from the read-only source {0}."
     }
   },
   "Dialogs": {
-    "PostCommitIssues": {
-      "Title": "Configuration Saved with Warnings",
-      "DistributedSummary": "Configuration was saved, but distributed reload notification failed.",
-      "GeneralSummary": "Configuration was saved, but one or more post-save actions failed.",
-      "CopyAll": "Copy all details",
-      "CopySuccess": "Exception details copied.",
-      "CopyFailed": "Failed to copy exception details.",
-      "Kinds": {
-        "LocalReload": "Local reload failed",
-        "DistributedNotification": "Distributed notification failed",
-        "AuditFinalization": "Audit finalization failed",
-        "UnifiedVersionCapture": "Unified version capture failed",
-        "EffectiveValueVerification": "Effective value verification failed"
-      }
-    },
     "SaveGroup": {
       "Title": "Review & Save Mutation Group",
-      "ExternalTargetSummary": "{0} staged changes will write the currently effective external configuration source.",
-      "MissingSourceTarget": "The staged change is missing external source target metadata.",
       "Impact": {
-        "Title": "Confirm Affected Services",
+        "Title": "Affected services",
         "Summary": "{0} staged changes may affect {1} logical services.",
         "Advisory": "This is a point-in-time view of configuration publisher metadata. It does not prove that a service is currently running or that reload delivery will succeed.",
         "EffectiveBehavior": "Effective behavior",
@@ -847,36 +646,14 @@
           "Uncertain": "Uncertain · restart recommended"
         },
         "UnknownConsumersTitle": "{0} parameters have no known consumers",
-        "UnknownConsumersSummary": "No current publisher reports consuming these parameters, so Monica cannot identify a service or consumption strategy. Confirm ownership before saving.",
+        "UnknownConsumersSummary": "No current publisher reports consuming these parameters, so the service or consumption strategy is unknown.",
         "UnavailableTitle": "Affected-service analysis is unavailable",
-        "UnavailableSummary": "The service impact could not be determined. No configuration has been saved.",
-        "Actions": {
-          "ConfirmSave": "Confirm and save",
-          "SaveAnyway": "Save anyway"
-        },
+        "UnavailableSummary": "The service impact could not be determined. You can still review and save the changes.",
         "Parameters": "Parameters"
       },
-      "Actions": {
-        "JumpFailed": "Failed to jump to the staged change."
-      },
-      "Validation": {
-        "JumpFailed": "Failed to jump to the validation issue."
-      },
-      "ReviewStep": "Review changes",
-      "ImpactStep": "Confirm affected services",
-      "ReviewAffectedServices": "Review affected services",
-      "BackToReview": "Back to review",
-      "Blocked": "Resolve the reported issues before saving.",
       "Saving": "Saving changes",
       "AuditLabel": "Audit label (required)",
-      "AuditReason": "Reason (optional)",
-      "DefinitionCount": "Configuration definitions · {0}",
-      "MissingSourceRevision": "External source revision is missing. Refresh the configuration and restage this edit.",
-      "DriftedBaseline": "One or more staged drafts have a drifted baseline. Discard stale drafts and reload before saving."
-    },
-    "CurrentValue": {
-      "Title": "Current Value",
-      "PendingDiffDirection": "Current value -> staged value"
+      "AuditReason": "Reason (optional)"
     },
     "ComplexEditor": {
       "Title": "Edit complex collection",
@@ -931,43 +708,17 @@
     }
   },
   "PendingReview": {
-    "Tabs": {
-      "DefinitionDiff": "Definition diff",
-      "ItemList": "Review items"
-    },
     "Empty": "No pending changes or validation issues remain.",
-    "IssueCount": "{0} issues",
     "Columns": {
       "Actions": "Actions"
-    },
-    "Actions": {
-      "JumpToChange": "Jump to configuration item",
-      "UndoChange": "Undo change",
-      "UndoIssue": "Undo validation issue",
-      "UndoDefinition": "Undo all changes and issues for this definition",
-      "ExcludeChange": "Exclude change from import",
-      "ExcludeIssue": "Exclude validation issue from import",
-      "ExcludeDefinition": "Exclude this definition from import"
-    },
-    "Validation": {
-      "InvalidValue": "Invalid value",
-      "NoRuleTip": "No validation rule details are available.",
-      "NoSaveableChanges": "No saveable changes are available for this definition."
-    },
-    "Filters": {
-      "All": "All",
-      "Issues": "Issues",
-      "Changes": "Changes"
     }
   },
   "ImportExport": {
-    "RedactedValue": "***redacted***",
     "Export": {
-      "Title": "Export Configuration",
       "AllTitle": "Export all managed configuration",
       "DefinitionTitle": "Export {0}",
       "DefinitionAction": "Export this definition",
-      "Subtitle": "Create a versioned JSON package for backup, delivery, or environment synchronization.",
+      "Subtitle": "Create a versioned JSON package of the configuration write targets for backup or delivery.",
       "IncludeSensitive": "Include sensitive values",
       "ExportedBy": "Exported by",
       "EnvironmentName": "Environment",
@@ -995,47 +746,27 @@
     "JsonEditor": {
       "Title": "Edit JSON",
       "Json": "JSON",
-      "BaselineUnavailable": "The current object or collection structure cannot be established safely. JSON editing is unavailable; edit known scalar values individually instead.",
-      "PendingStateUnavailable": "Staged sensitive or structural edits cannot be preserved safely here. Save or undo those edits before editing JSON.",
       "NoState": "The JSON does not produce any staged changes or validation issues.",
-      "Subtitle": "Edit the current JSON values, then analyze your changes before applying them to the draft.",
+      "Subtitle": "Edit raw values in the write target, then analyze and stage the changes. Higher-priority overrides are not saved.",
       "Apply": "Apply to drafts",
-      "DefinitionTitle": "Edit definition JSON",
-      "Analyze": "Analyze changes",
-      "OrderDraftPreserved": "Per-item JSON changes cannot represent this item order. Existing drafts are preserved. Save or undo the reorder before applying further JSON changes."
+      "Analyze": "Analyze changes"
     },
     "Report": {
       "Changes": "{0} changes",
       "Issues": "{0} issues",
-      "RedactedSkipped": "{0} redacted skipped",
       "Diagnostics": "{0} diagnostics",
       "Definitions": "{0} definitions"
     },
     "Diagnostics": {
       "Title": "Import diagnostics",
       "InvalidJson": "The JSON is invalid: {0}",
-      "ExpectedObject": "Expected a JSON object.",
-      "ExpectedArray": "Expected a JSON array.",
       "ExpectedBoolean": "Expected a boolean value.",
       "ExpectedInteger": "Expected an integer value.",
       "ExpectedNumber": "Expected a numeric value.",
       "ExpectedDateTime": "Expected a date/time value.",
-      "ExpectedScalar": "Expected a scalar JSON value.",
-      "UnsupportedSchema": "This schema shape cannot be imported through JSON editing.",
-      "UnknownPath": "Unknown configuration path was skipped: {0}",
-      "MissingListKey": "List item is missing stable key property {0}.",
-      "DuplicateListKey": "Duplicate list item key was skipped: {0}",
-      "DuplicateProperty": "JSON object contains duplicate property '{0}' at {1}. Remove the duplicate before applying.",
-      "ReadOnlySource": "Current effective source {0} is read-only. Reason: {1}",
       "FormatVersionMismatch": "Package format version {0} is not the current format.",
       "UnknownDefinition": "Unknown definition was skipped: {0}",
-      "SchemaVersionMismatch": "Schema version differs. Exported {0}, current {1}.",
-      "SchemaHashMismatch": "{0} ({1}) has a schema hash mismatch: imported package {2}, current definition {3}. Review this definition's schema changes before applying.",
-      "MixedSources": "Cannot write this container because its values come from multiple sources ({0}).",
-      "SkippedSensitivePath": "Skipped sensitive path '{0}' in share-pack import.",
-      "SkippedSensitiveList": "Skipped unkeyed list '{0}' because its items contain sensitive fields.",
-      "SkippedSensitiveKeyedList": "Skipped keyed list '{0}' because its stable key is sensitive.",
-      "SkippedSensitiveRemoval": "Preserved existing sensitive target item at '{0}' during share-pack import."
+      "SkippedSensitivePath": "Skipped sensitive path '{0}' in share-pack import."
     }
   },
   "Common": {
@@ -1055,8 +786,7 @@
     },
     "States": {
       "Loading": "Loading...",
-      "Empty": "No data available.",
-      "NotFound": "Not found."
+      "Empty": "No data available."
     },
     "Errors": {
       "LoadFailed": "Failed to load data",
@@ -1079,57 +809,15 @@
     "Unknown": "Unknown validation rule."
   },
   "Validation": {
-    "FragmentNotice": "This edit checks only the displayed fragment and portable schema rules. Complete object rules are checked against the final effective aggregate before saving the group.",
-    "Coverage": "Validation coverage",
-    "Complete": "Complete validation",
-    "SchemaOnly": "Schema checks only",
-    "Failed": "Validation could not complete",
-    "Valid": "The complete aggregate satisfies the current rules.",
-    "Invalid": "The complete aggregate has validation issues.",
-    "SchemaValid": "Portable schema checks passed; complete object validity has not been established.",
-    "SchemaInvalid": "Portable schema checks found issues; complete object validity has not been established.",
-    "FailedNotice": "Binding, rule execution, or the validation contract failed. Correct the reported problem before retrying.",
-    "Revision": "Owner validation revision: {0}",
-    "RevisionUnavailable": "Owner validation revision is unavailable.",
-    "Fragment": "Fragment",
-    "CompleteAggregate": "Complete effective aggregate",
-    "ActualOptions": "Actual default options",
-    "Scope": "Validated input: {0}",
-    "RuleSchema": "Portable schema rule",
-    "RuleCode": "Object code rule",
-    "RuleContract": "Validation contract failure",
-    "RuleExecution": "Validation execution failure",
-    "PreviewPending": "Validating the final effective aggregate…",
-    "PreviewBlocked": "This operation cannot be applied. Review all definition reports and plan problems below.",
-    "PreviewRefresh": "Refresh validation",
-    "SourceTitle": "Current effective sources",
-    "OptionsTitle": "Latest observed default options",
-    "OptionsNotice": "These diagnostics describe the latest observed creation after Configure and PostConfigure. They do not describe every consumer or cached instance, and refreshing this view does not create options.",
-    "NoObserved": "No actual default-options instance has been observed.",
-    "ObservedAt": "Observed at {0}",
-    "Attempt": "Creation attempt: {0}",
-    "DefaultName": "Default options name",
+    "FragmentNotice": "Imported fragments are staged for review. The candidate effective options are validated before saving.",
+    "Valid": "The current options satisfy the validation rules.",
+    "Invalid": "The current options have validation issues.",
+    "SourceTitle": "Runtime configuration validation",
     "Unavailable": "Validation diagnostics are unavailable.",
-    "Pending": "Validation is pending.",
-    "SchemaOnlySummary": "Complete validation is unavailable.",
-    "FailedSummary": "Validation execution failed.",
-    "CapabilityUnknown": "Unknown",
-    "CapabilityPortableOnly": "Portable schema only",
-    "CapabilityObjectCode": "Object code rules",
-    "NotApplied": "The submitted changes were not applied. Review the current configuration and retry with a fresh preview.",
-    "StoredDocument": "Stored document at the physical target",
-    "EffectiveAggregate": "Final effective aggregate",
-    "MaskedChange": "This write is masked by another source or produces no effective change. The stored document must still satisfy its own complete contract.",
-    "DiagnosticsTitle": "Runtime Validation Diagnostics",
-    "SourceNotice": "Cached validation of the current effective source stack. Consumer Configure and PostConfigure callbacks are covered by observed options.",
-    "UnobservedBadge": "Unobserved",
-    "Aggregate": "Effective-source report",
-    "Skipped": "Skipped on this host",
-    "JsonFragmentNotice": "Analysis checks the portable rules for this fragment. The complete effective configuration is validated when the change group is saved."
+    "DiagnosticsTitle": "Runtime Validation Diagnostics"
   },
   "Manual": {
-    "Unpersisted": "Not persisted",
-    "UnpersistedDescription": "This process uses a validated temporary value because no managed document exists. It has no stored version. Its deployed owner must publish and initialize the document before it can be edited here."
+    "UnpersistedDescription": "No target document exists. This instance uses a validated temporary default. Saving a change creates the target document."
   },
   "Workbench": {
     "Navigation": "Configuration workspace",
@@ -1141,63 +829,29 @@
     "Debug": "Diagnostics",
     "Catalog": "Definitions",
     "DefinitionCount": "{0} registered",
-    "ScalarFields": "{0} scalar fields",
     "CatalogHelp": "Search names, definitions, and individual options.",
     "Editor": "Configuration editor",
     "Pending": "Pending change review",
     "PendingCount": "{0} staged changes",
-    "PendingHelp": "Drafts stay here until you review and save them.",
-    "DraftIssues": "{0} draft issues",
     "Review": "Review & save",
     "ImportStage": "Stage selected changes",
-    "ImportHelp": "Analyze a JSON package, inspect its changes and issues, then add the selected items to your drafts.",
-    "AuditDetails": "Audit details",
-    "ChangeReview": "Change review"
+    "ImportHelp": "Analyze a JSON package, inspect its changes and issues, then add the selected items to your drafts."
   },
   "Console": {
     "InvalidField": "Invalid",
     "ClearSearch": "Clear search",
     "QuickView": {
       "Heading": "Definition Quick View",
-      "Spotlight": "Focused field live posture",
-      "WinningSource": "Winning source",
       "Project": "Project",
       "Category": "Category",
-      "Type": "Options type",
-      "Validation": "Validation capability",
-      "Runtime": "Runtime / Store version",
-      "RuntimeVersions": "Runtime {0} · Store {1}",
-      "RuntimeAligned": "v{0} aligned",
-      "RuntimeLagging": "Runtime {0} · Store {1} (lagging)",
-      "MissingBadge": "Not in active catalog",
       "MissingDefinition": "Definition {0} is absent from the current catalog. Any retained audit records are shown below.",
-      "Draft": "Pending draft value",
-      "IssueCount": "{0} issues",
-      "EffectiveValue": "Live effective value",
-      "InspectChain": "Inspect source chain",
-      "FilterHistory": "Filter field history",
-      "FieldPath": "Field & path",
-      "SourceStatus": "Source & status",
-      "Valid": "Valid",
-      "ValidationUnavailable": "Validation unavailable",
-      "NoFields": "This definition has no fields to inspect.",
       "Sources": "Sources",
-      "ChainHeading": "Source precedence chain for {0}",
-      "Contributions": "Provider contributions for this definition",
       "Supplied": "Supplied",
       "Publishers": "Current publishers",
-      "NoPublishers": "No service currently publishes this definition.",
-      "Revisions": "Definition revisions",
       "History": "History",
-      "AllFields": "All fields",
-      "OnlyField": "Only {0}",
-      "MoreHistory": "View more in Change history",
-      "FooterNote": "Read-only quick view · preserves current page filters and scroll",
       "OpenHistory": "Filter in Change history",
-      "OpenReadOnly": "Open in Values",
-      "Collection": "{0} entries ({1})",
-      "ListCount": "{0} items",
-      "LiveValidation": "Live validation"
+      "Live": "Live values",
+      "OpenEditor": "Open editor"
     },
     "Host": "Host",
     "Zone": "Clock zone",
@@ -1205,11 +859,6 @@
     "Refreshing": "Refreshing…",
     "Manual": "Manual · maintenance read-only",
     "StartupOnly": "Startup inputs only",
-    "Governance": "Governance",
-    "Live": "Live values",
-    "MissingField": "Field {0} is unavailable in the current definition.",
-    "OpenEditor": "Open in Values editor",
-    "NoPublication": "No publication evidence is available.",
     "SchemaRevision": "Schema v{0} · r{1}",
     "Sources": {
       "CopyKey": "Copy source key",
@@ -1237,24 +886,15 @@
     },
     "Storage": {
       "CopyKey": "Copy store key",
-      "OwnedRoles": "Owned roles",
       "Capabilities": "Registered capabilities",
       "NotifierProvider": "Notifier bridge",
       "NotifierChannel": "Broadcast topic / channel",
       "CopyChannel": "Copy notification channel",
-      "ScopeLabel": "Registered storage backends (consolidated by StoreKey)",
-      "PostureUnit": "consolidated stores",
-      "PostureNote": "Roles sharing one StoreKey consolidate into one dossier. Capabilities describe registration and recorded operations are not continuous health probes.",
-      "TopologyTitle": "Configuration Role → Store Backend Ownership",
+      "ScopeLabel": "Configuration store registration",
+      "PostureUnit": "registered store",
       "OverviewAccepted": "Overview accepted at",
       "OpsAccepted": "Operations accepted at",
-      "Finding": "{0} back {1}. Change notifier is {2}.",
-      "FindingWithOperations": "{0} back {1}, with latest recorded operations {2}. Change notifier is {3}.",
-      "FindingWithFailures": "{0} back {1}, with {2} its latest recorded operation. Change notifier is {3}.",
-      "FindingStores": "{0} store(s)",
-      "FindingRoles": "{0} configuration roles",
-      "OperationsSucceeded": "all succeeded",
-      "FailedStores": "{0} store(s) failing"
+      "Finding": "Store: {0}. Change notifier: {1}."
     },
     "Debug": {
       "Stream": "Raw host configuration debug output",
@@ -1282,14 +922,14 @@
       "PolicyFinding": " Application:DebugMode · {0}."
     },
     "History": {
-      "MeterSummary": "{0} mutations in the Monica store and {1} in external sources, out of {2} total",
+      "MeterSummary": "{0} mutations in the Monica store and {1} in managed JSON files, out of {2} total",
       "AllDefinitions": "All definitions",
       "PathScope": "Logical path (mutations only)",
       "PathExample": "e.g. Routing:PreferredRegion",
       "HostDate": "{0} date ({1})",
       "ScopeLabel": "Persisted mutations in current query",
       "PostureUnit": "persisted mutations",
-      "PostureNote": "Audit rows record the target and revision at write time; they do not establish the currently winning runtime source.",
+      "PostureNote": "Audit rows identify the write target and, for Store changes, the numeric version. The winning runtime provider may differ.",
       "BatchClear": "Clear selection",
       "All": "All dates",
       "Today": "Today",
@@ -1298,14 +938,14 @@
       "Batch": "Roll back {0} selected",
       "Select": "Select change for {0}",
       "More": "More records are available",
-      "RevisionAudit": "Revision & audit context",
+      "RevisionAudit": "Store version & audit",
       "Finding": "Loaded {0} across {1}: {2} and {3}. Most active definition is {4}.",
       "EmptyFinding": "No persisted mutations match the active query.",
       "FindingMonicaOnly": "Loaded {0} across {1}, all written to {2}. Most active definition is {3}.",
       "FindingMutations": "{0} mutations",
       "FindingGroups": "{0} groups",
       "FindingMonica": "{0} to Monica store",
-      "FindingExternal": "{0} to external sources"
+      "FindingExternal": "{0} to managed JSON files"
     },
     "Versions": {
       "SavedComparison": "Saved Snapshot Comparison",
@@ -1326,46 +966,30 @@
       "DiffFilterAll": "All diffs",
       "Gap": "Missing {0}",
       "Disabled": "Unified version capture is disabled for this host.",
-      "Finding": "Loaded {0} (latest {1}). Saved snapshots capture the effective configuration at the time of each save.",
+      "Finding": "Loaded {0} (latest {1}). Each snapshot captures the raw target documents at save time.",
       "RestorePreview": "Restore preview",
       "LatestDossier": "Latest Captured Snapshot (separate from live values)",
       "CopyGroup": "Copy capture group",
-      "FindingWithGaps": "Loaded {0} (latest {1}) with {2} on the ruler. Saved snapshots capture the effective configuration at the time of each save.",
+      "FindingWithGaps": "Loaded {0} (latest {1}) with {2} on the ruler. Each snapshot captures raw target documents.",
       "FindingSnapshots": "{0} newest snapshots",
       "FindingGaps": "{0} deleted version gap(s)"
     },
     "State": {
-      "Override": "Override",
       "CopyDefinition": "Copy definition key",
       "StoreDocument": "Store doc v{0}",
-      "NoStoreDocument": "No stored version",
-      "EditableScopeNeedsReload": "The running configuration is out of sync with storage. Open {0} and choose {1} before editing.",
       "AttentionLabel": "Definitions needing attention",
       "OfRegistered": "/ {0} registered definitions",
       "Validation": "Validation issues",
-      "Faults": "Metadata faults",
-      "Drift": "Reload drift",
       "Restart": "Startup restart pending",
       "Drafts": "Staged drafts",
       "Dock": "Dock review",
       "ReviewCount": "Review & save ({0})",
-      "DockTitle": "Docked Review Workbench",
-      "DockHelp": "Fix issues in the editor and review the updated result here.",
-      "DockWork": "Issues & changes",
-      "DockEmpty": "No staged changes or active validation issues.",
-      "DockReady": "Ready for save review",
-      "GateSourceVal": "Effective source validation",
-      "GateOptionsVal": "Observed default options",
+      "GateSourceVal": "Runtime validation",
       "GateReload": "Runtime reload sync",
-      "GateValid": "Valid",
-      "GateSchemaOnly": "Schema-only",
-      "GateObservedOk": "All observed valid",
       "GateReloadCurrent": "Current with store",
       "GateReloadNone": "No local managed defs",
       "IssueCount": "{0} issue(s)",
-      "Unobserved": "{0} unobserved",
       "DriftCount": "{0} drifted",
-      "Resolved": "Resolved in preview",
       "Original": "Was",
       "RegexTester": "Test",
       "SampleText": "Sample text",
@@ -1389,23 +1013,18 @@
       "SearchFewerMatches": "Show fewer",
       "SearchValueMatch": "Value",
       "ClearSearchShort": "Clear",
-      "LoadingDefinition": "Loading configuration values…",
       "Continuous": "Continuous",
       "Single": "Single focus",
       "Modified": "Modified",
       "Issues": "Issues",
       "All": "All",
-      "ReasonFinding": "{0} needs attention for {1} ({2}). ",
-      "CalmFinding": "The catalog contains {0}, including {1}.",
-      "ActiveDefinitions": "{0} active definitions",
-      "StartupBaselines": "{0} frozen Startup baselines",
-      "AffectedDefinitions": "{0} affected definitions",
       "CollectionSummary": "Structured collection ({0} entries)",
       "Staged": "Staged",
       "RegexValid": "Valid pattern",
       "CopyPattern": "Copy pattern",
       "RegexHits": "{0} matches",
-      "RegexHitsCapped": "64+ matches"
+      "RegexHitsCapped": "64+ matches",
+      "GateValid": "Valid"
     },
     "Crumb": "Platform / Configuration",
     "Diff": {
@@ -1414,13 +1033,10 @@
       "Json": "JSON diff",
       "Current": "Current",
       "Staged": "Staged",
-      "Rollback": "Rollback target",
       "Schema": "Schema v{0}",
       "Before": "Before",
       "After": "After",
-      "Absent": "Absent",
-      "Prior": "Vs prior revision",
-      "Live": "Vs current effective"
+      "Absent": "Absent"
     },
     "Stale": "Refresh failed. Showing the last accepted evidence from {0}.",
     "ManualNote": "Inspection is available. The host restricts configuration maintenance and snapshot deletion in manual mode."
@@ -1434,14 +1050,7 @@
     },
     "EntryFallback": "Item #{0}",
     "MaskBanner": {
-      "JsonTitle": "This JSON scope contains sensitive values",
-      "JsonDescription": "Values are masked by default. Reveal the editor to view or modify them; re-masking keeps your unapplied edits in memory.",
-      "JsonDraftPreserved": "Unapplied edits are preserved while masked."
-    },
-    "Validation": {
-      "CodeRuleHidden": "Sensitive object validation rule failed.",
-      "RevealDetail": "Show validation detail",
-      "HideDetail": "Hide validation detail"
+      "JsonDescription": "Values are masked by default. Reveal the editor to view or modify them; re-masking keeps your unapplied edits in memory."
     }
   }
 }

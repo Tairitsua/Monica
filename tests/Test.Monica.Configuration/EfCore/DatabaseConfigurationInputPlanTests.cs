@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Configuration;
 using System.Text.Json.Nodes;
 using AwesomeAssertions;
 using Microsoft.Extensions.DependencyInjection;
@@ -25,7 +26,7 @@ public sealed partial class DatabaseConfigurationStorePublishTests
     {
         var databasePath = await CreateMigratedDatabaseAsync();
         var builder = Host.CreateApplicationBuilder();
-        builder.Configuration["StartupInputPlan:Enabled"] = "true";
+        builder.Configuration.AddInMemoryCollection(new Dictionary<string, string?> { ["StartupInputPlan:Enabled"] = "true" });
         var inputPlan = MonicaConfigurationInputPlan.Create(inputs => inputs
             .UseDbConfigurationStore(options =>
                 ConfigurationStoreTestContextFactory.ConfigureOptions(
@@ -49,11 +50,9 @@ public sealed partial class DatabaseConfigurationStorePublishTests
         builder.Configuration["DeploymentInputPlan:Endpoint"] = "https://candidate.test";
         startup!.Endpoint.Should().Be("https://initial.test");
         runtimeHost.Services.GetRequiredService<IOptions<DeploymentInputPlanOptions>>().Value.Should().BeSameAs(startup);
-        var runtimeStore = runtimeHost.Services.GetRequiredService<IConfigurationEffectiveValueStore>();
+        var runtimeStore = runtimeHost.Services.GetRequiredService<IConfigurationStore>();
 
         runtimeStore.Descriptor.StoreKey.Should().Be("db:default");
-        runtimeHost.Services.GetRequiredService<IConfigurationEffectiveValueReader>()
-            .Should().BeSameAs(runtimeStore);
         var documentBeforeActivation = await runtimeStore.GetAsync(
             "test.configuration.startup-input-plan",
             TestContext.Current.CancellationToken);
@@ -66,7 +65,8 @@ public sealed partial class DatabaseConfigurationStorePublishTests
             TestContext.Current.CancellationToken);
         runtimeDocument.Should().NotBeNull();
         var runtimeJson = JsonNode.Parse(runtimeDocument!.Json)!.AsObject();
-        runtimeJson["Enabled"]!.GetValue<bool>().Should().BeTrue();
+        runtimeJson.Should().BeEmpty();
+        runtimeHost.Services.GetRequiredService<IOptions<StartupInputPlanOptions>>().Value.Enabled.Should().BeTrue();
         (await runtimeStore.GetAsync("test.configuration.deployment-input-plan",
             TestContext.Current.CancellationToken)).Should().BeNull();
     }

@@ -28,11 +28,11 @@ public sealed class ConfigurationReloadSignalReceiverTests
         await receiver.ReceiveAsync(first, CancellationToken.None);
         await receiver.ReceiveAsync(duplicateDefinition, CancellationToken.None);
 
-        await coordinator.WaitForReloadAsync(definition.DefinitionKey, minimumVersion: 3)
+        await coordinator.WaitForReloadAsync(definition.DefinitionKey, minimumVersion: null)
             .WaitAsync(HANG_GUARD, TestContext.Current.CancellationToken);
         var reload = coordinator.Reloads.Should().ContainSingle().Subject;
         reload.DefinitionKey.Should().Be(definition.DefinitionKey);
-        reload.MinimumVersion.Should().Be(3);
+        reload.MinimumVersion.Should().BeNull();
     }
 
     [Fact]
@@ -46,7 +46,6 @@ public sealed class ConfigurationReloadSignalReceiverTests
         var receiver = CreateReceiver(registry, coordinator);
 
         await receiver.ReceiveAsync(CreateSignal("Unknown.Definition", version: 1), CancellationToken.None);
-        await receiver.ReceiveAsync(CreateSignal(definition.DefinitionKey, version: 4), CancellationToken.None);
         await receiver.ReceiveAsync(CreateSignal(definition.DefinitionKey, version: 6) with
         {
             OriginInstanceId = "local-instance"
@@ -64,7 +63,7 @@ public sealed class ConfigurationReloadSignalReceiverTests
         ConfigurationDefinitionRegistry registry,
         RecordingReloadCoordinator coordinator)
     {
-        var metadataStore = Substitute.For<IConfigurationMetadataStore>();
+        var metadataStore = Substitute.For<IConfigurationStore>();
         var definitionResolver = new ConfigurationDefinitionResolver(registry, metadataStore);
         return new ConfigurationReloadSignalReceiver(
             registry,

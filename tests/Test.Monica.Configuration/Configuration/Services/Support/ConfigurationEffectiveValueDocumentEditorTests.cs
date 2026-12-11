@@ -36,8 +36,7 @@ public class ConfigurationEffectiveValueDocumentEditorTests
             DefinitionKey = definition.DefinitionKey,
             LogicalPath = path,
             MutationKind = ConfigurationMutationKind.Set,
-            Value = ConfigurationStoredValue.FromJson("\"new\""),
-            ExpectedSchemaVersion = definition.SchemaVersion
+            Value = ConfigurationStoredValue.FromJson("\"new\"")
         });
 
         var value = editor.ReadValue(definition, updated, path);

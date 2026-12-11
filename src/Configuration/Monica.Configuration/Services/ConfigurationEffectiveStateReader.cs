@@ -1,114 +1,79 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
-using Microsoft.Extensions.DependencyInjection;
 using Monica.Configuration.Abstractions;
+using Monica.Configuration.Abstractions.Internal;
 using Monica.Configuration.Models;
-using Monica.Configuration.Projection;
 using Monica.Configuration.Serialization;
 using Monica.Configuration.Services.Support;
 
 namespace Monica.Configuration.Services;
 
-/// <summary>
-/// Reads effective configuration state while sharing one persisted document across a definition snapshot.
-/// </summary>
-/// <param name="serviceProvider">Resolves the effective-value store only when a managed definition is read.</param>
-/// <param name="seedFactory">The factory for persisted and runtime fallback JSON values.</param>
-/// <param name="documentEditor">The logical-path reader for effective-value documents.</param>
-/// <param name="sourceInspector">The runtime configuration source inspector.</param>
-public sealed class ConfigurationEffectiveStateReader(
-    IServiceProvider serviceProvider,
+internal sealed class ConfigurationEffectiveStateReader(
+    ConfigurationTargetReader targets,
     ConfigurationEffectiveValueSeedFactory seedFactory,
-    ConfigurationEffectiveValueDocumentEditor documentEditor,
+    ConfigurationEffectiveValueDocumentEditor editor,
     IConfigurationSourceInspector sourceInspector)
 {
-    private IConfigurationEffectiveValueStore EffectiveValueStore => serviceProvider.GetRequiredService<IConfigurationEffectiveValueStore>();
-    private bool IsManual => serviceProvider.GetService<ConfigurationRuntimeContext>()?.AutonomousWork == false;
-    private bool IsUnpersisted(ConfigurationDefinition definition) => IsManual
-        && serviceProvider.GetService<MonicaConfigurationProviderAccessor>()?.Provider?.IsUnpersisted(definition.DefinitionKey) == true;
-    /// <summary>
-    /// Reads one effective value.
-    /// </summary>
-    /// <param name="definition">The definition that owns the value.</param>
-    /// <param name="logicalPath">The logical path to read.</param>
-    /// <param name="cancellationToken">The cancellation token.</param>
-    /// <returns>The effective value.</returns>
-    public async Task<ConfigurationEffectiveValue> ReadValueAsync(
-        ConfigurationDefinition definition,
-        LogicalPath logicalPath,
-        CancellationToken cancellationToken)
+    internal async Task<ConfigurationEffectiveValue> ReadValueAsync(ConfigurationDefinition definition, LogicalPath path, CancellationToken ct)
     {
         if (definition.Kind == ConfigurationKind.Startup)
-            return sourceInspector.GetSourceChain(definition, logicalPath).StartupActualValue
-                ?? throw new InvalidOperationException("Startup configuration diagnostics are unavailable.");
-        var document = await EffectiveValueStore.GetAsync(definition.DefinitionKey, cancellationToken);
-        var targetNode = ConfigurationSchemaNavigator.ResolveNode(definition.Root, logicalPath);
-        var snapshotJson = CreateSnapshotJson(definition, document);
-        var storedValue = documentEditor.ReadValue(definition, snapshotJson, logicalPath);
-        var runtimeSourceValue = definition.Origin == ConfigurationDefinitionOrigin.LocalScan
-                                 && targetNode?.NodeKind == ConfigurationNodeKind.Scalar
-            ? sourceInspector.GetSourceChain(definition, logicalPath).Values.FirstOrDefault(value => value.IsEffective)
-            : null;
-        return MaterializeValue(
-            definition,
-            logicalPath,
-            targetNode,
-            document,
-            storedValue,
-            runtimeSourceValue);
+            return sourceInspector.GetSourceChain(definition, path).StartupActualValue!;
+        var target = (await targets.ReadAsync([definition], ct))[definition.DefinitionKey];
+        var json = EffectiveJson(target);
+        var node = ConfigurationSchemaNavigator.ResolveNode(definition.Root, path);
+        return Value(target, json, path, node, node?.NodeKind == ConfigurationNodeKind.Scalar
+            ? sourceInspector.GetSourceChain(definition, path).Values.FirstOrDefault(value => value.IsEffective) : null);
     }
 
-    /// <summary>
-    /// Reads the effective management state for every statically declared value in one definition.
-    /// </summary>
-    /// <param name="definition">The definition to read.</param>
-    /// <param name="cancellationToken">The cancellation token.</param>
-    /// <returns>The definition and its effective values.</returns>
-    public async Task<ConfigurationDefinitionState> ReadDefinitionAsync(
-        ConfigurationDefinition definition,
-        CancellationToken cancellationToken)
-    {
-        if (definition.Kind == ConfigurationKind.Startup) return ReadStartupDefinition(definition);
-        var document = await EffectiveValueStore.GetAsync(definition.DefinitionKey, cancellationToken);
-        return MaterializeDefinition(definition, document);
-    }
+    internal async Task<ConfigurationDefinitionState> ReadDefinitionAsync(ConfigurationDefinition definition, CancellationToken ct) =>
+        (await ReadDefinitionsAsync([definition], ct))[0];
 
-    /// <summary>
-    /// Reads effective management state for several definitions with one effective-value store operation.
-    /// </summary>
-    /// <param name="definitions">The definitions to read, in required result order.</param>
-    /// <param name="cancellationToken">The cancellation token.</param>
-    /// <returns>Definition states in the same order as <paramref name="definitions"/>.</returns>
-    public async Task<IReadOnlyList<ConfigurationDefinitionState>> ReadDefinitionsAsync(
-        IReadOnlyList<ConfigurationDefinition> definitions,
-        CancellationToken cancellationToken)
+    internal async Task<IReadOnlyList<ConfigurationDefinitionState>> ReadDefinitionsAsync(IReadOnlyList<ConfigurationDefinition> definitions, CancellationToken ct)
     {
-        if (definitions.Count == 0)
-        {
-            return [];
-        }
-
         var managed = definitions.Where(definition => definition.Kind == ConfigurationKind.Managed).ToArray();
-        IReadOnlyList<ConfigurationEffectiveValueDocument?> documents = managed.Length == 0 ? []
-            : await EffectiveValueStore.GetManyAsync(managed.Select(static definition => definition.DefinitionKey).ToArray(), cancellationToken);
-        if (documents.Count != managed.Length)
-        {
-            throw new InvalidOperationException(
-                "The effective-value store returned a different number of documents than requested definitions.");
-        }
-
-        var states = new ConfigurationDefinitionState[definitions.Count];
-        var managedIndex = 0;
-        for (var index = 0; index < definitions.Count; index++)
-        {
-            states[index] = definitions[index].Kind == ConfigurationKind.Startup
-                ? ReadStartupDefinition(definitions[index])
-                : MaterializeDefinition(definitions[index], documents[managedIndex++]);
-        }
-
-        return states;
+        var documents = await targets.ReadAsync(managed, ct);
+        return definitions.Select(definition => definition.Kind == ConfigurationKind.Startup
+            ? ReadStartupDefinition(definition) : Materialize(documents[definition.DefinitionKey])).ToArray();
     }
 
+    private ConfigurationDefinitionState Materialize(ConfigurationTargetDocument target)
+    {
+        var definition = target.Definition;
+        var nodes = EnumerateNodes(definition.Root).Skip(1).ToArray();
+        var json = EffectiveJson(target);
+        var scalarPaths = nodes.Where(node => node.NodeKind == ConfigurationNodeKind.Scalar).Select(node => node.RelativePath).ToArray();
+        var sources = definition.Origin == ConfigurationDefinitionOrigin.LocalScan
+            ? sourceInspector.GetSourceChains(definition, scalarPaths).ToDictionary(chain => chain.LogicalPath,
+                chain => chain.Values.FirstOrDefault(value => value.IsEffective))
+            : new Dictionary<LogicalPath, ConfigurationSourceValue?>();
+        return new()
+        {
+            Definition = definition, IsUnpersisted = target.RawJson is null, EffectiveValueVersion = target.Version,
+            WriteTargetKind = target.Kind, TargetSourceKey = target.SourceKey, TargetRevision = target.Revision,
+            TargetJson = target.RawJson is null ? null : ConfigurationObjectMaterializer.ProjectJson(definition, target.RawJson),
+            EffectiveValues = nodes.Select(node => Value(target, json, node.RelativePath, node, sources.GetValueOrDefault(node.RelativePath))).ToArray()
+        };
+    }
+
+    private string EffectiveJson(ConfigurationTargetDocument target) =>
+        target.Definition.Origin == ConfigurationDefinitionOrigin.LocalScan
+            ? seedFactory.CreateEffectiveJson(target.Definition)
+            : target.RawJson is null ? "{}" : ConfigurationObjectMaterializer.ProjectJson(target.Definition, target.RawJson);
+
+    private ConfigurationEffectiveValue Value(ConfigurationTargetDocument target, string json, LogicalPath path,
+        ConfigurationNodeDefinition? node, ConfigurationSourceValue? runtimeSource)
+    {
+        var definition = target.Definition;
+        var value = editor.ReadValue(definition, json, path);
+        return new()
+        {
+            DefinitionKey = definition.DefinitionKey, LogicalPath = path,
+            ConfigurationPath = node?.ConfigurationPath ?? string.Join(':', new[] { definition.SectionPath }.Concat(path.Segments.Select(segment => segment.Value))),
+            SnapshotValue = value, DisplayValue = ToDisplayValue(value, node),
+            IsSensitive = ConfigurationSchemaNavigator.IsSensitivePath(definition.Root, path),
+            IsUnpersisted = target.RawJson is null, Version = target.Version, EffectiveSource = runtimeSource?.Source
+        };
+    }
     private ConfigurationDefinitionState ReadStartupDefinition(ConfigurationDefinition definition)
     {
         var paths = EnumerateNodes(definition.Root).Select(node => node.RelativePath).ToArray();
@@ -121,157 +86,6 @@ public sealed class ConfigurationEffectiveStateReader(
             EffectiveValues = chains.Skip(1).Select(chain => chain.StartupActualValue
                 ?? throw new InvalidOperationException("Startup configuration diagnostics are unavailable.")).ToArray()
         };
-    }
-
-    private ConfigurationDefinitionState MaterializeDefinition(
-        ConfigurationDefinition definition,
-        ConfigurationEffectiveValueDocument? document)
-    {
-        var stateNodes = EnumerateNodes(definition.Root)
-            .Where(static node => node.RelativePath.Depth > 0)
-            .ToArray();
-        var snapshotJson = CreateSnapshotJson(definition, document);
-        var storedValues = documentEditor.ReadValues(
-            definition,
-            snapshotJson,
-            stateNodes.Select(static node => node.RelativePath).ToArray());
-        var runtimeSourceValues = ReadRuntimeSourceValues(definition, stateNodes);
-        var values = new ConfigurationEffectiveValue[stateNodes.Length];
-        for (var index = 0; index < stateNodes.Length; index++)
-        {
-            values[index] = MaterializeValue(
-                definition,
-                stateNodes[index].RelativePath,
-                stateNodes[index],
-                document,
-                storedValues[index],
-                runtimeSourceValues?[index]);
-        }
-
-        return new ConfigurationDefinitionState
-        {
-            Definition = definition,
-            IsUnpersisted = IsUnpersisted(definition),
-            EffectiveValueVersion = IsUnpersisted(definition) ? null : document?.Version,
-            EffectiveValues = values
-        };
-    }
-
-    private string CreateSnapshotJson(
-        ConfigurationDefinition definition,
-        ConfigurationEffectiveValueDocument? document)
-    {
-        return definition.Origin == ConfigurationDefinitionOrigin.PublishedMetadata
-            ? document?.Json ?? seedFactory.CreateSeedJson(definition)
-            : seedFactory.CreateRuntimeJson(definition.Root, definition.SectionPath);
-    }
-
-    private ConfigurationEffectiveValue MaterializeValue(
-        ConfigurationDefinition definition,
-        LogicalPath logicalPath,
-        ConfigurationNodeDefinition? targetNode,
-        ConfigurationEffectiveValueDocument? document,
-        ConfigurationStoredValue? snapshotStoredValue,
-        ConfigurationSourceValue? runtimeSourceValue)
-    {
-        var isSensitive = ConfigurationSchemaNavigator.IsSensitivePath(definition.Root, logicalPath);
-        var configurationPath = targetNode?.ConfigurationPath
-                                ?? ProjectPath(definition, logicalPath);
-
-        if (runtimeSourceValue is not null)
-        {
-            return new ConfigurationEffectiveValue
-            {
-                DefinitionKey = definition.DefinitionKey,
-                LogicalPath = logicalPath,
-                ConfigurationPath = configurationPath,
-                SnapshotValue = snapshotStoredValue,
-                DisplayValue = runtimeSourceValue.DisplayValue,
-                IsSensitive = isSensitive,
-                IsUnpersisted = runtimeSourceValue.IsUnpersisted,
-                Version = !runtimeSourceValue.IsUnpersisted && runtimeSourceValue.Source.Kind == ConfigurationSourceKind.MonicaEffectiveStore
-                    ? document?.Version
-                    : null,
-                EffectiveSource = runtimeSourceValue.Source
-            };
-        }
-
-        return new ConfigurationEffectiveValue
-        {
-            DefinitionKey = definition.DefinitionKey,
-            LogicalPath = logicalPath,
-            ConfigurationPath = configurationPath,
-            SnapshotValue = snapshotStoredValue,
-            DisplayValue = ToDisplayValue(snapshotStoredValue, targetNode),
-            IsSensitive = isSensitive,
-            IsUnpersisted = IsUnpersisted(definition),
-            Version = IsUnpersisted(definition) ? null : document?.Version,
-            EffectiveSource = definition.Origin == ConfigurationDefinitionOrigin.PublishedMetadata
-                              && targetNode?.NodeKind == ConfigurationNodeKind.Scalar
-                ? BuildEffectiveStoreSource()
-                : null
-        };
-    }
-
-    private ConfigurationSourceValue?[]? ReadRuntimeSourceValues(
-        ConfigurationDefinition definition,
-        IReadOnlyList<ConfigurationNodeDefinition> stateNodes)
-    {
-        if (definition.Origin != ConfigurationDefinitionOrigin.LocalScan)
-        {
-            return null;
-        }
-
-        var scalarNodes = stateNodes
-            .Select((node, index) => (Node: node, Index: index))
-            .Where(static item => item.Node.NodeKind == ConfigurationNodeKind.Scalar)
-            .ToArray();
-        if (scalarNodes.Length == 0)
-        {
-            return new ConfigurationSourceValue?[stateNodes.Count];
-        }
-
-        var sourceChains = sourceInspector.GetSourceChains(
-            definition,
-            scalarNodes.Select(static item => item.Node.RelativePath).ToArray());
-        if (sourceChains.Count != scalarNodes.Length)
-        {
-            throw new InvalidOperationException(
-                "The source inspector returned a different number of source chains than requested paths.");
-        }
-
-        var values = new ConfigurationSourceValue?[stateNodes.Count];
-        for (var index = 0; index < scalarNodes.Length; index++)
-        {
-            values[scalarNodes[index].Index] = sourceChains[index].Values.FirstOrDefault(value => value.IsEffective);
-        }
-
-        return values;
-    }
-
-    private ConfigurationSourceDescriptor BuildEffectiveStoreSource()
-    {
-        return new ConfigurationSourceDescriptor
-        {
-            SourceKey = EffectiveValueStore.Descriptor.StoreKey,
-            DisplayName = EffectiveValueStore.Descriptor.DisplayName,
-            ProviderType = EffectiveValueStore.Descriptor.Kind.ToString(),
-            Kind = ConfigurationSourceKind.MonicaEffectiveStore,
-            IsManagedByMonica = true,
-            IsWritable = EffectiveValueStore.Descriptor.IsWritable
-        };
-    }
-
-    private static string ProjectPath(ConfigurationDefinition definition, LogicalPath logicalPath)
-    {
-        var parts = new List<string>();
-        if (!string.IsNullOrWhiteSpace(definition.SectionPath))
-        {
-            parts.Add(definition.SectionPath);
-        }
-
-        parts.AddRange(logicalPath.Segments.Select(segment => segment.Value));
-        return string.Join(':', parts);
     }
 
     internal static string? ToDisplayValue(ConfigurationStoredValue? storedValue, ConfigurationNodeDefinition? node)

@@ -41,36 +41,9 @@ public sealed class ModuleConfigurationEfCore : MonicaModule<ModuleConfiguration
     internal static void AddDatabaseConfigurationStores(IServiceCollection services)
     {
         services.TryAddSingleton<ConfigurationDatabase>(serviceProvider =>
-            new ConfigurationDatabase(
-                serviceProvider.GetRequiredService<IDbContextOperation<ConfigurationDbContext>>()));
-        services.TryAddSingleton<DatabaseConfigurationEffectiveValueStore>(serviceProvider =>
-            new DatabaseConfigurationEffectiveValueStore(
-                serviceProvider.GetRequiredService<ConfigurationDatabase>()));
-        services.TryAddSingleton<DatabaseConfigurationHistoryStore>(serviceProvider =>
-            new DatabaseConfigurationHistoryStore(
-                serviceProvider.GetRequiredService<ConfigurationDatabase>()));
-        services.TryAddSingleton<DatabaseConfigurationMetadataStore>(serviceProvider =>
-            new DatabaseConfigurationMetadataStore(
-                serviceProvider.GetRequiredService<ConfigurationDatabase>()));
-        services.TryAddSingleton<DatabaseConfigurationUnifiedVersionStore>(serviceProvider =>
-            new DatabaseConfigurationUnifiedVersionStore(
-                serviceProvider.GetRequiredService<ConfigurationDatabase>()));
-        services.TryAddSingleton<DatabaseConfigurationMutationBatchStore>(serviceProvider =>
-            new DatabaseConfigurationMutationBatchStore(
-                serviceProvider.GetRequiredService<ConfigurationDatabase>()));
+            new ConfigurationDatabase(serviceProvider.GetRequiredService<IDbContextOperation<ConfigurationDbContext>>()));
+        services.Replace(ServiceDescriptor.Singleton<IConfigurationStore, DatabaseConfigurationStore>());
 
-        services.Replace(ServiceDescriptor.Singleton<IConfigurationEffectiveValueStore>(serviceProvider =>
-            serviceProvider.GetRequiredService<DatabaseConfigurationEffectiveValueStore>()));
-        services.Replace(ServiceDescriptor.Singleton<IConfigurationHistoryStore>(serviceProvider =>
-            serviceProvider.GetRequiredService<DatabaseConfigurationHistoryStore>()));
-        services.Replace(ServiceDescriptor.Singleton<IConfigurationMetadataStore>(serviceProvider =>
-            serviceProvider.GetRequiredService<DatabaseConfigurationMetadataStore>()));
-        services.Replace(ServiceDescriptor.Singleton<IConfigurationDefinitionMaintenanceStore>(serviceProvider =>
-            serviceProvider.GetRequiredService<DatabaseConfigurationMetadataStore>()));
-        services.Replace(ServiceDescriptor.Singleton<IConfigurationUnifiedVersionStore>(serviceProvider =>
-            serviceProvider.GetRequiredService<DatabaseConfigurationUnifiedVersionStore>()));
-        services.Replace(ServiceDescriptor.Singleton<IConfigurationMutationBatchStore>(serviceProvider =>
-            serviceProvider.GetRequiredService<DatabaseConfigurationMutationBatchStore>()));
     }
 }
 

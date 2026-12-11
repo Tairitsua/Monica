@@ -1,37 +1,35 @@
 # Configuration operator workbench
 
-`monica.AddConfigurationUI()` (package `Monica.Configuration.UI`) adds the Configuration management workspaces along with Shell and Localization dependencies. Complete a web host with `app.UseMonica()` and `app.MapMonica()`.
-
-## Register the workbench and control access
+`monica.AddConfigurationUI()` (package `Monica.Configuration.UI`) adds the Configuration workspaces with Shell and Localization dependencies. Complete a web host with `app.UseMonica()` and `app.MapMonica()`.
 
 ```csharp
 builder.AddMonica(monica => monica.AddConfigurationUI());
 ```
 
-The six Configuration pages register with the Shell without a page access policy. The Shell's `OperationalPageAccess.AuthorizationPolicy` therefore does not restrict these pages, including outside Development. Before exposing the workbench, verify that the host's own authorization protects direct navigation and the administrative operations it exposes. Editors and source-file views can expose credentials to admitted users.
+The six pages register with the Shell without a page access policy. The host must protect direct navigation and administrative operations through its own authorization. Admitted users can reveal sensitive values.
 
-| Option | Default | Effect |
-| --- | --- | --- |
-| `EnableAffectedServiceConfirmation` | `true` | Adds a point-in-time affected-service confirmation step during shared-store saves. This cannot establish live replica adoption. |
+`EnableAffectedServiceConfirmation` defaults to true and includes the affected logical-service summary in the save review. Publisher evidence is a point-in-time observation.
 
 ## Workspaces and routes
 
 | Route | Purpose |
 | --- | --- |
-| `/configuration/state` | Inspect definitions, validation/reload gates, stage Managed edits, and run reviewed saves. |
-| `/configuration/sources` | Inspect runtime provider precedence, shadowed values, and physical JSON files. |
-| `/configuration/storage` | Inspect registered stores (grouped by `StoreKey`), capabilities, and change notifiers. |
-| `/configuration/history` | Browse audited mutations and groups and trigger reviewed rollbacks. |
-| `/configuration/versions` | Browse and compare up to 200 unified-version captures and run unified rollbacks. |
-| `/configuration/debug` | Inspect the raw Microsoft configuration debug view with heuristic credential masking. |
+| `/configuration/state` | Inspect effective values and the configured target, stage path edits, and review or save drafts. |
+| `/configuration/sources` | Inspect provider precedence, shadowed values, and managed JSON file contents. |
+| `/configuration/storage` | Inspect Store audit and capability evidence, runtime validation, reload status, and broadcast actions. |
+| `/configuration/history` | Browse audited values and groups, view differences, and restore selected paths. |
+| `/configuration/versions` | Browse and compare up to 200 saved target-document captures, restore them, or delete saved versions. |
+| `/configuration/debug` | Inspect Microsoft configuration debug entries and the raw debug view with credential display masking. |
 
-On State, all search terms must match one definition or option. **Values** adds effective-value search but excludes sensitive fields and aggregates containing sensitive descendants. Use `/` to focus search, arrows to navigate visible hits, Enter to inspect, and Escape to clear. Searching temporarily expands matching groups. Switching definitions reads fresh effective values; path jumps reveal the field or nearest container without restarting the catalog.
+State search matches definition and field metadata; the Values switch includes effective-value search and excludes sensitive fields and sensitive aggregates. Select a definition or logical path using the catalog, search result, or links from another workspace. Values, draft differences, history, and versions mask declared sensitive values; reveal explicitly when required.
 
-## Diagnostic semantics to keep straight
+## Editing and diagnostics
 
-- **Startup definitions are read-only:** `/configuration/state` shows the frozen running value beside the current deployment candidate and restart status; Startup definitions have no managed editing, history, or import/export.
-- **Manual missing documents:** labeled **Temporary · not persisted** with no stored version until the deployed owner creates the document.
-- **Three independent gates:** source validation, observed default-options attempts, and runtime reload status are tracked separately—an unobserved options attempt is not a passing check.
-- **Editor reload warning:** current values remain available for inspection. Open **Runtime reload sync** and choose **Reload now** to synchronize this instance before editing.
-- **Storage & notifier flags:** indicate registered capabilities and recorded in-process operations, not live health probes or delivery guarantees.
-- **Versions & Debug caveats:** `/configuration/versions` lists at most 200 newest saved captures (latest capture is not proof of runtime adoption). `/configuration/debug` applies heuristic masking. Review [runtime changes](runtime-changes.md) before mutating or rolling back values.
+- Startup displays the frozen actual values beside the current deployment candidate and restart status.
+- Managed rows distinguish the effective value and winning provider from the editable raw target. A draft captures the target version or file revision at editing time. Review shows the intended patch, structured validation issues, and target identity. When a target conflicts, reload and discard/review the submitted drafts against the current document.
+- JSON export/import operates on target JSON and stages changes for normal review. Shareable packages skip sensitive fields; explicitly including sensitive data requires deliberate selection.
+- Publication history and publisher observations are available from the definition schema badge. Retired definitions remain inspectable and can be purged through the maintenance preview when Automatic maintenance is enabled.
+- Runtime validation and reload status are independent evidence. Numeric runtime/store version comparisons cover definitions assigned to the Monica Store; managed JSON files use their file revisions and the host provider chain. A source conflict or validation failure is reported by the actual write; a committed value with a refresh or notification failure is reported as saved with issues.
+- Saved unified versions capture raw target values. Their diffs and rollback previews distinguish absent documents from explicit JSON null and list definitions skipped during restoration.
+
+See [runtime changes](runtime-changes.md) for Facade APIs and [bootstrap and stores](bootstrap-and-stores.md) for write ownership and Manual mode.

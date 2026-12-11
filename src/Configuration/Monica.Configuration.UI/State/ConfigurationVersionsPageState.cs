@@ -76,13 +76,13 @@ internal sealed class ConfigurationVersionsPageState : IAsyncDisposable
     public bool HasSelectedHistoryVersion => SelectedHistoryVersion is { } selected
         && _versions.Any(version => version.Version == selected);
     public string CurrentVersionLabel => CurrentVersion is { } current
-        ? ConfigurationUnifiedVersionJsonFormatter.VersionLabel(current.Version) : _localizer["Common:States:Empty"];
+        ? ConfigurationUnifiedVersionDisplayFormatter.VersionLabel(current.Version) : _localizer["Common:States:Empty"];
     public long? PreviousComparisonVersion => _comparisonMode == ConfigurationVersionComparisonMode.Previous
         ? SelectedHistoryVersion : null;
     public string ComparisonTitle => OriginVersion is { } origin && TargetVersion is { } target
         ? _comparisonMode == ConfigurationVersionComparisonMode.Explicit
-            ? _localizer["Versions:Diff:Title", ConfigurationUnifiedVersionJsonFormatter.VersionLabel(origin),
-                ConfigurationUnifiedVersionJsonFormatter.VersionLabel(target)]
+            ? _localizer["Versions:Diff:Title", ConfigurationUnifiedVersionDisplayFormatter.VersionLabel(origin),
+                ConfigurationUnifiedVersionDisplayFormatter.VersionLabel(target)]
             : _comparisonMode == ConfigurationVersionComparisonMode.Previous
             ? _localizer["Versions:Compare:AgainstPrevious", VersionText(origin), VersionText(target)]
             : _localizer["Versions:Compare:AgainstCurrent", VersionText(origin), VersionText(target)]
@@ -251,7 +251,7 @@ internal sealed class ConfigurationVersionsPageState : IAsyncDisposable
         if (failure is not null && !IsDisposed) _reportError($"{_loadFailedText}: {failure}");
     }
 
-    private static string VersionText(long version) => ConfigurationUnifiedVersionJsonFormatter.VersionLabel(version);
+    private static string VersionText(long version) => ConfigurationUnifiedVersionDisplayFormatter.VersionLabel(version);
 
     private ConfigurationUnifiedVersionSummary? PreviousVersion(ConfigurationUnifiedVersionSummary version)
     {

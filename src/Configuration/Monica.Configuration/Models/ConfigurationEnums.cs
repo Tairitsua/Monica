@@ -200,15 +200,6 @@ public enum ConfigurationMutationKind
 }
 
 /// <summary>
-/// Describes whether a mutation targets one scalar leaf or a whole container subtree.
-/// </summary>
-public enum ConfigurationMutationGranularity
-{
-    Scalar,
-    Container
-}
-
-/// <summary>
 /// Describes the lifecycle state of a persisted mutation group.
 /// </summary>
 public enum ConfigurationMutationGroupStatus
@@ -247,7 +238,8 @@ public enum ConfigurationMutationGroupApplyStatus
     /// <summary>
     /// Validation rejected the group before values, history, or a mutation-group row were persisted.
     /// </summary>
-    Rejected
+    Rejected,
+    Conflict
 }
 
 /// <summary>
@@ -294,13 +286,7 @@ public enum ConfigurationPostCommitIssueKind
     /// <summary>
     /// Unified-version capture failed after a non-transactional persistence boundary.
     /// </summary>
-    UnifiedVersionCapture,
-
-    /// <summary>
-    /// Persisted values reloaded successfully, but the resulting effective configuration did not match the
-    /// operation's reviewed postcondition.
-    /// </summary>
-    EffectiveValueVerification
+    UnifiedVersionCapture
 }
 
 /// <summary>

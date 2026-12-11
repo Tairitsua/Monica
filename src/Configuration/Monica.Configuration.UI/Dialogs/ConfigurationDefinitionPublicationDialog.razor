@@ -38,6 +38,10 @@
                 @if (_overview.LifecycleState == ConfigurationDefinitionLifecycleState.Retired)
                 {
                     <MoSemanticCallout Compact="true" Severity="MoVisualRole.Warning">@L["DefinitionPublication:RetiredNotice"]</MoSemanticCallout>
+                    @if (PurgeRequested.HasDelegate)
+                    {
+                        <MudButton Variant="Variant.Outlined" Color="Color.Error" StartIcon="@MoIcons.Delete" OnClick="PurgeRequested">@L["DefinitionPurge:Actions:Preview"]</MudButton>
+                    }
                 }
                 <ConfigurationEvidenceTabs ActivePanelIndex="@((int)SelectedTab)" ActivePanelIndexChanged="SelectTab">
                     <MudTabPanel Text="@L["DefinitionPublication:Tabs:RevisionHistory"]">
@@ -217,6 +221,7 @@
     [Parameter] public EventCallback<int> RevisionChanged { get; set; }
     /// <summary>Gets or sets the dismissal callback that clears the publication selection.</summary>
     [Parameter, EditorRequired] public EventCallback Dismissed { get; set; }
+    [Parameter] public EventCallback PurgeRequested { get; set; }
 
     private ConfigurationDefinitionPublishHistory? SelectedHistory =>
         _histories.FirstOrDefault(item => item.DefinitionRevision == Revision) ?? _histories.FirstOrDefault();

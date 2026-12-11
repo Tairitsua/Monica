@@ -12,14 +12,14 @@ namespace Monica.Configuration.Services;
 /// <summary>
 /// Resolves configuration definitions from local scanner metadata and the published metadata store.
 /// </summary>
-public sealed class ConfigurationDefinitionResolver(
+internal sealed class ConfigurationDefinitionResolver(
     IConfigurationDefinitionRegistry definitionRegistry,
-    IConfigurationMetadataStore? metadataStore = null)
+    IConfigurationStore? metadataStore = null)
 {
-    private readonly Func<IConfigurationMetadataStore?>? _metadataStoreFactory;
-    private IConfigurationMetadataStore? MetadataStore => _metadataStoreFactory is null ? metadataStore : _metadataStoreFactory();
+    private readonly Func<IConfigurationStore?>? _metadataStoreFactory;
+    private IConfigurationStore? MetadataStore => _metadataStoreFactory is null ? metadataStore : _metadataStoreFactory();
 
-    internal ConfigurationDefinitionResolver(IConfigurationDefinitionRegistry registry, Func<IConfigurationMetadataStore?> metadataStoreFactory)
+    internal ConfigurationDefinitionResolver(IConfigurationDefinitionRegistry registry, Func<IConfigurationStore?> metadataStoreFactory)
         : this(registry) => _metadataStoreFactory = metadataStoreFactory;
 
     private static readonly TimeSpan READ_SNAPSHOT_LIFETIME = TimeSpan.FromSeconds(30);
@@ -49,7 +49,7 @@ public sealed class ConfigurationDefinitionResolver(
         }
 
         IReadOnlyList<ConfigurationPublishedDefinitionEntry> publishedEntries = [];
-        IConfigurationMetadataStore? store = null;
+        IConfigurationStore? store = null;
         try
         {
             store = MetadataStore;
@@ -176,16 +176,12 @@ public sealed class ConfigurationDefinitionResolver(
                 continue;
             }
 
-            var published = entry.RequireDefinition();
-            if (definitionsByKey.TryGetValue(published.DefinitionKey, out var localDefinition))
+            if (definitionsByKey.TryGetValue(entry.Metadata.DefinitionKey, out var localDefinition))
             {
-                definitionsByKey[published.DefinitionKey] = MergePublishedMetadata(
-                    localDefinition,
-                    published,
-                    entry.Metadata.LifecycleState);
+                definitionsByKey[localDefinition.DefinitionKey] = MergePublishedMetadata(localDefinition, entry.Definition, entry.Metadata.LifecycleState);
                 continue;
             }
-
+            if (entry.Definition is not { } published) continue;
             definitionsByKey[published.DefinitionKey] = published with { Origin = ConfigurationDefinitionOrigin.PublishedMetadata };
         }
 
@@ -193,6 +189,29 @@ public sealed class ConfigurationDefinitionResolver(
             .OrderBy(definition => definition.DisplayName, StringComparer.OrdinalIgnoreCase)
             .ThenBy(definition => definition.DefinitionKey, StringComparer.OrdinalIgnoreCase)
             .ToArray();
+    }
+
+    internal async Task<IReadOnlyDictionary<string, ConfigurationDefinition>> ResolveActiveAsync(
+        IReadOnlyCollection<string> definitionKeys, CancellationToken cancellationToken)
+    {
+        var keys = definitionKeys.ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var result = definitionRegistry.GetAll().Where(definition => keys.Contains(definition.DefinitionKey))
+            .ToDictionary(definition => definition.DefinitionKey, StringComparer.OrdinalIgnoreCase);
+        if (MetadataStore is not { } store) return result;
+
+        var entries = await store.ListPublishedDefinitionEntriesAsync(cancellationToken);
+        foreach (var entry in entries)
+        {
+            if (!keys.Contains(entry.Metadata.DefinitionKey)) continue;
+            if (result.TryGetValue(entry.Metadata.DefinitionKey, out var local))
+            {
+                if (local.Kind == ConfigurationKind.Managed && entry.Definition is { } published)
+                    result[local.DefinitionKey] = MergePublishedMetadata(local, published, entry.Metadata.LifecycleState);
+            }
+            else if (entry.Metadata.LifecycleState == ConfigurationDefinitionLifecycleState.Active && entry.Definition is { } definition)
+                result.Add(definition.DefinitionKey, definition);
+        }
+        return result;
     }
 
     /// <summary>
@@ -217,7 +236,7 @@ public sealed class ConfigurationDefinitionResolver(
                 cancellationToken);
             return MergePublishedMetadata(
                 local with { Origin = ConfigurationDefinitionOrigin.LocalScan },
-                localPublishedEntry?.RequireDefinition(),
+                localPublishedEntry?.Definition,
                 localPublishedEntry?.Metadata.LifecycleState);
         }
 
@@ -352,7 +371,7 @@ public sealed class ConfigurationDefinitionResolver(
     }
 
     private static ConfigurationMetadataStoreDiagnostic CreateStoreDiagnostic(
-        IConfigurationMetadataStore? store,
+        IConfigurationStore? store,
         Exception error)
     {
         return new ConfigurationMetadataStoreDiagnostic
@@ -441,7 +460,7 @@ public sealed class ConfigurationDefinitionResolver(
                 throw new ConfigurationDefinitionNotFoundException(definitionKey);
             }
 
-            if (entry.Availability != ConfigurationDefinitionAvailability.Available)
+            if (entry.Definition is null)
             {
                 throw new ConfigurationDefinitionMetadataUnavailableException(
                     definitionKey,

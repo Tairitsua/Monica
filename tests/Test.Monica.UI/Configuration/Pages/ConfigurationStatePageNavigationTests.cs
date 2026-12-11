@@ -41,20 +41,15 @@ public sealed class ConfigurationStatePageNavigationTests
         cut.WaitForAssertion(() => AssertLoaded(cut, INITIAL_KEY));
         var catalog = cut.FindComponent<ConfigurationDefinitionList>().Instance;
         var dock = cut.FindComponent<ConfigurationDockedReview>().Instance;
-        Assert.Contains(STARTUP_KEY, catalog.RestartDefinitionKeys);
-        await fixture.Metadata.Received(1).ListPublishedDefinitionEntriesAsync(Arg.Any<CancellationToken>());
-        Assert.Single(fixture.StartupReads);
 
         fixture.ClearCalls();
         await cut.InvokeAsync(() => navigation.NavigateTo(ROUTE + SECOND_KEY));
         cut.WaitForAssertion(() => AssertLoaded(cut, SECOND_KEY));
         Assert.Same(catalog, cut.FindComponent<ConfigurationDefinitionList>().Instance);
         Assert.Same(dock, cut.FindComponent<ConfigurationDockedReview>().Instance);
-        await fixture.Metadata.DidNotReceive().ListPublishedDefinitionEntriesAsync(Arg.Any<CancellationToken>());
-        await fixture.Store.Received().GetAsync(SECOND_KEY, Arg.Any<CancellationToken>());
-        await fixture.Store.DidNotReceive().GetAsync(INITIAL_KEY, Arg.Any<CancellationToken>());
-        fixture.Validation.DidNotReceive().GetReport();
-        Assert.Empty(fixture.StartupReads);
+        await fixture.Store.DidNotReceive().ListPublishedDefinitionEntriesAsync(Arg.Any<CancellationToken>());
+        await fixture.Store.Received().GetManyAsync(Arg.Is<IReadOnlyList<string>>(keys => keys.Count == 1 && keys[0] == SECOND_KEY), Arg.Any<CancellationToken>());
+        await fixture.Store.DidNotReceive().GetManyAsync(Arg.Is<IReadOnlyList<string>>(keys => keys.Contains(INITIAL_KEY)), Arg.Any<CancellationToken>());
 
         fixture.ClearCalls();
         await cut.InvokeAsync(() => navigation.NavigateTo(ROUTE + SECOND_KEY + "&path=Nested.Label"));
@@ -67,9 +62,6 @@ public sealed class ConfigurationStatePageNavigationTests
         Assert.Same(catalog, cut.FindComponent<ConfigurationDefinitionList>().Instance);
         Assert.Same(dock, cut.FindComponent<ConfigurationDockedReview>().Instance);
         Assert.Empty(fixture.Store.ReceivedCalls().Select(call => call.GetMethodInfo().Name));
-        Assert.Empty(fixture.Metadata.ReceivedCalls().Select(call => call.GetMethodInfo().Name));
-        Assert.Empty(fixture.Validation.ReceivedCalls().Select(call => call.GetMethodInfo().Name));
-        Assert.Empty(fixture.StartupReads);
 
         await cut.InvokeAsync(() => navigation.NavigateTo(ROUTE + FAULT_KEY));
         cut.WaitForAssertion(() =>
@@ -98,8 +90,8 @@ public sealed class ConfigurationStatePageNavigationTests
         var catalog = cut.FindComponent<ConfigurationDefinitionList>().Instance;
 
         var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        var release = new TaskCompletionSource<ConfigurationEffectiveValueDocument?>(TaskCreationOptions.RunContinuationsAsynchronously);
-        fixture.Store.GetAsync(FIRST_KEY, Arg.Any<CancellationToken>()).Returns(_ =>
+        var release = new TaskCompletionSource<IReadOnlyList<ConfigurationEffectiveValueDocument?>>(TaskCreationOptions.RunContinuationsAsynchronously);
+        fixture.Store.GetManyAsync(Arg.Is<IReadOnlyList<string>>(keys => keys.Contains(FIRST_KEY)), Arg.Any<CancellationToken>()).Returns(_ =>
         {
             started.TrySetResult();
             return release.Task;
@@ -118,7 +110,7 @@ public sealed class ConfigurationStatePageNavigationTests
             await cut.InvokeAsync(() => navigation.NavigateTo(ROUTE + SECOND_KEY + "&path=Nested.Label"));
             cut.WaitForAssertion(() => AssertLoaded(cut, SECOND_KEY));
             var renders = cut.RenderCount;
-            release.SetResult(ReadFixture.Document(FIRST_KEY));
+            release.SetResult([ReadFixture.Document(FIRST_KEY)]);
             cut.WaitForAssertion(() =>
             {
                 Assert.True(cut.RenderCount > renders);
@@ -131,7 +123,7 @@ public sealed class ConfigurationStatePageNavigationTests
         }
         finally
         {
-            release.TrySetResult(ReadFixture.Document(FIRST_KEY));
+            release.TrySetResult([ReadFixture.Document(FIRST_KEY)]);
         }
     }
 
@@ -143,7 +135,7 @@ public sealed class ConfigurationStatePageNavigationTests
         Assert.All(cut.FindComponents<ConfigurationValueRow>(), row =>
         {
             Assert.Equal(key, row.Instance.Definition.DefinitionKey);
-            Assert.NotNull(row.Instance.EditableScope);
+            Assert.Equal(ConfigurationMutationTargetKind.MonicaEffectiveStore, row.Instance.DefinitionState.WriteTargetKind);
         });
         Assert.False(cut.FindComponent<ConfigurationPageHeader>().Instance.Refreshing);
     }
@@ -153,7 +145,6 @@ public sealed class ConfigurationStatePageNavigationTests
         var context = new ConfigurationUiTestContext(app.Services.GetRequiredService<ConfigurationFacade>(), configureServices: services =>
         {
             services.AddSingleton<ConfigurationStateStore>();
-            services.AddSingleton<ConfigurationPendingChangeCompactor>();
             services.AddSingleton<ConfigurationJsonDraftService>();
             services.AddSingleton<ConfigurationParameterPackageService>();
         });
@@ -163,59 +154,22 @@ public sealed class ConfigurationStatePageNavigationTests
 
     private sealed class ReadFixture
     {
-        internal IConfigurationMetadataStore Metadata { get; } = Substitute.For<IConfigurationMetadataStore>();
-        internal IConfigurationEffectiveValueStore Store { get; } = Substitute.For<IConfigurationEffectiveValueStore>();
-        internal IConfigurationRuntimeValidationService Validation { get; } = Substitute.For<IConfigurationRuntimeValidationService>();
-        private IConfigurationSourceInspector Inspector { get; } = Substitute.For<IConfigurationSourceInspector>();
-        private IConfigurationOptionsValidationDiagnostics Options { get; } = Substitute.For<IConfigurationOptionsValidationDiagnostics>();
-        private IConfigurationRuntimeReloadService Reload { get; } = Substitute.For<IConfigurationRuntimeReloadService>();
-        internal List<string> StartupReads { get; } = [];
+        internal IConfigurationStore Store { get; } = Substitute.For<IConfigurationStore>();
 
         internal async Task<MonicaTestApplication> CreateApplicationAsync()
         {
-            var descriptor = new ConfigurationStoreDescriptor { StoreKey = "catalog-test", DisplayName = "Catalog test store" };
-            Metadata.Descriptor.Returns(descriptor);
-            Store.Descriptor.Returns(descriptor);
-            Metadata.ListPublishedDefinitionEntriesAsync(Arg.Any<CancellationToken>())
+            Store.Descriptor.Returns(new ConfigurationStoreDescriptor { StoreKey = "catalog-test", DisplayName = "Catalog test store" });
+            Store.ListPublishedDefinitionEntriesAsync(Arg.Any<CancellationToken>())
                 .Returns([Published(INITIAL_KEY), Published(FIRST_KEY), Published(SECOND_KEY), Published(FAULT_KEY, fault: true)]);
-            Store.GetAsync(Arg.Any<string>(), Arg.Any<CancellationToken>())
-                .Returns(call => Document(call.Arg<string>()));
-            Validation.GetReport().Returns(new ConfigurationValidationReport { Coverage = ConfigurationValidationCoverage.Complete });
-            Validation.GetEnforcementReport().Returns(new ConfigurationValidationReport { Coverage = ConfigurationValidationCoverage.Complete });
-            Options.GetReports().Returns([]);
-            Reload.GetStatusAsync(Arg.Any<CancellationToken>()).Returns(new ConfigurationReloadStatusReport { Runtime = new() });
-            Inspector.GetSourceChains(Arg.Any<ConfigurationDefinition>(), Arg.Any<IReadOnlyList<LogicalPath>>()).Returns(call =>
-            {
-                var definition = call.Arg<ConfigurationDefinition>();
-                var paths = call.Arg<IReadOnlyList<LogicalPath>>();
-                if (definition.Kind == ConfigurationKind.Startup && paths.Count > 1) StartupReads.Add(definition.DefinitionKey);
-                return paths.Select(path => new ConfigurationSourceChain
-                {
-                    Kind = definition.Kind, DefinitionKey = definition.DefinitionKey, LogicalPath = path,
-                    ConfigurationPath = definition.SectionPath,
-                    StartupActualValue = new ConfigurationEffectiveValue
-                    {
-                        DefinitionKey = definition.DefinitionKey, LogicalPath = path, DisplayValue = "frozen",
-                        StartupCandidate = new() { RequiresRestart = true, ValidationReport = new() }
-                    }
-                }).ToArray();
-            });
-            var application = await new ScenarioFactory().CreateAsync(seams => seams
-                    .With<IConfigurationMetadataStore>(Metadata).With<IConfigurationEffectiveValueStore>(Store)
-                    .With<IConfigurationRuntimeValidationService>(Validation).With<IConfigurationSourceInspector>(Inspector)
-                    .With<IConfigurationOptionsValidationDiagnostics>(Options).With<IConfigurationRuntimeReloadService>(Reload),
+            Store.GetManyAsync(Arg.Any<IReadOnlyList<string>>(), Arg.Any<CancellationToken>())
+                .Returns(call => (IReadOnlyList<ConfigurationEffectiveValueDocument?>)call.Arg<IReadOnlyList<string>>().Select(Document).ToArray());
+            var application = await new ScenarioFactory().CreateAsync(seams => seams.With<IConfigurationStore>(Store),
                 TestContext.Current.CancellationToken);
             ClearCalls();
             return application;
         }
 
-        internal void ClearCalls()
-        {
-            Metadata.ClearReceivedCalls();
-            Store.ClearReceivedCalls();
-            Validation.ClearReceivedCalls();
-            StartupReads.Clear();
-        }
+        internal void ClearCalls() => Store.ClearReceivedCalls();
 
         internal static ConfigurationEffectiveValueDocument Document(string key) => new()
         {
