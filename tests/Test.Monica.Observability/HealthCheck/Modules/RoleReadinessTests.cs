@@ -80,7 +80,7 @@ public sealed class RoleReadinessTests
         Assert.Equal(HealthStatus.Degraded, report.Status);
         Assert.Equal("Unhealthy", report.Entries["test.optional"].Data["rawStatus"]);
         using var cancel = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
-        cancel.CancelAfter(TimeSpan.FromMilliseconds(5));
+        state.OnCheck = cancel.Cancel;
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => checks.CheckHealthAsync(r => r.Name == "test.optional", cancel.Token));
     }
 
@@ -132,6 +132,7 @@ public sealed class RoleReadinessTests
 
         public async Task<HealthCheckResult> CheckHealthAsync(HealthCheckContext context, CancellationToken cancellationToken = default)
         {
+            _state.OnCheck?.Invoke();
             if (_state.Wait) await Task.Delay(Timeout.InfiniteTimeSpan, cancellationToken);
             return _state.Healthy ? HealthCheckResult.Healthy() : HealthCheckResult.Unhealthy();
         }
@@ -145,6 +146,7 @@ public sealed class RoleReadinessTests
 
     private sealed class ProbeFixture : IRoleHealthStateProvider, IRoleProbeStateSink
     {
+        public Action? OnCheck;
         public int Created, Disposed;
         public bool Active = true, Sibling = true, InfrastructureHealthy = true, Faulted, Healthy, Wait, Degraded;
         public RoleCriticality Criticality = RoleCriticality.Optional;
