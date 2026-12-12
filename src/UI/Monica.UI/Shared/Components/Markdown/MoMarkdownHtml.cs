@@ -123,26 +123,30 @@ internal static class MoMarkdownHtml
         }
     }
 
-    internal static bool IsSafeUrl(string? url)
+    internal static bool IsSafeUrl(string? url, bool restrictSchemes)
     {
         if (url is null) return false;
 
         var value = url.AsSpan().Trim();
         while (!value.IsEmpty && value[0] <= ' ') value = value[1..];
-        var colon = value.IndexOf(':');
-        if (colon < 0) return true;
+        var delimiter = value.IndexOfAny(":/?#");
+        if (delimiter < 0 || value[delimiter] != ':') return true;
 
         // Browsers remove ASCII tabs and newlines when interpreting URL schemes.
         Span<char> normalized = stackalloc char["javascript".Length];
         var length = 0;
-        foreach (var character in value[..colon])
+        foreach (var character in value[..delimiter])
         {
             if (character is '\t' or '\r' or '\n') continue;
-            if (length == normalized.Length) return true;
+            if (length == normalized.Length) return !restrictSchemes;
             normalized[length++] = character;
         }
 
         ReadOnlySpan<char> scheme = normalized[..length];
+        if (restrictSchemes)
+            return scheme.Equals("http", StringComparison.OrdinalIgnoreCase)
+                || scheme.Equals("https", StringComparison.OrdinalIgnoreCase);
+
         return !scheme.Equals("javascript", StringComparison.OrdinalIgnoreCase)
             && !scheme.Equals("vbscript", StringComparison.OrdinalIgnoreCase)
             && !scheme.Equals("data", StringComparison.OrdinalIgnoreCase);

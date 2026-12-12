@@ -74,7 +74,8 @@ public sealed class MoMarkdownCodeTests
         await using var context = CreateContext();
         var cut = context.Render<MoMarkdown>(parameters => parameters.Add(item => item.Value,
             "[src/Order.cs and **`Order.Id`**](guide.md) ![src/Logo.cs](logo.png) https://example.test/src/Order.cs " +
-            "api/v1.2 and Order.cs\n\nInline <a href=\"guide.md\">src/Order.cs</a>."));
+            "api/v1.2 and Order.cs\n\nInline <a href=\"guide.md\">src/Order.cs</a>.")
+            .Add(item => item.DisableHtml, false));
 
         cut.FindAll(".mo-markdown-code").Should().BeEmpty();
         cut.Find("a code").TextContent.Should().Be("Order.Id");
@@ -92,7 +93,8 @@ public sealed class MoMarkdownCodeTests
         var cut = context.Render<MoMarkdown>(parameters => parameters.Add(item => item.Value,
             "Before <a href=\"guide.md\">src/Order.cs</a> " +
             "<span>**Bold** <span>`src/Inner.cs`</span></span><br><wbr> " +
-            "[Next](next.md) ![**Logo**](logo.png) src/After.cs"));
+            "[Next](next.md) ![**Logo**](logo.png) src/After.cs")
+            .Add(item => item.DisableHtml, false));
 
         cut.Find("a[href='guide.md']").TextContent.Should().Be("src/Order.cs");
         cut.Find("a[href='next.md']").TextContent.Should().Be("Next");
@@ -104,21 +106,22 @@ public sealed class MoMarkdownCodeTests
     }
 
     [Fact]
-    public async Task RawHtml_ShouldBeLiteralWhenDisabledAndRenderWhenEnabled()
+    public async Task RawHtmlAndMailLinks_ShouldRenderAsTextUntilTheHostOptsIn()
     {
         await using var context = CreateContext();
-        const string markdown = "<details>\n<summary>More</summary>\n<p>Body</p>\n</details>\n\nInline <b>text</b>.";
-        var cut = context.Render<MoMarkdown>(parameters => parameters
-            .Add(item => item.Value, markdown)
-            .Add(item => item.DisableHtml, true));
+        const string markdown = "<details>\n<summary>More</summary>\n<p>Body</p>\n</details>\n\n" +
+                                "Inline <b>text</b>. [Contact](mailto:editor@example.test)";
+        var cut = context.Render<MoMarkdown>(parameters => parameters.Add(item => item.Value, markdown));
 
-        cut.FindAll("details, summary, b").Should().BeEmpty();
-        cut.Find(".mo-markdown-body").TextContent.Should().Contain("<summary>More</summary>").And.Contain("<b>text</b>");
+        cut.FindAll("details, summary, b, a").Should().BeEmpty();
+        cut.Find(".mo-markdown-body").TextContent.Should().Contain("<summary>More</summary>")
+            .And.Contain("<b>text</b>").And.Contain("Contact");
 
         cut.Render(parameters => parameters.Add(item => item.DisableHtml, false));
         cut.Find("details summary").TextContent.Should().Be("More");
         cut.Find("details p").TextContent.Should().Be("Body");
         cut.Find("b").TextContent.Should().Be("text");
+        cut.Find("a").GetAttribute("href").Should().Be("mailto:editor@example.test");
     }
 
     [Theory]
@@ -129,7 +132,8 @@ public sealed class MoMarkdownCodeTests
     {
         await using var context = CreateContext();
         var cut = context.Render<MoMarkdown>(parameters => parameters.Add(item => item.Value,
-            $"[Blocked]({url}) ![Picture]({url}) <span>[Nested]({url})</span>"));
+            $"[Blocked]({url}) ![Picture]({url}) <span>[Nested]({url})</span>")
+            .Add(item => item.DisableHtml, false));
 
         cut.FindAll("a, img").Should().BeEmpty();
         cut.Find("p").TextContent.Should().Contain("Blocked").And.Contain("Picture").And.Contain("Nested");

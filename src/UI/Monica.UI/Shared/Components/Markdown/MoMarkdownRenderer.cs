@@ -20,8 +20,8 @@ namespace Monica.UI.Shared.Components.Markdown;
 /// </summary>
 public class MoMarkdownRenderer : ComponentBase
 {
-    private static readonly MarkdownPipeline DEFAULT_PIPELINE = CreatePipeline(disableHtml: false);
-    private static readonly MarkdownPipeline HTML_DISABLED_PIPELINE = CreatePipeline(disableHtml: true);
+    private static readonly MarkdownPipeline DEFAULT_PIPELINE = CreatePipeline(disableHtml: true);
+    private static readonly MarkdownPipeline TRUSTED_PIPELINE = CreatePipeline(disableHtml: false);
     private static readonly MoMarkdownStyling DEFAULT_STYLING = new();
 
     private MarkdownDocument? _document;
@@ -38,10 +38,11 @@ public class MoMarkdownRenderer : ComponentBase
     [Parameter] public MarkdownPipeline? MarkdownPipeline { get; set; }
 
     /// <summary>
-    /// Treats raw HTML as text. Defaults to false; enable for untrusted Markdown.
+    /// Defaults to true. Renders raw HTML as text and limits resolved Markdown URLs to relative references
+    /// and HTTP(S). Set to false only for trusted documents.
     /// Custom pipelines should also disable HTML parsing to retain Markdown semantics around HTML tags.
     /// </summary>
-    [Parameter] public bool DisableHtml { get; set; }
+    [Parameter] public bool DisableHtml { get; set; } = true;
 
     /// <summary>Optional link and typography behavior.</summary>
     [Parameter] public MoMarkdownProps? Props { get; set; }
@@ -71,7 +72,8 @@ public class MoMarkdownRenderer : ComponentBase
     [Parameter] public EventCallback<IReadOnlyList<MoMarkdownHeading>> HeadingsChanged { get; set; }
 
     /// <summary>
-    /// Optionally renders a non-image Markdown link before URL resolution. Return null for ordinary rendering.
+    /// Optionally renders a non-image Markdown link before URL resolution. Templates own destination validation.
+    /// Return null for ordinary rendering.
     /// </summary>
     [Parameter] public Func<MoMarkdownLink, RenderFragment?>? LinkTemplate { get; set; }
 
@@ -83,7 +85,7 @@ public class MoMarkdownRenderer : ComponentBase
     /// <inheritdoc />
     protected override async Task OnParametersSetAsync()
     {
-        var pipeline = MarkdownPipeline ?? (DisableHtml ? HTML_DISABLED_PIPELINE : DEFAULT_PIPELINE);
+        var pipeline = MarkdownPipeline ?? (DisableHtml ? DEFAULT_PIPELINE : TRUSTED_PIPELINE);
         if (_parsedPipeline == pipeline && _parsedValue == Value)
             return;
 
@@ -539,7 +541,7 @@ public class MoMarkdownRenderer : ComponentBase
     private string? ResolveLinkUrl(LinkInline link)
     {
         var url = Props?.Link.OverrideUrl is { } resolve ? resolve(link) : link.GetDynamicUrl?.Invoke() ?? link.Url;
-        return MoMarkdownHtml.IsSafeUrl(url) ? url : null;
+        return MoMarkdownHtml.IsSafeUrl(url, DisableHtml) ? url : null;
     }
 
     private string? ResolveAutolinkUrl(AutolinkInline link)

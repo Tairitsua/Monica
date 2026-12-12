@@ -38,8 +38,8 @@
     [Parameter] public EventCallback<string> NodeActivated { get; set; }
     /// <summary>Inherits the embedding reader's parser policy, including its raw HTML policy.</summary>
     [Parameter] public MarkdownPipeline? MarkdownPipeline { get; set; }
-    /// <summary>Treats raw HTML in view descriptions as text.</summary>
-    [Parameter] public bool DisableHtml { get; set; }
+    /// <summary>Defaults to true. View descriptions inherit the reader's HTML and URL policy.</summary>
+    [Parameter] public bool DisableHtml { get; set; } = true;
     /// <summary>Inherits link and asset resolution from the embedding reader.</summary>
     [Parameter] public MoMarkdownProps? Props { get; set; }
     /// <summary>Inherits the embedding reader's Markdown typography.</summary>

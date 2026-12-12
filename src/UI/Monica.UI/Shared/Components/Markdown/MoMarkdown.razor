@@ -68,10 +68,11 @@
     [Parameter] public string? FencedCodeCopyLabel { get; set; }
 
     /// <summary>
-    /// Treats raw HTML as Markdown text instead of renderable markup. Enable for untrusted Markdown.
+    /// Defaults to true. Renders raw HTML as text and limits resolved Markdown URLs to relative references
+    /// and HTTP(S). Set to false only for trusted documents. Raw HTML is never sanitized.
     /// </summary>
     [Parameter]
-    public bool DisableHtml { get; set; }
+    public bool DisableHtml { get; set; } = true;
 
     /// <summary>Optional parser pipeline. Omit auto-identifiers to retain authored heading aliases.</summary>
     [Parameter]
@@ -83,7 +84,7 @@
 
     /// <summary>
     /// Optionally renders selected non-image links using their authored destination and formatted label.
-    /// Return null to retain ordinary URL resolution and navigation.
+    /// Templates own destination validation. Return null to use ordinary URL resolution and navigation.
     /// </summary>
     [Parameter]
     public Func<MoMarkdownLink, RenderFragment?>? LinkTemplate { get; set; }
