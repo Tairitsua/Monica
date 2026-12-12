@@ -9,11 +9,20 @@ internal sealed class DatabaseTraceRecorder(AsyncLocalChainTracingService tracin
 {
     private readonly ConditionalWeakTable<ChainTraceNode, Dictionary<Shape, ChainTraceNode>> _groups = new();
 
-    public DatabaseTraceOperation? Start(DatabaseTracePhase phase, string operation, string shape,
-        string? contextType, Guid connectionId, Guid? commandId, object? extra = null, DatabaseTraceOperation? origin = null)
+    public readonly record struct Scope(ChainTraceContext Chain, ChainTraceNode Parent);
+
+    public Scope? Capture(DatabaseTraceOperation? origin = null)
     {
         if ((origin?.Chain ?? tracing.GetCurrentChain()) is not { EndTime: null } chain
             || (origin?.Parent ?? tracing.GetCurrentNode()) is not { EndTime: null } parent) return null;
+
+        return new Scope(chain, parent);
+    }
+
+    public DatabaseTraceOperation? Start(Scope scope, DatabaseTracePhase phase, string operation, string shape,
+        string? contextType, Guid connectionId, Guid? commandId, object? extra = null)
+    {
+        var (chain, parent) = scope;
         var groups = _groups.GetValue(parent, static _ => new());
         lock (groups)
         {

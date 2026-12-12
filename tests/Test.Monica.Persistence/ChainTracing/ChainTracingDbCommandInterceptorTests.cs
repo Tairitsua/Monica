@@ -26,6 +26,19 @@ namespace Test.Monica.Repository.ChainTracing;
 public sealed class ChainTracingDbCommandInterceptorTests
 {
     private static readonly Guid ConnectionId = Guid.NewGuid();
+
+    [Fact]
+    public void Executing_WithoutAnActiveScope_ShouldLeaveCommandTextUnread()
+    {
+        var interceptor = CreateInterceptor(CreateTracing());
+        using var command = CreateCommand("SELECT 1");
+
+        Executing(interceptor, command);
+        Executed(interceptor, command);
+
+        Assert.Equal(0, command.TextReads);
+    }
+
     [Fact]
     public void RepeatedCommands_WithSameShapeInSameScope_ShouldAggregateOntoOneNode()
     {
@@ -307,8 +320,14 @@ public sealed class ChainTracingDbCommandInterceptorTests
 
     private sealed class StubDbCommand(string commandText) : DbCommand
     {
+        public int TextReads { get; private set; }
+
         [System.Diagnostics.CodeAnalysis.AllowNull]
-        public override string CommandText { get; set; } = commandText;
+        public override string CommandText
+        {
+            get { TextReads++; return field; }
+            set => field = value ?? string.Empty;
+        } = commandText;
         public override int CommandTimeout { get; set; }
         public override CommandType CommandType { get; set; }
         public override bool DesignTimeVisible { get; set; }
