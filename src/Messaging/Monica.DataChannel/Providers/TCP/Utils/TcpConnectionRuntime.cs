@@ -24,7 +24,7 @@ public sealed class TcpConnectionRuntime
     private readonly Dictionary<string, string> _serverGroupByConnection = new(StringComparer.Ordinal);
 
     /// <summary>
-    /// Gets the delay used between outbound TCP reconnection attempts.
+    /// Gets the delay before retrying an outbound TCP connection or a failed listener accept.
     /// </summary>
     internal static TimeSpan ReconnectDelay { get; } = TimeSpan.FromSeconds(2);
 

@@ -727,19 +727,32 @@ public sealed class RAGSourceProvenanceTests
         hit.SimilarityScore.Should().Be(hit.Score);
     }
 
+    [Fact]
+    public void FindBySourcePath_ShouldUseTheFirstPhysicalMatchInTheCurrentGroupScan()
+    {
+        var first = Document("docs", "en-US/shared.md");
+        var next = Document("docs", "en-US/SHARED.md");
+        var group = Group("docs", first, next);
+
+        Assert.Same(first, group.FindBySourcePath("EN-us/SHARED.MD"));
+        Assert.Null(group.FindBySourcePath(DOCUMENT_ID));
+        Assert.Same(next, Group("docs", next).FindBySourcePath(first.RelativePath));
+    }
+
     private static IMarkdownDocumentCatalog CreateCatalog(bool includeSecondDocument = true)
     {
         var catalog = Substitute.For<IMarkdownDocumentCatalog>();
         var first = Document("first");
         var second = Document("second");
-        catalog.GetAllDocumentGroupsAsync().Returns(new List<MarkdownDocumentGroup>
+        List<MarkdownDocumentGroup> groups = [Group("first", first), Group("second", includeSecondDocument ? [second] : [])];
+        catalog.GetAllDocumentGroupsAsync().Returns(groups);
+        foreach (var group in groups)
         {
-            Group("first", first), Group("second", includeSecondDocument ? second : null)
-        });
-        catalog.GetDocumentsAsync("first").Returns(new List<MarkdownDocument> { first });
-        catalog.GetDocumentsAsync("second").Returns(includeSecondDocument ? new List<MarkdownDocument> { second } : []);
-        catalog.GetDocumentsAsync("unavailable").Returns(
-            Task.FromException<List<MarkdownDocument>>(new KeyNotFoundException("Recorded group unavailable.")));
+            catalog.GetDocumentGroupAsync(group.Key).Returns(group);
+            catalog.GetDocumentsAsync(group.Key).Returns(group.Documents.ToList());
+        }
+        catalog.GetDocumentGroupAsync("unavailable").Returns(
+            Task.FromException<MarkdownDocumentGroup>(new KeyNotFoundException("Recorded group unavailable.")));
         catalog.GetDocumentContentAsync(first).Returns(FIRST_CONTENT);
         catalog.GetDocumentContentAsync(second).Returns(SECOND_CONTENT);
         // A real global-path fallback could select the unrelated first group. Make that collision return
@@ -749,18 +762,18 @@ public sealed class RAGSourceProvenanceTests
         return catalog;
     }
 
-    private static MarkdownDocument Document(string group) => new()
+    private static MarkdownDocument Document(string group, string path = DOCUMENT_ID) => new()
     {
         GroupKey = group, Title = group, NavigationTitle = group,
-        FilePath = Path.Combine(Path.GetTempPath(), group, DOCUMENT_ID), RelativePath = DOCUMENT_ID,
+        FilePath = Path.Combine(Path.GetTempPath(), group, path), RelativePath = path,
         NavigationRelativePath = DOCUMENT_ID, Level = 0, FileSize = 100,
         LastModifiedUtc = new DateTime(2026, 10, 1, 0, 0, 0, DateTimeKind.Utc)
     };
 
-    private static MarkdownDocumentGroup Group(string key, MarkdownDocument? document) => new()
+    private static MarkdownDocumentGroup Group(string key, params MarkdownDocument[] documents) => new()
     {
         Key = key, Title = key, BasePath = Path.Combine(Path.GetTempPath(), key), IsValid = true,
-        DocumentCount = document is null ? 0 : 1, Documents = document is null ? [] : [document],
+        DocumentCount = documents.Length, Documents = documents,
         RootNode = new TreeNode<MarkdownDocumentNodeData>(new MarkdownDocumentNodeData(key, IsDocument: false))
     };
 

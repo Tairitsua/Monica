@@ -122,7 +122,8 @@ public class ModuleJsonSerializationOption : ModuleOptions<ModuleJsonSerializati
     public bool EnableGlobalEnumToString { get; set; }
 
     /// <summary>
-    /// Gets or sets a value that enables enum formatted-value serialization via <see cref="EnumFormatValueAttribute" />.
+    /// Enables <see cref="EnumFormatValueAttribute"/> for enum values, including nullable values. Off by default.
+    /// Formatted names match exactly. Unknown text fails deserialization with <see cref="JsonException"/>.
     /// </summary>
     public bool EnableEnumFormatValue { get; set; }
 }

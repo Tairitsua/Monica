@@ -5,6 +5,7 @@ using System.Net;
 using System.Net.Sockets;
 using System.Threading.Channels;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging.Abstractions;
 using Monica.Core.Modularity.Abstractions;
 using Monica.DataChannel.Abstractions;
 using Monica.DataChannel.Abstractions.Communication;
@@ -156,6 +157,107 @@ public sealed class TransportEndpointTests
         await Assert.ThrowsAsync<IOException>(() => channel.SendDataFromInnerAsync(new byte[] { 1 }, TestContext.Current.CancellationToken));
         Assert.True(channel.Pipe.HasExceptions);
     }
+
+    [Fact]
+    public async Task TcpServer_WhenBindingFails_ShouldReportItBeforeRegisteringTheListener()
+    {
+        using var occupied = new TcpListener(IPAddress.Loopback, 0) { ExclusiveAddressUse = true };
+        occupied.Start();
+        var options = ListenerOptions((IPEndPoint)occupied.LocalEndpoint);
+        var runtime = new TcpConnectionRuntime();
+        await using var server = new TcpServerExtends(runtime);
+
+        Assert.Throws<SocketException>(() => server.Init(options, NullLogger.Instance));
+        Assert.False(runtime.TryGetServer(options.ServerAddress.Key, out _));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task TcpServer_WhenAcceptIsInterrupted_ShouldBackOffAndRetryUnlessStopped(bool stopDuringDelay)
+    {
+        using var deadline = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+        deadline.CancelAfter(TimeSpan.FromSeconds(15));
+        using var listener = new TcpListener(IPAddress.Loopback, 0);
+        listener.Start();
+        var address = (IPEndPoint)listener.LocalEndpoint;
+        var options = ListenerOptions(address);
+        var runtime = new TcpConnectionRuntime();
+        var received = new TaskCompletionSource<byte[]>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var attempts = 0;
+        ValueTask<TcpClient> Accept(CancellationToken token) => ++attempts == 1
+            ? ValueTask.FromException<TcpClient>(new SocketException((int)SocketError.ConnectionAborted))
+            : listener.AcceptTcpClientAsync(token);
+
+        await using (var server = new TcpServerExtends(runtime) { Server = listener })
+        {
+            server.ReceivedMsgEvent = (message, _) =>
+            {
+                received.TrySetResult(message.Data);
+                return Task.CompletedTask;
+            };
+            server.StartAccepting(options, NullLogger.Instance, Accept);
+            Assert.Equal(1, attempts);
+
+            if (!stopDuringDelay)
+            {
+                using var peer = new TcpClient();
+                await peer.ConnectAsync(address, deadline.Token);
+                await peer.GetStream().WriteAsync(new byte[] { 42 }, deadline.Token);
+                Assert.Equal(new byte[] { 42 }, await received.Task.WaitAsync(deadline.Token));
+            }
+        }
+
+        if (stopDuringDelay) Assert.Equal(1, attempts);
+        Assert.False(runtime.TryGetServer(options.ServerAddress.Key, out _));
+    }
+
+    [Fact]
+    public async Task TcpServer_WhenAcceptFaults_ShouldDrainAcceptedClientsBeforeReportingTheFailure()
+    {
+        using var deadline = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+        deadline.CancelAfter(TimeSpan.FromSeconds(15));
+        using var listener = new TcpListener(IPAddress.Loopback, 0);
+        listener.Start();
+        var address = (IPEndPoint)listener.LocalEndpoint;
+        using var peer = new TcpClient();
+        await peer.ConnectAsync(address, deadline.Token);
+        using var accepted = await listener.AcceptTcpClientAsync(deadline.Token);
+        var entered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var runtime = new TcpConnectionRuntime();
+        var server = new TcpServerExtends(runtime) { Server = listener };
+        server.ReceivedMsgEvent = (_, _) =>
+        {
+            entered.TrySetResult();
+            return release.Task;
+        };
+        var failure = new InvalidOperationException("Accept failed.");
+        var first = true;
+        server.StartAccepting(ListenerOptions(address), NullLogger.Instance, _ =>
+        {
+            if (!first) return ValueTask.FromException<TcpClient>(failure);
+            first = false;
+            return ValueTask.FromResult(accepted);
+        });
+
+        await peer.GetStream().WriteAsync(new byte[] { 1 }, deadline.Token);
+        await entered.Task.WaitAsync(deadline.Token);
+        var stop = server.DisposeAsync().AsTask();
+        var waiting = !stop.IsCompleted;
+        release.SetResult();
+
+        var error = await Assert.ThrowsAsync<InvalidOperationException>(() => stop.WaitAsync(deadline.Token));
+        Assert.Same(failure, error);
+        Assert.True(waiting);
+        Assert.Empty(runtime.GetServerClients("loopback"));
+    }
+
+    private static TcpServerOptions ListenerOptions(IPEndPoint address) => new()
+    {
+        IsServer = true,
+        ServerAddress = new("loopback", new ConnectedExtend { Address = Tuple.Create(address.Address.ToString(), address.Port) })
+    };
 
     [Fact]
     public async Task TcpServer_WhenTwoListenersShareHost_ShouldSendOnlyToOwnConnections()

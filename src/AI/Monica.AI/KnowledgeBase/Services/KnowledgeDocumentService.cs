@@ -158,22 +158,27 @@ internal sealed class KnowledgeDocumentService(
             return storedContent;
         }
 
-        if (!string.Equals(document.SourceKind, KnowledgeDocumentSourceKinds.Markdown, StringComparison.OrdinalIgnoreCase)
-            || string.IsNullOrWhiteSpace(document.SourceGroupKey))
-        {
+        if (!string.Equals(document.SourceKind, KnowledgeDocumentSourceKinds.Markdown, StringComparison.OrdinalIgnoreCase))
             return null;
-        }
 
-        ct.ThrowIfCancellationRequested();
-        var groupDocuments = await markdownCatalog.GetDocumentsAsync(document.SourceGroupKey);
-        ct.ThrowIfCancellationRequested();
-        var matchedDocument = groupDocuments.FirstOrDefault(item =>
-            string.Equals(item.RelativePath, document.Id, StringComparison.OrdinalIgnoreCase));
-        if (matchedDocument is null) return null;
+        var source = await ReadMarkdownAsync(document.SourceGroupKey, document.Id, ct);
+        return source?.Content;
+    }
 
-        var content = await markdownCatalog.GetDocumentContentAsync(matchedDocument);
+    /// <summary>Reads only the recorded group. An unavailable group propagates the catalog error.</summary>
+    public async Task<(string Title, string Content)?> ReadMarkdownAsync(
+        string? groupKey, string relativePath, CancellationToken ct)
+    {
         ct.ThrowIfCancellationRequested();
-        return content;
+        if (string.IsNullOrWhiteSpace(groupKey)) return null;
+
+        var group = await markdownCatalog.GetDocumentGroupAsync(groupKey);
+        ct.ThrowIfCancellationRequested();
+        if (group.FindBySourcePath(relativePath) is not { } document) return null;
+
+        var content = await markdownCatalog.GetDocumentContentAsync(document);
+        ct.ThrowIfCancellationRequested();
+        return (document.Title, content);
     }
 
     /// <summary>

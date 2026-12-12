@@ -12,6 +12,7 @@ internal interface ITerminalProcess : IDisposable
     event Action<string, string?>? OutputReceived;
     bool Start();
     void BeginOutputRead();
+    /// <summary>Waits for process exit and both readers to finish. Cancellation interrupts each wait.</summary>
     Task WaitForExitAsync(CancellationToken ct);
     bool HasExited { get; }
     int ExitCode { get; }
@@ -41,7 +42,6 @@ internal sealed class SystemTerminalProcess : ITerminalProcess
         _process.BeginOutputReadLine();
         _process.BeginErrorReadLine();
     }
-    // .NET 10 joins internal readers, not caller-created async callback work.
     public Task WaitForExitAsync(CancellationToken ct) => _process.WaitForExitAsync(ct);
     public void KillProcessTree() => _process.Kill(entireProcessTree: true);
     public void Dispose() => _process.Dispose();

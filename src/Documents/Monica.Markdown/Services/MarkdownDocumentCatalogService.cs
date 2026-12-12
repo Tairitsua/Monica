@@ -114,24 +114,11 @@ public class MarkdownDocumentCatalogService(
     }
 
     public async Task<List<MarkdownDocument>> GetDocumentsAsync(string groupKey, string? culture = null)
-    {
-        await EnsureInitializedAsync();
-        if (!_groups.TryGetValue(groupKey, out var group))
-            throw new KeyNotFoundException(
-                $"Document group '{groupKey}' not found.");
-
-        return group.GetDocuments(culture).ToList();
-    }
+        => (await GetDocumentGroupAsync(groupKey)).GetDocuments(culture).ToList();
 
     public async Task<TreeNode<MarkdownDocumentNodeData>>
         GetDocumentTreeAsync(string groupKey, string? culture = null)
-    {
-        await EnsureInitializedAsync();
-        if (!_groups.TryGetValue(groupKey, out var group))
-            throw new KeyNotFoundException(
-                $"Document group '{groupKey}' not found.");
-        return group.GetDocumentTree(culture);
-    }
+        => (await GetDocumentGroupAsync(groupKey)).GetDocumentTree(culture);
 
     public async Task<MarkdownDocument> GetDocumentByPathAsync(string filePath)
     {
@@ -145,10 +132,7 @@ public class MarkdownDocumentCatalogService(
         // Try matching by relative path across all groups
         foreach (var group in _groups.Values)
         {
-            var candidate = group.Documents.FirstOrDefault(document =>
-                string.Equals(document.RelativePath, filePath, StringComparison.OrdinalIgnoreCase));
-
-            if (candidate is not null)
+            if (group.FindBySourcePath(filePath) is { } candidate)
                 return candidate;
         }
 

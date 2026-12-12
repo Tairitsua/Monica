@@ -13,7 +13,9 @@ namespace Monica.StateStore.Providers.Memory;
 public class MemoryCacheProvider(IMemoryCache memoryCache, ILogger<MemoryCacheProvider> logger)
     : StateStoreBase(logger), IMemoryStateStore, IStateStoreKeyTtlReader
 {
-    private readonly ConcurrentDictionary<string, byte> _keyRegistry = new();
+    // The provider serializes writes and removals. Reads observe a single published entry without locking.
+    private readonly Lock _writeLock = new();
+    private readonly ConcurrentDictionary<string, IStateEntry> _keyRegistry = new();
 
     public override Task<Dictionary<string, T?>> GetBulkStateAsync<T>(IReadOnlyList<string> keys,
         bool removeEmptyValue = true, CancellationToken cancellationToken = default) where T : default
@@ -47,37 +49,14 @@ public class MemoryCacheProvider(IMemoryCache memoryCache, ILogger<MemoryCachePr
 
     public override Task SaveStateAsync<T>(string key, T value, CancellationToken cancellationToken = default, TimeSpan? ttl = null)
     {
-        // Register key
-        _keyRegistry.TryAdd(key, 0);
-
-        var expiresAt = ResolveExpiration(ttl);
-
-        StateEntry<T> stateEntry;
-
-        if (memoryCache.TryGetValue(key, out var existingEntry) && existingEntry is StateEntry<T> existing)
-        {
-            // Update existing entry
-            existing.Update(value, expiresAt);
-            stateEntry = existing;
-        }
-        else
-        {
-            // Create new entry
-            stateEntry = new StateEntry<T>(value, 0, expiresAt);
-        }
-
-        memoryCache.Set(key, stateEntry, CreateEntryOptions(expiresAt));
+        Save(key, value, ResolveExpiration(ttl));
         Logger.LogDebug("Saved state with key: {Key}", key);
         return Task.CompletedTask;
     }
 
     public override Task DeleteStateAsync(string key, CancellationToken cancellationToken = default)
     {
-        // Remove key from registry
-        _keyRegistry.TryRemove(key, out _);
-
-        memoryCache.Remove(key);
-
+        lock (_writeLock) Remove(key);
         Logger.LogDebug("Deleted state with key: {Key}", key);
         return Task.CompletedTask;
     }
@@ -86,10 +65,7 @@ public class MemoryCacheProvider(IMemoryCache memoryCache, ILogger<MemoryCachePr
     {
         foreach (var key in keys)
         {
-            // Remove key from registry
-            _keyRegistry.TryRemove(key, out _);
-
-            memoryCache.Remove(key);
+            lock (_writeLock) Remove(key);
         }
 
         Logger.LogDebug("Deleted {Count} states", keys.Count);
@@ -107,35 +83,29 @@ public class MemoryCacheProvider(IMemoryCache memoryCache, ILogger<MemoryCachePr
         return Task.FromResult<(T?, string)>((default(T), ""));
     }
 
-
     public override Task<(bool Success, string? NewETag)> TrySaveStateWithETagAsync<T>(string key, T value, string expectedETag,
         CancellationToken cancellationToken = default, TimeSpan? ttl = null)
     {
         var expiresAt = ResolveExpiration(ttl);
 
-        // Use lock for atomic operation
-        lock (memoryCache)
+        lock (_writeLock)
         {
-            if (memoryCache.TryGetValue(key, out var entry) && entry is StateEntry<T> existing)
+            if (!memoryCache.TryGetValue(key, out var entry) || entry is not StateEntry<T> current)
             {
-                // Verify ETag matches
-                if (existing.ETag != expectedETag)
-                {
-                    Logger.LogDebug("ETag mismatch for key: {Key}. Expected: {Expected}, Actual: {Actual}",
-                        key, expectedETag, existing.ETag);
-                    return Task.FromResult<(bool, string?)>((false, null));
-                }
-
-                // ETag matches, update entry
-                existing.Update(value, expiresAt);
-                memoryCache.Set(key, existing, CreateEntryOptions(expiresAt));
-                Logger.LogDebug("Updated state with ETag verification for key: {Key}, NewETag: {ETag}", key, existing.ETag);
-                return Task.FromResult<(bool, string?)>((true, existing.ETag));
+                Logger.LogDebug("Key not found for ETag verification: {Key}", key);
+                return Task.FromResult<(bool, string?)>((false, null));
             }
 
-            // Key doesn't exist, ETag verification failed
-            Logger.LogDebug("Key not found for ETag verification: {Key}", key);
-            return Task.FromResult<(bool, string?)>((false, null));
+            if (current.ETag != expectedETag)
+            {
+                Logger.LogDebug("ETag mismatch for key: {Key}. Expected: {Expected}, Actual: {Actual}",
+                    key, expectedETag, current.ETag);
+                return Task.FromResult<(bool, string?)>((false, null));
+            }
+
+            var newETag = Publish(key, value, expiresAt, current).ETag;
+            Logger.LogDebug("Updated state with ETag verification for key: {Key}, NewETag: {ETag}", key, newETag);
+            return Task.FromResult<(bool, string?)>((true, newETag));
         }
     }
 
@@ -144,23 +114,15 @@ public class MemoryCacheProvider(IMemoryCache memoryCache, ILogger<MemoryCachePr
     {
         var expiresAt = ResolveExpiration(ttl);
 
-        // Use lock for atomic operation
-        lock (memoryCache)
+        lock (_writeLock)
         {
             if (memoryCache.TryGetValue(key, out _))
             {
-                // Key already exists, return failure
                 Logger.LogDebug("Key already exists, cannot save: {Key}", key);
                 return Task.FromResult(false);
             }
 
-            // Key doesn't exist, create new entry
-            var stateEntry = new StateEntry<T>(value, 0, expiresAt);
-
-            // Register key
-            _keyRegistry.TryAdd(key, 0);
-
-            memoryCache.Set(key, stateEntry, CreateEntryOptions(expiresAt));
+            Publish(key, value, expiresAt);
             Logger.LogDebug("Saved state (if not exists) with key: {Key}", key);
             return Task.FromResult(true);
         }
@@ -169,8 +131,10 @@ public class MemoryCacheProvider(IMemoryCache memoryCache, ILogger<MemoryCachePr
     public override Task<List<string>> ScanKeysAsync(string pattern, CancellationToken cancellationToken = default)
     {
         var regex = GlobToRegex(pattern);
-        var keys = _keyRegistry.Keys
-            .Where(k => regex.IsMatch(k))
+        var keys = _keyRegistry
+            .Where(pair => regex.IsMatch(pair.Key) && memoryCache.TryGetValue(pair.Key, out var entry)
+                && ReferenceEquals(entry, pair.Value))
+            .Select(pair => pair.Key)
             .ToList();
 
         Logger.LogDebug("Found {Count} keys matching pattern: {Pattern}", keys.Count, pattern);
@@ -186,22 +150,7 @@ public class MemoryCacheProvider(IMemoryCache memoryCache, ILogger<MemoryCachePr
 
         foreach (var (key, value) in items)
         {
-            // Register key
-            _keyRegistry.TryAdd(key, 0);
-
-            StateEntry<T> stateEntry;
-
-            if (memoryCache.TryGetValue(key, out var existingEntry) && existingEntry is StateEntry<T> existing)
-            {
-                existing.Update(value, expiresAt);
-                stateEntry = existing;
-            }
-            else
-            {
-                stateEntry = new StateEntry<T>(value, 0, expiresAt);
-            }
-
-            memoryCache.Set(key, stateEntry, CreateEntryOptions(expiresAt));
+            Save(key, value, expiresAt);
         }
 
         Logger.LogDebug("Saved {Count} states in bulk", items.Count);
@@ -225,32 +174,23 @@ public class MemoryCacheProvider(IMemoryCache memoryCache, ILogger<MemoryCachePr
         string expectedETag,
         CancellationToken cancellationToken = default)
     {
-        lock (memoryCache)
+        lock (_writeLock)
         {
-            if (memoryCache.TryGetValue(key, out var entry) && entry is IStateEntry stateEntry)
+            if (!memoryCache.TryGetValue(key, out var entry) || entry is not IStateEntry current)
             {
-                if (stateEntry.ETag != expectedETag)
-                {
-                    Logger.LogDebug("ETag mismatch for delete, key: {Key}. Expected: {Expected}, Actual: {Actual}",
-                        key, expectedETag, stateEntry.ETag);
-                    return Task.FromResult(false);
-                }
-
-                // ETag matches, delete the key
-                _keyRegistry.TryRemove(key, out _);
-                memoryCache.Remove(key);
-                Logger.LogDebug("Deleted state with ETag for key: {Key}", key);
-                return Task.FromResult(true);
+                return Task.FromResult(expectedETag == "0" || string.IsNullOrEmpty(expectedETag));
             }
 
-            // Key doesn't exist, allow delete if ETag is "0" or empty
-            if (expectedETag == "0" || string.IsNullOrEmpty(expectedETag))
+            if (current.ETag != expectedETag)
             {
-                return Task.FromResult(true);
+                Logger.LogDebug("ETag mismatch for delete, key: {Key}. Expected: {Expected}, Actual: {Actual}",
+                    key, expectedETag, current.ETag);
+                return Task.FromResult(false);
             }
 
-            Logger.LogDebug("Key not found for ETag delete: {Key}", key);
-            return Task.FromResult(false);
+            Remove(key);
+            Logger.LogDebug("Deleted state with ETag for key: {Key}", key);
+            return Task.FromResult(true);
         }
     }
 
@@ -270,16 +210,37 @@ public class MemoryCacheProvider(IMemoryCache memoryCache, ILogger<MemoryCachePr
         return ttl.HasValue ? DateTimeOffset.UtcNow.Add(ttl.Value) : null;
     }
 
-    private static MemoryCacheEntryOptions CreateEntryOptions(DateTimeOffset? expiresAt)
+    private void Save<T>(string key, T value, DateTimeOffset? expiresAt)
     {
-        var options = new MemoryCacheEntryOptions();
-
-        if (expiresAt.HasValue)
+        lock (_writeLock)
         {
-            options.AbsoluteExpiration = expiresAt;
+            memoryCache.TryGetValue(key, out var current);
+            Publish(key, value, expiresAt, current as StateEntry<T>);
         }
+    }
 
-        return options;
+    private void Remove(string key)
+    {
+        _keyRegistry.TryRemove(key, out _);
+        memoryCache.Remove(key);
+    }
+
+    private StateEntry<T> Publish<T>(string key, T value, DateTimeOffset? expiresAt, StateEntry<T>? current = null)
+    {
+        var next = current is null
+            ? new StateEntry<T>(value, expiresAt: expiresAt)
+            : new StateEntry<T>(value, current.Version + 1, expiresAt) { CreatedAt = current.CreatedAt };
+
+        using var entry = memoryCache.CreateEntry(key);
+        entry.AbsoluteExpiration = expiresAt;
+        entry.RegisterPostEvictionCallback(static (evictedKey, evictedValue, _, state) =>
+        {
+            var registry = (ConcurrentDictionary<string, IStateEntry>)state!;
+            registry.TryRemove(new KeyValuePair<string, IStateEntry>((string)evictedKey, (IStateEntry)evictedValue!));
+        }, _keyRegistry);
+        entry.Value = next;
+        _keyRegistry[key] = next;
+        return next;
     }
 
     private static StateStoreKeyTtlSnapshot CreateTtlSnapshot(DateTimeOffset? expiresAt)

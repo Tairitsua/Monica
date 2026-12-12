@@ -129,6 +129,32 @@ public sealed class GitRepositoryHistoryTests
     }
 
     [Fact]
+    public async Task GetRepositoryAsync_WhenLocalFilesChange_ShouldRefreshWorkingDirectorySizeWithoutSyncing()
+    {
+        var root = Directory.CreateTempSubdirectory("monica-git-size-");
+        try
+        {
+            Repository.Init(root.FullName);
+            var options = new ModuleGitOption
+            {
+                RepositoryRegistrations = [new() { Id = "repo", LocalPath = root.FullName, RemoteUrl = "unused" }]
+            };
+            using var provider = new ServiceCollection().BuildServiceProvider();
+            var service = Create(options, provider);
+            var before = await service.GetRepositoryAsync("repo", TestContext.Current.CancellationToken);
+            File.WriteAllText(Path.Combine(root.FullName, "untracked.txt"), "abc");
+            var after = await service.GetRepositoryAsync("repo", TestContext.Current.CancellationToken);
+
+            Assert.True(before.WorkingDirectorySizeBytes > 0);
+            Assert.Equal(before.WorkingDirectorySizeBytes + 3, after.WorkingDirectorySizeBytes);
+        }
+        finally
+        {
+            DeleteTestRepository(root);
+        }
+    }
+
+    [Fact]
     public async Task GetRepositoryReferencesAsync_WhenLocalPathCannotBeOpened_ShouldReturnRegisteredReferenceWithoutDiskAccess()
     {
         using var provider = new ServiceCollection().BuildServiceProvider();

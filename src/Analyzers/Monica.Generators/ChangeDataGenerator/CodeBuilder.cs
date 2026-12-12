@@ -591,6 +591,8 @@ internal class CodeBuilder
         sb.AppendLine("    /// <returns>The property-change list.</returns>");
         sb.AppendLine($"    protected IEnumerable<PropertyChange> GenedGetChanges({entityName}? entity = null)");
         sb.AppendLine("    {");
+        if (flattenedResult.Properties.Count == 0 && flattenedResult.NavigationGroups.Count == 0)
+            sb.AppendLine("        yield break;");
 
         // Handle direct properties (properties flattened from Owned type)
         var directProperties = flattenedResult.Properties.Where(p => !p.IsOptionalNavigation).ToList();

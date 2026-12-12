@@ -1,7 +1,7 @@
 using Microsoft.Extensions.Logging;
 using Monica.AI.KnowledgeBase.Models;
+using Monica.AI.KnowledgeBase.Services;
 using Monica.AI.RAG.Models;
-using Monica.Markdown.Abstractions;
 
 namespace Monica.AI.RAG.Services.Support;
 
@@ -13,8 +13,7 @@ internal sealed class BatchIndexCoordinator(
     RAGDocumentIndexingService indexingService,
     RAGVectorStoreService vectorStoreService,
     RAGBatchIndexOperationRegistry operationRegistry,
-    IMarkdownDocumentCatalog markdownService,
-    MarkdownDocumentResolver markdownDocumentResolver,
+    KnowledgeDocumentService sources,
     ILogger<BatchIndexCoordinator> logger)
 {
     public bool IsBatchIndexingActive(string kbId)
@@ -235,14 +234,10 @@ internal sealed class BatchIndexCoordinator(
 
             if (string.Equals(queueItem.SourceKind, KnowledgeDocumentSourceKinds.Markdown, StringComparison.OrdinalIgnoreCase))
             {
-                var markdownDocument = await markdownDocumentResolver.FindByPathAsync(
-                    queueItem.Id,
-                    queueItem.SourceGroupKey,
-                    cancellationToken)
+                (documentTitle, content) = await sources.ReadMarkdownAsync(
+                    queueItem.SourceGroupKey, queueItem.Id, cancellationToken)
                     ?? throw new FileNotFoundException(
                         $"Markdown document '{queueItem.Id}' was not found in its recorded source group '{queueItem.SourceGroupKey}'.");
-                content = await markdownService.GetDocumentContentAsync(markdownDocument);
-                documentTitle = markdownDocument.Title;
             }
             else
             {

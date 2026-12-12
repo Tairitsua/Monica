@@ -36,6 +36,12 @@ To diagnose a slow first connection, group factory logs by process and `Connecti
 - Typed distributed values use the host's canonical JSON contract (emitting `required` nullable members explicitly as `null`). All participants sharing state must share connection, DB, prefix, and JSON contract.
 - `ICancellationManager.ResetTokenAsync(key)` resets a cancelled key for reuse; previously returned tokens stay cancelled—call `GetOrCreateTokenAsync(key)` for the replacement.
 
+## Persist task progress
+
+`monica.AddTaskProgress()` uses local memory. For shared storage, configure a distributed provider and select `monica.AddTaskProgress().UseDistributedStorage()`. Enable `UseDistributedTaskProgress` for resumption.
+
+Use one writer per ID. `AutoUpdateDuration` defaults to `null` for immediate saves. Periodic saves require at least one millisecond. `CreateOrResumeTaskProgressAsync` awaits the current local automatic save before reading. Continue with the returned instance. Await `CompleteTaskAsync` or `CancelTaskAsync` before shutdown. Disposal only stops future ticks.
+
 ## State store browser UI
 
 `monica.AddStateStoreUI()` exposes `/state-store-dashboard` (data browser) and `/state-store-dashboard/providers` (registration inventory) under the host's shell access policy. See `$monica-infra-ui` (`references/shell-and-access.md`). The inventory groups registrations by configured destination and database when target metadata is available. It shows prefix overlap, option-profile fallback, provider capabilities, and host write restrictions. Authorized operators can inspect read-only option diagnostics with sensitive values masked. Registration evidence does not establish backend health.

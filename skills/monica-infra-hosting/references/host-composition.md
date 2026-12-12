@@ -1,12 +1,16 @@
 # Compose a Monica host
 
-When `AddJsonSerialization()` installs the nullable UUID converter, `Guid?` accepts JSON `null` or a valid UUID string and writes lowercase D format. Empty strings, numbers and malformed UUIDs raise `JsonException`; they do not silently become null. An optional selector should submit explicit null when cleared. Existing UUID versions remain valid inputs.
+`AddJsonSerialization()` writes `long` values as invariant decimal strings to preserve precision. It accepts JSON integers and invariant integer strings. `Guid?` accepts JSON `null` or a valid UUID string and writes lowercase D format. A cleared selector should send `null`. Empty strings, numbers and malformed UUIDs raise `JsonException`.
+
+Set `EnableEnumFormatValue` to use `[EnumFormatValue("V/F")]` in JSON. Ordinary enum names (case-insensitive) and numbers take precedence over exact, nonempty format values. Unknown text and out-of-range numbers raise `JsonException`. Use JSON `null` for an absent nullable value.
 
 Page payload properties follow the host's JSON naming policy. The default writes keys such as `totalCount` and `currentPage`. If you override the naming policy through `AddJsonSerialization(options => options.ConfigureSerializer(...))`, configure the same policy on HTTP producers and typed consumers. For page semantics, see `$monica-development` (`references/result-type-guide.md`, “Pagination and Aggregation”).
 
 `AddClock(options => options.LocalTimeZone = CommonTimeZone.China)` selects deployment wall time for audit stamps and page timestamp display in `$monica-ui-components` (`references/time-display.md`). Import `Monica.Core.Clock` for the enum. An unset Clock zone uses UTC; UI display does not use the server operating-system timezone. Service Discovery and observable-instance observation labels follow this same UI policy without changing lease or freshness calculations.
 
 Monica composes one host-owned module graph before the .NET host is built. A module registration declares dependencies and features, so select a public `monica.Add...()` extension for each capability and let composition validate its graph. Web endpoints belong to a Web host; generic hosts keep non-Web services without endpoint mapping.
+
+`AddXmlDocumentation()` caches loaded XML documents and misses. Deploy the generated XML beside the assembly. After replacing or adding a file, call `IXmlDocumentationService.ClearCache()` before looking it up again. `GetCachedDocuments()` returns read-only metadata for loaded documents.
 
 For host-selected graph relationships, call `registration.Require<TDependency>()` to include a hard dependency or `registration.AfterIfPresent<TDependency>()` to order the registered module after an included target. Both return the original registration. Use `registration.Require<TDependency, TDependencyOptions>()` when the composition needs the dependency's typed registration to configure it or select a feature. For relationships intrinsic to a module, see `$monica-development` (`references/registration-runtime.md`).
 

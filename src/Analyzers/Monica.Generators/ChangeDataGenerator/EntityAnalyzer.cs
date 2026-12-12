@@ -35,16 +35,9 @@ internal class EntityAnalyzer(Compilation compilation, CancellationToken cancell
         try
         {
             var properties = new List<PropertyInfo>();
-            var ownedTypes = new HashSet<INamedTypeSymbol>(SymbolEqualityComparer.Default);
-
-            // Analyze all public properties of an entity
-            AnalyzePropertiesRecursive(entitySymbol, properties, ownedTypes, "", false);
-
-            return new EntityAnalysisResult(
-                entitySymbol,
-                properties.ToImmutableList(),
-                ownedTypes.ToImmutableHashSet<INamedTypeSymbol>(SymbolEqualityComparer.Default)
-            );
+            var path = new HashSet<INamedTypeSymbol>(SymbolEqualityComparer.Default);
+            AnalyzePropertiesRecursive(entitySymbol, properties, path, "");
+            return new EntityAnalysisResult(entitySymbol, properties.ToImmutableList());
         }
         catch (OperationCanceledException)
         {
@@ -62,20 +55,20 @@ internal class EntityAnalyzer(Compilation compilation, CancellationToken cancell
     private void AnalyzePropertiesRecursive(
         INamedTypeSymbol typeSymbol,
         List<PropertyInfo> properties,
-        HashSet<INamedTypeSymbol> ownedTypes,
+        HashSet<INamedTypeSymbol> path,
         string propertyPathPrefix,
         bool isFromOptionalNavigation = false)
     {
         cancellationToken.ThrowIfCancellationRequested();
+        if (!path.Add(typeSymbol)) return;
 
         var publicProperties = typeSymbol
             .GetMembers()
             .OfType<IPropertySymbol>()
             .Where(p => p.DeclaredAccessibility == Accessibility.Public)
             .Where(p => !p.IsStatic)
-            .Where(p => p.SetMethod != null) // 必须有 setter
-            .Where(p => !IsIgnoredProperty(p))
-            .ToList();
+            .Where(p => p.SetMethod != null)
+            .Where(p => !IsIgnoredProperty(p));
 
         foreach (var property in publicProperties)
         {
@@ -83,37 +76,21 @@ internal class EntityAnalyzer(Compilation compilation, CancellationToken cancell
                 ? property.Name 
                 : $"{propertyPathPrefix}.{property.Name}";
 
-            // Check if it is of type Owned
-            if (IsOwnedType(property.Type))
+            if (property.Type is INamedTypeSymbol ownedType && IsOwnedType(ownedType))
             {
-                if (property.Type is INamedTypeSymbol namedType)
-                {
-                    ownedTypes.Add(namedType);
-                    
-                    // Recursively analyze properties of Owned type and flatten them
-                    AnalyzePropertiesRecursive(namedType, properties, ownedTypes, propertyPath, isFromOptionalNavigation);
-                }
+                AnalyzePropertiesRecursive(ownedType, properties, path, propertyPath, isFromOptionalNavigation);
             }
-            // Check if optional navigation properties (such as DepInfo, ArrInfo)
-            else if (IsOptionalNavigationProperty(property))
+            else if (GetOptionalNavigationType(property.Type) is { } navigationType)
             {
-                var underlyingType = GetUnderlyingType(property.Type);
-                if (underlyingType is INamedTypeSymbol namedType)
-                {
-                    // Recursively analyze properties of optional navigation properties
-                    AnalyzePropertiesRecursive(namedType, properties, ownedTypes, propertyPath, true);
-                }
+                AnalyzePropertiesRecursive(navigationType, properties, path, propertyPath, true);
             }
-            else
+            else if (CreatePropertyInfo(property, propertyPath, isFromOptionalNavigation) is { } info)
             {
-                // Common properties
-                var propertyInfo = CreatePropertyInfo(property, propertyPath, isFromOptionalNavigation);
-                if (propertyInfo != null)
-                {
-                    properties.Add(propertyInfo);
-                }
+                properties.Add(info);
             }
         }
+
+        path.Remove(typeSymbol);
     }
 
     /// <summary>
@@ -129,7 +106,6 @@ internal class EntityAnalyzer(Compilation compilation, CancellationToken cancell
             var xmlDoc = ExtractXmlDocumentation(property);
             var isNullable = IsNullableType(property.Type);
             var propertyType = GetPropertyType(property.Type);
-            var isOptionalNavigation = isFromOptionalNavigation || IsOptionalNavigationProperty(property);
             var displayName = GetPropertyDisplayName(property);
 
             return new PropertyInfo(
@@ -138,7 +114,7 @@ internal class EntityAnalyzer(Compilation compilation, CancellationToken cancell
                 propertyType,
                 property.Type.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat),
                 isNullable,
-                isOptionalNavigation,
+                isFromOptionalNavigation,
                 property,
                 xmlDoc,
                 displayName
@@ -182,27 +158,15 @@ internal class EntityAnalyzer(Compilation compilation, CancellationToken cancell
     /// <summary>
     /// Check if it is of type Owned
     /// </summary>
-    private bool IsOwnedType(ITypeSymbol type)
-    {
-        if (type is not INamedTypeSymbol namedType)
-            return false;
-
-        return HasAttribute(namedType.GetAttributes(), _ownedAttributeSymbol);
-    }
+    private bool IsOwnedType(INamedTypeSymbol type) => HasAttribute(type.GetAttributes(), _ownedAttributeSymbol);
 
     /// <summary>
-    /// Check if optional navigation attribute
+    /// Gets the complex type flattened into an optional navigation group.
     /// </summary>
-    private bool IsOptionalNavigationProperty(IPropertySymbol property)
+    private INamedTypeSymbol? GetOptionalNavigationType(ITypeSymbol type)
     {
-        // If the type is a nullable complex type and is not Owned, it is considered an optional navigation property.
-        if (!IsNullableType(property.Type))
-            return false;
-
-        var underlyingType = GetUnderlyingType(property.Type);
-        return underlyingType is INamedTypeSymbol namedType && 
-               !IsBuiltInType(namedType) && 
-               !IsOwnedType(namedType);
+        if (!IsNullableType(type) || GetUnderlyingType(type) is not INamedTypeSymbol target) return null;
+        return IsBuiltInType(target) || IsOwnedType(target) ? null : target;
     }
 
     /// <summary>
@@ -367,12 +331,10 @@ internal class EntityAnalyzer(Compilation compilation, CancellationToken cancell
 /// </summary>
 internal class EntityAnalysisResult(
     INamedTypeSymbol entitySymbol,
-    ImmutableList<PropertyInfo> properties,
-    ImmutableHashSet<INamedTypeSymbol> ownedTypes)
+    ImmutableList<PropertyInfo> properties)
 {
     public INamedTypeSymbol EntitySymbol { get; } = entitySymbol;
     public ImmutableList<PropertyInfo> Properties { get; } = properties;
-    public ImmutableHashSet<INamedTypeSymbol> OwnedTypes { get; } = ownedTypes;
 }
 
 /// <summary>

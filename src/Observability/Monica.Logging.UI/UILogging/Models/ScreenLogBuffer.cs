@@ -14,6 +14,7 @@ public sealed class ScreenLogBuffer(IOptions<ModuleLoggingUIOption> options)
     private readonly int _maxDisplayLines = Math.Max(1, options.Value.MaxDisplayLines);
     private readonly int _maxRetainedLines = (int)Math.Min(int.MaxValue, Math.Max(2L, (long)options.Value.MaxDisplayLines * 2));
     private LogFilterState _filter = LogFilterState.Disabled;
+    private ScreenLogSnapshot? _snapshot;
     private long _version;
     private long _nextLineNumber = 1;
     private bool _showEarlier;
@@ -118,6 +119,12 @@ public sealed class ScreenLogBuffer(IOptions<ModuleLoggingUIOption> options)
 
     private ScreenLogSnapshot BuildSnapshot(bool changed)
     {
+        // An empty prepend can switch to the earlier window without changing the retained lines.
+        if (!changed && _snapshot is { } current && current.ShowsEarlierWindow == _showEarlier)
+        {
+            return current;
+        }
+
         if (changed) { _version++; _generatedAt = DateTimeOffset.UtcNow; }
         var retained = _rawLines.Select((line, index) => LogLineViewModel.FromRaw(line.Raw)
             .WithFilter(_filter).WithPosition(line.Number, index + 1)).ToArray();
@@ -126,7 +133,7 @@ public sealed class ScreenLogBuffer(IOptions<ModuleLoggingUIOption> options)
         var visible = (_showEarlier ? matching.Take(_maxDisplayLines) : matching.TakeLast(_maxDisplayLines)).ToArray();
         if (_filter.HasKeyword && _filter.OnlyCapture)
             visible = visible.Select((line, index) => line.WithPosition(line.AbsoluteLineNumber, line.BufferIndex, index + 1)).ToArray();
-        return new ScreenLogSnapshot
+        _snapshot = new ScreenLogSnapshot
         {
             Lines = Array.AsReadOnly(visible),
             ShowsEarlierWindow = _showEarlier,
@@ -138,6 +145,7 @@ public sealed class ScreenLogBuffer(IOptions<ModuleLoggingUIOption> options)
             FirstRetainedLineNumber = _rawLines.First?.Value.Number,
             LastRetainedLineNumber = _rawLines.Last?.Value.Number
         };
+        return _snapshot;
     }
 
     private void TrimFirst() { while (_rawLines.Count > _maxRetainedLines) _rawLines.RemoveFirst(); }

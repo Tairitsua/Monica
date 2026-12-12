@@ -73,28 +73,3 @@ internal sealed class ControlledTerminalProcess : ITerminalProcess
     public void Dispose() { DisposeCount++; _disposed.TrySetResult(); }
     private static TaskCompletionSource NewCompletion() => new(TaskCreationOptions.RunContinuationsAsynchronously);
 }
-
-internal sealed class ControlledTerminalTimeProvider : TimeProvider
-{
-    private readonly List<ControlledTimer> _timers = [];
-    public TimeSpan LastDueTime { get; private set; }
-    public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period)
-    {
-        LastDueTime = dueTime;
-        var timer = new ControlledTimer(callback, state);
-        _timers.Add(timer);
-        return timer;
-    }
-    public void FireTimers()
-    {
-        foreach (var timer in _timers.ToArray()) timer.Fire();
-    }
-    private sealed class ControlledTimer(TimerCallback callback, object? state) : ITimer
-    {
-        private bool _active = true;
-        public void Fire() { if (!_active) return; _active = false; callback(state); }
-        public bool Change(TimeSpan dueTime, TimeSpan period) { _active = true; return true; }
-        public void Dispose() => _active = false;
-        public ValueTask DisposeAsync() { Dispose(); return ValueTask.CompletedTask; }
-    }
-}

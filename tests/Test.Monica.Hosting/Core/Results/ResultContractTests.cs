@@ -237,6 +237,18 @@ public sealed class ResultContractTests
         Assert.Equal("next", roundTrip.Data.Cursor);
     }
 
+    [Theory]
+    [InlineData(null, 1, 10)]
+    [InlineData(12, 1, null)]
+    [InlineData(12, null, 10)]
+    public void Pagination_WhenPageOrTotalPagesAreUnknown_ShouldLeaveHasNextUnknown(
+        int? totalCount, int? currentPage, int? pageSize)
+    {
+        var page = new Page<int>(totalCount, [], currentPage, pageSize);
+        Assert.Null(page.HasNext);
+        Assert.DoesNotContain("hasNext", JsonSerializer.Serialize(page, OMIT_NULL_JSON));
+    }
+
     [Fact]
     public void Pagination_WhenUsingCustomJson_ShouldApplyTheNamingPolicyToEveryPageProperty()
     {

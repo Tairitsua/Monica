@@ -1,5 +1,3 @@
-using LibGit2Sharp;
-
 namespace Monica.DevOps.Git.Models;
 
 /// <summary>
@@ -50,7 +48,7 @@ internal sealed class GitRepositoryRuntimeState
         }
     }
 
-    public void BeginSync(string resolvedLocalPath)
+    public void BeginSync(bool isAvailable)
     {
         lock (_syncRoot)
         {
@@ -59,7 +57,7 @@ internal sealed class GitRepositoryRuntimeState
             LastSyncMessage = null;
             ProgressStage = GitRepositoryProgressStages.Preparing;
             ProgressPercent = null;
-            UpdateDirectoryMetrics(resolvedLocalPath);
+            IsAvailable = isAvailable;
         }
     }
 
@@ -93,8 +91,8 @@ internal sealed class GitRepositoryRuntimeState
     }
 
     public void CompleteSync(
-        Repository repository,
-        string resolvedLocalPath,
+        string? currentCommit,
+        bool isDirty,
         string targetBranchName,
         string syncMessage,
         DateTimeOffset syncedAtUtc)
@@ -103,15 +101,14 @@ internal sealed class GitRepositoryRuntimeState
         {
             State = GitRepositorySyncState.Ready;
             IsAvailable = true;
-            IsDirty = repository.RetrieveStatus().IsDirty;
-            CurrentCommit = repository.Head.Tip?.Sha;
+            IsDirty = isDirty;
+            CurrentCommit = currentCommit;
             LastSyncAtUtc = syncedAtUtc;
             ResolvedBranch = targetBranchName;
             LastSyncMessage = syncMessage;
             LastError = null;
             ProgressStage = null;
             ProgressPercent = null;
-            UpdateWorkingDirectorySize(resolvedLocalPath);
         }
     }
 
@@ -127,27 +124,22 @@ internal sealed class GitRepositoryRuntimeState
         }
     }
 
-    public void UpdateOperationProgress(string progressStage, double? progressPercent, string resolvedLocalPath)
+    public void UpdateOperationProgress(string progressStage, double? progressPercent)
     {
         lock (_syncRoot)
         {
-            State = GitRepositorySyncState.Syncing;
             ProgressStage = progressStage;
             ProgressPercent = progressPercent;
-            UpdateDirectoryMetrics(resolvedLocalPath);
         }
     }
 
-    public bool TryRefreshMetricsWhileSyncing(string resolvedLocalPath)
+    public bool TryRefreshWhileSyncing(bool isAvailable, long sizeBytes)
     {
         lock (_syncRoot)
         {
-            if (State != GitRepositorySyncState.Syncing)
-            {
-                return false;
-            }
-
-            UpdateDirectoryMetrics(resolvedLocalPath);
+            if (State != GitRepositorySyncState.Syncing) return false;
+            IsAvailable = isAvailable;
+            WorkingDirectorySizeBytes = sizeBytes;
             return true;
         }
     }
@@ -172,7 +164,7 @@ internal sealed class GitRepositoryRuntimeState
         }
     }
 
-    public void RefreshFromRepository(string? resolvedBranch, string? currentCommit, bool isDirty, string resolvedLocalPath)
+    public void RefreshFromRepository(string? resolvedBranch, string? currentCommit, bool isDirty, long sizeBytes)
     {
         lock (_syncRoot)
         {
@@ -192,56 +184,7 @@ internal sealed class GitRepositoryRuntimeState
             ResolvedBranch = resolvedBranch;
             ProgressStage = null;
             ProgressPercent = null;
-            UpdateWorkingDirectorySize(resolvedLocalPath, 0);
-        }
-    }
-
-    private void UpdateDirectoryMetrics(string resolvedLocalPath)
-    {
-        IsAvailable = Directory.Exists(resolvedLocalPath);
-        UpdateWorkingDirectorySize(resolvedLocalPath);
-    }
-
-    private void UpdateWorkingDirectorySize(string resolvedLocalPath, long? fallbackValue = null)
-    {
-        WorkingDirectorySizeBytes = TryGetWorkingDirectorySizeBytes(
-            resolvedLocalPath,
-            fallbackValue ?? WorkingDirectorySizeBytes);
-    }
-
-    private static long TryGetWorkingDirectorySizeBytes(string resolvedLocalPath, long fallbackValue)
-    {
-        if (!Directory.Exists(resolvedLocalPath))
-        {
-            return 0;
-        }
-
-        try
-        {
-            long total = 0;
-            foreach (var filePath in Directory.EnumerateFiles(resolvedLocalPath, "*", SearchOption.AllDirectories))
-            {
-                try
-                {
-                    total += new FileInfo(filePath).Length;
-                }
-                catch (IOException)
-                {
-                }
-                catch (UnauthorizedAccessException)
-                {
-                }
-            }
-
-            return total;
-        }
-        catch (IOException)
-        {
-            return fallbackValue;
-        }
-        catch (UnauthorizedAccessException)
-        {
-            return fallbackValue;
+            WorkingDirectorySizeBytes = sizeBytes;
         }
     }
 }

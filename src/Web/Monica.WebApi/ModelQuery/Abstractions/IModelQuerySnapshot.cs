@@ -28,6 +28,10 @@ public interface IModelQuerySnapshotFactory
 /// <summary>
 /// Represents a strongly typed ModelQuery snapshot.
 /// </summary>
+/// <remarks>
+/// Each navigation path expands a target type at most once. Sibling paths are independent,
+/// and a self-reference on the root model exposes one nested level.
+/// </remarks>
 /// <typeparam name="TModel">The model type.</typeparam>
 public interface IModelQuerySnapshot<TModel>
 {

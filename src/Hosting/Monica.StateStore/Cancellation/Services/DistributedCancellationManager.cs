@@ -60,48 +60,52 @@ public class DistributedCancellationManager(
         if (string.IsNullOrWhiteSpace(key))
             throw new ArgumentException("Token key cannot be null or empty", nameof(key));
 
-        // If the local already exists and has not been canceled, return directly.
-        if (_localTokenSources.TryGetValue(key, out var existingSource) && !existingSource.Token.IsCancellationRequested)
+        while (true)
         {
-            if (_options.EnableVerboseLogging)
-                logger.LogDebug("Returning existing local cancellation token for key: {Key}", key);
-            return existingSource.Token;
-        }
-
-        // Create a new local cancellation token source
-        var tokenSource = new CancellationTokenSource();
-        _localTokenSources.AddOrUpdate(key, tokenSource, (_, _) => tokenSource);
-
-        // Initialize or obtain distributed state
-        var state = await stateStore.GetStateAsync<DistributedCancellationTokenState>(GetPrefixedKey(key), cancellationToken);
-        if (state == null)
-        {
-            // Create new distributed state
-            state = new DistributedCancellationTokenState
+            if (_localTokenSources.TryGetValue(key, out var existing) && !existing.IsCancellationRequested)
             {
-                Key = key,
-                IsCancelled = false,
-                CreatedAt = DateTime.Now,
-                LastUpdatedAt = DateTime.Now,
-                Version = 1
-            };
+                if (_options.EnableVerboseLogging)
+                    logger.LogDebug("Returning existing local cancellation token for key: {Key}", key);
+                return existing.Token;
+            }
 
-            await stateStore.SaveStateAsync(GetPrefixedKey(key), state, cancellationToken, _options.StateTtl);
-            logger.LogInformation("Created new distributed cancellation token for key: {Key}", key);
+            var stateKey = GetPrefixedKey(key);
+            var state = await stateStore.GetStateAsync<DistributedCancellationTokenState>(stateKey, cancellationToken);
+            if (state is null)
+            {
+                state = new DistributedCancellationTokenState { Key = key };
+                if (await stateStore.TrySaveStateIfNotExistsAsync(stateKey, state, cancellationToken, _options.StateTtl))
+                {
+                    logger.LogInformation("Created new distributed cancellation token for key: {Key}", key);
+                }
+                else
+                {
+                    // Observe the winner, including a cancellation or deletion since the first read.
+                    state = await stateStore.GetStateAsync<DistributedCancellationTokenState>(stateKey, cancellationToken);
+                }
+            }
+
+            if (state is null || state.IsCancelled)
+            {
+                if (_options.EnableVerboseLogging)
+                    logger.LogDebug("Local token immediately cancelled due to distributed state for key: {Key}", key);
+                return new CancellationToken(canceled: true);
+            }
+
+            // Publish only after shared state is ready. A concurrent reset or creation owns its own source.
+            var source = new CancellationTokenSource();
+            var token = source.Token;
+            var published = existing is null
+                ? _localTokenSources.TryAdd(key, source)
+                : _localTokenSources.TryUpdate(key, source, existing);
+            if (published)
+            {
+                StartPollingTask(key);
+                return token;
+            }
+
+            source.Dispose();
         }
-
-        // If the distributed state has been canceled, immediately cancel the local token
-        if (state.IsCancelled)
-        {
-            await tokenSource.CancelAsync();
-            if (_options.EnableVerboseLogging)
-                logger.LogDebug("Local token immediately cancelled due to distributed state for key: {Key}", key);
-        }
-
-        // Start a background polling task to monitor distributed status changes
-        StartPollingTask(key);
-
-        return tokenSource.Token;
     }
 
     /// <summary>

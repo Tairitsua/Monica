@@ -1,7 +1,8 @@
 using System.Net;
-using Monica.DataChannel.Abstractions.Communication;
 using System.Net.Sockets;
 using Microsoft.Extensions.Logging;
+using Monica.DataChannel.Abstractions.Communication;
+using Monica.DataChannel.Providers.TCP.Utils;
 
 namespace Monica.DataChannel.Providers.TCP;
 
@@ -21,19 +22,34 @@ internal sealed partial class TcpServerExtends
         var listener = new TcpListener(IPAddress.Parse(address.Item1), address.Item2);
         listener.Start(); // Binding is part of initialization, so failures reach the pipeline diagnostics.
         Server = listener;
+        StartAccepting(metadata, logger, listener.AcceptTcpClientAsync);
+    }
+
+    internal void StartAccepting(TcpServerOptions metadata, ILogger logger, Func<CancellationToken, ValueTask<TcpClient>> accept)
+    {
         _serverKey = metadata.ServerAddress.Key;
         _runtime.SetServer(_serverKey, this);
         _source = new CancellationTokenSource();
-        _acceptTask = RunServerLoopAsync(listener, metadata, logger, _source.Token);
+        _acceptTask = RunServerLoopAsync(accept, metadata, logger, _source.Token);
     }
 
-    private async Task RunServerLoopAsync(TcpListener listener, TcpServerOptions metadata, ILogger logger, CancellationToken cancellationToken)
+    private async Task RunServerLoopAsync(Func<CancellationToken, ValueTask<TcpClient>> accept,
+        TcpServerOptions metadata, ILogger logger, CancellationToken cancellationToken)
     {
         while (!cancellationToken.IsCancellationRequested)
         {
             TcpClient client;
-            try { client = await listener.AcceptTcpClientAsync(cancellationToken); }
+            try { client = await accept(cancellationToken); }
             catch (Exception) when (cancellationToken.IsCancellationRequested) { break; }
+            catch (SocketException exception)
+            {
+                logger.LogWarning(exception, "TCP listener {ListenerName} failed to accept a connection. Retrying in {Delay}.",
+                    metadata.ServerAddress.Key, TcpConnectionRuntime.ReconnectDelay);
+                try { await Task.Delay(TcpConnectionRuntime.ReconnectDelay, cancellationToken); }
+                catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { break; }
+                continue;
+            }
+
             var remote = (IPEndPoint?)client.Client.RemoteEndPoint;
             if (remote is null) { client.Dispose(); continue; }
             var group = $"{metadata.ServerAddress.Key}:{GetNetworkGroup(remote.Address)}";
@@ -93,24 +109,25 @@ internal sealed partial class TcpServerExtends
 
     public async ValueTask DisposeAsync()
     {
-        var source = _source;
+        using var source = _source;
         source?.Cancel();
         Server?.Stop();
-        if (_serverKey is { } key) _runtime.UnregisterServer(key, this);
         try
         {
             if (_acceptTask is not null) await _acceptTask;
-            Task[] clients;
-            lock (_taskLock) clients = _clientTasks.ToArray();
-            await Task.WhenAll(clients);
         }
         finally
         {
-            source?.Dispose();
+            // The final accept can register a client even as shutdown begins.
+            if (_serverKey is { } key) _runtime.UnregisterServer(key, this);
             _source = null;
             _acceptTask = null;
             _serverKey = null;
             Server = null;
+
+            Task[] clients;
+            lock (_taskLock) clients = _clientTasks.ToArray();
+            await Task.WhenAll(clients);
         }
     }
 }

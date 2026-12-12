@@ -12,6 +12,7 @@ namespace Monica.DevOps.Terminal.Services;
 /// <summary>Executes a fresh non-interactive local shell and joins its output observers before returning.</summary>
 public sealed class TerminalCommandRunner
 {
+    private const int CLEANUP_TIMEOUT_SECONDS = 30;
     private readonly TerminalEnvironmentDetector _environmentDetector;
     private readonly ModuleTerminalOption _options;
     private readonly ILogger<TerminalCommandRunner> _logger;
@@ -38,15 +39,17 @@ public sealed class TerminalCommandRunner
         Math.Clamp(requestedSeconds ?? _options.DefaultTimeoutSeconds, 1, _options.MaxTimeoutSeconds);
 
     /// <summary>Executes one command, preserving plaintext output and observing every callback.</summary>
-    /// <remarks>Cancellation requests tree termination, then joins the associated process, output readers and
-    /// callback consumer with uncanceled cleanup. This does not guarantee all descendants have exited.
-    /// Callback failures propagate after drainage. A callback that never completes prevents completion.</remarks>
+    /// <remarks>Cancellation or timeout requests process-tree termination. A separate 30-second deadline bounds
+    /// the wait for process exit and both output streams to end. Descendants may survive termination.
+    /// The runner still awaits all captured output callbacks, so a stalled callback can prevent completion.</remarks>
     /// <param name="command">Command text.</param>
     /// <param name="workingDirectory">Process starting directory.</param>
     /// <param name="timeoutSeconds">Optional timeout clamped to the configured range.</param>
     /// <param name="outputCallback">Optional serial async observer, invoked outside capture locks.</param>
     /// <param name="ct">Explicit execution cancellation, not a UI visit lifetime.</param>
-    /// <returns>Result after actual drainage; cancellation and timeout retain exit -1.</returns>
+    /// <returns>The drained result with exit code -1 for cancellation or command timeout.</returns>
+    /// <exception cref="TimeoutException">The cleanup deadline elapsed before exit and stream completion were confirmed.</exception>
+    /// <exception cref="AggregateException">Multiple execution, cleanup or callback failures occurred.</exception>
     public async Task<TerminalCommandResult> ExecuteAsync(string command, string workingDirectory,
         int? timeoutSeconds, Func<TerminalOutputLine, CancellationToken, ValueTask>? outputCallback = null,
         CancellationToken ct = default)
@@ -102,8 +105,16 @@ public sealed class TerminalCommandRunner
                     catch (Exception stateFailure) { failures.Add(exception); failures.Add(stateFailure); }
                 }
                 catch (Exception exception) { failures.Add(exception); }
-                // A canceled wait proves neither exit nor EOF. Failed kill still retains ownership here.
-                try { await process.WaitForExitAsync(CancellationToken.None).ConfigureAwait(false); }
+                // A descendant can keep redirected streams open after the shell exits.
+                using var cleanup = new CancellationTokenSource(TimeSpan.FromSeconds(CLEANUP_TIMEOUT_SECONDS), _timeProvider);
+                try { await process.WaitForExitAsync(cleanup.Token).ConfigureAwait(false); }
+                catch (OperationCanceledException exception) when (cleanup.IsCancellationRequested)
+                {
+                    failures.Add(new TimeoutException(
+                        $"Terminal cleanup timed out after {CLEANUP_TIMEOUT_SECONDS} seconds waiting for process exit " +
+                        "and both output streams to end. A process may still be running.",
+                        exception));
+                }
                 catch (Exception exception) { failures.Add(exception); }
             }
             if (result.Canceled)

@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.SignalR;
 using Microsoft.Extensions.Options;
 using Monica.Authority.Identity.Models;
 using Monica.Modules;
+using Monica.SignalR.Abstractions;
 using Monica.SignalR.Metrics;
 using Monica.SignalR.Models;
 using Monica.SignalR.Services.Support;
@@ -23,13 +24,15 @@ public sealed class SignalRSendMetricsHubClientsTests
     public async Task User_WhenTargetUserIsOnline_ShouldCaptureUsernameAsDisplayName()
     {
         var userId = Guid.NewGuid().ToString();
-        var (clients, metrics) = CreateClients(RegisterOnlineUser(userId, "alice"), includeTargetIdentifiers: true);
+        var registry = new RecordingRegistry(Connection(userId, "alice"));
+        var (clients, metrics) = CreateClients(registry, includeTargetIdentifiers: true);
 
         await clients.User(userId).ReceiveTestMessage("a", "b");
 
         var row = GetSingleMetricRow(metrics);
         row.TargetIdentifiers.Should().ContainSingle().Which.Should().Be(userId);
         row.TargetIdentifierDisplayNames.Should().ContainSingle().Which.Should().Be("alice");
+        registry.Reads.Should().Be(1);
     }
 
     [Fact]
@@ -48,32 +51,43 @@ public sealed class SignalRSendMetricsHubClientsTests
     public async Task Users_WhenTargetsMixOnlineAndOfflineUsers_ShouldAlignDisplayNamesWithIdentifiers()
     {
         var onlineUserId = Guid.NewGuid().ToString();
-        var (clients, metrics) = CreateClients(RegisterOnlineUser(onlineUserId, "bob"), includeTargetIdentifiers: true);
+        var registry = new RecordingRegistry(
+            Connection(onlineUserId, " "),
+            Connection(onlineUserId, "bob"),
+            Connection(onlineUserId, "later"));
+        var (clients, metrics) = CreateClients(registry, includeTargetIdentifiers: true);
         var offlineUserId = Guid.NewGuid().ToString();
 
-        await clients.Users([onlineUserId, offlineUserId]).ReceiveTestMessage("a", "b");
+        await clients.Users([onlineUserId, offlineUserId, onlineUserId]).ReceiveTestMessage("a", "b");
 
         var row = GetSingleMetricRow(metrics);
-        row.TargetIdentifiers.Should().Equal([onlineUserId, offlineUserId]);
-        row.TargetIdentifierDisplayNames.Should().Equal(["bob", string.Empty]);
+        row.TargetIdentifiers.Should().Equal([onlineUserId, offlineUserId, onlineUserId]);
+        row.TargetIdentifierDisplayNames.Should().Equal(["bob", string.Empty, "bob"]);
+        row.TargetCount.Should().Be(3);
+        registry.Reads.Should().Be(1);
     }
 
-    [Fact]
-    public async Task User_WhenIdentifierCaptureIsDisabled_ShouldNotRetainIdentifiersOrDisplayNames()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task User_WhenIdentifierCaptureIsDisabled_ShouldSkipRegistryAndKeepTargetCount(bool multiple)
     {
         var userId = Guid.NewGuid().ToString();
-        var (clients, metrics) = CreateClients(RegisterOnlineUser(userId, "alice"), includeTargetIdentifiers: false);
+        var registry = new RecordingRegistry(Connection(userId, "alice"));
+        var (clients, metrics) = CreateClients(registry, includeTargetIdentifiers: false);
 
-        await clients.User(userId).ReceiveTestMessage("a", "b");
+        var client = multiple ? clients.Users([userId, "offline"]) : clients.User(userId);
+        await client.ReceiveTestMessage("a", "b");
 
         var row = GetSingleMetricRow(metrics);
         row.TargetIdentifiers.Should().BeEmpty();
         row.TargetIdentifierDisplayNames.Should().BeEmpty();
-        row.TargetCount.Should().Be(1);
+        row.TargetCount.Should().Be(multiple ? 2 : 1);
+        registry.Reads.Should().Be(0);
     }
 
     private static (SignalRSendMetricsHubClients<ITestHubContract> Clients, SignalRSendMetrics Metrics) CreateClients(
-        SignalRConnectionRegistry registry,
+        ISignalRConnectionRegistry registry,
         bool includeTargetIdentifiers)
     {
         var metrics = new SignalRSendMetrics(
@@ -81,14 +95,13 @@ public sealed class SignalRSendMetricsHubClientsTests
             Options.Create(new ModuleSignalROption
             {
                 EnableSendMetrics = true,
-                IncludeSendDiagnosticTargetIdentifiers = true
+                IncludeSendDiagnosticTargetIdentifiers = includeTargetIdentifiers
             }));
 
         var clients = new SignalRSendMetricsHubClients<ITestHubContract>(
             new TestHubClients(),
             metrics,
             "TestHub",
-            includeTargetIdentifiers,
             registry);
 
         return (clients, metrics);
@@ -99,15 +112,31 @@ public sealed class SignalRSendMetricsHubClientsTests
         return metrics.GetSnapshot().Metrics.Single();
     }
 
-    private static SignalRConnectionRegistry RegisterOnlineUser(string userId, string username)
+    private static SignalRConnectionInfo Connection(string userId, string username) => new()
     {
-        var registry = new SignalRConnectionRegistry();
-        registry.AddConnection($"conn-{username}", new ClaimsPrincipal(new ClaimsIdentity(
+        ConnectionId = $"conn-{username}",
+        ClaimsPrincipal = new ClaimsPrincipal(new ClaimsIdentity(
         [
             new Claim(AuthorityClaimTypes.Username, username),
             new Claim(AuthorityClaimTypes.UserId, userId)
-        ], "TestAuth")));
-        return registry;
+        ], "TestAuth"))
+    };
+
+    private sealed class RecordingRegistry(params SignalRConnectionInfo[] connections) : ISignalRConnectionRegistry
+    {
+        public int Reads { get; private set; }
+
+        public IReadOnlyList<SignalRConnectionInfo> GetConnectionInfos()
+        {
+            Reads++;
+            return connections;
+        }
+
+        public void AddConnection(string connectionId, ClaimsPrincipal claimsPrincipal) => throw new NotSupportedException();
+
+        public void RemoveConnection(string connectionId) => throw new NotSupportedException();
+
+        public SignalRConnectionInfo? GetConnectionInfo(string connectionId) => throw new NotSupportedException();
     }
 
     private sealed class TestHubClients : IHubClients<ITestHubContract>
