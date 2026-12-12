@@ -12,10 +12,12 @@ using Monica.AI.Chat.Abstractions;
 using Monica.AI.Chat.Models;
 using Monica.AI.Chat.Services;
 using Monica.AI.Configuration.Models;
+using Monica.AI.Facades;
 using Monica.AI.Models;
 using Monica.AI.Providers.OpenAI;
 using Monica.AI.Services;
 using Monica.AI.Services.Support;
+using Monica.Core.Results;
 using Monica.Modules;
 using NSubstitute;
 
@@ -281,6 +283,8 @@ public sealed class AIChatServicePersistenceTests
 
         session.IsBusy.Should().BeFalse();
         session.Turns.Single().Status.Should().Be(ChatExecutionStatus.Cancelled);
+        session.Turns.Single().ErrorMessages.Should().BeEmpty();
+        session.ExecutionSteps.Single().Status.Should().Be(ChatExecutionStatus.Cancelled);
         fixture.ReleasedLeases.Should().Be(1);
     }
 
@@ -345,10 +349,16 @@ public sealed class AIChatServicePersistenceTests
         using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
         fixture.Client.WaitAfterFirstContent = true;
         await using var session = await fixture.Service.CreateSessionAsync("provider", ct: cancellation.Token);
+        ChatCompletedEvent? completed = null;
         await foreach (var update in fixture.Service.SendMessageStreamingAsync(session, "Start", cancellation.Token))
+        {
             if (update is ChatTextDeltaEvent) cancellation.Cancel();
+            if (update is ChatCompletedEvent terminal) completed = terminal;
+        }
 
+        completed.Should().Be(new ChatCompletedEvent(WasCancelled: true, AwaitingApproval: false));
         session.Turns.Single().Status.Should().Be(ChatExecutionStatus.Cancelled);
+        session.Turns.Single().ErrorMessages.Should().BeEmpty();
         session.Turns.Single().AssistantMessage!.Content.Should().Be("answer");
         session.ExecutionSteps.Single().Status.Should().Be(ChatExecutionStatus.Cancelled);
         fixture.ReleasedLeases.Should().Be(1);
@@ -383,6 +393,42 @@ public sealed class AIChatServicePersistenceTests
         session.IsRuntimeActive.Should().BeFalse();
         invoked.Should().BeFalse();
         fixture.Client.Requests.Should().ContainSingle();
+        fixture.ReleasedLeases.Should().Be(1);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Send_WhenProviderCancelsIndependently_ShouldReportFailureAndCloseTurn(bool beforeEnumeration)
+    {
+        using var fixture = new RuntimeFixture();
+        var error = new TaskCanceledException(
+            "Provider stopped: test-api-key", null, new CancellationToken(canceled: true));
+        if (beforeEnumeration) fixture.Client.StreamStartError = error;
+        else fixture.Client.Stream = (_, _, _) => throw error;
+        var resolver = Substitute.For<IChatHistoryPartitionResolver>();
+        resolver.ResolveAsync(Arg.Any<CancellationToken>()).Returns(new ChatHistoryPartition("owner"));
+        var facade = new ChatFacade(fixture.Service, Substitute.For<IAIProviderFactory>(), resolver);
+        var ct = TestContext.Current.CancellationToken;
+        await using var session = await fixture.Service.CreateSessionAsync("provider", ct: ct);
+
+        var events = new List<Result<ChatStreamEvent>>();
+        await foreach (var result in facade.SendMessageStreamingAsync(session, "Hello", ct)) events.Add(result);
+
+        const string message = "Provider stopped: [REDACTED]";
+        var failure = events[^1];
+        failure.Status.Should().Be(ResultStatus.BadRequest);
+        failure.Message.Should().Be(message);
+        failure.Data.Should().BeNull();
+        events.Should().NotContain(item => item.Data is ChatCompletedEvent);
+        var turn = session.Turns.Single();
+        turn.Status.Should().Be(ChatExecutionStatus.Failed);
+        turn.ErrorMessages.Single().Content.Should().Be(message);
+        turn.AssistantMessage!.IsStreaming.Should().BeFalse();
+        var step = session.ExecutionSteps.Single();
+        step.Status.Should().Be(ChatExecutionStatus.Failed);
+        step.Error.Should().Be(message);
+        events.Select(item => item.Data).OfType<ChatStepChangedEvent>().Last().Step.Should().Be(step);
         fixture.ReleasedLeases.Should().Be(1);
     }
 
@@ -501,11 +547,15 @@ public sealed class AIChatServicePersistenceTests
         session.ContextMessages.Should().OnlyContain(message => !message.IsSummary);
     }
 
-    [Fact]
-    public async Task Compact_WhenProviderFails_ShouldKeepOriginalContextAndRecordFailure()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Compact_WhenProviderFails_ShouldKeepOriginalContextAndRecordFailure(bool providerCancelled)
     {
         using var fixture = new RuntimeFixture();
-        fixture.Client.SummaryError = new InvalidOperationException("summary unavailable");
+        fixture.Client.SummaryError = providerCancelled
+            ? new OperationCanceledException("summary unavailable")
+            : new InvalidOperationException("summary unavailable");
         var snapshot = Conversation(6);
         await using var session = fixture.Service.RestoreSession(snapshot);
 
@@ -514,7 +564,8 @@ public sealed class AIChatServicePersistenceTests
         await action.Should().ThrowAsync<InvalidOperationException>().WithMessage("summary unavailable");
         session.ContextMessages.Should().BeEquivalentTo(snapshot.ContextMessages);
         session.Turns.Should().HaveCount(6);
-        session.ExecutionSteps.Where(step => step.Kind == ChatExecutionStepKind.Compaction).Single().Status.Should().Be(ChatExecutionStatus.Failed);
+        session.ExecutionSteps.Select(step => step.Kind).Should().Equal(ChatExecutionStepKind.Compaction, ChatExecutionStepKind.ModelRequest);
+        session.ExecutionSteps.Should().OnlyContain(step => step.Status == ChatExecutionStatus.Failed);
     }
 
     [Fact]
@@ -688,6 +739,7 @@ public sealed class AIChatServicePersistenceTests
         internal List<(IReadOnlyList<ChatMessage> Messages, ChatOptions? Options)> Requests { get; } = [];
         internal Func<int, IReadOnlyList<ChatMessage>, ChatOptions?, IReadOnlyList<AIContent>> Stream { get; set; } = (_, _, _) => [new TextContent("answer")];
         internal Exception? SummaryError { get; set; }
+        internal Exception? StreamStartError { get; set; }
         internal bool WaitAfterFirstContent { get; set; }
         internal int DisposeCount { get; private set; }
 
@@ -698,8 +750,12 @@ public sealed class AIChatServicePersistenceTests
             return Task.FromResult(new ChatResponse(new ChatMessage(ChatRole.Assistant, "Earlier goals and decisions.")));
         }
 
-        public async IAsyncEnumerable<ChatResponseUpdate> GetStreamingResponseAsync(IEnumerable<ChatMessage> messages, ChatOptions? options = null,
-            [EnumeratorCancellation] CancellationToken cancellationToken = default)
+        public IAsyncEnumerable<ChatResponseUpdate> GetStreamingResponseAsync(IEnumerable<ChatMessage> messages, ChatOptions? options = null,
+            CancellationToken cancellationToken = default)
+            => StreamStartError is null ? ReadAsync(messages, options, cancellationToken) : throw StreamStartError;
+
+        private async IAsyncEnumerable<ChatResponseUpdate> ReadAsync(IEnumerable<ChatMessage> messages, ChatOptions? options,
+            [EnumeratorCancellation] CancellationToken cancellationToken)
         {
             var input = messages.ToArray();
             Requests.Add((input, options));

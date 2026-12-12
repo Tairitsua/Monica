@@ -36,7 +36,10 @@ internal sealed class RecordingChatClient(IChatClient inner, ChatRunContext cont
         }
         catch (Exception ex)
         {
-            await CompleteAsync(step, step.Request!, ex is OperationCanceledException ? ChatExecutionStatus.Cancelled : ChatExecutionStatus.Failed, ex);
+            var failure = ProviderFailure(ex, cancellationToken);
+            var status = failure is OperationCanceledException ? ChatExecutionStatus.Cancelled : ChatExecutionStatus.Failed;
+            await CompleteAsync(step, step.Request!, status, failure);
+            if (failure != ex) throw failure;
             throw;
         }
     }
@@ -59,14 +62,19 @@ internal sealed class RecordingChatClient(IChatClient inner, ChatRunContext cont
         Exception? failure = null;
         var completed = false;
         var lastPublication = TimeSpan.MinValue;
-        await using var enumerator = inner.GetStreamingResponseAsync(input, requestOptions, cancellationToken).GetAsyncEnumerator(cancellationToken);
+        IAsyncEnumerator<ChatResponseUpdate>? enumerator = null;
         try
         {
             while (true)
             {
                 bool hasNext;
-                try { hasNext = await enumerator.MoveNextAsync(); }
-                catch (Exception ex) { failure = ex; break; }
+                try
+                {
+                    enumerator ??= inner.GetStreamingResponseAsync(input, requestOptions, cancellationToken)
+                        .GetAsyncEnumerator(cancellationToken);
+                    hasNext = await enumerator.MoveNextAsync();
+                }
+                catch (Exception ex) { failure = ProviderFailure(ex, cancellationToken); break; }
                 if (!hasNext) { completed = true; break; }
 
                 var observedAt = clock.Elapsed;
@@ -114,6 +122,7 @@ internal sealed class RecordingChatClient(IChatClient inner, ChatRunContext cont
         }
         finally
         {
+            await using var stream = enumerator;
             var request = step.Request! with
             {
                 ResponseId = responseId,
@@ -131,6 +140,11 @@ internal sealed class RecordingChatClient(IChatClient inner, ChatRunContext cont
 
         if (failure is not null) ExceptionDispatchInfo.Capture(failure).Throw();
     }
+
+    // A provider can cancel its own request while the caller and session are still active.
+    private static Exception ProviderFailure(Exception error, CancellationToken request)
+        => error is OperationCanceledException && !request.IsCancellationRequested
+            ? new InvalidOperationException(error.Message, error) : error;
 
     private async Task<ChatExecutionStep> BeginAsync(IReadOnlyList<ChatMessage> messages, ChatOptions options)
     {

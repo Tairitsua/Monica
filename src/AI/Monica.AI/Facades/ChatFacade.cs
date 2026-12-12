@@ -12,6 +12,8 @@ using Monica.Core.Results;
 namespace Monica.AI.Facades;
 
 /// <summary>Scoped host/UI boundary for isolated conversations, streaming execution, and context controls.</summary>
+/// <remarks>Caller or session cancellation stops generation. A provider that cancels independently
+/// ends the stream with a failure result and marks the turn and model request as failed.</remarks>
 public sealed class ChatFacade
 {
     private readonly AIChatService _chatService;
