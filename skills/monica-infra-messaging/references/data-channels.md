@@ -66,7 +66,7 @@ For legacy pipelines, TCP, UDP, and serial endpoints accept `byte[]`, `Memory<by
 | Options | Key configuration and behavior |
 | --- | --- |
 | `TcpClientOptions` | `IsClient = true`, unique `ClientAddress.Key`, `ConnectedExtend.Address` (`host:port`), `IsMainConnected` for primary input; reconnects every 2 s. Check `ConnectionEpoch` metadata to reset partial stream frames on reconnect. |
-| `TcpServerOptions` | `IsServer = true`, unique `ServerAddress`; optional `ConnectionName` metadata narrows sends to one accepted connection. |
+| `TcpServerOptions` | Set `IsServer = true` with a unique `ServerAddress`. Bind failures fail initialization. A socket error while accepting a connection logs a warning and retries on the same listener after 2 s. Stopping cancels the wait. Optional `ConnectionName` metadata targets one accepted connection. |
 | `UdpOptions` | Local bind `Address` and `Port`; output also requires `RemoteAddress` and `RemotePort`. |
 | `SerialPortOptions` | `PortName` required; defaults 9600-8-N-1, no handshake, DTR/RTS off. |
 
