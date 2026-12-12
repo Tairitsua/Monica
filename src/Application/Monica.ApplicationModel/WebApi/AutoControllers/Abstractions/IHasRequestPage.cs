@@ -8,7 +8,8 @@ namespace Monica.WebApi.AutoControllers.Abstractions;
 public interface IHasRequestPage : IHasRequestSkipCount
 {
     /// <summary>
-    /// Current page number.
+    /// One-based page number. When supplied, it takes precedence over <see cref="IHasRequestSkipCount.SkipCount"/>.
+    /// For paged reads, the computed offset must fit in a nonnegative <see cref="int"/>.
     /// </summary>
     public int? Page { get; set; }
 

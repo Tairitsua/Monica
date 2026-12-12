@@ -178,7 +178,7 @@ public abstract class CrudService<TEntity, TKey, TDetail, TRow, TQuery>(IEfEntit
         FieldSelection selection, IReadOnlyList<QueryField> fields, CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();
-        ApplyHostPagingDefaults(input);
+        var page = GetPagingWindow(input);
         var distinct = (input as IHasRequestFeature)?.GetSetting()?.FeatureFlags?.HasFlag(ERequestFeature.Distinct) is true;
         if (distinct && input is IHasRequestKeysetPage cursor && cursor.HasUsingKeyset())
             throw new ModelQueryNormalizationException("Distinct field pages use offset pagination.");
@@ -192,26 +192,22 @@ public abstract class CrudService<TEntity, TKey, TDetail, TRow, TQuery>(IEfEntit
         }
 
         var readRows = _readFieldRowsMethod.MakeGenericMethod(projected.ElementType)
-            .CreateDelegate<Func<IQueryable, TQuery, IReadOnlyList<QueryField>, bool, int?, CancellationToken, Task<Page<object>>>>();
-        return await readRows(projected, input, fields, distinct, total, ct);
+            .CreateDelegate<Func<IQueryable, PageWindow, string?, int?, CancellationToken, Task<Page<object>>>>();
+        return await readRows(projected, page, distinct ? GetDistinctSorting(input, fields) : null, total, ct);
     }
 
-    private static async Task<Page<object>> ReadFieldRowsAsync<TFieldRow>(IQueryable projected, TQuery input,
-        IReadOnlyList<QueryField> fields, bool distinct, int? total, CancellationToken ct) where TFieldRow : class
+    private static async Task<Page<object>> ReadFieldRowsAsync<TFieldRow>(IQueryable projected, PageWindow page,
+        string? distinctSorting, int? total, CancellationToken ct) where TFieldRow : class
     {
         var query = (IQueryable<TFieldRow>)projected;
-        if (distinct)
+        if (distinctSorting is not null)
         {
             var tuples = query.Distinct();
-            query = QueryableSorting.ApplySorting(tuples, GetDistinctSorting(input, fields));
+            query = QueryableSorting.ApplySorting(tuples, distinctSorting);
             total = await tuples.CountAsync(ct);
         }
 
-        var (offset, limit, _, _) = GetPagingWindow(input);
-        if (offset is { } skip) query = query.Skip(skip);
-        if (limit is { } take) query = query.Take(take);
-
-        var rows = await query.ToListAsync(ct);
+        var rows = await page.Apply(query).ToListAsync(ct);
         return new Page<object>(total ?? rows.Count, rows);
     }
 
@@ -244,8 +240,7 @@ public abstract class CrudService<TEntity, TKey, TDetail, TRow, TQuery>(IEfEntit
         Func<IQueryable<TEntity>, CancellationToken, IAsyncEnumerable<TItem>> read, CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();
-        ApplyHostPagingDefaults(input);
-
+        var paging = GetPagingWindow(input);
         var window = ApplySorting(filtered, input);
         int? total = null;
         if (input is not IHasRequestPage { DisablePage: true } && !ShouldSkipEntityCount(input))
@@ -254,26 +249,22 @@ public abstract class CrudService<TEntity, TKey, TDetail, TRow, TQuery>(IEfEntit
             if (total == 0) return new Page<TItem>(0, []);
         }
 
-        var (offset, limit, currentPage, pageSize) = GetPagingWindow(input);
-        if (offset is { } skip) window = window.Skip(skip);
-        if (limit is { } take) window = window.Take(take);
-
-        var rows = await read(window, ct).ToListAsync(ct);
+        var rows = await read(paging.Apply(window), ct).ToListAsync(ct);
         var cursor = rows.Count > 0 && rows[^1] is IEntityDto<TKey> dto ? dto.Id?.ToString() : null;
-        if (currentPage is { } page && pageSize is { } size)
+        if (paging is { CurrentPage: { } page, PageSize: { } size })
         {
-            var start = (page - 1) * size + 1;
+            var start = (page - 1L) * size + 1;
             for (var index = 0; index < rows.Count; index++)
             {
                 if (rows[index] is IHasDtoSequenceNumber numbered)
                 {
-                    numbered.Num = start + index;
+                    numbered.Num = checked((int)(start + index));
                     rows[index] = (TItem)numbered;
                 }
             }
         }
 
-        return new Page<TItem>(total ?? rows.Count, rows, currentPage, pageSize, cursor);
+        return new Page<TItem>(total ?? rows.Count, rows, paging.CurrentPage, paging.PageSize, cursor);
     }
 
     private async IAsyncEnumerable<object> ReadListStreamAsync(TQuery input, FieldSelection? selection,
@@ -516,35 +507,33 @@ public abstract class CrudService<TEntity, TKey, TDetail, TRow, TQuery>(IEfEntit
                 .Select(candidate => candidate.Id).First()!.Equals(keyValue));
     }
 
-    private static (int? Offset, int? Limit, int? CurrentPage, int? PageSize) GetPagingWindow(TQuery input)
+    private readonly record struct PageWindow(int? Offset, int? Limit, int? CurrentPage, int? PageSize)
     {
-        if (input is not IHasRequestLimitedResult limit || limit is IHasRequestPage { DisablePage: true })
+        public IQueryable<T> Apply<T>(IQueryable<T> query)
         {
-            return (null, null, null, null);
+            if (Offset is { } skip) query = query.Skip(skip);
+            return Limit is { } take ? query.Take(take) : query;
         }
+    }
 
-        int? currentPage = null;
-        int? pageSize = null;
-        if (limit is IHasRequestPage page)
-        {
-            if (page.SkipCount == default || page.Page is not null)
-            {
-                page.Page ??= 1;
-                page.SkipCount = (page.Page.Value - 1) * limit.MaxResultCount;
-            }
+    private PageWindow GetPagingWindow(TQuery input)
+    {
+        ApplyHostPagingDefaults(input);
+        if (input is not IHasRequestLimitedResult limit || input is IHasRequestPage { DisablePage: true })
+            return default;
 
-            currentPage = page.Page;
-            pageSize = limit.MaxResultCount;
-        }
+        var page = input as IHasRequestPage;
+        long? offset = (limit as IHasRequestSkipCount)?.SkipCount;
+        if (page is not null && (page.Page is not null || offset is null))
+            offset = ((page.Page ??= 1) - 1L) * limit.MaxResultCount;
 
+        if (offset is < 0 or > int.MaxValue)
+            throw new ModelQueryNormalizationException("Page starts at 1. The row offset must fit in a nonnegative Int32.");
+
+        var skip = (int?)offset;
+        if (page is not null) page.SkipCount = skip;
         var keyset = limit is IHasRequestKeysetPage request && request.HasUsingKeyset();
-        int? offset = null;
-        if (!keyset && limit is IHasRequestSkipCount skip)
-        {
-            offset = skip.SkipCount ?? 0;
-        }
-
-        return (offset, limit.MaxResultCount, currentPage, pageSize);
+        return new PageWindow(keyset ? null : skip, limit.MaxResultCount, page?.Page, page?.MaxResultCount);
     }
 
     private static bool ShouldSkipEntityCount(TQuery input)
