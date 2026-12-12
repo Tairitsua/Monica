@@ -37,6 +37,29 @@ namespace Test.Monica.WebApi.AutoControllers;
 public sealed class ModelQueryCrudIntegrationTests
 {
     [Fact]
+    public async Task GetList_WhenPageWouldWrap_ShouldRejectItBeforeReadingAnyRows()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var host = await new ModelQueryCrudFactory().CreateAsync(cancellationToken: ct);
+        using var client = ((TestServer)host.Services.GetRequiredService<IServer>()).CreateClient();
+        const string route = "/model-query-crud/records?MaxResultCount=20&Page=";
+        foreach (var page in new[] { 0, -1, 214748366 })
+        {
+            using var full = await client.GetAsync(route + page, ct);
+            using var fields = await client.GetAsync(route + page + "&IncludeFields=Id", ct);
+            Assert.Equal(HttpStatusCode.BadRequest, full.StatusCode);
+            Assert.Equal(HttpStatusCode.BadRequest, fields.StatusCode);
+        }
+
+        using var invalidSkip = await client.GetAsync("/model-query-crud/records?SkipCount=-1", ct);
+        Assert.Equal(HttpStatusCode.BadRequest, invalidSkip.StatusCode);
+        using var last = await client.GetAsync(route + 107374183, ct);
+        using var disabled = await client.GetAsync(route + "0&DisablePage=true", ct);
+        last.EnsureSuccessStatusCode();
+        disabled.EnsureSuccessStatusCode();
+    }
+
+    [Fact]
     public async Task GetList_WhenUuidCursorIsContinued_ShouldReadEveryRowOnceWithTheRelationalProvider()
     {
         var token = TestContext.Current.CancellationToken;
@@ -62,7 +85,7 @@ public sealed class ModelQueryCrudIntegrationTests
         Assert.Equal(new[] { ids[2], ids[1] }, firstPage.GetProperty("items").EnumerateArray().Select(row => row.GetProperty("id").GetGuid()));
         Assert.Equal(ids[1].ToString("D"), firstPage.GetProperty("cursor").GetString());
 
-        using var second = await client.GetAsync("/uuid-cursor/records?MaxResultCount=2&Cursor=" + ids[1].ToString("D"), token);
+        using var second = await client.GetAsync("/uuid-cursor/records?MaxResultCount=2&SkipCount=2&Cursor=" + ids[1].ToString("D"), token);
         second.EnsureSuccessStatusCode();
         using var secondJson = JsonDocument.Parse(await second.Content.ReadAsStringAsync(token));
         Assert.Equal(ids[0], Assert.Single(secondJson.RootElement.GetProperty("data").GetProperty("items").EnumerateArray()).GetProperty("id").GetGuid());
@@ -326,9 +349,11 @@ public sealed class ModelQueryCrudIntegrationTests
         }, ct);
         using var client = ((TestServer)host.Services.GetRequiredService<IServer>()).CreateClient();
         const string url = "/model-query-crud/records?IncludeFields=code&Features=Distinct&MaxResultCount=1&Sorting=";
-        foreach (var (page, number) in new[] { (1, "C"), (2, "B"), (3, "A") })
+        (string Window, string Number)[] windows =
+            [("Page=1", "C"), ("Page=2", "B"), ("Page=3", "A"), ("SkipCount=1", "B"), ("Page=1&SkipCount=2", "C")];
+        foreach (var (window, number) in windows)
         {
-            using var response = await client.GetAsync($"{url}code%20desc&Page={page}", ct);
+            using var response = await client.GetAsync($"{url}code%20desc&{window}", ct);
             response.EnsureSuccessStatusCode();
             using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync(ct));
             var data = json.RootElement.GetProperty("data");
