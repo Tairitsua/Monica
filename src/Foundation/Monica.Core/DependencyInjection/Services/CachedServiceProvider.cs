@@ -16,35 +16,27 @@ public class CachedServiceProvider : ICachedServiceProvider
     public CachedServiceProvider(IServiceProvider underlyingProvider)
     {
         UnderlyingProvider = underlyingProvider;
-        CachedServices.TryAdd(new ServiceIdentifier(typeof(IServiceProvider)), new Lazy<object?>(() => UnderlyingProvider));
+        CachedServices.TryAdd(new ServiceIdentifier(typeof(IServiceProvider)), new Lazy<object?>(underlyingProvider));
     }
 
-    public object? GetService(Type serviceType)
-    {
-        return CachedServices.GetOrAdd(
-            new ServiceIdentifier(serviceType),
-            _ => new Lazy<object?>(() => UnderlyingProvider.GetService(serviceType))
-        ).Value;
-    }
+    /// <inheritdoc />
+    public object? GetService(Type serviceType) =>
+        CachedServices.GetOrAdd(new ServiceIdentifier(serviceType),
+            static (id, provider) => new Lazy<object?>(() => provider.GetService(id.ServiceType)), UnderlyingProvider).Value;
 
+    /// <inheritdoc />
     public object? GetKeyedService(Type serviceType, object? serviceKey)
     {
-        if (UnderlyingProvider is not IKeyedServiceProvider keyedServiceProvider)
-        {
+        if (UnderlyingProvider is not IKeyedServiceProvider provider)
             throw new InvalidOperationException("This container does not support keyed services.");
-        }
 
-        return CachedServices.GetOrAdd(
-            new ServiceIdentifier(serviceKey, serviceType),
-            _ => new Lazy<object?>(() => keyedServiceProvider.GetKeyedService(serviceType, serviceKey))
-        ).Value;
+        return CachedServices.GetOrAdd(new ServiceIdentifier(serviceKey, serviceType),
+            static (id, services) => new Lazy<object?>(() => services.GetKeyedService(id.ServiceType, id.ServiceKey)),
+            provider).Value;
     }
 
-    public object GetRequiredKeyedService(Type serviceType, object? serviceKey)
-    {
-        return CachedServices.GetOrAdd(
-            new ServiceIdentifier(serviceKey, serviceType),
-            _ => new Lazy<object?>(() => UnderlyingProvider.GetRequiredKeyedService(serviceType, serviceKey))
-        ).Value!;
-    }
+    /// <inheritdoc />
+    public object GetRequiredKeyedService(Type serviceType, object? serviceKey) =>
+        GetKeyedService(serviceType, serviceKey)
+        ?? throw new InvalidOperationException($"No keyed service for type '{serviceType}' has been registered.");
 }

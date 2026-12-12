@@ -1,11 +1,11 @@
 # Conventional dependency injection and decoration
 
-`monica.AddDependencyInjection()` registers concrete types implementing `ITransientDependency`, `IScopedDependency`, or `ISingletonDependency` (or annotated with `[Dependency]`) from assemblies in the host's `ConfigureTypeDiscovery(...)` scope.
+Within the host's `ConfigureTypeDiscovery(...)` scope, `monica.AddDependencyInjection()` requires a lifetime from `ITransientDependency`, `IScopedDependency`, `ISingletonDependency`, or an explicit attribute such as `[Dependency(ServiceLifetime.Scoped)]`. A bare `[Dependency]` supplies no lifetime.
 
 ## Conventional registration and ServiceBase
 
 - Derive scoped or transient services from `ServiceBase` (`Monica.Core.DependencyInjection.Abstractions` in `Monica.Core`) for lazily resolved `Logger` (categorized by concrete type) once activated.
-- `ICachedServiceProvider` is registered for module/base-class plumbing; prefer normal constructor injection in application code.
+- Prefer constructor injection. Framework services using `ICachedServiceProvider` share one resolution per scope, type and key. Missing services return `null` for optional lookups and throw for required lookups in either order.
 - **Missing service troubleshooting:** verify assembly discovery scope, concrete class modifier, and lifetime marker/attribute before manually registering duplicates.
 
 ## Diagnostics and workbench
