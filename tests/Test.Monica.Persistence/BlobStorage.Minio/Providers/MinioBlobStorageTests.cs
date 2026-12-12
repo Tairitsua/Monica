@@ -30,7 +30,10 @@ public sealed class MinioBlobStorageTests
     public async Task ReadOperations_WhenBucketIsMissing_ShouldReturnAbsenceWithoutCreatingIt()
     {
         var client = Substitute.For<IMinioClient>();
-        client.BucketExistsAsync(Arg.Any<BucketExistsArgs>(), Arg.Any<CancellationToken>()).Returns(false);
+        client.StatObjectAsync(Arg.Any<StatObjectArgs>(), Arg.Any<CancellationToken>())
+            .Returns(Task.FromException<ObjectStat>(new BucketNotFoundException()));
+        client.GetObjectAsync(Arg.Any<GetObjectArgs>(), Arg.Any<CancellationToken>())
+            .Returns(Task.FromException<ObjectStat>(new BucketNotFoundException()));
         await using var app = await new MinioStorageFactory(() => client).CreateAsync(cancellationToken: TestContext.Current.CancellationToken);
         var storage = app.Services.GetRequiredService<IBlobStorage>();
 
@@ -39,7 +42,7 @@ public sealed class MinioBlobStorageTests
         Assert.Null(await storage.GetOrNullAsync("missing", TestContext.Current.CancellationToken));
 
         await client.DidNotReceive().MakeBucketAsync(Arg.Any<MakeBucketArgs>(), Arg.Any<CancellationToken>());
-        await client.DidNotReceive().StatObjectAsync(Arg.Any<StatObjectArgs>(), Arg.Any<CancellationToken>());
+        await client.DidNotReceive().RemoveObjectAsync(Arg.Any<RemoveObjectArgs>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
@@ -77,6 +80,8 @@ public sealed class MinioBlobStorageTests
     public async Task SaveAsync_WhenBucketCreationIsEnabled_ShouldCreateMissingBucketBeforeWriting()
     {
         var client = Substitute.For<IMinioClient>();
+        client.StatObjectAsync(Arg.Any<StatObjectArgs>(), Arg.Any<CancellationToken>())
+            .Returns(Task.FromException<ObjectStat>(new BucketNotFoundException()));
         client.BucketExistsAsync(Arg.Any<BucketExistsArgs>(), Arg.Any<CancellationToken>()).Returns(false);
         await using var app = await new MinioStorageFactory(() => client, options => options.CreateBucketIfNotExists = true)
             .CreateAsync(cancellationToken: TestContext.Current.CancellationToken);
@@ -169,19 +174,25 @@ public sealed class MinioBlobStorageTests
     }
 
     [Fact]
-    public async Task ExistsAsync_WhenObjectIsMissing_ShouldReturnFalseButPreserveOtherBackendFailures()
+    public async Task ReadOperations_WhenObjectIsMissing_ShouldReturnAbsenceButPreserveOtherBackendFailures()
     {
         var client = ExistingObjectClient();
         client.StatObjectAsync(Arg.Any<StatObjectArgs>(), Arg.Any<CancellationToken>())
             .Returns(Task.FromException<ObjectStat>(new ObjectNotFoundException()));
+        client.GetObjectAsync(Arg.Any<GetObjectArgs>(), Arg.Any<CancellationToken>())
+            .Returns(Task.FromException<ObjectStat>(new ObjectNotFoundException()));
         await using var app = await new MinioStorageFactory(() => client).CreateAsync(cancellationToken: TestContext.Current.CancellationToken);
         var storage = app.Services.GetRequiredService<IBlobStorage>();
         Assert.False(await storage.ExistsAsync("missing", TestContext.Current.CancellationToken));
+        Assert.Null(await storage.GetOrNullAsync("missing", TestContext.Current.CancellationToken));
 
         var failure = new IOException("unavailable");
         client.StatObjectAsync(Arg.Any<StatObjectArgs>(), Arg.Any<CancellationToken>())
             .Returns(Task.FromException<ObjectStat>(failure));
+        client.GetObjectAsync(Arg.Any<GetObjectArgs>(), Arg.Any<CancellationToken>())
+            .Returns(Task.FromException<ObjectStat>(failure));
         Assert.Same(failure, await Assert.ThrowsAsync<IOException>(() => storage.ExistsAsync("object", TestContext.Current.CancellationToken)));
+        Assert.Same(failure, await Assert.ThrowsAsync<IOException>(() => storage.GetOrNullAsync("object", TestContext.Current.CancellationToken)));
     }
 
     [Fact]
@@ -196,17 +207,18 @@ public sealed class MinioBlobStorageTests
     }
 
     [Fact]
-    public async Task ExistsAsync_WhenAlreadyCanceled_ShouldNotCallBackend()
+    public async Task ReadOperations_WhenAlreadyCanceled_ShouldNotCallBackend()
     {
         var client = Substitute.For<IMinioClient>();
         await using var app = await new MinioStorageFactory(() => client).CreateAsync(cancellationToken: TestContext.Current.CancellationToken);
         using var cancellation = new CancellationTokenSource();
         await cancellation.CancelAsync();
 
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => app.Services.GetRequiredService<IBlobStorage>()
-            .ExistsAsync("object", cancellation.Token));
+        var storage = app.Services.GetRequiredService<IBlobStorage>();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => storage.ExistsAsync("object", cancellation.Token));
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => storage.GetOrNullAsync("object", cancellation.Token));
 
-        await client.DidNotReceive().BucketExistsAsync(Arg.Any<BucketExistsArgs>(), Arg.Any<CancellationToken>());
+        Assert.Empty(client.ReceivedCalls());
     }
 
     [Fact]
@@ -227,7 +239,6 @@ public sealed class MinioBlobStorageTests
     private static IMinioClient ExistingObjectClient()
     {
         var client = Substitute.For<IMinioClient>();
-        client.BucketExistsAsync(Arg.Any<BucketExistsArgs>(), Arg.Any<CancellationToken>()).Returns(true);
         client.StatObjectAsync(Arg.Any<StatObjectArgs>(), Arg.Any<CancellationToken>())
             .Returns(ObjectStat.FromResponseHeaders("object", new Dictionary<string, string>()));
         return client;

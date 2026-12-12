@@ -60,11 +60,7 @@ internal sealed class MinioBlobStorage(IMinioClient client, IOptions<ModuleMinio
                 cancellationToken);
             return true;
         }
-        catch (ObjectNotFoundException)
-        {
-            return false;
-        }
-        catch (BucketNotFoundException)
+        catch (Exception exception) when (IsMissing(exception))
         {
             return false;
         }
@@ -74,19 +70,13 @@ internal sealed class MinioBlobStorage(IMinioClient client, IOptions<ModuleMinio
     {
         var objectName = GetObjectName(name);
         cancellationToken.ThrowIfCancellationRequested();
-        if (!await client.BucketExistsAsync(new BucketExistsArgs().WithBucket(_options.BucketName), cancellationToken))
-            return false;
         try
         {
             await client.StatObjectAsync(new StatObjectArgs().WithBucket(_options.BucketName).WithObject(objectName),
                 cancellationToken);
             return true;
         }
-        catch (ObjectNotFoundException)
-        {
-            return false;
-        }
-        catch (BucketNotFoundException)
+        catch (Exception exception) when (IsMissing(exception))
         {
             return false;
         }
@@ -95,7 +85,7 @@ internal sealed class MinioBlobStorage(IMinioClient client, IOptions<ModuleMinio
     public async Task<Stream?> GetOrNullAsync(string name, CancellationToken cancellationToken = default)
     {
         var objectName = GetObjectName(name);
-        if (!await ExistsAsync(name, cancellationToken)) return null;
+        cancellationToken.ThrowIfCancellationRequested();
         var buffer = new MemoryStream();
         try
         {
@@ -104,22 +94,15 @@ internal sealed class MinioBlobStorage(IMinioClient client, IOptions<ModuleMinio
             buffer.Position = 0;
             return buffer;
         }
-        catch (ObjectNotFoundException)
+        catch (Exception exception)
         {
             await buffer.DisposeAsync();
-            return null;
-        }
-        catch (BucketNotFoundException)
-        {
-            await buffer.DisposeAsync();
-            return null;
-        }
-        catch
-        {
-            await buffer.DisposeAsync();
+            if (IsMissing(exception)) return null;
             throw;
         }
     }
+
+    private static bool IsMissing(Exception exception) => exception is ObjectNotFoundException or BucketNotFoundException;
 
     private string GetObjectName(string name)
     {
