@@ -154,7 +154,7 @@ public sealed class ManagedConfigurationRuntimeTests : IDisposable
     {
         Directory.CreateDirectory(_directory);
         var path = Path.Combine(_directory, "managed.json");
-        await File.WriteAllTextAsync(path, """{"Phase1Runtime":{"Timeout":10},"Unmanaged":{"Keep":"yes"}}""", Token);
+        await File.WriteAllTextAsync(path, """{/* operator note */"Phase1Runtime":{"Timeout":10},"Unmanaged":{"Keep":"yes"}}""", Token);
         var metadata = Path.Combine(_directory, ".monica-config");
         Action<MonicaConfigurationInputPlanBuilder> plan = inputs => inputs
             .AddManagedJsonFile(path, optional: false, reloadOnChange: false, configure: source => source.SourceKey = "managed-runtime")
