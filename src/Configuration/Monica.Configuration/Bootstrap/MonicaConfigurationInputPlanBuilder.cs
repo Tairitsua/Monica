@@ -37,7 +37,8 @@ public sealed class MonicaConfigurationInputPlanBuilder
 
     /// <summary>Registers a writable JSON file with a stable source key and explicit definition or section mapping.</summary>
     /// <remarks>When the plan contains just one JSON file and no store, that file owns every Managed definition.
-    /// With several files every definition must be assigned. A selected store owns all otherwise unmapped definitions.</remarks>
+    /// With several files every definition must be assigned. A selected store owns all otherwise unmapped definitions.
+    /// Saving rewrites the entire file as indented JSON. Other sections keep their values, but comments and formatting are lost.</remarks>
     public MonicaConfigurationInputPlanBuilder AddManagedJsonFile(string path, bool optional = true,
         bool reloadOnChange = true, Action<ManagedJsonConfigurationSourceOptions>? configure = null)
     {
