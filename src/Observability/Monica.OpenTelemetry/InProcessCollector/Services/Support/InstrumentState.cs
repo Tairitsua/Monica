@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using System.Collections.ObjectModel;
 using System.Diagnostics.Metrics;
 using System.Globalization;
 using System.Text;
@@ -26,8 +27,7 @@ internal sealed class InstrumentState(Instrument instrument, ModuleOpenTelemetry
 
     public void Record(double value, ReadOnlySpan<KeyValuePair<string, object?>> tags)
     {
-        var normalizedTags = NormalizeTags(tags);
-        var key = BuildTagSetKey(normalizedTags);
+        var (key, normalizedTags) = NormalizeTags(tags);
 
         if (!_series.TryGetValue(key, out var buffer))
         {
@@ -93,36 +93,22 @@ internal sealed class InstrumentState(Instrument instrument, ModuleOpenTelemetry
         };
     }
 
-    private static IReadOnlyDictionary<string, string> NormalizeTags(ReadOnlySpan<KeyValuePair<string, object?>> tags)
+    private static (string Key, IReadOnlyDictionary<string, string> Tags) NormalizeTags(
+        ReadOnlySpan<KeyValuePair<string, object?>> tags)
     {
-        if (tags.Length == 0)
-        {
-            return new Dictionary<string, string>(StringComparer.Ordinal);
-        }
+        if (tags.IsEmpty) return (string.Empty, ReadOnlyDictionary<string, string>.Empty);
 
         var normalized = new SortedDictionary<string, string>(StringComparer.Ordinal);
-        foreach (var tag in tags)
-        {
-            normalized[tag.Key] = Convert.ToString(tag.Value, CultureInfo.InvariantCulture) ?? string.Empty;
-        }
-
-        return new Dictionary<string, string>(normalized, StringComparer.Ordinal);
-    }
-
-    private static string BuildTagSetKey(IReadOnlyDictionary<string, string> tags)
-    {
-        if (tags.Count == 0)
-        {
-            return string.Empty;
-        }
+        foreach (var (name, value) in tags)
+            normalized[name] = Convert.ToString(value, CultureInfo.InvariantCulture) ?? string.Empty;
 
         var key = new StringBuilder();
-        foreach (var tag in tags)
+        foreach (var (name, value) in normalized)
         {
             // Length prefixes preserve control separators, empty strings and arbitrary UTF-16 data.
-            key.Append(tag.Key.Length.ToString(CultureInfo.InvariantCulture)).Append(':').Append(tag.Key);
-            key.Append(tag.Value.Length.ToString(CultureInfo.InvariantCulture)).Append(':').Append(tag.Value);
+            key.Append(name.Length.ToString(CultureInfo.InvariantCulture)).Append(':').Append(name);
+            key.Append(value.Length.ToString(CultureInfo.InvariantCulture)).Append(':').Append(value);
         }
-        return key.ToString();
+        return (key.ToString(), normalized);
     }
 }

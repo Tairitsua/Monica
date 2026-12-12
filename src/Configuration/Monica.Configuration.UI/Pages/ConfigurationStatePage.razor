@@ -76,8 +76,8 @@
                         SelectedDefinitionChanged="SelectDefinitionAsync" PurgeRequested="OpenPurgeAsync" ProblemDetailsRequested="SelectDefinitionAsync"
                         LifecycleFilter="_lifecycle" LifecycleFilterChanged="ChangeLifecycleAsync" NodeSearchMatches="_nodeMatches"
                         DefinitionDetails="_details" DriftedDefinitionKeys="@DriftedKeys" RestartDefinitionKeys="_restartKeys"
-                        IndexingSearch="_indexing" IndexedDefinitionCount="@_details.Count" TotalIndexableDefinitions="@_definitions.Count(definition => definition.CanManage)"
-                        NodeSearchMatchSelected="SelectMatchAsync" SearchText="@_searchText" SearchTextChanged="SearchAsync"
+                        IndexingSearch="@_activeIndexIncludesValues.HasValue" IndexedDefinitionCount="@_details.Count" TotalIndexableDefinitions="@_definitions.Count(definition => definition.CanManage)"
+                        NodeSearchMatchSelected="SelectMatchAsync" SearchText="@_search.Text" SearchTextChanged="ChangeSearch"
                         PendingCountsByDefinition="@PendingCounts" RuntimeValidationCountsByDefinition="@IssueCounts" />
                 </aside>
                 <section class="configuration-state-editor" aria-label="@L["Workbench:Editor"]">

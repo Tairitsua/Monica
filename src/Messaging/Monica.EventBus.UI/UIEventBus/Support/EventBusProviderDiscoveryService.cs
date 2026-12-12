@@ -47,9 +47,32 @@ public class EventBusProviderDiscoveryService(
     #region Provider Discovery
 
     /// <summary>
-    /// Get all registered EventBus Providers
+    /// Gets registered providers with counts from the visible subscriptions and reported topic states.
     /// </summary>
     public Result<List<EventBusProviderInfo>> GetRegisteredProviders()
+    {
+        var result = GetProviderRegistrations();
+        if (result.IsFailure() || result.Data is not { } providers) return result;
+
+        try
+        {
+            var subscriptions = subscriptionManager.GetAll().AsEnumerable()
+                .Where(subscription => !EventBusTestMetadataKeys.IsTestListenerSubscription(subscription))
+                .Select(subscription => (subscription.Scope, subscription.ServiceKey, subscription.State));
+            IReadOnlyList<TopicSubscriptionStatus> topics = providers.Any(provider => provider.IsDistributed)
+                ? topicStatusStore.GetAll()
+                : [];
+            PopulateCounts(providers, subscriptions, topics);
+            return result;
+        }
+        catch (Exception ex)
+        {
+            return DiscoveryFailure(ex);
+        }
+    }
+
+    /// <summary>Creates fresh provider descriptions so the caller can supply counts from its own capture.</summary>
+    internal Result<List<EventBusProviderInfo>> GetProviderRegistrations()
     {
         try
         {
@@ -76,15 +99,34 @@ public class EventBusProviderDiscoveryService(
                     providers.Add(CreateDistributedProviderInfo(key));
             }
 
-            // 6. Populate subscription statistics
-            PopulateSubscriptionCounts(providers);
-
             return Result.Success(providers);
         }
         catch (Exception ex)
         {
-            logger.LogError(ex, "获取已注册 EventBus Provider 失败");
-            return Result.Failure<List<EventBusProviderInfo>>(localizer["Services:Providers:GetRegisteredFailed", ex.GetMessageRecursively()]);
+            return DiscoveryFailure(ex);
+        }
+    }
+
+    /// <summary>Populates fresh provider descriptions once from the caller's visible subscriptions and topic statuses.</summary>
+    internal static void PopulateCounts(
+        IReadOnlyList<EventBusProviderInfo> providers,
+        IEnumerable<(EventSubscriptionScope Scope, string? ServiceKey, EventSubscriptionState State)> subscriptions,
+        IReadOnlyList<TopicSubscriptionStatus> topics)
+    {
+        var byKey = providers.ToDictionary(provider => (
+            provider.IsDistributed ? EventSubscriptionScope.Distributed : EventSubscriptionScope.Local, provider.ServiceKey));
+        foreach (var (scope, key, state) in subscriptions)
+        {
+            if (!byKey.TryGetValue((scope, key), out var provider)) continue;
+            provider.SubscriptionCount++;
+            if (state == EventSubscriptionState.Active) provider.ActiveSubscriptionCount++;
+        }
+
+        foreach (var topic in topics)
+        {
+            if (topic.State is not (TopicSubscriptionRuntimeState.Recovering or TopicSubscriptionRuntimeState.Failed)) continue;
+            if (byKey.TryGetValue((EventSubscriptionScope.Distributed, topic.ServiceKey), out var provider))
+                provider.UnhealthyTopicCount++;
         }
     }
 
@@ -205,38 +247,10 @@ public class EventBusProviderDiscoveryService(
         return (EventBusProviderKind.Unknown, EventBusProviderCapabilities.None, null);
     }
 
-    /// <summary>
-    /// Populate subscription statistics for the Provider list
-    /// </summary>
-    private void PopulateSubscriptionCounts(List<EventBusProviderInfo> providers)
+    private Result<List<EventBusProviderInfo>> DiscoveryFailure(Exception ex)
     {
-        var allSubscriptions = subscriptionManager.GetAll()
-            .Where(subscription => !EventBusTestMetadataKeys.IsTestListenerSubscription(subscription))
-            .ToList();
-
-        foreach (var provider in providers)
-        {
-            var matchingSubscriptions = allSubscriptions.Where(s =>
-            {
-                // Match ServiceKey
-                var keyMatches = s.ServiceKey == provider.ServiceKey;
-
-                // Match Scope
-                var scopeMatches = provider.IsDistributed
-                    ? s.Scope == EventSubscriptionScope.Distributed
-                    : s.Scope == EventSubscriptionScope.Local;
-
-                return keyMatches && scopeMatches;
-            }).ToList();
-
-            provider.SubscriptionCount = matchingSubscriptions.Count;
-            provider.ActiveSubscriptionCount = matchingSubscriptions.Count(s => s.State == EventSubscriptionState.Active);
-            provider.UnhealthyTopicCount = provider.IsDistributed
-                ? topicStatusStore.GetAll().Count(t =>
-                    t.ServiceKey == provider.ServiceKey &&
-                    t.State is TopicSubscriptionRuntimeState.Recovering or TopicSubscriptionRuntimeState.Failed)
-                : 0;
-        }
+        logger.LogError(ex, "获取已注册 EventBus Provider 失败");
+        return Result.Failure<List<EventBusProviderInfo>>(localizer["Services:Providers:GetRegisteredFailed", ex.GetMessageRecursively()]);
     }
 
     #endregion

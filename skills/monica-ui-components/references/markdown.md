@@ -1,12 +1,11 @@
 # Render and publish Markdown documents
 
-Reference `Monica.Markdown` for the catalog and `Monica.Markdown.UI` for the document browser. The catalog needs no event bus. Reference `Monica.EventBus` directly for messaging.
-
-Use `MoMarkdown` for embedded Markdown and Mermaid diagrams, or register `AddMarkdown()` and `AddMarkdownUI()` for searchable filesystem document libraries at `/markdown-docs`.
+For embedded Markdown and Mermaid diagrams, use [`MoMarkdown`](#embed-markdown-and-inspect-diagrams) with `monica.AddUI()`. See `$monica-infra-ui`, `references/application-hosting.md`.
 
 ## Register document libraries and Markdown UI
 
-`AddMarkdown()` registers the document catalog, fuzzy search, and `MarkdownFacade`. Add discovery roots with `AddDocumentGroup(key, title, basePath)`, and call `AddMarkdownUI()` for `/markdown-docs` and local image serving (requires a Web host with `app.UseMonica()` and `app.MapMonica()`):
+- `Monica.Markdown` provides `AddMarkdown()` for the searchable catalog and `MarkdownFacade`. Register each root with `AddDocumentGroup(key, title, basePath)`. If your application uses `Monica.EventBus`, reference it directly.
+- `Monica.Markdown.UI` provides `AddMarkdownUI()` for `/markdown-docs` and local images. The web host calls `app.UseMonica()` and `app.MapMonica()`.
 
 ```csharp
 builder.AddMonica(monica =>
@@ -20,12 +19,9 @@ builder.AddMonica(monica =>
 
 - The catalog discovers `.md`/`.markdown`, parses front matter, and excludes common build/tool folders (`AddExcludedFolders` extends; `WithExcludedFolders` replaces). `EnableMultilingualDocuments()` maps top-level supported culture folders (`en-US`, `zh-CN`) as language roots.
 - Programmatic callers use `MarkdownFacade` (`GetAllDocumentGroupsAsync`, `GetDocumentTreeAsync`, `GetDocumentContentAsync`, `SearchDocumentsAsync`, `RefreshGroupAsync`, `RefreshAllAsync`), checking `Result` before reading `Data`. Search defaults to fuzzy matching, min length `2`, max `50` results, and `180` preview characters.
-
-For a recorded source path, use `group.FindBySourcePath("en-US/guide.md")`. It returns the first case-insensitive match in that scan. Obtain the current group again after refresh. For a viewer path, use `group.FindDocument("guide.md", "en-US")`.
+- `group.FindBySourcePath("en-US/guide.md")` returns the scan's first case-insensitive source match. Get the current group after refreshing. For viewer paths, use `group.FindDocument("guide.md", "en-US")`.
 
 ## Embed Markdown and inspect diagrams
-
-Markdown is always available through `monica.AddUI()` (see `$monica-infra-ui`, `references/application-hosting.md`). Render `MoMarkdown` with raw Markdown:
 
 ````razor
 @using Monica.UI.Shared.Components.Markdown
