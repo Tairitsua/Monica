@@ -20,10 +20,11 @@ public sealed class BuildingBlockFilterPanelTests
         ];
         await using var context = new BuildingBlocksUiTestContext(new StubBuildingBlocksUiDataSource(Result.Success(Snapshot(blocks))));
         var cut = RenderWorkbench(context, "/building-blocks/catalog?kinds=none");
-        cut.WaitForAssertion(() => cut.Markup.Should().Contain("Workbench:controls:noKindsTitle").And.NotContain("Order aggregate"));
+        await cut.WaitForAssertionAsync(() => cut.Markup.Should().Contain("Workbench:controls:noKindsTitle").And.NotContain("Order aggregate"), ObservationTimeout);
 
-        cut.FindAll("button").Last(button => button.TextContent.Contains("Workbench:controls:selectAll", StringComparison.Ordinal)).Click();
-        cut.WaitForAssertion(() => cut.Markup.Should().Contain("First service").And.Contain("Second service").And.Contain("Order aggregate"));
+        await cut.InvokeAsync(() => cut.FindAll("button")
+            .Last(button => button.TextContent.Contains("Workbench:controls:selectAll", StringComparison.Ordinal)).ClickAsync());
+        await cut.WaitForAssertionAsync(() => cut.Markup.Should().Contain("First service").And.Contain("Second service").And.Contain("Order aggregate"), ObservationTimeout);
     }
 
     [Fact]
@@ -51,7 +52,6 @@ public sealed class BuildingBlockFilterPanelTests
         await using var context = new BuildingBlocksUiTestContext(new StubBuildingBlocksUiDataSource(Result.Success(Snapshot(blocks))));
         var cut = RenderWorkbench(context, "/building-blocks/graph?mode=layered");
 
-        var timeout = TimeSpan.FromSeconds(10);
         string[] toggles = ["Workbench:graph:compactCards", "Workbench:graph:focusEdgesOnly"];
         AngleSharp.Dom.IElement Button(string key) => cut.FindAll("button")
             .First(button => button.TextContent.Contains(key, StringComparison.Ordinal));
@@ -60,12 +60,12 @@ public sealed class BuildingBlockFilterPanelTests
         {
             foreach (var key in toggles)
                 Button(key).GetAttribute("aria-pressed").Should().Be("true");
-        }, timeout);
+        }, ObservationTimeout);
 
         foreach (var key in toggles)
         {
-            await Button(key).ClickAsync();
-            await cut.WaitForAssertionAsync(() => Button(key).GetAttribute("aria-pressed").Should().Be("false"), timeout);
+            await cut.InvokeAsync(() => Button(key).ClickAsync());
+            await cut.WaitForAssertionAsync(() => Button(key).GetAttribute("aria-pressed").Should().Be("false"), ObservationTimeout);
         }
     }
 }
