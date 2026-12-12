@@ -32,8 +32,7 @@ public sealed class ModuleJobSchedulerActivationTests
         var probe = new ExecutionProbe();
         await using var application = await new ActivationApplicationFactory(store, time, probe, "worker-a")
             .CreateAsync(cancellationToken: TestContext.Current.CancellationToken);
-        await application.Services.GetRequiredService<JobSchedulingHostedService>()
-            .ScheduleAsync(TestContext.Current.CancellationToken);
+        await WaitForActivationAsync(application);
 
         var definitions = application.Services.GetRequiredService<IReadOnlyList<LocalJobDefinition>>();
         definitions.Should().HaveCount(3);
@@ -79,10 +78,8 @@ public sealed class ModuleJobSchedulerActivationTests
             .CreateAsync(cancellationToken: TestContext.Current.CancellationToken);
         await using var secondHost = await new ActivationApplicationFactory(store, time, probe, "worker-b")
             .CreateAsync(cancellationToken: TestContext.Current.CancellationToken);
-        await firstHost.Services.GetRequiredService<JobSchedulingHostedService>()
-            .ScheduleAsync(TestContext.Current.CancellationToken);
-        await secondHost.Services.GetRequiredService<JobSchedulingHostedService>()
-            .ScheduleAsync(TestContext.Current.CancellationToken);
+        await WaitForActivationAsync(firstHost);
+        await WaitForActivationAsync(secondHost);
         await store.SyncOwnerSnapshotAsync(new JobOwnerSnapshot(StoreFixture.SCOPE, "inactive-owner",
         [
             StoreFixture.TriggeredDeclaration(typeof(InactiveRoleJob).FullName!) with
@@ -102,11 +99,6 @@ public sealed class ModuleJobSchedulerActivationTests
         await manager.EnqueueAsync(new FirstArguments(1), cancellationToken: TestContext.Current.CancellationToken);
         await manager.EnqueueAsync(new SecondArguments(2), cancellationToken: TestContext.Current.CancellationToken);
 
-        await Task.WhenAll(
-            firstHost.Services.GetRequiredService<JobExecutionWorkerHostedService>()
-                .ClaimAvailableWorkAsync(TestContext.Current.CancellationToken),
-            secondHost.Services.GetRequiredService<JobExecutionWorkerHostedService>()
-                .ClaimAvailableWorkAsync(TestContext.Current.CancellationToken));
         await probe.WaitForAsync(typeof(FirstRoleJob), TestContext.Current.CancellationToken);
         await probe.WaitForAsync(typeof(SecondRoleJob), TestContext.Current.CancellationToken);
 
@@ -119,6 +111,13 @@ public sealed class ModuleJobSchedulerActivationTests
             typeof(FirstRoleJob).FullName!, TestContext.Current.CancellationToken))!.IsPresent.Should().BeTrue();
         (await store.GetDefinitionAsync(StoreFixture.SCOPE, StoreFixture.OWNER_B,
             typeof(SecondRoleJob).FullName!, TestContext.Current.CancellationToken))!.IsPresent.Should().BeTrue();
+    }
+
+    private static Task WaitForActivationAsync(MonicaTestApplication host)
+    {
+        var state = host.Services.GetRequiredService<JobSchedulerRuntimeState>();
+        return WaitFor.UntilAsync(_ => Task.FromResult(state.SchedulingReady && state.WorkerReady),
+            cancellationToken: TestContext.Current.CancellationToken);
     }
 
     private sealed class ActivationApplicationFactory(
@@ -137,7 +136,6 @@ public sealed class ModuleJobSchedulerActivationTests
             {
                 options.ProjectName = FALLBACK_OWNER;
                 options.WorkerInstanceId = workerInstanceId;
-                options.WorkerPollInterval = TimeSpan.FromDays(1);
                 options.SchedulingPollInterval = TimeSpan.FromDays(1);
                 options.EnableHistoryCleanup = false;
             }).UseInMemoryStore().UseSchedulerScope(StoreFixture.SCOPE);
