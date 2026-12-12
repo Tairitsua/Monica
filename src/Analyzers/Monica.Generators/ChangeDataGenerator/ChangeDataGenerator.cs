@@ -7,8 +7,8 @@ using Microsoft.CodeAnalysis.CSharp.Syntax;
 namespace Monica.Generators.ChangeDataGenerator;
 
 /// <summary>
-/// Change-item data source generator.
-/// Automatically generates the change-item data class and Apply method for each tracked entity.
+/// Generates change data for classes implementing <c>IChangeTrackedEntity</c>.
+/// Each navigation path stops before revisiting a type, including the root entity.
 /// </summary>
 [Generator]
 public class ChangeDataGenerator : IIncrementalGenerator
