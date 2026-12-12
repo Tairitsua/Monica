@@ -1,8 +1,8 @@
 namespace Monica.Core.JsonSerialization.Annotations;
 
 /// <summary>
-/// Specifies a custom format value for an enum field that will be used during serialization and deserialization.
-/// Supports special characters like "V/F" for enum values in JSON and database operations.
+/// Specifies a nonempty, case-sensitive value such as "V/F" for JSON and database operations.
+/// Ordinary enum names and numeric strings take precedence when reading. Empty aliases are ignored.
 /// </summary>
 [AttributeUsage(AttributeTargets.Field)]
 public sealed class EnumFormatValueAttribute : Attribute

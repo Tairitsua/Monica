@@ -64,7 +64,9 @@ Result<Page<OrderDto>> rejected = Result.Failure<Page<OrderDto>>("Invalid filter
 Result<Page<OrderDto>> forwarded = Result.FromFailure<Page<OrderDto>>(lookup);
 ```
 
-Page properties follow the host's JSON naming policy. The default camelCase policy serializes `TotalCount` as `totalCount`. Pass null when the total is unknown. The optional `currentPage`, `pageSize`, and `cursor` arguments default to null. A successful query with no matches returns a page with `totalCount: 0` and `items: []` under the default policy. Application failures, forwarded failures, and transport failures have null page data. The JSON envelope includes `"data": null` or omits `data`, according to the host's null handling. Use `ToBulkResult` to aggregate multiple results.
+Page properties follow the host's JSON naming policy. Pass null for an unknown total. The optional `currentPage`, `pageSize` and `cursor` default to null. `HasNext` is null unless the current page, total count and a positive page size are known. Cursor-based clients follow the supplied cursor.
+
+By default an empty success has `totalCount: 0` and `items: []`. Failures have null page data, serialized as `"data": null` or omitted according to host policy. Use `ToBulkResult` to aggregate multiple results.
 
 ## Error and transport boundaries
 

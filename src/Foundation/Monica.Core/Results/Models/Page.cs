@@ -30,8 +30,8 @@ public sealed class Page<T>(int? totalCount, IReadOnlyList<T> items,
     /// <summary>Gets whether the supplied page number has an earlier page, or null when it is unknown.</summary>
     public bool? HasPrevious => CurrentPage is { } page ? page > 1 : null;
 
-    /// <summary>Gets whether the supplied page number is below the total page count, or null when the page number is unknown.</summary>
-    public bool? HasNext => CurrentPage is { } page ? page < TotalPages : null;
+    /// <summary>Gets whether another numbered page exists, or null if either page number or page count is unknown.</summary>
+    public bool? HasNext => CurrentPage is { } page && TotalPages is { } total ? page < total : null;
 
     /// <summary>Gets the continuation cursor when supplied.</summary>
     public string? Cursor { get; } = cursor;

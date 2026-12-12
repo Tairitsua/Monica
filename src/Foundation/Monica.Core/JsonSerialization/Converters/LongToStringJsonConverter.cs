@@ -1,25 +1,23 @@
+using System.Globalization;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 
 namespace Monica.Core.JsonSerialization.Converters;
 
-/// <summary>
-/// Serializes <see cref="long"/> values as strings to avoid precision loss for snowflake-style identifiers.
-/// </summary>
+/// <summary>Writes Int64 values as invariant decimal strings for clients with limited integer precision.</summary>
+/// <remarks>Reads JSON integers and invariant integer strings.</remarks>
 public class LongToStringJsonConverter : JsonConverter<long>
 {
+    /// <inheritdoc />
     public override long Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
     {
-        if (reader.TokenType == JsonTokenType.String)
-        {
-            if (long.TryParse(reader.GetString(), out var value)) return value;
-        }
-
-        return reader.GetInt64();
+        if (reader.TokenType == JsonTokenType.Number) return reader.GetInt64();
+        if (reader.TokenType == JsonTokenType.String &&
+            long.TryParse(reader.GetString(), CultureInfo.InvariantCulture, out var value)) return value;
+        throw new JsonException();
     }
 
-    public override void Write(Utf8JsonWriter writer, long value, JsonSerializerOptions options)
-    {
-        writer.WriteStringValue(value.ToString());
-    }
+    /// <inheritdoc />
+    public override void Write(Utf8JsonWriter writer, long value, JsonSerializerOptions options) =>
+        writer.WriteStringValue(value.ToString(CultureInfo.InvariantCulture));
 }
