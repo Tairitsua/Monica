@@ -1,4 +1,5 @@
 using System.Text;
+using System.Text.Json;
 using Monica.Core.Results;
 using Monica.DevOps.FileOps.Models;
 using Test.Monica.DevOps.FileOps.Support;
@@ -8,6 +9,28 @@ namespace Test.Monica.DevOps.FileOps.Services;
 
 public sealed class FileOpsTextAndUploadFilesystemTests
 {
+    [Fact]
+    public async Task SaveTextFileAsync_WhenClearingText_ShouldRequireAnExplicitEmptyString()
+    {
+        using var fixture = new FileOpsFilesystemFixture();
+        var path = Path.Combine(fixture.Root, "notes.txt");
+        var token = TestContext.Current.CancellationToken;
+        await File.WriteAllTextAsync(path, "keep", token);
+
+        Assert.Throws<JsonException>(() => JsonSerializer.Deserialize<FileOpsTextUpdateRequest>(
+            JsonSerializer.Serialize(new { path }), JsonSerializerOptions.Web));
+        var request = JsonSerializer.Deserialize<FileOpsTextUpdateRequest>(
+            JsonSerializer.Serialize(new { path, content = (string?)null }), JsonSerializerOptions.Web)!;
+        var rejected = await fixture.Facade.SaveTextFileAsync(request, token);
+        Assert.Equal(ResultStatus.BadRequest, rejected.Status);
+        Assert.Equal("keep", await File.ReadAllTextAsync(path, token));
+
+        request.Content = string.Empty;
+        var saved = await fixture.Facade.SaveTextFileAsync(request, token);
+        Assert.Equal(ResultStatus.Ok, saved.Status);
+        Assert.Empty(await File.ReadAllTextAsync(path, token));
+    }
+
     [Theory]
     [InlineData("utf-8")]
     [InlineData("unknown-fileops-test-encoding")]
