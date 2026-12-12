@@ -91,7 +91,7 @@ Automatic replicas elect one scheduling coordinator per `(scope, owner)` and one
 | `ExecutionStoreRecoveryDelay` | 5 s | Backoff after timed-out store calls drain |
 | `MaxConcurrentStoreOperations` | 8 | Per-process relational operation admission cap |
 | `ReservedLeaseStoreOperations` | 2 | Reserved exclusively for renewal and finalization |
-| `StoreOperationTimeout` | 5 s | Total deadline across reads and retries for non-finalization store work |
+| `StoreOperationTimeout` | 5 s | One deadline per non-finalization request, including admission, reads, transactions and retries. If it expires during a later claim, the worker receives only previously committed grants. Caller cancellation still propagates. |
 
 Critical failure semantics:
 - **Uncooperative job code:** code that ignores cancellation holds its slot, pauses new admission, and triggers `StopApplication`; deployment orchestration must terminate the process.
