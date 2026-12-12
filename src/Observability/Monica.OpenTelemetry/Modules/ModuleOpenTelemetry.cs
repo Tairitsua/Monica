@@ -311,7 +311,9 @@ public static class ModuleOpenTelemetryRegistrationExtensions
     }
 
     /// <summary>
-    /// Exposes a Prometheus scraping endpoint for metrics.
+    /// Registers the Prometheus metrics exporter. <c>MapMonica()</c> maps the scrape route only when
+    /// <see cref="MinimalApiModuleOptions{ModuleOpenTelemetry}.EnableMinimalApi"/> is enabled.
+    /// When unset, it inherits <see cref="IMonicaModuleSystemOptions.EnableMinimalApiByDefault"/> (default <see langword="false"/>).
     /// </summary>
     /// <param name="module">The OpenTelemetry registration being configured.</param>
     /// <param name="path">Endpoint path used by Prometheus scrapers. Defaults to <c>/metrics</c>.</param>
@@ -490,7 +492,8 @@ public class ModuleOpenTelemetryOption : MinimalApiModuleOptions<ModuleOpenTelem
     public OtlpExportProtocol OtlpProtocol { get; set; } = OtlpExportProtocol.Grpc;
 
     /// <summary>
-    /// Gets or sets whether to expose a Prometheus scraping endpoint. Defaults to <see langword="false"/>.
+    /// Gets or sets whether to register the Prometheus metrics exporter. Defaults to <see langword="false"/>.
+    /// Mapping the scrape route also requires the module's Minimal API to be enabled.
     /// </summary>
     public bool UsePrometheusEndpoint { get; set; }
 

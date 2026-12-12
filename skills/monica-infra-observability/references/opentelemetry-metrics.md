@@ -17,9 +17,10 @@ builder.AddMonica(monica =>
 });
 ```
 
-- **Exporters:** choose `UseOtlpExporter(endpoint?)` (gRPC default, for enabled signals), `UseOtlpExporterFromEnvironment()` (enables all three signals via `OTEL_EXPORTER_OTLP_*`; mutually exclusive with `UseOtlpExporter`), `UseConsoleExporter()`, or `UsePrometheusEndpoint(path: "/metrics")`.
+- **OTLP and console** exporters use `UseOtlpExporter(endpoint?)` (gRPC by default, for enabled signals), `UseOtlpExporterFromEnvironment()` (all three signals via `OTEL_EXPORTER_OTLP_*`), or `UseConsoleExporter()`. The two OTLP modes are mutually exclusive.
+- `UsePrometheusEndpoint(path: "/metrics")` registers the **Prometheus metrics exporter**. To map the scrape route with `app.MapMonica()`, set `EnableMinimalApi = true` in `AddOpenTelemetry`. Only an unset module option inherits the host's `EnableMinimalApiByDefault` (default `false`).
 - **Traces & logs are opt-in:** call `UseTracing("SourceName")` and `UseLogging()`. Pair with `AddLogging(options => options.ForwardToProviders = true)` when using Monica's Serilog provider.
-- **Manual mode (`Application:AutonomousWork = false`):** holds Monica-configured OTLP export while keeping in-process collection, console output, and Prometheus scraping available.
+- **Manual mode** (`Application:AutonomousWork = false`) holds Monica-configured OTLP export. It leaves in-process collection, console output, and Prometheus settings unchanged.
 - **Resource defaults:** `ResourceServiceName` / `ResourceServiceVersion` default to the application assembly, and `DeploymentEnvironment` defaults to `Deployment:Scope`.
 
 ## Application role isolation
@@ -35,7 +36,7 @@ See [application model](../../monica-infra-hosting/references/application-model.
 
 ## In-process collector and dashboard
 
-`monica.AddOpenTelemetryUI()` enables the in-process collector and exposes `/opentelemetry-dashboard` and `/opentelemetry-dashboard/series`. The host owns page authorization through `$monica-infra-ui`. Use `UseInProcessCollector()` alone for `OpenTelemetryFacade.GetSnapshotAsync()` or the optional `GET /opentelemetry/snapshot` route. The endpoint is gated by `EnableMinimalApi` and `EnableMinimalApiByDefault`, and is disabled by default.
+`monica.AddOpenTelemetryUI()` enables the in-process collector and exposes `/opentelemetry-dashboard` and `/opentelemetry-dashboard/series`. The host owns page authorization through `$monica-infra-ui`. `UseInProcessCollector()` enables `OpenTelemetryFacade.GetSnapshotAsync()`. Its optional `GET /opentelemetry/snapshot` route follows the same Minimal API setting as the Prometheus route.
 
 ```csharp
 builder.AddMonica(monica =>
