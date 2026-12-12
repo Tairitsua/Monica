@@ -121,9 +121,9 @@ public sealed class GitRepositoryService(
                     _history.SetTarget(activity);
                 }
 
-                state.BeginSync(resolvedLocalPath);
+                state.BeginSync(Directory.Exists(resolvedLocalPath));
                 stage = GitRepositoryProgressStages.CredentialLookup;
-                state.UpdateOperationProgress(stage, null, resolvedLocalPath);
+                state.UpdateOperationProgress(stage, null);
                 resolvedCredential = await credentialManager.ResolveAsync(registration, cancellationToken);
 
                 stage = clone ? GitRepositoryProgressStages.Cloning : GitRepositoryProgressStages.Preparing;
@@ -141,7 +141,7 @@ public sealed class GitRepositoryService(
                                  $"Repository '{registration.Id}' does not contain a Git remote.");
 
                 stage = GitRepositoryProgressStages.Fetching;
-                FetchRemote(repository, remote, resolvedCredential, state, resolvedLocalPath, cancellationToken);
+                FetchRemote(repository, remote, resolvedCredential, state, cancellationToken);
 
                 stage = GitRepositoryProgressStages.Checkout;
                 var targetBranchName = ResolveTargetBranchName(repository, remote.Name, registration.Branch);
@@ -164,7 +164,7 @@ public sealed class GitRepositoryService(
                 {
                     CheckoutModifiers = CheckoutModifiers.Force,
                     OnCheckoutProgress = (_, completedSteps, totalSteps) =>
-                        UpdateCheckoutProgress(state, completedSteps, totalSteps, resolvedLocalPath)
+                        UpdateCheckoutProgress(state, completedSteps, totalSteps)
                 };
 
                 var wasDirty = repository.RetrieveStatus().IsDirty;
@@ -175,7 +175,7 @@ public sealed class GitRepositoryService(
                 var currentCommit = repository.Head.Tip?.Sha;
                 var hasChanges = !string.Equals(previousCommit, currentCommit, StringComparison.Ordinal);
                 var syncMessage = BuildSyncMessage(trigger, hasChanges, wasDirty);
-                state.CompleteSync(repository, resolvedLocalPath, targetBranchName, syncMessage, _clock.GetUtcNow());
+                state.CompleteSync(currentCommit, repository.RetrieveStatus().IsDirty, targetBranchName, syncMessage, _clock.GetUtcNow());
                 _history.Complete(activity with
                 {
                     Outcome = hasChanges ? GitHistoryOutcome.Updated : GitHistoryOutcome.UpToDate,
@@ -507,9 +507,13 @@ public sealed class GitRepositoryService(
 
     private static void RefreshRuntimeStateFromDisk(GitRepositoryRuntimeState state, string resolvedLocalPath)
     {
-        if (state.TryRefreshMetricsWhileSyncing(resolvedLocalPath))
+        var snapshot = state.Capture();
+        if (snapshot.State == GitRepositorySyncState.Syncing)
         {
-            return;
+            // Report disk usage without opening a repository that is changing underneath this read.
+            var exists = Directory.Exists(resolvedLocalPath);
+            var size = exists ? MeasureWorkingDirectory(resolvedLocalPath, snapshot.WorkingDirectorySizeBytes) : 0;
+            if (state.TryRefreshWhileSyncing(exists, size)) return;
         }
 
         if (!Directory.Exists(resolvedLocalPath) || !Repository.IsValid(resolvedLocalPath))
@@ -525,7 +529,32 @@ public sealed class GitRepositoryService(
         var resolvedBranch = repository.Info.IsHeadDetached
             ? null
             : NormalizeBranchName(repository.Head.FriendlyName);
-        state.RefreshFromRepository(resolvedBranch, currentCommit, isDirty, resolvedLocalPath);
+        state.RefreshFromRepository(resolvedBranch, currentCommit, isDirty, MeasureWorkingDirectory(resolvedLocalPath));
+    }
+
+    private static long MeasureWorkingDirectory(string resolvedLocalPath, long fallbackValue = 0)
+    {
+        try
+        {
+            long total = 0;
+            foreach (var filePath in Directory.EnumerateFiles(resolvedLocalPath, "*", SearchOption.AllDirectories))
+            {
+                try
+                {
+                    total += new FileInfo(filePath).Length;
+                }
+                catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+                {
+                    // A working copy may change while its status is being read.
+                }
+            }
+
+            return total;
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        {
+            return fallbackValue;
+        }
     }
 
     private Repository OpenOrCloneRepository(
@@ -546,18 +575,18 @@ public sealed class GitRepositoryService(
             }
 
             Directory.CreateDirectory(Path.GetDirectoryName(resolvedLocalPath) ?? resolvedLocalPath);
-            state.UpdateOperationProgress(GitRepositoryProgressStages.Cloning, 0d, resolvedLocalPath);
+            state.UpdateOperationProgress(GitRepositoryProgressStages.Cloning, 0d);
 
             var cloneOptions = new CloneOptions
             {
                 BranchName = registration.Branch,
                 OnCheckoutProgress = (_, completedSteps, totalSteps) =>
-                    UpdateCheckoutProgress(state, completedSteps, totalSteps, resolvedLocalPath)
+                    UpdateCheckoutProgress(state, completedSteps, totalSteps)
             };
 
             cloneOptions.FetchOptions.CredentialsProvider = CreateCredentialsProvider(resolvedCredential);
             cloneOptions.FetchOptions.OnTransferProgress = progress =>
-                UpdateTransferProgress(state, GitRepositoryProgressStages.Cloning, progress, resolvedLocalPath, cancellationToken);
+                UpdateTransferProgress(state, GitRepositoryProgressStages.Cloning, progress, cancellationToken);
 
             Repository.Clone(registration.RemoteUrl, resolvedLocalPath, cloneOptions);
         }
@@ -756,16 +785,15 @@ public sealed class GitRepositoryService(
         Remote remote,
         GitResolvedCredential? resolvedCredential,
         GitRepositoryRuntimeState state,
-        string resolvedLocalPath,
         CancellationToken cancellationToken)
     {
-        state.UpdateOperationProgress(GitRepositoryProgressStages.Fetching, 0d, resolvedLocalPath);
+        state.UpdateOperationProgress(GitRepositoryProgressStages.Fetching, 0d);
 
         var fetchOptions = new FetchOptions
         {
             CredentialsProvider = CreateCredentialsProvider(resolvedCredential),
             OnTransferProgress = progress =>
-                UpdateTransferProgress(state, GitRepositoryProgressStages.Fetching, progress, resolvedLocalPath, cancellationToken)
+                UpdateTransferProgress(state, GitRepositoryProgressStages.Fetching, progress, cancellationToken)
         };
 
         Commands.Fetch(
@@ -787,7 +815,6 @@ public sealed class GitRepositoryService(
         GitRepositoryRuntimeState state,
         string progressStage,
         TransferProgress progress,
-        string resolvedLocalPath,
         CancellationToken cancellationToken)
     {
         if (cancellationToken.IsCancellationRequested)
@@ -800,20 +827,19 @@ public sealed class GitRepositoryService(
             ? Math.Clamp(completedObjects * 100d / progress.TotalObjects, 0d, 100d)
             : null;
 
-        state.UpdateOperationProgress(progressStage, progressPercent, resolvedLocalPath);
+        state.UpdateOperationProgress(progressStage, progressPercent);
         return true;
     }
 
     private static void UpdateCheckoutProgress(
         GitRepositoryRuntimeState state,
         int completedSteps,
-        int totalSteps,
-        string resolvedLocalPath)
+        int totalSteps)
     {
         double? progressPercent = totalSteps > 0
             ? Math.Clamp(completedSteps * 100d / totalSteps, 0d, 100d)
             : null;
 
-        state.UpdateOperationProgress(GitRepositoryProgressStages.Checkout, progressPercent, resolvedLocalPath);
+        state.UpdateOperationProgress(GitRepositoryProgressStages.Checkout, progressPercent);
     }
 }

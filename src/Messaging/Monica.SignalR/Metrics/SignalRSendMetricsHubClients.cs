@@ -12,7 +12,6 @@ internal sealed class SignalRSendMetricsHubClients<TContract>(
     IHubClients<TContract> inner,
     SignalRSendMetrics metrics,
     string hubName,
-    bool includeTargetIdentifiers,
     ISignalRConnectionRegistry connectionRegistry)
     : IHubClients<TContract>
     where TContract : class
@@ -25,7 +24,7 @@ internal sealed class SignalRSendMetricsHubClients<TContract>(
     {
         return Track(
             inner.AllExcept(excludedConnectionIds),
-            SignalRSendTarget.Create(SignalRSendTargetKind.AllExcept, excludedConnectionIds, includeTargetIdentifiers));
+            SignalRSendTarget.Create(SignalRSendTargetKind.AllExcept, excludedConnectionIds, metrics.IncludeTargetIdentifiers));
     }
 
     /// <inheritdoc />
@@ -33,7 +32,7 @@ internal sealed class SignalRSendMetricsHubClients<TContract>(
     {
         return Track(
             inner.Client(connectionId),
-            SignalRSendTarget.Create(SignalRSendTargetKind.Client, connectionId, includeTargetIdentifiers));
+            SignalRSendTarget.Create(SignalRSendTargetKind.Client, connectionId, metrics.IncludeTargetIdentifiers));
     }
 
     /// <inheritdoc />
@@ -41,7 +40,7 @@ internal sealed class SignalRSendMetricsHubClients<TContract>(
     {
         return Track(
             inner.Clients(connectionIds),
-            SignalRSendTarget.Create(SignalRSendTargetKind.Clients, connectionIds, includeTargetIdentifiers));
+            SignalRSendTarget.Create(SignalRSendTargetKind.Clients, connectionIds, metrics.IncludeTargetIdentifiers));
     }
 
     /// <inheritdoc />
@@ -49,7 +48,7 @@ internal sealed class SignalRSendMetricsHubClients<TContract>(
     {
         return Track(
             inner.Group(groupName),
-            SignalRSendTarget.Create(SignalRSendTargetKind.Group, groupName, includeTargetIdentifiers));
+            SignalRSendTarget.Create(SignalRSendTargetKind.Group, groupName, metrics.IncludeTargetIdentifiers));
     }
 
     /// <inheritdoc />
@@ -57,7 +56,7 @@ internal sealed class SignalRSendMetricsHubClients<TContract>(
     {
         return Track(
             inner.Groups(groupNames),
-            SignalRSendTarget.Create(SignalRSendTargetKind.Groups, groupNames, includeTargetIdentifiers));
+            SignalRSendTarget.Create(SignalRSendTargetKind.Groups, groupNames, metrics.IncludeTargetIdentifiers));
     }
 
     /// <inheritdoc />
@@ -69,7 +68,7 @@ internal sealed class SignalRSendMetricsHubClients<TContract>(
 
         return Track(
             inner.GroupExcept(groupName, excludedConnectionIds),
-            SignalRSendTarget.Create(SignalRSendTargetKind.GroupExcept, identifiers, includeTargetIdentifiers));
+            SignalRSendTarget.Create(SignalRSendTargetKind.GroupExcept, identifiers, metrics.IncludeTargetIdentifiers));
     }
 
     /// <inheritdoc />
@@ -77,11 +76,9 @@ internal sealed class SignalRSendMetricsHubClients<TContract>(
     {
         return Track(
             inner.User(userId),
-            SignalRSendTarget.Create(
-                SignalRSendTargetKind.User,
-                [userId],
-                [ResolveUserName(userId)],
-                includeTargetIdentifiers));
+            metrics.IncludeTargetIdentifiers
+                ? DescribeUsers(SignalRSendTargetKind.User, [userId])
+                : SignalRSendTarget.Create(SignalRSendTargetKind.User));
     }
 
     /// <inheritdoc />
@@ -89,11 +86,9 @@ internal sealed class SignalRSendMetricsHubClients<TContract>(
     {
         return Track(
             inner.Users(userIds),
-            SignalRSendTarget.Create(
-                SignalRSendTargetKind.Users,
-                userIds,
-                userIds.Select(ResolveUserName).ToList(),
-                includeTargetIdentifiers));
+            metrics.IncludeTargetIdentifiers
+                ? DescribeUsers(SignalRSendTargetKind.Users, userIds)
+                : SignalRSendTarget.Create(SignalRSendTargetKind.Users, userIds, false));
     }
 
     private TContract Track(TContract clientProxy, SignalRSendTarget target)
@@ -103,28 +98,46 @@ internal sealed class SignalRSendMetricsHubClients<TContract>(
             : clientProxy;
     }
 
-    /// <summary>
-    /// Resolves the username behind a user identifier from the online connection registry.
-    /// </summary>
-    /// <remarks>
-    /// The linear registry scan runs only when diagnostic target identifier capture is enabled, which is an
-    /// opt-in trusted-diagnostics setting, so the cost is acceptable. Users without a live connection resolve to an
-    /// empty display name and the raw identifier is shown instead.
-    /// </remarks>
-    private string ResolveUserName(string userId)
+    private SignalRSendTarget DescribeUsers(SignalRSendTargetKind kind, IReadOnlyList<string> userIds)
     {
-        if (string.IsNullOrEmpty(userId))
+        // Consult one connection snapshot and keep the first nonblank name for each requested user.
+        var names = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach (var userId in userIds)
         {
-            return string.Empty;
+            if (!string.IsNullOrEmpty(userId))
+            {
+                names[userId] = string.Empty;
+            }
         }
 
-        return connectionRegistry.GetConnectionInfos()
-            .Where(connection => string.Equals(
-                connection.ClaimsPrincipal.FindFirst(AuthorityClaimTypes.UserId)?.Value,
-                userId,
-                StringComparison.Ordinal))
-            .Select(connection => connection.ClaimsPrincipal.Identity?.Name)
-            .FirstOrDefault(name => !string.IsNullOrWhiteSpace(name))
-            ?? string.Empty;
+        var remaining = names.Count;
+        if (remaining == 0)
+        {
+            return SignalRSendTarget.Create(kind, userIds, true);
+        }
+
+        foreach (var connection in connectionRegistry.GetConnectionInfos())
+        {
+            var principal = connection.ClaimsPrincipal;
+            var id = principal.FindFirst(AuthorityClaimTypes.UserId)?.Value;
+            if (id is null || !names.TryGetValue(id, out var current) || current.Length != 0)
+            {
+                continue;
+            }
+
+            var name = principal.Identity?.Name;
+            if (string.IsNullOrWhiteSpace(name))
+            {
+                continue;
+            }
+
+            names[id] = name;
+            if (--remaining == 0)
+            {
+                break;
+            }
+        }
+
+        return SignalRSendTarget.Create(kind, userIds, true, names);
     }
 }

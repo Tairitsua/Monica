@@ -25,6 +25,23 @@ public sealed class ScreenLogBufferTests
     }
 
     [Fact]
+    public void Snapshot_WhenNoLinesAreAdded_ShouldReuseTheSnapshotUntilTheDisplayWindowChanges()
+    {
+        var buffer = new ScreenLogBuffer(Options.Create(new ModuleLoggingUIOption { MaxDisplayLines = 2 }));
+        var latest = buffer.Reset(["one", "two", "three"]);
+
+        buffer.Snapshot().Should().BeSameAs(latest);
+        buffer.AppendRange([], 4).Should().BeSameAs(latest);
+        var earlier = buffer.Prepend([], 1);
+
+        earlier.Version.Should().Be(latest.Version);
+        earlier.ShowsEarlierWindow.Should().BeTrue();
+        earlier.Lines.Select(static line => line.Raw).Should().Equal("one", "two");
+        latest.Lines.Select(static line => line.Raw).Should().Equal("two", "three");
+        buffer.Snapshot().Should().BeSameAs(earlier);
+    }
+
+    [Fact]
     public void ApplyFilter_WhenTheCallerKeepsAnEarlierSnapshot_ShouldNeverChangeItsMatchingPositionsOrContent()
     {
         var buffer = CreateBuffer();

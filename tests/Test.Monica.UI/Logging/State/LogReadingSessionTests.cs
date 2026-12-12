@@ -71,7 +71,11 @@ public sealed class LogReadingSessionTests
         completed.Lines[0].Raw.Should().Be(raw);
         completed.Lines[0].AbsoluteLineNumber.Should().Be(1);
         completed.TotalFileLineCount.Should().Be(1);
-        Value(await session.RefreshAsync(cancellationToken: TestContext.Current.CancellationToken)).Lines.Should().ContainSingle();
+
+        var idle = Value(await session.RefreshAsync(cancellationToken: TestContext.Current.CancellationToken));
+        idle.Version.Should().BeGreaterThan(completed.Version);
+        Assert.Same(completed.Lines, idle.Lines);
+        Assert.Same(completed.RetainedLines, idle.RetainedLines);
     }
 
     [Fact]
