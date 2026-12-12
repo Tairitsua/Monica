@@ -26,7 +26,7 @@ public sealed class BuildingBlockGraphCanvasTests
         var module = context.JSInterop.SetupModule("./_content/Monica.BuildingBlocks.UI/UIBuildingBlocks/buildingBlockGraph.js");
         module.Mode = JSRuntimeMode.Loose;
         var cut = RenderWorkbench(context, "/building-blocks/graph");
-        cut.WaitForAssertion(() =>
+        await cut.WaitForAssertionAsync(() =>
         {
             module.Invocations["setData"].Should().ContainSingle();
             module.Invocations["setView"].Should().ContainSingle();
@@ -34,20 +34,20 @@ public sealed class BuildingBlockGraphCanvasTests
             data.GetProperty("icons").TryGetProperty("ApplicationRequestHandler", out _).Should().BeTrue();
             foreach (var node in data.GetProperty("nodes").EnumerateArray())
                 node.TryGetProperty("icon", out _).Should().BeFalse();
-        });
+        }, ObservationTimeout);
 
         foreach (var (block, index) in blocks.Select((block, index) => (block, index)))
         {
             var canvas = cut.FindComponent<BuildingBlockGraphCanvas>();
             await canvas.InvokeAsync(() => canvas.Instance.OnGraphCommand("pick", block.Key, 0, 0));
-            cut.WaitForAssertion(() =>
+            await cut.WaitForAssertionAsync(() =>
             {
                 module.Invocations["setData"].Should().ContainSingle();
                 module.Invocations["setView"].Should().HaveCount(index + 2);
                 var view = JsonSerializer.SerializeToElement(module.Invocations["setView"][^1].Arguments[1], JsonSerializerOptions.Web);
                 view.GetProperty("selectedKey").GetString().Should().Be(block.Key);
                 view.TryGetProperty("nodes", out _).Should().BeFalse();
-            });
+            }, ObservationTimeout);
         }
     }
 
@@ -64,24 +64,24 @@ public sealed class BuildingBlockGraphCanvasTests
         var module = context.JSInterop.SetupModule("./_content/Monica.BuildingBlocks.UI/UIBuildingBlocks/buildingBlockGraph.js");
         module.Mode = JSRuntimeMode.Loose;
         var cut = RenderWorkbench(context, "/building-blocks/graph");
-        cut.WaitForAssertion(() => module.Invocations["setView"].Should().ContainSingle());
+        await cut.WaitForAssertionAsync(() => module.Invocations["setView"].Should().ContainSingle(), ObservationTimeout);
         var navigation = context.Services.GetRequiredService<NavigationManager>();
 
         await cut.InvokeAsync(() => navigation.NavigateTo("/building-blocks/graph?mode=groups&group=owner&density=compact&edges=focus&cross=1"));
-        cut.WaitForAssertion(() =>
+        await cut.WaitForAssertionAsync(() =>
         {
             module.Invocations["setData"].Should().ContainSingle();
             module.Invocations["setView"].Should().HaveCount(2);
-        });
+        }, ObservationTimeout);
 
         await cut.InvokeAsync(() => navigation.NavigateTo("/building-blocks/graph?mode=groups&group=owner&density=compact&edges=focus&cross=1&q=Ordering.ApproveOrder"));
-        cut.WaitForAssertion(() =>
+        await cut.WaitForAssertionAsync(() =>
         {
             module.Invocations["setData"].Should().HaveCount(2);
             var initial = JsonSerializer.SerializeToElement(module.Invocations["setData"][0].Arguments[1], JsonSerializerOptions.Web);
             var filtered = JsonSerializer.SerializeToElement(module.Invocations["setData"][1].Arguments[1], JsonSerializerOptions.Web);
             filtered.GetProperty("dataVersion").GetInt64().Should().NotBe(initial.GetProperty("dataVersion").GetInt64());
             filtered.GetProperty("nodes").GetArrayLength().Should().Be(1);
-        });
+        }, ObservationTimeout);
     }
 }

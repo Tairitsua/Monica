@@ -11,6 +11,8 @@ namespace Test.Monica.UI.BuildingBlocks;
 
 public sealed class BuildingBlockDashboardTests
 {
+    internal static readonly TimeSpan ObservationTimeout = TimeSpan.FromSeconds(10);
+
     [Fact]
     public async Task Overview_keeps_the_complete_host_and_block_identities()
     {
@@ -19,7 +21,7 @@ public sealed class BuildingBlockDashboardTests
         var summary = CreateSummary(fullKey, "Approve Order");
         await using var context = new BuildingBlocksUiTestContext(new StubBuildingBlocksUiDataSource(Result.Success(Snapshot([summary], version))));
         var cut = RenderWorkbench(context, "/building-blocks");
-        cut.WaitForAssertion(() => cut.Markup.Should().Contain("ordering-api").And.Contain(version).And.Contain(fullKey).And.Contain(summary.Title));
+        await cut.WaitForAssertionAsync(() => cut.Markup.Should().Contain("ordering-api").And.Contain(version).And.Contain(fullKey).And.Contain(summary.Title), ObservationTimeout);
     }
 
     [Fact]
@@ -27,7 +29,7 @@ public sealed class BuildingBlockDashboardTests
     {
         await using var context = new BuildingBlocksUiTestContext(new StubBuildingBlocksUiDataSource(Result.Success(Snapshot([]))));
         var cut = RenderWorkbench(context, "/building-blocks");
-        cut.WaitForAssertion(() => cut.Markup.Should().Contain("Workbench:emptyTitle").And.Contain("Workbench:emptyBody").And.NotContain("Workbench:ov:coverageHeading"));
+        await cut.WaitForAssertionAsync(() => cut.Markup.Should().Contain("Workbench:emptyTitle").And.Contain("Workbench:emptyBody").And.NotContain("Workbench:ov:coverageHeading"), ObservationTimeout);
     }
 
     [Fact]
@@ -35,7 +37,7 @@ public sealed class BuildingBlockDashboardTests
     {
         await using var context = new BuildingBlocksUiTestContext(new StubBuildingBlocksUiDataSource(Result.Failure<BuildingBlockDashboardSnapshot>("catalog unavailable")));
         var cut = RenderWorkbench(context, "/building-blocks");
-        cut.WaitForAssertion(() => cut.Markup.Should().Contain("Workbench:loadFailedTitle").And.Contain("Workbench:retry").And.NotContain("Workbench:ov:coverageHeading"));
+        await cut.WaitForAssertionAsync(() => cut.Markup.Should().Contain("Workbench:loadFailedTitle").And.Contain("Workbench:retry").And.NotContain("Workbench:ov:coverageHeading"), ObservationTimeout);
     }
 
     [Fact]
@@ -55,7 +57,7 @@ public sealed class BuildingBlockDashboardTests
         _ = RenderWorkbench(context, "/building-blocks?inspect=" + Uri.EscapeDataString(summary.Key));
 
         var link = await context.DialogProvider.WaitForElementAsync(
-            "a[href='https://example.com/requirements/ORD-REQ-001']", TimeSpan.FromSeconds(10));
+            "a[href='https://example.com/requirements/ORD-REQ-001']", ObservationTimeout);
         link.GetAttribute("target").Should().Be("_blank");
         link.GetAttribute("rel").Should().Be("noopener noreferrer");
         context.DialogProvider.Markup.Should().Contain("ORD-REQ-002").And.Contain("Workbench:sheet:reqUnresolved");
