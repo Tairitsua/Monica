@@ -7,7 +7,11 @@ var builder = WebApplication.CreateBuilder(args);
 
 builder.AddMonica(monica =>
 {
-    monica.AddOpenTelemetry(options => options.ResourceServiceName = "MyApp")
+    monica.AddOpenTelemetry(options =>
+        {
+            options.ResourceServiceName = "MyApp";
+            options.EnableMinimalApi = true;
+        })
         .UseOtlpExporter()
         .UsePrometheusEndpoint();
 });
