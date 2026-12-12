@@ -68,7 +68,7 @@ For legacy pipelines, TCP, UDP, and serial endpoints accept `byte[]`, `Memory<by
 | `TcpClientOptions` | `IsClient = true`, unique `ClientAddress.Key`, `ConnectedExtend.Address` (`host:port`), `IsMainConnected` for primary input; reconnects every 2 s. Check `ConnectionEpoch` metadata to reset partial stream frames on reconnect. |
 | `TcpServerOptions` | Set `IsServer = true` with a unique `ServerAddress`. Bind failures fail initialization. A socket error while accepting a connection logs a warning and retries on the same listener after 2 s. Stopping cancels the wait. Optional `ConnectionName` metadata targets one accepted connection. |
 | `UdpOptions` | Local bind `Address` and `Port`; output also requires `RemoteAddress` and `RemotePort`. |
-| `SerialPortOptions` | `PortName` required; defaults 9600-8-N-1, no handshake, DTR/RTS off. |
+| `SerialPortOptions` | Requires `PortName`. Defaults to 9600-8-N-1, no handshake, DTR/RTS off. A read failure or EOF stops reception and marks the channel unavailable. Reinitialize after restoring the port. |
 
 Pass `cancellationToken` into `SendDataFromInnerAsync`; custom inner endpoints must override `Task ReceiveDataAsync(ChannelDataContext data)` (never `async void`) and honor `data.CancellationToken`. Implement `ITransientChannelComponent` when a stateless inner endpoint needs a per-delivery DI scope.
 
@@ -76,6 +76,7 @@ Pass `cancellationToken` into `SendDataFromInnerAsync`; custom inner endpoints m
 
 Register `monica.AddDataChannelUI()` for `/datachannel-manage` and `/datachannel-manage/exceptions`, or inject `DataChannelFacade`:
 - `GetManagementSnapshotAsync()` returns consistent per-channel status and exception summaries; `ModuleDataChannelOption.RecentExceptionToKeep` (default 10) bounds each channel's shared observable history pool (lifetime counts survive trimming and `ClearChannelExceptionsAsync(id)`).
+- Check `IsNotAvailable` alongside `IsInitialized`. Initialization can complete after an endpoint has already reported a failure. The next attempt clears the previous flag before starting endpoints.
 - `ClearChannelExceptionsAsync(id)` clears retained observable records only—it never resolves or recovers a blocked/failed channel.
 - Typed steps expose direction, message types, generation and a stable `SlotKey` for workbench links. For example, `/datachannel-manage?inspect=orders&debugger=to-local%231` opens the first inbound sampling slot across channel rebuilds. `debugger=1` opens the default sampler. Local options can opt into a safe diagnostic projection with `IChannelMiddlewareOptions.GetDiagnostics()`. A stage’s filtered count measures evaluations. Kafka separately reports filters confirmed by the broker.
 - Use the current opaque `ComponentKey` with `GetMiddlewareByKeyAsync<T>(channelId, key)` for runtime actions. `MessageDebuggerMiddleware` captures payloads before endpoint dispatch (captured messages do not prove downstream receipt; Simulate message tests formatter/filter/queue without dispatching).
