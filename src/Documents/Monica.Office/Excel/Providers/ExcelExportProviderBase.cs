@@ -1,4 +1,3 @@
-using System.ComponentModel;
 using System.ComponentModel.DataAnnotations;
 using System.Reflection;
 using Monica.Office.Excel.Annotations;
@@ -69,6 +68,8 @@ namespace Monica.Office.Excel.Providers
 
                 // Process header cells
                 ProcessHeaderCell<TExportDto>(workbook, worksheet, headerRowIndex, infoBundle);
+                var rowHeight = typeof(TExportDto).GetCustomAttribute<RowHeightAttribute>() ?? new RowHeightAttribute();
+                SetRowHeight(workbook, worksheet, headerRowIndex, rowHeight.HeaderRowHeight);
                 taskProgress?.IncrementAsync(10, "处理表头").Wait();
 
                 // Data row start index
@@ -77,7 +78,8 @@ namespace Monica.Office.Excel.Providers
                 taskProgress?.IncrementAsync(5, "创建数据样式").Wait();
 
                 // Process data cells
-                ProcessDataCell(workbook, worksheet, data, dataRowIndex, infoBundle, out var footerRowIndex, taskProgress, 50);
+                ProcessDataCell(workbook, worksheet, data, dataRowIndex, rowHeight.DataRowHeight, infoBundle,
+                    out var footerRowIndex, taskProgress, 50);
 
                 // Process footer statistics
                 taskProgress?.IncrementAsync(5, "处理数据统计").Wait();
@@ -127,7 +129,7 @@ namespace Monica.Office.Excel.Providers
         /// <param name="infoBundle">The column style collection</param>
         private void ProcessHeaderCell<TExportDto>(TWorkbook workbook, TSheet worksheet, int headerRowIndex, List<ExcelExportHeaderInfoBundle<TCellStyle, HeaderStyleAttribute, HeaderFontAttribute, DataStyleAttribute, DataFontAttribute>> infoBundle) where TExportDto : class
         {
-            // Process cell values, styles, fonts, and row height.
+            // Process cell values, styles, and fonts.
             for (var columnIndex = 0; columnIndex < infoBundle.Count; columnIndex++)
             {
                 var info = infoBundle[columnIndex].Header;
@@ -143,9 +145,6 @@ namespace Monica.Office.Excel.Providers
                 // Process the header cell style and font
                 SetHeaderCellStyleAndFont<TExportDto>(workbook, worksheet, cell, headerStyle);
             }
-
-            // Process the header row height. The row must exist first.
-            ProcessRowHeight<TExportDto>(workbook, worksheet, headerRowIndex, true);
         }
 
         /// <summary>
@@ -156,13 +155,14 @@ namespace Monica.Office.Excel.Providers
         /// <param name="worksheet">The worksheet</param>
         /// <param name="data">The data collection</param>
         /// <param name="rowIndex">The next row index (zero-based)</param>
+        /// <param name="rowHeight">The data row height in points.</param>
         /// <param name="infoBundle">The data style collection</param>
         /// <param name="nextRowIndex">The next row index (zero-based)</param>
         /// <param name="taskProgress">Optional task progress instance.</param>
         /// <param name="progressWeight">The weight of data processing in the overall progress. Only applies when <paramref name="taskProgress"/> is not <see langword="null"/>.</param>
         /// <returns>The next row index (zero-based)</returns>
         private void ProcessDataCell<TExportDto>(TWorkbook workbook, TSheet worksheet,
-            IReadOnlyList<TExportDto> data, int rowIndex,
+            IReadOnlyList<TExportDto> data, int rowIndex, short rowHeight,
             List<ExcelExportHeaderInfoBundle<TCellStyle, HeaderStyleAttribute, HeaderFontAttribute, DataStyleAttribute,
                 DataFontAttribute>> infoBundle,
             out int nextRowIndex, TaskProgress? taskProgress = null, int progressWeight = 0)
@@ -203,7 +203,7 @@ namespace Monica.Office.Excel.Providers
 
                     // Process the data cell value
                     var value = p.GetValue(d);
-                    ProcessDataCellValue(workbook, worksheet, cell, p, value);
+                    ProcessDataCellValue(workbook, worksheet, cell, info, value);
 
                     // Process the data cell style and font
                     SetDataCellStyleAndFont<TExportDto>(workbook, worksheet, cell, dataStyle);
@@ -216,7 +216,7 @@ namespace Monica.Office.Excel.Providers
                 }
 
                 // Process the data row height. The row must exist first.
-                ProcessRowHeight<TExportDto>(workbook, worksheet, rowIndex, false);
+                SetRowHeight(workbook, worksheet, rowIndex, rowHeight);
 
                 // Next row index
                 rowIndex++;
@@ -440,21 +440,6 @@ namespace Monica.Office.Excel.Providers
         }
 
         /// <summary>
-        /// Processes row height. The row must exist first.
-        /// </summary>
-        /// <param name="workbook">The workbook</param>
-        /// <param name="worksheet">The worksheet</param>
-        /// <param name="rowIndex">The row index</param>
-        /// <param name="isHeader">Whether the row is a header row</param>
-
-        private void ProcessRowHeight<TExportDto>(TWorkbook workbook, TSheet worksheet, int rowIndex, bool isHeader) where TExportDto : class
-        {
-            var attr = typeof(TExportDto).GetCustomAttribute<RowHeightAttribute>() ?? new RowHeightAttribute();
-
-            SetRowHeight(workbook, worksheet, rowIndex, isHeader ? attr.HeaderRowHeight : attr.DataRowHeight);
-        }
-
-        /// <summary>
         /// Processes the header cell value
         /// </summary>
         /// <param name="workbook">The workbook</param>
@@ -483,33 +468,22 @@ namespace Monica.Office.Excel.Providers
         /// <param name="workbook">The workbook</param>
         /// <param name="worksheet">The worksheet</param>
         /// <param name="cell">The cell</param>
-        /// <param name="propertyInfo">The property currently being processed</param>
+        /// <param name="header">The selected column metadata.</param>
         /// <param name="value">The property value</param>
-        private void ProcessDataCellValue(TWorkbook workbook, TSheet worksheet, TCell cell, PropertyInfo propertyInfo, object? value)
+        private void ProcessDataCellValue(TWorkbook workbook, TSheet worksheet, TCell cell, ExcelExportHeaderInfo header, object? value)
         {
             try
             {
-                if (value == null)
-                {
-                    var defaultValue = propertyInfo.GetCustomAttribute<DefaultValueAttribute>();
-                    if (defaultValue != null)
-                    {
-                        value = defaultValue.Value;
-                    }
-                }
-
+                value ??= header.GetDefaultValue();
                 if (value != null)
                 {
-                    // Set the cell value
-                    SetCellValue(workbook, worksheet, cell, propertyInfo.PropertyType, value);
+                    SetCellValue(workbook, worksheet, cell, header.PropertyInfo.PropertyType, value);
                 }
-
             }
             catch (Exception e)
             {
-                throw new Exception($"【{propertyInfo.Name}】的数据值设置出错：{e.Message}", e);
+                throw new Exception($"【{header.PropertyInfo.Name}】的数据值设置出错：{e.Message}", e);
             }
-
         }
 
         /// <summary>

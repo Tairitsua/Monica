@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using System.Reflection;
 
 namespace Monica.Office.Excel.Models.Internal
@@ -7,10 +8,13 @@ namespace Monica.Office.Excel.Models.Internal
     /// </summary>
     internal class ExcelExportHeaderInfo
     {
+        private DefaultValueAttribute? _defaultValue;
+        private bool _defaultValueResolved;
+
         /// <summary>
         /// Associated property.
         /// </summary>
-        public required PropertyInfo PropertyInfo { get; set; }
+        public required PropertyInfo PropertyInfo { get; init; }
 
         /// <summary>
         /// Displayed header name.
@@ -21,6 +25,20 @@ namespace Monica.Office.Excel.Models.Internal
         /// Dynamic export settings.
         /// </summary>
         public ExcelHeaderRequest? Option { get; set; }
+
+        /// <summary>
+        /// Resolves the attribute once per exported column and reads its value for each null cell.
+        /// </summary>
+        public object? GetDefaultValue()
+        {
+            if (!_defaultValueResolved)
+            {
+                _defaultValue = PropertyInfo.GetCustomAttribute<DefaultValueAttribute>();
+                _defaultValueResolved = true;
+            }
+
+            return _defaultValue?.Value;
+        }
     }
     /// <summary>
     /// Exported Excel header information together with its data settings.
