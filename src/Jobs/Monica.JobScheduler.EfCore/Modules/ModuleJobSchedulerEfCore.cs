@@ -25,7 +25,8 @@ public static class ModuleJobSchedulerEfCoreBuilderExtensions
     /// <returns>The original JobScheduler registration for continued composition.</returns>
     /// <remarks>
     /// The selected database must be shared by every scheduler and worker replica for the same scope.
-    /// Production deployments should use PostgreSQL-compatible serializable transactions.
+    /// PostgreSQL and verified Vastbase/GaussDB providers use short read-committed transactions with
+    /// native row locks for writes. SQLite fixtures use serializable transactions.
     /// </remarks>
     public static ModuleRegistration<ModuleJobScheduler, ModuleJobSchedulerOption> UseEfCoreStore(
         this ModuleRegistration<ModuleJobScheduler, ModuleJobSchedulerOption> module,
