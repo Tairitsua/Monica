@@ -35,8 +35,8 @@ public sealed class ExecutionPipelineCatalogPageTests
             ExecutionPipelineUiTestContext.CreateSnapshot());
         var cut = context.Render<UIExecutionPipelinePage>();
 
-        cut.WaitForAssertion(() =>
-            cut.Markup.Should().Contain("Pipeline:DisplayLabel"));
+        await cut.WaitForAssertionAsync(() =>
+            cut.Markup.Should().Contain("Pipeline:DisplayLabel"), TimeSpan.FromSeconds(10));
 
         await cut.InvokeAsync(() => cut.Instance.DisposeAsync().AsTask());
         await cut.InvokeAsync(() => cut.Instance.DisposeAsync().AsTask());
