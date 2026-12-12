@@ -1,8 +1,11 @@
 using AwesomeAssertions;
+using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using Monica.Modules;
+using Monica.StateStore.Abstractions;
 using Monica.StateStore.Cancellation.Services;
+using Monica.StateStore.Providers.Memory;
 using Monica.StateStore.TaskProgress.Models;
 using Monica.StateStore.TaskProgress.Services;
 using Monica.Testing.Doubles;
@@ -12,6 +15,60 @@ namespace Test.Monica.StateStore.Cancellation.Services;
 
 public sealed class DistributedCancellationManagerTests
 {
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task GetOrCreateTokenAsync_WhenAnEmptyReadFinishesLate_ShouldHonorTheWinningToken(bool remoteWinner)
+    {
+        const string key = "first-create";
+        var ct = TestContext.Current.CancellationToken;
+        using var cache = new MemoryCache(new MemoryCacheOptions());
+        var store = new DelayedReadStore(cache);
+        var manager = CreateManager(store);
+        var winner = remoteWinner ? CreateManager(store) : manager;
+
+        var pending = manager.GetOrCreateTokenAsync(key, ct);
+        await store.FirstRead.Task.WaitAsync(ct);
+        var active = await winner.GetOrCreateTokenAsync(key, ct);
+        var persisted = await store.ExistAsync("DistributedCancellation:" + key, ct);
+        if (remoteWinner)
+        {
+            await winner.CancelTokenAsync(key, ct);
+        }
+
+        store.Resume.SetResult();
+        var late = await pending;
+        if (!remoteWinner)
+        {
+            await winner.CancelTokenAsync(key, ct);
+            late.Should().Be(active);
+        }
+
+        persisted.Should().BeTrue();
+        active.IsCancellationRequested.Should().BeTrue();
+        late.IsCancellationRequested.Should().BeTrue();
+        (await manager.IsCancelledAsync(key, ct)).Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task GetOrCreateTokenAsync_WhenTheFirstReadFails_ShouldRetryWithoutAnUninitializedLocalToken()
+    {
+        const string key = "failed-first-read";
+        var ct = TestContext.Current.CancellationToken;
+        using var cache = new MemoryCache(new MemoryCacheOptions());
+        var store = new DelayedReadStore(cache);
+        var manager = CreateManager(store);
+
+        var pending = manager.GetOrCreateTokenAsync(key, ct);
+        store.Resume.SetException(new IOException("First read failed."));
+        await Assert.ThrowsAsync<IOException>(() => pending);
+
+        var token = await manager.GetOrCreateTokenAsync(key, ct);
+        (await store.ExistAsync("DistributedCancellation:" + key, ct)).Should().BeTrue();
+        await manager.DeleteTokenAsync(key, ct);
+        token.IsCancellationRequested.Should().BeTrue();
+    }
+
     [Fact]
     public async Task ResetTokenAsync_WhenKeyIsNew_ShouldCreateSharedStateBeforeProgressStarts()
     {
@@ -102,7 +159,26 @@ public sealed class DistributedCancellationManagerTests
         }
     }
 
-    private static DistributedCancellationManager CreateManager(InMemoryDistributedStateStore store)
+    private sealed class DelayedReadStore(IMemoryCache cache)
+        : MemoryCacheProvider(cache, NullLogger<MemoryCacheProvider>.Instance)
+    {
+        public TaskCompletionSource FirstRead { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public TaskCompletionSource Resume { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public override async Task<T?> GetStateAsync<T>(string key, CancellationToken cancellationToken = default)
+            where T : default
+        {
+            var value = await base.GetStateAsync<T>(key, cancellationToken);
+            if (FirstRead.TrySetResult())
+            {
+                await Resume.Task.WaitAsync(cancellationToken);
+            }
+
+            return value;
+        }
+    }
+
+    private static DistributedCancellationManager CreateManager(IStateStore store)
         => new(store, NullLogger<DistributedCancellationManager>.Instance,
             Options.Create(new ModuleCancellationManagerOption { PollingIntervalMs = 10 }));
 }

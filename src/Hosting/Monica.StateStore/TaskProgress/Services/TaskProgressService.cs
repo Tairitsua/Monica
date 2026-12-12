@@ -1,4 +1,3 @@
-using System.Collections.Concurrent;
 using System.Reflection;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
@@ -25,7 +24,13 @@ public class TaskProgressService(
     private const string SETTING_PREFIX = "TaskProgress:Setting:";
     private const string STATUS_PREFIX = "TaskProgress:Status:";
 
-    private readonly ConcurrentDictionary<string, Timer> _autoUpdateTimers = new();
+    private readonly Dictionary<string, AutoUpdate> _autoUpdates = [];
+
+    private sealed class AutoUpdate(TimeSpan interval)
+    {
+        public PeriodicTimer Timer { get; } = new(interval);
+        public Task Completion { get; set; } = Task.CompletedTask;
+    }
 
     public async Task<TaskProgressModels.TaskProgress> CreateTaskProgressAsync(string? id = null, Action<TaskProgressSetting>? settingAction = null)
     {
@@ -63,6 +68,7 @@ public class TaskProgressService(
 
         try
         {
+            await StopAutoUpdateAsync(taskId);
             var taskProgress = CreateTaskProgressInstance<TCustomTaskProgress>(setting, taskId);
             await InitializeTaskProgressAsync(taskProgress);
 
@@ -71,15 +77,7 @@ public class TaskProgressService(
                 taskProgress.DistributedStamp = GenerateDistributedStamp();
             }
 
-            // Save initial state
-            await SaveTaskProgressStateAsync(taskProgress, saveInstantly: true);
-
-            // Set up automatic updates
-            if (setting.AutoUpdateDuration.HasValue)
-            {
-                SetupAutoUpdate(taskProgress, setting.AutoUpdateDuration.Value);
-            }
-
+            await SaveAndStartAsync(taskProgress);
             logger.LogInformation("Created task progress: {TaskId}", taskId);
             return taskProgress;
         }
@@ -97,17 +95,12 @@ public class TaskProgressService(
     {
         var taskId = id ?? $"TaskProgress_{Guid.NewGuid()}";
 
-        // Resume an existing in-flight distributed progress so re-creation never resets the bar back to zero.
+        // Read the last persisted position only after the previous local writer has finished.
+        await StopAutoUpdateAsync(taskId);
         var existing = await FetchDistributedTaskProgress(taskId);
         if (existing is { Status.IsEnd: false } && existing.Status.CurrentStep > 0)
         {
-            if (existing.Setting.AutoUpdateDuration.HasValue)
-            {
-                SetupAutoUpdate(existing, existing.Setting.AutoUpdateDuration.Value);
-            }
-
-            // Persist the current position immediately and hand write ownership (DistributedStamp) to this instance.
-            await SaveTaskProgressStateAsync(existing, saveInstantly: true);
+            await SaveAndStartAsync(existing);
             logger.LogInformation("Resumed task progress: {TaskId} at {CurrentStep}%", taskId, existing.Status.Percentage);
             return existing;
         }
@@ -206,9 +199,7 @@ public class TaskProgressService(
     {
         try
         {
-            // Stop automatic updates
-            StopAutoUpdate(taskProgress.TaskId);
-
+            await StopAutoUpdateAsync(taskProgress.TaskId);
             await SaveTaskProgressStateAsync(taskProgress, true, true);
 
             // Delete the cancellation token from the cancellation manager.
@@ -229,12 +220,9 @@ public class TaskProgressService(
     {
         try
         {
-            // Stop automatic updates
-            StopAutoUpdate(taskProgress.TaskId);
-
-            // Send cancellation signal via cancellation manager
+            var pendingSave = StopAutoUpdateAsync(taskProgress.TaskId);
             await cancellationManager.CancelTokenAsync(taskProgress.TaskId);
-
+            await pendingSave;
             await SaveTaskProgressStateAsync(taskProgress, true, true);
 
             logger.LogInformation("Cancelled task progress: {TaskId}, Reason: {Reason}", taskProgress.TaskId, reason);
@@ -245,71 +233,61 @@ public class TaskProgressService(
         }
     }
 
-    /// <summary>
-    /// Set up automatic updates
-    /// </summary>
-    private void SetupAutoUpdate(TaskProgressModels.TaskProgress taskProgress, TimeSpan interval)
+    private async Task SaveAndStartAsync(TaskProgressModels.TaskProgress progress)
     {
-        var timer = new Timer(async _ => await AutoUpdateCallback(taskProgress), null, interval, interval);
-        if (_autoUpdateTimers.TryAdd(taskProgress.TaskId, timer))
-        {
-            logger.LogDebug("Configured auto-update for task progress: {TaskId}, Interval: {Interval}", taskProgress.TaskId, interval);
-            return;
-        }
+        await SaveTaskProgressStateAsync(progress, saveInstantly: true);
+        if (progress.Setting.AutoUpdateDuration is not { } interval) return;
 
-        timer.Dispose();
-    }
-
-    /// <summary>
-    /// Stop automatic updates
-    /// </summary>
-    private void StopAutoUpdate(string taskId)
-    {
-        if (_autoUpdateTimers.TryRemove(taskId, out var timer))
+        lock (_autoUpdates)
         {
-            timer.Dispose();
-            logger.LogDebug("Stopped auto-update for task progress: {TaskId}", taskId);
+            if (_autoUpdates.ContainsKey(progress.TaskId)) return;
+            var update = new AutoUpdate(interval);
+            _autoUpdates.Add(progress.TaskId, update);
+            update.Completion = RunAutoUpdateAsync(progress, update.Timer);
         }
     }
 
-    /// <summary>
-    /// Performs a timed task progress persistence update.
-    /// </summary>
-    private async Task AutoUpdateCallback(TaskProgressModels.TaskProgress taskProgress)
+    private Task StopAutoUpdateAsync(string taskId)
     {
-        // Stop automatic updates if task is completed or canceled
-        if (taskProgress.IsCompleted || taskProgress.IsCancelled)
+        lock (_autoUpdates)
         {
-            StopAutoUpdate(taskProgress.TaskId);
-            return;
-        }
-
-        if (!taskProgress.IsCurrentTurn)
-        {
-            return;
-        }
-
-        try
-        {
-            // Force save during automatic update
-            await SaveTaskProgressStateAsync(taskProgress, true);
-
-            logger.LogTrace("Auto-updated task progress: {TaskId}, Progress: {Progress}%",
-                taskProgress.TaskId, taskProgress.Status.Percentage);
-        }
-        catch (Exception e)
-        {
-            e.CreateException(logger, "Auto update failed for task progress: {0}", taskProgress.TaskId);
+            if (!_autoUpdates.TryGetValue(taskId, out var update)) return Task.CompletedTask;
+            update.Timer.Dispose();
+            return update.Completion;
         }
     }
 
+    private async Task RunAutoUpdateAsync(TaskProgressModels.TaskProgress progress, PeriodicTimer timer)
+    {
+        using (timer)
+        {
+            while (await timer.WaitForNextTickAsync().ConfigureAwait(false) && !progress.IsCompleted && !progress.IsCancelled)
+            {
+                if (!progress.IsCurrentTurn) continue;
+
+                try
+                {
+                    await SaveTaskProgressStateAsync(progress, saveInstantly: true).ConfigureAwait(false);
+                }
+                catch (Exception e)
+                {
+                    e.CreateException(logger, "Auto update failed for task progress: {0}", progress.TaskId);
+                }
+            }
+        }
+
+        lock (_autoUpdates) _autoUpdates.Remove(progress.TaskId);
+    }
+
+    /// <summary>
+    /// Stops future automatic updates. Await task completion or cancellation to persist a final status
+    /// after an in-flight automatic save.
+    /// </summary>
     public void Dispose()
     {
-        foreach (var timer in _autoUpdateTimers.Values)
-        {
-            timer.Dispose();
-        }
-        _autoUpdateTimers.Clear();
+        AutoUpdate[] active;
+        lock (_autoUpdates) active = _autoUpdates.Values.ToArray();
+        foreach (var update in active) update.Timer.Dispose();
     }
 
     private TTaskProgress CreateTaskProgressInstance<TTaskProgress>(TaskProgressSetting setting, string taskId)
