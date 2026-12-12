@@ -11,6 +11,7 @@ Use `monica.AddHostedService()` inside `builder.AddMonica(...)` when background 
 ## Fault handling, transactions, and shutdown diagnostics
 
 - **Defaults:** `DefaultMaxHistorySize` is `100`, heartbeat interval is `1 min`, and `FailFastOnStartupError` defaults to `false` for unowned services (role-owned workers follow the role startup fault policy).
-- **Runtime faults:** an unhandled `ExecuteBackgroundAsync` exception degrades the owning role; add `[RoleCriticalResource]` (`Monica.Core.ApplicationRoles`) if losing that loop must quarantine the role. Graceful cancellation produces no role fault.
+- **Runtime faults** in `ExecuteBackgroundAsync` record `Faulted` and stop the heartbeat. This includes an unhandled `OperationCanceledException` before shutdown. Cancellation during shutdown, including while a stopping hook runs, ends quietly.
+- **Role ownership** determines the wider impact. A worker without a role leaves the host running. A role-owned worker degrades its role by default. Add `[RoleCriticalResource]` (`Monica.Core.ApplicationRoles`) if losing that loop must quarantine the role.
 - **Transaction defaults:** scoped work items (`ExecuteWorkItemAsync`) default to `Automatic` UnitOfWork (place `[ExecutionTransaction]` on the concrete work method; see [transactions](../../monica-infra-persistence/references/transactions.md)); start/stop lifecycle hooks default to `None`.
 - **Stuck workers / shutdown:** query `IMoHostedServiceRegistry.GetServices<T>()` and `GetUnhealthyServices()`. A worker stuck in `Stopping` indicates its stopping hook or `ExecuteBackgroundAsync` is not honoring cancellation. Always await `StopAsync` before disposal.

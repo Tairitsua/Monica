@@ -78,11 +78,6 @@ public sealed class BackgroundServiceOrderApproval(
                     HostedServiceState.Executing);
             }
         }
-        catch (OperationCanceledException exception) when (!stoppingToken.IsCancellationRequested)
-        {
-            throw new InvalidOperationException(
-                "Order approval was canceled outside host shutdown.", exception);
-        }
         finally
         {
             buffer.Complete();
@@ -160,7 +155,7 @@ public sealed class OrderApprovalWorkItem(IRepositoryOrder repository)
 }
 ```
 
-`BoundedChannelFullMode.Wait` combined with `TryWrite` rejects a full queue immediately; it does not wait or silently drop another item. Admission opens only when the consumer starts, so an inactive or Manual role's buffer rejects work. Closing is permanent for that host instance, including a failure racing startup. Producers inject only the singleton buffer and handle `false` explicitly. They do not retain the consumer, its work item or an operation scope. A published admission operation that requires this live role follows the existing execution-placement contract and reports a held resource as unavailable. Do not use this queue when the source requires durable acknowledgment or replay; adopt the existing delivery mechanism instead.
+`BoundedChannelFullMode.Wait` combined with `TryWrite` rejects a full queue immediately and preserves buffered items. `OnStartedAsync` opens admission once the host schedules the loop, which may still be waiting to run. An inactive or Manual role's buffer rejects work. Closing is permanent for that host instance, including a failure racing startup. Producers inject only the singleton buffer and handle `false` explicitly. They do not retain the consumer, its work item or an operation scope. A published admission operation that requires this live role follows the existing execution-placement contract and reports a held resource as unavailable. For durable acknowledgment or replay, adopt the existing delivery mechanism.
 
 Add these contributions to the role's existing `ApplicationRegistration`, named by its `ApplicationRole.Registration` declaration. The passive buffer remains available to report unavailable admission even when the consumer is held:
 
@@ -191,7 +186,7 @@ Retain the host's native `AddApplicationModel`, annotated role discovery and rea
 
 Every item resolves a fresh scoped work item and repository. `Automatic` is explicit here and is also the native work-item default; the registered UnitOfWork behavior owns save/commit or rollback before the call completes. The permanent loop and queue wait are outside that transaction. Start/stop lifecycle points default to `None`. A different work item that coordinates independently committed operations selects `[ExecutionTransaction(ExecutionTransactionMode.None)]` on its concrete `ExecuteAsync` and preserves those child operations' scope/commit boundaries; `None` does not suppress an already active transaction. Use the [transaction contract](../../monica-infra-persistence/references/transactions.md), rather than copying a second persistence tutorial here.
 
-On stop, the hook first closes admission and waits for accepted items to drain within the host's shutdown deadline. If that deadline expires, the hook returns so the base stop path cancels the background token; the loop and repository calls must honor it. The loop's `finally` closes admission after cancellation or failure and discards any remaining in-memory items. Cancellation from another source is converted to an observed failure, because the base class treats an escaping `OperationCanceledException` as cancellation. Cancellation cannot force an uncooperative dependency to stop or prove an ambiguous commit rolled back. Await host shutdown before disposing its services. The base class records unexpected loop failures as `Faulted`; this example does not retry them or promise that a fault automatically stops the whole host.
+On stop, the hook closes admission and waits for accepted items to drain within the host's shutdown deadline. If that deadline expires, the hook returns so the base stop path cancels the background token. The loop and repository calls must honor it. The loop's `finally` closes admission after cancellation or failure and discards any remaining in-memory items. Let unexpected cancellation propagate to the [hosted-service fault handler](../../monica-infra-hosting/references/hosted-services.md#fault-handling-transactions-and-shutdown-diagnostics). Cancellation cannot force an uncooperative dependency to stop or prove an ambiguous commit rolled back. Await host shutdown before disposing its services.
 
 ## Concurrency, delivery, and shutdown
 

@@ -32,6 +32,7 @@ public sealed class HostedServiceLifecyclePipelineTests
         await service.StopAsync(CancellationToken.None)
             .WaitAsync(HANG_GUARD, TestContext.Current.CancellationToken);
 
+        service.RuntimeInfo.StateHistory.Should().NotContain(step => step.CurrentState == HostedServiceState.Faulted);
         steps.Should().Equal(
             "Start:pipeline-before",
             "start:starting",
