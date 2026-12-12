@@ -1,0 +1,8 @@
+<RunSettings>
+  <RunConfiguration>
+    <EnvironmentVariables>
+      <!-- Expected test failures should not fill the Windows Application log. -->
+      <Logging__EventLog__LogLevel__Default>None</Logging__EventLog__LogLevel__Default>
+    </EnvironmentVariables>
+  </RunConfiguration>
+</RunSettings>

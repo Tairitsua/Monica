@@ -3,35 +3,25 @@ using Monica.Authority.Identity.Models;
 
 namespace Monica.Authority.Identity.Abstractions;
 
-/// <summary>
-/// Interface for managing the current system user
-/// </summary>
+/// <summary>Resolves system identities configured at host startup. Treat their definitions as read-only.</summary>
 public interface ISystemUserManager
 {
-    /// <summary>
-    /// Determines whether the current user information represents a system user
-    /// </summary>
-    /// <param name="userInfo"></param>
-    /// <returns></returns>
-    public bool IsSystemUser(IAuthorityUser userInfo);
-    /// <summary>
-    /// Gets the token of the current system user
-    /// </summary>
-    /// <returns></returns>
-    public string GetTokenOfCurSystemUser();
-    /// <summary>
-    /// Gets the claims of the current system user
-    /// </summary>
-    /// <returns></returns>
-    public List<Claim> GetCurSystemUserClaims();
-    /// <summary>
-    /// Gets the principal of the current system user
-    /// </summary>
-    /// <returns></returns>
-    public ClaimsPrincipal GetCurSystemUserPrinciple();
+    /// <summary>Checks the system user ID prefix.</summary>
+    bool IsSystemUser(IAuthorityUser userInfo);
+    /// <summary>Gets the current account's access token, reused for the first half of its lifetime.</summary>
+    string GetTokenOfCurSystemUser();
+    /// <summary>Returns new claims for the current account.</summary>
+    List<Claim> GetCurSystemUserClaims();
+    /// <summary>Creates a principal for the current account.</summary>
+    ClaimsPrincipal GetCurSystemUserPrinciple();
+    /// <summary>Gets the configuration for the selected account.</summary>
     SystemUserOptions.SystemUserInfo GetSystemUserInfo<T>(T userEnum) where T : struct, Enum;
+    /// <summary>Gets the selected account's access token, reused for the first half of its lifetime.</summary>
     string GetTokenOfSystemUser<T>(T userEnum) where T : struct, Enum;
+    /// <summary>Returns new claims for the selected account.</summary>
     List<Claim> GetSystemUserClaims<T>(T userEnum) where T : struct, Enum;
+    /// <summary>Creates a principal for the selected account.</summary>
     ClaimsPrincipal GetSystemUserPrinciple<T>(T userEnum) where T : struct, Enum;
+    /// <summary>Enumerates the accounts configured for this host.</summary>
     IEnumerable<SystemUserOptions.SystemUserInfo> GetAllSystemUserInfos();
 }

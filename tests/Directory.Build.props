@@ -1,6 +1,7 @@
 <Project>
   <PropertyGroup>
     <IsPackable>false</IsPackable>
+    <RunSettingsFilePath Condition="'$(OS)' == 'Windows_NT'">$(MSBuildThisFileDirectory)Monica.runsettings</RunSettingsFilePath>
   </PropertyGroup>
 
   <Import

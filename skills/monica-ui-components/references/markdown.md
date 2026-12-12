@@ -45,8 +45,8 @@ Markdown is always available through `monica.AddUI()` (see `$monica-infra-ui`, `
 - Use [named diagram views](mermaid-views.md) for tabbed diagrams and explanations. `MoMarkdownProps` controls link resolution and heading/body typography; `MoMarkdownStyling` controls tables, underlines, and copy actions.
 - `FencedCodeCopyLabel` shows the language and localized copy command above ordinary fences. Otherwise `Styling.CodeBlock.CopyButton` (default true) controls copying. Common source/configuration languages are highlighted; unknown languages stay plain text.
 - Set `--mo-markdown-inline-code-foreground` to customize inline code color (default: theme primary).
-- Set `DisableHtml` for untrusted Markdown: enabled raw HTML is not sanitized.
-- `LinkTemplate` receives the authored URL and formatted label before resolution; return null for ordinary rendering. `OnLinkClick` receives the permitted, resolved URL. Otherwise HTTP(S) links open in a new tab unless `Props.Link.DisableTargetBlank` is true.
+- `DisableHtml` defaults to `true`. Raw HTML appears as text. Resolved Markdown links and images accept relative references and HTTP(S) URLs. Other destinations keep only their labels or alt text. Set `DisableHtml="false"` only for host-controlled documents, as the `/markdown-docs` catalog does. This permits unsanitized HTML and links such as `mailto:`.
+- `LinkTemplate` receives the authored URL and formatted label before resolution. Validate destinations in the template or return null for ordinary rendering. `OnLinkClick` receives the permitted, resolved URL. Otherwise HTTP(S) links open in a new tab unless `Props.Link.DisableTargetBlank` is true.
 - `HeadingsChanged` includes authored anchor aliases. Custom pipelines should omit automatic identifiers to retain that distinction.
 
 ### Open application details from flowchart nodes

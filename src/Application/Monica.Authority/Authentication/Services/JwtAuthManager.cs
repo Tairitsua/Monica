@@ -14,67 +14,82 @@ using Monica.Modules;
 
 namespace Monica.Authority.Authentication.Services;
 
+/// <summary>Signs access tokens and owns this host's in-memory refresh sessions.</summary>
 public class JwtAuthManager(
     IOptions<ModuleAuthenticationOption> jwtTokenConfig,
-    AuthorityMessageLocalizer authorityLocalizer) : IJwtAuthManager, IAccessTokenIssuer
+    AuthorityMessageLocalizer authorityLocalizer,
+    TimeProvider clock) : IJwtAuthManager, IAccessTokenIssuer
 {
-    protected ModuleAuthenticationOption JwtTokenConfig => jwtTokenConfig.Value;
-    public IImmutableDictionary<string, RefreshToken> UsersRefreshTokensReadOnlyDictionary => _usersRefreshTokens.ToImmutableDictionary();
-    private readonly ConcurrentDictionary<string, RefreshToken> _usersRefreshTokens = new();  // can store in a database or a distributed cache
+    private readonly ConcurrentDictionary<string, RefreshToken> _refreshTokens = new();
+    private long _lastSweepMinute;
 
-    // optional: clean up expired refresh tokens
+    protected ModuleAuthenticationOption JwtTokenConfig => jwtTokenConfig.Value;
+
+    private DateTime UtcNow(DateTime? now) => now?.ToUniversalTime() ?? clock.GetUtcNow().UtcDateTime;
+
+    /// <inheritdoc />
+    public IImmutableDictionary<string, RefreshToken> UsersRefreshTokensReadOnlyDictionary =>
+        _refreshTokens.ToImmutableDictionary();
+
+    /// <inheritdoc />
     public void RemoveExpiredRefreshTokens(DateTime now)
     {
-        var expiredTokens = _usersRefreshTokens.Where(x => x.Value.ExpireAt < now).ToList();
-        foreach (var expiredToken in expiredTokens)
+        var utc = now.ToUniversalTime();
+        foreach (var (key, token) in _refreshTokens)
         {
-            _usersRefreshTokens.TryRemove(expiredToken.Key, out _);
+            if (token.ExpireAt <= utc) _refreshTokens.TryRemove(key, out _);
         }
     }
 
-    // can be more specific to ip, user agent, device name, etc.
+    /// <inheritdoc />
     public void RemoveRefreshTokenByUsername(string username)
     {
-        var refreshTokens = _usersRefreshTokens.Where(x => x.Value.Username == username).ToList();
-        foreach (var refreshToken in refreshTokens)
+        foreach (var (key, token) in _refreshTokens)
         {
-            _usersRefreshTokens.TryRemove(refreshToken.Key, out _);
+            if (token.Username == username) _refreshTokens.TryRemove(key, out _);
         }
     }
 
-    public JwtAuthResult GenerateTokens(string username, Claim[] claims, DateTime? now = null)
+    string IAccessTokenIssuer.GenerateTokens(string username, Claim[] claims, DateTime? now) =>
+        SignAccessToken(claims, UtcNow(now)).Token;
+
+    private (string Token, DateTime ExpiresAt) SignAccessToken(Claim[] claims, DateTime issuedAt)
     {
-        now ??= DateTime.Now;
-        var shouldAddAudienceClaim = string.IsNullOrWhiteSpace(claims.FirstOrDefault(x => x.Type == JwtRegisteredClaimNames.Aud)?.Value);
-        var accessExpiresAt = now.Value.AddMinutes(JwtTokenConfig.AccessTokenExpiration);
-        var refreshExpiresAt = now.Value.AddMinutes(JwtTokenConfig.RefreshTokenExpiration);
-        var jwtToken = new JwtSecurityToken(
+        var expiresAt = issuedAt.AddMinutes(JwtTokenConfig.AccessTokenExpiration);
+        var hasAudience = claims.Any(c => c.Type == JwtRegisteredClaimNames.Aud && !string.IsNullOrWhiteSpace(c.Value));
+        var token = new JwtSecurityToken(
             JwtTokenConfig.Issuer,
-            shouldAddAudienceClaim ? JwtTokenConfig.Audience : string.Empty,
+            hasAudience ? null : JwtTokenConfig.Audience,
             claims,
-            expires: accessExpiresAt,
+            expires: expiresAt,
             signingCredentials: new SigningCredentials(JwtTokenConfig.SecurityKey, SecurityAlgorithms.HmacSha256Signature));
-        var accessToken = new JwtSecurityTokenHandler().WriteToken(jwtToken);
-
-        var refreshToken = new RefreshToken
-        {
-            Username = username,
-            TokenString = GenerateRefreshTokenString(),
-            ExpireAt = refreshExpiresAt
-        };
-        _usersRefreshTokens.AddOrUpdate(refreshToken.TokenString, refreshToken, (_, _) => refreshToken);
-
-        return new JwtAuthResult
-        {
-            AccessToken = accessToken,
-            ExpiresAt = accessExpiresAt,
-            RefreshTokenObj = refreshToken
-        };
+        return (new JwtSecurityTokenHandler().WriteToken(token), expiresAt);
     }
 
+    /// <inheritdoc />
+    public JwtAuthResult GenerateTokens(string username, Claim[] claims, DateTime? now = null)
+    {
+        var issuedAt = UtcNow(now);
+        var (accessToken, expiresAt) = SignAccessToken(claims, issuedAt);
+        var refresh = new RefreshToken
+        {
+            Username = username,
+            TokenString = Convert.ToBase64String(RandomNumberGenerator.GetBytes(32)),
+            ExpireAt = issuedAt.AddMinutes(JwtTokenConfig.RefreshTokenExpiration)
+        };
+
+        // Only pair issuance grows the store. Sweep on the first issuance in each UTC minute.
+        var minute = issuedAt.Ticks / TimeSpan.TicksPerMinute;
+        if (Interlocked.Exchange(ref _lastSweepMinute, minute) != minute) RemoveExpiredRefreshTokens(issuedAt);
+        _refreshTokens[refresh.TokenString] = refresh;
+
+        return new JwtAuthResult { AccessToken = accessToken, ExpiresAt = expiresAt, RefreshTokenObj = refresh };
+    }
+
+    /// <inheritdoc />
     public JwtAuthResult Refresh(string refreshToken, string accessToken, DateTime? now = null)
     {
-        now ??= DateTime.Now;
+        var utc = UtcNow(now);
         var (principal, jwtToken) = DecodeJwtToken(accessToken);
         if (jwtToken == null || !jwtToken.Header.Alg.Equals(SecurityAlgorithms.HmacSha256Signature))
         {
@@ -82,18 +97,16 @@ public class JwtAuthManager(
         }
 
         var username = principal.AsCurrentUser().Username;
-        if (!_usersRefreshTokens.TryGetValue(refreshToken, out var existingRefreshToken))
-        {
-            throw new AuthorizationException(AuthorizationException.ExceptionType.RefreshTokenExpired);
-        }
-        if (existingRefreshToken.Username != username || existingRefreshToken.ExpireAt < now)
+        if (!_refreshTokens.TryGetValue(refreshToken, out var session) ||
+            session.Username != username || session.ExpireAt <= utc)
         {
             throw new AuthorizationException(AuthorizationException.ExceptionType.RefreshTokenExpired);
         }
 
-        return GenerateTokens(username, principal.Claims.ToArray(), now); // need to recover the original claims
+        return GenerateTokens(username, [.. principal.Claims], utc);
     }
 
+    /// <inheritdoc />
     public (ClaimsPrincipal, JwtSecurityToken?) DecodeJwtToken(string token)
     {
         if (string.IsNullOrWhiteSpace(token))
@@ -121,18 +134,5 @@ public class JwtAuthManager(
                 },
                 out var validatedToken);
         return (principal, validatedToken as JwtSecurityToken);
-    }
-
-    private static string GenerateRefreshTokenString()
-    {
-        var randomNumber = new byte[32];
-        using var randomNumberGenerator = RandomNumberGenerator.Create();
-        randomNumberGenerator.GetBytes(randomNumber);
-        return Convert.ToBase64String(randomNumber);
-    }
-
-    string IAccessTokenIssuer.GenerateTokens(string username, Claim[] claims, DateTime? now)
-    {
-        return GenerateTokens(username, claims, now).AccessToken;
     }
 }

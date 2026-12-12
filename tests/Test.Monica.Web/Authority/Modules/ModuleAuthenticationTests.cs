@@ -4,9 +4,13 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
 using Monica.Authority.Authentication.Abstractions;
+using Monica.Authority.Authorization.Exceptions;
+using Monica.Authority.Identity.Abstractions;
+using Monica.Authority.Identity.Models;
 using Monica.Core.Modularity.Abstractions;
 using Monica.Modules;
 using Monica.Testing.Hosting;
+using Monica.Testing.Time;
 using Xunit;
 
 namespace Test.Monica.Authority.Modules;
@@ -71,16 +75,63 @@ public sealed class ModuleAuthenticationTests
             .Should().Be(HOST_SECRET);
     }
 
+    [Fact]
+    public async Task GenerateTokens_WhenOnlyAccessIsRequested_ShouldReuseSystemIdentityWithoutRefreshSessions()
+    {
+        var clock = new ControllableTimeProvider(DateTimeOffset.UtcNow);
+        var factory = new AuthenticationFactory(Environments.Development, clock: clock);
+        await using var app = await factory.CreateAsync(cancellationToken: TestContext.Current.CancellationToken);
+        var users = app.Services.GetRequiredService<ISystemUserManager>();
+        var issuer = app.Services.GetRequiredService<IAccessTokenIssuer>();
+        var sessions = app.Services.GetRequiredService<IJwtAuthManager>();
+
+        issuer.Should().BeSameAs(sessions);
+        var issued = users.GetTokenOfCurSystemUser();
+        clock.Advance(TimeSpan.FromMinutes(29));
+        users.GetTokenOfSystemUser(EDefaultSystemUser.System).Should().Be(issued);
+        clock.Advance(TimeSpan.FromMinutes(1));
+        users.GetTokenOfCurSystemUser().Should().NotBe(issued);
+
+        var access = issuer.GenerateTokens("test", [new(AuthorityClaimTypes.Username, "test")]);
+        sessions.DecodeJwtToken(access).Item1.Identity!.Name.Should().Be("test");
+        sessions.UsersRefreshTokensReadOnlyDictionary.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task Refresh_WhenAtExpiry_ShouldRejectBeforeSweepAndKeepOtherUsers()
+    {
+        var factory = new AuthenticationFactory(Environments.Development, options => options.RefreshTokenExpiration = 2);
+        await using var app = await factory.CreateAsync(cancellationToken: TestContext.Current.CancellationToken);
+        var sessions = app.Services.GetRequiredService<IJwtAuthManager>();
+        var now = DateTime.UtcNow;
+        var first = sessions.GenerateTokens("first", [new(AuthorityClaimTypes.Username, "first")], now.ToLocalTime());
+        var second = sessions.GenerateTokens("second", [new(AuthorityClaimTypes.Username, "second")], now.AddMinutes(1));
+
+        first.ExpiresAt.Kind.Should().Be(DateTimeKind.Utc);
+        first.RefreshTokenObj.ExpireAt.Kind.Should().Be(DateTimeKind.Utc);
+        first.RefreshTokenObj.ExpireAt.Should().Be(now.AddMinutes(2));
+        var expired = () => sessions.Refresh(first.RefreshToken, first.AccessToken, now.AddMinutes(2));
+        expired.Should().Throw<AuthorizationException>();
+
+        var renewed = sessions.Refresh(second.RefreshToken, second.AccessToken, now.AddMinutes(2).ToLocalTime());
+        sessions.UsersRefreshTokensReadOnlyDictionary.Keys.Should().BeEquivalentTo([second.RefreshToken, renewed.RefreshToken]);
+        sessions.RemoveRefreshTokenByUsername("second");
+        sessions.UsersRefreshTokensReadOnlyDictionary.Should().BeEmpty();
+    }
+
     private sealed class AuthenticationFactory(
         string environmentName,
-        Action<ModuleAuthenticationOption>? configure = null)
+        Action<ModuleAuthenticationOption>? configure = null, TimeProvider? clock = null)
         : MonicaTestApplicationFactory<ModuleAuthenticationTests>
     {
         protected override Func<Type, bool> FilterDiscoveredType =>
             TestTypeDiscovery.InNamespace("Test.Monica.Authority");
 
-        protected override void ConfigureHost(WebApplicationBuilder builder) =>
+        protected override void ConfigureHost(WebApplicationBuilder builder)
+        {
             builder.Environment.EnvironmentName = environmentName;
+            if (clock is not null) builder.Services.AddSingleton(clock);
+        }
 
         protected override void ConfigureMonica(IMonicaBuilder builder) =>
             builder.AddAuthentication(configure);

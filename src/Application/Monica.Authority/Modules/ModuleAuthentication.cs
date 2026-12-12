@@ -113,8 +113,10 @@ public class ModuleAuthentication : MonicaModule<ModuleAuthenticationOption>, IW
         // Relies on AsyncLocal so the async static singleton keeps a separate HttpContext per request thread
         services.AddHttpContextAccessor();
         services.AddScoped<ICurrentUser, CurrentUser>();
-        services.AddSingleton<IJwtAuthManager, JwtAuthManager>();
-        services.AddSingleton<IAccessTokenIssuer, JwtAuthManager>();
+        services.TryAddSingleton(TimeProvider.System);
+        services.AddSingleton<JwtAuthManager>();
+        services.AddSingleton<IJwtAuthManager>(sp => sp.GetRequiredService<JwtAuthManager>());
+        services.AddSingleton<IAccessTokenIssuer>(sp => sp.GetRequiredService<JwtAuthManager>());
         services.AddSingleton<ICurrentPrincipalAccessor, CurrentPrincipalAccessor>(); // Singleton is sufficient here
         services.AddSingleton<CurrentPrincipalContext>();
 
