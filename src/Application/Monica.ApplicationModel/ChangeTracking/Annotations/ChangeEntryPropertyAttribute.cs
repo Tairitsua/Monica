@@ -12,7 +12,7 @@ public sealed class ChangeEntryPropertyAttribute : Attribute
     public bool Ignore { get; set; } = false;
     
     /// <summary>
-    /// The title of the attribute, used for subsequent generation of the Format method
+    /// The display name returned by <c>GetChanges</c>. A blank or omitted title uses the property name.
     /// </summary>
     public string? Title { get; set; }
 }
