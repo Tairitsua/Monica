@@ -22,7 +22,8 @@ public sealed class BuildingBlockFilterPanelTests
         var cut = RenderWorkbench(context, "/building-blocks/catalog?kinds=none");
         await cut.WaitForAssertionAsync(() => cut.Markup.Should().Contain("Workbench:controls:noKindsTitle").And.NotContain("Order aggregate"), ObservationTimeout);
 
-        await cut.FindAll("button").Last(button => button.TextContent.Contains("Workbench:controls:selectAll", StringComparison.Ordinal)).ClickAsync();
+        await cut.InvokeAsync(() => cut.FindAll("button")
+            .Last(button => button.TextContent.Contains("Workbench:controls:selectAll", StringComparison.Ordinal)).ClickAsync());
         await cut.WaitForAssertionAsync(() => cut.Markup.Should().Contain("First service").And.Contain("Second service").And.Contain("Order aggregate"), ObservationTimeout);
     }
 
@@ -63,7 +64,7 @@ public sealed class BuildingBlockFilterPanelTests
 
         foreach (var key in toggles)
         {
-            await Button(key).ClickAsync();
+            await cut.InvokeAsync(() => Button(key).ClickAsync());
             await cut.WaitForAssertionAsync(() => Button(key).GetAttribute("aria-pressed").Should().Be("false"), ObservationTimeout);
         }
     }

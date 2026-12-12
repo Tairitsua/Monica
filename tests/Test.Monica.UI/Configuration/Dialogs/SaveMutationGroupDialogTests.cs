@@ -57,7 +57,7 @@ public sealed class SaveMutationGroupDialogTests : IDisposable
         await surface.WaitForAssertionAsync(() =>
             Assert.NotNull(surface.FindComponent<ConfigurationAffectedServiceConfirmationDialog>().Instance.Impact),
             TimeSpan.FromSeconds(10));
-        await FindButton(surface, "Common:Actions:Cancel").ClickAsync();
+        await surface.InvokeAsync(() => FindButton(surface, "Common:Actions:Cancel").ClickAsync());
         Assert.True((await dialog.Result)!.Canceled);
         Assert.Equal(state.EffectiveValueVersion, (await store.GetAsync(KEY, Token))!.Version);
     }
