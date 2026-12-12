@@ -34,7 +34,7 @@ For application integration and the document catalog, see the [Markdown componen
 }
 ```
 
-Omit `OnLinkClick` for normal browser navigation. Use `LinkTemplate` for trusted, selective link presentation before asset URL resolution. `DisableHtml` should be enabled for untrusted Markdown; enabling raw HTML is a trusted-content option, not an HTML sanitizer. When overriding the parser pipeline, disable automatic heading identifiers if authored aliases must remain distinguishable, and disable HTML parsing for untrusted input.
+Omit `OnLinkClick` for normal browser navigation. A custom `LinkTemplate` owns destination validation before asset URL resolution. By default, raw HTML appears as text and resolved Markdown URLs are limited to relative references and HTTP(S). Set `DisableHtml="false"` only for trusted documents. When overriding the parser pipeline, disable automatic heading identifiers if authored aliases must remain distinguishable, and disable HTML parsing for untrusted input.
 
 For ordinary fenced code, optionally pass a localized `FencedCodeCopyLabel` to render the language and copy action in the figure's header. It replaces the block's default copy action; both copy the original code text. Mermaid fences retain their diagram-specific controls.
 
