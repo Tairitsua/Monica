@@ -62,5 +62,5 @@ internal sealed class ControlledK8SConfigStore(K8SRuntimeConfigStore store) : IK
 {
     internal bool FailRead { get; set; }
     public K8SRuntimeConfig GetCurrent() => FailRead ? throw new IOException("Controlled configuration reload failure.") : store.GetCurrent();
-    public void Update(K8SRuntimeConfig runtimeConfig) => store.Update(runtimeConfig);
+    public K8SRuntimeConfigInfo Update(K8SRuntimeConfigUpdate update) => store.Update(update);
 }

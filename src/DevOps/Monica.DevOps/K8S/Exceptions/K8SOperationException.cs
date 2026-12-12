@@ -23,7 +23,9 @@ public enum K8SMessageCode
     ServiceSelectorMissing,
     ServiceBackingWorkloadsMissing,
     KubectlJsonParseFailed,
-    UnsupportedWorkloadKind
+    UnsupportedWorkloadKind,
+    /// <summary>The update tried to replace and clear the same password.</summary>
+    PasswordUpdateConflict
 }
 
 public sealed class K8SOperationException : Exception
@@ -57,6 +59,8 @@ public sealed class K8SOperationException : Exception
     {
         return Create(K8SMessageCode.SshPasswordRequired);
     }
+
+    internal static K8SOperationException PasswordUpdateConflict() => Create(K8SMessageCode.PasswordUpdateConflict);
 
     public static K8SOperationException NamespaceRequired()
     {
@@ -171,6 +175,7 @@ public sealed class K8SOperationException : Exception
             K8SMessageCode.ExecutionNodeRequired => "Execution node is required.",
             K8SMessageCode.SshUserNameRequired => "SSH user name is required.",
             K8SMessageCode.SshPasswordRequired => "SSH password is required before connecting to the cluster.",
+            K8SMessageCode.PasswordUpdateConflict => "Choose either a new SSH password or removal of the stored password.",
             K8SMessageCode.NamespaceRequired => "Namespace is required.",
             K8SMessageCode.NamespaceOutsideScope => $"Namespace '{messageArguments[0]}' is outside the configured namespace scope.",
             K8SMessageCode.ServiceNotFound => $"Service '{messageArguments[0]}' was not found in namespace '{messageArguments[1]}'.",

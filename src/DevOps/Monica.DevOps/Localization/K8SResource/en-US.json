@@ -33,6 +33,7 @@
     "ExecutionNodeRequired": "Execution node is required.",
     "SshUserNameRequired": "SSH user name is required.",
     "SshPasswordRequired": "SSH password is required before connecting to the cluster.",
+    "PasswordUpdateConflict": "Choose either a new SSH password or removal of the stored password.",
     "NamespaceRequired": "Namespace is required.",
     "NamespaceOutsideScope": "Namespace \"{0}\" is outside the configured namespace scope.",
     "ServiceNotFound": "Service \"{0}\" was not found in namespace \"{1}\".",

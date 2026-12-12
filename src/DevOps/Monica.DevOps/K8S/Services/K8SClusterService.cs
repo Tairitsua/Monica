@@ -16,35 +16,26 @@ public class K8SClusterService(
     IK8SProvider provider,
     ILogger<K8SClusterService> logger)
 {
-    public Task<K8SRuntimeConfig> GetRuntimeConfigAsync(CancellationToken cancellationToken = default)
+    /// <summary>Reads the current runtime settings without exposing the SSH password.</summary>
+    public Task<K8SRuntimeConfigInfo> GetRuntimeConfigAsync(CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        return Task.FromResult(runtimeConfigStore.GetCurrent());
+        return Task.FromResult(runtimeConfigStore.GetCurrent().ToInfo());
     }
 
-    public Task UpdateRuntimeConfigAsync(K8SRuntimeConfig runtimeConfig, CancellationToken cancellationToken = default)
+    /// <summary>Commits a single update and returns the saved settings without testing connectivity.</summary>
+    public Task<K8SRuntimeConfigInfo> UpdateRuntimeConfigAsync(K8SRuntimeConfigUpdate update, CancellationToken cancellationToken = default)
     {
-        ArgumentNullException.ThrowIfNull(runtimeConfig);
         cancellationToken.ThrowIfCancellationRequested();
 
-        if (string.IsNullOrWhiteSpace(runtimeConfig.ResolvedExecutionNode))
-        {
-            throw K8SOperationException.ExecutionNodeRequired();
-        }
-
-        if (string.IsNullOrWhiteSpace(runtimeConfig.UserName))
-        {
-            throw K8SOperationException.SshUserNameRequired();
-        }
-
-        runtimeConfigStore.Update(runtimeConfig);
+        var runtimeConfig = runtimeConfigStore.Update(update);
         logger.LogInformation(
             "Updated K8S runtime configuration. Execution node: {ExecutionNode}. Namespace scope count: {NamespaceCount}. Restriction count: {RestrictionCount}",
             runtimeConfig.ResolvedExecutionNode,
             runtimeConfig.NamespaceScope.Count,
             runtimeConfig.SensitiveOperationNameRestrictions.Count);
 
-        return Task.CompletedTask;
+        return Task.FromResult(runtimeConfig);
     }
 
     public async Task<IReadOnlyList<K8SNamespaceInfo>> ListNamespacesAsync(CancellationToken cancellationToken = default) =>

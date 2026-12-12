@@ -17,7 +17,8 @@ public class K8SFacade(
     IStringLocalizer<K8SResource> localizer,
     ILogger<K8SFacade> logger)
 {
-    public Task<Result<K8SRuntimeConfig>> GetRuntimeConfigAsync(CancellationToken cancellationToken = default)
+    /// <summary>Reads the current runtime settings and whether the provider has a password.</summary>
+    public Task<Result<K8SRuntimeConfigInfo>> GetRuntimeConfigAsync(CancellationToken cancellationToken = default)
     {
         return ExecuteAsync(
             () => clusterService.GetRuntimeConfigAsync(cancellationToken),
@@ -25,14 +26,21 @@ public class K8SFacade(
             "Failed to load K8S runtime configuration.");
     }
 
-    public Task<Result> SaveRuntimeConfigAsync(K8SRuntimeConfig runtimeConfig, CancellationToken cancellationToken = default)
+    /// <summary>
+    /// Replaces runtime settings and returns the committed snapshot without its password.
+    /// A blank password preserves the stored value unless <see cref="K8SRuntimeConfigUpdate.ClearPassword"/> is set.
+    /// Clearing and replacing a password together returns <see cref="ResultStatus.BadRequest"/>.
+    /// </summary>
+    public async Task<Result<K8SRuntimeConfigInfo>> SaveRuntimeConfigAsync(
+        K8SRuntimeConfigUpdate update, CancellationToken cancellationToken = default)
     {
-        var normalizedConfig = runtimeConfig.Clone().Normalize();
-        return ExecuteAsync(
-            () => clusterService.UpdateRuntimeConfigAsync(normalizedConfig, cancellationToken),
-            () => messageLocalizer.GetRuntimeConfigSavedMessage(normalizedConfig),
+        var result = await ExecuteAsync(
+            () => clusterService.UpdateRuntimeConfigAsync(update, cancellationToken),
             ex => localizer["ServiceMessages:SaveRuntimeConfigFailed", messageLocalizer.TranslateExceptionMessage(ex)].Value,
             "Failed to save K8S runtime configuration.");
+        return result.Data is { } saved
+            ? result.WithMessage(messageLocalizer.GetRuntimeConfigSavedMessage(saved))
+            : result;
     }
 
     public Task<Result<List<K8SNamespaceInfo>>> ListNamespacesAsync(CancellationToken cancellationToken = default)
@@ -416,25 +424,6 @@ public class K8SFacade(
         {
             logger.LogError(ex, "{LogMessage}", logMessage);
             return Result.Failure<T>(failureMessageFactory(ex), GetResultStatus(ex));
-        }
-    }
-
-    private async Task<Result> ExecuteAsync(
-        Func<Task> action,
-        Func<string> successMessageFactory,
-        Func<Exception, string> failureMessageFactory,
-        string logMessage)
-    {
-        try
-        {
-            await action();
-            return Result.Success().WithMessage(successMessageFactory());
-        }
-        catch (OperationCanceledException) { throw; }
-        catch (Exception ex)
-        {
-            logger.LogError(ex, "{LogMessage}", logMessage);
-            return Result.Failure(failureMessageFactory(ex), GetResultStatus(ex));
         }
     }
 
