@@ -148,7 +148,8 @@ public sealed partial class EfCoreJobSchedulerStore
     private Task<TResult> WriteExecutionAsync<TResult>(string scope, string instance,
         Func<JobSchedulerDbContext, JobExecutionEntity?, JobExecutionGateEntity?, CancellationToken, Task<TResult>> operation,
         CancellationToken cancellationToken,
-        JobCoordinatorLeaseKey? coordinatorLease = null, [CallerMemberName] string operationName = "") =>
+        JobCoordinatorLeaseKey? coordinatorLease = null, [CallerMemberName] string operationName = "",
+        CancellationToken requestDeadline = default) =>
         WriteAsync(async (context, token) =>
         {
             // Immutable identity lookup takes no row lock. The authoritative state is reloaded only after Gate.
@@ -172,5 +173,5 @@ public sealed partial class EfCoreJobSchedulerStore
             // The returned rows remain locked and tracked until this transaction ends. Pass them explicitly so
             // mutations do not issue another SELECT or accidentally use a row read before its lock was acquired.
             return await operation(context, execution, gate, token);
-        }, cancellationToken, coordinatorLease, operationName);
+        }, cancellationToken, coordinatorLease, operationName, requestDeadline);
 }

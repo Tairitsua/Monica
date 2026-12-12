@@ -98,7 +98,7 @@ public sealed partial class EfCoreJobSchedulerStore(
     private Task<TResult> ReadAsync<TResult>(
         Func<JobSchedulerDbContext, CancellationToken, Task<TResult>> operation,
         CancellationToken cancellationToken,
-        [CallerMemberName] string operationName = "") =>
+        [CallerMemberName] string operationName = "", CancellationToken requestDeadline = default) =>
         RunStoreOperationAsync(operationName, false, async (trace, token) =>
         {
             trace.Enter("context");
@@ -110,43 +110,52 @@ public sealed partial class EfCoreJobSchedulerStore(
                 return await operation(dbContext, token);
             }
             finally { trace.Enter("dispose"); }
-        }, cancellationToken);
+        }, cancellationToken, requestDeadline);
 
     private Task<TResult> WriteAsync<TResult>(
         Func<JobSchedulerDbContext, CancellationToken, Task<TResult>> operation,
         CancellationToken cancellationToken, JobCoordinatorLeaseKey? coordinatorLease = null,
-        [CallerMemberName] string operationName = "") =>
+        [CallerMemberName] string operationName = "", CancellationToken requestDeadline = default) =>
         RunStoreOperationAsync(operationName, operationName is nameof(RenewLeaseAsync) or nameof(CompleteAttemptAsync)
             or nameof(ReleaseLeaseAsync), (trace, token) => WriteCoreAsync(operation, token,
-                GetOperationTimeout(operationName), trace, coordinatorLease), cancellationToken);
+                GetOperationTimeout(operationName), trace, coordinatorLease), cancellationToken, requestDeadline);
 
     private TimeSpan GetOperationTimeout(string operationName) =>
         operationName is nameof(CompleteAttemptAsync) or nameof(ReleaseLeaseAsync)
             ? _finalizationTimeout
             : _operationTimeout;
 
+    private static CancellationTokenSource StartDeadline(CancellationToken caller, TimeSpan timeout)
+    {
+        var deadline = CancellationTokenSource.CreateLinkedTokenSource(caller);
+        deadline.CancelAfter(timeout);
+        return deadline;
+    }
+
     private async Task<TResult> RunStoreOperationAsync<TResult>(string operationName, bool critical,
-        Func<JobSchedulerStoreOperationTrace, CancellationToken, Task<TResult>> operation, CancellationToken cancellationToken)
+        Func<JobSchedulerStoreOperationTrace, CancellationToken, Task<TResult>> operation,
+        CancellationToken cancellationToken, CancellationToken requestDeadline = default)
     {
         var started = Stopwatch.GetTimestamp();
         var outcome = "failed";
-        using var deadline = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        // Multi-step requests own the deadline. A second timer can cancel one transaction before its caller observes expiry.
+        using var deadline = requestDeadline.CanBeCanceled ? null : StartDeadline(cancellationToken, GetOperationTimeout(operationName));
+        var token = deadline?.Token ?? requestDeadline;
         var trace = new JobSchedulerStoreOperationTrace();
-        using var cancellationRegistration = deadline.Token.Register(trace.Cancel);
-        deadline.CancelAfter(GetOperationTimeout(operationName));
+        using var cancellationRegistration = token.Register(trace.Cancel);
         var ordinaryEntered = false;
         var allEntered = false;
         try
         {
             if (!critical)
             {
-                await _ordinaryOperations.WaitAsync(deadline.Token);
+                await _ordinaryOperations.WaitAsync(token);
                 ordinaryEntered = true;
             }
-            await _allOperations.WaitAsync(deadline.Token);
+            await _allOperations.WaitAsync(token);
             allEntered = true;
             trace.Enter("operation");
-            var result = await operation(trace, deadline.Token);
+            var result = await operation(trace, token);
             outcome = "succeeded";
             return result;
         }
