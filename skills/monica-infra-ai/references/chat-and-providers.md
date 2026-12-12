@@ -42,6 +42,7 @@ await using (session)
 }
 ```
 
+- Cancelling the caller token or stopping a session during generation marks the turn `Cancelled`. If the provider cancels independently, the stream ends with a failure result and both the turn and model request are `Failed`. Check each result even after receiving partial text.
 - **Approval pauses:** a `ChatCompletedEvent` with `AwaitingApproval` pauses execution; resume with `ContinueApprovalAsync(...)` or stop with `CancelAsync(...)`. `EditMessageAsync`, `RetryMessageAsync`, `UpdateSettings`, and `UpdateRuntimeContext` affect subsequent turns only.
 - **History persistence:** direct callers own writes—read `ChatHistoryFacade.GetCatalogAsync()` for the current revision and pass `expectedRevision` to `SaveSessionAsync(session, expectedRevision)` (inspect `IsPersisted` / `IsConflict`). Default `FileChatHistoryProvider` stores files under `ModuleAIOption.StorageRootPath` (`monica_data/ai` relative to working directory; set an absolute path in production) partitioned by `IChatUserIdentityAccessor` and `ModuleAIOption.WorkspaceId` (default `"default"`). Replace via `UseChatHistoryProvider<TProvider, TPartitionResolver>()`.
 - **Attachments:** persist the session first, upload via `ChatAttachmentFacade.UploadAsync(...)`, and send `ChatContentPart.FromAttachment(...)` inside `ChatUserInput` (plain-string overloads are text-only). Defaults: `MaxChatAttachmentBytes = 20 MiB`, `MaxExtractedDocumentCharacters = 200,000` (overlong documents are rejected, not truncated).
