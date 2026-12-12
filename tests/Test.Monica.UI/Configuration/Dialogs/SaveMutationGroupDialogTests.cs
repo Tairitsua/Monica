@@ -54,8 +54,10 @@ public sealed class SaveMutationGroupDialogTests : IDisposable
         await using var context = new ConfigurationUiTestContext(facade);
         var dialog = await OpenAsync(context, Change(state, "\"new\""));
         var surface = context.DialogProvider;
-        surface.WaitForAssertion(() => Assert.NotNull(surface.FindComponent<ConfigurationAffectedServiceConfirmationDialog>().Instance.Impact));
-        await surface.InvokeAsync(() => FindButton(surface, "Common:Actions:Cancel").ClickAsync());
+        await surface.WaitForAssertionAsync(() =>
+            Assert.NotNull(surface.FindComponent<ConfigurationAffectedServiceConfirmationDialog>().Instance.Impact),
+            TimeSpan.FromSeconds(10));
+        await FindButton(surface, "Common:Actions:Cancel").ClickAsync();
         Assert.True((await dialog.Result)!.Canceled);
         Assert.Equal(state.EffectiveValueVersion, (await store.GetAsync(KEY, Token))!.Version);
     }

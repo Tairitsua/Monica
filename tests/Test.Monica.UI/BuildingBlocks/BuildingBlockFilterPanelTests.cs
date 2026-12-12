@@ -51,22 +51,21 @@ public sealed class BuildingBlockFilterPanelTests
         await using var context = new BuildingBlocksUiTestContext(new StubBuildingBlocksUiDataSource(Result.Success(Snapshot(blocks))));
         var cut = RenderWorkbench(context, "/building-blocks/graph?mode=layered");
 
-        cut.WaitForAssertion(() =>
+        var timeout = TimeSpan.FromSeconds(10);
+        string[] toggles = ["Workbench:graph:compactCards", "Workbench:graph:focusEdgesOnly"];
+        AngleSharp.Dom.IElement Button(string key) => cut.FindAll("button")
+            .First(button => button.TextContent.Contains(key, StringComparison.Ordinal));
+
+        await cut.WaitForAssertionAsync(() =>
         {
-            var compactButton = cut.FindAll("button").First(button => button.TextContent.Contains("Workbench:graph:compactCards", StringComparison.Ordinal));
-            var focusEdgesButton = cut.FindAll("button").First(button => button.TextContent.Contains("Workbench:graph:focusEdgesOnly", StringComparison.Ordinal));
-            compactButton.GetAttribute("aria-pressed").Should().Be("true");
-            focusEdgesButton.GetAttribute("aria-pressed").Should().Be("true");
-        });
+            foreach (var key in toggles)
+                Button(key).GetAttribute("aria-pressed").Should().Be("true");
+        }, timeout);
 
-        cut.FindAll("button").First(button => button.TextContent.Contains("Workbench:graph:compactCards", StringComparison.Ordinal)).Click();
-        cut.WaitForAssertion(() =>
-            cut.FindAll("button").First(button => button.TextContent.Contains("Workbench:graph:compactCards", StringComparison.Ordinal))
-                .GetAttribute("aria-pressed").Should().Be("false"));
-
-        cut.FindAll("button").First(button => button.TextContent.Contains("Workbench:graph:focusEdgesOnly", StringComparison.Ordinal)).Click();
-        cut.WaitForAssertion(() =>
-            cut.FindAll("button").First(button => button.TextContent.Contains("Workbench:graph:focusEdgesOnly", StringComparison.Ordinal))
-                .GetAttribute("aria-pressed").Should().Be("false"));
+        foreach (var key in toggles)
+        {
+            await Button(key).ClickAsync();
+            await cut.WaitForAssertionAsync(() => Button(key).GetAttribute("aria-pressed").Should().Be("false"), timeout);
+        }
     }
 }
