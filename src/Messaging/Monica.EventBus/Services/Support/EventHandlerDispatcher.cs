@@ -21,9 +21,8 @@ internal static class EventHandlerDispatcher
         bool requireSubscription,
         CancellationToken cancellationToken)
     {
-        var subscriptions = registry.GetAll()
+        var subscriptions = registry.GetByTopicName(topicName)
             .Where(subscription => subscription.EventType == eventType &&
-                                   subscription.TopicName == topicName &&
                                    subscription.State == EventSubscriptionState.Active &&
                                    subscription.ServiceKey == serviceKey &&
                                    subscription.Scope == scope)

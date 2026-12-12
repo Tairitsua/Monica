@@ -96,21 +96,18 @@ public sealed class EventReceiveDispatcher(
         ArgumentNullException.ThrowIfNull(message);
         cancellationToken.ThrowIfCancellationRequested();
         var metadata = message.Metadata;
-        var subscriptions = registry.GetAll()
-            .Where(subscription => subscription.TopicName == metadata.TopicName &&
-                                   subscription.ServiceKey == metadata.ServiceKey &&
+        // Check every matching role before invoking any handler on the shared broker acknowledgment.
+        var active = registry.GetByTopicName(metadata.TopicName)
+            .Where(subscription => subscription.ServiceKey == metadata.ServiceKey &&
                                    subscription.Scope == message.Scope &&
                                    subscription.ReceiverInstanceId == receiverInstanceId &&
                                    (!filterWorkloadOwner || subscription.WorkloadOwner == workloadOwner))
-            .ToArray();
-        // A shared broker acknowledgment covers every matching handler. Refuse the whole delivery before
-        // invoking a healthy sibling if another handler on the same physical subscription is quarantined.
-        var active = subscriptions.Where(subscription =>
-        {
-            var state = subscription.State;
-            EventSubscription.EnsureRoleAvailable(subscription);
-            return state == EventSubscriptionState.Active;
-        }).ToArray();
+            .Where(subscription =>
+            {
+                var state = subscription.State;
+                EventSubscription.EnsureRoleAvailable(subscription);
+                return state == EventSubscriptionState.Active;
+            }).ToArray();
         await DispatchSelectedAsync(message, active, cancellationToken, allowHeld: false).ConfigureAwait(false);
     }
 
