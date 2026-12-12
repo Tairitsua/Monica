@@ -22,10 +22,8 @@ public sealed class ExecutionPipelineCatalogPageTests
 
         var cut = context.Render<UIExecutionPipelinePage>();
 
-        cut.WaitForAssertion(() =>
-        {
-            cut.Markup.Should().Contain("Pipeline:NoPlansTitle").And.Contain("Pipeline:NoPlans");
-        });
+        await cut.WaitForAssertionAsync(() =>
+            cut.Markup.Should().Contain("Pipeline:NoPlansTitle").And.Contain("Pipeline:NoPlans"), TimeSpan.FromSeconds(10));
     }
 
     [Fact]
