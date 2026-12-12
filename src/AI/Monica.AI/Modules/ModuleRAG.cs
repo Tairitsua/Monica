@@ -75,7 +75,6 @@ public class ModuleRAG : MonicaModule<ModuleRAGOption>
         services.AddSingleton<RAGIndexStateCoordinator>();
         services.AddSingleton<ChunkerRegistry>();
         services.TryAddSingleton<IChunkerRoutingStore, FileChunkerRoutingStore>();
-        services.AddScoped<MarkdownDocumentResolver>();
         services.AddScoped<ChunkViewCoordinator>();
         services.AddSingleton<RAGBatchIndexOperationRegistry>();
         services.AddScoped<BatchIndexCoordinator>();

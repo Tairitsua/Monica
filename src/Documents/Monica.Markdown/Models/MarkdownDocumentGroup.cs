@@ -8,6 +8,8 @@ namespace Monica.Markdown.Models;
 /// </summary>
 public class MarkdownDocumentGroup
 {
+    private readonly Dictionary<string, MarkdownDocument> _sourcePaths = new(StringComparer.OrdinalIgnoreCase);
+
     /// <summary>
     /// Unique identifier for this document group.
     /// </summary>
@@ -65,9 +67,23 @@ public class MarkdownDocumentGroup
     public required TreeNode<MarkdownDocumentNodeData> RootNode { get; init; }
 
     /// <summary>
-    /// Flat document list for the entire group.
+    /// Flat document list for this scan. Publish a new group when the list changes.
     /// </summary>
-    public IReadOnlyList<MarkdownDocument> Documents { get; init; } = [];
+    public IReadOnlyList<MarkdownDocument> Documents
+    {
+        get;
+        init
+        {
+            field = value;
+            foreach (var document in value) _sourcePaths.TryAdd(document.RelativePath, document);
+        }
+    } = [];
+
+    /// <summary>
+    /// Returns the first document with this group-relative source path, ignoring case, or null.
+    /// Include the culture folder for multilingual groups. Use <see cref="FindDocument"/> for viewer paths.
+    /// </summary>
+    public MarkdownDocument? FindBySourcePath(string relativePath) => _sourcePaths.GetValueOrDefault(relativePath);
 
     /// <summary>
     /// Culture-specific tree roots used by the built-in markdown viewer.
