@@ -56,6 +56,31 @@ public sealed class ChannelPipelineTests
     }
 
     [Fact]
+    public async Task Reinitialize_WhenAnEndpointReportsUnavailability_ShouldKeepItUntilTheNextHealthyAttempt()
+    {
+        var scenario = new DataChannelScenario();
+        var id = scenario.Primary.Id;
+        await using var application = await new DataChannelTestApplicationFactory(scenario).CreateAsync(cancellationToken: TestContext.Current.CancellationToken);
+        await using var scope = application.CreateScope(TestContext.Current.CancellationToken);
+        var facade = scope.Resolve<DataChannelFacade>();
+        var channel = scope.Resolve<IDataChannelManager>().Fetch(id)!;
+        scenario.Primary.Outer.Initialization = _ =>
+        {
+            channel.Pipe.IsNotAvailable = true;
+            return Task.CompletedTask;
+        };
+
+        (await facade.ReInitializeChannelAsync(id, scope.CancellationToken)).Status.Should().Be(ResultStatus.Ok);
+        var reported = ResultAssertions.Success(await facade.GetChannelsStatusAsync(scope.CancellationToken)).Single();
+        reported.IsInitialized.Should().BeTrue();
+        reported.IsNotAvailable.Should().BeTrue();
+
+        scenario.Primary.Outer.Initialization = _ => Task.CompletedTask;
+        (await facade.ReInitializeChannelAsync(id, scope.CancellationToken)).Status.Should().Be(ResultStatus.Ok);
+        channel.Pipe.IsNotAvailable.Should().BeFalse();
+    }
+
+    [Fact]
     public async Task Reinitialize_WhenAnotherAttemptIsPending_ShouldRejectConcurrentCallAndPropagateAdmittedCancellation()
     {
         var scenario = new DataChannelScenario();
