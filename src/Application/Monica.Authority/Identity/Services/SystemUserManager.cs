@@ -1,108 +1,67 @@
-﻿using System.Security.Claims;
+﻿using System.Collections.Concurrent;
+using System.Security.Claims;
 using Microsoft.Extensions.Options;
 using Monica.Authority.Authentication.Abstractions;
 using Monica.Authority.Identity.Abstractions;
 using Monica.Authority.Identity.Models;
 using Monica.Authority.Localization;
+using Monica.Modules;
+using User = Monica.Authority.Identity.Models.SystemUserOptions.SystemUserInfo;
 
 namespace Monica.Authority.Identity.Services;
 
 internal class SystemUserManager(
     IAccessTokenIssuer manager,
     IOptions<SystemUserOptions> options,
-    AuthorityMessageLocalizer authorityLocalizer) : ISystemUserManager
+    IOptions<ModuleAuthenticationOption> authentication,
+    TimeProvider clock,
+    AuthorityMessageLocalizer localizer) : ISystemUserManager
 {
     private readonly SystemUserOptions _options = options.Value;
+    private readonly TimeSpan _reusePeriod = TimeSpan.FromMinutes(authentication.Value.AccessTokenExpiration) / 2;
+    private readonly ConcurrentDictionary<User, (string Token, DateTime RenewAt)> _tokens = new();
 
-    public SystemUserOptions.SystemUserInfo GetCurSystemUserInfo()
+    private User Current => Find(_options.CurrentSystemUserEnum ??
+        throw new InvalidOperationException(localizer.GetCurrentSystemUserNotConfiguredMessage()));
+
+    private User Find(object key) => _options.InfoDict.TryGetValue(key, out var user)
+        ? user
+        : throw new InvalidOperationException(localizer.GetSystemUserEnumNotConfiguredMessage(key));
+
+    public User GetSystemUserInfo<T>(T userEnum) where T : struct, Enum => Find(userEnum);
+
+    public IEnumerable<User> GetAllSystemUserInfos() => _options.InfoDict.Values;
+
+    public bool IsSystemUser(IAuthorityUser userInfo) =>
+        userInfo.Id?.StartsWith("00000000-0000-0000-0000-", StringComparison.Ordinal) == true;
+
+    public string GetTokenOfCurSystemUser() => GetToken(Current);
+
+    public string GetTokenOfSystemUser<T>(T userEnum) where T : struct, Enum => GetToken(Find(userEnum));
+
+    private string GetToken(User user)
     {
-        if (_options.CurrentSystemUserEnum == null)
-        {
-            throw new InvalidOperationException(authorityLocalizer.GetCurrentSystemUserNotConfiguredMessage());
-        }
+        var now = clock.GetUtcNow().UtcDateTime;
+        if (_tokens.TryGetValue(user, out var cached) && now < cached.RenewAt) return cached.Token;
 
-        return GetSystemUserInfoBase(_options.CurrentSystemUserEnum);
-    }
-    private SystemUserOptions.SystemUserInfo GetSystemUserInfoBase(object userEnum)
-    {
-        if (_options.InfoDict.TryGetValue(userEnum, out var systemUserInfo))
-        {
-            return systemUserInfo;
-        }
-
-        throw new InvalidOperationException(authorityLocalizer.GetSystemUserEnumNotConfiguredMessage(userEnum));
-    }
-
-
-
-    public SystemUserOptions.SystemUserInfo GetSystemUserInfo<T>(T userEnum) where T : struct, Enum
-    {
-        return GetSystemUserInfoBase(userEnum);
-    }
-
-    public IEnumerable<SystemUserOptions.SystemUserInfo> GetAllSystemUserInfos()
-    {
-        return _options.InfoDict.Values;
-    }
-
-    public bool IsSystemUser(IAuthorityUser userInfo)
-    {
-        if (userInfo.Id is { } id && id.StartsWith("00000000-0000-0000-0000-"))
-        {
-            return true;
-        }
-
-        return false;
+        var token = manager.GenerateTokens(user.Username, Claims(user), now);
+        _tokens[user] = (token, now + _reusePeriod);
+        return token;
     }
 
-    public string GetTokenOfCurSystemUser()
-    {
-        var list = GetCurSystemUserClaims();
-        var user = GetCurSystemUserInfo();
-        return manager.GenerateTokens(user.Username, [.. list], DateTime.Now);
-    }
-    public string GetTokenOfSystemUser<T>(T userEnum) where T : struct, Enum
-    {
-        var list = GetSystemUserClaims(userEnum);
-        var user = GetSystemUserInfo(userEnum);
-        return manager.GenerateTokens(user.Username, [.. list], DateTime.Now);
-    }
-    public List<Claim> GetCurSystemUserClaims()
-    {
-        if (_options.CurrentSystemUserEnum == null)
-        {
-            throw new InvalidOperationException(authorityLocalizer.GetCurrentSystemUserNotConfiguredMessage());
-        }
+    public List<Claim> GetCurSystemUserClaims() => [.. Claims(Current)];
 
-        return GetSystemUserClaimsBase(_options.CurrentSystemUserEnum);
-    }
-    private List<Claim> GetSystemUserClaimsBase(object userEnum)
-    {
-        var user = GetSystemUserInfoBase(userEnum);
-        var list = new List<Claim>
-        {
-            new(AuthorityClaimTypes.Username, user.Username),
-            new(AuthorityClaimTypes.UserId,user.UserId),
-            new(AuthorityClaimTypes.Nickname, user.NickName),
-        };
-        return list;
-    }
-    public List<Claim> GetSystemUserClaims<T>(T userEnum) where T : struct, Enum
-    {
-        return GetSystemUserClaimsBase(userEnum);
-    }
+    public List<Claim> GetSystemUserClaims<T>(T userEnum) where T : struct, Enum => [.. Claims(Find(userEnum))];
 
-    public ClaimsPrincipal GetCurSystemUserPrinciple()
-    {
-        return new ClaimsPrincipal(new ClaimsIdentity(GetCurSystemUserClaims(), "auto"));
-    }
-    public ClaimsPrincipal GetSystemUserPrinciple<T>(T userEnum) where T : struct, Enum
-    {
-        return GetSystemUserPrincipleBase(userEnum);
-    }
-    private ClaimsPrincipal GetSystemUserPrincipleBase(object userEnum)
-    {
-        var user = GetSystemUserClaimsBase(userEnum);
-        return new ClaimsPrincipal(new ClaimsIdentity(user, "auto"));
-    }
+    private static Claim[] Claims(User user) =>
+    [
+        new(AuthorityClaimTypes.Username, user.Username),
+        new(AuthorityClaimTypes.UserId, user.UserId),
+        new(AuthorityClaimTypes.Nickname, user.NickName)
+    ];
+
+    public ClaimsPrincipal GetCurSystemUserPrinciple() => new(new ClaimsIdentity(Claims(Current), "auto"));
+
+    public ClaimsPrincipal GetSystemUserPrinciple<T>(T userEnum) where T : struct, Enum =>
+        new(new ClaimsIdentity(Claims(Find(userEnum)), "auto"));
 }
