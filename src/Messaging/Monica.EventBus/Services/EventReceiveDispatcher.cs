@@ -97,8 +97,9 @@ public sealed class EventReceiveDispatcher(
         cancellationToken.ThrowIfCancellationRequested();
         var metadata = message.Metadata;
         // Check every matching role before invoking any handler on the shared broker acknowledgment.
-        var active = registry.GetByTopicName(metadata.TopicName)
-            .Where(subscription => subscription.ServiceKey == metadata.ServiceKey &&
+        var active = registry.GetAll().AsEnumerable()
+            .Where(subscription => subscription.TopicName == metadata.TopicName &&
+                                   subscription.ServiceKey == metadata.ServiceKey &&
                                    subscription.Scope == message.Scope &&
                                    subscription.ReceiverInstanceId == receiverInstanceId &&
                                    (!filterWorkloadOwner || subscription.WorkloadOwner == workloadOwner))
