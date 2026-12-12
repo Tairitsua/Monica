@@ -54,7 +54,9 @@ Document IDs are case-preserving `/` paths. `KnowledgeDocumentPathPolicy` reject
 
 Breaking layout: `_v2/kb-{id}/{sha256-lower-hex-of-UTF8-path}.txt` under `UploadedDocumentSourceRootPath`; old files are neither read nor migrated. That root and the parent of `DocumentIndexStateStoreFilePath` must be private host-owned storage without untrusted writers or manually planted symlinks. Use one host owner and serialize conflicting mutations. Custom state stores must implement atomic `AddPendingDocumentStatesAsync` and non-inserting `UpdateDocumentStateIfExistsAsync`.
 
-Keep the knowledge-base ID, document ID, `SourceKind`, and Markdown `SourceGroupKey` together in diagnostics. Markdown paths are relative to their recorded group. Batch indexing and chunk inspection resolve that exact group or fail; same-path documents in other groups cannot substitute. Uploaded documents use the source store, never matching catalog content. Inspect the preview body as well as provenance captions when diagnosing source mismatches.
+Keep the knowledge-base ID, document ID, `SourceKind` and `SourceGroupKey` together. Markdown reads resolve the source path within the recorded group, including the culture folder. Other groups cannot substitute. Uploaded content comes from the source store.
+
+`SearchDocumentsAsync` ranks all candidates in the selected directory before applying `maxResults`. Set `includeContent: false` to skip body reads when searching by name and path.
 
 `TextSearchResult.ScoreKind` describes `Score`: `VectorSimilarity` is the vector search score, while `HybridRank` is the fused ranking score and must not become a similarity percentage. `SimilarityScore` carries a separate vector score when available for a hybrid result; a missing value stays unavailable. A retrieval page must retain the submitted query, base IDs, top K, and query embedding override with its results. Editing current controls does not change an earlier result's request scope. `RAGSearchEmbeddingOverride` changes query-vector generation for that request; it does not rebind or reindex a base, and its dimensions must match each searched base's binding.
 

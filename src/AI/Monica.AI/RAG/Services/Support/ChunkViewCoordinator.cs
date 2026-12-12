@@ -1,6 +1,6 @@
 using Monica.AI.KnowledgeBase.Models;
+using Monica.AI.KnowledgeBase.Services;
 using Monica.AI.RAG.Models;
-using Monica.Markdown.Abstractions;
 
 namespace Monica.AI.RAG.Services.Support;
 
@@ -10,8 +10,7 @@ namespace Monica.AI.RAG.Services.Support;
 internal sealed class ChunkViewCoordinator(
     RAGChunkingService chunkingService,
     RAGIndexStateCoordinator indexStates,
-    IMarkdownDocumentCatalog markdownService,
-    MarkdownDocumentResolver markdownDocumentResolver)
+    KnowledgeDocumentService sources)
 {
     public async Task<DocumentChunkView> GetDocumentChunksAsync(
         string kbId,
@@ -28,25 +27,22 @@ internal sealed class ChunkViewCoordinator(
         var state = await indexStates.GetDocumentStateRequiredAsync(knowledgeBase.Id, documentId, ct);
         // Only recorded Markdown inventory may fall back to the catalog. Uploaded and unknown sources
         // must never inherit same-path content or provenance from another document.
-        var markdownDocument = string.Equals(state.SourceKind, KnowledgeDocumentSourceKinds.Markdown, StringComparison.OrdinalIgnoreCase)
-            ? await markdownDocumentResolver.FindByPathAsync(state.DocumentPath, state.SourceGroupKey, ct)
+        var source = string.Equals(state.SourceKind, KnowledgeDocumentSourceKinds.Markdown, StringComparison.OrdinalIgnoreCase)
+            ? await sources.ReadMarkdownAsync(state.SourceGroupKey, state.DocumentPath, ct)
             : null;
-        if (markdownDocument is null)
+        if (source is not { } markdown)
         {
             throw new FileNotFoundException(
                 $"Document '{documentId}' has no available source content for chunk preview.");
         }
 
-        var originalText = await markdownService.GetDocumentContentAsync(markdownDocument);
-        var previewView = await chunkingService.BuildPreviewAsync(
+        return await chunkingService.BuildPreviewAsync(
             knowledgeBase.Id,
             state.DocumentPath,
-            markdownDocument.Title,
-            originalText,
+            markdown.Title,
+            markdown.Content,
             sourceKind: state.SourceKind,
             sourceGroupKey: state.SourceGroupKey,
             ct: ct);
-
-        return previewView;
     }
 }

@@ -62,9 +62,6 @@ internal sealed class KnowledgeDocumentQueryService(
         var normalizedQuery = NormalizeSearchText(query);
         var normalizedDirectoryPath = NormalizeDirectoryPath(directoryPath);
         var inventory = await documentService.GetInventoryAsync(kbId, ct);
-        var documents = inventory
-            .Where(item => MatchesDirectory(item.Id, normalizedDirectoryPath))
-            .ToList();
 
         var regex = mode == KnowledgeDocumentSearchMode.Regex
             ? CreateSearchRegex(normalizedQuery)
@@ -74,9 +71,10 @@ internal sealed class KnowledgeDocumentQueryService(
             : [];
         var results = new List<KnowledgeDocumentSearchResult>();
 
-        foreach (var document in documents)
+        foreach (var document in inventory)
         {
             ct.ThrowIfCancellationRequested();
+            if (!MatchesDirectory(document.Id, normalizedDirectoryPath)) continue;
 
             var content = includeContent
                 ? await documentService.GetContentAsync(document.KnowledgeBaseId, document, ct)

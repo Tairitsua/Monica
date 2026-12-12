@@ -21,6 +21,8 @@ builder.AddMonica(monica =>
 - The catalog discovers `.md`/`.markdown`, parses front matter, and excludes common build/tool folders (`AddExcludedFolders` extends; `WithExcludedFolders` replaces). `EnableMultilingualDocuments()` maps top-level supported culture folders (`en-US`, `zh-CN`) as language roots.
 - Programmatic callers use `MarkdownFacade` (`GetAllDocumentGroupsAsync`, `GetDocumentTreeAsync`, `GetDocumentContentAsync`, `SearchDocumentsAsync`, `RefreshGroupAsync`, `RefreshAllAsync`), checking `Result` before reading `Data`. Search defaults to fuzzy matching, min length `2`, max `50` results, and `180` preview characters.
 
+For a recorded source path, use `group.FindBySourcePath("en-US/guide.md")`. It returns the first case-insensitive match in that scan. Obtain the current group again after refresh. For a viewer path, use `group.FindDocument("guide.md", "en-US")`.
+
 ## Embed Markdown and inspect diagrams
 
 Markdown is always available through `monica.AddUI()` (see `$monica-infra-ui`, `references/application-hosting.md`). Render `MoMarkdown` with raw Markdown:
