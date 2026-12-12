@@ -1,10 +1,14 @@
 # JobScheduler operator workbench
 
-Reference `Monica.JobScheduler.UI` for the workbench. To display live worker instances, the host also selects `Monica.JobScheduler.ServiceDiscovery.UI` and calls `AddJobSchedulerServiceDiscoveryInsight()`.
+Reference `Monica.JobScheduler.UI` and register a scheduler store and scope. The web host calls `app.UseMonica()` and `app.MapMonica()`. For live worker instances, add `Monica.JobScheduler.ServiceDiscovery.UI`, configure ServiceDiscovery storage and call `monica.AddJobSchedulerServiceDiscoveryInsight()`.
 
-`monica.AddJobSchedulerUI()` adds the built-in operational workspace and brings JobScheduler, Shell, and Localization dependencies. The host still requires an explicit scheduler store and scope, plus `app.UseMonica()` and `app.MapMonica()`.
+This example uses the [EF Core scheduler store](scheduler.md) with Npgsql. Supply `builder`, `connectionString` and both named ASP.NET Core policies.
 
 ```csharp
+using Microsoft.EntityFrameworkCore;
+using Monica.Core.Modularity.Extensions;
+using Monica.Modules;
+
 builder.AddMonica(monica =>
 {
     monica.AddJobScheduler()
@@ -12,6 +16,7 @@ builder.AddMonica(monica =>
         .UseSchedulerScope("orders-prod");
     monica.AddJobSchedulerUI(options =>
     {
+        options.AuthorizationPolicyOverride = "SchedulerOperator";
         options.DefinitionMaintenanceAuthorizationPolicy = "SchedulerAdmin";
     });
 });
@@ -19,12 +24,14 @@ builder.AddMonica(monica =>
 
 ## Configuration and authorization
 
+The shell skips both policy checks in Development or when `OperationalPageAccess.BypassAuthorization` is enabled. Otherwise, access requires an effective operational policy. See `$monica-infra-ui` (`references/shell-and-access.md`).
+
 | Option | Default | Behavior |
 | --- | --- | --- |
-| `OperationalPageAccess.AuthorizationPolicy` | Allowed in Development; denied outside Development unless set | Governs read and standard operational actions across the workspace; see `$monica-infra-ui` (`references/shell-and-access.md`). |
-| `DefinitionMaintenanceAuthorizationPolicy` | `null` (inherits operational access) | Optional stricter policy for definition cleanup and owner retirement previews/mutations; denial leaves `/job-scheduler/cleanup` read-only. |
-| `AutoRefreshInterval` | 5 s | Polling cadence for lightweight overview facts and active execution inspectors; non-positive disables polling. |
-| `PulseRefreshInterval` | 30 s | Separate polling cadence for the bounded overview pulse sample. |
+| `AuthorizationPolicyOverride` | Inherits the shell's `OperationalPageAccess.AuthorizationPolicy` | Governs the workbench and standard actions. |
+| `DefinitionMaintenanceAuthorizationPolicy` | No additional policy | Also required for cleanup and owner retirement previews and mutations. Operators who fail this check retain read-only access. |
+| `AutoRefreshInterval` | 5 s | Refreshes lightweight overview facts and active execution inspectors. Non-positive values disable polling. |
+| `PulseRefreshInterval` | 30 s | Refreshes the overview pulse independently. Non-positive values disable automatic polling. |
 
 ## Routes and views
 
@@ -36,7 +43,8 @@ builder.AddMonica(monica =>
 
 ## Reading workbench evidence accurately
 
-- **Bounded views vs scope totals:** the catalog and overview pulse cap loaded samples at 2,000 records (and ordinary ledger pages at 200). Treat standing/pulse review signals as investigation hints, not complete lifetime failure counts.
+The overview loads up to **500 definitions** and **12 recent executions**. The catalog loads up to 2,000 definitions for its summaries. The pulse samples up to 2,000 executions. Ordinary ledger pages hold at most 200 records. Use scope-wide execution counts for totals.
+
 - **Local readiness vs scope ledger:** `Runtime` readiness reflects only the serving host's last successful local cycles; `Running` counts in the overview reflect the scope-wide durable ledger, including remote owners.
 - **Owner freshness vs worker health:** `OwnerOnlineThreshold` (3× snapshot publication interval) classifies manifest publication freshness, not remote process liveness.
 - **Optional registry insight:** `IJobSchedulerWorkerInsightProvider` (ServiceDiscovery) reports registered service heartbeats and registry leadership; it does not verify scheduler scope membership or replica capacity.
