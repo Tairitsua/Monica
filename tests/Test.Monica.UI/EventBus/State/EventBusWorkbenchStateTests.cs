@@ -1,9 +1,11 @@
 using AwesomeAssertions;
+using Monica.Core.Results;
 using Monica.EventBus.Abstractions;
 using Monica.EventBus.Abstractions.Handlers;
 using Monica.EventBus.Models;
 using Monica.EventBus.UI.UIEventBus.Models;
 using Monica.EventBus.UI.UIEventBus.State;
+using Monica.EventBus.UI.UIEventBus.Support;
 using Monica.Testing.Hosting;
 using Test.Monica.UI.EventBus.State.Support;
 using Xunit;
@@ -101,6 +103,10 @@ public sealed class EventBusWorkbenchStateTests
         state.HasAttemptedCapture.Should().BeTrue();
         state.IsRefreshing.Should().BeFalse();
         state.CapturedAt.Should().Be(capture.CapturedAt);
+
+        var live = scope.Resolve<EventBusProviderDiscoveryService>().GetRegisteredProviders();
+        live.Status.Should().Be(ResultStatus.Ok);
+        live.Data.Should().BeEquivalentTo(capture.Providers);
     }
 
     [Fact]
@@ -120,6 +126,7 @@ public sealed class EventBusWorkbenchStateTests
 
         await state.RefreshAsync(Token);
 
+        registry.ReadCount.Should().Be(2, "only handler capture and service key discovery need the registry");
         var capture = state.Snapshot!;
         capture.Subscriptions.Should().ContainSingle().Which.State.Should().Be(EventSubscriptionState.Active);
         capture.Statistics.TotalSubscriptions.Should().Be(1);
