@@ -1,4 +1,5 @@
 using Monica.DevOps.Terminal.Models;
+using Monica.Testing.Time;
 using Test.Monica.DevOps.Terminal.Support;
 using Xunit;
 
@@ -9,13 +10,13 @@ public sealed class TerminalCommandRunnerTests
     [Fact]
     public async Task ExecuteAsync_WhenTimeoutAndCallerCancellationMeet_ShouldPreserveTimeoutPrecedenceAfterDrainage()
     {
-        var clock = new ControlledTerminalTimeProvider();
+        var clock = new ControllableTimeProvider(DateTimeOffset.UnixEpoch);
         await using var fixture = new TerminalRuntimeFixture(timeProvider: clock);
         using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
         var process = fixture.Factory.NextProcess;
         var execution = fixture.Runner.ExecuteAsync("harmless", fixture.Root, 5000, ct: cancellation.Token);
-        Assert.Equal(TimeSpan.FromSeconds(900), clock.LastDueTime);
-        clock.FireTimers();
+        await clock.WaitForTimerAsync(TimeSpan.FromSeconds(900), TestContext.Current.CancellationToken);
+        clock.Advance(TimeSpan.FromSeconds(900));
         cancellation.Cancel();
         await process.KillRequested.WaitAsync(TestContext.Current.CancellationToken);
         Assert.False(execution.IsCompleted);
@@ -27,6 +28,72 @@ public sealed class TerminalCommandRunnerTests
         Assert.Equal(-1, result.ExitCode);
         Assert.Contains(result.Output, line => line.Text == "last timeout output");
         Assert.Contains(result.Output, line => line.Text.Contains("timed out", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task ExecuteAsync_WhenCommandTimesOutWithAnOpenStream_ShouldFailAfterTheCleanupDeadline()
+    {
+        var token = TestContext.Current.CancellationToken;
+        var clock = new ControllableTimeProvider(DateTimeOffset.UnixEpoch);
+        await using var fixture = new TerminalRuntimeFixture(timeProvider: clock);
+        var process = fixture.Factory.NextProcess;
+        var execution = fixture.Runner.ExecuteAsync("harmless", fixture.Root, 1, ct: token);
+        process.CompleteRootExit();
+        process.CompleteOutput();
+
+        clock.Advance(TimeSpan.FromSeconds(1));
+        await clock.WaitForTimerAsync(TimeSpan.FromSeconds(31), token);
+        clock.Advance(TimeSpan.FromSeconds(29));
+        Assert.False(execution.IsCompleted);
+        clock.Advance(TimeSpan.FromSeconds(1));
+
+        var failure = await Assert.ThrowsAsync<TimeoutException>(() => execution.WaitAsync(TimeSpan.FromSeconds(5), token));
+        Assert.IsAssignableFrom<OperationCanceledException>(failure.InnerException);
+        Assert.Equal(0, process.KillCount);
+        Assert.Equal(1, process.DisposeCount);
+    }
+
+    [Fact]
+    public async Task ExecuteAsync_WhenCleanupTimesOut_ShouldJoinObserversAndReportAllFailures()
+    {
+        var token = TestContext.Current.CancellationToken;
+        var clock = new ControllableTimeProvider(DateTimeOffset.UnixEpoch);
+        await using var fixture = new TerminalRuntimeFixture(timeProvider: clock);
+        using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(token);
+        var process = fixture.Factory.NextProcess;
+        var killFailure = new IOException("Termination failed.");
+        process.KillFailure = killFailure;
+        var observerFailure = new InvalidOperationException("Observer failed.");
+        var entered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var observed = new List<TerminalOutputLine>();
+        var execution = fixture.Runner.ExecuteAsync("harmless", fixture.Root, null, async (line, _) =>
+        {
+            observed.Add(line);
+            if (line.Stream != TerminalOutputStreams.System) return;
+            entered.SetResult();
+            await release.Task;
+            throw observerFailure;
+        }, cancellation.Token);
+        try
+        {
+            process.Emit("before cancellation");
+            cancellation.Cancel();
+            await clock.WaitForTimerAsync(TimeSpan.FromSeconds(30), token);
+            clock.Advance(TimeSpan.FromSeconds(30));
+            await entered.Task.WaitAsync(TimeSpan.FromSeconds(5), token);
+            Assert.False(execution.IsCompleted);
+            release.SetResult();
+
+            var failure = await Assert.ThrowsAsync<AggregateException>(() => execution.WaitAsync(TimeSpan.FromSeconds(5), token));
+            Assert.Contains(killFailure, failure.InnerExceptions);
+            Assert.Contains(failure.InnerExceptions, exception => exception is TimeoutException);
+            Assert.Contains(observerFailure, failure.InnerExceptions);
+            Assert.Equal("before cancellation", observed[0].Text);
+            Assert.Equal(TerminalOutputNoticeKind.Canceled, observed[1].GetNotice()!.Kind);
+            Assert.Equal(1, process.DisposeCount);
+        }
+        finally { release.TrySetResult(); }
     }
 
     [Fact]

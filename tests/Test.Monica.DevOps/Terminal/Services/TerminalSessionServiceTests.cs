@@ -2,6 +2,7 @@ using Microsoft.Extensions.Logging;
 using Monica.DevOps.Terminal.Models;
 using Monica.DevOps.Terminal.Services;
 using Monica.Modules;
+using Monica.Testing.Time;
 using Test.Monica.DevOps.Terminal.Support;
 using Xunit;
 
@@ -106,6 +107,61 @@ public sealed class TerminalSessionServiceTests
         Assert.NotEqual(acceptance.CommandId, second.CommandId);
         Assert.Equal(0, secondProcess.KillCount);
         secondProcess.Complete();
+    }
+
+    [Fact]
+    public async Task CancelCommandAsync_WhenCleanupTimesOut_ShouldKeepPreviousResultAndReleaseAdmission()
+    {
+        var token = TestContext.Current.CancellationToken;
+        var clock = new ControllableTimeProvider(DateTimeOffset.UnixEpoch);
+        await using var fixture = new TerminalRuntimeFixture(timeProvider: clock);
+        var sessions = fixture.SessionService;
+        var session = fixture.CreateSession();
+        await sessions.ExecuteCommandAsync("owner", session.Id, new() { Command = "cd ." }, ct: token);
+        var process = fixture.Factory.NextProcess;
+        var command = sessions.StartCommand("owner", session.Id, new() { Command = "harmless" });
+
+        await sessions.CancelCommandAsync("owner", session.Id, command.CommandId);
+        await clock.WaitForTimerAsync(TimeSpan.FromSeconds(30), token);
+        process.CompleteRootExit();
+        Assert.True(sessions.GetSession("owner", session.Id).IsRunning);
+        clock.Advance(TimeSpan.FromSeconds(30));
+
+        var failed = await fixture.WaitForIdleAsync("owner", session.Id, token);
+        Assert.Equal(command.CommandId, failed.LastExecutionFailure!.CommandId);
+        Assert.Equal("cd .", failed.LastResult!.Command);
+        Assert.Equal(1, process.DisposeCount);
+        var next = await sessions.ExecuteCommandAsync("owner", session.Id, new() { Command = "cd ." }, ct: token);
+        Assert.Equal(0, next.ExitCode);
+        Assert.Null(sessions.GetSession("owner", session.Id).LastExecutionFailure);
+    }
+
+    [Fact]
+    public async Task DisposeAsync_WhenProcessCleanupTimesOut_ShouldReportRetirementFailure()
+    {
+        var token = TestContext.Current.CancellationToken;
+        var clock = new ControllableTimeProvider(DateTimeOffset.UnixEpoch);
+        var fixture = new TerminalRuntimeFixture(timeProvider: clock);
+        var session = fixture.CreateSession();
+        var process = fixture.Factory.NextProcess;
+        Task? retirement = null;
+        try
+        {
+            fixture.SessionService.StartCommand("owner", session.Id, new() { Command = "harmless" });
+            retirement = fixture.SessionService.DisposeAsync().AsTask();
+            await clock.WaitForTimerAsync(TimeSpan.FromSeconds(30), token);
+            Assert.False(retirement.IsCompleted);
+            clock.Advance(TimeSpan.FromSeconds(30));
+
+            var failure = await Assert.ThrowsAsync<AggregateException>(() => retirement.WaitAsync(TimeSpan.FromSeconds(5), token));
+            Assert.IsType<TimeoutException>(Assert.Single(failure.InnerExceptions));
+            Assert.Equal(1, process.DisposeCount);
+        }
+        finally
+        {
+            try { await fixture.DisposeAsync(); }
+            catch (AggregateException) when (retirement is { IsFaulted: true }) { }
+        }
     }
 
     [Fact]
