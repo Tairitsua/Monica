@@ -4,6 +4,7 @@ using System.Text.Json.Nodes;
 using Monica.Core.ExceptionHandling.Abstractions;
 using Monica.Core.ExceptionHandling.Models;
 using Monica.Core.ExceptionHandling.Services;
+using Monica.Core.Extensions;
 using Monica.Core.Results;
 using Monica.Core.Results.Services;
 using Xunit;
@@ -13,6 +14,13 @@ namespace Test.Monica.Core.ExceptionHandling;
 public sealed class ExceptionDiagnosticProjectionTests
 {
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
+
+    [Fact]
+    public void GetMessageRecursively_WhenCausesDiffer_ShouldNameEachException()
+    {
+        var error = new InvalidOperationException("Read failed", new IOException("File unavailable"));
+        Assert.Equal("InvalidOperationException:Read failed;IOException:File unavailable", error.GetMessageRecursively());
+    }
 
     [Fact]
     public void Capture_WhenTheSameExceptionIsObservedTwice_ShouldReuseItsEntryAndStack()

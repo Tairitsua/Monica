@@ -23,12 +23,12 @@ public interface IXmlDocumentationService
     string? GetTypeDocumentation(Type type);
 
     /// <summary>
-    /// Clears the cached XML documents.
+    /// Clears loaded documents and cached misses. A later lookup reads the file again.
     /// </summary>
     void ClearCache();
 
     /// <summary>
-    /// Gets information about the currently cached XML documents.
+    /// Lists the loaded documents. Missing or unreadable files are omitted.
     /// </summary>
     /// <returns>The cached XML document information.</returns>
     IReadOnlyList<XmlDocumentCacheInfo> GetCachedDocuments();
