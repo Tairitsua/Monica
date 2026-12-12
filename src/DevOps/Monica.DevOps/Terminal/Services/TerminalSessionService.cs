@@ -7,6 +7,7 @@ using Microsoft.Extensions.Options;
 using Monica.DevOps.Terminal.Models;
 using Monica.DevOps.Terminal.Services.Support;
 using Monica.Modules;
+using Monica.Tool.Extensions;
 
 namespace Monica.DevOps.Terminal.Services;
 
@@ -18,7 +19,7 @@ public sealed class TerminalSessionService(TerminalCommandRunner commandRunner,
     ILogger<TerminalSessionService>? logger = null) : IAsyncDisposable
 {
     private readonly object _lifetimeLock = new();
-    private readonly ConcurrentDictionary<string, OwnerState> _owners = [];
+    private readonly Dictionary<string, OwnerState> _owners = [];
     private readonly HashSet<RunningCommand> _runs = [];
     private readonly ModuleTerminalOption _options = options.Value;
     private readonly ILogger<TerminalSessionService> _logger = logger ?? NullLogger<TerminalSessionService>.Instance;
@@ -43,20 +44,20 @@ public sealed class TerminalSessionService(TerminalCommandRunner commandRunner,
         };
     }
     /// <summary>Gets immutable owner-scoped snapshots sorted by latest activity.</summary>
-    public IReadOnlyList<TerminalSessionSnapshot> GetSessions(string ownerKey) => GetOwner(ownerKey).Sessions.Values
-        .Select(session => session.Snapshot()).OrderByDescending(session => session.LastActivityAt).ToList();
+    public IReadOnlyList<TerminalSessionSnapshot> GetSessions(string ownerKey) => FindOwner(ownerKey)?.Sessions.Values
+        .Select(session => session.Snapshot()).OrderByDescending(session => session.LastActivityAt).ToArray() ?? [];
     /// <summary>Gets a detached active-session snapshot, or throws when the owner has no such session.</summary>
     public TerminalSessionSnapshot GetSession(string ownerKey, string sessionId) => FindSession(ownerKey, sessionId).Snapshot();
     /// <summary>Creates an owner-scoped session; invalid directories fall back to the host default.</summary>
     public TerminalSessionSnapshot CreateSession(string ownerKey, TerminalSessionCreateRequest? request = null)
     {
-        var owner = GetOwner(ownerKey);
-        var name = string.IsNullOrWhiteSpace(request?.Name)
-            ? $"Terminal {Interlocked.Increment(ref owner.CreatedCount)}" : request.Name.Trim();
-        var session = new SessionState(name, NormalizeDirectory(request?.WorkingDirectory));
+        var directory = NormalizeDirectory(request?.WorkingDirectory);
+        SessionState session;
         lock (_lifetimeLock)
         {
-            ObjectDisposedException.ThrowIf(_retired, this);
+            var owner = _owners.GetOrAdd(ActiveOwnerKey(ownerKey), static _ => new());
+            var name = string.IsNullOrWhiteSpace(request?.Name) ? $"Terminal {++owner.CreatedCount}" : request.Name.Trim();
+            session = new SessionState(name, directory);
             owner.Sessions.TryAdd(session.Id, session);
         }
         return session.Snapshot();
@@ -72,8 +73,8 @@ public sealed class TerminalSessionService(TerminalCommandRunner commandRunner,
     internal async Task<TerminalSessionSnapshot?> WaitForCommandCompletionAsync(string ownerKey, string sessionId,
         string commandId, CancellationToken ct)
     {
-        var sessions = GetOwner(ownerKey).Sessions;
-        if (!sessions.TryGetValue(sessionId, out var session)) return null;
+        var sessions = FindOwner(ownerKey)?.Sessions;
+        if (sessions is null || !sessions.TryGetValue(sessionId, out var session)) return null;
         if (session.FindRun(commandId) is { } run)
             await run.Completion.WaitAsync(ct).ConfigureAwait(false);
         return sessions.ContainsKey(sessionId) ? session.Snapshot() : null;
@@ -109,8 +110,8 @@ public sealed class TerminalSessionService(TerminalCommandRunner commandRunner,
     /// <remarks>The receipt does not prove process exit. The host retains and drains the removed session's run.</remarks>
     public async Task CloseSessionAsync(string ownerKey, string sessionId)
     {
-        var owner = GetOwner(ownerKey);
-        if (!owner.Sessions.TryRemove(sessionId, out var session)) return;
+        var owner = FindOwner(ownerKey);
+        if (owner is null || !owner.Sessions.TryRemove(sessionId, out var session)) return;
         var run = session.Close();
         if (run is not null) await run.RequestCancellationAsync().ConfigureAwait(false);
     }
@@ -199,6 +200,7 @@ public sealed class TerminalSessionService(TerminalCommandRunner commandRunner,
         {
             if (_disposal is not null) return new(_disposal);
             _retired = true;
+            _owners.Clear();
             runs = [.. _runs];
             reserved = new(TaskCreationOptions.RunContinuationsAsynchronously);
             completion = _disposal = reserved.Task;
@@ -225,22 +227,22 @@ public sealed class TerminalSessionService(TerminalCommandRunner commandRunner,
             }
             catch (Exception exception) { failures.Add(exception); }
         }
-        _owners.Clear();
         if (failures.Count == 0) completion.TrySetResult();
         else completion.TrySetException(new AggregateException("Terminal host retirement failed.", failures));
     }
 
-    private OwnerState GetOwner(string ownerKey)
+    private OwnerState? FindOwner(string ownerKey)
+    {
+        lock (_lifetimeLock) return _owners.GetValueOrDefault(ActiveOwnerKey(ownerKey));
+    }
+    private string ActiveOwnerKey(string ownerKey)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(ownerKey);
-        lock (_lifetimeLock)
-        {
-            ObjectDisposedException.ThrowIf(_retired, this);
-            return _owners.GetOrAdd(ownerKey.Trim(), static _ => new());
-        }
+        ObjectDisposedException.ThrowIf(_retired, this);
+        return ownerKey.Trim();
     }
-    private SessionState FindSession(string ownerKey, string sessionId) => GetOwner(ownerKey).Sessions.TryGetValue(sessionId, out var session)
-        ? session : throw new KeyNotFoundException($"Terminal session '{sessionId}' was not found.");
+    private SessionState FindSession(string ownerKey, string sessionId) => FindOwner(ownerKey)?.Sessions.GetValueOrDefault(sessionId)
+        ?? throw new KeyNotFoundException($"Terminal session '{sessionId}' was not found.");
     private string NormalizeDirectory(string? directory)
     {
         var fallback = environmentDetector.Detect().DefaultWorkingDirectory;

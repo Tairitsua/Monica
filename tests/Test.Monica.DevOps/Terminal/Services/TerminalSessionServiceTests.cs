@@ -11,6 +11,42 @@ namespace Test.Monica.DevOps.Terminal.Services;
 public sealed class TerminalSessionServiceTests
 {
     [Fact]
+    public async Task GetSessions_WhenOwnerIsUnknown_ShouldPreserveMissingSessionAndRetirementBehavior()
+    {
+        await using var fixture = new TerminalRuntimeFixture();
+        var sessions = fixture.SessionService;
+        Assert.Throws<ArgumentException>(() => sessions.GetSessions(" "));
+        Assert.Empty(sessions.GetSessions("owner"));
+        Assert.Throws<KeyNotFoundException>(() => sessions.GetSession("owner", "missing"));
+        Assert.Null(await sessions.WaitForCommandCompletionAsync("owner", "missing", "command", TestContext.Current.CancellationToken));
+        await sessions.CloseSessionAsync("owner", "missing");
+
+        await sessions.DisposeAsync();
+        Assert.Throws<ObjectDisposedException>(() => sessions.GetSessions("unknown"));
+        Assert.Throws<ObjectDisposedException>(() => fixture.CreateSession("unknown"));
+    }
+
+    [Fact]
+    public async Task CreateSession_WhenFirstSessionsAreConcurrent_ShouldShareOwnerAndNumbering()
+    {
+        await using var fixture = new TerminalRuntimeFixture();
+        var start = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        async Task<TerminalSessionSnapshot> CreateAsync(string owner)
+        {
+            await start.Task;
+            return fixture.CreateSession(owner);
+        }
+
+        var creating = Task.WhenAll(CreateAsync("owner"), CreateAsync(" owner "));
+        start.SetResult();
+        var created = await creating;
+
+        Assert.Equal(new[] { "Terminal 1", "Terminal 2" }, created.Select(session => session.Name).Order());
+        var visible = fixture.SessionService.GetSessions("owner");
+        Assert.Equal(created.Select(session => session.Id).Order(), visible.Select(session => session.Id).Order());
+    }
+
+    [Fact]
     public async Task StartCommand_WhenFailureLoggerReentersRetirementAndThrows_ShouldJoinFinalProducerAndObserveBothFailures()
     {
         var logger = new ControlledTerminalLogger();
