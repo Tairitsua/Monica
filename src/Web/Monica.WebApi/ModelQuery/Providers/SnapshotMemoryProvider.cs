@@ -51,25 +51,17 @@ internal sealed class SnapshotMemoryProvider<TModel> : IModelQuerySnapshot<TMode
             requireFieldAnnotation = modelAttribute.RequireFieldAnnotationOverride ?? requireFieldAnnotation;
         }
 
-        var navigatedTypeNames = new HashSet<Type>(); // Prevent recursive navigation from causing stack overflows. Only one nested level is supported for the same type.
+        // Only navigation targets count, so a self-reference on the root can expand once.
+        var navigationTypes = new HashSet<Type>();
         List<string> allOriginQueryNames = [];
 
-        ExtractFieldInfo(GetQueryFieldTypes(typeof(TModel)));
+        ExtractFieldInfo(typeof(TModel));
         return (new ModelQuerySnapshot(model, fields), fieldDictionary.ToFrozenDictionary(StringComparer.OrdinalIgnoreCase),
             Array.AsReadOnly(allOriginQueryNames.ToArray()));
 
-        void ExtractFieldInfo(IEnumerable<PropertyInfo> propertyInfos, PropertyInfo? fromNavigateProperty = null, List<(string, bool)>? previousNavigateTuples = null)
+        void ExtractFieldInfo(Type type, (string PropertyName, bool IsCollection)[]? path = null)
         {
-
-            if (fromNavigateProperty?.Name is { } navigationPropertyName)
-            {
-                previousNavigateTuples ??= [];
-                var isICollection = fromNavigateProperty?.PropertyType.IsAssignableTo(typeof(IEnumerable)) ?? false;
-                previousNavigateTuples.Add((navigationPropertyName, isICollection));
-            }
-
-
-            foreach (var p in propertyInfos)
+            foreach (var p in GetQueryFieldTypes(type))
             {
                 var fieldAttribute = p.GetCustomAttribute<QueryFieldAttribute>();
                 if (requireFieldAnnotation && fieldAttribute == null) continue;
@@ -91,8 +83,10 @@ internal sealed class SnapshotMemoryProvider<TModel> : IModelQuerySnapshot<TMode
                         ? p.PropertyType.GetGenericArguments()[0] : p.PropertyType;
                 if (underlyingType.IsClass && underlyingType != typeof(string))
                 {
-                    if (!navigatedTypeNames.Add(underlyingType)) continue;
-                    ExtractFieldInfo(GetQueryFieldTypes(underlyingType), p, previousNavigateTuples?.ToList());
+                    if (!navigationTypes.Add(underlyingType)) continue;
+                    var isCollection = p.PropertyType.IsAssignableTo(typeof(IEnumerable));
+                    ExtractFieldInfo(underlyingType, [.. (path ?? []), (p.Name, isCollection)]);
+                    navigationTypes.Remove(underlyingType);
                     continue;
                 }
 
@@ -101,7 +95,7 @@ internal sealed class SnapshotMemoryProvider<TModel> : IModelQuerySnapshot<TMode
                 {
                     var omitNavigationPrefix = fieldAttribute?.OmitNavigationPrefixOverride ?? modelAttribute?.OmitNavigationPrefixOverride ?? options.OmitNavigationPrefix;
                     var typeInfo = new QueryFieldTypeInfo(p.PropertyType, p.DeclaringType);
-                    if (fromNavigateProperty != null)
+                    if (path != null)
                     {
                         // Keep the navigation path for nested identifiers, even when prefixes are omitted.
                         if (p.Name.Equals("id", StringComparison.OrdinalIgnoreCase))
@@ -129,7 +123,7 @@ internal sealed class SnapshotMemoryProvider<TModel> : IModelQuerySnapshot<TMode
                         typeInfo.BasicType is EBasicType.IsChar or EBasicType.IsFloat or EBasicType.IsClass,
                         fieldAttribute?.ExcludeFromDefaultSearch ?? false);
                     var field = new QueryField(fieldAttribute?.Title ?? p.Name, p.Name, typeInfo, searchInfo,
-                        omitNavigationPrefix, previousNavigateTuples, queryNames);
+                        omitNavigationPrefix, path, queryNames);
                     if (queryNames.Count == 0)
                     {
                         var propertyName = field.DefaultQueryName;
@@ -153,7 +147,7 @@ internal sealed class SnapshotMemoryProvider<TModel> : IModelQuerySnapshot<TMode
                     }
 
                     field = new QueryField(field.Title, field.ReflectionName, typeInfo, searchInfo,
-                        omitNavigationPrefix, previousNavigateTuples, queryNames);
+                        omitNavigationPrefix, path, queryNames);
                     fields.Add(field);
                     foreach (var name in queryNames)
                     {

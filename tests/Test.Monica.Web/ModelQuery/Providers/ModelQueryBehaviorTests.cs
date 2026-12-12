@@ -135,6 +135,18 @@ public sealed class ModelQueryBehaviorTests(ModelQueryTestApplicationFactory fac
     }
 
     [Fact]
+    public async Task Snapshot_WhenSiblingNavigationsReferenceTheModel_ShouldExposeEachPathOnce()
+    {
+        await using var host = await factory.CreateAsync(cancellationToken: TestContext.Current.CancellationToken);
+        var snapshot = host.Services.GetRequiredService<IModelQuerySnapshot<Employee>>();
+        var query = host.Services.GetRequiredService<IModelQuery<Employee>>();
+
+        Assert.Equal(new[] { "Manager.Name", "Mentor.Name", "Name" }, snapshot.GetAllQueryNames().Order(StringComparer.Ordinal));
+        var matches = query.CompileFilter("Manager.Name = \"Sam\" and Mentor.Name = \"Lee\"");
+        Assert.True(matches(new Employee { Manager = new() { Name = "Sam" }, Mentor = new() { Name = "Lee" } }));
+    }
+
+    [Fact]
     public async Task Snapshot_WhenPrefixesCollide_ShouldQualifyNamesAndHonorFieldOverrides()
     {
         await using var host = await new PrefixFactory().CreateAsync(cancellationToken: TestContext.Current.CancellationToken);
@@ -251,6 +263,13 @@ public sealed class ModelQueryBehaviorTests(ModelQueryTestApplicationFactory fac
     public sealed class OverrideModel
     {
         public string Unmarked { get; init; } = "";
+    }
+
+    public sealed class Employee
+    {
+        public string Name { get; init; } = "";
+        public Employee? Manager { get; init; }
+        public Employee? Mentor { get; init; }
     }
 
     [QueryModel(OmitNavigationPrefix = true)]
