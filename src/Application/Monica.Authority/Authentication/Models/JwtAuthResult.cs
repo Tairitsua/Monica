@@ -12,7 +12,7 @@ public class JwtAuthResult
     /// </summary>
     public string TokenType => "bearer";
     /// <summary>
-    /// Expiration time of the AccessToken
+    /// UTC instant when the access token expires.
     /// </summary>
     public DateTime ExpiresAt { get; set; }
     [JsonIgnore]
