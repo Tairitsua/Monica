@@ -19,7 +19,8 @@ internal sealed class ChainTracingDbConnectionInterceptor(DatabaseTraceRecorder 
         if (result.IsSuppressed) return result;
         try
         {
-            var operation = recorder.Start(DatabaseTracePhase.ConnectionOpen, "OpenConnection", "OpenConnection",
+            if (recorder.Capture() is not { } scope) return result;
+            var operation = recorder.Start(scope, DatabaseTracePhase.ConnectionOpen, "OpenConnection", "OpenConnection",
                 eventData.Context?.GetType().FullName, eventData.ConnectionId, null);
             if (operation is not null) _pending.Add(connection, operation);
         }
