@@ -116,7 +116,8 @@ public sealed class EfCoreJobSchedulerStoreDeadlineTests
             LeaseDuration = TimeSpan.FromMinutes(1)
         }, caller.Token);
 
-        blocked.TransactionAttempts.Should().Be(2);
+        blocked.TransactionTokens.Should().HaveCount(2).And.OnlyContain(token => token.IsCancellationRequested,
+            "both transactions share the same request deadline");
         blocked.WaitCancelled.Should().BeTrue();
         caller.IsCancellationRequested.Should().BeFalse();
         var confirmed = claimed.Should().ContainSingle().Subject;
@@ -168,17 +169,16 @@ public sealed class EfCoreJobSchedulerStoreDeadlineTests
     private sealed class LaterClaimTransaction : DbTransactionInterceptor
     {
         internal bool Armed { get; set; }
-        internal int TransactionAttempts { get; private set; }
+        internal List<CancellationToken> TransactionTokens { get; } = [];
         internal bool WaitCancelled { get; private set; }
 
         public override async ValueTask<InterceptionResult<DbTransaction>> TransactionStartingAsync(
             DbConnection connection, TransactionStartingEventData eventData,
             InterceptionResult<DbTransaction> result, CancellationToken cancellationToken = default)
         {
-            if (!Armed || ++TransactionAttempts != 2)
-            {
-                return result;
-            }
+            if (!Armed) return result;
+            TransactionTokens.Add(cancellationToken);
+            if (TransactionTokens.Count != 2) return result;
 
             try
             {

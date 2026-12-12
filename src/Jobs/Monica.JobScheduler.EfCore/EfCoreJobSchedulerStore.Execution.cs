@@ -381,16 +381,11 @@ public sealed partial class EfCoreJobSchedulerStore
         JobClaimRequest request,
         CancellationToken cancellationToken)
     {
-        // The eligibility hint and every per-job transaction share one request budget; moving to another Gate
-        // must not reset the deadline while earlier grants are already aging.
-        var callerToken = cancellationToken;
-        using var deadline = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        deadline.CancelAfter(_operationTimeout);
-        cancellationToken = deadline.Token;
+        using var deadline = StartDeadline(cancellationToken, _operationTimeout);
         // A read-only eligibility hint keeps empty, future-only and fully saturated queues out of write
         // transactions. The claim transaction still rechecks eligibility and its manifest under the Gate protocol.
         var hasDueCapacity = await ReadAsync((context, token) => HasDueClaimCapacityAsync(context, request, token),
-            cancellationToken, nameof(ClaimAsync));
+            cancellationToken, nameof(ClaimAsync), deadline.Token);
         if (!hasDueCapacity) return [];
 
         var leases = new List<JobExecutionLease>(request.MaxCount);
@@ -457,7 +452,7 @@ public sealed partial class EfCoreJobSchedulerStore
                         });
                     }
                     return claimed.ToArray();
-                }, cancellationToken);
+                }, cancellationToken, requestDeadline: deadline.Token);
                 if (afterJob is not null)
                 {
                     _claimPositions[positionKey] = afterJob;
@@ -470,7 +465,7 @@ public sealed partial class EfCoreJobSchedulerStore
             }
         }
         catch (OperationCanceledException) when (deadline.IsCancellationRequested
-                                                  && !callerToken.IsCancellationRequested && leases.Count > 0)
+                                                  && !cancellationToken.IsCancellationRequested && leases.Count > 0)
         {
             // Earlier batches are confirmed commits and can still be supervised. Never include the interrupted
             // batch: an unknown commit is left for lease recovery. Caller cancellation still aborts delivery.
@@ -652,9 +647,7 @@ public sealed partial class EfCoreJobSchedulerStore
         ExpiredLeaseRecoveryRequest request,
         CancellationToken cancellationToken)
     {
-        using var deadline = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        deadline.CancelAfter(_operationTimeout);
-        cancellationToken = deadline.Token;
+        using var deadline = StartDeadline(cancellationToken, _operationTimeout);
         var candidates = await ReadAsync(async (context, token) =>
         {
             var nowTicks = ToTicks(await GetUtcNowAsync(context, token));
@@ -663,7 +656,7 @@ public sealed partial class EfCoreJobSchedulerStore
                               && row.LeaseExpiresAtUtcTicks <= nowTicks)
                 .OrderBy(row => row.LeaseExpiresAtUtcTicks).ThenBy(row => row.InstanceId)
                 .Select(row => row.InstanceId).Take(request.MaxCount).ToArrayAsync(token);
-        }, cancellationToken);
+        }, cancellationToken, requestDeadline: deadline.Token);
         var recovered = new List<JobExecutionInstance>();
         foreach (var instance in candidates)
         {
@@ -724,7 +717,7 @@ public sealed partial class EfCoreJobSchedulerStore
 
 
                 return ToExecution(execution);
-            }, cancellationToken, request.CoordinatorLease);
+            }, cancellationToken, request.CoordinatorLease, requestDeadline: deadline.Token);
             if (result is not null)
             {
                 recovered.Add(result);
