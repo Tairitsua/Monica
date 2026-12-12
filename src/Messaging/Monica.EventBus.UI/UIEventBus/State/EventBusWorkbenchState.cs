@@ -2,6 +2,7 @@ using System.Collections.Immutable;
 using Microsoft.Extensions.Logging;
 using Monica.Core.Extensions;
 using Monica.Core.Results;
+using Monica.Core.Results.Abstractions;
 using Monica.EventBus.Models;
 using Monica.EventBus.UI.UIEventBus.Models;
 using Monica.EventBus.UI.UIEventBus.Support;
@@ -123,48 +124,31 @@ public sealed class EventBusWorkbenchState(
             }
 
             var subscriptionResult = await monitorService.GetAllSubscriptionsAsync();
-            cancellationToken.ThrowIfCancellationRequested();
-            var subscriptionError = subscriptionResult.WithoutData();
-            var subscriptions = subscriptionResult.Data;
-            if (subscriptionResult.IsFailure())
-            {
-                RecordRefreshFailure(subscriptionError, cancellationToken);
-                return;
-            }
+            if (!CheckRefreshResult(subscriptionResult, cancellationToken)) return;
 
-            var providerResult = providerDiscoveryService.GetRegisteredProviders();
-            cancellationToken.ThrowIfCancellationRequested();
-            var providerError = providerResult.WithoutData();
-            var providers = providerResult.Data;
-            if (providerResult.IsFailure())
-            {
-                RecordRefreshFailure(providerError, cancellationToken);
-                return;
-            }
+            var providerResult = providerDiscoveryService.GetProviderRegistrations();
+            if (!CheckRefreshResult(providerResult, cancellationToken)) return;
 
             var topicResult = monitorService.GetAllTopicStatuses();
-            cancellationToken.ThrowIfCancellationRequested();
-            var topicError = topicResult.WithoutData();
-            var topicStatuses = topicResult.Data;
-            if (topicResult.IsFailure())
-            {
-                RecordRefreshFailure(topicError, cancellationToken);
-                return;
-            }
+            if (!CheckRefreshResult(topicResult, cancellationToken)) return;
 
-            var capturedTopics = (topicStatuses ?? []).Select(CloneTopicStatus).ToImmutableArray();
+            var capturedTopics = (topicResult.Data ?? []).Select(CloneTopicStatus).ToImmutableArray();
             var topicLookup = capturedTopics.ToDictionary(status => (status.ServiceKey, status.TopicName));
-            var capturedSubscriptions = (subscriptions ?? []).Select(subscription =>
+
+            // The monitor returns fresh rows with detached metadata. Join the captured topics before publication.
+            var capturedSubscriptions = (subscriptionResult.Data ?? []).ToImmutableArray();
+            foreach (var subscription in capturedSubscriptions)
             {
-                var captured = CloneSubscription(subscription);
-                captured.TopicStatus = captured.Scope == EventSubscriptionScope.Distributed
-                    && topicLookup.TryGetValue((captured.ServiceKey, captured.TopicName), out var topicStatus)
+                subscription.TopicStatus = subscription.Scope == EventSubscriptionScope.Distributed
+                    && topicLookup.TryGetValue((subscription.ServiceKey, subscription.TopicName), out var topicStatus)
                         ? topicStatus
                         : null;
-                return captured;
-            }).ToImmutableArray();
-            var capturedProviders = (providers ?? []).Select(provider => CloneProvider(
-                provider, capturedSubscriptions, capturedTopics)).ToImmutableArray();
+            }
+
+            var capturedProviders = (providerResult.Data ?? []).ToImmutableArray();
+            EventBusProviderDiscoveryService.PopulateCounts(capturedProviders,
+                capturedSubscriptions.Select(subscription => (subscription.Scope, subscription.ServiceKey, subscription.State)),
+                capturedTopics);
             var statistics = CreateStatistics(capturedSubscriptions, capturedTopics);
             var capture = new EventBusWorkbenchSnapshot(
                 DateTimeOffset.UtcNow, capturedSubscriptions, capturedProviders, capturedTopics, statistics);
@@ -328,38 +312,17 @@ public sealed class EventBusWorkbenchState(
     private static TopicSubscriptionStatus CloneTopicStatus(TopicSubscriptionStatus status) =>
         status with { RecentErrors = status.RecentErrors.ToImmutableArray() };
 
-    private void RecordRefreshFailure(Result error, CancellationToken cancellationToken)
+    private bool CheckRefreshResult(IResultEnvelope result, CancellationToken cancellationToken)
     {
+        cancellationToken.ThrowIfCancellationRequested();
+        if (result.IsSuccess()) return true;
+
         lock (_stateLock)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            _refreshError = string.IsNullOrWhiteSpace(error.Message) ? error.Status.ToString() : error.Message;
+            _refreshError = string.IsNullOrWhiteSpace(result.Message) ? result.Status.ToString() : result.Message;
         }
-    }
-
-    private static EventBusProviderInfo CloneProvider(
-        EventBusProviderInfo provider,
-        IReadOnlyList<SubscriptionViewModel> subscriptions,
-        IReadOnlyList<TopicSubscriptionStatus> topicStatuses)
-    {
-        var scope = provider.IsDistributed ? EventSubscriptionScope.Distributed : EventSubscriptionScope.Local;
-        var matches = subscriptions.Where(subscription => subscription.Scope == scope
-            && string.Equals(subscription.ServiceKey, provider.ServiceKey, StringComparison.Ordinal)).ToList();
-        return new EventBusProviderInfo
-        {
-            ServiceKey = provider.ServiceKey,
-            ProviderType = provider.ProviderType,
-            Capabilities = provider.Capabilities,
-            IsDistributed = provider.IsDistributed,
-            ImplementationType = provider.ImplementationType,
-            OptionDiagnosticsTarget = provider.OptionDiagnosticsTarget,
-            SubscriptionCount = matches.Count,
-            ActiveSubscriptionCount = matches.Count(subscription => subscription.State == EventSubscriptionState.Active),
-            UnhealthyTopicCount = provider.IsDistributed
-                ? topicStatuses.Count(status => string.Equals(status.ServiceKey, provider.ServiceKey, StringComparison.Ordinal)
-                    && status.State is TopicSubscriptionRuntimeState.Recovering or TopicSubscriptionRuntimeState.Failed)
-                : 0
-        };
+        return false;
     }
 
     private static SubscriptionStatistics CreateStatistics(
