@@ -27,7 +27,7 @@ public partial class ConfigurationStatePage
     private IReadOnlyList<ConfigurationDefinitionSummary> _definitions = [];
     private readonly Dictionary<string, ConfigurationDefinition> _details = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, IReadOnlyList<ConfigurationEffectiveValue>> _searchValues = new(StringComparer.OrdinalIgnoreCase);
-    private IReadOnlyDictionary<string, IReadOnlyList<ConfigurationNodeSearchMatch>> _nodeMatches = new Dictionary<string, IReadOnlyList<ConfigurationNodeSearchMatch>>();
+    private readonly Dictionary<string, IReadOnlyList<ConfigurationNodeSearchMatch>> _nodeMatches = new(StringComparer.OrdinalIgnoreCase);
     private IReadOnlySet<string> _restartKeys = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
     private ConfigurationDefinitionSummary? _selected;
     private ConfigurationDefinitionState? _state;
@@ -39,9 +39,10 @@ public partial class ConfigurationStatePage
     private ConfigurationDefinitionLifecycleFilter _lifecycle;
     private DateTimeOffset? _observedAt;
     private string? _catalogError, _selectionError, _validationError;
-    private string _searchText = string.Empty;
-    private bool _loadingCatalog, _loadingDefinition, _indexing, _dialogOpen, _catalogStarted;
-    private bool? _indexedValues;
+    private (string Text, bool IncludeValues) _search;
+    private bool _loadingCatalog, _loadingDefinition, _dialogOpen, _catalogStarted;
+    private IReadOnlyList<string> _searchTerms = [];
+    private bool? _activeIndexIncludesValues;
     private long _catalogGeneration, _selectionGeneration, _indexGeneration;
     private Task _render = Task.CompletedTask;
 
@@ -71,10 +72,16 @@ public partial class ConfigurationStatePage
     protected override async Task OnParametersSetAsync()
     {
         if (_operations.IsRetired) return;
-        _searchText = Search ?? string.Empty;
         _lifecycle = Enum.TryParse<ConfigurationDefinitionLifecycleFilter>(Lifecycle, out var lifecycle)
             ? lifecycle : ConfigurationDefinitionLifecycleFilter.Active;
-        RebuildMatches();
+        var search = (Search ?? string.Empty, MatchValues == true);
+        if (_search != search)
+        {
+            _search = search;
+            _searchTerms = ConfigurationCatalogSearch.Tokenize(_search.Text);
+            _nodeMatches.Clear();
+            foreach (var definition in _details.Values) MatchNodes(definition);
+        }
         if (!_catalogStarted)
         {
             _catalogStarted = true;
@@ -106,8 +113,8 @@ public partial class ConfigurationStatePage
             _catalogError = null;
             _details.Clear();
             _searchValues.Clear();
-            _indexedValues = null;
-            _indexing = false;
+            _nodeMatches.Clear();
+            _activeIndexIncludesValues = null;
 
             var selection = SynchronizeSelectionAsync(refresh: true);
             var validation = LoadValidationAsync(token);
@@ -156,10 +163,8 @@ public partial class ConfigurationStatePage
                 return;
             }
             _state = result.Data;
-            _details[_state.Definition.DefinitionKey] = _state.Definition;
-            _searchValues[_state.Definition.DefinitionKey] = _state.EffectiveValues;
+            CacheDefinition(_state.Definition, _state.EffectiveValues);
             ApplyRoutePath();
-            RebuildMatches();
         }
         finally { if (!_operations.IsRetired && generation == _selectionGeneration) _loadingDefinition = false; }
     }
@@ -192,45 +197,46 @@ public partial class ConfigurationStatePage
 
     private async Task IndexAsync()
     {
-        if (_searchText.Length == 0 || _indexing && _indexedValues == MatchValues) return;
-        var includeValues = MatchValues == true;
+        var includeValues = _search.IncludeValues;
+        if (_searchTerms.Count == 0 || _activeIndexIncludesValues == includeValues) return;
         var generation = ++_indexGeneration;
-        _indexedValues = MatchValues;
-        _indexing = true;
+        _activeIndexIncludesValues = includeValues;
         try
         {
             foreach (var summary in _definitions.Where(definition => definition.CanManage))
             {
+                if (_operations.IsRetired || generation != _indexGeneration || _searchTerms.Count == 0) return;
+                var key = summary.DefinitionKey;
+                if (includeValues ? _searchValues.ContainsKey(key) : _details.ContainsKey(key)) continue;
+                var state = includeValues ? (await Facade.GetDefinitionStateAsync(key)).Data : null;
+                var definition = includeValues ? state?.Definition : (await Facade.GetDefinitionAsync(key)).Data?.Definition;
                 if (_operations.IsRetired || generation != _indexGeneration) return;
-                if (_details.ContainsKey(summary.DefinitionKey) && (!includeValues || _searchValues.ContainsKey(summary.DefinitionKey))) continue;
-                if (includeValues)
-                {
-                    var result = await Facade.GetDefinitionStateAsync(summary.DefinitionKey);
-                    if (_operations.IsRetired || generation != _indexGeneration) return;
-                    if (result.Data is { } state) { _details[summary.DefinitionKey] = state.Definition; _searchValues[summary.DefinitionKey] = state.EffectiveValues; }
-                }
-                else
-                {
-                    var result = await Facade.GetDefinitionAsync(summary.DefinitionKey);
-                    if (_operations.IsRetired || generation != _indexGeneration) return;
-                    if (result.Data is { } detail) _details[summary.DefinitionKey] = detail.Definition;
-                }
-                RebuildMatches();
+                if (definition is null) continue;
+
+                CacheDefinition(definition, state?.EffectiveValues);
                 await InvokeAsync(StateHasChanged);
             }
         }
-        finally { if (!_operations.IsRetired && generation == _indexGeneration) _indexing = false; }
+        finally { if (generation == _indexGeneration) _activeIndexIncludesValues = null; }
     }
 
-    private void RebuildMatches()
+    private void CacheDefinition(ConfigurationDefinition definition, IReadOnlyList<ConfigurationEffectiveValue>? values)
     {
-        var terms = ConfigurationCatalogSearch.Tokenize(_searchText);
-        _nodeMatches = _details.Values.Select(definition => (definition.DefinitionKey,
-                Matches: ConfigurationCatalogSearch.FindNodeMatches(definition, terms, MatchValues == true ? _searchValues.GetValueOrDefault(definition.DefinitionKey) : null)))
-            .Where(item => item.Matches.Count > 0).ToDictionary(item => item.DefinitionKey, item => item.Matches, StringComparer.OrdinalIgnoreCase);
+        _details[definition.DefinitionKey] = definition;
+        if (values is not null) _searchValues[definition.DefinitionKey] = values;
+        MatchNodes(definition);
     }
 
-    private Task SearchAsync(string search) { _searchText = search; SetQuery("q", string.IsNullOrEmpty(search) ? null : search); return Task.CompletedTask; }
+    private void MatchNodes(ConfigurationDefinition definition)
+    {
+        var key = definition.DefinitionKey;
+        var values = _search.IncludeValues ? _searchValues.GetValueOrDefault(key) : null;
+        var matches = ConfigurationCatalogSearch.FindNodeMatches(definition, _searchTerms, values);
+        if (matches.Count == 0) _nodeMatches.Remove(key);
+        else _nodeMatches[key] = matches;
+    }
+
+    private void ChangeSearch(string search) => SetQuery("q", string.IsNullOrEmpty(search) ? null : search);
     private Task ChangeLifecycleAsync(ConfigurationDefinitionLifecycleFilter filter)
     {
         NavigationManager.NavigateTo(NavigationManager.GetUriWithQueryParameters(new Dictionary<string, object?>

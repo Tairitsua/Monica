@@ -47,7 +47,7 @@ internal static class ConfigurationCatalogSearch
                 !ConfigurationNodes.ContainsSensitiveValue(ConfigurationNodes.Resolve(definition.Root, value.LogicalPath)))
             .ToDictionary(value => value.LogicalPath);
         var matches = new List<ConfigurationNodeSearchMatch>();
-        foreach (var node in EnumerateNodes(definition.Root).Skip(1))
+        foreach (var node in ConfigurationNodes.Enumerate(definition.Root).Skip(1))
         {
             var path = node.RelativePath.ToCanonicalString();
             var direct = string.Join(' ', node.Name, node.DisplayName, path);
@@ -92,13 +92,5 @@ internal static class ConfigurationCatalogSearch
             return (start > 0 ? "…" : "") + text[start..end].Trim() + (end < text.Length ? "…" : "");
         }
         return null;
-    }
-
-    private static IEnumerable<ConfigurationNodeDefinition> EnumerateNodes(ConfigurationNodeDefinition node)
-    {
-        yield return node;
-        foreach (var child in node.Children)
-        foreach (var descendant in EnumerateNodes(child))
-            yield return descendant;
     }
 }
