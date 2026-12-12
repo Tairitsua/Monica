@@ -42,11 +42,7 @@ public sealed partial class JobExecutionWorkerHostedServiceTests
                 typeof(CancellationObservingRecurringJob).FullName!,
                 cron: "0 0 0 1 1 *")
         };
-        var hostBuilder = Host.CreateApplicationBuilder();
-        hostBuilder.Services.AddSingleton(probe);
-        hostBuilder.Services.AddScoped<CancellationObservingRecurringJob>();
-        hostBuilder.AddMonica(monica => monica.AddExecutionPipeline());
-        using var host = hostBuilder.Build();
+        using var host = CreateJobHost<CancellationObservingRecurringJob, CancellationProbe>(probe);
         var (worker, _) = CreateWorker(
             store,
             [definition],
@@ -86,7 +82,7 @@ public sealed partial class JobExecutionWorkerHostedServiceTests
         }, TestContext.Current.CancellationToken);
         running.Items.Should().ContainSingle().Which.InstanceId.Should().Be("own-exec");
 
-        await probe.Started.Task.WaitAsync(TestContext.Current.CancellationToken);
+        await probe.Started.Task.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
         await workerStop.CancelAsync();
         // Cooperative job code observes the linked worker token during shutdown.
         await probe.Exited.Task.WaitAsync(TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken);
@@ -129,19 +125,10 @@ public sealed partial class JobExecutionWorkerHostedServiceTests
     [Fact]
     public async Task ExecuteLease_WhenLeaseRenewalIsLost_ShouldCancelCooperativeJobWithoutCompletion()
     {
+        var time = new ControllableTimeProvider(NOW);
         var probe = new CancellationProbe();
-        var hostBuilder = Host.CreateApplicationBuilder();
-        hostBuilder.Services.AddSingleton(probe);
-        hostBuilder.Services.AddScoped<CancellationObservingRecurringJob>();
-        hostBuilder.AddMonica(monica => monica.AddExecutionPipeline());
-        using var host = hostBuilder.Build();
-
-        var definition = new LocalJobDefinition
-        {
-            JobClrType = typeof(CancellationObservingRecurringJob),
-            Declaration = StoreFixture.RecurringDeclaration(
-                typeof(CancellationObservingRecurringJob).FullName!)
-        };
+        using var host = CreateJobHost<CancellationObservingRecurringJob, CancellationProbe>(probe);
+        var definition = CreateDefinition<CancellationObservingRecurringJob>();
         var store = Substitute.For<IJobSchedulerStore>();
         store.RenewLeaseAsync(
                 Arg.Any<JobLeaseKey>(),
@@ -152,12 +139,13 @@ public sealed partial class JobExecutionWorkerHostedServiceTests
             store,
             [definition],
             host.Services.GetRequiredService<IServiceScopeFactory>(),
-            configure: null);
+            configure: null, timeProvider: time);
 
         var attempt = worker.ExecuteLeaseAsync(
             CreateLease(definition.Declaration.JobKey, options.Value.ExecutionLeaseDuration),
             TestContext.Current.CancellationToken);
-        await probe.Started.Task.WaitAsync(TestContext.Current.CancellationToken);
+        await probe.Started.Task.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
+        time.Advance(options.Value.ExecutionLeaseRenewInterval);
         await attempt.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
 
         await store.Received(1).RenewLeaseAsync(
@@ -174,18 +162,8 @@ public sealed partial class JobExecutionWorkerHostedServiceTests
     public async Task ExecuteLease_WhenLeaseRenewalThrowsTransiently_ShouldRetryAndCompleteTheAttempt()
     {
         var probe = new CompletionProbe();
-        var hostBuilder = Host.CreateApplicationBuilder();
-        hostBuilder.Services.AddSingleton(probe);
-        hostBuilder.Services.AddScoped<CompletingRecurringJob>();
-        hostBuilder.AddMonica(monica => monica.AddExecutionPipeline());
-        using var host = hostBuilder.Build();
-
-        var definition = new LocalJobDefinition
-        {
-            JobClrType = typeof(CompletingRecurringJob),
-            Declaration = StoreFixture.RecurringDeclaration(
-                typeof(CompletingRecurringJob).FullName!)
-        };
+        using var host = CreateJobHost<CompletingRecurringJob, CompletionProbe>(probe);
+        var definition = CreateDefinition<CompletingRecurringJob>();
         var store = Substitute.For<IJobSchedulerStore>();
         var renewalCount = 0;
         store.RenewLeaseAsync(
@@ -215,12 +193,12 @@ public sealed partial class JobExecutionWorkerHostedServiceTests
             store,
             [definition],
             host.Services.GetRequiredService<IServiceScopeFactory>(),
-            configure: schedulerOptions => schedulerOptions.ExecutionLeaseRenewInterval = TimeSpan.FromMilliseconds(5));
+            configure: null);
 
         var attempt = worker.ExecuteLeaseAsync(
             CreateLease(definition.Declaration.JobKey, options.Value.ExecutionLeaseDuration),
             TestContext.Current.CancellationToken);
-        await probe.Started.Task.WaitAsync(TestContext.Current.CancellationToken);
+        await probe.Started.Task.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
         await attempt.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
 
         renewalCount.Should().BeGreaterThanOrEqualTo(2);
@@ -269,19 +247,10 @@ public sealed partial class JobExecutionWorkerHostedServiceTests
     public async Task ExecuteLease_WhenTimedOutJobIgnoresCancellation_ShouldFenceLeaseAndRequestHostRestart()
     {
         var probe = new CancellationProbe();
-        var hostBuilder = Host.CreateApplicationBuilder();
-        hostBuilder.Services.AddSingleton(probe);
-        hostBuilder.Services.AddScoped<CancellationIgnoringRecurringJob>();
-        hostBuilder.AddMonica(monica => monica.AddExecutionPipeline());
-        using var host = hostBuilder.Build();
+        using var host = CreateJobHost<CancellationIgnoringRecurringJob, CancellationProbe>(probe);
 
         var executionTimeout = TimeSpan.FromMilliseconds(30);
-        var definition = new LocalJobDefinition
-        {
-            JobClrType = typeof(CancellationIgnoringRecurringJob),
-            Declaration = StoreFixture.RecurringDeclaration(
-                typeof(CancellationIgnoringRecurringJob).FullName!)
-        };
+        var definition = CreateDefinition<CancellationIgnoringRecurringJob>();
         var store = Substitute.For<IJobSchedulerStore>();
         store.RenewLeaseAsync(
                 Arg.Any<JobLeaseKey>(),
@@ -329,18 +298,8 @@ public sealed partial class JobExecutionWorkerHostedServiceTests
     public async Task ExecuteLease_WhenWorkerStopsAndJobIgnoresCancellation_ShouldStopRenewingTheLease()
     {
         var probe = new CancellationProbe();
-        var hostBuilder = Host.CreateApplicationBuilder();
-        hostBuilder.Services.AddSingleton(probe);
-        hostBuilder.Services.AddScoped<CancellationIgnoringRecurringJob>();
-        hostBuilder.AddMonica(monica => monica.AddExecutionPipeline());
-        using var host = hostBuilder.Build();
-
-        var definition = new LocalJobDefinition
-        {
-            JobClrType = typeof(CancellationIgnoringRecurringJob),
-            Declaration = StoreFixture.RecurringDeclaration(
-                typeof(CancellationIgnoringRecurringJob).FullName!)
-        };
+        using var host = CreateJobHost<CancellationIgnoringRecurringJob, CancellationProbe>(probe);
+        var definition = CreateDefinition<CancellationIgnoringRecurringJob>();
         var store = Substitute.For<IJobSchedulerStore>();
         // A renewal can run before the job-start continuation requests worker shutdown.
         store.RenewLeaseAsync(
@@ -390,18 +349,8 @@ public sealed partial class JobExecutionWorkerHostedServiceTests
     public async Task ExecuteLease_WhenShutdownBeginsAfterExecutionCompletes_ShouldCompleteTheAttempt()
     {
         var probe = new CompletionProbe();
-        var hostBuilder = Host.CreateApplicationBuilder();
-        hostBuilder.Services.AddSingleton(probe);
-        hostBuilder.Services.AddScoped<CompletingRecurringJob>();
-        hostBuilder.AddMonica(monica => monica.AddExecutionPipeline());
-        using var host = hostBuilder.Build();
-
-        var definition = new LocalJobDefinition
-        {
-            JobClrType = typeof(CompletingRecurringJob),
-            Declaration = StoreFixture.RecurringDeclaration(
-                typeof(CompletingRecurringJob).FullName!)
-        };
+        using var host = CreateJobHost<CompletingRecurringJob, CompletionProbe>(probe);
+        var definition = CreateDefinition<CompletingRecurringJob>();
         var store = Substitute.For<IJobSchedulerStore>();
         using var workerStop = new CancellationTokenSource();
         store.CompleteAttemptAsync(
@@ -425,7 +374,7 @@ public sealed partial class JobExecutionWorkerHostedServiceTests
         var attempt = worker.ExecuteLeaseAsync(
             CreateLease(definition.Declaration.JobKey, options.Value.ExecutionLeaseDuration),
             workerStop.Token);
-        await probe.Started.Task.WaitAsync(TestContext.Current.CancellationToken);
+        await probe.Started.Task.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
         probe.Completion.TrySetResult();
         await attempt.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
 
