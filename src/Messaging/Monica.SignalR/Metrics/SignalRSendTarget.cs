@@ -53,59 +53,36 @@ internal sealed class SignalRSendTarget
     /// </summary>
     public static SignalRSendTarget Create(SignalRSendTargetKind kind, string identifier, bool includeIdentifier)
     {
-        return Create(kind, [identifier], [], includeIdentifier);
+        return Create(kind, [identifier], includeIdentifier);
     }
 
     /// <summary>
-    /// Creates a target descriptor for multiple identifiers.
+    /// Creates a target descriptor, preserving the order and multiplicity of the supplied identifiers.
     /// </summary>
     public static SignalRSendTarget Create(
         SignalRSendTargetKind kind,
         IReadOnlyList<string> identifiers,
-        bool includeIdentifiers)
+        bool includeIdentifiers,
+        IReadOnlyDictionary<string, string>? displayNames = null)
     {
-        return Create(kind, identifiers, [], includeIdentifiers);
-    }
+        if (!includeIdentifiers || identifiers.Count == 0)
+        {
+            return new SignalRSendTarget { Kind = kind, TargetCount = identifiers.Count };
+        }
 
-    /// <summary>
-    /// Creates a target descriptor for multiple identifiers with optional display names.
-    /// </summary>
-    /// <param name="kind">The target kind.</param>
-    /// <param name="identifiers">The explicit target identifiers supplied for this selection.</param>
-    /// <param name="identifierDisplayNames">
-    /// Display names aligned by index with <paramref name="identifiers"/>; missing or shorter entries fall back to
-    /// an empty display name.</param>
-    /// <param name="includeIdentifiers">Whether identifier capture is enabled for diagnostics.</param>
-    public static SignalRSendTarget Create(
-        SignalRSendTargetKind kind,
-        IReadOnlyList<string> identifiers,
-        IReadOnlyList<string>? identifierDisplayNames,
-        bool includeIdentifiers)
-    {
-        var capturedIdentifiers = includeIdentifiers ? identifiers.ToList() : [];
-        var capturedDisplayNames = includeIdentifiers && capturedIdentifiers.Count > 0
-            ? AlignDisplayNames(capturedIdentifiers, identifierDisplayNames)
-            : [];
+        var captured = identifiers.ToArray();
+        var names = new string[captured.Length];
+        for (var index = 0; index < captured.Length; index++)
+        {
+            names[index] = displayNames?.GetValueOrDefault(captured[index] ?? string.Empty) ?? string.Empty;
+        }
 
         return new SignalRSendTarget
         {
             Kind = kind,
-            Identifiers = capturedIdentifiers,
-            IdentifierDisplayNames = capturedDisplayNames,
+            Identifiers = captured,
+            IdentifierDisplayNames = names,
             TargetCount = identifiers.Count
         };
-    }
-
-    private static List<string> AlignDisplayNames(
-        IReadOnlyList<string> identifiers,
-        IReadOnlyList<string>? identifierDisplayNames)
-    {
-        var displayNames = new List<string>(identifiers.Count);
-        for (var index = 0; index < identifiers.Count; index++)
-        {
-            displayNames.Add(index < identifierDisplayNames?.Count ? identifierDisplayNames[index] : string.Empty);
-        }
-
-        return displayNames;
     }
 }

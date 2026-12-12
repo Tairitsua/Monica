@@ -47,7 +47,6 @@ public abstract class SignalRHubOperator<TContract, THub, TUser>(
             hubContext.Clients,
             sendMetrics,
             typeof(THub).Name,
-            sendMetrics.IncludeTargetIdentifiers,
             connectionRegistry)
         : hubContext.Clients;
 
