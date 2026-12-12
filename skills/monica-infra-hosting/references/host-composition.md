@@ -1,6 +1,8 @@
 # Compose a Monica host
 
-When `AddJsonSerialization()` installs the nullable UUID converter, `Guid?` accepts JSON `null` or a valid UUID string and writes lowercase D format. Empty strings, numbers and malformed UUIDs raise `JsonException`; they do not silently become null. An optional selector should submit explicit null when cleared. Existing UUID versions remain valid inputs.
+`AddJsonSerialization()` writes `long` values as invariant decimal strings to preserve precision. It accepts JSON integers and invariant integer strings. `Guid?` accepts JSON `null` or a valid UUID string and writes lowercase D format. A cleared selector should send `null`. Empty strings, numbers and malformed UUIDs raise `JsonException`.
+
+Set `EnableEnumFormatValue` to use `[EnumFormatValue("V/F")]` in JSON. Ordinary enum names (case-insensitive) and numbers take precedence over exact, nonempty format values. Unknown text and out-of-range numbers raise `JsonException`. Use JSON `null` for an absent nullable value.
 
 Page payload properties follow the host's JSON naming policy. The default writes keys such as `totalCount` and `currentPage`. If you override the naming policy through `AddJsonSerialization(options => options.ConfigureSerializer(...))`, configure the same policy on HTTP producers and typed consumers. For page semantics, see `$monica-development` (`references/result-type-guide.md`, “Pagination and Aggregation”).
 
