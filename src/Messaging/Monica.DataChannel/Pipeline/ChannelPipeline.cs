@@ -87,8 +87,8 @@ public class ChannelPipeline : IObservableInstance
     public bool IsInitializing { get { lock (_initializationGate) return _isInitializing; } }
 
     /// <summary>
-    /// Gets or sets a value indicating whether the pipeline is unavailable.
-    /// This is set to <see langword="true"/> when initialization fails or a fatal error occurs.
+    /// Gets or sets whether the pipeline is unavailable. Each attempt clears the previous flag before
+    /// starting endpoints. A completed initialization preserves any failure reported by a running endpoint.
     /// </summary>
     public bool IsNotAvailable
     {
@@ -511,6 +511,7 @@ public class ChannelPipeline : IObservableInstance
 
             try
             {
+                IsNotAvailable = false;
                 foreach (var endpoint in endpoints)
                 {
                     try { await endpoint.InitAsync(cancellationToken); }
@@ -552,7 +553,7 @@ public class ChannelPipeline : IObservableInstance
             lock (_initializationGate)
             {
                 _isInitialized = completed;
-                _isNotAvailable = !completed;
+                if (!completed) _isNotAvailable = true;
                 _isInitializing = false;
                 _initializationError = initializationError;
             }

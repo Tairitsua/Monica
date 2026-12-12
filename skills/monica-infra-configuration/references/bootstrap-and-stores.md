@@ -48,6 +48,8 @@ builder.AddMonica(monica => monica.AddConfiguration(plan));
 
 Unmapped Managed definitions belong to the Store. Map file ownership by `DefinitionKeys` or `SectionPaths` (including descendants); each definition has one target. JSON providers follow Monica's value provider in declaration order. The host configuration chain determines effective precedence.
 
+Saving a managed section rewrites the entire file as indented JSON. Other sections keep their values, but comments and formatting are lost. Keep hand-maintained notes in a separate input.
+
 `SourceKey` is a stable logical identity. The default is the normalized relative path, or the file name for an absolute path; specify a key explicitly when deployments use different mount locations. `optional` and `reloadOnChange` default to true.
 
 ### JSON-only composition
