@@ -13,8 +13,7 @@ namespace Monica.Core.XmlDocumentation.Services;
 /// </summary>
 internal sealed class XmlDocumentationService(ILogger<XmlDocumentationService> logger) : IXmlDocumentationService
 {
-    private readonly ConcurrentDictionary<string, XmlDocumentCacheInfo> _documentCache = new();
-    private readonly ConcurrentDictionary<string, XPathNavigator?> _navigatorCache = new();
+    private readonly ConcurrentDictionary<string, XmlDocumentCacheInfo?> _documentCache = new();
     private static readonly Regex CleanWhitespaceRegex = new(@"\s+", RegexOptions.Compiled);
     private static readonly Regex RemoveTagsRegex = new(@"<[^>]*>", RegexOptions.Compiled);
 
@@ -126,93 +125,45 @@ internal sealed class XmlDocumentationService(ILogger<XmlDocumentationService> l
     public void ClearCache()
     {
         _documentCache.Clear();
-        _navigatorCache.Clear();
         logger.LogInformation("XML documentation cache cleared");
     }
 
-    /// <summary>
-    /// Gets information about the currently cached XML documents.
-    /// </summary>
-    public IReadOnlyList<XmlDocumentCacheInfo> GetCachedDocuments()
-    {
-        return _documentCache.Values.ToList();
-    }
+    /// <inheritdoc />
+    public IReadOnlyList<XmlDocumentCacheInfo> GetCachedDocuments() =>
+        _documentCache.Values.OfType<XmlDocumentCacheInfo>().ToList();
 
-    /// <summary>
-    /// Gets a cached navigator for the assembly or creates one from its XML file.
-    /// </summary>
     private XPathNavigator? GetOrCreateNavigator(Assembly assembly)
     {
-        var assemblyName = assembly.GetName().Name;
-        if (string.IsNullOrEmpty(assemblyName)) return null;
+        var name = assembly.GetName().Name;
+        if (string.IsNullOrEmpty(name)) return null;
 
-        // Reuse the cached navigator when available.
-        if (_navigatorCache.TryGetValue(assemblyName, out var cachedNavigator))
-        {
-            return cachedNavigator;
-        }
+        // Cache the document (including misses) and give each lookup its own cursor.
+        return _documentCache.GetOrAdd(name, LoadDocument, assembly)?.Document?.CreateNavigator();
+    }
 
-        // Locate and load the XML documentation file.
-        var xmlPath = GetXmlDocumentationPath(assembly);
-        if (string.IsNullOrEmpty(xmlPath))
+    private XmlDocumentCacheInfo? LoadDocument(string name, Assembly assembly)
+    {
+        if (assembly.IsDynamic || string.IsNullOrEmpty(assembly.Location)) return null;
+        var path = Path.ChangeExtension(assembly.Location, ".xml");
+        if (!File.Exists(path))
         {
-            _navigatorCache[assemblyName] = null;
-            return null;
-        }
-
-        if (!File.Exists(xmlPath))
-        {
-            logger.LogWarning("Project XML file not found: {FilePath}, you need to add <GenerateDocumentationFile>True</GenerateDocumentationFile> into your .csproj file to generate swagger documents", xmlPath);
-            _navigatorCache[assemblyName] = null;
+            logger.LogWarning("Missing XML documentation at {FilePath}. Enable GenerateDocumentationFile in the project.", path);
             return null;
         }
 
         try
         {
-            // Create and cache the XPath document.
-            var document = new XPathDocument(xmlPath);
-            var navigator = document.CreateNavigator();
-
-            // Cache the document metadata.
-            _documentCache[assemblyName] = new XmlDocumentCacheInfo
+            return new XmlDocumentCacheInfo
             {
-                AssemblyName = assemblyName,
-                XmlFilePath = xmlPath,
-                Document = document,
+                AssemblyName = name,
+                XmlFilePath = path,
+                Document = new XPathDocument(path),
                 CachedAt = DateTime.UtcNow
             };
-
-            // Cache the navigator for reuse.
-            _navigatorCache[assemblyName] = navigator;
-
-            logger.LogDebug("Loaded XML documentation for assembly {Assembly} from {Path}", assemblyName, xmlPath);
-            return navigator;
         }
         catch (Exception ex)
         {
-            logger.LogError(ex, "Failed to load XML documentation from {Path}", xmlPath);
-            _navigatorCache[assemblyName] = null;
-            return null;
-        }
-    }
-
-    /// <summary>
-    /// Gets the XML documentation path for an assembly.
-    /// </summary>
-    private static string? GetXmlDocumentationPath(Assembly assembly)
-    {
-        try
-        {
-            var assemblyLocation = assembly.Location;
-            if (string.IsNullOrEmpty(assemblyLocation)) return null;
-
-            var directory = Path.GetDirectoryName(assemblyLocation);
-            var fileName = Path.GetFileNameWithoutExtension(assemblyLocation) + ".xml";
-
-            return directory != null ? Path.Combine(directory, fileName) : null;
-        }
-        catch
-        {
+            logger.LogError(ex, "Failed to load XML documentation from {Path}", path);
             return null;
         }
     }

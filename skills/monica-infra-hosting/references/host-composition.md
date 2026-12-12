@@ -10,6 +10,8 @@ Page payload properties follow the host's JSON naming policy. The default writes
 
 Monica composes one host-owned module graph before the .NET host is built. A module registration declares dependencies and features, so select a public `monica.Add...()` extension for each capability and let composition validate its graph. Web endpoints belong to a Web host; generic hosts keep non-Web services without endpoint mapping.
 
+`AddXmlDocumentation()` caches loaded XML documents and misses. Deploy the generated XML beside the assembly. After replacing or adding a file, call `IXmlDocumentationService.ClearCache()` before looking it up again. `GetCachedDocuments()` returns read-only metadata for loaded documents.
+
 For host-selected graph relationships, call `registration.Require<TDependency>()` to include a hard dependency or `registration.AfterIfPresent<TDependency>()` to order the registered module after an included target. Both return the original registration. Use `registration.Require<TDependency, TDependencyOptions>()` when the composition needs the dependency's typed registration to configure it or select a feature. For relationships intrinsic to a module, see `$monica-development` (`references/registration-runtime.md`).
 
 ## Start with the host boundary
