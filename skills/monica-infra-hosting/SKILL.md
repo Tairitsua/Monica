@@ -20,7 +20,7 @@ Start with composition for module-graph or host-lifecycle problems, then select 
 | Register an observable object or inspect captured state, retained history, and exceptions | [Observable instance evidence](references/observable-instances.md) |
 | Configure registry/worker roles, leader leases, or outbound endpoint discovery | [Service discovery](references/service-discovery.md) |
 | Expose the Service Discovery UI or interpret registry, topology, and endpoint evidence | [Service discovery workbench](references/service-discovery-workbench.md) |
-| Store key-value state using a memory, distributed, or keyed provider | [State stores](references/state-stores.md) |
+| Store key-value state, choose a provider, or resume task progress | [State stores](references/state-stores.md) |
 | Inspect local or remote failures and choose response diagnostic visibility | [Exception diagnostics](references/exception-diagnostics.md) |
 | Configure unified debug disclosure, distinguish access/reveal policies, or inspect restart state | [Debug mode](references/debug-mode.md) |
 

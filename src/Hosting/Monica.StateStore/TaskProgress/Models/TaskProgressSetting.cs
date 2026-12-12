@@ -6,10 +6,19 @@ namespace Monica.StateStore.TaskProgress.Models;
 public class TaskProgressSetting
 {
     /// <summary>
-    /// Controls how often status snapshots are flushed automatically.
-    /// Leave this value <see langword="null" /> to persist every update immediately.
+    /// Controls how often status snapshots are flushed automatically. Use a period of at least one
+    /// millisecond and less than <see cref="uint.MaxValue"/> milliseconds. Ticks coalesce during a slow save.
+    /// The default <see langword="null" /> persists every update immediately.
+    /// Completion, cancellation and same-service resumption wait for the current automatic save for this ID.
     /// </summary>
-    public TimeSpan? AutoUpdateDuration { get; set; }
+    /// <exception cref="ArgumentOutOfRangeException">The configured period is outside the supported range.</exception>
+    public TimeSpan? AutoUpdateDuration
+    {
+        get;
+        set => field = value?.TotalMilliseconds is < 1 or >= uint.MaxValue
+            ? throw new ArgumentOutOfRangeException(nameof(value), value, "Use a period of at least one millisecond and less than uint.MaxValue milliseconds.")
+            : value;
+    }
 
     /// <summary>
     /// Indicates whether the task state should be stored in the shared state store
