@@ -61,7 +61,8 @@ public sealed partial class JobExecutionWorkerHostedServiceTests
             foreach (var call in calls)
                 call.TrySetResult(new JobAttemptCompletionResult { Status = JobAttemptCompletionStatus.Applied });
             await callbackIoExited.Task.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
-            await (await Task.WhenAny(attempts)).WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
+            var completed = await Task.WhenAny(attempts).WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
+            await completed;
             Task.WhenAll(attempts).IsCompleted.Should().BeFalse("the second I/O returned but its callback still owns resources");
             await worker.ClaimAvailableWorkAsync(TestContext.Current.CancellationToken);
             await store.DidNotReceive().ClaimAsync(Arg.Any<JobClaimRequest>(), Arg.Any<CancellationToken>());
