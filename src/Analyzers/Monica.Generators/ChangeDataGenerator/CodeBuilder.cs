@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Text;
 using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.CSharp;
 
 namespace Monica.Generators.ChangeDataGenerator;
 
@@ -14,44 +15,20 @@ internal class CodeBuilder
     /// <summary>
     /// Generate complete code for the change-item data class.
     /// </summary>
-    public string BuildChangeItemDataClass(
-        EntityAnalysisResult analysisResult, 
-        FlattenedPropertyResult flattenedResult,
-        string? customNamespace = null,
-        string? customClassName = null,
-        bool includeDebugInfo = false)
+    public string BuildChangeItemDataClass(EntityGenerationInfo entity, FlattenedPropertyResult properties)
     {
-        var entitySymbol = analysisResult.EntitySymbol;
-        var entityName = entitySymbol.Name;
-        var entityNamespace = entitySymbol.ContainingNamespace.ToDisplayString();
-        var className = customClassName ?? $"{entityName}ChangeDataGen";
-        var namespaceName = customNamespace ?? $"{entityNamespace}";
-
+        var symbol = entity.EntitySymbol;
         var sb = new StringBuilder();
-
-        // File headers and using statements
-        BuildFileHeader(sb, entitySymbol, includeDebugInfo);
-        BuildUsingStatements(sb, entitySymbol, flattenedResult);
-
-        // namespace start
-        sb.AppendLine($"namespace {namespaceName};");
+        BuildFileHeader(sb, symbol, entity.IncludeDebugInfo);
+        BuildUsingStatements(sb, symbol, properties);
+        sb.AppendLine($"namespace {entity.Namespace};");
         sb.AppendLine();
 
-        // Class definition begins
-        BuildClassHeader(sb, className, entityName, includeDebugInfo);
-
-        // Property definition
-        BuildProperties(sb, flattenedResult);
-
-        // Apply method
-        BuildApplyMethod(sb, entityName, flattenedResult);
-
-        BuildCopyTrackedStateMethod(sb, entityName, flattenedResult);
-        
-        // GetChanges method
-        BuildGetChangesMethod(sb, entityName, flattenedResult);
-
-        // End of class definition
+        BuildClassHeader(sb, entity.ClassName, symbol.Name, entity.IncludeDebugInfo);
+        BuildProperties(sb, properties);
+        BuildApplyMethod(sb, symbol.Name, properties);
+        BuildCopyTrackedStateMethod(sb, symbol.Name, properties);
+        BuildGetChangesMethod(sb, symbol.Name, properties);
         sb.AppendLine("}");
 
         return sb.ToString();
@@ -298,10 +275,7 @@ internal class CodeBuilder
     private void BuildApplyMethod(StringBuilder sb, string entityName, FlattenedPropertyResult flattenedResult)
     {
         // Generate virtual Apply method
-        sb.AppendLine("    /// <summary>");
-        sb.AppendLine("    /// 应用变更到目标实体 (可被重写以扩展功能)");
-        sb.AppendLine("    /// </summary>");
-        sb.AppendLine($"    /// <param name=\"entity\">目标 {entityName} 实体</param>");
+        sb.AppendLine("    /// <summary>Applies the changes to the target entity. Override to extend the generated behavior.</summary>");
         sb.AppendLine($"    public virtual void Apply({entityName} entity)");
         sb.AppendLine("    {");
         sb.AppendLine("        GenedApply(entity);");
@@ -309,10 +283,7 @@ internal class CodeBuilder
         sb.AppendLine();
 
         // Generate the GenedApply method
-        sb.AppendLine("    /// <summary>");
-        sb.AppendLine("    /// 生成的应用变更逻辑 (由Source Generator自动生成)");
-        sb.AppendLine("    /// </summary>");
-        sb.AppendLine($"    /// <param name=\"entity\">目标 {entityName} 实体</param>");
+        sb.AppendLine("    /// <summary>Applies the generated property assignments to the target entity.</summary>");
         sb.AppendLine($"    protected void GenedApply({entityName} entity)");
         sb.AppendLine("    {");
 
@@ -519,8 +490,7 @@ internal class CodeBuilder
         if (!propertyPath.Contains('.')) 
             return "Direct";
             
-        var parts = propertyPath.Split('.');
-        return parts[0]; // 返回第一部分作为分组名
+        return propertyPath.Split('.')[0];
     }
     
     /// <summary>
@@ -623,7 +593,7 @@ internal class CodeBuilder
         sb.AppendLine("            yield return new PropertyChange");
         sb.AppendLine("            {");
         
-        sb.AppendLine($"                DisplayName = \"{property.DisplayName}\",");
+        sb.AppendLine($"                DisplayName = {SymbolDisplay.FormatLiteral(property.DisplayName, quote: true)},");
         sb.AppendLine($"                PropertyName = nameof({property.Name}),");
         sb.AppendLine($"                NewValue = {property.Name},");
         

@@ -100,30 +100,11 @@ public class ChangeDataGenerator : IIncrementalGenerator
                     a.AttributeClass,
                     generateChangeItemDataAttributeSymbol));
 
-        if (generateAttribute != null)
-        {
-            // If there are attributes, get the attribute parameters
-            var customNamespace = GetAttributeArgumentValue<string>(generateAttribute, "Namespace");
-            var customClassName = GetAttributeArgumentValue<string>(generateAttribute, "ClassName");
-            var includeDebugInfo = GetAttributeArgumentValue<bool>(generateAttribute, "IncludeDebugInfo");
-
-            return new EntityGenerationInfo(
-                entitySymbol,
-                classSyntax,
-                customNamespace,
-                customClassName,
-                includeDebugInfo
-            );
-        }
-
-        // If there are no attributes, use the default settings
         return new EntityGenerationInfo(
             entitySymbol,
-            classSyntax,
-            null, // 默认命名空间
-            null, // 默认类名
-            false // 默认不包含调试信息
-        );
+            GetAttributeArgumentValue<string?>(generateAttribute, "Namespace"),
+            GetAttributeArgumentValue<string?>(generateAttribute, "ClassName"),
+            GetAttributeArgumentValue<bool>(generateAttribute, "IncludeDebugInfo"));
     }
 
 
@@ -155,22 +136,9 @@ public class ChangeDataGenerator : IIncrementalGenerator
             return;
         }
 
-        // flat attribute
-        var flattener = new PropertyFlattener();
-        var flattenedResult = flattener.FlattenProperties(analysisResult);
-
-        // Generate code
-        var codeBuilder = new CodeBuilder();
-        var generatedCode = codeBuilder.BuildChangeItemDataClass(
-            analysisResult,
-            flattenedResult,
-            entityInfo.CustomNamespace,
-            entityInfo.CustomClassName,
-            entityInfo.IncludeDebugInfo);
-
-        // Add generated source files
-        var fileName = $"{entityInfo.CustomClassName ?? $"{entitySymbol.Name}ChangeDataGen"}.g.cs";
-        context.AddSource(fileName, generatedCode);
+        var properties = new PropertyFlattener().FlattenProperties(analysisResult);
+        var source = new CodeBuilder().BuildChangeItemDataClass(entityInfo, properties);
+        context.AddSource($"{entityInfo.Namespace}.{entityInfo.ClassName}.g.cs", source);
     }
 
     /// <summary>
@@ -182,22 +150,10 @@ public class ChangeDataGenerator : IIncrementalGenerator
     }
 
 
-    /// <summary>
-    /// Get attribute parameter value
-    /// </summary>
     private static T GetAttributeArgumentValue<T>(AttributeData? attribute, string parameterName)
     {
-        if (attribute == null)
-            return default(T)!;
-
-        // Find named parameters
-        var namedArg = attribute.NamedArguments
-            .FirstOrDefault(kvp => kvp.Key == parameterName);
-
-        if (namedArg.Value.IsNull || namedArg.Value.Value == null)
-            return default(T)!;
-
-        return (T)namedArg.Value.Value;
+        var value = attribute?.NamedArguments.FirstOrDefault(pair => pair.Key == parameterName).Value.Value;
+        return value is null ? default! : (T)value;
     }
 
 }
@@ -207,16 +163,14 @@ public class ChangeDataGenerator : IIncrementalGenerator
 /// </summary>
 internal class EntityGenerationInfo(
     INamedTypeSymbol entitySymbol,
-    ClassDeclarationSyntax classSyntax,
-    string? customNamespace = null,
-    string? customClassName = null,
-    bool includeDebugInfo = false)
+    string? customNamespace,
+    string? customClassName,
+    bool includeDebugInfo)
     : IEquatable<EntityGenerationInfo>
 {
     public INamedTypeSymbol EntitySymbol { get; } = entitySymbol;
-    public ClassDeclarationSyntax ClassSyntax { get; } = classSyntax;
-    public string? CustomNamespace { get; } = customNamespace;
-    public string? CustomClassName { get; } = customClassName;
+    public string Namespace { get; } = customNamespace ?? entitySymbol.ContainingNamespace.ToDisplayString();
+    public string ClassName { get; } = customClassName ?? $"{entitySymbol.Name}ChangeDataGen";
     public bool IncludeDebugInfo { get; } = includeDebugInfo;
 
     public bool Equals(EntityGenerationInfo? other)

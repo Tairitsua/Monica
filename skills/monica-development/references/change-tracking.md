@@ -1,6 +1,6 @@
 # Typed change tracking and replay
 
-`Monica.ApplicationModel.ChangeTracking` models accepted changes independently of EF and delivery (persistence helpers live in `Monica.Repository.ChangeTracking`, and the source generator lives in `Monica.Generators` under `Monica.Generators.ChangeDataGenerator`). Use `ChangeEntry<TEntity, TData, TSource>` with `IChangeData<TEntity>` and `ChangeChain<TEntity, TEntry, TData, TSource>`. Generated data defaults to `<Entity>ChangeDataGen`. The application owns its `DataJson` field names.
+`Monica.ApplicationModel.ChangeTracking` models accepted changes independently of EF and delivery (persistence helpers live in `Monica.Repository.ChangeTracking`, and the source generator lives in `Monica.Generators` under `Monica.Generators.ChangeDataGenerator`). Use `ChangeEntry<TEntity, TData, TSource>` with `IChangeData<TEntity>` and `ChangeChain<TEntity, TEntry, TData, TSource>`. Generated data defaults to `<Entity>ChangeDataGen` in the entity's namespace. The application owns its `DataJson` field names.
 
 An entry's complete `ChangeOrderKey` is `(SortTimeTicks ?? OrderTime.Ticks, HistoricalOrder ?? long.MaxValue, Id)`, with `Guid.CompareTo` identity comparison (canonical UUID field order). `Id`, rollback targets, and `RollbackBy` use `Guid`; source and operation references remain application-owned strings. `OrderTime` uses `ActualEffectTime ?? AlterTime` plus `OffsetAdjust` in microseconds. New equal-time entries sort by stable ID; adding an entry never changes its timestamp or offset. `ShouldReconstruct` compares the complete key, including equal timestamps. Applications assign a UUIDv7 directly at creation, before any repeatable side effect, and preserve it across retry, import, and synchronization.
 
@@ -12,7 +12,9 @@ Replay starts from the fixed baseline and applies active normal entries in busin
 
 `CreateRollbackAlterItemBySourceId` accepts an optional operation time; it selects known direct and related source targets whose original alteration time precedes that boundary. A retry owner should carry the original operation time across attempts. Omitting it uses the current local time.
 
-Implement `Monica.Repository.ChangeTracking.Abstractions.IChangeTrackedEntity` to generate change data. `[GenerateChangeData]` customizes the output. The generator includes public settable properties except ignored metadata, `Id`, `ExtraProperties` and `ConcurrencyStamp`. Use `[ChangeEntryProperty]` for titles or `Ignore = true`. Explicitly exclude identity, audit and independent projections.
+Implement `Monica.Repository.ChangeTracking.Abstractions.IChangeTrackedEntity` to generate change data. `[GenerateChangeData]` can override `Namespace`, `ClassName` or both. The source hint is `<Namespace>.<ClassName>.g.cs`. Entities may share a simple name across namespaces. Keep the fully qualified generated type names distinct.
+
+The generator includes public settable properties except ignored metadata, `Id`, `ExtraProperties` and `ConcurrencyStamp`. `[ChangeEntryProperty(Title = "Dock")]` sets `PropertyChange.DisplayName`. Titles preserve quotes and line breaks. Use `Ignore = true` to exclude identity, audit and independent projections.
 
 Owned and optional navigation paths stop before revisiting a type, including the root. For example, `Shipment.Details.Shipment` stops at the back reference while `Shipment.Details.Schedule.Hours` contributes `Hours`. Keep flattened leaf names unique across paths. With no tracked leaves, `GetChanges()` returns an empty sequence.
 
