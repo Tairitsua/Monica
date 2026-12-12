@@ -81,7 +81,8 @@ public sealed class TerminalSessionService(TerminalCommandRunner commandRunner,
 
     /// <summary>Admits and awaits the same host-owned producer used by StartCommand.</summary>
     /// <remarks>The caller token explicitly cancels execution. Output observers are serialized, awaited and
-    /// drained; observer faults propagate after cleanup. They must not await their own command's completion.</remarks>
+    /// drained. Observer faults propagate after cleanup. Callbacks must not await their own command's completion.
+    /// A process cleanup timeout records a failed attempt and preserves the last completed result.</remarks>
     public async Task<TerminalCommandResult> ExecuteCommandAsync(string ownerKey, string sessionId,
         TerminalCommandRequest request, Func<TerminalOutputLine, CancellationToken, ValueTask>? outputCallback = null,
         CancellationToken ct = default)
@@ -187,6 +188,8 @@ public sealed class TerminalSessionService(TerminalCommandRunner commandRunner,
     }
 
     /// <summary>Stops server admission, requests cancellation and joins every actual producer before releasing state.</summary>
+    /// <exception cref="AggregateException">Cancellation or execution failed for an active command, including a
+    /// timeout waiting for process exit and output streams to end. Callback completion has no deadline.</exception>
     public ValueTask DisposeAsync()
     {
         TaskCompletionSource reserved;
