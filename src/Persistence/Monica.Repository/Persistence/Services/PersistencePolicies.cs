@@ -100,7 +100,7 @@ internal static class PersistencePolicies
     private static void PreserveSoftDeletedDependents(EntityEntry[] entries)
     {
         var retained = entries.Where(x => x.State == EntityState.Deleted && x.Entity is IHasSoftDelete).ToHashSet();
-        var changed = true;
+        var changed = retained.Count != 0;
         while (changed)
         {
             changed = false;
