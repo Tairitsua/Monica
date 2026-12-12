@@ -12,7 +12,9 @@ public sealed class K8SRuntimeConfigVisitControllerTests
         var fixture = new K8SStateFixture();
         await using var visit = new K8SRuntimeConfigVisitController(fixture.Facade, () => Task.CompletedTask);
         await visit.LoadAsync();
-        visit.Draft!.Password = string.Empty;
+        Assert.True(visit.HasPassword);
+        Assert.Empty(visit.Draft!.Password);
+        fixture.Store.Update(new() { ExecutionNode = "fixture-node", Password = "newer-test-value" });
         visit.NamespaceScope = "alpha; ALPHA, beta";
         visit.NameKeywords = "api; API";
         visit.ShowPassword = true;
@@ -22,7 +24,8 @@ public sealed class K8SRuntimeConfigVisitControllerTests
         var config = fixture.Store.GetCurrent();
         Assert.Equal(new[] { "alpha", "beta" }, config.NamespaceScope);
         Assert.Equal("api", Assert.Single(config.SensitiveOperationNameRestrictions));
-        Assert.Empty(config.Password);
+        Assert.Equal("newer-test-value", config.Password);
+        Assert.Empty(visit.Draft!.Password);
         Assert.Empty(fixture.Provider.Commands);
         Assert.True(visit.Saved);
         Assert.False(visit.IsDirty);
@@ -58,9 +61,7 @@ public sealed class K8SRuntimeConfigVisitControllerTests
         await visit.LoadAsync();
         visit.Draft!.ExecutionNode = "discarded-node";
         visit.ShowPassword = true;
-        var changed = fixture.Store.GetCurrent();
-        changed.ExecutionNode = "another-session-node";
-        fixture.Store.Update(changed);
+        fixture.Store.Update(new() { ExecutionNode = "another-session-node" });
 
         await visit.LoadAsync();
 
@@ -114,12 +115,55 @@ public sealed class K8SRuntimeConfigVisitControllerTests
     }
 
     [Fact]
+    public async Task Save_WhenAnotherSessionClearsThePassword_ShouldAdoptTheActualWriteWithoutReloading()
+    {
+        var fixture = new K8SStateFixture();
+        await using var visit = new K8SRuntimeConfigVisitController(fixture.Facade, () => Task.CompletedTask);
+        await visit.LoadAsync();
+        fixture.Store.Update(new() { ExecutionNode = "fixture-node", ClearPassword = true });
+        fixture.Store.FailRead = true;
+        visit.Draft!.ExecutionNode = "changed";
+
+        await visit.SaveAsync();
+
+        Assert.True(visit.Saved);
+        Assert.False(visit.HasPassword);
+        Assert.Empty(visit.Draft!.Password);
+        Assert.False(visit.IsDirty);
+    }
+
+    [Fact]
+    public async Task Save_WhenPasswordIsReplacedThenCleared_ShouldResetTheEditorAfterEachWrite()
+    {
+        var fixture = new K8SStateFixture();
+        await using var visit = new K8SRuntimeConfigVisitController(fixture.Facade, () => Task.CompletedTask);
+        await visit.LoadAsync();
+        visit.Draft!.Password = "replacement-test-value";
+        Assert.True(visit.IsDirty);
+
+        await visit.SaveAsync();
+        Assert.Equal("replacement-test-value", fixture.Store.GetCurrent().Password);
+        Assert.Empty(visit.Draft!.Password);
+        Assert.True(visit.HasPassword);
+        Assert.False(visit.IsDirty);
+
+        visit.Draft!.ClearPassword = true;
+        Assert.True(visit.IsDirty);
+        await visit.SaveAsync();
+        Assert.Empty(fixture.Store.GetCurrent().Password);
+        Assert.False(visit.HasPassword);
+        Assert.False(visit.Draft!.ClearPassword);
+        Assert.False(visit.IsDirty);
+    }
+
+    [Fact]
     public async Task Dispose_WhenDraftWasRevealed_ShouldClearOwnedCredentialReferences()
     {
         var fixture = new K8SStateFixture();
         var visit = new K8SRuntimeConfigVisitController(fixture.Facade, () => Task.CompletedTask);
         await visit.LoadAsync();
         var draft = visit.Draft!;
+        draft.Password = "unsaved-test-value";
         visit.ShowPassword = true;
 
         await visit.DisposeAsync();

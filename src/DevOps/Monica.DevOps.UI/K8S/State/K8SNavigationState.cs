@@ -31,10 +31,10 @@ internal sealed record K8SViewContext(string Namespace, K8SResourceType Resource
 internal sealed record K8SWorkspaceContext(string Node, string UserName, K8SExecutionNodeSource NodeSource,
     IReadOnlyList<string> AllowedNamespaces, IReadOnlyList<string> Keywords)
 {
-    internal static K8SWorkspaceContext From(K8SRuntimeConfig config)
+    internal static K8SWorkspaceContext From(K8SRuntimeConfigInfo config)
     {
         var target = config.ResolveExecutionTarget();
-        return new(target.Address, config.UserName, target.Source, config.NamespaceScope.AsReadOnly(),
-            config.SensitiveOperationNameRestrictions.AsReadOnly());
+        return new(target.Address, config.UserName, target.Source, config.NamespaceScope,
+            config.SensitiveOperationNameRestrictions);
     }
 }

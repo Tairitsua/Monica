@@ -1,5 +1,6 @@
 using Microsoft.Extensions.Options;
 using Monica.DevOps.K8S.Abstractions;
+using Monica.DevOps.K8S.Exceptions;
 using Monica.DevOps.K8S.Models;
 
 namespace Monica.DevOps.K8S.Services;
@@ -17,13 +18,24 @@ public class K8SRuntimeConfigStore(IOptions<Modules.ModuleK8SOption> options) : 
         }
     }
 
-    public void Update(K8SRuntimeConfig runtimeConfig)
+    /// <inheritdoc />
+    public K8SRuntimeConfigInfo Update(K8SRuntimeConfigUpdate update)
     {
-        ArgumentNullException.ThrowIfNull(runtimeConfig);
+        var clearPassword = update.ClearPassword;
+        var next = update.Clone().Normalize();
+        var hasReplacement = !string.IsNullOrWhiteSpace(next.Password);
+        if (next.ResolvedExecutionNode.Length == 0)
+            throw K8SOperationException.ExecutionNodeRequired();
+        if (clearPassword && hasReplacement)
+            throw K8SOperationException.PasswordUpdateConflict();
 
         lock (_syncRoot)
         {
-            _current = runtimeConfig.Clone();
+            // Preserve the credential at commit time, even when the editor loaded an older snapshot.
+            if (!hasReplacement)
+                next.Password = clearPassword ? string.Empty : _current.Password;
+            _current = next;
+            return next.ToInfo();
         }
     }
 }

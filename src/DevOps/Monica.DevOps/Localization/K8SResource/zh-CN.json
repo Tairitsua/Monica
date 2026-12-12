@@ -33,6 +33,7 @@
     "ExecutionNodeRequired": "执行节点不能为空。",
     "SshUserNameRequired": "SSH 用户名不能为空。",
     "SshPasswordRequired": "连接集群前必须提供 SSH 密码。",
+    "PasswordUpdateConflict": "设置新 SSH 密码和清除已保存的密码只能选一项。",
     "NamespaceRequired": "命名空间不能为空。",
     "NamespaceOutsideScope": "命名空间“{0}”超出了当前配置的命名空间范围。",
     "ServiceNotFound": "在命名空间“{1}”中未找到 Service“{0}”。",

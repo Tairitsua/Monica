@@ -96,6 +96,7 @@ public static class K8SResourceTypeExtensions
     }
 }
 
+/// <summary>Process-local provider settings. Only the provider and store need the stored SSH password.</summary>
 public class K8SRuntimeConfig
 {
     public K8SProviderKind Provider { get; set; } = K8SProviderKind.SshRemoteKubectl;
@@ -116,19 +117,32 @@ public class K8SRuntimeConfig
     /// <summary>Resolves the SSH address and its source, checking the explicit override, master nodes, and then worker nodes.</summary>
     /// <returns>The trimmed address and its source, or an empty address with <see cref="K8SExecutionNodeSource.Missing"/>.</returns>
     public (string Address, K8SExecutionNodeSource Source) ResolveExecutionTarget() =>
-        !string.IsNullOrWhiteSpace(ExecutionNode) ? (ExecutionNode.Trim(), K8SExecutionNodeSource.Explicit) :
-        MasterNodes.FirstOrDefault(node => !string.IsNullOrWhiteSpace(node)) is { } master ? (master.Trim(), K8SExecutionNodeSource.Master) :
-        WorkerNodes.FirstOrDefault(node => !string.IsNullOrWhiteSpace(node)) is { } worker ? (worker.Trim(), K8SExecutionNodeSource.Worker) :
+        ResolveExecutionTarget(ExecutionNode, MasterNodes, WorkerNodes);
+
+    internal static (string Address, K8SExecutionNodeSource Source) ResolveExecutionTarget(
+        string node, IReadOnlyList<string> masters, IReadOnlyList<string> workers) =>
+        !string.IsNullOrWhiteSpace(node) ? (node.Trim(), K8SExecutionNodeSource.Explicit) :
+        masters.FirstOrDefault(candidate => !string.IsNullOrWhiteSpace(candidate)) is { } master ? (master.Trim(), K8SExecutionNodeSource.Master) :
+        workers.FirstOrDefault(candidate => !string.IsNullOrWhiteSpace(candidate)) is { } worker ? (worker.Trim(), K8SExecutionNodeSource.Worker) :
         (string.Empty, K8SExecutionNodeSource.Missing);
 
     public string UserName { get; set; } = "root";
 
+    /// <summary>Returns the trimmed SSH user name or the default root account for a blank entry.</summary>
+    public string ResolveUserName() => string.IsNullOrWhiteSpace(UserName) ? "root" : UserName.Trim();
+
+    /// <summary>The provider's SSH password. On a runtime update, a missing or blank value keeps the stored password.</summary>
     public string Password { get; set; } = string.Empty;
 
     public List<string> NamespaceScope { get; set; } = [];
 
     public List<string> SensitiveOperationNameRestrictions { get; set; } = [];
 
+    internal K8SRuntimeConfigInfo ToInfo() => new(
+        Provider, MasterNodes.AsReadOnly(), WorkerNodes.AsReadOnly(), ExecutionNode, UserName,
+        !string.IsNullOrWhiteSpace(Password), NamespaceScope.AsReadOnly(), SensitiveOperationNameRestrictions.AsReadOnly());
+
+    /// <summary>Copies the connection settings into a detached provider snapshot, excluding update commands.</summary>
     public K8SRuntimeConfig Clone()
     {
         return new K8SRuntimeConfig
@@ -144,6 +158,7 @@ public class K8SRuntimeConfig
         };
     }
 
+    /// <summary>Normalizes lists and identifiers in place. A blank SSH user selects root.</summary>
     public K8SRuntimeConfig Normalize()
     {
         MasterNodes = NormalizeList(MasterNodes);
@@ -151,12 +166,7 @@ public class K8SRuntimeConfig
         NamespaceScope = NormalizeList(NamespaceScope);
         SensitiveOperationNameRestrictions = NormalizeList(SensitiveOperationNameRestrictions);
         ExecutionNode = ExecutionNode.Trim();
-        UserName = UserName.Trim();
-
-        if (string.IsNullOrWhiteSpace(UserName))
-        {
-            UserName = "root";
-        }
+        UserName = ResolveUserName();
 
         return this;
     }
@@ -230,11 +240,6 @@ public class K8SRuntimeConfig
             .ToList();
     }
 
-    public static string ToMultilineText(IEnumerable<string> values)
-    {
-        return string.Join(Environment.NewLine, NormalizeList(values));
-    }
-
     private static List<string> NormalizeList(IEnumerable<string>? values)
     {
         var combined = values == null
@@ -243,6 +248,38 @@ public class K8SRuntimeConfig
 
         return ParseMultiValue(combined);
     }
+}
+
+/// <summary>
+/// Credential-free snapshot returned by runtime configuration reads and saves.
+/// <see cref="HasPassword"/> reports only whether an SSH password is configured.
+/// </summary>
+public sealed record K8SRuntimeConfigInfo(
+    K8SProviderKind Provider,
+    IReadOnlyList<string> MasterNodes,
+    IReadOnlyList<string> WorkerNodes,
+    string ExecutionNode,
+    string UserName,
+    bool HasPassword,
+    IReadOnlyList<string> NamespaceScope,
+    IReadOnlyList<string> SensitiveOperationNameRestrictions)
+{
+    /// <summary>The effective SSH address, or an empty string if no node is configured.</summary>
+    public string ResolvedExecutionNode => ResolveExecutionTarget().Address;
+
+    /// <summary>Resolves the SSH address and source using the same node order as the provider.</summary>
+    public (string Address, K8SExecutionNodeSource Source) ResolveExecutionTarget() =>
+        K8SRuntimeConfig.ResolveExecutionTarget(ExecutionNode, MasterNodes, WorkerNodes);
+}
+
+/// <summary>
+/// Replaces the non-secret runtime settings. A nonblank password replaces the current one.
+/// An omitted, null or blank password keeps the value at the time of the write unless explicitly cleared.
+/// </summary>
+public sealed class K8SRuntimeConfigUpdate : K8SRuntimeConfig
+{
+    /// <summary>Removes the stored password. Supplying a replacement at the same time rejects the entire update.</summary>
+    public bool ClearPassword { get; set; }
 }
 
 /// <summary>Identifies how the configured Kubernetes SSH address was selected.</summary>

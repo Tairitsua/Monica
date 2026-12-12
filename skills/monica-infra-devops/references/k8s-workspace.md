@@ -71,7 +71,9 @@ Service rows expose resolved workloads and their aggregate replicas, images and 
 
 The resource and Pod inspector is one `MoSideSheet` (see `$monica-ui-components`, `references/visual-components.md#modal-evidence-side-sheets`) with stationary tabs and operation footer. Selecting a related Pod drills into the same sheet. The Describe tab reads exact kubectl output on demand for the selected namespace and identity. A Pod may report a ReplicaSet owner while resolving to a Deployment. The sheet remembers the launcher on dismissal, handles Escape and backdrop, and drains its current detail read on retirement.
 
-Runtime configuration saves to the process-wide `IK8SRuntimeConfigStore`. Saving replaces the value for all sessions of the running application and does not test SSH. Restart loads the original host configuration. Discard reloads the current value, and a failed reload retains edits. Passwords remain masked until the operator reveals them and stay out of URL and browser preferences.
+Runtime configuration saves to the process-wide `IK8SRuntimeConfigStore` for all sessions. Saving does not test SSH. Restart loads the original host configuration. Discard reloads the current value, and a failed reload retains edits.
+
+`GET` and `PUT /k8s/runtime-config` and their `K8SFacade` methods return a `K8SRuntimeConfigInfo` snapshot with `hasPassword` and no password field. Submit all non-secret settings in `K8SRuntimeConfigUpdate`. A missing, null or blank password keeps the current value. A new password replaces it. Set `clearPassword` alone to remove it. Combining both changes rejects the write. The editor starts with a blank password field and can reveal only a newly typed password.
 
 `K8SRuntimeConfig.ExecutionNode` is the explicit SSH address. A blank value persists as a blank override, so changes to the fallback pool take effect. Resolve the actual SSH address with `ResolvedExecutionNode`: explicit node, first master address, then first worker address. A custom provider reads this property for connection decisions. The address pools supply fallback connection metadata. Observed Pod placement comes from the inventory.
 

@@ -36,9 +36,9 @@ internal sealed class ControlledK8SOperations : IK8SProvider
         Facade = new(Cluster, Restart, Scale, new K8SMessageLocalizer(localizer), localizer, NullLogger<K8SFacade>.Instance);
     }
 
-    public static K8SRuntimeConfig Configuration(string node)
+    public static K8SRuntimeConfigUpdate Configuration(string node)
     {
-        return new K8SRuntimeConfig
+        return new K8SRuntimeConfigUpdate
         {
             ExecutionNode = node,
             UserName = $"user-{node}",
@@ -184,7 +184,7 @@ internal sealed class ControlledK8SRuntimeConfigStore(K8SRuntimeConfig initial) 
         return snapshot;
     }
 
-    public void Update(K8SRuntimeConfig runtimeConfig) => _store.Update(runtimeConfig);
+    public K8SRuntimeConfigInfo Update(K8SRuntimeConfigUpdate update) => _store.Update(update);
 }
 
 internal sealed record K8SProviderCall(
