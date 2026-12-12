@@ -19,9 +19,9 @@ internal sealed class ConfigurationEffectiveStateReader(
         if (definition.Kind == ConfigurationKind.Startup)
             return sourceInspector.GetSourceChain(definition, path).StartupActualValue!;
         var target = (await targets.ReadAsync([definition], ct))[definition.DefinitionKey];
-        var json = EffectiveJson(target);
+        var json = LocalJson(definition) ?? ProjectTarget(target) ?? "{}";
         var node = ConfigurationSchemaNavigator.ResolveNode(definition.Root, path);
-        return Value(target, json, path, node, node?.NodeKind == ConfigurationNodeKind.Scalar
+        return Value(target, editor.ReadValue(definition, json, path), path, node, node?.NodeKind == ConfigurationNodeKind.Scalar
             ? sourceInspector.GetSourceChain(definition, path).Values.FirstOrDefault(value => value.IsEffective) : null);
     }
 
@@ -40,31 +40,33 @@ internal sealed class ConfigurationEffectiveStateReader(
     {
         var definition = target.Definition;
         var nodes = EnumerateNodes(definition.Root).Skip(1).ToArray();
-        var json = EffectiveJson(target);
-        var scalarPaths = nodes.Where(node => node.NodeKind == ConfigurationNodeKind.Scalar).Select(node => node.RelativePath).ToArray();
-        var sources = definition.Origin == ConfigurationDefinitionOrigin.LocalScan
-            ? sourceInspector.GetSourceChains(definition, scalarPaths).ToDictionary(chain => chain.LogicalPath,
-                chain => chain.Values.FirstOrDefault(value => value.IsEffective))
-            : new Dictionary<LogicalPath, ConfigurationSourceValue?>();
+        var localJson = LocalJson(definition);
+        var targetJson = ProjectTarget(target);
+        var root = JsonNode.Parse(localJson ?? targetJson ?? "{}");
+        var sources = localJson is null ? null : sourceInspector.GetSourceChains(definition,
+                nodes.Where(node => node.NodeKind == ConfigurationNodeKind.Scalar).Select(node => node.RelativePath).ToArray())
+            .ToDictionary(chain => chain.LogicalPath, chain => chain.Values.FirstOrDefault(value => value.IsEffective));
         return new()
         {
             Definition = definition, IsUnpersisted = target.RawJson is null, EffectiveValueVersion = target.Version,
             WriteTargetKind = target.Kind, TargetSourceKey = target.SourceKey, TargetRevision = target.Revision,
-            TargetJson = target.RawJson is null ? null : ConfigurationObjectMaterializer.ProjectJson(definition, target.RawJson),
-            EffectiveValues = nodes.Select(node => Value(target, json, node.RelativePath, node, sources.GetValueOrDefault(node.RelativePath))).ToArray()
+            TargetJson = targetJson,
+            EffectiveValues = nodes.Select(node => Value(target,
+                ConfigurationEffectiveValueDocumentEditor.ReadNode(definition, root, node.RelativePath),
+                node.RelativePath, node, sources?.GetValueOrDefault(node.RelativePath))).ToArray()
         };
     }
 
-    private string EffectiveJson(ConfigurationTargetDocument target) =>
-        target.Definition.Origin == ConfigurationDefinitionOrigin.LocalScan
-            ? seedFactory.CreateEffectiveJson(target.Definition)
-            : target.RawJson is null ? "{}" : ConfigurationObjectMaterializer.ProjectJson(target.Definition, target.RawJson);
+    private string? LocalJson(ConfigurationDefinition definition) =>
+        definition.Origin == ConfigurationDefinitionOrigin.LocalScan ? seedFactory.CreateEffectiveJson(definition) : null;
 
-    private ConfigurationEffectiveValue Value(ConfigurationTargetDocument target, string json, LogicalPath path,
+    private static string? ProjectTarget(ConfigurationTargetDocument target) =>
+        target.RawJson is null ? null : ConfigurationObjectMaterializer.ProjectJson(target.Definition, target.RawJson);
+
+    private static ConfigurationEffectiveValue Value(ConfigurationTargetDocument target, ConfigurationStoredValue? value, LogicalPath path,
         ConfigurationNodeDefinition? node, ConfigurationSourceValue? runtimeSource)
     {
         var definition = target.Definition;
-        var value = editor.ReadValue(definition, json, path);
         return new()
         {
             DefinitionKey = definition.DefinitionKey, LogicalPath = path,
