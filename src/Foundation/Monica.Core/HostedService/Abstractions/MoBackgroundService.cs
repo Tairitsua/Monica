@@ -27,6 +27,8 @@ public abstract class MoBackgroundService : BackgroundService, IMoHostedService,
 
     private CancellationTokenSource? _heartbeatCts;
     private Task? _heartbeatTask;
+    // A stopping hook can cancel work before BackgroundService.StopAsync cancels the loop token.
+    private volatile bool _stopRequested;
 
     /// <summary>
     /// Initializes an observable background service with dependencies owned by the current host.
@@ -279,6 +281,7 @@ public abstract class MoBackgroundService : BackgroundService, IMoHostedService,
 
     private async Task StopCoreAsync(CancellationToken cancellationToken)
     {
+        _stopRequested = true;
         try
         {
             await HostedServiceExecutionAdapter.ExecuteLifecycleAsync(
@@ -321,8 +324,8 @@ public abstract class MoBackgroundService : BackgroundService, IMoHostedService,
         => Task.CompletedTask;
 
     /// <summary>
-    /// Performs derived startup work after the permanent background operation has started.
-    /// The hook executes before the hosted-service start pipeline completes.
+    /// Runs after the host schedules <see cref="ExecuteBackgroundAsync"/> and before the start pipeline completes.
+    /// The loop may begin before or after this hook. Await an explicit readiness signal if ordering matters.
     /// </summary>
     /// <param name="cancellationToken">Signals that application startup is being aborted.</param>
     protected virtual Task OnStartedAsync(CancellationToken cancellationToken)
@@ -358,16 +361,16 @@ public abstract class MoBackgroundService : BackgroundService, IMoHostedService,
         {
             Logger.LogDebug("{ServiceName} stopped accepting work for its quarantined role", ServiceName);
         }
-        catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested || RuntimeInfo.Role is null)
+        catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested || _stopRequested)
         {
             Logger.LogDebug("{ServiceName} background work cancelled", ServiceName);
         }
         catch (Exception ex)
         {
             RecordState("Background work failed", HostedServiceState.Faulted, ex);
+            await StopHeartbeatAsync().ConfigureAwait(false);
             if (RuntimeInfo.Role is { } role)
             {
-                await StopHeartbeatAsync().ConfigureAwait(false);
                 // StopAsync waits for this loop. Let it return while the host-owned coordinator drains the role.
                 _ = role.ObserveBackgroundFaultAsync(ex, Logger);
             }
@@ -375,9 +378,14 @@ public abstract class MoBackgroundService : BackgroundService, IMoHostedService,
     }
 
     /// <summary>
-    /// Executes the background work for this service (override in derived classes)
+    /// Runs the background work for this service. A normal return preserves the last recorded state.
     /// </summary>
-    /// <param name="stoppingToken">Triggered when the application host is performing a graceful shutdown</param>
+    /// <param name="stoppingToken">Signals shutdown after the stopping hook runs.</param>
+    /// <remarks>
+    /// Cancellation escaping the loop during shutdown, even while <see cref="OnStoppingAsync"/> runs, ends quietly.
+    /// An unhandled exception, including cancellation before shutdown, records <see cref="HostedServiceState.Faulted"/>,
+    /// stops the heartbeat and notifies the owning role, if any. The base class does not stop the host.
+    /// </remarks>
     protected abstract Task ExecuteBackgroundAsync(CancellationToken stoppingToken);
 
     /// <summary>

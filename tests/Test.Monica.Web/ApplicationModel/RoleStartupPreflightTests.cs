@@ -9,6 +9,7 @@ using Microsoft.Extensions.Options;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Monica.Core.HostedService.Abstractions;
+using Monica.Core.HostedService.Models;
 using Monica.Core.ObservableInstance.Abstractions;
 using Monica.ApplicationModel.Models;
 using Monica.Configuration.Annotations;
@@ -275,19 +276,31 @@ public sealed class RoleStartupPreflightTests
     public async Task CriticalBackgroundExit_QuarantinesRoleWithSafeRuntimeEvidence()
     {
         var token = TestContext.Current.CancellationToken;
-        var exit = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         await using var app = await new Factory(validWorker: true, configure: services =>
-        {
-            services.AddSingleton(exit);
-            services.AddHostedService<CriticalBackgroundService>();
-        }).CreateAsync(cancellationToken: token);
+            services.AddHostedService<CriticalBackgroundService>()).CreateAsync(cancellationToken: token);
         var service = app.Services.GetServices<IHostedService>().OfType<CriticalBackgroundService>().Single();
-        exit.SetResult();
+        service.Exit.SetResult();
         await service.ExecuteTask!.WaitAsync(token);
         var role = app.Services.GetRequiredService<IRoleHealthStateProvider>().GetSnapshot().Roles.Single(r => r.RoleId == API_ROLE);
         Assert.Equal(RoleHealthStatus.Faulted, role.Status);
         Assert.Equal(RoleFaultStage.RuntimeResource, Assert.Single(role.Faults).Stage);
         Assert.DoesNotContain("background diagnostic fixture", role.Faults[0].Summary);
+    }
+
+    [Fact]
+    public async Task StopAsync_WhenTheStoppingHookCancelsCriticalWork_ShouldKeepTheRoleHealthy()
+    {
+        var token = TestContext.Current.CancellationToken;
+        await using var app = await new Factory(validWorker: true, configure: services =>
+            services.AddHostedService<CriticalBackgroundService>()).CreateAsync(cancellationToken: token);
+        var service = app.Services.GetServices<IHostedService>().OfType<CriticalBackgroundService>().Single();
+
+        await service.StopAsync(token).WaitAsync(TimeSpan.FromSeconds(10), token);
+
+        Assert.Equal(HostedServiceState.Stopped, service.RuntimeInfo.CurrentState);
+        var role = app.Services.GetRequiredService<IRoleHealthStateProvider>().GetSnapshot().Roles.Single(r => r.RoleId == API_ROLE);
+        Assert.Equal(RoleHealthStatus.Healthy, role.Status);
+        Assert.Empty(role.Faults);
     }
 
     private sealed class DrainParticipant : IRoleLifecycleParticipant

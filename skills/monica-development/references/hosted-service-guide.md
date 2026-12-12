@@ -73,6 +73,8 @@ The base class seals `StartAsync`, `StopAsync`, and `ExecuteAsync`. Customize li
 - `OnStoppingAsync` and `OnStoppedAsync`
 - `OnHeartbeatAsync` when `HeartbeatInterval` is enabled
 
+The host schedules `ExecuteBackgroundAsync` before calling `OnStartedAsync`. If startup depends on loop readiness, await an explicit signal in the hook. Finite work should record its final state before returning. A normal return preserves that state. Let unexpected cancellations reach the base class for [runtime fault handling](../../monica-infra-hosting/references/hosted-services.md#fault-handling-transactions-and-shutdown-diagnostics).
+
 Heartbeat shutdown is cooperative inside its worker loop. Stopping before that worker begins must still drain it,
 complete background cleanup, and run the remaining stop hooks inside the lifecycle pipeline. Await `StopAsync`
 before disposing the service.

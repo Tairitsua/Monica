@@ -19,14 +19,22 @@ internal sealed class FailingStartupService(IObservableInstanceRegistry registry
 }
 
 [RoleCriticalResource]
-internal sealed class CriticalBackgroundService(TaskCompletionSource exit,
+internal sealed class CriticalBackgroundService(
     IObservableInstanceRegistry registry, IOptions<ModuleHostedServiceOption> options,
     IServiceScopeFactory scopes, ILogger<CriticalBackgroundService> logger) : MoBackgroundService(registry, options, scopes, logger)
 {
+    internal TaskCompletionSource Exit { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
     protected override async Task ExecuteBackgroundAsync(CancellationToken stoppingToken)
     {
-        await exit.Task.WaitAsync(stoppingToken);
+        await Exit.Task.WaitAsync(stoppingToken);
         throw new InvalidOperationException("background diagnostic fixture");
+    }
+
+    protected override Task OnStoppingAsync(CancellationToken cancellationToken)
+    {
+        // Observe cancellation before the base stop path can cancel the loop token.
+        return Exit.TrySetCanceled() ? ExecuteTask!.WaitAsync(cancellationToken) : Task.CompletedTask;
     }
 }
 
