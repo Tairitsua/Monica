@@ -33,14 +33,20 @@ public sealed class MinioSdkContractTests
             Assert.Equal("/test-bucket/host/temporary/content", upload.Path);
             Assert.Equal(new byte[] { 2, 3 }, upload.Content);
 
+            handler.Requests.Clear();
+            Assert.True(await storage.ExistsAsync("temporary/content", TestContext.Current.CancellationToken));
+            Assert.Equal(new[] { HttpMethod.Head, HttpMethod.Head }, handler.Requests.Select(request => request.Method));
+
+            handler.Requests.Clear();
             await using var download = await storage.GetOrNullAsync("temporary/content", TestContext.Current.CancellationToken);
             Assert.NotNull(download);
             Assert.Equal(0, download.Position);
             using var copy = new MemoryStream();
             await download.CopyToAsync(copy, TestContext.Current.CancellationToken);
             Assert.Equal(ObjectStorageHandler.DOWNLOAD, copy.ToArray());
-            Assert.Contains(handler.Requests, request => request.Method == HttpMethod.Get &&
-                request.Path == "/test-bucket/host/temporary/content");
+            Assert.Equal(new[] { HttpMethod.Head, HttpMethod.Head, HttpMethod.Get },
+                handler.Requests.Select(request => request.Method));
+            Assert.Equal(upload.Path, handler.Requests[^1].Path);
             Assert.False(handler.Disposed);
         }
 
