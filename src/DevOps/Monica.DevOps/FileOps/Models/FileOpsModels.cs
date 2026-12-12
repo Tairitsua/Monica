@@ -112,11 +112,13 @@ public class FileOpsFileTextContent
     public bool IsReadOnly { get; set; }
 }
 
+/// <summary>Replaces the complete text of an existing file.</summary>
 public class FileOpsTextUpdateRequest
 {
     public string Path { get; set; } = string.Empty;
 
-    public string Content { get; set; } = string.Empty;
+    /// <summary>Required. Supply an empty string to clear the text. Null and omitted content are invalid.</summary>
+    public required string Content { get; set; }
 
     public string EncodingName { get; set; } = "utf-8";
 }

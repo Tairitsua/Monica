@@ -94,7 +94,7 @@ public class ModuleFileOps : MonicaModule<ModuleFileOpsOption>, IWebModule
                 .WithName("UpdateFileOpsTextContent")
                 .WithTags(tagName)
                 .WithSummary("Saves a text file")
-                .WithDescription("Writes a text file back to disk when the current runtime policy allows editing.");
+                .WithDescription("Replaces the text when editing is allowed. Supply content explicitly. An empty string clears the text.");
 
             endpoints.MapPost("/file-ops/directories",
                     async ([FromBody] FileOpsCreateDirectoryRequest request,

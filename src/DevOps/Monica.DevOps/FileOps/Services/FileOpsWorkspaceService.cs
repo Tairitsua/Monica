@@ -184,13 +184,12 @@ public class FileOpsWorkspaceService(
         pathPolicy.EnsureEntryWritable(runtimeConfig, file.FullPath);
 
         var encoding = textInspector.ResolveEncoding(request.EncodingName);
-        var bytes = encoding.GetBytes(request.Content ?? string.Empty);
-        if (bytes.LongLength > runtimeConfig.MaxTextFileSizeBytes)
+        if (encoding.GetByteCount(request.Content) > runtimeConfig.MaxTextFileSizeBytes)
         {
             throw FileOpsOperationException.TextFileTooLarge(file.FullPath, runtimeConfig.MaxTextFileSizeBytes.FormatByteSize());
         }
 
-        await File.WriteAllTextAsync(file.FullPath, request.Content ?? string.Empty, encoding, cancellationToken);
+        await File.WriteAllTextAsync(file.FullPath, request.Content, encoding, cancellationToken);
         logger.LogInformation("Saved text file via FileOps workspace: {Path}", file.FullPath);
     }
 

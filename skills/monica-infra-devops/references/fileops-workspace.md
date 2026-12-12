@@ -53,7 +53,7 @@ An empty or entirely invalid allowed-root list falls back to the working directo
 | Per-file download size | 100 MiB | At least the normalized upload size |
 | Displayed directory entries | 500 | Between 50 and 5,000 |
 
-Path and read-only checks use lexical paths and OS-specific identity. They do not establish physical symlink or junction containment. Allowed roots themselves cannot be deleted. Preview accepts bounded decoded text independently of the editable-extension allowlist. Saving requires an allowed extension and a writable target.
+Path and read-only checks use lexical paths and OS-specific identity. They do not establish physical symlink or junction containment. Allowed roots themselves cannot be deleted. Preview accepts bounded decoded text independently of the editable-extension allowlist. Saving requires an allowed extension, a writable target and explicit text. Send `content: ""` to clear the text. Missing or null content fails before writing.
 
 ## Transfers and destructive results
 
