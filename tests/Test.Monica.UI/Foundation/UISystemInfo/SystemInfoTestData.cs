@@ -1,7 +1,7 @@
 using Monica.Core.Localization.Models;
 using Monica.Core.Results;
-using Monica.UI.UISystemInfo.Models;
-using Monica.UI.UISystemInfo.State;
+using Monica.Core.UI.UISystemInfo.Models;
+using Monica.Core.UI.UISystemInfo.State;
 
 namespace Test.Monica.UI.UISystemInfo;
 

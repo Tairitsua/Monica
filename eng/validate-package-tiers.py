@@ -12,7 +12,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 CATALOG_PATH = ROOT / "eng" / "package-tiers.json"
-EXCLUDED_PROJECT_DIRECTORIES = {"bin", "obj", "tests", "examples", "benchmarks", "monica.docs"}
+EXCLUDED_PROJECT_DIRECTORIES = {"bin", "obj", "tests", "examples", "benchmarks", "experiments", "monica.docs"}
 VALID_TIER_IDS = ("stable", "integrations", "labs")
 EXPECTED_DEPENDENCY_POLICY = {
     "stable": ["stable"],
@@ -191,10 +191,16 @@ def main() -> None:
         }
     )
 
+    experiments = ROOT / "experiments"
     invalid_edges: list[str] = []
     for project_path in project_paths:
         source_tier = project_tiers[project_path.resolve()]
         for dependency_path in read_project_references(project_path):
+            if dependency_path.is_relative_to(experiments):
+                fail(
+                    f"framework project {project_path.relative_to(ROOT).as_posix()} must not reference "
+                    f"{dependency_path.relative_to(ROOT).as_posix()}"
+                )
             dependency_tier = project_tiers.get(dependency_path)
             if dependency_tier is None:
                 continue
@@ -218,7 +224,7 @@ def main() -> None:
 
     print(
         "package tier validation passed: "
-        f"{len(project_packages)} public packages and {len(non_packable_projects)} unpublished projects"
+        f"{len(project_packages)} public packages; unpublished projects: {len(non_packable_projects)}"
     )
 
 

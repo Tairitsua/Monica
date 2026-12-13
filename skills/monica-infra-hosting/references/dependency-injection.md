@@ -11,7 +11,7 @@ Within the host's `ConfigureTypeDiscovery(...)` scope, `monica.AddDependencyInje
 ## Diagnostics and workbench
 
 - Call `monica.AddDependencyInjection().EnableAutoRegistrationDiagnostics()` to capture a startup registration snapshot (`DependencyInjectionDiagnosticsFacade`); `EnableAutoRegistrationLogging()` separately turns on per-type startup logs (disabled by default).
-- In a shell Web host, `monica.AddDependencyInjectionUI()` (package `Monica.UI`) exposes `/dependency-injection` (conventional findings and registration order) and `/dependency-injection/services` (grouped by exact service type and key). The workbench inspects descriptors without resolving services or validating constructor graphs; warning/error counts reflect convention diagnostics, not host health.
+- In a shell Web host, `monica.AddDependencyInjectionUI()` (package `Monica.Core.UI`) exposes `/dependency-injection` (conventional findings and registration order) and `/dependency-injection/services` (grouped by exact service type and key). The workbench inspects descriptors without resolving services or validating constructor graphs; warning/error counts reflect convention diagnostics, not host health.
 
 ## Interface decoration
 

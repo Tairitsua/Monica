@@ -21,7 +21,7 @@ Runtime and source discovery recognize the kinds below from inheritance, interfa
 | `Configuration` | `[Configuration]` class | `Options*` | Typed deployment-owned Startup or runtime Managed settings |
 | `RecurringJob` | `RecurringJob` | `Worker*` | Scheduled background work |
 | `TriggeredJob` | `TriggeredJob<TArgs>` | `Job*` | On-demand asynchronous work |
-| `CrudApplicationService` | `ApplicationService` plus `ICrudApplicationService`, normally `CrudService<TEntity, TKey, TDetail, TRow, TQuery>` | `CrudService{Resource}` by default. AutoControllers removes the configured prefix when deriving the route | Bounded persistence-facing CRUD adapter |
+| `CrudApplicationService` | `ApplicationService` plus `ICrudApplicationService`, normally `CrudService<TEntity, TKey, TDetail, TRow, TQuery>` | `CrudService{Resource}` by default. WebApiCrud removes the configured prefix when deriving the route | Bounded persistence-facing CRUD adapter |
 | `Seeder` | `ISeeder`, normally `SeederBase` | `Seeder{Purpose}` | Finite, idempotent startup preparation |
 | `HostedService` | `IHostedService`; Monica observation uses `MoHostedService` / `MoBackgroundService` | `HostedService{Purpose}` for resource lifecycle or `BackgroundService{Purpose}` for a continuous loop | Host lifecycle or continuous infrastructure work |
 | `HttpApi` | `ControllerBase` | Usually `*Controller`; no native prefix rule | HTTP transport adapter, including generated mediated controllers |

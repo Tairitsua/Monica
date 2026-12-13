@@ -2,7 +2,7 @@ using System.Collections.Immutable;
 using Monica.Core.Modularity.Diagnostics.Models;
 using Monica.Core.Modularity.Models;
 using Monica.Core.Results;
-using Monica.UI.UIModuleSystem.State;
+using Monica.Core.UI.UIModuleSystem.State;
 
 namespace Test.Monica.UI.UIModuleSystem;
 

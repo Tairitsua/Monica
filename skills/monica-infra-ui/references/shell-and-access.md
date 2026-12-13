@@ -37,9 +37,11 @@ app.Run();
 
 Alt+Shift+F or the toolbar toggles focus without remounting the page. Overrides are circuit-local, scoped per UI module contribution (all pages registered by one `ConfigureNavigation` owner share a scope, or pass an explicit `focusScope` to unify companion modules across one workbench or isolate a single page; unregistered host pages scope by component type), and not stored in Shell preferences. Register `defaultFocusMode: true` for a default-focus page; dispose the `ShellState.RegisterFocusModeExitOwner()` token when a page-owned exit retires. `AddUIHost()` alone retains its body layout.
 
-The Shell brand targets a stable home. Set `ModuleShellUIOption.HomeRoute` to select a host-owned home. With the default settings, the brand links to an authorized System Info page or an active root route. A host without any of these displays a static brand. Page navigation uses the same home link, including on the home page itself.
+`AddUIShell()` needs only `Monica.UI`. Reference `Monica.Core.UI` for the optional module system, dependency injection, execution pipeline, observable instance and system information workbenches.
 
-Recovery links can choose the first authorized concrete navigation entry in hierarchy order after excluding the current page and its aliases. `AddUIShell(...).MapRootToHome()` opts into a root redirect that uses this navigation fallback when the configured home and authorized System Info are unavailable.
+The Shell brand prefers an explicit `ModuleShellUIOption.HomeRoute`, then an enabled, authorized concrete page registered with `homePriority` via `RegisterPage` or `RegisterLocalizedPage` (lower wins; `null` opts out), then an active root route. `AddSystemInfoUI()` registers `/system-info` with priority `0`. A host without any of these displays a static brand. Page navigation uses the same home link, including on the home page itself.
+
+Recovery links can choose the first authorized concrete navigation entry in hierarchy order after excluding the current page and its aliases. `AddUIShell(...).MapRootToHome()` opts into a root redirect that uses this navigation fallback when neither a configured home nor an eligible priority page is available.
 
 ## Operational page access and error boundaries
 

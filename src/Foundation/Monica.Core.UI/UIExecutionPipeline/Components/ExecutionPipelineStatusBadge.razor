@@ -1,0 +1,16 @@
+@using Monica.Core.Execution.Models
+@using Monica.Core.UI.UIExecutionPipeline.Support
+@inject IStringLocalizer<ExecutionPipelineResource> L
+
+<span class="@("execution-pipeline-status execution-pipeline-status--" + Size.ToString().ToLowerInvariant())" data-status="@Status">
+    <MoIcon Icon="@ExecutionPipelinePresentation.GetStatusIcon(Status)" Size="1.25rem" />
+    <span>@L[$"Page:Statuses:{Status}"]</span>
+</span>
+
+@code {
+    [Parameter]
+    public ExecutionPipelinePlanStatus Status { get; set; }
+
+    [Parameter]
+    public Size Size { get; set; } = Size.Medium;
+}

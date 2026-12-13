@@ -66,13 +66,13 @@ public sealed class MediatorDispatchAnalyzerTests
     public async Task Analyze_WhenDispatchingRequests_ShouldRequireGeneratedApisForAllBusinessRequests(string ownership)
     {
         var foreignContracts = GeneratorTestHarness.CompileToMetadataReference("Protocol", """
-            using Monica.Application.Abstractions;
+            using Monica.ApplicationModel.Abstractions;
             namespace Example.PublishedLanguages.DomainOrdering.Requests;
             public sealed record CommandAccept : ICommand;
             public sealed record QueryReceipt : IQuery<int>;
             """, TestContext.Current.CancellationToken);
         var foreignCore = GeneratorTestHarness.CompileToMetadataReference("OrderCore", """
-            using Monica.Application.Abstractions;
+            using Monica.ApplicationModel.Abstractions;
             using Monica.ApplicationModel.Annotations;
             [assembly: ApplicationDomain("Ordering")]
             namespace Orders;
@@ -83,8 +83,7 @@ public sealed class MediatorDispatchAnalyzerTests
             using System.Threading;
             using System.Threading.Tasks;
             using Microsoft.Extensions.DependencyInjection;
-            using Monica.Application.Abstractions;
-            using Monica.Application.Annotations;
+            using Monica.ApplicationModel.Abstractions;
             using Monica.ApplicationModel.Annotations;
             using Monica.Core.Mediator;
             using Monica.Core.Results;

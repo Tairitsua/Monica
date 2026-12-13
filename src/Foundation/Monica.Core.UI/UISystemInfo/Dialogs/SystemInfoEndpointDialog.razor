@@ -1,0 +1,32 @@
+@using Microsoft.Extensions.Localization
+@using Monica.Core.UI.Localization
+@using Monica.Core.UI.UISystemInfo.Models
+@using Monica.Core.UI.UISystemInfo.Components
+@inject Monica.UI.Shared.Services.MoTimeFormatter UiTime
+@inject IStringLocalizer<SystemInfoResource> L
+
+<MudDialog DefaultFocus="DefaultFocus.FirstChild" Style="width:min(480px,calc(100vw - 32px)); max-width:calc(100vw - 32px); margin:16px;">
+    <TitleContent>
+        <SystemInfoDialogHeading Text="@L["Page:Dialogs:Endpoint:Title"]" Tone="MoVisualRole.Info" Icon="@MoIcons.Network" Close="Close" />
+    </TitleContent>
+    <DialogContent>
+        <div class="system-info-endpoint-dialog">
+            <dl>
+                <div><dt>@L["Page:Dialogs:Endpoint:ExactAddress"]</dt><dd><SystemInfoCopyValue Value="@Endpoint.Address" Class="is-path" /></dd></div>
+                <div><dt>@L["Page:Dialogs:Endpoint:Transport"]</dt><dd><span class="endpoint-transport">@Transport</span></dd></div>
+                <div><dt>@L["Page:Dialogs:Endpoint:Captured"]</dt><dd>@UiTime.Format(CapturedAtUtc)</dd></div>
+            </dl>
+        </div>
+    </DialogContent>
+    <DialogActions>
+        <MudButton Variant="Variant.Outlined" Color="Color.Default" OnClick="Close">@L["Page:Dialogs:Endpoint:Close"]</MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    [CascadingParameter] private IMudDialogInstance? MudDialog { get; set; }
+    [Parameter, EditorRequired] public SystemInfoEndpoint Endpoint { get; set; } = null!;
+    [Parameter] public DateTimeOffset CapturedAtUtc { get; set; }
+    private string Transport => string.IsNullOrWhiteSpace(Endpoint.Scheme) ? "—" : Endpoint.Scheme.ToUpperInvariant();
+    private void Close() => MudDialog?.Close();
+}

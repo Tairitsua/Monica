@@ -1,6 +1,8 @@
 # Publish and diagnose HTTP endpoints
 
-`AddWebApi()` includes AutoControllers. A host can also register `monica.AddAutoControllers(configure?, configureCrud?)` inside `builder.AddMonica(...)`. Include the role implementation and request assemblies in the host's type discovery. AutoControllers discovers concrete MVC controllers and `ICrudApplicationService` implementations. Invalid CRUD options fail composition with `OptionsValidationException`.
+`AddWebApi()` includes `monica.AddAutoControllers(configure?)` for concrete MVC controllers and generated request receivers. Neither registration requires a repository. Include the role implementation and request assemblies in the host's type discovery.
+
+`monica.AddWebApiCrud(configure?, configureCrud?)` adds `ICrudApplicationService` discovery, AutoControllers, repositories and EF Core ModelQuery translation. CRUD contributes collection and stream descriptions when OpenAPI is enabled, without requiring Swagger. Invalid CRUD options fail composition with `OptionsValidationException`.
 
 ## Transport-independent application calls
 
@@ -10,9 +12,9 @@ Generated HTTP receivers dispatch through the framework pipeline. Application ca
 
 ## Typed CRUD services
 
-For the resource implementation, action signatures and default verbs, see [typed CRUD services](typed-crud.md). If the expected route is missing, check assembly discovery and the `ICrudApplicationService` marker first. Then inspect the generated controller name. AutoControllers strips the case-sensitive `CrudControllerOption.ServiceNamePrefix` (default `CrudService`). A prefix mismatch logs a warning and uses the full CLR service name.
+For the resource implementation, action signatures and default verbs, see [typed CRUD services](typed-crud.md). If the expected route is missing, check assembly discovery and the `ICrudApplicationService` marker first. Then inspect the generated controller name. WebApiCrud strips the case-sensitive `CrudControllerOption.ServiceNamePrefix` (default `CrudService`). A prefix mismatch logs a warning and uses the full CLR service name.
 
-In a host serving multiple local domains, `AddAutoControllers(configureCrud: options => options.RoutePath = "api/v1/{domain}")` expands the domain token from each concrete controller assembly's declared owner. For example, the resource can appear at `api/v1/Ordering/order`. An unowned controller using the token fails composition. The default prefix is `api/v1/[controller]`. An explicit controller route overrides it.
+In a host serving multiple local domains, `AddWebApiCrud(configureCrud: options => options.RoutePath = "api/v1/{domain}")` expands the domain token from each concrete controller assembly's declared owner. For example, the resource can appear at `api/v1/Ordering/order`. An unowned controller using the token fails composition. The default prefix is `api/v1/[controller]`. An explicit controller route overrides it.
 
 ## Role-owned endpoint admission
 

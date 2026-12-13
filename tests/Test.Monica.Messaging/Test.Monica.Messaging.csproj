@@ -15,12 +15,9 @@
     <ProjectReference Include="../../src/Messaging/Monica.DataChannel.Serial/Monica.DataChannel.Serial.csproj" />
     <ProjectReference Include="../../src/Messaging/Monica.EventBus.Kafka/Monica.EventBus.Kafka.csproj" />
     <ProjectReference Include="../../src/Messaging/Monica.EventBus/Monica.EventBus.csproj" />
-    <ProjectReference Include="../../src/Messaging/Monica.Kafka.EfCore/Monica.Kafka.EfCore.csproj" />
     <ProjectReference Include="../../src/Messaging/Monica.SignalR/Monica.SignalR.csproj" />
     <ProjectReference Include="../../src/Testing/Monica.Testing/Monica.Testing.csproj" />
     <ProjectReference Include="../../src/Application/Monica.ApplicationModel/Monica.ApplicationModel.csproj" />
-    <ProjectReference Include="../Fixtures/ApplicationModel.Role/ApplicationModel.Role.csproj" />
-    <ProjectReference Include="../Fixtures/SignalR.Realtime/SignalR.Realtime.csproj" />
   </ItemGroup>
 
   <ItemGroup>

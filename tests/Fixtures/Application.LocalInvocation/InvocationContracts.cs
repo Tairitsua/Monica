@@ -1,5 +1,5 @@
-using Monica.Application.Abstractions;
-using Monica.Application.Annotations;
+using Monica.ApplicationModel.Abstractions;
+using Monica.ApplicationModel.Annotations;
 
 namespace Test.Monica.Application.PublishedLanguages.DomainTesting.Requests;
 

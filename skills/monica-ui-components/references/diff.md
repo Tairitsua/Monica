@@ -1,8 +1,8 @@
 # Text comparison and embedded Diff viewers
 
-Use `AddDiffHighlightUI()` inside the host's `builder.AddMonica(...)` callback to add the `/diff-highlight-debug` workspace. It requires the mixed DiffHighlight module, localization and shell through its module dependencies. Keep the host's normal `UseMonica()` and `MapMonica()` lifecycle and operational access policy. The UI module adds a debug-category navigation entry; it does not authorize otherwise restricted operational pages.
+For embedded comparisons, reference `Monica.UI` and call `AddDiffHighlight()` inside `builder.AddMonica(...)`. This registers the service and facade only. It never publishes HTTP routes, even when the host enables minimal APIs globally.
 
-Use `AddDiffHighlight()` when only the facade/service or module-governed endpoints are needed. Minimal API exposure follows the host's existing module endpoint policy; registering the UI is not a reason to enable unrelated endpoints.
+For the `/diff-highlight-debug` workspace, reference `Monica.Utilities.UI` and call `AddDiffHighlightUI()`. It includes the shared module, localization and Shell. Keep the host's `UseMonica()` and `MapMonica()` lifecycle and operational access policy. The workbench follows the host's minimal API policy by default. To enable just its POST endpoints (`/diff-highlight`, `/diff-highlight/statistics`, `/diff-highlight/identical`), use `AddDiffHighlightUI(options => options.EnableMinimalApi = true)`.
 
 The debug workspace opens on the Config JSON specimen with the drafts collapsed. Use `?preset=whitespace` for the whitespace and case specimen, or select a specimen in the workspace. Use **Edit drafts** to modify either input and **Comparison rules** to control normalization and automatic comparison. The page's embedded preview gives the same accepted comparison a 38rem code viewport. The finding and change-block map always describe the complete accepted comparison, including when the reader shows one side.
 
@@ -27,7 +27,7 @@ The selected algorithm uses quadratic LCS matching. `HighlightAsync` schedules r
 
 ## Embed a computing viewer
 
-Use the normal Monica UI host and register `AddDiffHighlightUI()`. An owning card, dialog, or drawer supplies the comparison's purpose and uses `Embedded="true"` to render the compact deck:
+Use the normal Monica UI host and register `AddDiffHighlight()`. An owning card, dialog, or drawer supplies the comparison's purpose and uses `Embedded="true"` to render the compact deck:
 
 ```razor
 @using Monica.UI.UIDiffHighlight.Components

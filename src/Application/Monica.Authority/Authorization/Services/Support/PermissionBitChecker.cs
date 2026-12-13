@@ -1,7 +1,7 @@
 using System.Reflection;
 using System.Security.Claims;
 using Monica.Authority.Authorization.Abstractions;
-using Monica.Authority.Authorization.Annotations;
+using Monica.ApplicationModel.Abstractions;
 using Monica.Tool.Extensions;
 
 namespace Monica.Authority.Authorization.Services.Support;

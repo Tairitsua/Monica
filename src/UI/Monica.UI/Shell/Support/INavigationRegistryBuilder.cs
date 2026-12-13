@@ -94,6 +94,7 @@ public interface INavigationRegistryBuilder
     /// </param>
     /// <param name="description">An optional nonblank explanation of the page's purpose. The default is null.</param>
     /// <param name="defaultFocusMode">Whether the page defaults to hiding Shell navigation.</param>
+    /// <param name="homePriority">Optional default home priority for an authorized concrete route. Lower values win; null opts out.</param>
     /// <param name="focusScope">
     /// Optional nonblank focus-mode scope key shared by related pages. When omitted inside
     /// <see cref="Monica.Modules.ModuleShellUIOption.ConfigureNavigation"/>, pages inherit their contributing module's
@@ -123,7 +124,8 @@ public interface INavigationRegistryBuilder
         Type? accessPolicyType = null,
         string? description = null,
         bool defaultFocusMode = false,
-        string? focusScope = null)
+        string? focusScope = null,
+        int? homePriority = null)
         where TPage : ComponentBase;
 
     /// <summary>
@@ -143,6 +145,7 @@ public interface INavigationRegistryBuilder
     /// </param>
     /// <param name="descriptionKey">An optional nonblank page description key in <typeparamref name="TResource"/>. The default is null.</param>
     /// <param name="defaultFocusMode">Whether the page defaults to hiding Shell navigation.</param>
+    /// <param name="homePriority">Optional default home priority for an authorized concrete route. Lower values win; null opts out.</param>
     /// <param name="focusScope">
     /// Optional nonblank focus-mode scope key shared by related pages. When omitted inside
     /// <see cref="Monica.Modules.ModuleShellUIOption.ConfigureNavigation"/>, pages inherit their contributing module's
@@ -175,7 +178,8 @@ public interface INavigationRegistryBuilder
         Type? accessPolicyType = null,
         string? descriptionKey = null,
         bool defaultFocusMode = false,
-        string? focusScope = null)
+        string? focusScope = null,
+        int? homePriority = null)
         where TPage : ComponentBase
         where TResource : class, ILocalizationResource;
 }

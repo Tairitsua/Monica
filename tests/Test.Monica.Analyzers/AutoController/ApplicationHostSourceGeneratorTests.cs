@@ -10,18 +10,83 @@ namespace Test.Monica.Generators.AutoController;
 public sealed class ApplicationHostSourceGeneratorTests
 {
     [Fact]
+    public void SeparateContractAssembliesShareOneCatalogAndHostWithoutLosingCompletenessChecks()
+    {
+        var contracts = new List<MetadataReference>();
+        var implementations = new List<MetadataReference>();
+        var exports = new List<string>();
+        foreach (var domain in new[] { "Ordering", "Shipping" })
+        {
+            var protocol = GeneratorTestHarness.RunProtocol($"{domain}.Contracts", $$"""
+                using Monica.ApplicationModel.Annotations;
+                using Monica.ApplicationModel.Abstractions;
+                namespace {{domain}}.PublishedLanguages.Domain{{domain}}.Requests.Totals;
+                /// <summary>Reads the domain total.</summary>
+                [ApiEndpoint(ApiHttpMethod.Get, "total")]
+                public sealed record QueryTotal : IQuery<int>;
+                """);
+            protocol.RunResult.Diagnostics.Should().BeEmpty();
+            var contract = Emit(protocol.OutputCompilation, $"{domain}.Contracts");
+            contracts.Add(contract);
+            var core = Produce($"Domains.{domain}", $"[assembly: Monica.ApplicationModel.Annotations.ApplicationDomain(\"{domain}\")]", [contract]);
+            Produce($"Roles.{domain}", $$"""
+                using {{domain}}.PublishedLanguages.Domain{{domain}}.Requests.Totals;
+                using Monica.Core.Results;
+                [assembly: Monica.ApplicationModel.Annotations.ApplicationRole("{{domain}}.main", "{{domain}}")]
+                namespace Roles.{{domain}};
+                internal sealed class TotalHandler : Monica.Application.Abstractions.ApplicationRequestHandler<QueryTotal, Result<int>>
+                {
+                    public override System.Threading.Tasks.Task<Result<int>> Handle(QueryTotal request,
+                        System.Threading.CancellationToken cancellationToken) => throw new System.NotImplementedException();
+                }
+                """, [contract, core]);
+        }
+
+        var catalog = GeneratorTestHarness.RunCatalog("Product.Catalog", contracts, exports);
+        catalog.RunResult.Diagnostics.Should().BeEmpty();
+        var host = RunHost([.. contracts, .. implementations, Emit(catalog.OutputCompilation, "Product.Catalog")]);
+        host.OutputErrors.Should().BeEmpty();
+        host.RunResult.Diagnostics.Should().BeEmpty();
+        host.GeneratedSources.Keys.Should().BeEquivalentTo("GeneratedApplicationManifest.g.cs",
+            "HttpEndpointQueryOrdering.g.cs", "HttpEndpointQueryShipping.g.cs",
+            "ApplicationOrderingQueryApiClient.g.cs", "ApplicationShippingQueryApiClient.g.cs");
+
+        var missingHost = RunHost([.. contracts, .. implementations.SkipLast(1)]);
+        var missingCatalog = GeneratorTestHarness.RunCatalog("Product.Incomplete", contracts, exports.SkipLast(1).ToArray());
+        foreach (var run in new[] { missingHost, missingCatalog })
+            Assert.Single(run.RunResult.Diagnostics, diagnostic => diagnostic.Id == "AC1026")
+                .GetMessage().Should().Contain("DomainShipping.Requests.Totals.QueryTotal");
+
+        MetadataReference Produce(string name, string source, MetadataReference[] references)
+        {
+            var producer = GeneratorTestHarness.RunNamedWithReferences(name, source, references,
+                new ApplicationRoleMetadataSourceGenerator());
+            producer.RunResult.Diagnostics.Should().BeEmpty();
+            var reference = Emit(producer.OutputCompilation, name);
+            implementations.Add(reference);
+            exports.Add(ReadExport(producer));
+            return reference;
+        }
+    }
+
+    private static string ReadExport(GeneratorTestHarness.GeneratorTestRun producer) =>
+        (string)producer.OutputCompilation.Assembly.GetAttributes().Single(attribute =>
+            attribute.AttributeClass?.ToDisplayString() == "System.Reflection.AssemblyMetadataAttribute" &&
+            (string?)attribute.ConstructorArguments[0].Value == "Monica.ApplicationModel.Export.v1").ConstructorArguments[1].Value!;
+
+    [Fact]
     public void Run_WhenResponseContainsNullableTypes_ShouldPreserveThemAcrossCatalogAndClients()
     {
         var contracts = Contracts.Replace(
-            "public sealed record QueryGetTotal : Monica.Application.Abstractions.IQuery<int>;",
-            "public sealed record QueryGetTotal : Monica.Application.Abstractions.IQuery<Scenario.Payload<string?>?>;") + """
+            "public sealed record QueryGetTotal : Monica.ApplicationModel.Abstractions.IQuery<int>;",
+            "public sealed record QueryGetTotal : Monica.ApplicationModel.Abstractions.IQuery<Scenario.Payload<string?>?>;") + """
 
             namespace Scenario { public sealed class Payload<T> { } }
             namespace Scenario.PublishedLanguages.DomainOrdering.Requests
             {
                 /// <summary>Reads an optional count.</summary>
-                [Monica.Application.Annotations.ApiEndpoint(Monica.Application.Annotations.ApiHttpMethod.Get, "queries/OptionalCount")]
-                public sealed record QueryGetOptionalCount : Monica.Application.Abstractions.IQuery<int?>;
+                [Monica.ApplicationModel.Annotations.ApiEndpoint(Monica.ApplicationModel.Annotations.ApiHttpMethod.Get, "queries/OptionalCount")]
+                public sealed record QueryGetOptionalCount : Monica.ApplicationModel.Abstractions.IQuery<int?>;
             }
             """;
         var ordinary = RoleDeclaration + """
@@ -197,7 +262,7 @@ public sealed class ApplicationHostSourceGeneratorTests
             .And.Contain("ApiHttpEndpoint(\"POST\", \"api/v2/Ordering/queries/Total\", false, true)")
             .And.Contain("ApiHttpEndpoint(\"GET\", \"api/v2/Ordering/queries/ChatTotal\", true, false)")
             .And.Contain("cancellationToken, _transaction);")
-            .And.Contain("IOrderingQueryApi WithTransaction(global::Monica.Application.Invocation.Models.ApiTransaction transaction)")
+            .And.Contain("IOrderingQueryApi WithTransaction(global::Monica.ApplicationModel.Models.ApiTransaction transaction)")
             .And.NotContain("LocalApiClient").And.NotContain("HttpApiClient");
         var receiver = run.GeneratedSources["HttpEndpointQueryOrdering.g.cs"];
         receiver.Should().Contain("ApplicationApiReceiver(typeof(global::Scenario.PublishedLanguages.DomainOrdering.Requests.QueryGetTotal))")
@@ -365,7 +430,7 @@ public sealed class ApplicationHostSourceGeneratorTests
 
             internal static class PrivateOperations
             {
-                {{accessibility}} sealed record QueryHidden : Monica.Application.Abstractions.IQuery<int>;
+                {{accessibility}} sealed record QueryHidden : Monica.ApplicationModel.Abstractions.IQuery<int>;
                 private sealed class HiddenHandler : Monica.Application.Abstractions.ApplicationRequestHandler<QueryHidden, Monica.Core.Results.Result<int>>
                 {
                     public override System.Threading.Tasks.Task<Monica.Core.Results.Result<int>> Handle(
@@ -515,9 +580,7 @@ public sealed class ApplicationHostSourceGeneratorTests
             producer.RunResult.Diagnostics.Should().BeEmpty();
             producer.RunAgain().GeneratedSources.Should().BeEquivalentTo(producer.GeneratedSources);
         }
-        var exports = producers.Select(producer => (string)producer.OutputCompilation.Assembly.GetAttributes().Single(attribute =>
-            attribute.AttributeClass?.ToDisplayString() == "System.Reflection.AssemblyMetadataAttribute" &&
-            (string?)attribute.ConstructorArguments[0].Value == "Monica.ApplicationModel.Export.v1").ConstructorArguments[1].Value!).ToArray();
+        var exports = producers.Select(ReadExport).ToArray();
         var catalog = GeneratorTestHarness.RunCatalog("Scenario.Catalog", [protocol], exports);
         catalog.RunResult.Diagnostics.Should().BeEmpty();
         return ([protocol, coreReference, Emit(ordinary.OutputCompilation, "Scenario.OrderingRole"), Emit(chat.OutputCompilation, "Scenario.ChatRole")],
@@ -593,22 +656,22 @@ public sealed class ApplicationHostSourceGeneratorTests
         """;
 
     private const string Contracts = """
-        [assembly: Monica.Application.Annotations.HttpApiContract("api/v2")]
+        [assembly: Monica.ApplicationModel.Annotations.HttpApiContract("api/v2")]
         namespace Scenario { public enum ProductDomain { Ordering = 17 } }
         namespace Scenario.PublishedLanguages.DomainOrdering.Requests
         {
             /// <summary>Reads the ordinary order total.</summary>
-            [Monica.Application.Annotations.ApiEndpoint(Monica.Application.Annotations.ApiHttpMethod.Post, "queries/Total")]
-            public sealed record QueryGetTotal : Monica.Application.Abstractions.IQuery<int>;
+            [Monica.ApplicationModel.Annotations.ApiEndpoint(Monica.ApplicationModel.Annotations.ApiHttpMethod.Post, "queries/Total")]
+            public sealed record QueryGetTotal : Monica.ApplicationModel.Abstractions.IQuery<int>;
 
             /// <summary>Reads the chat-owned total.</summary>
-            [Monica.Application.Annotations.ApiEndpoint(Monica.Application.Annotations.ApiHttpMethod.Get, "queries/ChatTotal")]
+            [Monica.ApplicationModel.Annotations.ApiEndpoint(Monica.ApplicationModel.Annotations.ApiHttpMethod.Get, "queries/ChatTotal")]
             [Monica.ApplicationModel.Annotations.RunOnRole("ordering.chat")]
-            public sealed record QueryGetChatTotal : Monica.Application.Abstractions.IQuery<int>;
+            public sealed record QueryGetChatTotal : Monica.ApplicationModel.Abstractions.IQuery<int>;
         }
         namespace Scenario.Internal
         {
-            public sealed record QueryProbe : Monica.Application.Abstractions.IQuery<int>;
+            public sealed record QueryProbe : Monica.ApplicationModel.Abstractions.IQuery<int>;
         }
         """;
 }

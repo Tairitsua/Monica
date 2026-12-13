@@ -12,8 +12,8 @@ public sealed class RequestHandlerDependencyAnalyzerTests
     public async Task Analyze_WhenConsumingCommandsAndQueries_ShouldRejectHandlerDependenciesAndAllowGeneratedApis()
     {
         const string contracts = """
-            using Monica.Application.Abstractions;
-            using Monica.Application.Annotations;
+            using Monica.ApplicationModel.Abstractions;
+            using Monica.ApplicationModel.Annotations;
 
             namespace Scenario.PublishedLanguages.DomainOrdering.Requests;
 

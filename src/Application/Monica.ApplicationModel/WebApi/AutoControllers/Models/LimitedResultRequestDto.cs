@@ -27,8 +27,8 @@ public class LimitedResultRequestDto : IHasRequestLimitedResult, IValidatableObj
     /// <inheritdoc />
     public virtual IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
     {
-        var pagination = (validationContext.GetService(typeof(IOptions<CrudControllerOption>)) as
-            IOptions<CrudControllerOption>)?.Value.Pagination ?? new AutoControllerPaginationOption();
+        var pagination = (validationContext.GetService(typeof(IOptions<AutoControllerPaginationOption>)) as
+            IOptions<AutoControllerPaginationOption>)?.Value ?? new AutoControllerPaginationOption();
 
         ApplyDefaults(pagination);
 
@@ -51,7 +51,9 @@ public class LimitedResultRequestDto : IHasRequestLimitedResult, IValidatableObj
         return pagination.MaximumResultCount;
     }
 
-    internal void ApplyDefaults(AutoControllerPaginationOption pagination)
+    /// <summary>Applies the host's default page size only when the caller has not supplied a limit.</summary>
+    /// <remarks>Call before executing a request outside MVC validation. Repeated calls preserve the first limit.</remarks>
+    public void ApplyDefaults(AutoControllerPaginationOption pagination)
     {
         _maxResultCount ??= pagination.DefaultResultCount;
     }

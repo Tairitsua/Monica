@@ -15,9 +15,10 @@
     <ProjectReference Include="../../src/Jobs/Monica.JobScheduler/Monica.JobScheduler.csproj" />
     <ProjectReference Include="../../src/Testing/Monica.Testing.UI/Monica.Testing.UI.csproj" />
     <ProjectReference Include="../../src/Testing/Monica.Testing/Monica.Testing.csproj" />
+    <ProjectReference Include="../../src/Testing/Monica.Testing.Persistence/Monica.Testing.Persistence.csproj" />
     <ProjectReference Include="../../src/AI/Monica.AI.UI/Monica.AI.UI.csproj" />
     <ProjectReference Include="../../src/Application/Monica.Application.UI/Monica.Application.UI.csproj" />
-    <ProjectReference Include="../../src/Web/Monica.BuildingBlocks.UI/Monica.BuildingBlocks.UI.csproj" />
+    <ProjectReference Include="../../src/BuildingBlocks/Monica.BuildingBlocks.UI/Monica.BuildingBlocks.UI.csproj" />
     <ProjectReference Include="../../src/Configuration/Monica.Configuration.UI/Monica.Configuration.UI.csproj" />
     <ProjectReference Include="../../src/DevOps/Monica.DevOps.UI/Monica.DevOps.UI.csproj" />
     <ProjectReference Include="../../src/Messaging/Monica.EventBus.UI/Monica.EventBus.UI.csproj" />
@@ -34,9 +35,11 @@
     <ProjectReference Include="../../src/Messaging/Monica.SignalR.UI/Monica.SignalR.UI.csproj" />
     <ProjectReference Include="../../src/Hosting/Monica.StateStore.UI/Monica.StateStore.UI.csproj" />
     <ProjectReference Include="../../src/UI/Monica.UI/Monica.UI.csproj" />
+    <ProjectReference Include="../../src/Foundation/Monica.Core.UI/Monica.Core.UI.csproj" />
     <ProjectReference Include="../../src/UI/Monica.Utilities.UI/Monica.Utilities.UI.csproj" />
     <ProjectReference Include="../../src/Web/Monica.WebApi.UI/Monica.WebApi.UI.csproj" />
     <ProjectReference Include="../Fixtures/Application.CircuitInvocation/Application.CircuitInvocation.csproj" />
+    <ProjectReference Include="../Fixtures/ShellOnly.UI/ShellOnly.UI.csproj" />
   </ItemGroup>
 
   <ItemGroup>

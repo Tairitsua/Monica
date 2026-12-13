@@ -30,10 +30,10 @@ The rules define the handler contract; snippets illustrate it. A DomainService i
 - The handler owns request execution and the public response. It may delegate the whole domain operation to a [DomainService](11-domain-service-template.md). A simple command can call the owning entity directly.
 - Catch exceptions only for deliberate recovery, translation, or boundary-specific context. Do not smother useful failures.
 - Inspect child results and decide explicitly whether a business failure requires rollback. Returned failures and exceptions handled before the owning boundary do not automatically roll back, including at the outermost handler; follow [business outcomes and explicit abort](../../monica-infra-persistence/references/transactions.md#business-outcomes-and-explicit-abort).
-- Use `Monica.Application.Abstractions` for application primitives; compose `AddApplication()` for shared execution without HTTP.
+- Use `Monica.ApplicationModel.Abstractions` for commands and queries and `Monica.Application.Abstractions` for handlers; compose `AddApplication()` for shared execution without HTTP.
 - Publish application-callable requests with the single `ApiEndpoint(method, route)` in Protocol. The same declaration supports Local execution. The host controls HTTP receiver publication.
 - Do not put MVC `[Http*]`, `[Route]`, or `[From*]` attributes on the handler. The handler owns execution only.
-- Published requests use the strict Protocol published-language namespace. Generate callers and receivers in the complete ApplicationHost from role metadata; Protocol itself chooses no transport.
+- Publish requests in `*.PublishedLanguages.Domain{Domain}.Requests` or one of its descendants. Generate callers and receivers in the complete ApplicationHost from role metadata; Protocol itself chooses no transport.
 - Keep private HTTP-only requests beside their handlers outside PublishedLanguages. Put wire settings in HttpApiContract and publish owned receivers from the host.
 - A nightly job that selects flights with missing departure times can query its own flight repository directly. If that search is itself a business use case available to other callers, define the Query and call `IFlightQueryApi` from the first caller. The number of callers does not determine the boundary.
 - Name a command handler `CommandHandler{Purpose}` and a query handler `QueryHandler{Purpose}`. Place its same-named file under `HandlersCommand/` or `HandlersQuery/` in the owning role.
@@ -52,7 +52,7 @@ using Monica.Core.Execution;
 using Monica.ApplicationModel.Annotations;
 using Monica.Repository.Persistence.Abstractions;
 using Monica.Application.Abstractions;
-using Monica.Application.Annotations;
+using Monica.ApplicationModel.Abstractions;
 
 namespace $ApplicationNamespace$.HandlersQuery;
 
@@ -99,7 +99,7 @@ public sealed class QueryHandler$FeatureName$($RepositoryName$ repository)
 using Monica.Core.Results;
 using Monica.ApplicationModel.Annotations;
 using Monica.Application.Abstractions;
-using Monica.Application.Annotations;
+using Monica.ApplicationModel.Abstractions;
 
 namespace $ApplicationNamespace$.HandlersCommand;
 

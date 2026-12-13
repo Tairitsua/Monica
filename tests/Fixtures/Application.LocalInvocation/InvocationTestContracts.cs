@@ -1,7 +1,7 @@
 using System.ComponentModel.DataAnnotations;
-using Monica.Application.Abstractions;
+using Monica.ApplicationModel.Abstractions;
 using Monica.WebApi.Annotations;
-using Monica.Application.Annotations;
+using Monica.ApplicationModel.Annotations;
 
 [assembly: Monica.Application.Annotations.ApplicationApiGenerationConfig(Monica.Application.Invocation.Models.ApiClientTransportKind.Local)]
 [assembly: WebApiGenerationConfig("test", DomainName = "Testing")]

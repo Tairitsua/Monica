@@ -7,7 +7,7 @@ using Monica.Core.DependencyInjection.Abstractions;
 using Monica.Repository.Entity.Abstractions;
 using Monica.Repository.Persistence.Services;
 using Monica.Repository.Persistence.Services.Support;
-using Monica.Testing.Repository;
+using Monica.Testing.Persistence;
 using Xunit;
 
 namespace Test.Monica.Repository.Persistence.Services.Support;

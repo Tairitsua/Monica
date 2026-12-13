@@ -107,7 +107,7 @@ public abstract class MonicaTestApplicationFactory<TDiscoveryAnchor>
         {
             await using (var setupScope = application.Services.CreateAsyncScope())
             {
-                foreach (var initializer in setupScope.ServiceProvider.GetServices<ITestDatabaseInitializer>())
+                foreach (var initializer in setupScope.ServiceProvider.GetServices<ITestApplicationInitializer>())
                     await initializer.InitializeAsync(cancellationToken);
             }
             application.UseMonica();

@@ -1,5 +1,5 @@
 using System.Security.Claims;
-using Monica.Authority.Authorization.Annotations;
+using Monica.ApplicationModel.Abstractions;
 
 namespace Monica.Authority.Authorization.Abstractions;
 

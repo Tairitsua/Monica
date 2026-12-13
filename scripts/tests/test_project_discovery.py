@@ -74,17 +74,49 @@ class ProjectDiscoveryTests(unittest.TestCase):
         included = [
             self.project("Monica.Root/Monica.Root.csproj"),
             self.project("src/Runtime/Monica.Core/Monica.Core.csproj"),
+            self.project("src/BuildingBlocks/Monica.BuildingBlocks/Monica.BuildingBlocks.csproj"),
+            self.project("src/Tooling/Monica.Generators/Monica.Generators.csproj"),
             self.project("src/UI/Monica.Workbench.UI/Monica.Workbench.UI.csproj"),
         ]
         excluded = [
             self.project(f"src/{name}/Monica.Excluded/Monica.Excluded.csproj")
             for name in ("bin", "obj", "tests", "examples", "benchmarks", "Monica.Docs")
         ]
+        excluded.append(self.project("experiments/Monica.Experimental/Monica.Experimental.csproj"))
         self.solution(*included, *excluded)
 
         with mock.patch.object(tiers, "ROOT", self.root):
             discovered = tiers.discover_library_projects()
         self.assertEqual(sorted(included), [path.relative_to(self.root).as_posix() for path in discovered])
+
+    def test_framework_project_cannot_reference_an_experiment_outside_the_catalog(self) -> None:
+        experiment = self.project("experiments/Monica.Probe/Monica.Probe.csproj")
+        library = self.project(
+            "src/Tooling/Monica.Sample/Monica.Sample.csproj",
+            project_references=(f"../../../{experiment}".replace("/", "\\"),),
+        )
+        self.solution(library, experiment)
+        catalog = self.root / "package-tiers.json"
+        catalog.write_text(json.dumps({
+            "schemaVersion": 1,
+            "dependencyPolicy": tiers.EXPECTED_DEPENDENCY_POLICY,
+            "tiers": [
+                {"id": tier, "packages": ["Monica.Sample"] if tier == "labs" else []}
+                for tier in tiers.VALID_TIER_IDS
+            ],
+            "unpublishedProjects": [],
+        }), encoding="utf-8")
+
+        output = StringIO()
+        with (
+            mock.patch.multiple(tiers, ROOT=self.root.resolve(), CATALOG_PATH=catalog),
+            mock.patch.object(sys, "argv", ["validate-package-tiers.py"]),
+            redirect_stderr(output),
+        ):
+            with self.assertRaises(SystemExit) as error:
+                tiers.main()
+        self.assertEqual(1, error.exception.code)
+        self.assertIn(f"{library} must not reference {experiment}", output.getvalue())
 
     def test_package_discovery_rejects_projects_missing_from_solution(self) -> None:
         self.project("src/Runtime/Monica.Orphan/Monica.Orphan.csproj")
@@ -111,6 +143,7 @@ class ProjectDiscoveryTests(unittest.TestCase):
             self.project("src/DevOps/Monica.Workbench.UI/Monica.Workbench.UI.csproj",
                          sdk="Microsoft.NET.Sdk.Razor", libraries=None),
             self.project("src/Testing/Monica.Testing.UI/Monica.Testing.UI.csproj", libraries=None),
+            self.project("experiments/Monica.Experimental/Monica.Experimental.csproj", libraries=None),
             self.project("tests/Test.Monica.UI/Test.Monica.UI.csproj", libraries=None),
             self.project("tests/Test.Monica.Reference.Api/Test.Monica.Reference.Api.csproj", libraries=None),
             self.project("tests/Fixtures/Application.CircuitInvocation/Application.CircuitInvocation.csproj"),
@@ -151,7 +184,7 @@ class ProjectDiscoveryTests(unittest.TestCase):
 
     def test_module_naming_discovers_root_and_src_project_directories(self) -> None:
         paths = ["Monica.Root", "Monica.Root/Legacy", "src/Runtime/Monica.Core", "src/UI/Monica.UI"]
-        for relative_path in (*paths, "src/Runtime/obj/Monica.Generated"):
+        for relative_path in (*paths, "src/Runtime/obj/Monica.Generated", "experiments/Monica.Experimental"):
             (self.root / relative_path / "Modules").mkdir(parents=True)
 
         actual = module_naming.find_monica_projects(self.root)

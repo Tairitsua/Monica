@@ -1,11 +1,12 @@
 import assert from "node:assert/strict";
+import graph from "../JavaScript/module-dependency-graph.fixture.mjs";
 
 const {
     computeConstellationLayout,
     computeDepthFlowLayout,
     computeOrbitalRingsLayout,
     computeOrbEdgePath
-} = await import("../../../../src/UI/Monica.UI/wwwroot/js/module-dependency-graph.js");
+} = graph;
 
 const nodes = [
     { id: "root", typeName: "Root", dependencyDepth: 0, directDependentCount: 2 },

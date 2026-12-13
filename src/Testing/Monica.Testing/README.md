@@ -6,7 +6,11 @@
 
 Derive a reusable composition recipe from `MonicaTestApplicationFactory<TDiscoveryAnchor>`:
 
+This example references `Monica.Testing.Persistence` in addition to `Monica.Testing`.
+
 ```csharp
+using Monica.Testing.Persistence;
+
 public sealed class OrdersTestApplicationFactory
     : MonicaTestApplicationFactory<RefreshOrdersApplicationService>
 {
@@ -55,7 +59,7 @@ Factory hooks have distinct ownership:
 
 Register the real context/module, then use UseTestDatabase<TContext>() to replace provider options. One database lives for the whole scenario, while each scope has its own context and connection.
 
-Arrange with application.SeedAsync<TContext,TResult>: add a graph, explicitly save, and return IDs. ExecuteAsync creates the act scope and invokes the production IExecutionPipeline. VerifyAsync<TContext> reads persisted state in a third scope. No tracker-clearing workaround is needed.
+Arrange with application.SeedAsync<TContext,TResult>: add a graph, explicitly save, and return IDs. `ExecuteAsync` creates the act scope and invokes the production `IExecutionPipeline` with `IUnitOfWorkManager`. VerifyAsync<TContext> reads persisted state in a third scope. No tracker-clearing workaround is needed.
 
 The real audit policy remains active. Replace TimeProvider/current user/ID generation rather than audit logic. SeedAsync suppresses entity projections in its own scope. For durable events, use the production scoped bus, inspect captured Outbox rows first, and call application.DrainOutboxAsync<TContext>() to trigger one deterministic delivery pass. Replace `IEventTransport` to record provider sends while keeping transaction-aware routing active.
 
@@ -80,12 +84,13 @@ There is no separate application-service fixture. Application services use `Buil
 
 ## Shared Infrastructure
 
-- `Hosting/` — host factory, scenario application and scope, seam replacement, database isolation, deterministic logging and HTTP support
+- `Hosting/` — host factory, scenario application and scope, seam replacement, application initializers, deterministic logging and HTTP support
 - `BuildingBlocks/` — raw Building Block fixture and execution helpers
-- `Repository/` — direct DbContext and repository helpers
 - `Doubles/` — deterministic state, user, and event boundaries
 - `Results/` — explicit assertions for `Result` and `Result<T>`
 - `Localization/` — test localizer that returns resource keys
+
+Database isolation, repository fixtures and transactional scenario helpers live in `Monica.Testing.Persistence`. `UseRealTestDatabase` leaves creation and cleanup to the caller.
 
 UI-specific support lives in `Monica.Testing.UI` so non-UI tests do not acquire Monica UI or bUnit dependencies through the core toolkit.
 

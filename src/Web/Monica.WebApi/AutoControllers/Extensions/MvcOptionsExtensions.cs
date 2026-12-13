@@ -16,7 +16,6 @@ internal static class MvcOptionsExtensions
 
     private static void AddConventions(MvcOptions options, IServiceProvider provider)
     {
-        options.Conventions.Add(new ServiceConventionWrapper(provider));
         options.Conventions.Add(new ApplicationApiReceiverConvention(provider.GetService<IApplicationModel>(),
             provider.GetService<IRoleHealthStateProvider>()));
     }

@@ -15,6 +15,7 @@ internal sealed class ModelQueryProvider<TModel>(
     IModelQuerySnapshot<TModel> snapshot,
     IModelQueryExpressionTokenizer<TModel> tokenizer,
     IOptions<ModelQueryExpressionOptions> expressionOptions,
+    IEnumerable<IModelQueryLikeExpressionTranslator> likeTranslators,
     IMonicaApplicationOptions applicationOptions,
     ILogger<ModelQueryProvider<TModel>> logger) : IModelQuery<TModel> where TModel : class
 {
@@ -60,14 +61,14 @@ internal sealed class ModelQueryProvider<TModel>(
 
     public Func<TModel, bool> CompileFilter(string filter) => CompileFilter(ParseFilter(filter));
 
-    public Func<TModel, bool> CompileFilter(ParsedFilter<TModel> filter) => BuildFilter(filter, inMemory: true).Compile();
+    public Func<TModel, bool> CompileFilter(ParsedFilter<TModel> filter) => BuildFilter(filter, provider: null).Compile();
 
     public IQueryable<TModel> ApplyFilter(IQueryable<TModel> source, string filter) => ApplyFilter(source, ParseFilter(filter));
 
     public IQueryable<TModel> ApplyFilter(IQueryable<TModel> source, ParsedFilter<TModel> filter)
     {
         ArgumentNullException.ThrowIfNull(source);
-        var predicate = BuildFilter(filter, inMemory: false);
+        var predicate = BuildFilter(filter, source.Provider);
         try
         {
             return source.Where(predicate);
@@ -168,12 +169,13 @@ internal sealed class ModelQueryProvider<TModel>(
         return new ParsedFilter<TModel>(snapshot, searchText, root, fields);
     }
 
-    private Expression<Func<TModel, bool>> BuildFilter(ParsedFilter<TModel> filter, bool inMemory)
+    private Expression<Func<TModel, bool>> BuildFilter(ParsedFilter<TModel> filter, IQueryProvider? provider)
     {
         ArgumentNullException.ThrowIfNull(filter);
         if (!ReferenceEquals(filter.Snapshot, snapshot))
             throw new ModelQueryNormalizationException("The parsed filter belongs to another host. Parse it again in this host.");
-        var predicate = new ModelQueryFilterExpressionBuilder(expressionOptions.Value, inMemory).Build<TModel>(filter.Root);
+        var predicate = new ModelQueryFilterExpressionBuilder(expressionOptions.Value, provider, likeTranslators)
+            .Build<TModel>(filter.Root);
         if (applicationOptions.DebugMode)
         {
             logger.LogInformation("Model query filter: {filter}", filter.Expression);

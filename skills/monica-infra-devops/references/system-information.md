@@ -1,6 +1,6 @@
 # System information
 
-Register `monica.AddSystemInfoUI()` inside `builder.AddMonica(...)` to expose `/system-info` under the host's shell and operational access policy (`$monica-infra-ui`, `references/shell-and-access.md`).
+Reference `Monica.Core.UI` and register `monica.AddSystemInfoUI()` inside `builder.AddMonica(...)` to expose `/system-info` under the host's shell and operational access policy (`$monica-infra-ui`, `references/shell-and-access.md`).
 
 ## Configure links and optional self-restart
 

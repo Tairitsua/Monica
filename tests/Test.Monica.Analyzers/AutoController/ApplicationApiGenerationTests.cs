@@ -100,7 +100,7 @@ public sealed class ApplicationApiGenerationTests
     [Fact]
     public void Run_WhenWireMappingIsShared_ShouldPreserveItsPrefixAndVerbWithoutPublishingFromHandlerAssembly()
     {
-        var mappedContracts = "[assembly: Monica.Application.Annotations.HttpApiContract(\"api/v2\")]\n" +
+        var mappedContracts = "[assembly: Monica.ApplicationModel.Annotations.HttpApiContract(\"api/v2\")]\n" +
             Contracts.Replace("ApiHttpMethod.Post", "ApiHttpMethod.Get").Replace("queries/Total", "totals");
         var (protocol, handlers) = CompileBackend(mappedContracts);
         var run = GeneratorTestHarness.RunWithReferences(Host.Replace("ApiClientTransportKind.Local", "ApiClientTransportKind.Http"),
@@ -139,14 +139,14 @@ public sealed class ApplicationApiGenerationTests
         namespace Scenario.PublishedLanguages.DomainOrdering.Requests
         {
             /// <summary>Reads the order total.</summary>
-            [Monica.Application.Annotations.ApiEndpoint(Monica.Application.Annotations.ApiHttpMethod.Post, "queries/Total")]
-            public sealed record QueryTotal : Monica.Application.Abstractions.IQuery<int>;
+            [Monica.ApplicationModel.Annotations.ApiEndpoint(Monica.ApplicationModel.Annotations.ApiHttpMethod.Post, "queries/Total")]
+            public sealed record QueryTotal : Monica.ApplicationModel.Abstractions.IQuery<int>;
         }
         namespace Scenario.PublishedLanguages.DomainUnused.Requests
         {
             /// <summary>An operation owned by another service.</summary>
-            [Monica.Application.Annotations.ApiEndpoint(Monica.Application.Annotations.ApiHttpMethod.Post, "queries/Other")]
-            public sealed record QueryOther : Monica.Application.Abstractions.IQuery<int>;
+            [Monica.ApplicationModel.Annotations.ApiEndpoint(Monica.ApplicationModel.Annotations.ApiHttpMethod.Post, "queries/Other")]
+            public sealed record QueryOther : Monica.ApplicationModel.Abstractions.IQuery<int>;
         }
         """;
 

@@ -1,6 +1,6 @@
 using Microsoft.Extensions.DependencyInjection;
 using Monica.Core.Execution;
-using Monica.Application.Invocation.Models;
+using Monica.ApplicationModel.Models;
 
 namespace Monica.Application.Invocation.Services;
 

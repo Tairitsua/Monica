@@ -12,7 +12,7 @@ public sealed class GeneratorContractValidationTests
         const string source = """
             using Monica.Core.Mediator;
             using Monica.Core.Results;
-            using Monica.Application.Annotations;
+            using Monica.ApplicationModel.Annotations;
 
             namespace Scenario.PublishedLanguages.DomainOrdering.Requests;
 
@@ -46,7 +46,10 @@ public sealed class GeneratorContractValidationTests
 
     public static TheoryData<string, string> InvalidContractScenarios => new()
     {
-        { NestedPublishedRequestNamespace, "AC1005" },
+        { NestedPublishedRequestNamespace.Replace(".Requests.", ".RequestsExtra."), "AC1005" },
+        { NestedPublishedRequestNamespace.Replace(".DomainOrdering.", ".Ordering."), "AC1005" },
+        { NestedPublishedRequestNamespace.Replace("QueryPublicOrders", "QueryInternalOrders"), "AC1010" },
+        { NestedPublishedRequestNamespace.Replace("public-orders", "orders"), "AC1009" },
         { InvalidRoutePrefix, "AC1004" },
         { PublishedEnvelopeWithoutRemoteFactory, "AC1017" },
         { ReadOnlyPocoRouteProperty, "AC1018" },
@@ -54,8 +57,8 @@ public sealed class GeneratorContractValidationTests
     };
 
     private const string InvalidMethodSuffix = """
-        using Monica.Application.Abstractions;
-        using Monica.Application.Annotations;
+        using Monica.ApplicationModel.Abstractions;
+        using Monica.ApplicationModel.Annotations;
 
         namespace Scenario.PublishedLanguages.DomainOrdering.Requests;
 
@@ -64,30 +67,38 @@ public sealed class GeneratorContractValidationTests
         public sealed record Query123Orders : IQuery<string>;
         """;
 
+    [Fact]
+    public void NestedRequestsShareOneDomainContractWithoutApplicationRuntime()
+    {
+        var run = GeneratorTestHarness.RunProtocol("Ordering.Contracts", NestedPublishedRequestNamespace);
+        run.InputCompilation.ReferencedAssemblyNames.Should().NotContain(reference => reference.Name == "Monica.Application");
+        run.RunResult.Diagnostics.Should().BeEmpty();
+        run.OutputErrors.Should().BeEmpty();
+        run.GeneratedSources.Keys.Should().BeEquivalentTo("IOrderingQueryApi.g.cs");
+        run.GeneratedSources["IOrderingQueryApi.g.cs"].Should()
+            .Contain("namespace Scenario.PublishedLanguages.DomainOrdering.Contracts;")
+            .And.Contain("InternalOrders(global::Scenario.PublishedLanguages.DomainOrdering.Requests.Internal.Departure.QueryInternalOrders")
+            .And.Contain("PublicOrders(global::Scenario.PublishedLanguages.DomainOrdering.Requests.Public.QueryPublicOrders")
+            .And.Contain("WithTransaction(global::Monica.ApplicationModel.Models.ApiTransaction transaction)");
+    }
+
     private const string NestedPublishedRequestNamespace = """
-        using System;
-        using System.Threading;
-        using System.Threading.Tasks;
-        using Monica.Core.Results;
-        using Monica.Application.Abstractions;
-        using Monica.WebApi.Annotations;
-        using Monica.Application.Annotations;
+        using Monica.ApplicationModel.Abstractions;
+        using Monica.ApplicationModel.Annotations;
 
-        [assembly: WebApiGenerationConfig("api/v1", DomainName = "Ordering")]
+        [assembly: HttpApiContract("api/v1")]
 
-        namespace Scenario.PublishedLanguages.DomainOrdering.Requests.Internal
+        namespace Scenario.PublishedLanguages.DomainOrdering.Requests.Internal.Departure
         {
-            /// <summary>Attempts to publish a request below the strict Requests namespace.</summary>
+            /// <summary>Reads internal orders.</summary>
             [ApiEndpoint(ApiHttpMethod.Get, "orders")]
             public sealed record QueryInternalOrders : IQuery<string>;
-
-            public sealed class QueryHandlerInternalOrders
-                : ApplicationRequestHandler<QueryInternalOrders, Result<string>>
-            {
-                public override Task<Result<string>> Handle(
-                    QueryInternalOrders request,
-                    CancellationToken cancellationToken) => throw new NotImplementedException();
-            }
+        }
+        namespace Scenario.PublishedLanguages.DomainOrdering.Requests.Public
+        {
+            /// <summary>Reads public orders.</summary>
+            [ApiEndpoint(ApiHttpMethod.Get, "public-orders")]
+            public sealed record QueryPublicOrders : IQuery<string>;
         }
         """;
 
@@ -97,8 +108,9 @@ public sealed class GeneratorContractValidationTests
         using System.Threading.Tasks;
         using Monica.Core.Results;
         using Monica.Application.Abstractions;
+        using Monica.ApplicationModel.Abstractions;
         using Monica.WebApi.Annotations;
-        using Monica.Application.Annotations;
+        using Monica.ApplicationModel.Annotations;
 
         [assembly: WebApiGenerationConfig("api/v1?debug=true", DomainName = "Ordering")]
 
@@ -121,7 +133,7 @@ public sealed class GeneratorContractValidationTests
         using Monica.Core.Results;
         using Monica.Core.Results.Abstractions;
         using Monica.WebApi.Annotations;
-        using Monica.Application.Annotations;
+        using Monica.ApplicationModel.Annotations;
 
         [assembly: WebApiGenerationConfig("api/v1", DomainName = "Ordering")]
 
@@ -149,8 +161,9 @@ public sealed class GeneratorContractValidationTests
         using System.Threading.Tasks;
         using Monica.Core.Results;
         using Monica.Application.Abstractions;
+        using Monica.ApplicationModel.Abstractions;
         using Monica.WebApi.Annotations;
-        using Monica.Application.Annotations;
+        using Monica.ApplicationModel.Annotations;
 
         [assembly: WebApiGenerationConfig("api/v1", DomainName = "Ordering")]
 

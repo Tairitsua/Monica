@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <RootNamespace>Monica.Testing.Persistence</RootNamespace>
+    <PackageId>Monica.Testing.Persistence</PackageId>
+    <PackageDescription>Database isolation, EF Core fixtures and transactional scenarios for Monica test applications.</PackageDescription>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Monica.Testing\Monica.Testing.csproj" />
+    <ProjectReference Include="..\..\Persistence\Monica.Repository\Monica.Repository.csproj" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.InMemory" Version="10.0.12" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" Version="10.0.12" />
+    <PackageReference Include="SQLitePCLRaw.bundle_e_sqlite3" Version="3.0.3" />
+  </ItemGroup>
+</Project>

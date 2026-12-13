@@ -87,7 +87,7 @@ public sealed class RequestOwnedWebApiGeneratorTests
         controller.Should().Contain("HttpGet");
         controller.Should().Contain("orders/{OrderId}");
         controller.Should().Contain(
-            "ApiEndpointRequestAttribute(global::Monica.Application.Annotations.ApiRequestBinding.Query)");
+            "ApiEndpointRequestAttribute(global::Monica.ApplicationModel.Annotations.ApiRequestBinding.Query)");
         controller.Should().Contain("OrderById(");
         controller.Should().Contain("Finds one published order by its identifier.");
         apiContract.Should().Contain("OrderById(");
@@ -113,9 +113,9 @@ public sealed class RequestOwnedWebApiGeneratorTests
         generatedControllers.Should().Contain("HttpDelete");
         generatedControllers.Should().Contain("items/{Id}");
         generatedControllers.Should().Contain(
-            "ApiEndpointRequestAttribute(global::Monica.Application.Annotations.ApiRequestBinding.Query)");
+            "ApiEndpointRequestAttribute(global::Monica.ApplicationModel.Annotations.ApiRequestBinding.Query)");
         generatedControllers.Should().Contain(
-            "ApiEndpointRequestAttribute(global::Monica.Application.Annotations.ApiRequestBinding.Body)");
+            "ApiEndpointRequestAttribute(global::Monica.ApplicationModel.Annotations.ApiRequestBinding.Body)");
     }
 
     [Fact]
@@ -178,7 +178,7 @@ public sealed class RequestOwnedWebApiGeneratorTests
         run.OutputErrors.Should().BeEmpty();
         var controller = run.GeneratedSources["HttpEndpointCommandOrdering.g.cs"];
         controller.Should().Contain(
-            "ApiEndpointRequestAttribute(global::Monica.Application.Annotations.ApiRequestBinding.Form)");
+            "ApiEndpointRequestAttribute(global::Monica.ApplicationModel.Annotations.ApiRequestBinding.Form)");
         controller.Should().Contain("local-upload");
         run.GeneratedSources.Keys.Should().NotContain("IOrderingCommandApi.g.cs");
     }
@@ -194,7 +194,7 @@ public sealed class RequestOwnedWebApiGeneratorTests
             .ContainSingle(static diagnostic => diagnostic.Id == "AC1019");
         var controller = run.GeneratedSources["HttpEndpointCommandOrdering.g.cs"];
         controller.Should().Contain("HttpDelete");
-        controller.Should().Contain("ApiEndpointRequestAttribute(global::Monica.Application.Annotations.ApiRequestBinding.Query)");
+        controller.Should().Contain("ApiEndpointRequestAttribute(global::Monica.ApplicationModel.Annotations.ApiRequestBinding.Query)");
     }
 
     [Fact]
@@ -208,7 +208,7 @@ public sealed class RequestOwnedWebApiGeneratorTests
             .Should()
             .NotContain("AC1019");
         var controller = run.GeneratedSources["HttpEndpointCommandOrdering.g.cs"];
-        controller.Should().Contain("ApiEndpointRequestAttribute(global::Monica.Application.Annotations.ApiRequestBinding.Body)");
+        controller.Should().Contain("ApiEndpointRequestAttribute(global::Monica.ApplicationModel.Annotations.ApiRequestBinding.Body)");
     }
 
     [Theory]
@@ -308,8 +308,9 @@ public sealed class RequestOwnedWebApiGeneratorTests
         using System.Threading.Tasks;
         using Monica.Core.Results;
         using Monica.Application.Abstractions;
+        using Monica.ApplicationModel.Abstractions;
         using Monica.WebApi.Annotations;
-        using Monica.Application.Annotations;
+        using Monica.ApplicationModel.Annotations;
         using Scenario.PublishedLanguages.DomainOrdering.Contracts;
         using Scenario.PublishedLanguages.DomainOrdering.Models;
         using Scenario.PublishedLanguages.DomainOrdering.Requests;
@@ -373,8 +374,9 @@ public sealed class RequestOwnedWebApiGeneratorTests
         using System.Threading.Tasks;
         using Monica.Core.Results;
         using Monica.Application.Abstractions;
+        using Monica.ApplicationModel.Abstractions;
         using Monica.WebApi.Annotations;
-        using Monica.Application.Annotations;
+        using Monica.ApplicationModel.Annotations;
 
         [assembly: WebApiGenerationConfig("api/v1", DomainName = "Ordering")]
 
@@ -421,8 +423,9 @@ public sealed class RequestOwnedWebApiGeneratorTests
         using System.Threading.Tasks;
         using Monica.Core.Results;
         using Monica.Application.Abstractions;
+        using Monica.ApplicationModel.Abstractions;
         using Monica.WebApi.Annotations;
-        using Monica.Application.Annotations;
+        using Monica.ApplicationModel.Annotations;
 
         [assembly: WebApiGenerationConfig("api/v2", DomainName = "Ordering")]
 
@@ -463,8 +466,9 @@ public sealed class RequestOwnedWebApiGeneratorTests
         using System.Threading.Tasks;
         using Monica.Core.Results;
         using Monica.Application.Abstractions;
+        using Monica.ApplicationModel.Abstractions;
         using Monica.WebApi.Annotations;
-        using Monica.Application.Annotations;
+        using Monica.ApplicationModel.Annotations;
 
         [assembly: WebApiGenerationConfig("api/v1", DomainName = "Inventory")]
 
@@ -532,8 +536,9 @@ public sealed class RequestOwnedWebApiGeneratorTests
         using Monica.Core.Results;
         using Monica.Core.Results.Abstractions;
         using Monica.Application.Abstractions;
+        using Monica.ApplicationModel.Abstractions;
         using Monica.WebApi.Annotations;
-        using Monica.Application.Annotations;
+        using Monica.ApplicationModel.Annotations;
 
         [assembly: WebApiGenerationConfig("api/v1", DomainName = "Ordering")]
 
@@ -628,8 +633,9 @@ public sealed class RequestOwnedWebApiGeneratorTests
         using System.Threading.Tasks;
         using Monica.Core.Results;
         using Monica.Application.Abstractions;
+        using Monica.ApplicationModel.Abstractions;
         using Monica.WebApi.Annotations;
-        using Monica.Application.Annotations;
+        using Monica.ApplicationModel.Annotations;
 
         [assembly: WebApiGenerationConfig("api/v1", DomainName = "Ordering")]
 
@@ -658,8 +664,9 @@ public sealed class RequestOwnedWebApiGeneratorTests
         using System.Threading.Tasks;
         using Monica.Core.Results;
         using Monica.Application.Abstractions;
+        using Monica.ApplicationModel.Abstractions;
         using Monica.WebApi.Annotations;
-        using Monica.Application.Annotations;
+        using Monica.ApplicationModel.Annotations;
 
         [assembly: WebApiGenerationConfig("api/v1", DomainName = "Ordering")]
 
@@ -688,8 +695,9 @@ public sealed class RequestOwnedWebApiGeneratorTests
         using System.Threading.Tasks;
         using Monica.Core.Results;
         using Monica.Application.Abstractions;
+        using Monica.ApplicationModel.Abstractions;
         using Monica.WebApi.Annotations;
-        using Monica.Application.Annotations;
+        using Monica.ApplicationModel.Annotations;
 
         [assembly: WebApiGenerationConfig("api/v1", DomainName = "Ordering")]
 
@@ -714,9 +722,9 @@ public sealed class RequestOwnedWebApiGeneratorTests
     private const string CustomTransportBaseScenario = """
         using System.Net.Http;
         using Monica.Core.DependencyInjection.Abstractions;
-        using Monica.Application.Abstractions;
+        using Monica.ApplicationModel.Abstractions;
         using Monica.WebApi.Annotations;
-        using Monica.Application.Annotations;
+        using Monica.ApplicationModel.Annotations;
         using Monica.Application.Invocation.Abstractions;
 
         [assembly: WebApiGenerationConfig(
@@ -751,6 +759,7 @@ public sealed class RequestOwnedWebApiGeneratorTests
         using System.Threading.Tasks;
         using Monica.Core.Results;
         using Monica.Application.Abstractions;
+        using Monica.ApplicationModel.Abstractions;
         using Monica.WebApi.Annotations;
         using Monica.Application.Annotations;
 
@@ -772,8 +781,9 @@ public sealed class RequestOwnedWebApiGeneratorTests
         using Microsoft.AspNetCore.Mvc;
         using Monica.Core.Results;
         using Monica.Application.Abstractions;
+        using Monica.ApplicationModel.Abstractions;
         using Monica.WebApi.Annotations;
-        using Monica.Application.Annotations;
+        using Monica.ApplicationModel.Annotations;
 
         [assembly: WebApiGenerationConfig("api/v1", DomainName = "Ordering")]
 
@@ -794,8 +804,9 @@ public sealed class RequestOwnedWebApiGeneratorTests
         using System.Threading.Tasks;
         using Monica.Core.Results;
         using Monica.Application.Abstractions;
+        using Monica.ApplicationModel.Abstractions;
         using Monica.WebApi.Annotations;
-        using Monica.Application.Annotations;
+        using Monica.ApplicationModel.Annotations;
 
         namespace Scenario.PublishedLanguages.DomainOrdering.Requests;
 
@@ -815,8 +826,9 @@ public sealed class RequestOwnedWebApiGeneratorTests
         using System.Threading.Tasks;
         using Monica.Core.Results;
         using Monica.Application.Abstractions;
+        using Monica.ApplicationModel.Abstractions;
         using Monica.WebApi.Annotations;
-        using Monica.Application.Annotations;
+        using Monica.ApplicationModel.Annotations;
 
         [assembly: WebApiGenerationConfig("api/v1", DomainName = "Ordering")]
 
@@ -836,8 +848,9 @@ public sealed class RequestOwnedWebApiGeneratorTests
         using System.Threading.Tasks;
         using Monica.Core.Results;
         using Monica.Application.Abstractions;
+        using Monica.ApplicationModel.Abstractions;
         using Monica.WebApi.Annotations;
-        using Monica.Application.Annotations;
+        using Monica.ApplicationModel.Annotations;
 
         [assembly: WebApiGenerationConfig("api/v1", DomainName = "Ordering")]
 
@@ -852,9 +865,9 @@ public sealed class RequestOwnedWebApiGeneratorTests
         """;
 
     private const string PublishedFormScenario = """
-        using Monica.Application.Abstractions;
+        using Monica.ApplicationModel.Abstractions;
         using Monica.WebApi.Annotations;
-        using Monica.Application.Annotations;
+        using Monica.ApplicationModel.Annotations;
 
         [assembly: WebApiGenerationConfig("api/v1", DomainName = "Ordering")]
 
@@ -867,9 +880,9 @@ public sealed class RequestOwnedWebApiGeneratorTests
         """;
 
     private const string MissingSummaryScenario = """
-        using Monica.Application.Abstractions;
+        using Monica.ApplicationModel.Abstractions;
         using Monica.WebApi.Annotations;
-        using Monica.Application.Annotations;
+        using Monica.ApplicationModel.Annotations;
 
         [assembly: WebApiGenerationConfig("api/v1", DomainName = "Ordering")]
 
@@ -881,9 +894,9 @@ public sealed class RequestOwnedWebApiGeneratorTests
         """;
 
     private const string DuplicateOperationScenario = """
-        using Monica.Application.Abstractions;
+        using Monica.ApplicationModel.Abstractions;
         using Monica.WebApi.Annotations;
-        using Monica.Application.Annotations;
+        using Monica.ApplicationModel.Annotations;
 
         [assembly: WebApiGenerationConfig("api/v1", DomainName = "Ordering")]
 

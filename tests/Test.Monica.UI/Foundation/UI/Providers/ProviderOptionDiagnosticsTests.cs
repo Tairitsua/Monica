@@ -26,7 +26,7 @@ using Monica.StateStore.UI.UIStateStore.Components;
 using Monica.Testing.Localization;
 using Monica.UI.Localization;
 using Monica.UI.Shell.Support;
-using Monica.UI.UIModuleSystem.Components;
+using Monica.UI.Shared.Components.Diagnostics;
 using MudBlazor.Services;
 using Xunit;
 
@@ -364,7 +364,7 @@ public sealed class ProviderOptionDiagnosticsTests
         context.Services.AddSingleton<global::Monica.UI.Shared.Services.MoTimeFormatter>();
         context.Services.AddSingleton<IStringLocalizer<EventBusResource>, EchoStringLocalizer<EventBusResource>>();
         context.Services.AddSingleton<IStringLocalizer<StateStoreResource>, EchoStringLocalizer<StateStoreResource>>();
-        context.Services.AddSingleton<IStringLocalizer<ModuleSystemResource>, EchoStringLocalizer<ModuleSystemResource>>();
+        context.Services.AddSingleton<IStringLocalizer<SharedResource>, EchoStringLocalizer<SharedResource>>();
         return context;
     }
 

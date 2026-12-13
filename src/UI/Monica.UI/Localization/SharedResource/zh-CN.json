@@ -1,9 +1,5 @@
 {
-  "Pages": {
-    "DiffHighlight": {
-      "Title": "文本差异对比"
-    }
-  },
+  "Pages": {},
   "Clipboard": {
     "Copied": "已复制到剪贴板",
     "Failed": "复制到剪贴板失败"
@@ -18,7 +14,10 @@
   "Common": {
     "Close": "关闭",
     "Initializing": "初始化中",
-    "GoHome": "返回首页"
+    "GoHome": "返回首页",
+    "NotAvailable": "不适用",
+    "Null": "空值",
+    "Unavailable": "不可用"
   },
   "Theme": {
     "Settings": "外观",
@@ -227,11 +226,6 @@
     "CharacterFallback": "> 字符上限"
   },
   "DiffHighlightPage": {
-    "PageTitle": "文本比较",
-    "Title": "文本比较",
-    "Description": "Monica.UI 可复用差异组件与实时诊断工作台",
-    "Drafts": "比较草稿",
-    "ConfigOptions": "比较规则",
     "CompareMode": "比较方式",
     "Modes": {
       "Line": "行",
@@ -243,65 +237,6 @@
       "Html": "HTML",
       "Markdown": "Markdown 源码",
       "PlainText": "纯文本"
-    },
-    "MaxCharacterDiffLength": "字符细节上限",
-    "IgnoreWhitespace": "忽略行首和行尾空白",
-    "IgnoreCase": "忽略大小写",
-    "AutoRefresh": "自动比较",
-    "LoadSample": "重载示例",
-    "OriginalText": "原始草稿",
-    "OriginalTextPlaceholder": "输入原始文本…",
-    "NewText": "更新草稿",
-    "NewTextPlaceholder": "输入更新文本…",
-    "Comparing": "正在比较…",
-    "ManualRefresh": "比较",
-    "EnterTextAndRefresh": "输入文本并选择“比较”以查看比较结果。",
-    "ComparisonFailed": "比较失败",
-    "RulesHint": "空白匹配仅去除行首和行尾空白。大小写匹配忽略字母大小写。字符和混合模式共用相邻行配对的字符细节。超出 1,000 个 UTF-16 代码单元的行以行级差异显示。",
-    "FailedDraft": "当前比较失败",
-    "EarlierDrafts": "草稿已更改 — 显示上次比较",
-    "CurrentDrafts": "已比较当前草稿",
-    "PendingDrafts": "草稿已更改 — 等待比较",
-    "Component": "DiffViewer 组件",
-    "Fixture": "示例数据",
-    "Revision": "修订 #{0}",
-    "Swap": "对调两侧",
-    "EditDrafts": "编辑草稿",
-    "HideDrafts": "收起草稿",
-    "Clear": "清空草稿",
-    "Specimens": "示例场景",
-    "Frame": "组件承载模式",
-    "Continuous": "页面流式",
-    "Embedded": "嵌入 38rem",
-    "EmbeddedTitle": "配置版本差异预览",
-    "EmbeddedHint": "嵌入容器 · 38rem 有界滚动",
-    "DraftSummary": "原始 {0} 行（{1} 字符）→ 更新 {2} 行（{3} 字符）",
-    "Presets": {
-      "config": {
-        "Label": "配置变更 (JSON)",
-        "Original": "v14 · 当前生效快照",
-        "Updated": "v15 · 待发布草稿"
-      },
-      "calculator": {
-        "Label": "Calculator (内置示例)",
-        "Original": "原始草稿 · Calculator.cs",
-        "Updated": "更新草稿 · Calculator.cs"
-      },
-      "whitespace": {
-        "Label": "空白与大小写",
-        "Original": "部署清单 A (DEV)",
-        "Updated": "部署清单 B (QA)"
-      },
-      "charlimit": {
-        "Label": "超长行回退",
-        "Original": "旧策略载荷",
-        "Updated": "新策略载荷"
-      },
-      "identical": {
-        "Label": "完全一致",
-        "Original": "基线快照 · v14",
-        "Updated": "核验快照 · v14"
-      }
     }
   },
   "Markdown": {
@@ -381,9 +316,6 @@
     "DeniedDescription": "未获准访问此页面。",
     "DeniedRecovery": "请通过应用导航选择其他页面。"
   },
-  "Navigation": {
-    "Category": "文本比较"
-  },
   "Json": {
     "Caption": "JSON",
     "Editor": "JSON 编辑器",
@@ -400,5 +332,46 @@
     "Empty": "暂无内容",
     "PlainText": "纯文本",
     "Invalid": "JSON 格式错误 · 第 {0} 行，UTF-8 字节位置 {1}"
+  },
+  "Aria": {
+    "OptionDiagnostics": "模块配置诊断"
+  },
+  "ModuleDrawer": {
+    "Options": {
+      "RedactedPolicyTitle": "完整配置视图",
+      "RedactedPolicy": "列出模块配置类型的全部公开属性。敏感值会被脱敏，嵌套值按边界显示；计算属性和仅运行时值仍会显示属性和类型。",
+      "RevealPolicyTitle": "敏感调试披露已启用",
+      "RevealPolicy": "此实时视图仅限开发环境，并会绕过敏感标记的脱敏处理，因此可能显示凭据、令牌和私有端点。请避免截图或共享录屏。",
+      "VisibleCount": "已显示 {0} 项",
+      "SensitiveCount": "敏感 {0} 项",
+      "ProjectionTruncated": "部分嵌套值或集合项已截断",
+      "EntryTruncated": "部分显示",
+      "UnfinalizedTitle": "配置仍在完成中",
+      "Unfinalized": "模块配置完成后即可查看完整配置。",
+      "Empty": "此配置类型未定义任何公开配置属性。",
+      "Present": "已配置（值已脱敏）",
+      "NotPresent": "未配置",
+      "CollectionCount": "{0} 项",
+      "ObjectCount": "{0} 个属性",
+      "Unsupported": "仅显示类型（不读取值）",
+      "SensitiveProtected": "敏感 · 已保护",
+      "SensitiveRevealed": "敏感 · 可见",
+      "EmptyTitle": "没有公开配置属性",
+      "Profile": "配置档案 · {0}",
+      "Projection": "模块配置",
+      "ProjectionSummary": "模块配置摘要",
+      "Truncated": "{0}…（已截断）"
+    }
+  },
+  "Enums": {
+    "OptionKind": {
+      "Value": "值",
+      "Presence": "是否存在",
+      "Count": "数量",
+      "Object": "对象",
+      "Collection": "集合",
+      "Unavailable": "不可用",
+      "Unsupported": "不支持"
+    }
   }
 }

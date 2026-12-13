@@ -19,6 +19,7 @@ using Monica.Core.Modularity.Abstractions;
 using Monica.Core.Results;
 using Monica.Modules;
 using Monica.Testing.Hosting;
+using Monica.Testing.Persistence;
 using Xunit;
 
 namespace Test.Monica.Configuration.Modules;

@@ -7,7 +7,6 @@ using Monica.Core.DependencyInjection.Services;
 using Monica.EventBus.Abstractions;
 using Monica.EventBus.Services;
 using Monica.EventBus.Services.Support;
-using Monica.Repository.Entity.Abstractions;
 using Monica.StateStore.Abstractions;
 using Monica.Testing.Doubles;
 
@@ -35,7 +34,6 @@ public static class DefaultSeams
         services.AddSingleton<ICurrentUser, TestCurrentUser>();
 
         services.TryAddSingleton(TimeProvider.System);
-        services.TryAddTransient<IAuditPropertySetter, Monica.Repository.Entity.Services.AuditPropertySetter>();
 
         services.RemoveAll<IEventHandlerInvoker>();
         services.AddSingleton<IEventHandlerInvoker, EventHandlerInvoker>();

@@ -49,7 +49,7 @@ Do not derive project names from a logical AppId, deployment environment, servic
 
 ## Shared test support
 
-Reusable test infrastructure is an ordinary library, not a runnable `Test.*` project. Use the product's shared prefix with `.Testing`, for example `Platform.Testing`; Monica's existing support libraries are `Monica.Testing` and `Monica.Testing.UI`. A support library has no test entrypoint and is not referenced by production projects. Runnable test projects do not reference one another.
+Reusable test infrastructure is an ordinary library, not a runnable `Test.*` project. Use the product's shared prefix with `.Testing`, for example `Platform.Testing`; Monica's existing support libraries are `Monica.Testing`, `Monica.Testing.Persistence` and `Monica.Testing.UI`. A support library has no test entrypoint and is not referenced by production projects. Runnable test projects do not reference one another.
 
 Reuse the repository's existing support library while migrating its name. Rename an existing `Platform.UnitTests` library in place when adopting `Platform.Testing`; do not create a parallel toolkit or compatibility alias. Keep role-specific factories and doubles local until there is actual reuse, and do not move concrete business composition into the shared toolkit merely to share a name.
 

@@ -4,7 +4,7 @@ One MonicaTestApplication owns one scenario database for each registered test co
 
 ## Default SQLite Scenario
 
-Register the production context/module first, then call services.UseTestDatabase<TContext>() in the factory's ConfigureServices. This replaces provider options while retaining the production context, provider, repository and transaction registration.
+Reference and import `Monica.Testing.Persistence`. Register the production context/module first, then call services.UseTestDatabase<TContext>() in the factory's ConfigureServices. This replaces provider options while retaining the production context, provider, repository and transaction registration.
 
 A host-owned keeper connection preserves a uniquely named in-memory SQLite database. Each operation resolves a fresh context and connection. The factory creates schema before host startup. Disposing the scenario releases the database; another scenario never shares it.
 

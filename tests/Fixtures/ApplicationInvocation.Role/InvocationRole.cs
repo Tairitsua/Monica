@@ -3,11 +3,11 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Routing;
 using Monica.Application.Abstractions;
-using Monica.Application.Annotations;
+using Monica.ApplicationModel.Abstractions;
 using Monica.ApplicationModel.Annotations;
 using Monica.Core.Results;
 using Monica.Core.DependencyInjection.Abstractions;
-using Monica.WebApi.AutoControllers.Abstractions;
+using Monica.WebApi.Crud.Abstractions;
 
 [assembly: ApplicationRole("ordering.invocation", DomainId.Ordering)]
 [assembly: HttpApiContract("api/v1", DomainName = "Ordering")]

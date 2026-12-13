@@ -15,9 +15,9 @@ using Monica.Core.Modularity.Extensions;
 using Monica.Core.Results;
 using Monica.Modules;
 using Monica.Testing.Localization;
-using Monica.UI.Localization;
-using Monica.UI.UISystemInfo.Facades;
-using Monica.UI.UISystemInfo.Models;
+using Monica.Core.UI.Localization;
+using Monica.Core.UI.UISystemInfo.Facades;
+using Monica.Core.UI.UISystemInfo.Models;
 using Xunit;
 
 namespace Test.Monica.UI.UISystemInfo.Facades;

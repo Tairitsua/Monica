@@ -1,0 +1,76 @@
+{
+  "Navigation": {
+    "Category": "Text comparison"
+  },
+  "Pages": {
+    "DiffHighlight": {
+      "Title": "Text Diff Comparison"
+    }
+  },
+  "DiffHighlightPage": {
+    "PageTitle": "Text comparison",
+    "Title": "Text comparison",
+    "Description": "Monica.UI reusable diff component and diagnostic workbench",
+    "Drafts": "Comparison drafts",
+    "ConfigOptions": "Comparison rules",
+    "MaxCharacterDiffLength": "Character detail limit",
+    "IgnoreWhitespace": "Ignore leading/trailing whitespace",
+    "IgnoreCase": "Ignore case",
+    "AutoRefresh": "Auto compare",
+    "LoadSample": "Reload sample",
+    "OriginalText": "Original draft",
+    "OriginalTextPlaceholder": "Enter original text…",
+    "NewText": "Updated draft",
+    "NewTextPlaceholder": "Enter updated text…",
+    "Comparing": "Comparing…",
+    "ManualRefresh": "Compare",
+    "EnterTextAndRefresh": "Enter text and choose Compare to inspect a comparison.",
+    "ComparisonFailed": "Comparison failed",
+    "RulesHint": "Whitespace matching trims line edges. Case matching ignores letter case. Character and Mixed share the same adjacent-line detail. Long lines remain at line level above the character limit of 1,000 UTF-16 code units.",
+    "FailedDraft": "Current comparison failed",
+    "EarlierDrafts": "Drafts changed — showing the last comparison",
+    "CurrentDrafts": "Current drafts compared",
+    "PendingDrafts": "Drafts changed — comparison pending",
+    "Component": "DiffViewer component",
+    "Fixture": "Sample data",
+    "Revision": "Revision #{0}",
+    "Swap": "Swap sides",
+    "EditDrafts": "Edit drafts",
+    "HideDrafts": "Hide drafts",
+    "Clear": "Clear drafts",
+    "Specimens": "Sample scenarios",
+    "Frame": "Viewer container",
+    "Continuous": "Continuous",
+    "Embedded": "Embedded 38rem",
+    "EmbeddedTitle": "Configuration version diff preview",
+    "EmbeddedHint": "Embedded viewer with a 38rem code viewport",
+    "DraftSummary": "Original {0} lines ({1} characters) → Updated {2} lines ({3} characters)",
+    "Presets": {
+      "config": {
+        "Label": "Config JSON",
+        "Original": "v14 · Effective snapshot",
+        "Updated": "v15 · Staged draft"
+      },
+      "calculator": {
+        "Label": "Calculator (Built-in)",
+        "Original": "Original · Calculator.cs",
+        "Updated": "Updated · Calculator.cs"
+      },
+      "whitespace": {
+        "Label": "Whitespace & case",
+        "Original": "Manifest A (DEV)",
+        "Updated": "Manifest B (QA)"
+      },
+      "charlimit": {
+        "Label": "Char-limit fallback",
+        "Original": "Previous policy payload",
+        "Updated": "Updated policy payload"
+      },
+      "identical": {
+        "Label": "Identical",
+        "Original": "Baseline · v14",
+        "Updated": "Verified · v14"
+      }
+    }
+  }
+}

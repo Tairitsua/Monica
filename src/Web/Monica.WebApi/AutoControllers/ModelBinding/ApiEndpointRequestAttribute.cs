@@ -1,5 +1,5 @@
 using Microsoft.AspNetCore.Mvc;
-using Monica.Application.Annotations;
+using Monica.ApplicationModel.Annotations;
 
 namespace Monica.WebApi.AutoControllers.ModelBinding;
 

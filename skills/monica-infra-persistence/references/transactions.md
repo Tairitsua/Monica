@@ -83,7 +83,7 @@ Precedence: explicit `UnitOfWorkScopeOptions` > method `[ExecutionTransaction]` 
 Generated APIs default to `ApiTransaction.Shared`. Opt into an independently committed boundary at the call site via `WithTransaction(ApiTransaction.Independent)` (returns a lightweight immutable view borrowing the client's scope):
 
 ```csharp
-using Monica.Application.Invocation.Models;
+using Monica.ApplicationModel.Models;
 
 var result = await inventoryApi
     .WithTransaction(ApiTransaction.Independent)

@@ -190,14 +190,14 @@ public sealed class ApplicationOwnershipMetadataTests
         var core = ExportCore(null);
         var domain = enumDomain ? "Scenario.ProductDomain.Orders" : "\"Orders\"";
         var contractAttribute = contract
-            ? $"[assembly: Monica.Application.Annotations.HttpApiContract(\"api/v7\"{(explicitDomain ? ", DomainName = \"WireOrders\"" : string.Empty)})]"
+            ? $"[assembly: Monica.ApplicationModel.Annotations.HttpApiContract(\"api/v7\"{(explicitDomain ? ", DomainName = \"WireOrders\"" : string.Empty)})]"
             : string.Empty;
         var role = GeneratorTestHarness.RunNamedWithReferences("Scenario.Role", $$"""
             [assembly: Monica.ApplicationModel.Annotations.ApplicationRole("orders.worker", {{domain}})]
             {{contractAttribute}}
             namespace Scenario.Local;
-            [Monica.Application.Annotations.ApiEndpoint(Monica.Application.Annotations.ApiHttpMethod.Get, "probe")]
-            public sealed record QueryProbe : Monica.Application.Abstractions.IQuery<int>;
+            [Monica.ApplicationModel.Annotations.ApiEndpoint(Monica.ApplicationModel.Annotations.ApiHttpMethod.Get, "probe")]
+            public sealed record QueryProbe : Monica.ApplicationModel.Abstractions.IQuery<int>;
             internal sealed class ProbeHandler : Monica.Application.Abstractions.ApplicationRequestHandler<QueryProbe, Monica.Core.Results.Result<int>>
             {
                 public override System.Threading.Tasks.Task<Monica.Core.Results.Result<int>> Handle(

@@ -1,11 +1,10 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <PackageDescription>Web API infrastructure for Monica including automatic controller exposure, CRUD scaffolding, ModelQuery, Swagger integration, HTTP publication, and validation mapping.</PackageDescription>
+    <PackageDescription>Web API infrastructure for Monica including controller exposure, ModelQuery, Swagger integration, HTTP publication, and validation mapping.</PackageDescription>
   </PropertyGroup>
 
   <ItemGroup>
-    <PackageReference Include="Microsoft.EntityFrameworkCore" Version="10.0.12" />
     <PackageReference Include="Microsoft.Extensions.Http" Version="10.0.0" />
     <PackageReference Include="Microsoft.AspNetCore.OpenApi" Version="10.0.8" ExcludeAssets="analyzers;build" />
     <PackageReference Include="Microsoft.OpenApi" Version="2.10.0" />
@@ -15,6 +14,5 @@
     <ProjectReference Include="../../Application/Monica.Application/Monica.Application.csproj" />
     <ProjectReference Include="..\..\Application\Monica.Authority\Monica.Authority.csproj" />
     <ProjectReference Include="..\..\Foundation\Monica.Core\Monica.Core.csproj" />
-    <ProjectReference Include="..\..\Persistence\Monica.Repository\Monica.Repository.csproj" />
   </ItemGroup>
 </Project>

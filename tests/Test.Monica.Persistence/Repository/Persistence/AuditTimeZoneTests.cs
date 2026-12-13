@@ -5,7 +5,7 @@ using Microsoft.Extensions.Options;
 using Monica.Core.Clock;
 using Monica.Modules;
 using Monica.Testing.Doubles;
-using Monica.Testing.Repository;
+using Monica.Testing.Persistence;
 using Xunit;
 
 namespace Test.Monica.Repository.Persistence;

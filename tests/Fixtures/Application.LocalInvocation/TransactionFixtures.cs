@@ -12,7 +12,7 @@ using Monica.EventBus.Abstractions;
 using Monica.EventBus.Abstractions.Handlers;
 using Monica.EventBus.Annotations;
 using Monica.EventBus.Models;
-using Monica.Application.Invocation.Models;
+using Monica.ApplicationModel.Models;
 using Monica.Modules;
 using Monica.Repository.Inbox.Annotations;
 using Monica.Repository.Inbox.Models;
@@ -21,6 +21,7 @@ using Monica.Repository.Persistence.Services;
 using Monica.Repository.UnitOfWork.Abstractions;
 using Monica.Repository.UnitOfWork.Models;
 using Monica.Testing.Hosting;
+using Monica.Testing.Persistence;
 using Test.Monica.Application.PublishedLanguages.DomainTesting.Contracts;
 using Test.Monica.Application.PublishedLanguages.DomainTesting.Requests;
 

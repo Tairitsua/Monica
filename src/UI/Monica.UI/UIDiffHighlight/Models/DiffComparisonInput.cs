@@ -1,17 +1,18 @@
 namespace Monica.UI.UIDiffHighlight.Models;
 
 /// <summary>Detached comparison inputs. Record equality compares fields without delimiter keys.</summary>
-internal sealed record DiffComparisonInput(string OriginText, string NewText, DiffComparisonOptions? Options)
+public sealed record DiffComparisonInput(string OriginText, string NewText, DiffComparisonOptions? Options)
 {
-    internal bool IsEmpty => OriginText.Length == 0 && NewText.Length == 0;
+    /// <summary>Whether both drafts are empty, independent of comparison settings.</summary>
+    public bool IsEmpty => OriginText.Length == 0 && NewText.Length == 0;
 
-    // A null options snapshot preserves the facade's configured-default behavior.
-    internal static DiffComparisonInput Capture(string? originText, string? newText, DiffHighlightOptions? options) =>
+    /// <summary>Copies mutable options. Null preserves the facade's configured defaults.</summary>
+    public static DiffComparisonInput Capture(string? originText, string? newText, DiffHighlightOptions? options) =>
         new(originText ?? string.Empty, newText ?? string.Empty, options is null ? null : DiffComparisonOptions.Capture(options));
 }
 
 /// <summary>Immutable option values captured before entering the asynchronous service.</summary>
-internal sealed record DiffComparisonOptions(
+public sealed record DiffComparisonOptions(
     EDiffHighlightMode Mode, EDiffOutputFormat OutputFormat, bool IgnoreWhitespace, bool IgnoreCase,
     int ContextLines, int MaxCharacterDiffLength, DiffComparisonStyle? Style)
 {
@@ -28,7 +29,8 @@ internal sealed record DiffComparisonOptions(
     };
 }
 
-internal sealed record DiffComparisonStyle(
+/// <summary>Detached renderer style values captured with a draft.</summary>
+public sealed record DiffComparisonStyle(
     string AddedLineStyle, string DeletedLineStyle, string ModifiedLineStyle, string UnchangedLineStyle,
     string AddedCharacterStyle, string DeletedCharacterStyle, string LineNumberStyle, string ContainerStyle,
     bool IncludeDefaultCss)

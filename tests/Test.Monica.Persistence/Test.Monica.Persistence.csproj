@@ -17,7 +17,10 @@
     <ProjectReference Include="../../src/Persistence/Monica.BlobStorage/Monica.BlobStorage.csproj" />
     <ProjectReference Include="../../src/Persistence/Monica.EntityFrameworkCore/Monica.EntityFrameworkCore.csproj" />
     <ProjectReference Include="../../src/Persistence/Monica.Repository/Monica.Repository.csproj" />
+    <ProjectReference Include="../../src/Web/Monica.WebApi.Crud/Monica.WebApi.Crud.csproj" />
+    <Using Include="Monica.Testing.Persistence" />
     <ProjectReference Include="../../src/Testing/Monica.Testing/Monica.Testing.csproj" />
+    <ProjectReference Include="../../src/Testing/Monica.Testing.Persistence/Monica.Testing.Persistence.csproj" />
     <ProjectReference Include="../../src/Application/Monica.ApplicationModel/Monica.ApplicationModel.csproj" />
   </ItemGroup>
 

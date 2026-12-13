@@ -4,7 +4,7 @@ using Monica.Repository.Entity.Abstractions;
 using Monica.Repository.Persistence.Abstractions;
 using Monica.Repository.Persistence.Services;
 using Monica.Testing.Hosting;
-using Monica.WebApi.AutoControllers.Services;
+using Monica.WebApi.Crud.Services;
 using Test.Monica.Repository.Hosting;
 using Xunit;
 

@@ -5,7 +5,7 @@ using Microsoft.AspNetCore.Routing.Patterns;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using Monica.Modules;
-using Monica.UI.Pages;
+using Monica.Core.UI.Pages;
 using Monica.UI.Shell.Models;
 using Monica.UI.Shell.Support;
 using Xunit;
@@ -14,6 +14,22 @@ namespace Test.Monica.UI.Shell.Support;
 
 public sealed class ShellHomeResolverTests
 {
+    [Fact]
+    public async Task ResolveHomeHrefAsync_ShouldSkipDeniedAndParameterizedRoutesAndPreferLowerPriority()
+    {
+        var registry = new PageRegistry();
+        registry.RegisterPage<OtherPage>("/late", "Late", homePriority: 20);
+        registry.RegisterPage<DeniedPage>("/denied", "Denied", accessPolicyType: typeof(DeniedPolicy), homePriority: -2);
+        registry.RegisterPage<OtherPage>("/item/{id}", "Detail", homePriority: -1);
+        registry.RegisterPage<FirstPage>("/first", "First", homePriority: 10);
+        registry.Seal();
+        using var provider = Services();
+        var resolver = Resolve(registry, provider, new(), Root());
+
+        Assert.Equal("/first", await resolver.ResolveHomeHrefAsync(TestContext.Current.CancellationToken));
+        Assert.Equal("/late", await resolver.ResolveHrefAsync("/first", TestContext.Current.CancellationToken));
+    }
+
     [Fact]
     public async Task ResolveHomeHrefAsync_WhenHomeConfigured_ShouldNormalizeAndPreferIt()
     {
@@ -82,7 +98,7 @@ public sealed class ShellHomeResolverTests
     {
         var registry = new PageRegistry();
         if (systemInfo) registry.RegisterPage<UISystemInfoPage>("/system-info", "System",
-            accessPolicyType: protect ? typeof(DeniedPolicy) : null);
+            accessPolicyType: protect ? typeof(DeniedPolicy) : null, homePriority: 0);
         registry.RegisterPage<OtherPage>("/other", "Other", categoryId: BuiltInNavigationCategoryIds.Documentation, addToNav: true);
         registry.RegisterPage<DeniedPage>("/denied", "Denied", categoryId: BuiltInNavigationCategoryIds.AI, addToNav: true, accessPolicyType: typeof(DeniedPolicy));
         registry.RegisterPage<FirstPage>("/first", "First", categoryId: BuiltInNavigationCategoryIds.Module, addToNav: true, navOrder: 500);

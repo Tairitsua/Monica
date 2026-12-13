@@ -1,6 +1,7 @@
 using AwesomeAssertions;
 using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.DependencyInjection;
+using Monica.Core.UI.Pages;
 using Monica.UI.Pages;
 using Monica.UI.Shell.Support;
 using Xunit;

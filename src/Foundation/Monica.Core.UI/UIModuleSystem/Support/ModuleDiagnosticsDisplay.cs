@@ -1,0 +1,161 @@
+using Microsoft.Extensions.Localization;
+using System.Globalization;
+using Monica.Core.Modularity.Diagnostics.Models;
+using Monica.Core.Modularity.Models;
+using Monica.Core.UI.Localization;
+
+namespace Monica.Core.UI.UIModuleSystem.Support;
+
+internal static class ModuleDiagnosticsDisplay
+{
+    internal static string Duration(double milliseconds) => milliseconds switch
+    {
+        0 => "0 ms",
+        < 0.01 => "<0.01 ms",
+        < 10 => string.Create(CultureInfo.InvariantCulture, $"{milliseconds:F2} ms"),
+        < 1_000 => string.Create(CultureInfo.InvariantCulture, $"{milliseconds:F1} ms"),
+        _ => string.Create(CultureInfo.InvariantCulture, $"{milliseconds / 1_000:F2} s")
+    };
+
+    internal static string ExactMilliseconds(double milliseconds) =>
+        string.Create(CultureInfo.InvariantCulture, $"{milliseconds:F4} ms");
+
+    internal static string Outcome(
+        ModuleCompositionOutcome? outcome,
+        IStringLocalizer<ModuleSystemResource> localizer) => outcome switch
+    {
+        ModuleCompositionOutcome.Succeeded => localizer["Enums:Outcome:Succeeded"],
+        ModuleCompositionOutcome.Degraded => localizer["Enums:Outcome:Degraded"],
+        ModuleCompositionOutcome.Failed => localizer["Enums:Outcome:Failed"],
+        _ => localizer["Enums:Outcome:Live"]
+    };
+
+    internal static string Phase(ModulePhase phase, IStringLocalizer<ModuleSystemResource> localizer) =>
+        localizer[$"Enums:Phase:{phase}"];
+
+    internal static string Stage(ModuleSystemStage stage, IStringLocalizer<ModuleSystemResource> localizer) =>
+        localizer[$"Enums:Stage:{stage}"];
+
+    internal static string Callback(ModuleCallbackKind kind, IStringLocalizer<ModuleSystemResource> localizer) =>
+        localizer[$"Enums:Callback:{kind}"];
+
+    internal static string WorkName(ModuleDiagnosticsTraceSpan span, IStringLocalizer<ModuleSystemResource> localizer) =>
+        string.IsNullOrWhiteSpace(span.Name) || span.Name.StartsWith("startup-work-", StringComparison.Ordinal)
+            ? localizer["Workbench:Timing:UnnamedWork"]
+            : span.Name;
+
+    internal static string ActivationReason(ResourceActivationObservation resource, IStringLocalizer<ModuleSystemResource> localizer) =>
+        resource.ReasonCode is { } code ? localizer[$"Workbench:Resources:Reasons:{code}"] : resource.Reason;
+
+    internal static string QueryScope(TypeDiscoveryQueryCriteria criteria, IStringLocalizer<ModuleSystemResource> localizer)
+    {
+        if (criteria.Kind is TypeDiscoveryCriterionKind.Conjunction or TypeDiscoveryCriterionKind.Disjunction)
+        {
+            var separator = localizer[criteria.Kind == TypeDiscoveryCriterionKind.Conjunction
+                ? "Workbench:Discovery:Criteria:And" : "Workbench:Discovery:Criteria:Or"].Value;
+            return "(" + string.Join(separator, criteria.Operands.Select(operand => QueryScope(operand, localizer))) + ")";
+        }
+        if (criteria.Kind == TypeDiscoveryCriterionKind.Negated)
+            return localizer["Workbench:Discovery:Criteria:Negated", QueryScope(criteria.Operands[0], localizer)];
+
+        var label = $"Workbench:Discovery:Criteria:{criteria.Kind}";
+        return criteria.TypeName is { } type ? localizer[label, type] : localizer[label];
+    }
+
+    internal static ModuleDiagnosticsTraceDisplay TraceSpan(
+        ModuleDiagnosticsTraceSpan span,
+        ModuleDiagnosticsSnapshot snapshot,
+        IStringLocalizer<ModuleSystemResource> localizer)
+    {
+        ArgumentNullException.ThrowIfNull(span);
+        ArgumentNullException.ThrowIfNull(snapshot);
+        ArgumentNullException.ThrowIfNull(localizer);
+
+        var moduleName = span.ModuleKey is { } moduleKey
+            ? snapshot.Modules.FirstOrDefault(module => module.ModuleKey == moduleKey)?.TypeName
+            : null;
+        var category = localizer[$"Enums:TraceKind:{span.Kind}"];
+        if (span.Kind == ModuleDiagnosticsTraceSpanKind.SystemStage)
+        {
+            if (span.SystemStage is { } stage)
+                return new(Stage(stage, localizer), localizer[$"Workbench:Timing:Activities:{stage}"]);
+
+            var phaseName = span.Name switch
+            {
+                "Describe" => "Describe",
+                "FinalizeOptions" => "FinalizeOptions",
+                "DeclareContracts" => "DeclareContracts",
+                "ConfigureBuilder / ConfigureServices" or "ConfigureServices" => "RegisterServices",
+                "PostConfigureServices" => "PostConfigureServices",
+                "ConfigApplicationPipeline_BeforeRouting" => "BeforeRouting",
+                "ConfigApplicationPipeline_AfterRouting" => "AfterRouting",
+                "ConfigureEndpoints" => "ConfigureEndpoints",
+                _ => "Other"
+            };
+            return new(localizer[$"Workbench:Timing:Phases:{phaseName}"], category);
+        }
+
+        if (span.Kind == ModuleDiagnosticsTraceSpanKind.StartupWork)
+            return new(WorkName(span, localizer), moduleName ?? category.Value);
+        if (span.Kind == ModuleDiagnosticsTraceSpanKind.StartupBarrier)
+            return new(span.Barrier is { } barrier ? localizer[$"Enums:Barrier:{barrier}"] : category, category);
+
+        var activity = span.CallbackKind is { } callback && callback != ModuleCallbackKind.Lifecycle
+            ? Callback(callback, localizer) : null;
+        var phase = span.ModulePhase is { } modulePhase ? Phase(modulePhase, localizer) : category.Value;
+        return new(moduleName ?? category.Value, activity is null ? phase : $"{phase} · {activity}");
+    }
+
+    internal static string Finding(
+        ModuleDiagnosticFinding finding,
+        IStringLocalizer<ModuleSystemResource> localizer)
+    {
+        return finding.Code switch
+        {
+            ModuleDiagnosticFindingCodes.PERFORMANCE_BUDGET_EXCEEDED => localizer[
+                "Findings:PerformanceBudgetExceeded",
+                finding.Evidence.PerformanceMetric is { } metric
+                    ? localizer[$"Enums:Budget:{metric}"]
+                    : localizer["Common:Unknown"],
+                Duration(finding.Evidence.ActualDurationMs ?? 0),
+                Duration(finding.Evidence.LimitDurationMs ?? 0)],
+            ModuleDiagnosticFindingCodes.REGISTRATION_FAILED => localizer[
+                "Findings:RegistrationFailed",
+                finding.RelatedModules.FirstOrDefault().Value,
+                finding.Evidence.ModulePhase is { } phase
+                    ? Phase(phase, localizer)
+                    : localizer["Common:Unknown"]],
+            ModuleDiagnosticFindingCodes.STARTUP_WORK_FAILED => localizer[
+                "Findings:StartupWorkFailed",
+                finding.RelatedModules.FirstOrDefault().Value],
+            ModuleDiagnosticFindingCodes.STARTUP_WORK_COMMIT_FAILED => localizer[
+                "Findings:StartupWorkCommitFailed",
+                finding.RelatedModules.FirstOrDefault().Value,
+                finding.Evidence.ModulePhase is { } phase
+                    ? Phase(phase, localizer)
+                    : localizer["Common:Unknown"]],
+            ModuleDiagnosticFindingCodes.COMPOSITION_FAILED => localizer["Findings:CompositionFailed"],
+            _ => localizer["Findings:Unknown", finding.Code]
+        };
+    }
+
+    internal static string FindingTitle(ModuleDiagnosticFinding finding, IStringLocalizer<ModuleSystemResource> localizer) => finding.Code switch
+    {
+        ModuleDiagnosticFindingCodes.PERFORMANCE_BUDGET_EXCEEDED => localizer[
+            "Overview:Findings:BudgetTitle",
+            finding.Evidence.PerformanceMetric is { } metric ? localizer[$"Enums:Budget:{metric}"] : localizer["Common:Unknown"]],
+        ModuleDiagnosticFindingCodes.REGISTRATION_FAILED => localizer["Overview:Findings:RegistrationFailed"],
+        ModuleDiagnosticFindingCodes.STARTUP_WORK_FAILED => localizer["Overview:Findings:StartupWorkFailed"],
+        ModuleDiagnosticFindingCodes.STARTUP_WORK_COMMIT_FAILED => localizer["Overview:Findings:StartupWorkCommitFailed"],
+        ModuleDiagnosticFindingCodes.COMPOSITION_FAILED => localizer["Overview:Findings:CompositionFailed"],
+        _ => localizer["Overview:Findings:Unknown"]
+    };
+
+    internal static string FindingEvidence(ModuleDiagnosticFinding finding, IStringLocalizer<ModuleSystemResource> localizer) => finding.Code == ModuleDiagnosticFindingCodes.PERFORMANCE_BUDGET_EXCEEDED
+        && finding.Evidence.ActualDurationMs is { } actual
+        && finding.Evidence.LimitDurationMs is { } limit
+        ? localizer["Overview:Findings:BudgetEvidence", Duration(actual), Duration(limit)]
+        : Finding(finding, localizer);
+}
+
+internal sealed record ModuleDiagnosticsTraceDisplay(string Primary, string Secondary);

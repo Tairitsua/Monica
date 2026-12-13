@@ -12,11 +12,11 @@ Application invocation executes a published business operation through its stabl
 
 Business Command and Query calls always go through the owning domain's generated API—even within the same role, process, or transaction. See `$monica-application-building-block-development` (`references/10-application-request-handler-template.md`).
 
-Declare operations once on the request with `[ApiEndpoint(ApiHttpMethod, route)]` (`Monica.Application.Annotations`) inside `*.PublishedLanguages.Domain{Domain}.Requests`:
+Declare operations once on the request with `[ApiEndpoint(ApiHttpMethod, route)]` (`Monica.ApplicationModel.Annotations`) in `*.PublishedLanguages.Domain{Domain}.Requests` or a descendant namespace:
 
 ```csharp
-using Monica.Application.Abstractions;
-using Monica.Application.Annotations;
+using Monica.ApplicationModel.Abstractions;
+using Monica.ApplicationModel.Annotations;
 
 namespace Platform.Protocol.PublishedLanguages.DomainOrdering.Requests;
 
@@ -24,6 +24,8 @@ namespace Platform.Protocol.PublishedLanguages.DomainOrdering.Requests;
 [ApiEndpoint(ApiHttpMethod.Get, "orders/{Id}")]
 public sealed record QueryGetOrder(Guid Id) : IQuery<OrderDto>;
 ```
+
+Protocol and separate per-domain contract assemblies need `Monica.ApplicationModel` (with `Monica.Core`) and the generator, not `Monica.Application` or `Monica.Authority`. Request folders do not create API groups: the contract root ends at `Domain{Domain}`. Keep operation names unique within each domain API and HTTP method/route pairs unique across its endpoints. Host and catalog completeness checks still cover model-only contracts. Handlers and `ApplicationApiGenerationConfig` remain in the execution layer.
 
 - **Naming & intent:** generated methods drop the `Command`/`Query` prefix (`QueryGetOrder` → `GetOrder`). Requests must declare matching intent via `IQuery<T>`/`ICommand<T>` (or custom `IRequest<TResult>` + `IQueryRequest`/`ICommandRequest` implementing `IRemoteResultEnvelope<TSelf>`). Missing or mismatched intent fails generation (`AC1028`).
 - **Analyzer placement:** reference `Monica.Generators` in Protocol (generates interfaces) and in each host (generates clients, manifest, and HTTP receivers). Never generate duplicate adapters in both projects.
@@ -55,7 +57,7 @@ builder.AddMonica(monica =>
 
 ## Transaction participation
 
-Generated clients default to `ApiTransaction.Shared`; call `api.WithTransaction(ApiTransaction.Independent)` for an independently committed boundary (returns a lightweight immutable view).
+Generated clients default to `ApiTransaction.Shared` (`Monica.ApplicationModel.Models`); call `api.WithTransaction(ApiTransaction.Independent)` for an independently committed boundary (returns a lightweight immutable view).
 
 - While a physical local transaction is active, a `Shared` call resolving remotely (including via `[RunOnRole]` or authority policy) **throws before sending HTTP** and never falls back to `Independent`.
 - Returned failures and caught exceptions never automatically mark rollback; use `IExecutionTransaction.Abort(...)` explicitly. See [Shared and independent API calls](../../monica-infra-persistence/references/transactions.md#shared-and-independent-api-calls) and [Query contracts](../../monica-infra-persistence/references/transactions.md#query-contracts-and-failure-propagation).

@@ -8,8 +8,7 @@ Name each application request by its intent. Commands must use `Command{Purpose}
 
 ```csharp
 using Monica.ApplicationModel.Annotations;
-using Monica.Application.Abstractions;
-using Monica.Application.Annotations;
+using Monica.ApplicationModel.Abstractions;
 
 namespace $ContractNamespace$.Requests;
 

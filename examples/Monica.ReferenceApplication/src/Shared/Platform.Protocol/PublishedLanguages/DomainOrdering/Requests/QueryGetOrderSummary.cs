@@ -1,5 +1,5 @@
-using Monica.Application.Annotations;
-using Monica.Application.Abstractions;
+using Monica.ApplicationModel.Annotations;
+using Monica.ApplicationModel.Abstractions;
 using Platform.Protocol.PublishedLanguages.DomainOrdering.Models;
 
 namespace Platform.Protocol.PublishedLanguages.DomainOrdering.Requests;

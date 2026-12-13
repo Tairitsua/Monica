@@ -8,7 +8,6 @@ using Monica.Core.Results;
 using Monica.Core.DependencyInjection.Abstractions;
 using Monica.Application.Abstractions;
 using Monica.WebApi.Annotations;
-using Monica.Application.Annotations;
 using Monica.ApplicationModel.Annotations;
 
 namespace Test.Monica.Generators.AutoController;
@@ -17,6 +16,19 @@ internal static class GeneratorTestHarness
 {
     private static readonly CSharpParseOptions ParseOptions = new(LanguageVersion.Preview);
     private static readonly ImmutableArray<MetadataReference> MetadataReferences = CreateMetadataReferences();
+
+    public static GeneratorTestRun RunProtocol(string assemblyName, string source)
+    {
+        var runtime = Path.GetDirectoryName(typeof(object).Assembly.Location);
+        var references = MetadataReferences.Where(reference =>
+            Path.GetDirectoryName(reference.Display) == runtime ||
+            Path.GetFileNameWithoutExtension(reference.Display) is "Monica.ApplicationModel" or "Monica.Core");
+        var compilation = CreateCompilation(assemblyName, [source], references);
+        var driver = CSharpGeneratorDriver.Create(
+            [new global::Monica.Generators.AutoController.ApiClientSourceGenerator().AsSourceGenerator()],
+            parseOptions: ParseOptions);
+        return Run(compilation, driver);
+    }
 
     public static GeneratorTestRun Run(
         string source,

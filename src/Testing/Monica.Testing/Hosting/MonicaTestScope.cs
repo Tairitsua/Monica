@@ -1,5 +1,4 @@
 using Microsoft.Extensions.DependencyInjection;
-using Monica.Repository.Persistence.Services;
 
 namespace Monica.Testing.Hosting;
 
@@ -37,10 +36,6 @@ public sealed class MonicaTestScope : IAsyncDisposable
         ObjectDisposedException.ThrowIf(_disposed, this);
         return ServiceProvider.GetRequiredService(type);
     }
-
-    /// <summary>Returns the directly registered scoped context, identical to repository injection.</summary>
-    public Task<TDbContext> GetDbContextAsync<TDbContext>() where TDbContext : RepositoryDbContext<TDbContext>
-        => Task.FromResult(Resolve<TDbContext>());
 
     /// <inheritdoc />
     public async ValueTask DisposeAsync()

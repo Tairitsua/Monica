@@ -3,6 +3,7 @@ using Bunit;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Localization;
 using Monica.Testing.Localization;
+using Monica.Core.UI.Localization;
 using Monica.UI.Localization;
 using Monica.UI.Shell.Support;
 using MudBlazor;

@@ -1,3 +1,4 @@
+using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Monica.Repository.Persistence.Abstractions;
@@ -61,6 +62,21 @@ public sealed class MonicaTestScopeTests
         }, cancellationToken: Token);
         await second.VerifyAsync<TestRepositoryDbContext>(async (db, ct) =>
             Assert.Empty(await db.SoftDeleteRows.ToListAsync(ct)), Token);
+    }
+
+    [Fact]
+    public async Task UseRealTestDatabase_WhenOverridingFixtureDefaults_ShouldLeaveSchemaCreationToCaller()
+    {
+        await using var connection = new SqliteConnection("Data Source=:memory:");
+        await connection.OpenAsync(Token);
+        var factory = new RepositoryScenarioFactory(outbox: false, configure: services =>
+            services.UseRealTestDatabase<TestRepositoryDbContext>((_, options) => options.UseSqlite(connection)));
+        await using var host = await factory.CreateAsync(cancellationToken: Token);
+        await using var scope = host.CreateScope(Token);
+        var context = await scope.GetDbContextAsync<TestRepositoryDbContext>();
+
+        Assert.Same(connection, context.Database.GetDbConnection());
+        Assert.True(await context.Database.EnsureCreatedAsync(Token));
     }
 
     [Fact]

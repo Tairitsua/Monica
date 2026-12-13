@@ -1,6 +1,6 @@
 using Monica.Core.Execution.Abstractions;
 using Monica.Core.DependencyInjection.Abstractions;
-using Monica.Application.Invocation.Models;
+using Monica.ApplicationModel.Models;
 using Monica.Application.Invocation.Services;
 
 namespace Monica.Application.Invocation.Abstractions;

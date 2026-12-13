@@ -11,7 +11,6 @@ using Monica.Core.Results;
 using Monica.EventBus.UI.Localization;
 using Monica.EventBus.UI.Pages;
 using Monica.UI.Shell.Models;
-using Monica.UI.Localization;
 using Monica.EventBus.UI.UIEventBus.State;
 using Monica.EventBus.UI.UIEventBus.Support;
 using Monica.UI.Icons;
@@ -44,11 +43,7 @@ public class ModuleEventBusUI : MonicaModule<ModuleEventBusUIOption>, IWebHostRe
     {
         module.Require<ModuleEventBus>();
         module.Require<ModuleResultEnvelope>();
-        module.Require<ModuleLocalization, ModuleLocalizationOption>(static option =>
-        {
-            option.AddResource<EventBusResource>();
-            option.AddResource<ModuleSystemResource>();
-        });
+        module.Require<ModuleLocalization, ModuleLocalizationOption>(static option => option.AddResource<EventBusResource>());
         module.Require<ModuleShellUI, ModuleShellUIOption>(static option =>
             option.ConfigureNavigation(static registry =>
             {

@@ -14,16 +14,10 @@ from typing import Any, NoReturn
 
 ROOT = Path(__file__).resolve().parents[1]
 DIRECTORY_BUILD_PROPS = ROOT / "Directory.Build.props"
-TEMPLATE_PROJECT = ROOT / "src" / "Extensions" / "Monica.Templates" / "templates" / "monica-api" / "MonicaStarter.csproj"
-TEMPLATE_README = ROOT / "src" / "Extensions" / "Monica.Templates" / "README.md"
-TEMPLATE_CONFIGURATION = (
-    ROOT
-    / "src" / "Extensions" / "Monica.Templates"
-    / "templates"
-    / "monica-api"
-    / ".template.config"
-    / "template.json"
-)
+TEMPLATE_ROOT = ROOT / "src" / "Tooling" / "Monica.Templates"
+TEMPLATE_PROJECT = TEMPLATE_ROOT / "templates" / "monica-api" / "MonicaStarter.csproj"
+TEMPLATE_README = TEMPLATE_ROOT / "README.md"
+TEMPLATE_CONFIGURATION = TEMPLATE_PROJECT.parent / ".template.config" / "template.json"
 VERSION_PATTERN = re.compile(r"^[0-9A-Za-z][0-9A-Za-z.+-]*$")
 PROJECT_VERSION_PATTERN = re.compile(r"(<MonicaVersion>)([^<]+)(</MonicaVersion>)")
 TEMPLATE_INSTALL_VERSION_PATTERN = re.compile(

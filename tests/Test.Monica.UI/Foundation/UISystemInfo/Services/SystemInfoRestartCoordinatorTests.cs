@@ -3,7 +3,7 @@ using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using Monica.Modules;
-using Monica.UI.UISystemInfo.Services;
+using Monica.Core.UI.UISystemInfo.Services;
 using Xunit;
 
 namespace Test.Monica.UI.UISystemInfo.Services;

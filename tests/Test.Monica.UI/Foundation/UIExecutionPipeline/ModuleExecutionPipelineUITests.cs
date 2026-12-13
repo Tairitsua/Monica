@@ -6,7 +6,7 @@ using Monica.Core;
 using Monica.Core.Modularity.Abstractions;
 using Monica.Core.Modularity.Exceptions;
 using Monica.Core.Modularity.Extensions;
-using Monica.UI.UIExecutionPipeline.State;
+using Monica.Core.UI.UIExecutionPipeline.State;
 using Monica.Modules;
 using Xunit;
 

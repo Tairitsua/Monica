@@ -4,6 +4,8 @@
 
 ## Declare ownership and shared catalog
 
+Protocol can be one shared project or separate `{Domain}.Contracts` assemblies. Reference `Monica.ApplicationModel` for request interfaces, endpoint annotations, `ApiTransaction` and permission-bit metadata. Use `Monica.Application` for handlers and invocation policy in the execution projects. Include every contract assembly in the catalog and host compilation: the generator checks published requests for missing handlers even when the contracts do not reference the execution runtime.
+
 Configure product domain display labels once via [domain catalog](domain-catalog.md), then annotate domain cores, role libraries, and hosts (`Monica.ApplicationModel.Annotations`):
 
 ```csharp
@@ -20,7 +22,7 @@ Configure product domain display labels once via [domain catalog](domain-catalog
 
 - Identifiers are ordinal and must remain distinct under case-insensitive configuration lookup (`ordering` does not select `ordering.reporting`).
 - `WorkloadOwner` on `ApplicationRole` defaults to the role ID (independent of `AppId`); set it only to preserve a pre-existing durable job owner namespace across renames. Distinct roles cannot share a `WorkloadOwner`.
-- **Shared catalog for selective hosts:** create a catalog project with `<MonicaApplicationCatalog>true</MonicaApplicationCatalog>`, reference Protocol normally, add the `Monica.Generators` analyzer to annotated cores/roles, and reference implementation projects from the catalog as metadata-only inputs (`ReferenceOutputAssembly="false"`, `Private="false"`, `PrivateAssets="all"`; for source consumption import `src/Analyzers/Monica.Generators/build/Monica.ApplicationCatalog.targets`). Build the solution once after clean checkout so IDE design-time builds see exported metadata.
+- **Shared catalog for selective hosts:** create a catalog project with `<MonicaApplicationCatalog>true</MonicaApplicationCatalog>`, reference Protocol normally, add the `Monica.Generators` analyzer to annotated cores/roles, and reference implementation projects from the catalog as metadata-only inputs (`ReferenceOutputAssembly="false"`, `Private="false"`, `PrivateAssets="all"`; for source consumption import `src/Tooling/Monica.Generators/build/Monica.ApplicationCatalog.targets`). Build the solution once after clean checkout so IDE design-time builds see exported metadata.
 
 ## Compiled API dependency evidence
 

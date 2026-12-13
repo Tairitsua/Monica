@@ -8,7 +8,7 @@ namespace Monica.UI.UIDiffHighlight.State;
 /// Serializes real Diff work for one component visit. Callers own automatic/manual admission,
 /// rendering, and empty-input policy. Retirement drains computation without claiming cancellation.
 /// </summary>
-internal sealed class DiffComparisonController(Func<DiffComparisonInput, Task<Result<DiffHighlightResult>>> compare) : IAsyncDisposable
+public sealed class DiffComparisonController(Func<DiffComparisonInput, Task<Result<DiffHighlightResult>>> compare) : IAsyncDisposable
 {
     private readonly Func<DiffComparisonInput, Task<Result<DiffHighlightResult>>> _compare = compare
         ?? throw new ArgumentNullException(nameof(compare));
@@ -23,10 +23,11 @@ internal sealed class DiffComparisonController(Func<DiffComparisonInput, Task<Re
     private bool _retired;
 
     /// <summary>The facade is borrowed; this visit never disposes it.</summary>
-    internal static DiffComparisonController ForFacade(DiffHighlightFacade facade) => new(input =>
+    public static DiffComparisonController ForFacade(DiffHighlightFacade facade) => new(input =>
         facade.HighlightAsync(input.OriginText, input.NewText, input.Options?.ToOptions()));
 
-    internal DiffComparisonState State
+    /// <summary>Returns one consistent snapshot of the current draft, evidence and work in progress.</summary>
+    public DiffComparisonState State
     {
         get
         {
@@ -39,7 +40,7 @@ internal sealed class DiffComparisonController(Func<DiffComparisonInput, Task<Re
     /// Records draft values without requesting work or clearing previous evidence. A changed draft
     /// invalidates outstanding acceptance and removes a queued comparison of the previous draft.
     /// </summary>
-    internal bool SetDraft(DiffComparisonInput input)
+    public bool SetDraft(DiffComparisonInput input)
     {
         ArgumentNullException.ThrowIfNull(input);
         lock (_sync)
@@ -57,7 +58,7 @@ internal sealed class DiffComparisonController(Func<DiffComparisonInput, Task<Re
     /// coalesced request. An identical active request is joined. No request is completed by a busy
     /// drop; superseded queued drafts are not computed. Inspect State after awaiting for acceptance.
     /// </summary>
-    internal Task RequestAsync()
+    public Task RequestAsync()
     {
         TaskCompletionSource completion;
         var start = false;

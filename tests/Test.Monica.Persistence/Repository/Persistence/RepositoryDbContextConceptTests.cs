@@ -8,7 +8,7 @@ using Monica.Repository.Entity.Services;
 using Monica.Repository.Persistence.Abstractions;
 using Monica.Repository.Persistence.Extensions;
 using Monica.Testing.Doubles;
-using Monica.Testing.Repository;
+using Monica.Testing.Persistence;
 using Xunit;
 
 namespace Test.Monica.Repository.Persistence;

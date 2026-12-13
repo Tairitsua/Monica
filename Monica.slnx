@@ -26,6 +26,7 @@
     <Project Path="tests/Fixtures/Application.LocalInvocation/Application.LocalInvocation.csproj" />
     <Project Path="tests/Fixtures/Application.CircuitInvocation/Application.CircuitInvocation.csproj" />
     <Project Path="tests/Fixtures/SignalR.Realtime/SignalR.Realtime.csproj" />
+    <Project Path="tests/Fixtures/ShellOnly.UI/ShellOnly.UI.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/Test.Monica.Tool/Test.Monica.Tool.csproj" />
@@ -45,6 +46,7 @@
 
   <Folder Name="/src/Foundation/">
     <Project Path="src/Foundation/Monica.Core/Monica.Core.csproj" />
+    <Project Path="src/Foundation/Monica.Core.UI/Monica.Core.UI.csproj" />
     <Project Path="src/Foundation/Monica.Tool/Monica.Tool.csproj" />
   </Folder>
   <Folder Name="/src/Application/">
@@ -53,10 +55,14 @@
     <Project Path="src/Application/Monica.ApplicationModel/Monica.ApplicationModel.csproj" />
     <Project Path="src/Application/Monica.Authority/Monica.Authority.csproj" />
   </Folder>
+  <Folder Name="/src/BuildingBlocks/">
+    <Project Path="src/BuildingBlocks/Monica.BuildingBlocks/Monica.BuildingBlocks.csproj" />
+    <Project Path="src/BuildingBlocks/Monica.BuildingBlocks.CodeAnalysis/Monica.BuildingBlocks.CodeAnalysis.csproj" />
+    <Project Path="src/BuildingBlocks/Monica.BuildingBlocks.UI/Monica.BuildingBlocks.UI.csproj" />
+  </Folder>
   <Folder Name="/src/Web/">
-    <Project Path="src/Web/Monica.BuildingBlocks/Monica.BuildingBlocks.csproj" />
-    <Project Path="src/Web/Monica.BuildingBlocks.UI/Monica.BuildingBlocks.UI.csproj" />
     <Project Path="src/Web/Monica.WebApi/Monica.WebApi.csproj" />
+    <Project Path="src/Web/Monica.WebApi.Crud/Monica.WebApi.Crud.csproj" />
     <Project Path="src/Web/Monica.WebApi.UI/Monica.WebApi.UI.csproj" />
   </Folder>
   <Folder Name="/src/Hosting/">
@@ -132,16 +138,16 @@
     <Project Path="src/UI/Monica.UI/Monica.UI.csproj" />
     <Project Path="src/UI/Monica.Utilities.UI/Monica.Utilities.UI.csproj" />
   </Folder>
-  <Folder Name="/src/Analyzers/">
-    <Project Path="src/Analyzers/Monica.BuildingBlocks.CodeAnalysis/Monica.BuildingBlocks.CodeAnalysis.csproj" />
-    <Project Path="src/Analyzers/Monica.Generators/Monica.Generators.csproj" />
-  </Folder>
   <Folder Name="/src/Testing/">
     <Project Path="src/Testing/Monica.Testing/Monica.Testing.csproj" />
+    <Project Path="src/Testing/Monica.Testing.Persistence/Monica.Testing.Persistence.csproj" />
     <Project Path="src/Testing/Monica.Testing.UI/Monica.Testing.UI.csproj" />
   </Folder>
-  <Folder Name="/src/Extensions/">
-    <Project Path="src/Extensions/Monica.Experimental/Monica.Experimental.csproj" />
-    <Project Path="src/Extensions/Monica.Templates/Monica.Templates.csproj" />
+  <Folder Name="/src/Tooling/">
+    <Project Path="src/Tooling/Monica.Generators/Monica.Generators.csproj" />
+    <Project Path="src/Tooling/Monica.Templates/Monica.Templates.csproj" />
+  </Folder>
+  <Folder Name="/experiments/">
+    <Project Path="experiments/Monica.Experimental/Monica.Experimental.csproj" />
   </Folder>
 </Solution>

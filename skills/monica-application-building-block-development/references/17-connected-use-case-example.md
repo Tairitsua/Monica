@@ -14,7 +14,7 @@ using System.Threading.Tasks;
 using Monica.Core.Results;
 using Monica.ApplicationModel.Annotations;
 using Monica.Application.Abstractions;
-using Monica.Application.Annotations;
+using Monica.ApplicationModel.Abstractions;
 using Domains.Ordering.Interfaces;
 using Domains.Ordering.Models;
 

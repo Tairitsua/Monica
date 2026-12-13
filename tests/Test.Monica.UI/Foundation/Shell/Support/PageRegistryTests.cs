@@ -12,6 +12,7 @@ using Monica.DevOps.UI.Git.Pages;
 using Monica.Markdown.UI.Pages;
 using Monica.Modules;
 using Monica.ServiceDiscovery.UI.Pages;
+using Monica.Core.UI.Pages;
 using Monica.UI.Pages;
 using Monica.UI.Shell.Models;
 using Monica.UI.Shell.Support;

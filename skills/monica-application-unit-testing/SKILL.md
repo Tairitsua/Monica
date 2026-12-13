@@ -51,7 +51,7 @@ Do not initialize contexts manually, clear trackers to make writes pass, or reco
 
 ## Database and Audit
 
-UseTestDatabase<TContext>() overrides provider options while preserving production context/provider registrations. It requires production AddRepositoryDbContext first. One named SQLite memory database is owned by each scenario/context type, with independent scoped connections. Optional configureOptions supplies necessary EF interceptors/options.
+Reference and import `Monica.Testing.Persistence` for repository fixtures, database isolation and transactional scenario extensions. `UseTestDatabase<TContext>()` overrides provider options while preserving production context/provider registrations. It requires production AddRepositoryDbContext first. One named SQLite memory database is owned by each scenario/context type, with independent scoped connections. Optional configureOptions supplies necessary EF interceptors/options.
 
 UseRealTestDatabase<TContext> for production-provider SQL, isolation and sharding tests. The caller owns schema/data isolation and cleanup. SQLite does not establish those guarantees.
 

@@ -46,7 +46,7 @@ public static class ModuleShellUIBuilderExtensions
 
     extension(ModuleRegistration<ModuleShellUI, ModuleShellUIOption> registration)
     {
-        /// <summary>Maps root to the configured home, authorized System Info, or first authorized navigation entry.</summary>
+        /// <summary>Maps root to the configured home, an authorized home candidate, or first authorized navigation entry.</summary>
         /// <remarks>Root routing belongs to the host by default.</remarks>
         public ModuleRegistration<ModuleShellUI, ModuleShellUIOption> MapRootToHome()
             => registration.Configure(options => options.RedirectRootToHome = true);
@@ -143,7 +143,7 @@ public class ModuleShellUIOption : ModuleOptions<ModuleShellUI>
     internal bool RedirectRootToHome { get; set; }
 
     /// <summary>Gets or sets the host's application-local home route.</summary>
-    /// <remarks>Defaults to null, which prefers an authorized System Info page and then an active root route.
+    /// <remarks>Defaults to null, which prefers authorized concrete pages by ascending home priority, then an active root route.
     /// The host makes an explicitly configured route available to its intended users.</remarks>
     public string? HomeRoute { get; set; }
 
@@ -343,7 +343,8 @@ public class ModuleShellUIOption : ModuleOptions<ModuleShellUI>
             Type? accessPolicyType = null,
             string? description = null,
             bool defaultFocusMode = false,
-            string? focusScope = null)
+            string? focusScope = null,
+            int? homePriority = null)
             where TPage : ComponentBase =>
             inner.RegisterPage<TPage>(
                 route,
@@ -355,7 +356,8 @@ public class ModuleShellUIOption : ModuleOptions<ModuleShellUI>
                 accessPolicyType,
                 description,
                 defaultFocusMode,
-                focusScope ?? defaultFocusScope);
+                focusScope ?? defaultFocusScope,
+                homePriority);
 
         public void RegisterLocalizedPage<TPage, TResource>(
             string route,
@@ -367,7 +369,8 @@ public class ModuleShellUIOption : ModuleOptions<ModuleShellUI>
             Type? accessPolicyType = null,
             string? descriptionKey = null,
             bool defaultFocusMode = false,
-            string? focusScope = null)
+            string? focusScope = null,
+            int? homePriority = null)
             where TPage : ComponentBase
             where TResource : class, ILocalizationResource =>
             inner.RegisterLocalizedPage<TPage, TResource>(
@@ -380,6 +383,7 @@ public class ModuleShellUIOption : ModuleOptions<ModuleShellUI>
                 accessPolicyType,
                 descriptionKey,
                 defaultFocusMode,
-                focusScope ?? defaultFocusScope);
+                focusScope ?? defaultFocusScope,
+                homePriority);
     }
 }

@@ -10,6 +10,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Monica.Core.Modularity.Abstractions;
 using Monica.Modules;
 using Monica.Testing.Hosting;
+using Monica.Core.UI.Pages;
 using Monica.UI.Pages;
 using Monica.UI.Shell.Components;
 using Monica.UI.Shell.Support;
@@ -52,7 +53,7 @@ public sealed class ModuleUIHostRouteAdmissionTests
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public async Task HttpRoutes_WhenShellWorkbenchIsNotRegistered_ShouldSuppressItButKeepSystemPages(bool customRoot)
+    public async Task HttpRoutes_WhenCoreWorkbenchesAreNotRegistered_ShouldOmitTheirAssemblyButKeepSystemPages(bool customRoot)
     {
         var token = TestContext.Current.CancellationToken;
         await using var application = await new Factory(customRoot: customRoot).CreateAsync(cancellationToken: token);
@@ -70,8 +71,8 @@ public sealed class ModuleUIHostRouteAdmissionTests
         Assert.Equal(HttpStatusCode.NotFound, disabled.StatusCode);
         AssertComponentEndpoints<ErrorPage>(application, suppressed: false);
         AssertComponentEndpoints<NotFoundPage>(application, suppressed: false);
-        AssertComponentEndpoints<UISystemInfoPage>(application, suppressed: true);
-        AssertComponentEndpoints<ModuleSystemPage>(application, suppressed: true);
+        Assert.DoesNotContain(typeof(UISystemInfoPage).Assembly,
+            application.Services.GetRequiredService<IPageCatalog>().GetAdditionalAssemblies());
     }
 
     [Theory]

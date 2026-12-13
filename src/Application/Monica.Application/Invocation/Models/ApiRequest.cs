@@ -1,5 +1,5 @@
 using System.ComponentModel.DataAnnotations;
-using Monica.Application.Abstractions;
+using Monica.ApplicationModel.Abstractions;
 using Monica.Application.Invocation.Abstractions;
 
 namespace Monica.Application.Invocation.Models;

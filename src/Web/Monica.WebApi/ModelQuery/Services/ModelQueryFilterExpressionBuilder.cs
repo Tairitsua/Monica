@@ -1,14 +1,17 @@
 using System.Collections;
 using System.Linq.Expressions;
-using Microsoft.EntityFrameworkCore;
+using Monica.WebApi.ModelQuery.Abstractions;
 using Monica.WebApi.ModelQuery.Exceptions;
 using Monica.WebApi.ModelQuery.Models;
 using Monica.WebApi.ModelQuery.Utils;
 
 namespace Monica.WebApi.ModelQuery.Services;
 
-internal sealed class ModelQueryFilterExpressionBuilder(ModelQueryExpressionOptions options, bool inMemory)
+internal sealed class ModelQueryFilterExpressionBuilder(ModelQueryExpressionOptions options, IQueryProvider? provider,
+    IEnumerable<IModelQueryLikeExpressionTranslator> likeTranslators)
 {
+    private bool InMemory => provider is null or EnumerableQuery;
+
     public Expression<Func<TModel, bool>> Build<TModel>(FilterNode root)
     {
         var parameter = Expression.Parameter(typeof(TModel), "model");
@@ -49,7 +52,7 @@ internal sealed class ModelQueryFilterExpressionBuilder(ModelQueryExpressionOpti
                 return (BuildAny(property, element => BuildPath(element, index + 1).Predicate), false);
 
             var (inner, matchesMissing) = BuildPath(property, index + 1);
-            if (inMemory && CanBeNull(property.Type))
+            if (InMemory && CanBeNull(property.Type))
             {
                 inner = matchesMissing
                     ? Expression.OrElse(IsNull(property), inner)
@@ -147,17 +150,22 @@ internal sealed class ModelQueryFilterExpressionBuilder(ModelQueryExpressionOpti
     private Expression BuildLike(Expression member, string pattern)
     {
         var constant = Expression.Constant(pattern, typeof(string));
-        return inMemory
-            ? Expression.Call(typeof(LinqToObjectFunctions), nameof(LinqToObjectFunctions.Like), Type.EmptyTypes, member, constant)
-            : Expression.Call(typeof(DbFunctionsExtensions), nameof(DbFunctionsExtensions.Like), Type.EmptyTypes,
-                Expression.Property(null, typeof(EF), nameof(EF.Functions)), member, constant);
+        if (InMemory)
+            return Expression.Call(typeof(LinqToObjectFunctions), nameof(LinqToObjectFunctions.Like), Type.EmptyTypes, member, constant);
+
+        foreach (var translator in likeTranslators)
+            if (translator.Translate(provider!, member, constant) is { } expression)
+                return expression;
+
+        throw new ModelQueryExpressionGenerationException("The query provider does not support LIKE translation.",
+            $"No {nameof(IModelQueryLikeExpressionTranslator)} matched {provider!.GetType().FullName}.");
     }
 
     private Expression BuildScalarFuzzy(Expression member, string value)
     {
         var text = Expression.Call(member, typeof(object).GetMethod(nameof(ToString), Type.EmptyTypes)!);
         var contains = Expression.Call(text, nameof(string.Contains), Type.EmptyTypes, Expression.Constant(value));
-        return inMemory && CanBeNull(member.Type) ? Expression.AndAlso(IsNotNull(member), contains) : contains;
+        return InMemory && CanBeNull(member.Type) ? Expression.AndAlso(IsNotNull(member), contains) : contains;
     }
 
     private static Expression BuildComparison(Expression member, object? value, EFieldConditions condition)

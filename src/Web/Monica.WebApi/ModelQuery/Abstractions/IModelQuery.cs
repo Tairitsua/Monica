@@ -7,6 +7,9 @@ namespace Monica.WebApi.ModelQuery.Abstractions;
 /// Resolves model fields and composes filters, searches and projections for queryable and in-memory sources.
 /// Results are deferred; queryable operations remain subject to the source provider's translation capabilities.
 /// </summary>
+/// <remarks>For remote string LIKE, ExpLike and search predicates, register an
+/// <see cref="IModelQueryLikeExpressionTranslator"/> for the source provider. Unsupported predicates fail during
+/// composition instead of falling back to client evaluation.</remarks>
 /// <typeparam name="TModel">The reference-type model described by this host's query metadata.</typeparam>
 public interface IModelQuery<TModel> where TModel : class
 {

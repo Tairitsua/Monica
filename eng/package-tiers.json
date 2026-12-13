@@ -23,6 +23,7 @@
         "Monica.Configuration",
         "Monica.Configuration.UI",
         "Monica.Core",
+        "Monica.Core.UI",
         "Monica.EntityFrameworkCore",
         "Monica.EventBus",
         "Monica.EventBus.UI",
@@ -48,11 +49,13 @@
         "Monica.StateStore.UI",
         "Monica.Templates",
         "Monica.Testing",
+        "Monica.Testing.Persistence",
         "Monica.Testing.UI",
         "Monica.Tool",
         "Monica.UI",
         "Monica.Utilities.UI",
         "Monica.WebApi",
+        "Monica.WebApi.Crud",
         "Monica.WebApi.UI"
       ]
     },
@@ -101,11 +104,6 @@
       "project": "Monica.BuildingBlocks.CodeAnalysis",
       "tier": "labs",
       "reason": "Source-level BuildingBlock analysis is an internal Monica.Workflow capability and is intentionally not published as a package."
-    },
-    {
-      "project": "Monica.Experimental",
-      "tier": "labs",
-      "reason": "Experimental source is intentionally not published as a package."
     }
   ]
 }

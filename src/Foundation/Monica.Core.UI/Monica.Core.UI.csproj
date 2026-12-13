@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk.Razor">
+  <PropertyGroup>
+    <RootNamespace>Monica.Core.UI</RootNamespace>
+    <PackageId>Monica.Core.UI</PackageId>
+    <AddRazorSupportForMvc>true</AddRazorSupportForMvc>
+    <GenerateStaticWebAssetsManifest>true</GenerateStaticWebAssetsManifest>
+    <PackageDescription>Monica workbenches for modules, dependency injection, execution pipelines, observable instances and system information.</PackageDescription>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <SupportedPlatform Include="browser" />
+    <ProjectReference Include="..\Monica.Core\Monica.Core.csproj" />
+    <ProjectReference Include="..\..\UI\Monica.UI\Monica.UI.csproj" />
+    <EmbeddedResource Include="Localization\**\*.json" />
+  </ItemGroup>
+</Project>

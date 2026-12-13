@@ -1,6 +1,8 @@
 # Typed CRUD services
 
-Derive the role's resource service from `Monica.WebApi.AutoControllers.Services.CrudService<TEntity, TKey, TDetail, TRow, TQuery>`. Register AutoControllers and the scoped repository supplying its EF store, then include the service in host type discovery. Writes require the execution transaction pipeline. The following example uses the application's stock item entity, DTOs and repository.
+Derive the role's resource service from `Monica.WebApi.Crud.Services.CrudService<TEntity, TKey, TDetail, TRow, TQuery>`. Reference `Monica.WebApi.Crud`, call `monica.AddWebApiCrud()` and register the scoped repository supplying its EF store, then include the service in host type discovery. Writes require the execution transaction pipeline. The following example uses the application's stock item entity, DTOs and repository.
+
+The discovery marker is `Monica.WebApi.Crud.Abstractions.ICrudApplicationService`. Configure `Monica.WebApi.Crud.Models.CrudControllerOption` through `configureCrud`. Its `Pagination` supplies `IOptions<AutoControllerPaginationOption>` to request validation; `LimitedResultRequestDto.ApplyDefaults` also accepts the pagination settings directly.
 
 ```csharp
 [Mapper(RequiredMappingStrategy = RequiredMappingStrategy.Target)]

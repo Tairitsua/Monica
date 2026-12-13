@@ -1,6 +1,6 @@
 using System.Globalization;
 using AwesomeAssertions;
-using Monica.UI.UISystemInfo.Support;
+using Monica.Core.UI.UISystemInfo.Support;
 using Xunit;
 
 namespace Test.Monica.UI.UISystemInfo.Support;

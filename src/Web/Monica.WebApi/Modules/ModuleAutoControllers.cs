@@ -4,17 +4,12 @@ using Microsoft.AspNetCore.Mvc.ApiExplorer;
 using Microsoft.AspNetCore.Mvc.Controllers;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
-using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Monica.Core;
 using Monica.Core.Modularity;
 using Monica.Core.Modularity.Abstractions;
-using Monica.Core.Mediator;
 using Monica.Core.TypeDiscovery.Models;
-using Monica.WebApi.AutoControllers.Abstractions;
-using Monica.WebApi.AutoControllers.Abstractions.Internal;
 using Monica.WebApi.AutoControllers.Extensions;
-using Monica.WebApi.AutoControllers.Models;
 using Monica.WebApi.AutoControllers.Services.Support;
 
 // ReSharper disable once CheckNamespace
@@ -25,20 +20,18 @@ public static class ModuleAutoControllersBuilderExtensions
     extension(IMonicaBuilder builder)
     {
         /// <summary>
-        /// Registers generated MVC controllers and configures both module and CRUD conventions.
+        /// Registers MVC controllers and generated application receivers without repository or CRUD services.
         /// </summary>
         public ModuleRegistration<ModuleAutoControllers, ModuleAutoControllersOption> AddAutoControllers(
-            Action<ModuleAutoControllersOption>? configure = null,
-            Action<CrudControllerOption>? configureCrud = null)
+            Action<ModuleAutoControllersOption>? configure = null)
         {
-            return builder.AddModule<ModuleAutoControllers, ModuleAutoControllersOption>(configure)
-                .Configure(options => configureCrud?.Invoke(options.Crud));
+            return builder.AddModule<ModuleAutoControllers, ModuleAutoControllersOption>(configure);
         }
     }
 }
 
 /// <summary>
-/// Discovers host controllers and CRUD services, then composes MVC without building a temporary service provider.
+/// Discovers host controllers and generated receivers and owns the base MVC application parts.
 /// </summary>
 public class ModuleAutoControllers : MonicaModule<ModuleAutoControllersOption>, IWebHostRequiredModule
 {
@@ -46,7 +39,6 @@ public class ModuleAutoControllers : MonicaModule<ModuleAutoControllersOption>, 
 
     public override void Describe(ModuleDescriptor module)
     {
-        module.Require<ModuleModelQuery>();
         module.Require<ModuleControllers>();
         module.Require<ModuleExceptionHandling>();
     }
@@ -54,25 +46,7 @@ public class ModuleAutoControllers : MonicaModule<ModuleAutoControllersOption>, 
     public override void ConfigureServices(ModuleContext<ModuleAutoControllersOption> context)
     {
         var services = context.Services;
-        var validation = new CrudControllerOptionValidator().Validate(name: null, Option.Crud);
-        if (validation.Failed)
-        {
-            throw new OptionsValidationException(
-                nameof(ModuleAutoControllersOption.Crud),
-                typeof(CrudControllerOption),
-                validation.Failures);
-        }
-
-        services.AddSingleton(_applicationPartCatalog);
-        services.AddSingleton<IOptions<CrudControllerOption>>(
-            Microsoft.Extensions.Options.Options.Create(Option.Crud));
-        services.TryAddSingleton<IConventionalHttpMethodResolver, ConventionalHttpMethodResolver>();
-        // Mediated GET endpoints reach the write-transaction decision through the mediator, not MVC;
-        // the convention classifies them from the request's own endpoint binding.
-        services.AddTransient<IServiceConvention, CrudControllerServiceConvention>();
-        services.AddTransient<IApiDescriptionProvider, CrudApiDescriptionProvider>();
         services.AddTransient<IApiDescriptionProvider, RequestEndpointApiDescriptionProvider>();
-        services.AddTransient<IConventionalRouteBuilder, ConventionalRouteBuilder>();
         services.AddSingleton<ResultEnvelopeMvcFilter>();
         services.AddSingleton<InvalidModelStateMvcFilter>();
         services.AddEndpointsApiExplorer();
@@ -86,44 +60,18 @@ public class ModuleAutoControllers : MonicaModule<ModuleAutoControllersOption>, 
 
     public override void DeclareTypeDiscovery(TypeDiscoveryPlan<ModuleAutoControllersOption> discovery)
     {
-        discovery.Match(
-            TypeQuery.AnyOf(
-                TypeQuery.ClosedClass.AssignableTo<ControllerBase>(),
-                TypeQuery.ClosedClass.AssignableTo<ICrudApplicationService>()),
-            (_, matches) =>
-            {
-                foreach (var match in matches)
-                {
-                    if (!_applicationPartCatalog.Add(match.Type)
-                        || CrudControllerPrefixMismatch.Create(
-                            match.Type,
-                            Option.Crud.ServiceNamePrefix) is not { } mismatch)
-                    {
-                        continue;
-                    }
-
-                    Logger.LogWarning(
-                        "CRUD controller {ControllerName} ({ControllerType}) uses the full service name because the configured CLR prefix {RequiredPrefix} is missing. Diagnostic source: {DiagnosticSource}.",
-                        mismatch.ControllerName,
-                        mismatch.ControllerType,
-                        mismatch.RequiredPrefix,
-                        CrudControllerPrefixMismatch.SOURCE);
-                }
-            });
+        discovery.Match(TypeQuery.ClosedClass.AssignableTo<ControllerBase>(), (_, matches) =>
+        {
+            foreach (var match in matches)
+                _applicationPartCatalog.Add(match.Type);
+        });
     }
 
     public override void PostConfigureServices(ModuleContext<ModuleAutoControllersOption> context)
     {
         var mvcBuilder = context.Services.AddControllers();
-        var applicationPartTypes = _applicationPartCatalog.GetApplicationPartTypes();
-        // Service-based MVC activation must also work when AutoControllers is registered directly.
-        // Keep an existing Building Blocks or host registration when one supplies a richer activation policy.
-        foreach (var controllerType in applicationPartTypes)
-            context.Services.TryAddTransient(controllerType);
-
         mvcBuilder.PartManager.ApplicationParts.Clear();
-        mvcBuilder.PartManager.ApplicationParts.Add(new TypeCollectionApplicationPart(applicationPartTypes));
-        mvcBuilder.PartManager.FeatureProviders.Add(new CrudControllerFeatureProvider());
+        _applicationPartCatalog.AddTo(mvcBuilder);
         mvcBuilder.Services.Replace(
             ServiceDescriptor.Transient<IControllerActivator, ServiceBasedControllerActivator>());
     }
@@ -135,12 +83,6 @@ public class ModuleAutoControllers : MonicaModule<ModuleAutoControllersOption>, 
 }
 
 /// <summary>
-/// Owns module composition settings and the primary generated-CRUD convention object.
+/// Configures host controller and application receiver composition.
 /// </summary>
-public class ModuleAutoControllersOption : ModuleOptions<ModuleAutoControllers>
-{
-    /// <summary>
-    /// Gets the generated CRUD route, naming, paging, and HTTP-method conventions for this host.
-    /// </summary>
-    public CrudControllerOption Crud { get; } = new();
-}
+public class ModuleAutoControllersOption : ModuleOptions<ModuleAutoControllers>;

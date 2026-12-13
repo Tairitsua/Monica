@@ -6,9 +6,12 @@ using HttpJsonOptions = Microsoft.AspNetCore.Http.Json.JsonOptions;
 
 namespace Monica.WebApi.Swagger.Services.Support;
 
-internal static class OpenApiSchemaComponentHelper
+/// <summary>Shares schema components between operation transformers within a single OpenAPI document.</summary>
+public static class OpenApiSchemaComponentHelper
 {
-    internal static async Task<IOpenApiSchema> GetOrCreateAsync(OpenApiDocument document, IServiceProvider services,
+    /// <summary>Reuses the document's schema ID or registers a new schema and its nested components.</summary>
+    /// <remarks>Pass the document, application services and document name from the active transformer context.</remarks>
+    public static async Task<IOpenApiSchema> GetOrCreateAsync(OpenApiDocument document, IServiceProvider services,
         string documentName, Type type, Func<Task<OpenApiSchema>> createSchema)
     {
         var serializer = services.GetRequiredService<IOptions<HttpJsonOptions>>().Value.SerializerOptions;

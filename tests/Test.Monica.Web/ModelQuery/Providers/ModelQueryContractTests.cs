@@ -80,10 +80,10 @@ public sealed class ModelQueryContractTests(ModelQueryTestApplicationFactory fac
         var expected = expectedIndexes.Select(index => source[index]).ToArray();
 
         Assert.Equal(expected, query.ApplyFilter(source, filter));
-        // The queryable path is inspected on its expression: EF.Functions.Like is rejected once an in-memory
-        // source evaluates it, so the bound patterns are read from the Like calls instead of matching rows.
+        var filtered = query.ApplyFilter(source.AsQueryable(), filter);
+        Assert.Equal(expected, filtered);
         var patterns = new LikePatternVisitor();
-        patterns.Visit(query.ApplyFilter(source.AsQueryable(), filter).Expression);
+        patterns.Visit(filtered.Expression);
         Assert.Equal(expectedPatterns, patterns.Patterns);
     }
 

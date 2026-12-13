@@ -28,6 +28,10 @@ public sealed class BuildingBlocksGenericHostTests
         var application = host.Services.GetRequiredService<MonicaApplication>();
 
         host.Services.GetRequiredService<IBuildingBlockCatalog>().Should().NotBeNull();
+        application.Modules.IsRegistered(typeof(ModuleWebApiCrud)).Should().BeFalse();
+        application.Modules.IsRegistered(typeof(ModuleRepository)).Should().BeFalse();
+        application.Modules.IsRegistered(typeof(ModuleAutoControllers)).Should().BeFalse();
+        application.Modules.IsRegistered(typeof(ModuleControllers)).Should().BeFalse();
         application.Modules.RuntimeSnapshots.Should().ContainSingle(snapshot =>
             snapshot.ModuleType == typeof(ModuleBuildingBlocks)
             && snapshot.IsWebModule

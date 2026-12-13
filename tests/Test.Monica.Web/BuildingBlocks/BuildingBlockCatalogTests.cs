@@ -24,7 +24,8 @@ using Monica.BuildingBlocks.Models;
 using Monica.BuildingBlocks.Services;
 using Monica.BuildingBlocks.Services.Support;
 using Monica.Application.Abstractions;
-using Monica.WebApi.AutoControllers.Abstractions;
+using Monica.ApplicationModel.Abstractions;
+using Monica.WebApi.Crud.Abstractions;
 using NSubstitute;
 using Xunit;
 

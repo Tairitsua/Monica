@@ -1,0 +1,245 @@
+@using Monica.UI.Shared.Components.States
+@inject Monica.UI.Shared.Services.MoTimeFormatter UiTime
+@using Monica.Core.Results;
+@using Monica.Core.UI.Localization
+@using Monica.Core.UI.UIObservableInstance.Models
+@using Monica.Core.UI.UIObservableInstance.Support
+@inject ObservableInstanceMonitorService MonitorService
+@inject ISnackbar Snackbar
+@inject IStringLocalizer<ObservableInstanceResource> L
+
+<div class="detail-panel">
+    @if (Instance == null)
+    {
+        <MoContentState Compact="true"><MoIcon Icon="@MoIcons.Info" Size="1.5rem" /><p>@L["Shared:States:NoInstanceSelected"]</p></MoContentState>
+    }
+    else
+    {
+        <MudTabs PrevIcon="@MoIcons.ChevronLeft" NextIcon="@MoIcons.ChevronRight" Elevation="2" Rounded="true" ApplyEffectsToContainer="true">
+        <!-- Overview Tab -->
+        <MudTabPanel Text="@L["Detail:Tabs:Overview"]" Icon="@MoIcons.Dashboard">
+            <MudStack Spacing="3" Class="pa-4">
+                <!-- Identity Information -->
+                <MudPaper Class="pa-3" Elevation="1">
+                    <MudText Typo="Typo.h6" Class="mb-3">@L["Detail:Sections:Identity"]</MudText>
+                    <MudGrid>
+                        <MudItem xs="12" md="6">
+                            <MudText Typo="Typo.caption" Color="Color.Secondary">@L["Shared:Fields:InstanceId"]</MudText>
+                            <MudText Typo="Typo.body2" Class="break-anywhere">@Instance.InstanceId</MudText>
+                        </MudItem>
+                        <MudItem xs="12" md="6">
+                            <MudText Typo="Typo.caption" Color="Color.Secondary">@L["Shared:Fields:InstanceName"]</MudText>
+                            <MudText Typo="Typo.body2">@Instance.InstanceName</MudText>
+                        </MudItem>
+                        <MudItem xs="12" md="6">
+                            <MudText Typo="Typo.caption" Color="Color.Secondary">@L["Shared:Fields:Type"]</MudText>
+                            <MudTooltip Text="@Instance.InstanceTypeFullName">
+                                <MudText Typo="Typo.body2">@L.GetInstanceTypeText(Instance)</MudText>
+                            </MudTooltip>
+                        </MudItem>
+                        <MudItem xs="12" md="6">
+                            <MudText Typo="Typo.caption" Color="Color.Secondary">@L["Shared:Fields:GroupId"]</MudText>
+                            <MudText Typo="Typo.body2">@L.GetGroupIdText(Instance)</MudText>
+                        </MudItem>
+                        @if (!string.IsNullOrEmpty(Instance.InstanceKey))
+                        {
+                            <MudItem xs="12">
+                                <MudText Typo="Typo.caption" Color="Color.Secondary">@L["Shared:Fields:InstanceKey"]</MudText>
+                                <MudText Typo="Typo.body2">@Instance.InstanceKey</MudText>
+                            </MudItem>
+                        }
+                    </MudGrid>
+                </MudPaper>
+
+                <!-- Health State -->
+                <MudPaper Class="pa-3" Elevation="1">
+                    <MudText Typo="Typo.h6" Class="mb-3">@L["Detail:Sections:Health"]</MudText>
+                    <MudStack Spacing="2">
+                        <!-- Health State -->
+                        <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2">
+                            <MudText Typo="Typo.subtitle1" Class="detail-label">@L["Shared:Fields:OverallHealth"]:</MudText>
+                            <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="1">
+                                <MoIcon Icon="@MoIcons.Circle" Size="1.25rem" Style="@Instance.HealthStateIconStyle" />
+                                <MudChip T="string" Color="@Instance.HealthStateColor" Icon="@Instance.HealthStateIcon">
+                                    @L.GetHealthStateText(Instance.HealthState)
+                                </MudChip>
+                            </MudStack>
+                        </MudStack>
+
+                        <!-- Log Level -->
+                        @if (Instance.CurrentLogLevel.HasValue)
+                        {
+                            <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2">
+                                <MudText Typo="Typo.subtitle1" Class="detail-label">@L["Shared:Fields:LogLevel"]:</MudText>
+                                <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="1">
+                                    <MoIcon Icon="@Instance.LogLevelIcon" Size="1.25rem" Style="@Instance.LogLevelIconStyle" />
+                                    <MudChip T="string" Color="@Instance.LogLevelColor">
+                                        @L.GetLogLevelText(Instance.CurrentLogLevel)
+                                    </MudChip>
+                                </MudStack>
+                            </MudStack>
+                        }
+                    </MudStack>
+                </MudPaper>
+
+                <!-- Current State -->
+                <MudPaper Class="pa-3" Elevation="1">
+                    <MudText Typo="Typo.h6" Class="mb-3">@L["Detail:Sections:CurrentState"]</MudText>
+                    <MudGrid>
+                        <MudItem xs="12">
+                            <MudText Typo="Typo.caption" Color="Color.Secondary">@L["Shared:Fields:StateValue"]</MudText>
+                            <MudPaper Class="pa-2 mt-1" Elevation="0" Outlined="true">
+                                <MudText Typo="Typo.body2" Class="break-anywhere">@Instance.StateDisplayText</MudText>
+                            </MudPaper>
+                        </MudItem>
+                        <MudItem xs="12" md="6">
+                            <MudText Typo="Typo.caption" Color="Color.Secondary">@L["Shared:Fields:StateType"]</MudText>
+                            <MudText Typo="Typo.body2">@Instance.StateTypeDisplay</MudText>
+                        </MudItem>
+                        <MudItem xs="12" md="6">
+                            <MudText Typo="Typo.caption" Color="Color.Secondary">@L["Shared:Fields:StateChangedAt"]</MudText>
+                            <MudText Typo="Typo.body2">@UiTime.Format(Instance.StateChangedAt)</MudText>
+                        </MudItem>
+                    </MudGrid>
+                </MudPaper>
+
+                <!-- Statistics -->
+                <MudPaper Class="pa-3" Elevation="1">
+                    <MudText Typo="Typo.h6" Class="mb-3">@L["Detail:Sections:Statistics"]</MudText>
+                    <MudGrid>
+                        <MudItem xs="6" md="3">
+                            <MudText Typo="Typo.caption" Color="Color.Secondary">@L["Statistics:Cards:TotalStateChanges"]</MudText>
+                            <MudText Typo="Typo.h6">@Instance.TotalStateChanges</MudText>
+                        </MudItem>
+                        <MudItem xs="6" md="3">
+                            <MudText Typo="Typo.caption" Color="Color.Secondary">@L["Statistics:Cards:TotalExceptions"]</MudText>
+                            <MudText Typo="Typo.h6" Color="@(Instance.TotalExceptions > 0 ? Color.Error : Color.Success)">
+                                @Instance.TotalExceptions
+                            </MudText>
+                        </MudItem>
+                        <MudItem xs="6" md="3">
+                            <MudText Typo="Typo.caption" Color="Color.Secondary">@L["Shared:Fields:HistoryEntries"]</MudText>
+                            <MudText Typo="Typo.h6">@Instance.HistoryCount</MudText>
+                        </MudItem>
+                        <MudItem xs="6" md="3">
+                            <MudText Typo="Typo.caption" Color="Color.Secondary">@L["Shared:Fields:RegisteredAt"]</MudText>
+                            <MudText Typo="Typo.body2">@UiTime.Format(Instance.RegisteredAt)</MudText>
+                        </MudItem>
+                        <MudItem xs="12">
+                            <MudText Typo="Typo.caption" Color="Color.Secondary">@L["Shared:Fields:RunningDuration"]</MudText>
+                            <MudText Typo="Typo.body1">@L.FormatDuration(DateTime.UtcNow - Instance.RegisteredAt)</MudText>
+                        </MudItem>
+                    </MudGrid>
+                </MudPaper>
+
+                <!-- Status Badge -->
+                <MudPaper Class="pa-3" Elevation="1">
+                    <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2">
+                        <MudText Typo="Typo.subtitle1">@L["Shared:Fields:ExceptionStatus"]:</MudText>
+                        <MudChip T="string" Color="@Instance.ExceptionStatusColor" Icon="@(Instance.HasExceptions ? MoIcons.Error : MoIcons.Success)">
+                            @L.GetExceptionStatusText(Instance)
+                        </MudChip>
+                    </MudStack>
+                </MudPaper>
+            </MudStack>
+        </MudTabPanel>
+
+        <!-- State History Tab -->
+        <MudTabPanel Text="@L["Detail:Tabs:StateHistory"]" Icon="@MoIcons.History">
+            <MudStack Spacing="2" Class="pa-4">
+                @if (_loadingHistory)
+                {
+                    <MoContentState Loading="true" Compact="true"><MudProgressCircular Indeterminate="true" Color="Color.Info" /></MoContentState>
+                }
+                else
+                {
+                    <StateHistoryTimeline History="_history" />
+                }
+            </MudStack>
+        </MudTabPanel>
+
+        <!-- Exceptions Tab -->
+        <MudTabPanel Text="@L["Detail:Tabs:Exceptions"]" Icon="@MoIcons.Error" BadgeData="@Instance.ExceptionCount" BadgeColor="@(Instance.HasExceptions ? Color.Error : Color.Default)">
+            <MudStack Spacing="2" Class="pa-4">
+                @if (_loadingExceptions)
+                {
+                    <MoContentState Loading="true" Compact="true"><MudProgressCircular Indeterminate="true" Color="Color.Info" /></MoContentState>
+                }
+                else
+                {
+                    <ExceptionList Exceptions="_exceptions" />
+                }
+            </MudStack>
+        </MudTabPanel>
+        </MudTabs>
+    }
+</div>
+
+@code {
+    [Parameter]
+    public ObservableInstanceViewModel? Instance { get; set; }
+
+    private List<ObservableStateHistoryViewModel> _history = new();
+    private List<ObservableStateHistoryViewModel> _exceptions = new();
+    private bool _loadingHistory;
+    private bool _loadingExceptions;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (Instance != null && !string.IsNullOrEmpty(Instance.InstanceId))
+        {
+            await LoadHistoryAsync();
+            await LoadExceptionsAsync();
+        }
+    }
+
+    private async Task LoadHistoryAsync()
+    {
+        if (Instance == null) return;
+
+        _loadingHistory = true;
+        StateHasChanged();
+
+        try
+        {
+            var result = await MonitorService.GetInstanceHistoryAsync(Instance.InstanceId, 100);
+            if (result.IsFailure())
+            {
+                Snackbar.Add(L["Detail:Messages:LoadHistoryFailed", result.Message ?? string.Empty], Severity.Error);
+                return;
+            }
+
+            _history = result.Data ?? new();
+        }
+        finally
+        {
+            _loadingHistory = false;
+            StateHasChanged();
+        }
+    }
+
+    private async Task LoadExceptionsAsync()
+    {
+        if (Instance == null) return;
+
+        _loadingExceptions = true;
+        StateHasChanged();
+
+        try
+        {
+            var result = await MonitorService.GetInstanceExceptionsAsync(Instance.InstanceId);
+            if (result.IsFailure())
+            {
+                Snackbar.Add(L["Detail:Messages:LoadExceptionsFailed", result.Message ?? string.Empty], Severity.Error);
+                return;
+            }
+
+            _exceptions = result.Data ?? new();
+        }
+        finally
+        {
+            _loadingExceptions = false;
+            StateHasChanged();
+        }
+    }
+}

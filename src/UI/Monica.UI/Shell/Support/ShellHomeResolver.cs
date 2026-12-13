@@ -1,7 +1,6 @@
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.Options;
 using Monica.Modules;
-using Monica.UI.Pages;
 using Monica.UI.Shell.Models;
 
 namespace Monica.UI.Shell.Support;
@@ -48,10 +47,14 @@ public sealed class ShellHomeResolver(
         if (configured is not null && !IsExcluded(configured, excluded))
             return configured;
 
-        var systemInfo = catalog.GetRegisteredPages().FirstOrDefault(page =>
-            page.ComponentType == typeof(UISystemInfoPage) && !IsExcluded("/" + page.Route, excluded));
-        if (systemInfo is not null && await access.IsRouteAuthorizedAsync(systemInfo.ComponentType, cancellationToken))
-            return "/" + systemInfo.Route;
+        foreach (var page in catalog.GetRegisteredPages()
+                     .Where(page => page.HomePriority.HasValue && !page.Route.Contains('{'))
+                     .OrderBy(page => page.HomePriority))
+        {
+            var href = "/" + page.Route;
+            if (!IsExcluded(href, excluded) && await access.IsRouteAuthorizedAsync(page.ComponentType, cancellationToken))
+                return href;
+        }
 
         if (!IsExcluded("/", excluded))
         {

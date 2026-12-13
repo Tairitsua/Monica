@@ -14,7 +14,8 @@ public sealed class PageDefinition
         Type? accessPolicyType,
         UIRegistryText? description = null,
         bool defaultFocusMode = false,
-        string? focusScope = null)
+        string? focusScope = null,
+        int? homePriority = null)
     {
         Route = route;
         ComponentType = componentType;
@@ -23,6 +24,7 @@ public sealed class PageDefinition
         Description = description;
         DefaultFocusMode = defaultFocusMode;
         FocusScope = string.IsNullOrWhiteSpace(focusScope) ? route : focusScope;
+        HomePriority = homePriority;
     }
 
     /// <summary>
@@ -57,6 +59,12 @@ public sealed class PageDefinition
     /// Gets the normalized focus-mode scope shared by pages belonging to the same UI module or workspace.
     /// </summary>
     public string FocusScope { get; }
+
+    /// <summary>
+    /// Gets the default home priority for an authorized, concrete route. Lower numbers win;
+    /// the default <see langword="null"/> excludes the page from automatic home selection.
+    /// </summary>
+    public int? HomePriority { get; }
 
     /// <summary>
     /// Resolves the page display name through the specified host localization catalog.

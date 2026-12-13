@@ -1,6 +1,6 @@
 using Monica.Core.Mediator;
 using Monica.Core.Results.Abstractions;
-using Monica.Application.Invocation.Models;
+using Monica.ApplicationModel.Models;
 
 namespace Monica.Application.Invocation.Abstractions;
 

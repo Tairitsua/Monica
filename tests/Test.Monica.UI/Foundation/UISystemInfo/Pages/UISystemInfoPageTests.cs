@@ -6,10 +6,10 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using Monica.Core.Results;
 using Monica.Modules;
-using Monica.UI.Pages;
-using Monica.UI.UISystemInfo.Components;
-using Monica.UI.UISystemInfo.Models;
-using Monica.UI.UISystemInfo.State;
+using Monica.Core.UI.Pages;
+using Monica.Core.UI.UISystemInfo.Components;
+using Monica.Core.UI.UISystemInfo.Models;
+using Monica.Core.UI.UISystemInfo.State;
 using MudBlazor;
 using Xunit;
 

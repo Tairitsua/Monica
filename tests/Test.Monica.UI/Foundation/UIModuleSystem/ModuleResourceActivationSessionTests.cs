@@ -1,8 +1,8 @@
 using Monica.Core.Modularity.Diagnostics.Models;
 using Monica.Core.Results;
 using Monica.Core.TypeDiscovery.Abstractions;
-using Monica.UI.UIModuleSystem.State;
-using Monica.UI.UIModuleSystem.Support;
+using Monica.Core.UI.UIModuleSystem.State;
+using Monica.Core.UI.UIModuleSystem.Support;
 using Xunit;
 
 namespace Test.Monica.UI.UIModuleSystem;

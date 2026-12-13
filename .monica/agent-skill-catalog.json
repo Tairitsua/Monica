@@ -514,16 +514,16 @@
           "src/Hosting/Monica.StateStore",
           "src/Hosting/Monica.StateStore.Redis",
           "src/Hosting/Monica.StateStore.UI",
-          "src/UI/Monica.UI/UIDependencyInjection",
-          "src/UI/Monica.UI/Modules/ModuleDependencyInjectionUI.cs",
-          "src/UI/Monica.UI/Pages/UIDependencyInjectionPage.razor",
-          "src/UI/Monica.UI/Pages/UIDependencyInjectionServicesPage.razor",
-          "src/UI/Monica.UI/UIObservableInstance",
-          "src/UI/Monica.UI/Modules/ModuleObservableInstanceUI.cs",
-          "src/UI/Monica.UI/Pages/UIObservableInstanceExceptionsPage.razor",
-          "src/UI/Monica.UI/Pages/UIObservableInstanceGroupsPage.razor",
-          "src/UI/Monica.UI/Pages/UIObservableInstanceMonitorPage.razor",
-          "src/UI/Monica.UI/Pages/UIObservableInstanceRegistryPage.razor"
+          "src/Foundation/Monica.Core.UI/UIDependencyInjection",
+          "src/Foundation/Monica.Core.UI/Modules/ModuleDependencyInjectionUI.cs",
+          "src/Foundation/Monica.Core.UI/Pages/UIDependencyInjectionPage.razor",
+          "src/Foundation/Monica.Core.UI/Pages/UIDependencyInjectionServicesPage.razor",
+          "src/Foundation/Monica.Core.UI/UIObservableInstance",
+          "src/Foundation/Monica.Core.UI/Modules/ModuleObservableInstanceUI.cs",
+          "src/Foundation/Monica.Core.UI/Pages/UIObservableInstanceExceptionsPage.razor",
+          "src/Foundation/Monica.Core.UI/Pages/UIObservableInstanceGroupsPage.razor",
+          "src/Foundation/Monica.Core.UI/Pages/UIObservableInstanceMonitorPage.razor",
+          "src/Foundation/Monica.Core.UI/Pages/UIObservableInstanceRegistryPage.razor"
         ]
       }
     },
@@ -732,16 +732,17 @@
         ],
         "sourcePaths": [
           "src/Web/Monica.WebApi",
+          "src/Web/Monica.WebApi.Crud",
           "src/Application/Monica.ApplicationModel/ModelQuery",
           "src/Application/Monica.Authority",
-          "src/Web/Monica.BuildingBlocks",
-          "src/Web/Monica.BuildingBlocks.UI",
+          "src/BuildingBlocks/Monica.BuildingBlocks",
+          "src/BuildingBlocks/Monica.BuildingBlocks.UI",
           "src/Foundation/Monica.Core/Execution",
           "src/Foundation/Monica.Core/Modules/ModuleExecutionPipeline.cs",
-          "src/UI/Monica.UI/UIExecutionPipeline",
-          "src/UI/Monica.UI/Modules/ModuleExecutionPipelineUI.cs",
-          "src/UI/Monica.UI/Pages/UIExecutionPipelinePage.razor",
-          "src/UI/Monica.UI/Pages/UIExecutionPipelinePage.razor.css",
+          "src/Foundation/Monica.Core.UI/UIExecutionPipeline",
+          "src/Foundation/Monica.Core.UI/Modules/ModuleExecutionPipelineUI.cs",
+          "src/Foundation/Monica.Core.UI/Pages/UIExecutionPipelinePage.razor",
+          "src/Foundation/Monica.Core.UI/Pages/UIExecutionPipelinePage.razor.css",
           "src/Application/Monica.Application"
         ]
       }
@@ -764,6 +765,7 @@
         ],
         "sourcePaths": [
           "src/UI/Monica.UI",
+          "src/Foundation/Monica.Core.UI",
           "src/UI/Monica.UI/wwwroot/css/components/mo-navigation-search.css",
           "src/Application/Monica.Application.UI"
         ]
@@ -822,13 +824,15 @@
           "src/UI/Monica.UI/Shared",
           "src/UI/Monica.UI/Icons",
           "src/UI/Monica.UI/UIDiffHighlight",
+          "src/UI/Monica.Utilities.UI/UIDiffHighlight",
+          "src/UI/Monica.Utilities.UI/Pages/DiffHighlightPage.razor",
           "src/UI/Monica.UI/UIStackTrace",
           "src/UI/Monica.UI/Modules/ModuleDiffHighlight.cs",
-          "src/UI/Monica.UI/Modules/ModuleDiffHighlightUI.cs",
+          "src/UI/Monica.Utilities.UI/Modules/ModuleDiffHighlightUI.cs",
           "src/UI/Monica.UI/Modules/ModuleStackTraceUI.cs",
           "src/Documents/Monica.Markdown",
           "src/Documents/Monica.Markdown.UI",
-          "src/UI/Monica.UI/wwwroot/UIDiffHighlight",
+          "src/UI/Monica.Utilities.UI/wwwroot/UIDiffHighlight",
           "src/UI/Monica.UI/wwwroot/css/components",
           "src/UI/Monica.UI/wwwroot/css/markdown",
           "src/UI/Monica.UI/wwwroot/lib/mermaid"
@@ -857,12 +861,12 @@
           "src/DevOps/Monica.DevOps",
           "src/DevOps/Monica.DevOps.UI",
           "src/UI/Monica.Utilities.UI",
-          "src/UI/Monica.UI/UISystemInfo",
-          "src/UI/Monica.UI/Modules/ModuleSystemInfoUI.cs",
-          "src/UI/Monica.UI/Pages/UISystemInfoPage.razor",
-          "src/UI/Monica.UI/Pages/UISystemInfoPage.razor.css",
-          "src/UI/Monica.UI/Localization/SystemInfoResource.cs",
-          "src/UI/Monica.UI/Localization/SystemInfoResource",
+          "src/Foundation/Monica.Core.UI/UISystemInfo",
+          "src/Foundation/Monica.Core.UI/Modules/ModuleSystemInfoUI.cs",
+          "src/Foundation/Monica.Core.UI/Pages/UISystemInfoPage.razor",
+          "src/Foundation/Monica.Core.UI/Pages/UISystemInfoPage.razor.css",
+          "src/Foundation/Monica.Core.UI/Localization/SystemInfoResource.cs",
+          "src/Foundation/Monica.Core.UI/Localization/SystemInfoResource",
           "src/Web/Monica.WebApi.UI"
         ]
       }

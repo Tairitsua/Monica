@@ -3,10 +3,6 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 using Monica.Authority.Identity.Abstractions;
 using Monica.Core.Mediator;
 using Monica.Core.DependencyInjection.Abstractions;
-using Monica.Repository.Entity.Abstractions;
-using Monica.Repository.Persistence.Abstractions;
-using Monica.Repository.UnitOfWork.Abstractions;
-using Monica.Repository.UnitOfWork.Services;
 using Monica.Testing.Doubles;
 using Monica.Testing.Hosting;
 using NSubstitute;
@@ -63,32 +59,6 @@ public sealed class BuildingBlockFixtureBuilder<TBuildingBlock>
     {
         substitute = Substitute.For<TService>();
         return WithInstance(substitute);
-    }
-
-    /// <summary>
-    /// Registers a repository for entities without a strongly typed key.
-    /// </summary>
-    public BuildingBlockFixtureBuilder<TBuildingBlock> WithRepository<TEntity>(IRepository<TEntity> repository)
-        where TEntity : class, IEntity
-    {
-        ArgumentNullException.ThrowIfNull(repository);
-        _services.RemoveAll<IRepository<TEntity>>();
-        _services.AddSingleton(repository);
-        return this;
-    }
-
-    /// <summary>
-    /// Registers a repository for entities with a strongly typed key.
-    /// </summary>
-    public BuildingBlockFixtureBuilder<TBuildingBlock> WithRepository<TEntity, TKey>(IRepository<TEntity, TKey> repository)
-        where TEntity : class, IEntity<TKey>
-    {
-        ArgumentNullException.ThrowIfNull(repository);
-        _services.RemoveAll<IRepository<TEntity, TKey>>();
-        _services.RemoveAll<IRepository<TEntity>>();
-        _services.AddSingleton(repository);
-        _services.AddSingleton<IRepository<TEntity>>(repository);
-        return this;
     }
 
     /// <summary>

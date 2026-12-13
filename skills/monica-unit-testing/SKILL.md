@@ -29,12 +29,15 @@ Use `MonicaTestApplicationFactory<TDiscoveryAnchor>` when the test depends on re
 - Use `ConfigureServices(IServiceCollection)` for stable test-boundary registrations shared by every scenario produced by that factory. Call the base implementation first unless the scenario intentionally replaces all standard seams.
 - Call `CreateAsync(...)` for each test scenario. Every call builds and starts a complete host with its own `MonicaApplication`, module graph, singleton services, logger ownership, and disposal boundary.
 - Pass scenario-specific seam replacements to `CreateAsync(Action<ISeamReplacementBuilder>?)`. The callback changes registrations before the host is built.
+- After host build, `Monica.Testing.Hosting.ITestApplicationInitializer` implementations run sequentially in registration order. Their shared initialization scope is disposed before `UseMonica`, `MapMonica` and startup.
 - Call `MonicaTestApplication.CreateScope(...)` only to create a normal child scope. A built service provider is immutable; scope creation never replaces registrations.
 - Dispose the `MonicaTestApplication` after the scenario, even when several scopes are used within that scenario.
 
 Do not copy service descriptors into another root provider, share one `MonicaApplication` across providers, or emulate per-scope registration replacement.
 
 ## Persistence Scenarios
+
+Reference and import `Monica.Testing.Persistence` for database fixtures, `WithRepository` and transactional scenario extensions. `ExecuteAsync` requires the production `IUnitOfWorkManager`; use `CreateScope` for ordinary scoped access. With `UseRealTestDatabase` the caller owns schema creation and cleanup.
 
 Keep production context/provider registration. UseTestDatabase overrides options and keeps one database per scenario/context type, with fresh scoped connections. Arrange with application.SeedAsync<TContext,TResult> and an explicit save; act through application.ExecuteAsync and the real IExecutionPipeline; verify in application.VerifyAsync<TContext>. Do not add synthetic save loops or clear trackers to repair tests.
 
@@ -58,7 +61,7 @@ Use the host-owned scenario model for any of those behaviors. Do not introduce a
 
 ## Roslyn Generator Boundary
 
-Test source generators with raw Roslyn inputs under `tests/Test.Monica.Analyzers`.
+Test source generators with raw Roslyn inputs under `tests/Test.Monica.Analyzers`. Keep integration cases requiring real repository or CRUD types in `tests/Test.Monica.Web` so the analyzer suite stays independent of EF Core.
 
 - Reference the generator as a normal test dependency so the test can instantiate its public `IIncrementalGenerator` types. Do not rely on MSBuild analyzer execution for semantic generator tests.
 - Create all source text in memory, provide explicit metadata references, and run `CSharpGeneratorDriver` with the same language version the scenario requires.
@@ -70,7 +73,7 @@ Test source generators with raw Roslyn inputs under `tests/Test.Monica.Analyzers
 
 ## Required Conventions
 
-- Shared toolkits: `src/Testing/Monica.Testing/Monica.Testing.csproj` and `src/Testing/Monica.Testing.UI/Monica.Testing.UI.csproj`
+- Shared toolkits under `src/Testing`: `Monica.Testing`, `Monica.Testing.Persistence`, `Monica.Testing.UI`
 - Runnable suites (`13` projects): `tests/Test.Monica.{Suite}/` (grouped by vertical pillar, plus shared non-runnable fixtures under `tests/Fixtures/`)
 - Test class: `{TypeName}Tests`
 - Test method: `Method_WhenCondition_ShouldExpectation`

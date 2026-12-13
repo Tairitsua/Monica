@@ -9,19 +9,12 @@
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="../../src/Analyzers/Monica.BuildingBlocks.CodeAnalysis/Monica.BuildingBlocks.CodeAnalysis.csproj" />
-    <ProjectReference Include="../../src/Analyzers/Monica.Generators/Monica.Generators.csproj" />
+    <ProjectReference Include="../../src/BuildingBlocks/Monica.BuildingBlocks.CodeAnalysis/Monica.BuildingBlocks.CodeAnalysis.csproj" />
+    <ProjectReference Include="../../src/Tooling/Monica.Generators/Monica.Generators.csproj" />
     <ProjectReference Include="../../src/Foundation/Monica.Core/Monica.Core.csproj" />
     <ProjectReference Include="../../src/Testing/Monica.Testing/Monica.Testing.csproj" />
     <ProjectReference Include="../../src/Application/Monica.ApplicationModel/Monica.ApplicationModel.csproj" />
-    <ProjectReference Include="../../src/Web/Monica.BuildingBlocks/Monica.BuildingBlocks.csproj" />
     <ProjectReference Include="../../src/Web/Monica.WebApi/Monica.WebApi.csproj" />
-  </ItemGroup>
-
-  <ItemGroup>
-    <EmbeddedResource Include="../../skills/monica-application-building-block-development/references/12-entity-request-event-template.md" LogicalName="BuildingBlockTemplates.Events.md" />
-    <EmbeddedResource Include="../../skills/monica-application-building-block-development/references/14-event-handler-template.md" LogicalName="BuildingBlockTemplates.Handlers.md" />
-    <EmbeddedResource Include="../../skills/monica-application-building-block-development/references/17-connected-use-case-example.md" LogicalName="BuildingBlockTemplates.ConnectedUseCase.md" />
   </ItemGroup>
 
   <ItemGroup>

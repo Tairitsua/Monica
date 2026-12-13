@@ -9,13 +9,19 @@
   </ItemGroup>
 
   <ItemGroup>
+    <ProjectReference Include="../../src/BuildingBlocks/Monica.BuildingBlocks.CodeAnalysis/Monica.BuildingBlocks.CodeAnalysis.csproj" />
+    <ProjectReference Include="../../src/Tooling/Monica.Generators/Monica.Generators.csproj" />
+    <ProjectReference Include="../Fixtures/SignalR.Realtime/SignalR.Realtime.csproj" />
     <ProjectReference Include="../../src/Configuration/Monica.Configuration/Monica.Configuration.csproj" />
     <ProjectReference Include="../../src/Hosting/Monica.ServiceDiscovery/Monica.ServiceDiscovery.csproj" />
+    <Using Include="Monica.Testing.Persistence" />
     <ProjectReference Include="../../src/Testing/Monica.Testing/Monica.Testing.csproj" />
+    <ProjectReference Include="../../src/Testing/Monica.Testing.Persistence/Monica.Testing.Persistence.csproj" />
     <ProjectReference Include="../../src/Application/Monica.Application/Monica.Application.csproj" />
     <ProjectReference Include="../../src/Application/Monica.Authority/Monica.Authority.csproj" />
-    <ProjectReference Include="../../src/Web/Monica.BuildingBlocks/Monica.BuildingBlocks.csproj" />
+    <ProjectReference Include="../../src/BuildingBlocks/Monica.BuildingBlocks/Monica.BuildingBlocks.csproj" />
     <ProjectReference Include="../../src/Web/Monica.WebApi/Monica.WebApi.csproj" />
+    <ProjectReference Include="../../src/Web/Monica.WebApi.Crud/Monica.WebApi.Crud.csproj" />
     <ProjectReference Include="../Fixtures/Application.LocalInvocation/Application.LocalInvocation.csproj" />
     <ProjectReference Include="../Fixtures/ApplicationInvocation.Role/ApplicationInvocation.Role.csproj" />
     <ProjectReference Include="../Fixtures/ApplicationModel.Api/ApplicationModel.Api.csproj" />
@@ -23,6 +29,14 @@
   </ItemGroup>
 
   <ItemGroup>
+    <EmbeddedResource Include="../../skills/monica-application-building-block-development/references/12-entity-request-event-template.md" LogicalName="BuildingBlockTemplates.Events.md" />
+    <EmbeddedResource Include="../../skills/monica-application-building-block-development/references/14-event-handler-template.md" LogicalName="BuildingBlockTemplates.Handlers.md" />
+    <EmbeddedResource Include="../../skills/monica-application-building-block-development/references/17-connected-use-case-example.md" LogicalName="BuildingBlockTemplates.ConnectedUseCase.md" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Compile Include="../Test.Monica.Analyzers/AutoController/GeneratorTestHarness.cs" Link="ChangeTracking/GeneratorTestHarness.cs" />
+    <PackageReference Include="Microsoft.CodeAnalysis.CSharp" />
     <PackageReference Include="AwesomeAssertions" />
     <PackageReference Include="coverlet.collector">
       <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>

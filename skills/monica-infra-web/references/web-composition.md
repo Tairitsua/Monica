@@ -1,6 +1,6 @@
 # Compose a Monica Web API
 
-The Web layer turns a composed module graph into middleware and endpoints. `AddWebApi()` bundles Application, MVC/AutoControllers, ModelQuery, conventional DI, Swagger, JWT authentication, mediator, repository, and exception handling. Select Building Blocks, EventBus transports, permission-bit authorization, and CORS as needed. [ModelQuery](model-query.md) can also be registered independently for model metadata, filtering, fuzzy matching, and field projection.
+The Web layer turns a composed module graph into middleware and endpoints. `AddWebApi()` bundles Application, MVC/AutoControllers, ModelQuery, conventional DI, Swagger, JWT authentication, mediator, and exception handling. For repository-backed controllers, reference `Monica.WebApi.Crud`, call `AddWebApiCrud()` and configure the repository store. Neither `AddWebApi()` nor `AddBuildingBlocks()` enables CRUD. Select Building Blocks, EventBus transports, permission-bit authorization, and CORS as needed. [ModelQuery](model-query.md) can also be registered independently for model metadata, filtering, fuzzy matching, and field projection.
 
 ## Compose one Web host
 
@@ -34,4 +34,4 @@ app.Run();
 
 The Web host calls `UseMonica()` then `MapMonica()` on the built app as shown; [host composition](../../monica-infra-hosting/references/host-composition.md) owns the graph lifecycle and generic-host rules.
 
-The reference application's `examples/Monica.ReferenceApplication/src/AppHost/Monica.Reference.Api/Program.cs` demonstrates the bundle with explicit Building Blocks, EventBus, type discovery, and Swagger options. Bundle membership is in `src/Web/Monica.WebApi/Modules/ModuleWebApi.cs`; Building Blocks requirements are in `src/Web/Monica.BuildingBlocks/Modules/ModuleBuildingBlocks.cs`; Web lifecycle is in `src/Foundation/Monica.Core/Modularity/Extensions/MonicaApplicationBuilderExtensions.cs`.
+The reference application's `examples/Monica.ReferenceApplication/src/AppHost/Monica.Reference.Api/Program.cs` demonstrates the bundle with explicit Building Blocks, EventBus, type discovery, and Swagger options. Bundle membership is in `src/Web/Monica.WebApi/Modules/ModuleWebApi.cs`; Building Blocks requirements are in `src/BuildingBlocks/Monica.BuildingBlocks/Modules/ModuleBuildingBlocks.cs`; Web lifecycle is in `src/Foundation/Monica.Core/Modularity/Extensions/MonicaApplicationBuilderExtensions.cs`.

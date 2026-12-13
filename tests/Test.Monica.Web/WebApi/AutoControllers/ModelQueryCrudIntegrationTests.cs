@@ -1,4 +1,5 @@
 using System.Net;
+using System.ComponentModel.DataAnnotations;
 using System.Data.Common;
 using System.Net.Http.Json;
 using System.Text.Json;
@@ -13,6 +14,7 @@ using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
 using Microsoft.OpenApi;
 using Monica.Core.Execution;
 using Monica.Core.Modularity.Abstractions;
@@ -28,7 +30,7 @@ using Monica.Testing.Hosting;
 using Monica.WebApi.Annotations;
 using Monica.WebApi.AutoControllers.Abstractions;
 using Monica.WebApi.AutoControllers.Models;
-using Monica.WebApi.AutoControllers.Services;
+using Monica.WebApi.Crud.Services;
 using Monica.WebApi.Swagger.Abstractions;
 using Xunit;
 
@@ -36,6 +38,49 @@ namespace Test.Monica.WebApi.AutoControllers;
 
 public sealed class ModelQueryCrudIntegrationTests
 {
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task CrudAndSwaggerCanBeComposedIndependently(bool enableCrud)
+    {
+        await using var host = await new CompositionFactory(enableCrud)
+            .CreateAsync(cancellationToken: TestContext.Current.CancellationToken);
+        var modules = host.Application.Modules;
+        Assert.Equal(!enableCrud, modules.IsRegistered(typeof(ModuleSwagger)));
+        Assert.Equal(enableCrud, modules.IsRegistered(typeof(ModuleRepository)));
+        var actions = host.Services.GetRequiredService<IActionDescriptorCollectionProvider>().ActionDescriptors.Items
+            .OfType<ControllerActionDescriptor>();
+        Assert.Equal(enableCrud, actions.Any(action => action.ControllerTypeInfo.AsType() == typeof(CrudServiceModelQueryFixture)));
+        if (!enableCrud) return;
+
+        Assert.Single(host.Services.GetServices<IModelQueryLikeExpressionTranslator>());
+        var request = new LimitedResultRequestDto();
+        Assert.Empty(request.Validate(new ValidationContext(request, host.Services, null)));
+        Assert.Equal(17, request.MaxResultCount);
+        request.MaxResultCount = 3;
+        request.ApplyDefaults(host.Services.GetRequiredService<IOptions<AutoControllerPaginationOption>>().Value);
+        Assert.Equal(3, request.MaxResultCount);
+    }
+
+    private sealed class CompositionFactory(bool enableCrud) : MonicaTestApplicationFactory<ModelQueryCrudIntegrationTests>
+    {
+        protected override Func<Type, bool> FilterDiscoveredType => type => type == typeof(CrudServiceModelQueryFixture);
+
+        protected override void ConfigureMonica(IMonicaBuilder builder)
+        {
+            if (enableCrud)
+            {
+                builder.AddWebApiCrud(configureCrud: options => options.Pagination.DefaultResultCount = 17);
+                builder.AddModelQuery().UseEntityFrameworkCore();
+            }
+            else
+            {
+                builder.AddAuthentication(options => options.Secret = Guid.NewGuid().ToString("N"));
+                builder.AddWebApi();
+            }
+        }
+    }
+
     [Fact]
     public async Task GetList_WhenPageWouldWrap_ShouldRejectItBeforeReadingAnyRows()
     {
@@ -665,7 +710,7 @@ public sealed class ModelQueryCrudIntegrationTests
         {
             builder.AddDependencyInjection();
             builder.AddResultEnvelope(options => options.FieldNames.Data = payloadName);
-            builder.AddAutoControllers(configureCrud: options => options.RoutePath = "api");
+            builder.AddWebApiCrud(configureCrud: options => options.RoutePath = "api");
             builder.AddSwagger();
             builder.AddRepository().AddRepositoryDbContext<ModelQueryCrudContext>(
                 (_, options) => options.UseSqlite("Data Source=unused"));

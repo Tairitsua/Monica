@@ -1,7 +1,7 @@
 using AwesomeAssertions;
 using Bunit;
-using Monica.UI.UISystemInfo.Components;
-using Monica.UI.UISystemInfo.Models;
+using Monica.Core.UI.UISystemInfo.Components;
+using Monica.Core.UI.UISystemInfo.Models;
 using Xunit;
 
 namespace Test.Monica.UI.UISystemInfo.Components;

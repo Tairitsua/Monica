@@ -4,7 +4,8 @@ This directory contains Monica's runnable test projects and shared execution con
 
 ## Scope
 
-- `Monica.Testing` provides host-owned scenario infrastructure, raw BuildingBlock fixtures, result assertions, repository helpers, and deterministic boundary doubles.
+- `Monica.Testing` provides host-owned scenario infrastructure, raw BuildingBlock fixtures, result assertions, and deterministic boundary doubles.
+- `Monica.Testing.Persistence` adds repository and DbContext fixtures, database isolation and transactional scenario extensions.
 - `Monica.Testing.UI` provides reusable UI test support without adding UI dependencies to the core toolkit.
 - `tests/Test.Monica.*` contains runnable framework test projects.
 - Real external integration, browser automation, and end-to-end suites are outside this unit-test layer.
@@ -78,6 +79,7 @@ Use production context/session registration. UseTestDatabase supplies a scenario
 ## Directory and Naming Rules
 
 - Shared core toolkit: `src/Testing/Monica.Testing/Monica.Testing.csproj`
+- Shared persistence toolkit: `src/Testing/Monica.Testing.Persistence/Monica.Testing.Persistence.csproj`
 - Shared UI toolkit: `src/Testing/Monica.Testing.UI/Monica.Testing.UI.csproj`
 - Runnable framework suites (`13` projects): `tests/Test.Monica.{Suite}/` (grouped by vertical pillar, with subfolders mirroring production packages)
 - Non-runnable shared fixtures (`7` projects): `tests/Fixtures/`
@@ -106,13 +108,13 @@ Mirror source folders such as `Modules/`, `Facades/`, `Services/`, `Providers/`,
 ## Adding a Runnable Test Project
 
 1. Place new tests in the matching vertical suite under `tests/Test.Monica.{Suite}/` (with a package subfolder when a suite covers multiple packages), or create a new suite only when adding a distinct vertical pillar.
-2. Reference `Monica.Testing` and the production project.
+2. Reference `Monica.Testing` and the production project. Reference and import `Monica.Testing.Persistence` only for persistence helpers.
 3. Reference `Monica.Testing.UI` and bUnit only in `tests/Test.Monica.UI/` (UI isolation is enforced by `eng/check-ui-dependencies.py`).
 4. Add a `MonicaTestApplicationFactory<TDiscoveryAnchor>` only when host composition is part of the behavior.
 5. Add direct or raw BuildingBlock tests where the smaller boundary is honest.
 6. Keep scenario-specific seams in the runnable project; promote only genuinely reusable infrastructure to the shared toolkit.
 
-Source-generator tests are the exception to the host and BuildingBlock boundaries above. Keep them in `tests/Test.Monica.Analyzers`, instantiate the incremental generator directly, and run it against an in-memory `CSharpCompilation`. Assert the updated compilation as well as generated text so same-compilation references are proven. Repeated identical runs must remain deterministic and must not create repository files; reserve solution-build tests for behavior owned by analyzer packaging or MSBuild targets.
+Source-generator tests are the exception to the host and BuildingBlock boundaries above. Keep them in `tests/Test.Monica.Analyzers` (or `tests/Test.Monica.Web` for integration with real repository or CRUD types), instantiate the incremental generator directly, and run it against an in-memory `CSharpCompilation`. Assert the updated compilation as well as generated text so same-compilation references are proven. Repeated identical runs must remain deterministic and must not create repository files; reserve solution-build tests for behavior owned by analyzer packaging or MSBuild targets.
 
 ## Opt-in native lease tests and measurements
 

@@ -1,0 +1,132 @@
+@using Microsoft.AspNetCore.Components.Forms
+@using System.Globalization
+@inject Monica.UI.Shared.Services.MoTimeFormatter UiTime
+@inject IStringLocalizer<ModuleSystemResource> L
+
+<div class="ms-masthead">
+    <MoPageMasthead Icon="@SectionIcon" Crumb="@L["Page:Eyebrow"]" Title="@L[$"Workbench:Titles:{Route.Section}"]">
+        <Meta>
+            <span class="mo-vl-status mo-vl-status--pill @OutcomeRole().ToCssClass() @(Snapshot is { IsFinal: false } ? "mo-vl-status--live" : null)">
+                <span class="mo-vl-status-dot" aria-hidden="true"></span>
+                @OutcomeLabel()
+            </span>
+            @if (Snapshot is { } snapshot)
+            {
+                <span class="mo-vl-capsule mo-vl-capsule--outline mo-vl-mono">
+                    <MoIcon Icon="@MoIcons.Hash" Size="12px" /> @L["Workbench:Revision", snapshot.Revision]
+                </span>
+                <MoCopyButton Value="@snapshot.CompositionId" Label="@L["Actions:CopyCompositionId"]">
+                    <span class="mo-vl-mono">@ShortIdentity(snapshot.CompositionId)</span>
+                </MoCopyButton>
+                <span class="mo-vl-capsule mo-vl-capsule--outline" title="@snapshot.Host.ApplicationVersion">
+                    <MoIcon Icon="@MoIcons.Server" Size="13px" /> @snapshot.Host.ApplicationName · @EnvironmentLabel(snapshot.Host.EnvironmentName)
+                </span>
+                <span class="mo-vl-capsule @MoVisualRole.Third.ToCssClass()">@L["Workbench:HostSnapshot"]</span>
+            }
+        </Meta>
+        <Actions>
+            <div class="ms-capture">
+                <span>@L["Workbench:Captured"]</span>
+                @if (Snapshot is { } current)
+                {
+                    <time class="mo-vl-mono" datetime="@current.CapturedAtUtc.ToString("O", CultureInfo.InvariantCulture)" title="@UiTime.Format(current.CapturedAtUtc)">
+                        @UiTime.FormatTime(current.CapturedAtUtc)
+                    </time>
+                }
+                else { <span>@L["Workbench:NotCaptured"]</span> }
+            </div>
+            @if (Snapshot is not null)
+            {
+                <div @onkeydown="HandleBaselineKey">
+                    <MudMenu @ref="_menu" @bind-Open="_menuOpen" Variant="Variant.Outlined" Size="Size.Small" StartIcon="@MoIcons.ArrowLeftRight"
+                             Label="@L["Workbench:Baseline:Compare"]" Dense="true" Class="ms-baseline-menu">
+                        <MudMenuItem Icon="@MoIcons.Clock" OnClick="CaptureBaselineRequested">@L["Workbench:Baseline:Capture"]</MudMenuItem>
+                        <MudMenuItem Icon="@MoIcons.Upload" OnClick="ImportBaseline">@L["Actions:ImportBaseline"]</MudMenuItem>
+                        @if (Session.Comparison is not null)
+                        {
+                            <MudMenuItem Icon="@MoIcons.Close" OnClick="ClearBaseline">@L["Actions:RemoveBaseline"]</MudMenuItem>
+                        }
+                    </MudMenu>
+                </div>
+                <label for="@_fileId" class="ms-file-input">
+                    <InputFile id="@_fileId" OnChange="BaselineSelected" accept="application/json,.json" @ref="_baselineFile" tabindex="-1" />
+                </label>
+                <MudButton StartIcon="@MoIcons.Download" Variant="Variant.Outlined" OnClick="ExportRequested" Size="Size.Small">@L["Actions:Export"]</MudButton>
+            }
+            <MudButton StartIcon="@MoIcons.Refresh" Color="Color.Primary" Variant="Variant.Filled" OnClick="RefreshRequested"
+                       Disabled="@(Session.LoadState == ModuleSystemWorkbenchLoadState.Refreshing)" Size="Size.Small">@L["Actions:Refresh"]</MudButton>
+            <MudIconButton Icon="@MoIcons.Help" OnClick="HelpRequested" aria-label="@L["Aria:OpenHelp"]" title="@L["Aria:OpenHelp"]" Size="Size.Small" />
+        </Actions>
+    </MoPageMasthead>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public ModuleSystemWorkbenchSession Session { get; set; } = default!;
+    [Parameter, EditorRequired] public ModuleWorkbenchRoute Route { get; set; } = default!;
+    [Parameter, EditorRequired] public string SectionIcon { get; set; } = string.Empty;
+    [Parameter] public EventCallback RefreshRequested { get; set; }
+    [Parameter] public EventCallback ExportRequested { get; set; }
+    [Parameter] public EventCallback<InputFileChangeEventArgs> BaselineSelected { get; set; }
+    [Parameter] public EventCallback CaptureBaselineRequested { get; set; }
+    [Parameter] public EventCallback HelpRequested { get; set; }
+    [Inject] private IJSRuntime JS { get; set; } = default!;
+
+    private readonly string _fileId = $"module-baseline-{Guid.NewGuid():N}";
+    private InputFile? _baselineFile;
+    private MudMenu? _menu;
+    private bool _menuOpen;
+    private ModuleDiagnosticsSnapshot? Snapshot => Session.Snapshot;
+
+    private Task HandleBaselineKey(KeyboardEventArgs args) =>
+        args.Key == "Escape" && _menuOpen && _menu is { } menu ? menu.CloseAllMenusAsync() : Task.CompletedTask;
+
+    private async Task ImportBaseline()
+    {
+        if (_baselineFile?.Element is not { } element) return;
+        try
+        {
+            await using var module = await JS.InvokeAsync<IJSObjectReference>("import", "./_content/Monica.Core.UI/js/module-workbench-file.js");
+            await module.InvokeVoidAsync("selectFile", element);
+        }
+        catch (JSDisconnectedException)
+        {
+            // A disposed circuit no longer owns the picker.
+        }
+    }
+
+    private void ClearBaseline() => Session.RemoveBaseline();
+
+    private static string ShortIdentity(string identity) => identity.Length > 16
+        ? $"{identity[..8]}…{identity[^4..]}"
+        : identity;
+
+    private string OutcomeLabel() => Session.LoadState == ModuleSystemWorkbenchLoadState.Failed ? L["Load:FailedTitle"]
+        : Session.RefreshError is not null ? L["Workbench:Stale:Title"]
+        : Snapshot is { } current ? CompositionOutcome(current)
+        : L["Load:Loading"];
+
+    private string CompositionOutcome(ModuleDiagnosticsSnapshot current)
+    {
+        var outcome = current.IsFinal ? current.Outcome?.ToString() ?? "Live" : "Live";
+        return L[$"Workbench:Outcomes:{outcome}"];
+    }
+
+    private MoVisualRole OutcomeRole() => Session.LoadState == ModuleSystemWorkbenchLoadState.Failed ? MoVisualRole.Error
+        : Session.RefreshError is not null ? MoVisualRole.Warning
+        : Snapshot?.Outcome switch
+        {
+            ModuleCompositionOutcome.Succeeded => MoVisualRole.Success,
+            ModuleCompositionOutcome.Degraded => MoVisualRole.Warning,
+            ModuleCompositionOutcome.Failed => MoVisualRole.Error,
+            _ => MoVisualRole.Info
+        };
+
+    private string EnvironmentLabel(string? value) => value switch
+    {
+        "Development" => L["Workbench:Environment:Development"],
+        "Production" => L["Workbench:Environment:Production"],
+        "Staging" => L["Workbench:Environment:Staging"],
+        null or "" => L["Common:Unknown"],
+        _ => value
+    };
+}

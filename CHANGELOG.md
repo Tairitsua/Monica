@@ -8,7 +8,7 @@ This project follows semantic versioning for public NuGet packages. Release cand
 
 ### Breaking Changes
 
-- Library projects moved from the repository root into 16 vertical pillars under `src/<Pillar>/<Package>/` (69 projects). Every `Monica.*.UI` package sits beside the runtime it extends and uses a `RootNamespace` equal to its package ID. Repositories that consume Monica from source reference `src/<Pillar>/Monica.<Name>/Monica.<Name>.csproj`.
+- Library projects moved from the repository root into 16 vertical pillars under `src/<Pillar>/<Package>/` (71 projects). `Monica.Experimental` remains in the solution under `experiments/` but is not a framework package. Every `Monica.*.UI` package sits beside the runtime it extends and uses a `RootNamespace` equal to its package ID. Repositories that consume Monica from source reference `src/<Pillar>/Monica.<Name>/Monica.<Name>.csproj`.
 - Eleven packages were merged, split, or renamed; see Migration.
 - Test projects were consolidated into 13 suites under `tests/Test.Monica.*`.
 
@@ -20,7 +20,7 @@ Packages that no longer exist, and where their contents went:
 | --- | --- |
 | `Monica.Framework` | Seeding in `Monica.JobScheduler`, change-tracking contracts in `Monica.ApplicationModel`, change-tracking persistence and the ChainTracing EF interceptor in `Monica.Repository`, ChainTracing core in `Monica.ChainTracing` |
 | `Monica.Framework.UI` | Dependency injection, ObservableInstance, and ExecutionPipeline workbenches in `Monica.UI`; seeding in `Monica.JobScheduler.UI`; the rest in `Monica.EventBus.UI`, `Monica.Logging.UI`, `Monica.BuildingBlocks.UI`, and `Monica.WebApi.UI` |
-| `Monica.Framework.Generators`, `Monica.Generators.AutoController` | `Monica.Generators` (`src/Analyzers/Monica.Generators/build/Monica.ApplicationCatalog.targets` replaces the old targets file) |
+| `Monica.Framework.Generators`, `Monica.Generators.AutoController` | `Monica.Generators` (`src/Tooling/Monica.Generators/build/Monica.ApplicationCatalog.targets` replaces the old targets file) |
 | `Monica.Invocation` | `Monica.Application` (`Monica.Application.Invocation.*`) |
 | `Monica.ModelQuery` | Runtime in `Monica.WebApi` (`Monica.WebApi.ModelQuery.*`), contracts in `Monica.ApplicationModel` (`Monica.ApplicationModel.ModelQuery.*`) |
 | `Monica.DependencyInjection` | `Monica.Core` (`Monica.Core.DependencyInjection.*`) |

@@ -3,9 +3,9 @@ using Bunit;
 using Microsoft.Extensions.DependencyInjection;
 using Monica.Core.Execution.Models;
 using Monica.Core.Modularity.Models;
-using Monica.UI.Pages;
-using Monica.UI.UIExecutionPipeline.Components;
-using Monica.UI.UIExecutionPipeline.State;
+using Monica.Core.UI.Pages;
+using Monica.Core.UI.UIExecutionPipeline.Components;
+using Monica.Core.UI.UIExecutionPipeline.State;
 using Monica.Modules;
 using Xunit;
 

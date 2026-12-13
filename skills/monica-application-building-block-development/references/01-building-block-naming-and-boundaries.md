@@ -18,7 +18,7 @@ Application authors follow the naming convention in the last column. The middle 
 | `Configuration` | Class name starts with `Options` | `Options{Purpose}` |
 | `RecurringJob` | Class name starts with `Worker` | `Worker*` |
 | `TriggeredJob` | Class name starts with `Job` | `Job*` |
-| `CrudApplicationService` | Implements `ICrudApplicationService`. With AutoControllers, the default rule uses its configured service name prefix | `CrudService{Resource}` |
+| `CrudApplicationService` | Implements `ICrudApplicationService`. With `AddWebApiCrud()`, the default rule uses its configured service name prefix | `CrudService{Resource}` |
 | `Seeder` | Checks the `Seeder` prefix | `Seeder{Purpose}` |
 | `HostedService` | Checks `BackgroundService` for .NET `BackgroundService` subclasses, including `MoBackgroundService`, and `HostedService` for other `IHostedService` implementations | `HostedService{Purpose}` for resource lifecycle or `BackgroundService{Purpose}` for a continuous loop |
 | `RequestDto` | Discovery recognizes `IResultRequestBase` or `IRequest<TResponse>`. The catalog checks the prefix against the request's command or query intent. | `Command{Purpose}` for a command or `Query{Purpose}` for a query |
@@ -136,7 +136,7 @@ Use an unversioned CLR name for the initial event contract. Add a version suffix
 - Keep request, response, and event contracts separate from persistence entities.
 - Keep endpoint metadata on the request contract. the single ApiEndpoint declares the operation and its HTTP mapping; optional shared wire settings stay with its assembly; generated `ApplicationRequestHandler` handlers do not carry MVC endpoint or binding attributes.
 - Use `DateTime` for timezone-free wall-clock contract values and `DateTimeOffset` for instants or explicit offsets. Do not compensate for transport with ad hoc UTC/local conversions in handlers.
-- Publish a request to API clients only through the explicit `*.PublishedLanguages.Domain{DomainName}.Requests` namespace boundary. Local HTTP requests stay outside that namespace even when they reuse published DTOs.
+- Publish a request to API clients only through the explicit `*.PublishedLanguages.Domain{DomainName}.Requests` namespace or its descendants. Local HTTP requests stay outside that namespace even when they reuse published DTOs.
 - Keep adapter code thin. Generated endpoint registration, API transports, or background-host wiring should not replace Building Blocks.
 
 ## Practical Heuristics
