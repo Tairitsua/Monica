@@ -7,6 +7,7 @@ These examples belong to `Test.Roles.User`: they protect `Roles.User` behavior w
 UserHostComposition is an application-owned composition method extracted from the production Host, not a Monica module per feature. It registers the real UserDbContext, domain participation and any application model required by the scenario. Include the actual role, core, Protocol, lightweight catalog where used, and actual local Host manifest assemblies in TypeDiscoveryAssemblies when composition spans them; the anchor alone supplies only its own assembly.
 
 ```csharp
+using Monica.Testing.Hosting;
 using Monica.Testing.Persistence;
 
 public sealed class UserRoleTestApplicationFactory

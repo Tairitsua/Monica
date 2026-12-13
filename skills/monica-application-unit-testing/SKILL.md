@@ -7,7 +7,7 @@ description: Apply Monica application testing rules when naming or migrating tes
 
 Load `$monica-application` and the repository-designated project specification before test design or edits, including direct invocation of this skill. Apply any adopted local test convention and use the repository's verification instructions. The [shared specification](../monica-application/references/00-application-specification.md) defines rule strength; use [specification evolution](../monica-application/references/01-specification-evolution.md) before introducing a new testing or execution model.
 
-Test business behavior through a complete Monica host when composition matters. Each scenario owns its host and database; registrations are finalized before build. Arrange, act and assert use independent scopes.
+Use `Monica.Testing` for lightweight fixtures, assertions, seams and host-owned scenarios. It does not include EF Core, SQLite or `Monica.WebApi`. Select the production Web package explicitly when testing endpoints. Add `Monica.Testing.Persistence` only for [database and repository scenarios](references/database-isolation.md).
 
 For domain, role, shared-library, host, and test-support naming or migration, read [test project ownership and naming](references/project-naming.md).
 
@@ -25,7 +25,8 @@ Search the repository's shared test layer (for example Platform.Testing or Platf
    - ConfigureHost supplies host/environment inputs.
    - ConfigureServices applies stable boundary replacements before build; call its base implementation.
 4. Call CreateAsync for each scenario. Its optional ISeamReplacementBuilder callback applies scenario-specific replacements before build.
-5. Arrange with application.SeedAsync<TContext,TResult>, execute with application.ExecuteAsync, and verify with application.VerifyAsync<TContext>.
+   - After build, `Monica.Testing.Hosting.ITestApplicationInitializer` instances run in registration order in one scope. It is disposed before middleware, endpoint mapping and host startup. An initialization failure fails scenario creation.
+5. Use `CreateScope()` for ordinary DI access. For persistent scenarios, use the `Monica.Testing.Persistence` extensions `SeedAsync`, `ExecuteAsync`, `VerifyAsync` and, for explicit delivery, `DrainOutboxAsync`.
 6. Assert business outcomes, persisted state and durable notifications separately from delivery.
 7. Dispose the application and run the target test project.
 
@@ -51,9 +52,7 @@ Do not initialize contexts manually, clear trackers to make writes pass, or reco
 
 ## Database and Audit
 
-Reference and import `Monica.Testing.Persistence` for repository fixtures, database isolation and transactional scenario extensions. `UseTestDatabase<TContext>()` overrides provider options while preserving production context/provider registrations. It requires production AddRepositoryDbContext first. One named SQLite memory database is owned by each scenario/context type, with independent scoped connections. Optional configureOptions supplies necessary EF interceptors/options.
-
-UseRealTestDatabase<TContext> for production-provider SQL, isolation and sharding tests. The caller owns schema/data isolation and cleanup. SQLite does not establish those guarantees.
+Choose `UseTestDatabase<TContext>()` for scenario SQLite, `UseRealTestDatabase<TContext>(...)` for provider behavior or `DbContextFixture<TDbContext>` for isolated repository code. Follow [database isolation](references/database-isolation.md) for setup, ownership and cleanup.
 
 Default seams retain the real audit policy. Replace ICurrentUser, TimeProvider and ID generators when deterministic inputs are needed; do not replace audit logic with a no-op.
 
@@ -92,7 +91,7 @@ Replace external boundaries, not domain services, repositories or policy logic. 
 
 ## References and Validation
 
-Read references/standards.md for layout and ownership, references/templates.md for exact API examples, and references/database-isolation.md for provider choices.
+Read [standards](references/standards.md) for layout and ownership and [templates](references/templates.md) for factory, execution and outbox examples.
 
 Run the relevant test project using the repository's verification policy and paths understood by the selected SDK. Keep build/test processes sharing outputs sequential and resolve all build warnings.
 

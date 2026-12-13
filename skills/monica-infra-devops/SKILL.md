@@ -1,6 +1,6 @@
 ---
 name: monica-infra-devops
-description: Register and operate Monica independent DevOps workbenches and host utilities, including Git working copies, FileOps, Terminal, Kubernetes, connectivity and text utilities, system information, and controlled OpenAPI workbench.
+description: Register and operate Monica independent DevOps workbenches and host utilities, including Git working copies, FileOps, Terminal, Kubernetes, connectivity and text utilities, text comparison, and controlled OpenAPI workbench.
 ---
 
 # Monica DevOps and host utilities
@@ -21,7 +21,7 @@ Register only the independent operational workbenches required by this host; all
 | Task | Read |
 | --- | --- |
 | Run host connectivity probes (ICMP/TCP/HTTP) or JSON/text transforms | [Utilities](references/utilities.md) |
-| Inspect host identity, uptime, startup timing, or opt-in self-restart | [System information](references/system-information.md) |
+| Compare text in the workbench or expose comparison endpoints | [Diff workbench](references/diff-workbench.md) |
 | Browse OpenAPI contracts, configure workbench access or add toolbar links | [Swagger workbench](references/swagger-ui.md) |
 
 For UI shell hosting and authorization policies, use `$monica-infra-ui`. For shared Blazor UI components, use `$monica-ui-components`.

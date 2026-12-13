@@ -6,9 +6,9 @@
 
 ## Transport-independent application calls
 
-Declare the HTTP method, relative route and binding on the request with `[ApiEndpoint]`. The application host generates receivers for operations it implements locally. A remote destination does not publish a forwarding endpoint. For caller generation, private HTTP contracts and standalone hosts, see [API generation and registration](../../monica-infra-messaging/references/invocation.md).
+Declare the HTTP method, relative route and binding on the request with `[ApiEndpoint]`. The application host generates receivers for operations it implements locally. A remote destination does not publish a forwarding endpoint. For caller generation, private HTTP contracts and standalone hosts, see [API generation and registration](../../monica-infra-execution/references/invocation.md).
 
-Generated HTTP receivers dispatch through the framework pipeline. Application callers, including handwritten controllers, use the owning domain's generated API. The request declares its exact response type. Ordinary handlers use `Result` or `Result<T>`. Published custom responses must meet the [generated API envelope contract](../../monica-infra-messaging/references/invocation.md#contract-and-generation-ownership). A failed HTTP response alone does not request rollback. See [business outcomes and explicit abort](../../monica-infra-persistence/references/transactions.md#business-outcomes-and-explicit-abort).
+Generated HTTP receivers dispatch through the framework pipeline. Application callers, including handwritten controllers, use the owning domain's generated API. The request declares its exact response type. Ordinary handlers use `Result` or `Result<T>`. Published custom responses must meet the [generated API envelope contract](../../monica-infra-execution/references/invocation.md#contract-and-generation-ownership). A failed HTTP response alone does not request rollback. See [business outcomes and explicit abort](../../monica-infra-persistence/references/transactions.md#business-outcomes-and-explicit-abort).
 
 ## Typed CRUD services
 
@@ -24,6 +24,6 @@ In a host serving multiple local domains, `AddWebApiCrud(configureCrud: options 
 | Authorized request receives 503 | An assigned, quarantined role keeps its route. Admission returns the host's configured 503 envelope before MVC model binding or controller activation. Quarantine affects new admissions and lets work already executing finish. |
 | A role-owned Minimal API receives 503 | The module's `UseEndpoints` helper or `WithMonicaEndpoint()` applies the gate before parameter binding. The role comes from the handler type or the contributing Monica module. See [startup fault policy](../../monica-infra-hosting/references/application-model.md#startup-fault-policy). |
 | Route exists but is missing from a Swagger document | Check API Explorer visibility and [document assignment](api-documentation-and-visibility.md). |
-| Route executes but an expected behavior is missing | Inspect the [execution pipeline plan](execution-pipeline.md). |
+| Route executes but an expected behavior is missing | Inspect the [execution pipeline plan](../../monica-infra-execution/references/execution-pipeline.md). |
 
 Each refusing gate records one [quarantined HTTP request](../../monica-infra-observability/references/opentelemetry-metrics.md#application-role-isolation). The reference application declares an HTTP operation in `examples/Monica.ReferenceApplication/src/Shared/Platform.Protocol/PublishedLanguages/DomainOrdering/Requests/QueryGetOrders.cs`.

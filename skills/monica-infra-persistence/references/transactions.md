@@ -133,7 +133,7 @@ For code outside an execution adapter, resolve `IUnitOfWorkManager` and reposito
 
 ## First-failure diagnostics
 
-`IUnitOfWork.FirstFailure` and `IExecutionTransaction.FirstFailure` stay `null` for returned failures and handled exceptions, capturing only the first explicit `Abort(...)` or escaping owner exception (`ExecutionTransactionFailure.FromResult` / `FromException`, without request payloads, credentials, or SQL text). Subsequent aborts never overwrite `FirstFailure`. `TransactionRollbackOnlyException` carries that first cause and pairs with [exception diagnostics](../../monica-infra-hosting/references/exception-diagnostics.md).
+`IUnitOfWork.FirstFailure` and `IExecutionTransaction.FirstFailure` stay `null` for returned failures and handled exceptions, capturing only the first explicit `Abort(...)` or escaping owner exception (`ExecutionTransactionFailure.FromResult` / `FromException`, without request payloads, credentials, or SQL text). Subsequent aborts never overwrite `FirstFailure`. `TransactionRollbackOnlyException` carries that first cause and pairs with [exception diagnostics](../../monica-infra-execution/references/exception-diagnostics.md).
 
 ## Save ownership and database commands
 

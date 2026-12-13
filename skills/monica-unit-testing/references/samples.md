@@ -5,7 +5,9 @@ Use these projects as structural references:
 - `src/Testing/Monica.Testing`
   - Host-owned scenario factory and application lifetime
   - Raw Building Block fast-path fixture
-  - Result assertions, database helpers, and deterministic boundary doubles
+  - Result assertions and deterministic boundary doubles
+- `src/Testing/Monica.Testing.Persistence`
+  - Repository fixtures, SQLite and real-provider selection, transactional execution and outbox helpers
 - `tests/Test.Monica.Hosting`
   - Core module-system, result, DI, locker, service-discovery, and state-store tests
 - `tests/Test.Monica.Jobs`
@@ -41,6 +43,6 @@ For source generators:
 
 ## Reuse Guidance
 
-- Put genuinely cross-project infrastructure in `Monica.Testing`; keep scenario data and service-specific doubles local.
+- Put shared infrastructure in the [matching toolkit](../SKILL.md#persistence-scenarios); keep scenario data and service-specific doubles local.
 - Copy only the structure of a relevant sample. Choose direct, raw Building Block, full-host, or bUnit boundaries independently for each behavior.
 - Use the `monica-application-unit-testing` skill for business-service project layout and scenario-host templates.

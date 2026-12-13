@@ -1,6 +1,6 @@
 # Repository contexts and aggregate access
 
-`ModuleRepository` supplies EF Core repository contexts and `IRepository<TEntity>`. The application owns its entities, EF model, database provider, connection settings, and migrations. A key-value cache or shared service registry belongs to the hosting skill's [state stores](../../monica-infra-hosting/references/state-stores.md).
+`ModuleRepository` supplies EF Core repository contexts and `IRepository<TEntity>`. The application owns its entities, EF model, database provider, connection settings, and migrations. A key-value cache or shared service registry belongs to the hosting skill's state stores (`$monica-infra-coordination` → `references/state-stores.md`).
 
 Project the fields you need with LINQ `Select` before materialization. For example, `orders.Select(order => new { order.Id, order.Number })` leaves large payload columns out of the query. Use `Page<T>` for application pages with an optional `int` total. If the contract needs a 64-bit count, keep it in the application result type.
 

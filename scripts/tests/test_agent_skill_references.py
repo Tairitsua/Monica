@@ -116,7 +116,7 @@ description: '[Overview](references/overview.md)'
         self.assertEqual(1, len(errors))
         self.assertIn("unreachable", errors[0])
 
-    def test_reference_style_links_resolve_encoded_paths_and_ignore_fragments(self) -> None:
+    def test_reference_style_links_resolve_encoded_paths_and_fragments(self) -> None:
         self.write("SKILL.md", "Read [the operation][operation].\n\n[operation]: references/write%20operation.md?mode=local#commit\n")
         self.write("references/write operation.md", "# Commit\n")
         self.assertEqual([], self.validate())
@@ -170,12 +170,13 @@ description: '[Overview](references/overview.md)'
         self.assertIn("repeat", slugs)
         self.assertIn("repeat-1", slugs)
 
-    def test_audit_reference_health_flags_missing_anchors_structure_and_size(self) -> None:
+    def test_missing_anchors_are_errors_but_reference_style_is_advisory(self) -> None:
         self.write(
             "SKILL.md",
             "[Broken](references/big.md#missing-anchor)\n\n"
             "See `$monica-other` (`references/other.md#bad-anchor`).\n",
         )
+        self.write("../monica-other/SKILL.md", "# Other\n")
         self.write("../monica-other/references/other.md", "# Other\n\n## Valid\n")
         long_para = " ".join(["word"] * (REFERENCE_MAX_PARAGRAPH_WORDS + 5))
         repeated_short = "\n\n".join(["short prose line"] * ((REFERENCE_SPLIT_WARNING_WORDS // 3) + 10))
@@ -184,15 +185,16 @@ description: '[Overview](references/overview.md)'
             f"# Big\n\n{long_para}\n\n{repeated_short}\n",
         )
         warnings = audit_reference_health(self.skill, self.root)
-        self.assertTrue(any("missing heading anchor in link" in w for w in warnings), warnings)
-        route_errors, route_warnings = validate_named_skill_references(self.skill, self.root)
-        self.assertEqual([], route_errors)
-        self.assertTrue(any("missing heading anchor in named skill reference" in w for w in route_warnings))
+        self.assertFalse(any("anchor" in warning for warning in warnings))
+        self.assertTrue(any("missing heading anchor in link" in error for error in self.validate()))
+        route_errors = validate_named_skill_references(self.skill, self.root)
+        self.assertTrue(any("missing heading anchor in named skill reference" in error for error in route_errors))
         self.assertTrue(any("no '##' headings" in w for w in warnings), warnings)
         self.assertTrue(any("longest prose paragraph" in w for w in warnings), warnings)
         self.assertTrue(any(f"advisory threshold {REFERENCE_SPLIT_WARNING_WORDS}" in w for w in warnings), warnings)
 
     def test_named_skill_routes_resolve_in_canonical_pool_across_inline_forms(self) -> None:
+        self.write("../monica-other/SKILL.md", "# Other\n")
         self.write("../monica-other/references/present.md", "## Valid\n")
         self.write("SKILL.md", (
             "See `$monica-other` (`references/present.md#valid`, “Title”).\n\n"
@@ -201,11 +203,43 @@ description: '[Overview](references/overview.md)'
             "See `$monica-other`, `references/moved.md`.\n\n"
             "```text\n`$monica-other` (`references/example.md`)\n```\n"
         ))
-        errors, warnings = validate_named_skill_references(self.skill, self.root)
+        errors = validate_named_skill_references(self.skill, self.root)
         self.assertEqual(2, len(errors), errors)
         self.assertTrue(any("references/absent.md" in error for error in errors))
         self.assertTrue(any("references/moved.md" in error for error in errors))
-        self.assertEqual([], warnings)
+
+    def test_named_routes_in_plain_prose_require_existing_files_and_anchors(self) -> None:
+        self.write("../monica-other/SKILL.md", "# Other")
+        self.write("../monica-other/references/topic.md", "## First\n\n## First")
+        self.write("SKILL.md", (
+            "$monica-other references/topic.md#first-1 and references/topic.md#missing.\n\n"
+            "`$monica-other` → references/missing.md.\n\n"
+            "$monica-other is independent of `references/unrelated.md`.\n"
+        ))
+        errors = validate_named_skill_references(self.skill, self.root)
+        self.assertEqual(2, len(errors), errors)
+        self.assertIn("#missing", errors[0])
+        self.assertIn("references/missing.md", errors[1])
+
+    def test_missing_local_and_cross_skill_headings_fail_navigation(self) -> None:
+        self.write("../monica-other/SKILL.md", "# Other")
+        self.write("SKILL.md", "# Local\n[Here](#gone) [There](../monica-other/SKILL.md#gone)")
+        errors = self.validate()
+        self.assertEqual(2, len(errors), errors)
+        self.assertTrue(all("missing heading anchor" in error for error in errors))
+
+    def test_named_routes_require_a_skill_and_a_local_target(self) -> None:
+        self.write("../monica-other/SKILL.md", "# Other")
+        self.write("../monica-orphan/references/topic.md", "# Topic")
+        self.write("SKILL.md", (
+            "$monica-orphan `references/topic.md`\n\n"
+            "`$monica-other references/../SKILL.md`\n\n"
+            "`$monica-other` → `SKILL.md#other`\n"
+        ))
+        errors = validate_named_skill_references(self.skill, self.root)
+        self.assertEqual(2, len(errors), errors)
+        self.assertIn("unknown named skill", errors[0])
+        self.assertIn("nonlocal", errors[1])
 
     def test_audit_reference_health_is_clean_for_structured_references_with_valid_anchors(self) -> None:
         self.write(

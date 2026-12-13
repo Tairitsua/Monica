@@ -26,7 +26,7 @@ var repository = monica.AddRepository()
 repository.AddOutbox<OrdersDbContext>();
 ```
 
-- `AddOutbox` requires EventBus and HostedService automatically, but does **not** select a distributed transport—configure a real transport provider via `monica.AddEventBus()` (see [EventBus](../../monica-infra-messaging/references/event-bus.md)).
+- `AddOutbox` requires EventBus and HostedService automatically, but does **not** select a distributed transport—configure a real transport provider via `monica.AddEventBus()`. See `$monica-infra-messaging` → `references/event-bus.md`.
 - Resolve `IDistributedEventBus`, repositories, and `IUnitOfWorkManager` from the **same DI scope** inside the write operation. Successful `PublishAsync` confirms staging only; consumers still need idempotency.
 - **Activation and quarantine:** `Application:AutonomousWork = false` (Manual mode) and `EnableWorker = false` hold background workers while keeping staging and explicit dispatchers available. A quarantined context stops new claims, wakes idle polling, and throws `RoleUnavailableException` on explicit `DrainAsync` / `CleanupAsync` while letting in-flight sends settle.
 - **Table layout & projections:** Outbox, Inbox, and `MonicaLeases` support [common infrastructure table layout](infrastructure-table-layout.md). `AddEntityEventProjections<TContext>` stages side-effect-free entity projections during save and requires Outbox on the primary context. When multiple contexts map the same physical Outbox/Inbox tables, choose exactly one migration owner and set `ExcludeFromMigrations = true` on all others.
@@ -62,10 +62,10 @@ monica.AddHostedService(options => options.FailFastOnStartupError = true);
 
 ## Outbox delivery and maintenance
 
-Delivery runs on every active replica using atomic claims (`UPDATE ... RETURNING` with `FOR UPDATE SKIP LOCKED` on PostgreSQL/GaussDB). Cleanup and backlog sampling elect one maintenance owner per physical table through [coordinator leases](../../monica-infra-hosting/references/leases.md) (`MonicaLeases`), or an advisory keyed Redis lease via `MaintenanceLeaseStore = new LeaseStoreSelection(...)` (see [provider selection and Redis](../../monica-infra-hosting/references/leases.md#provider-selection-and-redis)).
+Delivery runs on every active replica using atomic claims (`UPDATE ... RETURNING` with `FOR UPDATE SKIP LOCKED` on PostgreSQL/GaussDB). Cleanup and backlog sampling elect one maintenance owner per physical table through `MonicaLeases` or an advisory keyed Redis lease selected with `MaintenanceLeaseStore = new LeaseStoreSelection(...)`. For the choice of provider, see `$monica-infra-coordination` → `references/leases.md#provider-selection-and-redis`.
 
 - Manual `DrainAsync` calls must run outside an ambient transaction so claims commit before sending.
-- When the selected transport implements `IEventBatchTransport`, the dispatcher groups distributed rows by `(serviceKey, topic)` within `DeliveryConcurrency` and provider limits (see [bounded transport batches](../../monica-infra-messaging/references/event-bus.md#bounded-transport-batches)) and acknowledges accepted sequences in chunks of up to 100. Failed/ambiguous batch sends never fall back to single sends and leave claims to expire for safe replay.
+- When the selected transport implements `IEventBatchTransport`, the dispatcher groups distributed rows by `(serviceKey, topic)` within `DeliveryConcurrency` and provider limits. It acknowledges accepted sequences in chunks of up to 100. Failed or ambiguous batches never fall back to single sends; claims expire for safe replay. See `$monica-infra-messaging` → `references/event-bus.md#bounded-transport-batches`.
 
 | Option | Default | Behavior |
 | --- | --- | --- |
@@ -87,4 +87,4 @@ Enable `AddInbox<OrdersDbContext>()`, migrate `MonicaInbox`, and mark the handle
 - **Batch Inbox:** `[Inbox]` also supports `IDistributedBatchEventHandler<TEvent>` / `DistributedBatchEventHandler<TEvent>`, deduplicating `(Source, MessageId)` in chunks of up to 100 pairs and skipping the handler if every item is a duplicate. Prefer `AddRange` when entity projections/audit are required; native `IBulkWriter` bypasses entity events.
 - **Application-owned retry in a fresh scope:** forward `new EventDeliveryExecutionFeature(originalMetadata)` in `ExecutionFeatureCollection` so Inbox keeps the original `(Source, MessageId)` atomically across a fresh scope after a known rollback (never retry ambiguous commits).
 - **UTC timestamp storage:** Outbox and Inbox map UTC instants into `timestamp` columns as `DateTimeKind.Unspecified` parameters and restore `DateTimeKind.Utc` on read. Do not convert them to local time or enable a global legacy PostgreSQL timestamp switch.
-- For transport delivery beyond the database transaction, see [EventBus](../../monica-infra-messaging/references/event-bus.md); for JobScheduler durability, see [scheduler](../../monica-infra-jobs/references/scheduler.md).
+- For transport delivery beyond the database transaction, see EventBus (`$monica-infra-messaging` → `references/event-bus.md`); for JobScheduler durability, see scheduler (`$monica-infra-jobs` → `references/scheduler.md`).

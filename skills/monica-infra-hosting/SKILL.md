@@ -1,6 +1,6 @@
 ---
 name: monica-infra-hosting
-description: Compose a Monica host and use module diagnostics, conventional DI, hosted services, distributed locks, service registration and endpoint discovery, and state stores. Use for application setup or runtime integration; use monica-development when authoring a module.
+description: Compose a Monica host and use module diagnostics, conventional DI, hosted services, application roles, domain catalogs, debug mode and system information. Use for application setup or runtime integration; use monica-development when authoring a module.
 ---
 
 # Monica infrastructure hosting
@@ -14,14 +14,8 @@ Start with composition for module-graph or host-lifecycle problems, then select 
 | Configure shared domain identities and display metadata for framework consumers | [Domain catalog](references/domain-catalog.md) |
 | Discover application services, choose DI lifetimes, or decorate an interface | [Dependency injection](references/dependency-injection.md) |
 | Register workers or diagnose their startup, state, and shutdown | [Hosted services](references/hosted-services.md) |
-| Select a lock provider, configure shared lock keys, or check lease constraints | [Lockers](references/lockers.md) |
-| Select keyed SQL/Redis lease authorities, coordinate repeat-safe maintenance, or validate a protected transaction | [Coordinator leases](references/leases.md) |
-| Inspect lease holders, configure cached inventory queries, or expose operator revocation | [Lease workbench](references/lease-workbench.md) |
-| Register an observable object or inspect captured state, retained history, and exceptions | [Observable instance evidence](references/observable-instances.md) |
-| Configure registry/worker roles, leader leases, or outbound endpoint discovery | [Service discovery](references/service-discovery.md) |
-| Expose the Service Discovery UI or interpret registry, topology, and endpoint evidence | [Service discovery workbench](references/service-discovery-workbench.md) |
-| Store key-value state, choose a provider, or resume task progress | [State stores](references/state-stores.md) |
-| Inspect local or remote failures and choose response diagnostic visibility | [Exception diagnostics](references/exception-diagnostics.md) |
+| Inspect host identity, startup timing or opt-in self-restart | [System information](references/system-information.md) |
+| Inspect module discovery, activation and startup timing | [Module System workbench](references/host-composition.md#module-system-workbench) |
 | Configure unified debug disclosure, distinguish access/reveal policies, or inspect restart state | [Debug mode](references/debug-mode.md) |
 
-For database aggregates and write boundaries, use [persistence](../monica-infra-persistence/SKILL.md); for telemetry, use [observability](../monica-infra-observability/SKILL.md). For module implementation, use `$monica-framework`, then `$monica-development`.
+For distributed locks, leases, discovery and shared state use `$monica-infra-coordination`; for observable instances use `$monica-infra-observability` → `references/observable-instances.md`; for exception disclosure use `$monica-infra-execution` → `references/exception-diagnostics.md`.

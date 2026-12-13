@@ -40,4 +40,4 @@ builder.AddMonica(monica =>
 
 - Prefer `--mud-palette-*` and `--mo-color-*` CSS variables (`src/UI/Monica.UI/wwwroot/css/mo-theme-main.css`) so custom pages stay readable across all built-in themes.
 - Full-window navigation drawers outside `MudLayout` use `Class="mo-viewport-drawer"`; modal evidence inspectors use `MoSideSheet` (`$monica-ui-components`, `references/visual-components.md#modal-evidence-side-sheets`).
-- For custom theme authoring, CSS isolation, scrollbar contracts, and portal/overflow audits, use `$monica-ui-development` (`references/theme-css-guide.md`) and `$monica-ui-audit` (`references/audit-categories.md#p2--broken-layout-containment-sizing-or-scroll-ownership`).
+- For custom theme authoring, CSS isolation, scrollbar contracts, and portal/overflow audits, use `$monica-ui-development` (`references/theme-css-guide.md`) and `$monica-ui-audit` (`references/layout-and-scrolling.md#p2--broken-layout-containment-sizing-or-scroll-ownership`).

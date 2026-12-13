@@ -1,30 +1,45 @@
 ---
 name: monica-application
-description: Apply the shared Monica application specification and the repository's project specification before designing, implementing, refactoring, or reviewing a Monica application, its boundaries, or BuildingBlocks.
+description: Apply Monica's Domain, Role and Host boundaries and the repository's project specification when designing, implementing or reviewing an application. Select the relevant building block, runtime capability or architecture task.
 ---
 
-# Monica Application
+# Monica application
 
-Use this skill before application design, implementation, refactoring, or review, including when entering through a granular application skill. Read the [shared specification](references/00-application-specification.md) and [unified domain/role architecture](references/03-unified-architecture.md), then the repository-designated `<project>-application-spec` skill and the references relevant to the affected boundary. Apply its adopted project-specific development rules alongside the shared defaults.
+## L1 — Everyday boundaries
 
-Compose existing Building Blocks and documented infrastructure capabilities first. A new business flow or a combination without an exact example is ordinary implementation when each building block preserves its approved responsibility and contracts. Read [specification evolution](references/01-specification-evolution.md) when that composition exposes a concrete rule conflict or an uncovered architectural contract. Use the [project specification contract and template](references/02-project-specification-skill.md) when adopting or maintaining a repository specification. A missing project specification does not authorize inventing its architecture; use the shared defaults and inspect the source. Create the minimal entrypoint when adopting the project skill.
+Start here and load the `<project>-application-spec` designated by the repository. For an ordinary Handler, Entity, Query or Repository change, go directly to the matching template in `$monica-application-building-block-development`. The full architecture and specification references are not prerequisites. If a project spec is absent, inspect the existing owners and apply the shared defaults; do not invent project rules.
 
-## Routing
+- **Domain:** `src/Domains/{X}/Domains.{X}` owns entities, invariants, value objects, domain services, repository interfaces and implementations, contexts and mappings. Keep business transitions on the owning entity. Never reach into another domain's database or implementation.
+- **Role:** `src/Domains/{X}/Roles.{X}[.{Purpose}]` owns application entry points, handlers and autonomous integrations. Start with flat `HandlersCommand/` and `HandlersQuery/`. A new use case does not require another project, module or application layer.
+- **Host:** `src/AppHost/{Product}.Host/Composition/` selects modules, providers, middleware and endpoints. Project references determine the available implementations; deployment assigns roles to logical AppIds. Configuration cannot activate code absent from the artifact. Do not put business rules in the executable.
+- **Direction:** Host → Roles → own Domain → Infrastructure → Protocol → Foundation. Skip levels downward, never reference peer implementations or depend on a Host or test project from production libraries. `Platform.Infrastructure` holds genuinely shared technical code. Keep `Platform.Foundation` independent of Monica and other Platform projects.
+- **Contracts:** default to `Platform.Protocol` for published requests, DTOs, events, identifiers and generated interfaces. Keep persistence entities, providers and host options out. Put `[ApiEndpoint]` and HTTP metadata on the request in `*.PublishedLanguages.Domain{Domain}.Requests` or a descendant, never on the handler.
+- **Calls:** invoke every business Command or Query through its generated `I{Domain}CommandApi` or `I{Domain}QueryApi`, even within one role or transaction. Never call a handler or dispatch through the mediator yourself. Keep private steps on the owning method, entity, domain service or repository.
+- **Commit:** generated calls default to `ApiTransaction.Shared`. An active physical transaction cannot cross HTTP. Select `.WithTransaction(ApiTransaction.Independent)` only when separate commit is intentional. Inspect child results: returning a failure does not request rollback. Explicitly abort when required.
+- **Names and evidence:** match the filename to the primary type, including `Command`, `Query`, `CommandHandler` or `QueryHandler` prefixes. Give every discovered application building block explicit `[BuildingBlockMetadata]`; add `[BuildingBlockRequirement]` only for real applicable requirement IDs. Do not inherit or fabricate evidence.
 
-- Container images, Kubernetes placement, Helm packaging, CI promotion or site upgrades: use `$monica-application-deployment`.
+## L2 — Select the task
 
-- Runtime failures, missing routes, inactive UI, or unsuccessful infrastructure operations: use `$monica-troubleshooting` to select the failed boundary and its diagnostic guidance.
+| Task | Read |
+| --- | --- |
+| Implement a building block, choose its folder or record metadata | `$monica-application-building-block-development` |
+| Verify a behavior or choose a test fixture | `$monica-application-unit-testing` |
+| Design or implement business pages, forms and state | `$monica-application-ui` |
+| Compose a host or configure settings | `$monica-infra-hosting` or `$monica-infra-configuration` |
+| Invoke operations, handle results or control persistence | `$monica-infra-execution` or `$monica-infra-persistence` |
+| Publish HTTP endpoints or host UI | `$monica-infra-web`, `$monica-infra-ui` or `$monica-ui-components` |
+| Coordinate instances, deliver messages or schedule work | `$monica-infra-coordination`, `$monica-infra-messaging` or `$monica-infra-jobs` |
+| Add telemetry, AI or independent workbenches | `$monica-infra-observability`, `$monica-infra-ai` or `$monica-infra-devops` |
+| Diagnose a failure or locate missing guidance | `$monica-troubleshooting` or `$monica-guide` |
 
-- Business presentation layout, references, product navigation, or local/remote calls: use `$monica-application-ui`; implement its pages and state with `$monica-application-ui-development`.
+## L3 — Change a boundary
 
-- Exact Monica source or an unavailable named skill/reference: use `$monica-guide source resolve --repository monica --json` as a read-only locator, then read canonical `skills/<name>/SKILL.md` and the specified reference.
-- Role placement, host composition, and combined or split deployment: read [deployment and active resources](references/03-unified-architecture.md#deployment-and-active-resources).
-- Startup versus managed settings, environment-file selection, or the local Manual profile: read [startup and local execution](references/04-startup-and-local-execution.md).
-- Migration project placement, schema/history ownership, database consolidation or deployment preflight: read [database layout and migrations](references/05-database-migrations.md), then the project's migration and deployment guidance.
-- Feature implementation or review of handlers, entities, repositories, events, jobs, seeders, host services, CRUD adapters, controllers, Facades, and other support types: use `$monica-application-building-block-development`.
-- Sociable application tests, `MonicaTestApplicationFactory`, handler or repository scenarios, and database isolation: use `$monica-application-unit-testing`.
-- Consumer setup and use of Monica infrastructure: route to `$monica-infra-persistence`, `$monica-infra-messaging`, `$monica-infra-jobs`, `$monica-infra-configuration`, `$monica-infra-hosting`, `$monica-infra-observability`, `$monica-infra-ai`, `$monica-infra-web`, `$monica-infra-ui`, `$monica-ui-components`, or `$monica-infra-devops` for the capability in use.
+| Decision | Read |
+| --- | --- |
+| Add a domain or role, split contracts or hosts, or generate an ApplicationCatalog | [Unified architecture](references/03-unified-architecture.md) |
+| Change topology, isolation or deployment artifacts | [Placement](references/03-unified-architecture.md#deployment-and-active-resources), [startup fault policy](../monica-infra-hosting/references/application-model.md#startup-fault-policy) or `$monica-application-deployment` |
+| Change startup inputs or use the Manual profile | [Startup and local execution](references/04-startup-and-local-execution.md) |
+| Change schema ownership or migrate data | [Database migrations](references/05-database-migrations.md) |
+| Interpret rule strength or maintain a project spec | [Specification](references/00-application-specification.md) or [project template](references/02-project-specification-skill.md) |
 
-## Apply the Specification
-
-Use the unified domain/role layout and check actual deployment placement in host composition and configuration. Update the project skill when a project-specific development rule changes. Ordinary features use the existing rules.
+Compose existing capabilities first. Use [specification evolution](references/01-specification-evolution.md) only for a concrete gap or conflict, not merely a missing example. Record adopted reusable project conventions, not ordinary features.

@@ -15,4 +15,4 @@ Within the host's `ConfigureTypeDiscovery(...)` scope, `monica.AddDependencyInje
 
 ## Interface decoration
 
-There is no production `AddDynamicProxy()` module. `IServiceCollection.DecorateInterfaceProxy<TInterface, TDecorator>()` (and `TryDecorateInterfaceProxy`) lives in `Monica.Experimental` as an explicit opt-in for registered interfaces. For cross-cutting execution policies, prefer the typed execution pipeline in `$monica-infra-web` (`references/execution-pipeline.md`). For host lifecycle, see [host composition](host-composition.md).
+There is no production `AddDynamicProxy()` module. `IServiceCollection.DecorateInterfaceProxy<TInterface, TDecorator>()` (and `TryDecorateInterfaceProxy`) lives in `Monica.Experimental` as an explicit opt-in for registered interfaces. For cross-cutting execution policies, prefer the typed execution pipeline in `$monica-infra-execution` (`references/execution-pipeline.md`). For host lifecycle, see [host composition](host-composition.md).

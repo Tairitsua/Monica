@@ -2,9 +2,7 @@
 
 For embedded comparisons, reference `Monica.UI` and call `AddDiffHighlight()` inside `builder.AddMonica(...)`. This registers the service and facade only. It never publishes HTTP routes, even when the host enables minimal APIs globally.
 
-For the `/diff-highlight-debug` workspace, reference `Monica.Utilities.UI` and call `AddDiffHighlightUI()`. It includes the shared module, localization and Shell. Keep the host's `UseMonica()` and `MapMonica()` lifecycle and operational access policy. The workbench follows the host's minimal API policy by default. To enable just its POST endpoints (`/diff-highlight`, `/diff-highlight/statistics`, `/diff-highlight/identical`), use `AddDiffHighlightUI(options => options.EnableMinimalApi = true)`.
-
-The debug workspace opens on the Config JSON specimen with the drafts collapsed. Use `?preset=whitespace` for the whitespace and case specimen, or select a specimen in the workspace. Use **Edit drafts** to modify either input and **Comparison rules** to control normalization and automatic comparison. The page's embedded preview gives the same accepted comparison a 38rem code viewport. The finding and change-block map always describe the complete accepted comparison, including when the reader shows one side.
+For the standalone workbench or HTTP exposure, use `$monica-infra-devops` → `references/diff-workbench.md`.
 
 ## Compare through the real service contract
 
@@ -12,7 +10,7 @@ The debug workspace opens on the Config JSON specimen with the drafts collapsed.
 
 | Setting | Built-in behavior |
 | --- | --- |
-| Module defaults | Line mode, HTML output, context request 3, character-detail maximum 1000, both ignore flags false. The debug workspace starts with Character mode. |
+| Module defaults | Line mode, HTML output, context request 3, character-detail maximum 1000, both ignore flags false. |
 | Line | Separate added/deleted lines and matched unchanged lines. |
 | Character / Mixed | Both currently use adjacent changed-line pairing with character details when eligible. Mixed does not imply a separate matching strategy. |
 | Ignore whitespace | Trims leading and trailing whitespace for line equality; it does not remove or collapse internal whitespace. Returned source text remains raw. |
@@ -63,10 +61,8 @@ Embedded Split remains side by side above 620 px of reader width and shows uncha
 
 Changed draft text or settings and re-enabling `AutoRefresh` request comparison. With `AutoRefresh = false`, changes mark retained evidence as belonging to earlier supplied inputs; call and await `RefreshDiffAsync()` to compare deliberately. Each request captures text, options and styles by value. Actual work runs serially, with the latest pending draft replacing older pending requests. An obsolete completion cannot replace current evidence. A failed attempt retains the previous whole result and reports the failure separately. Both-empty inputs clear retained evidence without invoking the facade. With embedded chrome the reader shows an explicit both-empty notice.
 
-`ViewMode` defaults to Unified. Changing the parent value resets the reader layout. The result-only `DiffResultPresentation` defaults to neutral localized provenance captions: "Content compared" for current inputs and "Inputs changed — showing the last comparison" for earlier inputs. Optional `CurrentInputsLabel` and `EarlierInputsLabel` parameters supply caller-owned contextual captions without changing currentness or comparison behavior; null preserves those defaults. The standalone workspace supplies its draft captions explicitly.
+`ViewMode` defaults to Unified. Changing the parent value resets the reader layout. The result-only `DiffResultPresentation` defaults to neutral localized provenance captions: "Content compared" for current inputs and "Inputs changed — showing the last comparison" for earlier inputs. Optional `CurrentInputsLabel` and `EarlierInputsLabel` parameters supply caller-owned contextual captions without changing currentness or comparison behavior; null preserves those defaults.
 
-The debug page uses the result-only reader's `Workbench` presentation for the provenance, change summary, and inline search. When this presentation receives `CompareRequested`, the stale-result action delegates to the owner of the drafts. Selecting a change block, changing the layout or filtering the reader does not run the comparison again.
+Select the result-only reader's `Workbench` presentation for provenance, change summary and inline search. When this presentation receives `CompareRequested`, the stale-result action delegates to the owner of the drafts. Selecting a change block, changing the layout or filtering the reader does not run the comparison again.
 
-Disposal stops admission and drains already admitted noncancelable comparison work. The scoped facade remains borrowed. Page-only sample loading, draft editors and compact focus behavior belong to the workspace rather than the shared computing wrapper. The page compares both-empty drafts deliberately and distinguishes that accepted empty pair from an uncomputed state.
-
-For authoring a comparison UI, use the UI development in `$monica-ui-development` and working-interface language in `$monica-ui-development` (`references/monica-workbench-design-language.md`) contracts. Inspect accepted source/options separately from current drafts, and verify complete encoded line text and paired-row geometry in real consumers.
+The scoped facade is borrowed; do not dispose it from the reader. For comparison UI design, use `$monica-ui-development` → `references/monica-workbench-design-language.md`.

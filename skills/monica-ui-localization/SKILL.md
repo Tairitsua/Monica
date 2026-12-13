@@ -71,4 +71,4 @@ python skills/monica-ui-localization/scripts/validate_localization.py --root <pr
 
 ## Reference
 
-Read `references/localization-guide.md` when creating new resource files, debugging missing translations, adding parameterized strings, or fixing validator failures.
+Read the [localization guide](references/localization-guide.md) when creating new resource files, debugging missing translations, adding parameterized strings, or fixing validator failures.

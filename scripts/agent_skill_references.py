@@ -14,6 +14,7 @@ except ImportError:  # The validator reports the required dependency explicitly.
 
 FRONTMATTER = re.compile(r"\A---\r?\n.*?\r?\n---(?:\r?\n|$)", re.DOTALL)
 MARKDOWN_SUFFIXES = {".md", ".markdown"}
+MAX_APPLICATION_ENTRYPOINT_WORDS = 800
 MAX_INFRA_ENTRYPOINT_WORDS = 500
 MAX_TROUBLESHOOTING_ENTRYPOINT_WORDS = 600
 REFERENCE_HEADING_REQUIRED_WORDS = 600
@@ -71,8 +72,12 @@ def github_heading_slugs(body: str) -> set[str]:
             base = _gfm_slug(plain)
             if base:
                 seen = counts.get(base, 0)
+                slug = base if seen == 0 else f"{base}-{seen}"
+                while slug in slugs:
+                    seen += 1
+                    slug = f"{base}-{seen}"
                 counts[base] = seen + 1
-                slugs.add(base if seen == 0 else f"{base}-{seen}")
+                slugs.add(slug)
         index += 1
     return slugs
 
@@ -84,48 +89,59 @@ def _gfm_slug(text: str) -> str:
 
 
 def named_skill_targets(children):
-    """Read inline routes such as `$monica-name` → `references/a.md` or `references/b.md`."""
+    """Read adjacent skill and document names from prose or code spans, never fenced examples."""
+    text = "".join(
+        token.content if token.type in {"text", "code_inline"} else " " if token.type == "softbreak" else "|"
+        for token in children
+    )
+    skills_and_paths = re.finditer(
+        r"\$(monica-[a-z0-9-]+)|((?:references/[^\s|`,()#]+\.(?:md|markdown)|SKILL\.md)\b)(?:#([\w%-]+))?",
+        text,
+    )
     skill = None
-    for token in children:
-        if token.type == "code_inline":
-            if re.fullmatch(r"\$monica-[a-z0-9-]+", token.content):
-                skill = token.content[1:]
-                continue
-            if skill and token.content.startswith("references/"):
-                path, _, fragment = token.content.partition("#")
-                if Path(path).suffix.lower() in MARKDOWN_SUFFIXES:
-                    yield skill, unquote(path), unquote(fragment).lower()
-                    continue
-        elif token.type == "softbreak":
-            continue
-        elif token.type == "text" and re.fullmatch(r"[\s(,:→]*(?:(?:and|or)\s+)?", token.content):
-            continue
-        skill = None
+    previous = 0
+    for match in skills_and_paths:
+        name, path, fragment = match.groups()
+        separator = text[previous:match.start()]
+        previous = match.end()
+        if name:
+            skill = name
+        elif skill and re.fullmatch(r"[\s(,:→]*(?:(?:and|or|->)\s*)?", separator):
+            yield skill, unquote(path), unquote(fragment or "").lower()
+        else:
+            skill = None
 
 
-def validate_named_skill_references(skill_root: Path, repository_root: Path) -> tuple[list[str], list[str]]:
+def has_anchor(target: Path, fragment: str, cache: dict[Path, set[str]]) -> bool:
+    if target not in cache:
+        cache[target] = github_heading_slugs(target.read_text(encoding="utf-8-sig"))
+    return fragment in cache[target]
+
+
+def validate_named_skill_references(skill_root: Path, repository_root: Path) -> list[str]:
     """Resolve optional-skill routes in the canonical pool, independently of installed profiles."""
     if MarkdownIt is None:
-        return ["The markdown-it-py package is required to validate named skill routes."], []
+        return ["The markdown-it-py package is required to validate named skill routes."]
     errors: list[str] = []
-    warnings: list[str] = []
     slug_cache: dict[Path, set[str]] = {}
     parser = MarkdownIt("commonmark").enable("table")
-    for source in [skill_root / "SKILL.md", *markdown_documents(skill_root / "references")]:
+    for source in markdown_documents(skill_root):
+        label = source.relative_to(repository_root).as_posix()
         body = FRONTMATTER.sub("", source.read_text(encoding="utf-8-sig"), count=1)
         for block in parser.parse(body):
             for skill, path, fragment in named_skill_targets(block.children or []):
                 owner = repository_root / "skills" / skill
                 target = (owner / path).resolve()
                 route = f"${skill} ({path})"
-                if not target.is_relative_to((owner / "references").resolve()) or not target.is_file():
-                    errors.append(f"{source.relative_to(repository_root)}: missing or nonlocal named skill reference: {route}")
-                elif fragment:
-                    if target not in slug_cache:
-                        slug_cache[target] = github_heading_slugs(target.read_text(encoding="utf-8-sig"))
-                    if fragment not in slug_cache[target]:
-                        warnings.append(f"{source.relative_to(repository_root)}: missing heading anchor in named skill reference: {route}#{fragment}")
-    return errors, warnings
+                if not (owner / "SKILL.md").is_file():
+                    errors.append(f"{label}: unknown named skill: {route}")
+                elif not target.is_file() or not (
+                    path == "SKILL.md" or target.is_relative_to((owner / "references").resolve())
+                ):
+                    errors.append(f"{label}: missing or nonlocal named skill reference: {route}")
+                elif fragment and not has_anchor(target, fragment, slug_cache):
+                    errors.append(f"{label}: missing heading anchor in named skill reference: {route}#{fragment}")
+    return errors
 
 
 def validate_reference_navigation(skill_root: Path, repository_root: Path) -> list[str]:
@@ -134,7 +150,7 @@ def validate_reference_navigation(skill_root: Path, repository_root: Path) -> li
     Cross-skill and repository-source links are checked for existence, but only
     links within this skill establish reachability from its entrypoint. Markdown
     examples in code blocks and inline code are not navigation. Heading fragments
-    are audited separately as non-blocking warnings.
+    must resolve in the target document, including same-file links.
     """
     if MarkdownIt is None:
         return ["The markdown-it-py package is required; install scripts/requirements-agent-skills.txt."]
@@ -143,7 +159,8 @@ def validate_reference_navigation(skill_root: Path, repository_root: Path) -> li
     skill_root = skill_root.resolve()
     entrypoint = skill_root / "SKILL.md"
     references = set(markdown_documents(skill_root / "references"))
-    documents = {entrypoint, *references}
+    documents = {entrypoint, *markdown_documents(skill_root)}
+    slug_cache: dict[Path, set[str]] = {}
     edges: dict[Path, set[Path]] = {path: set() for path in documents}
     errors: list[str] = []
     parser = MarkdownIt("commonmark").enable("table")
@@ -161,20 +178,23 @@ def validate_reference_navigation(skill_root: Path, repository_root: Path) -> li
                 href = token.attrGet("href") or ""
                 url = urlsplit(href)
                 relative = Path(unquote(url.path))
-                if relative.suffix.lower() not in MARKDOWN_SUFFIXES:
+                if url.path and relative.suffix.lower() not in MARKDOWN_SUFFIXES:
                     continue
                 if re.match(r"^[a-zA-Z]:[/\\]", unquote(href)) or url.scheme.lower() == "file":
                     errors.append(f"{label}: Markdown link must stay relative to the repository: {href}")
                     continue
-                if url.scheme or url.netloc or not url.path:
+                if url.scheme or url.netloc:
                     continue
-                target = (source.parent / relative).resolve()
+                target = (source.parent / relative).resolve() if url.path else source
                 if relative.is_absolute() or not target.is_relative_to(repository_root):
                     errors.append(f"{label}: Markdown link must stay relative to the repository: {href}")
                 elif not target.is_file():
                     errors.append(f"{label}: missing Markdown target: {href}")
-                elif target in documents:
-                    edges[source].add(target)
+                else:
+                    if target in documents:
+                        edges[source].add(target)
+                    if url.fragment and not has_anchor(target, unquote(url.fragment).lower(), slug_cache):
+                        errors.append(f"{label}: missing heading anchor in link: {href}")
 
     reached: set[Path] = set()
     pending = [entrypoint]
@@ -192,53 +212,15 @@ def validate_reference_navigation(skill_root: Path, repository_root: Path) -> li
 
 
 def audit_reference_health(skill_root: Path, repository_root: Path) -> list[str]:
-    """Emit non-blocking maintainability warnings for references and fragment anchors."""
+    """Emit non-blocking maintainability warnings for references."""
     if MarkdownIt is None:
         return []
 
     repository_root = repository_root.resolve()
     skill_root = skill_root.resolve()
-    entrypoint = skill_root / "SKILL.md"
-    references = sorted(markdown_documents(skill_root / "references"))
-    documents = [entrypoint, *references] if entrypoint.is_file() else references
     parser = MarkdownIt("commonmark").enable("table")
-    slug_cache: dict[Path, set[str]] = {}
     warnings: list[str] = []
-
-    def slugs_for(path: Path) -> set[str]:
-        resolved = path.resolve()
-        if resolved not in slug_cache:
-            slug_cache[resolved] = github_heading_slugs(resolved.read_text(encoding="utf-8-sig"))
-        return slug_cache[resolved]
-
-    for source in documents:
-        label = source.relative_to(repository_root).as_posix()
-        raw_body = FRONTMATTER.sub("", source.read_text(encoding="utf-8-sig"), count=1)
-        tokens = parser.parse(raw_body)
-
-        for block in tokens:
-            for token in block.children or []:
-                if token.type != "link_open":
-                    continue
-                href = token.attrGet("href") or ""
-                url = urlsplit(href)
-                if url.scheme or url.netloc or not url.fragment:
-                    continue
-                fragment = unquote(url.fragment).lower()
-                if not url.path:
-                    target = source
-                else:
-                    relative = Path(unquote(url.path))
-                    if relative.suffix.lower() not in MARKDOWN_SUFFIXES:
-                        continue
-                    target = (source.parent / relative).resolve()
-                    if not target.is_relative_to(repository_root) or not target.is_file():
-                        continue
-                if fragment not in slugs_for(target):
-                    warnings.append(f"{label}: missing heading anchor in link: {href}")
-
-
-    for reference in references:
+    for reference in markdown_documents(skill_root / "references"):
         label = reference.relative_to(repository_root).as_posix()
         body = FRONTMATTER.sub("", reference.read_text(encoding="utf-8-sig"), count=1)
         tokens = parser.parse(body)

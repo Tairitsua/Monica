@@ -20,7 +20,8 @@ Load the skills relevant to the current work; details belong there rather than i
 | Work | Skill |
 | --- | --- |
 | Framework implementation and module boundaries | `monica-framework`, then `monica-development` or `monica-architecture` |
-| Consuming infrastructure in an application | `monica-application` and the matching `monica-infra-*` skill |
+| Consuming infrastructure in an application | `monica-application`, the project specification and the matching task template; `monica-infra-execution` for calls and results, `monica-infra-coordination` for shared state, or the relevant `monica-infra-*` skill |
+| Business presentation and feature development | `monica-application-ui` |
 | Blazor components, themes, or user-facing strings | `monica-ui-development`; also `monica-ui-localization` when text or resources change |
 | Framework tests and shared test infrastructure | `monica-unit-testing` |
 | Canonical skills, public guidance, or documentation ownership | `monica-docs-authoring` |

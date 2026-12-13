@@ -1,12 +1,6 @@
-# Shared Application Specification
+# Shared application specification
 
-All Monica applications follow the same domain/role specification. The unified architecture defines project boundaries, host composition, and role placement across AppIds. Building Block development defines the responsibilities of application code, and application testing defines how to verify it. Add the presentation skills when the product has a UI. Infrastructure skills cover the capabilities an application uses.
-
-Read [unified architecture](03-unified-architecture.md) for the single domain-core/role-project layout, selective host composition, generated ownership catalogs, placement, activation, API and migration ownership. Backend-only and backend-with-UI remain independent skill installation choices.
-
-Use [startup and local execution](04-startup-and-local-execution.md) for configuration authority, environment inputs and the single-host Manual profile. These use the same domain/role placement and native lifecycle; local development adds no separate application model.
-
-Use [database layout and migrations](05-database-migrations.md) for migration placement, schema and history ownership, deployment preflight, and consolidation. Inspect mappings in the model and migration projects. Consult deployment assets for installation and rollback procedures.
+Use this reference to distinguish mandatory rules, supported choices and examples. For everyday development start with the [application boundaries and task routes](../SKILL.md), then read the project specification and the selected template.
 
 ## Rule Strength
 
@@ -28,7 +22,7 @@ The project specification links to shared rules instead of copying their catalog
 
 ## Apply Rules to a Change
 
-1. Load this router and the designated project specification, then read the affected architecture, building block, and test references.
+1. Select only the references relevant to the change.
 2. Identify the owning state and business boundary. Entities protect their invariants. Handlers own application entry and execution policy. A DomainService may carry out a complete business operation within its domain, even for a single caller. Repositories stage and materialize persistence operations.
 3. Map the work to existing Building Block responsibilities and compose native capabilities already allowed by the profile. New concrete building blocks, business state transitions, delivery steps, and documented transaction-boundary choices are ordinary implementation when they preserve those contracts. The specification supplies composable building blocks; it need not contain an exact recipe for every business flow.
 4. If no compliant composition meets the requirement, identify the specific conflicting or missing architectural contract and use [specification evolution](01-specification-evolution.md) before changing it. An unfamiliar combination or an absent end-to-end example alone is not a specification gap. Keep independent work inside the current contract moving.

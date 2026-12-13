@@ -66,7 +66,7 @@ Monica skills install **into the project by default**, never globally unless the
 
 6. Diagnose with `status` or `doctor` (add `--workspace` for repository checks). The Guide Health page checks configured modules and workspaces together; agent hosts are scanned once on the native environment when the user requests a check, and results survive page navigation. Initial setup uses bundled modules offline. The separate Updates page checks installed modules, verifies release checksums, and previews activation before updating their recorded skill projections. Framework source bindings remain a shared lookup feature.
 
-7. Before application design, implementation, refactoring, or review, load `$monica-application` and the repository-designated project specification, then the affected architecture/unit references. Follow [specification evolution](../monica-application/references/01-specification-evolution.md) for a gap or new pattern. Route framework and extension work to `$monica-framework`, documentation work to `$monica-docs-authoring`, and upstream contribution preparation to `$monica-contribution`.
+7. Before application design, implementation, refactoring, or review, load `$monica-application` and the repository-designated project specification, then just the matching task template. Use `$monica-infra-execution` for operations and results, and `$monica-infra-coordination` for distributed ownership. Follow `$monica-application` → `references/01-specification-evolution.md` for a gap or new pattern. Route framework and extension work to `$monica-framework`, documentation work to `$monica-docs-authoring`, and upstream contribution preparation to `$monica-contribution`.
 
 ## Operating rules
 

@@ -77,7 +77,7 @@ Definitions, cursors, and gates are keyed by `(SchedulerScopeKey, OwnerKey, JobK
 
 ## Coordinator leases and worker supervision
 
-Automatic replicas elect one scheduling coordinator per `(scope, owner)` and one maintenance coordinator per scope via the [shared coordinator lease table](../../monica-infra-hosting/references/leases.md) (`MonicaLeases`), independent of ServiceDiscovery leadership. To offload duplicate-tolerant terminal-history pruning to a keyed lease store, set `HistoryCleanupLeaseStore = new LeaseStoreSelection(...)`; all replicas in the scope must switch together.
+Automatic replicas elect one scheduling coordinator per `(scope, owner)` and one maintenance coordinator per scope via the [shared coordinator lease table](../../monica-infra-coordination/references/leases.md) (`MonicaLeases`), independent of ServiceDiscovery leadership. To offload duplicate-tolerant terminal-history pruning to a keyed lease store, set `HistoryCleanupLeaseStore = new LeaseStoreSelection(...)`; all replicas in the scope must switch together.
 
 | Option | Default | Key constraint |
 | --- | --- | --- |

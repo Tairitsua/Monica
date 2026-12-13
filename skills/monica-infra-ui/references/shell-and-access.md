@@ -4,7 +4,7 @@ The default Shell is optional. For foundation-only or business-application compo
 
 ## Register the shell and feature UI modules
 
-Register `AddUIShell()` and feature UI modules inside `builder.AddMonica(...)`, then complete the web host lifecycle with `app.UseMonica()` and `app.MapMonica()`:
+Use `Monica.UI` for the foundation and Shell; the example also references `Monica.Core.UI` for its diagnostic page. Register `AddUIShell()` and feature UI modules inside `builder.AddMonica(...)`, then complete the web host lifecycle with `app.UseMonica()` and `app.MapMonica()`:
 
 ```csharp
 using Monica.Core.Modularity.Extensions;
@@ -39,7 +39,7 @@ Alt+Shift+F or the toolbar toggles focus without remounting the page. Overrides 
 
 `AddUIShell()` needs only `Monica.UI`. Reference `Monica.Core.UI` for the optional module system, dependency injection, execution pipeline, observable instance and system information workbenches.
 
-The Shell brand prefers an explicit `ModuleShellUIOption.HomeRoute`, then an enabled, authorized concrete page registered with `homePriority` via `RegisterPage` or `RegisterLocalizedPage` (lower wins; `null` opts out), then an active root route. `AddSystemInfoUI()` registers `/system-info` with priority `0`. A host without any of these displays a static brand. Page navigation uses the same home link, including on the home page itself.
+`ShellHomeResolver` prefers an explicit `ModuleShellUIOption.HomeRoute`, then the first authorized concrete registered page in ascending `PageDefinition.HomePriority` order, then an active GET `/` endpoint. Supply `homePriority` through `RegisterPage` or `RegisterLocalizedPage`; `null` opts out and parameterized routes are skipped. `AddSystemInfoUI()` registers `/system-info` with priority `0`. A host without any of these displays a static brand. Page navigation uses the same home link, including on the home page itself.
 
 Recovery links can choose the first authorized concrete navigation entry in hierarchy order after excluding the current page and its aliases. `AddUIShell(...).MapRootToHome()` opts into a root redirect that uses this navigation fallback when neither a configured home nor an eligible priority page is available.
 
@@ -87,11 +87,4 @@ module.Require<ModuleShellUI, ModuleShellUIOption>(static options =>
 - Keep category and route IDs stable independently of translated labels. The shell prunes categories containing no authorized destinations. For routes that work via in-app navigation but 404 on refresh, see [routing and refresh](troubleshooting/routing-and-refresh.md).
 - For shared navigation chrome (`MoWorkbenchNavigation`), modal headings (`MoDialogHeading`), side sheets (`MoSideSheet`), and cursor menus (`MoContextMenu`), see `$monica-ui-components` (`references/visual-components.md`).
 
-## Module System workbench
-
-`AddModuleSystemUI()` exposes five sections under `/module-system-dashboard` (Overview, Performance, Modules, Dependencies, Discovery) protected by the operational page access policy:
-
-- Refresh reads the startup composition snapshot and `ModuleDiagnosticsFacade.GetResourceActivations()` without rerunning callbacks or rescanning assemblies.
-- Resource activation records show `Manual`/`Disabled` resources by default (toggle `All` for `Automatic`) and describe startup admission only, not runtime readiness; see [host composition](../../monica-infra-hosting/references/host-composition.md).
-- Baseline export/import (up to 10 MiB JSON) compares startup timing within the page session without exporting option values, assembly paths, or stack traces.
-- For Service Discovery diagnostics UI (`AddServiceDiscoveryUI()`), see `$monica-infra-hosting` (`references/service-discovery-workbench.md`).
+For module, DI and system snapshots use `$monica-infra-hosting`; for plan evidence use `$monica-infra-execution` → `references/execution-pipeline.md`; for monitored objects use `$monica-infra-observability` → `references/observable-instances.md`.

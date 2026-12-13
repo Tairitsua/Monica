@@ -94,7 +94,7 @@ Validate a specialization through its owning behavior: host registration/discove
 
 ## Placement Rules
 
-Use one domain-core/role layout in combined and split deployments. Keep leaf folders flat and rely on prefix naming before introducing extra subfolders. The [unified architecture](../../monica-application/references/03-unified-architecture.md) owns project boundaries.
+Use one domain-core/role layout in combined and split deployments. Default to flat handler folders and a single `Platform.Protocol`; see [large-role topics and per-domain contracts](../../monica-application/references/03-unified-architecture.md#scaling-a-large-solution) for allowed exceptions. The [unified architecture](../../monica-application/references/03-unified-architecture.md) owns project boundaries.
 
 | Building Block | Placement |
 | --- | --- |
@@ -148,6 +148,4 @@ Use an unversioned CLR name for the initial event contract. Add a version suffix
 
 ## Result Handling
 
-- For typed success results, use `return Result.Success(data);`, including string data. Use an explicit type argument when inference cannot express the declared payload type.
-- For typed failure results, use `return Result.Failure<TData>("message", status);`; no-data failures use `Result.Failure`. Forward an existing failure with `Result.FromFailure<TData>(source)` to preserve its status and metadata.
-- Messages use `WithMessage`. Do not return bare data or strings, erase payloads implicitly, or infer non-null data from success. Follow the [result contract](../../monica-development/references/result-type-guide.md).
+For public response construction, nullable payloads and failure forwarding, follow the [result contract](../../monica-infra-execution/references/results.md).

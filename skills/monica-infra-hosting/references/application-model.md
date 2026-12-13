@@ -22,7 +22,7 @@ Configure product domain display labels once via [domain catalog](domain-catalog
 
 - Identifiers are ordinal and must remain distinct under case-insensitive configuration lookup (`ordering` does not select `ordering.reporting`).
 - `WorkloadOwner` on `ApplicationRole` defaults to the role ID (independent of `AppId`); set it only to preserve a pre-existing durable job owner namespace across renames. Distinct roles cannot share a `WorkloadOwner`.
-- **Shared catalog for selective hosts:** create a catalog project with `<MonicaApplicationCatalog>true</MonicaApplicationCatalog>`, reference Protocol normally, add the `Monica.Generators` analyzer to annotated cores/roles, and reference implementation projects from the catalog as metadata-only inputs (`ReferenceOutputAssembly="false"`, `Private="false"`, `PrivateAssets="all"`; for source consumption import `src/Tooling/Monica.Generators/build/Monica.ApplicationCatalog.targets`). Build the solution once after clean checkout so IDE design-time builds see exported metadata.
+- **Shared catalog for selective hosts:** create a catalog project with `<MonicaApplicationCatalog>true</MonicaApplicationCatalog>`, reference the owning contract assemblies normally, add the `Monica.Generators` analyzer to annotated cores/roles, and reference implementation projects from the catalog as metadata-only inputs (`ReferenceOutputAssembly="false"`, `Private="false"`, `PrivateAssets="all"`; for source consumption import `src/Tooling/Monica.Generators/build/Monica.ApplicationCatalog.targets`; NuGet imports `build/Monica.Generators.targets`). Build the solution once after clean checkout so IDE design-time builds see exported metadata.
 
 ## Compiled API dependency evidence
 
@@ -57,6 +57,7 @@ builder.AddMonica(monica =>
 ```
 
 - `Deployment:Applications` is read atomically from the highest-priority provider supplying it (no merging with lower providers). Every known product role must be assigned to exactly one `AppId`, and every role assigned to the current `AppId` must have a local implementation in this artifact (empty `Roles: []` is valid).
+- The current `Application:AppId` selects an entry. Its `AppName` defaults to the AppId. `Deployment:Scope` supplies the default scheduler scope and telemetry deployment environment. Configuration changes require restart.
 - **Assembly registrations:** attach `Registration = typeof(ReportingRegistration)` (`ApplicationRegistration`) on `ApplicationRole` or `ApplicationDomain(..., BackgroundRole = "...")` (a domain core with `ConfigureActive` or autonomous resources requires `BackgroundRole` naming a role in the same domain):
 
 ```csharp
@@ -73,7 +74,7 @@ public sealed class ReportingRegistration : ApplicationRegistration
 }
 ```
 
-All included owners run `ConfigurePassive`, then locally active owners run `ConfigureActive` (`context.IsActive` = local placement; `context.IsAutonomous` also requires `Application:AutonomousWork = true`). Callbacks register descriptors/modules only—never resolve services, open connections, or start background work.
+The concrete `ApplicationRegistration` belongs to the declaring assembly and needs a public parameterless constructor. After `AddMonica` freezes identity, discovery and topology, all included owners run `ConfigurePassive`, then locally active owners run `ConfigureActive` (`context.IsActive` = local placement; `context.IsAutonomous` also requires `Application:AutonomousWork = true`). Callbacks register descriptors/modules only—never resolve services, open connections, start background work or depend on another callback's order. Read frozen Startup options with `context.GetStartupOptions<T>()` from `Monica.Configuration.Bootstrap`. Use `context.IsAutonomous` to guard imperative participation in shared resources, not to hide Manual definitions.
 
 ## Startup fault policy
 
@@ -104,4 +105,4 @@ Role criticality defaults to `RoleCriticality.Required`; declare isolatable role
 | Startup seeders | Manual holds until explicit run; `[ProcessLocal]` runs without starting held prerequisites. |
 | Generated HTTP receivers & `[RunOnRole]` | Selected per operation for active roles only; `[RunOnRole]` routes remotely when inactive. |
 
-A role is an execution/composition boundary, not an authorization or database isolation boundary. See [API invocation](../../monica-infra-messaging/references/invocation.md), [transactions](../../monica-infra-persistence/references/transactions.md), and [service discovery](service-discovery.md).
+A role is an execution/composition boundary, not an authorization or database isolation boundary. See [API invocation](../../monica-infra-execution/references/invocation.md), [transactions](../../monica-infra-persistence/references/transactions.md), and service discovery (`$monica-infra-coordination` → `references/service-discovery.md`).

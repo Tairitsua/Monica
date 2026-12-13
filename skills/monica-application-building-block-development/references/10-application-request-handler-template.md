@@ -40,7 +40,7 @@ The rules define the handler contract; snippets illustrate it. A DomainService i
 
 ## Generation and HTTP Mapping
 
-Use [API generation and registration](../../monica-infra-messaging/references/invocation.md) for the authoritative contract. Interfaces are stable across Debug/Release and HTTP publication. The complete ApplicationHost generates per-operation clients and owned HTTP receivers in Release too. Ordinary operations prefer Local, independently of active role ownership; only a real execution requirement warrants RunOnRole.
+Use [API generation and registration](../../monica-infra-execution/references/invocation.md) for the authoritative contract. Interfaces are stable across Debug/Release and HTTP publication. The complete ApplicationHost generates per-operation clients and owned HTTP receivers in Release too. Ordinary operations prefer Local, independently of active role ownership; only a real execution requirement warrants RunOnRole.
 
 ApiEndpoint declares the HTTP method, relative route and binding for every published operation, including Local-only calls. HttpApiContract optionally sets an assembly-wide shared prefix without exposing receivers. Host publication does not change the shared mapping.
 

@@ -13,6 +13,7 @@ import unittest
 import zipfile
 from contextlib import redirect_stdout
 from datetime import datetime, timezone
+from itertools import combinations
 from pathlib import Path
 from types import SimpleNamespace
 from unittest import mock
@@ -31,6 +32,7 @@ def load_script(name: str):
     return module
 
 
+knowledge = load_script("check_knowledge_impact")
 sync = load_script("sync_agent_skills")
 validator = load_script("validate_agent_skills")
 release = load_script("build_agent_skill_release")
@@ -69,7 +71,6 @@ class AgentSkillInfrastructureTests(unittest.TestCase):
         granular_skills = {
             "monica-application-deployment",
             "monica-application-ui",
-            "monica-application-ui-development",
             "monica-application-building-block-development",
             "monica-application-unit-testing",
         }
@@ -116,7 +117,14 @@ class AgentSkillInfrastructureTests(unittest.TestCase):
         )
         self.assertIn("monica-ui-development", application_ui)
         self.assertIn("monica-application-ui", application_ui)
-        self.assertIn("monica-application-ui-development", application_ui)
+        self.assertEqual(
+            {"monica-application-ui", "monica-infra-ui", "monica-ui-components", "monica-ui-development",
+             "monica-ui-localization", "monica-ui-audit"},
+            application_ui - application_default,
+        )
+        self.assertIn("monica-application-unit-testing", application_default)
+        self.assertIn("monica-infra-execution", application_default)
+        self.assertTrue(application_default.isdisjoint(application["skills"]["recommended"]))
         self.assertNotIn("monica-development", application_ui)
         self.assertNotIn("monica-architecture", application_ui)
         self.assertNotIn("monica-infra-ui", application_default)
@@ -152,11 +160,14 @@ class AgentSkillInfrastructureTests(unittest.TestCase):
 
         self.assertEqual([], errors, "Optional capability routing must not leave broken Markdown links.")
 
-    def test_installed_profile_infrastructure_links_resolve_without_optional_dependencies(self) -> None:
+    def test_all_installed_skill_links_resolve_for_every_profile_selection(self) -> None:
         skills = self.catalog["skills"]
         for profile_name, profile in self.catalog["profiles"].items():
             capabilities = [item["capability"] for item in profile["skills"]["conditional"]]
-            selections = [[], *[[capability] for capability in capabilities], capabilities]
+            selections = [
+                subset for size in range(len(capabilities) + 1)
+                for subset in combinations(capabilities, size)
+            ]
             for recommended in (False, True):
                 for active in selections:
                     with self.subTest(profile=profile_name, recommended=recommended, capabilities=active):
@@ -173,14 +184,67 @@ class AgentSkillInfrastructureTests(unittest.TestCase):
                             errors = [
                                 error
                                 for skill in selected
-                                if skill.startswith("monica-infra-") or skill in {
-                                    "monica-troubleshooting", "monica-application-deployment"
-                                }
                                 for error in validator.validate_reference_navigation(
                                     workspace / "skills" / skill, workspace
                                 )
                             ]
                         self.assertEqual([], errors)
+
+    def test_publication_paths_have_one_expected_knowledge_owner(self) -> None:
+        owners = knowledge.catalog_owners(REPOSITORY_ROOT, self.catalog)
+        boundaries = {
+            "monica-infra-execution": [
+                "src/Foundation/Monica.Core/Results/Models/Result.cs",
+                "src/Foundation/Monica.Core/Execution/",
+                "src/Application/Monica.Application/Invocation/",
+                "src/Application/Monica.Application.UI/Services/ApplicationUICallerContext.cs",
+                "src/Application/Monica.ApplicationModel/WebApi/Annotations/ApiClientGenerationTargets.cs",
+                "src/Foundation/Monica.Core/ExceptionHandling/",
+                "src/Application/Monica.ApplicationModel/Abstractions/IQuery.cs",
+                "src/Foundation/Monica.Core.UI/UIExecutionPipeline/",
+                "src/Foundation/Monica.Core.UI/Localization/ExecutionPipelineResource/en-US.json",
+            ],
+            "monica-infra-observability": [
+                "src/Foundation/Monica.Core/ObservableInstance/",
+                "src/Foundation/Monica.Core.UI/UIObservableInstance/",
+                "src/Foundation/Monica.Core.UI/wwwroot/js/observable-instance.js",
+            ],
+            "monica-infra-hosting": [
+                "src/Foundation/Monica.Core.UI/UISystemInfo/",
+                "src/Foundation/Monica.Core.UI/UIModuleSystem/",
+                "src/Foundation/Monica.Core.UI/UIDependencyInjection/",
+                "src/Application/Monica.ApplicationModel/Annotations/ApplicationRoleAttribute.cs",
+            ],
+            "monica-infra-coordination": [
+                "src/Hosting/Monica.Locker/", "src/Hosting/Monica.StateStore/",
+                "src/Hosting/Monica.ServiceDiscovery/", "src/Hosting/Monica.Locker.UI/",
+            ],
+            "monica-infra-persistence": [
+                "src/Application/Monica.ApplicationModel/ChangeTracking/",
+                "src/Application/Monica.ApplicationModel/Repository/Persistence/",
+            ],
+            "monica-infra-web": [
+                "src/Application/Monica.ApplicationModel/Annotations/BuildingBlockMetadataAttribute.cs",
+                "src/Application/Monica.ApplicationModel/Abstractions/IPermissionBitData.cs",
+                "src/Application/Monica.ApplicationModel/WebApi/Annotations/CrudCollectionResponseAttribute.cs",
+                "src/Application/Monica.ApplicationModel/ModelQuery/", "src/Web/Monica.WebApi.Crud/",
+                "src/BuildingBlocks/Monica.BuildingBlocks/", "src/BuildingBlocks/Monica.BuildingBlocks.UI/",
+            ],
+            "monica-infra-devops": [
+                "src/UI/Monica.Utilities.UI/UIDiffHighlight/",
+                "src/UI/Monica.Utilities.UI/Modules/ModuleDiffHighlightUI.cs",
+            ],
+            "monica-ui-components": [
+                "src/UI/Monica.UI/UIDiffHighlight/", "src/UI/Monica.UI/Modules/ModuleDiffHighlight.cs",
+                "src/UI/Monica.UI/Shared/",
+            ],
+        }
+        for expected, paths in boundaries.items():
+            for path in paths:
+                with self.subTest(path=path):
+                    self.assertTrue((REPOSITORY_ROOT / path).exists())
+                    source = path + "Example.cs" if path.endswith("/") else path
+                    self.assertEqual({expected}, set(knowledge.assess_impacts([source], owners)))
 
     def test_bootstrap_prompt_manifest_has_one_universal_prompt_per_locale(self) -> None:
         bootstrap = json.loads(

@@ -2,7 +2,7 @@
 
 Use `Monica.Profiling` to collect measurements. A host can add `Monica.Profiling.UI` to browse them without installing `Monica.Core.UI`. The execution pipeline workbench is a separate feature in `Monica.Core.UI`.
 
-`monica.AddExecutionTiming()` installs an ordered behavior for business operations on the shared typed execution pipeline (including generic hosts). If measurements are missing, inspect the effective plan in `$monica-infra-web` (`references/execution-pipeline.md`).
+`monica.AddExecutionTiming()` installs an ordered behavior for business operations on the shared typed execution pipeline (including generic hosts). If measurements are missing, inspect the effective plan in `$monica-infra-execution` (`references/execution-pipeline.md`).
 
 ## Register inline or batch aggregation
 

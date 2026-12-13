@@ -1,6 +1,15 @@
 # Compose a Monica Web API
 
-The Web layer turns a composed module graph into middleware and endpoints. `AddWebApi()` bundles Application, MVC/AutoControllers, ModelQuery, conventional DI, Swagger, JWT authentication, mediator, and exception handling. For repository-backed controllers, reference `Monica.WebApi.Crud`, call `AddWebApiCrud()` and configure the repository store. Neither `AddWebApi()` nor `AddBuildingBlocks()` enables CRUD. Select Building Blocks, EventBus transports, permission-bit authorization, and CORS as needed. [ModelQuery](model-query.md) can also be registered independently for model metadata, filtering, fuzzy matching, and field projection.
+Choose the smallest package that supplies the endpoint:
+
+| Need | Host registration inside `builder.AddMonica(...)` |
+| --- | --- |
+| MVC and generated receivers without EF Core or Repository | `Monica.WebApi`: `monica.AddWebApi()` includes Application, AutoControllers, ModelQuery, conventional DI, Swagger, JWT authentication, mediator and exception handling. |
+| EF Core translation without repository-backed controllers | `Monica.WebApi.Crud`: `monica.AddModelQuery().UseEntityFrameworkCore()`; see [ModelQuery](model-query.md). |
+| Repository-backed [typed CRUD](typed-crud.md) | `Monica.WebApi.Crud`: `monica.AddWebApiCrud()` plus the repository store. This includes EF translation. |
+| Architecture discovery and optional operator pages | `Monica.BuildingBlocks` and `Monica.BuildingBlocks.UI` under `src/BuildingBlocks/`; see [Building Blocks](building-block-catalog.md). Neither discovery nor `AddWebApi()` enables CRUD. |
+
+Select EventBus transports, permission-bit authorization and CORS independently.
 
 ## Compose one Web host
 

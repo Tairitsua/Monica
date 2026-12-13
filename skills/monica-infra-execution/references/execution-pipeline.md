@@ -11,7 +11,7 @@ The default order is `ExecutionBehaviorOrder.Application` and the default lifeti
 
 ## Diagnose a missing behavior
 
-1. Confirm the operation reaches its execution point. For a missing HTTP route, start with [endpoint admission](endpoints-and-execution.md#role-owned-endpoint-admission).
+1. Confirm the operation reaches its execution point. For a missing HTTP route, start with [endpoint admission](../../monica-infra-web/references/endpoints-and-execution.md#role-owned-endpoint-admission).
 2. Run the operation or explicitly inspect its plan. `ExecutionPipelineCatalogFacade.GetSnapshotAsync()` reads cached metadata. Registration alone does not populate the observed plans.
 3. Find the descriptor and compare its effective behavior order and excluded registrations. A ready plan can short-circuit before the handler. A faulted plan rethrows its cached construction exception until host restart. Fix the reported construction failure before retrying.
 4. Use the full `OperationKey` to identify an aggregate. `ExecutionOperationKey.ReadIdentity(key)` extracts the point and component and preserves embedded separators. A direct timing scope or incomplete key returns null.

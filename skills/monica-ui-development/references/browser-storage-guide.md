@@ -159,7 +159,7 @@ Theme storage uses camelCase property names and the numeric `MonicaThemeKind` id
 {"themeKind":11,"isDarkMode":true}
 ```
 
-CSS classes and `data-theme` use the derived token, such as `grove-dark`; that token does not replace the numeric stored identity. `ShellState` independently owns navigation layout and sidebar collapse under `mo:shell:preferences`. See [theme and localization](../../monica-infra-ui/references/theme-and-localization.md) for shell setup and Appearance behavior.
+CSS classes and `data-theme` use the derived token, such as `grove-dark`; that token does not replace the numeric stored identity. `ShellState` independently owns navigation layout and sidebar collapse under `mo:shell:preferences`. See theme and localization (`$monica-infra-ui` → `references/theme-and-localization.md`) for shell setup and Appearance behavior.
 
 For custom persistence driven by synchronous service events, keep the event handler synchronous: admit and retain renderer-owned `Task` operations, serialize writes, stop admission and unsubscribe during retirement, and drain the actual operations before releasing owned resources. The injected `ThemeState` and `IBrowserStorage` remain borrowed. Follow [async lifecycle ownership](blazor-best-practices.md#22-bound-async-work-to-the-component-lifetime) rather than using an untracked `async void` handler.
 

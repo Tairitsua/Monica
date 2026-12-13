@@ -73,7 +73,7 @@ The base class seals `StartAsync`, `StopAsync`, and `ExecuteAsync`. Customize li
 - `OnStoppingAsync` and `OnStoppedAsync`
 - `OnHeartbeatAsync` when `HeartbeatInterval` is enabled
 
-The host schedules `ExecuteBackgroundAsync` before calling `OnStartedAsync`. If startup depends on loop readiness, await an explicit signal in the hook. Finite work should record its final state before returning. A normal return preserves that state. Let unexpected cancellations reach the base class for [runtime fault handling](../../monica-infra-hosting/references/hosted-services.md#fault-handling-transactions-and-shutdown-diagnostics).
+The host schedules `ExecuteBackgroundAsync` before calling `OnStartedAsync`. If startup depends on loop readiness, await an explicit signal in the hook. Finite work should record its final state before returning. A normal return preserves that state. Let unexpected cancellations reach the base class for runtime fault handling (`$monica-infra-hosting` → `references/hosted-services.md#fault-handling-transactions-and-shutdown-diagnostics`).
 
 Heartbeat shutdown is cooperative inside its worker loop. Stopping before that worker begins must still drain it,
 complete background cleanup, and run the remaining stop hooks inside the lifecycle pipeline. Await `StopAsync`
@@ -150,7 +150,7 @@ public sealed class BackgroundServiceCleanup(
 }
 ```
 
-`OnBecameLeaderAsync` is required and may execute more than once within a leadership term after a work failure. Make it repeatable and reset attempt-owned state explicitly. `LeaderExecuteBackgroundAsync` and `OnLeaderLostAsync` are optional hooks; always honor the attempt token. The [discovery lifecycle contract](../../monica-infra-hosting/references/service-discovery.md#leadership-authority-and-lifetime) owns retry, `WorkFailed` cleanup, finite-work completion, and unrecoverable cleanup semantics. An optional `TimeProvider` constructor argument controls retry delays; pass the host clock when it is customized.
+`OnBecameLeaderAsync` is required and may execute more than once within a leadership term after a work failure. Make it repeatable and reset attempt-owned state explicitly. `LeaderExecuteBackgroundAsync` and `OnLeaderLostAsync` are optional hooks; always honor the attempt token. The discovery lifecycle contract (`$monica-infra-coordination` → `references/service-discovery.md#leadership-authority-and-lifetime`) owns retry, `WorkFailed` cleanup, finite-work completion, and unrecoverable cleanup semantics. An optional `TimeProvider` constructor argument controls retry delays; pass the host clock when it is customized.
 
 ## Checklist
 

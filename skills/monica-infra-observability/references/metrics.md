@@ -8,7 +8,7 @@ Use the configured time-series backend for historical trends. The optional OpenT
 
 ## Coordinator lease metrics
 
-`LeaseCoordinator` emits the `Monica.Locker.Leases` meter through the optional host-owned `IMeterFactory`. Follow [shared coordinator leases](../../monica-infra-hosting/references/leases.md#coordinator-metrics) for factory registration, direct construction and lifecycle ownership. Monica OpenTelemetry's default `Monica.*` selection includes this meter; an SDK-only host can select `LeaseMetricNames.MeterName` from `Monica.Locker.Leases.Metrics`. Exporters and the in-process OpenTelemetry collector remain explicit host choices. The Runtime Metrics page does not collect these instruments.
+`LeaseCoordinator` emits the `Monica.Locker.Leases` meter through the optional host-owned `IMeterFactory`. Follow shared coordinator leases (`$monica-infra-coordination` → `references/leases.md#coordinator-metrics`) for factory registration, direct construction and lifecycle ownership. Monica OpenTelemetry's default `Monica.*` selection includes this meter; an SDK-only host can select `LeaseMetricNames.MeterName` from `Monica.Locker.Leases.Metrics`. Exporters and the in-process OpenTelemetry collector remain explicit host choices. The Runtime Metrics page does not collect these instruments.
 
 | Instrument | Type and unit | Tags | Meaning |
 | --- | --- | --- | --- |

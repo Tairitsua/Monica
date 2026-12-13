@@ -4,7 +4,7 @@
 
 Set `EnableEnumFormatValue` to use `[EnumFormatValue("V/F")]` in JSON. Ordinary enum names (case-insensitive) and numbers take precedence over exact, nonempty format values. Unknown text and out-of-range numbers raise `JsonException`. Use JSON `null` for an absent nullable value.
 
-Page payload properties follow the host's JSON naming policy. The default writes keys such as `totalCount` and `currentPage`. If you override the naming policy through `AddJsonSerialization(options => options.ConfigureSerializer(...))`, configure the same policy on HTTP producers and typed consumers. For page semantics, see `$monica-development` (`references/result-type-guide.md`, “Pagination and Aggregation”).
+Page payload properties follow the host's JSON naming policy. The default writes keys such as `totalCount` and `currentPage`. If you override the naming policy through `AddJsonSerialization(options => options.ConfigureSerializer(...))`, configure the same policy on HTTP producers and typed consumers. For page semantics, see `$monica-infra-execution` → `references/results.md#pagination-and-aggregation`.
 
 `AddClock(options => options.LocalTimeZone = CommonTimeZone.China)` selects deployment wall time for audit stamps and page timestamp display in `$monica-ui-components` (`references/time-display.md`). Import `Monica.Core.Clock` for the enum. An unset Clock zone uses UTC; UI display does not use the server operating-system timezone. Service Discovery and observable-instance observation labels follow this same UI policy without changing lease or freshness calculations.
 
@@ -68,3 +68,11 @@ Supply ordinary host configuration sources before calling `AddMonica`. Monica ca
 Set `Application:EnvironmentFiles` to an ordered list of private JSON paths when selecting the environment that a process connects to. Paths resolve against the host content root, and every selected file must exist. With the standard .NET host configuration, priority from low to high is application JSON, environment-specific application JSON, the selected files, Development user secrets, environment variables, and command-line arguments. Later selected files override earlier ones. The host environment name still controls Development features independently of those connection inputs.
 
 The selected file list comes entirely from its highest-priority contributing provider; a one-file launch override replaces a lower three-file list. Explicit empty or invalid values do not cause fallback. Selected files cannot include another `Application:EnvironmentFiles` list or values owned by a managed definition. Invalid file reloads keep the last accepted file contents. Accepted reloads may update live configuration consumers, while Startup options retain the running value and expose changed candidates in configuration diagnostics. Selecting a different list requires restart. For a custom pipeline without an identifiable appsettings boundary, call `builder.SetMonicaEnvironmentFileInsertionIndex(index)` after supplying ordinary sources and before `AddMonica` (`Monica.Core.Configuration`). The index identifies the source before which files are inserted; the source count appends them. An unidentifiable boundary fails composition instead of guessing. `MonicaApplication.Composition.EnvironmentFileDiagnostics` records accepted revisions and rejected reloads without configuration values.
+
+## Module System workbench
+
+In a Shell host, `monica.AddModuleSystemUI()` from `Monica.Core.UI` exposes five sections under `/module-system-dashboard` (Overview, Performance, Modules, Dependencies, Discovery) protected by the operational page access policy:
+
+- Refresh reads the startup composition snapshot and `ModuleDiagnosticsFacade.GetResourceActivations()` without rerunning callbacks or rescanning assemblies.
+- Resource activation records show `Manual`/`Disabled` resources by default (toggle `All` for `Automatic`) and describe startup admission only, not runtime readiness.
+- Baseline export/import (up to 10 MiB JSON) compares startup timing within the page session without exporting option values, assembly paths, or stack traces.

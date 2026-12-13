@@ -1,6 +1,6 @@
 # Monica page design method
 
-This reference covers how to decide what a Monica operational page shows and why. It comes before the [visual language](../../monica-ui-development/references/monica-visual-language.md) paints the page and the [working-interface language](../../monica-ui-development/references/monica-workbench-design-language.md) accepts it. The examples come from the JobScheduler page family (overview, catalog and execution ledger) with placeholder job names.
+This reference covers how to decide what a Monica operational page shows and why. It comes before the visual language (`$monica-ui-development` → `references/monica-visual-language.md`) paints the page and the working-interface language (`$monica-ui-development` → `references/monica-workbench-design-language.md`) accepts it. The examples come from the JobScheduler page family (overview, catalog and execution ledger) with placeholder job names.
 
 The target is a page an operator can act from. It answers the route's question first, states precise facts with their population, shows each fact once, and leads from every concern to the record that explains it.
 
@@ -61,7 +61,7 @@ Filter option counts exclude their own filter, so each count states what choosin
 
 ## 7. Let the evidence's shape choose the signature
 
-Pick the signature from what the data is, then pick encodings that survive its imbalance. The visual language's [component vocabulary](../../monica-ui-development/references/monica-visual-language.md#component-vocabulary) specifies each part.
+Pick the signature from what the data is, then pick encodings that survive its imbalance. The visual language's component vocabulary (`$monica-ui-development` → `references/monica-visual-language.md#component-vocabulary`) specifies each part.
 
 - **Time per record** (overview): lanes per definition on one host-clock axis. Retained executions sit before the capture instant and the plan projected from the effective cron after it, since capacity can still skip an occurrence. Hatching marks history removed by retention, and a quiet lane pins its latest outcome from before the window.
 - **Composition across two real categories** (catalog): a composition matrix of owners by cadence, one mark per definition in the role of its most severe current reason. Every mark is a real record and no quantity is invented; its heads filter the inventory below.
@@ -130,7 +130,7 @@ Before calling a page done:
 - Exercise every control in a browser: filters, selection, keyboard paths, dialogs, focus return, deep links, and back and forward.
 - Capture light, dark, English, the top-bar layout, an intermediate width and a phone, plus the detail, stale, empty and deep-link states.
 - Measure the contrast of each new text and mark pair in both modes, and measure overflow, alignment and cell insets in the DOM instead of trusting a capture.
-- Compare with the before capture and run the [richness review](../../monica-ui-development/references/monica-visual-language.md#richness-review).
+- Compare with the before capture and run the richness review (`$monica-ui-development` → `references/monica-visual-language.md#richness-review`).
 - Write the design note described in [prototype practice](aesthetics-guidelines.md#design-note-and-handoff).
 
 ## The scheduler family at a glance

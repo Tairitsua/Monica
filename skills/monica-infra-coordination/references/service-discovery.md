@@ -31,7 +31,7 @@ Election uses `IExclusiveLeaseStore` and `LeaseCoordinator` rather than StateSto
 
 ## Address and environment metadata
 
-- **Domains & catalog:** under `AddApplicationModel()`, registration reports `RoleIds` and `DomainNames`; domain labels come from Core's [domain catalog](domain-catalog.md) and predefined services from `Deployment:Applications` plus `ModuleServiceDiscoveryOption.PredefinedServices` (unique AppIds).
+- **Domains & catalog:** under `AddApplicationModel()`, registration reports `RoleIds` and `DomainNames`; domain labels come from Core's [domain catalog](../../monica-infra-hosting/references/domain-catalog.md) and predefined services from `Deployment:Applications` plus `ModuleServiceDiscoveryOption.PredefinedServices` (unique AppIds).
 - **Environment variables & Kubernetes NodePort:** add environment variable names to `ModuleServiceDiscoveryOption.MetadataEnvironmentVariables` (re-evaluated on every full registration/heartbeat). For Kubernetes NodePort publication (`K8S_LISTENING_ADDRESSES`), add the key to both `MetadataEnvironmentVariables` and `ModuleServiceDiscoveryUIOption.DisplayMetadataKeys`; see `$monica-infra-devops` (`references/k8s-workspace.md#publish-the-current-services-nodeport-addresses`).
 
 ## Captured diagnostics and provider reads
@@ -39,7 +39,7 @@ Election uses `IExclusiveLeaseStore` and `LeaseCoordinator` rather than StateSto
 `CaptureServicesAsync`, `CaptureDomainsAsync`, `CaptureTopologyAsync`, and `CaptureCurrentInstanceAsync` return detached `Result<T>` snapshots (storage/enumeration failures propagate as errors rather than empty lists).
 
 - Unexpired `reg:{AppId}:{InstanceId}` entries map to `Running` (presence only, **not** a health probe); predefined services without registrations report `Offline`.
-- `CaptureTopologyAsync()` projects compiled calls from `IApplicationModel` (see [compiled API dependency evidence](application-model.md#compiled-api-dependency-evidence)); request-time authority policies are outside this static projection.
+- `CaptureTopologyAsync()` projects compiled calls from `IApplicationModel` (see [compiled API dependency evidence](../../monica-infra-hosting/references/application-model.md#compiled-api-dependency-evidence)); request-time authority policies are outside this static projection.
 - A registration's `IsLeader` flag is heartbeat-reported and can lag the authoritative `service-discovery:<AppId>` lease. Force-delete removes only the leader key, not registrations or processes.
 
 ## Outbound endpoint discovery
@@ -61,5 +61,5 @@ builder.Services.AddHttpClient("orders", client =>
 
 - Supply addresses in host configuration under `Services` (e.g., `Services:orders-primary:https:0=https://orders.example/gateway`).
 - `EnablePassThrough` defaults to `false` (unconfigured services fail resolution); opt in only for intentional DNS pass-through. Declared `Targets` (max 256) are diagnostic/UI targets only and do not alter routing.
-- `ServiceEndpointDiscoveryFacade.Capture()` / `RefreshAsync()` resolves declared targets (5 s per target, 30 s total) without sending business requests. HTTP call observations end at response headers (max 200 samples / 15 min per target by default) and do not prove full Invocation completion; see [API invocation](../../monica-infra-messaging/references/invocation.md).
+- `ServiceEndpointDiscoveryFacade.Capture()` / `RefreshAsync()` resolves declared targets (5 s per target, 30 s total) without sending business requests. HTTP call observations end at response headers (max 200 samples / 15 min per target by default) and do not prove full Invocation completion; see [API invocation](../../monica-infra-execution/references/invocation.md).
 - Meter `Monica.ServiceDiscovery` emits `monica.discovery.resolve.duration` and `monica.discovery.http.duration`.

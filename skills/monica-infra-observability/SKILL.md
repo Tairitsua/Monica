@@ -1,6 +1,6 @@
 ---
 name: monica-infra-observability
-description: Configure and consume Monica health probes, logging, execution timing, OpenTelemetry signals and exporters, and runtime diagnostics in an application. Use monica-opentelemetry for authoring new module instruments.
+description: Configure and consume Monica observable instances, health probes, logging, execution timing, OpenTelemetry signals and exporters, and runtime diagnostics in an application. Use monica-opentelemetry for authoring new module instruments.
 ---
 
 # Monica observability
@@ -9,6 +9,7 @@ Health, logging, execution timing, tracing, and metrics have independent registr
 
 | Task | Read |
 | --- | --- |
+| Register an observable object or inspect state, history and exceptions | [Observable instances](references/observable-instances.md) |
 | Decide whether the host and its dependencies are ready or live | [Health checks](references/health-checks.md) |
 | Configure Serilog sinks, request logging, or local log-file inspection | [Logging](references/logging.md) |
 | Measure slow or running business operations | [Execution timing](references/execution-timing.md) |

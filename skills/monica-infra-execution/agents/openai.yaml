@@ -1,0 +1,4 @@
+interface:
+  display_name: "Monica Infrastructure Execution"
+  short_description: "Application calls, execution plans and results"
+  default_prompt: "Use $monica-infra-execution to configure application calls and diagnose execution outcomes."

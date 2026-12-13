@@ -26,9 +26,14 @@ class GuideBundleProfileSelectionTests(unittest.TestCase):
         )
         application = projected["profileSelections"]["application"]
         self.assertIn("monica-application", application["required"])
+        self.assertIn("monica-application-unit-testing", application["required"])
+        self.assertIn("monica-infra-execution", application["required"])
+        for name in ("coordination", "messaging", "jobs", "ai", "devops"):
+            self.assertIn(f"monica-infra-{name}", application["recommended"])
+            self.assertNotIn(f"monica-infra-{name}", application["required"])
         self.assertNotIn("monica-infra-ui", application["required"])
         self.assertEqual(
-            [{"capability": "ui", "skills": ["monica-application-ui", "monica-application-ui-development"]}],
+            [{"capability": "ui", "skills": ["monica-application-ui"]}],
             application["conditional"],
         )
 

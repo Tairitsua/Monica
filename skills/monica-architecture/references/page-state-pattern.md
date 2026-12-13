@@ -26,7 +26,7 @@ services.AddScoped<RepositoryDashboardState>();
 
 Place feature state in `UI{Name}/State/`. Inject infrastructure facades directly; do not add a `*UIService` wrapper that merely forwards the same calls. Keep route pages as composition and query-parameter shells, and pass evidence or callbacks to children with parameters and `EventCallback`.
 
-`RepositoryDashboardState` owns detached context evidence, selection, and migration outcomes, serializes reads and commands, and accepts each consuming component's cancellation token. The three routed workbenches own cancellation and disposal separately. See [Repository diagnostics](../../monica-infra-persistence/references/repository-diagnostics.md) for the routes and data semantics.
+`RepositoryDashboardState` owns detached context evidence, selection, and migration outcomes, serializes reads and commands, and accepts each consuming component's cancellation token. The three routed workbenches own cancellation and disposal separately. See Repository diagnostics (`$monica-infra-persistence` → `references/repository-diagnostics.md`) for the routes and data semantics.
 
 For transitions that must remain ordered, admit the complete read or command through one state gate. Freeze the operation's identity before awaiting, use the caller token for provider work, and recheck it before adoption. Releasing the gate only after the actual operation completes protects a later route from adopting an earlier route's stale result. Circuit serialization does not provide cross-user, cross-process, or distributed command exclusion.
 
@@ -99,13 +99,13 @@ The following excerpt belongs to a Razor component named `RepositoryExample`. It
 
 Keep data initialization in `OnInitializedAsync` or `OnParametersSetAsync`; DOM-dependent work belongs in `OnAfterRenderAsync`. If parameter synchronization, focus, clipboard, dialogs, or other async work is admitted, retain and independently observe each task during retirement. Stop new admission before cancellation. Drain the actual operation rather than only a cancellation wrapper; a token cannot prove that a tokenless or cancellation-ignoring provider stopped. Dispose the cancellation source after drainage, and preserve unexpected failures without abandoning other work.
 
-Keep native dialog focus and results with MudBlazor. Opening a dialog produces an owned reference: observe a late `ShowAsync` result and close it if its component retired. Freeze a destructive action's exact identity before confirmation and use that identity afterward, rather than rereading selection. For interop and native dialog naming mechanics, use [Blazor lifecycle guidance](../../monica-ui-development/references/blazor-best-practices.md).
+Keep native dialog focus and results with MudBlazor. Opening a dialog produces an owned reference: observe a late `ShowAsync` result and close it if its component retired. Freeze a destructive action's exact identity before confirmation and use that identity afterward, rather than rereading selection. For interop and native dialog naming mechanics, use Blazor lifecycle guidance (`$monica-ui-development` → `references/blazor-best-practices.md`).
 
 ## Coordinate notifications and polling deliberately
 
 A state does not need a `StateChanged` event when a component awaits an operation and the renderer already knows its completion. Add notifications only when another owner changes evidence independently. Subscribe and unsubscribe symmetrically; removing an event handler does not retire a callback that already captured the component. Marshal rendering through `InvokeAsync`, observe its task, and reject work after retirement. Never dispose borrowed state to remove one component's subscription.
 
-For live refresh, keep the loop with its admitting component or an explicitly owned session. Follow [page auto-refresh](../../monica-ui-development/references/auto-refresh-page-pattern.md) together with the lifecycle contract: cancel and drain the previous loop before replacing its task handle or disposing its token source. Preserve detached evidence and an explicit failure/retained-snapshot state while refreshing. A manual-snapshot feature does not acquire a polling loop simply because its state is scoped.
+For live refresh, keep the loop with its admitting component or an explicitly owned session. Follow page auto-refresh (`$monica-ui-development` → `references/auto-refresh-page-pattern.md`) together with the lifecycle contract: cancel and drain the previous loop before replacing its task handle or disposing its token source. Preserve detached evidence and an explicit failure/retained-snapshot state while refreshing. A manual-snapshot feature does not acquire a polling loop simply because its state is scoped.
 
 ## Decompose around operational tasks
 

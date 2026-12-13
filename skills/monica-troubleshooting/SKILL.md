@@ -23,7 +23,7 @@ Identify the running Monica and .NET versions, actual host/environment, failed U
 | --- | --- |
 | Expected HTTP route is missing or returns 503 on a quarantined role | `$monica-infra-web` → `references/endpoints-and-execution.md#role-owned-endpoint-admission` |
 | Route works but is absent from Swagger documents | `$monica-infra-web` → `references/api-documentation-and-visibility.md` |
-| Execution behavior did not run or plan is missing | `$monica-infra-web` → `references/execution-pipeline.md#diagnose-a-missing-behavior` |
+| Execution behavior did not run or plan is missing | `$monica-infra-execution` → `references/execution-pipeline.md#diagnose-a-missing-behavior` |
 | HTTP request returns 401/403 or CORS fails | `$monica-infra-web` → `references/access-control.md` |
 | Blazor script 404, empty CSS, or visible but inactive controls | `$monica-infra-ui` → `references/troubleshooting/static-assets.md` |
 | UI navigation works, but direct access or refresh returns 404 | `$monica-infra-ui` → `references/troubleshooting/routing-and-refresh.md` |
@@ -34,9 +34,13 @@ Identify the running Monica and .NET versions, actual host/environment, failed U
 
 | Symptom | Read |
 | --- | --- |
+| Generated call fails or reaches the wrong owner | `$monica-infra-execution` → `references/invocation.md` or `references/caller-context-and-authority.md` |
+| Failure detail is missing or misleading | `$monica-infra-execution` → `references/exception-diagnostics.md` |
+| Lock acquisition, lease renewal or shared state fails | `$monica-infra-coordination` → `references/lockers.md`, `references/leases.md` or `references/state-stores.md` |
+| Worker registration or endpoint selection fails | `$monica-infra-coordination` → `references/service-discovery.md` |
 | Save, transaction rollback, outbox/inbox, or migration behaves unexpectedly | `$monica-infra-persistence` → `references/troubleshooting.md` |
-| EventBus delivery, Kafka batch, API invocation, DataChannel, or SignalR fails | `$monica-infra-messaging` reference for that transport |
-| Startup/Managed configuration is missing, a target conflicts, validation rejects a change, or runtime reload fails | `$monica-infra-configuration` → `references/bootstrap-and-stores.md`, `options-and-validation.md`, or `runtime-changes.md` |
+| EventBus delivery, Kafka batch, DataChannel, or SignalR fails | `$monica-infra-messaging` reference for that transport |
+| Startup/Managed configuration is missing, a target conflicts, validation rejects a change, or runtime reload fails | `$monica-infra-configuration` → `references/bootstrap-and-stores.md`, `references/options-and-validation.md` or `references/runtime-changes.md` |
 | Job never runs, stays queued, or fails GaussDB/Vastbase analytics casting | `$monica-infra-jobs` → `references/scheduler.md#troubleshooting` or `references/scheduler-operations.md#troubleshooting` |
 | Startup seeder hangs or readiness stays unhealthy | `$monica-infra-jobs` → `references/startup-seeding.md#readiness-and-operator-workbench` |
 | Logs, traces, metrics, or health evidence are missing | `$monica-infra-observability` reference for that signal |

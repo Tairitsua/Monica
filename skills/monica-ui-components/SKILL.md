@@ -24,6 +24,7 @@ Select an existing `Monica.UI` or `Monica.Markdown` component by semantic meanin
 | Build multi-view Mermaid tabs with synchronized explanations and legends | [Mermaid views](references/mermaid-views.md) |
 | View or edit structured JSON (`MoJson`) | [JSON](references/json.md) |
 | Compare text or embed a Diff viewer | [Text comparison](references/diff.md) |
+| Embed a module option diagnostics panel | [Option diagnostics](references/stack-trace.md#display-module-option-diagnostics) |
 | Display and copy captured exceptions or diagnostic text | [Diagnostic text](references/stack-trace.md) |
 
 For host UI setup, shell access, and theming, use `$monica-infra-ui`. For Blazor component authoring mechanics and design language, use `$monica-ui-development`; for translations, use `$monica-ui-localization`.

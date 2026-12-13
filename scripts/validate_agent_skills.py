@@ -25,6 +25,7 @@ try:
     )
     from agent_skill_file_manifest import digest_files
     from agent_skill_references import (
+        MAX_APPLICATION_ENTRYPOINT_WORDS,
         MAX_INFRA_ENTRYPOINT_WORDS,
         MAX_TROUBLESHOOTING_ENTRYPOINT_WORDS,
         audit_reference_health,
@@ -39,6 +40,7 @@ except ModuleNotFoundError:  # pragma: no cover - supports import-by-path test r
     )
     from scripts.agent_skill_file_manifest import digest_files
     from scripts.agent_skill_references import (
+        MAX_APPLICATION_ENTRYPOINT_WORDS,
         MAX_INFRA_ENTRYPOINT_WORDS,
         MAX_TROUBLESHOOTING_ENTRYPOINT_WORDS,
         audit_reference_health,
@@ -588,18 +590,15 @@ def validate_catalog(validation: Validation, catalog: dict[str, Any]) -> None:
         frontmatter_name, _ = parse_frontmatter(skill_file, validation)
         validation.check(frontmatter_name == skill_name, f"{skill_file}: name must match directory")
         parse_openai_yaml(skill_path / "agents" / "openai.yaml", skill_name, validation)
-        route_errors, route_warnings = validate_named_skill_references(skill_path, REPOSITORY_ROOT)
-        validation.errors.extend(route_errors)
-        validation.warnings.extend(route_warnings)
-        if skill_name.startswith("monica-infra-") or skill_name == "monica-troubleshooting" or publication:
-            budget = (
-                MAX_TROUBLESHOOTING_ENTRYPOINT_WORDS
-                if skill_name == "monica-troubleshooting"
-                else MAX_INFRA_ENTRYPOINT_WORDS
-            )
-            validation.errors.extend(validate_entrypoint_budget(skill_file, max_words=budget))
-            validation.errors.extend(validate_reference_navigation(skill_path, REPOSITORY_ROOT))
-            validation.warnings.extend(audit_reference_health(skill_path, REPOSITORY_ROOT))
+        validation.errors.extend(validate_named_skill_references(skill_path, REPOSITORY_ROOT))
+        validation.errors.extend(validate_reference_navigation(skill_path, REPOSITORY_ROOT))
+        validation.warnings.extend(audit_reference_health(skill_path, REPOSITORY_ROOT))
+        if skill_name == "monica-application":
+            validation.errors.extend(validate_entrypoint_budget(skill_file, max_words=MAX_APPLICATION_ENTRYPOINT_WORDS))
+        elif skill_name == "monica-troubleshooting":
+            validation.errors.extend(validate_entrypoint_budget(skill_file, max_words=MAX_TROUBLESHOOTING_ENTRYPOINT_WORDS))
+        elif skill_name.startswith("monica-infra-") or publication:
+            validation.errors.extend(validate_entrypoint_budget(skill_file, max_words=MAX_INFRA_ENTRYPOINT_WORDS))
 
         dependencies = entry.get("dependencies", {})
         local_buckets = [

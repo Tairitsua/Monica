@@ -1,0 +1,4 @@
+interface:
+  display_name: "Monica Infrastructure Coordination"
+  short_description: "Locks, leases, shared state and service discovery"
+  default_prompt: "Use $monica-infra-coordination to choose and configure shared state and instance coordination."

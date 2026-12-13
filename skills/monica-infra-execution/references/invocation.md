@@ -5,7 +5,7 @@ Application invocation executes a published business operation through its stabl
 ## Vocabulary and registration
 
 - `Monica.Application` (`Monica.Application.Invocation`) owns API clients (`ApiClient` / `LocalApiClient` / `HttpApiClient`), routing, and delivery adapters (`IApplicationApiInvoker`, `ILocalApiInvoker`). Local means in-process through the application boundary, not loopback HTTP.
-- Use `AddApplicationInvocation()` for unified application-model hosts (composes `ModuleApiClient` automatically). Configure `AddApiClient()` explicitly when registering HTTP providers, customizing call limits, or using standalone adapters.
+- Use `AddApplicationInvocation()` for unified application-model hosts (composes `ModuleApiClient` automatically). Configure `AddApiClient()` explicitly when registering HTTP providers, customizing call limits, or using standalone adapters. Both paths require host [authentication settings](../../monica-infra-web/references/access-control.md).
 - `ConfigHttpClientBuilder` contributions accumulate in declaration order; HTTP factory handlers are pooled, so resolve request-scoped state at send time rather than in handler constructors.
 
 ## Contract and generation ownership
@@ -18,14 +18,14 @@ Declare operations once on the request with `[ApiEndpoint(ApiHttpMethod, route)]
 using Monica.ApplicationModel.Abstractions;
 using Monica.ApplicationModel.Annotations;
 
-namespace Platform.Protocol.PublishedLanguages.DomainOrdering.Requests;
+namespace Platform.Protocol.PublishedLanguages.DomainOrdering.Requests.Fulfillment;
 
 /// <summary>Reads one order.</summary>
 [ApiEndpoint(ApiHttpMethod.Get, "orders/{Id}")]
 public sealed record QueryGetOrder(Guid Id) : IQuery<OrderDto>;
 ```
 
-Protocol and separate per-domain contract assemblies need `Monica.ApplicationModel` (with `Monica.Core`) and the generator, not `Monica.Application` or `Monica.Authority`. Request folders do not create API groups: the contract root ends at `Domain{Domain}`. Keep operation names unique within each domain API and HTTP method/route pairs unique across its endpoints. Host and catalog completeness checks still cover model-only contracts. Handlers and `ApplicationApiGenerationConfig` remain in the execution layer.
+Protocol and separate per-domain contract assemblies need `Monica.ApplicationModel` (with `Monica.Core`) and the generator, not `Monica.Application` or `Monica.Authority`. The generator accepts multiple levels below `Requests`. Request folders do not create API groups: the contract root ends at `Domain{Domain}`. Keep operation names unique within each domain API and HTTP method/route pairs unique across its endpoints. Host and catalog completeness checks still cover model-only contracts. Handlers and `ApplicationApiGenerationConfig` remain in the execution layer.
 
 - **Naming & intent:** generated methods drop the `Command`/`Query` prefix (`QueryGetOrder` → `GetOrder`). Requests must declare matching intent via `IQuery<T>`/`ICommand<T>` (or custom `IRequest<TResult>` + `IQueryRequest`/`ICommandRequest` implementing `IRemoteResultEnvelope<TSelf>`). Missing or mismatched intent fails generation (`AC1028`).
 - **Analyzer placement:** reference `Monica.Generators` in Protocol (generates interfaces) and in each host (generates clients, manifest, and HTTP receivers). Never generate duplicate adapters in both projects.
@@ -53,12 +53,13 @@ builder.AddMonica(monica =>
 
 - **Local vs remote routing:** ordinary operations run locally whenever their implementation is included in the artifact; omitted operations call their mapped owner over HTTP. `[RunOnRole("Ordering.Realtime")]` runs locally only when that exact role is included **and active**, otherwise calling its configured owner (no local fallback on remote failure).
 - **Quarantined roles:** a quarantined local role returns 503 on both generated API calls and HTTP receivers before handler resolution.
-- **Authority policy:** attach a scoped policy via `AddApplicationInvocation().UseAuthorityPolicy<TPolicy>()` (`IApplicationInvocationAuthorityPolicy`) and named transports via `ConfigAuthorityHttpClientProvider<TProvider>(providerKey)`. `HandlerType` is `null` for remote-only operations—evaluate authority from compiled request/operation metadata, never from request payload claims or network errors.
+- **Authority policy:** a product destination takes precedence over ordinary placement; see [caller context and authority](caller-context-and-authority.md).
 
 ## Transaction participation
 
-Generated clients default to `ApiTransaction.Shared` (`Monica.ApplicationModel.Models`); call `api.WithTransaction(ApiTransaction.Independent)` for an independently committed boundary (returns a lightweight immutable view).
+Generated clients default to `ApiTransaction.Shared` (`Monica.ApplicationModel.Models`). `api.WithTransaction(ApiTransaction.Independent)` selects a separate commit boundary; `api.WithTransaction(ApiTransaction.Shared)` explicitly requests participation. Each returns a view without mutating the original client.
 
+- Nested Shared Local calls reuse an active logical unit of work's provider. Otherwise Local execution opens a scope; scope creation by itself does not turn a nested Shared call into a presentation boundary. An Independent Local child owns a separate operation.
 - While a physical local transaction is active, a `Shared` call resolving remotely (including via `[RunOnRole]` or authority policy) **throws before sending HTTP** and never falls back to `Independent`.
 - Returned failures and caught exceptions never automatically mark rollback; use `IExecutionTransaction.Abort(...)` explicitly. See [Shared and independent API calls](../../monica-infra-persistence/references/transactions.md#shared-and-independent-api-calls) and [Query contracts](../../monica-infra-persistence/references/transactions.md#query-contracts-and-failure-propagation).
 
@@ -66,5 +67,5 @@ Generated clients default to `ApiTransaction.Shared` (`Monica.ApplicationModel.M
 
 Hosts without `AddApplicationModel` configure `[assembly: ApplicationApiGenerationConfig(ApiClientTransportKind.Local, ...)]` (plus `[assembly: WebApiGenerationConfig]` when publishing HTTP receivers) and register `AddApiClient().ConfigDomainInfoProvider(provider).UseLocalTransport()` (or `UseHttpTransport()` + `ConfigHttpClientRegisterProvider<TProvider>()`).
 
-- **HTTP limits & discovery:** `IRemoteCallClient` defaults to `CallTimeout = 60 s`, `MaxResponseBodyBytes = 16 MiB`, and adds **no retries**. To resolve logical base URIs via Service Discovery, attach `http.AddMonicaServiceDiscovery()` inside `ConfigHttpClientBuilder(...)` (see [outbound endpoint discovery](../../monica-infra-hosting/references/service-discovery.md#outbound-endpoint-discovery)). Check `IsSuccess` and `Data` separately; see [exception diagnostics](../../monica-infra-hosting/references/exception-diagnostics.md).
+- **HTTP limits & discovery:** `IRemoteCallClient` defaults to `CallTimeout = 60 s`, `MaxResponseBodyBytes = 16 MiB`, and adds **no retries**. To resolve logical base URIs via Service Discovery, attach `http.AddMonicaServiceDiscovery()` inside `ConfigHttpClientBuilder(...)`; see `$monica-infra-coordination` → `references/service-discovery.md#outbound-endpoint-discovery`. A timeout or downstream 429 does not establish whether a command executed. See [results](results.md) and [exception diagnostics](exception-diagnostics.md).
 - **Telemetry:** meter `Monica.Application.Invocation` emits `monica.invocation.remote.duration` (seconds) with bounded `outcome` and `transport` tags (gRPC is unsupported).

@@ -11,7 +11,7 @@ Use this skill to implement application building blocks in Monica-based DDD proj
 
 ## Workflow
 
-Use the [unified architecture](../monica-application/references/03-unified-architecture.md) and the solution to locate the owning domain core or role library. Apply any local placement rule from the project skill. Use [building block overview](references/00-building-block-overview.md) and [composition map](references/02-building-block-composition-map.md) when the feature's building blocks are unclear; load only the matching building block reference below. Keep invariants on entities. For a multi-step business operation within one domain, use the [DomainService template](references/11-domain-service-template.md) to decide what belongs in the service and what belongs at the request boundary. Check the [support-type boundary](references/04-adapters-lifecycle-and-support-types.md#facade-and-other-support-types) before extracting business behavior into a separately registered class.
+Locate the owning domain core or role in the solution using the application entrypoint. Apply any local placement rule from the project skill. Use [building block overview](references/00-building-block-overview.md) and [composition map](references/02-building-block-composition-map.md) when the feature's building blocks are unclear; load only the matching building block reference below. Keep invariants on entities. For a multi-step business operation within one domain, use the [DomainService template](references/11-domain-service-template.md) to decide what belongs in the service and what belongs at the request boundary. Check the [support-type boundary](references/04-adapters-lifecycle-and-support-types.md#facade-and-other-support-types) before extracting business behavior into a separately registered class.
 
 When adding or refactoring application EventBus events and consumers, including outbox or inbox adoption, load the [event contract](references/12-entity-request-event-template.md) and [handler](references/14-event-handler-template.md) templates before changing their delivery configuration.
 
@@ -23,13 +23,13 @@ When adding or refactoring application EventBus events and consumers, including 
 - Keep contracts stable: requests, DTOs, and events are not persistence entities.
 - Add explicit `[BuildingBlockMetadata]` to each application-authored discovered building block and `[BuildingBlockRequirement]` for applicable actual requirement IDs, following the [metadata and coverage-debt rules](references/03-building-block-context-metadata.md). Do not inherit metadata or invent a requirement merely to fill the catalog.
 - Keep metadata, description, and requirement traceability explicit. Resolve optional ownership through the [metadata rules](references/03-building-block-context-metadata.md).
-- Construct result outcomes explicitly with `Result.Success(data)`, `Result.Failure<T>(message, status)`, or `Result.FromFailure<T>(source)`. Messages use `WithMessage`; success does not guarantee non-null data. Follow the [result contract](../monica-development/references/result-type-guide.md).
+- At a public boundary use the [result contract](../monica-infra-execution/references/results.md).
 - Make HTTP contracts request-owned. Put `[ApiEndpoint]` on the request type and keep route, verb, and binding off the `ApplicationRequestHandler` handler.
-- A request is published for generated API clients only when it is attributed source in the exact namespace `*.PublishedLanguages.Domain{DomainName}.Requests`. Attributed requests outside that boundary remain local HTTP endpoints.
-- Generate interfaces in Protocol independently of placement. The complete `[ApplicationHost]` generates per-operation clients and owned receivers; ordinary calls prefer Local and RunOnRole is reserved for a real execution requirement. See [unified architecture](../monica-application/references/03-unified-architecture.md) and [API generation](../monica-infra-messaging/references/invocation.md).
+- A request is published for generated API clients only when it is attributed source in `*.PublishedLanguages.Domain{DomainName}.Requests` or a descendant namespace. Attributed requests outside that boundary remain local HTTP endpoints.
+- Generate interfaces in Protocol independently of placement. The complete `[ApplicationHost]` generates per-operation clients and owned receivers; ordinary calls prefer Local and RunOnRole is reserved for a real execution requirement. See [unified architecture](../monica-application/references/03-unified-architecture.md) and [API generation](../monica-infra-execution/references/invocation.md).
 - Do not add MVC `[Http*]`, `[Route]`, or `[From*]` attributes to generated `ApplicationRequestHandler` endpoints. The request contract is the single endpoint authority.
 - Application callers must use the generated command or query API for every business request, including within one domain, role or transaction. Publish an independently callable use case with `[ApiEndpoint]`. Keep internal steps on their existing method, repository, entity or domain service. Monica owns mediator dispatch.
-- For capability setup and runtime behavior, use `$monica-infra-configuration`, `$monica-infra-jobs`, `$monica-infra-messaging`, and `$monica-infra-web` as applicable. This skill owns the application building block's shape and placement.
+- For capability setup and runtime behavior, use `$monica-infra-execution`, `$monica-infra-coordination`, `$monica-infra-configuration`, `$monica-infra-jobs`, `$monica-infra-messaging`, and `$monica-infra-web` as applicable. This skill owns the application building block's shape and placement.
 
 ## Reference Navigation
 
@@ -49,4 +49,4 @@ When adding or refactoring application EventBus events and consumers, including 
 - Configuration templates: [16-configuration-template.md](references/16-configuration-template.md)
 - Connected request, handler, entity, and repository example: [17-connected-use-case-example.md](references/17-connected-use-case-example.md)
 
-For domain, role, and host placement, read the [unified architecture](../monica-application/references/03-unified-architecture.md).
+When changing domain, role, or host boundaries, read the [unified architecture](../monica-application/references/03-unified-architecture.md).

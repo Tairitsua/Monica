@@ -1,6 +1,6 @@
 # Exception response diagnostics
 
-`AddExceptionHandling()` requires a Web host and converts unhandled exceptions into Monica result envelopes. Technical detail disclosure is governed by the shared [application debug policy](debug-mode.md) (defaults to `false` in all environments):
+`AddExceptionHandling()` requires a Web host and converts unhandled exceptions into Monica result envelopes. Technical detail disclosure is governed by the shared [application debug policy](../../monica-infra-hosting/references/debug-mode.md) (defaults to `false` in all environments):
 
 ```csharp
 monica.AddExceptionHandling();
@@ -9,7 +9,7 @@ monica.ConfigureApplication(options => options.DebugMode = true);
 
 ## Diagnostic document format and identity
 
-- `BusinessException` maps to `Result.Failure(business.Message)` on HTTP endpoints; it does **not** alter EventBus retry policy (all failures share the [finite processing retry budget](../../monica-infra-messaging/references/event-bus.md#processing-retries-and-dead-letters)).
+- `BusinessException` maps to `Result.Failure(business.Message)` on HTTP endpoints; it does **not** alter the EventBus processing retry budget. See `$monica-infra-messaging` → `references/event-bus.md#processing-retries-and-dead-letters`.
 - When `DebugMode = true`, responses include `metadata.diagnostics` (`ExceptionDiagnosticDocument`, `schemaVersion: 1`) cataloging exceptions once by object identity (`exceptionId`, `type`, `message`, `stackTrace`, `innerExceptionIds`). Call-chain nodes reference the same IDs (see [tracing](../../monica-infra-observability/references/tracing.md)):
 
 ```json

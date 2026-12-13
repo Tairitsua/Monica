@@ -1,7 +1,7 @@
 {
   "$schema": "./schemas/agent-skill-catalog.schema.json",
   "schemaVersion": 2,
-  "catalogVersion": "2.3.0",
+  "catalogVersion": "2.4.0",
   "skills": {
     "monica-guide": {
       "path": "skills/monica-guide",
@@ -13,7 +13,9 @@
         "monica-framework",
         "monica-docs-authoring",
         "monica-contribution",
-        "monica-troubleshooting"
+        "monica-troubleshooting",
+        "monica-infra-execution",
+        "monica-infra-coordination"
       ],
       "dependencies": {
         "required": [],
@@ -32,6 +34,8 @@
       "routes": [
         "monica-guide",
         "monica-infra-hosting",
+        "monica-infra-execution",
+        "monica-infra-coordination",
         "monica-infra-persistence",
         "monica-infra-messaging",
         "monica-infra-configuration",
@@ -82,12 +86,13 @@
         "monica-infra-jobs",
         "monica-infra-configuration",
         "monica-infra-hosting",
+        "monica-infra-execution",
+        "monica-infra-coordination",
         "monica-infra-observability",
         "monica-infra-ai",
         "monica-infra-web",
         "monica-infra-ui",
         "monica-application-ui",
-        "monica-application-ui-development",
         "monica-troubleshooting",
         "monica-ui-components",
         "monica-infra-devops"
@@ -95,24 +100,26 @@
       "dependencies": {
         "required": [
           "monica-infra-hosting",
+          "monica-infra-execution",
           "monica-infra-persistence",
-          "monica-infra-messaging",
-          "monica-infra-jobs",
           "monica-infra-configuration",
           "monica-infra-observability",
-          "monica-infra-ai",
           "monica-infra-web"
         ],
         "recommended": [
           "monica-application-deployment",
-          "monica-application-unit-testing"
+          "monica-application-unit-testing",
+          "monica-infra-coordination",
+          "monica-infra-messaging",
+          "monica-infra-jobs",
+          "monica-infra-ai",
+          "monica-infra-devops"
         ],
         "conditional": [
           {
             "capability": "ui",
             "skills": [
-              "monica-application-ui",
-              "monica-application-ui-development"
+              "monica-application-ui"
             ]
           }
         ],
@@ -185,6 +192,8 @@
         "monica-unit-testing",
         "monica-ui-bridge-debug",
         "monica-infra-hosting",
+        "monica-infra-execution",
+        "monica-infra-coordination",
         "monica-infra-persistence",
         "monica-infra-messaging",
         "monica-infra-jobs",
@@ -208,6 +217,8 @@
           "monica-opentelemetry",
           "monica-requirement-design",
           "monica-infra-hosting",
+          "monica-infra-execution",
+          "monica-infra-coordination",
           "monica-infra-persistence",
           "monica-infra-messaging",
           "monica-infra-jobs",
@@ -498,32 +509,35 @@
           "dependency-injection",
           "dynamic-proxy",
           "hosted-service",
-          "locker",
-          "service-discovery",
-          "state-store"
+          "application-model",
+          "domain-catalog",
+          "system-info"
         ],
         "sourcePaths": [
           "src/Foundation/Monica.Core",
           "src/Application/Monica.ApplicationModel",
-          "src/Hosting/Monica.Locker",
-          "src/Hosting/Monica.Locker.EfCore",
-          "src/Hosting/Monica.Locker.Redis",
-          "src/Hosting/Monica.Locker.UI",
-          "src/Hosting/Monica.ServiceDiscovery",
-          "src/Hosting/Monica.ServiceDiscovery.UI",
-          "src/Hosting/Monica.StateStore",
-          "src/Hosting/Monica.StateStore.Redis",
-          "src/Hosting/Monica.StateStore.UI",
+          "src/Foundation/Monica.Core.UI",
+          "src/Foundation/Monica.Core.UI/UIModuleSystem",
+          "src/Foundation/Monica.Core.UI/Modules/ModuleSystemUI.cs",
+          "src/Foundation/Monica.Core.UI/Pages/ModuleSystemPage.razor",
+          "src/Foundation/Monica.Core.UI/Pages/ModuleSystemPage.razor.css",
+          "src/Foundation/Monica.Core.UI/Localization/ModuleSystemResource.cs",
+          "src/Foundation/Monica.Core.UI/Localization/ModuleSystemResource",
+          "src/Foundation/Monica.Core.UI/wwwroot/js/module-dependency-graph.js",
+          "src/Foundation/Monica.Core.UI/wwwroot/js/module-workbench-file.js",
           "src/Foundation/Monica.Core.UI/UIDependencyInjection",
           "src/Foundation/Monica.Core.UI/Modules/ModuleDependencyInjectionUI.cs",
           "src/Foundation/Monica.Core.UI/Pages/UIDependencyInjectionPage.razor",
           "src/Foundation/Monica.Core.UI/Pages/UIDependencyInjectionServicesPage.razor",
-          "src/Foundation/Monica.Core.UI/UIObservableInstance",
-          "src/Foundation/Monica.Core.UI/Modules/ModuleObservableInstanceUI.cs",
-          "src/Foundation/Monica.Core.UI/Pages/UIObservableInstanceExceptionsPage.razor",
-          "src/Foundation/Monica.Core.UI/Pages/UIObservableInstanceGroupsPage.razor",
-          "src/Foundation/Monica.Core.UI/Pages/UIObservableInstanceMonitorPage.razor",
-          "src/Foundation/Monica.Core.UI/Pages/UIObservableInstanceRegistryPage.razor"
+          "src/Foundation/Monica.Core.UI/Localization/DependencyInjectionResource.cs",
+          "src/Foundation/Monica.Core.UI/Localization/DependencyInjectionResource",
+          "src/Foundation/Monica.Core.UI/UISystemInfo",
+          "src/Foundation/Monica.Core.UI/Modules/ModuleSystemInfoUI.cs",
+          "src/Foundation/Monica.Core.UI/Pages/UISystemInfoPage.razor",
+          "src/Foundation/Monica.Core.UI/Pages/UISystemInfoPage.razor.css",
+          "src/Foundation/Monica.Core.UI/Localization/SystemInfoResource.cs",
+          "src/Foundation/Monica.Core.UI/Localization/SystemInfoResource",
+          "src/Foundation/Monica.Core.UI/wwwroot/js/system-info-lifeline.js"
         ]
       }
     },
@@ -550,7 +564,9 @@
           "src/Persistence/Monica.EntityFrameworkCore",
           "src/Persistence/Monica.Repository.UI",
           "src/Persistence/Monica.BlobStorage",
-          "src/Persistence/Monica.BlobStorage.Minio"
+          "src/Persistence/Monica.BlobStorage.Minio",
+          "src/Application/Monica.ApplicationModel/ChangeTracking",
+          "src/Application/Monica.ApplicationModel/Repository"
         ]
       }
     },
@@ -585,11 +601,7 @@
           "src/Messaging/Monica.DataChannel.ActiveMQ",
           "src/Messaging/Monica.DataChannel.UI",
           "src/Messaging/Monica.SignalR",
-          "src/Messaging/Monica.SignalR.UI",
-          "src/Application/Monica.Application/Invocation",
-          "src/Application/Monica.Application/Modules/ModuleApiClient.cs",
-          "src/Application/Monica.Application/Modules/ModuleApplicationInvocation.cs",
-          "src/Application/Monica.ApplicationModel/WebApi/Annotations/ApiClientGenerationTargets.cs"
+          "src/Messaging/Monica.SignalR.UI"
         ]
       }
     },
@@ -662,7 +674,8 @@
           "health-check-ui",
           "logging",
           "execution-timing",
-          "open-telemetry"
+          "open-telemetry",
+          "observable-instance"
         ],
         "sourcePaths": [
           "src/Observability/Monica.Logging",
@@ -675,7 +688,19 @@
           "src/Persistence/Monica.Repository/ChainTracing",
           "src/Persistence/Monica.Repository/Modules/ModuleChainTracingEntityFrameworkCoreRegistrationExtensions.cs",
           "src/Observability/Monica.Profiling",
-          "src/Observability/Monica.Profiling.UI"
+          "src/Observability/Monica.Profiling.UI",
+          "src/Foundation/Monica.Core/ObservableInstance",
+          "src/Foundation/Monica.Core/Modules/ModuleObservableInstance.cs",
+          "src/Foundation/Monica.Core.UI/UIObservableInstance",
+          "src/Foundation/Monica.Core.UI/Modules/ModuleObservableInstanceUI.cs",
+          "src/Foundation/Monica.Core.UI/Pages/UIObservableInstanceExceptionsPage.razor",
+          "src/Foundation/Monica.Core.UI/Pages/UIObservableInstanceGroupsPage.razor",
+          "src/Foundation/Monica.Core.UI/Pages/UIObservableInstanceMonitorPage.razor",
+          "src/Foundation/Monica.Core.UI/Pages/UIObservableInstanceRegistryPage.razor",
+          "src/Foundation/Monica.Core.UI/Localization/ObservableInstanceResource.cs",
+          "src/Foundation/Monica.Core.UI/Localization/ObservableInstanceResource",
+          "src/Foundation/Monica.Core.UI/wwwroot/js/observable-instance.js",
+          "src/Foundation/Monica.Core.UI/Localization/ObservableInstanceLocalizationExtensions.cs"
         ]
       }
     },
@@ -727,8 +752,7 @@
           "auto-model",
           "model-query",
           "web-api",
-          "building-blocks",
-          "execution-pipeline"
+          "building-blocks"
         ],
         "sourcePaths": [
           "src/Web/Monica.WebApi",
@@ -737,13 +761,12 @@
           "src/Application/Monica.Authority",
           "src/BuildingBlocks/Monica.BuildingBlocks",
           "src/BuildingBlocks/Monica.BuildingBlocks.UI",
-          "src/Foundation/Monica.Core/Execution",
-          "src/Foundation/Monica.Core/Modules/ModuleExecutionPipeline.cs",
-          "src/Foundation/Monica.Core.UI/UIExecutionPipeline",
-          "src/Foundation/Monica.Core.UI/Modules/ModuleExecutionPipelineUI.cs",
-          "src/Foundation/Monica.Core.UI/Pages/UIExecutionPipelinePage.razor",
-          "src/Foundation/Monica.Core.UI/Pages/UIExecutionPipelinePage.razor.css",
-          "src/Application/Monica.Application"
+          "src/Application/Monica.ApplicationModel/WebApi",
+          "src/Application/Monica.ApplicationModel/Annotations/BuildingBlockMetadataAttribute.cs",
+          "src/Application/Monica.ApplicationModel/Annotations/BuildingBlockRequirementAttribute.cs",
+          "src/Application/Monica.ApplicationModel/Annotations/PermissionBitBaseAttribute.cs",
+          "src/Application/Monica.ApplicationModel/Abstractions/IPermissionBitData.cs",
+          "src/Application/Monica.ApplicationModel/Authority"
         ]
       }
     },
@@ -765,7 +788,6 @@
         ],
         "sourcePaths": [
           "src/UI/Monica.UI",
-          "src/Foundation/Monica.Core.UI",
           "src/UI/Monica.UI/wwwroot/css/components/mo-navigation-search.css",
           "src/Application/Monica.Application.UI"
         ]
@@ -779,25 +801,11 @@
       "dependencies": {
         "required": [
           "monica-application",
-          "monica-infra-ui"
-        ],
-        "recommended": [],
-        "conditional": [],
-        "external": []
-      }
-    },
-    "monica-application-ui-development": {
-      "path": "skills/monica-application-ui-development",
-      "role": "capability",
-      "ownership": "monica",
-      "managed": true,
-      "dependencies": {
-        "required": [
-          "monica-application-ui",
+          "monica-infra-ui",
+          "monica-ui-components",
           "monica-ui-development",
           "monica-ui-localization",
-          "monica-ui-audit",
-          "monica-ui-components"
+          "monica-ui-audit"
         ],
         "recommended": [],
         "conditional": [],
@@ -818,24 +826,23 @@
       "publication": {
         "title": "Shared Blazor UI components",
         "modules": [
-          "markdown"
+          "markdown",
+          "diff-highlight",
+          "stack-trace"
         ],
         "sourcePaths": [
           "src/UI/Monica.UI/Shared",
           "src/UI/Monica.UI/Icons",
           "src/UI/Monica.UI/UIDiffHighlight",
-          "src/UI/Monica.Utilities.UI/UIDiffHighlight",
-          "src/UI/Monica.Utilities.UI/Pages/DiffHighlightPage.razor",
           "src/UI/Monica.UI/UIStackTrace",
           "src/UI/Monica.UI/Modules/ModuleDiffHighlight.cs",
-          "src/UI/Monica.Utilities.UI/Modules/ModuleDiffHighlightUI.cs",
           "src/UI/Monica.UI/Modules/ModuleStackTraceUI.cs",
           "src/Documents/Monica.Markdown",
           "src/Documents/Monica.Markdown.UI",
-          "src/UI/Monica.Utilities.UI/wwwroot/UIDiffHighlight",
           "src/UI/Monica.UI/wwwroot/css/components",
           "src/UI/Monica.UI/wwwroot/css/markdown",
-          "src/UI/Monica.UI/wwwroot/lib/mermaid"
+          "src/UI/Monica.UI/wwwroot/lib/mermaid",
+          "src/UI/Monica.UI/wwwroot/js/diff-reader.js"
         ]
       }
     },
@@ -855,19 +862,103 @@
         "modules": [
           "utilities",
           "terminal",
-          "k8s"
+          "k8s",
+          "diff-highlight-ui",
+          "swagger-ui"
         ],
         "sourcePaths": [
           "src/DevOps/Monica.DevOps",
           "src/DevOps/Monica.DevOps.UI",
           "src/UI/Monica.Utilities.UI",
-          "src/Foundation/Monica.Core.UI/UISystemInfo",
-          "src/Foundation/Monica.Core.UI/Modules/ModuleSystemInfoUI.cs",
-          "src/Foundation/Monica.Core.UI/Pages/UISystemInfoPage.razor",
-          "src/Foundation/Monica.Core.UI/Pages/UISystemInfoPage.razor.css",
-          "src/Foundation/Monica.Core.UI/Localization/SystemInfoResource.cs",
-          "src/Foundation/Monica.Core.UI/Localization/SystemInfoResource",
-          "src/Web/Monica.WebApi.UI"
+          "src/Web/Monica.WebApi.UI",
+          "src/UI/Monica.Utilities.UI/UIDiffHighlight",
+          "src/UI/Monica.Utilities.UI/Modules/ModuleDiffHighlightUI.cs",
+          "src/UI/Monica.Utilities.UI/Pages/DiffHighlightPage.razor",
+          "src/UI/Monica.Utilities.UI/Pages/DiffHighlightPage.razor.cs",
+          "src/UI/Monica.Utilities.UI/Pages/DiffHighlightPage.razor.css",
+          "src/UI/Monica.Utilities.UI/Localization/DiffHighlightResource.cs",
+          "src/UI/Monica.Utilities.UI/Localization/DiffHighlightResource",
+          "src/UI/Monica.Utilities.UI/wwwroot/UIDiffHighlight"
+        ]
+      }
+    },
+    "monica-infra-execution": {
+      "path": "skills/monica-infra-execution",
+      "role": "capability",
+      "ownership": "monica",
+      "managed": true,
+      "dependencies": {
+        "required": [],
+        "recommended": [],
+        "conditional": [],
+        "external": []
+      },
+      "publication": {
+        "title": "Application execution and results",
+        "modules": [
+          "application-invocation",
+          "api-client",
+          "execution-pipeline",
+          "result-envelope",
+          "exception-handling"
+        ],
+        "sourcePaths": [
+          "src/Application/Monica.Application",
+          "src/Application/Monica.Application.UI/Services/ApplicationUICallerContext.cs",
+          "src/Application/Monica.ApplicationModel/Abstractions/ICommand.cs",
+          "src/Application/Monica.ApplicationModel/Abstractions/IQuery.cs",
+          "src/Application/Monica.ApplicationModel/Abstractions/IResultRequest.cs",
+          "src/Application/Monica.ApplicationModel/Annotations/ApiEndpointAttribute.cs",
+          "src/Application/Monica.ApplicationModel/Annotations/ApiHttpMethod.cs",
+          "src/Application/Monica.ApplicationModel/Annotations/ApiRequestBinding.cs",
+          "src/Application/Monica.ApplicationModel/Annotations/HttpApiContractAttribute.cs",
+          "src/Application/Monica.ApplicationModel/Annotations/RunOnRoleAttribute.cs",
+          "src/Application/Monica.ApplicationModel/Models/ApiTransaction.cs",
+          "src/Application/Monica.ApplicationModel/WebApi/Annotations/ApiClientGenerationTargets.cs",
+          "src/Foundation/Monica.Core/Execution",
+          "src/Foundation/Monica.Core/Results",
+          "src/Foundation/Monica.Core/ExceptionHandling",
+          "src/Foundation/Monica.Core/Modules/ModuleExecutionPipeline.cs",
+          "src/Foundation/Monica.Core/Modules/ModuleExceptionHandling.cs",
+          "src/Foundation/Monica.Core/Modules/ModuleResultEnvelope.cs",
+          "src/Foundation/Monica.Core.UI/UIExecutionPipeline",
+          "src/Foundation/Monica.Core.UI/Modules/ModuleExecutionPipelineUI.cs",
+          "src/Foundation/Monica.Core.UI/Pages/UIExecutionPipelinePage.razor",
+          "src/Foundation/Monica.Core.UI/Pages/UIExecutionPipelinePage.razor.css",
+          "src/Foundation/Monica.Core.UI/Localization/ExecutionPipelineResource.cs",
+          "src/Foundation/Monica.Core.UI/Localization/ExecutionPipelineResource",
+          "src/Foundation/Monica.Core.UI/wwwroot/js/execution-pipeline.js"
+        ]
+      }
+    },
+    "monica-infra-coordination": {
+      "path": "skills/monica-infra-coordination",
+      "role": "capability",
+      "ownership": "monica",
+      "managed": true,
+      "dependencies": {
+        "required": [],
+        "recommended": [],
+        "conditional": [],
+        "external": []
+      },
+      "publication": {
+        "title": "Coordination and shared state",
+        "modules": [
+          "locker",
+          "service-discovery",
+          "state-store"
+        ],
+        "sourcePaths": [
+          "src/Hosting/Monica.Locker",
+          "src/Hosting/Monica.Locker.EfCore",
+          "src/Hosting/Monica.Locker.Redis",
+          "src/Hosting/Monica.Locker.UI",
+          "src/Hosting/Monica.ServiceDiscovery",
+          "src/Hosting/Monica.ServiceDiscovery.UI",
+          "src/Hosting/Monica.StateStore",
+          "src/Hosting/Monica.StateStore.Redis",
+          "src/Hosting/Monica.StateStore.UI"
         ]
       }
     }
@@ -903,27 +994,28 @@
           "monica-troubleshooting",
           "monica-application",
           "monica-application-building-block-development",
+          "monica-application-unit-testing",
           "monica-infra-hosting",
+          "monica-infra-execution",
           "monica-infra-persistence",
-          "monica-infra-messaging",
-          "monica-infra-jobs",
           "monica-infra-configuration",
           "monica-infra-observability",
-          "monica-infra-ai",
           "monica-infra-web"
         ],
         "recommended": [
           "monica-application-deployment",
-          "monica-application-unit-testing",
           "monica-contribution",
+          "monica-infra-coordination",
+          "monica-infra-messaging",
+          "monica-infra-jobs",
+          "monica-infra-ai",
           "monica-infra-devops"
         ],
         "conditional": [
           {
             "capability": "ui",
             "skills": [
-              "monica-application-ui",
-              "monica-application-ui-development"
+              "monica-application-ui"
             ]
           }
         ]
@@ -957,6 +1049,8 @@
           "monica-docs-authoring",
           "monica-contribution",
           "monica-infra-hosting",
+          "monica-infra-execution",
+          "monica-infra-coordination",
           "monica-infra-persistence",
           "monica-infra-messaging",
           "monica-infra-jobs",
@@ -1023,6 +1117,8 @@
           "monica-docs-authoring",
           "monica-contribution",
           "monica-infra-hosting",
+          "monica-infra-execution",
+          "monica-infra-coordination",
           "monica-infra-persistence",
           "monica-infra-messaging",
           "monica-infra-jobs",
@@ -1144,6 +1240,10 @@
     "mo-unit-testing": {
       "canonical": "monica-unit-testing",
       "diagnostic": "Retired skill name; install or invoke $monica-unit-testing."
+    },
+    "monica-application-ui-development": {
+      "canonical": "monica-application-ui",
+      "diagnostic": "Retired skill name; install or invoke $monica-application-ui."
     }
   },
   "managedInstructions": {
@@ -1220,7 +1320,7 @@
           },
           {
             "id": "monica-application-routing",
-            "text": "Before designing, implementing, refactoring, or reviewing a Monica application, load $monica-application and the repository-designated project application specification skill, then read the affected architecture and BuildingBlock references. For business UI also load monica-application-ui; the same project specification owns presentation and backend.",
+            "text": "Load $monica-application and the repository-designated project specification first. For routine business changes, read only the matching $monica-application-building-block-development templates. Use the architecture references for boundary or topology changes and $monica-application-ui for business presentation.",
             "labels": {
               "en-US": {
                 "title": "Application development",

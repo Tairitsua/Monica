@@ -3,7 +3,7 @@
 ## Layout
 
 - Keep runnable test suites (`13` projects) under `tests/` and non-runnable shared fixtures (`7` projects) under `tests/Fixtures/`.
-- Put shared test infrastructure in `src/Testing/Monica.Testing/` (and UI test helpers in `src/Testing/Monica.Testing.UI/`).
+- Put host-independent and host test helpers in `src/Testing/Monica.Testing/`, EF and repository fixtures in `src/Testing/Monica.Testing.Persistence/`, and UI helpers in `src/Testing/Monica.Testing.UI/`. See [scenario selection](../SKILL.md#persistence-scenarios).
 - Name runnable framework suites `Test.Monica.{Suite}` by vertical pillar and mirror the production packages and source layout in subfolders inside them.
 
 ## Boundary Selection

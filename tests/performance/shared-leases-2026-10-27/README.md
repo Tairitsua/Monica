@@ -54,4 +54,4 @@ Use the [native test instructions](../../README.md#opt-in-native-lease-tests-and
 - [Coordinator with 10,000 unrelated roles](coordinator-after-10000-roles.json)
 - [Outbox original versus cold coordinated pass](outbox.json)
 
-The owning migration and coordinated deployment cutover are described in the [lease usage contract](../../../skills/monica-infra-hosting/references/leases.md). This repository change does not apply migrations to a consumer or production database.
+The owning migration and coordinated deployment cutover are described in the [lease usage contract](../../../skills/monica-infra-coordination/references/leases.md). This repository change does not apply migrations to a consumer or production database.

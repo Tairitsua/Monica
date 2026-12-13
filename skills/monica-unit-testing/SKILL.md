@@ -5,7 +5,7 @@ description: Create, migrate, or review Monica framework tests and shared testin
 
 # Monica Unit Testing
 
-Use `Monica.Testing` as the shared toolkit and keep runnable framework tests under `tests/Test.Monica.*`. Choose the smallest test boundary that proves the behavior without misrepresenting Monica's activation or host lifecycle.
+Keep runnable framework tests under `tests/Test.Monica.*`. `Monica.Testing` supplies host scenarios, Building Block fixtures, assertions and deterministic seams without EF Core, SQLite or `Monica.WebApi`. Reference Web packages explicitly only for tests of their composition. Choose the smallest test boundary that proves the behavior without misrepresenting Monica's activation or host lifecycle.
 
 ## Workflow
 
@@ -16,7 +16,7 @@ Use `Monica.Testing` as the shared toolkit and keep runnable framework tests und
    - Module wiring, options, conventional registration, proxies, hosted lifecycle, or cross-scope behavior: create a full host with `MonicaTestApplicationFactory<TDiscoveryAnchor>`.
    - Blazor behavior contract: use bUnit in the runnable UI test project only when the user explicitly requests UI testing or UI test additions.
    - Roslyn source-generator semantics: build an in-memory `CSharpCompilation` and run the generator through `GeneratorDriver`.
-3. Put reusable assertions, host helpers, and deterministic boundary doubles in `Monica.Testing`; keep scenario-specific data and doubles in the runnable test project.
+3. Put reusable assertions, host helpers and deterministic doubles in `Monica.Testing`, database helpers in `Monica.Testing.Persistence`; keep scenario-specific data and doubles in the runnable test project.
 4. Prefer public-surface coverage: module registrations, facades, public models and abstractions, stable providers, and observable side effects.
 5. Use the repository test runner or the relevant test project. Keep processes that share build outputs sequential. Runtime tests must restore without UI dependencies. Put workbench state and registration scenarios with their UI project.
 
@@ -37,13 +37,13 @@ Do not copy service descriptors into another root provider, share one `MonicaApp
 
 ## Persistence Scenarios
 
-Reference and import `Monica.Testing.Persistence` for database fixtures, `WithRepository` and transactional scenario extensions. `ExecuteAsync` requires the production `IUnitOfWorkManager`; use `CreateScope` for ordinary scoped access. With `UseRealTestDatabase` the caller owns schema creation and cleanup.
+Reference and import `Monica.Testing.Persistence` for `DbContextFixture<TDbContext>`, `WithRepository`, database setup and the `ExecuteAsync`, `SeedAsync`, `VerifyAsync` and `DrainOutboxAsync` extensions. Use a disposable fixture for isolated repository behavior, not as evidence of production host activation. `ExecuteAsync` requires the production `IUnitOfWorkManager`; use `CreateScope` for ordinary scoped access. With `UseRealTestDatabase` the caller owns schema creation and cleanup.
 
-Keep production context/provider registration. UseTestDatabase overrides options and keeps one database per scenario/context type, with fresh scoped connections. Arrange with application.SeedAsync<TContext,TResult> and an explicit save; act through application.ExecuteAsync and the real IExecutionPipeline; verify in application.VerifyAsync<TContext>. Do not add synthetic save loops or clear trackers to repair tests.
+Keep production context/provider registration. `UseTestDatabase<TContext>()` registers a SQLite schema initializer, overrides options and keeps one database per scenario/context type, with fresh scoped connections. Arrange with application.SeedAsync<TContext,TResult> and an explicit save; act through application.ExecuteAsync and the real IExecutionPipeline; verify in application.VerifyAsync<TContext>. Do not add synthetic save loops or clear trackers to repair tests.
 
 Default seams retain real audit policy; replace TimeProvider/current-user/ID inputs. SeedAsync suppresses entity projections. Test `[Outbox]` publishing through the real scoped EventBus gateway, inspect committed row snapshots separately from delivery, and explicitly call DrainOutboxAsync<TContext>. Replace `IEventTransport`, not `IDistributedEventBus`, for provider recording. Include rollback after an early flush for escaping exceptions and explicit abort, commit after returned failures or handled exceptions, generated-key capture, immutable payloads, retry identity, Inbox consumer uniqueness, and fresh-scope retries.
 
-When a handler host has multiple write contexts, put `[ExecutionTransaction(ExecutionTransactionMode.Automatic, DbContextTypes = new[] { typeof(PrimaryDbContext), typeof(ParticipantDbContext) })]` on its concrete execution method and test the real receive pipeline. The selected primary context owns Inbox and Outbox rows; verify its final flush after later participants stage projections. Follow the persistence [transaction contract](../monica-infra-persistence/references/transactions.md) for selection and explicit execution features.
+When a handler host has multiple write contexts, put `[ExecutionTransaction(ExecutionTransactionMode.Automatic, DbContextTypes = new[] { typeof(PrimaryDbContext), typeof(ParticipantDbContext) })]` on its concrete execution method and test the real receive pipeline. The selected primary context owns Inbox and Outbox rows; verify its final flush after later participants stage projections. Follow the persistence transaction contract (`$monica-infra-persistence` → `references/transactions.md`) for selection and explicit execution features.
 
 ## Raw Building Block Fast Path
 
@@ -81,7 +81,7 @@ Test source generators with raw Roslyn inputs under `tests/Test.Monica.Analyzers
 
 ## Monica-Specific Rules
 
-- Assert `Result<T>` explicitly. Facade tests cover `Status`, `Message`, and `Data`; successful string paths verify data and message separately. Cover Created as success, permitted null payloads, failure metadata forwarding, and meaningful failure reports. Use the Core runtime contracts and generator-project compilation probes for the [explicit result API](../monica-development/references/result-type-guide.md).
+- Assert `Result<T>` explicitly. Facade tests cover `Status`, `Message`, and `Data`; successful string paths verify data and message separately. Cover Created as success, permitted null payloads, failure metadata forwarding, and meaningful failure reports. Use the Core runtime contracts and generator-project compilation probes for the public result API (`$monica-infra-execution` → `references/results.md`).
 - Test module behavior through registration extensions, dependencies, resulting options, or DI-visible registrations rather than static tables alone.
 - Supply doubles for external dependencies. Resolve application services, domain services, repositories, and options from the scenario host.
 - Avoid real network, uncontrolled persistence, sleeps, random inputs, and untracked machine state.
@@ -99,8 +99,8 @@ Test source generators with raw Roslyn inputs under `tests/Test.Monica.Analyzers
 
 ## References
 
-- Read `references/standards.md` for stable boundary and isolation rules.
-- Read `references/samples.md` when selecting an existing framework sample.
+- Read [standards](references/standards.md) for stable boundary and isolation rules.
+- Read [samples](references/samples.md) when selecting an existing framework sample.
 - Use `$monica-application-unit-testing` for Monica-based business-service tests.
 
 ## Validation

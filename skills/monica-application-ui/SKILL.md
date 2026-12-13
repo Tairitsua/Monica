@@ -1,6 +1,6 @@
 ---
 name: monica-application-ui
-description: Design or review the presentation boundary of a Monica DDD application, including UI solution layout, project references, custom navigation, and local or remote application calls. Use for business application UI rather than framework diagnostic modules.
+description: Design, implement or review business pages, forms, state and the presentation boundary of a Monica DDD application, including UI solution layout, project references, custom navigation, and local or remote application calls. Use for business application UI rather than framework diagnostic modules.
 ---
 
 # Monica Application UI
@@ -11,8 +11,12 @@ Load `$monica-application` and the repository-designated application specificati
 | --- | --- |
 | Choose presentation projects, dependency direction, feature ownership, or deployment profile | [Presentation specification](references/presentation-specification.md) |
 | Choose local invocation, remote publication, caller identity, or operation lifetime | [Application invocation](references/application-invocation.md) |
-| Implement pages, interaction state, form models, or result handling | `$monica-application-ui-development` |
+| Implement pages, interaction state, form models, or result handling | [Feature development](references/feature-development.md) |
+| Reuse shared components, icons, Markdown or Diff viewers | `$monica-ui-components` |
+| Implement Blazor and MudBlazor mechanics, CSS isolation or browser storage | `$monica-ui-development` |
+| Author resources or translated text | `$monica-ui-localization` |
+| Prototype or audit interaction risks in the product layout | `$monica-ui-design` or `$monica-ui-audit` |
 | Register foundation, routing, optional Shell, or application UI services | [UI hosting](../monica-infra-ui/references/application-hosting.md) |
-| Verify application behavior and invocation boundaries | `$monica-application-unit-testing` |
+| Verify behavior and invocation boundaries | `$monica-application-unit-testing` and browser smoke checks |
 
 Ordinary business pages require no Monica module or forwarding Facade. Keep business rules and transactions in backend use cases. Select the server-side profile unless the project explicitly adopts a browser-compatible contract and transport boundary.

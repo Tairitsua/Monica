@@ -5,7 +5,7 @@ description: Implement Monica Blazor and MudBlazor v9 components, faithfully rep
 
 # Monica UI Development
 
-Use `$monica-architecture` for framework UI module boundaries, `$monica-application-ui` + `$monica-application-ui-development` for business application pages (reusing mechanics here without framework module/Facade or Shell geometry), `$monica-ui-localization` for strings/resources, `$monica-ui-audit` for compliance reviews, and `$monica-infra-ui` for host registration.
+Use `$monica-architecture` for framework UI module boundaries, `$monica-application-ui` for business application pages (reusing mechanics here without framework module/Facade or Shell geometry), `$monica-ui-localization` for strings/resources, `$monica-ui-audit` for compliance reviews, and `$monica-infra-ui` for host registration.
 
 ## Core Rules
 
