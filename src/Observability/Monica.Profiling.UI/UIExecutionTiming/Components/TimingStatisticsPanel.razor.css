@@ -6,17 +6,13 @@
 .timing-ledger-controls > div:first-child { flex: 1 1 260px; }
 .timing-order { display: flex; align-items: center; gap: 8px; min-height: 34px; padding-inline: 10px; border: 1px solid var(--mud-palette-lines-inputs); border-radius: 6px; color: var(--mud-palette-text-secondary); font-size: 12px; }
 .timing-order select { min-width: 106px; padding-inline: 0 4px; background: var(--mud-palette-surface); color: var(--mud-palette-text-primary); font-size: 12.5px; font-weight: 550; }
-.timing-ledger-controls ::deep .mud-input-control { margin: 0; }
-.timing-ledger-controls ::deep .mud-input-outlined { min-height: 34px; border-radius: 6px; }
-.timing-ledger-controls ::deep .mud-input-slot { padding-block: 6px; min-height: 32px; font-size: 13px; }
-.timing-ledger-controls ::deep .mud-input-adornment-start { margin-inline-end: 3px; }
-.timing-ledger-controls ::deep .mud-input-adornment-start svg { width: 15px; height: 15px; }
 .timing-facets { display: grid; gap: 8px; padding: 0 20px 14px; }
 .timing-facets > div { display: flex; flex-wrap: wrap; gap: 8px; }
 .timing-facets ::deep .mo-vl-chip--instrument:is(.mo-vl-role--primary, .mo-vl-role--neutral)[aria-pressed="true"] { --mo-vl-role: var(--mud-palette-primary); }
 .timing-facets ::deep .mo-vl-role--secondary { --mo-vl-role: var(--mo-color-role-third); }
 .timing-ledger-paint { min-width: 0; border-block-start: 1px solid var(--mud-palette-divider); }
 .timing-ledger-paint ::deep .mud-table { border: 0; border-radius: 0; background: transparent; box-shadow: none; }
+.timing-ledger-paint ::deep .mud-table-container { border: 0; border-radius: 0; }
 .timing-ledger-paint ::deep table { width: 100%; table-layout: fixed; }
 .timing-ledger-paint ::deep th { padding: 12px 14px; font-size: 12px; font-weight: 500; color: var(--mud-palette-text-secondary); background: var(--mud-palette-table-striped); }
 .timing-ledger-paint ::deep td { padding: 16px 14px; border-color: var(--mud-palette-divider); vertical-align: middle; font-size: 13px; min-width: 0; }

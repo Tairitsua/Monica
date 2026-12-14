@@ -39,10 +39,10 @@
                     @L["Precision:PvReports"]
                     <span class="vmark mo-vl-role--error">@L["Precision:PvUnhealthy", atRisk.UnhealthyTopicCount]</span>
                 }
-                else { @L["Precision:PvNoFaults", distributed] }
+                else if (distributed > 0) { @L["Precision:PvNoFaults", distributed] }
                 @if (keyed > 0)
                 {
-                    @L["Precision:PvKeyed", keyed]
+                    <span> @L["Precision:PvKeyed", keyed]</span>
                     @if (emptyKey is not null)
                     {
                         @L["Precision:PvEmptyFinding"]
@@ -93,14 +93,18 @@
                             var rows = subscriptions.Where(row => row.Scope == (provider.IsDistributed ? EventSubscriptionScope.Distributed : EventSubscriptionScope.Local)
                                 && string.Equals(row.ServiceKey, provider.ServiceKey, StringComparison.Ordinal)).ToArray();
                             var denominator = Math.Max(1, subscriptions.Count);
+                            var share = L["Precision:PvShare", provider.SubscriptionCount, subscriptions.Count];
                             <article class="eb-pv-row" @key="provider.UniqueId">
                                 <div class="eb-pv-id">
                                     <a href="@href" class="eb-tbadge-btn"><EventBusTransportBadge Distributed="@provider.IsDistributed" Kind="@provider.ProviderType" ServiceKey="@provider.ServiceKey" Large="true" /></a>
                                     <span class="eb-pv-impl mono">@provider.ImplementationType</span>
                                 </div>
                                 <div class="eb-pv-share">
-                                    <div class="eb-pv-share-head"><span class="mono"><b>@provider.ActiveSubscriptionCount</b> / @provider.SubscriptionCount</span><span class="eb-row-sub">@L.GetSubscriptionStateText(EventSubscriptionState.Active)</span></div>
-                                    <div class="meter" role="img" aria-label="@($"{provider.SubscriptionCount} / {subscriptions.Count}")">
+                                    <div class="eb-pv-share-head">
+                                        <span>@L.GetSubscriptionStateText(EventSubscriptionState.Active) <b class="mono">@provider.ActiveSubscriptionCount</b></span>
+                                        <span class="eb-row-sub" aria-hidden="true">@share</span>
+                                    </div>
+                                    <div class="meter" role="img" aria-label="@share">
                                         @foreach (var segment in rows.GroupBy(row => EventBusVisuals.Role(row.State)).OrderBy(group => SegmentOrder(group.Key)))
                                         {
                                             <span class="@segment.Key.ToCssClass() @(segment.Key == MoVisualRole.Neutral ? "is-light" : null)" style="@FormattableString.Invariant($"width:{100d * segment.Count() / denominator:0.##}%")"></span>

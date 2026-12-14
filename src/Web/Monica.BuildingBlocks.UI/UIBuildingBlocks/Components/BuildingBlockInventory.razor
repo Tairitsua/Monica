@@ -99,8 +99,8 @@
                     {
                         <tr @key="block.Key" data-building-block-key="@block.Key" class="@(View.Query["inspect"] == block.Key ? "is-selected" : null)">
                             <td data-label="@Column("colBlock")"><div class="bb-cell-id">
-                                <button type="button" class="bb-row-title" @onclick="() => View.Inspect(block.Key)">@block.Title</button>
-                                <code class="bb-clr-key">@block.Key</code>
+                                <button type="button" class="bb-row-title" @onclick="() => View.Inspect(block.Key)">@MoIdentifier.Wrap(block.Title)</button>
+                                <code class="bb-clr-key">@MoIdentifier.Wrap(block.Key)</code>
                                 @if (View.Query.Shows("tags") && block.Tags.Count > 0)
                                 {
                                     <div class="bb-inline-chips">

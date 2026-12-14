@@ -15,7 +15,7 @@
 
 <PageTitle>@L["Pages:ExecutionTiming:Title"]</PageTitle>
 <div class="mo-workbench-container">
-<div class="execution-timing-page mo-page-shell mo-page-shell--workbench">
+<monica-profiling-workbench class="execution-timing-page mo-page-shell mo-page-shell--workbench">
     <MoPageMasthead Icon="@MoIcons.Timer" Class="et-masthead" SealAccent Title="@L["Design:Title"]">
         <Meta>
             <span class="mo-vl-capsule mo-vl-role--@PollingRole"><i class="mo-vl-swatch"></i>@PollingLabel</span>
@@ -50,10 +50,6 @@
             </div>
         </div>
     }
-    @if (PageState.IsLoading)
-    {
-        <div class="timing-loading" role="status" aria-label="@L["Page:Loading"]"><MudProgressLinear Indeterminate="true" Color="Color.Primary" /></div>
-    }
     @if (PageState.HasSnapshot && PageState.SnapshotCapturedAt is { } snapshotAt)
     {
         @if (PageState.Statistics.Count == 0 && PageState.RunningOperations.Count == 0)
@@ -70,7 +66,7 @@
     {
         <div class="timing-awaiting"><MoContentState Loading="true">@L["Page:Loading"]</MoContentState></div>
     }
-</div>
+</monica-profiling-workbench>
 </div>
 
 @code {
@@ -118,7 +114,8 @@
         new Dictionary<string,object?> { ["inv"] = evidence.Operation.InvocationId, ["op"] = null }));
     private void HandleStateChanged()
     {
-        if (_disposed) return;
+        // Keep the retained snapshot and focused controls intact until both reads finish.
+        if (_disposed || (PageState.IsLoading && PageState.HasSnapshot)) return;
         var render = ObserveRenderAsync(InvokeAsync(() => { if (!_disposed) StateHasChanged(); }));
         lock (_renderLock) _renderTasks.Add(render);
         _ = RemoveRenderAsync(render);

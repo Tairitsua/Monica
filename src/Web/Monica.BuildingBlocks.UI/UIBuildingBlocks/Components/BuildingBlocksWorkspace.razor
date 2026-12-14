@@ -13,9 +13,10 @@
                 </span>
                 @if (Session.Snapshot?.Service is { } service)
                 {
+                    var identity = service.AppVersion is { Length: > 0 } version ? $"{service.AppId} · v{version}" : service.AppId;
                     <MoCopyButton Value="@service.AppId" Label="@T("copyHost")">
                         <MoIcon Icon="@MoIcons.Server" Size="13px" />
-                        <code>@(service.AppVersion is { Length: > 0 } version ? $"{service.AppId} · v{version}" : service.AppId)</code>
+                        <code title="@identity">@identity</code>
                     </MoCopyButton>
                     @if (service.DeploymentScope is { Length: > 0 } scope)
                     {

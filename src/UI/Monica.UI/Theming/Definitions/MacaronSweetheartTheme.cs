@@ -114,7 +114,7 @@ public sealed class MacaronSweetheartTheme : ThemeDefinitionBase
             AppbarText = "#5D4250",
 
             TextPrimary = "#5D4250",
-            TextSecondary = "#8A6676",
+            TextSecondary = "#795767",
             TextDisabled = "#C5A1B1",
 
             ActionDefault = "#A45C7A",

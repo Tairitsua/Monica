@@ -13,8 +13,9 @@
                 </span>
                 @if (_desk?.Snapshot.Service is { } service)
                 {
+                    var identity = service.AppVersion is { Length: > 0 } version ? $"{service.AppId} · v{version}" : service.AppId;
                     <MoCopyButton Value="@service.AppId" Label="@L["EnumInfoViewer:Copy:Host"]">
-                        <code class="mo-vl-mono">@(service.AppVersion is { Length: > 0 } version ? $"{service.AppId} · v{version}" : service.AppId)</code>
+                        <code class="mo-vl-mono" title="@identity">@identity</code>
                     </MoCopyButton>
                     @if (service.DomainName is { Length: > 0 } domain)
                     {

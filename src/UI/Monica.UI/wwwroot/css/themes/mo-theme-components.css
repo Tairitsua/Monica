@@ -4,6 +4,11 @@
     display: none !important;
 }
 
+/* Let the horizontal tabs set their own height, including compact themes and inspectors. */
+.mud-tabs-tabbar:not(.mud-tabs-vertical) > .mud-tabs-tabbar-inner {
+    min-height: 0;
+}
+
 :root[data-theme],
 [class*="mo-theme-"] {
     --mo-appbar-background: var(--mud-palette-appbar-background);

@@ -23,7 +23,7 @@
                         : capture is null ? "Precision:LoadingStatus" : IsEmpty ? "Precision:EmptyStatus" : State.AutoRefresh ? "Precision:Live" : "Precision:Paused"]
                 </span>
                 <MoCopyButton Value="@Host.ApplicationName" Label="@L["Precision:CopyField", Host.ApplicationName]">
-                    <MoIcon Icon="@MoIcons.Server" Size="13px" /><span>@L["Precision:ScopeChip", Host.ApplicationName]</span>
+                    <MoIcon Icon="@MoIcons.Server" Size="13px" /><span class="eb-host" title="@Host.ApplicationName">@L["Precision:ScopeChip", Host.ApplicationName]</span>
                 </MoCopyButton>
                 <span class="chip is-outline" title="@UiTime.TimeZone.Id"><span>@L["Precision:TzChip", UiTime.FormatZoneLabel(capture?.CapturedAt ?? DateTimeOffset.UtcNow)]</span></span>
             </Meta>

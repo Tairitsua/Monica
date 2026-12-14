@@ -20,9 +20,9 @@
                 </MoSemanticCallout>
             }
             <div class="bb-rail-title">
-                <h3>@block.Title</h3><BuildingBlockKindBadge Value="@block.Kind" Compact="true" />
+                <h3>@MoIdentifier.Wrap(block.Title)</h3><BuildingBlockKindBadge Value="@block.Kind" Compact="true" />
             </div>
-            <code class="bb-clr-key">@block.Key</code>
+            <code class="bb-clr-key">@MoIdentifier.Wrap(block.Key)</code>
             <div class="bb-rail-meta-box">
                 <div class="bb-inline-chips">
                     <BuildingBlockPosture Block="@block" />
@@ -197,7 +197,7 @@
                     {
                         <li @key="block.Key">
                             <button type="button" class="bb-rail-rel-btn" title="@block.Title" @onclick="() => Trace.InvokeAsync(block.Key)">
-                                <span>@block.Title</span><span class="bb-rail-rel-total">@(block.DependedByCount)↙ · @(block.Dependencies.Count)↗</span>
+                                <span>@MoIdentifier.Wrap(block.Title)</span><span class="bb-rail-rel-total">@(block.DependedByCount)↙ · @(block.Dependencies.Count)↗</span>
                             </button>
                         </li>
                     }

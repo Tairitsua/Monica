@@ -17,7 +17,6 @@
                     <span class="system-info-status @(RestartRequested ? "is-stopping" : null)"><i></i>@L[RestartRequested ? "Page:Status:Stopping" : "Page:Status:Running"]</span>
                     <span class="system-info-environment">@identity.Application.EnvironmentName</span>
                     <span class="system-info-version" title="@identity.Application.Version">@identity.Application.Version.Split('+')[0]</span>
-                    <span class="system-info-dot" aria-hidden="true"></span>
                     <SystemInfoCopyValue Value="@identity.Application.Id" />
                     @if (identity.ApplicationModel is { } deployment)
                     {

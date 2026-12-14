@@ -80,7 +80,7 @@ public sealed class GroveTheme : ThemeDefinitionBase
         AppbarText = "#233c31",
 
         TextPrimary = "#233c31",
-        TextSecondary = "#63725f",
+        TextSecondary = "#566653",
         TextDisabled = "#939e8d",
 
         ActionDefault = "#63725f",

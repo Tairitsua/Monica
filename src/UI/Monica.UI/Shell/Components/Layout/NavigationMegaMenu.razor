@@ -42,5 +42,5 @@
         Children = []
     };
     private IEnumerable<NavigationGroup> CapabilityGroups => Group.Children.Where(child => !IsSingleDestination(child));
-    private int ColumnCount => Math.Clamp(CapabilityGroups.Count() + (DirectDestinations.Items.Count > 0 ? 1 : 0), 1, 4);
+    private int ColumnCount => Math.Clamp(CapabilityGroups.Count() + (DirectDestinations.Items.Count > 0 ? 1 : 0), 1, 3);
 }

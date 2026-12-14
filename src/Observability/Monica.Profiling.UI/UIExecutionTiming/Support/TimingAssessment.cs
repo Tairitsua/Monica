@@ -112,7 +112,7 @@ internal static class TimingAssessment
     }
 
     internal static string AxisTick(double value, double ceiling) => value == 0 ? "0"
-        : ceiling >= 5000 ? $"{value / 1000:0.#} s" : $"{value:N0} ms";
+        : ceiling >= 5000 ? $"{value / 1000:0.#} s" : $"{value:#,##0.#} ms";
 
     internal static string Duration(double ms) => ms < 1000 ? $"{ms:0.##} ms" : ms < 60000 ? $"{ms/1000:0.##} s" : $"{ms/60000:0.##} min";
     internal static string Percent(double value, double maximum) => FormattableString.Invariant($"{Math.Clamp(maximum > 0 ? value / maximum : 0, 0, 1)*100:0.###}%");

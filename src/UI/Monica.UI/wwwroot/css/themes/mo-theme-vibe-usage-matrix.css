@@ -161,8 +161,9 @@
     font-family: var(--mo-vibe-font);
 }
 
-.mo-theme-vibe-usage-matrix-light :is(.mud-card:not(.mo-self-painted), .mud-paper[class*="mud-elevation-"]:not(.mo-self-painted):not(.mud-popover):not(.mud-tooltip):not(.mud-snackbar), .mud-table-container, .mud-data-grid, .mud-dialog, .mud-drawer, .mud-tabs),
-.mo-theme-vibe-usage-matrix-dark :is(.mud-card:not(.mo-self-painted), .mud-paper[class*="mud-elevation-"]:not(.mo-self-painted):not(.mud-popover):not(.mud-tooltip):not(.mud-snackbar), .mud-table-container, .mud-data-grid, .mud-dialog, .mud-drawer, .mud-tabs) {
+:is(.mo-theme-vibe-usage-matrix-light, .mo-theme-vibe-usage-matrix-dark) .mud-table-container,
+.mo-theme-vibe-usage-matrix-light :is(.mud-card:not(.mo-self-painted), .mud-paper[class*="mud-elevation-"]:not(.mo-self-painted):not(.mud-popover):not(.mud-tooltip):not(.mud-snackbar), .mud-data-grid, .mud-dialog, .mud-drawer, .mud-tabs:not(.mo-self-painted)),
+.mo-theme-vibe-usage-matrix-dark :is(.mud-card:not(.mo-self-painted), .mud-paper[class*="mud-elevation-"]:not(.mo-self-painted):not(.mud-popover):not(.mud-tooltip):not(.mud-snackbar), .mud-data-grid, .mud-dialog, .mud-drawer, .mud-tabs:not(.mo-self-painted)) {
     background: var(--mo-vibe-panel);
     border: 1px solid var(--mo-vibe-ghost);
     border-radius: 0;
@@ -170,8 +171,8 @@
     backdrop-filter: blur(var(--mo-vibe-panel-blur));
 }
 
-.mo-theme-vibe-usage-matrix-light :is(.mud-card:not(.mo-self-painted), .mud-paper[class*="mud-elevation-"]:not(.mo-self-painted):not(.mud-popover):not(.mud-tooltip):not(.mud-snackbar), .mud-table-container, .mud-data-grid, .mud-dialog, .mud-tabs):not(.mud-drawer),
-.mo-theme-vibe-usage-matrix-dark :is(.mud-card:not(.mo-self-painted), .mud-paper[class*="mud-elevation-"]:not(.mo-self-painted):not(.mud-popover):not(.mud-tooltip):not(.mud-snackbar), .mud-table-container, .mud-data-grid, .mud-dialog, .mud-tabs):not(.mud-drawer) {
+.mo-theme-vibe-usage-matrix-light :is(.mud-card:not(.mo-self-painted), .mud-paper[class*="mud-elevation-"]:not(.mo-self-painted):not(.mud-popover):not(.mud-tooltip):not(.mud-snackbar), .mud-table-container, .mud-data-grid, .mud-dialog, .mud-tabs:not(.mo-self-painted)):not(.mud-drawer, .mo-side-sheet),
+.mo-theme-vibe-usage-matrix-dark :is(.mud-card:not(.mo-self-painted), .mud-paper[class*="mud-elevation-"]:not(.mo-self-painted):not(.mud-popover):not(.mud-tooltip):not(.mud-snackbar), .mud-table-container, .mud-data-grid, .mud-dialog, .mud-tabs:not(.mo-self-painted)):not(.mud-drawer, .mo-side-sheet) {
     position: relative;
 }
 
@@ -186,7 +187,7 @@
     backdrop-filter: blur(var(--mo-vibe-panel-blur));
     width: fit-content;
     max-width: min(24rem, calc(100vw - 32px));
-    overflow: visible;
+    &:not(.mo-navbar-menu-popover) { overflow: visible; }
 }
 
 .mo-theme-vibe-usage-matrix-light :is(.mud-dialog, .mud-snackbar),
@@ -441,13 +442,13 @@
     color: var(--mo-vibe-ink-bright);
 }
 
-.mo-theme-vibe-usage-matrix-light :is(.mud-card:not(.mo-self-painted), .mud-paper[class*="mud-elevation-"]:not(.mo-self-painted):not(.mud-popover):not(.mud-tooltip):not(.mud-snackbar), .mud-dialog, .mud-drawer, .mud-tabs),
-.mo-theme-vibe-usage-matrix-dark :is(.mud-card:not(.mo-self-painted), .mud-paper[class*="mud-elevation-"]:not(.mo-self-painted):not(.mud-popover):not(.mud-tooltip):not(.mud-snackbar), .mud-dialog, .mud-drawer, .mud-tabs) {
+.mo-theme-vibe-usage-matrix-light :is(.mud-card:not(.mo-self-painted), .mud-paper[class*="mud-elevation-"]:not(.mo-self-painted):not(.mud-popover):not(.mud-tooltip):not(.mud-snackbar), .mud-dialog, .mud-drawer, .mud-tabs:not(.mo-self-painted)),
+.mo-theme-vibe-usage-matrix-dark :is(.mud-card:not(.mo-self-painted), .mud-paper[class*="mud-elevation-"]:not(.mo-self-painted):not(.mud-popover):not(.mud-tooltip):not(.mud-snackbar), .mud-dialog, .mud-drawer, .mud-tabs:not(.mo-self-painted)) {
     overflow: hidden;
 }
 
-.mo-theme-vibe-usage-matrix-light :is(.mud-card:not(.mo-self-painted), .mud-paper[class*="mud-elevation-"]:not(.mo-self-painted):not(.mud-popover):not(.mud-tooltip):not(.mud-snackbar), .mud-dialog, .mud-drawer, .mud-tabs)::before,
-.mo-theme-vibe-usage-matrix-dark :is(.mud-card:not(.mo-self-painted), .mud-paper[class*="mud-elevation-"]:not(.mo-self-painted):not(.mud-popover):not(.mud-tooltip):not(.mud-snackbar), .mud-dialog, .mud-drawer, .mud-tabs)::before {
+.mo-theme-vibe-usage-matrix-light :is(.mud-card:not(.mo-self-painted), .mud-paper[class*="mud-elevation-"]:not(.mo-self-painted):not(.mud-popover):not(.mud-tooltip):not(.mud-snackbar), .mud-dialog, .mud-drawer, .mud-tabs:not(.mo-self-painted))::before,
+.mo-theme-vibe-usage-matrix-dark :is(.mud-card:not(.mo-self-painted), .mud-paper[class*="mud-elevation-"]:not(.mo-self-painted):not(.mud-popover):not(.mud-tooltip):not(.mud-snackbar), .mud-dialog, .mud-drawer, .mud-tabs:not(.mo-self-painted))::before {
     content: '';
     position: absolute;
     inset: 0;

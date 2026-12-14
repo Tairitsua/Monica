@@ -152,9 +152,11 @@
                                 </div>
                             }
                         </aside>
-                        @if (View.Query.IsOn("mini") && Graph.Picked is { } inspected)
-                        { @MiniInspector(inspected) }
-                        <div class="bb-fs-hud"><span class="mo-vl-mono"><strong>@Graph.Nodes.Count</strong> / @View.Blocks.Count · @T("edgesUnit", Graph.Edges.Count)</span><span class="bb-fs-hud-sep" aria-hidden="true"></span>@Camera()</div>
+                        <div class="bb-fs-tools">
+                            @if (View.Query.IsOn("mini") && Graph.Picked is { } inspected)
+                            { @MiniInspector(inspected) }
+                            <div class="bb-fs-hud"><span class="mo-vl-mono"><strong>@Graph.Nodes.Count</strong> / @View.Blocks.Count · @T("edgesUnit", Graph.Edges.Count)</span>@Camera()</div>
+                        </div>
                     }
                 </div>
                 @if (!Full)
@@ -212,8 +214,8 @@
         @if (_menu is { } menu && View.ByKey.GetValueOrDefault(menu.Key) is { } block)
         {
             <div class="bb-context-menu" style="@menu.Style" role="group" aria-label="@block.Title">
-                <div class="bb-context-head"><strong>@block.Title</strong><code class="bb-clr-key">@block.Key</code></div>
-                <button @ref="_menuFirst" class="bb-context-item" type="button" @onclick="() => Trace(block.Key)"><MoIcon Icon="@MoIcons.Route" Size="14px" />@T("ctxTrace")</button>
+                <div class="bb-context-head"><strong>@MoIdentifier.Wrap(block.Title)</strong><code class="bb-clr-key">@MoIdentifier.Wrap(block.Key)</code></div>
+                <button @ref="_menuFirst" class="bb-context-item" type="button" @onclick="() => TraceMenu(block.Key)"><MoIcon Icon="@MoIcons.Route" Size="14px" />@T("ctxTrace")</button>
                 <button class="bb-context-item" type="button" @onclick="() => InspectMenu(block.Key)"><MoIcon Icon="@MoIcons.ExpandSidebar" Size="14px" />@T("ctxDetails")</button>
                 <button class="bb-context-item" type="button" @onclick="() => Center(block.Key)"><MoIcon Icon="@MoIcons.Focus" Size="14px" />@T("ctxFocus")</button>
                 <button class="bb-context-item" type="button" @onclick="() => ConnectMenu(block.Key)"><MoIcon Icon="@MoIcons.Network" Size="14px" />@T("ctxConnected")</button>
@@ -260,17 +262,14 @@
         catch (JSDisconnectedException) { }
     }
 
-    private void Trace(string key)
-    {
-        _menu = null;
+    private void Trace(string key) =>
         View.Change(("mode", "trace"), ("focus", key), ("connected", null), ("pick", key), ("chord", null));
-    }
 
     private void Select(string key) => View.Replace(("pick", key));
 
     private async Task Center(string key)
     {
-        _menu = null;
+        if (_menu is not null) await CloseMenuAsync();
         await CameraAction("focus", key);
     }
 
@@ -296,10 +295,18 @@
         await CameraAction("canvas");
     }
 
-    private void InspectMenu(string key) { _menu = null; View.Inspect(key); }
-    private void ConnectMenu(string key) { _menu = null; View.Change(("connected", key), ("mode", "force"), ("pick", key)); }
-    private void KindMenu(BuildingBlockKind kind) { _menu = null; View.SelectKinds(kind.ToString()); }
-    private void DomainMenu(string domain) { _menu = null; View.SetFilter("domain", domain); }
+    private async Task CloseMenuAsync()
+    {
+        // Give the sheet a persistent focus target before the menu button disappears.
+        await CameraAction("canvas");
+        _menu = null;
+    }
+
+    private async Task TraceMenu(string key) { await CloseMenuAsync(); Trace(key); }
+    private async Task InspectMenu(string key) { await CloseMenuAsync(); View.Inspect(key); }
+    private async Task ConnectMenu(string key) { await CloseMenuAsync(); View.Change(("connected", key), ("mode", "force"), ("pick", key)); }
+    private async Task KindMenu(BuildingBlockKind kind) { await CloseMenuAsync(); View.SelectKinds(kind.ToString()); }
+    private async Task DomainMenu(string domain) { await CloseMenuAsync(); View.SetFilter("domain", domain); }
 
     private async Task GraphCommand((string Command, string? Key, double X, double Y) action)
     {
@@ -316,8 +323,7 @@
                 _menu = null;
                 break;
             case ("escape", _, _, _) when _menu is not null:
-                _menu = null;
-                await CameraAction("canvas");
+                await CloseMenuAsync();
                 break;
             case ("escape", _, _, _) when Full && View.Query.IsOn("mini"):
                 await CloseMini();
@@ -347,7 +353,7 @@
 
     private RenderFragment MiniInspector(BuildingBlockSummary block) => @<aside class="bb-fs-inspector" aria-label="@T("selectedTitle")">
         <header class="bb-fs-insp-head">
-            <div><strong>@block.Title</strong><code class="bb-clr-key">@block.Key</code></div>
+            <div><strong>@MoIdentifier.Wrap(block.Title)</strong><code class="bb-clr-key">@MoIdentifier.Wrap(block.Key)</code></div>
             <button type="button" class="icon-btn" aria-label="@L["Workbench:close"]" @onclick="CloseMini"><MoIcon Icon="@MoIcons.Close" Size="14px" /></button>
         </header>
         <div class="bb-inline-chips">
@@ -474,7 +480,7 @@
 
     private RenderFragment[] TraceFinding(BuildingBlockSummary subject) =>
     [
-        @<button type="button" class="bb-inline-link" @onclick="() => View.Inspect(subject.Key)">@subject.Title</button>,
+        @<button type="button" class="bb-inline-link" @onclick="() => View.Inspect(subject.Key)">@MoIdentifier.Wrap(subject.Title)</button>,
         @<MoValueMark Role="MoVisualRole.Success">@T("upChip", Graph.Hops.Count(hop => hop.SignedHop < 0))</MoValueMark>,
         @<MoValueMark Role="MoVisualRole.Info">@T("downChip", Graph.Hops.Count(hop => hop.SignedHop > 0))</MoValueMark>,
         @<span>@L.GetBuildingBlockKindText(subject.Kind) · <code>@subject.Structure?.AssemblyName</code></span>,
@@ -484,7 +490,7 @@
 
     private RenderFragment[] TraceEntryFinding(BuildingBlockSummary entry) =>
     [
-        @<button type="button" class="bb-inline-link" @onclick="() => Trace(entry.Key)">@entry.Title</button>
+        @<button type="button" class="bb-inline-link" @onclick="() => Trace(entry.Key)">@MoIdentifier.Wrap(entry.Title)</button>
     ];
 
     private RenderFragment[] ScopeFinding() =>
@@ -496,7 +502,7 @@
 
     private RenderFragment[] ScopeHub(BuildingBlockSummary hub) =>
     [
-        @<button type="button" class="bb-inline-link" @onclick="() => Trace(hub.Key)">@hub.Title</button>,
+        @<button type="button" class="bb-inline-link" @onclick="() => Trace(hub.Key)">@MoIdentifier.Wrap(hub.Title)</button>,
         @<text>@hub.DependedByCount</text>,
         @<text>@hub.Dependencies.Count</text>
     ];
@@ -514,6 +520,6 @@
 
     private sealed record MenuPosition(string Key, double X, double Y)
     {
-        public string Style => FormattableString.Invariant($"left:clamp(8px,{X}px,calc(100vw - min(320px, 92vw)));top:clamp(8px,{Y}px,calc(100vh - 310px))");
+        public string Style => FormattableString.Invariant($"--bb-menu-x:{X}px;--bb-menu-y:{Y}px");
     }
 }

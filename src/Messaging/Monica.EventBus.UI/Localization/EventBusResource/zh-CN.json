@@ -598,6 +598,7 @@
     "PvReloadOptions": "重新加载配置",
     "PvReports": "报告了",
     "PvSearchPh": "搜索服务键、模块或提供者…",
+    "PvShare": "占全部订阅 {0} / {1}",
     "PvShown": "显示 {0} / {1} 个提供者",
     "PvUnhealthy": "{0} 个故障或恢复中的主题。",
     "PvUnit": "分布式 {0} · 本地 {1}",

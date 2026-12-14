@@ -145,8 +145,9 @@
 }
 
 /* Cards & Surfaces with large white space */
-.mo-theme-zen-ink-light :is(.mud-card:not(.mo-self-painted), .mud-paper[class*="mud-elevation-"]:not(.mo-self-painted):not(.mud-popover):not(.mud-tooltip):not(.mud-snackbar), .mud-table-container, .mud-data-grid, .mud-dialog, .mud-drawer, .mud-tabs),
-.mo-theme-zen-ink-dark :is(.mud-card:not(.mo-self-painted), .mud-paper[class*="mud-elevation-"]:not(.mo-self-painted):not(.mud-popover):not(.mud-tooltip):not(.mud-snackbar), .mud-table-container, .mud-data-grid, .mud-dialog, .mud-drawer, .mud-tabs) {
+:is(.mo-theme-zen-ink-light, .mo-theme-zen-ink-dark) .mud-table-container,
+.mo-theme-zen-ink-light :is(.mud-card:not(.mo-self-painted), .mud-paper[class*="mud-elevation-"]:not(.mo-self-painted):not(.mud-popover):not(.mud-tooltip):not(.mud-snackbar), .mud-data-grid, .mud-dialog, .mud-drawer, .mud-tabs:not(.mo-self-painted)),
+.mo-theme-zen-ink-dark :is(.mud-card:not(.mo-self-painted), .mud-paper[class*="mud-elevation-"]:not(.mo-self-painted):not(.mud-popover):not(.mud-tooltip):not(.mud-snackbar), .mud-data-grid, .mud-dialog, .mud-drawer, .mud-tabs:not(.mo-self-painted)) {
     background: var(--mo-zen-surface);
     border: 1px solid var(--mo-zen-border);
     border-radius: var(--mo-zen-radius-sm);

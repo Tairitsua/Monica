@@ -14,7 +14,7 @@
     @if (Statistics.Count != 0)
     {
         <div class="timing-ledger-controls">
-            <div><MudTextField T="string" Value="@Search" ValueChanged="SearchChanged" Immediate="true" DebounceInterval="180"
+            <div><MudTextField T="string" Class="timing-search" Value="@Search" ValueChanged="SearchChanged" Immediate="true" DebounceInterval="180"
                               aria-label="@L["Statistics:Search"]" Placeholder="@L["Design:LedgerSearchPlaceholder"]" Variant="Variant.Outlined"
                               Margin="Margin.Dense" Adornment="Adornment.Start" AdornmentIcon="@MoIcons.Search" Clearable="true" ClearIcon="@MoIcons.Close" /></div>
             <label class="timing-order">
@@ -46,7 +46,7 @@
     @if (Matches.Count != 0)
     {
         <div class="timing-ledger-paint">
-            <MudSimpleTable Dense="true" Hover="true" Elevation="0">
+            <MudSimpleTable Dense="true" Hover="true" Square="true" Elevation="0">
                 <thead><tr><th class="timing-identity-column">@L["Columns:Name"]</th><th class="timing-measure-column">@L["Design:LedgerDuration"]</th>
                     <th class="timing-frequency-column">@L["Design:LedgerSamples"]</th><th class="timing-allocation-column">@L["Statistics:AllocationPair"]</th>
                     <th class="timing-last">@L["Columns:LastRecordedAt"]</th><th class="timing-action-column"><span class="timing-accessible-label">@L["Common:Details"]</span></th></tr></thead>
@@ -61,8 +61,8 @@
                         <tr @key="item.OperationKey" data-operation-key="@item.OperationKey" class="@(drift == "spike" ? "timing-spike" : null)">
                             <td class="timing-identity-column">
                                 <button type="button" class="timing-operation-name" title="@item.DisplayName" @onclick="@(() => OnInspect.InvokeAsync(new TimingCompletedEvidence(item, CapturedAt)))">
-                                    @if (name.Prefix.Length > 0) { <span>@name.Prefix</span> }
-                                    <strong>@name.Leaf</strong>
+                                    @if (name.Prefix.Length > 0) { <span>@MoIdentifier.Wrap(name.Prefix)</span> }
+                                    <strong>@MoIdentifier.Wrap(name.Leaf)</strong>
                                 </button>
                                 <div class="timing-row-tags">
                                     <span class="timing-tag mo-vl-role--@TimingAssessment.PointRole(item.OperationKey)"><code>@point</code></span>

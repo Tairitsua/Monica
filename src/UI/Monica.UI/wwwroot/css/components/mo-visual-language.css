@@ -15,7 +15,7 @@
 :is(.mo-vl-link, .mo-vl-chip, .mo-vl-spine-node, .mo-vl-id-chip, .mo-vl-rel-chips > button, .mo-vl-rel-chips > a):focus-visible { outline: 2px solid var(--mud-palette-primary); outline-offset: 3px; }
 
 /* Identity remains distinct from the evidence below it. */
-.mo-vl-masthead { display: flex; align-items: flex-end; justify-content: space-between; flex-wrap: wrap; gap: 20px 28px; }
+.mo-vl-masthead { display: flex; align-items: flex-end; justify-content: space-between; flex-wrap: wrap; min-width: 0; gap: 20px 28px; }
 .mo-vl-masthead--sealed { gap: 14px 20px; }
 .mo-vl-masthead--sealed .mo-vl-masthead__identity { display: flex; flex: 0 1 auto; align-items: center; gap: 16px; max-width: 100%; }
 .mo-vl-masthead--sealed .mo-vl-masthead__copy { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
@@ -28,6 +28,8 @@
 .mo-vl-crumb { margin: 0; color: color-mix(in srgb, var(--mud-palette-text-secondary) 65%, var(--mud-palette-text-primary)); font-size: .75rem; font-weight: 500; letter-spacing: .06em; }
 .mo-vl-title { margin: 7px 0 0; color: var(--mud-palette-text-primary); font-family: var(--mo-font-family-display, var(--mo-font-family-body)); font-size: 1.875rem; font-weight: 600; line-height: 1.2; letter-spacing: -.035em; }
 .mo-vl-meta { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 12px; min-width: 0; margin-top: 10px; color: var(--mud-palette-text-secondary); font-size: .8125rem; line-height: 1.5; }
+.mo-vl-meta .mo-copy-button > code { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mo-vl-meta .mo-copy-button > svg { flex: none; }
 .mo-vl-sep { flex: none; width: 3px; height: 3px; border-radius: 50%; background: var(--mud-palette-lines-inputs); }
 .mo-vl-status { display: inline-flex; align-items: center; gap: 8px; color: color-mix(in srgb, var(--mo-vl-role) 60%, var(--mud-palette-text-primary)); font-weight: 500; white-space: nowrap; }
 .mo-vl-status-dot { flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--mo-vl-role); box-shadow: 0 0 0 3px color-mix(in srgb, var(--mo-vl-role) 20%, transparent); }

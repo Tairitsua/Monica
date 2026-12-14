@@ -5,7 +5,7 @@
     <Reasons>
         <span><span class="sw role-info"></span><b>@Host.AppName</b></span>
         <span><span class="sw role-@(Snapshot.IsLeader ? "primary" : "neutral") @(Snapshot.IsLeader ? "is-diamond" : null)"></span><b>@LocalLeaderLabel</b></span>
-        <span><span class="sw role-third"></span><b>@Version</b></span>
+        <span><span class="sw role-third"></span><b class="sv-host-version" title="@Version">@Version</b></span>
     </Reasons>
     <Finding>
         <MoRichFinding Template="@T("hostFinding")" Values="@FindingSlots" />
@@ -26,7 +26,7 @@
                     <span class="sv-hz-rule is-leader" style="left:@Pct(Policy.LeaderTTL.TotalSeconds, Scale)"></span>
                     @if (Instance.Age is { } age)
                     {
-                        <span class="sv-runway-pin role-@HeartbeatRole(Instance.Health)" style="left:@Pct(age, Scale)"><b class="mono">@T("ageSeconds", Num(age))</b></span>
+                        <span class="sv-runway-pin role-@HeartbeatRole(Instance.Health)" style="--pin-position:@Pct(age, Scale)"><b class="mono">@T("ageSeconds", Num(age))</b></span>
                     }
                 </div>
                 <div class="sv-runway-axis mono">
@@ -154,7 +154,8 @@
     private InstanceState Host => Instance.State;
     private ElectionConfig Policy => Model.Election;
     private double Scale => Math.Max(Instance.Ttl, Instance.Age ?? 0);
-    private string Version => Instance.Version is { } version ? $"v{version}" : "—";
+    private string Version => Instance.Version ?? "—";
+    private ServiceStatus RegistrationStatus => Model.LocalRegistration?.State.Status ?? ServiceStatus.Offline;
     private string LocalLeaderLabel => Snapshot.IsLeaderElectionEnabled && Workbench.Autonomous
         ? T("leaderStatuses:" + Snapshot.CurrentLeaderStatus) : T("hostRoles:" + Workbench.Settings!.Role);
 
@@ -174,7 +175,7 @@
 
     private IReadOnlyList<DiscoverySignature.Fact> Facts =>
     [
-        new("success", T("hostFields:status"), T("statuses:" + (Model.LocalRegistration?.State.Status ?? ServiceStatus.Offline)), Host.AppId),
+        new(StatusRole(RegistrationStatus), T("hostFields:status"), T("statuses:" + RegistrationStatus), Host.AppId),
         new("info", T("hostFields:lastHb"), UiTime.FormatTime(KnownTime(Host.LastHeartbeatTime)), UiTime.Format(KnownTime(Host.LastHeartbeatTime))),
         new("neutral", T("hostFields:regTime"), UiTime.FormatTime(KnownTime(Host.RegistrationTime)), UiTime.Format(KnownTime(Host.RegistrationTime))),
         new("third", T("hostFields:assemblyVer"), Version, $"{T("hostFields:buildTime")}: {UiTime.Format(KnownTime(Host.BuildTime))}")

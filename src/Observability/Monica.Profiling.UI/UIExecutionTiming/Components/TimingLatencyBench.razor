@@ -10,15 +10,11 @@
             <p class="et-display-label">@L[_ranked.Length == 0 ? "Design:DisplayPeakFlight" : "Design:DisplayPeakMean", _ranked.Length == 0 ? Running.Count : Statistics.Count]</p>
             <MoDisplayValue Value="@Hero.Value" Unit="@Hero.Unit" Compact />
             <div class="et-sig-reasons">
-                @if (_lingering > 0)
-                {
-                    <span class="mo-vl-capsule mo-vl-role--warning"><MoIcon Icon="@MoIcons.Warning" Size=".8rem" />@L["Design:PillLingering", _lingering]</span>
-                }
                 @if (_spikes > 0)
                 {
                     <span class="mo-vl-capsule mo-vl-role--warning"><MoIcon Icon="@MoIcons.ChartTrend" Size=".8rem" />@L["Design:PillSpikes", _spikes]</span>
                 }
-                @if (Running.Count > 0)
+                @if (_ranked.Length == 0)
                 {
                     <span class="mo-vl-capsule mo-vl-role--info"><MoIcon Icon="@MoIcons.Pulse" Size=".8rem" />@L["Design:PillInFlight", Running.Count]</span>
                 }
@@ -26,37 +22,43 @@
                 {
                     <span class="mo-vl-capsule mo-vl-role--success"><MoIcon Icon="@MoIcons.ArrowDown" Size=".8rem" />@L["Design:PillFaster", _recoveries]</span>
                 }
-                @if (_lingering == 0 && _spikes == 0 && _ranked.Length > 0)
+                @if (_spikes == 0 && _ranked.Length > 0)
                 {
                     <span class="mo-vl-capsule mo-vl-role--success"><i class="mo-vl-swatch"></i>@L["Design:PillSteady"]</span>
                 }
             </div>
         </div>
         <div class="et-sig-finding">
-            <p class="et-lede">
-                @if (_ages.FirstOrDefault(flight => flight.Lingering) is { Baseline: { } lingeringBaseline } lingering)
-                {
-                    <MoRichFinding Template="@L["Design:FindingLingering"].Value"
-                                   Values="@([Mark(_lingering, MoVisualRole.Warning), FindingLink(lingering.Item.DisplayName, null, lingering.Item.InvocationId), Mark(TimingAssessment.RunningAge(lingering.Age), MoVisualRole.Warning), Mark(TimingAssessment.Ratio(lingering.Age, lingeringBaseline.AverageDurationMs), MoVisualRole.Warning), Text(TimingAssessment.Milliseconds(lingeringBaseline.AverageDurationMs))])" />
-                    @L["Design:FindingSeparator"]
-                }
-                @if (_ranked.Where(item => TimingAssessment.Drift(item) == "spike").MaxBy(item => item.LastDurationMs / item.AverageDurationMs) is { } spike)
-                {
-                    <MoRichFinding Template="@L["Design:FindingSpike"].Value"
-                                   Values="@([Mark(_spikes, MoVisualRole.Warning), FindingLink(spike.DisplayName, spike.OperationKey, null), Mark(TimingAssessment.Milliseconds(spike.LastDurationMs), MoVisualRole.Warning), Mark(TimingAssessment.Ratio(spike.LastDurationMs, spike.AverageDurationMs), MoVisualRole.Warning), Text(TimingAssessment.Milliseconds(spike.AverageDurationMs))])" />
-                    @L["Design:FindingSeparator"]
-                }
-                @if (_ranked.FirstOrDefault() is { } peak)
-                {
-                    <MoRichFinding Template="@L["Design:FindingPeak"].Value"
-                                   Values="@([FindingLink(peak.DisplayName, peak.OperationKey, null), Mark(TimingAssessment.Milliseconds(peak.AverageDurationMs), MoVisualRole.Primary), Text(L["Design:BenchReadoutSamples", peak.ExecutionCount.ToString("N0")])])" />
-                }
-                else if (_ages.FirstOrDefault() is { } longest)
-                {
+            @if (_ranked.FirstOrDefault() is { } peak && _comparison is { } comparison)
+            {
+                <dl class="et-readings">
+                    <div>
+                        <dt><span>@L["Design:FindingPeak"]</span>@FindingLink(peak.DisplayName, peak.OperationKey, null)</dt>
+                        <dd>
+                            <MoValueMark>@TimingAssessment.Milliseconds(peak.AverageDurationMs)</MoValueMark>
+                            <span>@L["Design:BenchReadoutSamples", peak.ExecutionCount.ToString("N0")]</span>
+                        </dd>
+                    </div>
+                    <div>
+                        <dt><span>@L[_spikes > 0 ? "Design:FindingSpike" : "Design:FindingLatestPeak"]</span>@FindingLink(comparison.DisplayName, comparison.OperationKey, null)</dt>
+                        <dd>
+                            <MoValueMark Role="@(_spikes > 0 ? MoVisualRole.Warning : MoVisualRole.Neutral)">@TimingAssessment.Milliseconds(comparison.LastDurationMs)</MoValueMark>
+                            <span>@L["Design:BenchColMean"] @TimingAssessment.Milliseconds(comparison.AverageDurationMs)</span>
+                            @if (_spikes > 0)
+                            {
+                                <MoValueMark Role="MoVisualRole.Warning">@TimingAssessment.Ratio(comparison.LastDurationMs, comparison.AverageDurationMs)</MoValueMark>
+                            }
+                        </dd>
+                    </div>
+                </dl>
+            }
+            else if (_ages.FirstOrDefault() is { } longest)
+            {
+                <p class="et-lede">
                     <MoRichFinding Template="@L["Design:FindingRunningOnly"].Value"
                                    Values="@([Mark(Running.Count, MoVisualRole.Info), FindingLink(longest.Item.DisplayName, null, longest.Item.InvocationId), Mark(TimingAssessment.RunningAge(longest.Age), MoVisualRole.Info)])" />
-                }
-            </p>
+                </p>
+            }
         </div>
     </div>
     <dl class="et-sig-facts">
@@ -75,73 +77,104 @@
         </div>
     </dl>
     <div class="et-bench">
-        @if (_ages.Length == 0)
-        {
-            <div class="et-flight-calm"><i class="mo-vl-swatch mo-vl-swatch--label mo-vl-role--neutral" aria-hidden="true"></i>@L["Design:FlightEmpty", Time.FormatTime(CapturedAt)]</div>
-        }
-        else
-        {
-            <div class="et-flight" role="region" aria-label="@L["Design:FlightTitle"]">
-                <header class="et-band-head">
-                    <div class="et-band-title"><MoIcon Icon="@MoIcons.Pulse" Size="1rem" /><h3>@L["Design:FlightTitle"]</h3><span class="et-axis-tag et-mono">@L["Design:FlightScale", TimingAssessment.AxisTick(_flightAxis.Ceiling, _flightAxis.Ceiling)]</span></div>
-                    <div class="et-band-right">
-                        <div class="et-bench-legend">
-                            <span><i class="mo-vl-swatch mo-vl-swatch--label mo-vl-swatch--instrument mo-vl-role--info"></i>@L["Design:FlightLegendNormal"]</span>
-                            <span><i class="mo-vl-swatch mo-vl-swatch--label mo-vl-swatch--instrument mo-vl-role--warning"></i>@L["Design:FlightLegendLingering"]</span>
-                            <span><i class="et-tick-swatch"></i>@L["Design:FlightLegendBaseline"]</span>
-                        </div>
-                        @if (_ages.Length > FlightLimit)
-                        {
-                            <a class="et-inline-link" href="#et-running-register">@L["Design:FlightMore", FlightLimit, _ages.Length]<MoIcon Icon="@MoIcons.ArrowDown" Size=".8rem" /></a>
-                        }
-                    </div>
-                </header>
-                <div class="et-ruler-row" aria-hidden="true">
-                    <span></span><div class="et-ruler">
-                        @foreach (var tick in _flightAxis.Ticks)
-                        {
-                            <span class="et-tick" style="left:@TimingAssessment.Percent(tick, _flightAxis.Ceiling)">@TimingAssessment.AxisTick(tick, _flightAxis.Ceiling)</span>
-                        }
-                    </div><span></span>
-                </div>
-                <div class="et-flight-lanes">
-                    @foreach (var flight in _ages.Take(FlightLimit))
+        <details class="et-live">
+            <summary>
+                <MoIcon Icon="@MoIcons.Pulse" Size="1rem" />
+                <span class="et-live-title">@L["Design:FlightTitle"]</span>
+                <span class="et-live-data">
+                    @if (_ages.FirstOrDefault() is { } first)
                     {
-                        var role = flight.Lingering ? "warning" : "info";
-                        var baseline = flight.Baseline;
-                        var baselineLabel = baseline is null ? L["Design:FlightNoBaseline"] : L["Design:FlightBaseline", TimingAssessment.Milliseconds(baseline.AverageDurationMs)];
-                        <a class="et-flight-lane mo-vl-role--@role @(flight.Lingering ? "is-lingering" : null)" href="@Url(null, flight.Item.InvocationId)">
-                            <span class="et-lane-id">
-                                <span class="et-lane-name" title="@flight.Item.DisplayName"><i class="et-lane-dot"></i><b>@TimingAssessment.NameParts(flight.Item.DisplayName).Leaf</b></span>
-                                <span class="et-lane-sub et-mono">
-                                    <span>@TimingAssessment.ShortInvocation(flight.Item.InvocationId, Running)</span>
-                                    <span class="et-mini-tag mo-vl-role--@(baseline is null ? "neutral" : role)">
-                                        @(flight.Lingering ? L["Design:FlightRatio", TimingAssessment.Ratio(flight.Age, baseline!.AverageDurationMs)] : baseline is not null ? L["Design:FlightActive"] : L["Design:FlightNoBaseline"])
+                        <span class="et-live-name" title="@first.Item.DisplayName">@L["Design:FlightLongest", TimingAssessment.NameParts(first.Item.DisplayName).Leaf]</span>
+                        <strong class="et-mono">@TimingAssessment.RunningAge(first.Age)</strong>
+                        @if (_lingering > 0)
+                        {
+                            <span class="mo-vl-capsule mo-vl-role--warning"><MoIcon Icon="@MoIcons.Warning" Size=".8rem" />@L["Design:PillLingering", _lingering]</span>
+                        }
+                    }
+                    else
+                    {
+                        <span class="et-live-name">@L["Design:FNoFlight"]</span>
+                    }
+                </span>
+                <MoIcon Icon="@MoIcons.ChevronDown" Size="1rem" Class="et-live-toggle" />
+            </summary>
+            <div class="et-flight" role="region" aria-label="@L["Design:FlightTitle"]">
+                @if (_ages.Length == 0)
+                {
+                    <div class="et-flight-calm">@L["Design:FlightEmpty", Time.FormatTime(CapturedAt)]</div>
+                }
+                else
+                {
+                    <header class="et-band-head">
+                        <span class="et-axis-tag et-mono">@L["Design:FlightScale", TimingAssessment.AxisTick(_flightAxis.Ceiling, _flightAxis.Ceiling)]</span>
+                        <div class="et-band-right">
+                            <div class="et-bench-legend">
+                                <span><i class="mo-vl-swatch mo-vl-swatch--label mo-vl-swatch--instrument mo-vl-role--info"></i>@L["Design:FlightLegendNormal"]</span>
+                                <span><i class="mo-vl-swatch mo-vl-swatch--label mo-vl-swatch--instrument mo-vl-role--warning"></i>@L["Design:FlightLegendLingering"]</span>
+                                <span><i class="et-tick-swatch"></i>@L["Design:FlightLegendBaseline"]</span>
+                            </div>
+                            @if (_ages.Length > FlightLimit)
+                            {
+                                <a class="et-inline-link" href="#et-running-register">@L["Design:FlightMore", FlightLimit, _ages.Length]<MoIcon Icon="@MoIcons.ArrowDown" Size=".8rem" /></a>
+                            }
+                        </div>
+                    </header>
+                    <div class="et-ruler-row" aria-hidden="true">
+                        <span></span><div class="et-ruler">
+                            @foreach (var tick in _flightAxis.Ticks)
+                            {
+                                <span class="et-tick" style="left:@TimingAssessment.Percent(tick, _flightAxis.Ceiling)">@TimingAssessment.AxisTick(tick, _flightAxis.Ceiling)</span>
+                            }
+                        </div><span></span>
+                    </div>
+                    <div class="et-flight-lanes">
+                        @foreach (var flight in _ages.Take(FlightLimit))
+                        {
+                            var role = flight.Lingering ? "warning" : "info";
+                            var baseline = flight.Baseline;
+                            var baselineLabel = baseline is null ? L["Design:FlightNoBaseline"] : L["Design:FlightBaseline", TimingAssessment.Milliseconds(baseline.AverageDurationMs)];
+                            <a @key="flight.Item.InvocationId" class="et-flight-lane mo-vl-role--@role @(flight.Lingering ? "is-lingering" : null)" href="@Url(null, flight.Item.InvocationId)">
+                                <span class="et-lane-id">
+                                    <span class="et-lane-name" title="@flight.Item.DisplayName"><i class="et-lane-dot"></i><b>@TimingAssessment.NameParts(flight.Item.DisplayName).Leaf</b></span>
+                                    <span class="et-lane-sub et-mono">
+                                        <span>@TimingAssessment.ShortInvocation(flight.Item.InvocationId, Running)</span>
+                                        <span class="et-mini-tag mo-vl-role--@(baseline is null ? "neutral" : role)">
+                                            @(flight.Lingering ? L["Design:FlightRatio", TimingAssessment.Ratio(flight.Age, baseline!.AverageDurationMs)] : baseline is not null ? L["Design:FlightActive"] : L["Design:FlightNoBaseline"])
+                                        </span>
                                     </span>
                                 </span>
-                            </span>
-                            <span class="et-track" aria-hidden="true">
-                                @foreach (var tick in _flightAxis.Ticks)
-                                {
-                                    <i class="et-grid" style="left:@TimingAssessment.Percent(tick, _flightAxis.Ceiling)"></i>
-                                }
-                                <span class="et-flight-bar" style="width:max(1.5%, @TimingAssessment.Percent(flight.Age, _flightAxis.Ceiling))"><i class="et-flight-cap"></i></span>
-                                @if (baseline is not null)
-                                {
-                                    <i class="et-base-tick" style="left:@TimingAssessment.Percent(baseline.AverageDurationMs, _flightAxis.Ceiling)" title="@baselineLabel"></i>
-                                }
-                            </span>
-                            <span class="et-lane-nums et-mono"><strong class="et-flight-age">@TimingAssessment.RunningAge(flight.Age)</strong><small>@baselineLabel</small></span>
-                        </a>
+                                <span class="et-track" aria-hidden="true">
+                                    @foreach (var tick in _flightAxis.Ticks)
+                                    {
+                                        <i class="et-grid" style="left:@TimingAssessment.Percent(tick, _flightAxis.Ceiling)"></i>
+                                    }
+                                    <span class="et-flight-bar" style="width:max(1.5%, @TimingAssessment.Percent(flight.Age, _flightAxis.Ceiling))"><i class="et-flight-cap"></i></span>
+                                    @if (baseline is not null)
+                                    {
+                                        <i class="et-base-tick" style="left:@TimingAssessment.Percent(baseline.AverageDurationMs, _flightAxis.Ceiling)" title="@baselineLabel"></i>
+                                    }
+                                </span>
+                                <span class="et-lane-nums et-mono"><strong class="et-flight-age">@TimingAssessment.RunningAge(flight.Age)</strong><small>@baselineLabel</small></span>
+                            </a>
+                        }
+                    </div>
+                    @if (_ages.FirstOrDefault(flight => flight.Lingering) is { Baseline: { } lingeringBaseline } lingering)
+                    {
+                        <p class="et-lede">
+                            <MoRichFinding Template="@L["Design:FindingLingering"].Value"
+                                           Values="@([Mark(_lingering, MoVisualRole.Warning), FindingLink(lingering.Item.DisplayName, null, lingering.Item.InvocationId), Mark(TimingAssessment.RunningAge(lingering.Age), MoVisualRole.Warning), Mark(TimingAssessment.Ratio(lingering.Age, lingeringBaseline.AverageDurationMs), MoVisualRole.Warning), Text(TimingAssessment.Milliseconds(lingeringBaseline.AverageDurationMs))])" />
+                        </p>
                     }
-                </div>
+                }
             </div>
-        }
+        </details>
         @if (_lanes.Length != 0)
         {
-            var active = _hovered ?? _focused;
+            var active = _hasFocus ? _focused : _hovered ?? _focused;
             var focus = _lanes[active];
+            var point = TimingAssessment.Point(focus.OperationKey);
             var refRatio = _mean / _driftAxis.Ceiling;
+            <ProfilingLaneKeyboard />
             <div class="et-drift" role="region" aria-label="@L["Design:BenchTitle"]">
                 <header class="et-band-head">
                     <div class="et-band-title"><MoIcon Icon="@MoIcons.ChartTrend" Size="1rem" /><h3>@L["Design:BenchTitle"]</h3>
@@ -164,7 +197,8 @@
                     </div>
                     <div class="et-ruler-cols et-mono"><span>@L["Design:BenchColMean"]</span><span>@L["Design:BenchColLatest"]</span></div>
                 </div>
-                <div class="et-drift-lanes" role="listbox" aria-label="@L["Design:BenchTitle"]" @onmouseleave="ClearHover">
+                <div class="et-drift-lanes" data-lanes role="listbox" aria-label="@L["Design:BenchTitle"]"
+                     @onmouseleave="ClearHover" @onkeydown="ClearOnEscape">
                     @for (var i = 0; i < _lanes.Length; i++)
                     {
                         var index = i;
@@ -174,8 +208,8 @@
                         var matching = _runsByKey[item.OperationKey];
                         var delta = Math.Abs(item.LastDurationMs - item.AverageDurationMs);
                         <a @key="item.OperationKey" class="et-drift-lane @(index == active ? "is-active" : null) @(drift == "spike" ? "is-spike" : null)"
-                           href="@Url(item.OperationKey, null)" role="option" aria-selected="@(index == active ? "true" : "false")" tabindex="@(index == _focused ? 0 : -1)"
-                           @ref="_elements[index]" @onfocus="@(() => Select(index))" @onmouseenter="@(() => _hovered = index)" @onkeydown="@(args => MoveAsync(args, index))">
+                           href="@Url(item.OperationKey, null)" role="option" aria-selected="@(index == _focused ? "true" : "false")" tabindex="@(index == _focused ? 0 : -1)"
+                           data-lane @onfocus="@(() => Select(index))" @onblur="@(() => _hasFocus = false)" @onmouseenter="@(() => _hovered = index)">
                             <span class="et-lane-id">
                                 <span class="et-lane-name" title="@item.DisplayName"><i class="et-point-dot mo-vl-role--@TimingAssessment.PointRole(item.OperationKey)"></i><b>@TimingAssessment.NameParts(item.DisplayName).Leaf</b></span>
                                 <span class="et-lane-sub">
@@ -199,17 +233,17 @@
                                 <i class="et-latest-mark mo-vl-role--@role" style="left:@TimingAssessment.Percent(item.LastDurationMs, _driftAxis.Ceiling)"></i>
                             </span>
                             <span class="et-drift-nums et-mono">
-                                <span class="et-num-mean">@TimingAssessment.Milliseconds(item.AverageDurationMs)</span>
+                                <span class="et-num-mean"><span class="et-num-label">@L["Design:BenchColMean"]</span>@TimingAssessment.Milliseconds(item.AverageDurationMs)</span>
                                 <span class="et-num-latest mo-vl-role--@role">
-                                    @TimingAssessment.Milliseconds(item.LastDurationMs)
+                                    <span><span class="et-num-label">@L["Design:BenchColLatest"]</span>@TimingAssessment.Milliseconds(item.LastDurationMs)</span>
                                     @if (TimingAssessment.DriftChange(item, drift) is { } change) { <em class="et-drift-pill">@change</em> }
                                 </span>
                             </span>
                         </a>
                     }
                 </div>
-                <div class="et-readout" aria-live="polite">
-                    <div class="et-readout-id"><i class="et-point-dot mo-vl-role--@TimingAssessment.PointRole(focus.OperationKey)"></i><strong title="@focus.DisplayName">@TimingAssessment.NameParts(focus.DisplayName).Leaf</strong><span class="et-readout-point et-mono">@TimingAssessment.Point(focus.OperationKey)</span></div>
+                <div class="et-readout">
+                    <div class="et-readout-id"><i class="et-point-dot mo-vl-role--@TimingAssessment.PointRole(focus.OperationKey)"></i><strong title="@focus.DisplayName">@TimingAssessment.NameParts(focus.DisplayName).Leaf</strong><span class="et-readout-point et-mono" title="@point">@point</span></div>
                     <div class="et-readout-stats et-mono">
                         <span>@L["Design:BenchColMean"] <b>@TimingAssessment.Milliseconds(focus.AverageDurationMs)</b></span>
                         <span>@L["Design:BenchColLatest"] <b class="et-readout-ink mo-vl-role--@TimingAssessment.DriftRole(TimingAssessment.Drift(focus))">@TimingAssessment.Milliseconds(focus.LastDurationMs)</b></span>
@@ -237,13 +271,14 @@
     }
     private Flight[] _ages = [];
     private ExecutionTimingStatistics[] _ranked = [], _lanes = [];
+    private ExecutionTimingStatistics? _comparison;
     private HashSet<string> _collisions = [];
     private ILookup<string, Flight> _runsByKey = Enumerable.Empty<Flight>().ToLookup(flight => flight.Item.OperationKey);
     private int _focused, _spikes, _lingering, _recoveries;
     private int? _hovered;
+    private bool _hasFocus;
     private double _mean;
     private TimingAssessment.Axis _flightAxis, _driftAxis;
-    private readonly Dictionary<int, ElementReference> _elements = [];
 
     private (string Value, string Unit) Hero => _ranked.FirstOrDefault() is { } peak
         ? TimingAssessment.DisplayDuration(peak.AverageDurationMs)
@@ -251,6 +286,7 @@
 
     protected override void OnParametersSet()
     {
+        var focusedKey = _lanes.ElementAtOrDefault(_focused)?.OperationKey;
         var byKey = Statistics.ToDictionary(item => item.OperationKey);
         _ranked = Statistics.OrderByDescending(item => item.AverageDurationMs).ToArray();
         _lanes = _ranked.Where((item, index) => index < 8 || TimingAssessment.Drift(item) == "spike").ToArray();
@@ -261,9 +297,14 @@
         _mean = Statistics.Count == 0 ? 0 : Statistics.Average(item => item.AverageDurationMs);
         _driftAxis = TimingAssessment.CreateAxis(Math.Max(_mean, _lanes.Select(item => Math.Max(item.AverageDurationMs, item.LastDurationMs)).DefaultIfEmpty().Max()));
         _flightAxis = TimingAssessment.CreateAxis(_ages.Take(FlightLimit).Select(flight => Math.Max(flight.Age, flight.Baseline?.AverageDurationMs ?? 0)).DefaultIfEmpty().Max());
-        _focused = Math.Clamp(_focused, 0, Math.Max(0, _lanes.Length - 1));
+        var selected = Array.FindIndex(_lanes, item => item.OperationKey == focusedKey);
+        if (selected < 0) _hasFocus = false;
+        _focused = Math.Max(0, selected);
         if (_hovered >= _lanes.Length) _hovered = null;
         _spikes = Statistics.Count(item => TimingAssessment.Drift(item) == "spike");
+        _comparison = _spikes > 0
+            ? _ranked.Where(item => TimingAssessment.Drift(item) == "spike").MaxBy(item => item.LastDurationMs / item.AverageDurationMs)
+            : _ranked.MaxBy(item => item.LastDurationMs);
         _recoveries = Statistics.Count(item => TimingAssessment.Drift(item) == "faster");
         _lingering = _ages.Count(flight => flight.Lingering);
     }
@@ -283,20 +324,11 @@
     private void Select(int index)
     {
         _focused = index;
-        ClearHover();
+        _hasFocus = true;
     }
 
-    private async Task MoveAsync(KeyboardEventArgs args, int index)
+    private void ClearOnEscape(KeyboardEventArgs args)
     {
-        var next = args.Key switch
-        {
-            "ArrowUp" => Math.Max(0, index - 1),
-            "ArrowDown" => Math.Min(_lanes.Length - 1, index + 1),
-            "Home" => 0,
-            "End" => _lanes.Length - 1,
-            _ => index
-        };
         if (args.Key == "Escape") ClearHover();
-        if (next != index) await _elements[next].FocusAsync();
     }
 }

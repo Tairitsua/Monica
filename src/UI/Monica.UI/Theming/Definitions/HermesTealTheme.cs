@@ -90,7 +90,7 @@ public sealed class HermesTealTheme : ThemeDefinitionBase
             AppbarText = "#102927",
 
             TextPrimary = "#102927",
-            TextSecondary = "#5e756c",
+            TextSecondary = "#496157",
             TextDisabled = "#9aa7a1",
 
             ActionDefault = "#5e756c",

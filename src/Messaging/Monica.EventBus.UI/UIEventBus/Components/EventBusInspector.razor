@@ -39,7 +39,7 @@
                 <MoIcon Icon="@MoIcons.Route" Size="14px" />@L["Precision:PvFilterSubs"] (@provider.SubscriptionCount)
             </a>
         </div>
-        <MudTabs Class="eb-evidence-tabs" Elevation="0" ActivePanelIndex="@tab" ActivePanelIndexChanged="index => SetTab(ProviderTabs, index)"
+        <MudTabs Class="eb-evidence-tabs mo-self-painted" Elevation="0" HideSlider="true" ActivePanelIndex="@tab" ActivePanelIndexChanged="index => SetTab(ProviderTabs, index)"
                  MinimumTabWidth="0" PrevIcon="@MoIcons.ChevronLeft" NextIcon="@MoIcons.ChevronRight">
             <MudTabPanel Text="@L["Precision:InspTabInfo"]">
                 @if (tab == 0)
@@ -111,7 +111,7 @@
         {
             <div class="callout mo-vl-role--warning"><span class="tile"><MoIcon Icon="@MoIcons.Info" Size="16px" /></span><p>@L["Precision:InspSharedTopicNote"]</p></div>
         }
-        <MudTabs Class="eb-evidence-tabs" Elevation="0" ActivePanelIndex="@tab" ActivePanelIndexChanged="index => SetTab(SubscriptionTabs, index)"
+        <MudTabs Class="eb-evidence-tabs mo-self-painted" Elevation="0" HideSlider="true" ActivePanelIndex="@tab" ActivePanelIndexChanged="index => SetTab(SubscriptionTabs, index)"
                  MinimumTabWidth="0" PrevIcon="@MoIcons.ChevronLeft" NextIcon="@MoIcons.ChevronRight">
             <MudTabPanel Text="@L["Precision:InspTabRouting"]">
                 @if (tab == 0)
@@ -244,7 +244,7 @@
         {
             <li @key="row.SubscriptionId">
                 <button type="button" class="eb-mini-row" @onclick='() => Workbench.OpenInspection("subId", row.SubscriptionId)'>
-                    <span class="eb-mini-copy"><b>@row.EventTypeShortName</b><small class="mono eb-break">@row.TopicName</small></span>
+                    <span class="eb-mini-copy"><b>@MoIdentifier.Wrap(row.EventTypeShortName)</b><small class="mono eb-break">@MoIdentifier.Wrap(row.TopicName)</small></span>
                     <span class="status is-pill @EventBusVisuals.Role(row.State).ToCssClass()"><span class="status-dot"></span>@L.GetSubscriptionStateText(row.State)</span>
                     <MoIcon Icon="@MoIcons.ChevronRight" Size="14px" />
                 </button>

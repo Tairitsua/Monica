@@ -1,5 +1,4 @@
 @using System.Globalization
-@using System.Text.RegularExpressions
 
 @{
     var edges = View.Query["ledger"] == "edges";
@@ -89,7 +88,6 @@
 
 @code {
     private const int PAGE_SIZE = 10;
-    private static readonly Regex ClrBreaks = new("(?<=[.`])|(?<=\\[\\[)");
     [CascadingParameter] private BuildingBlocksView View { get; set; } = null!;
     [CascadingParameter] private BuildingBlocksTopology Graph { get; set; } = null!;
     [Parameter, EditorRequired] public EventCallback<string> Trace { get; set; }
@@ -100,7 +98,7 @@
     private void Switch(bool edges) => View.Change(("ledger", edges ? "edges" : null), ("gpage", null));
 
     private RenderFragment BlockLink(BuildingBlockSummary block) => @<div class="bb-cell-id">
-        <button type="button" class="bb-row-title" @onclick="() => Select.InvokeAsync(block.Key)">@block.Title</button><code class="bb-clr-key">@block.Key</code>
+        <button type="button" class="bb-row-title" @onclick="() => Select.InvokeAsync(block.Key)">@MoIdentifier.Wrap(block.Title)</button><code class="bb-clr-key">@MoIdentifier.Wrap(block.Key)</code>
     </div>;
 
     private BuildingBlocksTopology.GraphHop[] OrderedHops(bool upstream)
@@ -142,7 +140,7 @@
                         <span class="bb-hop-badge mo-vl-role--@role" title="@T("hopBadge", Math.Abs(hop.SignedHop))">@hop.SignedHop.ToString("+0;-0", CultureInfo.InvariantCulture)</span>
                         <div class="bb-trace-item-copy">
                             <div class="bb-trace-item-title">
-                                <button type="button" class="bb-row-title" @onclick="() => Trace.InvokeAsync(block.Key)">@block.Title</button>
+                                <button type="button" class="bb-row-title" @onclick="() => Trace.InvokeAsync(block.Key)">@MoIdentifier.Wrap(block.Title)</button>
                                 @if (upstream && Kind(block.Kind).Entry)
                                 { <span class="bb-hop-entry mo-vl-role--primary">@T("entryTag")</span> }
                                 <BuildingBlockPosture Block="@block" ShowStructure="@showStructure" ShowHealth="@showHealth"
@@ -160,12 +158,7 @@
                                 }
                             </div>
                             <span class="bb-trace-item-meta">@(preceding.Key == subjectKey ? kind : T("traceKindVia", kind, preceding.Title))</span>
-                            <code class="bb-clr-key" title="@block.Key">
-                                @foreach (var part in ClrBreaks.Split(block.Key))
-                                {
-                                    @part<wbr />
-                                }
-                            </code>
+                            <code class="bb-clr-key" title="@block.Key">@MoIdentifier.Wrap(block.Key)</code>
                         </div>
                         <div class="bb-row-actions">
                             <button type="button" class="btn btn-outline btn-sm" @onclick="() => View.Inspect(block.Key)">@L.Workbench("ov:inspect")</button>

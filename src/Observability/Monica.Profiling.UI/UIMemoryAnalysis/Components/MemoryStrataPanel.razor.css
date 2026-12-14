@@ -59,7 +59,7 @@
     text-align: start;
 }
 
-.ma-stratum:hover, .ma-stratum--active {
+.ma-stratum--active {
     background: color-mix(in srgb, var(--mud-palette-primary) 5%, var(--mud-palette-surface));
     box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--mud-palette-primary) 22%, var(--mud-palette-lines-default));
 }
