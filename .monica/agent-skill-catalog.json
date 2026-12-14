@@ -1,7 +1,7 @@
 {
   "$schema": "./schemas/agent-skill-catalog.schema.json",
   "schemaVersion": 2,
-  "catalogVersion": "2.4.0",
+  "catalogVersion": "2.5.0",
   "skills": {
     "monica-guide": {
       "path": "skills/monica-guide",
@@ -33,6 +33,7 @@
       "managed": true,
       "routes": [
         "monica-guide",
+        "monica-application-building-blocks",
         "monica-infra-hosting",
         "monica-infra-execution",
         "monica-infra-coordination",
@@ -78,7 +79,7 @@
       "managed": true,
       "routes": [
         "monica-guide",
-        "monica-application-building-block-development",
+        "monica-application-building-blocks",
         "monica-application-deployment",
         "monica-application-unit-testing",
         "monica-infra-persistence",
@@ -126,8 +127,8 @@
         "external": []
       }
     },
-    "monica-application-building-block-development": {
-      "path": "skills/monica-application-building-block-development",
+    "monica-application-building-blocks": {
+      "path": "skills/monica-application-building-blocks",
       "role": "capability",
       "ownership": "monica",
       "managed": true,
@@ -178,6 +179,7 @@
       "managed": true,
       "routes": [
         "monica-guide",
+        "monica-application-building-blocks",
         "monica-coding-standards",
         "monica-architecture",
         "monica-development",
@@ -994,7 +996,7 @@
           "monica-guide",
           "monica-troubleshooting",
           "monica-application",
-          "monica-application-building-block-development",
+          "monica-application-building-blocks",
           "monica-application-unit-testing",
           "monica-infra-hosting",
           "monica-infra-execution",
@@ -1210,6 +1212,10 @@
     "offline": "Use only verified cached catalogs; never substitute another release or a default branch."
   },
   "aliases": {
+    "monica-application-building-block-development": {
+      "canonical": "monica-application-building-blocks",
+      "diagnostic": "Retired skill name; install or invoke $monica-application-building-blocks."
+    },
     "mo-architecture": {
       "canonical": "monica-architecture",
       "diagnostic": "Retired skill name; install or invoke $monica-architecture."
@@ -1321,7 +1327,7 @@
           },
           {
             "id": "monica-application-routing",
-            "text": "Load $monica-application and the repository-designated project specification first. For routine business changes, read only the matching $monica-application-building-block-development templates. Use the architecture references for boundary or topology changes and $monica-application-ui for business presentation.",
+            "text": "Load $monica-application and the repository-designated project specification first. For routine business changes, read only the matching $monica-application-building-blocks templates. Use the architecture references for boundary or topology changes and $monica-application-ui for business presentation.",
             "labels": {
               "en-US": {
                 "title": "Application development",

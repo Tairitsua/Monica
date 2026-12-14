@@ -67,11 +67,36 @@ class AgentSkillInfrastructureTests(unittest.TestCase):
                 f"{profile_name} omits {sorted(closure - declared)}",
             )
 
+    def test_building_block_entrypoint_budget_counts_only_body_words(self) -> None:
+        name = "monica-application-building-blocks"
+        with tempfile.TemporaryDirectory() as temporary:
+            entrypoint = Path(temporary) / "SKILL.md"
+            for count in (600, 601):
+                with self.subTest(body_words=count):
+                    entrypoint.write_text(
+                        f"---\nname: {name}\ndescription: Select a template.\n---\n\n" + "word " * count,
+                        encoding="utf-8",
+                    )
+                    errors = validator.validate_skill_entrypoint_budget(name, entrypoint, published=False)
+                    if count == 600:
+                        self.assertEqual([], errors)
+                    else:
+                        self.assertEqual(1, len(errors))
+                        self.assertIn("601 body words (limit 600)", errors[0])
+
+    def test_building_block_budget_does_not_cap_other_application_skills(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            entrypoint = Path(temporary) / "SKILL.md"
+            entrypoint.write_text("word " * 601, encoding="utf-8")
+            for name in ("monica-application", "monica-application-unit-testing", "monica-application-ui"):
+                with self.subTest(skill=name):
+                    self.assertEqual([], validator.validate_skill_entrypoint_budget(name, entrypoint, published=False))
+
     def test_direct_application_skill_installations_include_specification_router_without_cycles(self) -> None:
         granular_skills = {
             "monica-application-deployment",
             "monica-application-ui",
-            "monica-application-building-block-development",
+            "monica-application-building-blocks",
             "monica-application-unit-testing",
         }
         self.assertEqual([], validator.find_required_cycles(self.catalog["skills"]))
@@ -80,6 +105,9 @@ class AgentSkillInfrastructureTests(unittest.TestCase):
             self.assertIn("monica-application", closure, skill)
         router_closure = validator.required_closure(self.catalog["skills"], ["monica-application"])
         self.assertFalse(router_closure & granular_skills)
+        blocks = self.catalog["skills"]["monica-application-building-blocks"]["dependencies"]
+        self.assertEqual(["monica-application"], blocks["required"])
+        self.assertEqual(["monica-application-unit-testing"], blocks["recommended"])
 
     def test_profile_closure_uses_explicit_buckets_and_required_edges_only(self) -> None:
         framework = self.catalog["profiles"]["framework-contributor"]
@@ -107,7 +135,7 @@ class AgentSkillInfrastructureTests(unittest.TestCase):
             "monica-application-deployment",
             validator.profile_selection_closure(self.catalog["skills"], application, include_recommended=True),
         )
-        self.assertIn("monica-application-building-block-development", application_default)
+        self.assertIn("monica-application-building-blocks", application_default)
         self.assertEqual(
             ["ui"], [entry["capability"] for entry in application["skills"]["conditional"]]
         )

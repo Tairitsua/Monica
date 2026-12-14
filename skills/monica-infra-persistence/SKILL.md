@@ -19,4 +19,4 @@ Repositories and UnitOfWork cover a local database operation; use transactional-
 | Choose before-commit effects or committed delivery; configure outbox, batch inbox, and projections | [Transactional events](references/transactional-events.md) |
 | Diagnose a failed or slow save, transaction, or delivery | [Troubleshooting](references/troubleshooting.md) |
 
-For key-value storage, use state stores (`$monica-infra-coordination` → `references/state-stores.md`); for application placement, use `$monica-application-building-block-development`. For module implementation, use `$monica-framework`, then `$monica-development`.
+For key-value storage, use state stores (`$monica-infra-coordination` → `references/state-stores.md`); for application placement, use `$monica-application-building-blocks`. For module implementation, use `$monica-framework`, then `$monica-development`.

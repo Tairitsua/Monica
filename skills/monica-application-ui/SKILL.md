@@ -11,6 +11,7 @@ Load `$monica-application` and the repository-designated application specificati
 | --- | --- |
 | Choose presentation projects, dependency direction, feature ownership, or deployment profile | [Presentation specification](references/presentation-specification.md) |
 | Choose local invocation, remote publication, caller identity, or operation lifetime | [Application invocation](references/application-invocation.md) |
+| Define a missing backend operation for a business page | `$monica-application-building-blocks` → `references/templates/request.md` |
 | Implement pages, interaction state, form models, or result handling | [Feature development](references/feature-development.md) |
 | Reuse shared components, icons, Markdown or Diff viewers | `$monica-ui-components` |
 | Implement Blazor and MudBlazor mechanics, CSS isolation or browser storage | `$monica-ui-development` |

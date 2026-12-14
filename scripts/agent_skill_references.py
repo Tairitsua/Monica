@@ -15,6 +15,7 @@ except ImportError:  # The validator reports the required dependency explicitly.
 FRONTMATTER = re.compile(r"\A---\r?\n.*?\r?\n---(?:\r?\n|$)", re.DOTALL)
 MARKDOWN_SUFFIXES = {".md", ".markdown"}
 MAX_APPLICATION_ENTRYPOINT_WORDS = 800
+MAX_BUILDING_BLOCK_ENTRYPOINT_WORDS = 600
 MAX_INFRA_ENTRYPOINT_WORDS = 500
 MAX_TROUBLESHOOTING_ENTRYPOINT_WORDS = 600
 REFERENCE_HEADING_REQUIRED_WORDS = 600
@@ -86,6 +87,18 @@ def _gfm_slug(text: str) -> str:
     lowered = text.strip().lower()
     cleaned = re.sub(r"[^\w\s-]", "", lowered)
     return cleaned.replace(" ", "-")
+
+
+def markdown_link_targets(children):
+    """Yield Markdown document links and fragments from parsed inline tokens."""
+    for token in children:
+        if token.type != "link_open":
+            continue
+        href = token.attrGet("href") or ""
+        url = urlsplit(href)
+        relative = Path(unquote(url.path))
+        if not url.path or relative.suffix.lower() in MARKDOWN_SUFFIXES:
+            yield href, url, relative
 
 
 def named_skill_targets(children):
@@ -172,14 +185,7 @@ def validate_reference_navigation(skill_root: Path, repository_root: Path) -> li
             continue
         body = FRONTMATTER.sub("", source.read_text(encoding="utf-8-sig"), count=1)
         for block in parser.parse(body):
-            for token in block.children or []:
-                if token.type != "link_open":
-                    continue
-                href = token.attrGet("href") or ""
-                url = urlsplit(href)
-                relative = Path(unquote(url.path))
-                if url.path and relative.suffix.lower() not in MARKDOWN_SUFFIXES:
-                    continue
+            for href, url, relative in markdown_link_targets(block.children or []):
                 if re.match(r"^[a-zA-Z]:[/\\]", unquote(href)) or url.scheme.lower() == "file":
                     errors.append(f"{label}: Markdown link must stay relative to the repository: {href}")
                     continue

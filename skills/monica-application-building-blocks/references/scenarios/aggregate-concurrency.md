@@ -12,7 +12,7 @@ All relevant writers must obey the same consistency contract, including API call
 
 - Publish normal Command/Query requests and generated domain clients. Identify the aggregate by its business key.
 - Entities or meaningful DomainServices own invariants. Repositories own database-specific concurrency access.
-- Use the [transaction contract](../../monica-infra-persistence/references/transactions.md) for scopes, participants, commit, and rollback.
+- Use the [transaction contract](../../../monica-infra-persistence/references/transactions.md) for scopes, participants, commit, and rollback.
 - Select concurrency tokens, conditional updates, or provider-appropriate transactional locking for the invariant. Test production-provider semantics with that provider; SQLite cannot prove another database's isolation.
 - When exclusion must cover nontransactional state, define shared coordination, timeout, loss, ownership, and release. A lease without loss handling or fencing is not an unlimited exclusivity guarantee.
 - Use an Outbox for reliable notifications where adopted. Preserve after-commit behavior: SQL commit and external delivery are separate outcomes.

@@ -14,6 +14,7 @@ Identify the running Monica and .NET versions, actual host/environment, failed U
 | Guide installation, skill drift, or source binding fails | `$monica-guide` status/doctor guidance |
 | Host composition, module graph, or startup order fails | `$monica-infra-hosting` → `references/host-composition.md` |
 | Missing DI service, lifetime mismatch, or decoration issue | `$monica-infra-hosting` → `references/dependency-injection.md` |
+| Building block missing from the catalog or lacking metadata | `$monica-application-building-blocks` → `references/model/building-blocks.md#discovery-is-not-coverage` and `$monica-infra-web` → `references/building-block-catalog.md` |
 | Role activation, quarantine, or startup fault isolation triggers | `$monica-infra-hosting` → `references/application-model.md#startup-fault-policy` |
 | JWT signing `Secret` is rejected at startup | `$monica-infra-web` → `references/access-control.md` |
 

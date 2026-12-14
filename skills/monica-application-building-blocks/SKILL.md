@@ -1,0 +1,50 @@
+---
+name: monica-application-building-blocks
+description: Choose and implement Monica application building blocks for commands, queries, domain state, persistence, events, jobs, configuration and continuous consumers. Use for composition, naming, placement and metadata reviews, not infrastructure setup.
+---
+
+# Monica application building blocks
+
+## Start here
+
+Read `$monica-application` L1 and the repository's `<project>-application-spec` first, even on direct invocation. Use this skill to choose the smallest set of building blocks, their code shape, names and placement. Open the matching template directly if you know the task. Its **Related infrastructure** routes lead to the owners of registration and runtime behavior.
+
+For a new feature, start with the object that can reject an invalid change. For a review, trace one caller to that object and identify which effects must still happen if the process stops.
+
+## Choose a building block
+
+| Business task | Primary building block | Template |
+| --- | --- | --- |
+| Publish an operation or expose a role-local HTTP route | `RequestDto` | [Request](references/templates/request.md) |
+| Implement a command or query and return its outcome | `ApplicationRequestHandler` | [Handler](references/templates/request-handler.md) |
+| Protect an aggregate transition or persisted state | `Entity` | [Entity](references/templates/entity.md) |
+| Coordinate a rule spanning domain objects | `DomainService` | [Domain service](references/templates/domain-service.md) |
+| Load a tracked aggregate or project a read | `Repository` | [Repository and context](references/templates/repository.md) |
+| Describe a fact for EventBus consumers | `DomainEvent` | [Event contract](references/templates/domain-event.md) |
+| React to local, distributed or batched deliveries | `LocalEventHandler` or `DistributedEventHandler` | [Event handler](references/templates/event-handler.md) |
+| Schedule recurring work or trigger a separate run | `RecurringJob` or `TriggeredJob` | [Job](references/templates/job.md) |
+| Define a Startup or Managed setting | `Configuration` | [Options](references/templates/configuration.md) |
+| Own a connection or continuous consumer | `HostedService` | [Hosted service](references/templates/hosted-service.md) |
+
+For [bounded CRUD](references/model/adapters-and-support-types.md#bounded-crud), [startup seeders](references/model/adapters-and-support-types.md#startup-seeder), [HTTP controllers](references/model/adapters-and-support-types.md#controller) or [Facades, mappers and helpers](references/model/adapters-and-support-types.md#facade-and-other-support-types), go straight to the relevant boundary.
+
+## Choose execution semantics
+
+- Choose among two published declarations, role-local HTTP and a private step: outside the published `PublishedLanguages` request namespace only `[HttpEndpoint]` can expose local HTTP; `[ApplicationOperation]` triggers `AC1005` ([request choices](references/templates/request.md)).
+- Keep writes that must commit together in one transaction, directly or through a [before-commit reaction](references/scenarios/composition-by-semantics.md#what-must-commit-together) using `IDomainEventHandler<T>`.
+- Ordinary local publication waits for `LocalEventHandler` in a separate scope, not the original transaction ([failure boundaries](references/scenarios/composition-by-semantics.md#what-must-survive-failure)).
+- Choose `[Outbox]` for durability independently of Local versus Distributed [delivery](references/scenarios/composition-by-semantics.md#what-must-survive-failure).
+- Choose a job for an [independent execution lifecycle](references/scenarios/composition-by-semantics.md#who-owns-execution), not simply because something can fail.
+
+## Resolve model and placement questions
+
+- [Discovered kinds](references/model/building-blocks.md): distinguish classification from metadata coverage.
+- [Naming and placement](references/model/naming-and-placement.md): choose files, large-role topics or product specializations.
+- [Metadata and requirements](references/model/metadata-and-requirements.md): resolve template placeholders and record coverage gaps without inventing evidence.
+- [Adapters and support types](references/model/adapters-and-support-types.md): decide whether a separate type has a real responsibility.
+
+## Follow connected scenarios
+
+- [Compose by semantics](references/scenarios/composition-by-semantics.md) as an order workflow gains new requirements.
+- [Trace a local HTTP use case](references/scenarios/connected-use-case.md) from request to tracked mutation and materialized read.
+- [Protect concurrent aggregate writes](references/scenarios/aggregate-concurrency.md) across all entry points and replicas.

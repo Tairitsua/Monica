@@ -35,10 +35,13 @@ python3 scripts/validate_agent_skills.py
 python3 scripts/sync_agent_skills.py --write
 python3 scripts/sync_agent_skills.py --check
 python3 -m unittest discover -s scripts/tests -p 'test_agent_skill_infrastructure.py'
+python3 -m unittest discover -s scripts/tests -p 'test_application_building_block_routes.py'
 python3 scripts/test_agent_skills.py
 ```
 
 The repository test checks every installed skill for each profile, every subset of its capabilities, and both recommendation settings. Use a named route such as `$monica-infra-execution` → `references/results.md` for an optional target. Named routes resolve against the canonical pool; relative Markdown links must resolve within the installation. Missing files and heading anchors fail validation. Do not add dependencies to fix links.
+
+The application route tests check direct task paths through [Building Blocks](skills/monica-application-building-blocks/SKILL.md) to their infrastructure owners. When moving an embedded template, update `Test.Monica.Web.csproj` and rebuild before running the template tests.
 
 Edit Monica-owned skills only under `skills/<name>/`. The entire `.agents/` and `.claude/` roots are ignored local agent state, including commands and settings. Their `.agents/skills/<name>` and `.claude/skills/<name>` subdirectories are generated projections and must not be edited or committed. Run `python3 scripts/sync_agent_skills.py --write` after cloning or changing skills to refresh repository-local discovery. The generator owns only catalog-managed Monica directories: unrelated external skills, files, and caches are preserved; commands and settings are not generated. Monica-owned skills use portable `SKILL.md` frontmatter containing only `name` and `description`. Skill release versions live in `.monica/agent-skill-catalog.json` and `.monica/agent-skill-index.json`, not in skill frontmatter.
 

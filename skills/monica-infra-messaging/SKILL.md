@@ -15,4 +15,4 @@ Choose the communication boundary before the transport; database-coupled deliver
 | Send through or inspect a named bidirectional pipeline owned by one host | [DataChannel](references/data-channels.md) |
 | Invoke typed methods on connected Web clients or inspect a browser debug session | [SignalR](references/signalr.md) |
 
-For application calls and generated API clients, use `$monica-infra-execution` → `references/invocation.md`. For application contract placement, use `$monica-application-building-block-development`. For framework transport or module implementation, use `$monica-framework`, then `$monica-development`.
+For application calls and generated API clients, use `$monica-infra-execution` → `references/invocation.md`. For application contract placement, use `$monica-application-building-blocks`. For framework transport or module implementation, use `$monica-framework`, then `$monica-development`.

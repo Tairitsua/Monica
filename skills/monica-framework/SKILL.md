@@ -19,6 +19,7 @@ Use this skill as the entry point for work on Monica itself: infrastructure modu
 - UI concept design or interactive HTML prototypes before implementation: use `$monica-ui-design`.
 - Theme-first component compliance and hardcoded-style audits: use `$monica-ui-audit`.
 - Monica user documentation, module docs, guides, and zh-CN documentation: use `$monica-docs-authoring`.
+- For changes to application type discovery, check the consumer contract in `$monica-application-building-blocks` → `references/model/building-blocks.md`.
 - Startup, routing, UI, persistence, or delivery failures: use `$monica-troubleshooting` to select the owning diagnostic reference before changing implementation.
 - Requirement gathering and architecture planning for Monica modules: use `$monica-requirement-design`.
 - OpenTelemetry-compatible meters, counters, histograms, gauges, diagnostic snapshots, or telemetry ownership: use `$monica-opentelemetry`.

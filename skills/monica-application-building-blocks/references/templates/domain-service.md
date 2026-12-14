@@ -1,25 +1,16 @@
-# DomainService Template
+# Domain services
 
-Use `$DomainNamespace$` for the domain project namespace selected by the architecture skill, such as `Domains.Ordering`.
-
-## Use When
+## When to use
 
 Use a `DomainService` for a rule with no single entity owner, or for a named business operation that coordinates entities, repositories, and other domain services within one bounded context. A single command, event handler, or job can be its only caller. The service may perform the whole business sequence, choose the order of its steps, apply business rejection rules, and return the outcome to the caller. Each entity still protects its own invariants.
 
 The entry point and execution pipeline own dispatch, scope, transaction participation, and retry policy. When a retry requires fresh tracked state, obtain the domain service inside the new attempt's scope and use that instance for the business sequence. The handler can then map its outcome to the public response. A simple handler that loads an order and calls `order.Approve()` needs no additional service.
 
-## Rules
+## Placement and naming
 
-- Derive from `DomainService` in `Monica.Application.Abstractions`. The base carries the transient DI convention.
-- Declare business collaborators in the constructor, preferably a primary constructor, and inject only dependencies the service uses. Current-user access and ID generation are explicit application dependencies; do not add them to a shared service base or resolve them through `IServiceProvider` / `CachedServiceProvider`.
-- Use the inherited `Logger` in service methods when logging is needed. Monica resolves it after activation from the
-  host that owns the service instance; do not access it from a constructor.
-- Start the class name with `Domain`.
-- Prefer normal return types and exceptions. Let `ApplicationRequestHandler` translate failures into `Result`.
-- Keep persistence access delegated to repositories.
-- Keep state mutation on entities whenever the entity is the natural owner of the rule.
+Place `Domain{Purpose}.cs` under the owning core's `DomainServices/`, for example `Domains.Ordering/DomainServices/DomainApproveOrder.cs`. Derive from `Monica.Application.Abstractions.DomainService` for conventional transient registration. Use the core for `$DomainNamespace$` and the business operation for `$FeatureName$`.
 
-## Minimal Example
+## Minimal implementation
 
 `Order`, `Warehouse`, and their repositories are application-owned example types. One approval command checks warehouse capacity, reserves stock, and approves the order in the caller's transaction. The warehouse rejects a reservation when stock is insufficient. The order owns its approval transition. The handler can return the approved order's identifier after the operation succeeds.
 
@@ -52,9 +43,15 @@ public sealed class Domain$FeatureName$(
 }
 ```
 
-## Heuristics
+## Common mistakes
 
-- If the method only loads an aggregate and invokes one entity method, the handler can orchestrate it directly.
-- If the method only wraps a materialized query, the repository may be the better home.
-- If the method mostly toggles fields on one entity, move that behavior onto the entity.
-- If the method starts coordinating transport or UI concerns, it is no longer a `DomainService`.
+- Keep individual transitions on the [entity](entity.md). A service that only forwards a repository projection or loads one object and invokes one method usually adds no boundary.
+- Inject the narrow repositories actually needed. Use the inherited `Logger` only after activation, not from a constructor. Do not resolve collaborators from a service locator.
+- Use ordinary returns and exceptions. Leave public result translation to the [handler](request-handler.md), and keep transport, UI and retry orchestration out of the service.
+
+## Related infrastructure
+
+| Need | Read |
+| --- | --- |
+| Conventional registration and lifetime | `$monica-infra-hosting` → `references/dependency-injection.md` |
+| Scoped state and transactions | `$monica-infra-persistence` → `references/transactions.md` |

@@ -1,6 +1,6 @@
 # Publish and receive events
 
-`monica.AddEventBus()` registers the local bus (`ILocalEventBus`), scoped publishing gateway, handler discovery, subscription registry, and receive dispatcher. For application event and handler templates, follow `$monica-application-building-block-development` (`references/12-entity-request-event-template.md` and `references/14-event-handler-template.md`).
+`monica.AddEventBus()` registers the local bus (`ILocalEventBus`), scoped publishing gateway, handler discovery, subscription registry, and receive dispatcher. For application event and handler templates, follow `$monica-application-building-blocks` (`references/templates/domain-event.md` and `references/templates/event-handler.md`).
 
 ## Local and distributed setup
 

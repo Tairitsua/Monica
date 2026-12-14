@@ -2,11 +2,11 @@
 
 This illustrative domain-owned role use case connects local HTTP requests, handlers, an entity, a narrow repository, and its EF implementation. An approval command loads the tracked state owner and calls its invariant directly. A query receives a completed read projection. Neither use case needs a DomainService, event, or job for this requirement.
 
-`Order` and the `Ordering` names are examples. Replace `$RequirementId$` with an applicable actual project requirement when available; follow [metadata debt handling](03-building-block-context-metadata.md) otherwise. Split these sections into the project's normal source files. Place handlers in Roles.Ordering and the entity/repository in Domains.Ordering under the unified layout.
+`Order` and the `Ordering` names are examples. Replace `$RequirementId$` with an applicable actual project requirement when available; follow [metadata debt handling](../model/metadata-and-requirements.md) otherwise. Split these sections into the project's normal source files. Place handlers in Roles.Ordering and the entity/repository in Domains.Ordering under the unified layout.
 
 ## Local Requests and Handlers
 
-The attributed requests are outside `PublishedLanguages`, so they are local HTTP contracts. Put the wire declaration in the role assembly's HttpApiContract.cs, reference the declared role assembly from the complete ApplicationHost, the command in `Roles.Ordering/HandlersCommand/CommandHandlerApproveOrder.cs`, and the query in `Roles.Ordering/HandlersQuery/QueryHandlerGetOrder.cs`.
+These role-local `[HttpEndpoint]` requests sit outside `PublishedLanguages`. They do not generate domain client methods. For published operations see the [request template](../templates/request.md). Put the wire declaration in the role assembly's HttpApiContract.cs, reference the declared role assembly from the complete ApplicationHost, the command in `Roles.Ordering/HandlersCommand/CommandHandlerApproveOrder.cs`, and the query in `Roles.Ordering/HandlersQuery/QueryHandlerGetOrder.cs`.
 
 ```csharp
 using System.Threading;
@@ -185,4 +185,4 @@ public sealed class OrderingDbContext(
 
 Use the established host modules to register the context with `AddRepositoryDbContext<OrderingDbContext>` and the provider, discover the domain assembly, and expose `IRepositoryOrder` and its implementation against the same scoped context. The command executes through the existing mediator/execution pipeline; that operation owns commit and rollback. A direct `Handle` call alone does not establish transaction semantics.
 
-The canonical template test compiles these connected sections, checks runtime/source discovery parity and repository/entity/request associations, and executes the handler's transition through a test repository. Project adoption also verifies scoped identity, persisted approval, rejection/rollback, and the materialized read through its real host using [application testing](../../monica-application-unit-testing/SKILL.md). No production repository save loop or detached update is involved.
+Use `$monica-application-unit-testing` to verify scoped identity, persisted approval, rejection and rollback, and the materialized read through the real host. No production repository save loop or detached update is involved.

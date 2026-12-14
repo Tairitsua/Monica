@@ -10,7 +10,7 @@ Use `I{Domain}CommandApi` / `I{Domain}QueryApi` for business calls, even within 
 
 ## Contract and generation ownership
 
-For handler placement see `$monica-application-building-block-development` → `references/10-application-request-handler-template.md`.
+For handler placement see `$monica-application-building-blocks` → `references/templates/request-handler.md`.
 
 In `*.PublishedLanguages.Domain{Domain}.Requests` or descendants, declare each request once: `[ApplicationOperation]` for internal calls or `[HttpEndpoint]` to also publish HTTP. Both generate the same domain interface shape.
 

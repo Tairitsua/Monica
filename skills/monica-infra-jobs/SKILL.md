@@ -14,4 +14,4 @@ Choose JobScheduler for recurring or on-demand work with managed execution histo
 | Expose the JobScheduler operator UI or interpret runtime, overview, and analytics panels | [Scheduler workbench](references/scheduler-workbench.md) |
 | Declare startup seeders, order dependencies, run explicit batches, or diagnose readiness | [Startup seeding](references/startup-seeding.md) |
 
-For application job placement, use `$monica-application-building-block-development`. For framework module or worker implementation, use `$monica-framework`, then `$monica-development`.
+For application job placement, use `$monica-application-building-blocks`. For framework module or worker implementation, use `$monica-framework`, then `$monica-development`.

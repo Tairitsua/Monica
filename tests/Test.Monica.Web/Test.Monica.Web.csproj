@@ -29,9 +29,9 @@
   </ItemGroup>
 
   <ItemGroup>
-    <EmbeddedResource Include="../../skills/monica-application-building-block-development/references/12-entity-request-event-template.md" LogicalName="BuildingBlockTemplates.Events.md" />
-    <EmbeddedResource Include="../../skills/monica-application-building-block-development/references/14-event-handler-template.md" LogicalName="BuildingBlockTemplates.Handlers.md" />
-    <EmbeddedResource Include="../../skills/monica-application-building-block-development/references/17-connected-use-case-example.md" LogicalName="BuildingBlockTemplates.ConnectedUseCase.md" />
+    <EmbeddedResource Include="../../skills/monica-application-building-blocks/references/templates/domain-event.md" LogicalName="BuildingBlockTemplates.Events.md" />
+    <EmbeddedResource Include="../../skills/monica-application-building-blocks/references/templates/event-handler.md" LogicalName="BuildingBlockTemplates.Handlers.md" />
+    <EmbeddedResource Include="../../skills/monica-application-building-blocks/references/scenarios/connected-use-case.md" LogicalName="BuildingBlockTemplates.ConnectedUseCase.md" />
   </ItemGroup>
 
   <ItemGroup>

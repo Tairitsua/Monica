@@ -15,4 +15,4 @@ description: Compose Monica Web API, typed CRUD, ModelQuery, Swagger, authentica
 | Configure JWT authentication, permission checks, or CORS | [Access control](references/access-control.md) |
 | Configure Swagger documents or control the visibility of module routes | [API documentation and visibility](references/api-documentation-and-visibility.md) |
 
-For typed behaviors and plan diagnostics, use `$monica-infra-execution` → `references/execution-pipeline.md`. For application request and handler design, use `$monica-application-building-block-development`. For module implementation, use `$monica-framework`, then `$monica-development`.
+For typed behaviors and plan diagnostics, use `$monica-infra-execution` → `references/execution-pipeline.md`. For application request and handler design, use `$monica-application-building-blocks`. For module implementation, use `$monica-framework`, then `$monica-development`.

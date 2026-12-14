@@ -1,0 +1,4 @@
+interface:
+  display_name: "Monica Application Building Blocks"
+  short_description: "Choose, implement and review application building blocks"
+  default_prompt: "Use $monica-application-building-blocks with $monica-application and the project specification to choose the state owner, execution boundary and matching implementation template."

@@ -58,6 +58,8 @@ Default seams retain the real audit policy. Replace ICurrentUser, TimeProvider a
 
 ## Event Assertions
 
+Choose the assertion boundary from `$monica-application-building-blocks` → `references/scenarios/composition-by-semantics.md#what-must-survive-failure`.
+
 - Explicit domain effects use IDomainEventQueue and same-scope IDomainEventHandler handlers before commit.
 - Committed notifications/integration events use ordinary `[Outbox]` EventBus payloads. Inspect persisted JSON snapshots before delivery.
 - Call application.DrainOutboxAsync<TContext> explicitly to test delivery. Keep the scoped bus gateway and replace `IEventTransport` with a recording double.

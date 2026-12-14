@@ -13,13 +13,36 @@ Use this guide when maintaining canonical skill entrypoints and references. A sk
 
 An entrypoint is loaded when the skill is activated. Put selection knowledge there so the agent can choose a reference without first opening another introduction. Ask: **would removing this sentence make the agent choose the wrong guidance?** If the sentence instead explains how to perform the operation, it belongs in the owning reference.
 
+## Application knowledge ownership
+
+Separate four questions: **who owns** the knowledge, **which artifact** carries it (the responsibilities above), **what the passage does** (Contract, Reminder or Example), and **how binding** the rule is (Mandatory, Allowed or Example; see `$monica-application` → `references/00-application-specification.md#rule-strength`). These dimensions are independent. A template can illustrate a mandatory rule without making its example names mandatory.
+
+The four owners below divide responsibility, **not loading order**. Read Application L1 and the designated project spec first; follow only the routes needed by the task.
+
+| Owner | Maintain here | Route elsewhere |
+| --- | --- | --- |
+| Application (`$monica-application`) | Universal everyday boundaries, dependency direction, architecture and specification evolution | Concrete implementation shapes and runtime mechanics |
+| Building Blocks (`$monica-application-building-blocks`) | Selection by business semantics, type shape, naming, placement, metadata and connected examples | Registration, provider configuration and delivery guarantees |
+| Infrastructure (`monica-infra-*`) | Public APIs, prerequisites, defaults, runtime behavior, failures and diagnostics | Application folder conventions and project adaptations |
+| Project Spec (`<project>-application-spec`) | Adopted local choices, product extensions, justified deviations and verification | Universal rules, duplicated infrastructure manuals and ordinary feature history |
+
+## Contract, Reminder and Example
+
+| Passage | Authoring rule |
+| --- | --- |
+| **Contract** | Keep the complete rule, applicability, consequences and exceptions at one authoritative owner. Update it and its incoming routes together. A contract may describe a required boundary or an allowed choice. |
+| **Reminder** | Prevent a consequential mistake with at most one short sentence and a direct route to the contract. For example: “A flush is not a commit; see [transactions](../../monica-infra-persistence/references/transactions.md).” Do not duplicate defaults, mechanisms, sequences or exceptions. |
+| **Example** | Demonstrate a decision with the smallest coherent code or scenario. Distinguish placeholders and illustrative choices from requirements; do not imply that every use case needs all the types shown. Keep executable examples aligned with their behavioral checks. |
+
+For example, Infrastructure owns transaction participation. A Building Blocks selector may warn that a local subscriber does not join the writer's transaction, then link to the decision. An order example can demonstrate that choice without defining a second transaction policy.
+
 ## Capability entrypoints
 
 Use a concise `Task | Read` table in `monica-infra-*`, `monica-ui-components`, and `monica-troubleshooting` entrypoints. Express one decision per row and link directly to its owner. Group rows under short `##` headings when an entrypoint spans several task areas (for example, host composition vs diagnostics).
 
 Keep `monica-infra-*` and `monica-ui-components` entrypoints within **500 whitespace-separated body words**, and `monica-troubleshooting` within **600 body words**, excluding frontmatter. The application router may use **800 body words** for its everyday red lines and task routes; deeper architecture belongs in selected references. Physical lines are intentionally uncapped so readable tables, blank lines, and grouping headings are never penalized. Do not repeat the `$monica-guide source resolve` fallback note in individual capability entrypoints: managed workspace instructions and routers already own source-resolution guidance.
 
-A cross-reference reminder is an exception for a consequential distinction: at most one short sentence with a link to its owner, such as "A flush is not a commit; see [transactions](../../monica-infra-persistence/references/transactions.md)." Do not append its mechanism, default values, sequence, or exceptions. Each contract has one authoritative explanation; the reminder must not become another place to maintain that explanation.
+For `monica-application-building-blocks`, aim for **450–550 body words** with a **hard limit of 600**, excluding frontmatter. This is not a family-wide application budget. Link directly from Application to the selector, from the selector to each template or scenario, and from there to the authoritative infrastructure task. In a table, keep an optional skill and its named path in the same cell: `$monica-infra-jobs` → `references/scheduler.md`.
 
 ## Ownership and exclusion map
 

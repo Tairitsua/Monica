@@ -6,7 +6,7 @@ Profiles are optional repository initialization presets. Installing or exploring
 
 Initialize with `--profile application`; the unified domain/role architecture is unconditional. Add `--capability ui` for business UI, or omit it for backend-only. The managed instruction block routes to `$monica-guide`, `$monica-application`, and the repository-designated project application specification before application work. The repository owns and designates that local specification skill; Guide does not own or install it. No source binding is required.
 
-The backend selection includes Building Block and application testing guidance plus core hosting, execution, persistence, configuration, observability and Web. Recommendations add deployment, contribution, coordination, messaging, jobs, AI and DevOps. The `ui` capability selects `$monica-application-ui`, whose dependencies supply hosting, components, Blazor implementation, localization and audit guidance. It does not install framework authoring skills.
+The backend selection includes `$monica-application-building-blocks` and `$monica-application-unit-testing` plus core hosting, execution, persistence, configuration, observability and Web. Recommendations add deployment, contribution, coordination, messaging, jobs, AI and DevOps. The `ui` capability selects `$monica-application-ui`, whose dependencies supply hosting, components, Blazor implementation, localization and audit guidance. It does not install framework authoring skills.
 
 ## Extension author
 

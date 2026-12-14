@@ -7,13 +7,13 @@ description: Apply Monica's Domain, Role and Host boundaries and the repository'
 
 ## L1 — Everyday boundaries
 
-Start here and load the `<project>-application-spec` designated by the repository. For an ordinary Handler, Entity, Query or Repository change, go directly to the matching template in `$monica-application-building-block-development`. The full architecture and specification references are not prerequisites. If a project spec is absent, inspect the existing owners and apply the shared defaults; do not invent project rules.
+Start here and load the `<project>-application-spec` designated by the repository. For an ordinary Handler, Entity, Query or Repository change, go directly to the matching template in `$monica-application-building-blocks`. The full architecture and specification references are not prerequisites. If a project spec is absent, inspect the existing owners and apply the shared defaults; do not invent project rules.
 
 - **Domain:** `src/Domains/{X}/Domains.{X}` owns entities, invariants, value objects, domain services, repository interfaces and implementations, contexts and mappings. Keep business transitions on the owning entity. Never reach into another domain's database or implementation.
 - **Role:** `src/Domains/{X}/Roles.{X}[.{Purpose}]` owns application entry points, handlers and autonomous integrations. Start with flat `HandlersCommand/` and `HandlersQuery/`. A new use case does not require another project, module or application layer.
 - **Host:** `src/AppHost/{Product}.Host/Composition/` selects modules, providers, middleware and endpoints. Project references determine the available implementations; deployment assigns roles to logical AppIds. Configuration cannot activate code absent from the artifact. Do not put business rules in the executable.
 - **Direction:** Host → Roles → own Domain → Infrastructure → Protocol → Foundation. Skip levels downward, never reference peer implementations or depend on a Host or test project from production libraries. `Platform.Infrastructure` holds genuinely shared technical code. Keep `Platform.Foundation` independent of Monica and other Platform projects.
-- **Contracts:** default to `Platform.Protocol` for published requests, DTOs, events, identifiers and generated interfaces. Keep persistence entities, providers and host options out. Put either `[ApplicationOperation]` (internal) or `[HttpEndpoint]` (also public HTTP) on the request in `*.PublishedLanguages.Domain{Domain}.Requests` or a descendant, never on the handler.
+- **Contracts:** default to `Platform.Protocol` for published requests, DTOs, events, identifiers and generated interfaces. Keep persistence entities, providers and host options out. Put either `[ApplicationOperation]` (internal) or `[HttpEndpoint]` (also public HTTP) on the request in `*.PublishedLanguages.Domain{Domain}.Requests` or a descendant, never on the handler. For role-local HTTP only, see `$monica-application-building-blocks` → `references/templates/request.md`.
 - **Calls:** invoke every business Command or Query through its generated `I{Domain}CommandApi` or `I{Domain}QueryApi`, even within one role or transaction. Never call a handler or dispatch through the mediator yourself. Keep private steps on the owning method, entity, domain service or repository.
 - **Commit:** generated calls default to `ApiTransaction.Shared`. An active physical transaction cannot cross HTTP. Select `.WithTransaction(ApiTransaction.Independent)` only when separate commit is intentional. Inspect child results: returning a failure does not request rollback. Explicitly abort when required.
 - **Names and evidence:** match the filename to the primary type, including `Command`, `Query`, `CommandHandler` or `QueryHandler` prefixes. Give every discovered application building block explicit `[BuildingBlockMetadata]`; add `[BuildingBlockRequirement]` only for real applicable requirement IDs. Do not inherit or fabricate evidence.
@@ -22,7 +22,7 @@ Start here and load the `<project>-application-spec` designated by the repositor
 
 | Task | Read |
 | --- | --- |
-| Implement a building block, choose its folder or record metadata | `$monica-application-building-block-development` |
+| Implement a building block, choose its folder or record metadata | `$monica-application-building-blocks` → `SKILL.md` |
 | Verify a behavior or choose a test fixture | `$monica-application-unit-testing` |
 | Design or implement business pages, forms and state | `$monica-application-ui` |
 | Compose a host or configure settings | `$monica-infra-hosting` or `$monica-infra-configuration` |

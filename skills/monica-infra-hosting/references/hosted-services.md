@@ -1,6 +1,6 @@
 # Hosted services
 
-Use `monica.AddHostedService()` inside `builder.AddMonica(...)` when background workers need Monica lifecycle observation, checkpoints, health history, and metrics. For application Building Block naming, queue ownership, and templates, see `$monica-application-building-block-development` (`references/18-hosted-service-template.md`).
+Use `monica.AddHostedService()` inside `builder.AddMonica(...)` when background workers need Monica lifecycle observation, checkpoints, health history, and metrics. For application Building Block naming, queue ownership, and templates, see `$monica-application-building-blocks` (`references/templates/hosted-service.md`).
 
 ## Registration and activation ownership
 

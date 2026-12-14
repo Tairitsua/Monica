@@ -7,14 +7,15 @@ Register the primary repository context and its UnitOfWork [transaction boundary
 | Need | Pattern | Transaction / Scope |
 | --- | --- | --- |
 | Domain effects that must finish **before** commit | `IDomainEventQueue` + `IDomainEventHandler<TEvent>` | Runs in the publisher's scope and transaction; exceptions abort commit. Keep free of external side effects. |
-| In-process EventBus reactions | `ILocalEventBus` + local handler (`EntityChangedLocalEventHandler<TEntity>` for entity CRUD projections) | Independent handler scope; being local does **not** make it before-commit. |
+| Immediate in-process reactions | `ILocalEventBus` + `LocalEventHandler<TEvent>` without `[Outbox]` | Publication awaits handlers in independent scopes. Failures propagate but cannot undo committed writes. |
+| Reliable local delivery after commit | `[Outbox]` + `ILocalEventBus` + `LocalEventHandler<TEvent>` | Staged with the write; delivered at least once in a separate scope after commit, without a distributed transport. |
 | Durable cross-process notifications after commit | `[Outbox]` EventBus event + distributed handler (+ `[Inbox]` for receive deduplication) | Staged in the primary context transaction; delivered at-least-once after commit. |
 
-Both transactional kinds and Inbox processing require a writable [root operation](transactions.md#query-contracts-and-failure-propagation). Ordinary non-`[Outbox]` publishes retain their normal semantics.
+Before-commit effects, Outbox staging and Inbox processing require a writable [root operation](transactions.md#query-contracts-and-failure-propagation). For entity CRUD projections, `EntityChangedLocalEventHandler<TEntity>` is a local consumer.
 
 Queue and publish before the final flush, including during domain-event draining. Abort stops subsequent handlers/events and prevents staging from an aborted preparation. Publish before saving: public Outbox staging also rejects while its owner is saving, even during an early explicit save. Registered entity-event projections remain the supported capture path during saves.
 
-For application event and handler templates, follow `$monica-application-building-block-development` (`references/12-entity-request-event-template.md` and `references/14-event-handler-template.md`).
+For application event and handler templates, follow `$monica-application-building-blocks` (`references/templates/domain-event.md` and `references/templates/event-handler.md`).
 
 ## Enable Outbox on the primary context
 
@@ -26,8 +27,8 @@ var repository = monica.AddRepository()
 repository.AddOutbox<OrdersDbContext>();
 ```
 
-- `AddOutbox` requires EventBus and HostedService automatically, but does **not** select a distributed transport—configure a real transport provider via `monica.AddEventBus()`. See `$monica-infra-messaging` → `references/event-bus.md`.
-- Resolve `IDistributedEventBus`, repositories, and `IUnitOfWorkManager` from the **same DI scope** inside the write operation. Successful `PublishAsync` confirms staging only; consumers still need idempotency.
+- `AddOutbox` requires EventBus and HostedService automatically, but does **not** select a distributed transport. For distributed delivery configure a transport provider via `monica.AddEventBus()`. See `$monica-infra-messaging` → `references/event-bus.md`.
+- Resolve `ILocalEventBus` or `IDistributedEventBus`, repositories, and `IUnitOfWorkManager` from the **same DI scope** inside the write operation. Successful Outbox `PublishAsync` confirms staging only; consumers still need idempotency.
 - **Activation and quarantine:** `Application:AutonomousWork = false` (Manual mode) and `EnableWorker = false` hold background workers while keeping staging and explicit dispatchers available. A quarantined context stops new claims, wakes idle polling, and throws `RoleUnavailableException` on explicit `DrainAsync` / `CleanupAsync` while letting in-flight sends settle.
 - **Table layout & projections:** Outbox, Inbox, and `MonicaLeases` support [common infrastructure table layout](infrastructure-table-layout.md). `AddEntityEventProjections<TContext>` stages side-effect-free entity projections during save and requires Outbox on the primary context. When multiple contexts map the same physical Outbox/Inbox tables, choose exactly one migration owner and set `ExcludeFromMigrations = true` on all others.
 

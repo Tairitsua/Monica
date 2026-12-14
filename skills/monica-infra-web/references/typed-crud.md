@@ -26,7 +26,7 @@ public sealed class CrudServiceStockItem(RepositoryStockItem repository)
 }
 ```
 
-`ToDetailAsync` converts one visible entity. `ReadRowsAsync` produces one keyed row per entity, preserving the ordered query window. Apply a typed projection in SQL or enumerate the window with the supplied cancellation token for a local conversion. Check translations with the deployed EF provider. For mapper placement and Mapperly configuration, see the CRUD adapter in `$monica-application-building-block-development` (`references/04-adapters-lifecycle-and-support-types.md`).
+`ToDetailAsync` converts one visible entity. `ReadRowsAsync` produces one keyed row per entity, preserving the ordered query window. Apply a typed projection in SQL or enumerate the window with the supplied cancellation token for a local conversion. Check translations with the deployed EF provider. For mapper placement and Mapperly configuration, see the CRUD adapter in `$monica-application-building-blocks` (`references/model/adapters-and-support-types.md`).
 
 ## Read actions
 

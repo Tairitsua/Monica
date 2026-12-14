@@ -13,4 +13,4 @@ description: Call published Monica operations, configure application invocation,
 | Construct, inspect or forward an outcome, including nullable data and pages | [Result envelopes](references/results.md) |
 | Interpret local and remote failures or control response diagnostics | [Exception diagnostics](references/exception-diagnostics.md) |
 
-For HTTP authentication, permissions and CORS use `$monica-infra-web` → `references/access-control.md`. For application code placement use `$monica-application-building-block-development`.
+For HTTP authentication, permissions and CORS use `$monica-infra-web` → `references/access-control.md`. For application code placement use `$monica-application-building-blocks`.
