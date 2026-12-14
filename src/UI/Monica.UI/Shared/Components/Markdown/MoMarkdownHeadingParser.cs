@@ -8,51 +8,24 @@ namespace Monica.UI.Shared.Components.Markdown;
 
 internal static class MoMarkdownHeadingParser
 {
-    public static IReadOnlyList<MoMarkdownHeading> ExtractHeadings(MarkdownDocument document)
+    public static IReadOnlyList<MoMarkdownHeading> ExtractHeadings(MarkdownDocument document,
+        Func<HeadingBlock, string?>? resolve = null, bool custom = false)
     {
-        if (document.Count == 0)
-        {
-            return [];
-        }
-
         var headings = new List<MoMarkdownHeading>();
-        CollectHeadings(document, headings);
-        return headings;
-    }
-
-    private static void CollectHeadings(ContainerBlock container, ICollection<MoMarkdownHeading> headings)
-    {
-        foreach (var block in container)
+        foreach (var heading in document.Descendants<HeadingBlock>())
         {
-            switch (block)
+            var id = resolve is null ? BuildHeadingId(heading) : resolve(heading);
+            if (id is null || heading.Inline is null) continue;
+            var text = custom ? string.Concat(heading.Inline.Descendants<Inline>().Select(inline => inline switch
             {
-                case HeadingBlock heading:
-                {
-                    var parsedHeading = CreateHeading(heading);
-                    if (parsedHeading is not null)
-                    {
-                        headings.Add(parsedHeading);
-                    }
-
-                    break;
-                }
-                case ContainerBlock nestedContainer:
-                    CollectHeadings(nestedContainer, headings);
-                    break;
-            }
+                LiteralInline literal => literal.Content.ToString(),
+                CodeInline code => code.Content,
+                HtmlEntityInline entity => entity.Transcoded.ToString(),
+                _ => ""
+            })) : string.Concat(heading.Inline.OfType<LiteralInline>().Select(inline => inline.Content.ToString()));
+            headings.Add(new(id, text, heading.Level) { ExplicitId = custom ? null : heading.TryGetAttributes()?.Id });
         }
-    }
-
-    private static MoMarkdownHeading? CreateHeading(HeadingBlock heading)
-    {
-        var id = BuildHeadingId(heading);
-        if (id is null)
-        {
-            return null;
-        }
-
-        var text = string.Concat(heading.Inline!.OfType<LiteralInline>().Select(inline => inline.Content.ToString()));
-        return new MoMarkdownHeading(id, text, heading.Level) { ExplicitId = heading.TryGetAttributes()?.Id };
+        return headings;
     }
 
     internal static string? BuildHeadingId(HeadingBlock heading)
