@@ -23,6 +23,7 @@
     <Folder Include="Modules\" />
   </ItemGroup>
   <ItemGroup>
+    <ProjectReference Include="..\Monica.Office.Contracts\Monica.Office.Contracts.csproj" />
     <ProjectReference Include="..\..\Foundation\Monica.Core\Monica.Core.csproj" />
     <ProjectReference Include="..\..\Hosting\Monica.StateStore\Monica.StateStore.csproj" />
   </ItemGroup>

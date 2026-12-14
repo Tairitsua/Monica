@@ -70,23 +70,4 @@ namespace Monica.Office.Excel.Models
             }
         }
     }
-
-    /// <summary>
-    /// Excel file type.
-    /// </summary>
-    public enum ExcelTypeEnum
-    {
-        /// <summary>
-        /// Xlsx
-        /// <para>Excel version &gt;= 2007.</para>
-        /// <para>application/vnd.openxmlformats-officedocument.spreadsheetml.sheet</para>
-        /// </summary>
-        Xlsx,
-        /// <summary>
-        /// Xls
-        /// <para>Excel version &lt;= 2003.</para>
-        /// <para>application/vnd.ms-excel</para>
-        /// </summary>
-        Xls,
-    }
 }

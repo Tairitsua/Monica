@@ -1,6 +1,8 @@
 # Excel import and export
 
-Reference `Monica.Office` and select an Excel provider in the host's `AddMonica` callback. This example uses NPOI with an existing host builder.
+Reference only `Monica.Office.Contracts` from DTO projects that use Excel annotations, `ExcelHeaderRequest` or `ExcelTypeEnum`. Their namespaces remain `Monica.Office.Excel.Annotations` and `Monica.Office.Excel.Models`. Rebuild consumers after the assembly change. No provider or registration is needed for these contracts.
+
+For import or export, reference `Monica.Office` and select an Excel provider in the host's `AddMonica` callback. This example uses NPOI with an existing host builder.
 
 ```csharp
 using Monica.Core.Modularity.Extensions;

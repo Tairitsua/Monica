@@ -5,7 +5,7 @@ namespace Monica.Office.Excel.Models;
 /// <summary>
 /// Request for configuring exported columns dynamically.
 /// </summary>
-/// <param name="queryName"></param>
+/// <param name="queryName">Property name used to resolve the exported column.</param>
 public class ExcelHeaderRequest(string queryName)
 {
     /// <summary>

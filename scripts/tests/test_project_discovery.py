@@ -70,6 +70,32 @@ class ProjectDiscoveryTests(unittest.TestCase):
             result = ui_dependencies.main()
         return result, output.getvalue()
 
+    def test_office_contracts_reject_references_even_before_restore(self) -> None:
+        path = self.root / "Monica.Office.Contracts.csproj"
+        for kind, name in (
+            ("ProjectReference", "Monica.Office.csproj"),
+            ("ProjectReference", "Monica.StateStore.csproj"),
+            ("PackageReference", "EPPlus"),
+            ("PackageReference", "NPOI"),
+            ("FrameworkReference", "Microsoft.AspNetCore.App"),
+        ):
+            with self.subTest(name=name), redirect_stderr(StringIO()), self.assertRaises(SystemExit):
+                path.write_text(f'<Project Sdk="Microsoft.NET.Sdk"><ItemGroup><{kind} Include="{name}" />'
+                                '</ItemGroup></Project>', encoding="utf-8")
+                tiers.read_project(path)
+
+    def test_office_contracts_allow_inherited_build_tools_but_not_runtime_assets(self) -> None:
+        path = self.root / self.project("Monica.Office.Contracts.csproj")
+        target = {"BuildTool/1": {"type": "package", "build": {"build/tool.targets": {}}}}
+        assets = {"targets": {"net10.0": target}, "project": {"frameworks": {"net10.0": {}}}}
+        assets_path = self.root / "obj/project.assets.json"
+        assets_path.write_text(json.dumps(assets), encoding="utf-8")
+        self.assertEqual(("Monica.Office.Contracts", True), tiers.read_project(path))
+        target["Other/1"] = {"type": "package", "runtime": {"lib/net10.0/Other.dll": {}}}
+        assets_path.write_text(json.dumps(assets), encoding="utf-8")
+        with redirect_stderr(StringIO()), self.assertRaises(SystemExit):
+            tiers.read_project(path)
+
     def test_package_discovery_accepts_mixed_layout_and_excludes_non_framework_paths(self) -> None:
         included = [
             self.project("Monica.Root/Monica.Root.csproj"),

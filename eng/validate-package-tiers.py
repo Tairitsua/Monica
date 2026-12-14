@@ -44,6 +44,8 @@ def parse_args() -> argparse.Namespace:
 
 def read_project(project_path: Path) -> tuple[str, bool]:
     project = ET.parse(project_path).getroot()
+    if project_path.stem == "Monica.Office.Contracts":
+        validate_office_contracts(project_path, project)
     properties = {
         child.tag: (child.text or "").strip()
         for group in project.findall("PropertyGroup")
@@ -52,6 +54,54 @@ def read_project(project_path: Path) -> tuple[str, bool]:
     package_id = properties.get("PackageId") or project_path.stem
     is_packable = properties.get("IsPackable", "true").lower() != "false"
     return package_id, is_packable
+
+
+def validate_office_contracts(project_path: Path, project: ET.Element) -> None:
+    if project.get("Sdk") != "Microsoft.NET.Sdk":
+        fail("Monica.Office.Contracts must use Microsoft.NET.Sdk")
+    for item in project.iter():
+        if item.tag in {"ProjectReference", "PackageReference", "FrameworkReference", "Reference"} and not item.get("Remove"):
+            fail(f"Monica.Office.Contracts cannot declare {item.tag}: {item.get('Include')}")
+
+    assets_path = project_path.parent / "obj" / "project.assets.json"
+    if not assets_path.exists():
+        return
+    assets = json.loads(assets_path.read_text(encoding="utf-8-sig"))
+    allowed_build_roots: set[str] = set()
+    for framework in assets["project"]["frameworks"].values():
+        for name in framework.get("frameworkReferences", {}):
+            if name != "Microsoft.NETCore.App":
+                fail(f"Monica.Office.Contracts cannot use framework {name}")
+        for name, dep in framework.get("dependencies", {}).items():
+            if name == "Microsoft.SourceLink.GitHub" and dep.get("suppressParent") == "All":
+                allowed_build_roots.add(name.lower())
+            else:
+                fail(f"Monica.Office.Contracts cannot depend on package {name}")
+
+    for target in assets["targets"].values():
+        by_lower = {key.split("/", 1)[0].lower(): (key, node) for key, node in target.items()}
+        excluded: set[str] = set()
+        stack = [name for name in allowed_build_roots if name in by_lower]
+        while stack:
+            current = stack.pop()
+            if current in excluded:
+                continue
+            excluded.add(current)
+            _, node = by_lower[current]
+            for child in node.get("dependencies", {}):
+                child_lower = child.lower()
+                if child_lower in by_lower and child_lower not in excluded:
+                    stack.append(child_lower)
+
+        for name, node in target.items():
+            if name.split("/", 1)[0].lower() in excluded:
+                continue
+            if node["type"] == "project" or any(
+                not path.endswith("/_._")
+                for group in ("runtime", "runtimeTargets", "native")
+                for path in node.get(group, {})
+            ):
+                fail(f"Monica.Office.Contracts has a restored runtime dependency: {name}")
 
 
 def read_project_references(project_path: Path) -> list[Path]:
