@@ -86,6 +86,14 @@
     font-display: swap;
 }
 
+/* Keep emphasized identifiers at Medium without browser-synthesized bold. */
+@font-face {
+    font-family: 'MoDefaultMono';
+    src: url('../fonts/GeistMono-Medium.woff2') format('woff2');
+    font-weight: 700;
+    font-display: swap;
+}
+
 :root {
     --mo-font-family-body: var(--mud-typography-default-family, 'MoDefaultBody', 'IBM Plex Sans', 'Noto Sans SC', 'Microsoft YaHei UI', 'PingFang SC', sans-serif);
     --mo-font-family-display: var(--mud-typography-h1-family, 'MoDefaultDisplay', Oxanium, 'MoDefaultBody', 'IBM Plex Sans', sans-serif);
