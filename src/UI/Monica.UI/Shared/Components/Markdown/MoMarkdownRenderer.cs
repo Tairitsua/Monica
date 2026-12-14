@@ -80,20 +80,39 @@ public class MoMarkdownRenderer : ComponentBase
     /// <summary>Intercepts default Markdown link navigation with the resolved, permitted URL.</summary>
     [Parameter] public EventCallback<string> OnLinkClick { get; set; }
 
+    /// <summary>Overrides generated heading IDs for both rendering and navigation. Null preserves the default ID policy.</summary>
+    [Parameter] public Func<HeadingBlock, string?>? HeadingIdResolver { get; set; }
+
+    /// <summary>Optionally replaces a text run. Returning null retains normal text and path handling.</summary>
+    [Parameter] public Func<MoMarkdownInlineContext, RenderFragment?>? LiteralTextTemplate { get; set; }
+
+    /// <summary>Optionally replaces inline code. Returning null retains normal code and copy handling.</summary>
+    [Parameter] public Func<MoMarkdownInlineContext, RenderFragment?>? InlineCodeTemplate { get; set; }
+
+    private Func<HeadingBlock, string?>? _resolver;
+    private readonly Dictionary<HeadingBlock, string?> _resolvedIds = [];
+    private (int Start, string? Id)[] _sections = [];
+
     private MoMarkdownStyling EffectiveStyling => Styling ?? DEFAULT_STYLING;
 
     /// <inheritdoc />
     protected override async Task OnParametersSetAsync()
     {
         var pipeline = MarkdownPipeline ?? (DisableHtml ? DEFAULT_PIPELINE : TRUSTED_PIPELINE);
-        if (_parsedPipeline == pipeline && _parsedValue == Value)
-            return;
+        if (_document is null || _parsedPipeline != pipeline || _parsedValue != Value)
+        {
+            _document = Markdig.Markdown.Parse(Value ?? string.Empty, pipeline);
+            _parsedPipeline = pipeline;
+            _parsedValue = Value;
+        }
+        else if (_resolver == HeadingIdResolver) return;
 
-        _document = Markdig.Markdown.Parse(Value ?? string.Empty, pipeline);
-        _parsedPipeline = pipeline;
-        _parsedValue = Value;
-
-        var headings = MoMarkdownHeadingParser.ExtractHeadings(_document);
+        _resolver = HeadingIdResolver;
+        _resolvedIds.Clear();
+        var headings = MoMarkdownHeadingParser.ExtractHeadings(_document, heading =>
+            _resolvedIds[heading] = _resolver is null ? MoMarkdownHeadingParser.BuildHeadingId(heading) : _resolver(heading),
+            _resolver is not null);
+        _sections = _resolvedIds.Select(pair => (pair.Key.Span.Start, pair.Value)).ToArray();
         if (!_headings.SequenceEqual(headings))
         {
             _headings = headings;
@@ -144,7 +163,7 @@ public class MoMarkdownRenderer : ComponentBase
             case HeadingBlock heading:
                 var typo = (Typo)heading.Level;
                 RenderTextBlock(builder, heading, $"h{heading.Level}",
-                    Props?.Heading.OverrideTypo?.Invoke(typo) ?? typo, MoMarkdownHeadingParser.BuildHeadingId(heading));
+                    Props?.Heading.OverrideTypo?.Invoke(typo) ?? typo, _resolvedIds.GetValueOrDefault(heading));
                 break;
             case ParagraphBlock paragraph:
                 RenderTextBlock(builder, paragraph, "p", bodyTypo);
@@ -411,7 +430,9 @@ public class MoMarkdownRenderer : ComponentBase
                 builder.CloseElement();
                 break;
             case CodeInline code:
-                if (EnableCodeCopy && !inLink && MoMarkdownCodePaths.IsFilePath(code.Content))
+                if (InlineCodeTemplate?.Invoke(Context(code, code.Content, inLink)) is { } customCode)
+                    builder.AddContent(0, customCode);
+                else if (EnableCodeCopy && !inLink && MoMarkdownCodePaths.IsFilePath(code.Content))
                     RenderCopyableCode(builder, code.Content);
                 else
                 {
@@ -422,7 +443,9 @@ public class MoMarkdownRenderer : ComponentBase
                 break;
             case LiteralInline literal:
                 var text = literal.Content.ToString();
-                if (EnableCodeCopy && !inLink && MoMarkdownCodePaths.CreateContent(text) is { } copyable)
+                if (LiteralTextTemplate?.Invoke(Context(literal, text, inLink)) is { } customText)
+                    builder.AddContent(0, customText);
+                else if (EnableCodeCopy && !inLink && MoMarkdownCodePaths.CreateContent(text) is { } copyable)
                     builder.AddContent(0, copyable);
                 else
                     builder.AddContent(1, text);
@@ -470,6 +493,16 @@ public class MoMarkdownRenderer : ComponentBase
         builder.OpenComponent<MoMarkdownInlineCode>(0);
         builder.AddComponentParameter(1, nameof(MoMarkdownInlineCode.Text), text);
         builder.CloseComponent();
+    }
+
+    private MoMarkdownInlineContext Context(Inline inline, string text, bool inLink)
+    {
+        var parent = inline.Parent;
+        while (parent?.Parent is { } ancestor) parent = ancestor;
+        var start = inline.Span.Start;
+        var section = Array.FindLastIndex(_sections, item => item.Start <= start);
+        return new(text, start, inline.Span.End, parent?.ParentBlock is HeadingBlock, inLink,
+            section < 0 ? null : _sections[section].Id);
     }
 
     private void RenderLink(RenderTreeBuilder builder, LinkInline link)

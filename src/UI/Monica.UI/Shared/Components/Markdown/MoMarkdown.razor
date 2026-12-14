@@ -1,4 +1,5 @@
 @using Markdig
+@using Markdig.Syntax
 @using MudBlazor.Utilities
 @using Markdig.Syntax.Inlines
 @inject IMoMarkdownAssetResolver AssetResolver
@@ -15,12 +16,24 @@
                    MermaidNodeActivated="@MermaidNodeActivated"
                    EnableCodeCopy="@EnableCodeCopy"
                    FencedCodeCopyLabel="@FencedCodeCopyLabel"
+                   HeadingIdResolver="@HeadingIdResolver"
+                   LiteralTextTemplate="@LiteralTextTemplate"
+                   InlineCodeTemplate="@InlineCodeTemplate"
                    LinkTemplate="@LinkTemplate"
                    OnLinkClick="@OnLinkClick"
                    HeadingsChanged="@HeadingsChanged" />
 </div>
 
 @code {
+    /// <summary>Overrides generated heading IDs for both rendering and navigation. Null preserves the default ID policy.</summary>
+    [Parameter] public Func<HeadingBlock, string?>? HeadingIdResolver { get; set; }
+
+    /// <summary>Optionally replaces a text run. Returning null retains normal text and path handling.</summary>
+    [Parameter] public Func<MoMarkdownInlineContext, RenderFragment?>? LiteralTextTemplate { get; set; }
+
+    /// <summary>Optionally replaces inline code. Returning null retains normal code and copy handling.</summary>
+    [Parameter] public Func<MoMarkdownInlineContext, RenderFragment?>? InlineCodeTemplate { get; set; }
+
     [Parameter]
     public string? Value { get; set; }
 
