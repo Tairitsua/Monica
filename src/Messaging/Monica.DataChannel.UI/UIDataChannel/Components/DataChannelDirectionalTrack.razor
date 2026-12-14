@@ -50,9 +50,9 @@
                                 </span>
                                 <small class="dc-spine-sub-row">
                                     <code>@key</code>
-                                    @if (component.MaxMessages is { } messages && component.MaxBytesPerMessage is { } bytes)
+                                    @if (component.MaxMessages is { } messages)
                                     {
-                                        <span>@L["Typed:CaptureBounds", messages.ToString("N0"), bytes.ToString("N0")]</span>
+                                        <span>@L["Typed:CaptureBounds", messages.ToString("N0")]</span>
                                     }
                                     @if (component.FilteredMessages is { } filtered && filtered > 0)
                                     {

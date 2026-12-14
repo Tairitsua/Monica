@@ -8,10 +8,10 @@
 @{
     var ordered = Channel.Configuration.Concat(Channel.Transforms).ToArray();
     var typed = Channel.Status.Flow is not null;
-    var selected = ordered.FirstOrDefault(component => DataChannelVisual.MatchesKey(component, SelectedKey)) ?? ordered.FirstOrDefault();
+    var selected = SelectedKey is null ? ordered.FirstOrDefault() : ordered.FirstOrDefault(component => DataChannelVisual.MatchesKey(component, SelectedKey));
 }
 <div class="dc-tab-stack">
-    @if (selected is null && !typed)
+    @if (ordered.Length == 0 && !typed)
     {
         <MoContentState Compact="true" Class="dc-empty">
             <span class="mo-vl-tile mo-vl-role--neutral"><MoIcon Icon="@MoIcons.Layers" Size="18px" /></span>
@@ -31,6 +31,10 @@
             @Rows(ordered, selected, "mo-vl-role--third")
         }
 
+        @if (selected is null && SelectedKey is not null)
+        {
+            <MoSemanticCallout Severity="MoVisualRole.Warning">@L["Map:MissingStep"]</MoSemanticCallout>
+        }
         @if (selected is not null)
         {
             <section class="dc-panel dc-mw-evidence" @key="selected.ComponentKey">

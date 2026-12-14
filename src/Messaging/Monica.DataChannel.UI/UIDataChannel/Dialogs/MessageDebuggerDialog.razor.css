@@ -10,8 +10,7 @@
     justify-content: space-between;
     gap: 6px 14px;
 }
-.debugger-switcher h3,
-.debugger-bounds h3 {
+.debugger-switcher h3 {
     margin: 0;
     font-size: 12px;
     font-weight: 600;
@@ -65,8 +64,8 @@
 .debugger-scope .mo-vl-tile { width: 28px; height: 28px; }
 .debugger-controls { display: grid; grid-template-columns: minmax(0, 1fr) 150px auto; align-items: end; gap: 10px; padding: 14px; border-radius: 10px; background: var(--mud-palette-background-gray); }
 .debugger-controls.is-typed { grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
-.debugger-bounds { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
-.debugger-bounds__pills { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; }
+.debugger-bounds { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; min-width: 0; }
+.debugger-bounds code { font-size: 12px; overflow-wrap: anywhere; color: var(--mud-palette-text-secondary); }
 .debugger-bound {
     min-width: 0;
     padding: 2px 6px;

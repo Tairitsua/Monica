@@ -1,5 +1,6 @@
 using System.Net;
 using System.Net.Sockets;
+using System.Text.Json;
 using System.Threading.Channels;
 using ChannelOptions = Monica.DataChannel.ChannelOptions;
 using Microsoft.Extensions.DependencyInjection;
@@ -8,6 +9,7 @@ using Microsoft.Extensions.Logging;
 using Monica.Core.Modularity.Extensions;
 using Monica.DataChannel;
 using Monica.DataChannel.Abstractions;
+using Monica.DataChannel.Middlewares;
 using Monica.DataChannel.Providers.UDP;
 using Monica.DataChannel.Providers;
 using Monica.DataChannel.Providers.TCP;
@@ -388,6 +390,69 @@ public sealed class TypedChannelTests
             resume.TrySetResult();
             await host.StopAsync(TestContext.Current.CancellationToken);
         }
+    }
+
+    private interface IEnvelope
+    {
+        int Id { get; }
+    }
+
+    private sealed record Envelope(int Id, string Body) : IEnvelope;
+    private sealed record DecodedEnvelope(int Id, IEnvelope Envelope, Type PayloadType) : IEnvelope;
+
+    private sealed class EncodeEnvelope : IChannelMiddleware<IEnvelope, string>
+    {
+        public ValueTask<string> InvokeAsync(IEnvelope message, ChannelContext context, CancellationToken cancellationToken) =>
+            ValueTask.FromResult(message.Id.ToString());
+    }
+
+    [Fact]
+    public async Task Debugger_OnlyCapturesActiveStageAndKeepsCompleteRuntimeMessages()
+    {
+        var token = TestContext.Current.CancellationToken;
+        var peer = new BridgeOptions();
+        peer.Finish.SetResult();
+        var builder = Host.CreateApplicationBuilder();
+        builder.Services.AddSingleton(new TransportEndpointTests.ChannelPlan(channels => channels.Add(new ChannelOptions
+        {
+            Id = "capture", Local = new WriterEndpoint<IEnvelope>(), Peer = peer, Flow = ChannelFlow.LocalToPeer,
+            ToPeerMiddleware =
+            [
+                Middleware.Use<MessageDebugger<IEnvelope>>(new CaptureOptions(1)),
+                Middleware.Use<MessageDebugger<IEnvelope>>(new CaptureOptions(1)),
+                Middleware.Use<EncodeEnvelope>()
+            ]
+        })));
+        builder.AddMonica(monica =>
+        {
+            monica.ConfigureTypeDiscovery(config => config.ExcludeDefault());
+            monica.AddDataChannel().UseSetup<TransportEndpointTests.ChannelSetup>();
+        });
+        using var host = builder.Build();
+        await host.StartAsync(token);
+        var facade = host.Services.GetRequiredService<DataChannelFacade>();
+        var status = Assert.Single(ResultAssertions.Success(await facade.GetChannelsStatusAsync(token)));
+        var first = ResultAssertions.Success(await facade.GetMiddlewareByKeyAsync<MessageDebuggerMiddleware>(
+            status.Id, status.Middlewares[0].ComponentKey))!;
+        var second = ResultAssertions.Success(await facade.GetMiddlewareByKeyAsync<MessageDebuggerMiddleware>(
+            status.Id, status.Middlewares[1].ComponentKey))!;
+        var writer = host.Services.GetRequiredService<IDataChannelManager>().GetWriter<IEnvelope>(status.Id);
+        second.IsActive = true;
+        await writer.WriteAsync(new Envelope(1, "first"), token);
+        var latest = new DecodedEnvelope(2, new Envelope(3, new string('界', 4096)), typeof(Envelope));
+        await writer.WriteAsync(latest, token);
+        second.IsActive = false;
+        await writer.WriteAsync(new Envelope(3, "paused"), token);
+
+        Assert.Empty(first.GetDebugMessageSnapshots());
+        var message = Assert.Single(second.GetDebugMessageSnapshots());
+        Assert.Equal(2, message.Sequence);
+        using var json = JsonDocument.Parse(message.FormattedContent);
+        Assert.Equal(latest.Id, json.RootElement.GetProperty("Id").GetInt32());
+        Assert.EndsWith(nameof(Envelope), json.RootElement.GetProperty("PayloadType").GetString());
+        Assert.Equal(latest.Envelope, json.RootElement.GetProperty("Envelope").Deserialize<Envelope>());
+        Assert.Equal(message.FormattedContent, message.Payload.Json);
+        await host.StopAsync(token);
     }
 
     private sealed class BridgeOptions : TransportOptions<BridgeEndpoint, string, string>

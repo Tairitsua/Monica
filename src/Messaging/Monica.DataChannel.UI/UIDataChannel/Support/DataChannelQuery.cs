@@ -7,6 +7,14 @@ namespace Monica.DataChannel.UI.UIDataChannel.Support;
 /// <summary>The shareable DataChannel workbench selection and filters.</summary>
 public sealed record DataChannelQuery
 {
+    /// <summary>Selected map route within the filtered directory, independent of the exact channel filter.</summary>
+    public string? Path { get; init; }
+    /// <summary>Exception timeline selection, identified by channel and tracker sequence.</summary>
+    public string? Cursor { get; init; }
+    /// <summary>Recent exception window in minutes, or zero for the full retained history.</summary>
+    public int Minutes { get; init; }
+    /// <summary>Show retention capacities instead of the exception timeline.</summary>
+    public bool Compare { get; init; }
     public string? Channel { get; init; }
     /// <summary>Matches a pipeline by its outer transport name in the directory.</summary>
     public string? Transport { get; init; }
@@ -43,6 +51,10 @@ public sealed record DataChannelQuery
 
         return new()
         {
+            Path = Get("path"),
+            Cursor = Get("cursor"),
+            Minutes = Get("minutes") switch { "5" => 5, "30" => 30, _ => 0 },
+            Compare = Get("panel") == "pool",
             Channel = Get("channel"),
             Transport = Filter("transport"),
             Setup = Filter("setup"),
@@ -69,6 +81,10 @@ public sealed record DataChannelQuery
     {
         var values = new Dictionary<string, string?>
         {
+            ["path"] = exceptions ? null : Path,
+            ["cursor"] = exceptions ? Cursor : null,
+            ["minutes"] = exceptions && Minutes > 0 ? Minutes.ToString(CultureInfo.InvariantCulture) : null,
+            ["panel"] = exceptions && Compare ? "pool" : null,
             ["channel"] = Channel,
             ["transport"] = exceptions ? null : Transport,
             ["setup"] = exceptions ? null : Setup,

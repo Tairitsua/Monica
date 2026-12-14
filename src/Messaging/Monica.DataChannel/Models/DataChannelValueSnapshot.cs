@@ -19,17 +19,40 @@ public sealed record DataChannelValueSnapshot(string? TypeName, string? Json, st
         Converters = { new JsonStringEnumConverter() }
     };
 
-    internal static DataChannelValueSnapshot Capture(object? value)
+    private static readonly JsonSerializerOptions MESSAGE_OPTIONS = new(SERIALIZER_OPTIONS)
+    {
+        Converters = { new MessageValueConverter() }
+    };
+
+    internal static DataChannelValueSnapshot CaptureMessage(object? message) => Capture(message, MESSAGE_OPTIONS);
+
+    internal static DataChannelValueSnapshot Capture(object? value) => Capture(value, SERIALIZER_OPTIONS);
+
+    private static DataChannelValueSnapshot Capture(object? value, JsonSerializerOptions options)
     {
         var type = value?.GetType();
         try
         {
-            return new(type?.GetCleanFullName(), JsonSerializer.Serialize(value, type ?? typeof(object), SERIALIZER_OPTIONS), null);
+            return new(type?.GetCleanFullName(), JsonSerializer.Serialize(value, type ?? typeof(object), options), null);
         }
         catch (Exception exception)
         {
             return new(type?.GetCleanFullName(), null, exception.Message);
         }
+    }
+
+    private sealed class MessageValueConverter : JsonConverter<object>
+    {
+        public override bool CanConvert(Type typeToConvert) => typeToConvert.IsInterface || typeof(Type).IsAssignableFrom(typeToConvert);
+
+        public override void Write(Utf8JsonWriter writer, object value, JsonSerializerOptions options)
+        {
+            if (value is Type type) writer.WriteStringValue(type.GetCleanFullName());
+            else JsonSerializer.Serialize(writer, value, value.GetType(), options);
+        }
+
+        public override object Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options) =>
+            throw new NotSupportedException();
     }
 
     internal static DataChannelValueSnapshot Capture(Func<object?> readValue)

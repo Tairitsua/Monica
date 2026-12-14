@@ -1,23 +1,18 @@
-using System.Text;
-using Monica.DataChannel.Pipeline;
-
 namespace Monica.DataChannel.Middlewares;
 
-/// <summary>Bounds a single typed capture point. Without an explicit redacted projection, only the message type is sampled.</summary>
-public sealed record CaptureOptions(int MaxMessages, int MaxBytesPerMessage, Func<object?, string>? Redact = null) : IChannelMiddlewareOptions
+/// <summary>Limits the number of complete message snapshots retained at one capture point.</summary>
+/// <param name="MaxMessages">Number of latest messages to keep. Defaults to 32.</param>
+public sealed record CaptureOptions(int MaxMessages = 32) : IChannelMiddlewareOptions
 {
     /// <inheritdoc />
-    public object GetDiagnostics() => new { MaxMessages, MaxBytesPerMessage };
+    public object GetDiagnostics() => this;
 
     /// <inheritdoc />
-    public void Validate()
-    {
-        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(MaxMessages);
-        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(MaxBytesPerMessage);
-    }
+    public void Validate() => ArgumentOutOfRangeException.ThrowIfNegativeOrZero(MaxMessages);
 }
 
-/// <summary>Samples a bounded, redacted projection while capture is enabled on this specific registration.</summary>
+/// <summary>Captures the runtime message as JSON before the next step, only while this stage is active.</summary>
+/// <remarks>Operators can read the full payload. Register the debugger only on messages suitable for inspection.</remarks>
 public sealed class MessageDebugger<T>(CaptureOptions options) : IChannelMiddleware<T, T>
 {
     /// <inheritdoc />
@@ -25,19 +20,7 @@ public sealed class MessageDebugger<T>(CaptureOptions options) : IChannelMiddlew
     {
         cancellationToken.ThrowIfCancellationRequested();
         var store = context.GetOrCreateState(() => new MessageDebuggerMiddleware(options.MaxMessages));
-        if (store.IsActive)
-        {
-            var text = options.Redact?.Invoke(message) ?? typeof(T).Name;
-            var chars = 0;
-            var bytes = 0;
-            foreach (var rune in text.EnumerateRunes())
-            {
-                if (rune.Utf8SequenceLength > options.MaxBytesPerMessage - bytes) break;
-                bytes += rune.Utf8SequenceLength;
-                chars += rune.Utf16SequenceLength;
-            }
-            store.CaptureProjection(typeof(T), context.Direction, text[..chars]);
-        }
+        if (store.IsActive) store.Capture(message, context.Direction);
         return ValueTask.FromResult(message);
     }
 }

@@ -172,17 +172,19 @@ public class MessageDebuggerMiddleware : PipelineInfoDisplayMiddlewareBase
 
     private sealed record DebugCaptureSample(bool Sample, string Keyword);
 
-    internal void CaptureProjection(Type messageType, ChannelFlow direction, string text)
+    internal void Capture(object? message, ChannelFlow direction)
     {
+        var payload = DataChannelValueSnapshot.CaptureMessage(message);
+        var text = payload.Json ?? payload.CaptureError!;
         var sample = new DebugMessage
         {
             Timestamp = DateTime.UtcNow,
             Source = direction == ChannelFlow.PeerToLocal ? ChannelSide.Outer : ChannelSide.Inner,
-            MessageType = messageType.GetCleanFullName(),
+            MessageType = payload.TypeName ?? "null",
             FormattedContent = text,
             RawData = text
         };
-        AddDebugMessage(sample, DataChannelValueSnapshot.Capture(text), ReadOnlyDictionary<string, DataChannelValueSnapshot>.Empty);
+        AddDebugMessage(sample, payload, ReadOnlyDictionary<string, DataChannelValueSnapshot>.Empty);
     }
 
     private bool TryCapture(ChannelDataContext context)

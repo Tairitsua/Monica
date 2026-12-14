@@ -74,7 +74,6 @@
     }
     else
     {
-        <DataChannelDecision View="view" Query="Query" Exceptions="Exceptions" OnQuery="ChangeFilter" />
         @if (Exceptions)
         {
             <ChannelExceptionDirectory View="view" Query="Query" OnQuery="ChangeFilter" OnClear="ClearHistoryAsync" IsBusy="IsChannelBusy" />

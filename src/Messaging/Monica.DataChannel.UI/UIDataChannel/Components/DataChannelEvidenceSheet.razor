@@ -106,7 +106,7 @@
     }
 
     private Task SelectMiddleware(string key) => OnQuery.InvokeAsync(Query with { Tab = "middleware", Component = key });
-    private Task OpenDebugger(string key) => OnQuery.InvokeAsync(Query with { Debugger = true, DebuggerKey = key, Component = key });
+    private Task OpenDebugger(string key) => OnQuery.InvokeAsync(Query with { Tab = Query.Tab ?? "pipeline", Debugger = true, DebuggerKey = key, Component = key });
 
     private RenderFragment Tabs(ChannelEvidence channel) => @<text>
         <MudTabPanel Text="@L[channel.Status.Flow is null ? "Design:Sheet:Tabs:Pipeline" : "Typed:PipelineTab"]">

@@ -125,7 +125,7 @@ public partial class DataChannelWorkbench : IAsyncDisposable
                 if (!_retired)
                 {
                     if (Query.Inspect == id && Query.Debugger)
-                        Navigate(Query with { Debugger = false, DebuggerKey = null }, replace: true);
+                        Navigate(Query.Tab is null ? Query.Close() : Query with { Debugger = false, DebuggerKey = null }, replace: true);
                     else
                         await InvokeAsync(StateHasChanged);
                 }

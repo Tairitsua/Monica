@@ -74,8 +74,7 @@ public class PipelineComponentInfo
             var snapshot = DataChannelValueSnapshot.Capture(options.GetDiagnostics);
             RegisteredOptions = snapshot with { TypeName = options.GetType().GetCleanName() };
         }
-        if (step.Options is CaptureOptions capture)
-            (MaxMessages, MaxBytesPerMessage) = (capture.MaxMessages, capture.MaxBytesPerMessage);
+        MaxMessages = (step.Options as CaptureOptions)?.MaxMessages;
         Ordinal = index;
         ComponentKey = key;
         CapturedAt = DateTime.UtcNow;
@@ -105,8 +104,6 @@ public class PipelineComponentInfo
     public long? FilteredMessages { get; }
     /// <summary>Configured maximum number of samples at this capture point.</summary>
     public int? MaxMessages { get; }
-    /// <summary>Configured UTF-8 byte limit for each sampled projection.</summary>
-    public int? MaxBytesPerMessage { get; }
 
     /// <summary>Execution direction of a typed step. Legacy shared transforms have no assigned direction.</summary>
     public ChannelFlow? Direction { get; }

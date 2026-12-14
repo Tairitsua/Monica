@@ -10,6 +10,10 @@
     var hasFilters = Query.Transport is not null || Query.Setup is not null || Query.Group is not null || Query.State is not null || Query.Evidence is not null || !string.IsNullOrWhiteSpace(Query.Search);
     var missingExact = Query.Channel is not null && !View.ById.ContainsKey(Query.Channel);
 }
+@if (rows.Length > 0)
+{
+    <DataChannelMap Rows="rows" View="View" Query="Query" OnQuery="OnQuery" Attention="@facet.Count(channel => channel.NeedsAttention)" />
+}
 <section class="mo-vl-surface dc-dir" aria-labelledby="dc-dir-title">
     <header class="mo-vl-surface-heading dc-dir-head">
         <span class="mo-vl-tile mo-vl-role--primary"><MoIcon Icon="@MoIcons.Route" Size="16px" /></span>

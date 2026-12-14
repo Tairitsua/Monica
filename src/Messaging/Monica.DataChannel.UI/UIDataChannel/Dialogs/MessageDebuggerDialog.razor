@@ -16,7 +16,7 @@
             <span class="mo-vl-tile mo-vl-role--info"><MoIcon Icon="@MoIcons.Bug" Size="16px" /></span>
             <div>
                 <h2>@L[IsTyped ? "Typed:Debugger:Title" : "Workbench:DebuggerDialogTitle"] · @Channel.Id</h2>
-                <p>@L[IsTyped ? "Typed:Debugger:Eyebrow" : "Debugger:Eyebrow"]</p>
+                @if (!IsTyped) { <p>@L["Debugger:Eyebrow"]</p> }
             </div>
             <MudIconButton @ref="_close" Icon="@MoIcons.Close" Size="Size.Small" OnClick="Dismiss" aria-label="@L["Design:Close"]" />
         </div>
@@ -48,12 +48,13 @@
                     </div>
                 </section>
             }
-            <div class="debugger-scope" role="note">
-                <span class="mo-vl-tile mo-vl-role--info"><MoIcon Icon="@MoIcons.Info" Size="15px" /></span>
-                <span>@(IsTyped && _point is { } scope
-                    ? L["Typed:Debugger:Scope", scope.SlotKey ?? string.Empty, scope.InputType ?? string.Empty]
-                    : L["Debugger:CaptureScope"])</span>
-            </div>
+            @if (!IsTyped)
+            {
+                <div class="debugger-scope" role="note">
+                    <span class="mo-vl-tile mo-vl-role--info"><MoIcon Icon="@MoIcons.Info" Size="15px" /></span>
+                    <span>@L["Debugger:CaptureScope"]</span>
+                </div>
+            }
             @if (_unavailable)
             {
                 <MudAlert Severity="Severity.Warning" Variant="Variant.Outlined" Icon="@MoIcons.Warning">@L["Design:DebuggerUnavailable"]</MudAlert>
@@ -67,20 +68,11 @@
                 @if (IsTyped && _point is { } typed)
                 {
                     <div class="debugger-bounds">
-                        <h3>@L["Typed:Debugger:Bounds"]</h3>
-                        <div class="debugger-bounds__pills">
-                            <span class="debugger-bound @(typed.Direction == ChannelFlow.PeerToLocal ? "mo-vl-role--info" : "mo-vl-role--primary")">
-                                @L[DataChannelVisual.TrackNameKey(typed.Direction)] · @typed.SlotKey
-                            </span>
-                            @if (typed.MaxMessages is { } messages)
-                            {
-                                <span class="debugger-bound mo-vl-role--neutral">@L["Typed:Debugger:MaxMessages", messages.ToString("N0")]</span>
-                            }
-                            @if (typed.MaxBytesPerMessage is { } bytes)
-                            {
-                                <span class="debugger-bound mo-vl-role--neutral">@L["Typed:Debugger:MaxBytes", bytes.ToString("N0")]</span>
-                            }
-                        </div>
+                        <span class="debugger-bound @(typed.Direction == ChannelFlow.PeerToLocal ? "mo-vl-role--info" : "mo-vl-role--primary")">
+                            @L[DataChannelVisual.TrackNameKey(typed.Direction)] · @typed.SlotKey
+                        </span>
+                        <code>@DataChannelVisual.BreakableIdentifier(typed.InputType!)</code>
+                        <span class="debugger-bound mo-vl-role--neutral">@L["Typed:CaptureBounds", typed.MaxMessages!.Value]</span>
                     </div>
                 }
                 else
@@ -111,7 +103,7 @@
                                    title="@L["Design:Debugger:SampleScope"]">@L["Design:Debugger:Simulate"]</MudButton>
                     }
                 </div>
-                <p>@L[IsTyped ? "Typed:Debugger:SettingsHelp" : "Debugger:SettingsHelp"]</p>
+                @if (!IsTyped) { <p>@L["Debugger:SettingsHelp"]</p> }
                 @if (_settingsDirty)
                 {
                     <p class="debugger-draft-help">@L["Debugger:DraftHelp", string.IsNullOrEmpty(_observedKeyword) ? L["Debugger:NoKeyword"].Value : _observedKeyword, _observedCapacity]</p>
@@ -169,7 +161,7 @@
                 <section class="debugger-inspector" aria-labelledby="debugger-inspector-title">
                     <header>
                         <p>@L["Debugger:SelectedEvidence", selected.Sequence] · @UiTime.Format(selected.Timestamp)</p>
-                        <h3 id="debugger-inspector-title">@DisplayMessageType(selected)</h3>
+                        <h3 id="debugger-inspector-title">@DataChannelVisual.BreakableIdentifier(selected.MessageType)</h3>
                     </header>
                     @if (!_messages.Any(message => message.Sequence == selected.Sequence))
                     {
@@ -177,45 +169,37 @@
                             <MoIcon Icon="@MoIcons.History" Size="16px" />@L["Debugger:DetachedSelection"]
                         </div>
                     }
-                    <MudTabs @key="_point" Class="debugger-tabs" Elevation="0" Rounded="false" HideSlider="true" MinimumTabWidth="0"
-                             PrevIcon="@MoIcons.ChevronLeft" NextIcon="@MoIcons.ChevronRight">
-                        <MudTabPanel Text="@L["Debugger:Tabs:FormattedContent"]">
-                            <div class="debugger-payload">
-                                <div class="debugger-copy">
-                                    <span>@SourceLabel(selected)@if (IsTyped) { <text> · @Bytes(selected)</text> }</span>
-                                    <MoCopyButton Value="@selected.FormattedContent" Label="@L["Design:Debugger:CopyPayload"]" />
-                                </div>
-                                <MoJson Value="@selected.FormattedContent" ShowToolbar="false" ShowStatus="false" ShowLineNumbers="false"
-                                        FormatOnDisplay="false" AllowPlainText="true" WrapLines="true" MaxHeight="300px" />
-                            </div>
-                        </MudTabPanel>
-                        <MudTabPanel Text="@L[IsTyped ? "Typed:Debugger:Projection" : "Debugger:Tabs:PayloadSnapshot"]">
-                            <MetadataDisplay Metadata="selected.Payload" />
-                        </MudTabPanel>
-                        <MudTabPanel Text="@L[IsTyped ? "Typed:Debugger:Context" : "Debugger:Tabs:Metadata"]">
-                            @if (IsTyped && _point is { } location)
-                            {
-                                <dl class="debugger-metadata">
-                                    <div><dt>@L["Typed:Stage"]</dt><dd><code>@location.SlotKey</code></dd></div>
-                                    <div><dt>@L["Typed:Debugger:CapturedType"]</dt><dd><code>@DisplayMessageType(selected)</code></dd></div>
-                                    <div><dt>@L["Typed:Debugger:CapturedBytes"]</dt><dd><code>@Bytes(selected)</code></dd></div>
-                                </dl>
-                            }
-                            @if (selected.Metadata.Count == 0 && !IsTyped)
-                            {
-                                <p class="debugger-metadata-empty">@L["Debugger:NoMetadata"]</p>
-                            }
-                            else if (selected.Metadata.Count > 0)
-                            {
-                                <dl class="debugger-metadata">
-                                    @foreach (var entry in selected.Metadata)
-                                    {
-                                        <div><dt>@entry.Key</dt><dd><MetadataDisplay Metadata="entry.Value" /></dd></div>
-                                    }
-                                </dl>
-                            }
-                        </MudTabPanel>
-                    </MudTabs>
+                    @if (IsTyped)
+                    {
+                        @Payload(selected)
+                    }
+                    else
+                    {
+                        <MudTabs Class="debugger-tabs" Elevation="0" Rounded="false" HideSlider="true" MinimumTabWidth="0"
+                                 PrevIcon="@MoIcons.ChevronLeft" NextIcon="@MoIcons.ChevronRight">
+                            <MudTabPanel Text="@L["Debugger:Tabs:FormattedContent"]">
+                                @Payload(selected)
+                            </MudTabPanel>
+                            <MudTabPanel Text="@L["Debugger:Tabs:PayloadSnapshot"]">
+                                <MetadataDisplay Metadata="selected.Payload" />
+                            </MudTabPanel>
+                            <MudTabPanel Text="@L["Debugger:Tabs:Metadata"]">
+                                @if (selected.Metadata.Count == 0)
+                                {
+                                    <p class="debugger-metadata-empty">@L["Debugger:NoMetadata"]</p>
+                                }
+                                else
+                                {
+                                    <dl class="debugger-metadata">
+                                        @foreach (var entry in selected.Metadata)
+                                        {
+                                            <div><dt>@entry.Key</dt><dd><MetadataDisplay Metadata="entry.Value" /></dd></div>
+                                        }
+                                    </dl>
+                                }
+                            </MudTabPanel>
+                        </MudTabs>
+                    }
                 </section>
             }
         </div>
@@ -432,6 +416,15 @@
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { }
     }
 
+    private RenderFragment Payload(DebugMessageSnapshot selected) => @<div class="debugger-payload">
+        <div class="debugger-copy">
+            <span>@SourceLabel(selected)@if (IsTyped) { <text> · @Bytes(selected)</text> }</span>
+            <MoCopyButton Value="@selected.FormattedContent" Label="@L["Design:Debugger:CopyPayload"]" />
+        </div>
+        <MoJson Value="@selected.FormattedContent" ShowToolbar="false" ShowStatus="false" ShowLineNumbers="false"
+                FormatOnDisplay="false" AllowPlainText="true" WrapLines="true" MaxHeight="300px" />
+    </div>;
+
     private static bool IsSample(DebugMessageSnapshot message) =>
         message.Metadata.TryGetValue(MessageDebuggerMiddleware.SampleMetadataKey, out var value) && value.Json == "true";
 
@@ -447,8 +440,9 @@
     private string Preview(string content)
     {
         if (string.IsNullOrEmpty(content)) return L["Debugger:Values:EmptyMessage"];
-        var singleLine = string.Join(' ', content.Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries));
-        return singleLine.Length > 160 ? singleLine[..160].TrimEnd() + "…" : singleLine;
+        var preview = content.AsSpan(0, Math.Min(160, content.Length));
+        var singleLine = preview.ToString().ReplaceLineEndings(" ");
+        return content.Length > preview.Length ? singleLine.TrimEnd() + "…" : singleLine;
     }
 
     public ValueTask DisposeAsync()

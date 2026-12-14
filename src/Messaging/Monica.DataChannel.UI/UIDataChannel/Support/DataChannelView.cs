@@ -14,6 +14,7 @@ public sealed class DataChannelView
 {
     public DataChannelView(DataChannelManagementSnapshot capture)
     {
+        CapturedAt = capture.ExceptionSummary.ChannelSummaries.Select(summary => summary.CapturedAt).Append(capture.CapturedAt).Max();
         Setups = capture.Setups;
         var owners = new Dictionary<string, DataChannelSetupSnapshot>(StringComparer.Ordinal);
         foreach (var setup in Setups)
@@ -41,6 +42,7 @@ public sealed class DataChannelView
         TotalLifetime = Channels.Sum(channel => (long)channel.Lifetime);
     }
 
+    internal DateTime CapturedAt { get; }
     public IReadOnlyList<DataChannelSetupSnapshot> Setups { get; }
     public IReadOnlyList<ChannelEvidence> Channels { get; }
     public IReadOnlyDictionary<string, ChannelEvidence> ById { get; }
@@ -109,7 +111,7 @@ public sealed class DataChannelView
 /// <summary>One channel's local initialization, configured pipeline topology and shared-history evidence.</summary>
 public sealed class ChannelEvidence
 {
-    private readonly IReadOnlyList<(string Type, string Message)> _retainedSearchText;
+    internal IReadOnlyList<(long Sequence, DateTime Timestamp, string Type, string Message)> RetainedErrors { get; }
 
     public ChannelEvidence(DataChannelStatusInfo status, DataChannelExceptionSummaryItem summary, DataChannelSetupSnapshot? setup)
     {
@@ -117,7 +119,7 @@ public sealed class ChannelEvidence
         Setup = setup;
         PipelineId = summary.PipelineId;
         Latest = summary.LatestException;
-        _retainedSearchText = summary.RetainedSearchText;
+        RetainedErrors = summary.RetainedErrors;
         Initialization = DataChannelPresentation.Initialization(status);
         Configuration = status.Middlewares.Where(component => component.Stage == PipelineComponentStage.EndpointConfiguration)
             .OrderBy(component => component.Ordinal).ToArray();
@@ -125,6 +127,13 @@ public sealed class ChannelEvidence
             .OrderBy(component => component.Ordinal).ToArray();
         ToLocal = Transforms.Where(component => component.Direction == ChannelFlow.PeerToLocal).ToArray();
         ToPeer = Transforms.Where(component => component.Direction == ChannelFlow.LocalToPeer).ToArray();
+        Tracks = status.Flow switch
+        {
+            ChannelFlow.PeerToLocal => [new(ConnectionDirection.Input, ToLocal)],
+            ChannelFlow.LocalToPeer => [new(ConnectionDirection.Output, ToPeer)],
+            ChannelFlow.Duplex => [new(ConnectionDirection.Input, ToLocal), new(ConnectionDirection.Output, ToPeer)],
+            _ => [new(Direction, Transforms)]
+        };
         CapturePoints = status.Middlewares.Where(component => component.CanDebugMessages).ToArray();
         var consumers = new[] { status.OuterEndpoint.InputStatus?.Progress, status.InnerEndpoint.InputStatus?.Progress }
             .OfType<InputDeliveryProgress>().ToArray();
@@ -145,6 +154,8 @@ public sealed class ChannelEvidence
     public IReadOnlyList<PipelineComponentInfo> Transforms { get; }
     public IReadOnlyList<PipelineComponentInfo> ToLocal { get; }
     public IReadOnlyList<PipelineComponentInfo> ToPeer { get; }
+    internal IReadOnlyList<ChannelTrack> Tracks { get; }
+    internal string Transport => DataChannelVisual.Transport(Status.OuterEndpoint);
     public IReadOnlyList<PipelineComponentInfo> CapturePoints { get; }
     public bool HasToLocal => Status.Flow is ChannelFlow.PeerToLocal or ChannelFlow.Duplex;
     public bool HasToPeer => Status.Flow is ChannelFlow.LocalToPeer or ChannelFlow.Duplex;
@@ -213,7 +224,7 @@ public sealed class ChannelEvidence
         if (string.IsNullOrWhiteSpace(query)) return true;
         if (DataChannelView.Contains(Id, query) || DataChannelView.Contains(Group, query)) return true;
         if (DataChannelView.Contains(PipelineId, query) || DataChannelView.Contains(Status.OuterEndpoint.TypeName, query)) return true;
-        if (exceptions) return _retainedSearchText.Any(entry => DataChannelView.Contains(entry.Type, query) ||
+        if (exceptions) return RetainedErrors.Any(entry => DataChannelView.Contains(entry.Type, query) ||
             DataChannelView.Contains(entry.Message, query));
         return DataChannelView.Contains(Setup?.Id, query) || DataChannelView.Contains(Setup?.Owner, query) ||
             DataChannelView.Contains(Setup?.ImplementationType, query) ||
@@ -224,6 +235,16 @@ public sealed class ChannelEvidence
     public static string BarWidth(long value, long capacity, int minimum) =>
         (value == 0 ? 0 : Math.Clamp(100d * value / Math.Max(1, capacity), minimum, 100))
         .ToString("0.##", CultureInfo.InvariantCulture) + "%";
+}
+
+internal sealed record ChannelTrack(ConnectionDirection? Direction, IReadOnlyList<PipelineComponentInfo> Steps)
+{
+    public string Role => Direction switch
+    {
+        ConnectionDirection.Input => "mo-vl-role--info",
+        ConnectionDirection.Output => "mo-vl-role--primary",
+        _ => "mo-vl-role--third"
+    };
 }
 
 internal static partial class DataChannelVisual

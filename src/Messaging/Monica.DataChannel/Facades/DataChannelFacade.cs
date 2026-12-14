@@ -264,7 +264,7 @@ public class DataChannelFacade(IDataChannelManager manager, ILogger<DataChannelF
             MaxPoolSize = tracker.MaxHistorySize,
             HasExceptions = exceptions.Count > 0,
             LatestException = exceptions.Count > 0 ? exceptions.Max(entry => entry.Timestamp) : null,
-            RetainedSearchText = exceptions.Select(entry => (entry.Exception!.TypeName, entry.Exception.Message)).ToArray()
+            RetainedErrors = exceptions.Select(entry => (entry.Sequence, entry.Timestamp, entry.Exception!.TypeName, entry.Exception.Message)).ToArray()
         };
     }
 

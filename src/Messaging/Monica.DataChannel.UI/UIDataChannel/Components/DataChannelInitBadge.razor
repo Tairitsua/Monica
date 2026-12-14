@@ -2,12 +2,15 @@
 
 <span class="dc-state is-compact @DataChannelVisual.InitRole(State).ToCssClass()">
     <MoIcon Icon="@Icon" Class="@(State == "Initializing" ? "dc-spin" : null)" Size="13px" />
-    <span>@L[$"Channel:States:{State}"]</span>
+    <span>@L[Local && State == "Initialized" ? "Map:LocalReady" : $"Channel:States:{State}"]</span>
 </span>
 
 @code {
     /// <summary>Gets or sets the initialization state from the detached channel capture.</summary>
     [Parameter, EditorRequired] public string State { get; set; } = "NotInitialized";
+
+    /// <summary>Qualifies successful setup as local when shown next to delivery status.</summary>
+    [Parameter] public bool Local { get; set; }
 
     private string Icon => State switch
     {

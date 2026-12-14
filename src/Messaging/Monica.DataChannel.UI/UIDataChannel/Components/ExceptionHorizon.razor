@@ -5,7 +5,7 @@
 @implements IAsyncDisposable
 
 @{
-    var lanes = View.ExceptionRows(new DataChannelQuery()).Where(c => Query.AllLanes || c.Lifetime > 0 || c.Retained > 0).ToArray();
+    var lanes = View.ExceptionRows(Query).Where(c => Query.AllLanes || c.Lifetime > 0 || c.Retained > 0).ToArray();
     var peak = lanes.Length == 0 ? 0 : lanes.Max(c => c.Lifetime);
     var focused = _focusedId is null ? null : View.ById.GetValueOrDefault(_focusedId);
 }

@@ -78,7 +78,7 @@ public class DataChannelExceptionSummaryItem
     /// </summary>
     public DateTime? LatestException { get; set; }
 
-    /// <summary>Detached retained error text used for local searching.</summary>
+    /// <summary>Retained error identities, UTC timestamps and text for local inspection without loading stack traces.</summary>
     [System.Text.Json.Serialization.JsonIgnore]
-    public IReadOnlyList<(string Type, string Message)> RetainedSearchText { get; init; } = [];
+    public IReadOnlyList<(long Sequence, DateTime Timestamp, string Type, string Message)> RetainedErrors { get; init; } = [];
 }

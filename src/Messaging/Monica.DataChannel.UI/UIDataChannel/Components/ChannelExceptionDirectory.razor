@@ -14,6 +14,7 @@
     ];
     var missingExact = Query.Channel is not null && !View.ById.ContainsKey(Query.Channel);
 }
+<ExceptionTimeline View="View" Rows="rows" Query="Query" OnQuery="OnQuery" />
 <section class="mo-vl-surface dc-ex-ledger" aria-labelledby="dc-ex-title">
     <header class="mo-vl-surface-heading dc-dir-head">
         <span class="mo-vl-tile mo-vl-role--error"><MoIcon Icon="@MoIcons.Warning" Size="16px" /></span>

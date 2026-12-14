@@ -829,7 +829,11 @@
 .dc-sheet-body ::deep .dc-ex-msg { font-size: 12px; color: var(--mud-palette-text-secondary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 .dc-sheet-body ::deep .dc-ex-detail-head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 10px; }
-.dc-sheet-body ::deep .dc-ex-detail-head h3 { font-size: 14px; font-weight: 600; margin-top: 2px; overflow-wrap: anywhere; }
+.dc-sheet-body ::deep .dc-ex-detail h3 { margin: 0; font-size: 15px; font-weight: 600; overflow-wrap: anywhere; }
+.dc-sheet-body ::deep .dc-ex-exact { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-width: 0; }
+.dc-sheet-body ::deep .dc-ex-exact b { font-size: 18px; }
+.dc-sheet-body ::deep .dc-ex-exact time { font-size: 12px; color: var(--mud-palette-text-secondary); }
+.dc-sheet-body ::deep .dc-ex-exact button:disabled { opacity: .45; cursor: default; }
 .dc-sheet-body ::deep .dc-ex-ev-body { display: flex; flex-direction: column; gap: 12px; }
 .dc-sheet-body ::deep .dc-ex-textblock h4 { font-size: 12px; font-weight: 600; color: var(--mud-palette-text-secondary); margin-bottom: 4px; }
 .dc-sheet-body ::deep .dc-ex-textblock p { font-size: 12.5px; color: var(--mud-palette-text-primary); line-height: 1.6; overflow-wrap: anywhere; }
