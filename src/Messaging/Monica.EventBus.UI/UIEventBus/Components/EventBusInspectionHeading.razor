@@ -29,7 +29,7 @@
     <span class="tile @tone.ToCssClass()"><MoIcon Icon="@icon" Size="18px" /></span>
     <div class="eb-sheet-id">
         @if (kicker is not null) { <span class="eb-sheet-kicker">@kicker</span> }
-        <h2 class="eb-break" tabindex="-1" @ref="_heading">@title</h2>
+        <h2 class="eb-break" tabindex="-1" @ref="_heading">@MoIdentifier.Wrap(title)</h2>
         <div class="eb-sheet-flags">
             @if (change is not null)
             {
@@ -44,9 +44,13 @@
             @if (row is not null)
             {
                 var kind = row.TopicStatus?.Provider ?? change?.ReportedProvider ?? Workbench.InspectionModel?.Provider(row.Scope, row.ServiceKey)?.ProviderType ?? EventBusProviderKind.Unknown;
+                var distributed = row.Scope == EventSubscriptionScope.Distributed;
                 <span class="status is-pill @EventBusVisuals.Role(row.State).ToCssClass()"><span class="status-dot"></span>@L.GetSubscriptionStateText(row.State)</span>
-                <EventBusRuntimeBadge Scope="@row.Scope" Status="@row.TopicStatus" Compact="true" />
-                <EventBusTransportBadge Distributed="@(row.Scope == EventSubscriptionScope.Distributed)" Kind="@kind" ServiceKey="@row.ServiceKey" />
+                @if (distributed)
+                {
+                    <EventBusRuntimeBadge Status="@row.TopicStatus" />
+                }
+                <EventBusTransportBadge Distributed="@distributed" Kind="@kind" ServiceKey="@row.ServiceKey" />
             }
             @if (provider is not null)
             {

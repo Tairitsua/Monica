@@ -146,8 +146,9 @@
     box-shadow: var(--mud-elevation-2);
 }
 
-.mo-theme-macaron-sweetheart-light :is(.mud-card:not(.mo-self-painted), .mud-paper[class*="mud-elevation-"]:not(.mo-self-painted):not(.mud-popover):not(.mud-tooltip):not(.mud-snackbar), .mud-table-container, .mud-data-grid, .mud-dialog, .mud-drawer, .mud-tabs),
-.mo-theme-macaron-sweetheart-dark :is(.mud-card:not(.mo-self-painted), .mud-paper[class*="mud-elevation-"]:not(.mo-self-painted):not(.mud-popover):not(.mud-tooltip):not(.mud-snackbar), .mud-table-container, .mud-data-grid, .mud-dialog, .mud-drawer, .mud-tabs) {
+:is(.mo-theme-macaron-sweetheart-light, .mo-theme-macaron-sweetheart-dark) .mud-table-container,
+.mo-theme-macaron-sweetheart-light :is(.mud-card:not(.mo-self-painted), .mud-paper[class*="mud-elevation-"]:not(.mo-self-painted):not(.mud-popover):not(.mud-tooltip):not(.mud-snackbar), .mud-data-grid, .mud-dialog, .mud-drawer, .mud-tabs:not(.mo-self-painted)),
+.mo-theme-macaron-sweetheart-dark :is(.mud-card:not(.mo-self-painted), .mud-paper[class*="mud-elevation-"]:not(.mo-self-painted):not(.mud-popover):not(.mud-tooltip):not(.mud-snackbar), .mud-data-grid, .mud-dialog, .mud-drawer, .mud-tabs:not(.mo-self-painted)) {
     background: var(--mo-macaron-surface);
     border: 1px solid var(--mo-macaron-border);
     border-radius: var(--mo-macaron-radius);

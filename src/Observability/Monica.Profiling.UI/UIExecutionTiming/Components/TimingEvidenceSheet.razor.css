@@ -6,8 +6,11 @@
 .timing-sheet-tags .mo-vl-role--third, .timing-sheet dd .mo-vl-role--third { --mo-vl-role: var(--mo-color-role-third); }
 .timing-sheet { display: grid; gap: 20px; }
 .timing-pin, .timing-hero, .timing-related a { background: var(--mud-palette-background-gray); box-shadow: inset 0 0 0 1px var(--mud-palette-lines-default); }
-.timing-pin { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 8px; min-height: 36px; padding: 8px 12px; border-radius: 7px; color: var(--mud-palette-text-secondary); font-size: 12px; }
-.timing-new-capture { color: var(--mud-palette-text-primary); font-weight: 500; }
+.timing-pin { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 8px; padding: 6px 10px; border-radius: 7px; color: var(--mud-palette-text-secondary); font-size: 12px; }
+.timing-pin-status { display: grid; line-height: 1.4; }
+.timing-pin time { color: var(--mud-palette-text-primary); font-variant-numeric: tabular-nums; }
+.timing-pin ::deep .mud-button { min-height: 30px; padding-block: 0; white-space: nowrap; }
+.timing-pin ::deep [aria-disabled="true"] { color: var(--mud-palette-text-secondary); border-color: var(--mud-palette-lines-default); cursor: default; }
 .timing-hero { padding: 16px 18px; border-radius: 12px; }
 .timing-hero--pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px 24px; }
 .timing-hero-metric { display: grid; gap: 4px; min-width: 0; }
@@ -30,7 +33,8 @@
 .timing-sheet dd { margin: 0; overflow-wrap: anywhere; font: 11.5px/1.55 var(--mo-font-family-mono); }
 .timing-sheet dd small { display: block; color: var(--mud-palette-text-secondary); font-size: 11px; }
 .timing-sheet dd.timing-display-name { font-family: var(--mo-font-family-body); font-size: 13px; }
-.timing-exact-key { display: block; padding: 8px; border-radius: 5px; background: var(--mud-palette-background-gray); }
+.timing-key-field { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px; align-items: start; }
+.timing-exact-key { padding: 8px; border-radius: 5px; background: var(--mud-palette-background-gray); }
 .timing-copy-line { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
 .timing-copy-line ::deep .mud-icon-button, .timing-key-field ::deep .mud-icon-button { padding: 4px; }
 .timing-copy-line ::deep svg, .timing-key-field ::deep svg { width: 14px; height: 14px; }

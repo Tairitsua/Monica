@@ -85,7 +85,7 @@
   },
   "Workspace": {
     "Eyebrow": "Operations · Task scheduling",
-    "TimeZone": "Time zone · {0}",
+    "TimeZone": "Cron zone · {0}",
     "Navigation": {
       "Overview": "Overview",
       "Catalog": "Job catalog",

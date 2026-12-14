@@ -74,10 +74,11 @@
 .scheduler-pulse__row.is-group { height: 34px; background: color-mix(in srgb, var(--mud-palette-text-primary) 2.5%, transparent); }
 .scheduler-pulse__job, .scheduler-pulse__group { display: flex; flex-direction: column; align-items: stretch; justify-content: center; gap: 1px; min-width: 0; height: 100%; padding: 0 6px 0 10px; border: 0; border-radius: 6px; background: transparent; color: inherit; text-align: start; text-decoration: none; cursor: pointer; }
 .scheduler-pulse__job > b { min-width: 0; overflow: hidden; font-size: 13px; font-weight: 500; line-height: 1.3; text-overflow: ellipsis; white-space: nowrap; }
-.scheduler-pulse__job small { display: flex; align-items: center; gap: 8px; min-width: 0; overflow: hidden; color: color-mix(in srgb, var(--mud-palette-text-secondary) 87%, var(--mud-palette-surface)); font-size: 11.5px; line-height: 1.3; white-space: nowrap; }
-.scheduler-pulse__job small > span:first-child { flex: none; color: color-mix(in srgb, var(--tone, var(--mud-palette-text-secondary)) 76%, var(--mud-palette-text-primary)); }
+.scheduler-pulse__job small { display: flex; align-items: center; gap: 8px; min-width: 0; color: var(--mud-palette-text-secondary); font-size: 11.5px; line-height: 1.3; white-space: nowrap; }
+.scheduler-pulse__job small > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.scheduler-pulse__job small > span:first-child { flex: none; max-width: 100%; color: color-mix(in srgb, var(--tone, var(--mud-palette-text-secondary)) 76%, var(--mud-palette-text-primary)); }
 .scheduler-pulse__job small > [data-tone="error"], .scheduler-pulse__job small > [data-tone="warning"] { font-weight: 600; }
-.scheduler-pulse__owner { min-width: 0; overflow: hidden; font: 11px var(--mo-font-family-mono); text-overflow: ellipsis; }
+.scheduler-pulse__owner { font: 11px var(--mo-font-family-mono); }
 .scheduler-pulse__group-name { display: flex; align-items: center; gap: 7px; min-width: 0; }
 .scheduler-pulse__group-name b { min-width: 0; overflow: hidden; font-size: 13px; font-weight: 500; line-height: 1.3; text-overflow: ellipsis; white-space: nowrap; }
 .scheduler-pulse__group-name ::deep .mo-icon { flex: none; color: color-mix(in srgb, var(--mud-palette-text-secondary) 87%, var(--mud-palette-surface)); }

@@ -22,12 +22,12 @@
     <div class="lifeline-lanes @(Snapshot.Startup is null ? "is-single" : null)">
         @if (Snapshot.Startup is { } startup)
         {
-            <div class="lifeline-zone lifeline-startup @(CompactStartup ? "is-compact" : null)">
+            <div class="lifeline-zone lifeline-startup">
                 <div class="lifeline-cap"><span><b>@L["Page:Lifeline:Startup"]</b>@L["Page:Lifeline:SecondsScale"]</span><strong>@Seconds(startup.DurationMs) s</strong></div>
-                @if (CompactStartup)
-                {
-                    <div class="lifeline-compact-labels"><span>@L["Page:ServiceIdentity:ProcessStarted"]<b>@UiTime.FormatTime(Snapshot.Process.StartedAtUtc)</b></span><span>@L["Page:Startup:ReadyAt"]<b>@UiTime.FormatTime(startup.ReadyAtUtc)</b></span></div>
-                }
+                <div class="lifeline-compact-labels">
+                    <span>@L["Page:ServiceIdentity:ProcessStarted"]<b>@UiTime.FormatTime(Snapshot.Process.StartedAtUtc)</b></span>
+                    <span>@L["Page:Startup:ReadyAt"]<b>@UiTime.FormatTime(startup.ReadyAtUtc)</b></span>
+                </div>
                 <div class="lifeline-track" data-lifeline-lane="startup" tabindex="0" role="slider"
                      aria-label="@L["Page:Startup:AriaLabel"]" aria-valuemin="0" aria-valuemax="100"
                      aria-valuenow="@CursorValue("startup")" aria-valuetext="@CursorText("startup")">
@@ -38,9 +38,9 @@
                     {
                         <span class="lifeline-pin is-artifact" style="@Position(StartupX(artifact))" title="@UiTime.Format(artifact)"><i></i></span>
                     }
-                    <span class="lifeline-pin is-process is-start" style="@Position(StartupX(Snapshot.Process.StartedAtUtc))" title="@UiTime.Format(Snapshot.Process.StartedAtUtc)"><i></i>@if (!CompactStartup) { <span>@L["Page:ServiceIdentity:ProcessStarted"]<b>@UiTime.FormatTime(Snapshot.Process.StartedAtUtc)</b></span> }</span>
-                    <span class="lifeline-pin is-ready is-end" style="@Position(StartupX(startup.ReadyAtUtc))" title="@UiTime.Format(startup.ReadyAtUtc)"><i></i>@if (!CompactStartup) { <span>@L["Page:Startup:ReadyAt"]<b>@UiTime.FormatTime(startup.ReadyAtUtc)</b></span> }</span>
-                    @if (_cursorLane == "startup") { <span class="lifeline-cross" style="@Position(_cursorPercent)"><span>@CursorShort</span></span> }
+                    <span class="lifeline-pin is-process" style="@Position(StartupX(Snapshot.Process.StartedAtUtc))" title="@UiTime.Format(Snapshot.Process.StartedAtUtc)"><i></i></span>
+                    <span class="lifeline-pin is-ready" style="@Position(StartupX(startup.ReadyAtUtc))" title="@UiTime.Format(startup.ReadyAtUtc)"><i></i></span>
+                    @if (_cursorLane == "startup") { <span class="lifeline-cross" style="@CursorStyle"><span>@CursorShort</span></span> }
                 </div>
                 <div class="lifeline-ticks" aria-hidden="true">
                     @foreach (var tick in StartupTicks)
@@ -60,9 +60,9 @@
                 <span class="lifeline-bar is-running" style="@Segment(0, CapturePercent)"></span>
                 <span class="lifeline-bar is-unobserved" style="@Segment(CapturePercent, 100)"></span>
                 <span class="lifeline-pin @(Snapshot.Startup is null ? "is-process" : "is-ready") is-solid" style="left:0%" title="@UiTime.Format(RunningStart)"><i></i></span>
-                <span class="lifeline-flag @(CapturePercent > 72 ? "is-end" : null)" style="@Position(CapturePercent)"><span>@L["Page:Lifeline:Capture"] <b>@UiTime.FormatTime(Snapshot.CapturedAtUtc)</b></span></span>
+                <span class="lifeline-flag @(CapturePercent > 50 ? "is-end" : null)" style="@Position(CapturePercent)"><span>@L["Page:Lifeline:Capture"] <b>@UiTime.FormatTime(Snapshot.CapturedAtUtc)</b></span></span>
                 <span class="lifeline-pin is-now" style="left:100%" title="@UiTime.Format(EffectiveNow)"><i></i></span>
-                @if (_cursorLane == "running") { <span class="lifeline-cross" style="@Position(_cursorPercent)"><span>@CursorShort</span></span> }
+                @if (_cursorLane == "running") { <span class="lifeline-cross" style="@CursorStyle"><span>@CursorShort</span></span> }
             </div>
             <div class="lifeline-ticks" aria-hidden="true">
                 @foreach (var tick in RunningTicks)
@@ -74,7 +74,7 @@
         </div>
     </div>
     <p class="lifeline-caption @(_cursorLane is not null ? "is-active" : null)" aria-live="polite">
-        <i aria-hidden="true"></i><span>@Caption</span>
+        <span>@Caption</span>
         @if (_cursorLane is null) { <small>@L[Snapshot.Startup is null ? "Page:Lifeline:Untracked" : "Page:Lifeline:Hint"]</small> }
     </p>
 </div>
@@ -103,7 +103,6 @@
     private DateTimeOffset StartupStart => new[] { Snapshot.Process.StartedAtUtc, Snapshot.Startup?.StartedAtUtc ?? Snapshot.Process.StartedAtUtc, ArtifactInLane ? Snapshot.Artifact.ArtifactTimestampUtc!.Value : Snapshot.Process.StartedAtUtc }.Min().AddMilliseconds(-900);
     private DateTimeOffset StartupEnd => (Snapshot.Startup?.ReadyAtUtc ?? Snapshot.Process.StartedAtUtc).AddMilliseconds(1500);
     private double CapturePercent => RunningX(Snapshot.CapturedAtUtc);
-    private bool CompactStartup => Snapshot.Startup is { } startup && StartupX(startup.ReadyAtUtc) - StartupX(Snapshot.Process.StartedAtUtc) < 42;
     private double StartupX(DateTimeOffset instant) => Math.Clamp((instant - StartupStart).TotalMilliseconds / Math.Max(1, (StartupEnd - StartupStart).TotalMilliseconds) * 100, 0, 100);
     private double RunningX(DateTimeOffset instant) => Math.Clamp((instant - RunningStart).TotalMilliseconds / RunningSpanMs * 100, 0, 100);
     private static string Position(double percent) => $"left:{percent.ToString("0.###", CultureInfo.InvariantCulture)}%";
@@ -112,6 +111,7 @@
     private string Offset(DateTimeOffset instant) => $"{((instant - Snapshot.Process.StartedAtUtc).TotalSeconds >= 0 ? "+" : "−")}{Math.Abs((instant - Snapshot.Process.StartedAtUtc).TotalSeconds).ToString("0.##", CultureInfo.CurrentCulture)} s";
     private DateTimeOffset CursorInstant => _cursorLane == "startup" ? StartupStart.AddMilliseconds((StartupEnd - StartupStart).TotalMilliseconds * _cursorPercent / 100) : RunningStart.AddMilliseconds(RunningSpanMs * _cursorPercent / 100);
     private string CursorShort => _cursorLane == "startup" ? Offset(CursorInstant) : UiTime.FormatTime(CursorInstant);
+    private string CursorStyle => FormattableString.Invariant($"--cursor-position:{_cursorPercent:0.###}%");
     private double CursorValue(string lane) => _cursorLane == lane ? Math.Round(_cursorPercent) : 50;
     private string CursorText(string lane) => _cursorLane == lane ? Caption : L["Page:Lifeline:Hint"].Value;
     private string Caption => _cursorLane is not null

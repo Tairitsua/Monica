@@ -125,7 +125,10 @@
                         <div class="scheduler-pulse__row is-job">
                             <a class="scheduler-pulse__job" href="@JobUrl(job.Definition)" title="@job.Definition.EffectiveConfiguration.JobName">
                                 <b>@job.Definition.EffectiveConfiguration.JobName</b>
-                                <small><span data-tone="@job.Tone">@Reason(job)</span>@if (!_byOwner) { <span class="scheduler-pulse__owner">@job.Definition.OwnerKey</span> }</small>
+                                <small>
+                                    <span data-tone="@job.Tone" title="@Reason(job)">@Reason(job)</span>
+                                    @if (!_byOwner) { <span class="scheduler-pulse__owner" title="@job.Definition.OwnerKey">@job.Definition.OwnerKey</span> }
+                                </small>
                             </a>
                             <div class="scheduler-pulse__track">
                                 @GridLines

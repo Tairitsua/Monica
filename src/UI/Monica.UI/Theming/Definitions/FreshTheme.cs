@@ -83,7 +83,7 @@ public class FreshTheme : ThemeDefinitionBase
 
                 // Text color
                 TextPrimary = "#374151",
-                TextSecondary = "#6B7280",
+                TextSecondary = "#5B6472",
                 TextDisabled = "#9CA3AF",
 
                 // Operation color

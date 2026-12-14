@@ -6,7 +6,7 @@
     var gc = model.Collection;
     var axis = model.ProcessScale;
 }
-<section class="ma-strata" aria-labelledby="ma-strata-title" data-memory-lanes>
+<section class="ma-strata" aria-labelledby="ma-strata-title" data-lanes="wrap">
     <header class="ma-strata-heading">
         <div>
             <h2 id="ma-strata-title">@L["Strata:Title"]</h2>
@@ -55,8 +55,9 @@
             var live = Math.Max(0, gc.HeapSizeBytes - gc.FragmentedBytes);
             var reserve = Math.Max(0, gc.CommittedBytes - gc.HeapSizeBytes);
             var readout = L["Strata:ReadHeap", Bytes(live), Bytes(gc.FragmentedBytes), Bytes(gc.CommittedBytes), Bytes(reserve)];
-            <button type="button" class="@LaneClass(2)" data-memory-lane data-lane="gc-heap"
-                    @onfocus="@(() => _active = 2)" @onmouseenter="@(() => _active = 2)" @onkeydown="ClearOnEscape"
+            <button type="button" class="@LaneClass(2)" data-lane="gc-heap"
+                    @onfocus="@(() => _focused = 2)" @onblur="@(() => _focused = null)" @onkeydown="ClearOnEscape"
+                    @onmouseenter="@(() => _hovered = 2)" @onmouseleave="@(() => _hovered = null)"
                     @onclick="@(() => Open("raw"))" aria-label="@readout">
                 <span class="ma-stratum-label"><b>@L["Strata:CommittedHeap"]</b><small>GC.GetGCMemoryInfo()</small></span>
                 <span class="ma-track" aria-hidden="true">
@@ -82,8 +83,9 @@
                     @Axis(gc.TotalAvailableMemoryBytes)
                     <span class="ma-axis-caption">@L["Strata:HostScale", Bytes(gc.TotalAvailableMemoryBytes)]</span>
                 </div>
-                <button type="button" class="@LaneClass(3)" data-memory-lane data-lane="host-load"
-                        @onfocus="@(() => _active = 3)" @onmouseenter="@(() => _active = 3)" @onkeydown="ClearOnEscape"
+                <button type="button" class="@LaneClass(3)" data-lane="host-load"
+                        @onfocus="@(() => _focused = 3)" @onblur="@(() => _focused = null)" @onkeydown="ClearOnEscape"
+                        @onmouseenter="@(() => _hovered = 3)" @onmouseleave="@(() => _hovered = null)"
                         @onclick="@(() => Open("host-load"))" aria-label="@HostReadout(gc)">
                     <span class="ma-stratum-label">
                         <b>@L["Strata:ReportedLoad"]</b>
@@ -130,9 +132,10 @@
 @code {
     [Parameter, EditorRequired] public required MemorySnapshot Snapshot { get; set; }
 
-    private int? _active;
+    private int? _focused, _hovered;
+    private int? Active => _focused ?? _hovered;
 
-    private string LaneClass(int index) => index == _active ? "ma-stratum ma-stratum--active" : "ma-stratum";
+    private string LaneClass(int index) => index == Active ? "ma-stratum ma-stratum--active" : "ma-stratum";
 
     private RenderFragment Legend(string label, MoVisualRole role) =>
         @<span><i class="mo-vl-swatch @role.ToCssClass()" aria-hidden="true"></i>@label</span>;
@@ -144,8 +147,9 @@
         @<span class="ma-segment @role.ToCssClass() @extra" style="width:@TrackWidth(value, axis)"></span>;
 
     private RenderFragment ProcessLane(int index, string label, string source, long bytes, string note, MoVisualRole role, long axis) =>
-        @<button type="button" class="@LaneClass(index)" data-memory-lane data-lane="@(index == 0 ? "working-set" : "managed")"
-                 @onfocus="@(() => _active = index)" @onmouseenter="@(() => _active = index)" @onkeydown="ClearOnEscape"
+        @<button type="button" class="@LaneClass(index)" data-lane="@(index == 0 ? "working-set" : "managed")"
+                 @onfocus="@(() => _focused = index)" @onblur="@(() => _focused = null)" @onkeydown="ClearOnEscape"
+                 @onmouseenter="@(() => _hovered = index)" @onmouseleave="@(() => _hovered = null)"
                  @onclick="@(() => Open("process"))" aria-label="@ReadProcess(label, bytes, source)">
             <span class="ma-stratum-label"><b>@label</b><small>@source</small></span>
             <span class="ma-track" aria-hidden="true">@Segment(bytes, axis, role)</span>
@@ -153,7 +157,7 @@
             <span class="ma-chevron"><MoIcon Icon="@MoIcons.ChevronRight" Size=".95rem" /></span>
         </button>;
 
-    private string Readout(GcDetails? gc) => _active switch
+    private string Readout(GcDetails? gc) => Active switch
     {
         0 => ReadProcess(L["Overview:WorkingSet"], Snapshot.WorkingSetBytes, "Environment.WorkingSet"),
         1 => ReadProcess(L["Overview:ManagedMemory"], Snapshot.TotalManagedMemory, "GC.GetTotalMemory(false)"),
@@ -182,7 +186,7 @@
 
     private void ClearOnEscape(KeyboardEventArgs args)
     {
-        if (args.Key == "Escape") _active = null;
+        if (args.Key == "Escape") _hovered = null;
     }
 
     private void Open(string target) => Navigation.NavigateTo(MemoryAnalysisEvidence.Route(Navigation, target));

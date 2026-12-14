@@ -43,7 +43,7 @@
 
     private RenderFragment[] HubFinding(BuildingBlockSummary hub) =>
     [
-        @<button type="button" class="bb-inline-link" @onclick="() => View.Inspect(hub.Key)">@hub.Title</button>,
+        @<button type="button" class="bb-inline-link" @onclick="() => View.Inspect(hub.Key)">@MoIdentifier.Wrap(hub.Title)</button>,
         @<text>@hub.Dependencies.Count</text>, @<text>@hub.DependedByCount</text>
     ];
 }

@@ -235,7 +235,7 @@
     private RenderFragment[] AlertFinding(BuildingBlockSummary top) =>
     [
         @<MoValueMark Role="@(View.Snapshot.Alerts.ErrorCount > 0 ? MoVisualRole.Error : MoVisualRole.Warning)">@T("ov:structuralAlertCount", View.Snapshot.Alerts.TotalCount)</MoValueMark>,
-        @<button type="button" class="bb-inline-link" @onclick="() => View.Inspect(top.Key)">@top.Title</button>
+        @<button type="button" class="bb-inline-link" @onclick="() => View.Inspect(top.Key)">@MoIdentifier.Wrap(top.Title)</button>
     ];
 
     private RenderFragment[] KindFinding(BuildingBlockKind kind) =>

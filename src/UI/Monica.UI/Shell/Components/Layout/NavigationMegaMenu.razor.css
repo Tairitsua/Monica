@@ -4,7 +4,11 @@
 .navigation-mega__header h2 { display: flex; align-items: baseline; gap: 8px; margin: 0; font: 600 16px/1.4 var(--mud-typography-default-family); }
 .navigation-mega__header h2 span, .navigation-mega__group h3 span { color: var(--mud-palette-text-secondary); font: 500 11.5px var(--mo-font-family-mono); }
 .navigation-mega__header p { margin: 4px 0 0; color: var(--mud-palette-text-secondary); font-size: 12px; line-height: 1.5; }
-.navigation-mega__columns { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(202px, 100%), 1fr)); gap: 14px 12px; padding: 14px; }
-.navigation-mega__group { min-width: 0; }
+.navigation-mega__columns { columns: 202px var(--navigation-columns); column-gap: 12px; padding: 14px; }
+.navigation-mega__columns > * { break-inside: avoid-column; }
+.navigation-mega__columns > * + * { margin-top: 10px; }
 .navigation-mega__group h3 { display: flex; align-items: center; gap: 8px; margin: 0; padding: 4px 8px 10px; color: var(--mud-palette-text-secondary); font: 600 12px/1.4 var(--mud-typography-default-family); }
 .navigation-mega__group h3 span { margin-left: auto; }
+@media (max-width: 1100px) {
+    .navigation-mega { max-width: 456px; }
+}

@@ -1,5 +1,6 @@
 @using Monica.UI.Shared.Components.Dialogs
 @using Monica.UI.Shared.Components.States
+@using Monica.UI.Shared.Components.Visual
 @using Monica.Core.Execution
 @using Monica.Profiling.ExecutionTiming.Models
 @using Microsoft.JSInterop
@@ -8,13 +9,13 @@
 @inject Monica.UI.Shared.Services.MoTimeFormatter Time
 @inject IStringLocalizer<ExecutionTimingResource> L
 
-<MoSideSheet Open="true" OpenChanged="Close" CloseLabel="@L["Design:SheetClose"]" Width="560px" Compact>
+<MoSideSheet Open="true" OpenChanged="Close" CloseLabel="@L["Design:SheetClose"]" Width="560px" Compact FocusCloseOnOpen>
     <TitleContent>
         <div class="timing-sheet-heading">
             <span class="mo-vl-tile mo-vl-role--@(_run is null ? "primary" : RunningRole)"><MoIcon Icon="@(_run is null ? MoIcons.Timer : MoIcons.Pulse)" Size="1rem" /></span>
             <div>
                 <p>@L[Invocation is null ? "Design:SheetCompletedEyebrow" : "Design:SheetRunningEyebrow"]</p>
-                <h2>@(DisplayName is { } name ? TimingAssessment.NameParts(name).Leaf : L["Design:SheetNotFoundTitle"].Value)</h2>
+                <h2 title="@DisplayName">@MoIdentifier.Wrap(DisplayName is { } name ? TimingAssessment.NameParts(name).Leaf : L["Design:SheetNotFoundTitle"].Value)</h2>
                 @if (_op is not null)
                 {
                     <div class="timing-sheet-tags"><code class="mo-vl-capsule mo-vl-role--@TimingAssessment.PointRole(_op.OperationKey)">@TimingAssessment.Point(_op.OperationKey)</code>
@@ -38,12 +39,12 @@
         <div class="timing-sheet">
             <div class="timing-pin">
                 <MoIcon Icon="@MoIcons.Pin" Size=".9rem" />
-                <span>@L["Design:SheetPinnedAt", Time.FormatTime(_at)]</span>
-                @if (State.SnapshotCapturedAt != _at)
-                {
-                    <span class="timing-new-capture">@L["Design:SheetNewCapture"]</span>
-                    <MudButton Size="Size.Small" Variant="Variant.Outlined" StartIcon="@MoIcons.Refresh" OnClick="Capture">@L["Design:SheetLoadLatest"]</MudButton>
-                }
+                <div class="timing-pin-status">
+                    <time datetime="@_at.ToString("O")" title="@L["Design:SheetPinnedAt", Time.FormatTime(_at)]">@L["Design:SheetPinnedTime", Time.FormatTime(_at)]</time>
+                    <span role="status">@L[HasNewCapture ? "Design:SheetNewCapture" : "Design:SheetCurrent"]</span>
+                </div>
+                <MudButton Size="Size.Small" Variant="Variant.Outlined" StartIcon="@MoIcons.Refresh"
+                           aria-disabled="@(HasNewCapture ? "false" : "true")" OnClick="LoadLatest">@L["Design:SheetLoadLatest"]</MudButton>
             </div>
             @if (_op is null && _run is null)
             {
@@ -107,14 +108,14 @@
                 <section>
                     <h3>@L["Design:SheetSecIdentity"]</h3>
                     <dl>
-                        <div><dt>@L["Design:SheetDisplayName"]</dt><dd class="timing-display-name">@DisplayName</dd></div>
+                        <div><dt>@L["Design:SheetDisplayName"]</dt><dd class="timing-display-name">@MoIdentifier.Wrap(DisplayName ?? string.Empty)</dd></div>
                         @if (_run is not null)
                         {
                             <div><dt>@L["Details:InvocationId"]</dt><dd><div class="timing-copy-line"><code>@_run.InvocationId</code>
                                 <MudIconButton Icon="@MoIcons.Copy" Size="Size.Small" aria-label="@L["Design:SheetCopyInvocation"]" OnClick="@(() => CopyAsync(_run.InvocationId.ToString("D")))" />
                             </div></dd></div>
                         }
-                        <div><dt>@L["Details:OperationKey"]</dt><dd class="timing-key-field"><code class="timing-exact-key">@key</code>
+                        <div><dt>@L["Details:OperationKey"]</dt><dd class="timing-key-field"><code class="timing-exact-key">@MoIdentifier.Wrap(key)</code>
                             <MudIconButton Icon="@MoIcons.Copy" Size="Size.Small" aria-label="@L["Design:CopyKey"]" OnClick="@(() => CopyAsync(key))" />
                         </dd></div>
                         <div><dt>@L["Design:KExecutionPoint"]</dt><dd><code class="mo-vl-capsule mo-vl-role--@TimingAssessment.PointRole(key)">@(identity?.Point ?? L["Design:Points:Direct"].Value)</code></dd></div>
@@ -176,7 +177,14 @@
     private string? DisplayName => _run?.DisplayName ?? _op?.DisplayName;
     private string RunningRole => _run is not null && TimingAssessment.Lingering(TimingAssessment.Age(_run, _at), _baseline) ? "warning" : "info";
 
+    private bool HasNewCapture => State.SnapshotCapturedAt != _at;
+
     protected override void OnInitialized() => Capture();
+
+    private void LoadLatest()
+    {
+        if (HasNewCapture) Capture();
+    }
 
     private void Capture()
     {

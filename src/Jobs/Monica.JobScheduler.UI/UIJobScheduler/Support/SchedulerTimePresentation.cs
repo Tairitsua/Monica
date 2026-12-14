@@ -79,6 +79,9 @@ internal sealed class SchedulerTimePresentation(
     /// <summary>Formats a compact ordinary observation time through the host-owned display policy.</summary>
     internal string FormatClock(DateTimeOffset? value) => timeFormatter.FormatTime(value);
 
+    /// <summary>Labels the deployment clock by its offset at capture, or its zone ID for a time range.</summary>
+    internal string FormatZoneLabel(DateTimeOffset? instant = null) => timeFormatter.FormatZoneLabel(instant);
+
     /// <summary>Formats a compact chart boundary in the host display timezone, without milliseconds.</summary>
     internal string FormatChartTimestamp(DateTimeOffset value) => timeFormatter.Format(value, "MM-dd HH:mm");
 

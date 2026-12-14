@@ -25,10 +25,10 @@
                 }
                 <div class="bb-sheet-id">
                     <p class="bb-sheet-overline">@T("eyebrow")</p>
-                    <h2 @ref="_heading" tabindex="-1">@(heading?.Title ?? T("notFoundTitle"))</h2>
+                    <h2 @ref="_heading" tabindex="-1">@MoIdentifier.Wrap(heading?.Title ?? T("notFoundTitle"))</h2>
                     @if (heading is not null)
                     {
-                        <div class="bb-sheet-key-row"><code class="bb-clr-key" title="@Key">@Key</code><MoCopyButton Value="@Key" Label="@L["Workbench:graph:actCopyKey"]" /></div>
+                        <div class="bb-sheet-key-row"><code class="bb-clr-key" title="@Key">@MoIdentifier.Wrap(Key)</code><MoCopyButton Value="@Key" Label="@L["Workbench:graph:actCopyKey"]" /></div>
                     }
                 </div>
             </div>
@@ -322,7 +322,7 @@
                         @foreach (var usage in config.Usages)
                         {
                             <li><button type="button" class="bb-sheet-relation" @onclick="() => GoTo(usage.BuildingBlock.Key)">
-                                <span class="bb-relation-copy"><strong>@usage.BuildingBlock.Title</strong><code class="bb-clr-key">@usage.BuildingBlock.Key</code></span>
+                                <span class="bb-relation-copy"><strong>@MoIdentifier.Wrap(usage.BuildingBlock.Title)</strong><code class="bb-clr-key">@MoIdentifier.Wrap(usage.BuildingBlock.Key)</code></span>
                                 <span class="mo-vl-capsule mo-vl-role--info">@L.GetConfigurationUsageText(usage.UsageType)</span>
                                 <MoIcon Icon="@MoIcons.ChevronRight" Size="15px" />
                             </button></li>
@@ -381,8 +381,8 @@
                     var boundary = BoundaryLabel(source, target);
                     <li @key="edge.Key" class="bb-sheet-relation">
                         <div class="bb-relation-copy">
-                            <button type="button" class="bb-relation-open" @onclick="() => GoTo(edge.Key)">@edge.Title</button>
-                            <code class="bb-clr-key" title="@edge.Key">@edge.Key</code>
+                            <button type="button" class="bb-relation-open" @onclick="() => GoTo(edge.Key)">@MoIdentifier.Wrap(edge.Title)</button>
+                            <code class="bb-clr-key" title="@edge.Key">@MoIdentifier.Wrap(edge.Key)</code>
                             @if (boundary is not null || edge.Invocations.Count > 0
                                 || peer?.Runtime?.Status is not (null or BuildingBlockRuntimeStatus.NotApplicable))
                             {

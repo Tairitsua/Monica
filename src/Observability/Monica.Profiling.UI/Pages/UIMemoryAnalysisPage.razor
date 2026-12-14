@@ -1,5 +1,4 @@
 @attribute [Route(PAGE_URL)]
-@using Microsoft.JSInterop
 @using Monica.Modules
 @using Monica.Profiling.UI.UIMemoryAnalysis.Components
 @using Monica.Profiling.UI.UIMemoryAnalysis.Support
@@ -12,14 +11,13 @@
 @inject IStringLocalizer<MemoryAnalysisResource> L
 @inject IStringLocalizer<ProfilingResource> ProfilingL
 @inject MoTimeFormatter UiTime
-@inject IJSRuntime Js
 @inject ISnackbar Snackbar
-@implements IAsyncDisposable
+@implements IDisposable
 
 <PageTitle>@(_state is null ? ProfilingL["Unavailable:MemoryAnalysis:PageTitle"] : L["Page:Title"])</PageTitle>
 
 <div class="mo-workbench-container">
-    <monica-memory-workbench class="mo-page-shell mo-page-shell--workbench ma-workbench">
+    <monica-profiling-workbench class="mo-page-shell mo-page-shell--workbench ma-workbench">
         @if (_state is null)
         {
             <ProfilingModuleUnavailable HeadingId="memory-analysis-unavailable-title"
@@ -33,6 +31,7 @@
         {
             var snapshot = _state.Snapshot;
             var (standing, role) = Standing();
+            <ProfilingLaneKeyboard />
             <MoPageMasthead Class="ma-masthead" Icon="@MoIcons.Cpu" SealAccent Title="@L["Page:Title"]"
                             Meta="@MastheadMeta(standing, role, snapshot?.CapturedAt)">
                 <Actions>
@@ -107,7 +106,7 @@
                 </section>
             }
         }
-    </monica-memory-workbench>
+    </monica-profiling-workbench>
 </div>
 
 @code {
@@ -121,41 +120,25 @@
     [SupplyParameterFromQuery(Name = "tab")] public string? Tab { get; set; }
 
     private MemoryAnalysisPageState? _state;
-    private readonly CancellationTokenSource _keyboardLifetime = new();
-    private Task? _bindTask;
     private bool _reading = true;
     private bool _retired;
     private string AppId => Shell.Value.GetAppId();
 
     protected override void OnInitialized() => _state = Services.GetService<MemoryAnalysisPageState>();
 
-    protected override async Task OnAfterRenderAsync(bool firstRender)
+    protected override void OnAfterRender(bool firstRender)
     {
         if (!firstRender || _state is null || _retired) return;
 
         _state.Refresh();
         _reading = false;
         StateHasChanged();
-
-        _bindTask = LoadKeyboardAsync(_keyboardLifetime.Token);
-        await _bindTask;
-    }
-
-    private async Task LoadKeyboardAsync(CancellationToken cancellationToken)
-    {
-        try
-        {
-            var asset = Assets["_content/Monica.Profiling.UI/js/memory-analysis.js"];
-            await Js.InvokeVoidAsync("import", cancellationToken, new Uri(new Uri(Navigation.BaseUri), asset).AbsoluteUri);
-        }
-        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { }
-        catch (JSDisconnectedException) { }
     }
 
     private RenderFragment MastheadMeta(string standing, MoVisualRole role, DateTimeOffset? capturedAt) =>
         @<text>
             <span class="mo-vl-capsule @role.ToCssClass()"><i class="mo-vl-swatch" aria-hidden="true"></i>@standing</span>
-            <MoCopyButton Value="@AppId" Label="@L["Page:Actions:CopyHost", AppId]"><code>@AppId</code></MoCopyButton>
+            <MoCopyButton Value="@AppId" Label="@L["Page:Actions:CopyHost", AppId]"><code title="@AppId">@AppId</code></MoCopyButton>
             <span>@L["Page:Scope"] <span class="ma-zone">· @UiTime.FormatZoneLabel(capturedAt)</span></span>
         </text>;
 
@@ -195,16 +178,6 @@
         Snackbar.Add(L["Comparison:Pinned"], Severity.Success);
     }
 
-    /// <summary>Cancels and drains module loading when the page retires.</summary>
-    public async ValueTask DisposeAsync()
-    {
-        if (_retired) return;
-        _retired = true;
-        _keyboardLifetime.Cancel();
-        try
-        {
-            if (_bindTask is not null) await _bindTask;
-        }
-        finally { _keyboardLifetime.Dispose(); }
-    }
+    /// <summary>Prevents pending refreshes from updating a retired view.</summary>
+    public void Dispose() => _retired = true;
 }

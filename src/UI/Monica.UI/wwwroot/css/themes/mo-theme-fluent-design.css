@@ -154,8 +154,8 @@
 
 .mo-theme-fluent-design-light :is(.mud-card:not(.mo-self-painted)),
 .mo-theme-fluent-design-dark :is(.mud-card:not(.mo-self-painted)),
-.mo-theme-fluent-design-light :is(.mud-paper[class*="mud-elevation-"]:not(.mo-self-painted):not(.mud-popover):not(.mud-tooltip):not(.mud-snackbar), .mud-tabs),
-.mo-theme-fluent-design-dark :is(.mud-paper[class*="mud-elevation-"]:not(.mo-self-painted):not(.mud-popover):not(.mud-tooltip):not(.mud-snackbar), .mud-tabs) {
+.mo-theme-fluent-design-light :is(.mud-paper[class*="mud-elevation-"]:not(.mo-self-painted):not(.mud-popover):not(.mud-tooltip):not(.mud-snackbar), .mud-tabs:not(.mo-self-painted)),
+.mo-theme-fluent-design-dark :is(.mud-paper[class*="mud-elevation-"]:not(.mo-self-painted):not(.mud-popover):not(.mud-tooltip):not(.mud-snackbar), .mud-tabs:not(.mo-self-painted)) {
     background: var(--mo-fluent-surface-card);
     border: 1px solid var(--mo-fluent-stroke-card);
     border-radius: var(--mo-fluent-radius-window);

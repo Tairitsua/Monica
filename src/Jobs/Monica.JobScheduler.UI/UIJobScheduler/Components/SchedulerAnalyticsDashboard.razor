@@ -15,10 +15,13 @@
                         @(" ")<MoRichFinding Template="@L["Workspace:AnalyticsFailureFinding"].Value" Values="@([JobMark(top), ShareMark(top.FailedCount, FailedCount)])" />
                     }
                 </p>
-                <a class="an-open" href="@LedgerUrl(FailedCount > 0 ? JobExecutionState.Failed : null)">@L[FailedCount > 0 ? "Workspace:OpenFailures" : "Workspace:OpenRecords"] <MoIcon Icon="@MoIcons.ArrowRight" Size="1rem" /></a>
+                <a class="an-open mo-vl-role--@(FailedCount > 0 ? "error" : "neutral")" href="@LedgerUrl(FailedCount > 0 ? JobExecutionState.Failed : null)">@L[FailedCount > 0 ? "Workspace:OpenFailures" : "Workspace:OpenRecords"] <MoIcon Icon="@MoIcons.ArrowRight" Size="1rem" /></a>
             </div>
         </div>
-        <p class="an-window" data-start="@Snapshot.StartTimeUtc.ToString("O")" data-end="@Snapshot.EndTimeUtc.ToString("O")">@TimePresentation.FormatRange(Snapshot.StartTimeUtc,Snapshot.EndTimeUtc) · @L["Analytics:Window:Bounds"]</p>
+        <p class="an-window" data-start="@Snapshot.StartTimeUtc.ToString("O")" data-end="@Snapshot.EndTimeUtc.ToString("O")">
+            <span>@TimePresentation.FormatRange(Snapshot.StartTimeUtc, Snapshot.EndTimeUtc) (@TimePresentation.FormatZoneLabel())</span>
+            <span>@L["Analytics:Window:Bounds"]</span>
+        </p>
         <SchedulerCompletionTrend Snapshot="@Snapshot" Owner="@Owner" Job="@Job" />
         <dl class="an-facts">
             <div data-tone="success"><dt><i></i>@L["Analytics:Metrics:Reliability"]</dt><dd>@FormatRatio(Snapshot.Reliability,DecidedCount)</dd>@if (DecidedCount > 0) { <span class="an-kpi-bar" aria-hidden="true"><i style="@KpiWidth(Snapshot.Reliability)"></i></span> }<small>@L["Analytics:Metrics:DecidedRuns",DecidedCount]</small></div>

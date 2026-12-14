@@ -1,5 +1,5 @@
 .system-info-pulse { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); min-width: 0; margin: 0; border-top: 1px solid var(--mud-palette-divider); }
-.system-info-pulse > div { min-width: 0; padding: 16px 22px 17px 24px; }
+.system-info-pulse > div { display: grid; grid-row: span 3; grid-template-rows: subgrid; align-items: baseline; min-width: 0; padding: 16px 22px 17px 24px; }
 .system-info-pulse > div:first-child { padding-left: 28px; }
 .system-info-pulse > div + div { border-left: 1px solid var(--mud-palette-divider); }
 .system-info-pulse dt { display: flex; align-items: center; gap: 8px; color: var(--mud-palette-text-secondary); font-size: 12px; line-height: 1.5; }

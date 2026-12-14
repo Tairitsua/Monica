@@ -83,7 +83,11 @@
  .statistics-window__controls { padding-inline:20px; }
  }
 .statistics-window__controls { padding:0; border:0; background:transparent; display:flex; align-items:center; justify-content:flex-start; gap:10px; flex-wrap:wrap; }
-.statistics-window__presets { gap:0; border:1px solid var(--mud-palette-lines-default); border-radius:8px; padding:2px; background:var(--mud-palette-background-gray); }
+.statistics-window__presets { display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); gap:0; border:1px solid var(--mud-palette-lines-default); border-radius:8px; padding:2px; background:var(--mud-palette-background-gray); }
 .statistics-window__presets>button { border:0; padding:0 12px; height:28px; min-height:28px; border-radius:6px; background:transparent; font-size:12.5px; }
 .statistics-window__presets>button[aria-pressed="true"] { background:var(--mud-palette-surface); box-shadow:0 0 0 1px var(--mud-palette-lines-default); }
 .statistics-window__presets ::deep .mud-tooltip-root { display:none; }
+@container scheduler (max-width:460px) {
+    .statistics-window__presets { width:100%; }
+    .statistics-window__presets>button { padding-inline:1px; font-size:clamp(11px, 4cqi, 12.5px); white-space:nowrap; }
+}

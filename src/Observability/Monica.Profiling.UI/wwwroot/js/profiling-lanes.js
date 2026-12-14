@@ -1,14 +1,15 @@
 function moveBetweenLanes(event) {
-    const lane = event.target.closest("[data-memory-lane]");
-    const group = lane?.closest("[data-memory-lanes]");
+    const lane = event.target.closest("[data-lane]");
+    const group = lane?.closest("[data-lanes]");
     if (!group || event.altKey || event.ctrlKey || event.metaKey) return;
 
-    const lanes = Array.from(group.querySelectorAll("[data-memory-lane]"));
+    const lanes = Array.from(group.querySelectorAll("[data-lane]"));
     const current = lanes.indexOf(lane);
+    const wrap = group.dataset.lanes === "wrap";
     let next;
     switch (event.key) {
-        case "ArrowUp": next = (current + lanes.length - 1) % lanes.length; break;
-        case "ArrowDown": next = (current + 1) % lanes.length; break;
+        case "ArrowUp": next = current > 0 ? current - 1 : wrap ? lanes.length - 1 : 0; break;
+        case "ArrowDown": next = current < lanes.length - 1 ? current + 1 : wrap ? 0 : current; break;
         case "Home": next = 0; break;
         case "End": next = lanes.length - 1; break;
         default: return;
@@ -18,7 +19,7 @@ function moveBetweenLanes(event) {
     lanes[next].focus();
 }
 
-class MemoryAnalysisWorkbench extends HTMLElement {
+class ProfilingWorkbench extends HTMLElement {
     connectedCallback() {
         this.addEventListener("keydown", moveBetweenLanes);
     }
@@ -28,4 +29,4 @@ class MemoryAnalysisWorkbench extends HTMLElement {
     }
 }
 
-customElements.define("monica-memory-workbench", MemoryAnalysisWorkbench);
+customElements.define("monica-profiling-workbench", ProfilingWorkbench);

@@ -1,4 +1,5 @@
 @using Monica.UI.Shared.Components.States
+@using Monica.UI.Shared.Components.Visual
 @using Monica.Profiling.ExecutionTiming.Models
 @inject NavigationManager Nav
 @inject Monica.UI.Shared.Services.MoTimeFormatter Time
@@ -10,13 +11,10 @@
         <div><h2>@L["Running:Title"]</h2><p>@L["Design:RunningDescription"]</p></div>
         <span class="timing-result-count">@L["Common:VisibleCount", Matches.Count, Operations.Count]</span>
     </header>
-    @if (Operations.Count != 0)
-    {
-        <div class="timing-running-search"><MudTextField T="string" Value="@Search" ValueChanged="SearchChanged" Immediate="true"
-            DebounceInterval="180" aria-label="@L["Running:Search"]" Placeholder="@L["Design:RunningSearchPlaceholder"]" Variant="Variant.Outlined" Margin="Margin.Dense"
-            Adornment="Adornment.Start" AdornmentIcon="@MoIcons.Search" Clearable="true" ClearIcon="@MoIcons.Close" />
-        </div>
-    }
+    <div class="timing-running-search"><MudTextField T="string" Class="timing-search" Value="@Search" ValueChanged="SearchChanged" Immediate="true"
+        DebounceInterval="180" aria-label="@L["Running:Search"]" Placeholder="@L["Design:RunningSearchPlaceholder"]" Variant="Variant.Outlined" Margin="Margin.Dense"
+        Adornment="Adornment.Start" AdornmentIcon="@MoIcons.Search" Clearable="true" ClearIcon="@MoIcons.Close" />
+    </div>
     @if (Matches.Count != 0)
     {
         <div class="timing-active-list">
@@ -31,7 +29,7 @@
                     <div class="timing-active-identity">
                         <div class="timing-active-title">
                             <span class="mo-vl-capsule mo-vl-role--@role"><i class="mo-vl-swatch"></i>@(lingering ? L["Design:FlightRatio", TimingAssessment.Ratio(age, baseline!.AverageDurationMs)] : L["Design:FlightActive"])</span>
-                            <button type="button" class="timing-active-name" title="@operation.DisplayName" @onclick="@(() => OnInspect.InvokeAsync(new TimingRunningEvidence(operation, CapturedAt)))"><span>@name.Prefix</span><strong>@name.Leaf</strong></button>
+                            <button type="button" class="timing-active-name" title="@operation.DisplayName" @onclick="@(() => OnInspect.InvokeAsync(new TimingRunningEvidence(operation, CapturedAt)))"><span>@MoIdentifier.Wrap(name.Prefix)</span><strong>@MoIdentifier.Wrap(name.Leaf)</strong></button>
                             <code class="timing-invocation-id" title="@operation.InvocationId">@TimingAssessment.ShortInvocation(operation.InvocationId, Operations)</code>
                         </div>
                         <code class="timing-active-key" title="@operation.OperationKey">@operation.OperationKey</code>

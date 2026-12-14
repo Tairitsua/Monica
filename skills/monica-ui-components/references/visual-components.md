@@ -10,6 +10,7 @@ Visual instruments live in `Monica.UI.Shared.Components.Visual` (styled by `src/
 | --- | --- | --- |
 | Emphasize a number or subject in prose | `MoValueMark` | Choose a `MoVisualRole` (`Third` uses `--mo-color-role-third` for a third categorical identity); use `Href` only for navigation, never as a button or filter toggle. |
 | Localized finding with emphasized values | `MoRichFinding` | Supply unformatted resource `Template` (`L["..."].Value`) and ordered `Values` fragments. |
+| Long identifiers in headings, menus, or rows | `MoIdentifier.Wrap` | Render `<code>@MoIdentifier.Wrap(key)</code>` for optional breaks at separators and word boundaries. Pass the original `key` to copy and lookup actions. |
 | Single featured value and unit | `MoDisplayValue` | Supply formatted `Value`, optional `Unit`, and complete `AccessibleLabel`; `Compact` mutes the unit. |
 | Page identity with context and actions | `MoPageMasthead` | Supply `Title`, optional `Icon`, `SealAccent`, `Crumb`, `Meta`, and `Actions`; the page owns action hierarchy. |
 | Contiguous facts sharing a frame | `MoFactGrid` / `MoFact` | Supply localized labels and preformatted values (`mo-vl-facts--sheet` for inspectors, `mo-vl-facts--strip` for workbench strips). |

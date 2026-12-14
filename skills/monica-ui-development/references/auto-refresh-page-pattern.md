@@ -91,6 +91,7 @@ public async ValueTask DisposeAsync()
 - Snapshot the lifetime token once; do not read `_cts.Token` after disposal windows.
 - Catch `OperationCanceledException` silently on navigation and shutdown.
 - Use the same token for refresh work and page-scoped async calls.
+- Once a snapshot is visible, keep controls mounted and background progress out of the content flow. Render the timestamp, counts, and readings from the same published snapshot, as in `UIExecutionTimingPage`.
 - Keep the loop page-local; do not extract a shared base class just for two pages.
 - Use `StopAutoRefresh()` before re-creating the timer on interval changes.
 - Guard `StartAutoRefresh()` with `IsCancellationRequested` so late lifecycle continuations do nothing.

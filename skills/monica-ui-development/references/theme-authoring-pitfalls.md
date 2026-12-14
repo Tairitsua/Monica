@@ -59,6 +59,7 @@ Assigning `background`, `border`, or `box-shadow` to broad `.mud-card` or `.mud-
 ```
 
 - **Chips:** Keep broad `.mud-chip` theme rules limited to typography, radius, and spacing so semantic filled chip colors survive; scope neutral chip overrides to their owning wrapper (e.g., `.cron-compact-wrapper`).
+- Check segmented badges and compact tabs in both theme modes. Opaque segments cover inset shadows, so use an outer border and a single divider in the same color. Exclude `.mud-tabs.mo-self-painted` from broad surface rules and check `min-height` on `.mud-tabs-tabbar-inner` as well as `.mud-tab`.
 - **Canary check:** Verify `/job-scheduler/definitions` chip colors and `/job-scheduler/definitions/{jobKey}` health cards in both light and dark modes.
 
 ## 9. Do not lump Mud popovers into generic panel selectors

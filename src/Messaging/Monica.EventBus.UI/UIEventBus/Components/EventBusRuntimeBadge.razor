@@ -5,7 +5,7 @@
 @{ var coverage = EventBusCaptureView.Coverage(Status, Scope); }
 @if (coverage == EventBusCoverage.Local)
 {
-    <span class="eb-rt-local"><span class="sw mo-vl-role--info" aria-hidden="true"></span>@(Compact ? L.GetSubscriptionScopeText(Scope) : L.CoverageText(coverage))</span>
+    <span class="eb-rt-local"><span class="sw mo-vl-role--info" aria-hidden="true"></span>@L.CoverageText(coverage)</span>
 }
 else if (coverage == EventBusCoverage.Unreported)
 {
@@ -27,6 +27,4 @@ else
     [Parameter] public EventSubscriptionScope Scope { get; set; } = EventSubscriptionScope.Distributed;
     /// <summary>Gets or sets the sampled runtime report, when the provider reported one.</summary>
     [Parameter] public TopicSubscriptionStatus? Status { get; set; }
-    /// <summary>Gets or sets whether local scope uses its short name.</summary>
-    [Parameter] public bool Compact { get; set; }
 }

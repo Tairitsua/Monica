@@ -7,8 +7,8 @@
 .display small { font-size:16px; color:var(--mud-palette-text-secondary); letter-spacing:0; margin-left:6px; }
 .an-finding { max-width:72ch; justify-self:end; }
 .lede { font-size:14px; line-height:1.8; color:var(--mud-palette-text-secondary); }
-.an-open { display:inline-flex; align-items:center; gap:7px; padding:6px 11px; border-radius:6px; margin-top:12px; color:color-mix(in srgb,var(--mud-palette-error) 72%,var(--mud-palette-text-primary)); background:color-mix(in srgb,var(--mud-palette-error) 12%,var(--mud-palette-surface)); font-size:12px; font-weight:500; }
-.an-window { padding:0 28px 16px; color:var(--mud-palette-text-secondary); font:11.5px var(--mo-font-family-mono); overflow-wrap:anywhere; }
+.an-open { display:inline-flex; align-items:center; gap:7px; padding:6px 11px; border-radius:6px; margin-top:12px; color:color-mix(in srgb,var(--mo-vl-role) 55%,var(--mud-palette-text-primary)); background:color-mix(in srgb,var(--mo-vl-role) 10%,var(--mud-palette-surface)); font-size:12px; font-weight:500; }
+.an-window { display:flex; flex-wrap:wrap; gap:4px 14px; padding:0 28px 16px; color:var(--mud-palette-text-secondary); font:11.5px var(--mo-font-family-mono); overflow-wrap:anywhere; }
 .an-facts { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); border-top:1px solid var(--mud-palette-divider); }
 .an-facts>div { --tone:var(--mud-palette-success); min-width:0; padding:18px 28px; }
 .an-facts>div+div { border-left:1px solid var(--mud-palette-divider); }
@@ -49,7 +49,8 @@
 .an-ranking footer { display:flex; align-items:center; justify-content:space-between; padding:11px 24px; border-top:1px solid var(--mud-palette-divider); color:var(--mud-palette-text-secondary); font-size:12px; }
 .an-empty { padding:30px 24px; color:var(--mud-palette-text-secondary); text-align:center; font-size:13px; }
 @container scheduler (max-width:900px) { .an-evidence { grid-template-columns:minmax(0,1fr); }
- .an-decision { grid-template-columns:minmax(0,1fr); gap:16px; }
+ .an-decision { gap:16px; padding-block-start:18px; }
+ .display { font-size:54px; margin-top:4px; }
  .an-finding { justify-self:start; }
  }
 @container scheduler (max-width:620px) { .an-band,.an-decision { padding-inline:16px; }
@@ -57,3 +58,4 @@
  .an-facts { grid-template-columns:1fr; }
  .an-facts>div+div { border-left:0; border-top:1px solid var(--mud-palette-divider); }
  }
+@container scheduler (max-width:520px) { .an-decision { grid-template-columns:minmax(0,1fr); gap:10px; } }

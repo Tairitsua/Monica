@@ -45,7 +45,7 @@
 .ma-gen-item + .ma-gen-item { border-top: 1px solid var(--mud-palette-divider); }
 
 .ma-generation-row { width: 100%; min-width: 0; padding-block: 13px; text-align: start; }
-.ma-generation-row:hover, .ma-generation-row.is-highlighted {
+.ma-generation-row.is-highlighted {
     background: color-mix(in srgb, var(--mud-palette-primary) 4.5%, var(--mud-palette-surface));
 }
 .ma-generation-row.is-selected {

@@ -91,7 +91,9 @@
 }
 .mud-popover.mo-shell-action-popover .mud-menu-item.active .mo-culture-option__code {
     background: color-mix(in srgb, var(--mud-palette-primary) 14%, var(--mud-palette-surface));
-    color: var(--mud-palette-primary);
+}
+.mud-popover.mo-shell-action-popover .mud-menu-item.active :is(.mo-culture-option__name, .mo-culture-option__code) {
+    color: color-mix(in srgb, var(--mud-palette-primary) 72%, var(--mud-palette-text-primary));
 }
 .mud-popover.mo-shell-action-popover .mo-culture-option__name {
     flex: 1;

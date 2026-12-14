@@ -4,7 +4,10 @@
 
 <SectionContent SectionId="@ActionsKey">
     <div class="snapshot-actions">
-        <div class="snapshot-actions__stamp"><span>@L["Workspace:Captured"]</span><time datetime="@CapturedAtUtc?.ToString("O")" title="@TimePresentation.FormatTimestamp(CapturedAtUtc)">@TimePresentation.FormatClock(CapturedAtUtc)</time></div>
+        <div class="snapshot-actions__stamp">
+            <span>@L["Workspace:Captured"] · @TimePresentation.FormatZoneLabel(CapturedAtUtc)</span>
+            <time datetime="@CapturedAtUtc?.ToString("O")" title="@TimePresentation.FormatTimestamp(CapturedAtUtc)">@TimePresentation.FormatClock(CapturedAtUtc)</time>
+        </div>
         @if (AutoRefreshEnabled is { } automatic)
         {
             <button type="button" class="snapshot-actions__auto" aria-pressed="@((automatic).ToString().ToLowerInvariant())" @onclick="@(() => AutoRefreshChanged.InvokeAsync(!automatic))"><i class="@(automatic ? "is-live" : null)"></i>@L[automatic ? "Workspace:AutoRefresh" : "Workspace:AutoPaused"]</button>

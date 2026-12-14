@@ -77,7 +77,7 @@
                 <input type="search" value="@query["q"]" placeholder="@L["Precision:SubSearchPh"]" aria-label="@L["Precision:SubSearchPh"]"
                        @oninput='args => Filter("q", args.Value?.ToString())' />
             </label>
-            <MudSelect T="string" Class="eb-native-select" aria-label="@L["Precision:SubFilterProvider"]" Value="@(query["provider"] ?? "")" ValueChanged='value => Filter("provider", value)'
+            <MudSelect T="string" OuterClass="eb-native-select" aria-label="@L["Precision:SubFilterProvider"]" Value="@(query["provider"] ?? "")" ValueChanged='value => Filter("provider", value)'
                        Variant="Variant.Outlined" Margin="Margin.Dense" Dense="true" AdornmentIcon="@MoIcons.ChevronDown">
                 <MudSelectItem T="string" Value="@string.Empty">@L["Precision:SubFilterProvider"] · @L["Precision:FilterAllOpt"]</MudSelectItem>
                 @foreach (var item in view.Snapshot.Providers)
@@ -86,7 +86,7 @@
                 }
                 @if (missingProvider) { <MudSelectItem T="string" Value="@query["provider"]">@L["Precision:SubProviderMissing"]</MudSelectItem> }
             </MudSelect>
-            <MudSelect T="string" Class="eb-native-select" aria-label="@L["Precision:SubFilterScope"]" Value="@(query["scope"] ?? "")" ValueChanged='value => Filter("scope", value)'
+            <MudSelect T="string" OuterClass="eb-native-select" aria-label="@L["Precision:SubFilterScope"]" Value="@(query["scope"] ?? "")" ValueChanged='value => Filter("scope", value)'
                        Variant="Variant.Outlined" Margin="Margin.Dense" Dense="true" AdornmentIcon="@MoIcons.ChevronDown">
                 <MudSelectItem T="string" Value="@string.Empty">@L["Precision:SubFilterScope"] · @L["Precision:FilterAllOpt"]</MudSelectItem>
                 @foreach (var item in Enum.GetValues<EventSubscriptionScope>())
@@ -94,13 +94,13 @@
                     <MudSelectItem T="string" Value="@item.ToString()">@L.GetSubscriptionScopeText(item)</MudSelectItem>
                 }
             </MudSelect>
-            <MudSelect T="string" Class="eb-native-select" aria-label="@L["Precision:SubFilterDiscovery"]" Value="@(query["discovery"] ?? "")" ValueChanged='value => Filter("discovery", value)'
+            <MudSelect T="string" OuterClass="eb-native-select" aria-label="@L["Precision:SubFilterDiscovery"]" Value="@(query["discovery"] ?? "")" ValueChanged='value => Filter("discovery", value)'
                        Variant="Variant.Outlined" Margin="Margin.Dense" Dense="true" AdornmentIcon="@MoIcons.ChevronDown">
                 <MudSelectItem T="string" Value="@string.Empty">@L["Precision:SubFilterDiscovery"] · @L["Precision:FilterAllOpt"]</MudSelectItem>
                 <MudSelectItem T="string" Value="@("true")">@L.GetDiscoveryModeText(true)</MudSelectItem>
                 <MudSelectItem T="string" Value="@("false")">@L.GetDiscoveryModeText(false)</MudSelectItem>
             </MudSelect>
-            <MudSelect T="string" Class="eb-native-select" aria-label="@L["Precision:SubSortLabel"]" Value="@(query["sort"] ?? "")" ValueChanged='value => Filter("sort", value)'
+            <MudSelect T="string" OuterClass="eb-native-select" aria-label="@L["Precision:SubSortLabel"]" Value="@(query["sort"] ?? "")" ValueChanged='value => Filter("sort", value)'
                        Variant="Variant.Outlined" Margin="Margin.Dense" Dense="true" AdornmentIcon="@MoIcons.ChevronDown">
                 <MudSelectItem T="string" Value="@string.Empty">@L["Precision:SubSortLabel"] · @L["Precision:SortUrgency"]</MudSelectItem>
                 <MudSelectItem T="string" Value="@("createdDesc")">@L["Precision:SortCreated"]</MudSelectItem>
@@ -175,11 +175,11 @@
                     var kind = row.TopicStatus?.Provider ?? view.Provider(row.Scope, row.ServiceKey)?.ProviderType ?? EventBusProviderKind.Unknown;
                     <tr class="@(row.IsUnhealthy ? "is-row-fault" : null)" @key="row.SubscriptionId">
                         <td data-label="@L["Precision:SubColEvent"]"><div class="eb-cell-stack">
-                            <a class="eb-link-btn eb-ev-name" href="@Workbench.InspectionLink("subId", row.SubscriptionId)" title="@row.EventType">@row.EventTypeShortName</a>
-                            <code class="eb-topic-code mono eb-break">@row.TopicName</code><span class="eb-row-sub">@L.GetDiscoveryModeText(row.IsAutoDiscovered)</span>
+                            <a class="eb-link-btn eb-ev-name" href="@Workbench.InspectionLink("subId", row.SubscriptionId)" title="@row.EventType">@MoIdentifier.Wrap(row.EventTypeShortName)</a>
+                            <code class="eb-topic-code mono eb-break">@MoIdentifier.Wrap(row.TopicName)</code><span class="eb-row-sub">@L.GetDiscoveryModeText(row.IsAutoDiscovered)</span>
                         </div></td>
                         <td data-label="@L["Precision:SubColHandler"]"><div class="eb-cell-stack">
-                            <span class="eb-handler-name" title="@(row.HandlerType ?? row.ActionMethodSignature)">@L.GetHandlerDisplayText(row)</span>
+                            <span class="eb-handler-name" title="@(row.HandlerType ?? row.ActionMethodSignature)">@MoIdentifier.Wrap(L.GetHandlerDisplayText(row))</span>
                             <span class="eb-handler-ns mono eb-break @(duplicates.Contains(row.HandlerTypeShortName) ? "is-disambig" : null)">@(row.IsActionHandler ? row.ActionDeclaringType : EventBusVisuals.NameSpace(row.HandlerType, row.HandlerTypeShortName))</span>
                             <span class="eb-id-sub mono" title="@row.SubscriptionId">@row.SubscriptionId[..Math.Min(12, row.SubscriptionId.Length)]</span>
                         </div></td>
