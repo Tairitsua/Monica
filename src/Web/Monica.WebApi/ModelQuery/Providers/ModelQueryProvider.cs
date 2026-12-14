@@ -131,11 +131,10 @@ internal sealed class ModelQueryProvider<TModel>(
         }
         if (expression != selector.Parameters[0] || path.Count == 0)
             throw new ArgumentException("The selector must identify a model property path.", nameof(selector));
-        return snapshot.GetFields().FirstOrDefault(field =>
-            (field.NavigationProperties?.Select(segment => segment.PropertyName) ?? [])
-            .Append(field.ReflectionName).SequenceEqual(path, StringComparer.Ordinal))
+        var propertyPath = string.Join('.', path);
+        return snapshot.GetFields().FirstOrDefault(field => field.PropertyPath == propertyPath)
             ?? throw new ModelQueryNormalizationException("The selected property is not available for model queries.",
-                $"Model: {typeof(TModel).FullName}; property path: {string.Join('.', path)}.");
+                $"Model: {typeof(TModel).FullName}; property path: {propertyPath}.");
     }
 
     private ParsedFilter<TModel> CreateCondition(QueryField field, EFieldConditions condition, string value)
@@ -197,7 +196,7 @@ internal sealed class ModelQueryProvider<TModel>(
     {
         var duplicates = fields.GroupBy(field => field.ReflectionName, StringComparer.Ordinal)
             .Where(group => group.Count() > 1)
-            .Select(group => string.Join(", ", group.Select(GetFieldPath)))
+            .Select(group => string.Join(", ", group.Select(field => field.PropertyPath)))
             .ToArray();
         if (duplicates.Length > 0)
             throw new ModelQueryNormalizationException(
@@ -222,9 +221,5 @@ internal sealed class ModelQueryProvider<TModel>(
             logger.LogInformation("Model query projection: {expression}", selector.ToString());
         return selector;
     }
-
-    private static string GetFieldPath(QueryField field) =>
-        string.Join('.', (field.NavigationProperties?.Select(segment => segment.PropertyName) ?? [])
-            .Append(field.ReflectionName));
 
 }

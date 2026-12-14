@@ -49,9 +49,18 @@ internal partial class ExpressionTokenizer<TModel>(
             {
                 NormalizeValue(token);
             }
-            catch (ModelQueryValueConversionException e)
+            catch (ModelQueryValueConversionException error)
             {
-                valueError.AppendLine(e.Message);
+                if (token.ValueStr.Length == 0 && token.Conditions is EFieldConditions.Equal or EFieldConditions.Unequal)
+                {
+                    var test = token.Conditions == EFieldConditions.Equal ? "empty" : "not empty";
+                    valueError.AppendLine($"Field '{token.FieldStr}' ({token.FieldInfo!.TypeInfo.TypeName}) cannot be compared to empty text. " +
+                        $"Use '{token.FieldStr} is \"{test}\"' to test for emptiness.");
+                }
+                else
+                {
+                    valueError.AppendLine($"Field '{token.FieldStr}': {error.Message}");
+                }
                 continue;
             }
 

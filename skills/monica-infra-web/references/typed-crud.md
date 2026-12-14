@@ -39,7 +39,7 @@ public sealed class CrudServiceStockItem(RepositoryStockItem repository)
 
 `CrudPageRequestDto` enables filtering, search, sorting, field selection and paging. A narrower query DTO enables the features declared by its request interfaces. Numbered pages start at 1 and take precedence over `SkipCount`. Page reads reject offsets outside the nonnegative `Int32` range before counting rows. A cursor replaces the offset for row selection. Built-in reads declare transaction mode `None`. HTTP cancellation uses `RequestAborted`. Enumerate streams within the repository's DI scope. Streams apply `MaxResultCount` and preserve repeated rows. Use page actions for totals, offset paging, distinct selection or enrichment.
 
-`Sorting` accepts comma-separated, case-insensitive CLR property paths with optional directions (`asc`/`ascending` or `desc`/`descending`), for example `Customer.Name asc, Id desc`. Null means no explicit sorting; blank clauses, unknown or ambiguous properties, indexers, and expressions other than property paths are rejected. Distinct selected-field pages also accept the selected fields' query aliases and add the remaining tuple members to break ties.
+`Sorting` accepts comma-separated, case-insensitive scalar [ModelQuery](model-query.md) names or CLR property paths with optional directions (`asc`/`ascending` or `desc`/`descending`). A registered name takes precedence: with `OmitNavigationPrefix`, `Name asc, Id desc` can sort by `Customer.Name` and then `Id`. Ordinary pages sort before projection, so a sort field can be omitted from the response. Distinct pages can sort only by selected fields. Null means no explicit sorting; blank clauses, unknown or ambiguous properties, indexers and method calls are rejected.
 
 ## Shape a page
 

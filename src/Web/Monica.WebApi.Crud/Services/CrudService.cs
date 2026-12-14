@@ -194,12 +194,12 @@ public abstract class CrudService<TEntity, TKey, TDetail, TRow, TQuery>(IEfEntit
         }
 
         var readRows = _readFieldRowsMethod.MakeGenericMethod(projected.ElementType)
-            .CreateDelegate<Func<IQueryable, PageWindow, string?, int?, CancellationToken, Task<Page<object>>>>();
+            .CreateDelegate<Func<IQueryable, PageWindow, IEnumerable<SortingClause>?, int?, CancellationToken, Task<Page<object>>>>();
         return await readRows(projected, page, distinct ? GetDistinctSorting(input, fields) : null, total, ct);
     }
 
     private static async Task<Page<object>> ReadFieldRowsAsync<TFieldRow>(IQueryable projected, PageWindow page,
-        string? distinctSorting, int? total, CancellationToken ct) where TFieldRow : class
+        IEnumerable<SortingClause>? distinctSorting, int? total, CancellationToken ct) where TFieldRow : class
     {
         var query = (IQueryable<TFieldRow>)projected;
         if (distinctSorting is not null)
@@ -213,29 +213,23 @@ public abstract class CrudService<TEntity, TKey, TDetail, TRow, TQuery>(IEfEntit
         return new Page<object>(total ?? rows.Count, rows);
     }
 
-    private static string GetDistinctSorting(TQuery input, IReadOnlyList<QueryField> fields)
+    private IEnumerable<SortingClause> ResolveSorting(string sorting, IReadOnlyList<QueryField>? distinctFields = null)
+        => QueryableSorting.Resolve(sorting, CachedServiceProvider.GetRequiredService<IModelQuerySnapshot<TEntity>>(), distinctFields);
+
+    private IEnumerable<SortingClause> GetDistinctSorting(TQuery input, IReadOnlyList<QueryField> fields)
     {
-        var order = new List<string>();
         var used = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         if (input is IHasRequestSorting { Sorting: { } sorting })
         {
-            foreach (var (path, descending) in QueryableSorting.ParseClauses(sorting))
+            foreach (var clause in ResolveSorting(sorting, fields))
             {
-                var field = fields.FirstOrDefault(candidate =>
-                    candidate.ReflectionName.Equals(path, StringComparison.OrdinalIgnoreCase)
-                    || candidate.QueryNames.Contains(path, StringComparer.OrdinalIgnoreCase)
-                    || string.Equals(string.Join('.', (candidate.NavigationProperties?.Select(p => p.PropertyName) ?? [])
-                        .Append(candidate.ReflectionName)), path, StringComparison.OrdinalIgnoreCase));
-                if (field is null)
-                    throw new ModelQueryNormalizationException($"Distinct sorting must name a selected field with an optional direction: {path}.");
-
-                if (used.Add(field.ReflectionName)) order.Add($"{field.ReflectionName} {(descending ? "desc" : "asc")}");
+                if (used.Add(clause.Path)) yield return clause;
             }
         }
 
         // The complete tuple is unique. Its remaining members break ties before offset paging.
-        order.AddRange(fields.Select(field => field.ReflectionName).Where(used.Add));
-        return string.Join(", ", order);
+        foreach (var field in fields)
+            if (used.Add(field.ReflectionName)) yield return new SortingClause(field.ReflectionName, false);
     }
 
     private async Task<Page<TItem>> ReadProjectedPageAsync<TItem>(TQuery input, IQueryable<TEntity> filtered,
@@ -433,9 +427,9 @@ public abstract class CrudService<TEntity, TKey, TDetail, TRow, TQuery>(IEfEntit
         return hasCursor ? FilterByKeyset(query, keyset!.Cursor!) : query;
     }
 
-    /// <summary>Applies explicit client ordering as the query's primary order.</summary>
+    /// <summary>Orders by ModelQuery names or explicit CLR paths before projecting rows.</summary>
     protected virtual IQueryable<TEntity> ApplyRequestedSorting(IQueryable<TEntity> query, string sorting)
-        => QueryableSorting.ApplySorting(query, sorting);
+        => QueryableSorting.ApplySorting(query, ResolveSorting(sorting));
 
     /// <summary>Adds the entity key as a deterministic tie-breaker when the explicit ordering omits it.</summary>
     protected virtual IQueryable<TEntity> ApplyStablePaginationSorting(IQueryable<TEntity> query, string sorting)
@@ -448,7 +442,7 @@ public abstract class CrudService<TEntity, TKey, TDetail, TRow, TQuery>(IEfEntit
         => input is IHasRequestLimitedResult and not IHasRequestPage { DisablePage: true };
 
     /// <summary>Determines whether the explicit ordering contains the entity key.</summary>
-    protected virtual bool ContainsEntityIdSorting(string sorting) => QueryableSorting.ParseClauses(sorting)
+    protected virtual bool ContainsEntityIdSorting(string sorting) => ResolveSorting(sorting)
         .Any(clause => clause.Path.Equals(nameof(IEntity<TKey>.Id), StringComparison.OrdinalIgnoreCase));
 
     /// <summary>Orders by descending creation time when available, followed by descending entity key.</summary>

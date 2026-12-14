@@ -6,9 +6,10 @@ namespace Monica.WebApi.AutoControllers.Abstractions;
 public interface IHasRequestSorting
 {
     /// <summary>
-    /// Comma-separated, case-insensitive readable CLR property paths, each with an optional
+    /// Comma-separated, case-insensitive scalar ModelQuery names or readable CLR property paths, each with an optional
     /// direction (<c>asc</c>, <c>ascending</c>, <c>desc</c>, or <c>descending</c>).
-    /// Omit the direction for ascending order. Null requests the default order; empty or invalid clauses are rejected.
+    /// Query names take precedence over CLR paths. Omit the direction for ascending order.
+    /// Null requests the default order; empty or invalid clauses are rejected.
     /// </summary>
     /// <example>
     /// Examples:

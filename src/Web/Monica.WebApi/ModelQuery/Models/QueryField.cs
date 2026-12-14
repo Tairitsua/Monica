@@ -11,7 +11,7 @@ public sealed class QueryField
 {
     internal QueryField(string title, string reflectionName, QueryFieldTypeInfo typeInfo,
         QueryFieldSearchInfo searchInfo, bool omitNavigationPrefix,
-        IEnumerable<(string PropertyName, bool IsCollection)>? navigationProperties, IEnumerable<string> queryNames)
+        IEnumerable<(string PropertyName, bool IsCollection)>? navigationProperties, string[]? queryNames)
     {
         Title = title;
         ReflectionName = reflectionName;
@@ -19,7 +19,10 @@ public sealed class QueryField
         SearchInfo = searchInfo;
         OmitNavigationPrefix = omitNavigationPrefix;
         NavigationProperties = navigationProperties is null ? null : Array.AsReadOnly(navigationProperties.ToArray());
-        QueryNames = Array.AsReadOnly(queryNames.ToArray());
+        PropertyPath = NavigationProperties is { Count: > 0 }
+            ? string.Join('.', NavigationProperties.Select(segment => segment.PropertyName).Append(reflectionName))
+            : reflectionName;
+        QueryNames = Array.AsReadOnly(queryNames is { Length: > 0 } ? queryNames.ToArray() : [DefaultQueryName]);
     }
     /// <summary>
     /// Names that can be used to reference this field in query expressions.
@@ -50,6 +53,10 @@ public sealed class QueryField
     /// </summary>
     public string ReflectionName { get; }
 
+    /// <summary>Full CLR path from the root model, independent of query aliases and omitted navigation prefixes.</summary>
+    [JsonIgnore]
+    public string PropertyPath { get; }
+
     /// <summary>
     /// Search configuration.
     /// </summary>
@@ -68,8 +75,7 @@ public sealed class QueryField
     /// Gets the fallback query name derived from the reflected property and navigation path.
     /// Explicit query names replace this fallback and may leave it unavailable for lookup.
     /// </summary>
-    public string DefaultQueryName =>
-        OmitNavigationPrefix ? ReflectionName : $"{NavigationProperties?.Select(s => s.PropertyName).StringJoin(".").BeIfNotEmpty("{0}.", true)}{ReflectionName}";
+    public string DefaultQueryName => OmitNavigationPrefix ? ReflectionName : PropertyPath;
     public override string ToString()
     {
         return $"{NavigationPropertiesFormat?.BeIfNotEmpty("{0}.", true)}{ReflectionName}({string.Join(',', QueryNames)})[{TypeInfo}]";

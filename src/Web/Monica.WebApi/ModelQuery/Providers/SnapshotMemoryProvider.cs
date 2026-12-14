@@ -90,7 +90,6 @@ internal sealed class SnapshotMemoryProvider<TModel> : IModelQuerySnapshot<TMode
                     continue;
                 }
 
-                var queryNames = new List<string>();
                 try
                 {
                     var omitNavigationPrefix = fieldAttribute?.OmitNavigationPrefixOverride ?? modelAttribute?.OmitNavigationPrefixOverride ?? options.OmitNavigationPrefix;
@@ -108,36 +107,21 @@ internal sealed class SnapshotMemoryProvider<TModel> : IModelQuerySnapshot<TMode
                         }
                     }
 
-
-                    if (fieldAttribute != null)
-                    {
-                        if (fieldAttribute.QueryNames != null)
-                        {
-                            queryNames.AddRange(fieldAttribute.QueryNames);
-                        }
-
-                    }
-
                     var searchInfo = new QueryFieldSearchInfo(
                         typeInfo.TypeFeatures.HasAnyFlag(ETypeFeatures.IsCollection, ETypeFeatures.IsClass) ||
                         typeInfo.BasicType is EBasicType.IsChar or EBasicType.IsFloat or EBasicType.IsClass,
                         fieldAttribute?.ExcludeFromDefaultSearch ?? false);
                     var field = new QueryField(fieldAttribute?.Title ?? p.Name, p.Name, typeInfo, searchInfo,
-                        omitNavigationPrefix, path, queryNames);
-                    if (queryNames.Count == 0)
-                    {
-                        var propertyName = field.DefaultQueryName;
-                        queryNames.Add(propertyName);
-                    }
+                        omitNavigationPrefix, path, fieldAttribute?.QueryNames);
 
-                    if (queryNames.Any(string.IsNullOrWhiteSpace))
+                    if (field.QueryNames.Any(string.IsNullOrWhiteSpace))
                     {
                         throw new ModelQuerySnapshotException(
                             displayMessage: "ModelQuery field query names cannot be blank.",
                             technicalDetail: $"Type: {model.FullTypeName}; field: {field.ReflectionName}.");
                     }
 
-                    var invalidName = queryNames.FirstOrDefault(name =>
+                    var invalidName = field.QueryNames.FirstOrDefault(name =>
                         name.Any(char.IsWhiteSpace) || name.Contains('(') || name.Contains(')'));
                     if (invalidName != null)
                     {
@@ -146,10 +130,8 @@ internal sealed class SnapshotMemoryProvider<TModel> : IModelQuerySnapshot<TMode
                             technicalDetail: $"Type: {model.FullTypeName}; field: {field.ReflectionName}; query name: {invalidName}.");
                     }
 
-                    field = new QueryField(field.Title, field.ReflectionName, typeInfo, searchInfo,
-                        omitNavigationPrefix, path, queryNames);
                     fields.Add(field);
-                    foreach (var name in queryNames)
+                    foreach (var name in field.QueryNames)
                     {
                         if (!fieldDictionary.TryAdd(name, field))
                             throw new ModelQuerySnapshotException(

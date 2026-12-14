@@ -313,6 +313,7 @@ public sealed class ModelQueryCrudIntegrationTests
     [Theory]
     [InlineData("Id desc", 4, 3, 2, 1)]
     [InlineData("Id asc", 1, 2, 3, 4)]
+    [InlineData("CoDe desc, region asc", 2, 4, 1, 3)]
     [InlineData("Region desc, Number asc", 1, 3, 2, 4)]
     [InlineData("region DESCENDING, number ASCENDING", 1, 3, 2, 4)]
     [InlineData("number.length desc, id ascending", 1, 2, 3, 4)]
@@ -374,6 +375,31 @@ public sealed class ModelQueryCrudIntegrationTests
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
         using var distinct = await client.PostAsJsonAsync("/model-query-crud/records/query",
             new { sorting, includeFields = new[] { "Id" }, features = "Distinct" }, ct);
+        Assert.Equal(HttpStatusCode.BadRequest, distinct.StatusCode);
+    }
+
+    [Fact]
+    public async Task GetList_WhenSortingByAnUnselectedAlias_ShouldOrderEntitiesButRejectDistinctTuples()
+    {
+        var token = TestContext.Current.CancellationToken;
+        await using var host = await new ModelQueryCrudFactory().CreateAsync(cancellationToken: token);
+        await host.SeedAsync<ModelQueryCrudContext, int>(async (db, cancellationToken) =>
+        {
+            db.Rows.AddRange(new ModelQueryCrudRow { Id = 1, Number = "Z" },
+                new ModelQueryCrudRow { Id = 2, Number = "A" });
+            return await db.SaveChangesAsync(cancellationToken);
+        }, token);
+        using var client = ((TestServer)host.Services.GetRequiredService<IServer>()).CreateClient();
+        const string url = "/model-query-crud/records?IncludeFields=Id&Sorting=code&MaxResultCount=1";
+
+        using var response = await client.GetAsync(url, token);
+        response.EnsureSuccessStatusCode();
+        using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync(token));
+        var row = Assert.Single(json.RootElement.GetProperty("data").GetProperty("items").EnumerateArray());
+        Assert.Equal(2, row.GetProperty("id").GetInt32());
+        Assert.False(row.TryGetProperty("number", out _));
+
+        using var distinct = await client.GetAsync(url + "&Features=Distinct", token);
         Assert.Equal(HttpStatusCode.BadRequest, distinct.StatusCode);
     }
 

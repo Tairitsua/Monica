@@ -79,6 +79,8 @@ public sealed class ModelQueryExpressionTests(ModelQueryTestApplicationFactory f
     [InlineData("Number is \"null\"", 0)]
     [InlineData("Number is \"NOT EMPTY\"", 1, 2, 3)]
     [InlineData("State in \"Pending,Done\"", 1, 3)]
+    [InlineData("State is \"empty\"", 0)]
+    [InlineData("State is \"not empty\"", 1, 2, 3)]
     [InlineData("State = \"Running\"", 2)]
     [InlineData("State >= \"Running\"", 2, 3)]
     [InlineData("State like \"queued\"", 1)]
@@ -95,6 +97,21 @@ public sealed class ModelQueryExpressionTests(ModelQueryTestApplicationFactory f
 
         Assert.Equal(rows, query.ApplyFilter(source, parsed));
         Assert.Equal(rows, query.ApplyFilter(source.AsQueryable(), parsed));
+    }
+
+    [Theory]
+    [InlineData("State is \"not null\" && State != \"\"", "State is \"not empty\"")]
+    [InlineData("State is \"null\" || State = \"\"", "State is \"empty\"")]
+    public async Task ParseFilter_WhenComparingAnEnumToEmptyText_ShouldIdentifyTheFieldAndSuggestAnEmptyTest(
+        string filter, string suggestion)
+    {
+        await using var host = await factory.CreateAsync(cancellationToken: TestContext.Current.CancellationToken);
+        var query = host.Services.GetRequiredService<IModelQuery<NullableModel>>();
+
+        var error = Assert.Throws<ModelQueryNormalizationException>(() => query.ParseFilter(filter));
+
+        Assert.Contains(nameof(SampleState), error.Message);
+        Assert.Contains(suggestion, error.Message);
     }
 
     [Fact]
