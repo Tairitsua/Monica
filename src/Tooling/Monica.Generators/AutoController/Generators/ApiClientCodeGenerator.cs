@@ -12,7 +12,7 @@ internal static class ApiClientCodeGenerator
 {
     public static void Generate(
         SourceProductionContext context,
-        IReadOnlyList<EndpointModel> endpoints,
+        IReadOnlyList<OperationContract> endpoints,
         GeneratorConfig config,
         bool generateInterfaces = true)
     {
@@ -71,11 +71,11 @@ internal static class ApiClientCodeGenerator
         }
     }
 
-    private static HashSet<EndpointModel> ReportDuplicates(
+    private static HashSet<OperationContract> ReportDuplicates(
         SourceProductionContext context,
-        IReadOnlyList<EndpointModel> endpoints)
+        IReadOnlyList<OperationContract> endpoints)
     {
-        var invalidEndpoints = new HashSet<EndpointModel>();
+        var invalidEndpoints = new HashSet<OperationContract>();
         foreach (var group in endpoints.GroupBy(static endpoint => new
                  {
                      endpoint.Domain,
@@ -101,7 +101,7 @@ internal static class ApiClientCodeGenerator
 
         foreach (var group in endpoints.GroupBy(static endpoint => new
                  {
-                     endpoint.HttpMethod,
+                     endpoint.Transport.HttpMethod,
                      endpoint.NormalizedRoute
                  }).Where(static group => group.Count() > 1))
         {
@@ -116,7 +116,7 @@ internal static class ApiClientCodeGenerator
                 DiagnosticDescriptors.DuplicateRoute,
                 group.First().Location?.ToLocation() ?? Location.None,
                 group.Key.HttpMethod.ToUpperInvariant(),
-                group.First().CompleteRoute,
+                group.First().Transport.CompleteRoute,
                 requestNames));
         }
 
@@ -126,7 +126,7 @@ internal static class ApiClientCodeGenerator
     private static string GenerateInterface(
         string contractNamespaceRoot,
         string interfaceName,
-        IReadOnlyList<EndpointModel> endpoints)
+        IReadOnlyList<OperationContract> endpoints)
     {
         var builder = CreateFileBuilder();
         builder.Append("namespace ").Append(contractNamespaceRoot).AppendLine(".Contracts;");
@@ -159,7 +159,7 @@ internal static class ApiClientCodeGenerator
         string interfaceName,
         string implementationName,
         string baseType,
-        IReadOnlyList<EndpointModel> endpoints)
+        IReadOnlyList<OperationContract> endpoints)
     {
         var builder = CreateFileBuilder();
         builder.Append("namespace ").Append(contractNamespaceRoot).AppendLine(".Implementations.Http;");
@@ -189,7 +189,7 @@ internal static class ApiClientCodeGenerator
         string interfaceName,
         string implementationName,
         string baseType,
-        IReadOnlyList<EndpointModel> endpoints)
+        IReadOnlyList<OperationContract> endpoints)
     {
         var builder = CreateFileBuilder();
         builder.Append("namespace ").Append(contractNamespaceRoot).AppendLine(".Implementations.Local;");
@@ -228,9 +228,9 @@ internal static class ApiClientCodeGenerator
         builder.AppendLine();
     }
 
-    private static void AppendHttpMethod(StringBuilder builder, EndpointModel endpoint)
+    private static void AppendHttpMethod(StringBuilder builder, OperationContract endpoint)
     {
-        var includeQueryString = endpoint.Binding == "Query" ? "true" : "false";
+        var includeQueryString = endpoint.Transport.Binding == "Query" ? "true" : "false";
         builder.Append("    public virtual async global::System.Threading.Tasks.Task<")
             .Append(endpoint.ResultTypeName).Append("> ")
             .Append(endpoint.OperationName).Append('(')
@@ -242,14 +242,14 @@ internal static class ApiClientCodeGenerator
         builder.AppendLine("            {");
         builder.AppendLine("                token.ThrowIfCancellationRequested();");
         builder.Append("                return global::System.Threading.Tasks.ValueTask.FromResult(CreateHttpRequest(request, ")
-            .Append(GetHttpMethodExpression(endpoint.HttpMethod)).Append(", \"")
-            .Append(EscapeString(endpoint.CompleteRoute)).Append("\", includeQueryString: ")
+            .Append(GetHttpMethodExpression(endpoint.Transport.HttpMethod)).Append(", \"")
+            .Append(EscapeString(endpoint.Transport.CompleteRoute)).Append("\", includeQueryString: ")
             .Append(includeQueryString).Append(", includeBody: ")
-            .Append(endpoint.Binding == "Body" ? "true" : "false").AppendLine("));");
+            .Append(endpoint.Transport.Binding == "Body" ? "true" : "false").AppendLine("));");
         builder.AppendLine("            },");
         builder.Append("            new global::Monica.Application.Invocation.Models.RemoteCallContext(serviceDescriptor, \"")
             .Append(EscapeString(endpoint.OperationName)).Append("\", \"")
-            .Append(EscapeString(endpoint.CompleteRoute)).AppendLine("\"),");
+            .Append(EscapeString(endpoint.Transport.CompleteRoute)).AppendLine("\"),");
         builder.AppendLine("            cancellationToken);");
         builder.AppendLine("    }");
         builder.AppendLine();

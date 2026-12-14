@@ -16,10 +16,10 @@ public sealed class ApplicationCatalogBuildTests
         var directory = Directory.CreateTempSubdirectory("monica-catalog-build-");
         try
         {
-            const string export = "<ApplicationCatalog Schema=\"1\" />";
+            const string export = "<ApplicationCatalog Schema=\"2\" />";
             var compilation = GeneratorTestHarness.RunNamedWithReferences("CatalogProducer", """
                 [assembly: Monica.ApplicationModel.Annotations.ApplicationDomain("Orders")]
-                [assembly: System.Reflection.AssemblyMetadata("Monica.ApplicationModel.Export.v1", "<ApplicationCatalog Schema=\"1\" />")]
+                [assembly: System.Reflection.AssemblyMetadata("Monica.ApplicationModel.Export.v2", "<ApplicationCatalog Schema=\"2\" />")]
                 """, []).OutputCompilation;
             var assembly = Path.Combine(directory.FullName, "CatalogProducer.dll");
             using (var stream = File.Create(assembly))

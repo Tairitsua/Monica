@@ -120,8 +120,8 @@ internal static class ApplicationHostModelReader
                     handlers.Add(handler);
                 }
                 if (!ApplicationRequestHandlerSymbolHelper.TryGetContract(handler, out var request, out var handlerResult)) continue;
-                if (exportOwnAssembly && !EndpointModelFactory.IsPublishedRequest(request)) continue;
-                var endpointAttribute = EndpointModelFactory.GetEndpointAttribute(request);
+                if (exportOwnAssembly && !OperationContractFactory.IsPublishedRequest(request)) continue;
+                var endpointAttribute = OperationContractFactory.GetOperationAttribute(request);
                 var requirement = Find(request, GeneratorConstants.RUN_ON_ROLE_ATTRIBUTE);
                 if (owner?.RoleId is null)
                 {
@@ -148,26 +148,26 @@ internal static class ApplicationHostModelReader
                         attribute.ApplicationSyntaxReference?.GetSyntax(cancellationToken).GetLocation() ?? hostLocation,
                         handler.ToDisplayString(), name));
 
-                EndpointModel? endpoint = null;
+                OperationContract? endpoint = null;
                 if (endpointAttribute is not null)
                 {
-                    var analysis = EndpointModelFactory.Create(request, endpointAttribute, compilation.Assembly,
+                    var analysis = OperationContractFactory.Create(request, endpointAttribute, compilation.Assembly,
                         hostLocation, publishedOnly: false);
                     diagnostics.AddRange(analysis.Diagnostics);
                     endpoint = analysis.Value;
                     if (endpoint is null) continue;
-                    EndpointModelFactory.TryGetUniqueResultContract(request, out var requestResult, out _);
+                    OperationContractFactory.TryGetUniqueResultContract(request, out var requestResult, out _);
                     if (!SymbolEqualityComparer.Default.Equals(handlerResult, requestResult))
                         diagnostics.Add(DiagnosticSnapshot.Create(DiagnosticDescriptors.HandlerResultMismatch,
                             SourceLocation(handler, hostLocation), handler.ToDisplayString(), handlerResult.ToDisplayString(),
                             request.ToDisplayString(), requestResult.ToDisplayString()));
-                    if (EndpointModelFactory.TryCreateDeleteQueryBindingWarning(endpoint, request) is { } warning)
+                    if (OperationContractFactory.TryCreateDeleteQueryBindingWarning(endpoint, request) is { } warning)
                         diagnostics.Add(warning);
                 }
 
                 operations.Add(new ApplicationOperationModel(
                     request.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat), MetadataName(handler), assembly.Name,
-                    owner.DomainId, owner.RoleId, requiredRole, endpoint, EndpointModelFactory.IsPublishedRequest(request) && endpoint is not null,
+                    owner.DomainId, owner.RoleId, requiredRole, endpoint,
                     ApplicationRequestHandlerSymbolHelper.GetTags(handler).ToImmutableArray()));
             }
         }
@@ -260,7 +260,7 @@ internal static class ApplicationHostModelReader
         foreach (var assembly in assemblies.Where(CanPublishContracts))
         foreach (var request in HostGenerationReader.Types(assembly.GlobalNamespace))
         {
-            if (EndpointModelFactory.IsPublishedRequest(request) && EndpointModelFactory.GetEndpointAttribute(request) is not null &&
+            if (OperationContractFactory.IsPublishedRequest(request) && OperationContractFactory.GetOperationAttribute(request) is not null &&
                 !requests.Contains(request.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat)))
                 diagnostics.Add(DiagnosticSnapshot.Create(DiagnosticDescriptors.MissingApplicationOperation,
                     location, request.ToDisplayString()));
@@ -329,10 +329,10 @@ internal static class ApplicationHostModelReader
     {
         var endpoints = operations.Where(static operation => operation.Endpoint is not null)
             .Select(static operation => operation.Endpoint!).ToArray();
-        foreach (var group in endpoints.GroupBy(static endpoint => new { endpoint.HttpMethod, endpoint.NormalizedRoute })
+        foreach (var group in endpoints.GroupBy(static endpoint => new { endpoint.Transport.HttpMethod, endpoint.NormalizedRoute })
                      .Where(static group => group.Count() > 1))
             diagnostics.Add(DiagnosticSnapshot.Create(DiagnosticDescriptors.DuplicateRoute, location,
-                group.Key.HttpMethod.ToUpperInvariant(), group.First().CompleteRoute,
+                group.Key.HttpMethod.ToUpperInvariant(), group.First().Transport.CompleteRoute,
                 string.Join(", ", group.Select(static endpoint => endpoint.RequestDisplayName))));
         foreach (var group in operations.Where(static operation => operation.Published)
                      .Select(static operation => operation.Endpoint!)

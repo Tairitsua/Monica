@@ -8,5 +8,5 @@ namespace Platform.Protocol.PublishedLanguages.DomainOrdering.Requests;
 /// Requests all orders in reverse creation order. The published Query convention marks this request read-only,
 /// so mediated dispatch opens no automatic write transaction.
 /// </summary>
-[ApiEndpoint(ApiHttpMethod.Post, "queries/GetOrders")]
+[HttpEndpoint(ApiHttpMethod.Post, "queries/GetOrders")]
 public sealed record QueryGetOrders : IQuery<IReadOnlyList<OrderDto>>;

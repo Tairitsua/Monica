@@ -224,7 +224,7 @@ internal static class GeneratorTestHarness
         AddAssemblyClosure(typeof(Result).Assembly, assemblyPaths);
         AddAssemblyClosure(typeof(ICachedServiceProvider).Assembly, assemblyPaths);
         AddAssemblyClosure(typeof(ApplicationService).Assembly, assemblyPaths);
-        AddAssemblyClosure(typeof(ApiEndpointAttribute).Assembly, assemblyPaths);
+        AddAssemblyClosure(typeof(HttpEndpointAttribute).Assembly, assemblyPaths);
         AddAssemblyClosure(typeof(ApplicationHostAttribute).Assembly, assemblyPaths);
 
         return assemblyPaths

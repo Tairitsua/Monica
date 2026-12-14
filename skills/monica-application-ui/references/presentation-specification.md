@@ -44,7 +44,7 @@ Create only useful folders. Host names are illustrative; an existing executable 
 
 The explicit new edges are `AppHost -> Presentation` and `Presentation -> Platform.Protocol`. Presentation must not reference `Domains.*`, `Roles.*`, backend Infrastructure implementations, or host composition. Backend projects must not reference presentation. Public CLR visibility does not authorize consuming entities, DbContexts, repositories or handler implementations from UI. Protocol carries contracts without provider/UI registration or environment files; whole-host UI choices remain in Composition.
 
-The Interactive Server profile does not establish WebAssembly compatibility for every published contract dependency. A browser client requires a compatible contract closure or generated DTO/client boundary. A separate server UI uses published HTTP APIs; it does not load remote backend implementations. Do not add a BFF, client-abstraction project or independent deployment without an actual consumer need.
+The Interactive Server profile does not establish WebAssembly compatibility for every published contract dependency. A browser client requires a compatible contract closure or generated DTO/client boundary. A separate server UI uses generated application APIs; it does not load remote backend implementations. An admitted server can invoke `[ApplicationOperation]` across hosts. Never distribute internal service credentials to a browser. Browser-facing REST calls require `[HttpEndpoint]` and their own authorization. Do not add a BFF, client-abstraction project or independent deployment without an actual consumer need.
 
 ## Ownership
 

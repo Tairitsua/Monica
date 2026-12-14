@@ -13,7 +13,7 @@ using Monica.ApplicationModel.Abstractions;
 namespace $ContractNamespace$.Requests;
 
 /// <summary>Reads the $FeatureName$ view.</summary>
-[ApiEndpoint(ApiHttpMethod.Get, "queries/$FeatureName$/{Id}")]
+[HttpEndpoint(ApiHttpMethod.Get, "queries/$FeatureName$/{Id}")]
 [BuildingBlockMetadata(
     "$FeatureName$ Query",
     Description = "Requests the $FeatureName$ query use case.",
@@ -22,7 +22,7 @@ namespace $ContractNamespace$.Requests;
 public sealed record Query$FeatureName$(long Id) : IQuery<$ResponseName$>;
 
 /// <summary>Executes the $FeatureName$ action.</summary>
-[ApiEndpoint(ApiHttpMethod.Post, "commands/$FeatureName$")]
+[HttpEndpoint(ApiHttpMethod.Post, "commands/$FeatureName$")]
 [BuildingBlockMetadata(
     "$FeatureName$ Command",
     Description = "Requests the $FeatureName$ command use case.",
@@ -36,7 +36,7 @@ Rules:
 - Use request types for commands and queries, not for persistence state.
 - Keep request contracts small and explicit.
 - Place response DTOs near contracts, not near persistence.
-- One ApiEndpoint(method, route) declares the operation together with HTTP method, relative route and optional Binding. Generated method names always remove the request name's Command or Query prefix. Local calls retain this metadata without using HTTP. Handlers never repeat MVC metadata.
+- Use `[ApplicationOperation]` alone for an internal published operation. For a public endpoint use `[HttpEndpoint(method, route)]` alone with optional `Binding`. Generated method names always remove the request name's Command or Query prefix. Local calls retain this metadata without using HTTP. Handlers never repeat MVC metadata.
 - Requests in `*.PublishedLanguages.Domain{DomainName}.Requests` or its descendants generate domain interfaces without HTTP configuration. Hosts select adapters and owned receivers; requests elsewhere do not enter published API contracts.
 - Published API result envelopes must implement `IRemoteResultEnvelope<TSelf>`. Built-in `Result` and `Result<T>` implement it. Declare paginated queries with `IQuery<Page<T>>`, whose response is `Result<Page<T>>`. Custom envelopes must construct remote failures through `CreateRemoteFailure` and enforce their invariants.
 - Treat moving a request into or out of `PublishedLanguages` as a public compatibility decision because it changes API client generation.

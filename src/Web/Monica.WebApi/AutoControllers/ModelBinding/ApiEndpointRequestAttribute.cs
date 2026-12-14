@@ -9,7 +9,7 @@ namespace Monica.WebApi.AutoControllers.ModelBinding;
 /// </summary>
 /// <remarks>
 /// This attribute is emitted by the AutoController generator. Application code declares binding
-/// through <see cref="ApiEndpointAttribute.Binding"/> instead of applying this attribute directly.
+/// through <see cref="HttpEndpointAttribute.Binding"/> instead of applying this attribute directly.
 /// </remarks>
 [AttributeUsage(AttributeTargets.Parameter, AllowMultiple = false, Inherited = false)]
 public sealed class ApiEndpointRequestAttribute : ModelBinderAttribute

@@ -17,7 +17,7 @@ public sealed class GeneratedApplicationManifestAttribute(Type providerType) : A
 
 /// <summary>Associates a generated receiver action with its application request for publication selection.</summary>
 /// <param name="requestType">The request implemented by the action.</param>
-/// <remarks>Generator-owned metadata; developers continue to declare HTTP mapping only through ApiEndpoint.</remarks>
+/// <remarks>Generated for both public HTTP and internal application receivers.</remarks>
 [AttributeUsage(AttributeTargets.Method)]
 public sealed class ApplicationApiReceiverAttribute(Type requestType) : Attribute
 {

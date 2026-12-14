@@ -100,6 +100,8 @@ Declare ownership once in each implementation assembly:
 
 These are separate source files in separate projects. `ProductDomains` and `ProductRoles` denote product-owned identifiers. One role implementation assembly has one owner; independently activated responsibilities use separate role projects. The owning contract assembly generates interfaces first, and role libraries and UI compile against those interfaces. Do not maintain repeated handler-marker lists or handwritten clients per role.
 
+Publish internal calls with `[ApplicationOperation]` and public REST operations with `[HttpEndpoint]`, never both. Both belong in Protocol's published request namespace and have Local and remote delivery. A role-local `[HttpEndpoint]` outside that namespace is public HTTP only. Do not call the reserved application transport from a browser.
+
 A host containing every implementation needs no separate catalog. For different implementation sets, put a generated `{Product}.ApplicationCatalog` under `src/AppHost/`. It describes omitted owners without shipping their dependencies. Each selective host references the catalog and only its local implementations. Never hand-edit snapshots, load missing implementations dynamically or copy omitted native assets. Use [catalog build inputs](../../monica-infra-hosting/references/application-model.md#declare-ownership-and-shared-catalog) and [host composition](../../monica-infra-hosting/references/host-composition.md) for setup.
 
 ## Deployment and active resources
@@ -157,7 +159,7 @@ Use stable domain APIs across combined and split hosts. Several roles may contri
 Required execution placement remains exceptional:
 
 ```csharp
-[ApiEndpoint(ApiHttpMethod.Post, "messages/send")]
+[HttpEndpoint(ApiHttpMethod.Post, "messages/send")]
 [Monica.ApplicationModel.Annotations.RunOnRole(ProductRoles.MessageConnection)]
 public sealed record CommandSendMessage(Guid MessageId) : ICommand;
 ```

@@ -17,7 +17,7 @@ public sealed class GeneratorContractValidationTests
             namespace Scenario.PublishedLanguages.DomainOrdering.Requests;
 
             /// <summary>Uses a nullable envelope rather than a nullable payload.</summary>
-            [ApiEndpoint(ApiHttpMethod.Get, "orders")]
+            [HttpEndpoint(ApiHttpMethod.Get, "orders")]
             public sealed record QueryOrders : IRequest<Result<string>?>, IQueryRequest;
             """;
 
@@ -50,6 +50,15 @@ public sealed class GeneratorContractValidationTests
         { NestedPublishedRequestNamespace.Replace(".DomainOrdering.", ".Ordering."), "AC1005" },
         { NestedPublishedRequestNamespace.Replace("QueryPublicOrders", "QueryInternalOrders"), "AC1010" },
         { NestedPublishedRequestNamespace.Replace("public-orders", "orders"), "AC1009" },
+        { NestedPublishedRequestNamespace.Replace("[HttpEndpoint", "[ApplicationOperation] [HttpEndpoint"), "AC1031" },
+        { InvalidMethodSuffix.Replace("[HttpEndpoint(ApiHttpMethod.Get, \"orders\")]", "[ApplicationOperation]")
+            .Replace("Scenario.PublishedLanguages.DomainOrdering.Requests", "Scenario.Local"), "AC1005" },
+        { NestedPublishedRequestNamespace.Replace("public-orders", "_MoNiCa/INTERNAL/orders"), "AC1032" },
+        { NestedPublishedRequestNamespace.Replace("public-orders", "~/_monica/INTERNAL/orders"), "AC1032" },
+        { NestedPublishedRequestNamespace.Replace("api/v1", "_monica/internal/operations/v1"), "AC1032" },
+        { NestedPublishedRequestNamespace.Replace("[HttpEndpoint(ApiHttpMethod.Get, \"orders\")]", "[ApplicationOperation]")
+            .Replace("[HttpEndpoint(ApiHttpMethod.Get, \"public-orders\")]", "[ApplicationOperation]")
+            .Replace("QueryPublicOrders", "QueryinternalOrders"), "AC1009" },
         { InvalidRoutePrefix, "AC1004" },
         { PublishedEnvelopeWithoutRemoteFactory, "AC1017" },
         { ReadOnlyPocoRouteProperty, "AC1018" },
@@ -63,7 +72,7 @@ public sealed class GeneratorContractValidationTests
         namespace Scenario.PublishedLanguages.DomainOrdering.Requests;
 
         /// <summary>Uses a type suffix that cannot become a method name.</summary>
-        [ApiEndpoint(ApiHttpMethod.Get, "orders")]
+        [HttpEndpoint(ApiHttpMethod.Get, "orders")]
         public sealed record Query123Orders : IQuery<string>;
         """;
 
@@ -91,13 +100,13 @@ public sealed class GeneratorContractValidationTests
         namespace Scenario.PublishedLanguages.DomainOrdering.Requests.Internal.Departure
         {
             /// <summary>Reads internal orders.</summary>
-            [ApiEndpoint(ApiHttpMethod.Get, "orders")]
+            [HttpEndpoint(ApiHttpMethod.Get, "orders")]
             public sealed record QueryInternalOrders : IQuery<string>;
         }
         namespace Scenario.PublishedLanguages.DomainOrdering.Requests.Public
         {
             /// <summary>Reads public orders.</summary>
-            [ApiEndpoint(ApiHttpMethod.Get, "public-orders")]
+            [HttpEndpoint(ApiHttpMethod.Get, "public-orders")]
             public sealed record QueryPublicOrders : IQuery<string>;
         }
         """;
@@ -115,7 +124,7 @@ public sealed class GeneratorContractValidationTests
         [assembly: WebApiGenerationConfig("api/v1?debug=true", DomainName = "Ordering")]
 
         /// <summary>Uses an invalid route prefix.</summary>
-        [ApiEndpoint(ApiHttpMethod.Get, "orders")]
+        [HttpEndpoint(ApiHttpMethod.Get, "orders")]
         public sealed record QueryInvalidPrefix : IQuery<string>;
 
         public sealed class QueryHandlerInvalidPrefix
@@ -150,7 +159,7 @@ public sealed class GeneratorContractValidationTests
         namespace Scenario.PublishedLanguages.DomainOrdering.Requests
         {
             /// <summary>Uses a custom envelope without a remote failure factory.</summary>
-            [ApiEndpoint(ApiHttpMethod.Get, "orders")]
+            [HttpEndpoint(ApiHttpMethod.Get, "orders")]
             public sealed record QueryOrders : IRequest<global::Scenario.Results.CustomEnvelope>, global::Monica.Core.Mediator.IQueryRequest;
         }
         """;
@@ -168,7 +177,7 @@ public sealed class GeneratorContractValidationTests
         [assembly: WebApiGenerationConfig("api/v1", DomainName = "Ordering")]
 
         /// <summary>Exposes a route property that model binding cannot update.</summary>
-        [ApiEndpoint(ApiHttpMethod.Get, "orders/{Id}")]
+        [HttpEndpoint(ApiHttpMethod.Get, "orders/{Id}")]
         public sealed class QueryReadOnlyOrder : IQuery<string>
         {
             public QueryReadOnlyOrder(long value)

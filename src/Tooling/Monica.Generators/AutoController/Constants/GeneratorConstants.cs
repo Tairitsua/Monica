@@ -2,7 +2,8 @@ namespace Monica.Generators.AutoController.Constants;
 
 internal static class GeneratorConstants
 {
-    public const string API_ENDPOINT_ATTRIBUTE = "Monica.ApplicationModel.Annotations.ApiEndpointAttribute";
+    public const string APPLICATION_OPERATION_ATTRIBUTE = "Monica.ApplicationModel.Annotations.ApplicationOperationAttribute";
+    public const string HTTP_ENDPOINT_ATTRIBUTE = "Monica.ApplicationModel.Annotations.HttpEndpointAttribute";
     public const string APPLICATION_API_CONFIG_ATTRIBUTE = "Monica.Application.Annotations.ApplicationApiGenerationConfigAttribute";
     public const string WEB_API_CONFIG_ATTRIBUTE = "Monica.WebApi.Annotations.WebApiGenerationConfigAttribute";
     public const string HTTP_CONTRACT_ATTRIBUTE = "Monica.ApplicationModel.Annotations.HttpApiContractAttribute";

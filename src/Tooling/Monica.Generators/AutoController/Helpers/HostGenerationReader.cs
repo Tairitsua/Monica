@@ -55,7 +55,7 @@ internal static class HostGenerationReader
                      .Distinct<IAssemblySymbol>(SymbolEqualityComparer.Default))
         {
             if (!Types(assembly.GlobalNamespace).Any(type => !type.IsAbstract && !type.IsGenericType &&
-                    ApplicationRequestHandlerSymbolHelper.TryGetContract(type, out var request, out _) && EndpointModelFactory.GetEndpointAttribute(request) is not null))
+                    ApplicationRequestHandlerSymbolHelper.TryGetContract(type, out var request, out _) && OperationContractFactory.GetOperationAttribute(request) is not null))
                 yield return DiagnosticSnapshot.Create(DiagnosticDescriptors.InvalidReceiverOwnership,
                     config.ApplicationSyntaxReference?.GetSyntax().GetLocation(), assembly.Name);
         }
@@ -87,8 +87,8 @@ internal static class HostGenerationReader
         foreach (var request in Types(assembly.GlobalNamespace))
         {
             cancellationToken.ThrowIfCancellationRequested();
-            if (EndpointModelFactory.GetEndpointAttribute(request) is not { } endpointAttribute) continue;
-            var analysis = EndpointModelFactory.Create(request, endpointAttribute, compilation.Assembly, location, publishedOnly: true);
+            if (OperationContractFactory.GetOperationAttribute(request) is not { } endpointAttribute) continue;
+            var analysis = OperationContractFactory.Create(request, endpointAttribute, compilation.Assembly, location, publishedOnly: true);
             result.Diagnostics.AddRange(analysis.Diagnostics);
             if (analysis.Value is { } endpoint)
             {
@@ -115,6 +115,6 @@ internal static class HostGenerationReader
 internal sealed class HostClientAnalysis
 {
     public GeneratorConfig? Configuration { get; set; }
-    public List<EndpointModel> Endpoints { get; } = new();
+    public List<OperationContract> Endpoints { get; } = new();
     public List<DiagnosticSnapshot> Diagnostics { get; } = new();
 }

@@ -1,4 +1,5 @@
 using System.Text.Json.Serialization;
+using Monica.ApplicationModel.Models;
 
 namespace Monica.BuildingBlocks.Models;
 
@@ -59,6 +60,10 @@ public sealed class BuildingBlockSummary
 
     /// <summary>Gets the tag used for single-membership grouping, defaulting to the first declared tag.</summary>
     public string? PrimaryTag { get; init; }
+
+    /// <summary>Gets the manifest exposure for a request or its handler; null for unrelated or unowned types.</summary>
+    [JsonConverter(typeof(JsonStringEnumConverter))]
+    public ApplicationOperationExposure? Exposure { get; init; }
 
     /// <summary>Gets assembly ownership when supplied by the live catalog projection.</summary>
     public BuildingBlockStructuralOwnership? Structure { get; init; }

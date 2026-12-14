@@ -17,6 +17,12 @@ internal sealed class ApplicationApiReceiverConvention(IApplicationModel? model,
     {
         foreach (var controller in application.Controllers.ToArray())
         {
+            if (controller.Attributes.OfType<InternalApplicationOperationReceiverAttribute>().SingleOrDefault() is { } admission)
+            {
+                controller.ApiExplorer.IsVisible = false;
+                if (!controller.Filters.Contains(admission)) controller.Filters.Add(admission);
+            }
+
             var owner = model?.FindRole(controller.ControllerType.Assembly);
             if (owner is not null && !model!.IsRoleActive(owner.Id))
             {

@@ -31,10 +31,10 @@ The rules define the handler contract; snippets illustrate it. A DomainService i
 - Catch exceptions only for deliberate recovery, translation, or boundary-specific context. Do not smother useful failures.
 - Inspect child results and decide explicitly whether a business failure requires rollback. Returned failures and exceptions handled before the owning boundary do not automatically roll back, including at the outermost handler; follow [business outcomes and explicit abort](../../monica-infra-persistence/references/transactions.md#business-outcomes-and-explicit-abort).
 - Use `Monica.ApplicationModel.Abstractions` for commands and queries and `Monica.Application.Abstractions` for handlers; compose `AddApplication()` for shared execution without HTTP.
-- Publish application-callable requests with the single `ApiEndpoint(method, route)` in Protocol. The same declaration supports Local execution. The host controls HTTP receiver publication.
+- Publish application-callable requests in Protocol with `[ApplicationOperation]` for internal calls or `[HttpEndpoint(method, route)]` for public REST, never both. Either supports Local execution. The host controls HTTP receiver publication.
 - Do not put MVC `[Http*]`, `[Route]`, or `[From*]` attributes on the handler. The handler owns execution only.
 - Publish requests in `*.PublishedLanguages.Domain{Domain}.Requests` or one of its descendants. Generate callers and receivers in the complete ApplicationHost from role metadata; Protocol itself chooses no transport.
-- Keep private HTTP-only requests beside their handlers outside PublishedLanguages. Put wire settings in HttpApiContract and publish owned receivers from the host.
+- Keep role-local HTTP-only requests beside their handlers outside PublishedLanguages. Put wire settings in HttpApiContract and publish owned receivers from the host.
 - A nightly job that selects flights with missing departure times can query its own flight repository directly. If that search is itself a business use case available to other callers, define the Query and call `IFlightQueryApi` from the first caller. The number of callers does not determine the boundary.
 - Name a command handler `CommandHandler{Purpose}` and a query handler `QueryHandler{Purpose}`. Place its same-named file under `HandlersCommand/` or `HandlersQuery/` in the owning role.
 
@@ -42,7 +42,7 @@ The rules define the handler contract; snippets illustrate it. A DomainService i
 
 Use [API generation and registration](../../monica-infra-execution/references/invocation.md) for the authoritative contract. Interfaces are stable across Debug/Release and HTTP publication. The complete ApplicationHost generates per-operation clients and owned HTTP receivers in Release too. Ordinary operations prefer Local, independently of active role ownership; only a real execution requirement warrants RunOnRole.
 
-ApiEndpoint declares the HTTP method, relative route and binding for every published operation, including Local-only calls. HttpApiContract optionally sets an assembly-wide shared prefix without exposing receivers. Host publication does not change the shared mapping.
+`[HttpEndpoint]` declares the public method, relative route and binding. `HttpApiContract` optionally sets their shared prefix. `[ApplicationOperation]` declares no public route; its remote transport uses a fixed JSON POST and requires explicit service admission. See `$monica-infra-execution` → `references/invocation.md#contract-and-generation-ownership`.
 
 ## Minimal Query Example
 
@@ -56,7 +56,7 @@ using Monica.ApplicationModel.Abstractions;
 
 namespace $ApplicationNamespace$.HandlersQuery;
 
-[ApiEndpoint(
+[HttpEndpoint(
     ApiHttpMethod.Get,
     "$RequestRoute$",
     Binding = ApiRequestBinding.Query)]
@@ -103,7 +103,7 @@ using Monica.ApplicationModel.Abstractions;
 
 namespace $ApplicationNamespace$.HandlersCommand;
 
-[ApiEndpoint(
+[HttpEndpoint(
     ApiHttpMethod.Post,
     "$RequestRoute$",
     Binding = ApiRequestBinding.Body)]

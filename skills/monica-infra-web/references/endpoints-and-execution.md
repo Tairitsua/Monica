@@ -6,7 +6,7 @@
 
 ## Transport-independent application calls
 
-Declare the HTTP method, relative route and binding on the request with `[ApiEndpoint]`. The application host generates receivers for operations it implements locally. A remote destination does not publish a forwarding endpoint. For caller generation, private HTTP contracts and standalone hosts, see [API generation and registration](../../monica-infra-execution/references/invocation.md).
+`[HttpEndpoint]` declares public HTTP method, relative route and binding on the request. In a published namespace it also generates the application API; outside `PublishedLanguages` it is HTTP-only (including Form uploads). For internal publication use `[ApplicationOperation]` alone. Block the reserved `_monica/internal/operations/v1` prefix at public ingress. The application host generates receivers for operations it implements locally. A remote destination does not publish a forwarding endpoint. For caller generation, private HTTP contracts and standalone hosts, see [API generation and registration](../../monica-infra-execution/references/invocation.md).
 
 Generated HTTP receivers dispatch through the framework pipeline. Application callers, including handwritten controllers, use the owning domain's generated API. The request declares its exact response type. Ordinary handlers use `Result` or `Result<T>`. Published custom responses must meet the [generated API envelope contract](../../monica-infra-execution/references/invocation.md#contract-and-generation-ownership). A failed HTTP response alone does not request rollback. See [business outcomes and explicit abort](../../monica-infra-persistence/references/transactions.md#business-outcomes-and-explicit-abort).
 
@@ -21,6 +21,7 @@ In a host serving multiple local domains, `AddWebApiCrud(configureCrud: options 
 | HTTP observation | What to check |
 | --- | --- |
 | Expected route absent | Verify the host contains the implementation and its role is active. MVC selects generated receiver actions individually, including when actions share a controller. Inactive role-owned CRUD services and handwritten controllers are excluded too. |
+| Internal operation returns 403 | Check the host's `IInternalApplicationOperationAdmissionPolicy` and service credentials before investigating caller permissions. Missing admission is fail-closed. See [transport admission](../../monica-infra-execution/references/caller-context-and-authority.md#authenticate-the-receiving-transport). |
 | Authorized request receives 503 | An assigned, quarantined role keeps its route. Admission returns the host's configured 503 envelope before MVC model binding or controller activation. Quarantine affects new admissions and lets work already executing finish. |
 | A role-owned Minimal API receives 503 | The module's `UseEndpoints` helper or `WithMonicaEndpoint()` applies the gate before parameter binding. The role comes from the handler type or the contributing Monica module. See [startup fault policy](../../monica-infra-hosting/references/application-model.md#startup-fault-policy). |
 | Route exists but is missing from a Swagger document | Check API Explorer visibility and [document assignment](api-documentation-and-visibility.md). |

@@ -20,12 +20,6 @@ public class ApplicationRequestHandlerBuildingBlock : BuildingBlock
     }
 
     /// <summary>
-    /// Gets or sets whether generated HTTP exposure should be disabled when endpoint generation is implemented.
-    /// </summary>
-    [Obsolete("Not implemented. Automatic HTTP endpoint generation is required before this flag can take effect.")]
-    public bool IsDisabled { get; set; }
-
-    /// <summary>
     /// Gets or sets whether the application request handler represents a write operation.
     /// </summary>
     public bool IsCommand { get; set; }

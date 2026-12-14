@@ -40,6 +40,8 @@ public static class ReferenceApplicationComposition
         });
         monica.AddApplicationModel();
         monica.AddApplicationInvocation();
+        monica.AddAuthorization().ConfigureServices(context => context.Services.AddAuthorization(options =>
+            options.AddPolicy("ReadOrderBacklog", policy => policy.RequireAuthenticatedUser().RequireUserName("System"))));
         monica.AddHealthCheck();
         monica.AddConfiguration(configurationInputs ?? MonicaConfigurationInputPlan.Create(inputs => inputs.UseFileConfigurationStore()));
         monica.AddEventBus().UseNoOpDistributedEventBus();

@@ -18,16 +18,14 @@ internal static class ControllerCodeGenerator
                      .Where(candidate => !duplicateCandidates.Contains(candidate))
                      .GroupBy(static candidate => new
                      {
-                         candidate.Endpoint.ControllerRoute,
+                         Internal = candidate.Endpoint.PublicHttp is null,
                          candidate.Endpoint.Domain,
                          candidate.Endpoint.RequestKind
                      }))
         {
-            var controllerName = $"HttpEndpoint{group.Key.RequestKind}{group.Key.Domain}";
-            context.AddSource($"{controllerName}.g.cs", GenerateController(
-                controllerName,
-                group.Key.ControllerRoute,
-                group));
+            var prefix = group.Key.Internal ? "ApplicationOperation" : "HttpEndpoint";
+            var controllerName = $"{prefix}{group.Key.RequestKind}{group.Key.Domain}";
+            context.AddSource($"{controllerName}.g.cs", GenerateController(controllerName, group));
         }
     }
 
@@ -38,7 +36,7 @@ internal static class ControllerCodeGenerator
         var duplicates = new HashSet<ControllerCandidate>();
         foreach (var group in candidates.GroupBy(static candidate => new
                  {
-                     candidate.Endpoint.HttpMethod,
+                     candidate.Endpoint.Transport.HttpMethod,
                      candidate.Endpoint.NormalizedRoute
                  }).Where(static group => group.Count() > 1))
         {
@@ -53,7 +51,7 @@ internal static class ControllerCodeGenerator
                 DiagnosticDescriptors.DuplicateRoute,
                 group.First().Endpoint.Location?.ToLocation() ?? Location.None,
                 group.Key.HttpMethod.ToUpperInvariant(),
-                group.First().Endpoint.CompleteRoute,
+                group.First().Endpoint.Transport.CompleteRoute,
                 names));
         }
 
@@ -62,12 +60,13 @@ internal static class ControllerCodeGenerator
 
     private static string GenerateController(
         string controllerName,
-        string controllerRoute,
         IEnumerable<ControllerCandidate> candidates)
     {
         var candidateList = candidates
             .OrderBy(static candidate => candidate.Endpoint.OperationName, StringComparer.Ordinal)
             .ToArray();
+        var prefix = candidateList[0].Endpoint.Transport.ControllerRoute;
+        var sharedPrefix = candidateList.All(candidate => candidate.Endpoint.Transport.ControllerRoute == prefix);
         var tags = candidateList.SelectMany(static candidate => candidate.Tags)
             .Distinct(StringComparer.Ordinal)
             .ToArray();
@@ -84,9 +83,14 @@ internal static class ControllerCodeGenerator
         builder.Append("namespace ").Append(GeneratorConstants.GENERATED_CONTROLLER_NAMESPACE).AppendLine(";");
         builder.AppendLine();
         builder.AppendLine("[global::Monica.Core.Execution.Mvc.MediatedController]");
-        builder.Append("[Route(\"").Append(EscapeString(controllerRoute)).AppendLine("\")]");
+        builder.Append("[Route(\"").Append(EscapeString(sharedPrefix ? prefix : string.Empty)).AppendLine("\")]");
         builder.AppendLine("[ApiController]");
-        if (tags.Length > 0)
+        if (candidateList[0].Endpoint.PublicHttp is null)
+        {
+            builder.AppendLine("[ApiExplorerSettings(IgnoreApi = true)]");
+            builder.AppendLine("[global::Monica.WebApi.AutoControllers.InternalApplicationOperationReceiver]");
+        }
+        else if (tags.Length > 0)
         {
             builder.Append("[Tags(")
                 .Append(string.Join(", ", tags.Select(static tag => $"\"{EscapeString(tag)}\"")))
@@ -98,14 +102,14 @@ internal static class ControllerCodeGenerator
         builder.AppendLine("{");
         foreach (var candidate in candidateList)
         {
-            AppendAction(builder, candidate.Endpoint, candidate.ApplicationReceiver);
+            AppendAction(builder, candidate.Endpoint, candidate.ApplicationReceiver, sharedPrefix);
         }
 
         builder.AppendLine("}");
         return builder.ToString();
     }
 
-    private static void AppendAction(StringBuilder builder, EndpointModel endpoint, bool applicationReceiver)
+    private static void AppendAction(StringBuilder builder, OperationContract endpoint, bool applicationReceiver, bool sharedPrefix)
     {
         foreach (var line in endpoint.DocumentationComment.Split(new[] { "\r\n", "\n", "\r" }, StringSplitOptions.None))
         {
@@ -118,15 +122,15 @@ internal static class ControllerCodeGenerator
                 .Append(endpoint.RequestTypeName).AppendLine("))]");
         }
 
-        builder.Append("    [Http").Append(endpoint.HttpMethod).Append("(\"")
-            .Append(EscapeString(endpoint.RelativeRoute)).AppendLine("\")]");
+        builder.Append("    [Http").Append(endpoint.Transport.HttpMethod).Append("(\"")
+            .Append(EscapeString(sharedPrefix ? endpoint.Transport.RelativeRoute : endpoint.Transport.CompleteRoute)).AppendLine("\")]");
         builder.Append("    [ProducesResponseType(typeof(").Append(endpoint.ResultRuntimeTypeName)
             .AppendLine("), (int)HttpStatusCode.OK)]");
         builder.Append("    public async global::System.Threading.Tasks.Task<object> ")
             .Append(endpoint.OperationName).AppendLine("(");
         builder.Append("        [global::Monica.WebApi.AutoControllers.ModelBinding.ApiEndpointRequestAttribute(")
             .Append("global::Monica.ApplicationModel.Annotations.ApiRequestBinding.")
-            .Append(endpoint.Binding)
+            .Append(endpoint.Transport.Binding)
             .Append(")] ")
             .Append(endpoint.RequestTypeName).AppendLine(" request,");
         builder.AppendLine("        global::System.Threading.CancellationToken cancellationToken)");

@@ -20,8 +20,8 @@ public sealed class IncrementalGeneratorPipelineTests
             "ControllerCandidateCollection");
         AssertUnrelatedEditIsCached(
             new ApiClientSourceGenerator(),
-            "ApiEndpointAnalysis",
-            "ApiEndpointCollection");
+            "OperationContractAnalysis",
+            "OperationContractCollection");
     }
 
     [Fact]
@@ -367,7 +367,7 @@ public sealed class IncrementalGeneratorPipelineTests
         namespace Scenario.PublishedLanguages.DomainOrdering.Requests
         {
             /// <summary>Gets one order without depending on unrelated source.</summary>
-            [ApiEndpoint(ApiHttpMethod.Get, "orders/{Id:int}")]
+            [HttpEndpoint(ApiHttpMethod.Get, "orders/{Id:int}")]
             public sealed record QueryGetOrder(int Id) : IQuery<string>;
         }
 
@@ -417,7 +417,7 @@ public sealed class IncrementalGeneratorPipelineTests
         namespace Scenario.PublishedLanguages.DomainOrdering.Requests
         {
             /// <summary>Gets one order from a separately configured assembly.</summary>
-            [ApiEndpoint(ApiHttpMethod.Get, "orders/{Id:int}")]
+            [HttpEndpoint(ApiHttpMethod.Get, "orders/{Id:int}")]
             public sealed record QueryGetConfiguredOrder(int Id) : IQuery<string>;
         }
 
@@ -445,7 +445,7 @@ public sealed class IncrementalGeneratorPipelineTests
         namespace Scenario.PublishedLanguages.DomainOrdering.Requests
         {
             /// <summary>Loads the exact published order summary from Protocol XML.</summary>
-            [ApiEndpoint(ApiHttpMethod.Get, "orders/{Id}")]
+            [HttpEndpoint(ApiHttpMethod.Get, "orders/{Id}")]
             public sealed record QueryGetPublishedOrder(long Id) : IQuery<string>;
         }
         """;
@@ -519,7 +519,7 @@ public sealed class IncrementalGeneratorPipelineTests
         namespace Scenario.PublishedLanguages.DomainOrdering.Requests
         {
             /// <summary>Gets an order in a constructor-only result envelope.</summary>
-            [ApiEndpoint(ApiHttpMethod.Get, "orders/{Id}")]
+            [HttpEndpoint(ApiHttpMethod.Get, "orders/{Id}")]
             public sealed record QueryGetOrder(long Id)
                 : IRequest<global::Scenario.Results.PositionalEnvelope<string>>, global::Monica.Core.Mediator.IQueryRequest;
         }
@@ -535,7 +535,7 @@ public sealed class IncrementalGeneratorPipelineTests
         namespace Scenario.PublishedLanguages.DomainOrdering.Requests
         {
             /// <summary>Uses an invalid scalar API result.</summary>
-            [ApiEndpoint(ApiHttpMethod.Get, "orders/count")]
+            [HttpEndpoint(ApiHttpMethod.Get, "orders/count")]
             public sealed record QueryCountOrders : IRequest<int>, global::Monica.Core.Mediator.IQueryRequest;
         }
         """;
@@ -553,11 +553,11 @@ public sealed class IncrementalGeneratorPipelineTests
         [assembly: WebApiGenerationConfig("api/v1", DomainName = "Ordering")]
 
         /// <summary>Gets an order by identifier.</summary>
-        [ApiEndpoint(ApiHttpMethod.Get, "Orders/{Id:int}")]
+        [HttpEndpoint(ApiHttpMethod.Get, "Orders/{Id:int}")]
         public sealed record QueryGetOrder(int Id) : IQuery<string>;
 
         /// <summary>Gets an order by number.</summary>
-        [ApiEndpoint(ApiHttpMethod.Get, "orders/{OrderNumber:int}")]
+        [HttpEndpoint(ApiHttpMethod.Get, "orders/{OrderNumber:int}")]
         public sealed record QueryFindOrder(int OrderNumber) : IQuery<string>;
 
         public sealed class QueryHandlerGetOrder : ApplicationRequestHandler<QueryGetOrder, Result<string>>
@@ -584,23 +584,23 @@ public sealed class IncrementalGeneratorPipelineTests
         [assembly: WebApiGenerationConfig("api/v1", DomainName = "Ordering")]
 
         /// <summary>Gets an integer order identifier.</summary>
-        [ApiEndpoint(ApiHttpMethod.Get, "orders/{Id:int}")]
+        [HttpEndpoint(ApiHttpMethod.Get, "orders/{Id:int}")]
         public sealed record QueryIntegerOrder(int Id) : IQuery<string>;
 
         /// <summary>Gets a GUID order identifier.</summary>
-        [ApiEndpoint(ApiHttpMethod.Get, "orders/{Id:guid}")]
+        [HttpEndpoint(ApiHttpMethod.Get, "orders/{Id:guid}")]
         public sealed record QueryGuidOrder(Guid Id) : IQuery<string>;
 
         /// <summary>Gets an optional order identifier.</summary>
-        [ApiEndpoint(ApiHttpMethod.Get, "orders/{Id?}")]
+        [HttpEndpoint(ApiHttpMethod.Get, "orders/{Id?}")]
         public sealed record QueryOptionalOrder(int? Id) : IQuery<string>;
 
         /// <summary>Gets an order catch-all path.</summary>
-        [ApiEndpoint(ApiHttpMethod.Get, "orders/{*Path}")]
+        [HttpEndpoint(ApiHttpMethod.Get, "orders/{*Path}")]
         public sealed record QueryOrderPath(string Path) : IQuery<string>;
 
         /// <summary>Gets an order using a default region.</summary>
-        [ApiEndpoint(ApiHttpMethod.Get, "orders/region/{Region=global}")]
+        [HttpEndpoint(ApiHttpMethod.Get, "orders/region/{Region=global}")]
         public sealed record QueryOrderRegion(string? Region) : IQuery<string>;
 
         public sealed class QueryHandlerIntegerOrder : ApplicationRequestHandler<QueryIntegerOrder, Result<string>>
@@ -652,7 +652,7 @@ public sealed class IncrementalGeneratorPipelineTests
         namespace Scenario.PublishedLanguages.DomainOrdering.Requests
         {
             /// <summary>Gets one order through an invalid custom transport.</summary>
-            [ApiEndpoint(ApiHttpMethod.Get, "orders/{Id}")]
+            [HttpEndpoint(ApiHttpMethod.Get, "orders/{Id}")]
             public sealed record QueryGetOrder(long Id) : IQuery<string>;
         }
         """;
@@ -682,7 +682,7 @@ public sealed class IncrementalGeneratorPipelineTests
         namespace Scenario.PublishedLanguages.DomainOrdering.Requests
         {
             /// <summary>Gets one order through a generic custom transport.</summary>
-            [ApiEndpoint(ApiHttpMethod.Get, "orders/{Id}")]
+            [HttpEndpoint(ApiHttpMethod.Get, "orders/{Id}")]
             public sealed record QueryGetOrder(long Id) : IQuery<string>;
         }
         """;
@@ -712,7 +712,7 @@ public sealed class IncrementalGeneratorPipelineTests
         namespace Scenario.PublishedLanguages.DomainOrdering.Requests
         {
             /// <summary>Gets one order through a file-local custom transport.</summary>
-            [ApiEndpoint(ApiHttpMethod.Get, "orders/{Id}")]
+            [HttpEndpoint(ApiHttpMethod.Get, "orders/{Id}")]
             public sealed record QueryGetOrder(long Id) : IQuery<string>;
         }
         """;

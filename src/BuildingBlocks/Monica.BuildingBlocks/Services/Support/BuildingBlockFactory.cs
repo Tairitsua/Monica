@@ -47,6 +47,7 @@ internal sealed class BuildingBlockFactory(BuildingBlockCatalog catalog)
         }
 
         if (shape.IsAssignableTo(typeof(ControllerBase))
+            && !shape.Type.IsDefined(typeof(Monica.WebApi.AutoControllers.InternalApplicationOperationReceiverAttribute), inherit: false)
             && !shape.IsAssignableTo(typeof(ICrudApplicationService)))
         {
             return HttpApiBuildingBlock.Create(shape, catalog);

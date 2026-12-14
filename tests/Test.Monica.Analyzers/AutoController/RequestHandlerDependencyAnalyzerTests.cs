@@ -18,11 +18,11 @@ public sealed class RequestHandlerDependencyAnalyzerTests
             namespace Scenario.PublishedLanguages.DomainOrdering.Requests;
 
             /// <summary>Approves an order.</summary>
-            [ApiEndpoint(ApiHttpMethod.Post, "approve")]
+            [HttpEndpoint(ApiHttpMethod.Post, "approve")]
             public sealed record CommandApprove : ICommand;
 
             /// <summary>Counts orders.</summary>
-            [ApiEndpoint(ApiHttpMethod.Get, "count")]
+            [HttpEndpoint(ApiHttpMethod.Get, "count")]
             public sealed record QueryCount : IQuery<int>;
             """;
         const string consumers = """

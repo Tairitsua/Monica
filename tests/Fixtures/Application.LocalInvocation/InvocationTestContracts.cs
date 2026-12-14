@@ -9,7 +9,7 @@ using Monica.ApplicationModel.Annotations;
 namespace Test.Monica.Application.PublishedLanguages.DomainTesting.Requests;
 
 /// <summary>Stores one entry through the same local or HTTP application contract.</summary>
-[ApiEndpoint(ApiHttpMethod.Post, "commands/Store")]
+[HttpEndpoint(ApiHttpMethod.Post, "commands/Store")]
 public sealed class CommandStore : ICommand<OperationReceipt>
 {
     public CommandStore() { }
@@ -21,7 +21,7 @@ public sealed class CommandStore : ICommand<OperationReceipt>
 }
 
 /// <summary>Reads the current caller and scope with transport-independent query semantics.</summary>
-[ApiEndpoint(ApiHttpMethod.Post, "queries/Identity")]
+[HttpEndpoint(ApiHttpMethod.Post, "queries/Identity")]
 public sealed record QueryIdentity(bool WaitForPeer = false) : IQuery<OperationReceipt>;
 
 public sealed record OperationReceipt(Guid ScopeId, string? User, Guid NestedScopeId = default);

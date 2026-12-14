@@ -22,7 +22,7 @@ public sealed class ApplicationHostSourceGeneratorTests
                 using Monica.ApplicationModel.Abstractions;
                 namespace {{domain}}.PublishedLanguages.Domain{{domain}}.Requests.Totals;
                 /// <summary>Reads the domain total.</summary>
-                [ApiEndpoint(ApiHttpMethod.Get, "total")]
+                [HttpEndpoint(ApiHttpMethod.Get, "total")]
                 public sealed record QueryTotal : IQuery<int>;
                 """);
             protocol.RunResult.Diagnostics.Should().BeEmpty();
@@ -72,7 +72,7 @@ public sealed class ApplicationHostSourceGeneratorTests
     private static string ReadExport(GeneratorTestHarness.GeneratorTestRun producer) =>
         (string)producer.OutputCompilation.Assembly.GetAttributes().Single(attribute =>
             attribute.AttributeClass?.ToDisplayString() == "System.Reflection.AssemblyMetadataAttribute" &&
-            (string?)attribute.ConstructorArguments[0].Value == "Monica.ApplicationModel.Export.v1").ConstructorArguments[1].Value!;
+            (string?)attribute.ConstructorArguments[0].Value == "Monica.ApplicationModel.Export.v2").ConstructorArguments[1].Value!;
 
     [Fact]
     public void Run_WhenResponseContainsNullableTypes_ShouldPreserveThemAcrossCatalogAndClients()
@@ -85,7 +85,7 @@ public sealed class ApplicationHostSourceGeneratorTests
             namespace Scenario.PublishedLanguages.DomainOrdering.Requests
             {
                 /// <summary>Reads an optional count.</summary>
-                [Monica.ApplicationModel.Annotations.ApiEndpoint(Monica.ApplicationModel.Annotations.ApiHttpMethod.Get, "queries/OptionalCount")]
+                [Monica.ApplicationModel.Annotations.HttpEndpoint(Monica.ApplicationModel.Annotations.ApiHttpMethod.Get, "queries/OptionalCount")]
                 public sealed record QueryGetOptionalCount : Monica.ApplicationModel.Abstractions.IQuery<int?>;
             }
             """;
@@ -125,7 +125,7 @@ public sealed class ApplicationHostSourceGeneratorTests
         var roleMetadata = application.Exports.Single(export => export.Contains("Scenario.Ordering.TotalHandler", StringComparison.Ordinal));
         var catalogAttribute = application.Generation.OutputCompilation.Assembly.GetAttributes().Single(attribute =>
             attribute.AttributeClass?.ToDisplayString() == "System.Reflection.AssemblyMetadataAttribute" &&
-            (string?)attribute.ConstructorArguments[0].Value == "Monica.ApplicationModel.Catalog.v1");
+            (string?)attribute.ConstructorArguments[0].Value == "Monica.ApplicationModel.Catalog.v2");
         var catalogMetadata = Assert.IsType<string>(catalogAttribute.ConstructorArguments[1].Value);
         foreach (var metadata in new[] { roleMetadata, catalogMetadata })
         {
@@ -219,7 +219,7 @@ public sealed class ApplicationHostSourceGeneratorTests
         producer.RunAgain().GeneratedSources.Should().BeEquivalentTo(producer.GeneratedSources);
         var export = (string)producer.OutputCompilation.Assembly.GetAttributes().Single(attribute =>
             attribute.AttributeClass?.ToDisplayString() == "System.Reflection.AssemblyMetadataAttribute" &&
-            (string?)attribute.ConstructorArguments[0].Value == "Monica.ApplicationModel.Export.v1").ConstructorArguments[1].Value!;
+            (string?)attribute.ConstructorArguments[0].Value == "Monica.ApplicationModel.Export.v2").ConstructorArguments[1].Value!;
         export.Should().Contain("Scenario.Statistics.Consumer").And.NotContain("Scenario.Statistics.Unused");
         var catalog = GeneratorTestHarness.RunCatalog("Scenario.UsageCatalog", [application.References[0]], [.. application.Exports, export]);
         catalog.OutputErrors.Should().BeEmpty();
@@ -496,7 +496,7 @@ public sealed class ApplicationHostSourceGeneratorTests
         application.Generation.OutputErrors.Should().BeEmpty();
         application.Generation.RunResult.Diagnostics.Should().BeEmpty();
         application.Generation.GeneratedSources.Keys.Should().BeEquivalentTo("GeneratedApplicationCatalog.g.cs");
-        application.Generation.GeneratedSources.Values.Single().Should().Contain("Monica.ApplicationModel.Catalog.v1")
+        application.Generation.GeneratedSources.Values.Single().Should().Contain("Monica.ApplicationModel.Catalog.v2")
             .And.NotContain("typeof(").And.NotContain("QueryProbe");
         application.Generation.RunAgain().GeneratedSources.Should().BeEquivalentTo(application.Generation.GeneratedSources);
 
@@ -559,6 +559,32 @@ public sealed class ApplicationHostSourceGeneratorTests
             run.RunResult.Diagnostics.Should().Contain(diagnostic => diagnostic.Id == "AC1027");
             run.GeneratedSources.Should().BeEmpty();
         }
+    }
+
+    [Fact]
+    public void InternalOperation_HasOneTransportAndOnlyItsOwningArtifactHasAReceiver()
+    {
+        var application = CompileCatalogApplication(Contracts.Replace(
+            "HttpEndpoint(Monica.ApplicationModel.Annotations.ApiHttpMethod.Get, \"queries/ChatTotal\")", "ApplicationOperation"));
+        var full = RunHost(application.References);
+        var partial = RunHost([.. application.References.Take(3), application.Catalog]);
+        foreach (var run in new[] { full, partial })
+        {
+            run.OutputErrors.Should().BeEmpty();
+            run.RunResult.Diagnostics.Should().BeEmpty();
+            run.GeneratedSources["ApplicationOrderingQueryApiClient.g.cs"].Should()
+                .Contain("ApiHttpEndpoint(\"POST\", \"_monica/internal/operations/v1/Ordering/Query/GetChatTotal\", false, true)")
+                .And.Contain("api/v2/Ordering/queries/Total");
+            run.GeneratedSources["HttpEndpointQueryOrdering.g.cs"].Should().NotContain("GetChatTotal");
+            run.GeneratedSources["GeneratedApplicationManifest.g.cs"].Should().Contain("PublishedInternal").And.Contain("PublishedHttp");
+        }
+        partial.GeneratedSources.Should().NotContainKey("ApplicationOperationQueryOrdering.g.cs");
+        full.GeneratedSources["ApplicationOperationQueryOrdering.g.cs"].Should().Contain("IgnoreApi = true")
+            .And.Contain("InternalApplicationOperationReceiver").And.Contain("HttpPost(\"GetChatTotal\")")
+            .And.Contain("ApiRequestBinding.Body").And.Contain("mediator.Send(").And.NotContain("IApplicationApiInvoker");
+        var stale = application.Exports.Select(xml => xml.Replace("PublishedInternal", "PublishedHttp")).ToArray();
+        var invalid = GeneratorTestHarness.RunCatalog("Stale.Catalog", [application.References[0]], stale);
+        invalid.RunResult.Diagnostics.Should().Contain(diagnostic => diagnostic.Id == "AC1027");
     }
 
     private static (MetadataReference[] References, PortableExecutableReference Catalog, string[] Exports,
@@ -661,11 +687,11 @@ public sealed class ApplicationHostSourceGeneratorTests
         namespace Scenario.PublishedLanguages.DomainOrdering.Requests
         {
             /// <summary>Reads the ordinary order total.</summary>
-            [Monica.ApplicationModel.Annotations.ApiEndpoint(Monica.ApplicationModel.Annotations.ApiHttpMethod.Post, "queries/Total")]
+            [Monica.ApplicationModel.Annotations.HttpEndpoint(Monica.ApplicationModel.Annotations.ApiHttpMethod.Post, "queries/Total")]
             public sealed record QueryGetTotal : Monica.ApplicationModel.Abstractions.IQuery<int>;
 
             /// <summary>Reads the chat-owned total.</summary>
-            [Monica.ApplicationModel.Annotations.ApiEndpoint(Monica.ApplicationModel.Annotations.ApiHttpMethod.Get, "queries/ChatTotal")]
+            [Monica.ApplicationModel.Annotations.HttpEndpoint(Monica.ApplicationModel.Annotations.ApiHttpMethod.Get, "queries/ChatTotal")]
             [Monica.ApplicationModel.Annotations.RunOnRole("ordering.chat")]
             public sealed record QueryGetChatTotal : Monica.ApplicationModel.Abstractions.IQuery<int>;
         }

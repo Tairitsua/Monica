@@ -44,8 +44,8 @@ internal sealed class ApplicationApiInvoker(
         var requestType = request.GetType();
         var operation = model.GetOperation(requestType);
         model.LocalHandlers.TryGetValue(requestType, out var localHandler);
-        var destination = _authority is null ? null : await _authority.ResolveAsync(
-            new ApplicationInvocationAuthorityContext(request, operation, localHandler), cancellationToken);
+        var authority = _authority is null ? null : new ApplicationInvocationAuthorityContext(request, operation, localHandler);
+        var destination = authority is null ? null : await _authority!.ResolveAsync(authority, cancellationToken);
         cancellationToken.ThrowIfCancellationRequested();
         if (destination is null)
         {
@@ -57,6 +57,7 @@ internal sealed class ApplicationApiInvoker(
                     metrics?.RecordLocalRejection(roleId);
                     return TResponse.CreateRemoteFailure(ResultStatus.ServiceUnavailable, RoleUnavailableException.MessageForRole(roleId));
                 }
+                using var routing = authority?.EnterLocalScope?.Invoke();
                 return await local.InvokeAsync(request, cancellationToken, transaction);
             }
             destination = new ApplicationInvocationDestination(model.ResolveRoleAppId(operation.RequiredRole ?? operation.RoleId));
@@ -79,6 +80,7 @@ internal sealed class ApplicationApiInvoker(
             {
                 if (endpoint.IncludeBody)
                     message.Content = JsonContent.Create(request, requestType, options: serializer.SerializerOptions);
+                authority?.ConfigureRemoteRequest?.Invoke(message);
                 return ValueTask.FromResult(message);
             }
             catch

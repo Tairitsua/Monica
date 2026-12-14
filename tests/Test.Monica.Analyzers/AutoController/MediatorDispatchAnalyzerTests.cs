@@ -96,7 +96,7 @@ public sealed class MediatorDispatchAnalyzerTests
             namespace Example.PublishedLanguages.DomainShipping.Requests
             {
                 /// <summary>Ships one order.</summary>
-                [ApiEndpoint(ApiHttpMethod.Post, "ship")]
+                [HttpEndpoint(ApiHttpMethod.Post, "ship")]
                 public sealed record CommandShip : ICommand;
                 public sealed record QueryPrivate : IQuery<int>;
             }

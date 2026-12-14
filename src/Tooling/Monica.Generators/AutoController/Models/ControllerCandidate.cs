@@ -6,14 +6,14 @@ namespace Monica.Generators.AutoController.Models;
 
 internal sealed class ControllerCandidate : IEquatable<ControllerCandidate>
 {
-    public ControllerCandidate(EndpointModel endpoint, ImmutableArray<string> tags, bool applicationReceiver = false)
+    public ControllerCandidate(OperationContract endpoint, ImmutableArray<string> tags, bool applicationReceiver = false)
     {
         Endpoint = endpoint;
         Tags = tags;
         ApplicationReceiver = applicationReceiver;
     }
 
-    public EndpointModel Endpoint { get; }
+    public OperationContract Endpoint { get; }
 
     public ImmutableArray<string> Tags { get; }
 

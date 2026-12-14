@@ -1,6 +1,6 @@
 # Call a published application contract
 
-Application invocation executes a published business operation through its stable domain interface (`I{Domain}CommandApi` / `I{Domain}QueryApi`), routing locally in-process or remotely over HTTP based on role placement and authority policy.
+Use `I{Domain}CommandApi` / `I{Domain}QueryApi` for business calls, even within one role or transaction. Authority and role placement select Local or HTTP delivery.
 
 ## Vocabulary and registration
 
@@ -10,9 +10,9 @@ Application invocation executes a published business operation through its stabl
 
 ## Contract and generation ownership
 
-Business Command and Query calls always go through the owning domain's generated API—even within the same role, process, or transaction. See `$monica-application-building-block-development` (`references/10-application-request-handler-template.md`).
+For handler placement see `$monica-application-building-block-development` → `references/10-application-request-handler-template.md`.
 
-Declare operations once on the request with `[ApiEndpoint(ApiHttpMethod, route)]` (`Monica.ApplicationModel.Annotations`) in `*.PublishedLanguages.Domain{Domain}.Requests` or a descendant namespace:
+In `*.PublishedLanguages.Domain{Domain}.Requests` or descendants, declare each request once: `[ApplicationOperation]` for internal calls or `[HttpEndpoint]` to also publish HTTP. Both generate the same domain interface shape.
 
 ```csharp
 using Monica.ApplicationModel.Abstractions;
@@ -21,15 +21,23 @@ using Monica.ApplicationModel.Annotations;
 namespace Platform.Protocol.PublishedLanguages.DomainOrdering.Requests.Fulfillment;
 
 /// <summary>Reads one order.</summary>
-[ApiEndpoint(ApiHttpMethod.Get, "orders/{Id}")]
+[HttpEndpoint(ApiHttpMethod.Get, "orders/{Id}")]
 public sealed record QueryGetOrder(Guid Id) : IQuery<OrderDto>;
+
+/// <summary>Reads the reporting backlog for another role.</summary>
+[ApplicationOperation]
+[RunOnRole(ReferenceRoles.OrderingReporting)]
+public sealed record QueryGetOrderBacklog : IQuery<OrderBacklogDto>;
 ```
 
-Protocol and separate per-domain contract assemblies need `Monica.ApplicationModel` (with `Monica.Core`) and the generator, not `Monica.Application` or `Monica.Authority`. The generator accepts multiple levels below `Requests`. Request folders do not create API groups: the contract root ends at `Domain{Domain}`. Keep operation names unique within each domain API and HTTP method/route pairs unique across its endpoints. Host and catalog completeness checks still cover model-only contracts. Handlers and `ApplicationApiGenerationConfig` remain in the execution layer.
+Protocol or per-domain contracts need `Monica.ApplicationModel` (with `Monica.Core`) and `Monica.Generators`, not `Monica.Application` or `Monica.Authority`. Subfolders do not split domain APIs. Keep names unique per API and method/route pairs unique case-insensitively. Host/catalog completeness checks include model-only contracts.
 
 - **Naming & intent:** generated methods drop the `Command`/`Query` prefix (`QueryGetOrder` → `GetOrder`). Requests must declare matching intent via `IQuery<T>`/`ICommand<T>` (or custom `IRequest<TResult>` + `IQueryRequest`/`ICommandRequest` implementing `IRemoteResultEnvelope<TSelf>`). Missing or mismatched intent fails generation (`AC1028`).
-- **Analyzer placement:** reference `Monica.Generators` in Protocol (generates interfaces) and in each host (generates clients, manifest, and HTTP receivers). Never generate duplicate adapters in both projects.
-- **Wire prefix:** default path is `api/v1/{Domain}/{Route}`; `[assembly: HttpApiContract("api/v2")]` overrides the shared prefix on the request assembly. `Binding = Auto` uses query binding for `GET`/`DELETE` and body binding otherwise.
+- **Generation:** Protocol generates interfaces; hosts generate clients, manifests and owned receivers. Reference the analyzer in both; keep handlers and `ApplicationApiGenerationConfig` out of Protocol.
+- **Internal:** JSON body `POST _monica/internal/operations/v1/{ContractDomain}/{Kind}/{OperationName}` (e.g. `Ordering/Query/GetOrderBacklog`) ignores namespace depth and `HttpApiContract`. Only remote calls require [transport admission](caller-context-and-authority.md#authenticate-the-receiving-transport).
+- **Public:** clients reuse the declared `api/v1/{Domain}/{Route}` mapping. Override the prefix with `[assembly: HttpApiContract("api/v2")]`. `Binding = Auto` selects query for `GET`/`DELETE`, body otherwise.
+
+Outside `PublishedLanguages`, `[HttpEndpoint]` is HTTP-only; use it for Form uploads (prohibited on published requests). Never combine declarations (`AC1031`), place `[ApplicationOperation]` outside a published namespace (`AC1005`), or use the case-insensitive `_monica/internal` prefix publicly (`AC1032`).
 
 ## Application hosts, placement, and authority
 
@@ -51,9 +59,10 @@ builder.AddMonica(monica =>
 });
 ```
 
-- **Local vs remote routing:** ordinary operations run locally whenever their implementation is included in the artifact; omitted operations call their mapped owner over HTTP. `[RunOnRole("Ordering.Realtime")]` runs locally only when that exact role is included **and active**, otherwise calling its configured owner (no local fallback on remote failure).
-- **Quarantined roles:** a quarantined local role returns 503 on both generated API calls and HTTP receivers before handler resolution.
-- **Authority policy:** a product destination takes precedence over ordinary placement; see [caller context and authority](caller-context-and-authority.md).
+- **Ownership:** `ApplicationHost` generates complete clients. Only included, active roles expose receivers. Both forms dispatch directly through the mediator.
+- **Placement:** included ordinary operations run locally, omitted ones use HTTP. `[RunOnRole("Ordering.Realtime")]` additionally requires that active role for Local execution; otherwise call its owner. Never fall back on remote failure.
+- **Quarantine:** local calls and receivers reject with 503 before handler resolution.
+- **Authority:** product policy precedes placement; see [caller context and authority](caller-context-and-authority.md).
 
 ## Transaction participation
 
@@ -64,6 +73,8 @@ Generated clients default to `ApiTransaction.Shared` (`Monica.ApplicationModel.M
 - Returned failures and caught exceptions never automatically mark rollback; use `IExecutionTransaction.Abort(...)` explicitly. See [Shared and independent API calls](../../monica-infra-persistence/references/transactions.md#shared-and-independent-api-calls) and [Query contracts](../../monica-infra-persistence/references/transactions.md#query-contracts-and-failure-propagation).
 
 ## Standalone adapters, discovery, and telemetry
+
+Standalone `Http` and `Local` clients implement both published forms. HTTP needs service credentials for internal calls. `[assembly: WebApiGenerationConfig]` alone never publishes internal receivers.
 
 Hosts without `AddApplicationModel` configure `[assembly: ApplicationApiGenerationConfig(ApiClientTransportKind.Local, ...)]` (plus `[assembly: WebApiGenerationConfig]` when publishing HTTP receivers) and register `AddApiClient().ConfigDomainInfoProvider(provider).UseLocalTransport()` (or `UseHttpTransport()` + `ConfigHttpClientRegisterProvider<TProvider>()`).
 

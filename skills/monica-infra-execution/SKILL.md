@@ -7,8 +7,8 @@ description: Call published Monica operations, configure application invocation,
 
 | Task | Read |
 | --- | --- |
-| Generate domain APIs, select Local or HTTP delivery, or choose transaction participation | [Invocation](references/invocation.md) |
-| Capture the trusted caller or route an operation to a product authority | [Caller context and authority](references/caller-context-and-authority.md) |
+| Choose `[ApplicationOperation]` or `[HttpEndpoint]`, generate domain APIs, select delivery or transaction participation | [Invocation](references/invocation.md) |
+| Capture the caller, scope a single authority decision or authenticate internal transport | [Caller context and authority](references/caller-context-and-authority.md) |
 | Register behaviors, diagnose a missing plan or inspect the pipeline workbench | [Execution pipeline](references/execution-pipeline.md) |
 | Construct, inspect or forward an outcome, including nullable data and pages | [Result envelopes](references/results.md) |
 | Interpret local and remote failures or control response diagnostics | [Exception diagnostics](references/exception-diagnostics.md) |

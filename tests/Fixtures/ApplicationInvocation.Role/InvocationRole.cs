@@ -15,11 +15,11 @@ using Monica.WebApi.Crud.Abstractions;
 namespace ApplicationInvocation.Fixtures;
 
 /// <summary>Reads ordinary state without requiring its ingress role to be active.</summary>
-[ApiEndpoint(ApiHttpMethod.Post, "invocation/ordinary")]
+[HttpEndpoint(ApiHttpMethod.Post, "invocation/ordinary")]
 public sealed record QueryOrdinary(string Name) : IQuery<int>;
 
 /// <summary>Executes an operation requiring its role's runtime ownership.</summary>
-[ApiEndpoint(ApiHttpMethod.Post, "invocation/constrained")]
+[HttpEndpoint(ApiHttpMethod.Post, "invocation/constrained")]
 [RunOnRole("ordering.invocation")]
 public sealed record CommandConstrained(int Value) : ICommand<int>;
 

@@ -11,7 +11,7 @@ using Monica.Generators.AutoController.Models;
 
 namespace Monica.Generators.AutoController.Helpers;
 
-internal static class EndpointModelFactory
+internal static class OperationContractFactory
 {
     public static bool IsPublishedRequest(INamedTypeSymbol request) => ResolveNamespace(request).IsValidPublishedNamespace;
 
@@ -30,7 +30,7 @@ internal static class EndpointModelFactory
         @"\{(?:\*{1,2})?(?<name>[A-Za-z_][A-Za-z0-9_]*)(?:[^}]*)\}",
         RegexOptions.Compiled | RegexOptions.CultureInvariant);
 
-    public static AnalysisSnapshot<EndpointModel> Create(
+    public static AnalysisSnapshot<OperationContract> Create(
         INamedTypeSymbol request,
         AttributeData endpointAttribute,
         IAssemblySymbol currentAssembly,
@@ -42,14 +42,19 @@ internal static class EndpointModelFactory
                        ?? fallbackLocation;
         var requestDisplayName = request.ToDisplayString();
         var namespaceInfo = ResolveNamespace(request);
-        if (!namespaceInfo.ContainsPublishedLanguages)
-        {
-            if (publishedOnly)
-            {
-                return new AnalysisSnapshot<EndpointModel>(null);
-            }
-        }
-        else if (!namespaceInfo.IsValidPublishedNamespace)
+        var internalOnly = endpointAttribute.AttributeClass?.ToDisplayString() == GeneratorConstants.APPLICATION_OPERATION_ATTRIBUTE;
+        if (request.GetAttributes().Any(attribute => attribute.AttributeClass?.ToDisplayString() ==
+                (internalOnly ? GeneratorConstants.HTTP_ENDPOINT_ATTRIBUTE : GeneratorConstants.APPLICATION_OPERATION_ATTRIBUTE)))
+            return Failure(DiagnosticDescriptors.ConflictingExposure, location, requestDisplayName);
+
+        if (internalOnly && !namespaceInfo.IsValidPublishedNamespace)
+            return Failure(DiagnosticDescriptors.InvalidPublishedNamespace, location, requestDisplayName);
+
+        if (!internalOnly && endpointAttribute.ConstructorArguments.Length == 2 &&
+            endpointAttribute.ConstructorArguments[1].Value is string relativeRoute && IsReservedRoute(relativeRoute))
+            return Failure(DiagnosticDescriptors.ReservedRoute, location, requestDisplayName);
+
+        if (namespaceInfo.ContainsPublishedLanguages && !namespaceInfo.IsValidPublishedNamespace)
         {
             return Failure(
                 DiagnosticDescriptors.InvalidPublishedNamespace,
@@ -73,6 +78,11 @@ internal static class EndpointModelFactory
         }
 
         var config = configResult.Config;
+        if (!internalOnly && IsReservedRoute(config.RoutePrefix))
+            return Failure(DiagnosticDescriptors.ReservedRoute, location, requestDisplayName);
+        if (publishedOnly && !namespaceInfo.IsValidPublishedNamespace)
+            return new AnalysisSnapshot<OperationContract>(null);
+
         var domain = namespaceInfo.IsValidPublishedNamespace
             ? namespaceInfo.Domain
             : config.DomainName ?? ApplicationHostModelReader.GetDeclaredRoleDomain(request.ContainingAssembly);
@@ -123,36 +133,6 @@ internal static class EndpointModelFactory
         if (isQuery == isCommand || isQuery != (requestKind == "Query"))
             return Failure(DiagnosticDescriptors.InvalidRequestIntent, location, requestDisplayName);
 
-        if (!TryReadEndpointAttribute(
-                endpointAttribute,
-                out var method,
-                out var route,
-                out var binding))
-        {
-            return Failure(
-                DiagnosticDescriptors.InvalidRoute,
-                location,
-                requestDisplayName,
-                route ?? string.Empty,
-                "The attribute constructor or enum values are invalid.");
-        }
-
-        if (!ValidateRoute(route!, out var routeError))
-        {
-            return Failure(
-                DiagnosticDescriptors.InvalidRoute,
-                location,
-                requestDisplayName,
-                route!,
-                routeError);
-        }
-
-        var routeDiagnostics = ValidateRouteProperties(request, route!, location);
-        if (routeDiagnostics.Count > 0)
-        {
-            return new AnalysisSnapshot<EndpointModel>(null, routeDiagnostics);
-        }
-
         var resolvedOperationName = request.Name.Substring(requestKind.Length);
         if (!SyntaxFacts.IsValidIdentifier(resolvedOperationName))
         {
@@ -163,15 +143,31 @@ internal static class EndpointModelFactory
                 resolvedOperationName);
         }
 
-        var resolvedBinding = ResolveBinding(binding, method!);
         var isPublished = namespaceInfo.IsValidPublishedNamespace;
-        if (isPublished && resolvedBinding == "Form")
+        var exposure = internalOnly ? OperationExposure.PublishedInternal :
+            isPublished ? OperationExposure.PublishedHttp : OperationExposure.HttpOnly;
+        HttpTransport transport;
+        if (internalOnly)
         {
-            return Failure(
-                DiagnosticDescriptors.UnsupportedPublishedBinding,
-                location,
-                requestDisplayName,
-                resolvedBinding);
+            transport = new HttpTransport("Post", $"_monica/internal/operations/v1/{domain}/{requestKind}",
+                resolvedOperationName, "Body");
+        }
+        else
+        {
+            if (!TryReadEndpointAttribute(endpointAttribute, out var method, out var route, out var binding))
+                return Failure(DiagnosticDescriptors.InvalidRoute, location, requestDisplayName, route ?? string.Empty,
+                    "The attribute constructor or enum values are invalid.");
+            if (!ValidateRoute(route!, out var routeError))
+                return Failure(DiagnosticDescriptors.InvalidRoute, location, requestDisplayName, route!, routeError);
+            var routeDiagnostics = ValidateRouteProperties(request, route!, location);
+            if (routeDiagnostics.Count > 0)
+                return new AnalysisSnapshot<OperationContract>(null, routeDiagnostics);
+
+            transport = new HttpTransport(method!, $"{config.RoutePrefix}/{domain}", route!, ResolveBinding(binding, method!));
+            if (IsReservedRoute(transport.CompleteRoute))
+                return Failure(DiagnosticDescriptors.ReservedRoute, location, requestDisplayName);
+            if (isPublished && transport.Binding == "Form")
+                return Failure(DiagnosticDescriptors.UnsupportedPublishedBinding, location, requestDisplayName, transport.Binding);
         }
 
         if (isPublished && resultSymbol.SpecialType == SpecialType.System_Object)
@@ -199,33 +195,31 @@ internal static class EndpointModelFactory
                 out var documentationComment,
                 out var documentationDiagnostic))
         {
-            return new AnalysisSnapshot<EndpointModel>(null, new[] { documentationDiagnostic! });
+            return new AnalysisSnapshot<OperationContract>(null, new[] { documentationDiagnostic! });
         }
 
-        return new AnalysisSnapshot<EndpointModel>(new EndpointModel(
+        return new AnalysisSnapshot<OperationContract>(new OperationContract(
             requestDisplayName,
             request.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat),
             resultSymbol.ToDisplayString(NullableTypeFormat),
             resultSymbol.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat),
             domain!,
             namespaceInfo.ContractNamespaceRoot ?? request.ContainingNamespace.ToDisplayString(),
-            config.RoutePrefix,
-            route!,
             requestKind,
             resolvedOperationName,
-            method!,
-            resolvedBinding,
+            exposure,
+            transport,
+            NormalizeRoute(transport.CompleteRoute),
             documentationComment!,
-            NormalizeRoute($"{config.RoutePrefix}/{domain}/{route}"),
             SourceLocationSnapshot.Create(location),
             config));
     }
 
     public static DiagnosticSnapshot? TryCreateDeleteQueryBindingWarning(
-        EndpointModel endpoint,
+        OperationContract endpoint,
         INamedTypeSymbol request)
     {
-        if (endpoint.HttpMethod != "Delete" || endpoint.Binding != "Query")
+        if (endpoint.Transport.HttpMethod != "Delete" || endpoint.Transport.Binding != "Query")
         {
             return null;
         }
@@ -256,10 +250,10 @@ internal static class EndpointModelFactory
         return type.SpecialType != SpecialType.None || type.TypeKind == TypeKind.Enum;
     }
 
-    public static AttributeData? GetEndpointAttribute(INamedTypeSymbol request)
+    public static AttributeData? GetOperationAttribute(INamedTypeSymbol request)
     {
         return request.GetAttributes().FirstOrDefault(static attributeData =>
-            attributeData.AttributeClass?.ToDisplayString() == GeneratorConstants.API_ENDPOINT_ATTRIBUTE);
+            attributeData.AttributeClass?.ToDisplayString() is GeneratorConstants.HTTP_ENDPOINT_ATTRIBUTE or GeneratorConstants.APPLICATION_OPERATION_ATTRIBUTE);
     }
 
     public static bool TryGetUniqueResultContract(
@@ -283,12 +277,12 @@ internal static class EndpointModelFactory
         return false;
     }
 
-    private static AnalysisSnapshot<EndpointModel> Failure(
+    private static AnalysisSnapshot<OperationContract> Failure(
         DiagnosticDescriptor descriptor,
         Location location,
         params object?[] arguments)
     {
-        return new AnalysisSnapshot<EndpointModel>(
+        return new AnalysisSnapshot<OperationContract>(
             null,
             new[] { DiagnosticSnapshot.Create(descriptor, location, arguments) });
     }
@@ -392,6 +386,13 @@ internal static class EndpointModelFactory
         };
     }
 
+    private static bool IsReservedRoute(string route)
+    {
+        var path = route.TrimStart('~', '/');
+        return path.Equals("_monica/internal", StringComparison.OrdinalIgnoreCase) ||
+               path.StartsWith("_monica/internal/", StringComparison.OrdinalIgnoreCase);
+    }
+
     private static bool ValidateRoute(string route, out string error)
     {
         if (string.IsNullOrWhiteSpace(route))
@@ -447,7 +448,7 @@ internal static class EndpointModelFactory
             var relativeNameStart = nameGroup.Index - match.Index;
             builder.Append(placeholder.Substring(0, relativeNameStart));
             builder.Append('_');
-            builder.Append(placeholder.Substring(relativeNameStart + nameGroup.Length));
+            builder.Append(placeholder.Substring(relativeNameStart + nameGroup.Length).ToLowerInvariant());
             literalStart = match.Index + match.Length;
         }
 

@@ -10,6 +10,19 @@ public sealed record ApplicationRoleDefinition(string Id, string DomainId, strin
     public Monica.Core.ApplicationRoles.RoleCriticality Criticality { get; init; } = Monica.Core.ApplicationRoles.RoleCriticality.Required;
 }
 
+/// <summary>Identifies the declared exposure, independently of deployment and current role health.</summary>
+public enum ApplicationOperationExposure
+{
+    /// <summary>Unpublished handler without a generated HTTP receiver.</summary>
+    LocalOnly,
+    /// <summary>Published using the reserved application transport only.</summary>
+    PublishedInternal,
+    /// <summary>Published using its public HTTP mapping for remote calls.</summary>
+    PublishedHttp,
+    /// <summary>Public HTTP receiver without a published application API.</summary>
+    HttpOnly
+}
+
 /// <summary>Describes an application operation independently of its HTTP route or deployment address.</summary>
 /// <remarks>Handler names identify the producer's implementation without loading it. Only local bindings resolve them to runtime types.</remarks>
 public sealed record ApplicationOperationDefinition(
@@ -18,7 +31,11 @@ public sealed record ApplicationOperationDefinition(
     string HandlerAssemblyName,
     string DomainId,
     string RoleId,
-    string? RequiredRole);
+    string? RequiredRole)
+{
+    /// <summary>Gets the publication and HTTP surface generated for this request.</summary>
+    public ApplicationOperationExposure Exposure { get; init; }
+}
 
 /// <summary>Registers a generated caller against the interface compiled into its contract assembly.</summary>
 public sealed record ApplicationApiClientDefinition(Type InterfaceType, Type ImplementationType);

@@ -25,8 +25,8 @@ internal static class ApplicationDependencyReader
                     !method.ContainingType.AllInterfaces.Any(static contract =>
                         contract.ToDisplayString() == "Monica.Core.Execution.Abstractions.IApplicationApi")) continue;
                 var request = method.Parameters.Select(static parameter => parameter.Type).OfType<INamedTypeSymbol>()
-                    .FirstOrDefault(static type => EndpointModelFactory.IsPublishedRequest(type) &&
-                        EndpointModelFactory.GetEndpointAttribute(type) is not null);
+                    .FirstOrDefault(static type => OperationContractFactory.IsPublishedRequest(type) &&
+                        OperationContractFactory.GetOperationAttribute(type) is not null);
                 var caller = semantics.GetEnclosingSymbol(call.SpanStart, token)?.ContainingType;
                 if (request is null || caller is null) continue;
                 dependencies.Add(new ApplicationDependencyModel(compilation.AssemblyName!,

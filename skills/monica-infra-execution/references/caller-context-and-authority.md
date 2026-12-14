@@ -1,6 +1,6 @@
 # Capture callers and select an authority
 
-Use `IApplicationCallerContext` to supply the trusted principal entering a Local operation. Use `IApplicationInvocationAuthorityPolicy` only to choose a product-specific destination before normal [operation placement](invocation.md#application-hosts-placement-and-authority). Neither grants permission to run a handler. For HTTP authentication, claims, authorization and CORS see [Web access control](../../monica-infra-web/references/access-control.md).
+Caller identity and routing do not authorize a handler. See [Web access control](../../monica-infra-web/references/access-control.md) for authentication, claims, permissions and CORS.
 
 ## Carry trusted context into Local execution
 
@@ -10,7 +10,7 @@ An outer Local call captures the principal before opening a fresh operation scop
 
 ## Route through a product authority
 
-In the host's `builder.AddMonica(...)` callback, select one scoped policy and, if needed, a named HTTP provider. These types are product implementations:
+In `builder.AddMonica(...)`, select one scoped policy and an optional named HTTP provider:
 
 ```csharp
 monica.AddApplicationInvocation()
@@ -18,8 +18,22 @@ monica.AddApplicationInvocation()
     .ConfigAuthorityHttpClientProvider<PrimaryHttpProvider>("primary");
 ```
 
-Implement `Monica.Application.Invocation.Abstractions.IApplicationInvocationAuthorityPolicy.ResolveAsync` using validated `context.Operation` ownership and trusted deployment policy. `context.HandlerType` is null for remote-only operations; a rule must still apply without loading that implementation. Do not accept caller-selected destinations, execute the request in the policy or retry after failure.
+Implement `Monica.Application.Invocation.Abstractions.IApplicationInvocationAuthorityPolicy.ResolveAsync` using `context.Operation` and trusted deployment settings. Remote-only `context.HandlerType` is null. Never accept caller-selected destinations, dispatch from the policy or retry on failure.
 
-- Return `null` to preserve normal placement. This does not force Local execution.
-- Return `new ApplicationInvocationDestination(appId, "primary")` to force HTTP through that configured provider, even for the same logical AppId in a different scope. Omit the key to use the ordinary API provider. A required role still fixes the destination AppId.
-- Configure the ordinary HTTP provider for normally remote operations as well. If dispatch fails before sending, check provider selection, required-role ownership and [transaction participation](invocation.md#transaction-participation); do not bypass authority by falling back locally.
+- `null` preserves [placement](invocation.md#application-hosts-placement-and-authority), not necessarily Local execution. Configure the ordinary HTTP provider for remote owners.
+- `new ApplicationInvocationDestination(appId, "primary")` forces HTTP even to the same logical AppId. Omit the key for the ordinary provider. Required roles still fix the AppId.
+- Check provider, role and [transaction participation](invocation.md#transaction-participation) on rejection. Never fall back locally.
+
+## Scope one authority decision
+
+`context.EnterLocalScope` can open an `IDisposable` lease around awaited Local dispatch. Match only that request. Each child resolves its own authority and may inherit a preference, not a bypass. `context.ConfigureRemoteRequest` stamps only the new outbound message, after transaction admission, even when placement selected HTTP. Never mutate or replay an outer request. Background calls may have no `HttpContext`. Verify any routing proof at the receiver before skipping a second decision.
+
+## Authenticate the receiving transport
+
+Restrict network reachability, admit the calling service, then authorize the business principal. Register a host policy alongside AutoControllers:
+
+```csharp
+builder.Services.AddScoped<IInternalApplicationOperationAdmissionPolicy, TrustedPeerAdmission>();
+```
+
+Implement `AdmitAsync(HttpContext)` (`ValueTask<bool>`, `Monica.WebApi.AutoControllers`) using a verified peer or operation-bound service credential. Missing policy or rejection returns 403 before binding; admitted quarantined roles return 503. Preserve caller identity, `ExecutionAuthorizationMetadata` and handler authorization.

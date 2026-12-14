@@ -196,7 +196,7 @@ public sealed class ApplicationOwnershipMetadataTests
             [assembly: Monica.ApplicationModel.Annotations.ApplicationRole("orders.worker", {{domain}})]
             {{contractAttribute}}
             namespace Scenario.Local;
-            [Monica.ApplicationModel.Annotations.ApiEndpoint(Monica.ApplicationModel.Annotations.ApiHttpMethod.Get, "probe")]
+            [Monica.ApplicationModel.Annotations.HttpEndpoint(Monica.ApplicationModel.Annotations.ApiHttpMethod.Get, "probe")]
             public sealed record QueryProbe : Monica.ApplicationModel.Abstractions.IQuery<int>;
             internal sealed class ProbeHandler : Monica.Application.Abstractions.ApplicationRequestHandler<QueryProbe, Monica.Core.Results.Result<int>>
             {
@@ -289,7 +289,7 @@ public sealed class ApplicationOwnershipMetadataTests
     private static string Payload(GeneratorTestHarness.GeneratorTestRun run) =>
         (string)run.OutputCompilation.Assembly.GetAttributes().Single(attribute =>
             attribute.AttributeClass?.ToDisplayString() == "System.Reflection.AssemblyMetadataAttribute" &&
-            (string?)attribute.ConstructorArguments[0].Value == "Monica.ApplicationModel.Export.v1").ConstructorArguments[1].Value!;
+            (string?)attribute.ConstructorArguments[0].Value == "Monica.ApplicationModel.Export.v2").ConstructorArguments[1].Value!;
 
     private static PortableExecutableReference Emit(GeneratorTestHarness.GeneratorTestRun run, string assemblyName)
     {

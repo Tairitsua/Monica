@@ -230,6 +230,8 @@ internal sealed class BuildingBlockProjectionService(
             PrimaryTag = unit.Tags.FirstOrDefault(tag =>
                 string.Equals(tag, selectedTag, StringComparison.OrdinalIgnoreCase)) ?? unit.Tags.FirstOrDefault(),
             Structure = structure,
+            Exposure = applicationModel?.Operations.GetValueOrDefault(
+                unit is ApplicationRequestHandlerBuildingBlock handler ? handler.RequestType : unit.ClrType)?.Exposure,
             Runtime = posture,
             Kind = unit.Kind,
             ExecutionPoints = unit.ExecutionPoints.ToList(),

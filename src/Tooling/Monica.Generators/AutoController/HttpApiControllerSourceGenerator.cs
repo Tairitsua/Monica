@@ -113,7 +113,7 @@ public sealed class HttpApiControllerSourceGenerator : IIncrementalGenerator
                 return new AnalysisSnapshot<ControllerCandidate>(null, diagnostics);
             }
 
-            var endpointAttribute = EndpointModelFactory.GetEndpointAttribute(request);
+            var endpointAttribute = OperationContractFactory.GetOperationAttribute(request);
             if (endpointAttribute is null)
             {
                 // Application use cases can remain local. Only explicit endpoint contracts publish HTTP adapters.
@@ -126,11 +126,11 @@ public sealed class HttpApiControllerSourceGenerator : IIncrementalGenerator
                 HostGenerationReader.ApplicationConfig(currentAssembly)?.ConstructorArguments.FirstOrDefault().Value is not 0)
                 return null;
 
-            EndpointModelFactory.TryGetUniqueResultContract(
+            OperationContractFactory.TryGetUniqueResultContract(
                 request,
                 out var requestResult,
                 out _);
-            var endpointAnalysis = EndpointModelFactory.Create(
+            var endpointAnalysis = OperationContractFactory.Create(
                 request,
                 endpointAttribute,
                 currentAssembly,
@@ -140,6 +140,8 @@ public sealed class HttpApiControllerSourceGenerator : IIncrementalGenerator
             {
                 return new AnalysisSnapshot<ControllerCandidate>(null, endpointAnalysis.Diagnostics);
             }
+
+            if (endpointAnalysis.Value.PublicHttp is null) return null;
 
             if (!SymbolEqualityComparer.Default.Equals(handlerResult, requestResult))
             {
@@ -157,7 +159,7 @@ public sealed class HttpApiControllerSourceGenerator : IIncrementalGenerator
                     });
             }
 
-            var deleteQueryWarning = EndpointModelFactory.TryCreateDeleteQueryBindingWarning(
+            var deleteQueryWarning = OperationContractFactory.TryCreateDeleteQueryBindingWarning(
                 endpointAnalysis.Value,
                 request);
             return new AnalysisSnapshot<ControllerCandidate>(

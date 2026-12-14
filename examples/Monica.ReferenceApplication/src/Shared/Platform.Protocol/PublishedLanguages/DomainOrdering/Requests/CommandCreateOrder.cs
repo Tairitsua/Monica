@@ -10,7 +10,7 @@ namespace Platform.Protocol.PublishedLanguages.DomainOrdering.Requests;
 /// <param name="OrderNumber">The unique business-visible order number.</param>
 /// <param name="CustomerName">The customer display name.</param>
 /// <param name="Total">The positive order total.</param>
-[ApiEndpoint(ApiHttpMethod.Post, "commands/CreateOrder")]
+[HttpEndpoint(ApiHttpMethod.Post, "commands/CreateOrder")]
 public sealed record CommandCreateOrder(
     string OrderNumber,
     string CustomerName,

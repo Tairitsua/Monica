@@ -22,7 +22,7 @@ using Domains.Ordering.Models;
 
 namespace Domains.Ordering.Application.HandlersCommand
 {
-    [ApiEndpoint(ApiHttpMethod.Post, "approve", Binding = ApiRequestBinding.Body)]
+    [HttpEndpoint(ApiHttpMethod.Post, "approve", Binding = ApiRequestBinding.Body)]
     [BuildingBlockMetadata("Approve Order Command",
         Description = "Requests approval of an existing order.", Tags = ["ordering", "approval"])]
     [BuildingBlockRequirement("$RequirementId$")]
@@ -45,7 +45,7 @@ namespace Domains.Ordering.Application.HandlersCommand
 
 namespace Domains.Ordering.Application.HandlersQuery
 {
-    [ApiEndpoint(ApiHttpMethod.Get, "summary", Binding = ApiRequestBinding.Query)]
+    [HttpEndpoint(ApiHttpMethod.Get, "summary", Binding = ApiRequestBinding.Query)]
     [BuildingBlockMetadata("Order Summary Query",
         Description = "Requests an order summary without persistence internals.", Tags = ["ordering", "approval"])]
     [BuildingBlockRequirement("$RequirementId$")]

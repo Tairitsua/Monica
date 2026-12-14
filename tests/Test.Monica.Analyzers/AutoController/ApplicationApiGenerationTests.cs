@@ -111,6 +111,39 @@ public sealed class ApplicationApiGenerationTests
         run.GeneratedSources["HttpEndpointQueryOrdering.g.cs"].Should().Contain("api/v2/Ordering").And.Contain("HttpGet(\"totals\")");
     }
 
+    [Theory]
+    [InlineData("Http")]
+    [InlineData("Local")]
+    public void StandaloneClients_IncludeInternalOperationsButDoNotPublishTheirReceivers(string transport)
+    {
+        var contracts = Contracts.Replace("HttpEndpoint(Monica.ApplicationModel.Annotations.ApiHttpMethod.Post, \"queries/Total\")",
+            "ApplicationOperation") + """
+
+            namespace Scenario.PublishedLanguages.DomainOrdering.Requests.Other
+            {
+                /// <summary>Reads a public order.</summary>
+                [Monica.ApplicationModel.Annotations.HttpEndpoint(Monica.ApplicationModel.Annotations.ApiHttpMethod.Get, "orders")]
+                public sealed record QueryList : Monica.ApplicationModel.Abstractions.IQuery<int>;
+            }
+            """;
+        var (protocol, handlers) = CompileBackend(contracts);
+        var run = GeneratorTestHarness.RunWithReferences(Host.Replace("TransportKind.Local", "TransportKind." + transport),
+            [protocol, handlers], new ApiClientSourceGenerator(), new HttpApiControllerSourceGenerator());
+        run.OutputErrors.Should().BeEmpty();
+        run.RunResult.Diagnostics.Should().BeEmpty();
+        var client = run.GeneratedSources[$"{transport}OrderingQueryApiClient.g.cs"];
+        client.Should().Contain("Total(").And.Contain("List(");
+        if (transport == "Http")
+            client.Should().Contain("_monica/internal/operations/v1/Ordering/Query/Total").And.Contain("api/v1/Ordering/orders");
+        run.GeneratedSources.Keys.Should().NotContain(key => key.StartsWith("ApplicationOperation") || key.StartsWith("HttpEndpoint"));
+        var web = GeneratorTestHarness.RunWithReferences("""
+            [assembly: Monica.WebApi.Annotations.WebApiGenerationConfig("api/v1", HandlerAssemblies = new[] { typeof(Scenario.Handlers.TotalHandler) })]
+            """, [protocol, handlers], new HttpApiControllerSourceGenerator());
+        web.OutputErrors.Should().BeEmpty();
+        web.RunResult.Diagnostics.Should().BeEmpty();
+        web.GeneratedSources.Should().BeEmpty();
+    }
+
     private static (PortableExecutableReference Protocol, PortableExecutableReference Handlers) CompileBackend(string contracts = Contracts)
     {
         var protocol = Emit(GeneratorTestHarness.Run(contracts, new ApiClientSourceGenerator()).OutputCompilation);
@@ -139,13 +172,13 @@ public sealed class ApplicationApiGenerationTests
         namespace Scenario.PublishedLanguages.DomainOrdering.Requests
         {
             /// <summary>Reads the order total.</summary>
-            [Monica.ApplicationModel.Annotations.ApiEndpoint(Monica.ApplicationModel.Annotations.ApiHttpMethod.Post, "queries/Total")]
+            [Monica.ApplicationModel.Annotations.HttpEndpoint(Monica.ApplicationModel.Annotations.ApiHttpMethod.Post, "queries/Total")]
             public sealed record QueryTotal : Monica.ApplicationModel.Abstractions.IQuery<int>;
         }
         namespace Scenario.PublishedLanguages.DomainUnused.Requests
         {
             /// <summary>An operation owned by another service.</summary>
-            [Monica.ApplicationModel.Annotations.ApiEndpoint(Monica.ApplicationModel.Annotations.ApiHttpMethod.Post, "queries/Other")]
+            [Monica.ApplicationModel.Annotations.HttpEndpoint(Monica.ApplicationModel.Annotations.ApiHttpMethod.Post, "queries/Other")]
             public sealed record QueryOther : Monica.ApplicationModel.Abstractions.IQuery<int>;
         }
         """;

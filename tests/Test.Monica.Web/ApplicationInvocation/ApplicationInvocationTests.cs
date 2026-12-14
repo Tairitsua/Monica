@@ -253,6 +253,30 @@ public sealed class ApplicationInvocationTests
     }
 
     [Fact]
+    public async Task Invoke_WhenAuthorityDefersToPlacement_ShouldScopeOnlyLocalWorkAndStampOnlyRemoteMessages()
+    {
+        var token = TestContext.Current.CancellationToken;
+        await using var host = await new InvocationApplicationFactory(authority: true).CreateAsync(cancellationToken: token);
+        PrepareCaller(host);
+        await using var scope = host.CreateScope(token);
+        var invoker = scope.Resolve<IApplicationApiInvoker>();
+        var steps = new List<string>();
+        var choice = host.Services.GetRequiredService<AuthorityChoice>();
+        choice.Configure = context =>
+        {
+            context.EnterLocalScope = () => new RoutingLease(steps);
+            context.ConfigureRemoteRequest = message => steps.Add(message.RequestUri!.OriginalString);
+        };
+
+        var local = await invoker.InvokeAsync(new QueryOrdinary("local"), OrdinaryEndpoint, token);
+        Assert.Equal(41, local.Data);
+        Assert.Equal(["enter", "dispose"], steps);
+        var remote = await invoker.InvokeAsync(new CommandConstrained(88), RequiredEndpoint, token);
+        Assert.Equal(501, remote.Data);
+        Assert.Equal(["enter", "dispose", "api/v1/Ordering/invocation/constrained"], steps);
+    }
+
+    [Fact]
     public async Task Invoke_WhenAuthorityChoosesAnotherScopeWithSameAppId_ShouldForceRemoteAndSupplyHandlerPolicyContext()
     {
         await using var host = await new InvocationApplicationFactory(appId: "remote", authority: true)
@@ -525,8 +549,22 @@ public sealed class ApplicationInvocationTests
             options.HttpClientActions.Add(client => client.BaseAddress = new Uri($"https://primary.test/{appId}/"));
     }
 
+    private sealed class RoutingLease : IDisposable
+    {
+        private readonly List<string> _steps;
+
+        public RoutingLease(List<string> steps)
+        {
+            _steps = steps;
+            steps.Add("enter");
+        }
+
+        public void Dispose() => _steps.Add("dispose");
+    }
+
     private sealed class AuthorityChoice
     {
+        public Action<ApplicationInvocationAuthorityContext>? Configure { get; set; }
         public ApplicationInvocationDestination? Destination { get; set; }
         public ApplicationInvocationAuthorityContext? Context { get; set; }
     }
@@ -537,6 +575,7 @@ public sealed class ApplicationInvocationTests
         {
             cancellationToken.ThrowIfCancellationRequested();
             choice.Context = context;
+            choice.Configure?.Invoke(context);
             return ValueTask.FromResult(choice.Destination);
         }
     }

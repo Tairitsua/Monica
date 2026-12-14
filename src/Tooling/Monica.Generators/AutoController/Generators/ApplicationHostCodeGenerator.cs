@@ -55,7 +55,10 @@ internal static class ApplicationHostCodeGenerator
         AppendList(builder, "ApplicationOperationDefinition", "Operations", model.Operations
             .Select(static operation => $"(typeof({operation.RequestTypeName}), {Literal(operation.HandlerTypeName)}, " +
                 $"{Literal(operation.HandlerAssemblyName)}, {Literal(operation.DomainId)}, {Literal(operation.RoleId)}, " +
-                (operation.RequiredRole is null ? "null" : Literal(operation.RequiredRole)) + ")"));
+                (operation.RequiredRole is null ? "null" : Literal(operation.RequiredRole)) + ")" +
+                (operation.Endpoint is { } contract
+                    ? $" {{ Exposure = global::Monica.ApplicationModel.Models.ApplicationOperationExposure.{contract.Exposure} }}"
+                    : string.Empty)));
         AppendList(builder, "ApplicationApiClientDefinition", "ApiClients", clients
             .Select(static group => $"(typeof({group.Key}), typeof({group.First().ImplementationTypeName}))"));
         AppendList(builder, "ApplicationDependencyDefinition", "Dependencies", model.Dependencies
@@ -109,9 +112,9 @@ internal static class ApplicationHostCodeGenerator
             builder.AppendLine("        global::System.Threading.CancellationToken cancellationToken = default)");
             builder.Append("        => invoker.InvokeAsync<").Append(endpoint.ResultTypeName).AppendLine(">(request,");
             builder.Append("            new global::Monica.Application.Invocation.Models.ApiHttpEndpoint(")
-                .Append(Literal(endpoint.HttpMethod.ToUpperInvariant())).Append(", ").Append(Literal(endpoint.CompleteRoute))
-                .Append(", ").Append(endpoint.Binding == "Query" ? "true" : "false")
-                .Append(", ").Append(endpoint.Binding == "Body" ? "true" : "false")
+                .Append(Literal(endpoint.Transport.HttpMethod.ToUpperInvariant())).Append(", ").Append(Literal(endpoint.Transport.CompleteRoute))
+                .Append(", ").Append(endpoint.Transport.Binding == "Query" ? "true" : "false")
+                .Append(", ").Append(endpoint.Transport.Binding == "Body" ? "true" : "false")
                 .AppendLine("), cancellationToken, _transaction);");
             builder.AppendLine();
         }

@@ -24,7 +24,7 @@ internal static class DiagnosticDescriptors
     public static readonly DiagnosticDescriptor LegacyHandlerAttribute = Create(
         "AC1002",
         "Handler contains endpoint metadata",
-        "Handler '{0}' still declares MVC route, HTTP method, or request-binding attribute '{1}'. Move the contract to its request's [ApiEndpoint].");
+        "Handler '{0}' still declares MVC route, HTTP method, or request-binding attribute '{1}'. Move the contract to its request's [HttpEndpoint].");
 
     public static readonly DiagnosticDescriptor MissingConfiguration = Create(
         "AC1003",
@@ -39,7 +39,7 @@ internal static class DiagnosticDescriptors
     public static readonly DiagnosticDescriptor InvalidPublishedNamespace = Create(
         "AC1005",
         "Invalid published request namespace",
-        "Published endpoint request '{0}' must be in '*.PublishedLanguages.Domain{Domain}.Requests' or a subnamespace.");
+        "Published request '{0}' must be in '*.PublishedLanguages.Domain{{Domain}}.Requests' or a subnamespace.");
 
     public static readonly DiagnosticDescriptor InvalidRequestName = Create(
         "AC1006",
@@ -109,7 +109,7 @@ internal static class DiagnosticDescriptors
     public static readonly DiagnosticDescriptor InvalidReceiverOwnership = Create(
         "AC1020",
         "Invalid receiver ownership",
-        "Selected handler assembly '{0}' contains no concrete ApplicationRequestHandler with an ApiEndpoint request. Select an implementation assembly, not a protocol assembly.");
+        "Selected handler assembly '{0}' contains no concrete ApplicationRequestHandler with a declared operation. Select an implementation assembly, not a protocol assembly.");
 
     public static readonly DiagnosticDescriptor GenerationFailure = Create(
         "AC1099",
@@ -155,8 +155,18 @@ internal static class DiagnosticDescriptors
         "AC1019",
         "DELETE endpoint binds a collection or complex request from the query string",
         "DELETE endpoint '{0}' resolves to query binding but declares collection or complex property '{1}'. " +
-        "Prefer a POST bulk-delete route, or declare Binding = ApiRequestBinding.Body on [ApiEndpoint].",
+        "Prefer a POST bulk-delete route, or declare Binding = ApiRequestBinding.Body on [HttpEndpoint].",
         DiagnosticSeverity.Warning);
+
+    public static readonly DiagnosticDescriptor ConflictingExposure = Create(
+        "AC1031",
+        "Conflicting application operation declarations",
+        "Request '{0}' cannot declare both [ApplicationOperation] and [HttpEndpoint]. Choose one exposure.");
+
+    public static readonly DiagnosticDescriptor ReservedRoute = Create(
+        "AC1032",
+        "Reserved internal route",
+        "Public HTTP request '{0}' cannot use the reserved '_monica/internal/' route prefix.");
 
     private static DiagnosticDescriptor Create(
         string id,

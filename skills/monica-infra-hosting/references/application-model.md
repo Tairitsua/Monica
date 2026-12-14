@@ -26,6 +26,8 @@ Configure product domain display labels once via [domain catalog](domain-catalog
 
 ## Compiled API dependency evidence
 
+The v2 application catalog records publication kind and the effective HTTP method, route and binding. Rebuild producers, catalog and hosts together when declarations change. An omitted role contributes remote callers for both `[ApplicationOperation]` and published `[HttpEndpoint]`, not a forwarding receiver. The receiving host must explicitly admit trusted services for internal calls; see `$monica-infra-execution` → `references/caller-context-and-authority.md#authenticate-the-receiving-transport`.
+
 Annotated domain and role assemblies export statically resolved calls to published `IApplicationApi` (`Monica.Core.Execution.Abstractions`) methods into `IApplicationManifest.Dependencies` / `IApplicationModel.Dependencies`. Unused injected APIs, reflection, dynamic dispatch, EventBus edges, and external integrations are excluded. These static edges are independent of active roles, Local/HTTP routing, and traffic—do not interpret them as presumed HTTP calls.
 
 ## Compose placement and registrations

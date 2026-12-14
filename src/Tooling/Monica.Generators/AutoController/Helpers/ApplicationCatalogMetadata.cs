@@ -15,8 +15,8 @@ namespace Monica.Generators.AutoController.Helpers;
 /// <summary>Serializes ownership as strings so catalog assemblies cannot introduce implementation dependencies.</summary>
 internal static class ApplicationCatalogMetadata
 {
-    internal const string EXPORT_KEY = "Monica.ApplicationModel.Export.v1";
-    internal const string CATALOG_KEY = "Monica.ApplicationModel.Catalog.v1";
+    internal const string EXPORT_KEY = "Monica.ApplicationModel.Export.v2";
+    internal const string CATALOG_KEY = "Monica.ApplicationModel.Catalog.v2";
     internal const string INPUT_SUFFIX = ".monica-application.xml";
 
     internal static IEnumerable<string> ReadAttributes(IAssemblySymbol assembly, string key) => assembly.GetAttributes()
@@ -30,7 +30,7 @@ internal static class ApplicationCatalogMetadata
         SymbolDisplay.FormatLiteral(Serialize(model), true) + ")]\n";
 
     private static string Serialize(ApplicationHostModel model) => new XElement("ApplicationCatalog",
-        new XAttribute("Schema", "1"),
+        new XAttribute("Schema", "2"),
         new XElement("Assemblies", model.Assemblies.OrderBy(static assembly => assembly.AssemblyName, StringComparer.Ordinal)
             .Select(static assembly => new XElement("Assembly", new XAttribute("Name", assembly.AssemblyName),
                 new XAttribute("Domain", assembly.DomainId),
@@ -46,10 +46,11 @@ internal static class ApplicationCatalogMetadata
                 new XAttribute("HandlerAssembly", operation.HandlerAssemblyName),
                 new XAttribute("Domain", operation.DomainId), new XAttribute("Role", operation.RoleId),
                 operation.RequiredRole is null ? null : new XAttribute("RequiredRole", operation.RequiredRole),
-                new XAttribute("Result", operation.Endpoint!.ResultTypeName),
-                new XAttribute("Method", operation.Endpoint.HttpMethod),
-                new XAttribute("Route", operation.Endpoint.CompleteRoute),
-                new XAttribute("Binding", operation.Endpoint.Binding),
+                new XAttribute("Exposure", operation.Endpoint!.Exposure),
+                new XAttribute("Result", operation.Endpoint.ResultTypeName),
+                new XAttribute("Method", operation.Endpoint.Transport.HttpMethod),
+                new XAttribute("Route", operation.Endpoint.Transport.CompleteRoute),
+                new XAttribute("Binding", operation.Endpoint.Transport.Binding),
                 operation.Tags.Select(static tag => new XElement("Tag", tag))))),
         new XElement("Dependencies", model.Dependencies.Select(static dependency => new XElement("Dependency",
             new XAttribute("SourceAssembly", dependency.SourceAssembly), new XAttribute("SourceType", dependency.SourceType),
@@ -86,7 +87,7 @@ internal static class ApplicationCatalogMetadata
             try
             {
                 var document = XElement.Parse(payload);
-                if (document.Name != "ApplicationCatalog" || (string?)document.Attribute("Schema") != "1")
+                if (document.Name != "ApplicationCatalog" || (string?)document.Attribute("Schema") != "2")
                     throw new InvalidOperationException("Unsupported application catalog schema.");
                 dependencies.AddRange(ReadDependencies(document));
                 foreach (var item in document.Element("Assemblies")?.Elements("Assembly") ?? [])
@@ -103,10 +104,10 @@ internal static class ApplicationCatalogMetadata
                         .GroupBy(static type => type.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat), StringComparer.Ordinal)
                         .Where(static group => group.Count() == 1).ToDictionary(static group => group.Key, static group => group.Single(), StringComparer.Ordinal);
                     if (!requestTypes.TryGetValue(requestName, out var request) ||
-                        !compilation.IsSymbolAccessibleWithin(request, compilation.Assembly) || !EndpointModelFactory.IsPublishedRequest(request) ||
-                        EndpointModelFactory.GetEndpointAttribute(request) is not { } endpointAttribute)
+                        !compilation.IsSymbolAccessibleWithin(request, compilation.Assembly) || !OperationContractFactory.IsPublishedRequest(request) ||
+                        OperationContractFactory.GetOperationAttribute(request) is not { } endpointAttribute)
                         throw new InvalidOperationException($"Catalog request '{requestName}' is not an accessible published contract in this compilation.");
-                    var endpointAnalysis = EndpointModelFactory.Create(request, endpointAttribute, compilation.Assembly,
+                    var endpointAnalysis = OperationContractFactory.Create(request, endpointAttribute, compilation.Assembly,
                         Location.None, publishedOnly: true);
                     diagnostics.AddRange(endpointAnalysis.Diagnostics);
                     if (endpointAnalysis.Value is not { } endpoint) continue;
@@ -117,11 +118,12 @@ internal static class ApplicationCatalogMetadata
                     if ((string?)requirement?.ConstructorArguments.FirstOrDefault().Value != requiredRole ||
                         requiredRole is not null && requiredRole != role)
                         throw new InvalidOperationException($"Catalog execution ownership for '{requestName}' differs from its current contract. Rebuild the producing role and catalog.");
-                    if (Required(item, "Result") != endpoint.ResultTypeName || Required(item, "Method") != endpoint.HttpMethod ||
-                        Required(item, "Route") != endpoint.CompleteRoute || Required(item, "Binding") != endpoint.Binding)
+                    if (Required(item, "Exposure") != endpoint.Exposure.ToString() ||
+                        Required(item, "Result") != endpoint.ResultTypeName || Required(item, "Method") != endpoint.Transport.HttpMethod ||
+                        Required(item, "Route") != endpoint.Transport.CompleteRoute || Required(item, "Binding") != endpoint.Transport.Binding)
                         throw new InvalidOperationException($"Catalog endpoint metadata for '{requestName}' is stale. Rebuild the producing role and catalog.");
                     operations.Add(new ApplicationOperationModel(requestName, Required(item, "Handler"), Required(item, "HandlerAssembly"),
-                        Required(item, "Domain"), role, requiredRole, endpoint, published: true,
+                        Required(item, "Domain"), role, requiredRole, endpoint,
                         item.Elements("Tag").Select(static tag => tag.Value).ToImmutableArray()));
                 }
             }

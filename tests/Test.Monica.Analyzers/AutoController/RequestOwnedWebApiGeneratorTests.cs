@@ -328,11 +328,11 @@ public sealed class RequestOwnedWebApiGeneratorTests
         namespace Scenario.PublishedLanguages.DomainOrdering.Requests
         {
             /// <summary>Gets all published orders.</summary>
-            [ApiEndpoint(ApiHttpMethod.Get, "orders", Binding = ApiRequestBinding.Query)]
+            [HttpEndpoint(ApiHttpMethod.Get, "orders", Binding = ApiRequestBinding.Query)]
             public sealed record QueryGetOrders : IQuery<IReadOnlyList<OrderDto>>;
 
             /// <summary>Creates one published order.</summary>
-            [ApiEndpoint(ApiHttpMethod.Post, "orders", Binding = ApiRequestBinding.Body)]
+            [HttpEndpoint(ApiHttpMethod.Post, "orders", Binding = ApiRequestBinding.Body)]
             public sealed record CommandCreateOrder(string Number) : ICommand<OrderDto>;
         }
 
@@ -383,14 +383,14 @@ public sealed class RequestOwnedWebApiGeneratorTests
         namespace Scenario.PublishedLanguages.DomainOrdering.Requests
         {
             /// <summary>Gets orders through the published contract.</summary>
-            [ApiEndpoint(ApiHttpMethod.Get, "published-orders")]
+            [HttpEndpoint(ApiHttpMethod.Get, "published-orders")]
             public sealed record QueryGetPublishedOrders : IQuery<IReadOnlyList<string>>;
         }
 
         namespace Scenario.Local.Requests
         {
             /// <summary>Gets process-local health details.</summary>
-            [ApiEndpoint(ApiHttpMethod.Get, "local-health")]
+            [HttpEndpoint(ApiHttpMethod.Get, "local-health")]
             public sealed record QueryGetLocalHealth : IQuery<string>;
         }
 
@@ -439,7 +439,7 @@ public sealed class RequestOwnedWebApiGeneratorTests
             using Scenario.PublishedLanguages.DomainOrdering.Models;
 
             /// <summary>Finds one published order by its identifier.</summary>
-            [ApiEndpoint(
+            [HttpEndpoint(
                 ApiHttpMethod.Get,
                 "orders/{OrderId}",
                 Binding = ApiRequestBinding.Query)]
@@ -475,23 +475,23 @@ public sealed class RequestOwnedWebApiGeneratorTests
         namespace Scenario.Local.Requests
         {
             /// <summary>Gets an item.</summary>
-            [ApiEndpoint(ApiHttpMethod.Get, "items/{Id}")]
+            [HttpEndpoint(ApiHttpMethod.Get, "items/{Id}")]
             public sealed record QueryGetItem(long Id) : IQuery<string>;
 
             /// <summary>Creates an item.</summary>
-            [ApiEndpoint(ApiHttpMethod.Post, "items/{Id}")]
+            [HttpEndpoint(ApiHttpMethod.Post, "items/{Id}")]
             public sealed record CommandCreateItem(long Id) : ICommand;
 
             /// <summary>Replaces an item.</summary>
-            [ApiEndpoint(ApiHttpMethod.Put, "items/{Id}")]
+            [HttpEndpoint(ApiHttpMethod.Put, "items/{Id}")]
             public sealed record CommandReplaceItem(long Id) : ICommand;
 
             /// <summary>Updates an item.</summary>
-            [ApiEndpoint(ApiHttpMethod.Patch, "items/{Id}")]
+            [HttpEndpoint(ApiHttpMethod.Patch, "items/{Id}")]
             public sealed record CommandUpdateItem(long Id) : ICommand;
 
             /// <summary>Deletes an item.</summary>
-            [ApiEndpoint(ApiHttpMethod.Delete, "items/{Id}")]
+            [HttpEndpoint(ApiHttpMethod.Delete, "items/{Id}")]
             public sealed record CommandDeleteItem(long Id) : ICommand;
         }
 
@@ -571,23 +571,23 @@ public sealed class RequestOwnedWebApiGeneratorTests
         namespace Scenario.PublishedLanguages.DomainOrdering.Requests
         {
             /// <summary>Returns a result without data.</summary>
-            [ApiEndpoint(ApiHttpMethod.Get, "no-content")]
+            [HttpEndpoint(ApiHttpMethod.Get, "no-content")]
             public sealed record QueryNoContent : IQuery;
 
             /// <summary>Returns a typed result.</summary>
-            [ApiEndpoint(ApiHttpMethod.Get, "typed")]
+            [HttpEndpoint(ApiHttpMethod.Get, "typed")]
             public sealed record QueryTyped : IQuery<global::Scenario.Alpha.SharedDto>;
 
             /// <summary>Returns a paged result.</summary>
-            [ApiEndpoint(ApiHttpMethod.Get, "paged")]
+            [HttpEndpoint(ApiHttpMethod.Get, "paged")]
             public sealed record QueryPaged : IQuery<Page<global::Scenario.Alpha.SharedDto>>;
 
             /// <summary>Returns a custom result envelope.</summary>
-            [ApiEndpoint(ApiHttpMethod.Get, "custom")]
+            [HttpEndpoint(ApiHttpMethod.Get, "custom")]
             public sealed record QueryCustom : IRequest<global::Scenario.Results.CustomEnvelope<global::Scenario.Beta.SharedDto>>, global::Monica.Core.Mediator.IQueryRequest;
 
             /// <summary>Returns a nested generic result.</summary>
-            [ApiEndpoint(ApiHttpMethod.Get, "nested")]
+            [HttpEndpoint(ApiHttpMethod.Get, "nested")]
             public sealed record QueryNested
                 : IQuery<Dictionary<string, IReadOnlyList<global::Scenario.Alpha.SharedDto>>>;
         }
@@ -642,7 +642,7 @@ public sealed class RequestOwnedWebApiGeneratorTests
         namespace Scenario.Local.Requests
         {
             /// <summary>Uploads one local form payload.</summary>
-            [ApiEndpoint(ApiHttpMethod.Post, "local-upload", Binding = ApiRequestBinding.Form)]
+            [HttpEndpoint(ApiHttpMethod.Post, "local-upload", Binding = ApiRequestBinding.Form)]
             public sealed record CommandUpload(string Name) : ICommand;
         }
 
@@ -673,7 +673,7 @@ public sealed class RequestOwnedWebApiGeneratorTests
         namespace Scenario.Local.Requests
         {
             /// <summary>Deletes items in bulk.</summary>
-            [ApiEndpoint(ApiHttpMethod.Delete, "items/bulk")]
+            [HttpEndpoint(ApiHttpMethod.Delete, "items/bulk")]
             public sealed record CommandDeleteItems(List<string> Ids) : ICommand;
         }
 
@@ -704,7 +704,7 @@ public sealed class RequestOwnedWebApiGeneratorTests
         namespace Scenario.Local.Requests
         {
             /// <summary>Deletes items in bulk.</summary>
-            [ApiEndpoint(ApiHttpMethod.Delete, "items/bulk", Binding = ApiRequestBinding.Body)]
+            [HttpEndpoint(ApiHttpMethod.Delete, "items/bulk", Binding = ApiRequestBinding.Body)]
             public sealed record CommandDeleteItems(List<string> Ids) : ICommand;
         }
 
@@ -748,7 +748,7 @@ public sealed class RequestOwnedWebApiGeneratorTests
         namespace Scenario.PublishedLanguages.DomainOrdering.Requests
         {
             /// <summary>Gets one order through custom transports.</summary>
-            [ApiEndpoint(ApiHttpMethod.Get, "orders/{Id}")]
+            [HttpEndpoint(ApiHttpMethod.Get, "orders/{Id}")]
             public sealed record QueryOrder(long Id) : IQuery<string>;
         }
         """;
@@ -788,7 +788,7 @@ public sealed class RequestOwnedWebApiGeneratorTests
         [assembly: WebApiGenerationConfig("api/v1", DomainName = "Ordering")]
 
         /// <summary>Owns its endpoint contract.</summary>
-        [ApiEndpoint(ApiHttpMethod.Get, "orders")]
+        [HttpEndpoint(ApiHttpMethod.Get, "orders")]
         public sealed record QueryLegacyHandler : IQuery<string>;
 
         public sealed class QueryHandlerLegacyHandler : ApplicationRequestHandler<QueryLegacyHandler, Result<string>>
@@ -811,7 +811,7 @@ public sealed class RequestOwnedWebApiGeneratorTests
         namespace Scenario.PublishedLanguages.DomainOrdering.Requests;
 
         /// <summary>Has an endpoint but no assembly configuration.</summary>
-        [ApiEndpoint(ApiHttpMethod.Get, "orders")]
+        [HttpEndpoint(ApiHttpMethod.Get, "orders")]
         public sealed record QueryMissingConfiguration : IQuery<string>;
 
         public sealed class QueryHandlerMissingConfiguration : ApplicationRequestHandler<QueryMissingConfiguration, Result<string>>
@@ -833,7 +833,7 @@ public sealed class RequestOwnedWebApiGeneratorTests
         [assembly: WebApiGenerationConfig("api/v1", DomainName = "Ordering")]
 
         /// <summary>Uses an invalid route placeholder.</summary>
-        [ApiEndpoint(ApiHttpMethod.Get, "orders/{MissingId}")]
+        [HttpEndpoint(ApiHttpMethod.Get, "orders/{MissingId}")]
         public sealed record QueryMissingPlaceholder(long Id) : IQuery<string>;
 
         public sealed class QueryHandlerMissingPlaceholder : ApplicationRequestHandler<QueryMissingPlaceholder, Result<string>>
@@ -855,7 +855,7 @@ public sealed class RequestOwnedWebApiGeneratorTests
         [assembly: WebApiGenerationConfig("api/v1", DomainName = "Ordering")]
 
         /// <summary>Uses an invalid route.</summary>
-        [ApiEndpoint(ApiHttpMethod.Get, "$ROUTE$")]
+        [HttpEndpoint(ApiHttpMethod.Get, "$ROUTE$")]
         public sealed record QueryInvalidRoute(long? Id) : IQuery<string>;
 
         public sealed class QueryHandlerInvalidRoute : ApplicationRequestHandler<QueryInvalidRoute, Result<string>>
@@ -874,7 +874,7 @@ public sealed class RequestOwnedWebApiGeneratorTests
         namespace Scenario.PublishedLanguages.DomainOrdering.Requests
         {
             /// <summary>Attempts to publish form binding.</summary>
-            [ApiEndpoint(ApiHttpMethod.Post, "upload", Binding = ApiRequestBinding.Form)]
+            [HttpEndpoint(ApiHttpMethod.Post, "upload", Binding = ApiRequestBinding.Form)]
             public sealed record CommandPublishedForm(string Name) : ICommand;
         }
         """;
@@ -888,7 +888,7 @@ public sealed class RequestOwnedWebApiGeneratorTests
 
         namespace Scenario.PublishedLanguages.DomainOrdering.Requests
         {
-            [ApiEndpoint(ApiHttpMethod.Get, "orders")]
+            [HttpEndpoint(ApiHttpMethod.Get, "orders")]
             public sealed record QueryMissingSummary : IQuery<string>;
         }
         """;
@@ -903,13 +903,13 @@ public sealed class RequestOwnedWebApiGeneratorTests
         namespace First.PublishedLanguages.DomainOrdering.Requests
         {
             /// <summary>First duplicate operation.</summary>
-            [ApiEndpoint(ApiHttpMethod.Get, "first")]
+            [HttpEndpoint(ApiHttpMethod.Get, "first")]
             public sealed record QueryFind : IQuery<string>;
         }
         namespace Second.PublishedLanguages.DomainOrdering.Requests
         {
             /// <summary>Second duplicate operation.</summary>
-            [ApiEndpoint(ApiHttpMethod.Get, "second")]
+            [HttpEndpoint(ApiHttpMethod.Get, "second")]
             public sealed record QueryFind : IQuery<string>;
         }
         """;

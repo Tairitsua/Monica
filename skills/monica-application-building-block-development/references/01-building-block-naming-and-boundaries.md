@@ -134,7 +134,7 @@ Use an unversioned CLR name for the initial event contract. Add a version suffix
 - The domain core owns persistence in every deployment: implementations stay in `Domains/{Domain}/Domains.{Domain}/Repository/`; role libraries consume their narrow interfaces.
 - Keep libraries that are only used by one repository or adapter in the owning subdomain/service project. Do not move that implementation into `Platform` unless the implementation itself is project-common reusable infrastructure.
 - Keep request, response, and event contracts separate from persistence entities.
-- Keep endpoint metadata on the request contract. the single ApiEndpoint declares the operation and its HTTP mapping; optional shared wire settings stay with its assembly; generated `ApplicationRequestHandler` handlers do not carry MVC endpoint or binding attributes.
+- Keep endpoint metadata on the request contract. choose `[ApplicationOperation]` for internal publication or `[HttpEndpoint]` for public HTTP; optional shared wire settings stay with its assembly; generated `ApplicationRequestHandler` handlers do not carry MVC endpoint or binding attributes.
 - Use `DateTime` for timezone-free wall-clock contract values and `DateTimeOffset` for instants or explicit offsets. Do not compensate for transport with ad hoc UTC/local conversions in handlers.
 - Publish a request to API clients only through the explicit `*.PublishedLanguages.Domain{DomainName}.Requests` namespace or its descendants. Local HTTP requests stay outside that namespace even when they reuse published DTOs.
 - Keep adapter code thin. Generated endpoint registration, API transports, or background-host wiring should not replace Building Blocks.

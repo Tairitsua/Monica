@@ -20,6 +20,7 @@ using Monica.JobScheduler.Models.Execution;
 using Monica.JobScheduler.Models.Operations;
 using Monica.JobScheduler.Providers;
 using Monica.Reference.Api.Configurations;
+using Monica.WebApi.Swagger.Abstractions;
 using Platform.Protocol.Application;
 using Platform.Protocol.PublishedLanguages.DomainOrdering.Contracts;
 using Platform.Protocol.PublishedLanguages.DomainOrdering.Events;
@@ -40,14 +41,20 @@ public sealed class ReferenceApplicationTests
         var token = TestContext.Current.CancellationToken;
         await using var app = await factory.CreateAsync(cancellationToken: token);
         using var client = ((TestServer)app.Services.GetRequiredService<IServer>()).CreateClient();
-        using var ordering = JsonDocument.Parse(await client.GetStringAsync("/swagger/role.ordering/swagger.json", token));
-        using var reporting = JsonDocument.Parse(await client.GetStringAsync("/swagger/role.ordering.reporting/swagger.json", token));
-        var orderingPaths = ordering.RootElement.GetProperty("paths");
-        var reportingPaths = reporting.RootElement.GetProperty("paths");
-        Assert.True(orderingPaths.TryGetProperty("/api/v1/Ordering/commands/CreateOrder", out _));
-        Assert.False(orderingPaths.TryGetProperty("/api/v1/Ordering/queries/GetOrderSummary", out _));
-        Assert.True(reportingPaths.TryGetProperty("/api/v1/Ordering/queries/GetOrderSummary", out _));
-        Assert.False(reportingPaths.TryGetProperty("/api/v1/Ordering/commands/CreateOrder", out _));
+        var documents = app.Services.GetRequiredService<ISwaggerDocumentProvider>().DocumentNames;
+        Assert.Contains("role.ordering", documents);
+        Assert.Contains("role.ordering.reporting", documents);
+        foreach (var name in documents)
+        {
+            var json = await client.GetStringAsync($"/swagger/{name}/swagger.json", token);
+            Assert.DoesNotContain("_monica/internal", json);
+            Assert.DoesNotContain(nameof(OrderBacklogDto), json);
+            Assert.DoesNotContain(nameof(QueryGetOrderBacklog), json);
+            using var document = JsonDocument.Parse(json);
+            var paths = document.RootElement.GetProperty("paths");
+            Assert.Equal(name == "role.ordering", paths.TryGetProperty("/api/v1/Ordering/commands/CreateOrder", out _));
+            Assert.Equal(name == "role.ordering.reporting", paths.TryGetProperty("/api/v1/Ordering/queries/GetOrderSummary", out _));
+        }
     }
 
     [Fact]
@@ -61,7 +68,7 @@ public sealed class ReferenceApplicationTests
         Assert.Equal("Monica Ordering Reference", app.Application.Application.ResolveAppName());
         Assert.True(model.IsRoleActive(ReferenceRoles.Ordering));
         Assert.True(model.IsRoleActive(ReferenceRoles.OrderingReporting));
-        Assert.Equal(4, model.Operations.Count);
+        Assert.Equal(5, model.Operations.Count);
         Assert.False(app.Application.Application.AutonomousWork);
 
         await using var scope = app.CreateScope(token);

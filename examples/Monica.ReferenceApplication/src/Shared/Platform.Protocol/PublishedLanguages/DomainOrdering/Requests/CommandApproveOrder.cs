@@ -8,5 +8,5 @@ namespace Platform.Protocol.PublishedLanguages.DomainOrdering.Requests;
 /// Requests the one-way transition of a draft order to approved.
 /// </summary>
 /// <param name="OrderId">The order identifier.</param>
-[ApiEndpoint(ApiHttpMethod.Post, "commands/ApproveOrder")]
+[HttpEndpoint(ApiHttpMethod.Post, "commands/ApproveOrder")]
 public sealed record CommandApproveOrder(Guid OrderId) : ICommand<OrderDto>;

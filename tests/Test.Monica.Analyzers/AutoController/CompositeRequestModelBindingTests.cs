@@ -237,13 +237,13 @@ public sealed class CompositeRequestModelBindingController : ControllerBase
 /// <summary>
 /// Query request used to verify query and route composition.
 /// </summary>
-[ApiEndpoint(ApiHttpMethod.Get, "query/{Id}", Binding = ApiRequestBinding.Query)]
+[HttpEndpoint(ApiHttpMethod.Get, "query/{Id}", Binding = ApiRequestBinding.Query)]
 public sealed record QueryRouteRequest(int Id, string Filter);
 
 /// <summary>
 /// Body request used to verify route overlay before validation.
 /// </summary>
-[ApiEndpoint(ApiHttpMethod.Post, "body/{Id}", Binding = ApiRequestBinding.Body)]
+[HttpEndpoint(ApiHttpMethod.Post, "body/{Id}", Binding = ApiRequestBinding.Body)]
 public sealed class BodyRouteRequest
 {
     [Range(1, int.MaxValue)]
@@ -256,13 +256,13 @@ public sealed class BodyRouteRequest
 /// <summary>
 /// Positional record used to verify immutable request reconstruction.
 /// </summary>
-[ApiEndpoint(ApiHttpMethod.Post, "immutable/{Id}", Binding = ApiRequestBinding.Body)]
+[HttpEndpoint(ApiHttpMethod.Post, "immutable/{Id}", Binding = ApiRequestBinding.Body)]
 public sealed record ImmutableRouteRequest(int Id, string Name);
 
 /// <summary>
 /// Form request used to verify form and route composition.
 /// </summary>
-[ApiEndpoint(ApiHttpMethod.Post, "form/{Id}", Binding = ApiRequestBinding.Form)]
+[HttpEndpoint(ApiHttpMethod.Post, "form/{Id}", Binding = ApiRequestBinding.Form)]
 public sealed class FormRouteRequest
 {
     public int Id { get; init; }
@@ -273,7 +273,7 @@ public sealed class FormRouteRequest
 /// <summary>
 /// Multipart request used to verify file binding and route overlay.
 /// </summary>
-[ApiEndpoint(ApiHttpMethod.Post, "multipart/{Id}", Binding = ApiRequestBinding.Form)]
+[HttpEndpoint(ApiHttpMethod.Post, "multipart/{Id}", Binding = ApiRequestBinding.Form)]
 public sealed class MultipartRouteRequest
 {
     public int Id { get; init; }

@@ -16,20 +16,22 @@ namespace Monica.Generators.AutoController;
 [Generator]
 public sealed class ApiClientSourceGenerator : IIncrementalGenerator
 {
-    internal const string ENDPOINT_ANALYSIS_STEP = "ApiEndpointAnalysis";
-    internal const string ENDPOINT_COLLECTION_STEP = "ApiEndpointCollection";
+    internal const string ENDPOINT_ANALYSIS_STEP = "OperationContractAnalysis";
+    internal const string ENDPOINT_COLLECTION_STEP = "OperationContractCollection";
 
     public void Initialize(IncrementalGeneratorInitializationContext context)
     {
-        var analyzedEndpoints = context.SyntaxProvider.ForAttributeWithMetadataName(
-                GeneratorConstants.API_ENDPOINT_ATTRIBUTE,
-                static (node, _) => node is TypeDeclarationSyntax,
-                static (attributeContext, cancellationToken) =>
-                    AnalyzeEndpoint(attributeContext, cancellationToken))
-            .WithTrackingName(ENDPOINT_ANALYSIS_STEP);
-
-        var endpointCollection = analyzedEndpoints.Collect()
+        var http = Analyze(GeneratorConstants.HTTP_ENDPOINT_ATTRIBUTE);
+        var operations = Analyze(GeneratorConstants.APPLICATION_OPERATION_ATTRIBUTE);
+        var endpointCollection = http.Collect().Combine(operations.Collect())
+            .Select(static (pair, _) => pair.Left.AddRange(pair.Right))
             .WithTrackingName(ENDPOINT_COLLECTION_STEP);
+
+        IncrementalValuesProvider<AnalysisSnapshot<OperationContract>> Analyze(string attribute) =>
+            context.SyntaxProvider.ForAttributeWithMetadataName(attribute,
+                    static (node, _) => node is TypeDeclarationSyntax,
+                    static (attributeContext, cancellationToken) => AnalyzeEndpoint(attributeContext, cancellationToken))
+                .WithTrackingName(ENDPOINT_ANALYSIS_STEP);
 
         context.RegisterSourceOutput(
             endpointCollection,
@@ -44,7 +46,7 @@ public sealed class ApiClientSourceGenerator : IIncrementalGenerator
         });
     }
 
-    private static AnalysisSnapshot<EndpointModel> AnalyzeEndpoint(
+    private static AnalysisSnapshot<OperationContract> AnalyzeEndpoint(
         GeneratorAttributeSyntaxContext attributeContext,
         System.Threading.CancellationToken cancellationToken)
     {
@@ -54,10 +56,14 @@ public sealed class ApiClientSourceGenerator : IIncrementalGenerator
             cancellationToken.ThrowIfCancellationRequested();
             if (attributeContext.TargetSymbol is not INamedTypeSymbol request)
             {
-                return new AnalysisSnapshot<EndpointModel>(null);
+                return new AnalysisSnapshot<OperationContract>(null);
             }
 
-            return EndpointModelFactory.Create(
+            if (attributeContext.Attributes[0].AttributeClass?.ToDisplayString() == GeneratorConstants.HTTP_ENDPOINT_ATTRIBUTE &&
+                request.GetAttributes().Any(static attribute => attribute.AttributeClass?.ToDisplayString() == GeneratorConstants.APPLICATION_OPERATION_ATTRIBUTE))
+                return new AnalysisSnapshot<OperationContract>(null);
+
+            return OperationContractFactory.Create(
                 request,
                 attributeContext.Attributes[0],
                 request.ContainingAssembly,
@@ -70,7 +76,7 @@ public sealed class ApiClientSourceGenerator : IIncrementalGenerator
         }
         catch (Exception exception)
         {
-            return new AnalysisSnapshot<EndpointModel>(
+            return new AnalysisSnapshot<OperationContract>(
                 null,
                 new[]
                 {
@@ -84,7 +90,7 @@ public sealed class ApiClientSourceGenerator : IIncrementalGenerator
 
     private static void Emit(
         SourceProductionContext context,
-        System.Collections.Immutable.ImmutableArray<AnalysisSnapshot<EndpointModel>> analyses)
+        System.Collections.Immutable.ImmutableArray<AnalysisSnapshot<OperationContract>> analyses)
     {
         try
         {

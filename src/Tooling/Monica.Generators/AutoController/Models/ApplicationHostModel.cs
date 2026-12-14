@@ -84,8 +84,7 @@ internal sealed class ApplicationOperationModel(
     string domainId,
     string roleId,
     string? requiredRole,
-    EndpointModel? endpoint,
-    bool published,
+    OperationContract? endpoint,
     ImmutableArray<string> tags) : IEquatable<ApplicationOperationModel>
 {
     public string RequestTypeName { get; } = requestTypeName;
@@ -94,8 +93,8 @@ internal sealed class ApplicationOperationModel(
     public string DomainId { get; } = domainId;
     public string RoleId { get; } = roleId;
     public string? RequiredRole { get; } = requiredRole;
-    public EndpointModel? Endpoint { get; } = endpoint;
-    public bool Published { get; } = published;
+    public OperationContract? Endpoint { get; } = endpoint;
+    public bool Published => Endpoint is { Exposure: not OperationExposure.HttpOnly };
     public ImmutableArray<string> Tags { get; } = tags;
 
     public string? InterfaceTypeName => Published && Endpoint is { } endpoint
@@ -110,7 +109,7 @@ internal sealed class ApplicationOperationModel(
         RequestTypeName == other.RequestTypeName && HandlerTypeName == other.HandlerTypeName &&
         HandlerAssemblyName == other.HandlerAssemblyName && DomainId == other.DomainId &&
         RoleId == other.RoleId && RequiredRole == other.RequiredRole &&
-        Equals(Endpoint, other.Endpoint) && Published == other.Published &&
+        Equals(Endpoint, other.Endpoint) &&
         Tags.SequenceEqual(other.Tags, StringComparer.Ordinal);
 
     public override bool Equals(object? obj) => obj is ApplicationOperationModel other && Equals(other);
