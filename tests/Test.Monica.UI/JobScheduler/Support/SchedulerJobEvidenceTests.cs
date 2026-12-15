@@ -23,7 +23,7 @@ public sealed class SchedulerJobEvidenceTests
             IsPresent = true
         };
         var template = definition.CreateExecutionTemplate();
-        var records = new[] { 10, 12, 14 }.Select(seconds => new JobExecutionInstance
+        var records = new[] { 10, 12, 14 }.Select(seconds => new JobExecutionSummary
         {
             InstanceId = $"completed-{seconds}",
             Template = template,

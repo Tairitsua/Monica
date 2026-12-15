@@ -38,7 +38,7 @@
                 }
                 <JobCatalogOperationalTable @ref="_catalogTable"
                                             ServerData="@_state.LoadTableAsync"
-                                            SelectedJobIds="@_state.SelectedJobIds"
+                                            SelectedJobIds="@_state.SelectedJobIds" CanEdit="@_state.CanEdit"
                                             TotalCount="@_state.TotalCount"
                                             PageSize="@_state.PageSize" StandingResolver="@_state.StandingOf"
                                             StandingDetailResolver="@_state.StandingDetailOf" StandingToneResolver="@_state.StandingToneOf"
@@ -292,7 +292,7 @@
             var error = result;
             if (result.IsFailure())
             {
-                Snackbar.Add(error.Message ?? L["Catalog:Messages:UpdateFailed"], Severity.Error);
+                Snackbar.Add(error.DisplayMessage(L) ?? L["Catalog:Messages:UpdateFailed"], Severity.Error);
                 return;
             }
 
@@ -349,7 +349,7 @@
             var batch = result.Data;
             if (result.IsFailure() || batch is null)
             {
-                Snackbar.Add(error.Message ?? L["Catalog:Messages:UpdateFailed"], Severity.Error);
+                Snackbar.Add(error.DisplayMessage(L) ?? L["Catalog:Messages:UpdateFailed"], Severity.Error);
                 return;
             }
             var manualRemains = !request.Disabled && request.Summaries.Any(JobSchedulerUiPresentation.IsManualSuppressed);
@@ -389,7 +389,7 @@
             var execution = result.Data;
             if (result.IsFailure() || execution is null)
             {
-                Snackbar.Add(error.Message ?? L["Catalog:Messages:RunFailed"], Severity.Error);
+                Snackbar.Add(error.DisplayMessage(L) ?? L["Catalog:Messages:RunFailed"], Severity.Error);
                 return;
             }
 
@@ -421,7 +421,7 @@
     private async Task CompleteTriggerAsync(CatalogTriggerRequest request, DialogResult? result)
     {
         if (_disposed || _state != request.State) return;
-        if (result is { Canceled: false, Data: JobExecutionInstance execution })
+        if (result is { Canceled: false, Data: JobExecutionSummary execution })
         {
             Snackbar.Add(L["Trigger:Queued", execution.InstanceId], Severity.Success);
             await ReloadTableAsync();

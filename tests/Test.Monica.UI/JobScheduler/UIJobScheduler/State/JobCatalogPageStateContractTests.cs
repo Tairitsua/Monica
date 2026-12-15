@@ -14,6 +14,28 @@ public sealed class JobCatalogPageStateContractTests
     private static readonly TimeSpan ObservationTimeout = TimeSpan.FromSeconds(10);
 
     [Fact]
+    public async Task RefreshCompositionAsync_WhenViewIsRevokedDuringSampleRead_ShouldDiscardPreviouslyAcceptedEvidence()
+    {
+        var boundary = new SchedulerStateTestBoundary();
+        await boundary.SeedAsync(TestContext.Current.CancellationToken);
+        await using var state = boundary.CreateCatalog();
+        await state.InitializeAsync();
+        Assert.NotEmpty(state.Catalog);
+        boundary.LoadCatalog = (query, token) =>
+        {
+            boundary.Permissions.Allow = (_, _) => false;
+            return boundary.Store.QueryOperationalSummariesAsync(SchedulerStateTestBoundary.Scope, query, token);
+        };
+
+        await state.RefreshCompositionAsync();
+
+        Assert.False(state.IsAuthorized);
+        Assert.Empty(state.Catalog);
+        Assert.Empty(state.Evidence);
+        Assert.Empty(state.SelectedJobIds);
+    }
+
+    [Fact]
     public async Task ApplyInitialQuery_WhenOwnerContainsWhitespaceAndReservedUnicode_ShouldQueryItsExactStoredIdentity()
     {
         var boundary = new SchedulerStateTestBoundary();
@@ -168,7 +190,7 @@ public sealed class JobCatalogPageStateContractTests
         Assert.False(state.HasLoadedFacets);
         Assert.Empty(state.OwnerFacets);
         Assert.NotNull(state.FacetsError);
-        Assert.Contains("Facet store unavailable", state.FacetsError);
+        Assert.Equal("Failed to load the scheduler overview.", state.FacetsError);
 
         boundary.FacetFailure = null;
         await ObserveAsync(state.InitializeAsync());
@@ -181,7 +203,7 @@ public sealed class JobCatalogPageStateContractTests
         Assert.True(state.HasLoadedFacets);
         Assert.Same(accepted, state.OwnerFacets);
         Assert.NotNull(state.FacetsError);
-        Assert.Contains("Next facet capture failed", state.FacetsError);
+        Assert.Equal("Failed to load the scheduler overview.", state.FacetsError);
 
         var emptyBoundary = new SchedulerStateTestBoundary();
         await using var empty = emptyBoundary.CreateCatalog();

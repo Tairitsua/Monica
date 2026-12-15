@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Components;
+using Microsoft.AspNetCore.Components.Authorization;
 using Microsoft.Extensions.Localization;
 using Microsoft.Extensions.Options;
 using Microsoft.JSInterop;
@@ -11,14 +12,15 @@ using Monica.JobScheduler.UI.UIJobScheduler.Executions.State;
 using Monica.JobScheduler.UI.UIJobScheduler.Executions.Support;
 using Monica.JobScheduler.UI.UIJobScheduler.Shared;
 using Monica.JobScheduler.UI.UIJobScheduler.Support;
-using MudBlazor;
 using Monica.Modules;
+using MudBlazor;
 
 namespace Monica.JobScheduler.UI.Components;
 
 /// <summary>Inspects one exact durable execution and owns its native confirmation, clipboard, and async lifetime.</summary>
 public partial class ExecutionDetailDialog : IAsyncDisposable
 {
+    [Inject] private AuthenticationStateProvider Authentication { get; set; } = null!;
     [Inject] private JobExecutionsStateFactory PageStateFactory { get; set; } = null!;
     [Inject] private IStringLocalizer<JobSchedulerResource> L { get; set; } = null!;
     [Inject] private IDialogService DialogService { get; set; } = null!;
@@ -54,11 +56,19 @@ public partial class ExecutionDetailDialog : IAsyncDisposable
         var state = PageStateFactory.CreateDetailState(InstanceId);
         _state = state;
         state.StateChanged += OnStateChangedAsync;
+        Authentication.AuthenticationStateChanged += IdentityChanged;
         try { await _lifetime.RunAsync(_ => state.InitializeAsync()); }
         catch (OperationCanceledException) when (_lifetime.IsRetired) { }
         if (!_lifetime.IsRetired && state.Execution is { IsTerminal: false } && Options.Value.AutoRefreshInterval > TimeSpan.Zero)
             _activeRefresh = ObserveActiveExecutionAsync(state);
     }
+
+    private void IdentityChanged(Task<AuthenticationState> identity) => _ = InvokeAsync(async () =>
+    {
+        if (_state is not { } state || _lifetime.IsRetired) return;
+        try { await state.IdentityChangedAsync(); }
+        catch (OperationCanceledException) when (_lifetime.IsRetired || state.IsDisposed) { }
+    });
 
     private async Task ObserveActiveExecutionAsync(ExecutionDetailState state)
     {
@@ -122,7 +132,7 @@ public partial class ExecutionDetailDialog : IAsyncDisposable
         catch (OperationCanceledException) when (_lifetime.IsRetired || state.IsDisposed) { }
     }
 
-    private async Task CancelAsync(JobExecutionInstance execution)
+    private async Task CancelAsync(JobExecutionSummary execution)
     {
         var state = _state;
         var exactId = execution.InstanceId;
@@ -219,6 +229,7 @@ public partial class ExecutionDetailDialog : IAsyncDisposable
             _retirement = completion;
         }
         var state = _state;
+        Authentication.AuthenticationStateChanged -= IdentityChanged;
         if (state is not null) state.StateChanged -= OnStateChangedAsync;
         var operations = _lifetime.RetireAsync(() => ValueTask.CompletedTask);
         var confirmations = _confirmations?.DisposeAsync() ?? ValueTask.CompletedTask;

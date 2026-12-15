@@ -28,12 +28,13 @@ public sealed class ManualJobSchedulerTests
     {
         var probe = new Probe();
         var time = new StoreFixture.ManualTimeProvider(new DateTimeOffset(2026, 10, 24, 0, 0, 0, TimeSpan.Zero));
-        await using var host = await new ManualFactory(probe, time, polling: true).CreateAsync(cancellationToken: TestContext.Current.CancellationToken);
+        await using var host = await new ManualFactory(probe, time, polling: true, grantTrigger: true).CreateAsync(cancellationToken: TestContext.Current.CancellationToken);
         var store = Assert.IsType<InMemoryJobSchedulerStore>(host.Services.GetRequiredService<IJobSchedulerStore>());
         time.Advance(TimeSpan.FromDays(2));
         await host.Services.GetRequiredService<JobSchedulingHostedService>().ScheduleAsync(TestContext.Current.CancellationToken);
         Assert.Equal(0, (await store.QueryExecutionsAsync(new JobExecutionQuery { SchedulerScopeKey = SCOPE }, TestContext.Current.CancellationToken)).TotalCount);
-        var facade = host.Services.GetRequiredService<JobSchedulerFacade>();
+        await using var scope = host.CreateScope(TestContext.Current.CancellationToken);
+        var facade = scope.Resolve<JobSchedulerFacade>();
         var result = await facade.RunRecurringNowAsync(new JobRecurringRunNowRequest
         {
             OwnerKey = OWNER, JobKey = typeof(Recurring).FullName!, InstanceId = "explicit-recurring"
@@ -63,6 +64,12 @@ public sealed class ManualJobSchedulerTests
         await host.Services.GetRequiredService<JobExecutionWorkerHostedService>()
             .StopAsync(TestContext.Current.CancellationToken);
         using var worker = ActivatorUtilities.CreateInstance<JobExecutionWorkerHostedService>(host.Services);
+        await using var scope = host.CreateScope(TestContext.Current.CancellationToken);
+        var denied = await scope.Resolve<JobSchedulerFacade>().TriggerAsync(new()
+        {
+            OwnerKey = OWNER, JobKey = typeof(Retrying).FullName!, JobArgs = "{}"
+        }, TestContext.Current.CancellationToken);
+        Assert.Equal(ResultStatus.Forbidden, denied.Status);
         var instance = await host.Services.GetRequiredService<ITriggeredJobManager>().EnqueueAsync(new Arguments(7),
             delay: TimeSpan.FromHours(1), cancellationToken: TestContext.Current.CancellationToken);
         async Task<IReadOnlyList<JobExecutionLease>> Claim() => await store.ClaimAsync(new JobClaimRequest
@@ -84,13 +91,19 @@ public sealed class ManualJobSchedulerTests
         Assert.Equal(0, probe.SharedOpens);
     }
 
-    private sealed class ManualFactory(Probe probe, TimeProvider time, bool polling) : MonicaTestApplicationFactory<ManualJobSchedulerTests>
+    private sealed class ManualFactory(Probe probe, TimeProvider time, bool polling, bool grantTrigger = false) : MonicaTestApplicationFactory<ManualJobSchedulerTests>
     {
         protected override void ConfigureMonica(IMonicaBuilder builder)
         {
             builder.ConfigureApplication(options => { options.AutonomousWork = false; options.DeploymentScope = SCOPE; });
             builder.ConfigureModuleSystem(options => { options.AutoAddMonicaHttpListener = false; options.EnableMinimalApiByDefault = false; });
             builder.AddModule<Selection, SelectionOptions>();
+            builder.AddAuthorization(auth =>
+            {
+                auth.For(JobSchedulerPermissions.View).AllowAnonymous();
+                if (grantTrigger) auth.For(JobSchedulerPermissions.Trigger).AllowAnonymous();
+                else auth.For(JobSchedulerPermissions.Trigger).Deny("DemoReadOnly");
+            });
             builder.AddJobScheduler(options =>
             {
                 options.ProjectName = OWNER;

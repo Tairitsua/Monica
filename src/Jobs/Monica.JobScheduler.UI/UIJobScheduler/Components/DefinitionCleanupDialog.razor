@@ -1,6 +1,8 @@
 @using Monica.UI.Shared.Components.Visual
 @inject IStringLocalizer<JobSchedulerResource> L
 @inject IStringLocalizer<Monica.UI.Localization.SharedResource> SharedL
+@inject PermissionViewState Permissions
+@inject IOptions<ModuleJobSchedulerOption> Options
 @implements IAsyncDisposable
 
 <MudDialog DefaultFocus="DefaultFocus.None" Class="cleanup-decision-surface" TitleClass="cleanup-decision-title" ContentClass="cleanup-decision-content" ActionsClass="cleanup-decision-actions">
@@ -17,7 +19,8 @@
                 </ul>
                 @if (plan.Items.Any(item => item.QueuedCount > 0 && item.Definition?.IsPresent == false))
                 {
-                    <MudCheckBox T="bool" Value="@_cancelQueued" ValueChanged="QueueChoiceAsync" Disabled="@_busy" Color="Color.Primary" Size="Size.Small" AriaLabel="@L["Cleanup:CancelQueued"]"><b class="cleanup-choice-label">@L["Cleanup:CancelQueued"]</b><small class="cleanup-choice-help">@L["Cleanup:CancelQueuedHelp"]</small></MudCheckBox>
+                    <MudCheckBox T="bool" Value="@_cancelQueued" ValueChanged="QueueChoiceAsync" Disabled="@(_busy || !_canCancel)" Color="Color.Primary" Size="Size.Small" AriaLabel="@L["Cleanup:CancelQueued"]"><b class="cleanup-choice-label">@L["Cleanup:CancelQueued"]</b><small class="cleanup-choice-help">@L["Cleanup:CancelQueuedHelp"]</small></MudCheckBox>
+                    @if (!_canCancel) { <MudText Typo="Typo.body2">@L["Access:ActionDenied"]</MudText> }
                 }
                 <ul class="cleanup-plan-list">
                     @foreach (var item in plan.Items)
@@ -50,30 +53,41 @@
     [Parameter, EditorRequired] public Func<IReadOnlyList<JobId>, bool, Task<JobDefinitionCleanupPlan?>> Preview { get; set; } = null!;
     /// <summary>Gets the authorized producer that atomically rechecks the accepted preview.</summary>
     [Parameter, EditorRequired] public Func<JobDefinitionCleanupPlan, Task<JobDefinitionMaintenanceResult?>> Apply { get; set; } = null!;
+    /// <summary>Gets the localized failure for the most recent preview or mutation.</summary>
+    [Parameter] public Func<string?>? OperationError { get; set; }
     [CascadingParameter] private IMudDialogInstance Dialog { get; set; } = null!;
     private readonly SchedulerOperationLifetime _lifetime = new();
     private JobId[] _ids = [];
     private JobDefinitionCleanupPlan? _plan;
-    private bool _busy, _cancelQueued, _acknowledged, _needsRebuild;
+    private bool _busy, _cancelQueued, _acknowledged, _needsRebuild, _canCancel;
     private string? _error;
-    private bool CanConfirm => !_busy && !_needsRebuild && _acknowledged && _plan is { WithinCancellationLimit: true } plan && plan.Eligible.Count > 0;
+    private bool CanConfirm => (!_cancelQueued || _canCancel) && !_busy && !_needsRebuild && _acknowledged && _plan is { WithinCancellationLimit: true } plan && plan.Eligible.Count > 0;
     private string RemovalLabel(int count) => count == 1 ? L["Cleanup:ConfirmRemovalSingle"] : L["Cleanup:ConfirmRemoval", count];
 
     protected override async Task OnInitializedAsync() { _ids = Ids.ToArray(); await RebuildAsync(); }
     private Task QueueChoiceAsync(bool value) { _cancelQueued = value; return RebuildAsync(); }
-    private Task RebuildAsync() => RunAsync(async () =>
+    private Task RebuildAsync() => RunAsync(async token =>
     {
-        var plan = await Preview(_ids, _cancelQueued);
+        var canCancel = true;
+        foreach (var id in _ids)
+        {
+            var resource = new JobAuthorizationResource(Options.Value.SchedulerScopeKey, id.OwnerKey, id.JobKey);
+            if ((await Permissions.EvaluateAsync(JobSchedulerPermissions.Cancel, resource, token)).IsAllowed) continue;
+            canCancel = false;
+            break;
+        }
+        var plan = !_cancelQueued || canCancel ? await Preview(_ids, _cancelQueued) : null;
         _lifetime.TryApply(() =>
         {
+            _canCancel = canCancel;
             _plan = plan; _acknowledged = false; _needsRebuild = plan is null;
-            _error = plan is null ? L["Cleanup:Unavailable"].Value : null;
+            _error = plan is null ? OperationError?.Invoke() ?? L["Cleanup:Unavailable"].Value : null;
         });
     });
     private Task ConfirmAsync()
     {
         if (!CanConfirm || _plan is not { } exact) return Task.CompletedTask;
-        return RunAsync(async () =>
+        return RunAsync(async token =>
         {
             var result = await Apply(exact);
             if (_lifetime.IsRetired) return;
@@ -83,20 +97,20 @@
                 _acknowledged = false; _needsRebuild = true;
                 if (result is null) _plan = null;
                 _error = result?.Status == JobDefinitionMaintenanceStatus.Changed ? L["Cleanup:Changed"]
-                    : result?.Status == JobDefinitionMaintenanceStatus.Blocked ? L["Cleanup:Blocked"] : L["Cleanup:Unavailable"];
+                    : result?.Status == JobDefinitionMaintenanceStatus.Blocked ? L["Cleanup:Blocked"] : OperationError?.Invoke() ?? L["Cleanup:Unavailable"].Value;
             });
         });
     }
-    private async Task RunAsync(Func<Task> operation)
+    private async Task RunAsync(Func<CancellationToken, Task> operation)
     {
         if (_busy || _lifetime.IsRetired) return;
         _busy = true;
         try
         {
-            await _lifetime.RunAsync(async _ =>
+            await _lifetime.RunAsync(async token =>
             {
                 await Dialog.SetOptionsAsync(Dialog.Options with { CloseOnEscapeKey = false });
-                await operation();
+                await operation(token);
                 if (!_lifetime.IsRetired) await Dialog.SetOptionsAsync(Dialog.Options with { CloseOnEscapeKey = true });
             });
         }

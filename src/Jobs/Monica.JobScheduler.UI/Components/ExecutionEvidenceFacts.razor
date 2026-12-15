@@ -105,12 +105,12 @@
             <p class="execution-evidence__help">@L["ExecutionDetail:CapturedPolicyNotice"]</p>
         </section>
     </div>
-    @if (Execution.Template.JobType == JobType.Triggered)
+    @if (Sensitive is not null && Execution.Template.JobType == JobType.Triggered)
     {
         <section class="execution-evidence__panel" aria-labelledby="execution-arguments-heading">
             <header class="execution-evidence__heading"><h3 id="execution-arguments-heading">@L["ExecutionDetail:Arguments"]</h3></header>
-            @if (string.IsNullOrWhiteSpace(Execution.JobArgs)) { <p class="execution-evidence__empty">@L["ExecutionDetail:NoArguments"]</p> }
-            else { <MoJson Value="@Execution.JobArgs" AllowPlainText="true" /> }
+            @if (string.IsNullOrWhiteSpace(Sensitive.JobArgs)) { <p class="execution-evidence__empty">@L["ExecutionDetail:NoArguments"]</p> }
+            else { <MoJson Value="@Sensitive.JobArgs" AllowPlainText="true" /> }
         </section>
     }
     <details class="execution-evidence__identity">
@@ -130,7 +130,10 @@
     /// Gets or sets the durable execution evidence snapshot to render.
     /// </summary>
     [Parameter, EditorRequired]
-    public JobExecutionInstance Execution { get; set; } = null!;
+    public JobExecutionSummary Execution { get; set; } = null!;
+
+    /// <summary>Gets separately authorized execution arguments, if available.</summary>
+    [Parameter] public JobExecutionSensitiveDetail? Sensitive { get; set; }
 
     /// <summary>
     /// Gets or sets the UTC observation time used to calculate an active execution's elapsed duration.

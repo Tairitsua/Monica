@@ -9,15 +9,15 @@ monica.AddAuthorization(auth =>
 {
     auth.ForOperational().RequireAuthenticated();
     auth.ForOperational().Where(p => p.Traits.HasFlag(PermissionTraits.Destructive)).Deny();
-    auth.ForGroup("JobScheduler").RequirePolicy("Operators");
-    auth.For("JobScheduler.Maintain").RequirePolicy("Administrators");
+    auth.ForGroup(JobSchedulerPermissions.Group).RequirePolicy("Operators");
+    auth.For(JobSchedulerPermissions.ViewSensitive).RequirePolicy("Administrators");
 });
 ```
 
 Import `Monica.Modules`, `Monica.Core.Authorization` and `Monica.Core.Authorization.Models`. Register the two static policies with `builder.Services.AddAuthorization(...)` before startup. For a public local demo, scope an explicit rule to its permission, for example `monica.AddAuthorization(a => a.For("Swagger.View").AllowAnonymous())`.
 
 - A matching `Deny(reasonCode)` takes priority. Otherwise, exact names outrank a group, then a filtered scope, then a scope default. Both `ForOperational()` and `ForApplication()` support `Where`. A tie at the winning tier fails startup. Only the winning rule contributes requirements.
-- An unmatched permission is denied in every environment. Development logs one setup warning for each fully unconfigured operational group. Explicit denials take safe message keys. Keep policy and requirement details out of responses.
+- An unmatched permission is denied in every environment. Development logs one setup warning for each fully unconfigured operational group. An explicit denial returns Forbidden even for anonymous callers through the permission authorizer and execution pipeline. An unconfigured permission still yields Unauthorized for an anonymous caller. Explicit denials take safe message keys. Keep policy and requirement details out of responses.
 - `RequirePolicy` expands a static ASP.NET Core policy at startup. Names under `monica:perm:`, missing policies and policies specifying HTTP authentication schemes are invalid. A custom policy provider must resolve the generated names. `AllowAnonymous()` creates a successful native requirement and leaves every other authorization requirement in force.
 - `RequireGrant()` requires authentication and a successful `PermissionGrantRequirement`. Register native `AuthorizationHandler<PermissionGrantRequirement>` implementations as `IAuthorizationHandler`. Call `context.Succeed(requirement)` on a grant and return on a miss so another handler can grant. With no grant the request fails. Use `AddRequirement` and `AddResourceRequirement<T>` for additional mandatory checks. Both accept a requirement or a per-permission factory.
 - The optional `Monica.Authority` extension `monica.AddAuthorization(...).AddPermissionBits<MyPermission>("permissions")` registers the bit checker and a grant handler. Use enum member names as permission names for this handler. It reads the evaluated principal. Use `IPermissionBitChecker<TEnum>` separately for data-scope queries.

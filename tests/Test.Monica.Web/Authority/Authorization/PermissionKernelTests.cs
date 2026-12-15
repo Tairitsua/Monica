@@ -58,6 +58,20 @@ public sealed class PermissionKernelTests
     }
 
     [Fact]
+    public async Task AuthorizeAsync_WhenAnonymousIsExplicitlyDenied_ShouldReturnForbiddenWithReason()
+    {
+        await using var app = await new PermissionFactory(a => a.For("View").Deny("DemoReadOnly"))
+            .CreateAsync(cancellationToken: Token);
+        await using var scope = app.CreateScope(Token);
+        var decision = await scope.Resolve<IPermissionAuthorizer>().AuthorizeAsync("View", ct: Token);
+        Assert.False(decision.IsAllowed);
+        Assert.Equal(PermissionFailureKind.Forbidden, decision.FailureKind);
+        Assert.Equal(ResultStatus.Forbidden, decision.ToFailure().Status);
+        Assert.Equal("DemoReadOnly", decision.ReasonCode);
+        Assert.DoesNotContain("DemoReadOnly", decision.ToFailure().Message);
+    }
+
+    [Fact]
     public async Task Compile_WhenSeveralTiersMatch_ShouldUseOneWinnerAndKeepDenialsAbsolute()
     {
         var evaluations = 0;

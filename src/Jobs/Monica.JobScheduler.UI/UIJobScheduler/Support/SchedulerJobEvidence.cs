@@ -5,7 +5,7 @@ using Monica.JobScheduler.Models.Execution;
 namespace Monica.JobScheduler.UI.UIJobScheduler.Support;
 
 /// <summary>Derives the accepted prototype's attention rules from one explicitly bounded loaded sample.</summary>
-internal sealed record SchedulerJobEvidence(JobDefinition Definition, IReadOnlyList<JobExecutionInstance> Records,
+internal sealed record SchedulerJobEvidence(JobDefinition Definition, IReadOnlyList<JobExecutionSummary> Records,
     int FailureStreak, int FailedCount, int SkippedCount, IReadOnlySet<string> OverrunExecutionIds, bool IsSkipping, bool IsIntermittent, bool IsComplete)
 {
     internal bool IsOverrun => OverrunExecutionIds.Count > 0;
@@ -17,7 +17,7 @@ internal sealed record SchedulerJobEvidence(JobDefinition Definition, IReadOnlyL
         : FailureStreak > 0 || IsIntermittent ? "error" : IsOverrun || IsSkipping ? "warning"
         : !IsAssessed ? "neutral" : Definition.Declaration.JobType == JobType.Triggered ? "primary" : "success";
 
-    internal static SchedulerJobEvidence Create(JobDefinition definition, IEnumerable<JobExecutionInstance> records, DateTimeOffset observedAtUtc, bool isComplete = true)
+    internal static SchedulerJobEvidence Create(JobDefinition definition, IEnumerable<JobExecutionSummary> records, DateTimeOffset observedAtUtc, bool isComplete = true)
     {
         var ordered = records.OrderByDescending(record => record.CreatedAtUtc).ThenBy(record => record.InstanceId, StringComparer.Ordinal).ToArray();
         var decided = ordered.Where(record => record.State is JobExecutionState.Succeeded or JobExecutionState.Failed).ToArray();

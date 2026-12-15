@@ -105,7 +105,7 @@ public partial class JobDefinitionCleanupContent
     private void ClearSelection() => _state?.ClearSelection();
     private void Toggle(JobId id, bool selected) => _state?.Toggle(id, selected);
     private bool? PageSelection => _state?.Snapshot is { Items.Count: > 0 } snapshot
-        ? snapshot.Items.All(item => _state.Selected.Contains(item.Id)) ? true
+        ? snapshot.Items.Any(item => _state.CanRemove(item.Id)) && snapshot.Items.All(item => !_state.CanRemove(item.Id) || _state.Selected.Contains(item.Id)) ? true
         : snapshot.Items.Any(item => _state.Selected.Contains(item.Id)) ? null : false : false;
     private void TogglePage(bool? value)
     {
@@ -124,15 +124,16 @@ public partial class JobDefinitionCleanupContent
 
     private Task PreviewSelectionAsync() => _state is { CanWrite: true, Busy: false } state && state.Selected.Count > 0
         ? _cleanupDialog!.OpenAsync(state.Selected.ToArray()) : Task.CompletedTask;
-    private Task RetireOwnerAsync(string owner) => _state is { CanWrite: true, Busy: false }
+    private Task RetireOwnerAsync(string owner) => _state is { CanRetireInspection: true, IsStale: false, Busy: false }
         ? _ownerDialog!.OpenAsync(owner) : Task.CompletedTask;
-    private Task PreviewItemAsync(JobId id) => _state is { CanWrite: true, Busy: false }
+    private Task PreviewItemAsync(JobId id) => _state is { CanRemoveInspection: true, IsStale: false, Busy: false }
         ? _cleanupDialog!.OpenAsync([id]) : Task.CompletedTask;
 
     private Task<IDialogReference> OpenCleanupDialogAsync(JobId[] ids) => Dialogs.ShowAsync<DefinitionCleanupDialog>(L["Cleanup:Preview"],
         new DialogParameters<DefinitionCleanupDialog>
         {
             { dialog => dialog.Ids, ids },
+            { dialog => dialog.OperationError, (Func<string?>)(() => _state?.OperationError) },
             { dialog => dialog.Preview, (Func<IReadOnlyList<JobId>, bool, Task<JobDefinitionCleanupPlan?>>)_state!.PreviewAsync },
             { dialog => dialog.Apply, (Func<JobDefinitionCleanupPlan, Task<JobDefinitionMaintenanceResult?>>)_state.RemoveAsync }
         }, DecisionOptions);
@@ -141,6 +142,7 @@ public partial class JobDefinitionCleanupContent
         new DialogParameters<OwnerRetirementDialog>
         {
             { dialog => dialog.Owner, owner },
+            { dialog => dialog.OperationError, (Func<string?>)(() => _state?.OperationError) },
             { dialog => dialog.Preview, (Func<string, Task<JobOwnerRetirementPreview?>>)_state!.PreviewRetirementAsync },
             { dialog => dialog.Apply, (Func<JobOwnerRetirementPreview, Task<JobDefinitionMaintenanceResult?>>)_state.RetireAsync }
         }, DecisionOptions);

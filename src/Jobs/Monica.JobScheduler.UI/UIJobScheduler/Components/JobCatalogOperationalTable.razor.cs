@@ -136,11 +136,14 @@ public partial class JobCatalogOperationalTable : IAsyncDisposable
 
     private bool IsDisposed => Volatile.Read(ref _disposed) != 0;
 
+    /// <summary>Tests the current page's resource-specific policy decision for selection and editing.</summary>
+    [Parameter, EditorRequired] public Func<JobOperationalSummary, bool> CanEdit { get; set; } = null!;
+
     private bool AreAllRecurringSelected
     {
         get
         {
-            var recurring = _visibleSummaries.Where(IsRecurring).ToArray();
+            var recurring = _visibleSummaries.Where(CanEdit).ToArray();
             return recurring.Length > 0
                    && recurring.All(summary => SelectedJobIds.Contains(summary.Definition.Id));
         }

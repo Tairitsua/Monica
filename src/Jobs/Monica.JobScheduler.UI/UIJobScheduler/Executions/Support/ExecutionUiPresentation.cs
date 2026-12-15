@@ -19,7 +19,7 @@ internal static class ExecutionUiPresentation
         WriteIndented = true
     };
 
-    internal static string ExportDiagnostics(JobExecutionInstance execution, DateTimeOffset observedAtUtc)
+    internal static string ExportDiagnostics(JobExecutionSummary execution, DateTimeOffset observedAtUtc)
     {
         return JsonSerializer.Serialize(
             new { ObservedAtUtc = observedAtUtc, Execution = execution },
@@ -37,7 +37,7 @@ internal static class ExecutionUiPresentation
 
         if (!result.IsAuthorized)
         {
-            return (localizer["Access:DeniedDescription"].Value, Severity.Error);
+            return (localizer["Access:ActionDenied"].Value, Severity.Error);
         }
 
         return result.Status switch

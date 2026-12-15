@@ -272,7 +272,6 @@
     "LatestEvidenceDescription": "此作业最新的一条持久化执行记录。",
     "ActiveEvidenceDescription": "快照时排队中和执行中的记录。",
     "FailureEvidenceDescription": "近 30 天完成的最近五次失败。",
-    "LatestFailureMessage": "最近一次保留的失败信息",
     "TypicalDuration": "典型执行耗时",
     "DurationSample": "近 30 天 {0} 次有耗时的完成记录",
     "RetainedHistory": "保留历史",
@@ -388,6 +387,9 @@
     "ShareBelow": "<{0}"
   },
   "Access": {
+    "SensitiveUnavailable": "暂时无法加载执行参数和诊断消息，请刷新后重试。",
+    "SensitiveDenied": "当前为只读视图。查看执行参数和诊断消息需要额外权限。",
+    "ActionDenied": "你没有执行此操作的权限。",
     "Checking": "正在检查调度权限…",
     "DeniedTitle": "无权访问任务调度",
     "DeniedDescription": "当前账号无权查看或操作 JobScheduler。"
@@ -1131,7 +1133,7 @@
       "Worker": "执行循环",
       "Ready": "最近一轮就绪",
       "NotReady": "未就绪",
-      "NoMessage": "未报告循环消息。",
+      "CheckLogs": "请在调度器主机日志中查看就绪状态详情。",
       "InFlight": "本机执行中 / 配置上限",
       "LocalOnly": "本机就绪不代表所有者进程在线，也不代表作业运行成功。",
       "LastOwnerWork": "最近完成 owner 工作",
@@ -1326,7 +1328,7 @@
     "ManualTitle": "共享维护不可用",
     "ManualBody": "请在连接共享调度存储的自主运行宿主上核对并清理定义。",
     "ReadOnlyTitle": "只读访问",
-    "ReadOnlyBody": "您可以查看依据，当前权限不允许移除定义或停用所有者。",
+    "ReadOnlyBody": "您可以查看依据，当前选择没有可用的维护操作。",
     "LoadFailed": "无法刷新依据，请重试。",
     "StaleBody": "在成功刷新之前，维护操作不可用。",
     "Scope": "清理范围",

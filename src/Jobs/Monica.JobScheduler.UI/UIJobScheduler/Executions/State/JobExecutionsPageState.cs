@@ -3,6 +3,8 @@ using Monica.JobScheduler.Facades;
 using Monica.JobScheduler.Models.Execution;
 using Monica.JobScheduler.UI.UIJobScheduler.Shared;
 using Monica.JobScheduler.UI.UIJobScheduler.Support;
+using Monica.Modules;
+using Monica.UI.Authorization;
 using MudBlazor;
 
 namespace Monica.JobScheduler.UI.UIJobScheduler.Executions.State;
@@ -16,7 +18,7 @@ namespace Monica.JobScheduler.UI.UIJobScheduler.Executions.State;
 internal sealed class JobExecutionsPageState : IAsyncDisposable
 {
     private readonly JobSchedulerFacade _facade;
-    private readonly IJobSchedulerUiAccess _access;
+    private readonly PermissionViewState _access;
     private readonly TimeProvider _timeProvider;
     private readonly SchedulerTimePresentation _timePresentation;
     private readonly SchedulerOperationLifetime _lifetime = new();
@@ -33,7 +35,7 @@ internal sealed class JobExecutionsPageState : IAsyncDisposable
 
     internal JobExecutionsPageState(
         JobSchedulerFacade facade,
-        IJobSchedulerUiAccess access,
+        PermissionViewState access,
         int defaultPageSize,
         TimeProvider timeProvider,
         SchedulerTimePresentation timePresentation)
@@ -50,7 +52,7 @@ internal sealed class JobExecutionsPageState : IAsyncDisposable
     public event Func<Task>? StateChanged;
 
     /// <summary>Gets the successfully accepted bounded execution page, if one exists.</summary>
-    public IReadOnlyList<JobExecutionInstance> Executions { get; private set; } = [];
+    public IReadOnlyList<JobExecutionSummary> Executions { get; private set; } = [];
 
     /// <summary>Gets owner identities from the currently accepted execution page, including execution-only owners.</summary>
     internal IEnumerable<string> ObservedOwnerKeys => Executions.Select(execution => execution.Template.OwnerKey).Distinct(StringComparer.Ordinal);
@@ -180,7 +182,7 @@ internal sealed class JobExecutionsPageState : IAsyncDisposable
     /// Authorization denial or provider faults clear evidence, and an older authorized read cannot restore it.
     /// </remarks>
     /// <exception cref="OperationCanceledException">The caller canceled or the owning state retired.</exception>
-    public Task<TableData<JobExecutionInstance>> LoadTableAsync(TableState tableState, CancellationToken requestCancellation)
+    public Task<TableData<JobExecutionSummary>> LoadTableAsync(TableState tableState, CancellationToken requestCancellation)
     {
         ArgumentNullException.ThrowIfNull(tableState);
         var intent = new QueryIntent(SearchText, Array.AsReadOnly(_selectedStates.Order().ToArray()), TimeRange,
@@ -294,6 +296,8 @@ internal sealed class JobExecutionsPageState : IAsyncDisposable
                 var result = await _facade.CancelExecutionAsync(instanceId, cancellationToken: token);
                 token.ThrowIfCancellationRequested();
                 var error = result.WithoutData();
+                if (result.AccessDenied()) return new(false, null, null);
+                if (result.Status == ResultStatus.NotFound) return new(true, JobCancellationStatus.NotFound, null);
                 var cancellation = result.Data;
                 return result.IsFailure() || cancellation is null
                     ? new(true, null, error.Message ?? "The cancellation request returned no data.") : new(true, cancellation.Status, null);
@@ -322,7 +326,7 @@ internal sealed class JobExecutionsPageState : IAsyncDisposable
         });
     }
 
-    private async Task<TableData<JobExecutionInstance>> LoadAsync(
+    private async Task<TableData<JobExecutionSummary>> LoadAsync(
         QueryIntent intent, JobExecutionQuery query, int version, CancellationToken token)
     {
         var entered = false;
@@ -347,6 +351,17 @@ internal sealed class JobExecutionsPageState : IAsyncDisposable
             var page = result.Data;
             if (result.IsFailure() || page is null)
             {
+                if (result.AccessDenied())
+                {
+                    _lifetime.TryApply(() =>
+                    {
+                        if (version != _loadVersion) return;
+                        _accessVersion++;
+                        IsAuthorized = false;
+                        ClearSnapshot();
+                    });
+                    return EmptyPage();
+                }
                 FailQuery(version, authorization.Version, error.Message ?? "The execution query returned no data.");
                 return RetainedPage(intent, authorization.Version);
             }
@@ -424,7 +439,7 @@ internal sealed class JobExecutionsPageState : IAsyncDisposable
         if (!_lifetime.TryApply(() => version = _accessVersion)) throw RetiredCancellation();
         try
         {
-            var authorized = await _access.IsAuthorizedAsync(token);
+            var authorized = (await _access.EvaluateAsync(JobSchedulerPermissions.View, ct: token)).IsAllowed;
             token.ThrowIfCancellationRequested();
             var accepted = false;
             if (!_lifetime.TryApply(() =>
@@ -470,7 +485,7 @@ internal sealed class JobExecutionsPageState : IAsyncDisposable
         Error = error;
     });
 
-    private TableData<JobExecutionInstance> RetainedPage(QueryIntent intent, int accessVersion)
+    private TableData<JobExecutionSummary> RetainedPage(QueryIntent intent, int accessVersion)
     {
         var result = EmptyPage();
         if (!_lifetime.TryApply(() =>
@@ -510,7 +525,7 @@ internal sealed class JobExecutionsPageState : IAsyncDisposable
         Enum.TryParse<JobExecutionSortField>(label, false, out var field) && Enum.IsDefined(field)
             ? field : JobExecutionSortField.CreatedAtUtc;
 
-    private static TableData<JobExecutionInstance> EmptyPage() => new() { Items = [], TotalItems = 0 };
+    private static TableData<JobExecutionSummary> EmptyPage() => new() { Items = [], TotalItems = 0 };
     private static OperationCanceledException RetiredCancellation() => new(new CancellationToken(canceled: true));
 
     private sealed record QueryIntent(string? SearchText, IReadOnlyCollection<JobExecutionState> States,

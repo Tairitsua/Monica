@@ -75,7 +75,7 @@ public sealed record JobOperationalSummary
     /// Gets the newest execution for the definition, or <see langword="null"/> when it has never run. The bounded
     /// snapshot omits retained audit history; use the execution detail query when history is required.
     /// </summary>
-    public JobExecutionInstance? LatestExecution { get; init; }
+    public JobExecutionSummary? LatestExecution { get; init; }
 
     /// <summary>
     /// Gets the number of durable queued executions for the definition.
@@ -172,7 +172,7 @@ public sealed record JobPolicyBatchUpdateItemResult
 
     /// <summary>
     /// Gets the structured failure status when this item failed. Conflict identifies an optimistic-concurrency miss,
-    /// not-found identifies an unknown definition, and bad-request identifies invalid overrides.
+    /// not-found identifies an unknown definition, and unauthorized or forbidden identifies denied items.
     /// </summary>
     public ResultStatus? FailureStatus { get; init; }
 
@@ -221,7 +221,7 @@ public sealed record JobSchedulerOverview
     /// <summary>
     /// Gets a bounded newest-first execution activity sample.
     /// </summary>
-    public required IReadOnlyList<JobExecutionInstance> RecentExecutions { get; init; }
+    public required IReadOnlyList<JobExecutionSummary> RecentExecutions { get; init; }
 
     /// <summary>
     /// Gets the average number of executions admitted per hour over the trailing 24 hours.

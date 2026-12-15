@@ -7,6 +7,26 @@ namespace Test.Monica.JobScheduler.UI.UIJobScheduler.Executions.State;
 
 public sealed class ExecutionDetailStateTests
 {
+    [Fact]
+    public async Task Refresh_WhenFacadeRevokesViewAfterPresentationCheck_ShouldClearTheAcceptedSnapshot()
+    {
+        var boundary = new ExecutionStateTestBoundary();
+        await boundary.SeedAsync(TestContext.Current.CancellationToken);
+        await boundary.EnqueueAsync(ExecutionStateTestBoundary.ExactInstance, TestContext.Current.CancellationToken);
+        await using var state = boundary.CreateDetail();
+        await state.InitializeAsync();
+        Assert.NotNull(state.Execution);
+        Assert.Null(state.SensitiveDetail);
+        Assert.Single(boundary.DetailIds);
+
+        boundary.Permissions.Allow = (_, _) => false;
+        await state.RefreshAsync();
+        Assert.False(state.IsAuthorized);
+        Assert.Null(state.Execution);
+        Assert.Null(state.SensitiveDetail);
+        Assert.Single(boundary.DetailIds);
+    }
+
     private static readonly TimeSpan ObservationTimeout = TimeSpan.FromSeconds(10);
 
     [Fact]
@@ -86,7 +106,7 @@ public sealed class ExecutionDetailStateTests
         Assert.False(failed.HasLoadedSnapshot);
         Assert.False(failed.IsNotFound);
         Assert.True(failed.IsQueryFailed);
-        Assert.Contains("Detail unavailable", failed.Error);
+        Assert.Equal("Failed to load a job execution.", failed.Error);
         Assert.Null(failed.ObservedAtUtc);
     }
 
@@ -137,7 +157,8 @@ public sealed class ExecutionDetailStateTests
         Assert.False(state.IsAuthorized);
         Assert.Null(state.Execution);
         Assert.False(state.HasLoadedSnapshot);
-        Assert.Single(boundary.DetailIds);
+        // The initial read and cancellation identity lookup precede the denied refresh.
+        Assert.Equal([ExecutionStateTestBoundary.ExactInstance, ExecutionStateTestBoundary.ExactInstance], boundary.DetailIds);
         var durable = await boundary.Store.GetExecutionAsync(ExecutionStateTestBoundary.Scope,
             ExecutionStateTestBoundary.ExactInstance, TestContext.Current.CancellationToken);
         Assert.NotNull(durable);
@@ -295,7 +316,7 @@ public sealed class ExecutionDetailStateTests
             release.TrySetResult(true);
             await Assert.ThrowsAnyAsync<OperationCanceledException>(() => ObserveAsync(mutation));
             await ObserveAsync(retirement);
-            Assert.Empty(boundary.DetailIds);
+            Assert.Equal(ExecutionStateTestBoundary.ExactInstance, Assert.Single(boundary.DetailIds));
             Assert.False(state.HasLoadedSnapshot);
             var actual = await boundary.Store.GetExecutionAsync(ExecutionStateTestBoundary.Scope,
                 ExecutionStateTestBoundary.ExactInstance, TestContext.Current.CancellationToken);

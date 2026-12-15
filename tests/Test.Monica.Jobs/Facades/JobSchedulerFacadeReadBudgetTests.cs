@@ -1,3 +1,5 @@
+using Monica.Core.Authorization;
+using NSubstitute;
 using System.Data.Common;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -88,7 +90,7 @@ public sealed class JobSchedulerFacadeReadBudgetTests
         Options.Create(new ModuleJobSchedulerOption { SchedulerScopeKey = StoreFixture.SCOPE, ProjectName = StoreFixture.OWNER_A }),
         fixture.Time,
         new JobSchedulerRuntimeState(),
-        NullLogger<JobSchedulerFacade>.Instance);
+        NullLogger<JobSchedulerFacade>.Instance, SchedulerTestPermissions.AllowAll(), Substitute.For<IPermissionCatalog>());
 
     private sealed class ReadCounter : DbCommandInterceptor
     {

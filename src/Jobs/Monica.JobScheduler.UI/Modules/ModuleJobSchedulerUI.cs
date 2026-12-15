@@ -6,7 +6,6 @@ using Monica.Core.Modularity.Abstractions;
 using Monica.JobScheduler.UI.Localization;
 using Monica.JobScheduler.UI.Pages;
 using Monica.JobScheduler.UI.UIJobScheduler.Executions.State;
-using Monica.JobScheduler.UI.UIJobScheduler.Shared;
 using Monica.JobScheduler.UI.UIJobScheduler.State;
 using Monica.JobScheduler.UI.UIJobScheduler.Support;
 using Monica.UI.Shell.Models;
@@ -106,7 +105,6 @@ public sealed class ModuleJobSchedulerUI : MonicaModule<ModuleJobSchedulerUIOpti
     /// <inheritdoc />
     public override void ConfigureServices(ModuleContext<ModuleJobSchedulerUIOption> context)
     {
-        context.Services.TryAddScoped<IJobSchedulerUiAccess, JobSchedulerUiAccess>();
         context.Services.TryAddScoped<SchedulerTimePresentation>();
         context.Services.TryAddScoped<SchedulerOverviewPageStateFactory>();
         context.Services.TryAddScoped<JobCatalogPageStateFactory>();

@@ -13,6 +13,7 @@ using Monica.JobScheduler.UI.UIJobScheduler.State;
 using Monica.Modules;
 using Monica.Testing.Localization;
 using NSubstitute;
+using Test.Monica.JobScheduler.UI.Infrastructure;
 using Xunit;
 
 namespace Test.Monica.JobScheduler.UI.UIJobScheduler.State;
@@ -121,11 +122,46 @@ public sealed class JobDefinitionCleanupPageStateTests
         Assert.Empty(harness.Boundary.ReceivedCalls());
     }
 
+    [Fact]
+    public async Task Cleanup_WhenPrivilegesVaryByTarget_ShouldSeparateRemovalQueueCancellationAndOwnerRetirement()
+    {
+        var harness = await Harness.CreateAsync();
+        await using var state = harness.State;
+        var first = new JobId(OWNER, "first");
+        var target = new JobAuthorizationResource(SCOPE, OWNER, first.JobKey);
+        harness.Permissions.Allow = (permission, resource) => permission == JobSchedulerPermissions.View ||
+            permission == JobSchedulerPermissions.RemoveDefinition && resource == target;
+        await state.RefreshAsync(new());
+        state.SelectReadyPage();
+        Assert.Equal(first, Assert.Single(state.Selected));
+        await state.InspectAsync(first);
+        Assert.True(state.CanRemoveInspection);
+        Assert.False(state.CanRetireInspection);
+        Assert.NotNull(await state.PreviewAsync([first], false));
+        harness.Boundary.ClearReceivedCalls();
+        Assert.Null(await state.PreviewAsync([first], true));
+        Assert.Null(await state.PreviewAsync([first, new(OWNER, "second")], false));
+        Assert.Null(await state.PreviewRetirementAsync(OWNER));
+        Assert.Empty(harness.Boundary.ReceivedCalls());
+
+        harness.Permissions.Allow = (permission, resource) => permission == JobSchedulerPermissions.View ||
+            permission is JobSchedulerPermissions.RemoveDefinition or JobSchedulerPermissions.Cancel && resource == target;
+        Assert.NotNull(await state.PreviewAsync([first], true));
+
+        harness.Permissions.Allow = (permission, resource) => permission == JobSchedulerPermissions.View ||
+            permission == JobSchedulerPermissions.RetireOwner && resource == new JobAuthorizationResource(SCOPE, OWNER);
+        await state.InspectAsync(first);
+        Assert.True(state.CanRetireInspection);
+        Assert.False(state.CanRemoveInspection);
+        Assert.Null(await state.PreviewAsync([first], false));
+    }
+
     private sealed class Harness
     {
         internal InMemoryJobSchedulerStore Store { get; } = new(TimeProvider.System);
         internal IJobSchedulerStore Boundary { get; } = Substitute.For<IJobSchedulerStore>();
         internal TestAccess Access { get; } = new();
+        internal SchedulerTestPermissions Permissions { get; } = new();
         internal JobSchedulerFacade Facade { get; }
         internal JobDefinitionCleanupPageState State { get; }
 
@@ -137,9 +173,15 @@ public sealed class JobDefinitionCleanupPageStateTests
                 .Returns(call => Store.PreviewDefinitionCleanupAsync(call.ArgAt<string>(0), call.ArgAt<IReadOnlyList<JobId>>(1), call.ArgAt<bool>(2), call.ArgAt<CancellationToken>(3)));
             Boundary.RemoveDefinitionsAsync(Arg.Any<string>(), Arg.Any<JobDefinitionCleanupRequest>(), Arg.Any<CancellationToken>())
                 .Returns(call => Store.RemoveDefinitionsAsync(call.ArgAt<string>(0), call.ArgAt<JobDefinitionCleanupRequest>(1), call.ArgAt<CancellationToken>(2)));
-            Facade = new(Boundary, Options.Create(new ModuleJobSchedulerOption { SchedulerScopeKey = SCOPE, AutonomousWork = autonomous }),
-                TimeProvider.System, new JobSchedulerRuntimeState(), NullLogger<JobSchedulerFacade>.Instance);
-            State = new(Facade, Access, autonomous, new EchoStringLocalizer<JobSchedulerResource>());
+            var options = new ModuleJobSchedulerOption { SchedulerScopeKey = SCOPE, AutonomousWork = autonomous };
+            Permissions.Allow = (permission, _) => permission == JobSchedulerPermissions.View || Access.Maintenance;
+            Facade = new(Boundary, Options.Create(options), TimeProvider.System, new JobSchedulerRuntimeState(),
+                NullLogger<JobSchedulerFacade>.Instance, Permissions.Authorizer, Permissions.Catalog);
+            var presentation = new SchedulerTestPermissions(token => Access.View(token))
+            {
+                Allow = (permission, resource) => Permissions.Allow(permission, resource)
+            };
+            State = new(Facade, presentation.View, options, new EchoStringLocalizer<JobSchedulerResource>());
         }
 
         internal static async Task<Harness> CreateAsync(bool autonomous = true)
@@ -153,11 +195,9 @@ public sealed class JobDefinitionCleanupPageStateTests
         }
     }
 
-    private sealed class TestAccess : IJobSchedulerUiAccess
+    private sealed class TestAccess
     {
         internal Func<CancellationToken, Task<bool>> View { get; set; } = _ => Task.FromResult(true);
         internal bool Maintenance { get; set; } = true;
-        public Task<bool> IsAuthorizedAsync(CancellationToken cancellationToken = default) => View(cancellationToken);
-        public Task<bool> IsDefinitionMaintenanceAuthorizedAsync(CancellationToken cancellationToken = default) => Task.FromResult(Maintenance);
     }
 }

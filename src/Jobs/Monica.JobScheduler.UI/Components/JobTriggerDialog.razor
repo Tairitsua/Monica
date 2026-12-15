@@ -3,7 +3,7 @@
 @using Monica.JobScheduler.UI.Localization
 
 @inject JobSchedulerFacade Facade
-@inject IJobSchedulerUiAccess Access
+@inject PermissionViewState Access
 @inject IStringLocalizer<JobSchedulerResource> L
 @inject TimeProvider TimeProvider
 @inject SchedulerTimePresentation TimePresentation
@@ -19,88 +19,98 @@
         </div>
     </TitleContent>
     <DialogContent>
-        <div class="trigger-dialog">
-            <dl class="trigger-dialog__identity">
-                <div>
-                    <dt>@L["Catalog:Columns:Owner"]</dt>
-                    <dd>
-                        <code title="@Definition.OwnerKey">@Definition.OwnerKey</code>
-                    </dd>
-                </div>
-                <div>
-                    <dt>@L["Trigger:InstanceId"]</dt>
-                    <dd>
-                        <code title="@_instanceId">@JobSchedulerUiPresentation.ShortIdentity(_instanceId, 20)</code>
-                    </dd>
-                </div>
-            </dl>
+        <MoAuthorize Permission="@JobSchedulerPermissions.View" Context="view">
+            <NotAuthorized><MudAlert Severity="Severity.Error">@L["Access:ActionDenied"]</MudAlert></NotAuthorized>
+            <Authorized>
+                <MoAuthorize Permission="@JobSchedulerPermissions.Trigger" Resource="@Definition.Resource()" Context="action">
+                    <NotAuthorized><MudAlert Severity="Severity.Info">@L["Access:ActionDenied"]</MudAlert></NotAuthorized>
+                    <Authorized>
+                        <div class="trigger-dialog">
+                            <dl class="trigger-dialog__identity">
+                                <div>
+                                    <dt>@L["Catalog:Columns:Owner"]</dt>
+                                    <dd>
+                                        <code title="@Definition.OwnerKey">@Definition.OwnerKey</code>
+                                    </dd>
+                                </div>
+                                <div>
+                                    <dt>@L["Trigger:InstanceId"]</dt>
+                                    <dd>
+                                        <code title="@_instanceId">@JobSchedulerUiPresentation.ShortIdentity(_instanceId, 20)</code>
+                                    </dd>
+                                </div>
+                            </dl>
 
-            <section class="trigger-dialog__payload" aria-labelledby="trigger-payload-heading">
-                <MudText Typo="Typo.subtitle2" id="trigger-payload-heading">@L["Trigger:PayloadSection"]</MudText>
-                <div class="trigger-dialog__json-field">
-                    <MoJson Value="@_jobArgs" ValueChanged="SetJobArgs" ReadOnly="false" Rows="7" Label="@L["Trigger:Arguments"]" Disabled="@_isSubmitting" />
-                    <MudText Typo="Typo.caption" Color="Color.Secondary">@GetArgumentsHelp()</MudText>
-                    @if (_argumentsError is not null) { <MudText Typo="Typo.caption" Color="Color.Error" role="alert">@_argumentsError</MudText> }
-                </div>
-            </section>
+                            <section class="trigger-dialog__payload" aria-labelledby="trigger-payload-heading">
+                                <MudText Typo="Typo.subtitle2" id="trigger-payload-heading">@L["Trigger:PayloadSection"]</MudText>
+                                <div class="trigger-dialog__json-field">
+                                    <MoJson Value="@_jobArgs" ValueChanged="SetJobArgs" ReadOnly="false" Rows="7" Label="@L["Trigger:Arguments"]" Disabled="@_isSubmitting" />
+                                    <MudText Typo="Typo.caption" Color="Color.Secondary">@GetArgumentsHelp()</MudText>
+                                    @if (_argumentsError is not null) { <MudText Typo="Typo.caption" Color="Color.Error" role="alert">@_argumentsError</MudText> }
+                                </div>
+                            </section>
 
-            <section class="trigger-dialog__availability" aria-labelledby="trigger-availability-heading">
-                <div class="trigger-dialog__availability-heading">
-                    <div>
-                        <MudText Typo="Typo.subtitle2" id="trigger-availability-heading">
-                            @L["Trigger:Delay:Title"]
-                        </MudText>
-                        <MudText Typo="Typo.caption" Color="Color.Secondary">
-                            @L["Trigger:Delay:Description"]
-                        </MudText>
-                    </div>
-                    <MudSwitch T="bool"
-                               Value="@_delayEnabled"
-                               ValueChanged="SetDelayEnabled"
-                               Color="Color.Primary"
-                               Disabled="@_isSubmitting"
-                               aria-label="@L["Trigger:Delay:Enable"]">
-                        @L["Trigger:Delay:Enable"]
-                    </MudSwitch>
-                </div>
+                            <section class="trigger-dialog__availability" aria-labelledby="trigger-availability-heading">
+                                <div class="trigger-dialog__availability-heading">
+                                    <div>
+                                        <MudText Typo="Typo.subtitle2" id="trigger-availability-heading">
+                                            @L["Trigger:Delay:Title"]
+                                        </MudText>
+                                        <MudText Typo="Typo.caption" Color="Color.Secondary">
+                                            @L["Trigger:Delay:Description"]
+                                        </MudText>
+                                    </div>
+                                    <MudSwitch T="bool"
+                                               Value="@_delayEnabled"
+                                               ValueChanged="SetDelayEnabled"
+                                               Color="Color.Primary"
+                                               Disabled="@_isSubmitting"
+                                               aria-label="@L["Trigger:Delay:Enable"]">
+                                        @L["Trigger:Delay:Enable"]
+                                    </MudSwitch>
+                                </div>
 
-                @if (_delayEnabled)
-                {
-                    <div class="trigger-dialog__availability-fields">
-                        <MudDatePicker Date="@_availableDate"
-                                       DateChanged="SetAvailableDate"
-                                       Label="@L["Trigger:Delay:Date"]"
-                                       DateFormat="yyyy-MM-dd"
-                                       MinDate="@TimePresentation.ToSchedulerWallTime(TimeProvider.GetUtcNow()).Date"
-                                       Clearable="true"
-                                       Variant="Variant.Outlined"
-                                       Margin="Margin.Dense"
-                                       Disabled="@_isSubmitting"
-                                       Error="@(_availabilityError is not null)" AdornmentIcon="@MoIcons.Calendar" PreviousIcon="@MoIcons.ChevronLeft" NextIcon="@MoIcons.ChevronRight" ClearIcon="@MoIcons.Close" />
-                        <MudTimePicker Time="@_availableTime"
-                                       TimeChanged="SetAvailableTime"
-                                       Label="@L["Trigger:Delay:Time"]"
-                                       Clearable="true"
-                                       Variant="Variant.Outlined"
-                                       Margin="Margin.Dense"
-                                       Disabled="@_isSubmitting"
-                                       Error="@(_availabilityError is not null)" AdornmentIcon="@MoIcons.Clock" ClearIcon="@MoIcons.Close" />
-                    </div>
-                    @if (_availabilityError is not null)
-                    {
-                        <MudText Typo="Typo.caption" Color="Color.Error" role="alert">@_availabilityError</MudText>
-                    }
-                    <MudText Typo="Typo.caption" Color="Color.Secondary">
-                        @L["Trigger:Delay:TimeZoneHelp", TimePresentation.TimeZoneId]
-                    </MudText>
-                }
-            </section>
+                                @if (_delayEnabled)
+                                {
+                                    <div class="trigger-dialog__availability-fields">
+                                        <MudDatePicker Date="@_availableDate"
+                                                       DateChanged="SetAvailableDate"
+                                                       Label="@L["Trigger:Delay:Date"]"
+                                                       DateFormat="yyyy-MM-dd"
+                                                       MinDate="@TimePresentation.ToSchedulerWallTime(TimeProvider.GetUtcNow()).Date"
+                                                       Clearable="true"
+                                                       Variant="Variant.Outlined"
+                                                       Margin="Margin.Dense"
+                                                       Disabled="@_isSubmitting"
+                                                       Error="@(_availabilityError is not null)" AdornmentIcon="@MoIcons.Calendar" PreviousIcon="@MoIcons.ChevronLeft" NextIcon="@MoIcons.ChevronRight" ClearIcon="@MoIcons.Close" />
+                                        <MudTimePicker Time="@_availableTime"
+                                                       TimeChanged="SetAvailableTime"
+                                                       Label="@L["Trigger:Delay:Time"]"
+                                                       Clearable="true"
+                                                       Variant="Variant.Outlined"
+                                                       Margin="Margin.Dense"
+                                                       Disabled="@_isSubmitting"
+                                                       Error="@(_availabilityError is not null)" AdornmentIcon="@MoIcons.Clock" ClearIcon="@MoIcons.Close" />
+                                    </div>
+                                    @if (_availabilityError is not null)
+                                    {
+                                        <MudText Typo="Typo.caption" Color="Color.Error" role="alert">@_availabilityError</MudText>
+                                    }
+                                    <MudText Typo="Typo.caption" Color="Color.Secondary">
+                                        @L["Trigger:Delay:TimeZoneHelp", TimePresentation.TimeZoneId]
+                                    </MudText>
+                                }
+                            </section>
 
-            @if (_error is not null)
-            {
-                <MudAlert Severity="Severity.Error" Variant="Variant.Outlined" Icon="@MoIcons.Error">@_error</MudAlert>
-            }
-        </div>
+                            @if (_error is not null)
+                            {
+                                <MudAlert Severity="Severity.Error" Variant="Variant.Outlined" Icon="@MoIcons.Error">@_error</MudAlert>
+                            }
+                        </div>
+                    </Authorized>
+                </MoAuthorize>
+            </Authorized>
+        </MoAuthorize>
     </DialogContent>
     <DialogActions>
         <div class="trigger-dialog__actions">
@@ -110,14 +120,18 @@
                        aria-label="@L["Common:Cancel"]">
                 @L["Common:Cancel"]
             </MudButton>
-            <MudButton Color="Color.Primary"
-                       Variant="Variant.Filled"
-                       StartIcon="@MoIcons.Play"
-                       Disabled="@_isSubmitting"
-                       OnClick="TriggerAsync"
-                       aria-label="@L["Trigger:Action"]">
-                @(_isSubmitting ? L["Common:Submitting"] : L["Trigger:Action"])
-            </MudButton>
+            <MoAuthorize Permission="@JobSchedulerPermissions.View" Context="view">
+                <SchedulerAction Permission="@JobSchedulerPermissions.Trigger" Resource="@Definition.Resource()">
+                    <MudButton Color="Color.Primary"
+                               Variant="Variant.Filled"
+                               StartIcon="@MoIcons.Play"
+                               Disabled="@_isSubmitting"
+                               OnClick="TriggerAsync"
+                               aria-label="@L["Trigger:Action"]">
+                        @(_isSubmitting ? L["Common:Submitting"] : L["Trigger:Action"])
+                    </MudButton>
+                </SchedulerAction>
+            </MoAuthorize>
         </div>
     </DialogActions>
 </MudDialog>
@@ -182,7 +196,7 @@
                 AvailableAtUtc = availableAtUtc,
                 InstanceId = _instanceId
             };
-            var isAuthorized = await Access.IsAuthorizedAsync(cancellationToken);
+            var isAuthorized = (await Access.EvaluateAsync(JobSchedulerPermissions.View, ct: cancellationToken)).IsAllowed;
             cancellationToken.ThrowIfCancellationRequested();
             if (IsDisposed) return;
 
@@ -201,17 +215,16 @@
             var execution = result.Data;
             if (result.IsFailure())
             {
-                _lifetime.TryApply(() => _error = error.Message);
+                _lifetime.TryApply(() => _error = error.DisplayMessage(L));
                 return;
             }
 
             MudDialog.Close(DialogResult.Ok(execution));
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { throw; }
-        catch (Exception exception)
+        catch (Exception)
         {
-            var error = string.IsNullOrWhiteSpace(exception.Message)
-                ? L["Catalog:Messages:RunFailed"].Value : exception.Message;
+            var error = L["Catalog:Messages:RunFailed"].Value;
             _lifetime.TryApply(() => _error = error);
         }
     }

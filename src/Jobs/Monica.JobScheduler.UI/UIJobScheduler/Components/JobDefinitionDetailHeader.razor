@@ -32,37 +32,44 @@
         </section>
         <div class="job-detail-header__operations">
             <div class="job-detail-header__actions">
-                @if (Definition.Declaration.JobType == JobType.Triggered)
-                {
-                    <span class="job-detail-header__primary-action">
-                        <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@MoIcons.Play"
-                                   Disabled="@(!Definition.IsPresent || Definition.IsDisabled || IsMutating)" OnClick="OnTrigger">
-                            @L["Catalog:Actions:Trigger"]
-                        </MudButton>
-                    </span>
-                }
-                @if (Definition.Declaration.JobType == JobType.Recurring)
-                {
-                    <MudTooltip Text="@(IsManualSuppressed ? L["Catalog:Actions:RunDuringManual"] : L["Catalog:Actions:Run"])" Placement="Placement.Top" Arrow="true">
+                <SchedulerAction Permission="@JobSchedulerPermissions.Trigger" Resource="@Definition.Resource()">
+                    @if (Definition.Declaration.JobType == JobType.Triggered)
+                    {
                         <span class="job-detail-header__primary-action">
                             <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@MoIcons.Play"
-                                       Disabled="@(!Definition.IsPresent || IsMutating)" OnClick="OnRunNow">@L["Workspace:RunNow"]</MudButton>
-                        </span>
-                    </MudTooltip>
-                    <MudTooltip Text="@ToggleDisabledTooltip" Placement="Placement.Top" Arrow="true">
-                        <span class="job-detail-header__semantic-action" data-tone="@(IsOperatorPaused ? "success" : "warning")">
-                            <MudButton Variant="Variant.Outlined" Color="Color.Default"
-                                       StartIcon="@(IsOperatorPaused ? MoIcons.PlayCircle : MoIcons.PauseCircle)"
-                                       Disabled="@IsMutating" OnClick="OnToggleDisabled">
-                                @(IsOperatorPaused ? L["Workspace:ResumeSchedule"] : L["Workspace:PauseSchedule"])
+                                       Disabled="@(!Definition.IsPresent || Definition.IsDisabled || IsMutating)" OnClick="OnTrigger">
+                                @L["Catalog:Actions:Trigger"]
                             </MudButton>
                         </span>
-                    </MudTooltip>
-                    <MudButton Variant="Variant.Outlined" StartIcon="@MoIcons.CalendarSync"
-                               Disabled="@IsMutating" OnClick="OnInspectSchedule">@L["Workspace:EditCron"]</MudButton>
-                }
-                <MudButton Variant="Variant.Outlined" StartIcon="@MoIcons.Sliders"
-                           Disabled="@IsMutating" OnClick="OnEditPolicy">@L["Workspace:EditPolicy"]</MudButton>
+                    }
+                    @if (Definition.Declaration.JobType == JobType.Recurring)
+                    {
+                        <MudTooltip Text="@(IsManualSuppressed ? L["Catalog:Actions:RunDuringManual"] : L["Catalog:Actions:Run"])" Placement="Placement.Top" Arrow="true">
+                            <span class="job-detail-header__primary-action">
+                                <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@MoIcons.Play"
+                                           Disabled="@(!Definition.IsPresent || IsMutating)" OnClick="OnRunNow">@L["Workspace:RunNow"]</MudButton>
+                            </span>
+                        </MudTooltip>
+                    }
+                </SchedulerAction>
+                <SchedulerAction Permission="@JobSchedulerPermissions.UpdatePolicy" Resource="@Definition.Resource()">
+                    @if (Definition.Declaration.JobType == JobType.Recurring)
+                    {
+                        <MudTooltip Text="@ToggleDisabledTooltip" Placement="Placement.Top" Arrow="true">
+                            <span class="job-detail-header__semantic-action" data-tone="@(IsOperatorPaused ? "success" : "warning")">
+                                <MudButton Variant="Variant.Outlined" Color="Color.Default"
+                                           StartIcon="@(IsOperatorPaused ? MoIcons.PlayCircle : MoIcons.PauseCircle)"
+                                           Disabled="@IsMutating" OnClick="OnToggleDisabled">
+                                    @(IsOperatorPaused ? L["Workspace:ResumeSchedule"] : L["Workspace:PauseSchedule"])
+                                </MudButton>
+                            </span>
+                        </MudTooltip>
+                        <MudButton Variant="Variant.Outlined" StartIcon="@MoIcons.CalendarSync"
+                                   Disabled="@IsMutating" OnClick="OnInspectSchedule">@L["Workspace:EditCron"]</MudButton>
+                    }
+                    <MudButton Variant="Variant.Outlined" StartIcon="@MoIcons.Sliders"
+                               Disabled="@IsMutating" OnClick="OnEditPolicy">@L["Workspace:EditPolicy"]</MudButton>
+                </SchedulerAction>
 
             </div>
         </div>

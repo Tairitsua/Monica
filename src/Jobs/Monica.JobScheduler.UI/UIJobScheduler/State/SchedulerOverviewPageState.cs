@@ -2,6 +2,8 @@ using Monica.Core.Results;
 using Monica.JobScheduler.Facades;
 using Monica.JobScheduler.Models.Operations;
 using Monica.JobScheduler.UI.UIJobScheduler.Shared;
+using Monica.Modules;
+using Monica.UI.Authorization;
 
 namespace Monica.JobScheduler.UI.UIJobScheduler.State;
 
@@ -10,14 +12,14 @@ namespace Monica.JobScheduler.UI.UIJobScheduler.State;
 /// </summary>
 internal sealed class SchedulerOverviewPageStateFactory(
     JobSchedulerFacade facade,
-    IJobSchedulerUiAccess access,
+    PermissionViewState access,
     TimeProvider timeProvider)
 {
     /// <summary>
     /// Creates a fresh overview state owned by one rendered page.
     /// </summary>
     public SchedulerOverviewPageState Create(TimeSpan refreshInterval) =>
-        new(facade.GetOverviewAsync, access.IsAuthorizedAsync, timeProvider, refreshInterval);
+        new(facade.GetOverviewAsync, async token => (await access.EvaluateAsync(JobSchedulerPermissions.View, ct: token)).IsAllowed, timeProvider, refreshInterval);
 }
 
 /// <summary>
@@ -223,7 +225,14 @@ public sealed class SchedulerOverviewPageState : IAsyncDisposable
             {
                 lock (_admissionGate)
                 {
-                    if (!_retired) Error = error.Message;
+                    if (_retired) return;
+                    if (result.AccessDenied())
+                    {
+                        IsAuthorized = false;
+                        Overview = null;
+                        LastRefreshedUtc = null;
+                    }
+                    else Error = error.Message;
                 }
                 return;
             }

@@ -36,7 +36,8 @@ public sealed class ModuleJobSchedulerActivationTests
 
         var definitions = application.Services.GetRequiredService<IReadOnlyList<LocalJobDefinition>>();
         definitions.Should().HaveCount(3);
-        var runtime = await application.Services.GetRequiredService<JobSchedulerFacade>()
+        await using var scope = application.CreateScope(TestContext.Current.CancellationToken);
+        var runtime = await scope.Resolve<JobSchedulerFacade>()
             .GetRuntimeOverviewAsync(TestContext.Current.CancellationToken);
         runtime.Data!.Configuration.OwnerKeys.Should().BeEquivalentTo(
             [StoreFixture.OWNER_A, StoreFixture.OWNER_B, FALLBACK_OWNER]);
@@ -132,6 +133,7 @@ public sealed class ModuleJobSchedulerActivationTests
                 options.EnableMinimalApiByDefault = false;
             });
             builder.AddModule<ActivationModule, ActivationModuleOptions>(options => options.Policy = new ActivationPolicy());
+            builder.AddAuthorization(auth => auth.For(JobSchedulerPermissions.View).AllowAnonymous());
             builder.AddJobScheduler(options =>
             {
                 options.ProjectName = FALLBACK_OWNER;

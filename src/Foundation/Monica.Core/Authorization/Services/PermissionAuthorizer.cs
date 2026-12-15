@@ -16,6 +16,8 @@ internal sealed class PermissionAuthorizer(ICallerPrincipalResolver caller, IAut
     {
         ct.ThrowIfCancellationRequested();
         var policy = catalog.GetPolicy(permission);
+        if (policy.RuleKind == PermissionRuleKind.Deny)
+            return new(false, PermissionFailureKind.Forbidden, policy.ReasonCode);
         if (policy.EffectiveResourceMode == PermissionResourceMode.Required &&
             !policy.ResourceType!.IsInstanceOfType(resource))
             return new(false, PermissionFailureKind.Forbidden, "ResourceRequired");

@@ -24,7 +24,7 @@ public sealed class ExecutionUiPresentationTests
     {
         var feedback = ExecutionUiPresentation.GetCancellationFeedback(new(false, null, null),
             new EchoStringLocalizer<JobSchedulerResource>());
-        Assert.Equal("Access:DeniedDescription", feedback.Message);
+        Assert.Equal("Access:ActionDenied", feedback.Message);
         Assert.Equal(Severity.Error, feedback.Severity);
     }
 

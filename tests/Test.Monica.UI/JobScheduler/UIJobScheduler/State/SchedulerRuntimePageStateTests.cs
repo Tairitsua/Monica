@@ -608,8 +608,8 @@ public sealed class SchedulerRuntimePageStateTests
         Store = new() { Kind = "InMemory" },
         LocalPlane = new()
         {
-            SchedulingReady = true, SchedulingMessage = null, WorkerReady = true,
-            WorkerMessage = null, InFlightExecutions = 0
+            SchedulingReady = true, WorkerReady = true,
+            InFlightExecutions = 0
         },
         Owners = [], OwnerOnlineThreshold = TimeSpan.FromSeconds(15), CapturedAtUtc = capturedAt ?? InitialTime
     };

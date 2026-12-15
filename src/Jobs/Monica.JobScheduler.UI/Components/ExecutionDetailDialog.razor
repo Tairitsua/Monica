@@ -66,10 +66,12 @@
                     <div class="execution-detail__destinations">
                         @if (!execution.IsTerminal || _retainCancellationOpener)
                         {
-                            <MudButton Variant="Variant.Text" Color="Color.Error" StartIcon="@MoIcons.StopCircle" Class="execution-detail__cancel"
-                                       aria-disabled="@(state.IsMutating || execution.IsTerminal || execution.CancellationRequestedAtUtc.HasValue ? "true" : "false")" OnClick="@(() => CancelAsync(execution))">
-                                @L[execution.CancellationRequestedAtUtc.HasValue ? "Executions:Cancel:Pending" : "Executions:Actions:Cancel"]
-                            </MudButton>
+                            <SchedulerAction Permission="@JobSchedulerPermissions.Cancel" Resource="@execution.Resource()">
+                                <MudButton Variant="Variant.Text" Color="Color.Error" StartIcon="@MoIcons.StopCircle" Class="execution-detail__cancel"
+                                           aria-disabled="@(state.IsMutating || execution.IsTerminal || execution.CancellationRequestedAtUtc.HasValue ? "true" : "false")" OnClick="@(() => CancelAsync(execution))">
+                                    @L[execution.CancellationRequestedAtUtc.HasValue ? "Executions:Cancel:Pending" : "Executions:Actions:Cancel"]
+                                </MudButton>
+                            </SchedulerAction>
                         }
                         <MudButton Variant="Variant.Outlined" StartIcon="@MoIcons.Copy" OnClick="CopyInstanceIdAsync">@L["Workspace:CopyId"]</MudButton>
                         @if (!Navigation.ToAbsoluteUri(Navigation.Uri).AbsolutePath.StartsWith(JobExecutionsPage.PAGE_URL, StringComparison.OrdinalIgnoreCase))
@@ -79,8 +81,16 @@
                         <MudButton Variant="Variant.Text" StartIcon="@MoIcons.ArrowUpRight" OnClick="OpenJobDetails">@L["ExecutionDetail:Actions:ViewCatalog"]</MudButton>
                     </div>
                     <ExecutionDetailHero Execution="@execution" ObservedAtUtc="@observedAtUtc" />
-                    <ExecutionHistoryLedger Entries="@execution.History" />
-                    <ExecutionEvidenceFacts Execution="@execution" ObservedAtUtc="@observedAtUtc" />
+                    @if (state.SensitiveUnavailable)
+                    {
+                        <MudAlert Severity="Severity.Warning" Dense="true">@L["Access:SensitiveUnavailable"]</MudAlert>
+                    }
+                    else if (state.SensitiveDetail is null)
+                    {
+                        <MudAlert Severity="Severity.Info" Dense="true" Icon="@MoIcons.Lock">@L["Access:SensitiveDenied"]</MudAlert>
+                    }
+                    <ExecutionHistoryLedger Entries="@execution.History" Sensitive="@state.SensitiveDetail" />
+                    <ExecutionEvidenceFacts Execution="@execution" Sensitive="@state.SensitiveDetail" ObservedAtUtc="@observedAtUtc" />
                     <details class="execution-detail__tools">
                         <summary>@L["ExecutionDetail:Diagnostics"]</summary>
                         <p>@L["ExecutionDetail:Observed"] <time>@TimePresentation.FormatExecutionTimestamp(observedAtUtc)</time></p>

@@ -73,11 +73,11 @@
             <div class="cleanup-sheet-actions">
                 @if (item.State == JobDefinitionCleanupState.OwnerUnconfirmed)
                 {
-                    <MudButton Color="Color.Primary" Variant="Variant.Filled" StartIcon="@MoIcons.ShieldCheck" Disabled="@(!CanMaintain || item.ManifestHash is null)" OnClick="@(() => RetirementRequested.InvokeAsync(item.Id.OwnerKey))">@L["Cleanup:RetireAction"]</MudButton>
+                    <MudButton Color="Color.Primary" Variant="Variant.Filled" StartIcon="@MoIcons.ShieldCheck" Disabled="@(!CanRetire || item.ManifestHash is null)" OnClick="@(() => RetirementRequested.InvokeAsync(item.Id.OwnerKey))">@L["Cleanup:RetireAction"]</MudButton>
                 }
                 else
                 {
-                    <MudButton Color="Color.Primary" Variant="Variant.Filled" StartIcon="@MoIcons.ListChecks" Disabled="@(!CanMaintain || !item.CanRemove(true))" OnClick="@(() => PreviewRequested.InvokeAsync(item.Id))">@L["Cleanup:Preview"]</MudButton>
+                    <MudButton Color="Color.Primary" Variant="Variant.Filled" StartIcon="@MoIcons.ListChecks" Disabled="@(!CanRemove || !item.CanRemove(true))" OnClick="@(() => PreviewRequested.InvokeAsync(item.Id))">@L["Cleanup:Preview"]</MudButton>
                 }
                 <span><MoIcon Icon="@MoIcons.Archive" Size="14px" />@L["Cleanup:HistoryKept"]</span>
             </div>
@@ -93,7 +93,9 @@
     /// <summary>Gets the current authoritative assessment, or null while it loads.</summary>
     [Parameter] public JobDefinitionCleanupItem? Item { get; set; }
     /// <summary>Gets whether fresh evidence and current authorization permit a decision.</summary>
-    [Parameter] public bool CanMaintain { get; set; }
+    [Parameter] public bool CanRemove { get; set; }
+    /// <summary>Gets whether the selected owner can be retired.</summary>
+    [Parameter] public bool CanRetire { get; set; }
     /// <summary>Requests a preview for the inspected identity without replacing page selection.</summary>
     [Parameter] public EventCallback<JobId> PreviewRequested { get; set; }
     /// <summary>Requests the separate owner-retirement decision.</summary>

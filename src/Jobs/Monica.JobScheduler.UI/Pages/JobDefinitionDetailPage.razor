@@ -8,7 +8,7 @@
 @using Monica.JobScheduler.UI.UIJobScheduler.State
 
 <PageTitle>@PageTitleText</PageTitle>
-<SchedulerWorkspace Title="@L["Workspace:Pages:JobDetail:Title"]" Description="@L["Workspace:Pages:JobDetail:Description"]" ActivePanelIndex="1">
+<SchedulerWorkspace CallerChanged="RefreshAsync" Title="@L["Workspace:Pages:JobDetail:Title"]" Description="@L["Workspace:Pages:JobDetail:Description"]" ActivePanelIndex="1">
     <div class="job-detail-page">
         <nav class="job-detail-page__breadcrumb" aria-label="@L["JobDetail:BreadcrumbAriaLabel"]">
             <MudButton Variant="Variant.Text" StartIcon="@MoIcons.ArrowLeft" Href="@ReturnUrl">@L[Return is null ? "JobDetail:Actions:BackToCatalog" : "Workspace:BackToSource"]</MudButton>
@@ -82,7 +82,7 @@
                                 {
                                     <section class="job-detail-panel"><header><div><h2>@L["Workspace:RunningNow"] <small>@state.RunningActivity.TotalCount</small></h2><p>@L["Workspace:ActiveEvidenceDescription"]</p></div></header>@if(state.RunningActivity.Error is {} runningError) { <MudAlert Severity="Severity.Warning" Dense="true">@runningError</MudAlert> }@foreach(var record in state.RunningActivity.Items) { <SchedulerJobEvidenceRow Execution="@record" ObservedAtUtc="@(state.ObservedAtUtc ?? TimeProvider.GetUtcNow())" ExecutionSelected="OpenExecutionDetailsAsync" /> }</section>
                                 }
-                                <section class="job-detail-panel"><header><div><h2>@L["JobDetail:Activity:FailuresTitle"]</h2><p>@L["Workspace:FailureEvidenceDescription"]</p></div><a href="@LedgerUrl(summary.Definition,true)">@L["Workspace:OpenLedger"] <MoIcon Icon="@MoIcons.ArrowRight" Size="14px"/></a></header>@if(state.RecentFailureActivity.Error is {} failureError) { <MudAlert Severity="Severity.Warning" Dense="true">@failureError</MudAlert> }@foreach(var record in state.RecentFailureActivity.Items) { <SchedulerJobEvidenceRow Execution="@record" ObservedAtUtc="@(state.ObservedAtUtc ?? TimeProvider.GetUtcNow())" ExecutionSelected="OpenExecutionDetailsAsync" /> }@if(state.RecentFailureActivity.Items.Count == 0 && state.RecentFailureActivity.Error is null) { <p class="job-detail-page__empty">@L["JobDetail:Activity:FailuresEmpty"]</p> }@if(state.LatestFailureMessage is {} message) { <div class="job-detail-page__failure-message"><p>@L["Workspace:LatestFailureMessage"]</p><pre>@message</pre></div> }</section>
+                                <section class="job-detail-panel"><header><div><h2>@L["JobDetail:Activity:FailuresTitle"]</h2><p>@L["Workspace:FailureEvidenceDescription"]</p></div><a href="@LedgerUrl(summary.Definition,true)">@L["Workspace:OpenLedger"] <MoIcon Icon="@MoIcons.ArrowRight" Size="14px"/></a></header>@if(state.RecentFailureActivity.Error is {} failureError) { <MudAlert Severity="Severity.Warning" Dense="true">@failureError</MudAlert> }@foreach(var record in state.RecentFailureActivity.Items) { <SchedulerJobEvidenceRow Execution="@record" ObservedAtUtc="@(state.ObservedAtUtc ?? TimeProvider.GetUtcNow())" ExecutionSelected="OpenExecutionDetailsAsync" /> }@if(state.RecentFailureActivity.Items.Count == 0 && state.RecentFailureActivity.Error is null) { <p class="job-detail-page__empty">@L["JobDetail:Activity:FailuresEmpty"]</p> }</section>
                             </div>
                             <aside class="job-detail-page__side-evidence">
                                 <section class="job-detail-page__reading">

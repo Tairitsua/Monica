@@ -12,7 +12,9 @@
             <MudText Typo="Typo.h6" HtmlTag="h2" id="job-contract-heading">@L["JobDetail:Contract:Title"]</MudText>
             <p>@L["JobDetail:Contract:Description"]</p>
         </div>
-        <MudButton Variant="Variant.Outlined" StartIcon="@MoIcons.Sliders" OnClick="OnEdit">@L["Workspace:EditPolicy"]</MudButton>
+        <SchedulerAction Permission="@JobSchedulerPermissions.UpdatePolicy" Resource="@Definition.Resource()">
+            <MudButton Variant="Variant.Outlined" StartIcon="@MoIcons.Sliders" OnClick="OnEdit">@L["Workspace:EditPolicy"]</MudButton>
+        </SchedulerAction>
     </header>
     <div class="job-contract-panel__comparison">
         <div class="job-contract-panel__columns" aria-hidden="true">

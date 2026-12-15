@@ -62,7 +62,7 @@
     [Parameter,EditorRequired] public string LedgerUrl { get; set; } = string.Empty;
     /// <summary>Opens the selected exact execution using the page's dialog owner.</summary>
     [Parameter] public EventCallback<string> ExecutionSelected { get; set; }
-    private JobExecutionInstance[] _records=[];
+    private JobExecutionSummary[] _records=[];
     private ElementReference[] _marks=[];
     private int _selected = -1;
     private int? _hovered;
@@ -86,7 +86,7 @@
     }
     private double Ratio(TimeSpan? duration) => Math.Clamp((duration?.TotalMilliseconds ?? 0) / _scale, 0, 1);
     private string Height(TimeSpan? duration) => Math.Max(3, Ratio(duration) * 100).ToString("0.##",CultureInfo.InvariantCulture);
-    private string Label(JobExecutionInstance record) => $"{L[$"ExecutionStates:{record.State}"]} · {TimePresentation.FormatTimestamp(record.CreatedAtUtc)} · {TimePresentation.FormatExecutionDuration(record,ObservedAtUtc)}";
+    private string Label(JobExecutionSummary record) => $"{L[$"ExecutionStates:{record.State}"]} · {TimePresentation.FormatTimestamp(record.CreatedAtUtc)} · {TimePresentation.FormatExecutionDuration(record,ObservedAtUtc)}";
     private async Task MoveAsync(KeyboardEventArgs e,int index)
     {
         var target=e.Key switch { "ArrowLeft" => Math.Max(0,index-1),"ArrowRight" => Math.Min(_marks.Length-1,index+1),"Home" => 0,"End" => _marks.Length-1,_ => -1 };

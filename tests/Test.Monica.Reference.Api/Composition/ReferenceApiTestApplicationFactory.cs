@@ -76,7 +76,10 @@ internal sealed class ReferenceApiTestApplicationFactory : MonicaTestApplication
             inputs.UseFileConfigurationStore(options => options.RootDirectory = StoreDirectory)));
         builder.ConfigureModuleSystem(options => options.AutoAddMonicaHttpListener = false);
         if (SplitAppId != "orders")
+        {
+            builder.AddAuthorization(auth => auth.For(JobSchedulerPermissions.Trigger).AllowAnonymous());
             builder.AddJobScheduler(options => options.WorkerPollInterval = TimeSpan.FromMilliseconds(10));
+        }
         if (SplitAppId is not null)
             builder.AddApplicationModel(options => options.Applications = new Dictionary<string, ApplicationPlacement>
             {

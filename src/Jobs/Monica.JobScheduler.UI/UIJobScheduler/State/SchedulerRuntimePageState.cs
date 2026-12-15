@@ -6,6 +6,8 @@ using Monica.JobScheduler.Models.Operations;
 using Monica.JobScheduler.UI.UIJobScheduler.Abstractions;
 using Monica.JobScheduler.UI.UIJobScheduler.Shared;
 using Monica.JobScheduler.UI.UIJobScheduler.Support;
+using Monica.Modules;
+using Monica.UI.Authorization;
 
 namespace Monica.JobScheduler.UI.UIJobScheduler.State;
 
@@ -14,7 +16,7 @@ namespace Monica.JobScheduler.UI.UIJobScheduler.State;
 /// </summary>
 internal sealed class SchedulerRuntimePageStateFactory(
     JobSchedulerFacade facade,
-    IJobSchedulerUiAccess access,
+    PermissionViewState access,
     TimeProvider timeProvider,
     IServiceProvider serviceProvider)
 {
@@ -25,7 +27,7 @@ internal sealed class SchedulerRuntimePageStateFactory(
     public SchedulerRuntimePageState Create(TimeSpan refreshInterval) =>
         new(
             facade.GetRuntimeOverviewAsync,
-            access.IsAuthorizedAsync,
+            async token => (await access.EvaluateAsync(JobSchedulerPermissions.View, ct: token)).IsAllowed,
             timeProvider,
             refreshInterval,
             serviceProvider.GetService<IJobSchedulerWorkerInsightProvider>());
@@ -292,7 +294,7 @@ public sealed class SchedulerRuntimePageState : IAsyncDisposable
         if (!authorized) return;
 
         await RefreshOverviewAsync(token);
-        await RefreshWorkerInsightAsync(token);
+        if (IsAuthorized) await RefreshWorkerInsightAsync(token);
     }
 
     private async Task RefreshOverviewAsync(CancellationToken token)
@@ -304,7 +306,17 @@ public sealed class SchedulerRuntimePageState : IAsyncDisposable
             var overview = result.Data;
             if (result.IsFailure())
             {
-                Apply(() => { IsQueryFailed = true; Error = result.Message; }, token);
+                Apply(() =>
+                {
+                    if (result.AccessDenied())
+                    {
+                        IsAuthorized = false;
+                        ClearEvidence();
+                        return;
+                    }
+                    IsQueryFailed = true;
+                    Error = result.Message;
+                }, token);
                 return;
             }
             if (overview is null)

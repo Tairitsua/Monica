@@ -100,7 +100,7 @@ internal sealed class PermissionPolicyCompiler(IOptions<ModuleAuthorizationOptio
                     builder.RequireAuthenticatedUser().AddRequirements(new PermissionGrantRequirement(permission));
                     break;
                 default:
-                    builder.AddRequirements(new DeniedPermissionRequirement(reason!));
+                    builder.AddRequirements(new DeniedPermissionRequirement(kind));
                     break;
             }
 
@@ -146,7 +146,7 @@ internal sealed class PermissionPolicyCompiler(IOptions<ModuleAuthorizationOptio
         return winner;
     }
 
-    private sealed record DeniedPermissionRequirement(string ReasonCode) : IAuthorizationRequirement, IAuthorizationHandler
+    internal sealed record DeniedPermissionRequirement(PermissionRuleKind Kind) : IAuthorizationRequirement, IAuthorizationHandler
     {
         public Task HandleAsync(AuthorizationHandlerContext context)
         {

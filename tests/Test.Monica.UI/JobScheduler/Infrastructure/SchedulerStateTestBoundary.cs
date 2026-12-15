@@ -31,6 +31,7 @@ internal sealed class SchedulerStateTestBoundary
     private readonly JobSchedulerFacade _facade;
     internal InMemoryJobSchedulerStore Store { get; } = new(TimeProvider.System);
     internal ControllableAccess Access { get; } = new();
+    internal SchedulerTestPermissions Permissions { get; } = new();
     internal IJobSchedulerStore Boundary { get; } = Substitute.For<IJobSchedulerStore>();
     internal Exception? FacetFailure { get; set; }
     internal Func<JobDefinitionQuery, CancellationToken, Task<QueryResult<JobOperationalSummary>>>? LoadCatalog { get; set; }
@@ -71,12 +72,12 @@ internal sealed class SchedulerStateTestBoundary
         Boundary.RunRecurringNowAsync(Arg.Any<JobRecurringRunNowCommand>(), Arg.Any<CancellationToken>())
             .Returns(call => Store.RunRecurringNowAsync(call.ArgAt<JobRecurringRunNowCommand>(0), call.ArgAt<CancellationToken>(1)));
         _facade = new JobSchedulerFacade(Boundary, Options.Create(_options), TimeProvider.System,
-            new JobSchedulerRuntimeState(), NullLogger<JobSchedulerFacade>.Instance);
+            new JobSchedulerRuntimeState(), NullLogger<JobSchedulerFacade>.Instance, Permissions.Authorizer, Permissions.Catalog);
     }
 
-    internal JobCatalogPageState CreateCatalog() => new(_facade, Access, _localizer,
+    internal JobCatalogPageState CreateCatalog() => new(_facade, new SchedulerTestPermissions(Access.IsAuthorizedAsync).View, _localizer,
         new SchedulerTimePresentation(Options.Create(_options), _localizer, SchedulerTimePresentationTests.CreateUiTimeFormatter()), 20);
-    internal JobDefinitionDetailPageState CreateDetail(JobId? id = null) => new(_facade, Access, TimeProvider.System,
+    internal JobDefinitionDetailPageState CreateDetail(JobId? id = null) => new(_facade, new SchedulerTestPermissions(Access.IsAuthorizedAsync).View, TimeProvider.System,
         new SchedulerTimePresentation(Options.Create(_options), _localizer, SchedulerTimePresentationTests.CreateUiTimeFormatter()), _localizer, id ?? new JobId(Owner, Job));
 
     internal Task SeedAsync(CancellationToken cancellationToken) => Store.SyncOwnerSnapshotAsync(new JobOwnerSnapshot(Scope, Owner,
@@ -93,9 +94,8 @@ internal sealed class SchedulerStateTestBoundary
         }
     ]), cancellationToken);
 
-    internal sealed class ControllableAccess : IJobSchedulerUiAccess
+    internal sealed class ControllableAccess
     {
-        public Task<bool> IsDefinitionMaintenanceAuthorizedAsync(CancellationToken cancellationToken = default) => IsAuthorizedAsync(cancellationToken);
         internal bool Authorized { get; set; } = true;
         internal Func<CancellationToken, Task<bool>>? Authorize { get; set; }
         internal int Calls { get; private set; }

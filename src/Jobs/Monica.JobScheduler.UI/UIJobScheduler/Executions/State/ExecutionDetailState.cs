@@ -3,6 +3,8 @@ using Monica.JobScheduler.Facades;
 using Monica.JobScheduler.Models.Execution;
 using Monica.JobScheduler.UI.UIJobScheduler.Shared;
 using Monica.JobScheduler.UI.UIJobScheduler.Support;
+using Monica.Modules;
+using Monica.UI.Authorization;
 
 namespace Monica.JobScheduler.UI.UIJobScheduler.Executions.State;
 
@@ -14,7 +16,7 @@ namespace Monica.JobScheduler.UI.UIJobScheduler.Executions.State;
 /// </remarks>
 internal sealed class ExecutionDetailState(
     JobSchedulerFacade facade,
-    IJobSchedulerUiAccess access,
+    PermissionViewState access,
     TimeProvider timeProvider,
     string instanceId) : IAsyncDisposable
 {
@@ -32,7 +34,25 @@ internal sealed class ExecutionDetailState(
     public string InstanceId { get; } = ValidateIdentifier(instanceId);
 
     /// <summary>Gets the complete retained detail snapshot, including history, when accepted.</summary>
-    public JobExecutionInstance? Execution { get; private set; }
+    public JobExecutionSummary? Execution { get; private set; }
+
+    /// <summary>Gets sensitive evidence only for the current authorized observation.</summary>
+    public JobExecutionSensitiveDetail? SensitiveDetail { get; private set; }
+
+    /// <summary>Gets whether sensitive evidence was permitted but could not be retrieved.</summary>
+    public bool SensitiveUnavailable { get; private set; }
+
+    /// <summary>Clears the previous caller's evidence before queuing the new caller's read.</summary>
+    internal Task IdentityChangedAsync()
+    {
+        _lifetime.TryApply(() =>
+        {
+            _accessVersion++;
+            IsAuthorized = AccessChecked = false;
+            ClearEvidence();
+        });
+        return RefreshAsync();
+    }
 
     /// <summary>Gets whether authorization has been evaluated.</summary>
     public bool AccessChecked { get; private set; }
@@ -120,6 +140,8 @@ internal sealed class ExecutionDetailState(
                     var result = await facade.CancelExecutionAsync(InstanceId, cancellationToken: token);
                     token.ThrowIfCancellationRequested();
                     var error = result.WithoutData();
+                    if (result.AccessDenied()) return new(false, null, null);
+                    if (result.Status == ResultStatus.NotFound) return new(true, JobCancellationStatus.NotFound, null);
                     var cancellation = result.Data;
                     if (result.IsFailure() || cancellation is null) return new(true, null, error.Message ?? "The cancellation request returned no data.");
                     status = cancellation.Status;
@@ -176,16 +198,36 @@ internal sealed class ExecutionDetailState(
                 _lifetime.TryApply(() =>
                 {
                     if (version != _loadVersion || !CanAcceptAccess(authorization.Version)) return;
+                    SensitiveDetail = null;
+                    if (result.AccessDenied())
+                    {
+                        _accessVersion++;
+                        IsAuthorized = false;
+                        ClearEvidence();
+                        return;
+                    }
                     Error = error.Message;
                     IsQueryFailed = true;
                 });
                 return;
             }
+            JobExecutionSensitiveDetail? sensitive = null;
+            var sensitiveUnavailable = false;
+            if (execution is not null &&
+                (await access.EvaluateAsync(JobSchedulerPermissions.ViewSensitive, execution.Resource(), token)).IsAllowed)
+            {
+                var detail = await facade.GetExecutionSensitiveDetailAsync(InstanceId, token);
+                if (detail.IsSuccess()) sensitive = detail.Data;
+                else sensitiveUnavailable = !detail.AccessDenied();
+            }
+            token.ThrowIfCancellationRequested();
             var observedAtUtc = timeProvider.GetUtcNow();
             if (!_lifetime.TryApply(() =>
                 {
                     if (version != _loadVersion || !CanAcceptAccess(authorization.Version)) return;
                     Execution = execution;
+                    SensitiveDetail = sensitive;
+                    SensitiveUnavailable = sensitiveUnavailable;
                     IsNotFound = execution is null;
                     HasLoadedSnapshot = true;
                     IsQueryFailed = false;
@@ -199,6 +241,7 @@ internal sealed class ExecutionDetailState(
             _lifetime.TryApply(() =>
             {
                 if (version != _loadVersion || (authorizedVersion is { } accessVersion && !CanAcceptAccess(accessVersion))) return;
+                SensitiveDetail = null;
                 Error = exception.Message;
                 IsQueryFailed = true;
             });
@@ -217,7 +260,7 @@ internal sealed class ExecutionDetailState(
         if (!_lifetime.TryApply(() => version = _accessVersion)) throw RetiredCancellation();
         try
         {
-            var authorized = await access.IsAuthorizedAsync(token);
+            var authorized = (await access.EvaluateAsync(JobSchedulerPermissions.View, ct: token)).IsAllowed;
             token.ThrowIfCancellationRequested();
             var accepted = false;
             if (!_lifetime.TryApply(() =>
@@ -259,6 +302,8 @@ internal sealed class ExecutionDetailState(
     private void ClearEvidence()
     {
         Execution = null;
+        SensitiveDetail = null;
+        SensitiveUnavailable = false;
         HasLoadedSnapshot = false;
         IsQueryFailed = false;
         IsNotFound = false;

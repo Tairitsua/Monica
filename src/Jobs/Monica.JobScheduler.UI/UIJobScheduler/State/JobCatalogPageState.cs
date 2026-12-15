@@ -8,13 +8,15 @@ using Monica.JobScheduler.Models.Operations;
 using Monica.JobScheduler.UI.Localization;
 using Monica.JobScheduler.UI.UIJobScheduler.Shared;
 using Monica.JobScheduler.UI.UIJobScheduler.Support;
+using Monica.Modules;
+using Monica.UI.Authorization;
 using MudBlazor;
 
 namespace Monica.JobScheduler.UI.UIJobScheduler.State;
 
 internal sealed class JobCatalogPageStateFactory(
     JobSchedulerFacade facade,
-    IJobSchedulerUiAccess access,
+    PermissionViewState access,
     IStringLocalizer<JobSchedulerResource> localizer,
     SchedulerTimePresentation timePresentation)
 {
@@ -27,7 +29,7 @@ internal sealed class JobCatalogPageStateFactory(
 internal sealed class JobCatalogPageState : IAsyncDisposable
 {
     private readonly JobSchedulerFacade _facade;
-    private readonly IJobSchedulerUiAccess _access;
+    private readonly PermissionViewState _access;
     private readonly IStringLocalizer<JobSchedulerResource> _localizer;
     private readonly SchedulerTimePresentation _timePresentation;
     private readonly SchedulerOperationLifetime _lifetime = new();
@@ -38,7 +40,7 @@ internal sealed class JobCatalogPageState : IAsyncDisposable
 
     internal JobCatalogPageState(
         JobSchedulerFacade facade,
-        IJobSchedulerUiAccess access,
+        PermissionViewState access,
         IStringLocalizer<JobSchedulerResource> localizer,
         SchedulerTimePresentation timePresentation,
         int pageSize)
@@ -112,6 +114,8 @@ internal sealed class JobCatalogPageState : IAsyncDisposable
     internal IReadOnlyList<KeyValuePair<string, int>> OwnerFacets { get; private set; } = [];
     internal IReadOnlyDictionary<JobType, int> JobTypeCounts { get; private set; } =
         new Dictionary<JobType, int>();
+    private HashSet<JobId> _editable = [];
+    internal bool CanEdit(JobOperationalSummary row) => _editable.Contains(row.Definition.Id);
     internal IReadOnlySet<JobId> SelectedJobIds => _selectedJobIds;
     internal IReadOnlyList<JobOperationalSummary> SelectedRecurringSummaries => Summaries
         .Where(summary => summary.Definition.Declaration.JobType == JobType.Recurring
@@ -296,7 +300,7 @@ internal sealed class JobCatalogPageState : IAsyncDisposable
 
     internal void ToggleSelection(JobOperationalSummary summary)
     {
-        if (summary.Definition.Declaration.JobType != JobType.Recurring)
+        if (!CanEdit(summary))
         {
             return;
         }
@@ -313,8 +317,7 @@ internal sealed class JobCatalogPageState : IAsyncDisposable
         _selectedJobIds.Clear();
         if (selected)
         {
-            foreach (var summary in Summaries.Where(static summary =>
-                         summary.Definition.Declaration.JobType == JobType.Recurring))
+            foreach (var summary in Summaries.Where(CanEdit))
             {
                 _selectedJobIds.Add(summary.Definition.Id);
             }
@@ -400,10 +403,10 @@ internal sealed class JobCatalogPageState : IAsyncDisposable
         }
     }
 
-    internal Task<Result<JobExecutionInstance>> RunRecurringNowAsync(JobOperationalSummary summary) =>
+    internal Task<Result<JobExecutionSummary>> RunRecurringNowAsync(JobOperationalSummary summary) =>
         _lifetime.RunAsync(token => RunRecurringNowCoreAsync(summary, token));
 
-    private async Task<Result<JobExecutionInstance>> RunRecurringNowCoreAsync(
+    private async Task<Result<JobExecutionSummary>> RunRecurringNowCoreAsync(
         JobOperationalSummary summary, CancellationToken cancellationToken)
     {
         await _mutationGate.WaitAsync(cancellationToken);
@@ -414,7 +417,7 @@ internal sealed class JobCatalogPageState : IAsyncDisposable
             await NotifyChangedAsync();
             var access = await EnsureAuthorizedAsync(cancellationToken);
             if (!access.IsAuthorized)
-                return Result.Failure<JobExecutionInstance>(access.Error ?? _localizer["Access:DeniedDescription"].Value);
+                return Result.Failure<JobExecutionSummary>(access.Error ?? _localizer["Access:DeniedDescription"].Value);
             var definition = summary.Definition;
             var result = await _facade.RunRecurringNowAsync(new JobRecurringRunNowRequest
             {
@@ -539,10 +542,19 @@ internal sealed class JobCatalogPageState : IAsyncDisposable
             };
             var matches = ordered.ToArray();
             var page = new QueryResult<JobOperationalSummary>(matches.Skip((query.PageNumber - 1) * query.PageSize).Take(query.PageSize).ToList(), matches.Length);
+            var editable = new HashSet<JobId>();
+            foreach (var row in page.Items)
+            {
+                var definition = row.Definition;
+                if (definition.Declaration.JobType == JobType.Recurring &&
+                    (await _access.EvaluateAsync(JobSchedulerPermissions.UpdatePolicy, definition.Resource(), cancellationToken)).IsAllowed)
+                    editable.Add(definition.Id);
+            }
             cancellationToken.ThrowIfCancellationRequested();
             _lifetime.TryApply(() =>
             {
                 if (version != _loadVersion) return;
+                _editable = editable;
                 Summaries = page.Items;
                 TotalCount = page.TotalCount;
                 Error = null;
@@ -581,7 +593,7 @@ internal sealed class JobCatalogPageState : IAsyncDisposable
         var overview = result.Data;
         if (result.IsFailure() || overview is null)
         {
-            _lifetime.TryApply(() => FacetsError = error.Message ?? "The scheduler overview was unavailable.");
+            RejectFacets(error, "The scheduler overview was unavailable.");
             return;
         }
 
@@ -592,21 +604,28 @@ internal sealed class JobCatalogPageState : IAsyncDisposable
             var response = await _facade.QueryOperationalSummariesAsync(new JobDefinitionQuery { PageNumber = pageNumber, PageSize = 200 }, cancellationToken);
             var catalogError = response.WithoutData();
             var page = response.Data;
-            if (response.IsFailure() || page is null) { _lifetime.TryApply(() => FacetsError = catalogError.Message ?? "The job catalog was unavailable."); return; }
+            if (response.IsFailure() || page is null)
+            {
+                RejectFacets(catalogError, "The job catalog was unavailable.");
+                return;
+            }
             catalog.AddRange(page.Items); total = page.TotalCount;
             if (catalog.Count >= total || page.Items.Count == 0) break;
         }
-        SchedulerExecutionSample? sample = null;
-        try
+        var sampleResult = await SchedulerExecutionSample.LoadAsync(_facade, new JobExecutionQuery
         {
-            sample = await SchedulerExecutionSample.LoadAsync(_facade, new JobExecutionQuery
-            { SchedulerScopeKey = string.Empty, CreatedAfterUtc = overview.CapturedAtUtc.AddHours(-1), CreatedBeforeUtc = overview.CapturedAtUtc }, cancellationToken);
-        }
-        catch (Exception) when (!cancellationToken.IsCancellationRequested)
+            SchedulerScopeKey = string.Empty,
+            CreatedAfterUtc = overview.CapturedAtUtc.AddHours(-1),
+            CreatedBeforeUtc = overview.CapturedAtUtc
+        }, cancellationToken);
+        if (sampleResult.AccessDenied())
         {
-            // A failed historical sample does not erase independently accepted definitions or latest executions.
+            RejectFacets(sampleResult.WithoutData(), _localizer["Access:DeniedDescription"]);
+            return;
         }
-        var records = (sample?.Records ?? []).Concat(catalog.Select(row => row.LatestExecution).OfType<JobExecutionInstance>()).DistinctBy(record => record.InstanceId).ToLookup(record => new JobId(record.Template.OwnerKey, record.Template.JobKey));
+        // Unavailable history alone does not invalidate independently accepted definitions or latest executions.
+        var sample = sampleResult.Data;
+        var records = (sample?.Records ?? []).Concat(catalog.Select(row => row.LatestExecution).OfType<JobExecutionSummary>()).DistinctBy(record => record.InstanceId).ToLookup(record => new JobId(record.Template.OwnerKey, record.Template.JobKey));
         var evidence = catalog.ToDictionary(row => row.Definition.Id, row => SchedulerJobEvidence.Create(row.Definition, records[row.Definition.Id], overview.CapturedAtUtc, sample is { IsTruncated: false }));
         var scopedDefinitions = catalog.Select(row => row.Definition)
             .Where(definition => PresentFilter is null || definition.IsPresent == PresentFilter)
@@ -633,8 +652,19 @@ internal sealed class JobCatalogPageState : IAsyncDisposable
         });
     }
 
+    private void RejectFacets(Result error, string fallback) => _lifetime.TryApply(() =>
+    {
+        if (error.AccessDenied())
+        {
+            ClearResults();
+            IsAuthorized = false;
+        }
+        FacetsError = error.DisplayMessage(_localizer) ?? fallback;
+    });
+
     private void ClearResults()
     {
+        _editable.Clear();
         Summaries = [];
         TotalCount = 0;
         PageNumber = 1;
@@ -652,11 +682,7 @@ internal sealed class JobCatalogPageState : IAsyncDisposable
 
     private void RetainVisibleSelection()
     {
-        var visibleRecurringJobIds = Summaries
-            .Where(static summary => summary.Definition.Declaration.JobType == JobType.Recurring)
-            .Select(static summary => summary.Definition.Id)
-            .ToHashSet();
-        _selectedJobIds.IntersectWith(visibleRecurringJobIds);
+        _selectedJobIds.IntersectWith(_editable);
     }
 
     private static JobDefinitionSortField ResolveSortField(string? sortLabel) =>
@@ -668,7 +694,7 @@ internal sealed class JobCatalogPageState : IAsyncDisposable
     {
         try
         {
-            var authorized = await _access.IsAuthorizedAsync(cancellationToken);
+            var authorized = (await _access.EvaluateAsync(JobSchedulerPermissions.View, ct: cancellationToken)).IsAllowed;
             cancellationToken.ThrowIfCancellationRequested();
             var accepted = _lifetime.TryApply(() =>
             {

@@ -2,6 +2,7 @@
 @inject IStringLocalizer<JobSchedulerResource> L
 @inject IStringLocalizer<Monica.UI.Localization.SharedResource> SharedL
 @inject SchedulerTimePresentation Clock
+@inject IOptions<ModuleJobSchedulerOption> Options
 @implements IAsyncDisposable
 
 <MudDialog DefaultFocus="DefaultFocus.None" Class="cleanup-decision-surface" TitleClass="cleanup-decision-title" ContentClass="cleanup-decision-content" ActionsClass="cleanup-decision-actions">
@@ -28,7 +29,9 @@
     <DialogActions>
         <SchedulerDecisionBackButton Disabled="@_busy" OnClick="Back" />
         @if (_needsRebuild || _preview?.CanRetire == false) { <MudButton Disabled="@_busy" OnClick="RebuildAsync">@L["Cleanup:Rebuild"]</MudButton> }
-        <MudButton Class="cleanup-confirm-remove" Color="Color.Error" Variant="Variant.Filled" Disabled="@(!CanConfirm)" OnClick="ConfirmAsync">@L["Cleanup:ConfirmRetirement"]</MudButton>
+        <SchedulerAction Permission="@JobSchedulerPermissions.RetireOwner" Resource="@(new JobAuthorizationResource(Options.Value.SchedulerScopeKey, _owner))">
+            <MudButton Class="cleanup-confirm-remove" Color="Color.Error" Variant="Variant.Filled" Disabled="@(!CanConfirm)" OnClick="ConfirmAsync">@L["Cleanup:ConfirmRetirement"]</MudButton>
+        </SchedulerAction>
     </DialogActions>
 </MudDialog>
 
@@ -39,6 +42,8 @@
     [Parameter, EditorRequired] public Func<string, Task<JobOwnerRetirementPreview?>> Preview { get; set; } = null!;
     /// <summary>Gets the authorized producer that rechecks the publication fence and active work.</summary>
     [Parameter, EditorRequired] public Func<JobOwnerRetirementPreview, Task<JobDefinitionMaintenanceResult?>> Apply { get; set; } = null!;
+    /// <summary>Gets the localized failure for the most recent preview or mutation.</summary>
+    [Parameter] public Func<string?>? OperationError { get; set; }
     [CascadingParameter] private IMudDialogInstance Dialog { get; set; } = null!;
     private readonly SchedulerOperationLifetime _lifetime = new();
     private JobOwnerRetirementPreview? _preview;
@@ -54,7 +59,7 @@
         _lifetime.TryApply(() =>
         {
             _preview = preview; _stopped = false; _typedOwner = string.Empty; _needsRebuild = preview is null;
-            _error = preview is null ? L["Cleanup:Unavailable"].Value : null;
+            _error = preview is null ? OperationError?.Invoke() ?? L["Cleanup:Unavailable"].Value : null;
         });
     });
     private Task ConfirmAsync()
@@ -70,7 +75,7 @@
                 _stopped = false; _needsRebuild = true;
                 if (result is null) { _preview = null; _typedOwner = string.Empty; }
                 _error = result?.Status == JobDefinitionMaintenanceStatus.Changed ? L["Cleanup:Changed"]
-                    : result?.Status == JobDefinitionMaintenanceStatus.Blocked ? L["Cleanup:RetirementBlocked"] : L["Cleanup:Unavailable"];
+                    : result?.Status == JobDefinitionMaintenanceStatus.Blocked ? L["Cleanup:RetirementBlocked"] : OperationError?.Invoke() ?? L["Cleanup:Unavailable"].Value;
             });
         });
     }

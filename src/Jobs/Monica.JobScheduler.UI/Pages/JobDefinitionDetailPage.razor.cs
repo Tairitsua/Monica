@@ -10,6 +10,8 @@ using Monica.JobScheduler.UI.UIJobScheduler.Executions.Support;
 using Monica.JobScheduler.UI.UIJobScheduler.Shared;
 using Monica.JobScheduler.UI.UIJobScheduler.State;
 using Monica.JobScheduler.UI.UIJobScheduler.Support;
+using Monica.Modules;
+using Monica.UI.Authorization;
 using MudBlazor;
 
 namespace Monica.JobScheduler.UI.Pages;
@@ -40,6 +42,7 @@ public partial class JobDefinitionDetailPage : IAsyncDisposable
     [SupplyParameterFromQuery(Name = "return")] public string? Return { get; set; }
 
     [Inject] private JobDefinitionDetailPageStateFactory PageStateFactory { get; set; } = null!;
+    [Inject] private PermissionViewState Permissions { get; set; } = null!;
     [Inject] private IDialogService DialogService { get; set; } = null!;
     [Inject] private IStringLocalizer<JobSchedulerResource> L { get; set; } = null!;
     [Inject] private ISnackbar Snackbar { get; set; } = null!;
@@ -67,7 +70,19 @@ public partial class JobDefinitionDetailPage : IAsyncDisposable
     {
         if (_initialScheduleOpened || Edit != "cron" || PageState?.Summary is null || _dialogs is null || _disposed) return;
         _initialScheduleOpened = true;
-        await OpenDialogAsync(DetailDialogKind.Schedule);
+        var state = PageState;
+        var resource = state.Summary.Definition.Resource();
+        try
+        {
+            await _lifetime.RunAsync(async token =>
+            {
+                var access = await Permissions.EvaluateAsync(JobSchedulerPermissions.UpdatePolicy, resource, token);
+                if (_disposed || !ReferenceEquals(PageState, state)) return;
+                if (access.IsAllowed) await OpenDialogAsync(DetailDialogKind.Schedule);
+                else Snackbar.Add(L["Access:ActionDenied"], Severity.Info);
+            });
+        }
+        catch (OperationCanceledException) when (_disposed) { }
     }
 
     private string PageTitleText => PageState?.Summary?.Definition.EffectiveConfiguration.JobName ?? L["JobDetail:PageTitle"];
@@ -184,7 +199,7 @@ public partial class JobDefinitionDetailPage : IAsyncDisposable
             Snackbar.Add(L["Policy:Saved"], Severity.Success);
             refresh = true;
         }
-        if (request.Kind == DetailDialogKind.Trigger && result is { Canceled: false, Data: JobExecutionInstance execution })
+        if (request.Kind == DetailDialogKind.Trigger && result is { Canceled: false, Data: JobExecutionSummary execution })
         {
             Snackbar.Add(L["Trigger:Queued", execution.InstanceId], Severity.Success);
             refresh = true;
@@ -214,7 +229,7 @@ public partial class JobDefinitionDetailPage : IAsyncDisposable
         var error = result;
         if (result.IsFailure())
         {
-            Snackbar.Add(error.Message ?? L["Catalog:Messages:UpdateFailed"], Severity.Error);
+            Snackbar.Add(error.DisplayMessage(L) ?? L["Catalog:Messages:UpdateFailed"], Severity.Error);
             return;
         }
         var message = !disabled && manualSuppressed ? L["Catalog:Messages:ResumedManualRemains"]
@@ -231,7 +246,7 @@ public partial class JobDefinitionDetailPage : IAsyncDisposable
         var execution = result.Data;
         if (result.IsFailure() || execution is null)
         {
-            Snackbar.Add(error.Message ?? L["Catalog:Messages:RunFailed"], Severity.Error);
+            Snackbar.Add(error.DisplayMessage(L) ?? L["Catalog:Messages:RunFailed"], Severity.Error);
             return;
         }
         Snackbar.Add(L["Catalog:Messages:Queued", execution.InstanceId], Severity.Success);

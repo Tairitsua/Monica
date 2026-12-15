@@ -1,4 +1,5 @@
 using Bunit;
+using Microsoft.AspNetCore.Components.Authorization;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Localization;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -48,12 +49,14 @@ public sealed class JobSchedulerUiTestContext : BunitContext
             ProjectName = OWNER,
             CronTimeZone = configuredTimeZone
         };
+        Access = new CircuitAccess(isAuthorized);
+        Permissions = new SchedulerTestPermissions(Access.IsAuthorizedAsync);
         var facade = new JobSchedulerFacade(
             Store,
             Options.Create(schedulerOptions),
             schedulerClock,
             new JobSchedulerRuntimeState(),
-            NullLogger<JobSchedulerFacade>.Instance);
+            NullLogger<JobSchedulerFacade>.Instance, Permissions.Authorizer, Permissions.Catalog);
 
         Services.AddMudServices();
         Services.AddSingleton<IStringLocalizer<global::Monica.UI.Localization.SharedResource>, EchoStringLocalizer<global::Monica.UI.Localization.SharedResource>>();
@@ -66,8 +69,9 @@ public sealed class JobSchedulerUiTestContext : BunitContext
             AutoRefreshInterval = TimeSpan.Zero,
             DefaultPageSize = 20
         }));
-        Access = new TestJobSchedulerUiAccess(isAuthorized);
-        Services.AddSingleton<IJobSchedulerUiAccess>(Access);
+        Services.AddSingleton(Permissions.View);
+        Services.AddSingleton<AuthenticationStateProvider>(Permissions);
+        Services.AddScoped<JobDefinitionCleanupPageStateFactory>();
         Services.AddSingleton(facade);
         Services.AddSingleton(SchedulerTimePresentationTests.CreateUiTimeFormatter());
         Services.AddScoped<SchedulerTimePresentation>();
@@ -91,7 +95,8 @@ public sealed class JobSchedulerUiTestContext : BunitContext
 
     public IRenderedComponent<MudPopoverProvider> PopoverProvider { get; }
 
-    internal TestJobSchedulerUiAccess Access { get; }
+    internal SchedulerTestPermissions Permissions { get; }
+    internal CircuitAccess Access { get; }
 
     public JobDefinition TriggeredDefinition { get; private set; } = null!;
 
@@ -137,9 +142,8 @@ public sealed class JobSchedulerUiTestContext : BunitContext
         }).GetAwaiter().GetResult();
     }
 
-    internal sealed class TestJobSchedulerUiAccess(bool isAuthorized) : IJobSchedulerUiAccess
+    internal sealed class CircuitAccess(bool isAuthorized)
     {
-        public Task<bool> IsDefinitionMaintenanceAuthorizedAsync(CancellationToken cancellationToken = default) => IsAuthorizedAsync(cancellationToken);
         private TaskCompletionSource<bool>? _authorizationGate;
         private TaskCompletionSource<bool>? _authorizationStarted;
 

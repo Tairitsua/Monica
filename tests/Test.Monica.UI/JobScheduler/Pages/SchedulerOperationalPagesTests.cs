@@ -245,7 +245,7 @@ public sealed class SchedulerOperationalPagesTests
         }, Xunit.TestContext.Current.CancellationToken);
         var refreshCount = 0;
         var cut = context.Render<RecentExecutionsPanel>(parameters => parameters
-            .Add(component => component.Executions, [execution])
+            .Add(component => component.Executions, [JobExecutionSummary.From(execution)])
             .Add(component => component.OnRefresh, () => refreshCount++));
 
         var openTask = cut.Find($"button[aria-label*='{execution.InstanceId}']").ClickAsync();
@@ -439,7 +439,6 @@ public sealed class SchedulerOperationalPagesTests
     public async Task PolicyDialog_WhenClosedDuringAuthorization_ShouldCancelAndJoinSaveWithoutMutation()
     {
         await using var context = new JobSchedulerUiTestContext();
-        context.Access.BlockAuthorization();
         var dialogService = context.Services.GetRequiredService<IDialogService>();
         var dialog = await dialogService.ShowAsync<JobPolicyDialog>(
             "Policy",
@@ -452,6 +451,7 @@ public sealed class SchedulerOperationalPagesTests
         var save = FindAction(provider, "Common:Save");
         save.HasAttribute("disabled").Should().BeFalse();
 
+        context.Access.BlockAuthorization();
         var saveTask = save.ClickAsync();
         try
         {
@@ -505,7 +505,7 @@ public sealed class SchedulerOperationalPagesTests
 
         var stored = await context.Store.GetExecutionAsync(JobSchedulerUiTestContext.SCOPE,
             execution.InstanceId, Xunit.TestContext.Current.CancellationToken);
-        provider.FindComponent<ExecutionHistoryLedger>().Instance.Entries.Should().BeEquivalentTo(stored!.History);
+        provider.FindComponent<ExecutionHistoryLedger>().Instance.Sensitive!.History.Should().BeEquivalentTo(stored!.History);
         await FindAction(provider, "ExecutionDetail:Actions:ViewCatalog").ClickAsync();
         new Uri(navigation.Uri).AbsolutePath.Should().Be(
             $"/job-scheduler/jobs/{Uri.EscapeDataString(execution.Template.OwnerKey)}/{Uri.EscapeDataString(execution.Template.JobKey)}");

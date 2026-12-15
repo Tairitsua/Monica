@@ -11,6 +11,8 @@ using Monica.JobScheduler.UI.Localization;
 using Monica.JobScheduler.UI.UIJobScheduler.Shared;
 using Monica.JobScheduler.UI.UIJobScheduler.State;
 using Monica.JobScheduler.UI.UIJobScheduler.Support;
+using Monica.Modules;
+using Monica.UI.Authorization;
 using MudBlazor;
 
 namespace Monica.JobScheduler.UI.Components;
@@ -40,7 +42,7 @@ public partial class JobPolicyDialog : IAsyncDisposable
 
     [CascadingParameter] private IMudDialogInstance MudDialog { get; set; } = null!;
     [Inject] private JobSchedulerFacade Facade { get; set; } = null!;
-    [Inject] private IJobSchedulerUiAccess Access { get; set; } = null!;
+    [Inject] private PermissionViewState Access { get; set; } = null!;
     [Inject] private IStringLocalizer<JobSchedulerResource> L { get; set; } = null!;
     [Inject] private TimeProvider TimeProvider { get; set; } = null!;
     [Inject] private SchedulerTimePresentation TimePresentation { get; set; } = null!;
@@ -132,15 +134,15 @@ public partial class JobPolicyDialog : IAsyncDisposable
     {
         try { await SaveCoreAsync(request, cancellationToken); }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { throw; }
-        catch (Exception exception)
+        catch (Exception)
         {
-            ApplyError(request, string.IsNullOrWhiteSpace(exception.Message) ? L["Catalog:Messages:UpdateFailed"] : exception.Message);
+            ApplyError(request, L["Catalog:Messages:UpdateFailed"]);
         }
     }
 
     private async Task SaveCoreAsync(PolicySaveRequest request, CancellationToken cancellationToken)
     {
-        if (!await Access.IsAuthorizedAsync(cancellationToken))
+        if (!(await Access.EvaluateAsync(JobSchedulerPermissions.View, ct: cancellationToken)).IsAllowed)
         {
             ApplyError(request, L["Access:DeniedDescription"]);
             return;
@@ -155,7 +157,7 @@ public partial class JobPolicyDialog : IAsyncDisposable
         if (result.IsFailure())
         {
             if (result.Status == ResultStatus.Conflict) await RebaseAfterConflictAsync(request, cancellationToken);
-            else ApplyError(request, error.Message);
+            else ApplyError(request, error.DisplayMessage(L));
             return;
         }
         if (!_lifetime.TryApply(() => request.State.ClearConflict())) return;
@@ -164,8 +166,7 @@ public partial class JobPolicyDialog : IAsyncDisposable
 
     private async Task RebaseAfterConflictAsync(PolicySaveRequest request, CancellationToken cancellationToken)
     {
-        // The facade does not authorize reads; a conflict reload is a separate access decision.
-        if (!await Access.IsAuthorizedAsync(cancellationToken))
+        if (!(await Access.EvaluateAsync(JobSchedulerPermissions.View, ct: cancellationToken)).IsAllowed)
         {
             ApplyError(request, L["Access:DeniedDescription"]);
             return;
@@ -177,7 +178,7 @@ public partial class JobPolicyDialog : IAsyncDisposable
         var latest = latestResult.Data;
         if (latestResult.IsFailure() || latest is null)
         {
-            ApplyError(request, loadError?.Message ?? L["Policy:Conflict:ReloadFailed"]);
+            ApplyError(request, loadError.DisplayMessage(L) ?? L["Policy:Conflict:ReloadFailed"]);
             return;
         }
         var observedAt = TimeProvider.GetUtcNow();

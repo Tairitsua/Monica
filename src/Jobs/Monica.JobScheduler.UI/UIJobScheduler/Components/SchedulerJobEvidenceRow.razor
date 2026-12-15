@@ -6,7 +6,7 @@
 </button>
 @code {
     /// <summary>Gets the exact retained record shown in this compact evidence row.</summary>
-    [Parameter,EditorRequired] public JobExecutionInstance Execution { get; set; } = null!;
+    [Parameter,EditorRequired] public JobExecutionSummary Execution { get; set; } = null!;
     /// <summary>Gets the accepted observation time for running durations.</summary>
     [Parameter] public DateTimeOffset ObservedAtUtc { get; set; }
     /// <summary>Opens the retained record through the page's dialog owner.</summary>

@@ -236,7 +236,7 @@ else if (_state is { } state)
     }
 
     private Task RefreshAsync() => _table is null || _lifetime.IsRetired ? Task.CompletedTask : _table.ReloadAsync();
-    private Task InspectAsync(JobExecutionInstance execution) => InspectIdAsync(execution.InstanceId);
+    private Task InspectAsync(JobExecutionSummary execution) => InspectIdAsync(execution.InstanceId);
 
     private async Task InspectIdAsync(string exactId)
     {
@@ -255,7 +255,7 @@ else if (_state is { } state)
         }
     }
 
-    private async Task RequestCancellationAsync(JobExecutionInstance execution)
+    private async Task RequestCancellationAsync(JobExecutionSummary execution)
     {
         var state = _state;
         // Freeze the clicked identity before authorization or native confirmation can yield.

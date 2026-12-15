@@ -173,17 +173,11 @@ public sealed record JobSchedulerLocalPlaneSnapshot
     /// <summary>Gets whether the scheduling plane's last cycle succeeded.</summary>
     public required bool SchedulingReady { get; init; }
 
-    /// <summary>Gets the scheduling plane's latest readiness message, when one was recorded.</summary>
-    public required string? SchedulingMessage { get; init; }
-
     /// <summary>Gets whether the worker plane's last cycle succeeded.</summary>
     public required bool WorkerReady { get; init; }
 
     /// <summary>Gets whether the worker is recovering store I/O without terminating the host.</summary>
     public bool WorkerAdmissionPaused { get; init; }
-
-    /// <summary>Gets the worker plane's latest readiness message, when one was recorded.</summary>
-    public required string? WorkerMessage { get; init; }
 
     /// <summary>Gets the local worker's current in-flight execution count.</summary>
     public required int InFlightExecutions { get; init; }

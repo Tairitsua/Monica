@@ -45,7 +45,9 @@
                     <MudTd DataLabel="@L["ExecutionDetail:Instance"]"><div class="execution-ledger__actions"><button type="button" class="execution-ledger__instance" title="@execution.InstanceId" disabled="@CommandsDisabled" aria-label="@L["Executions:Actions:OpenDetailsFor", JobSchedulerUiPresentation.GetJobDisplayName(execution.Template), execution.InstanceId]" @onclick="@(() => InspectAsync(execution))">@JobSchedulerUiPresentation.ShortIdentity(execution.InstanceId)</button>
                         @if (execution.State == JobExecutionState.Running || context.RetainCancellationOpener)
                         {
-                            <button type="button" class="execution-ledger__cancel" disabled="@CommandsDisabled" aria-disabled="@((CommandsDisabled || execution.IsTerminal || execution.CancellationRequestedAtUtc is not null) ? "true" : "false")" @onclick="@(() => execution.CancellationRequestedAtUtc is null ? RequestCancellationAsync(context, execution) : Task.CompletedTask)" aria-label="@L["Executions:Actions:CancelFor", execution.InstanceId]"><MoIcon Icon="@MoIcons.StopCircle" Size="13px" />@L[execution.CancellationRequestedAtUtc is null ? "Executions:Actions:Cancel" : "Executions:Cancel:Pending"]</button>
+                            <SchedulerAction Permission="@JobSchedulerPermissions.Cancel" Resource="@execution.Resource()">
+                                <button type="button" class="execution-ledger__cancel" disabled="@CommandsDisabled" aria-disabled="@((CommandsDisabled || execution.IsTerminal || execution.CancellationRequestedAtUtc is not null) ? "true" : "false")" @onclick="@(() => execution.CancellationRequestedAtUtc is null ? RequestCancellationAsync(context, execution) : Task.CompletedTask)" aria-label="@L["Executions:Actions:CancelFor", execution.InstanceId]"><MoIcon Icon="@MoIcons.StopCircle" Size="13px" />@L[execution.CancellationRequestedAtUtc is null ? "Executions:Actions:Cancel" : "Executions:Cancel:Pending"]</button>
+                            </SchedulerAction>
                         }
                     </div></MudTd>
                 }

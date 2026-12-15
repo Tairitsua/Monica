@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Monica.Core.Authorization.Exceptions;
+using Monica.Core.Authorization.Models;
 using Monica.Core.Execution;
 using Monica.Core.Identity;
 
@@ -24,7 +25,9 @@ public sealed class ExecutionAuthorizationBehavior<TInput, TResult>(
         var result = await authorization.AuthorizeAsync(principal, context.Target ?? (object?)context.Input, policy!);
         ct.ThrowIfCancellationRequested();
         if (result.Succeeded) return await next();
-        if (principal.Identities.Any(i => i.IsAuthenticated))
+        if (principal.Identities.Any(i => i.IsAuthenticated) ||
+            (result.Failure?.FailCalled == true && policy!.Requirements.Any(requirement =>
+                requirement is PermissionPolicyCompiler.DeniedPermissionRequirement { Kind: PermissionRuleKind.Deny })))
             throw new AuthorizationException(AuthorizationException.ExceptionType.PermissionDenied);
         throw http.HttpContext?.Features.Get<AuthorizationException>()
               ?? new AuthorizationException(AuthorizationException.ExceptionType.NotLogin);

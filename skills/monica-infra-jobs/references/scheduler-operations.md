@@ -1,8 +1,31 @@
 # Operate scheduled work
 
-Register [JobScheduler](scheduler.md) with a store and scope before exposing operator actions. `JobSchedulerFacade` is the host-facing API for definitions, policies, queueing, history, analytics, and maintenance. Every method returns `Result<T>`; check status and `Data`.
+Register [JobScheduler](scheduler.md) with a store and scope. Check each facade result's status and `Data`.
 
-**Authorization boundary:** `JobSchedulerFacade` does not authorize callers. Every exposing API or UI must enforce authorization before each read and mutation, including policy-conflict reloads.
+## Operator permissions
+
+Resolve `JobSchedulerFacade` in the caller's scope. It checks each operation against the current principal. Host rules for the `JobSchedulerPermissions.Group` group default to denial. The typed enqueue API, scheduler store and workers remain independent of operator permissions.
+
+| Permission on `JobSchedulerPermissions` | Operation | Resource |
+| --- | --- | --- |
+| `View` | Read definitions, execution summaries, runtime, analytics and maintenance previews | None |
+| `ViewSensitive` | Read arguments and raw retained history through `GetExecutionSensitiveDetailAsync` | Stored job |
+| `Trigger` | Trigger or run now | Requested job |
+| `Cancel` | Cancel an execution or include queued cancellations in removal | Stored job or each removal target |
+| `UpdatePolicy` | Replace, pause or resume a policy | Each requested job |
+| `RemoveDefinition` | Remove reviewed definitions atomically | Each requested job |
+| `RetireOwner` | Permanently retire a workload owner | Owner with a null job key |
+
+Permissions are independent. Constrain a trigger by matching the configured scheduler scope and exact owner key.
+
+```csharp
+auth.For(JobSchedulerPermissions.Trigger).RequireAuthenticated()
+    .AddResourceRequirement<JobAuthorizationResource>(
+        new Microsoft.AspNetCore.Authorization.Infrastructure.AssertionRequirement(context =>
+            context.Resource is JobAuthorizationResource { SchedulerScopeKey: "orders-prod", OwnerKey: "reports" }));
+```
+
+Cancellation and sensitive reads resolve identity from the stored instance. When a resource is required, an unknown instance returns Forbidden. Otherwise a permission check precedes lookup. Handle Unauthorized and Forbidden as operation outcomes. See $monica-infra-web → `references/access-control.md`.
 
 **Opaque identities:** treat `OwnerKey`, `JobKey`, and `InstanceId` as exact, case-sensitive opaque strings. Never trim, normalize, or substitute substring search when an exact identity is required.
 
@@ -27,7 +50,7 @@ For operator commands through `JobSchedulerFacade`:
 
 - Call `JobSchedulerFacade.GetRuntimeOverviewAsync()` to inspect configuration, store identity, local readiness and published owners. On success, `result.Data.Coordination` contains the retained grants and the store's observation time when available. A null snapshot means no observation was captured. Reading the snapshot does not acquire or renew leases or expose fencing tokens.
 - `GetOverviewAsync()` returns a scope summary; `QueryOperationalSummariesAsync(new JobDefinitionQuery())` and `GetOperationalSummaryAsync(new JobId(ownerKey, jobKey))` show each definition's cursor, suspension state, latest execution, and active queue counts.
-- `QueryExecutionsAsync(query)` returns bounded pages (max 200) **without** attempt history; `GetExecutionAsync(instanceId)` returns the full retained attempt history for one instance.
+- `QueryExecutionsAsync(query)` returns bounded pages (max 200). Lists, samples, operational summaries, overview and mutation responses expose `JobExecutionSummary` without arguments or free-form messages. `GetExecutionAsync(instanceId)` adds retained history metadata. Read `JobExecutionSensitiveDetail` separately for raw arguments, exceptions, log and cancellation messages. Local runtime failure messages stay in host diagnostics.
 - `GetExecutionSampleAsync(query)` reads up to 2,000 newest matching records in one bounded operation and explicitly reports truncation.
 - `GetExecutionDistributionAsync(query, bucketCount: 48)` (`bucketCount` 1–200) aggregates the full matching retained population before paging. It intentionally ignores `States`, sorting, and pagination so state facets remain comparable; `CompletedAfterUtc`/`CompletedBeforeUtc` switches bucketing from creation time to completion time.
 - `GetExecutionAnalyticsAsync(new JobExecutionAnalyticsQuery { StartTimeUtc, EndTimeUtc })` computes exact durable aggregates over `[start, end)` (hourly ranges capped at 31 days; daily ranges at 366 days).
@@ -40,7 +63,7 @@ Key diagnostic distinctions:
 
 ## Policy overrides and definition maintenance
 
-Code declarations provide initial policy; operators edit overrides only. Read `GetDefinitionAsync(new JobId(ownerKey, jobKey))` and pass `ExpectedConcurrencyStamp = definition.Policy.ConcurrencyStamp` to `UpdatePolicyAsync`. A stale stamp returns a conflict; re-authorize before reloading and retrying. `UpdatePoliciesAsync` applies bounded batches independently and reports per-item outcomes.
+Code declarations provide initial policy; operators edit overrides only. Read `GetDefinitionAsync(new JobId(ownerKey, jobKey))` and pass `ExpectedConcurrencyStamp = definition.Policy.ConcurrencyStamp` to `UpdatePolicyAsync`. A stale stamp returns a conflict; re-authorize before reloading and retrying. `UpdatePoliciesAsync` skips denied items and reports ordered per-item outcomes. If every item is denied, the outer result also fails and retains the report in `Data`.
 
 Override rules to preserve:
 - `null` override fields inherit the code declaration or scheduler default.
@@ -62,7 +85,7 @@ if (preview.IsSuccess() && preview.Data is { } plan && plan.Eligible.Count > 0)
 ```
 
 - `PreviewDefinitionCleanupAsync` accepts up to 100 exact `JobId` pairs; `RemoveDefinitionsAsync` binds publication, policy, and queued-identity fingerprints atomically and rejects the entire request with `Changed` or `Blocked` if prerequisites drift (no partial removal).
-- Default cleanup does not cancel queued work (explicit cancellation is capped at 1,000 items). Running records and unreleased leases block removal even after lease expiry.
+- With `CancelQueued = true`, every target must also pass `Cancel` before any removal. Explicit cancellation is capped at 1,000 items. Running records and unreleased leases block removal even after lease expiry.
 - Successful removal deletes the definition, policy, cursor, and idle gate while keeping self-contained execution history queryable in the ledger.
 - `PreviewOwnerRetirementAsync` / `RetireOwnerAsync` permanently fences a stopped owner against future publication and claims; never use retirement for a temporary deployment outage.
 

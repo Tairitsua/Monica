@@ -79,7 +79,7 @@ public sealed class SchedulerStatisticsPageStateTests
         await state.InitializeAsync();
         Assert.False(state.HasLoadedSnapshot);
         Assert.True(state.IsQueryFailed);
-        Assert.Contains("Analytics unavailable", state.Error);
+        Assert.Equal("Failed to load job execution analytics.", state.Error);
         Assert.Null(state.LoadedQuery);
         Assert.Null(state.ObservedAtUtc);
 
@@ -468,8 +468,8 @@ public sealed class SchedulerStatisticsPageStateTests
                 SchedulerScopeKey = ExecutionStateTestBoundary.Scope, CronTimeZone = TimeZoneInfo.Utc
             });
             var facade = new JobSchedulerFacade(Runtime.Boundary, options, Runtime.Clock, new JobSchedulerRuntimeState(),
-                NullLogger<JobSchedulerFacade>.Instance);
-            _factory = new(facade, Runtime.Access, Runtime.Clock, CreatePresentation(TimeZoneInfo.Utc));
+                NullLogger<JobSchedulerFacade>.Instance, Runtime.Permissions.Authorizer, Runtime.Permissions.Catalog);
+            _factory = new(facade, new SchedulerTestPermissions(Runtime.Access.IsAuthorizedAsync).View, Runtime.Clock, CreatePresentation(TimeZoneInfo.Utc));
         }
 
         internal SchedulerStatisticsPageState Create() => _factory.Create();

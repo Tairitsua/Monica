@@ -32,6 +32,7 @@ public sealed class ExecutionAuthorizationTests
 
     [Theory]
     [InlineData(typeof(Protected), nameof(Protected.Restricted))]
+    [InlineData(typeof(Protected), nameof(Protected.Unconfigured))]
     [InlineData(typeof(Protected), nameof(Protected.Standard))]
     [InlineData(typeof(ProtectedClass), null)]
     public async Task ExecuteAsync_WhenCallerIsAnonymous_ShouldStopNonBusinessExecution(Type type, string? method)
@@ -41,6 +42,17 @@ public sealed class ExecutionAuthorizationTests
         await using var scope = app.CreateScope(ct);
         var error = await Assert.ThrowsAsync<AuthorizationException>(() => Run(scope.Resolve<IExecutionPipeline>(), type, method, ct));
         Assert.Equal(AuthorizationException.ExceptionType.NotLogin, error.Type);
+    }
+
+    [Fact]
+    public async Task ExecuteAsync_WhenAnonymousIsExplicitlyDenied_ShouldThrowPermissionDenied()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var app = await new Factory().CreateAsync(cancellationToken: ct);
+        await using var scope = app.CreateScope(ct);
+        var error = await Assert.ThrowsAsync<AuthorizationException>(() =>
+            Run(scope.Resolve<IExecutionPipeline>(), typeof(Protected), nameof(Protected.ReadOnly), ct));
+        Assert.Equal(AuthorizationException.ExceptionType.PermissionDenied, error.Type);
     }
 
     [Fact]
@@ -118,8 +130,11 @@ public sealed class ExecutionAuthorizationTests
                 {
                     p.Read("Open");
                     p.Read("Restricted");
+                    p.Read("ReadOnly");
+                    p.Read("Unconfigured");
                 });
                 options.For("Open").AllowAnonymous();
+                options.For("ReadOnly").Deny("DemoReadOnly");
                 options.For("Restricted").RequireAuthenticated();
             });
             builder.AddAuthorization().ConfigureServices(context => context.Services.AddAuthorization(options =>
@@ -135,6 +150,8 @@ public sealed class ExecutionAuthorizationTests
         [Authorize, AllowAnonymous] public void Open() { }
         [RequirePermission("Open")] public void AnonymousPermission() { }
         [RequirePermission("Restricted")] public void Restricted() { }
+        [RequirePermission("ReadOnly")] public void ReadOnly() { }
+        [RequirePermission("Unconfigured")] public void Unconfigured() { }
         [Authorize] public void Standard() { }
         [Authorize(Policy = "target")] public void WithTarget() { }
         [Authorize(Roles = "admin")] public void Denied() { }

@@ -272,7 +272,6 @@
     "LatestEvidenceDescription": "The newest durable record for this job.",
     "ActiveEvidenceDescription": "Queued and running records at the accepted capture.",
     "FailureEvidenceDescription": "Latest five failures completed in the past 30 days.",
-    "LatestFailureMessage": "Latest retained failure message",
     "TypicalDuration": "Typical elapsed duration",
     "DurationSample": "{0} measured completions in the past 30 days",
     "RetainedHistory": "Retained history",
@@ -388,6 +387,9 @@
     "ShareBelow": "<{0}"
   },
   "Access": {
+    "SensitiveUnavailable": "Execution arguments and diagnostic messages could not be loaded. Refresh to try again.",
+    "SensitiveDenied": "Read-only view. Execution arguments and diagnostic messages require additional permission.",
+    "ActionDenied": "You do not have permission to perform this action.",
     "Checking": "Checking scheduler access…",
     "DeniedTitle": "Scheduler access denied",
     "DeniedDescription": "Your current account is not authorized to inspect or operate JobScheduler."
@@ -1131,7 +1133,7 @@
       "Worker": "Worker cycle",
       "Ready": "Last cycle ready",
       "NotReady": "Not ready",
-      "NoMessage": "No cycle message was reported.",
+      "CheckLogs": "Check the scheduler host logs for readiness details.",
       "InFlight": "Local in-flight / configured limit",
       "LocalOnly": "Local readiness establishes neither owner-process liveness nor successful job outcomes.",
       "LastOwnerWork": "Owner work last completed",
@@ -1326,7 +1328,7 @@
     "ManualTitle": "Shared maintenance unavailable",
     "ManualBody": "Open an autonomous host connected to the shared scheduler store to review and remove definitions.",
     "ReadOnlyTitle": "Read-only access",
-    "ReadOnlyBody": "You can inspect the evidence. Your current policy does not permit definition removal or owner retirement.",
+    "ReadOnlyBody": "You can inspect the evidence. No maintenance actions are available for the current selection.",
     "LoadFailed": "The evidence could not be refreshed. Try again.",
     "StaleBody": "Maintenance is disabled until a fresh capture succeeds.",
     "Scope": "Cleanup scope",

@@ -255,7 +255,7 @@ public sealed class SchedulerTimePresentationTests
             [adjustment]);
     }
 
-    private static JobExecutionInstance Execution(JobExecutionState state, DateTimeOffset? started, DateTimeOffset? completed) => new()
+    private static JobExecutionSummary Execution(JobExecutionState state, DateTimeOffset? started, DateTimeOffset? completed) => new()
     {
         InstanceId = "duration-evidence",
         Template = new()

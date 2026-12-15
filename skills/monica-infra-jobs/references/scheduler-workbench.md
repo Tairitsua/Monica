@@ -25,15 +25,18 @@ builder.AddMonica(monica =>
     monica.AddJobSchedulerUI();
     monica.AddAuthorization(auth =>
     {
-        auth.For(JobSchedulerPermissions.View).RequirePolicy("SchedulerOperator");
-        auth.For(JobSchedulerPermissions.Maintain).RequirePolicy("SchedulerAdmin");
+        auth.For(JobSchedulerPermissions.View, JobSchedulerPermissions.Trigger,
+            JobSchedulerPermissions.Cancel).RequirePolicy("SchedulerOperator");
+        auth.For(JobSchedulerPermissions.ViewSensitive, JobSchedulerPermissions.UpdatePolicy,
+            JobSchedulerPermissions.RemoveDefinition, JobSchedulerPermissions.RetireOwner)
+            .RequirePolicy("SchedulerAdmin");
     });
 });
 ```
 
 ## Configuration and authorization
 
-The workbench and standard actions require `JobScheduler.View`. Cleanup and owner retirement previews and mutations also require `JobScheduler.Maintain`. Configure both explicitly. Every unconfigured permission is denied in all environments. See $monica-infra-ui (`references/shell-and-access.md`).
+All routes require `JobSchedulerPermissions.View`. In this example, include administrators in the operator policy if they should also use the workbench. The [operator permissions](scheduler-operations.md#operator-permissions) apply independently to each action and target. A read-only demo can allow anonymous View and explicitly deny the remaining actions as in `examples/JobSchedulerMinimal`. The inspector keeps the state trajectory visible and omits arguments and messages without ViewSensitive. See $monica-infra-ui → `references/shell-and-access.md`.
 
 | Option | Default | Behavior |
 | --- | --- | --- |

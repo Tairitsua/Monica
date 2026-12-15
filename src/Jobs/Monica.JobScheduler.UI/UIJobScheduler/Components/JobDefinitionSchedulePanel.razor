@@ -1,7 +1,18 @@
 @inject IStringLocalizer<JobSchedulerResource> L
 @inject SchedulerTimePresentation TimePresentation
 <section class="job-schedule-panel" aria-labelledby="job-schedule-heading">
-    <header><div><h2 id="job-schedule-heading">@L[Declaration.JobType==JobType.Recurring ? "Architecture:Cursor" : "JobDetail:Schedule:TriggeredTitle"]</h2><p>@L[Declaration.JobType==JobType.Recurring ? "Architecture:CursorNote" : "JobDetail:Schedule:TriggeredDescription"]</p></div>@if(Declaration.JobType==JobType.Recurring) { <MudButton Variant="Variant.Outlined" StartIcon="@MoIcons.CalendarDays" OnClick="OnInspectSchedule">@L["Workspace:EditCron"]</MudButton> }</header>
+    <header>
+        <div>
+            <h2 id="job-schedule-heading">@L[Declaration.JobType == JobType.Recurring ? "Architecture:Cursor" : "JobDetail:Schedule:TriggeredTitle"]</h2>
+            <p>@L[Declaration.JobType == JobType.Recurring ? "Architecture:CursorNote" : "JobDetail:Schedule:TriggeredDescription"]</p>
+        </div>
+        @if (Declaration.JobType == JobType.Recurring)
+        {
+            <SchedulerAction Permission="@JobSchedulerPermissions.UpdatePolicy" Resource="@Summary.Definition.Resource()">
+                <MudButton Variant="Variant.Outlined" StartIcon="@MoIcons.CalendarDays" OnClick="OnInspectSchedule">@L["Workspace:EditCron"]</MudButton>
+            </SchedulerAction>
+        }
+    </header>
     <div class="job-schedule-panel__cursor"><SchedulerScheduleState Summary="@Summary" /></div>
     @if(Declaration.JobType==JobType.Recurring)
     {

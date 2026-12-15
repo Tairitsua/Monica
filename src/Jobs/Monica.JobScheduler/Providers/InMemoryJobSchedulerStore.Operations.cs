@@ -65,10 +65,10 @@ public sealed partial class InMemoryJobSchedulerStore
                 .GroupBy(static execution => new JobId(execution.Template.OwnerKey, execution.Template.JobKey))
                 .ToDictionary(
                     static group => group.Key,
-                    static group => ToSummary(group
+                    static group => JobExecutionSummary.From(ToSummary(group
                         .OrderByDescending(static execution => execution.CreatedAtUtc)
                         .ThenByDescending(static execution => execution.InstanceId, StringComparer.Ordinal)
-                        .First()));
+                        .First())));
             var activeCounts = executions
                 .Where(static execution => execution.State is JobExecutionState.Queued or JobExecutionState.Running)
                 .GroupBy(static execution => (execution.Template.OwnerKey, execution.Template.JobKey, execution.State))

@@ -29,6 +29,7 @@ internal sealed class ExecutionStateTestBoundary
     internal ManualClock Clock { get; } = new();
     internal InMemoryJobSchedulerStore Store { get; }
     internal ControlledAccess Access { get; } = new();
+    internal SchedulerTestPermissions Permissions { get; } = new();
     internal IJobSchedulerStore Boundary { get; } = Substitute.For<IJobSchedulerStore>();
     internal List<JobExecutionQuery> Queries { get; } = [];
     internal List<string> DetailIds { get; } = [];
@@ -70,9 +71,9 @@ internal sealed class ExecutionStateTestBoundary
             SchedulerScopeKey = Scope, CronTimeZone = timeZone ?? TimeZoneInfo.Utc
         });
         var facade = new JobSchedulerFacade(Boundary, schedulerOptions, Clock, new JobSchedulerRuntimeState(),
-            NullLogger<JobSchedulerFacade>.Instance);
+            NullLogger<JobSchedulerFacade>.Instance, Permissions.Authorizer, Permissions.Catalog);
         var presentation = new SchedulerTimePresentation(schedulerOptions, new EchoStringLocalizer<JobSchedulerResource>(), SchedulerTimePresentationTests.CreateUiTimeFormatter());
-        _factory = new(facade, Access, Options.Create(new ModuleJobSchedulerUIOption()), Clock, presentation);
+        _factory = new(facade, new SchedulerTestPermissions(Access.IsAuthorizedAsync) { Allow = (permission, _) => permission != JobSchedulerPermissions.ViewSensitive }.View, Options.Create(new ModuleJobSchedulerUIOption()), Clock, presentation);
     }
 
     internal JobExecutionsPageState CreatePage() => _factory.CreatePageState();
@@ -99,9 +100,8 @@ internal sealed class ExecutionStateTestBoundary
             LeaseDuration = TimeSpan.FromMinutes(5), MaxCount = 10
         }, token);
 
-    internal sealed class ControlledAccess : IJobSchedulerUiAccess
+    internal sealed class ControlledAccess
     {
-        public Task<bool> IsDefinitionMaintenanceAuthorizedAsync(CancellationToken cancellationToken = default) => IsAuthorizedAsync(cancellationToken);
         private int _calls;
         internal bool Authorized { get; set; } = true;
         internal Func<CancellationToken, Task<bool>>? Authorize { get; set; }

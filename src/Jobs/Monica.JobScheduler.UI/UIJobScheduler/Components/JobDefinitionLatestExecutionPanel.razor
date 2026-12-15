@@ -83,7 +83,7 @@
     /// Gets the newest durable record, including skipped occurrences, or <see langword="null"/> when none has been recorded.
     /// </summary>
     [Parameter]
-    public JobExecutionInstance? Execution { get; set; }
+    public JobExecutionSummary? Execution { get; set; }
 
     /// <summary>
     /// Gets the snapshot observation time used to calculate an in-progress duration.

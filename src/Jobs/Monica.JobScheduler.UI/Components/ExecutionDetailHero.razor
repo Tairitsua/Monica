@@ -38,7 +38,7 @@
 
 @code {
     /// <summary>Gets the immutable durable execution captured by the current inspector owner.</summary>
-    [Parameter, EditorRequired] public JobExecutionInstance Execution { get; set; } = null!;
+    [Parameter, EditorRequired] public JobExecutionSummary Execution { get; set; } = null!;
     /// <summary>Gets the accepted observation instant used only for a running execution's elapsed duration.</summary>
     [Parameter] public DateTimeOffset ObservedAtUtc { get; set; }
     private IReadOnlyList<(string Value, string Unit)> Duration => TimePresentation.PreciseDurationParts(SchedulerTimePresentation.GetExecutionDuration(Execution, ObservedAtUtc));

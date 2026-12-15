@@ -1,5 +1,5 @@
 @inject JobSchedulerFacade Facade
-@inject IJobSchedulerUiAccess Access
+@inject PermissionViewState Access
 @inject IStringLocalizer<JobSchedulerResource> L
 @implements IAsyncDisposable
 
@@ -65,7 +65,7 @@
         {
             await _lifetime.RunAsync(async token =>
             {
-                if (!await Access.IsAuthorizedAsync(token))
+                if (!(await Access.EvaluateAsync(JobSchedulerPermissions.View, ct: token)).IsAllowed)
                 {
                     _lifetime.TryApply(() => { if (version == _version) { _definitions = []; _error = L["Access:DeniedDescription"]; } });
                     return;
@@ -74,7 +74,7 @@
                 token.ThrowIfCancellationRequested();
                 var error = result.WithoutData();
                 var page = result.Data;
-                if (result.IsFailure() || page is null) throw new InvalidOperationException(error.Message ?? "The job definition query returned no data.");
+                if (result.IsFailure() || page is null) throw new InvalidOperationException(error.DisplayMessage(L) ?? "The job definition query returned no data.");
                 _lifetime.TryApply(() => { if (version == _version) { _definitions = page.Items; _total = page.TotalCount; _hasLoadedChoices = true; _error = null; } });
             });
         }

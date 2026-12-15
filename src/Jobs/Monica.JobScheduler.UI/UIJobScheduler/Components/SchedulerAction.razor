@@ -1,0 +1,19 @@
+@inject IStringLocalizer<JobSchedulerResource> L
+
+<MoAuthorize Permission="@Permission" Resource="@Resource">
+    <Authorized>@ChildContent</Authorized>
+    <NotAuthorized>
+        <span role="img" aria-label="@L["Access:ActionDenied"]" title="@L["Access:ActionDenied"]">
+            <MoIcon Icon="@MoIcons.Lock" Size="1rem" />
+        </span>
+    </NotAuthorized>
+</MoAuthorize>
+
+@code {
+    /// <summary>Gets the independent operator permission required by these controls.</summary>
+    [Parameter, EditorRequired] public string Permission { get; set; } = null!;
+    /// <summary>Gets the job or owner selected by the current interaction.</summary>
+    [Parameter, EditorRequired] public JobAuthorizationResource Resource { get; set; } = null!;
+    /// <summary>Gets the controls to render only for an allowed decision.</summary>
+    [Parameter, EditorRequired] public RenderFragment ChildContent { get; set; } = null!;
+}

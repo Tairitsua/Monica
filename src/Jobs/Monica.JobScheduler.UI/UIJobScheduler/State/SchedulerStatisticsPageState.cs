@@ -3,6 +3,8 @@ using Monica.JobScheduler.Facades;
 using Monica.JobScheduler.Models.Analytics;
 using Monica.JobScheduler.UI.UIJobScheduler.Shared;
 using Monica.JobScheduler.UI.UIJobScheduler.Support;
+using Monica.Modules;
+using Monica.UI.Authorization;
 
 namespace Monica.JobScheduler.UI.UIJobScheduler.State;
 
@@ -37,7 +39,7 @@ public enum SchedulerAnalyticsTimeRange
 /// </summary>
 internal sealed class SchedulerStatisticsPageStateFactory(
     JobSchedulerFacade facade,
-    IJobSchedulerUiAccess access,
+    PermissionViewState access,
     TimeProvider timeProvider,
     SchedulerTimePresentation timePresentation)
 {
@@ -60,7 +62,7 @@ internal sealed class SchedulerStatisticsPageStateFactory(
 public sealed class SchedulerStatisticsPageState : IAsyncDisposable
 {
     private readonly JobSchedulerFacade _facade;
-    private readonly IJobSchedulerUiAccess _access;
+    private readonly PermissionViewState _access;
     private readonly TimeProvider _timeProvider;
     private readonly SchedulerTimePresentation _timePresentation;
     private readonly SchedulerOperationLifetime _lifetime = new();
@@ -71,7 +73,7 @@ public sealed class SchedulerStatisticsPageState : IAsyncDisposable
 
     internal SchedulerStatisticsPageState(
         JobSchedulerFacade facade,
-        IJobSchedulerUiAccess access,
+        PermissionViewState access,
         TimeProvider timeProvider,
         SchedulerTimePresentation timePresentation, string? ownerKey = null, string? jobKey = null,
         SchedulerAnalyticsTimeRange range = SchedulerAnalyticsTimeRange.Last24Hours)
@@ -242,7 +244,17 @@ public sealed class SchedulerStatisticsPageState : IAsyncDisposable
             var snapshot = result.Data;
             if (result.IsFailure())
             {
-                FailQuery(version, authorization.Version, error.Message);
+                if (result.AccessDenied())
+                {
+                    _lifetime.TryApply(() =>
+                    {
+                        if (version != _loadVersion) return;
+                        _accessVersion++;
+                        IsAuthorized = false;
+                        ClearSnapshot();
+                    });
+                }
+                else FailQuery(version, authorization.Version, error.Message);
                 return;
             }
             if (snapshot is null)
@@ -277,7 +289,7 @@ public sealed class SchedulerStatisticsPageState : IAsyncDisposable
         if (!_lifetime.TryApply(() => version = _accessVersion)) throw new OperationCanceledException(token);
         try
         {
-            var authorized = await _access.IsAuthorizedAsync(token);
+            var authorized = (await _access.EvaluateAsync(JobSchedulerPermissions.View, ct: token)).IsAllowed;
             token.ThrowIfCancellationRequested();
             var accepted = false;
             if (!_lifetime.TryApply(() =>

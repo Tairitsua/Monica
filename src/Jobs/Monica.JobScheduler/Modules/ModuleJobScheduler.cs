@@ -258,7 +258,7 @@ public sealed class ModuleJobScheduler : MonicaModule<ModuleJobSchedulerOption>
         services.AddSingleton<JobExecutor>();
         services.AddSingleton<JobOrchestrator>();
         services.AddSingleton<ITriggeredJobManager, TriggeredJobManager>();
-        services.AddSingleton<JobSchedulerFacade>();
+        services.AddScoped<JobSchedulerFacade>();
         if (Option.AutonomousWork && Option.HistoryCleanupLeaseStore is { } cleanupSelection)
             services.AddSingleton(provider => new HistoryCleanupLeaseStore(
                 provider.GetRequiredKeyedService<IExclusiveLeaseStore>(cleanupSelection.ServiceKey)));
@@ -297,10 +297,18 @@ public sealed class ModuleJobScheduler : MonicaModule<ModuleJobSchedulerOption>
     public override void Describe(ModuleDescriptor module)
     {
         module.Require<ModuleAuthorization, ModuleAuthorizationOption>(static auth =>
-            auth.AddPermissions("JobScheduler", PermissionScope.Operational, permissions =>
+            auth.AddPermissions(JobSchedulerPermissions.Group, PermissionScope.Operational, permissions =>
             {
                 permissions.Read(JobSchedulerPermissions.View);
-                permissions.Write(JobSchedulerPermissions.Maintain, PermissionTraits.Destructive);
+                permissions.Read(JobSchedulerPermissions.ViewSensitive, PermissionTraits.Sensitive)
+                    .SupportsResource<JobAuthorizationResource>();
+                permissions.Execute(JobSchedulerPermissions.Trigger).SupportsResource<JobAuthorizationResource>();
+                permissions.Execute(JobSchedulerPermissions.Cancel).SupportsResource<JobAuthorizationResource>();
+                permissions.Write(JobSchedulerPermissions.UpdatePolicy).SupportsResource<JobAuthorizationResource>();
+                permissions.Write(JobSchedulerPermissions.RemoveDefinition, PermissionTraits.Destructive)
+                    .SupportsResource<JobAuthorizationResource>();
+                permissions.Write(JobSchedulerPermissions.RetireOwner, PermissionTraits.Destructive | PermissionTraits.HostControl)
+                    .SupportsResource<JobAuthorizationResource>();
             }, typeof(ModuleJobScheduler)));
         module.Require<ModuleHostedService>();
         module.Require<ModuleHealthCheck>();

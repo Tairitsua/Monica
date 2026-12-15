@@ -1,3 +1,5 @@
+using Monica.Core.Authorization;
+using NSubstitute;
 using AwesomeAssertions;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
@@ -23,7 +25,7 @@ public sealed class JobSchedulerFacadeAnalyticsTests
             Options.Create(new ModuleJobSchedulerOption { SchedulerScopeKey = "facade-analytics" }),
             timeProvider,
             new JobSchedulerRuntimeState(),
-            NullLogger<JobSchedulerFacade>.Instance);
+            NullLogger<JobSchedulerFacade>.Instance, SchedulerTestPermissions.AllowAll(), Substitute.For<IPermissionCatalog>());
         var query = new JobExecutionAnalyticsQuery
         {
             StartTimeUtc = now.AddHours(-24),

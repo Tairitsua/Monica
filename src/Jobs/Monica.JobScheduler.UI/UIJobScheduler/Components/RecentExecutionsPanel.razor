@@ -78,7 +78,7 @@
     /// Gets the bounded newest-first execution summaries.
     /// </summary>
     [Parameter, EditorRequired]
-    public IReadOnlyList<JobExecutionInstance> Executions { get; set; } = [];
+    public IReadOnlyList<JobExecutionSummary> Executions { get; set; } = [];
 
     /// <summary>
     /// Gets whether the owning overview is refreshing. Inspectors stay enabled for native focus restoration.

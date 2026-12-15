@@ -115,7 +115,7 @@ internal sealed class SchedulerTimePresentation(
     }
 
     /// <summary>Formats the recorded duration of the selected execution at the accepted observation instant.</summary>
-    internal string FormatPreciseExecutionDuration(JobExecutionInstance execution, DateTimeOffset observedAtUtc) =>
+    internal string FormatPreciseExecutionDuration(JobExecutionSummary execution, DateTimeOffset observedAtUtc) =>
         FormatPreciseDuration(GetExecutionDuration(execution, observedAtUtc));
 
     /// <summary>Formats an interval without repeating its date when both endpoints share a display-calendar day.</summary>
@@ -203,7 +203,7 @@ internal sealed class SchedulerTimePresentation(
     /// <summary>
     /// Calculates and formats the elapsed time represented by one durable execution snapshot.
     /// </summary>
-    internal string FormatExecutionDuration(JobExecutionInstance execution, DateTimeOffset observedAtUtc)
+    internal string FormatExecutionDuration(JobExecutionSummary execution, DateTimeOffset observedAtUtc)
     {
         var duration = GetExecutionDuration(execution, observedAtUtc);
         if (duration is null)
@@ -226,7 +226,7 @@ internal sealed class SchedulerTimePresentation(
     /// the durable start and terminal completion; they are not CPU time or the sum of every retry attempt.
     /// </remarks>
     internal static TimeSpan? GetExecutionDuration(
-        JobExecutionInstance execution,
+        JobExecutionSummary execution,
         DateTimeOffset observedAtUtc)
     {
         if (execution.StartedAtUtc is not { } startedAtUtc)

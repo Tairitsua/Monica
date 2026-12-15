@@ -1,10 +1,11 @@
 @inject NavigationManager Navigation
 @using System.Globalization
+@using Monica.Core.Results.Abstractions
 @using Monica.UI.Shared.Components.Visual
 @using Monica.JobScheduler.UI.UIJobScheduler.Executions.State
 @using Monica.JobScheduler.UI.UIJobScheduler.Executions.Support
 @inject JobSchedulerFacade Facade
-@inject IJobSchedulerUiAccess Access
+@inject PermissionViewState Access
 @inject IDialogService DialogService
 @inject IStringLocalizer<JobSchedulerResource> L
 @inject SchedulerTimePresentation TimePresentation
@@ -259,7 +260,7 @@
     private IReadOnlyDictionary<JobId, JobOperationalSummary> _cursors = new Dictionary<JobId, JobOperationalSummary>();
     private int _minutes = 60, _acceptedMinutes = 60, _version;
     private bool _loading, _byOwner;
-    private JobExecutionInstance? _hovered;
+    private JobExecutionSummary? _hovered;
     private JobExecutionAnalyticsSnapshot? _analytics;
     private readonly Dictionary<string, bool> _expanded = new();
     private string _filter = string.Empty;
@@ -320,31 +321,30 @@
                 try
                 {
                     token.ThrowIfCancellationRequested();
-                    if (!await Access.IsAuthorizedAsync(token))
+                    if (!(await Access.EvaluateAsync(JobSchedulerPermissions.View, ct: token)).IsAllowed)
                     {
                         _lifetime.TryApply(() => { if (version == _version) { ClearSnapshot(); _error = L["Access:DeniedDescription"]; } });
                         return;
                     }
                     authorized = true;
-                    var sample = await SchedulerExecutionSample.LoadAsync(Facade, new JobExecutionQuery
+                    var sampleResult = await SchedulerExecutionSample.LoadAsync(Facade, new JobExecutionQuery
                     {
                         SchedulerScopeKey = string.Empty, CreatedAfterUtc = at.AddMinutes(-minutes), CreatedBeforeUtc = at
                     }, token);
+                    if (RejectRead(sampleResult)) return;
+                    var sample = sampleResult.Data!;
                     var activeResult = await Facade.QueryExecutionsAsync(new JobExecutionQuery { SchedulerScopeKey = string.Empty, States = [JobExecutionState.Queued, JobExecutionState.Running], CreatedBeforeUtc = at, PageSize = 200 }, token);
-                    var activeError = activeResult.WithoutData();
-                    var active = activeResult.Data;
-                    if (activeResult.IsFailure() || active is null) throw new InvalidOperationException(activeError.Message ?? "The active executions were unavailable.");
+                    if (RejectRead(activeResult)) return;
+                    var active = activeResult.Data!;
                     var analyticsResult = await Facade.GetExecutionAnalyticsAsync(new JobExecutionAnalyticsQuery { StartTimeUtc = at.AddMinutes(-minutes), EndTimeUtc = at }, token);
-                    var analyticsError = analyticsResult.WithoutData();
-                    var analytics = analyticsResult.Data;
-                    if (analyticsResult.IsFailure() || analytics is null) throw new InvalidOperationException(analyticsError.Message ?? "The execution analytics were unavailable.");
+                    if (RejectRead(analyticsResult)) return;
+                    var analytics = analyticsResult.Data!;
                     var cursors = new Dictionary<JobId, JobOperationalSummary>();
                     for (var page = 1; page <= Math.Ceiling(definitions.Length / 200d); page++)
                     {
                         var response = await Facade.QueryOperationalSummariesAsync(new JobDefinitionQuery { PageNumber = page, PageSize = 200 }, token);
-                        var cursorError = response.WithoutData();
-                        var cursorPage = response.Data;
-                        if (response.IsFailure() || cursorPage is null) throw new InvalidOperationException(cursorError.Message ?? "The job catalog was unavailable.");
+                        if (RejectRead(response)) return;
+                        var cursorPage = response.Data!;
                         foreach (var summary in cursorPage.Items) cursors[summary.Definition.Id] = summary;
                         if (page * 200 >= cursorPage.TotalCount) break;
                     }
@@ -366,6 +366,18 @@
             if (!_lifetime.IsRetired && version == _version && Workspace is { } workspace)
                 await workspace.ReportNavBadgeAsync(AttentionCount);
         }
+
+        bool RejectRead(IResultEnvelope response)
+        {
+            if (response.IsSuccess()) return false;
+            _lifetime.TryApply(() =>
+            {
+                if (version != _version) return;
+                if (response.AccessDenied()) ClearSnapshot();
+                _error = response.DisplayMessage(L) ?? L["Executions:SnapshotUnavailable"];
+            });
+            return true;
+        }
     }
     private void ClearSnapshot()
     {
@@ -378,7 +390,7 @@
     private async Task InspectAsync(string id)
     {
         if (_lifetime.IsRetired || _inspectors is not { } inspectors) return;
-        try { await _lifetime.RunAsync(async token => { if (await Access.IsAuthorizedAsync(token) && !_lifetime.IsRetired) await inspectors.OpenAsync(id); }); }
+        try { await _lifetime.RunAsync(async token => { if ((await Access.EvaluateAsync(JobSchedulerPermissions.View, ct: token)).IsAllowed && !_lifetime.IsRetired) await inspectors.OpenAsync(id); }); }
         catch (OperationCanceledException) when (_lifetime.IsRetired) { }
     }
     private IEnumerable<(string Key, string Tone, int Count)> Signals =>
@@ -406,11 +418,11 @@
             for (var ticks = first; ticks <= End.UtcTicks; ticks += step.Ticks) yield return new DateTimeOffset(ticks,TimeSpan.Zero);
         }
     }
-    private IEnumerable<JobExecutionInstance> VisibleRecords(IEnumerable<JobExecutionInstance> records) => records
+    private IEnumerable<JobExecutionSummary> VisibleRecords(IEnumerable<JobExecutionSummary> records) => records
         .Where(record => (record.StartedAtUtc ?? record.RecurringOccurrenceUtc ?? record.CreatedAtUtc) <= _acceptedAt
             && (record.CompletedAtUtc ?? _acceptedAt) >= Start)
         .OrderBy(record => record.State switch { JobExecutionState.Skipped => 0, JobExecutionState.Queued => 1, JobExecutionState.Cancelled => 2, JobExecutionState.Succeeded => 3, JobExecutionState.Running => 4, _ => 5 });
-    private JobExecutionInstance? PriorExecution(SchedulerJobEvidence job)
+    private JobExecutionSummary? PriorExecution(SchedulerJobEvidence job)
     {
         if (VisibleRecords(job.Records).Any()
             || !_cursors.TryGetValue(job.Definition.Id,out var summary)
@@ -418,11 +430,11 @@
         return (latest.CompletedAtUtc ?? latest.CreatedAtUtc) < Start ? latest : null;
     }
     private RenderFragment GridLines => @<text>@foreach (var at in AxisTicks) { <i class="scheduler-pulse__gridline" style="@($"left:{Position(at)}%")"></i> }</text>;
-    private RenderFragment ExecutionMark(JobExecutionInstance record) => @<button type="button" class="scheduler-pulse__mark" data-state="@record.State.ToString().ToLowerInvariant()" data-kind="@Kind(record)" style="@MarkStyle(record)" title="@RecordLabel(record)" aria-label="@RecordLabel(record)" @onmouseenter="@(() => _hovered=record)" @onfocus="@(() => _hovered=record)" @onclick="@(() => InspectAsync(record.InstanceId))"></button>;
+    private RenderFragment ExecutionMark(JobExecutionSummary record) => @<button type="button" class="scheduler-pulse__mark" data-state="@record.State.ToString().ToLowerInvariant()" data-kind="@Kind(record)" style="@MarkStyle(record)" title="@RecordLabel(record)" aria-label="@RecordLabel(record)" @onmouseenter="@(() => _hovered=record)" @onfocus="@(() => _hovered=record)" @onclick="@(() => InspectAsync(record.InstanceId))"></button>;
     private RenderFragment PlanMark(DateTimeOffset at) => @<span class="scheduler-pulse__plan" style="@($"left:{Position(at)}%")" title="@TimePresentation.FormatTimestamp(at)"></span>;
     private double PositionPercent(DateTimeOffset at) => Math.Clamp((at - Start).TotalMilliseconds / (End - Start).TotalMilliseconds * 100, 0, 100);
     private string Position(DateTimeOffset at) => PositionPercent(at).ToString("0.###", CultureInfo.InvariantCulture);
-    private string MarkStyle(JobExecutionInstance record)
+    private string MarkStyle(JobExecutionSummary record)
     {
         var begin = record.StartedAtUtc ?? record.RecurringOccurrenceUtc ?? record.CreatedAtUtc;
         var end = record.CompletedAtUtc ?? (record.State == JobExecutionState.Running ? _acceptedAt : begin);
@@ -430,7 +442,7 @@
         return $"left:{Position(begin)}%;width:{(record.State == JobExecutionState.Queued ? "7px" : Kind(record) == "bar" ? $"max(3px,{width.ToString("0.###", CultureInfo.InvariantCulture)}%)" : "2px")};";
     }
     private IEnumerable<DateTimeOffset> Plans(JobDefinition definition) => NextPlans(definition).Where(at => at <= End);
-    private string RecordLabel(JobExecutionInstance record) => $"{JobSchedulerUiPresentation.GetJobDisplayName(record.Template)} · {L[$"ExecutionStates:{record.State}"]} · {TimePresentation.FormatTimestamp(record.CreatedAtUtc)} · {TimePresentation.FormatExecutionDuration(record, _acceptedAt)}";
+    private string RecordLabel(JobExecutionSummary record) => $"{JobSchedulerUiPresentation.GetJobDisplayName(record.Template)} · {L[$"ExecutionStates:{record.State}"]} · {TimePresentation.FormatTimestamp(record.CreatedAtUtc)} · {TimePresentation.FormatExecutionDuration(record, _acceptedAt)}";
     private IEnumerable<IGrouping<string, SchedulerJobEvidence>> Groups => FilteredJobs.GroupBy(job => _byOwner ? job.Definition.OwnerKey : Standing(job))
         .OrderBy(group => _byOwner ? 0 : group.Key switch { "attention" => 0, "unknown" => 1, "healthy" => 2, "ondemand" => 3, _ => 4 });
     private static string GroupTone(string key) => key switch { "attention" => "error", "healthy" => "success", "ondemand" => "primary", _ => "neutral" };
@@ -446,8 +458,8 @@
     private RenderFragment ReasonText(SchedulerJobEvidence job) => @<text>@Reason(job)</text>;
     private long Count(JobExecutionState state) => _analytics?.Trend.Sum(bucket => state switch { JobExecutionState.Succeeded => bucket.SucceededCount, JobExecutionState.Failed => bucket.FailedCount, JobExecutionState.Skipped => bucket.SkippedCount, _ => 0 }) ?? 0;
     private string Reliability => Count(JobExecutionState.Succeeded) + Count(JobExecutionState.Failed) > 0 ? (Count(JobExecutionState.Succeeded) / (double)(Count(JobExecutionState.Succeeded) + Count(JobExecutionState.Failed))).ToString("P1") : "—";
-    private IEnumerable<JobExecutionInstance> Active => _jobs.SelectMany(job => job.Records).Where(record => record.State is JobExecutionState.Running or JobExecutionState.Queued).DistinctBy(record => record.InstanceId);
-    private string Kind(JobExecutionInstance record) => record.State == JobExecutionState.Skipped ? "skip" : record.State == JobExecutionState.Running || SchedulerTimePresentation.GetExecutionDuration(record, _acceptedAt)?.TotalMinutes > _acceptedMinutes / 250d ? "bar" : "tick";
+    private IEnumerable<JobExecutionSummary> Active => _jobs.SelectMany(job => job.Records).Where(record => record.State is JobExecutionState.Running or JobExecutionState.Queued).DistinctBy(record => record.InstanceId);
+    private string Kind(JobExecutionSummary record) => record.State == JobExecutionState.Skipped ? "skip" : record.State == JobExecutionState.Running || SchedulerTimePresentation.GetExecutionDuration(record, _acceptedAt)?.TotalMinutes > _acceptedMinutes / 250d ? "bar" : "tick";
     private string Reason(SchedulerJobEvidence job) => job.FailureStreak > 0 ? L[job.FailureStreakIsLowerBound ? "Architecture:AtLeastStreak" : "Workspace:FailureStreak", job.FailureStreak] : job.IsOverrun ? L["Workspace:OverrunSignal"] : job.IsSkipping ? L["Workspace:SkipSignal"] : job.IsIntermittent ? L["Workspace:Intermittent"] : !job.Definition.IsPresent ? L["Workspace:Standings:absent"] : job.Definition.IsDisabled ? L["Workspace:Standings:paused"] : !job.IsAssessed ? L["Architecture:UnknownReason"] : job.Definition.EffectiveConfiguration.Schedule?.CronExpression ?? L["Workspace:Standings:ondemand"];
     private IEnumerable<DateTimeOffset> NextPlans(JobDefinition definition)
     {
@@ -461,16 +473,16 @@
             schedule.StartTimeUtc, schedule.EndTimeUtc, next).Occurrences.Select(item => item.Utc)).Distinct();
     }
     private IEnumerable<IGrouping<DateTimeOffset, (JobDefinition Job, DateTimeOffset At)>> Arrivals => Definitions.Where(job => SchedulerCadence.Bucket(job, _acceptedAt) != "sub").SelectMany(job => NextPlans(job).Select(at => (Job: job, At: at))).OrderBy(item => item.At).GroupBy(item => item.At).Take(5);
-    private string Elapsed(JobExecutionInstance record) => SchedulerTimePresentation.GetExecutionDuration(record, _acceptedAt) is {} duration ? TimePresentation.FormatDuration(duration) : "—";
-    private IReadOnlyList<TimeSpan> Durations(JobExecutionInstance record) => _jobs.FirstOrDefault(job => job.Definition.Id == new JobId(record.Template.OwnerKey,record.Template.JobKey))?.Records.Where(item => item.IsTerminal).Select(item => SchedulerTimePresentation.GetExecutionDuration(item, _acceptedAt)).OfType<TimeSpan>().Order().ToArray() ?? [];
-    private TimeSpan? Quantile(JobExecutionInstance record, double quantile) { var values = Durations(record); return _sample?.IsTruncated != false || values.Count < 3 ? null : values[Math.Clamp((int)Math.Ceiling(values.Count * quantile)-1,0,values.Count-1)]; }
-    private string Progress(JobExecutionInstance record, TimeSpan? value = null)
+    private string Elapsed(JobExecutionSummary record) => SchedulerTimePresentation.GetExecutionDuration(record, _acceptedAt) is {} duration ? TimePresentation.FormatDuration(duration) : "—";
+    private IReadOnlyList<TimeSpan> Durations(JobExecutionSummary record) => _jobs.FirstOrDefault(job => job.Definition.Id == new JobId(record.Template.OwnerKey,record.Template.JobKey))?.Records.Where(item => item.IsTerminal).Select(item => SchedulerTimePresentation.GetExecutionDuration(item, _acceptedAt)).OfType<TimeSpan>().Order().ToArray() ?? [];
+    private TimeSpan? Quantile(JobExecutionSummary record, double quantile) { var values = Durations(record); return _sample?.IsTruncated != false || values.Count < 3 ? null : values[Math.Clamp((int)Math.Ceiling(values.Count * quantile)-1,0,values.Count-1)]; }
+    private string Progress(JobExecutionSummary record, TimeSpan? value = null)
     {
         var elapsed = SchedulerTimePresentation.GetExecutionDuration(record,_acceptedAt)?.TotalMilliseconds ?? 0;
         var max = Math.Max(elapsed,Quantile(record,.95)?.TotalMilliseconds ?? 0)*1.2;
         return (max > 0 ? (value?.TotalMilliseconds ?? elapsed)/max*100 : 0).ToString("0.##",CultureInfo.InvariantCulture)+"%";
     }
-    private bool IsOverrun(JobExecutionInstance record) => _jobs.FirstOrDefault(job => job.Definition.Id == new JobId(record.Template.OwnerKey,record.Template.JobKey))?.OverrunExecutionIds.Contains(record.InstanceId) == true;
+    private bool IsOverrun(JobExecutionSummary record) => _jobs.FirstOrDefault(job => job.Definition.Id == new JobId(record.Template.OwnerKey,record.Template.JobKey))?.OverrunExecutionIds.Contains(record.InstanceId) == true;
     /// <inheritdoc />
     public async ValueTask DisposeAsync()
     {

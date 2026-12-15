@@ -102,7 +102,7 @@ public sealed class JobExecutionsPageStateTests
         Assert.Empty(Items(failed));
         Assert.False(state.HasLoadedSnapshot);
         Assert.True(state.IsQueryFailed);
-        Assert.Contains("Ledger unavailable", state.Error);
+        Assert.Equal("Failed to query job executions.", state.Error);
         Assert.Null(state.LoadedQuery);
         Assert.Null(state.ObservedAtUtc);
 
@@ -469,7 +469,7 @@ public sealed class JobExecutionsPageStateTests
         PageSize = 10, SortLabel = sort.ToString(), SortDirection = descending ? SortDirection.Descending : SortDirection.Ascending
     };
 
-    private static IEnumerable<JobExecutionInstance> Items(TableData<JobExecutionInstance> page)
+    private static IEnumerable<JobExecutionSummary> Items(TableData<JobExecutionSummary> page)
     {
         var items = page.Items;
         Assert.NotNull(items);

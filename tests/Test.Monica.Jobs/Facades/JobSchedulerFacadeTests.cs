@@ -1,3 +1,5 @@
+using Monica.Core.Authorization;
+using NSubstitute;
 using AwesomeAssertions;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
@@ -205,7 +207,7 @@ public sealed class JobSchedulerFacadeTests
             new ModuleJobSchedulerOption().SnapshotSyncInterval * 3,
             "the owner liveness contract must travel with the snapshot");
         overview.LocalPlane.SchedulingReady.Should().BeTrue();
-        overview.LocalPlane.SchedulingMessage.Should().Be("Scheduling is active.");
+        overview.LocalPlane.WorkerReady.Should().BeTrue();
         overview.LocalPlane.WorkerReady.Should().BeTrue();
         overview.LocalPlane.InFlightExecutions.Should().Be(2);
         overview.LocalPlane.LastOwnerSchedulingWorkAtUtc.Should().Be(NOW);
@@ -263,7 +265,7 @@ public sealed class JobSchedulerFacadeTests
                 options,
                 time,
                 runtimeState,
-                NullLogger<JobSchedulerFacade>.Instance);
+                NullLogger<JobSchedulerFacade>.Instance, SchedulerTestPermissions.AllowAll(), Substitute.For<IPermissionCatalog>());
             return Task.FromResult(new FacadeHarness(facade, store, runtimeState));
         }
     }

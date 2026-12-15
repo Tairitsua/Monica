@@ -136,7 +136,8 @@ public sealed partial class EfCoreJobSchedulerStore
                     NextOccurrenceUtc = recurringStatus == JobRecurringScheduleStatus.Scheduled
                         ? cursor!.NextOccurrenceUtc
                         : null,
-                    LatestExecution = latestExecutions.GetValueOrDefault(jobId),
+                    LatestExecution = latestExecutions.TryGetValue(jobId, out var latest)
+                        ? JobExecutionSummary.From(latest) : null,
                     QueuedExecutionCount = activeCounts.GetValueOrDefault((jobId, JobExecutionState.Queued)),
                     RunningExecutionCount = activeCounts.GetValueOrDefault((jobId, JobExecutionState.Running))
                 };

@@ -3,6 +3,7 @@ using Monica.JobScheduler.Facades;
 using Monica.JobScheduler.UI.UIJobScheduler.Shared;
 using Monica.JobScheduler.UI.UIJobScheduler.Support;
 using Monica.Modules;
+using Monica.UI.Authorization;
 
 namespace Monica.JobScheduler.UI.UIJobScheduler.Executions.State;
 
@@ -11,7 +12,7 @@ namespace Monica.JobScheduler.UI.UIJobScheduler.Executions.State;
 /// </summary>
 internal sealed class JobExecutionsStateFactory(
     JobSchedulerFacade facade,
-    IJobSchedulerUiAccess access,
+    PermissionViewState access,
     IOptions<ModuleJobSchedulerUIOption> options,
     TimeProvider timeProvider,
     SchedulerTimePresentation timePresentation)

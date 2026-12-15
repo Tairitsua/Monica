@@ -1,6 +1,7 @@
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
-using Monica.Core.Extensions;
+using Monica.Core.Authorization;
+using Monica.Core.Authorization.Models;
 using Monica.Core.Results;
 using Monica.Core.TypeDiscovery.Abstractions;
 using Monica.JobScheduler.Abstractions;
@@ -19,6 +20,8 @@ namespace Monica.JobScheduler.Facades;
 /// Exposes the durable scheduler operational surface to host APIs and the JobScheduler UI.
 /// </summary>
 /// <remarks>
+/// Resolve this facade in the caller's scope. Reads require View, except for the separate ViewSensitive
+/// endpoint. Mutations check their own permission against the affected job or owner on every call.
 /// The facade never reconstructs scheduler state from events or caches. Every operation delegates to the unified
 /// scheduler store, which owns admission, definition, policy, execution, lease, and cancellation atomicity.
 /// </remarks>
@@ -28,6 +31,8 @@ public sealed partial class JobSchedulerFacade(
     TimeProvider timeProvider,
     JobSchedulerRuntimeState runtimeState,
     ILogger<JobSchedulerFacade> logger,
+    IPermissionAuthorizer authorizer,
+    IPermissionCatalog permissions,
     IReadOnlyList<LocalJobDefinition>? localDefinitions = null,
     ITypeActivationPolicy? activation = null)
 {
@@ -95,10 +100,8 @@ public sealed partial class JobSchedulerFacade(
                 LocalPlane = new JobSchedulerLocalPlaneSnapshot
                 {
                     SchedulingReady = runtimeState.SchedulingReady,
-                    SchedulingMessage = runtimeState.SchedulingMessage,
                     WorkerReady = runtimeState.WorkerReady,
                     WorkerAdmissionPaused = runtimeState.WorkerAdmissionPaused,
-                    WorkerMessage = runtimeState.WorkerMessage,
                     InFlightExecutions = runtimeState.InFlightExecutions,
                     LastOwnerSchedulingWorkAtUtc = runtimeState.LastOwnerSchedulingWorkAtUtc,
                     LastLeaseRecoveryWorkAtUtc = runtimeState.LastLeaseRecoveryWorkAtUtc,
@@ -168,7 +171,7 @@ public sealed partial class JobSchedulerFacade(
             {
                 Definitions = (await definitionsTask).Items,
                 ExecutionStateCounts = await statisticsTask,
-                RecentExecutions = (await recentTask).Items,
+                RecentExecutions = (await recentTask).Items.ConvertAll(item => JobExecutionSummary.From(item)),
                 ExecutionsPerHourLast24h = (await throughputTask).Values.Sum(count => (long)count) / (double)THROUGHPUT_WINDOW_HOURS,
                 CapturedAtUtc = timeProvider.GetUtcNow()
             };
@@ -238,17 +241,18 @@ public sealed partial class JobSchedulerFacade(
         string jobKey,
         JobPolicyChange change,
         CancellationToken cancellationToken = default) =>
-        ExecutePolicyUpdateAsync(
+        ExecuteAsync(
             () => store.UpdatePolicyAsync(_schedulerScopeKey, ownerKey, jobKey, change, cancellationToken),
-            jobKey,
-            cancellationToken);
+            "update job policy", cancellationToken, JobSchedulerPermissions.UpdatePolicy,
+            new(_schedulerScopeKey, ownerKey, jobKey));
 
     /// <summary>
     /// Replaces policies for a bounded set of jobs and returns an ordered result for every item.
     /// </summary>
     /// <remarks>
     /// Each item retains the store's optimistic concurrency boundary. A validation or concurrency failure does not
-    /// roll back successful items, enabling operators to refresh and retry only stale selections.
+    /// roll back successful items. Denied items are skipped. When every item is denied, the response
+    /// carries a failure status and retains the ordered report in Data.
     /// </remarks>
     /// <param name="request">The bounded ordered set of complete policy replacements.</param>
     /// <param name="cancellationToken">Cancels the batch between items.</param>
@@ -256,7 +260,7 @@ public sealed partial class JobSchedulerFacade(
     public Task<Result<JobPolicyBatchUpdateResult>> UpdatePoliciesAsync(
         JobPolicyBatchUpdateRequest request,
         CancellationToken cancellationToken = default) =>
-        ExecuteAsync(
+        ExecuteResultAsync(
             () => UpdatePoliciesCoreAsync(request, cancellationToken),
             "update job policies",
             cancellationToken);
@@ -264,7 +268,7 @@ public sealed partial class JobSchedulerFacade(
     /// <summary>
     /// Admits one execution for a present definition through the durable queue.
     /// </summary>
-    public Task<Result<JobExecutionInstance>> TriggerAsync(
+    public Task<Result<JobExecutionSummary>> TriggerAsync(
         JobTriggerRequest request,
         CancellationToken cancellationToken = default)
     {
@@ -282,16 +286,16 @@ public sealed partial class JobSchedulerFacade(
             EnqueueReason = "Operator-triggered execution admitted"
         };
         return ExecuteAsync(
-            () => store.EnqueueAsync(enqueueRequest, cancellationToken),
-            "trigger a job execution",
-            cancellationToken);
+            async () => JobExecutionSummary.From(await store.EnqueueAsync(enqueueRequest, cancellationToken)),
+            "trigger a job execution", cancellationToken, JobSchedulerPermissions.Trigger,
+            new(_schedulerScopeKey, enqueueRequest.OwnerKey, enqueueRequest.JobKey));
     }
 
     /// <summary>
     /// Queues one immediate execution of a recurring job without changing its recurring schedule cursor.
     /// A paused schedule remains eligible for this explicit operator action.
     /// </summary>
-    public Task<Result<JobExecutionInstance>> RunRecurringNowAsync(
+    public Task<Result<JobExecutionSummary>> RunRecurringNowAsync(
         JobRecurringRunNowRequest request,
         CancellationToken cancellationToken = default)
     {
@@ -306,15 +310,15 @@ public sealed partial class JobSchedulerFacade(
                 : request.InstanceId
         };
         return ExecuteAsync(
-            () => store.RunRecurringNowAsync(command, cancellationToken),
-            "run a recurring job immediately",
-            cancellationToken);
+            async () => JobExecutionSummary.From(await store.RunRecurringNowAsync(command, cancellationToken)),
+            "run a recurring job immediately", cancellationToken, JobSchedulerPermissions.Trigger,
+            new(_schedulerScopeKey, command.OwnerKey, command.JobKey));
     }
 
     /// <summary>
     /// Queries durable executions through a bounded page. The configured scheduler scope always overrides caller data.
     /// </summary>
-    public Task<Result<QueryResult<JobExecutionInstance>>> QueryExecutionsAsync(
+    public Task<Result<QueryResult<JobExecutionSummary>>> QueryExecutionsAsync(
         JobExecutionQuery query,
         CancellationToken cancellationToken = default)
     {
@@ -326,7 +330,7 @@ public sealed partial class JobSchedulerFacade(
             PageSize = Math.Clamp(query.PageSize, 1, MAX_PAGE_SIZE)
         };
         return ExecuteAsync(
-            () => store.QueryExecutionsAsync(bounded, cancellationToken),
+            () => QueryExecutionSummariesAsync(bounded, cancellationToken),
             "query job executions",
             cancellationToken);
     }
@@ -339,7 +343,7 @@ public sealed partial class JobSchedulerFacade(
     /// One bounded store query avoids repeated counts and shifting offsets across sample pages.
     /// Returned records omit audit history; fewer records than TotalCount means the sample is truncated.
     /// </remarks>
-    public Task<Result<QueryResult<JobExecutionInstance>>> GetExecutionSampleAsync(
+    public Task<Result<QueryResult<JobExecutionSummary>>> GetExecutionSampleAsync(
         JobExecutionQuery query,
         CancellationToken cancellationToken = default)
     {
@@ -353,7 +357,7 @@ public sealed partial class JobSchedulerFacade(
             SortDescending = true
         };
         return ExecuteAsync(
-            () => store.QueryExecutionsAsync(bounded, cancellationToken),
+            () => QueryExecutionSummariesAsync(bounded, cancellationToken),
             "load the job execution sample",
             cancellationToken);
     }
@@ -398,99 +402,111 @@ public sealed partial class JobSchedulerFacade(
         };
     }
 
-    private async Task<JobPolicyBatchUpdateResult> UpdatePoliciesCoreAsync(
-        JobPolicyBatchUpdateRequest request,
-        CancellationToken cancellationToken)
+    private async Task<QueryResult<JobExecutionSummary>> QueryExecutionSummariesAsync(
+        JobExecutionQuery query, CancellationToken cancellationToken)
+    {
+        var page = await store.QueryExecutionsAsync(query, cancellationToken);
+        return new(page.Items.ConvertAll(item => JobExecutionSummary.From(item)), page.TotalCount);
+    }
+
+    private async Task<Result<JobPolicyBatchUpdateResult>> UpdatePoliciesCoreAsync(
+        JobPolicyBatchUpdateRequest request, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
         ArgumentNullException.ThrowIfNull(request.Items);
         if (request.Items.Count is < 1 or > JobPolicyBatchUpdateRequest.MAX_ITEM_COUNT)
-        {
-            throw new ArgumentOutOfRangeException(
-                nameof(request),
-                request.Items.Count,
+            throw new ArgumentOutOfRangeException(nameof(request),
                 $"A policy batch must contain between 1 and {JobPolicyBatchUpdateRequest.MAX_ITEM_COUNT} items.");
-        }
 
         var results = new List<JobPolicyBatchUpdateItemResult>(request.Items.Count);
         foreach (var item in request.Items)
         {
             cancellationToken.ThrowIfCancellationRequested();
             ArgumentNullException.ThrowIfNull(item);
-            try
+            var result = await UpdatePolicyAsync(item.OwnerKey, item.JobKey, item.ToChange(), cancellationToken);
+            results.Add(new JobPolicyBatchUpdateItemResult
             {
-                var policy = await store.UpdatePolicyAsync(
-                    _schedulerScopeKey,
-                    item.OwnerKey,
-                    item.JobKey,
-                    item.ToChange(),
-                    cancellationToken);
-                results.Add(new JobPolicyBatchUpdateItemResult
-                {
-                    OwnerKey = item.OwnerKey,
-                    JobKey = item.JobKey,
-                    Policy = policy
-                });
-            }
-            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
-            {
-                throw;
-            }
-            catch (Exception exception)
-            {
-                logger.LogWarning(
-                    exception,
-                    "Failed to update policy for job {JobKey} owned by {OwnerKey} in a batch.",
-                    item.JobKey,
-                    item.OwnerKey);
-                results.Add(new JobPolicyBatchUpdateItemResult
-                {
-                    OwnerKey = item.OwnerKey,
-                    JobKey = item.JobKey,
-                    Error = exception.GetMessageRecursively(),
-                    FailureStatus = ResolvePolicyFailureStatus(exception)
-                });
-            }
+                OwnerKey = item.OwnerKey,
+                JobKey = item.JobKey,
+                Policy = result.Data,
+                Error = result.Message,
+                FailureStatus = result.IsFailure() ? result.Status : null
+            });
         }
 
-        return new JobPolicyBatchUpdateResult { Items = results };
+        var report = new JobPolicyBatchUpdateResult { Items = results };
+        return results.All(item => item.FailureStatus is ResultStatus.Unauthorized or ResultStatus.Forbidden)
+            ? Result.Failure(results[0].Error!, results[0].FailureStatus!.Value).WithData(report)
+            : Result.Success(report);
     }
 
-    /// <summary>
-    /// Gets one durable execution including its append-only history.
-    /// </summary>
-    public Task<Result<JobExecutionInstance?>> GetExecutionAsync(
-        string instanceId,
-        CancellationToken cancellationToken = default) =>
-        ExecuteAsync(
-            () => store.GetExecutionAsync(_schedulerScopeKey, instanceId, cancellationToken),
-            "load a job execution",
-            cancellationToken);
+    /// <summary>Gets execution metadata and the retained state trajectory without arguments or messages.</summary>
+    public Task<Result<JobExecutionSummary?>> GetExecutionAsync(
+        string instanceId, CancellationToken cancellationToken = default) =>
+        ExecuteAsync(async () =>
+        {
+            var execution = await store.GetExecutionAsync(_schedulerScopeKey, instanceId, cancellationToken);
+            return execution is null ? null : JobExecutionSummary.From(execution, includeHistory: true);
+        }, "load a job execution", cancellationToken);
 
-    /// <summary>
-    /// Cancels queued work immediately or records a cooperative request for the current fenced worker.
-    /// </summary>
-    public Task<Result<JobCancellationResult>> CancelExecutionAsync(
-        string instanceId,
-        string? reason = null,
-        CancellationToken cancellationToken = default) =>
-        ExecuteAsync(
-            () => store.RequestCancellationAsync(
-                _schedulerScopeKey,
-                instanceId,
-                reason ?? "Cancellation requested by an operator",
-                cancellationToken),
-            "cancel a job execution",
-            cancellationToken);
+    /// <summary>Reads arguments and diagnostic messages with ViewSensitive on the stored execution's job.</summary>
+    public Task<Result<JobExecutionSensitiveDetail>> GetExecutionSensitiveDetailAsync(
+        string instanceId, CancellationToken ct = default) =>
+        ExecuteForExecutionAsync(instanceId, JobSchedulerPermissions.ViewSensitive,
+            execution => Task.FromResult(new JobExecutionSensitiveDetail(execution.InstanceId, execution.JobArgs, execution.History)),
+            "load sensitive execution details", ct);
 
-    private async Task<Result<T>> ExecuteAsync<T>(
-        Func<Task<T>> action,
-        string operation,
-        CancellationToken cancellationToken)
+    /// <summary>Cancels queued work or requests cancellation from the current worker with Cancel on the stored job.</summary>
+    public Task<Result<JobCancellationSummary>> CancelExecutionAsync(
+        string instanceId, string? reason = null, CancellationToken cancellationToken = default) =>
+        ExecuteForExecutionAsync(instanceId, JobSchedulerPermissions.Cancel, async execution =>
+        {
+            var result = await store.RequestCancellationAsync(_schedulerScopeKey, execution.InstanceId,
+                reason ?? "Cancellation requested by an operator", cancellationToken);
+            return new JobCancellationSummary(result.Status,
+                result.Execution is null ? null : JobExecutionSummary.From(result.Execution));
+        }, "cancel a job execution", cancellationToken);
+
+    private Task<Result<T>> ExecuteForExecutionAsync<T>(string instanceId, string permission,
+        Func<JobExecutionInstance, Task<T>> action, string operation, CancellationToken ct) =>
+        ExecuteResultAsync(async () =>
+        {
+            var required = permissions.GetPolicy(permission).EffectiveResourceMode == PermissionResourceMode.Required;
+            if (!required)
+            {
+                var coarse = await authorizer.AuthorizeAsync(permission, ct: ct);
+                if (!coarse.IsAllowed) return coarse.ToFailure<T>();
+            }
+
+            var execution = await store.GetExecutionAsync(_schedulerScopeKey, instanceId, ct);
+            if (execution is not null)
+            {
+                var resource = new JobAuthorizationResource(_schedulerScopeKey, execution.Template.OwnerKey, execution.Template.JobKey);
+                var decision = await authorizer.AuthorizeAsync(permission, resource, ct);
+                if (decision.IsAllowed) return Result.Success(await action(execution));
+                if (!required) return decision.ToFailure<T>();
+            }
+
+            // A resource-bound lookup must not distinguish an unknown ID from an inaccessible job, even anonymously.
+            return required
+                ? Result.Failure<T>("Access denied.", ResultStatus.Forbidden)
+                : Result.Failure<T>("Execution not found.", ResultStatus.NotFound);
+        }, operation, ct);
+
+    private Task<Result<T>> ExecuteAsync<T>(Func<Task<T>> action, string operation, CancellationToken cancellationToken,
+        string permission = JobSchedulerPermissions.View, JobAuthorizationResource? resource = null) =>
+        ExecuteResultAsync(async () =>
+        {
+            var decision = await authorizer.AuthorizeAsync(permission, resource, cancellationToken);
+            return decision.IsAllowed ? Result.Success(await action()) : decision.ToFailure<T>();
+        }, operation, cancellationToken);
+
+    private async Task<Result<T>> ExecuteResultAsync<T>(
+        Func<Task<Result<T>>> action, string operation, CancellationToken cancellationToken)
     {
         try
         {
-            return Result.Success(await action());
+            return await action();
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
@@ -498,53 +514,21 @@ public sealed partial class JobSchedulerFacade(
         }
         catch (Exception exception)
         {
-            logger.LogError(exception, "Failed to {SchedulerOperation}.", operation);
-            return Result.Failure<T>($"Failed to {operation}: {exception.GetMessageRecursively()}");
+            var status = exception switch
+            {
+                JobPolicyConcurrencyException => ResultStatus.Conflict,
+                JobDefinitionNotFoundException => ResultStatus.NotFound,
+                ArgumentException or ManualMaintenanceException => ResultStatus.BadRequest,
+                _ => ResultStatus.InternalError
+            };
+            if (status == ResultStatus.InternalError)
+            {
+                logger.LogError(exception, "Failed to {SchedulerOperation}.", operation);
+                return Result.Failure<T>($"Failed to {operation}.", status);
+            }
+
+            logger.LogWarning(exception, "Cannot {SchedulerOperation}.", operation);
+            return Result.Failure<T>(exception.Message, status);
         }
     }
-
-    private async Task<Result<JobPolicy>> ExecutePolicyUpdateAsync(
-        Func<Task<JobPolicy>> action,
-        string jobKey,
-        CancellationToken cancellationToken)
-    {
-        try
-        {
-            return Result.Success(await action());
-        }
-        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
-        {
-            throw;
-        }
-        catch (JobPolicyConcurrencyException exception)
-        {
-            logger.LogWarning(exception, "Policy update for job {JobKey} lost optimistic concurrency.", jobKey);
-            return Result.Failure<JobPolicy>(exception.GetMessageRecursively(), ResultStatus.Conflict);
-        }
-        catch (JobDefinitionNotFoundException exception)
-        {
-            logger.LogWarning(exception, "Policy update target {JobKey} was not found.", jobKey);
-            return Result.Failure<JobPolicy>(exception.GetMessageRecursively(), ResultStatus.NotFound);
-        }
-        catch (ArgumentException exception)
-        {
-            logger.LogWarning(exception, "Policy update for job {JobKey} failed validation.", jobKey);
-            return Result.Failure<JobPolicy>(exception.GetMessageRecursively(), ResultStatus.BadRequest);
-        }
-        catch (Exception exception)
-        {
-            logger.LogError(exception, "Failed to update policy for job {JobKey}.", jobKey);
-            return Result.Failure<JobPolicy>(
-                $"Failed to update job policy: {exception.GetMessageRecursively()}",
-                ResultStatus.InternalError);
-        }
-    }
-
-    private static ResultStatus ResolvePolicyFailureStatus(Exception exception) => exception switch
-    {
-        JobPolicyConcurrencyException => ResultStatus.Conflict,
-        JobDefinitionNotFoundException => ResultStatus.NotFound,
-        ArgumentException => ResultStatus.BadRequest,
-        _ => ResultStatus.InternalError
-    };
 }

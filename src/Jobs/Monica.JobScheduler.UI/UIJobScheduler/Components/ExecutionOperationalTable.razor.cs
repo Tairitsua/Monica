@@ -27,7 +27,7 @@ public partial class ExecutionOperationalTable : IAsyncDisposable
 
     private string TimeColumn => L[ShowCompletedTime ? "Workspace:CompletedTime" : "Executions:Columns:PlannedOrRecorded"];
 
-    private DateTimeOffset? RowTimestamp(JobExecutionInstance execution) => ShowCompletedTime
+    private DateTimeOffset? RowTimestamp(JobExecutionSummary execution) => ShowCompletedTime
         ? execution.CompletedAtUtc : execution.RecurringOccurrenceUtc ?? execution.CreatedAtUtc;
 
     [Inject] private IStringLocalizer<JobSchedulerResource> L { get; set; } = null!;
@@ -35,7 +35,7 @@ public partial class ExecutionOperationalTable : IAsyncDisposable
 
     /// <summary>Gets or sets the authorized query delegate. Each call receives copied native page and selected sort values.</summary>
     [Parameter, EditorRequired]
-    public Func<TableState, CancellationToken, Task<TableData<JobExecutionInstance>>> ServerData { get; set; } = null!;
+    public Func<TableState, CancellationToken, Task<TableData<JobExecutionSummary>>> ServerData { get; set; } = null!;
     /// <summary>Gets or sets the filters rendered within this ledger's painted surface.</summary>
     [Parameter] public RenderFragment? FilterContent { get; set; }
     /// <summary>Gets or sets the total records from the accepted matching query. Unknown totals are suppressed until a snapshot exists.</summary>
@@ -60,9 +60,9 @@ public partial class ExecutionOperationalTable : IAsyncDisposable
     /// <remarks>Keep false throughout native modal opening, result observation, and modal mutations so native focus can restore to the opener. The parent rejects duplicate commands through its session owner.</remarks>
     [Parameter] public bool CommandsDisabled { get; set; }
     /// <summary>Receives the exact immutable clicked record for an inspector request. Identifiers are never trimmed or reconstructed.</summary>
-    [Parameter] public EventCallback<JobExecutionInstance> InspectRequested { get; set; }
+    [Parameter] public EventCallback<JobExecutionSummary> InspectRequested { get; set; }
     /// <summary>Receives the exact immutable clicked nonterminal record for a cancellation request. Confirmation and mutation are parent-owned.</summary>
-    [Parameter] public EventCallback<JobExecutionInstance> RequestCancellation { get; set; }
+    [Parameter] public EventCallback<JobExecutionSummary> RequestCancellation { get; set; }
     /// <summary>Gets or sets optional successful-empty text. Null uses the localized no-match message.</summary>
     [Parameter] public string? EmptyText { get; set; }
 
@@ -172,14 +172,14 @@ public partial class ExecutionOperationalTable : IAsyncDisposable
         await ReloadCoreAsync(resetPage: true, token);
     });
 
-    private Task InspectAsync(JobExecutionInstance execution)
+    private Task InspectAsync(JobExecutionSummary execution)
     {
         if (CommandsDisabled) return Task.CompletedTask;
         var callback = InspectRequested;
         return OwnUiOperationAsync(_ => callback.InvokeAsync(execution));
     }
 
-    private Task RequestCancellationAsync(ExecutionPresentationRow row, JobExecutionInstance execution)
+    private Task RequestCancellationAsync(ExecutionPresentationRow row, JobExecutionSummary execution)
     {
         if (CommandsDisabled || execution.IsTerminal || row.Capture.IsTerminal) return Task.CompletedTask;
         var callback = RequestCancellation;
@@ -199,13 +199,13 @@ public partial class ExecutionOperationalTable : IAsyncDisposable
 
     private string FormatSortField(JobExecutionSortField field) => L[$"Executions:Sort:{field}"];
     private string FormatSortDirection(SortDirection direction) => L[direction == SortDirection.Ascending ? "Executions:Sort:Ascending" : "Executions:Sort:Descending"];
-    private string FormatDuration(JobExecutionInstance execution) => ObservedAtUtc is { } observed
+    private string FormatDuration(JobExecutionSummary execution) => ObservedAtUtc is { } observed
         ? TimePresentation.FormatExecutionDuration(execution, observed)
         : L["Common:NotAvailable"];
 
     private string RowClass(ExecutionPresentationRow row, int index) => row.Capture.InstanceId == SelectedInstanceId ? "is-selected" : string.Empty;
 
-    private string? DurationWidth(JobExecutionInstance execution)
+    private string? DurationWidth(JobExecutionSummary execution)
     {
         if (ObservedAtUtc is not { } observed || MaximumPageDuration is not { } maximum
             || SchedulerTimePresentation.GetExecutionDuration(execution, observed) is not { } duration) return null;
@@ -233,9 +233,9 @@ public partial class ExecutionOperationalTable : IAsyncDisposable
     });
 
     // MudTable v9 keys native rows by item equality. Reference identity survives changing immutable record facts.
-    private sealed class ExecutionPresentationRow(JobExecutionInstance capture)
+    private sealed class ExecutionPresentationRow(JobExecutionSummary capture)
     {
-        public JobExecutionInstance Capture { get; set; } = capture;
+        public JobExecutionSummary Capture { get; set; } = capture;
         public bool RetainCancellationOpener { get; set; }
     }
 }

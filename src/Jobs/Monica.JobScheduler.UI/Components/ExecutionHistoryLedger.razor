@@ -8,14 +8,16 @@
     @if (Entries.Count == 0) { <p class="execution-history__empty">@L["ExecutionDetail:EmptyHistory"]</p> }
     else
     {
-        var ordered = Entries.OrderBy(entry => entry.TimestampUtc).ToArray();
+        var ordered = Entries.Select((entry, index) => (Entry: entry, Index: index))
+            .OrderBy(item => item.Entry.TimestampUtc).ToArray();
         <ol class="execution-history__timeline">@for (var index = 0; index < ordered.Length; index++)
         {
-            var entry = ordered[index];
-            var expandable = entry.Message.Length > 180 || entry.Message.Contains('\n');
-            var isError = !string.IsNullOrWhiteSpace(entry.Message)
+            var (entry, position) = ordered[index];
+            var message = MessageFor(entry, position);
+            var expandable = message.Length > 180 || message.Contains('\n');
+            var isError = !string.IsNullOrWhiteSpace(message)
                 && (entry.LogLevel >= LogLevel.Error || entry.NewState == JobExecutionState.Failed);
-            @if (index > 0) { <li class="execution-history__gap" aria-hidden="true">+@TimePresentation.FormatPreciseDuration(entry.TimestampUtc - ordered[index - 1].TimestampUtc)</li> }
+            @if (index > 0) { <li class="execution-history__gap" aria-hidden="true">+@TimePresentation.FormatPreciseDuration(entry.TimestampUtc - ordered[index - 1].Entry.TimestampUtc)</li> }
             <li class="execution-history__entry" data-state="@entry.NewState?.ToString().ToLowerInvariant()">
                 <i class="execution-history__node" aria-hidden="true"></i>
                 <div class="execution-history__body"><strong>@L[$"ExecutionHistoryKinds:{entry.Kind}"]@(" ") @if (entry.NewState is { } state) { <span>· @L[$"ExecutionStates:{state}"]</span> }</strong>
@@ -24,13 +26,13 @@
                         <div class="execution-history__log-box">
                             @if (expandable)
                             {
-                                <details class="execution-history__message"><summary>@entry.Message.Split('\n',2)[0]</summary><pre>@entry.Message</pre><small>@L[$"LogLevels:{entry.LogLevel}"]</small></details>
+                                <details class="execution-history__message"><summary>@message.Split('\n',2)[0]</summary><pre>@message</pre><small>@L[$"LogLevels:{entry.LogLevel}"]</small></details>
                             }
                             else
                             {
-                                <code>@entry.Message</code>
+                                <code>@message</code>
                             }
-                            <MoCopyButton Value="@entry.Message" Label="@L["Workspace:CopyError"]" />
+                            <MoCopyButton Value="@message" Label="@L["Workspace:CopyError"]" />
                         </div>
                         @if (!string.IsNullOrEmpty(entry.WorkerInstanceId))
                         {
@@ -39,11 +41,11 @@
                     }
                     else if (expandable)
                     {
-                        <details class="execution-history__message"><summary>@entry.Message.Split('\n')[0]</summary><pre>@entry.Message</pre><small>@L[$"LogLevels:{entry.LogLevel}"]</small></details>
+                        <details class="execution-history__message"><summary>@message.Split('\n')[0]</summary><pre>@message</pre><small>@L[$"LogLevels:{entry.LogLevel}"]</small></details>
                     }
                     else
                     {
-                        <p>@entry.Message @if (!string.IsNullOrEmpty(entry.WorkerInstanceId)) { <span class="execution-history__worker" title="@entry.WorkerInstanceId">· @JobSchedulerUiPresentation.ShortIdentity(entry.WorkerInstanceId)</span> }</p>
+                        <p>@message @if (!string.IsNullOrEmpty(entry.WorkerInstanceId)) { <span class="execution-history__worker" title="@entry.WorkerInstanceId">· @JobSchedulerUiPresentation.ShortIdentity(entry.WorkerInstanceId)</span> }</p>
                     }
                 </div>
                 <time title="@TimePresentation.FormatExecutionTimestamp(entry.TimestampUtc)" datetime="@entry.TimestampUtc.ToString("O")">@TimePresentation.FormatExecutionClock(entry.TimestampUtc)</time>
@@ -54,5 +56,17 @@
 
 @code {
     /// <summary>Gets the complete retained append-only execution history. Display sorting never modifies the source.</summary>
-    [Parameter, EditorRequired] public IReadOnlyList<JobExecutionHistoryEntry> Entries { get; set; } = [];
+    [Parameter, EditorRequired] public IReadOnlyList<JobExecutionHistoryMetadata> Entries { get; set; } = [];
+    /// <summary>Gets separately authorized messages from the same execution.</summary>
+    [Parameter] public JobExecutionSensitiveDetail? Sensitive { get; set; }
+
+    private string MessageFor(JobExecutionHistoryMetadata entry, int position)
+    {
+        // Retention can shift the history between the summary and sensitive reads.
+        if (Sensitive is null || position >= Sensitive.History.Count) return string.Empty;
+        var detail = Sensitive.History[position];
+        return detail.TimestampUtc == entry.TimestampUtc && detail.Kind == entry.Kind &&
+            detail.NewState == entry.NewState && detail.PreviousState == entry.PreviousState
+            ? detail.Message : string.Empty;
+    }
 }

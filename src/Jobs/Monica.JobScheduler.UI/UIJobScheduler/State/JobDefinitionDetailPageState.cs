@@ -1,14 +1,16 @@
+using Microsoft.Extensions.Localization;
 using Monica.Core.Results;
 using Monica.JobScheduler.Facades;
 using Monica.JobScheduler.Models;
-using Monica.JobScheduler.Models.Operations;
+using Monica.JobScheduler.Models.Analytics;
 using Monica.JobScheduler.Models.Definitions;
 using Monica.JobScheduler.Models.Execution;
-using Monica.JobScheduler.Models.Analytics;
-using Microsoft.Extensions.Localization;
+using Monica.JobScheduler.Models.Operations;
 using Monica.JobScheduler.UI.Localization;
 using Monica.JobScheduler.UI.UIJobScheduler.Shared;
 using Monica.JobScheduler.UI.UIJobScheduler.Support;
+using Monica.Modules;
+using Monica.UI.Authorization;
 
 namespace Monica.JobScheduler.UI.UIJobScheduler.State;
 
@@ -30,7 +32,7 @@ public sealed record JobExecutionActivitySlice
     /// <summary>
     /// Gets the newest bounded executions rendered by the detail page.
     /// </summary>
-    public IReadOnlyList<JobExecutionInstance> Items { get; init; } = [];
+    public IReadOnlyList<JobExecutionSummary> Items { get; init; } = [];
 
     /// <summary>
     /// Gets the authoritative number of executions matching the stream query.
@@ -48,7 +50,7 @@ public sealed record JobExecutionActivitySlice
 /// </summary>
 internal sealed class JobDefinitionDetailPageStateFactory(
     JobSchedulerFacade facade,
-    IJobSchedulerUiAccess access,
+    PermissionViewState access,
     TimeProvider timeProvider,
     SchedulerTimePresentation timePresentation,
     IStringLocalizer<JobSchedulerResource> localizer)
@@ -72,7 +74,7 @@ internal sealed class JobDefinitionDetailPageStateFactory(
 public sealed class JobDefinitionDetailPageState : IAsyncDisposable
 {
     private readonly JobSchedulerFacade _facade;
-    private readonly IJobSchedulerUiAccess _access;
+    private readonly PermissionViewState _access;
     private readonly TimeProvider _timeProvider;
     private readonly SchedulerTimePresentation _timePresentation;
     private readonly IStringLocalizer<JobSchedulerResource> _localizer;
@@ -82,7 +84,7 @@ public sealed class JobDefinitionDetailPageState : IAsyncDisposable
 
     internal JobDefinitionDetailPageState(
         JobSchedulerFacade facade,
-        IJobSchedulerUiAccess access,
+        PermissionViewState access,
         TimeProvider timeProvider,
         SchedulerTimePresentation timePresentation,
         IStringLocalizer<JobSchedulerResource> localizer,
@@ -134,9 +136,6 @@ public sealed class JobDefinitionDetailPageState : IAsyncDisposable
 
     /// <summary>Gets the latest forty retained executions for the job trajectory, with its exact retained total.</summary>
     public JobExecutionActivitySlice RecentActivity { get; private set; } = new() { ItemLimit = 40 };
-
-    /// <summary>Gets the newest retained error message from the latest failed execution, when available.</summary>
-    public string? LatestFailureMessage { get; private set; }
 
     /// <summary>
     /// Gets whether the first access check completed.
@@ -232,34 +231,32 @@ public sealed class JobDefinitionDetailPageState : IAsyncDisposable
             var summaryResult = await summaryTask;
             var error = summaryResult.WithoutData();
             var summary = summaryResult.Data;
-            if (summaryResult.IsFailure())
-            {
-                _lifetime.TryApply(() => Error = error.Message);
-                return;
-            }
-
             var analyticsResult = await analyticsTask;
             var runningResult = await runningTask;
             var failureResult = await failuresTask;
             var recentResult = await recentTask;
-            string? failureMessage = null;
-            var failedPage = failureResult.Data;
-            if (failureResult.IsSuccess() && failedPage is not null && failedPage.Items.FirstOrDefault() is { } latestFailure)
-            {
-                var detailResult = await _facade.GetExecutionAsync(latestFailure.InstanceId, cancellationToken);
-                var failureDetail = detailResult.Data;
-                if (!detailResult.IsFailure())
-                    failureMessage = failureDetail?.History.LastOrDefault(entry => entry.LogLevel >= Microsoft.Extensions.Logging.LogLevel.Error)?.Message;
-            }
             _lifetime.TryApply(() =>
             {
+                if (summaryResult.AccessDenied() || analyticsResult.AccessDenied() || runningResult.AccessDenied() ||
+                    failureResult.AccessDenied() || recentResult.AccessDenied())
+                {
+                    ClearEvidence();
+                    IsAuthorized = false;
+                    Error = _localizer["Access:DeniedDescription"];
+                    return;
+                }
+                if (summaryResult.IsFailure())
+                {
+                    Error = error.DisplayMessage(_localizer);
+                    return;
+                }
                 Summary = summary;
                 IsNotFound = summary is null;
                 Error = null;
                 var analyticsError = analyticsResult.WithoutData();
                 var analytics = analyticsResult.Data;
                 if (analyticsResult.IsFailure() || analytics is null)
-                    AnalyticsError = analyticsError.Message ?? "The execution analytics were unavailable.";
+                    AnalyticsError = analyticsError.DisplayMessage(_localizer) ?? "The execution analytics were unavailable.";
                 else
                 {
                     Analytics = analytics;
@@ -268,7 +265,6 @@ public sealed class JobDefinitionDetailPageState : IAsyncDisposable
                 RunningActivity = AcceptExecutionEvidence(runningResult, RunningActivity);
                 RecentFailureActivity = AcceptExecutionEvidence(failureResult, RecentFailureActivity);
                 RecentActivity = AcceptExecutionEvidence(recentResult, RecentActivity);
-                LatestFailureMessage = failureMessage;
                 ObservedAtUtc = now;
             });
         }
@@ -393,13 +389,13 @@ public sealed class JobDefinitionDetailPageState : IAsyncDisposable
     /// Reauthorizes the circuit and admits an immediate occurrence for a present recurring definition without advancing its cursor.
     /// </summary>
     /// <exception cref="OperationCanceledException">The session has retired or the admitted operation is canceled.</exception>
-    public Task<Result<JobExecutionInstance>> RunRecurringNowAsync()
+    public Task<Result<JobExecutionSummary>> RunRecurringNowAsync()
     {
         var summary = Summary;
         return _lifetime.RunAsync(token => RunRecurringNowCoreAsync(summary, token));
     }
 
-    private async Task<Result<JobExecutionInstance>> RunRecurringNowCoreAsync(
+    private async Task<Result<JobExecutionSummary>> RunRecurringNowCoreAsync(
         JobOperationalSummary? summary, CancellationToken cancellationToken)
     {
         await _mutationGate.WaitAsync(cancellationToken);
@@ -413,12 +409,12 @@ public sealed class JobDefinitionDetailPageState : IAsyncDisposable
             var access = await EnsureAuthorizedAsync(cancellationToken);
             if (!access.IsAuthorized)
             {
-                return Result.Failure<JobExecutionInstance>(access.Error ?? _localizer["Access:DeniedDescription"].Value);
+                return Result.Failure<JobExecutionSummary>(access.Error ?? _localizer["Access:DeniedDescription"].Value);
             }
 
             if (summary is null)
             {
-                return Result.Failure<JobExecutionInstance>(_localizer["JobDetail:NotFound", JobKey].Value);
+                return Result.Failure<JobExecutionSummary>(_localizer["JobDetail:NotFound", JobKey].Value);
             }
 
             var definition = summary.Definition;
@@ -480,7 +476,7 @@ public sealed class JobDefinitionDetailPageState : IAsyncDisposable
     {
         try
         {
-            var authorized = await _access.IsAuthorizedAsync(cancellationToken);
+            var authorized = (await _access.EvaluateAsync(JobSchedulerPermissions.View, ct: cancellationToken)).IsAllowed;
             cancellationToken.ThrowIfCancellationRequested();
             var accepted = _lifetime.TryApply(() =>
             {
@@ -514,14 +510,13 @@ public sealed class JobDefinitionDetailPageState : IAsyncDisposable
         RunningActivity = JobExecutionActivitySlice.Empty;
         RecentFailureActivity = JobExecutionActivitySlice.Empty;
         RecentActivity = new() { ItemLimit = 40 };
-        LatestFailureMessage = null;
         IsNotFound = false;
         Error = null;
         AnalyticsError = null;
         ObservedAtUtc = null;
     }
 
-    private Task<Result<QueryResult<JobExecutionInstance>>> QueryExecutionsAsync(
+    private Task<Result<QueryResult<JobExecutionSummary>>> QueryExecutionsAsync(
         JobExecutionState? state,
         JobExecutionSortField sortField,
         DateTimeOffset? createdAfterUtc,
@@ -544,15 +539,15 @@ public sealed class JobDefinitionDetailPageState : IAsyncDisposable
             PageSize = itemLimit
         }, cancellationToken);
 
-    private static JobExecutionActivitySlice AcceptExecutionEvidence(
-        Result<QueryResult<JobExecutionInstance>> result,
+    private JobExecutionActivitySlice AcceptExecutionEvidence(
+        Result<QueryResult<JobExecutionSummary>> result,
         JobExecutionActivitySlice current)
     {
         var error = result.WithoutData();
         var page = result.Data;
         if (result.IsFailure() || page is null)
         {
-            return current with { Error = error.Message ?? "The execution query returned no data." };
+            return current with { Error = error.DisplayMessage(_localizer) ?? "The execution query returned no data." };
         }
 
         return new JobExecutionActivitySlice
