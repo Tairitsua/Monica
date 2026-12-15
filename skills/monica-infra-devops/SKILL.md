@@ -5,7 +5,7 @@ description: Register and operate Monica independent DevOps workbenches and host
 
 # Monica DevOps and host utilities
 
-Register only the independent operational workbenches required by this host; all Blazor pages follow the shell access policy configured through `$monica-infra-ui` (`references/shell-and-access.md`).
+Register only the independent operational workbenches required by this host. Check each page and API boundary separately. See $monica-infra-ui (`references/shell-and-access.md`).
 
 ## DevOps workbenches
 

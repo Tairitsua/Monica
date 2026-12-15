@@ -1,3 +1,4 @@
+using Monica.Core.Identity;
 using System.Security.Claims;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -29,7 +30,7 @@ public sealed class LocalApiOperationScopeTests
         var token = TestContext.Current.CancellationToken;
         await using var app = await new OperationScopeFactory(application).CreateAsync(cancellationToken: token);
         await using var caller = app.CreateScope(token);
-        using var identity = app.Services.GetRequiredService<CurrentPrincipalContext>().Use(
+        using var identity = app.Services.GetRequiredService<CallerPrincipalScope>().Use(
             new ClaimsPrincipal(new ClaimsIdentity([new Claim(ClaimTypes.Name, "job-caller")], "test")));
         var callerScope = caller.Resolve<TransactionScope>();
         var manager = caller.Resolve<IUnitOfWorkManager>();

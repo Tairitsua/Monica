@@ -165,6 +165,7 @@ public sealed class OpenApiWireContractTests
                 options.EnumTypeToIgnore = [typeof(ResultStatus)];
                 options.EnableEnumFormatValue = true;
             });
+            builder.AddAuthorization(a => a.For(SwaggerPermissions.View).AllowAnonymous());
             builder.AddSwagger(options =>
             {
                 options.DisableXmlDocumentation = true;

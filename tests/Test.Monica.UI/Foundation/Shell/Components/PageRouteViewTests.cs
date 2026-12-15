@@ -1,3 +1,4 @@
+using Test.Monica.UI.Shell.Support;
 using AwesomeAssertions;
 using Bunit;
 using Microsoft.AspNetCore.Components;
@@ -231,7 +232,8 @@ public sealed class PageRouteViewTests
         registry.Seal();
 
         context.Services.AddSingleton<IPageCatalog>(registry);
-        context.Services.AddSingleton(policy);
+        var control = policy;
+        context.Services.AddSingleton(TestPagePermissions.Create((_, ct) => control.IsAuthorizedAsync(ct)));
         context.Services.AddSingleton(tracker);
         context.Services.AddScoped<PageAccessEvaluator>();
         if (includeShellState)
@@ -277,7 +279,7 @@ public sealed class PageRouteViewTests
         }
     }
 
-    private sealed class ControllablePolicy : IPageAccessPolicy
+    private sealed class ControllablePolicy
     {
         private readonly TaskCompletionSource<bool> _decision =
             new(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -312,7 +314,7 @@ public sealed class PageRouteViewTests
                 registry.RegisterPage<ProtectedTestPage>(
                     "protected",
                     "Protected",
-                    accessPolicyType: typeof(ControllablePolicy));
+                    requiredPermission: "Test.Protected");
                 registry.RegisterPage<RegisteredTestPage>(RegisteredTestPage.ROUTE, "Registered module page", addToNav: addToNav);
                 registry.RegisterPage<ModuleAPrimaryPage>("mod-a/primary", "Module A Primary", addToNav: true);
                 registry.RegisterPage<ModuleASecondaryPage>("mod-a/secondary", "Module A Secondary", addToNav: false);

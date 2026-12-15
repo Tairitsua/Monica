@@ -52,7 +52,7 @@ public sealed class ModuleJobSchedulerUI : MonicaModule<ModuleJobSchedulerUIOpti
         registry.RegisterLocalizedPage<JobDefinitionCleanupPage, JobSchedulerResource>(
             JobDefinitionCleanupPage.PAGE_URL, "Cleanup:Title", MoIcons.Archive,
             BuiltInNavigationCategoryIds.TaskScheduling, addToNav: true, navOrder: 105,
-            accessPolicyType: typeof(OperationalPageAccessPolicy<ModuleJobSchedulerUIOption>));
+            requiredPermission: JobSchedulerPermissions.View);
         registry.RegisterLocalizedPage<SchedulerOverviewPage, JobSchedulerResource>(
             SchedulerOverviewPage.PAGE_URL,
             "Pages:Overview:Title",
@@ -60,7 +60,7 @@ public sealed class ModuleJobSchedulerUI : MonicaModule<ModuleJobSchedulerUIOpti
             BuiltInNavigationCategoryIds.TaskScheduling,
             addToNav: true,
             navOrder: 99,
-            accessPolicyType: typeof(OperationalPageAccessPolicy<ModuleJobSchedulerUIOption>));
+            requiredPermission: JobSchedulerPermissions.View);
         registry.RegisterLocalizedPage<JobCatalogPage, JobSchedulerResource>(
             JobCatalogPage.PAGE_URL,
             "Pages:Catalog:Title",
@@ -68,7 +68,7 @@ public sealed class ModuleJobSchedulerUI : MonicaModule<ModuleJobSchedulerUIOpti
             BuiltInNavigationCategoryIds.TaskScheduling,
             addToNav: true,
             navOrder: 100,
-            accessPolicyType: typeof(OperationalPageAccessPolicy<ModuleJobSchedulerUIOption>));
+            requiredPermission: JobSchedulerPermissions.View);
         registry.RegisterLocalizedPage<JobExecutionsPage, JobSchedulerResource>(
             JobExecutionsPage.PAGE_URL,
             "Pages:Executions:Title",
@@ -76,7 +76,7 @@ public sealed class ModuleJobSchedulerUI : MonicaModule<ModuleJobSchedulerUIOpti
             BuiltInNavigationCategoryIds.TaskScheduling,
             addToNav: true,
             navOrder: 101,
-            accessPolicyType: typeof(OperationalPageAccessPolicy<ModuleJobSchedulerUIOption>));
+            requiredPermission: JobSchedulerPermissions.View);
         registry.RegisterLocalizedPage<SchedulerStatisticsPage, JobSchedulerResource>(
             SchedulerStatisticsPage.PAGE_URL,
             "Pages:Statistics:Title",
@@ -84,7 +84,7 @@ public sealed class ModuleJobSchedulerUI : MonicaModule<ModuleJobSchedulerUIOpti
             BuiltInNavigationCategoryIds.TaskScheduling,
             addToNav: true,
             navOrder: 102,
-            accessPolicyType: typeof(OperationalPageAccessPolicy<ModuleJobSchedulerUIOption>));
+            requiredPermission: JobSchedulerPermissions.View);
         registry.RegisterLocalizedPage<JobDefinitionDetailPage, JobSchedulerResource>(
             JobDefinitionDetailPage.PAGE_URL,
             "Pages:JobDetail:Title",
@@ -92,7 +92,7 @@ public sealed class ModuleJobSchedulerUI : MonicaModule<ModuleJobSchedulerUIOpti
             BuiltInNavigationCategoryIds.TaskScheduling,
             addToNav: false,
             navOrder: 103,
-            accessPolicyType: typeof(OperationalPageAccessPolicy<ModuleJobSchedulerUIOption>));
+            requiredPermission: JobSchedulerPermissions.View);
         registry.RegisterLocalizedPage<SchedulerRuntimePage, JobSchedulerResource>(
             SchedulerRuntimePage.PAGE_URL,
             "Pages:Runtime:Title",
@@ -100,13 +100,12 @@ public sealed class ModuleJobSchedulerUI : MonicaModule<ModuleJobSchedulerUIOpti
             BuiltInNavigationCategoryIds.TaskScheduling,
             addToNav: true,
             navOrder: 104,
-            accessPolicyType: typeof(OperationalPageAccessPolicy<ModuleJobSchedulerUIOption>));
+            requiredPermission: JobSchedulerPermissions.View);
     }
 
     /// <inheritdoc />
     public override void ConfigureServices(ModuleContext<ModuleJobSchedulerUIOption> context)
     {
-        context.Services.TryAddScoped<OperationalPageAccessPolicy<ModuleJobSchedulerUIOption>>();
         context.Services.TryAddScoped<IJobSchedulerUiAccess, JobSchedulerUiAccess>();
         context.Services.TryAddScoped<SchedulerTimePresentation>();
         context.Services.TryAddScoped<SchedulerOverviewPageStateFactory>();
@@ -122,19 +121,8 @@ public sealed class ModuleJobSchedulerUI : MonicaModule<ModuleJobSchedulerUIOpti
 /// <summary>
 /// Configures the JobScheduler operational workspace.
 /// </summary>
-public sealed class ModuleJobSchedulerUIOption : ModuleOptions<ModuleJobSchedulerUI>, IOperationalPageAccessOptions
+public sealed class ModuleJobSchedulerUIOption : ModuleOptions<ModuleJobSchedulerUI>
 {
-    /// <summary>
-    /// Gets or sets the host authorization policy that overrides the shell-wide operational policy for every
-    /// JobScheduler page and mutation. A missing value inherits the shell policy. Outside Development, a missing
-    /// effective policy denies access.
-    /// </summary>
-    public string? AuthorizationPolicyOverride { get; set; }
-
-    /// <summary>Gets or sets an additional policy required for definition cleanup and owner retirement. Null inherits operational access; denial keeps the cleanup page read-only.</summary>
-    /// <remarks>The shared operational Development/debug authorization bypass applies to this policy too.</remarks>
-    public string? DefinitionMaintenanceAuthorizationPolicy { get; set; }
-
     /// <summary>
     /// Gets or sets the overview and active execution inspector refresh interval. The default is five seconds.
     /// A non-positive value disables automatic refresh. Inspectors stop polling when the execution is terminal.

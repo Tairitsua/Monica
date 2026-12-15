@@ -216,6 +216,7 @@ public sealed class SwaggerRoleDocumentTests
             }
             if (receivers) builder.AddWebApiCrud(configureCrud: options => options.RoutePath = "api/v1/{domain}");
             if (groupConstrained) builder.AddControllers().ConfigMvcOption(options => options.Conventions.Add(new GroupConstrainedAction()));
+            builder.AddAuthorization(a => a.For(SwaggerPermissions.View).AllowAnonymous());
             builder.AddSwagger(options => { options.DisableXmlDocumentation = true; configure?.Invoke(options); });
             builder.AddModule<SwaggerTestEndpoints, SwaggerTestEndpointsOptions>();
         }

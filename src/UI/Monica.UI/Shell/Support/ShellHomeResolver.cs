@@ -33,7 +33,7 @@ public sealed class ShellHomeResolver(
             foreach (var item in items[category.Id].OrderBy(item => item.Order).ThenBy(item => item.Href, StringComparer.OrdinalIgnoreCase))
             {
                 var itemHref = "/" + item.Href;
-                if (!item.Href.Contains('{') && !IsExcluded(itemHref, excluded) && await access.IsRouteAuthorizedAsync(item.Page.ComponentType, cancellationToken))
+                if (!item.Href.Contains('{') && !IsExcluded(itemHref, excluded) && (await access.EvaluateRouteAsync(item.Page.ComponentType, cancellationToken)).Status == PageAccessStatus.Allowed)
                     return itemHref;
             }
         }
@@ -52,7 +52,7 @@ public sealed class ShellHomeResolver(
                      .OrderBy(page => page.HomePriority))
         {
             var href = "/" + page.Route;
-            if (!IsExcluded(href, excluded) && await access.IsRouteAuthorizedAsync(page.ComponentType, cancellationToken))
+            if (!IsExcluded(href, excluded) && (await access.EvaluateRouteAsync(page.ComponentType, cancellationToken)).Status == PageAccessStatus.Allowed)
                 return href;
         }
 

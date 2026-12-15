@@ -24,7 +24,7 @@ public sealed class ModuleK8SUITests
         {
             var page = Assert.Single(catalog.GetRegisteredPages(), definition => definition.Route == route.Trim('/'));
             Assert.Equal(typeof(UIK8SPage), page.ComponentType);
-            Assert.Null(page.AccessPolicyType);
+            Assert.Null(page.RequiredPermission);
 
             var routedOwner = Assert.Single(typeof(UIK8SPage).Assembly.GetTypes(), type =>
                 type.GetCustomAttributes<RouteAttribute>(inherit: false)
@@ -47,10 +47,10 @@ public sealed class ModuleK8SUITests
         foreach (var route in new[] { UIK8SPage.PAGE_URL, UIK8SPage.PODS_URL, UIK8SRuntimeConfigPage.PAGE_URL })
         {
             var page = Assert.Single(catalog.GetRegisteredPages(), definition => definition.Route == route.Trim('/'));
-            Assert.Null(page.AccessPolicyType);
-            Assert.False(await evaluator.IsRouteAuthorizedAsync(
+            Assert.Null(page.RequiredPermission);
+            Assert.Equal(PageAccessStatus.Unauthenticated, (await evaluator.EvaluateRouteAsync(
                 page.ComponentType,
-                TestContext.Current.CancellationToken));
+                TestContext.Current.CancellationToken)).Status);
         }
     }
 
@@ -100,29 +100,17 @@ public sealed class ModuleK8SUITests
             builder.AddK8SUI();
             if (denyInventoryComponent)
             {
+                builder.AddAuthorization(auth => auth.AddPermissions("Test", global::Monica.Core.Authorization.Models.PermissionScope.Operational,
+                    p => p.Read("Test.Denied")));
                 // This policy metadata seam exercises the existing component-wide alias gate without rendering.
                 builder.AddUIShell(options => options.ConfigureNavigation(registry =>
                     registry.RegisterPage<UIK8SPage>(
                         "/test/k8s-policy",
                         "K8S component policy",
-                        accessPolicyType: typeof(DenyPolicy))));
+                        requiredPermission: "Test.Denied")));
             }
         }
 
-        protected override void ConfigureServices(IServiceCollection services)
-        {
-            base.ConfigureServices(services);
-            services.AddScoped(static _ => new DenyPolicy());
-        }
-    }
-
-    private sealed class DenyPolicy : IPageAccessPolicy
-    {
-        public Task<bool> IsAuthorizedAsync(CancellationToken cancellationToken = default)
-        {
-            cancellationToken.ThrowIfCancellationRequested();
-            return Task.FromResult(false);
-        }
     }
 
     private sealed class TestNavigationManager : NavigationManager

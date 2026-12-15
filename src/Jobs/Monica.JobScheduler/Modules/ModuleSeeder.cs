@@ -1,3 +1,4 @@
+using Monica.Core.Authorization.Models;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Monica.Core;
@@ -58,6 +59,11 @@ public sealed class ModuleSeeder : MonicaModule<ModuleSeederOption>
     /// <inheritdoc />
     public override void Describe(ModuleDescriptor module)
     {
+        module.Require<ModuleAuthorization, ModuleAuthorizationOption>(static auth =>
+            auth.AddPermissions("Seeder", PermissionScope.Operational, permissions =>
+            {
+                permissions.Read(SeederPermissions.View);
+            }, typeof(ModuleSeeder)));
         module.Require<ModuleHostedService>();
         module.Require<ModuleHealthCheck>();
     }

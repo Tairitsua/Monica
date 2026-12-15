@@ -1,6 +1,7 @@
+using Monica.Core.Authorization;
+using Monica.Core.Authorization.Models;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
-using Microsoft.AspNetCore.Authorization;
 using Monica.WebApi.Swagger;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.ApiExplorer;
@@ -28,6 +29,11 @@ public class ModuleSwagger : MonicaModule<ModuleSwaggerOption>, IWebHostRequired
     /// <inheritdoc />
     public override void Describe(ModuleDescriptor module)
     {
+        module.Require<ModuleAuthorization, ModuleAuthorizationOption>(static auth =>
+            auth.AddPermissions("Swagger", PermissionScope.Operational, permissions =>
+            {
+                permissions.Read(SwaggerPermissions.View, PermissionTraits.Sensitive);
+            }, typeof(ModuleSwagger)));
         module.Require<ModuleResultEnvelope>();
     }
 
@@ -48,48 +54,8 @@ public class ModuleSwagger : MonicaModule<ModuleSwaggerOption>, IWebHostRequired
     public override void ConfigureEndpoints(WebModuleContext<ModuleSwaggerOption> context) =>
         context.ApplicationBuilder.UseEndpoints(endpoints =>
             endpoints.MapOpenApi(SwaggerRoutes.DEFAULT_ROUTE + "/{documentName}/swagger.json")
-                .AddEndpointFilter(async (invocation, next) =>
-                {
-                    var http = invocation.HttpContext;
-                    var cancellationToken = http.RequestAborted;
-                    if (!await IsDocumentAuthorizedAsync(http, cancellationToken))
-                        return Results.StatusCode(http.User.Identity?.IsAuthenticated == true
-                            ? StatusCodes.Status403Forbidden : StatusCodes.Status401Unauthorized);
-                    return await next(invocation);
-                }));
-
-    private async Task<bool> IsDocumentAuthorizedAsync(HttpContext http, CancellationToken cancellationToken)
-    {
-        try
-        {
-            var services = http.RequestServices;
-            if (!string.IsNullOrWhiteSpace(Option.AuthorizationPolicy))
-            {
-                var provider = services.GetService<IAuthorizationPolicyProvider>();
-                var authorization = services.GetService<IAuthorizationService>();
-                if (provider is null || authorization is null ||
-                    await provider.GetPolicyAsync(Option.AuthorizationPolicy) is not { } policy ||
-                    !(await authorization.AuthorizeAsync(http.User, null, policy.Requirements)).Succeeded)
-                    return false;
-            }
-
-            foreach (var authorizer in services.GetServices<ISwaggerEndpointAccessAuthorizer>())
-            {
-                cancellationToken.ThrowIfCancellationRequested();
-                if (!await authorizer.IsAuthorizedAsync(http, cancellationToken))
-                    return false;
-            }
-            return true;
-        }
-        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
-        {
-            throw;
-        }
-        catch
-        {
-            return false;
-        }
-    }
+                .WithMetadata(new OperationalAccessContract())
+                .RequirePermission(SwaggerPermissions.View));
 
     private sealed class ApiExplorerVisibilityConvention : IApplicationModelConvention
     {
@@ -121,12 +87,6 @@ public class ModuleSwaggerOption : ModuleOptions<ModuleSwagger>
     /// </summary>
     /// <remarks>A custom inclusion predicate can exclude operations from native documents, but native document routing still applies. Documents registered directly by this callback retain its predicate.</remarks>
     public Action<SwaggerOpenApiGenerationBuilder>? ExtendOpenApiAction { get; set; }
-
-    /// <summary>
-    /// Optional host authorization policy for raw OpenAPI document requests. Null leaves the headless endpoint open
-    /// unless an endpoint access authorizer is registered. All configured policies must allow access.
-    /// </summary>
-    public string? AuthorizationPolicy { get; set; }
 
     /// <summary>
     /// Application name used by the default business document title.

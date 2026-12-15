@@ -25,15 +25,19 @@ internal sealed class McpTestApplicationFactory(
     bool rag = false,
     Action<ModuleRegistration<ModuleMcp, ModuleMcpOption>>? configureMcp = null,
     Action<WebApplicationBuilder>? configureHost = null,
-    Action<IServiceCollection>? configureServices = null)
+    Action<IServiceCollection>? configureServices = null,
+    Action<ModuleAuthorizationOption>? authorize = null)
     : MonicaTestApplicationFactory<McpTestApplicationFactory>
 {
     protected override IEnumerable<Assembly> TypeDiscoveryAssemblies => [typeof(ModuleMcp).Assembly];
 
     protected override void ConfigureHost(WebApplicationBuilder builder) => configureHost?.Invoke(builder);
 
-    protected override void ConfigureMonica(IMonicaBuilder builder) =>
+    protected override void ConfigureMonica(IMonicaBuilder builder)
+    {
         ConfigureModules(builder, files, servers, knowledgeBase, rag, configureMcp);
+        if (authorize is not null) builder.AddAuthorization(authorize);
+    }
 
     protected override void ConfigureServices(IServiceCollection services)
     {

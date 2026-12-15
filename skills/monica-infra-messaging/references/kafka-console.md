@@ -34,4 +34,4 @@ Key evidence rules:
 - **Validity flags:** check `KafkaClusterSummary.HasTopicInventory` / `HasConsumerGroupInventory` and `KafkaPerformanceSnapshot.HasMetadataSnapshot` before treating zero counts as verified empties. Untested is distinct from connection failure.
 - **Offset vs application semantics:** retained-message estimates use broker watermarks (latest minus earliest offset), not application acknowledgments; rates require at least two comparable offset samples.
 - **JMX caveat:** `JmxEndpoint` is configuration metadata only (`IncludesJmxMetrics` is always `false`; no JMX collector is active).
-- **Authorization:** both UI routes and optional Minimal API endpoints follow host-configured access policies (`OperationalPageAccess` for UI pages).
+- The host owns UI and optional Minimal API access. Protect both entry points independently. See $monica-infra-ui (`references/shell-and-access.md`).

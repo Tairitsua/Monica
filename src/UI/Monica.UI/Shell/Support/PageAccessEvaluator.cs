@@ -1,125 +1,71 @@
+using Monica.Core.Authorization;
+using Monica.Core.Authorization.Models;
 using Monica.UI.Shell.Models;
 
 namespace Monica.UI.Shell.Support;
 
-/// <summary>
-/// Evaluates page access metadata for both shell navigation and direct page requests.
-/// </summary>
-/// <remarks>
-/// The evaluator is scoped to the current Blazor circuit so policies can safely consume circuit-owned authentication
-/// state. Missing policy registrations, invalid policy implementations, and policy failures deny access.
-/// </remarks>
-public sealed class PageAccessEvaluator(IPageCatalog pageCatalog, IServiceProvider services)
+/// <summary>Separates unavailable routes from login and permission failures.</summary>
+public enum PageAccessStatus { Allowed, NotFound, Unauthenticated, Forbidden }
+
+/// <summary>Setup diagnostics may be displayed only in Development.</summary>
+public readonly record struct PageAccessResult(PageAccessStatus Status, bool IsUnconfigured = false, string? Permission = null);
+
+/// <summary>Evaluates navigation and direct page access against the live scoped principal.</summary>
+public sealed class PageAccessEvaluator(IPageCatalog pageCatalog, IPermissionAuthorizer authorizer)
 {
-    /// <summary>
-    /// Determines whether the current circuit may render a component selected by the Blazor router.
-    /// </summary>
-    /// <param name="pageComponentType">The component type selected for the current route.</param>
-    /// <param name="cancellationToken">Cancels the current access evaluation.</param>
-    /// <returns>
-    /// <see langword="true"/> when the component is enabled by the page catalog and every distinct registered policy
-    /// allows access (or no policy is registered); otherwise <see langword="false"/>.
-    /// </returns>
-    /// <remarks>
-    /// Only shell system pages and explicitly selected host product assemblies are enabled without registration.
-    /// When one component intentionally owns multiple registered aliases, every distinct policy is enforced so an
-    /// unprotected alias cannot bypass a protected registration.
-    /// </remarks>
-    public async Task<bool> IsRouteAuthorizedAsync(
-        Type pageComponentType,
-        CancellationToken cancellationToken = default)
+    /// <summary>Checks every distinct permission on aliases of an enabled component to prevent route bypass.</summary>
+    public async Task<PageAccessResult> EvaluateRouteAsync(Type pageComponentType, CancellationToken cancellationToken = default)
     {
-        ArgumentNullException.ThrowIfNull(pageComponentType);
         cancellationToken.ThrowIfCancellationRequested();
-
-        if (!pageCatalog.IsComponentEnabled(pageComponentType))
+        if (!pageCatalog.IsComponentEnabled(pageComponentType)) return new(PageAccessStatus.NotFound);
+        var permissions = pageCatalog.GetRegisteredPages().Where(p => p.ComponentType == pageComponentType)
+            .Select(p => p.RequiredPermission).OfType<string>().Distinct(StringComparer.OrdinalIgnoreCase);
+        PageAccessResult result = new(PageAccessStatus.Allowed);
+        foreach (var permission in permissions)
         {
-            return false;
+            var access = await EvaluateAsync(permission, cancellationToken);
+            if (access.Status == PageAccessStatus.Allowed) continue;
+            if (!access.IsUnconfigured) return access;
+            result = access;
         }
-
-        var protectedRegistrations = pageCatalog.GetRegisteredPages()
-            .Where(page => page.ComponentType == pageComponentType && page.AccessPolicyType is not null)
-            .GroupBy(page => page.AccessPolicyType)
-            .Select(static registrations => registrations.First());
-
-        foreach (var page in protectedRegistrations)
-        {
-            cancellationToken.ThrowIfCancellationRequested();
-            if (!await IsAuthorizedAsync(page, cancellationToken))
-            {
-                return false;
-            }
-        }
-
-        return true;
+        return result;
     }
 
-    /// <summary>
-    /// Determines whether the current circuit may access a registered route.
-    /// </summary>
-    /// <param name="route">The route registered with the UI shell.</param>
-    /// <param name="cancellationToken">Cancels the current access evaluation.</param>
-    /// <returns><see langword="true"/> when the route exists and its policy allows access; otherwise <see langword="false"/>.</returns>
+    /// <summary>Checks a registered route, including hidden destinations.</summary>
     public Task<bool> IsAuthorizedAsync(string route, CancellationToken cancellationToken = default)
     {
-        ArgumentException.ThrowIfNullOrWhiteSpace(route);
-        var normalizedRoute = route.Trim().Trim('/');
-        var page = pageCatalog.GetRegisteredPages().FirstOrDefault(page =>
-            string.Equals(page.Route, normalizedRoute, StringComparison.OrdinalIgnoreCase));
-
-        return page is null
-            ? Task.FromResult(false)
-            : IsAuthorizedAsync(page, cancellationToken);
+        var normalized = route.Trim().Trim('/');
+        var page = pageCatalog.GetRegisteredPages().FirstOrDefault(p =>
+            string.Equals(p.Route, normalized, StringComparison.OrdinalIgnoreCase));
+        return page is null ? Task.FromResult(false) : IsAuthorizedAsync(page, cancellationToken);
     }
 
-    /// <summary>
-    /// Determines whether the current circuit may access a registered page.
-    /// </summary>
-    /// <param name="page">The immutable page registration.</param>
-    /// <param name="cancellationToken">Cancels the current access evaluation.</param>
-    /// <returns><see langword="true"/> when no policy is required or its policy allows access.</returns>
-    public async Task<bool> IsAuthorizedAsync(
-        PageDefinition page,
-        CancellationToken cancellationToken = default)
+    /// <summary>Checks a registered page before starting protected work.</summary>
+    public async Task<bool> IsAuthorizedAsync(PageDefinition page, CancellationToken cancellationToken = default)
     {
-        ArgumentNullException.ThrowIfNull(page);
         cancellationToken.ThrowIfCancellationRequested();
+        return page.RequiredPermission is null ||
+               (await EvaluateAsync(page.RequiredPermission, cancellationToken)).Status == PageAccessStatus.Allowed;
+    }
 
-        if (page.AccessPolicyType is null)
-        {
-            return true;
-        }
+    /// <summary>Checks whether a navigation item may be displayed.</summary>
+    public Task<bool> IsAuthorizedAsync(NavigationItem navigationItem, CancellationToken cancellationToken = default)
+        => IsAuthorizedAsync(navigationItem.Page, cancellationToken);
 
+    private async Task<PageAccessResult> EvaluateAsync(string permission, CancellationToken ct)
+    {
         try
         {
-            if (services.GetService(page.AccessPolicyType) is not IPageAccessPolicy policy)
-            {
-                return false;
-            }
-
-            return await policy.IsAuthorizedAsync(cancellationToken);
+            var decision = await authorizer.AuthorizeAsync(permission, ct: ct);
+            if (decision.IsAllowed) return new(PageAccessStatus.Allowed);
+            return new(decision.FailureKind == PermissionFailureKind.Unauthenticated
+                ? PageAccessStatus.Unauthenticated : PageAccessStatus.Forbidden, decision.ReasonCode == "Unconfigured", permission);
         }
-        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
+        catch (Exception)
         {
-            throw;
+            // A failed check must not instantiate a protected component or expose provider details.
+            return new(PageAccessStatus.Forbidden);
         }
-        catch
-        {
-            return false;
-        }
-    }
-
-    /// <summary>
-    /// Determines whether the current circuit may access the page represented by a navigation item.
-    /// </summary>
-    /// <param name="navigationItem">The immutable navigation registration.</param>
-    /// <param name="cancellationToken">Cancels the current access evaluation.</param>
-    /// <returns><see langword="true"/> when its page policy allows access.</returns>
-    public Task<bool> IsAuthorizedAsync(
-        NavigationItem navigationItem,
-        CancellationToken cancellationToken = default)
-    {
-        ArgumentNullException.ThrowIfNull(navigationItem);
-        return IsAuthorizedAsync(navigationItem.Page, cancellationToken);
     }
 }

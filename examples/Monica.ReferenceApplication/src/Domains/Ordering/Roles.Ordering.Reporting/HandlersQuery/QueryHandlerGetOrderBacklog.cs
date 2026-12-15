@@ -1,5 +1,5 @@
 using Domains.Ordering.Interfaces;
-using Microsoft.AspNetCore.Authorization;
+using Monica.Core.Authorization;
 using Microsoft.Extensions.Logging;
 using Monica.Application.Abstractions;
 using Monica.ApplicationModel.Annotations;
@@ -11,7 +11,7 @@ namespace Roles.Ordering.Reporting.HandlersQuery;
 
 /// <summary>Counts draft orders for authorized internal callers on the reporting owner.</summary>
 [BuildingBlockMetadata("Read order backlog")]
-[Authorize(Policy = "ReadOrderBacklog")]
+[RequirePermission("Ordering.ReadBacklog")]
 public sealed class QueryHandlerGetOrderBacklog(IRepositoryOrder repository)
     : ApplicationRequestHandler<QueryGetOrderBacklog, Result<OrderBacklogDto>>
 {

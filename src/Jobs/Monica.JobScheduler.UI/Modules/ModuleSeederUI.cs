@@ -60,14 +60,13 @@ public sealed class ModuleSeederUI : MonicaModule<ModuleSeederUIOption>, IUIModu
                     category,
                     addToNav: true,
                     navOrder: 15,
-                    accessPolicyType: typeof(OperationalPageAccessPolicy<ModuleSeederUIOption>));
+                    requiredPermission: SeederPermissions.View);
             }));
     }
 
     /// <inheritdoc />
     public override void ConfigureServices(ModuleContext<ModuleSeederUIOption> context)
     {
-        context.Services.TryAddScoped<OperationalPageAccessPolicy<ModuleSeederUIOption>>();
         context.Services.TryAddSingleton<SeederPageSessionFactory>();
     }
 }
@@ -75,13 +74,6 @@ public sealed class ModuleSeederUI : MonicaModule<ModuleSeederUIOption>, IUIModu
 /// <summary>
 /// Configures access to the Seeder operations dashboard.
 /// </summary>
-public sealed class ModuleSeederUIOption : ModuleOptions<ModuleSeederUI>, IOperationalPageAccessOptions
+public sealed class ModuleSeederUIOption : ModuleOptions<ModuleSeederUI>
 {
-    /// <summary>
-    /// Gets or sets the host authorization policy that overrides the shell-wide operational policy for this page.
-    /// The default is <see langword="null"/>. A missing or blank value inherits
-    /// <see cref="OperationalPageAccessOption.AuthorizationPolicy"/>. Configure an override only when this page needs
-    /// a different policy; Development access and the explicit operational authorization bypass ignore it.
-    /// </summary>
-    public string? AuthorizationPolicyOverride { get; set; }
 }

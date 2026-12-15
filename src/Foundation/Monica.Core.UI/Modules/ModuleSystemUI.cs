@@ -48,7 +48,6 @@ public class ModuleSystemUI : MonicaModule<ModuleSystemUIOption>, IUIModule
     public override void ConfigureServices(ModuleContext<ModuleSystemUIOption> context)
     {
         context.Services.AddSingleton<ModuleSystemWorkbenchSessionFactory>();
-        context.Services.TryAddScoped<OperationalPageAccessPolicy<ModuleSystemUIOption>>();
     }
 
     private static void RegisterNavigation(INavigationRegistryBuilder registry)
@@ -60,7 +59,7 @@ public class ModuleSystemUI : MonicaModule<ModuleSystemUIOption>, IUIModule
             BuiltInNavigationCategoryIds.Module,
             addToNav: true,
             navOrder: 10,
-            accessPolicyType: typeof(OperationalPageAccessPolicy<ModuleSystemUIOption>),
+            requiredPermission: ModuleSystemPermissions.View,
             descriptionKey: "Navigation:Descriptions:Overview");
         RegisterSection("overview", "Sections:Overview", "Navigation:Descriptions:Overview", MoIcons.Dashboard, 10, addToNav: false);
         RegisterSection("performance", "Sections:Performance", "Navigation:Descriptions:Performance", MoIcons.ChartLine, 20);
@@ -77,7 +76,7 @@ public class ModuleSystemUI : MonicaModule<ModuleSystemUIOption>, IUIModule
                 BuiltInNavigationCategoryIds.Module,
                 addToNav,
                 order,
-                accessPolicyType: typeof(OperationalPageAccessPolicy<ModuleSystemUIOption>),
+                requiredPermission: ModuleSystemPermissions.View,
                 descriptionKey: descriptionKey);
         }
     }
@@ -86,13 +85,6 @@ public class ModuleSystemUI : MonicaModule<ModuleSystemUIOption>, IUIModule
 /// <summary>
 /// Options for the module system dashboard UI module.
 /// </summary>
-public class ModuleSystemUIOption : ModuleOptions<ModuleSystemUI>, IOperationalPageAccessOptions
+public class ModuleSystemUIOption : ModuleOptions<ModuleSystemUI>
 {
-    /// <summary>
-    /// Gets or sets the host authorization policy that overrides the shell-wide operational policy for this page.
-    /// The default is <see langword="null"/>. A missing or blank value inherits
-    /// <see cref="OperationalPageAccessOption.AuthorizationPolicy"/>. Configure an override only when this page needs
-    /// a different policy; Development access and the explicit operational authorization bypass ignore it.
-    /// </summary>
-    public string? AuthorizationPolicyOverride { get; set; }
 }

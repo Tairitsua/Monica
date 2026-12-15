@@ -289,7 +289,7 @@ public sealed class NavigationSearchDialogSessionTests
 
     private static NavigationSearchEntry Entry(string route)
     {
-        var page = new PageDefinition(route, typeof(TestPage), UIRegistryText.Literal(route), accessPolicyType: null);
+        var page = new PageDefinition(route, typeof(TestPage), UIRegistryText.Literal(route), requiredPermission: null);
         var item = new NavigationItem(page, icon: null, categoryId: BuiltInNavigationCategoryIds.Uncategorized, order: 0);
         return new NavigationSearchEntry(item, route, string.Empty, string.Empty, string.Empty, Icon: null);
     }

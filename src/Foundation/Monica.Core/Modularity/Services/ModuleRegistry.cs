@@ -272,6 +272,12 @@ public sealed class ModuleRegistry(MonicaApplication application)
         AddEdge(_optionalOrderings, ownerModuleType, dependencyModuleType);
     }
 
+    internal void DescribeBeforeIfPresent(Type ownerModuleType, Type downstreamModuleType)
+    {
+        EnsureActiveDescriptor(ownerModuleType);
+        AddEdge(_optionalOrderings, downstreamModuleType, ownerModuleType);
+    }
+
     internal void RequireFeature(Type moduleType, string featureName)
     {
         EnsureCompositionIsOpen();

@@ -4,7 +4,9 @@ Caller identity and routing do not authorize a handler. See [Web access control]
 
 ## Carry trusted context into Local execution
 
-`AddApplication()` supplies a scoped `Monica.Application.Abstractions.IApplicationCallerContext` backed by the current principal. `AddApplicationUI()` uses the circuit's live authentication state during Interactive Server calls; prerender, HTTP and background callers keep their native principal. A custom caller implements `GetPrincipalAsync(CancellationToken)` in the caller scope and must tolerate concurrent calls. Do not reconstruct identity or tenant membership from a request DTO.
+`AddApplication()` supplies scoped `Monica.Core.Identity.ICallerPrincipalResolver`. Await `GetPrincipalAsync(ct)` for the live caller. An explicit `CallerPrincipalScope.Use(principal)` takes precedence, including an anonymous identity. The active interactive circuit uses its current authentication state. HTTP and prerender use `HttpContext.User`. Background work without a trusted caller is anonymous. The synchronous `ICurrentUser` view is anonymous while interactive authentication is pending.
+
+Use the singleton `CallerPrincipalScope` only in a trusted adapter. It clones the principal and restores the previous value on disposal. Never reconstruct a caller or tenant membership from request DTOs. `AddApiClient()` works without JWT. The optional `IOutboundCredentialProvider` supplies credentials per request. Monica JWT authentication forwards an inbound bearer credential when available. Background work must explicitly supply a service credential when remote access requires one.
 
 An outer Local call captures the principal before opening a fresh operation scope. Use caller-scoped `IApplicationOperationContributor` implementations to initialize trusted application context in that scope before handler resolution. Do not retain its provider or detach work. Nested calls inherit the operation principal, including Independent children. Await each call; the enclosing identity is restored on exit. A Local principal is not a remote credential.
 

@@ -60,18 +60,17 @@ public sealed class ModuleHealthCheckUI : MonicaModule<ModuleHealthCheckUIOption
                     category,
                     addToNav: true,
                     navOrder: 10,
-                    accessPolicyType: typeof(OperationalPageAccessPolicy<ModuleHealthCheckUIOption>));
+                    requiredPermission: HealthCheckPermissions.View);
                 registry.RegisterLocalizedPage<UIRoleHealthPage, HealthCheckResource>(
                     UIRoleHealthPage.PAGE_URL, "Roles:Title", MoIcons.ShieldCheck, category,
                     addToNav: true, navOrder: 20,
-                    accessPolicyType: typeof(OperationalPageAccessPolicy<ModuleHealthCheckUIOption>));
+                    requiredPermission: HealthCheckPermissions.View);
             }));
     }
 
     /// <inheritdoc />
     public override void ConfigureServices(ModuleContext<ModuleHealthCheckUIOption> context)
     {
-        context.Services.TryAddScoped<OperationalPageAccessPolicy<ModuleHealthCheckUIOption>>();
         context.Services.TryAddSingleton<HealthCheckPageSessionFactory>();
     }
 }
@@ -79,13 +78,6 @@ public sealed class ModuleHealthCheckUI : MonicaModule<ModuleHealthCheckUIOption
 /// <summary>
 /// Configures access to the Health Check dashboard.
 /// </summary>
-public sealed class ModuleHealthCheckUIOption : ModuleOptions<ModuleHealthCheckUI>, IOperationalPageAccessOptions
+public sealed class ModuleHealthCheckUIOption : ModuleOptions<ModuleHealthCheckUI>
 {
-    /// <summary>
-    /// Gets or sets the host authorization policy that overrides the shell-wide operational policy for this page.
-    /// The default is <see langword="null"/>. A missing or blank value inherits
-    /// <see cref="OperationalPageAccessOption.AuthorizationPolicy"/>. Configure an override only when this page needs
-    /// a different policy; Development access and operational Debug mode ignore it.
-    /// </summary>
-    public string? AuthorizationPolicyOverride { get; set; }
 }

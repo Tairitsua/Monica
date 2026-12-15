@@ -308,6 +308,9 @@
     "Recovery": "Check the address or choose another destination."
   },
   "RouteAccess": {
+    "LoginTitle": "Sign in required",
+    "LoginDescription": "Sign in to access this page.",
+    "Unconfigured": "This permission is denied by default. Configure a rule in the host.",
     "ReturnToWorkspace": "Back to workspace",
     "CheckingPageTitle": "Checking access",
     "Checking": "Checking whether this page is available to you.",

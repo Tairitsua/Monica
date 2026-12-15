@@ -66,7 +66,7 @@ public sealed class McpHostTests
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
         await File.WriteAllTextAsync(path, "{broken", ct);
         var factory = new McpTestApplicationFactory(files, [new TestMcpServer("independent")],
-            configureMcp: mcp => mcp.AllowAnonymousHttp());
+            authorize: auth => auth.For(McpPermissions.Invoke).AllowAnonymous());
 
         await using var application = await factory.CreateAsync(cancellationToken: ct);
 
@@ -171,7 +171,7 @@ public sealed class McpHostTests
         var ct = TestContext.Current.CancellationToken;
         // The RAG module is required only for the scenario that exercises an available RAG skill.
         var factory = new McpTestApplicationFactory(files, knowledgeBase: true, rag: rag,
-            configureMcp: mcp => mcp.AllowAnonymousHttp());
+            authorize: auth => auth.For(McpPermissions.Invoke).AllowAnonymous());
         var expectedServers = rag ? new[] { LOOKUP, RAG } : [LOOKUP];
         await using (var application = await factory.CreateAsync(cancellationToken: ct))
         {
@@ -233,7 +233,8 @@ public sealed class McpHostTests
         using var files = new FileChatStorageFixture();
         var factory = new McpTestApplicationFactory(files,
             [new TestMcpServer("one"), new TestMcpServer("two")],
-            configureMcp: mcp => mcp.ConfigureMcpHttpEndpoint(stateless: false).AllowAnonymousHttp());
+            configureMcp: mcp => mcp.ConfigureMcpHttpEndpoint(stateless: false),
+            authorize: auth => auth.For(McpPermissions.Invoke).AllowAnonymous());
 
         var failure = await Assert.ThrowsAsync<InvalidOperationException>(
             () => factory.CreateAsync(cancellationToken: TestContext.Current.CancellationToken));

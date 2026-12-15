@@ -10,7 +10,7 @@
 @using Microsoft.Extensions.Logging
 @implements IAsyncDisposable
 @inject IServiceProvider Services
-@inject OperationalPageAccessEvaluator Access
+@inject Monica.Core.Authorization.IPermissionAuthorizer Access
 @inject IStringLocalizer<EventBusResource> L
 @inject ILogger<EventBusProviderOptions> Logger
 
@@ -73,7 +73,7 @@ else
     {
         try
         {
-            var allowed = await Access.IsAuthorizedAsync();
+            var allowed = (await Access.AuthorizeAsync(Monica.Modules.ModuleSystemPermissions.View)).IsAllowed;
             if (_retired) return;
             if (!allowed) { _denied = true; return; }
             if (Services.GetService<ModuleDiagnosticsFacade>() is not { } facade) { _failed = true; return; }

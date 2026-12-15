@@ -16,10 +16,10 @@ builder.AddMonica(monica =>
 {
     monica.AddUIShell(options =>
     {
-        options.OperationalPageAccess.AuthorizationPolicy = "OperationsViewer";
         options.DefaultNavigationLayout = ShellNavigationLayout.Sidebar;
     });
     monica.AddModuleSystemUI();
+    monica.AddAuthorization(a => a.For(ModuleSystemPermissions.View).RequireAuthenticated());
 });
 
 var app = builder.Build();
@@ -45,14 +45,21 @@ Recovery links can choose the first authorized concrete navigation entry in hier
 
 ## Operational page access and error boundaries
 
-| Setting / State | Behavior |
-| --- | --- |
-| `OperationalPageAccess.AuthorizationPolicy` | Operational pages are accessible by default in Development. Outside Development, an unset policy **denies access** unless an individual page declares an override. Register the named ASP.NET Core policy on the host. |
-| `OperationalPageAccess.BypassAuthorization` | Bypasses operational page checks in **every** environment; use only on explicitly trusted diagnostic hosts. Independent of the [application debug policy](../../monica-infra-hosting/references/debug-mode.md). |
-| Denied / NotFound / Error pages | `PageRouteView` checks component admission (`IPageCatalog.IsComponentEnabled(Type)`) and page access before initializing the destination (hiding a nav link is not authorization) and resolves recovery through an authorized explicit return attribute or the Shell home resolver. Denial suppresses focus mode so navigation remains reachable. HTTP endpoint mapping suppresses disabled component routes; the routed view evaluates page authorization. Detailed local diagnostics show only when the host environment is Development. |
-| `PageRouteView` `RouteData` | Publishes changing `RouteData` as a `[CascadingParameter]` only after access succeeds so multi-route pages observe route transitions cleanly. |
+Give each protected page a declared `requiredPermission`. The example requires an authenticated caller and a host authentication scheme. See $monica-infra-web (`references/access-control.md`) for grants, static policies and resource checks. Registering the shell alone leaves pages without a declared permission under host control.
 
-For HTTP diagnostics, `OperationalPageAccessEvaluator.EvaluateAsync(ClaimsPrincipal, policyOverride, cancellationToken)` shares fail-closed policy evaluation with circuit-based `IsAuthorizedAsync`.
+`PageRouteView` first checks component admission. It evaluates all distinct permissions on aliases before creating the component or publishing its `RouteData`. Disabled components yield NotFound. Unauthenticated callers see a sign-in prompt and other denials show an access error. A Development host also shows setup instructions when missing rules alone explain the denial. Debug mode never grants access. Navigation and recovery links use page access checks.
+
+Import `Monica.UI.Authorization` for conditional content in an interactive component.
+
+```razor
+<MoAuthorize Permission="Orders.Delete" Resource="@order" Context="access">
+    <Authorized><button @onclick="DeleteAsync">Delete</button></Authorized>
+    <NotAuthorized>@access.Availability</NotAuthorized>
+    <Checking>Checking access…</Checking>
+</MoAuthorize>
+```
+
+The default child fragment also renders on success. The component reevaluates when parameters or authentication state change. `MoAuthorizeContext` exposes `IsAllowed`, `Availability` and nullable `Decision`. A missing mandatory resource yields `RequiresResource` with no decision. Use scoped `PermissionViewState.EvaluateBatchAsync` for multiple controls with one caller snapshot. Refresh after changes and enforce each server operation independently.
 
 ## Contribute module navigation and routes
 
@@ -78,7 +85,7 @@ module.Require<ModuleShellUI, ModuleShellUIOption>(static options =>
             categoryId: diagnostics,
             addToNav: true,
             navOrder: 10,
-            accessPolicyType: typeof(ExampleDiagnosticsAccessPolicy),
+            requiredPermission: "Example.View",
             descriptionKey: "Navigation:OverviewDescription");
     }));
 ```

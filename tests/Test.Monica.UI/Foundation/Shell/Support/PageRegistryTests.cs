@@ -135,28 +135,28 @@ public sealed class PageRegistryTests
             "protected",
             "Navigation:Title",
             addToNav: true,
-            accessPolicyType: typeof(TestAccessPolicy));
+            requiredPermission: "Example.View");
         registry.Seal();
 
         var page = registry.GetRegisteredPages().Single();
         var navigation = registry.GetNavItems().Single();
 
-        page.AccessPolicyType.Should().Be(typeof(TestAccessPolicy));
+        page.RequiredPermission.Should().Be("Example.View");
         navigation.Page.Should().BeSameAs(page);
     }
 
     [Fact]
-    public void RegisterPage_WhenAccessPolicyTypeIsInvalid_ShouldRejectStartupRegistration()
+    public void RegisterPage_WhenRequiredPermissionIsInvalid_ShouldRejectStartupRegistration()
     {
         var registry = new PageRegistry();
 
         var act = () => registry.RegisterPage<TestPage>(
             "invalid-policy",
             "Invalid policy",
-            accessPolicyType: typeof(TestPage));
+            requiredPermission: "  ");
 
         act.Should().Throw<ArgumentException>()
-            .WithParameterName("accessPolicyType");
+            .WithParameterName("requiredPermission");
     }
 
     [Fact]
@@ -675,11 +675,6 @@ public sealed class PageRegistryTests
     private sealed class ThirdPartyResource : ILocalizationResource;
 
     private sealed class SecondResource : ILocalizationResource;
-
-    private sealed class TestAccessPolicy : IPageAccessPolicy
-    {
-        public Task<bool> IsAuthorizedAsync(CancellationToken cancellationToken = default) => Task.FromResult(true);
-    }
 
     private sealed class HostLocalizationCatalog(string hostName, bool resourceNotFound = false)
         : ILocalizationCatalog

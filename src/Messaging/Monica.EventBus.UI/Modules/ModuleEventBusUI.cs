@@ -42,6 +42,7 @@ public class ModuleEventBusUI : MonicaModule<ModuleEventBusUIOption>, IWebHostRe
     public override void Describe(ModuleDescriptor module)
     {
         module.Require<ModuleEventBus>();
+        module.Require<ModuleSystem>();
         module.Require<ModuleResultEnvelope>();
         module.Require<ModuleLocalization, ModuleLocalizationOption>(static option => option.AddResource<EventBusResource>());
         module.Require<ModuleShellUI, ModuleShellUIOption>(static option =>

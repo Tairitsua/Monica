@@ -120,7 +120,7 @@ public sealed class McpHostExposureLifecycleTests
         desired.SetSkillMcpServerEnabled(LOOKUP, true);
         await files.Files.WriteAsync("capabilities.json", desired, ct);
         var factory = new McpTestApplicationFactory(files, knowledgeBase: true,
-            configureMcp: mcp => mcp.AllowAnonymousHttp(),
+            authorize: auth => auth.For(McpPermissions.Invoke).AllowAnonymous(),
             configureHost: builder => builder.Configuration["Application:AutonomousWork"] = "false");
 
         await using var application = await factory.CreateAsync(cancellationToken: ct);
@@ -141,7 +141,7 @@ public sealed class McpHostExposureLifecycleTests
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
         await File.WriteAllTextAsync(path, "{broken", ct);
         var factory = new McpTestApplicationFactory(files, knowledgeBase: true,
-            configureMcp: mcp => mcp.AllowAnonymousHttp());
+            authorize: auth => auth.For(McpPermissions.Invoke).AllowAnonymous());
 
         await Assert.ThrowsAsync<JsonException>(() => factory.CreateAsync(cancellationToken: ct));
 
@@ -167,8 +167,8 @@ public sealed class McpHostExposureLifecycleTests
                 options.ExcludeDefault();
                 options.Add(typeof(ModuleMcp).Assembly);
             });
-            McpTestApplicationFactory.ConfigureModules(monica, files, knowledgeBase: true,
-                configureMcp: mcp => mcp.AllowAnonymousHttp());
+            McpTestApplicationFactory.ConfigureModules(monica, files, knowledgeBase: true);
+            monica.AddAuthorization(auth => auth.For(McpPermissions.Invoke).AllowAnonymous());
         });
         var host = builder.Build();
         host.UseMonica();

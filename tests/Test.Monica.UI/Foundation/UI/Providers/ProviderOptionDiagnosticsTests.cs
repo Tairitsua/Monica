@@ -1,16 +1,12 @@
+using Test.Monica.UI.Shell.Support;
 using System.Collections.Immutable;
 using System.Globalization;
 using System.Security.Claims;
 using AngleSharp.Dom;
 using AwesomeAssertions;
 using Bunit;
-using Microsoft.AspNetCore.Authorization;
-using Microsoft.AspNetCore.Components.Authorization;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.FileProviders;
-using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Localization;
-using Microsoft.Extensions.Options;
 using Monica.Core.Modularity.Diagnostics.Models;
 using Monica.Core.Modularity.Models;
 using Monica.EventBus.Abstractions;
@@ -132,7 +128,7 @@ public sealed class ProviderOptionDiagnosticsTests
     [Fact]
     public async Task EventBus_provider_dialog_WhenAccessIsDenied_ShouldNotReachFacadeResolution()
     {
-        await using var context = CreateContext(Environments.Production);
+        await using var context = CreateContext(allow: false);
         var surface = context.Render<MudBlazor.MudDialogProvider>();
         _ = context.Render<EventBusProviderDetailDialog>(parameters => parameters
             .Add(component => component.IsVisible, true)
@@ -149,11 +145,9 @@ public sealed class ProviderOptionDiagnosticsTests
     }
 
     [Fact]
-    public async Task EventBus_provider_dialog_WhenOperationalDebugModeIsEnabled_ShouldBypassProductionPolicy()
+    public async Task EventBus_provider_dialog_WhenPermissionIsGranted_ShouldShowOptions()
     {
-        var shellOptions = new ModuleShellUIOption();
-        shellOptions.OperationalPageAccess.BypassAuthorization = true;
-        await using var context = CreateContext(Environments.Production, shellOptions);
+        await using var context = CreateContext(allow: true);
         var surface = context.Render<MudBlazor.MudDialogProvider>();
         _ = context.Render<EventBusProviderDetailDialog>(parameters => parameters
             .Add(component => component.IsVisible, true)
@@ -210,7 +204,7 @@ public sealed class ProviderOptionDiagnosticsTests
     [Fact]
     public async Task StateStore_provider_dialog_WhenAccessIsDenied_ShouldNotReachFacadeResolution()
     {
-        await using var context = CreateContext(Environments.Production);
+        await using var context = CreateContext(allow: false);
         var surface = context.Render<MudBlazor.MudDialogProvider>();
         _ = context.Render<StateStoreProviderDetailDialog>(parameters => parameters
             .Add(component => component.IsVisible, true)
@@ -348,17 +342,12 @@ public sealed class ProviderOptionDiagnosticsTests
             .Single(tab => tab.TextContent.Contains(text, StringComparison.Ordinal));
     }
 
-    private static BunitContext CreateContext(
-        string environmentName = "Development",
-        ModuleShellUIOption? shellOptions = null)
+    private static BunitContext CreateContext(bool allow = true)
     {
         var context = new BunitContext();
         context.JSInterop.Mode = JSRuntimeMode.Loose;
         context.Services.AddMudServices();
-        context.Services.AddSingleton<IHostEnvironment>(new ProviderTestHostEnvironment(environmentName));
-        context.Services.AddSingleton<IOptions<ModuleShellUIOption>>(
-            Options.Create(shellOptions ?? new ModuleShellUIOption()));
-        context.Services.AddScoped<OperationalPageAccessEvaluator>();
+        context.Services.AddSingleton(TestPagePermissions.Create(allow));
         context.Services.AddOptions<global::Monica.Modules.ModuleShellUIOption>();
         context.Services.AddOptions<global::Monica.Modules.ModuleClockOption>();
         context.Services.AddSingleton<global::Monica.UI.Shared.Services.MoTimeFormatter>();
@@ -370,57 +359,18 @@ public sealed class ProviderOptionDiagnosticsTests
 
     private static BunitContext CreateContextWithPolicy(CountingAuthorizationService authorization)
     {
-        var shellOptions = new ModuleShellUIOption();
-        shellOptions.OperationalPageAccess.AuthorizationPolicy = "module-diagnostics";
-        var context = CreateContext(Environments.Production, shellOptions);
-        context.Services.AddAuthorizationCore(options => options.AddPolicy(
-            "module-diagnostics",
-            policy => policy.RequireAssertion(_ => true)));
-        context.Services.AddSingleton<AuthenticationStateProvider>(new ProviderAuthenticationStateProvider());
-        context.Services.AddSingleton<IAuthorizationService>(authorization);
+        var context = CreateContext(allow: false);
+        context.Services.AddSingleton(TestPagePermissions.Create((_, _) =>
+        {
+            authorization.CallCount++;
+            return Task.FromResult(true);
+        }));
         return context;
     }
 
-    private sealed class ProviderTestHostEnvironment(string environmentName) : IHostEnvironment
+    private sealed class CountingAuthorizationService
     {
-        public string EnvironmentName { get; set; } = environmentName;
-        public string ApplicationName { get; set; } = "Test.Monica.UI";
-        public string ContentRootPath { get; set; } = "/test";
-        public IFileProvider ContentRootFileProvider { get; set; } = new NullFileProvider();
-    }
-
-    private sealed class ProviderAuthenticationStateProvider : AuthenticationStateProvider
-    {
-        public override Task<AuthenticationState> GetAuthenticationStateAsync()
-        {
-            var identity = new ClaimsIdentity(
-                [new Claim(ClaimTypes.Name, "diagnostics-reviewer")],
-                "test");
-            return Task.FromResult(new AuthenticationState(new ClaimsPrincipal(identity)));
-        }
-    }
-
-    private sealed class CountingAuthorizationService : IAuthorizationService
-    {
-        public int CallCount { get; private set; }
-
-        public Task<AuthorizationResult> AuthorizeAsync(
-            ClaimsPrincipal user,
-            object? resource,
-            IEnumerable<IAuthorizationRequirement> requirements)
-        {
-            CallCount++;
-            return Task.FromResult(AuthorizationResult.Success());
-        }
-
-        public Task<AuthorizationResult> AuthorizeAsync(
-            ClaimsPrincipal user,
-            object? resource,
-            string policyName)
-        {
-            CallCount++;
-            return Task.FromResult(AuthorizationResult.Success());
-        }
+        public int CallCount { get; set; }
     }
 
     private sealed class DictionaryStringLocalizer(IReadOnlyDictionary<string, string> values) : IStringLocalizer

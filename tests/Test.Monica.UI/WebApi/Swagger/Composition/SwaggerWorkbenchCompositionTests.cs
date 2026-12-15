@@ -17,13 +17,13 @@ namespace Test.Monica.UI.WebApi.Swagger.Composition;
 public sealed class SwaggerWorkbenchCompositionTests
 {
     [Theory]
-    [InlineData("Development", false, null, null, 200)]
+    [InlineData("Development", false, null, null, 401)]
     [InlineData("Production", false, null, null, 401)]
     [InlineData("Production", true, null, null, 403)]
     [InlineData("Production", true, "ops", null, 200)]
     [InlineData("Production", false, "ops", null, 401)]
-    [InlineData("Production", true, "ops", "missing", 403)]
-    public async Task OpenApi_WhenWorkbenchAndOptionalHeadlessPolicyAreComposed_ShouldEnforceIntersection(
+    [InlineData("Production", true, "ops", "deny", 403)]
+    public async Task OpenApi_WhenWorkbenchIsComposed_ShouldShareOnePermissionWithRawDocuments(
         string environment, bool authenticated, string? operational, string? headless, int expected)
     {
         var ct = TestContext.Current.CancellationToken;
@@ -31,7 +31,7 @@ public sealed class SwaggerWorkbenchCompositionTests
         var catalog = application.Services.GetRequiredService<IPageCatalog>();
         var pages = catalog.GetRegisteredPages().Where(page => page.ComponentType == typeof(UISwaggerPage)).ToArray();
         Assert.Equal(2, pages.Length);
-        Assert.All(pages, page => { Assert.True(page.DefaultFocusMode); Assert.Equal(typeof(OperationalPageAccessPolicy<ModuleSwaggerUIOption>), page.AccessPolicyType); });
+        Assert.All(pages, page => { Assert.True(page.DefaultFocusMode); Assert.Equal(SwaggerPermissions.View, page.RequiredPermission); });
         var server = (TestServer)application.Services.GetRequiredService<IServer>();
         var result = await server.SendAsync(context =>
         {
@@ -47,7 +47,7 @@ public sealed class SwaggerWorkbenchCompositionTests
     public async Task Root_WhenExplicitMappingEnabled_ShouldRedirectToAuthorizedHomeAndRespectPathBase()
     {
         var ct = TestContext.Current.CancellationToken;
-        await using var application = await new Factory("Development", null, null, root: true, chrome: SwaggerUiChromeMode.Shell).CreateAsync(cancellationToken: ct);
+        await using var application = await new Factory("Development", "anonymous", null, root: true, chrome: SwaggerUiChromeMode.Shell).CreateAsync(cancellationToken: ct);
         var pages = application.Services.GetRequiredService<IPageCatalog>().GetRegisteredPages();
         Assert.All(pages.Where(page => page.ComponentType == typeof(UISwaggerPage)), page => Assert.False(page.DefaultFocusMode));
         var server = (TestServer)application.Services.GetRequiredService<IServer>();
@@ -65,7 +65,7 @@ public sealed class SwaggerWorkbenchCompositionTests
     public async Task IndexRedirect_WhenMountedUnderPathBase_ShouldPreserveQuery()
     {
         var ct = TestContext.Current.CancellationToken;
-        await using var application = await new Factory("Development", null, null).CreateAsync(cancellationToken: ct);
+        await using var application = await new Factory("Development", "anonymous", null).CreateAsync(cancellationToken: ct);
         var server = (TestServer)application.Services.GetRequiredService<IServer>();
         var response = await server.SendAsync(context =>
         {
@@ -91,11 +91,16 @@ public sealed class SwaggerWorkbenchCompositionTests
 
         protected override void ConfigureMonica(IMonicaBuilder builder)
         {
-            builder.AddSwagger(options => { options.DisableXmlDocumentation = true; options.AuthorizationPolicy = headless; });
-            var shell = builder.AddUIShell(options => options.OperationalPageAccess.AuthorizationPolicy = operational);
+            builder.AddSwagger(options => options.DisableXmlDocumentation = true);
+            builder.AddAuthorization(auth =>
+            {
+                if (operational == "anonymous") auth.For(SwaggerPermissions.View).AllowAnonymous();
+                else if (operational is not null) auth.For(SwaggerPermissions.View).RequirePolicy(operational);
+                if (headless == "deny") auth.ForOperational().Deny();
+            });
+            var shell = builder.AddUIShell();
             if (root) shell.MapRootToHome();
             builder.AddSwaggerUI(options => options.ChromeMode = chrome);
         }
     }
 }
-

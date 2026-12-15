@@ -1,3 +1,4 @@
+using Monica.Core.Identity;
 using System.Security.Claims;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -68,7 +69,7 @@ public sealed class TransactionBoundaryTests
         var token = TestContext.Current.CancellationToken;
         await using var app = await new TransactionFactory(sharedConnection: false).CreateAsync(cancellationToken: token);
         await using var caller = app.CreateScope(token);
-        using var identity = app.Services.GetRequiredService<CurrentPrincipalContext>().Use(
+        using var identity = app.Services.GetRequiredService<CallerPrincipalScope>().Use(
             new ClaimsPrincipal(new ClaimsIdentity([new Claim(ClaimTypes.Name, "original-caller")], "test")));
         var result = await caller.Resolve<ITestingCommandApi>()
             .Coordinate(new(Independent: true, FailParent: true, CallOriginalAfterView: callOriginalAfterView), token);

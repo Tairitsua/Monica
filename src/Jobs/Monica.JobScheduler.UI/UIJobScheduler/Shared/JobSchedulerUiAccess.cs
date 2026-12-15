@@ -1,6 +1,5 @@
-using Microsoft.Extensions.Options;
+using Monica.Core.Authorization;
 using Monica.Modules;
-using Monica.UI.Shell.Support;
 
 namespace Monica.JobScheduler.UI.UIJobScheduler.Shared;
 
@@ -18,17 +17,12 @@ internal interface IJobSchedulerUiAccess
     Task<bool> IsDefinitionMaintenanceAuthorizedAsync(CancellationToken cancellationToken = default);
 }
 
-internal sealed class JobSchedulerUiAccess(
-    OperationalPageAccessEvaluator evaluator,
-    IOptions<ModuleJobSchedulerUIOption> options) : IJobSchedulerUiAccess
+internal sealed class JobSchedulerUiAccess(IPermissionAuthorizer authorizer) : IJobSchedulerUiAccess
 {
-    /// <inheritdoc />
-    public Task<bool> IsAuthorizedAsync(CancellationToken cancellationToken = default) =>
-        evaluator.IsAuthorizedAsync(options.Value.AuthorizationPolicyOverride, cancellationToken);
+    public async Task<bool> IsAuthorizedAsync(CancellationToken cancellationToken = default) =>
+        (await authorizer.AuthorizeAsync(JobSchedulerPermissions.View, ct: cancellationToken)).IsAllowed;
 
-    /// <inheritdoc />
     public async Task<bool> IsDefinitionMaintenanceAuthorizedAsync(CancellationToken cancellationToken = default) =>
         await IsAuthorizedAsync(cancellationToken)
-        && (string.IsNullOrWhiteSpace(options.Value.DefinitionMaintenanceAuthorizationPolicy)
-            || await evaluator.IsAuthorizedAsync(options.Value.DefinitionMaintenanceAuthorizationPolicy, cancellationToken));
+        && (await authorizer.AuthorizeAsync(JobSchedulerPermissions.Maintain, ct: cancellationToken)).IsAllowed;
 }

@@ -11,7 +11,7 @@
 | `/ai/capabilities` | Runtime skills catalog, gate status, and file-root diagnostics. |
 | `/ai/capabilities/mcp` | Inbound/outbound MCP servers, external profiles, connectivity tests, and skill-pack export. |
 
-- **Authorization boundary:** the three administration routes (`/ai-providers`, `/ai/capabilities`, `/ai/capabilities/mcp`) inherit the shell's `OperationalPageAccess` policy (`$monica-infra-ui`, `references/shell-and-access.md`) or an explicit `ModuleAIUIOption.AuthorizationPolicyOverride`. The chat route follows its own application access policy and partitions history using the authenticated Blazor circuit principal (unauthenticated hosts share one workspace partition).
+- The three administration routes (`/ai-providers`, `/ai/capabilities`, `/ai/capabilities/mcp`) require `AI.View`. The chat route follows its application access policy and partitions history using the authenticated circuit principal. Unauthenticated callers share a workspace partition.
 
 ## Operational caveats
 

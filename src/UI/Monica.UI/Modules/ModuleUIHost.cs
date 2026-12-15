@@ -1,3 +1,6 @@
+using Microsoft.AspNetCore.Components.Server.Circuits;
+using Monica.Core.Identity;
+using Monica.UI.Authorization;
 using System.Reflection;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Components;
@@ -52,7 +55,11 @@ public static class ModuleUIHostBuilderExtensions
 public class ModuleUIHost : MonicaModule<ModuleUIHostOption>, IWebHostRequiredModule
 {
     /// <inheritdoc />
-    public override void Describe(ModuleDescriptor module) => module.Require<ModuleUI>();
+    public override void Describe(ModuleDescriptor module)
+    {
+        module.Require<ModuleUI>();
+        module.Require<ModuleAuthorization>();
+    }
 
     /// <inheritdoc />
     public override void ConfigureBuilder(ModuleBuilderContext<ModuleUIHostOption> context)
@@ -88,6 +95,11 @@ public class ModuleUIHost : MonicaModule<ModuleUIHostOption>, IWebHostRequiredMo
         context.Services.AddSingleton<PageRegistry>();
         context.Services.AddSingleton<INavigationRegistryBuilder>(provider => provider.GetRequiredService<PageRegistry>());
         context.Services.AddSingleton<IPageCatalog>(provider => provider.GetRequiredService<PageRegistry>());
+        context.Services.AddCascadingAuthenticationState();
+        context.Services.AddScoped<CircuitPrincipalAccessor>();
+        context.Services.AddScoped<CircuitHandler>(sp => sp.GetRequiredService<CircuitPrincipalAccessor>());
+        context.Services.AddScoped<ICircuitPrincipalAccessor>(sp => sp.GetRequiredService<CircuitPrincipalAccessor>());
+        context.Services.AddScoped<PermissionViewState>();
         context.Services.AddScoped<PageAccessEvaluator>();
     }
 

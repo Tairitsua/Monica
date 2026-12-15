@@ -23,18 +23,17 @@ public sealed class NavigationSearchCatalogTests
             "package.denied", "Category:Title", parentId: root, descriptionKey: "Category:Description");
         registry.RegisterPage<TestPage>("public", "Public", categoryId: root, addToNav: true);
         registry.RegisterPage<TestPage>(
-            "permitted", "Permitted", categoryId: root, addToNav: true, accessPolicyType: typeof(AllowPolicy));
+            "permitted", "Permitted", categoryId: root, addToNav: true, requiredPermission: "Allow");
         registry.RegisterLocalizedPage<TestPage, DeniedResource>(
             "denied", "Page:Title", categoryId: deniedBranch, addToNav: true,
-            accessPolicyType: typeof(DenyPolicy), descriptionKey: "Page:Description");
+            requiredPermission: "Deny", descriptionKey: "Page:Description");
         registry.RegisterLocalizedPage<TestPage, DeniedResource>(
             "missing-policy", "Page:Title", categoryId: deniedBranch, addToNav: true,
-            accessPolicyType: typeof(MissingPolicy), descriptionKey: "Page:Description");
+            requiredPermission: "Missing", descriptionKey: "Page:Description");
         registry.RegisterPage<TestPage>("unlisted", "Unlisted", categoryId: root, addToNav: false);
         registry.Seal();
         await using var services = new ServiceCollection()
-            .AddSingleton(new AllowPolicy())
-            .AddSingleton(new DenyPolicy())
+            .AddSingleton(TestPagePermissions.Create((permission, _) => Task.FromResult(permission == "Allow")))
             .BuildServiceProvider();
         var localization = new TestLocalizationCatalog();
         var search = CreateSearch(registry, services, localization);
@@ -58,9 +57,10 @@ public sealed class NavigationSearchCatalogTests
         registry.RegisterPage<TestPage>("records", "Record list", categoryId: category, addToNav: true);
         registry.RegisterLocalizedPage<TestPage, TemplateResource>(
             route, "Page:Title", categoryId: category, addToNav: true,
-            accessPolicyType: typeof(CountingPolicy), descriptionKey: "Page:Description");
+            requiredPermission: "Counting", descriptionKey: "Page:Description");
         registry.Seal();
-        var policy = new CountingPolicy();
+        var evaluations = 0;
+        var policy = TestPagePermissions.Create((_, _) => { evaluations++; return Task.FromResult(true); });
         await using var services = new ServiceCollection().AddSingleton(policy).BuildServiceProvider();
         var localization = new TestLocalizationCatalog();
         var search = CreateSearch(registry, services, localization);
@@ -68,7 +68,7 @@ public sealed class NavigationSearchCatalogTests
         var entries = await search.CreateEntriesAsync(TestContext.Current.CancellationToken);
 
         entries.Should().ContainSingle().Which.Item.Href.Should().Be("records");
-        policy.Evaluations.Should().Be(0);
+        evaluations.Should().Be(0);
         localization.RequestedResourceTypes.Should().BeEmpty();
     }
 
@@ -164,7 +164,7 @@ public sealed class NavigationSearchCatalogTests
     {
         return new NavigationSearchCatalog(
             registry,
-            new PageAccessEvaluator(registry, services),
+            new PageAccessEvaluator(registry, services.GetService<global::Monica.Core.Authorization.IPermissionAuthorizer>() ?? TestPagePermissions.Create(false)),
             localization,
             fallback ?? new FallbackLocalizer());
     }
@@ -180,32 +180,6 @@ public sealed class NavigationSearchCatalogTests
     private sealed class BranchResource : ILocalizationResource;
 
     private sealed class PageResource : ILocalizationResource;
-
-    private sealed class AllowPolicy : IPageAccessPolicy
-    {
-        public Task<bool> IsAuthorizedAsync(CancellationToken cancellationToken = default) => Task.FromResult(true);
-    }
-
-    private sealed class DenyPolicy : IPageAccessPolicy
-    {
-        public Task<bool> IsAuthorizedAsync(CancellationToken cancellationToken = default) => Task.FromResult(false);
-    }
-
-    private sealed class MissingPolicy : IPageAccessPolicy
-    {
-        public Task<bool> IsAuthorizedAsync(CancellationToken cancellationToken = default) => Task.FromResult(true);
-    }
-
-    private sealed class CountingPolicy : IPageAccessPolicy
-    {
-        public int Evaluations { get; private set; }
-
-        public Task<bool> IsAuthorizedAsync(CancellationToken cancellationToken = default)
-        {
-            Evaluations++;
-            return Task.FromResult(true);
-        }
-    }
 
     private sealed class TestLocalizationCatalog(IReadOnlyDictionary<Type, IStringLocalizer>? resources = null)
         : ILocalizationCatalog

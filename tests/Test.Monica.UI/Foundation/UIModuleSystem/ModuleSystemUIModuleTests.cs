@@ -1,3 +1,4 @@
+using Monica.Core.Authorization;
 using AwesomeAssertions;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.Extensions.DependencyInjection;
@@ -15,14 +16,6 @@ namespace Test.Monica.UI.UIModuleSystem;
 public sealed class ModuleSystemUIModuleTests
 {
     [Fact]
-    public void Options_WhenNoPagePolicyIsConfigured_ShouldInheritShellPolicy()
-    {
-        var options = new ModuleSystemUIOption();
-
-        options.AuthorizationPolicyOverride.Should().BeNull();
-    }
-
-    [Fact]
     public async Task AddModuleSystemUI_ShouldPublishProtectedPageUsingSharedAccessPolicy()
     {
         await using var app = Compose(configurePipeline: true);
@@ -32,13 +25,13 @@ public sealed class ModuleSystemUIModuleTests
 
         page.ComponentType.Should().Be(typeof(ModuleSystemPage));
         page.DisplayName.ResourceType.Should().Be(typeof(ModuleSystemResource));
-        page.AccessPolicyType.Should().Be(typeof(OperationalPageAccessPolicy<ModuleSystemUIOption>));
+        page.RequiredPermission.Should().Be(ModuleSystemPermissions.View);
 
         var workbenchPages = catalog.GetRegisteredPages()
             .Where(definition => definition.ComponentType == typeof(ModuleSystemPage))
             .ToArray();
         workbenchPages.Should().HaveCount(6)
-            .And.OnlyContain(definition => definition.AccessPolicyType == page.AccessPolicyType);
+            .And.OnlyContain(definition => definition.RequiredPermission == page.RequiredPermission);
         workbenchPages.Select(static definition => definition.Route).Should().BeEquivalentTo(
             route,
             $"{route}/overview",
@@ -53,18 +46,18 @@ public sealed class ModuleSystemUIModuleTests
     }
 
     [Fact]
-    public async Task Composition_ShouldRegisterSharedAccessPolicyAsScoped()
+    public async Task Composition_ShouldRegisterSharedAuthorizerAsScoped()
     {
         await using var app = Compose();
         using var firstScope = app.Services.CreateScope();
         using var secondScope = app.Services.CreateScope();
 
         var firstAccess = firstScope.ServiceProvider
-            .GetRequiredService<OperationalPageAccessPolicy<ModuleSystemUIOption>>();
+            .GetRequiredService<IPermissionAuthorizer>();
 
-        firstScope.ServiceProvider.GetRequiredService<OperationalPageAccessPolicy<ModuleSystemUIOption>>()
+        firstScope.ServiceProvider.GetRequiredService<IPermissionAuthorizer>()
             .Should().BeSameAs(firstAccess);
-        secondScope.ServiceProvider.GetRequiredService<OperationalPageAccessPolicy<ModuleSystemUIOption>>()
+        secondScope.ServiceProvider.GetRequiredService<IPermissionAuthorizer>()
             .Should().NotBeSameAs(firstAccess);
     }
 

@@ -94,6 +94,7 @@ public class ModuleLocker : MonicaModule<ModuleLockerOption>
 
     public override void Describe(ModuleDescriptor module)
     {
+        LockerPermissions.Declare(module);
         module.RequireFeature(PROVIDER_FEATURE);
     }
 

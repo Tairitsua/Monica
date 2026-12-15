@@ -12,7 +12,7 @@
 @inject IStringLocalizer<StateStoreResource> L
 @inject IOptions<ModuleStateStoreUIOption> Options
 @inject NavigationManager Navigation
-@inject OperationalPageAccessEvaluator Access
+@inject Monica.Core.Authorization.IPermissionAuthorizer Access
 
 <PageTitle>@L["Workbench:Providers"]</PageTitle>
 <StateStoreWorkspace>
@@ -207,7 +207,7 @@
         ("exact", "Workbench:ExactOnly", MoVisualRole.Third)
     ];
 
-    protected override async Task OnInitializedAsync() => _mayInspectOptions = await Access.IsAuthorizedAsync();
+    protected override async Task OnInitializedAsync() => _mayInspectOptions = (await Access.AuthorizeAsync(Monica.Modules.ModuleSystemPermissions.View)).IsAllowed;
 
     private bool MatchesQuery(StateStoreProviderInfo provider) =>
         string.IsNullOrWhiteSpace(Query) || $"{L.GetProviderDisplayName(provider)} {L.GetProviderTypeText(provider.ProviderType)} {provider.ImplementationType} {provider.Target?.Endpoint} {provider.Target?.KeyPrefix} {provider.Target?.DatabaseIndex}"

@@ -8,7 +8,7 @@
 @using Monica.StateStore.UI.Support
 @using Monica.UI.Shared.Components.States
 @inject IServiceProvider Services
-@inject OperationalPageAccessEvaluator Access
+@inject Monica.Core.Authorization.IPermissionAuthorizer Access
 @inject IStringLocalizer<StateStoreResource> L
 @implements IDisposable
 
@@ -69,7 +69,7 @@
         var target = Provider.OptionDiagnosticsTarget;
         _diagnostics = null; _failed = false; _denied = false;
         if (target is null) return;
-        var authorized = await Access.IsAuthorizedAsync();
+        var authorized = (await Access.AuthorizeAsync(Monica.Modules.ModuleSystemPermissions.View)).IsAllowed;
         if (_disposed || version != _version || identity != _identity) return;
         if (!authorized) { _denied = true; return; }
         var facade = Services.GetService<ModuleDiagnosticsFacade>();

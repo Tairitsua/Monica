@@ -1,3 +1,6 @@
+using Microsoft.AspNetCore.Authorization.Infrastructure;
+using Monica.Core.Identity;
+using System.Security.Claims;
 using Microsoft.Extensions.DependencyInjection;
 using Monica.Core.Results;
 using Monica.Locker.Facades;
@@ -94,6 +97,7 @@ public sealed class LeaseDiagnosticsTests
         var facade = scope.ServiceProvider.GetRequiredService<LeaseDiagnosticsFacade>();
         Assert.True((await facade.GetInventoryAsync(TestContext.Current.CancellationToken)).IsSuccess());
         store.ClearReceivedCalls();
+        using var identity = app.Services.GetRequiredService<CallerPrincipalScope>().Use(new ClaimsPrincipal(new ClaimsIdentity("test")));
         access.Allowed = false;
         Assert.Equal(ResultStatus.Forbidden, (await facade.GetInventoryAsync(TestContext.Current.CancellationToken)).Status);
         Assert.Equal(ResultStatus.Forbidden, (await facade.GetResourceAsync("primary", Resource, TestContext.Current.CancellationToken)).Status);
@@ -110,7 +114,7 @@ public sealed class LeaseDiagnosticsTests
         await using var app = await factory.CreateAsync(cancellationToken: TestContext.Current.CancellationToken);
         await using var scope = app.Services.CreateAsyncScope();
         var result = await scope.ServiceProvider.GetRequiredService<LeaseDiagnosticsFacade>().GetInventoryAsync(TestContext.Current.CancellationToken);
-        Assert.Equal(ResultStatus.Forbidden, result.Status);
+        Assert.Equal(ResultStatus.Unauthorized, result.Status);
         Assert.Empty(store.ReceivedCalls());
     }
 
@@ -177,16 +181,19 @@ public sealed class LeaseDiagnosticsTests
     private static LeaseAuthority Authority => new("primary", "Orders SQL", "diagnostic-store", "orders", "maintenance:", LeaseAuthorityKind.Sql, allowRevocation: true);
 
     private static LockerTestApplicationFactory Factory(IExclusiveLeaseStore store, TimeProvider? time = null, Access? access = null) =>
-        new(builder => builder.AddLeaseDiagnostics(options => options.Authorities.Add(Authority)), services =>
+        new(builder =>
+        {
+            builder.AddLeaseDiagnostics(options => options.Authorities.Add(Authority));
+            builder.AddAuthorization(auth => auth.For(LockerPermissions.View).AllowAnonymous()
+                .AddRequirement(new AssertionRequirement(_ => access?.Allowed ?? true)));
+        }, services =>
         {
             services.AddKeyedSingleton("diagnostic-store", store);
             services.AddSingleton(time ?? new ControllableTimeProvider(Now));
-            services.AddScoped<ILeaseDiagnosticsAccess>(_ => access ?? new Access { Allowed = true });
         });
 
-    private sealed class Access : ILeaseDiagnosticsAccess
+    private sealed class Access
     {
         public bool Allowed { get; set; }
-        public Task<bool> IsAuthorizedAsync(CancellationToken cancellationToken = default) => Task.FromResult(Allowed);
     }
 }

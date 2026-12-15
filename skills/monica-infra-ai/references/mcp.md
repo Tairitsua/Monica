@@ -28,12 +28,13 @@ builder.Services.AddAuthorization(options =>
 
 builder.AddMonica(monica =>
 {
-    monica.AddMcp().RequireHttpAuthorization("McpClients");
+    monica.AddMcp();
+    monica.AddAuthorization(a => a.For(McpPermissions.Invoke).RequirePolicy("McpClients"));
 });
 ```
 
 - **Hosting:** independent servers default on; client-only hosts have no local transports. Web hosts map `/mcp/{serverName}` (`ConfigureMcpHttpEndpoint(...)`). Multi-server HTTP requires default stateless mode (SDK 1.2.0 stateful sessions are not partitioned by server name).
-- **Authorization:** exposed HTTP requires `RequireHttpAuthorization()` (ASP.NET Core default policy), `RequireHttpAuthorization(policyName)` (registered named policy), or `AllowAnonymousHttp()` (bypasses `FallbackPolicy`; warns with server names). Missing choice/policy fails startup. Install authentication/authorization middleware between `UseMonica()` and `MapMonica()` unless Monica's auth modules install it.
+- Exposed HTTP requires `Mcp.Invoke`. Missing rules deny access. Configure a host authentication scheme for authenticated clients. For a deliberately public server, scope `AllowAnonymous()` to this permission. See $monica-infra-web (`references/access-control.md`).
 - **Skill exposure:** explicit persisted opt-in (`EnabledByDefault` removed). Changes require restart; `McpHostExposureActive` reports actual exposure. Async startup fails for corrupt/unreadable Skill MCP state. Manual mode (`Application:AutonomousWork = false`) retains capture and HTTP/stdio input.
 - **Routing:** unknown/unexposed names never reach the MCP handshake; normal requests return 404 unless another endpoint, fallback policy, or middleware handles them.
 - **Error details:** `ExposeToolErrorDetail` defaults to `false`; explicit MCP exceptions still surface. Opt in only for trusted clients.

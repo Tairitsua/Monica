@@ -11,7 +11,7 @@ public sealed class PageDefinition
         string route,
         Type componentType,
         UIRegistryText displayName,
-        Type? accessPolicyType,
+        string? requiredPermission,
         UIRegistryText? description = null,
         bool defaultFocusMode = false,
         string? focusScope = null,
@@ -20,7 +20,7 @@ public sealed class PageDefinition
         Route = route;
         ComponentType = componentType;
         DisplayName = displayName;
-        AccessPolicyType = accessPolicyType;
+        RequiredPermission = requiredPermission;
         Description = description;
         DefaultFocusMode = defaultFocusMode;
         FocusScope = string.IsNullOrWhiteSpace(focusScope) ? route : focusScope;
@@ -48,9 +48,9 @@ public sealed class PageDefinition
     public UIRegistryText? Description { get; }
 
     /// <summary>
-    /// Gets the optional circuit-scoped policy type that controls both navigation visibility and direct page access.
+    /// Gets the optional permission name that controls both navigation visibility and direct page access.
     /// </summary>
-    public Type? AccessPolicyType { get; }
+    public string? RequiredPermission { get; }
 
     /// <summary>Gets whether the page initially hides Shell navigation. Defaults to false.</summary>
     public bool DefaultFocusMode { get; }

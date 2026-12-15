@@ -21,7 +21,7 @@ builder.AddMonica(monica =>
 
 `AddFileOpsUI` requires FileOps, contributes `FileOpsResource` localization and registers both Files routes. Web hosts use `app.UseMonica()` and `app.MapMonica()`.
 
-Hosts can set `ModuleFileOpsUIOption.PolicyAccessPolicyType` to a registered, circuit-resolvable `IPageAccessPolicy`. The default is null and adds no per-page restriction. The shell and the policy editor enforce the configured policy, including before policy reads and Apply. A missing or failed policy fails closed. If Files itself is accessible, direct policy denial offers a link back to the workspace. The host owns Files route authorization and HTTP API authorization independently.
+The Files workspace requires `FileOps.View`. Configure `FileOps.ManagePolicy` separately for the editor and its policy read and update endpoints. The editor checks permission before reading and applying policy. A denied visitor can return to Files if authorized. Protect other file API operations at the host boundary. See $monica-infra-web (`references/access-control.md`).
 
 ## Files and policy share one visit
 

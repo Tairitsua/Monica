@@ -1,3 +1,4 @@
+using Monica.Core.Authorization.Models;
 using System.Reflection;
 using System.Text.Encodings.Web;
 using System.Text.Json;
@@ -295,6 +296,12 @@ public sealed class ModuleJobScheduler : MonicaModule<ModuleJobSchedulerOption>
     /// <inheritdoc />
     public override void Describe(ModuleDescriptor module)
     {
+        module.Require<ModuleAuthorization, ModuleAuthorizationOption>(static auth =>
+            auth.AddPermissions("JobScheduler", PermissionScope.Operational, permissions =>
+            {
+                permissions.Read(JobSchedulerPermissions.View);
+                permissions.Write(JobSchedulerPermissions.Maintain, PermissionTraits.Destructive);
+            }, typeof(ModuleJobScheduler)));
         module.Require<ModuleHostedService>();
         module.Require<ModuleHealthCheck>();
     }

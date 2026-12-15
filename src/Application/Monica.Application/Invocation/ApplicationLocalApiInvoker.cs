@@ -1,7 +1,6 @@
 using Microsoft.Extensions.DependencyInjection;
 using Monica.Application.Abstractions;
-using Monica.Authority.Identity.Abstractions;
-using Monica.Authority.Identity.Services;
+using Monica.Core.Identity;
 using Monica.Core.ExceptionHandling.Abstractions;
 using Monica.Core.Execution;
 using Monica.Core.JsonSerialization.Abstractions;
@@ -16,8 +15,8 @@ namespace Monica.Application.Invocation;
 internal sealed class ApplicationLocalApiInvoker(
     IServiceScopeFactory scopes,
     ExecutionScopeContext operation,
-    IApplicationCallerContext caller,
-    CurrentPrincipalContext principalContext,
+    ICallerPrincipalResolver caller,
+    CallerPrincipalScope principalContext,
     IEnumerable<IApplicationOperationContributor> contributors) : ILocalApiInvoker
 {
     public async Task<TResult> InvokeAsync<TResult>(IRequest<TResult> request, CancellationToken cancellationToken = default,
@@ -35,9 +34,8 @@ internal sealed class ApplicationLocalApiInvoker(
 
         var parent = operation.Services;
         var presentationBoundary = parent is null || transaction == ApiTransaction.Independent;
-        var principal = parent is not null
-            ? parent.GetRequiredService<ICurrentPrincipalAccessor>().Principal
-            : await caller.GetPrincipalAsync(cancellationToken);
+        var principal = await (parent?.GetRequiredService<ICallerPrincipalResolver>() ?? caller)
+            .GetPrincipalAsync(cancellationToken);
         using var identity = principalContext.Use(principal);
         await using var scope = scopes.CreateAsyncScope();
         var services = scope.ServiceProvider;

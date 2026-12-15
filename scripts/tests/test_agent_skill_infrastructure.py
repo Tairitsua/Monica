@@ -225,7 +225,7 @@ class AgentSkillInfrastructureTests(unittest.TestCase):
                 "src/Foundation/Monica.Core/Results/Models/Result.cs",
                 "src/Foundation/Monica.Core/Execution/",
                 "src/Application/Monica.Application/Invocation/",
-                "src/Application/Monica.Application.UI/Services/ApplicationUICallerContext.cs",
+                "src/Foundation/Monica.Core/Identity/CallerPrincipalResolver.cs",
                 "src/Application/Monica.ApplicationModel/WebApi/Annotations/ApiClientGenerationTargets.cs",
                 "src/Foundation/Monica.Core/ExceptionHandling/",
                 "src/Application/Monica.ApplicationModel/Abstractions/IQuery.cs",
@@ -251,7 +251,13 @@ class AgentSkillInfrastructureTests(unittest.TestCase):
                 "src/Application/Monica.ApplicationModel/ChangeTracking/",
                 "src/Application/Monica.ApplicationModel/Repository/Persistence/",
             ],
+            "monica-infra-ui": [
+                "src/UI/Monica.UI/Hosting/CircuitPrincipalAccessor.cs",
+                "src/UI/Monica.UI/Authorization/MoAuthorize.razor",
+            ],
             "monica-infra-web": [
+                "src/Foundation/Monica.Core/Authorization/",
+                "src/Foundation/Monica.Core/Modules/ModuleAuthorization.cs",
                 "src/Application/Monica.ApplicationModel/Annotations/BuildingBlockMetadataAttribute.cs",
                 "src/Application/Monica.ApplicationModel/Abstractions/IPermissionBitData.cs",
                 "src/Application/Monica.ApplicationModel/WebApi/Annotations/CrudCollectionResponseAttribute.cs",

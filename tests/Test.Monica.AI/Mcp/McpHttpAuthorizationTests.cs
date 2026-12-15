@@ -24,16 +24,16 @@ public sealed class McpHttpAuthorizationTests
     private const string USER_HEADER = "X-Mcp-Test-User";
 
     [Fact]
-    public async Task StartingAsync_WhenHttpExposureHasNoAuthorizationChoice_ShouldFailStartup()
+    public async Task Initialize_WhenAccessIsUnconfigured_ShouldDenyRequests()
     {
         using var files = new FileChatStorageFixture();
         var factory = new McpTestApplicationFactory(files, [new TestMcpServer("operations")]);
 
-        var failure = await Assert.ThrowsAsync<InvalidOperationException>(
-            () => factory.CreateAsync(cancellationToken: TestContext.Current.CancellationToken));
-
-        failure.Message.Should().Contain("operations").And.Contain("RequireHttpAuthorization")
-            .And.Contain("AllowAnonymousHttp");
+        var ct = TestContext.Current.CancellationToken;
+        await using var application = await factory.CreateAsync(cancellationToken: ct);
+        using var http = McpTestApplicationFactory.CreateHttpClient(application);
+        using var response = await McpTestApplicationFactory.InitializeAsync(http, "operations", ct);
+        response.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
     }
 
     [Fact]
@@ -41,7 +41,8 @@ public sealed class McpHttpAuthorizationTests
     {
         using var files = new FileChatStorageFixture();
         var ct = TestContext.Current.CancellationToken;
-        var factory = new McpTestApplicationFactory(files, knowledgeBase: true);
+        var factory = new McpTestApplicationFactory(files, knowledgeBase: true,
+            authorize: auth => auth.For(McpPermissions.Invoke).AllowAnonymous());
 
         await using var application = await factory.CreateAsync(cancellationToken: ct);
 
@@ -56,24 +57,19 @@ public sealed class McpHttpAuthorizationTests
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public async Task RequireHttpAuthorization_WhenRequestsReachAnExposedServer_ShouldEnforceSelectedPolicy(bool named)
+    public async Task Initialize_WhenRequestsReachAnExposedServer_ShouldEnforceSelectedPolicy(bool named)
     {
         using var files = new FileChatStorageFixture();
         var ct = TestContext.Current.CancellationToken;
         var factory = new McpTestApplicationFactory(files, [new TestMcpServer("operations")],
-            configureMcp: mcp =>
+            authorize: auth =>
             {
-                mcp.RequireHttpAuthorization(" " + POLICY + " ");
-                if (!named)
-                    mcp.RequireHttpAuthorization();
-                ConfigureAuthorizationMiddleware(mcp);
+                if (named) auth.For(McpPermissions.Invoke).RequirePolicy(POLICY);
+                else auth.For(McpPermissions.Invoke).RequireAuthenticated();
             },
             configureHost: builder => ConfigureAuthorization(builder, fallback: false));
 
         await using var application = await factory.CreateAsync(cancellationToken: ct);
-        var option = application.Services.GetRequiredService<IOptions<ModuleMcpOption>>().Value;
-        option.HttpAuthorizationMode.Should().Be(McpHttpAuthorizationMode.RequireAuthorization);
-        option.McpHttpAuthorizationPolicy.Should().Be(named ? POLICY : null);
         using var http = McpTestApplicationFactory.CreateHttpClient(application);
         using (var anonymous = await McpTestApplicationFactory.InitializeAsync(http, "operations", ct))
             anonymous.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
@@ -93,48 +89,27 @@ public sealed class McpHttpAuthorizationTests
     {
         using var files = new FileChatStorageFixture();
         var factory = new McpTestApplicationFactory(files, [new TestMcpServer("operations")],
-            configureMcp: mcp =>
-            {
-                mcp.RequireHttpAuthorization("missing-policy");
-                ConfigureAuthorizationMiddleware(mcp);
-            },
+            authorize: auth => auth.For(McpPermissions.Invoke).RequirePolicy("missing-policy"),
             configureHost: builder => ConfigureAuthorization(builder, fallback: false));
 
         var failure = await Assert.ThrowsAsync<InvalidOperationException>(
             () => factory.CreateAsync(cancellationToken: TestContext.Current.CancellationToken));
 
-        failure.Message.Should().Contain("missing-policy").And.Contain("not found");
+        failure.Message.Should().Contain("missing-policy").And.Contain("not registered");
     }
 
     [Fact]
-    public async Task AllowAnonymousHttp_WhenFallbackPolicyRequiresAuthentication_ShouldAllowRequestsAndLogExposedNames()
+    public async Task AllowAnonymous_WhenFallbackRequiresAuthentication_ShouldUseCompiledPermission()
     {
         using var files = new FileChatStorageFixture();
-        using var logs = new WarningLoggerProvider();
         var ct = TestContext.Current.CancellationToken;
-        var factory = new McpTestApplicationFactory(files,
-            [new TestMcpServer("first"), new TestMcpServer("second")],
-            configureMcp: mcp =>
-            {
-                mcp.RequireHttpAuthorization(POLICY).AllowAnonymousHttp();
-                ConfigureAuthorizationMiddleware(mcp);
-            },
-            configureHost: builder =>
-            {
-                ConfigureAuthorization(builder, fallback: true);
-                builder.Logging.AddProvider(logs);
-            });
-
+        var factory = new McpTestApplicationFactory(files, [new TestMcpServer("first")],
+            authorize: auth => auth.For(McpPermissions.Invoke).AllowAnonymous(),
+            configureHost: builder => ConfigureAuthorization(builder, fallback: true));
         await using var application = await factory.CreateAsync(cancellationToken: ct);
-
-        var option = application.Services.GetRequiredService<IOptions<ModuleMcpOption>>().Value;
-        option.HttpAuthorizationMode.Should().Be(McpHttpAuthorizationMode.AllowAnonymous);
-        option.McpHttpAuthorizationPolicy.Should().BeNull();
         using var http = McpTestApplicationFactory.CreateHttpClient(application);
         using var response = await McpTestApplicationFactory.InitializeAsync(http, "first", ct);
         response.StatusCode.Should().Be(HttpStatusCode.OK);
-        logs.Warnings.Should().Contain(message => message.Contains("Anonymous HTTP MCP", StringComparison.Ordinal)
-            && message.Contains("first", StringComparison.Ordinal) && message.Contains("second", StringComparison.Ordinal));
     }
 
     private static void ConfigureAuthorization(WebApplicationBuilder builder, bool fallback)
@@ -149,15 +124,6 @@ public sealed class McpHttpAuthorizationTests
         });
     }
 
-    private static void ConfigureAuthorizationMiddleware(ModuleRegistration<ModuleMcp, ModuleMcpOption> mcp)
-    {
-        mcp.ConfigureApplicationBuilder(context =>
-        {
-            context.ApplicationBuilder.UseAuthentication();
-            context.ApplicationBuilder.UseAuthorization();
-        }, ModuleWebStage.AfterRouting);
-    }
-
     private sealed class HeaderAuthentication(
         IOptionsMonitor<AuthenticationSchemeOptions> options, ILoggerFactory logger, UrlEncoder encoder)
         : AuthenticationHandler<AuthenticationSchemeOptions>(options, logger, encoder)
@@ -169,28 +135,6 @@ public sealed class McpHttpAuthorizationTests
 
             var identity = new ClaimsIdentity([new Claim(ClaimTypes.Name, user), new Claim("mcp", user)], Scheme.Name);
             return Task.FromResult(AuthenticateResult.Success(new AuthenticationTicket(new ClaimsPrincipal(identity), Scheme.Name)));
-        }
-    }
-
-    private sealed class WarningLoggerProvider : ILoggerProvider
-    {
-        private readonly ConcurrentQueue<string> _warnings = new();
-        public IReadOnlyCollection<string> Warnings => _warnings.ToArray();
-
-        public ILogger CreateLogger(string categoryName) => new WarningLogger(_warnings);
-
-        public void Dispose() { }
-
-        private sealed class WarningLogger(ConcurrentQueue<string> warnings) : ILogger
-        {
-            public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
-            public bool IsEnabled(LogLevel logLevel) => logLevel == LogLevel.Warning;
-            public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception,
-                Func<TState, Exception?, string> formatter)
-            {
-                if (IsEnabled(logLevel))
-                    warnings.Enqueue(formatter(state, exception));
-            }
         }
     }
 }

@@ -24,7 +24,6 @@ public class ModuleFileOpsUI : MonicaModule<ModuleFileOpsUIOption>, IUIModule
     public override void ConfigureServices(ModuleContext<ModuleFileOpsUIOption> context)
     {
         context.Services.AddScoped<FileOpsNavigationState>();
-        context.Services.AddScoped<FileOpsPolicyPageAccessPolicy>();
     }
 
     /// <inheritdoc />
@@ -47,7 +46,8 @@ public class ModuleFileOpsUI : MonicaModule<ModuleFileOpsUIOption>, IUIModule
                     MoIcons.Folder,
                     category,
                     addToNav: true,
-                    navOrder: 36);
+                    navOrder: 36,
+                    requiredPermission: FileOpsPermissions.View);
                 registry.RegisterLocalizedPage<UIFileOpsPolicyPage, FileOpsUIResource>(
                     UIFileOpsPolicyPage.PAGE_URL,
                     "Pages:FileOpsPolicy:Title",
@@ -55,7 +55,7 @@ public class ModuleFileOpsUI : MonicaModule<ModuleFileOpsUIOption>, IUIModule
                     category,
                     addToNav: true,
                     navOrder: 37,
-                    accessPolicyType: typeof(FileOpsPolicyPageAccessPolicy));
+                    requiredPermission: FileOpsPermissions.ManagePolicy);
             }));
     }
 }
@@ -75,13 +75,7 @@ public static class ModuleFileOpsUIBuilderExtensions
     }
 }
 
-
-
 /// <summary>Configures the FileOps workbench presentation and host policy access.</summary>
 public class ModuleFileOpsUIOption : ModuleOptions<ModuleFileOpsUI>
 {
-    /// <summary>Gets or sets a host-registered <see cref="IPageAccessPolicy"/> for the runtime-policy route.</summary>
-    /// <remarks>Defaults to null, which adds no per-page restriction. A configured policy must be
-    /// resolvable in the circuit. This option does not affect file operations or HTTP API authorization.</remarks>
-    public Type? PolicyAccessPolicyType { get; set; }
 }

@@ -1,3 +1,4 @@
+using Monica.Core.Authorization.Models;
 using Microsoft.Extensions.Options;
 using Monica.Configuration.Bootstrap;
 using Monica.Core;
@@ -40,7 +41,13 @@ public static class ReferenceApplicationComposition
         });
         monica.AddApplicationModel();
         monica.AddApplicationInvocation();
-        monica.AddAuthorization().ConfigureServices(context => context.Services.AddAuthorization(options =>
+        monica.AddAuthorization(auth =>
+        {
+            auth.AddPermissions("Ordering", PermissionScope.Application, p => p.Read("Ordering.ReadBacklog"));
+            auth.For("Ordering.ReadBacklog").RequirePolicy("ReadOrderBacklog");
+            if (diagnostics.EnableDiagnostics)
+                auth.For(ModuleSystemPermissions.View, SwaggerPermissions.View).AllowAnonymous();
+        }).ConfigureServices(context => context.Services.AddAuthorization(options =>
             options.AddPolicy("ReadOrderBacklog", policy => policy.RequireAuthenticatedUser().RequireUserName("System"))));
         monica.AddHealthCheck();
         monica.AddConfiguration(configurationInputs ?? MonicaConfigurationInputPlan.Create(inputs => inputs.UseFileConfigurationStore()));

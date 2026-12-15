@@ -1,0 +1,9 @@
+{
+  "Authorization": {
+    "NotLoggedIn": "User is not logged in.",
+    "AccessTokenExpired": "The user's access token has expired.",
+    "RefreshTokenExpired": "The user's refresh token has expired.",
+    "TokenException": "The user's token is invalid.",
+    "PermissionDenied": "Permission denied"
+  }
+}

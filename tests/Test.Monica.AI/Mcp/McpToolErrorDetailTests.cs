@@ -20,9 +20,9 @@ public sealed class McpToolErrorDetailTests
         using var files = new FileChatStorageFixture();
         var ct = TestContext.Current.CancellationToken;
         var factory = new McpTestApplicationFactory(files, [new TestMcpServer("errors")],
+            authorize: auth => auth.For(McpPermissions.Invoke).AllowAnonymous(),
             configureMcp: mcp =>
             {
-                mcp.AllowAnonymousHttp();
                 if (exposeDetail)
                     mcp.Configure(options => options.ExposeToolErrorDetail = true);
             });

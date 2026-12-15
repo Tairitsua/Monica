@@ -14,4 +14,4 @@ Inject `HealthCheckFacade` and call `GetSnapshotAsync(HealthCheckScope.Readiness
 
 An isolated optional role's own readiness check reports `Degraded`. A running optional role's `Unhealthy` probe becomes `Degraded` only if the host has multiple active roles and `Application:RoleFaultPolicy:CapOptionalRoleHealthChecksAtDegraded` is enabled. Only `Auto` enables this by default. With `IsolateAll` defaults the failing probe makes readiness return HTTP 503 even with a healthy sibling. See [application model](../../monica-infra-hosting/references/application-model.md).
 
-`monica.AddHealthCheckUI()` adds `/health-checks` (10-second refresh by default, `?entry=<name>`) and `/health-checks/roles` for placement and policy diagnostics. Both pages inherit the shell's operational access policy unless you set `AuthorizationPolicyOverride`. See `$monica-infra-ui` (`references/shell-and-access.md`).
+`monica.AddHealthCheckUI()` adds `/health-checks` (10-second refresh by default, `?entry=<name>`) and `/health-checks/roles` for placement and policy diagnostics. Both require `HealthCheck.View`. See $monica-infra-ui (`references/shell-and-access.md`).

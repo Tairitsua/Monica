@@ -1,13 +1,60 @@
-# Authentication, authorization, and CORS
+# Configure permissions, authentication and CORS
 
-Inside the host's `builder.AddMonica(monica => { ... })` callback, `AddAuthentication(options => { ... })` configures JWT bearer validation with `Issuer`, `Audience`, and `Secret`. Supply application-owned values before accepting tokens. Monica derives the HMAC key from `Secret` to sign and validate tokens. Use non-blank ASCII text with no trailing NUL characters. `AddMonica` rejects invalid input during composition. Outside `Development`, supply a host-owned secret with at least 128 bits of entropy that stays stable for the token-validation lifetime. Development permits the built-in placeholder. `AddWebApi()`, `AddApiClient()`, and `AddAuthorization` require this authentication module, so those hosts also need application-owned credentials. Its middleware runs after routing. Bearer tokens from query strings are ignored unless `AllowQueryStringAccessTokens(pathPrefixes)` explicitly enables narrowly scoped transport paths, such as a browser WebSocket hub.
+## Choose a host rule
 
-For a permission check, compare the issuer's claims with the configured claim type and the authenticated principal seen by the receiving endpoint. Do not use request-body identity as a substitute. A trusted Local caller or a product routing destination is a separate [invocation concern](../../monica-infra-execution/references/caller-context-and-authority.md).
+`AddApplication()` and `AddWebApi()` include authorization. Worker hosts can use the same kernel. Choose authentication separately. Inside `builder.AddMonica(...)`, enable only the declared permissions the host needs.
+
+```csharp
+monica.AddAuthorization(auth =>
+{
+    auth.ForOperational().RequireAuthenticated();
+    auth.ForOperational().Where(p => p.Traits.HasFlag(PermissionTraits.Destructive)).Deny();
+    auth.ForGroup("JobScheduler").RequirePolicy("Operators");
+    auth.For("JobScheduler.Maintain").RequirePolicy("Administrators");
+});
+```
+
+Import `Monica.Modules`, `Monica.Core.Authorization` and `Monica.Core.Authorization.Models`. Register the two static policies with `builder.Services.AddAuthorization(...)` before startup. For a public local demo, scope an explicit rule to its permission, for example `monica.AddAuthorization(a => a.For("Swagger.View").AllowAnonymous())`.
+
+- A matching `Deny(reasonCode)` takes priority. Otherwise, exact names outrank a group, then a filtered scope, then a scope default. Both `ForOperational()` and `ForApplication()` support `Where`. A tie at the winning tier fails startup. Only the winning rule contributes requirements.
+- An unmatched permission is denied in every environment. Development logs one setup warning for each fully unconfigured operational group. Explicit denials take safe message keys. Keep policy and requirement details out of responses.
+- `RequirePolicy` expands a static ASP.NET Core policy at startup. Names under `monica:perm:`, missing policies and policies specifying HTTP authentication schemes are invalid. A custom policy provider must resolve the generated names. `AllowAnonymous()` creates a successful native requirement and leaves every other authorization requirement in force.
+- `RequireGrant()` requires authentication and a successful `PermissionGrantRequirement`. Register native `AuthorizationHandler<PermissionGrantRequirement>` implementations as `IAuthorizationHandler`. Call `context.Succeed(requirement)` on a grant and return on a miss so another handler can grant. With no grant the request fails. Use `AddRequirement` and `AddResourceRequirement<T>` for additional mandatory checks. Both accept a requirement or a per-permission factory.
+- The optional `Monica.Authority` extension `monica.AddAuthorization(...).AddPermissionBits<MyPermission>("permissions")` registers the bit checker and a grant handler. Use enum member names as permission names for this handler. It reads the evaluated principal. Use `IPermissionBitChecker<TEnum>` separately for data-scope queries.
+
+## Declare and enforce a permission
+
+In the owning module's `Describe(ModuleDescriptor module)`, declare stable names and metadata once.
+
+```csharp
+module.Require<ModuleAuthorization, ModuleAuthorizationOption>(auth =>
+    auth.AddPermissions("Orders", PermissionScope.Application, p =>
+    {
+        p.Read("Orders.View").WithDescription("Permissions:View", typeof(OrderResource));
+        p.Execute("Orders.Submit").SupportsResource<Order>();
+        p.Write("Orders.Delete", PermissionTraits.Destructive).RequiresResource<Order>();
+    }, typeof(ModuleOrders)));
+```
+
+Names are case-insensitive across the host. Conflicting declarations fail startup. Inspect `IPermissionCatalog.Permissions` and `Policies` for declarations and immutable compiled diagnostics. A host can elevate a supported resource to required with `AddResourceRequirement<Order>(...)`. A missing or incompatible resource fails the native policy as well as the authorizer.
+
+Use `[RequirePermission("Orders.View")]` on a handler, MVC controller or action, or `.RequirePermission("Orders.View")` on a Minimal API. MVC authorization runs in middleware. Generated HTTP receivers and local calls enforce the handler's attributes in the execution pipeline. Do not combine a permission attribute with `[AllowAnonymous]` or apply a resource-free permission gate when the effective policy requires an object.
+
+For resource checks, map the endpoint with `.AuthorizeInFacade("Orders.Delete")`. This records ownership only. In the facade or handler, load the resource and enforce access before returning protected data or mutating state.
+
+```csharp
+var decision = await authorizer.AuthorizeAsync("Orders.Delete", order, ct);
+if (!decision.IsAllowed) return decision.ToFailure();
+```
+
+Inject scoped `IPermissionAuthorizer` and use `ToFailure<T>()` for typed results. Recheck on every operation. $monica-infra-ui (`references/shell-and-access.md`) covers presentation and $monica-infra-execution (`references/caller-context-and-authority.md`) covers trusted caller scopes.
+
+## Configure JWT and CORS independently
+
+Call `monica.AddAuthentication(...)` for JWT bearer validation. Set `Issuer`, `Audience` and a stable, host-owned `Secret`. Use non-blank ASCII without trailing NUL characters and at least 128 bits of entropy for HMAC signing. Only Development permits the placeholder. Query-string tokens require explicit `AllowQueryStringAccessTokens(pathPrefixes)` for narrow transport paths such as a WebSocket hub.
 
 Use `IAccessTokenIssuer` for access alone or `IJwtAuthManager.GenerateTokens` for a pair. Expiry is UTC. Refresh sessions belong to one running host. Pair issuance removes expired sessions once per active minute. `ISystemUserManager` reuses each configured account's token for half its lifetime. Keep account definitions fixed while the host runs.
 
-When application requests need Monica permission-bit enforcement, register `AddAuthorization<TEnum>(claimTypeDefinition)` separately. It declares the primary permission-bit contract, authorization middleware, and an execution behavior filtered to business operations that require authorization; it also requires authentication, localization, exception mapping, and the execution pipeline. Additional enums use `AddPermissionBit<TEnum>(claimTypeDefinition)`. Standard policy authorization uses `AddAuthorization()` without an enum; the generic registration adds its permission checkers without an additional feature prerequisite. `ConfigAsAlwaysAllow()` replaces permission and authorization checks, so reserve it for explicitly trusted hosts. A Web host is required.
+With no default challenge or forbid scheme, the middleware returns 401 or 403 directly. Monica envelope endpoints receive a safe result. Configured schemes keep their challenge headers, redirects and responses. A nonexistent explicit scheme is a configuration error.
 
-`AddCors().ConfigureDefaultPolicy(...)` or `.AllowAll()` sets the origin policy and runs before authentication in Monica's module order. Choose `AllowAll()` only when that origin policy is intentional. If a browser request fails while the same endpoint works server-to-server, inspect the selected CORS policy and middleware composition before changing JWT validation. For endpoint and Swagger visibility, use [api-documentation-and-visibility.md](api-documentation-and-visibility.md); whether a route exists is separate from whether a caller may access it.
-
-Verify current APIs and order in `src/Application/Monica.Authority/Modules/ModuleAuthentication.cs`, `src/Application/Monica.Authority/Modules/ModuleAuthorization.cs`, and `src/Application/Monica.Authority/Modules/ModuleCors.cs`. `src/Web/Monica.WebApi/Modules/ModuleWebApi.cs` shows that bundle membership includes authentication but not permission-bit authorization or CORS.
+`AddCors().ConfigureDefaultPolicy(...)` or `.AllowAll()` runs before authentication and authorization. Restrict allowed origins to the required browser clients. For endpoint visibility, see [API documentation and visibility](api-documentation-and-visibility.md).

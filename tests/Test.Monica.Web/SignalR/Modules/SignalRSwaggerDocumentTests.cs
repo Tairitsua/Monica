@@ -326,6 +326,7 @@ public sealed class SignalRSwaggerDocumentTests
                     };
                 });
             }
+            builder.AddAuthorization(a => a.For(SwaggerPermissions.View).AllowAnonymous());
             void RegisterSwagger() => builder.AddSwagger(options =>
             {
                 options.DisableXmlDocumentation = true;

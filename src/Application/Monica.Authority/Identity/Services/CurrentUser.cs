@@ -1,23 +1,21 @@
-﻿using System.Security.Claims;
-using Microsoft.Extensions.DependencyInjection;
+using System.Security.Claims;
+using Monica.Core.Identity;
 using Monica.Authority.Identity.Abstractions;
 using Monica.Authority.Identity.Models;
 
 namespace Monica.Authority.Identity.Services;
 
+/// <summary>Reads the current operation or a caller-supplied principal without a system identity fallback.</summary>
 public class CurrentUser : CurrentUserBase, ICurrentUser
 {
-    // Important: specify the constructor when multiple overloads exist
-    //https://stackoverflow.com/a/57016321
-    [ActivatorUtilitiesConstructor]
-    public CurrentUser(ICurrentPrincipalAccessor principalAccessor): base(principalAccessor.Principal)
-    {
-        
-    }
+    private readonly ICallerPrincipalResolver? _resolver;
+    private readonly ClaimsPrincipal? _principal;
 
-    public CurrentUser(ClaimsPrincipal principal) : base(principal)
-    {
-    }
+    public CurrentUser(ICallerPrincipalResolver resolver) => _resolver = resolver;
+
+    public CurrentUser(ClaimsPrincipal principal) => _principal = principal;
+
+    public override ClaimsPrincipal ClaimsPrincipal => _principal ?? _resolver!.Principal;
 
     public virtual string? RoleId => FindClaimValue(AuthorityClaimTypes.RoleId);
 

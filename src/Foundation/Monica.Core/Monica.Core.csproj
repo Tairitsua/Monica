@@ -1,4 +1,4 @@
-﻿<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
     <PackageDescription>Core abstractions, host composition, conventional dependency injection, and built-in mediator dispatch for Monica.</PackageDescription>
@@ -15,4 +15,7 @@
   </ItemGroup>
 
 
+  <ItemGroup>
+    <EmbeddedResource Include="Localization\**\*.json" />
+  </ItemGroup>
 </Project>

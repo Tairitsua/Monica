@@ -1,7 +1,6 @@
 using System.Runtime.CompilerServices;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Components;
-using Microsoft.AspNetCore.Components.Authorization;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
@@ -92,15 +91,10 @@ public class ModuleShellUI : MonicaModule<ModuleShellUIOption>, IWebHostRequired
     public override void ConfigureServices(ModuleContext<ModuleShellUIOption> context)
     {
         context.Services.AddSingleton<MoTimeFormatter>();
-        context.Services.AddScoped<OperationalPageAccessEvaluator>();
         context.Services.AddScoped<NavigationSearchCatalog>();
         context.Services.AddScoped<ShellState>();
         context.Services.AddScoped<ShellHomeResolver>();
         context.Services.AddScoped<UserContextState>();
-        if (Option.OperationalPageAccess.BypassAuthorization)
-        {
-            Logger.LogWarning("OperationalPageAccess.BypassAuthorization is enabled. Monica operational diagnostics bypass authorization in every environment.");
-        }
     }
 
     /// <inheritdoc />
@@ -115,9 +109,6 @@ public class ModuleShellUI : MonicaModule<ModuleShellUIOption>, IWebHostRequired
 
         context.RequireWebApplication().MapGet("/", async (HttpContext http, ShellHomeResolver resolver) =>
         {
-            // An HTTP endpoint has no live circuit. Seed the server authentication state from this request.
-            if (http.RequestServices.GetService<AuthenticationStateProvider>() is IHostEnvironmentAuthenticationStateProvider authentication)
-                authentication.SetAuthenticationState(Task.FromResult(new AuthenticationState(http.User)));
             var href = await resolver.ResolveHrefAsync("/", http.RequestAborted);
             return href is null ? Results.NotFound() : Results.LocalRedirect(http.Request.PathBase + href);
         }).WithMetadata(new ShellRouteRedirect(null)).WithMonicaEndpoint(MonicaEndpointKind.Ui);
@@ -193,15 +184,6 @@ public class ModuleShellUIOption : ModuleOptions<ModuleShellUI>
     public string GetAppVersion() => MonicaApplicationOptions.Normalize(AppVersion)
                                      ?? Application.ResolveAppVersion(fallback: "v1.0")!;
 
-    /// <summary>
-    /// Gets the shared authorization configuration for Monica operational pages and protected diagnostics surfaces.
-    /// </summary>
-    /// <remarks>
-    /// Development is accessible by default. Outside Development, pages use their optional policy override and then
-    /// <see cref="OperationalPageAccessOption.AuthorizationPolicy"/>. Enabling
-    /// <see cref="OperationalPageAccessOption.BypassAuthorization"/> bypasses both policies in every environment.
-    /// </remarks>
-    public OperationalPageAccessOption OperationalPageAccess { get; } = new();
 
     /// <summary>
     /// The desktop navigation layout used when the browser has no saved shell preference.
@@ -340,7 +322,7 @@ public class ModuleShellUIOption : ModuleOptions<ModuleShellUI>
             NavigationCategoryId? categoryId = null,
             bool addToNav = false,
             int navOrder = 0,
-            Type? accessPolicyType = null,
+            string? requiredPermission = null,
             string? description = null,
             bool defaultFocusMode = false,
             string? focusScope = null,
@@ -353,7 +335,7 @@ public class ModuleShellUIOption : ModuleOptions<ModuleShellUI>
                 categoryId,
                 addToNav,
                 navOrder,
-                accessPolicyType,
+                requiredPermission,
                 description,
                 defaultFocusMode,
                 focusScope ?? defaultFocusScope,
@@ -366,7 +348,7 @@ public class ModuleShellUIOption : ModuleOptions<ModuleShellUI>
             NavigationCategoryId? categoryId = null,
             bool addToNav = false,
             int navOrder = 0,
-            Type? accessPolicyType = null,
+            string? requiredPermission = null,
             string? descriptionKey = null,
             bool defaultFocusMode = false,
             string? focusScope = null,
@@ -380,7 +362,7 @@ public class ModuleShellUIOption : ModuleOptions<ModuleShellUI>
                 categoryId,
                 addToNav,
                 navOrder,
-                accessPolicyType,
+                requiredPermission,
                 descriptionKey,
                 defaultFocusMode,
                 focusScope ?? defaultFocusScope,

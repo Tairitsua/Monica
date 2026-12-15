@@ -88,9 +88,8 @@ public interface INavigationRegistryBuilder
     /// <param name="categoryId">The optional stable navigation category identifier.</param>
     /// <param name="addToNav">Whether to add a navigation entry.</param>
     /// <param name="navOrder">The navigation sort order within its category.</param>
-    /// <param name="accessPolicyType">
-    /// An optional concrete <see cref="IPageAccessPolicy"/> implementation registered in the current host.
-    /// The same policy controls navigation visibility and must be evaluated by the page before protected work begins.
+    /// <param name="requiredPermission">
+    /// Optional declared permission checked for navigation and page access.
     /// </param>
     /// <param name="description">An optional nonblank explanation of the page's purpose. The default is null.</param>
     /// <param name="defaultFocusMode">Whether the page defaults to hiding Shell navigation.</param>
@@ -108,7 +107,7 @@ public interface INavigationRegistryBuilder
     /// </remarks>
     /// <exception cref="ArgumentException">
     /// Thrown when <paramref name="route"/> or <paramref name="displayName"/> is null, empty, or whitespace, or when
-    /// <paramref name="accessPolicyType"/> is not a concrete <see cref="IPageAccessPolicy"/> implementation.
+    /// <paramref name="requiredPermission"/> is supplied but blank.
     /// A supplied <paramref name="description"/> or <paramref name="focusScope"/> must not be empty or whitespace.
     /// </exception>
     /// <exception cref="InvalidOperationException">
@@ -121,7 +120,7 @@ public interface INavigationRegistryBuilder
         NavigationCategoryId? categoryId = null,
         bool addToNav = false,
         int navOrder = 0,
-        Type? accessPolicyType = null,
+        string? requiredPermission = null,
         string? description = null,
         bool defaultFocusMode = false,
         string? focusScope = null,
@@ -139,9 +138,8 @@ public interface INavigationRegistryBuilder
     /// <param name="categoryId">The optional stable navigation category identifier.</param>
     /// <param name="addToNav">Whether to add a navigation entry.</param>
     /// <param name="navOrder">The navigation sort order within its category.</param>
-    /// <param name="accessPolicyType">
-    /// An optional concrete <see cref="IPageAccessPolicy"/> implementation registered in the current host.
-    /// Missing policy registration denies access.
+    /// <param name="requiredPermission">
+    /// Optional declared permission checked for navigation and page access.
     /// </param>
     /// <param name="descriptionKey">An optional nonblank page description key in <typeparamref name="TResource"/>. The default is null.</param>
     /// <param name="defaultFocusMode">Whether the page defaults to hiding Shell navigation.</param>
@@ -162,7 +160,7 @@ public interface INavigationRegistryBuilder
     /// </remarks>
     /// <exception cref="ArgumentException">
     /// Thrown when <paramref name="route"/> or <paramref name="displayNameKey"/> is null, empty, or whitespace, or when
-    /// <paramref name="accessPolicyType"/> is not a concrete <see cref="IPageAccessPolicy"/> implementation.
+    /// <paramref name="requiredPermission"/> is supplied but blank.
     /// A supplied <paramref name="descriptionKey"/> or <paramref name="focusScope"/> must not be empty or whitespace.
     /// </exception>
     /// <exception cref="InvalidOperationException">
@@ -175,7 +173,7 @@ public interface INavigationRegistryBuilder
         NavigationCategoryId? categoryId = null,
         bool addToNav = false,
         int navOrder = 0,
-        Type? accessPolicyType = null,
+        string? requiredPermission = null,
         string? descriptionKey = null,
         bool defaultFocusMode = false,
         string? focusScope = null,

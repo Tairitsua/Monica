@@ -17,7 +17,6 @@ public class ModuleWebApi : MonicaModule<ModuleWebApiOption>
         module.Require<ModuleModelQuery>();
         module.Require<ModuleDependencyInjection>();
         module.Require<ModuleSwagger>();
-        module.Require<ModuleAuthentication>();
         module.Require<ModuleMediator>();
     }
 }

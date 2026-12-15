@@ -59,7 +59,7 @@ public sealed class ModuleSystemWorkbenchComponentTests
         var facadeCalls = 0;
         await using var context = new ModuleSystemWorkbenchUiTestContext(configureServices: services =>
         {
-            AddOperationalAccess(services, Environments.Production);
+            AddOperationalAccess(services, allow: false);
             services.AddSingleton(new ModuleSystemWorkbenchSessionFactory(
                 ModuleSystemWorkbenchTestData.Calls(snapshot: () =>
                 {
@@ -79,7 +79,7 @@ public sealed class ModuleSystemWorkbenchComponentTests
     {
         await using var context = new ModuleSystemWorkbenchUiTestContext(configureServices: services =>
         {
-            AddOperationalAccess(services, Environments.Development);
+            AddOperationalAccess(services, allow: true);
             services.AddSingleton(new ModuleSystemWorkbenchSessionFactory(
                 ModuleSystemWorkbenchTestData.Calls()));
         });
@@ -110,7 +110,7 @@ public sealed class ModuleSystemWorkbenchComponentTests
     {
         await using var context = new ModuleSystemWorkbenchUiTestContext(configureServices: services =>
         {
-            AddOperationalAccess(services, Environments.Development);
+            AddOperationalAccess(services, allow: true);
             services.AddSingleton(new ModuleSystemWorkbenchSessionFactory(
                 ModuleSystemWorkbenchTestData.Calls()));
         });
@@ -617,13 +617,11 @@ public sealed class ModuleSystemWorkbenchComponentTests
         new Uri(navigation.Uri).Query.Should().Contain("zoom=2").And.Contain("span=span-alpha");
     }
 
-    private static void AddOperationalAccess(IServiceCollection services, string environmentName)
+    private static void AddOperationalAccess(IServiceCollection services, bool allow)
     {
-        services.AddSingleton<IHostEnvironment>(new TestHostEnvironment(environmentName));
         services.AddSingleton<IOptions<ModuleShellUIOption>>(Options.Create(new ModuleShellUIOption()));
         services.AddSingleton<IOptions<ModuleSystemUIOption>>(Options.Create(new ModuleSystemUIOption()));
-        services.AddSingleton<OperationalPageAccessEvaluator>();
-        services.AddSingleton<OperationalPageAccessPolicy<ModuleSystemUIOption>>();
+        services.AddSingleton(TestPagePermissions.Create(allow));
     }
 
     private static ModuleWorkbenchRoute CreateRoute(ModuleSystemWorkbenchUiTestContext context, string suffix = "")

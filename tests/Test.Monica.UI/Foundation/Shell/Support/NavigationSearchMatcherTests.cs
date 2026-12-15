@@ -181,7 +181,7 @@ public sealed class NavigationSearchMatcherTests
         string description = "",
         string category = "")
     {
-        var page = new PageDefinition(route, typeof(TestPage), UIRegistryText.Literal(title), accessPolicyType: null);
+        var page = new PageDefinition(route, typeof(TestPage), UIRegistryText.Literal(title), requiredPermission: null);
         var item = new NavigationItem(page, icon: null, categoryId: BuiltInNavigationCategoryIds.Uncategorized, order: 0);
         return new NavigationSearchEntry(item, title, description, category, category, Icon: null);
     }

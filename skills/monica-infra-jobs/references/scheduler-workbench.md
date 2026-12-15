@@ -22,22 +22,21 @@ builder.AddMonica(monica =>
     monica.AddJobScheduler()
         .UseEfCoreStore((_, db) => db.UseNpgsql(connectionString))
         .UseSchedulerScope("orders-prod");
-    monica.AddJobSchedulerUI(options =>
+    monica.AddJobSchedulerUI();
+    monica.AddAuthorization(auth =>
     {
-        options.AuthorizationPolicyOverride = "SchedulerOperator";
-        options.DefinitionMaintenanceAuthorizationPolicy = "SchedulerAdmin";
+        auth.For(JobSchedulerPermissions.View).RequirePolicy("SchedulerOperator");
+        auth.For(JobSchedulerPermissions.Maintain).RequirePolicy("SchedulerAdmin");
     });
 });
 ```
 
 ## Configuration and authorization
 
-The shell skips both policy checks in Development or when `OperationalPageAccess.BypassAuthorization` is enabled. Otherwise, access requires an effective operational policy. See `$monica-infra-ui` (`references/shell-and-access.md`).
+The workbench and standard actions require `JobScheduler.View`. Cleanup and owner retirement previews and mutations also require `JobScheduler.Maintain`. Configure both explicitly. Every unconfigured permission is denied in all environments. See $monica-infra-ui (`references/shell-and-access.md`).
 
 | Option | Default | Behavior |
 | --- | --- | --- |
-| `AuthorizationPolicyOverride` | Inherits the shell's `OperationalPageAccess.AuthorizationPolicy` | Governs the workbench and standard actions. |
-| `DefinitionMaintenanceAuthorizationPolicy` | No additional policy | Also required for cleanup and owner retirement previews and mutations. Operators who fail this check retain read-only access. |
 | `AutoRefreshInterval` | 5 s | Refreshes lightweight overview facts and active execution inspectors. Non-positive values disable polling. |
 | `PulseRefreshInterval` | 30 s | Refreshes the overview pulse independently. Non-positive values disable automatic polling. |
 

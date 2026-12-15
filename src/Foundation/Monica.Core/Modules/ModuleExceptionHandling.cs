@@ -37,8 +37,13 @@ public static class ModuleExceptionHandlingBuilderExtensions
     }
 }
 
-public class ModuleExceptionHandling : MonicaModule<ModuleExceptionHandlingOption>, IWebHostRequiredModule
+public class ModuleExceptionHandling : MonicaModule<ModuleExceptionHandlingOption>, IWebModule
 {
+    private bool _web;
+
+    public override void ConfigureBuilder(ModuleBuilderContext<ModuleExceptionHandlingOption> context)
+        => _web = context.HostApplicationBuilder is WebApplicationBuilder;
+
     /// <inheritdoc />
     public override void Describe(ModuleDescriptor module)
     {
@@ -81,17 +86,18 @@ public class ModuleExceptionHandling : MonicaModule<ModuleExceptionHandlingOptio
     {
         var services = context.Services;
         services.AddHttpContextAccessor();
-        // The default IProblemDetailsService selects the first writer that supports this endpoint.
-        services.Insert(0, ServiceDescriptor.Singleton<IProblemDetailsWriter, MonicaValidationProblemDetailsWriter>());
-        services.AddProblemDetails();
-        services.AddSingleton<IExceptionHandlerService, ExceptionHandlerService>();
         services.AddSingleton<IRequestRejectionFactory, RequestRejectionFactory>();
-        services.AddTransient<IExceptionResponseMapper, BadHttpRequestExceptionMapper>();
+        services.AddSingleton<IExceptionHandlerService, ExceptionHandlerService>();
         foreach (var mapperType in Option.ExceptionMapperTypes)
         {
             services.AddTransient(typeof(IExceptionResponseMapper), mapperType);
         }
 
+        if (!_web) return;
+        // The default IProblemDetailsService selects the first writer that supports this endpoint.
+        services.Insert(0, ServiceDescriptor.Singleton<IProblemDetailsWriter, MonicaValidationProblemDetailsWriter>());
+        services.AddProblemDetails();
+        services.AddTransient<IExceptionResponseMapper, BadHttpRequestExceptionMapper>();
         services.AddExceptionHandler<AspNetCoreExceptionHandler>();
 
         // Minimal API binding otherwise writes an empty 400 response outside Development before endpoint code runs.

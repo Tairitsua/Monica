@@ -1,8 +1,3 @@
-using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.DependencyInjection.Extensions;
-using Microsoft.AspNetCore.Components.Server.Circuits;
-using Monica.Application.Abstractions;
-using Monica.Application.UI.Services;
 using Monica.Core;
 using Monica.Core.Modularity;
 using Monica.Core.Modularity.Abstractions;
@@ -32,14 +27,6 @@ public class ModuleApplicationUI : MonicaModule<ModuleApplicationUIOption>
         module.Require<ModuleUIHost>();
     }
 
-    /// <inheritdoc />
-    public override void ConfigureServices(ModuleContext<ModuleApplicationUIOption> context)
-    {
-        context.Services.AddCascadingAuthenticationState();
-        context.Services.AddScoped<ApplicationCircuitState>();
-        context.Services.TryAddEnumerable(ServiceDescriptor.Scoped<CircuitHandler, ApplicationCircuitHandler>());
-        context.Services.Replace(ServiceDescriptor.Scoped<IApplicationCallerContext, ApplicationUICallerContext>());
-    }
 }
 
 /// <summary>Configures server-side application UI integration.</summary>

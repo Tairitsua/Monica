@@ -46,6 +46,8 @@ public static class ModuleCorsBuilderExtensions
 
 public class ModuleCors : MonicaModule<ModuleCorsOption>, IWebHostRequiredModule
 {
+    public override void Describe(ModuleDescriptor module) => module.BeforeIfPresent<ModuleAuthorization>();
+
     public override void ConfigureApplicationBuilder(WebModuleContext<ModuleCorsOption> context)
     {
         context.ApplicationBuilder.UseCors();

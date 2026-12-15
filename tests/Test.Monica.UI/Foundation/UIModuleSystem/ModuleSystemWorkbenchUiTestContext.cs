@@ -1,3 +1,4 @@
+using Monica.Core.Authorization;
 using Bunit;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Localization;
@@ -33,7 +34,7 @@ internal sealed class ModuleSystemWorkbenchUiTestContext : BunitContext
         pages.RegisterPage<ModuleSystemPage>(
             ModuleSystemPage.MODULE_SYSTEM_DASHBOARD_URL,
             "Module system",
-            accessPolicyType: typeof(OperationalPageAccessPolicy<ModuleSystemUIOption>));
+            requiredPermission: ModuleSystemPermissions.View);
         pages.Seal();
         Services.AddSingleton<IPageCatalog>(pages);
         Services.AddScoped<PageAccessEvaluator>();

@@ -1,543 +1,143 @@
 using System.Security.Claims;
-using AwesomeAssertions;
-using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
-using Microsoft.AspNetCore.Mvc.Controllers;
 using Microsoft.Extensions.DependencyInjection;
-using Monica.Authority.Authorization.Abstractions;
-using Monica.Authority.Authorization.Exceptions;
-using Monica.Authority.Authorization.Models;
-using Monica.Authority.Authorization.Services;
-using Monica.Authority.Authorization.Services.Behaviors;
-using Monica.Authority.Identity.Abstractions;
+using Monica.Core.Authorization;
+using Monica.Core.Authorization.Exceptions;
+using Monica.Core.Authorization.Models;
 using Monica.Core.Execution;
 using Monica.Core.Execution.Mvc;
+using Monica.Core.Identity;
+using Monica.Core.Modularity.Abstractions;
+using Monica.Modules;
+using Monica.Testing.Hosting;
 using Xunit;
 
 namespace Test.Monica.Authority.Authorization;
 
 public sealed class ExecutionAuthorizationTests
 {
-    [Fact]
-    public async Task CheckAsync_WhenOperationHasNoMetadata_ShouldBypassAuthorization()
+    [Theory]
+    [InlineData(nameof(Protected.Open))]
+    [InlineData(nameof(Protected.AnonymousPermission))]
+    [InlineData(nameof(Protected.Unprotected))]
+    public async Task ExecuteAsync_WhenAnonymousIsPermitted_ShouldReachTerminal(string method)
     {
-        var policyProvider = new TrackingPolicyProvider();
-        var authorizationService = new TrackingAuthorizationService(AuthorizationResult.Failed());
-        var service = CreateService(policyProvider, authorizationService);
+        var ct = TestContext.Current.CancellationToken;
+        await using var app = await new Factory().CreateAsync(cancellationToken: ct);
+        await using var scope = app.CreateScope(ct);
+        var result = await Run(scope.Resolve<IExecutionPipeline>(), typeof(Protected), method, ct);
+        Assert.Equal(42, result);
+    }
 
-        await service.CheckAsync(
-            CreateAuthorizationContext<UnprotectedComponent>(
-                nameof(UnprotectedComponent.Execute),
-                new ClaimsPrincipal()),
-            TestContext.Current.CancellationToken);
-
-        policyProvider.DefaultPolicyRequestCount.Should().Be(0);
-        authorizationService.AuthorizationCount.Should().Be(0);
+    [Theory]
+    [InlineData(typeof(Protected), nameof(Protected.Restricted))]
+    [InlineData(typeof(Protected), nameof(Protected.Standard))]
+    [InlineData(typeof(ProtectedClass), null)]
+    public async Task ExecuteAsync_WhenCallerIsAnonymous_ShouldStopNonBusinessExecution(Type type, string? method)
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var app = await new Factory().CreateAsync(cancellationToken: ct);
+        await using var scope = app.CreateScope(ct);
+        var error = await Assert.ThrowsAsync<AuthorizationException>(() => Run(scope.Resolve<IExecutionPipeline>(), type, method, ct));
+        Assert.Equal(AuthorizationException.ExceptionType.NotLogin, error.Type);
     }
 
     [Fact]
-    public async Task CheckAsync_WhenOperationAllowsAnonymous_ShouldBypassAuthorization()
+    public async Task ExecuteAsync_WhenPolicyNeedsTarget_ShouldUseCallerScopeAndKeepNonMvcTargetInHttp()
     {
-        var policyProvider = new TrackingPolicyProvider();
-        var authorizationService = new TrackingAuthorizationService(AuthorizationResult.Failed());
-        var service = CreateService(policyProvider, authorizationService);
-
-        await service.CheckAsync(
-            CreateAuthorizationContext<AnonymousComponent>(
-                nameof(AnonymousComponent.Execute),
-                new ClaimsPrincipal()),
-            TestContext.Current.CancellationToken);
-
-        policyProvider.DefaultPolicyRequestCount.Should().Be(0);
-        authorizationService.AuthorizationCount.Should().Be(0);
-    }
-
-    [Fact]
-    public async Task CheckAsync_WhenProtectedOperationIsAnonymous_ShouldRejectAsNotLoggedIn()
-    {
-        var service = CreateService(
-            new TrackingPolicyProvider(),
-            new TrackingAuthorizationService(AuthorizationResult.Success()));
-        var context = CreateAuthorizationContext<ProtectedComponent>(
-            nameof(ProtectedComponent.Execute),
-            new ClaimsPrincipal());
-
-        var action = () => service.CheckAsync(context, TestContext.Current.CancellationToken);
-
-        var assertion = await action.Should().ThrowAsync<AuthorizationException>();
-        assertion.Which.Type.Should().Be(AuthorizationException.ExceptionType.NotLogin);
-    }
-
-    [Fact]
-    public async Task CheckAsync_WhenClassIsProtectedAndEntryMethodIsUnavailable_ShouldRejectAsNotLoggedIn()
-    {
-        var service = CreateService(
-            new TrackingPolicyProvider(),
-            new TrackingAuthorizationService(AuthorizationResult.Success()));
-        var context = CreateAuthorizationContext(
-            CreateExecutionContextWithoutEntryMethod<ClassProtectedComponent>(),
-            new ClaimsPrincipal());
-
-        var action = () => service.CheckAsync(context, TestContext.Current.CancellationToken);
-
-        var assertion = await action.Should().ThrowAsync<AuthorizationException>();
-        assertion.Which.Type.Should().Be(AuthorizationException.ExceptionType.NotLogin);
-    }
-
-    [Fact]
-    public async Task CheckAsync_WhenClassAllowsAnonymousAndEntryMethodIsUnavailable_ShouldBypassAuthorization()
-    {
-        var policyProvider = new TrackingPolicyProvider();
-        var authorizationService = new TrackingAuthorizationService(AuthorizationResult.Failed());
-        var service = CreateService(policyProvider, authorizationService);
-        var context = CreateAuthorizationContext(
-            CreateExecutionContextWithoutEntryMethod<ClassAnonymousComponent>(),
-            new ClaimsPrincipal());
-
-        await service.CheckAsync(context, TestContext.Current.CancellationToken);
-
-        policyProvider.DefaultPolicyRequestCount.Should().Be(0);
-        authorizationService.AuthorizationCount.Should().Be(0);
-    }
-
-    [Fact]
-    public async Task CheckAsync_WhenAuthenticatedPrincipalIsAuthorized_ShouldEnforcePolicyAndAllow()
-    {
-        var policyProvider = new TrackingPolicyProvider();
-        var authorizationService = new TrackingAuthorizationService(AuthorizationResult.Success());
-        var service = CreateService(policyProvider, authorizationService);
-        var principal = CreateAuthenticatedPrincipal();
-
-        await service.CheckAsync(
-            CreateAuthorizationContext<ProtectedComponent>(
-                nameof(ProtectedComponent.Execute),
-                principal),
-            TestContext.Current.CancellationToken);
-
-        policyProvider.DefaultPolicyRequestCount.Should().Be(1);
-        authorizationService.AuthorizationCount.Should().Be(1);
-        authorizationService.LastPrincipal.Should().BeSameAs(principal);
-    }
-
-    [Fact]
-    public async Task CheckAsync_WhenMvcActionIsAuthorized_ShouldUseActionHttpContextAsResource()
-    {
-        var authorizationService = new TrackingAuthorizationService(AuthorizationResult.Success());
-        var httpContext = new DefaultHttpContext();
-        var service = new ExecutionAuthorizationService(
-            new TrackingPolicyProvider(),
-            authorizationService,
-            new HttpContextAccessor { HttpContext = httpContext });
-
-        await service.CheckAsync(
-            CreateMvcAuthorizationContext(httpContext, CreateAuthenticatedPrincipal()),
-            TestContext.Current.CancellationToken);
-
-        authorizationService.LastResource.Should().BeSameAs(httpContext);
-    }
-
-    [Fact]
-    public async Task CheckAsync_WhenNonMvcOperationHasAmbientHttpContext_ShouldKeepExecutionTargetAsResource()
-    {
-        var authorizationService = new TrackingAuthorizationService(AuthorizationResult.Success());
-        var target = new ProtectedComponent();
-        var executionContext = CreateExecutionContext<ProtectedComponent>(
-            nameof(ProtectedComponent.Execute),
-            target);
-        var service = new ExecutionAuthorizationService(
-            new TrackingPolicyProvider(),
-            authorizationService,
-            new HttpContextAccessor { HttpContext = new DefaultHttpContext() });
-
-        await service.CheckAsync(
-            CreateAuthorizationContext(executionContext, CreateAuthenticatedPrincipal()),
-            TestContext.Current.CancellationToken);
-
-        authorizationService.LastResource.Should().BeSameAs(target);
-    }
-
-    [Fact]
-    public async Task CheckAsync_OutsideHttpRequest_ShouldAuthorizeAgainstExecutionTarget()
-    {
-        var authorizationService = new TrackingAuthorizationService(AuthorizationResult.Success());
-        var target = new ProtectedComponent();
-        var executionContext = CreateExecutionContext<ProtectedComponent>(
-            nameof(ProtectedComponent.Execute),
-            target);
-        var service = CreateService(new TrackingPolicyProvider(), authorizationService);
-
-        await service.CheckAsync(
-            CreateAuthorizationContext(executionContext, CreateAuthenticatedPrincipal()),
-            TestContext.Current.CancellationToken);
-
-        authorizationService.LastResource.Should().BeSameAs(target);
-    }
-
-    [Fact]
-    public async Task CheckAsync_WhenAuthenticatedPrincipalIsDenied_ShouldRejectAsPermissionDenied()
-    {
-        var authorizationService = new TrackingAuthorizationService(AuthorizationResult.Failed());
-        var service = CreateService(new TrackingPolicyProvider(), authorizationService);
-        var context = CreateAuthorizationContext<ProtectedComponent>(
-            nameof(ProtectedComponent.Execute),
-            CreateAuthenticatedPrincipal());
-
-        var action = () => service.CheckAsync(context, TestContext.Current.CancellationToken);
-
-        var assertion = await action.Should().ThrowAsync<AuthorizationException>();
-        assertion.Which.Type.Should().Be(AuthorizationException.ExceptionType.PermissionDenied);
-        authorizationService.AuthorizationCount.Should().Be(1);
-    }
-
-    [Fact]
-    public async Task CheckAsync_WhenAlreadyCanceled_ShouldStopBeforePolicyEvaluation()
-    {
-        using var cancellation = new CancellationTokenSource();
-        await cancellation.CancelAsync();
-        var policyProvider = new TrackingPolicyProvider();
-        var authorizationService = new TrackingAuthorizationService(AuthorizationResult.Success());
-        var service = CreateService(policyProvider, authorizationService);
-
-        var action = () => service.CheckAsync(
-            CreateAuthorizationContext<ProtectedComponent>(nameof(ProtectedComponent.Execute), CreateAuthenticatedPrincipal()),
-            cancellation.Token);
-
-        await action.Should().ThrowAsync<OperationCanceledException>();
-        policyProvider.DefaultPolicyRequestCount.Should().Be(0);
-        authorizationService.AuthorizationCount.Should().Be(0);
-    }
-
-    [Fact]
-    public async Task CheckAsync_WhenCanceledDuringAuthentication_ShouldPreferCancellationOverAuthenticationFailure()
-    {
-        using var cancellation = new CancellationTokenSource();
-        var authenticationService = new CancelingAuthenticationService(cancellation);
-        using var requestServices = new ServiceCollection()
-            .AddSingleton<IAuthenticationService>(authenticationService)
-            .BuildServiceProvider();
-        var httpContext = new DefaultHttpContext
+        var ct = TestContext.Current.CancellationToken;
+        await using var app = await new Factory().CreateAsync(cancellationToken: ct);
+        await using var scope = app.CreateScope(ct);
+        var http = scope.Resolve<IHttpContextAccessor>();
+        http.HttpContext = new DefaultHttpContext { User = new ClaimsPrincipal(new ClaimsIdentity("http")) };
+        try
         {
-            RequestServices = requestServices
-        };
-        var service = new ExecutionAuthorizationService(
-            new TrackingPolicyProvider(),
-            new TrackingAuthorizationService(AuthorizationResult.Success()),
-            new HttpContextAccessor { HttpContext = httpContext });
+            var pipeline = scope.Resolve<IExecutionPipeline>();
+            Assert.Equal(42, await Run(pipeline, typeof(Protected), nameof(Protected.WithTarget), ct));
+            using var anonymous = scope.Resolve<CallerPrincipalScope>().Use(new ClaimsPrincipal(new ClaimsIdentity()));
+            var error = await Assert.ThrowsAsync<AuthorizationException>(() => Run(pipeline, typeof(Protected), nameof(Protected.WithTarget), ct));
+            Assert.Equal(AuthorizationException.ExceptionType.NotLogin, error.Type);
+        }
+        finally { http.HttpContext = null; }
+    }
 
-        var action = () => service.CheckAsync(
-            CreateAuthorizationContext<ProtectedComponent>(
-                nameof(ProtectedComponent.Execute),
-                new ClaimsPrincipal()),
-            cancellation.Token);
-
-        await action.Should().ThrowAsync<OperationCanceledException>();
-        authenticationService.AuthenticationCount.Should().Be(1);
+    [Theory]
+    [InlineData(AuthorizationException.ExceptionType.AccessTokenExpired)]
+    [InlineData(AuthorizationException.ExceptionType.TokenException)]
+    public async Task ExecuteAsync_WhenAuthenticationFailed_ShouldPreserveTokenError(AuthorizationException.ExceptionType failure)
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var app = await new Factory().CreateAsync(cancellationToken: ct);
+        await using var scope = app.CreateScope(ct);
+        var http = scope.Resolve<IHttpContextAccessor>();
+        http.HttpContext = new DefaultHttpContext();
+        http.HttpContext.Features.Set(new AuthorizationException(failure));
+        try
+        {
+            var pipeline = scope.Resolve<IExecutionPipeline>();
+            var error = await Assert.ThrowsAsync<AuthorizationException>(() =>
+                Run(pipeline, typeof(Protected), nameof(Protected.Restricted), ct));
+            Assert.Equal(failure, error.Type);
+            Assert.Equal(42, await Run(pipeline, typeof(Protected), nameof(Protected.AnonymousPermission), ct));
+        }
+        finally { http.HttpContext = null; }
     }
 
     [Fact]
-    public async Task ExecuteAsync_WhenAuthorized_ShouldAuthorizeBeforeInvokingTerminal()
+    public async Task ExecuteAsync_WhenForbiddenCanceledOrMvc_ShouldRespectEachBoundary()
     {
-        var callOrder = new List<string>();
-        var principal = CreateAuthenticatedPrincipal();
-        var authorizationService = new RecordingExecutionAuthorizationService(callOrder);
-        var behavior = new ExecutionAuthorizationBehavior<string, int>(
-            authorizationService,
-            new FixedPrincipalAccessor(principal));
-        var target = new ProtectedComponent();
-        var context = CreateExecutionContext<ProtectedComponent>(nameof(ProtectedComponent.Execute), target);
-
-        var result = await behavior.ExecuteAsync(
-            context,
-            () =>
-            {
-                callOrder.Add("terminal");
-                return Task.FromResult(42);
-            });
-
-        result.Should().Be(42);
-        callOrder.Should().Equal("authorize", "terminal");
-        authorizationService.Context!.Principal.Should().BeSameAs(principal);
-        authorizationService.Context.Descriptor.Should().BeSameAs(context.Descriptor);
-        authorizationService.Context.Input.Should().Be(context.Input);
-        authorizationService.Context.Target.Should().BeSameAs(target);
-        authorizationService.Context.Features.Should().BeSameAs(context.Features);
-        authorizationService.CancellationToken.Should().Be(context.CancellationToken);
+        var ct = TestContext.Current.CancellationToken;
+        await using var app = await new Factory().CreateAsync(cancellationToken: ct);
+        await using var scope = app.CreateScope(ct);
+        var pipeline = scope.Resolve<IExecutionPipeline>();
+        using var identity = scope.Resolve<CallerPrincipalScope>().Use(new ClaimsPrincipal(new ClaimsIdentity("test")));
+        var error = await Assert.ThrowsAsync<AuthorizationException>(() => Run(pipeline, typeof(Protected), nameof(Protected.Denied), ct));
+        Assert.Equal(AuthorizationException.ExceptionType.PermissionDenied, error.Type);
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => Run(pipeline, typeof(Protected), nameof(Protected.Standard), new CancellationToken(true)));
+        Assert.Equal(42, await Run(pipeline, typeof(Protected), nameof(Protected.Denied), ct, mvc: true));
     }
 
-    [Fact]
-    public async Task ExecuteAsync_WhenAuthorizationFails_ShouldNotInvokeTerminal()
-    {
-        var expected = new AuthorizationException(AuthorizationException.ExceptionType.PermissionDenied);
-        var authorizationService = new RecordingExecutionAuthorizationService([], expected);
-        var behavior = new ExecutionAuthorizationBehavior<string, int>(
-            authorizationService,
-            new FixedPrincipalAccessor(CreateAuthenticatedPrincipal()));
-        var terminalCalled = false;
-
-        var action = () => behavior.ExecuteAsync(
-            CreateExecutionContext<ProtectedComponent>(nameof(ProtectedComponent.Execute)),
-            () =>
-            {
-                terminalCalled = true;
-                return Task.FromResult(42);
-            });
-
-        (await action.Should().ThrowAsync<AuthorizationException>()).Which.Should().BeSameAs(expected);
-        terminalCalled.Should().BeFalse();
-    }
-
-    private static ExecutionAuthorizationService CreateService(
-        TrackingPolicyProvider policyProvider,
-        TrackingAuthorizationService authorizationService)
-    {
-        return new ExecutionAuthorizationService(
-            policyProvider,
-            authorizationService,
-            new HttpContextAccessor());
-    }
-
-    private static ExecutionAuthorizationContext CreateAuthorizationContext<TComponent>(
-        string methodName,
-        ClaimsPrincipal principal)
-    {
-        return CreateAuthorizationContext(CreateExecutionContext<TComponent>(methodName), principal);
-    }
-
-    private static ExecutionAuthorizationContext CreateAuthorizationContext<TInput>(
-        ExecutionContext<TInput> context,
-        ClaimsPrincipal principal)
-    {
-        return new ExecutionAuthorizationContext(
-            context.Descriptor,
-            principal,
-            context.Input,
-            context.Target,
-            context.Features);
-    }
-
-    private static ExecutionAuthorizationContext CreateMvcAuthorizationContext(
-        HttpContext httpContext,
-        ClaimsPrincipal principal)
-    {
-        var method = typeof(ProtectedComponent).GetMethod(nameof(ProtectedComponent.Execute))!;
-        var descriptor = ExecutionDescriptor.ForMethod<MvcActionExecutionInput, int>(
-            MvcExecutionPoints.Action,
-            typeof(ProtectedComponent),
-            method,
-            isBusinessOperation: true,
-            transactionMode: ExecutionTransactionMode.Automatic);
-        var target = new ProtectedComponent();
-        var input = new MvcActionExecutionInput(
-            httpContext,
-            target,
-            new ControllerActionDescriptor(),
-            new Dictionary<string, object?>());
-        return new ExecutionAuthorizationContext(
-            descriptor,
-            principal,
-            input,
-            target,
-            new ExecutionFeatureCollection());
-    }
-
-    private static ExecutionContext<string> CreateExecutionContext<TComponent>(
-        string methodName,
-        object? target = null)
-    {
-        var method = typeof(TComponent).GetMethod(methodName)!;
-        var descriptor = ExecutionDescriptor.ForMethod<string, int>(
-            new ExecutionPoint("test.authorization"),
-            typeof(TComponent),
-            method,
-            isBusinessOperation: true,
-            transactionMode: ExecutionTransactionMode.Automatic);
-        return new ExecutionContext<string>(
-            descriptor,
-            "input",
-            target,
-            cancellationToken: TestContext.Current.CancellationToken);
-    }
-
-    private static ExecutionContext<string> CreateExecutionContextWithoutEntryMethod<TComponent>()
+    private static Task<int> Run(IExecutionPipeline pipeline, Type type, string? method, CancellationToken ct, bool mvc = false)
     {
         var descriptor = ExecutionDescriptor.ForMethod<string, int>(
-            new ExecutionPoint("test.authorization"),
-            typeof(TComponent),
-            entryMethod: null,
-            isBusinessOperation: true,
-            transactionMode: ExecutionTransactionMode.Automatic);
-        return new ExecutionContext<string>(
-            descriptor,
-            "input",
-            cancellationToken: TestContext.Current.CancellationToken);
+            mvc ? MvcExecutionPoints.Action : new ExecutionPoint("test.authorization"), type,
+            method is null ? null : type.GetMethod(method), false, ExecutionTransactionMode.Automatic);
+        return pipeline.ExecuteAsync(descriptor, "request", new Protected(), () => Task.FromResult(42), ct);
     }
 
-    private static ClaimsPrincipal CreateAuthenticatedPrincipal()
+    private sealed class Factory : MonicaTestApplicationFactory<ExecutionAuthorizationTests>
     {
-        return new ClaimsPrincipal(new ClaimsIdentity(
-            [new Claim(ClaimTypes.NameIdentifier, "operator")],
-            "test"));
-    }
+        protected override Func<Type, bool> FilterDiscoveredType => TestTypeDiscovery.InNamespace("Test.Monica.Authority");
 
-    private sealed class TrackingPolicyProvider : IAuthorityAuthorizationPolicyProvider
-    {
-        public int DefaultPolicyRequestCount { get; private set; }
-
-        public Task<AuthorizationPolicy?> GetPolicyAsync(string policyName)
+        protected override void ConfigureMonica(IMonicaBuilder builder)
         {
-            return Task.FromResult<AuthorizationPolicy?>(null);
-        }
-
-        public Task<AuthorizationPolicy> GetDefaultPolicyAsync()
-        {
-            DefaultPolicyRequestCount++;
-            return Task.FromResult(new AuthorizationPolicyBuilder()
-                .RequireAuthenticatedUser()
-                .Build());
-        }
-
-        public Task<AuthorizationPolicy?> GetFallbackPolicyAsync()
-        {
-            return Task.FromResult<AuthorizationPolicy?>(null);
-        }
-
-        public Task<List<string>> GetPoliciesNamesAsync()
-        {
-            return Task.FromResult<List<string>>([]);
-        }
-    }
-
-    private sealed class TrackingAuthorizationService(AuthorizationResult result)
-        : IAuthorityAuthorizationService
-    {
-        public int AuthorizationCount { get; private set; }
-
-        public ClaimsPrincipal? LastPrincipal { get; private set; }
-
-        public object? LastResource { get; private set; }
-
-        public Task<AuthorizationResult> AuthorizeAsync(
-            ClaimsPrincipal user,
-            object? resource,
-            IEnumerable<IAuthorizationRequirement> requirements)
-        {
-            AuthorizationCount++;
-            LastPrincipal = user;
-            LastResource = resource;
-            return Task.FromResult(result);
-        }
-
-        public Task<AuthorizationResult> AuthorizeAsync(
-            ClaimsPrincipal user,
-            object? resource,
-            string policyName)
-        {
-            throw new NotSupportedException();
-        }
-    }
-
-    private sealed class RecordingExecutionAuthorizationService(
-        List<string> callOrder,
-        Exception? exception = null)
-        : IExecutionAuthorizationService
-    {
-        public ExecutionAuthorizationContext? Context { get; private set; }
-
-        public CancellationToken CancellationToken { get; private set; }
-
-        public Task CheckAsync(
-            ExecutionAuthorizationContext context,
-            CancellationToken cancellationToken)
-        {
-            Context = context;
-            CancellationToken = cancellationToken;
-            callOrder.Add("authorize");
-            return exception is null
-                ? Task.CompletedTask
-                : Task.FromException(exception);
-        }
-    }
-
-    private sealed class FixedPrincipalAccessor(ClaimsPrincipal principal) : ICurrentPrincipalAccessor
-    {
-        public ClaimsPrincipal Principal => principal;
-    }
-
-    private sealed class CancelingAuthenticationService(CancellationTokenSource cancellation)
-        : IAuthenticationService
-    {
-        public int AuthenticationCount { get; private set; }
-
-        public Task<AuthenticateResult> AuthenticateAsync(HttpContext context, string? scheme)
-        {
-            AuthenticationCount++;
-            cancellation.Cancel();
-            return Task.FromResult(AuthenticateResult.Fail("authentication failed"));
-        }
-
-        public Task ChallengeAsync(
-            HttpContext context,
-            string? scheme,
-            AuthenticationProperties? properties)
-        {
-            throw new NotSupportedException();
-        }
-
-        public Task ForbidAsync(
-            HttpContext context,
-            string? scheme,
-            AuthenticationProperties? properties)
-        {
-            throw new NotSupportedException();
-        }
-
-        public Task SignInAsync(
-            HttpContext context,
-            string? scheme,
-            ClaimsPrincipal principal,
-            AuthenticationProperties? properties)
-        {
-            throw new NotSupportedException();
-        }
-
-        public Task SignOutAsync(
-            HttpContext context,
-            string? scheme,
-            AuthenticationProperties? properties)
-        {
-            throw new NotSupportedException();
-        }
-    }
-
-    private sealed class UnprotectedComponent
-    {
-        public void Execute()
-        {
-        }
-    }
-
-    private sealed class ProtectedComponent
-    {
-        [Authorize]
-        public void Execute()
-        {
-        }
-    }
-
-    private sealed class AnonymousComponent
-    {
-        [Authorize]
-        [AllowAnonymous]
-        public void Execute()
-        {
+            builder.AddAuthorization(options =>
+            {
+                options.AddPermissions("Sample", PermissionScope.Application, p =>
+                {
+                    p.Read("Open");
+                    p.Read("Restricted");
+                });
+                options.For("Open").AllowAnonymous();
+                options.For("Restricted").RequireAuthenticated();
+            });
+            builder.AddAuthorization().ConfigureServices(context => context.Services.AddAuthorization(options =>
+                options.AddPolicy("target", policy => policy.RequireAuthenticatedUser().RequireAssertion(c => c.Resource is Protected))));
         }
     }
 
     [Authorize]
-    private sealed class ClassProtectedComponent;
+    private sealed class ProtectedClass;
 
-    [Authorize]
-    [AllowAnonymous]
-    private sealed class ClassAnonymousComponent;
+    private sealed class Protected
+    {
+        [Authorize, AllowAnonymous] public void Open() { }
+        [RequirePermission("Open")] public void AnonymousPermission() { }
+        [RequirePermission("Restricted")] public void Restricted() { }
+        [Authorize] public void Standard() { }
+        [Authorize(Policy = "target")] public void WithTarget() { }
+        [Authorize(Roles = "admin")] public void Denied() { }
+        public void Unprotected() { }
+    }
 }

@@ -71,6 +71,12 @@ public sealed class ModuleDescriptor
         _application.Modules.DescribeAfterIfPresent(_ownerModuleType, typeof(TModule));
     }
 
+    /// <summary>Orders this module before an optional downstream module without requiring it.</summary>
+    public void BeforeIfPresent<TModule>() where TModule : MonicaModule, new()
+    {
+        _application.Modules.DescribeBeforeIfPresent(_ownerModuleType, typeof(TModule));
+    }
+
     /// <summary>
     /// Declares that an explicit registration feature must be selected before composition can proceed.
     /// </summary>

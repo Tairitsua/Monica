@@ -308,6 +308,9 @@
     "Recovery": "请检查地址，或选择其他页面。"
   },
   "RouteAccess": {
+    "LoginTitle": "请登录",
+    "LoginDescription": "请登录后再访问此页面。",
+    "Unconfigured": "此权限尚未配置，默认拒绝访问。请在主机中添加授权规则。",
     "ReturnToWorkspace": "返回工作区",
     "CheckingPageTitle": "正在检查访问权限",
     "Checking": "正在检查你是否可以访问此页面。",

@@ -1,0 +1,73 @@
+@using Microsoft.AspNetCore.Components.Authorization
+@inject AuthenticationStateProvider Authentication
+@inject PermissionViewState View
+@implements IDisposable
+
+@if (_state is null)
+{
+    @Checking
+}
+else if (_state.IsAllowed)
+{
+    @((Authorized ?? ChildContent)?.Invoke(_state))
+}
+else
+{
+    @NotAuthorized?.Invoke(_state)
+}
+
+@code {
+    /// <summary>Declared permission to check for the current caller.</summary>
+    [Parameter, EditorRequired] public string Permission { get; set; } = null!;
+    /// <summary>Optional resource for the current interaction.</summary>
+    [Parameter] public object? Resource { get; set; }
+    /// <summary>Default authorized fragment. Use Context to name its view state.</summary>
+    [Parameter] public RenderFragment<MoAuthorizeContext>? ChildContent { get; set; }
+    /// <summary>Explicit authorized fragment, taking precedence over ChildContent.</summary>
+    [Parameter] public RenderFragment<MoAuthorizeContext>? Authorized { get; set; }
+    /// <summary>Shown for denial or a missing required resource.</summary>
+    [Parameter] public RenderFragment<MoAuthorizeContext>? NotAuthorized { get; set; }
+    /// <summary>Shown while authorization is pending.</summary>
+    [Parameter] public RenderFragment? Checking { get; set; }
+
+    private CancellationTokenSource? _pending;
+    private MoAuthorizeContext? _state;
+    private bool _disposed;
+
+    protected override void OnInitialized() => Authentication.AuthenticationStateChanged += AuthenticationChanged;
+    protected override Task OnParametersSetAsync() => RefreshAsync();
+
+    private void AuthenticationChanged(Task<AuthenticationState> state) => _ = InvokeAsync(async () =>
+    {
+        if (_disposed) return;
+        var task = RefreshAsync();
+        StateHasChanged();
+        await task;
+        if (!_disposed) StateHasChanged();
+    });
+
+    private async Task RefreshAsync()
+    {
+        using var pending = new CancellationTokenSource();
+        _pending?.Cancel();
+        _pending = pending;
+        _state = null;
+        try
+        {
+            var state = await View.EvaluateAsync(Permission, Resource, pending.Token);
+            if (!pending.IsCancellationRequested) _state = state;
+        }
+        catch (OperationCanceledException) when (pending.IsCancellationRequested) { }
+        finally
+        {
+            if (_pending == pending) _pending = null;
+        }
+    }
+
+    public void Dispose()
+    {
+        _disposed = true;
+        Authentication.AuthenticationStateChanged -= AuthenticationChanged;
+        _pending?.Cancel();
+    }
+}

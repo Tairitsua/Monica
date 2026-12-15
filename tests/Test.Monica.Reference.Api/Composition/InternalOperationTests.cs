@@ -1,3 +1,4 @@
+using Monica.Core.Identity;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
@@ -43,8 +44,9 @@ public sealed class InternalOperationTests
         await using var host = await factory.CreateAsync(cancellationToken: token);
         await using var scope = host.CreateScope(token);
         Assert.Null(scope.Resolve<IHttpContextAccessor>().HttpContext);
-        var caller = await scope.Resolve<IApplicationCallerContext>().GetPrincipalAsync(token);
-        Assert.Equal("System", caller.Identity!.Name);
+        var caller = await scope.Resolve<ICallerPrincipalResolver>().GetPrincipalAsync(token);
+        Assert.False(caller.Identity!.IsAuthenticated);
+        using var identity = scope.Resolve<CallerPrincipalScope>().Use(scope.Resolve<ISystemUserManager>().GetCurSystemUserPrinciple());
         var result = await scope.Resolve<DomainOrderBacklog>().NeedsAttentionAsync(token);
         Assert.Equal(ResultStatus.Ok, result.Status);
         Assert.False(result.Data);
@@ -75,7 +77,7 @@ public sealed class InternalOperationTests
         var token = TestContext.Current.CancellationToken;
         using var reporting = new ReferenceApiTestApplicationFactory { SplitAppId = "reports", AdmitPeer = true };
         await using var target = await reporting.CreateAsync(cancellationToken: token);
-        using var ordering = new ReferenceApiTestApplicationFactory { SplitAppId = "orders", Peer = Server(target) };
+        using var ordering = new ReferenceApiTestApplicationFactory { SplitAppId = "orders", Peer = Server(target), UseServiceCredential = true };
         await using var source = await ordering.CreateAsync(cancellationToken: token);
         await using var scope = source.CreateScope(token);
         Assert.Null(scope.Resolve<IHttpContextAccessor>().HttpContext);

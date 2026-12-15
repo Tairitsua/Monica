@@ -356,6 +356,11 @@ class LocalizationValidator:
             relative_path,
             context_resources,
             ignored_ranges,
+            configuration_source=(
+                source_file.suffix == '.cs'
+                and not declarations and inferred_resource is None
+                and re.search(r'\.GetSection\s*\(', masked_content) is not None
+            ),
         )
 
     @staticmethod
@@ -436,6 +441,7 @@ class LocalizationValidator:
         relative_path: str,
         context_resources: Set[str],
         ignored_ranges: List[Tuple[int, int]],
+        configuration_source: bool,
     ) -> None:
         """Account for keys stored in constants, lookup tables, and helper arguments."""
         if not context_resources:
@@ -448,7 +454,15 @@ class LocalizationValidator:
                 relative_path,
                 content.count('\n', 0, match.start()) + 1,
             )
-            self._record_context_key(match.group('key'), context_resources, location)
+            key = match.group('key')
+            # Unrelated C# files can contain colon-delimited configuration paths. With only
+            # project-level evidence, infer indirect keys from a declared resource section.
+            if configuration_source:
+                section = key.partition(':')[0] + ':'
+                if not any(candidate.startswith(section) for resource in context_resources
+                           for candidate in self._resource_key_union(resource)):
+                    continue
+            self._record_context_key(key, context_resources, location)
 
         for match in INTERPOLATED_LITERAL_PATTERN.finditer(content):
             if self._position_is_ignored(match.start(), ignored_ranges):

@@ -1,3 +1,5 @@
+using Monica.Authority.Identity.Abstractions;
+using Monica.Authority.Identity.Services;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Monica.Application.Abstractions;
@@ -46,7 +48,7 @@ public class ModuleApplication : MonicaModule<ModuleApplicationOption>
     /// <inheritdoc />
     public override void ConfigureServices(ModuleContext<ModuleApplicationOption> context)
     {
-        context.Services.TryAddScoped<IApplicationCallerContext, ApplicationCallerContext>();
+        context.Services.TryAddScoped<ICurrentUser, CurrentUser>();
         context.Services.Replace(ServiceDescriptor.Scoped<ILocalApiInvoker, ApplicationLocalApiInvoker>());
     }
 }

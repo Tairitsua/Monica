@@ -4,7 +4,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
 using Monica.Authority.Authentication.Abstractions;
-using Monica.Authority.Authorization.Exceptions;
+using Monica.Core.Authorization.Exceptions;
 using Monica.Authority.Identity.Abstractions;
 using Monica.Authority.Identity.Models;
 using Monica.Core.Modularity.Abstractions;

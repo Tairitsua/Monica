@@ -1,3 +1,5 @@
+using Monica.Core.Authorization;
+using Monica.Core.Authorization.Models;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
@@ -55,29 +57,13 @@ public sealed class ModuleMcp : MonicaModule<ModuleMcpOption>, IWebModule
     /// <inheritdoc />
     public override void Describe(ModuleDescriptor module)
     {
+        module.Require<ModuleAuthorization, ModuleAuthorizationOption>(static auth =>
+            auth.AddPermissions("Mcp", PermissionScope.Operational, permissions =>
+            {
+                permissions.Execute(McpPermissions.Invoke, PermissionTraits.HostControl);
+            }, typeof(ModuleMcp)));
         module.Require<ModuleXmlDocumentation>();
         module.Require<ModuleAI>();
-    }
-
-    /// <inheritdoc />
-    public override void ValidateOptions(ModuleMcpOption options, string? profileName)
-    {
-        if (!Enum.IsDefined(options.HttpAuthorizationMode))
-        {
-            throw new ArgumentException("Unknown HTTP MCP authorization mode.", nameof(options.HttpAuthorizationMode));
-        }
-
-        if (options.McpHttpAuthorizationPolicy is { } policy)
-        {
-            ArgumentException.ThrowIfNullOrWhiteSpace(policy, nameof(options.McpHttpAuthorizationPolicy));
-            if (options.HttpAuthorizationMode == McpHttpAuthorizationMode.AllowAnonymous)
-            {
-                throw new InvalidOperationException("Anonymous HTTP MCP access cannot also require an authorization policy.");
-            }
-
-            options.McpHttpAuthorizationPolicy = policy.Trim();
-            options.HttpAuthorizationMode = McpHttpAuthorizationMode.RequireAuthorization;
-        }
     }
 
     /// <inheritdoc />
@@ -193,27 +179,9 @@ public sealed class ModuleMcp : MonicaModule<ModuleMcpOption>, IWebModule
 
         UseEndpoints(context, endpoints =>
         {
-            var endpoint = endpoints.MapMcp(Option.CreateHttpEndpointRoutePattern())
-                .WithMonicaEndpoint()
-                .WithMetadata(new MonicaMcpEndpointMetadata());
-
-            switch (Option.HttpAuthorizationMode)
-            {
-                case McpHttpAuthorizationMode.RequireAuthorization:
-                    if (Option.McpHttpAuthorizationPolicy is { } policy)
-                    {
-                        endpoint.RequireAuthorization(policy);
-                    }
-                    else
-                    {
-                        endpoint.RequireAuthorization();
-                    }
-
-                    break;
-                case McpHttpAuthorizationMode.AllowAnonymous:
-                    endpoint.AllowAnonymous();
-                    break;
-            }
+            endpoints.MapMcp(Option.CreateHttpEndpointRoutePattern())
+                .WithMetadata(new MonicaMcpEndpointMetadata(), new OperationalAccessContract())
+                .RequirePermission(McpPermissions.Invoke);
 
             app.ApplicationServices.GetRequiredService<McpHostExposureState>().MarkHttpEndpointsMapped();
         });
@@ -259,20 +227,6 @@ public sealed class ModuleMcpOption : ModuleOptions<ModuleMcp>
     {
         return CreateHttpEndpointPath(McpHttpEndpointPath, serverName);
     }
-
-    /// <summary>
-    /// Authorization choice for Monica-hosted HTTP MCP endpoints. Defaults to
-    /// <see cref="McpHttpAuthorizationMode.Unconfigured"/>; a host exposing any HTTP MCP server must
-    /// explicitly require authorization or allow anonymous access.
-    /// </summary>
-    public McpHttpAuthorizationMode HttpAuthorizationMode { get; set; }
-
-    /// <summary>
-    /// Optional named ASP.NET Core authorization policy for HTTP MCP endpoints. When a policy is specified
-    /// directly it selects <see cref="McpHttpAuthorizationMode.RequireAuthorization"/> and must be registered by
-    /// the host. When null, that mode requires the host's default policy. Anonymous mode cannot specify a policy.
-    /// </summary>
-    public string? McpHttpAuthorizationPolicy { get; set; }
 
     /// <summary>
     /// Exposes unhandled tool failure reasons to MCP clients as JSON-RPC internal errors carrying the exception
@@ -372,57 +326,6 @@ public static class ModuleMcpRegistrationExtensions
             options.McpHttpEndpointPath = endpointPath;
             options.McpHttpDisplayUrl = displayUrl;
             options.McpHttpStateless = stateless;
-        });
-        return module;
-    }
-
-    /// <summary>
-    /// Requires the host's default ASP.NET Core authorization policy for every Monica-hosted HTTP MCP endpoint.
-    /// The host must register authorization and configure its authentication and authorization middleware.
-    /// </summary>
-    public static ModuleRegistration<ModuleMcp, ModuleMcpOption> RequireHttpAuthorization(
-        this ModuleRegistration<ModuleMcp, ModuleMcpOption> module)
-    {
-        module.Configure(options =>
-        {
-            options.HttpAuthorizationMode = McpHttpAuthorizationMode.RequireAuthorization;
-            options.McpHttpAuthorizationPolicy = null;
-        });
-        return module;
-    }
-
-    /// <summary>
-    /// Requires a named ASP.NET Core authorization policy for every Monica-hosted HTTP MCP endpoint.
-    /// </summary>
-    /// <param name="module">The MCP module registration.</param>
-    /// <param name="policyName">
-    /// Name of a policy registered by the host through <c>AddAuthorization</c>. Authentication and authorization
-    /// middleware must run before Monica maps its endpoints.
-    /// </param>
-    /// <returns>The current registration.</returns>
-    public static ModuleRegistration<ModuleMcp, ModuleMcpOption> RequireHttpAuthorization(this ModuleRegistration<ModuleMcp, ModuleMcpOption> module, string policyName)
-    {
-        ArgumentException.ThrowIfNullOrWhiteSpace(policyName);
-
-        module.Configure(options =>
-        {
-            options.HttpAuthorizationMode = McpHttpAuthorizationMode.RequireAuthorization;
-            options.McpHttpAuthorizationPolicy = policyName.Trim();
-        });
-        return module;
-    }
-
-    /// <summary>
-    /// Explicitly allows anonymous access to Monica-hosted HTTP MCP endpoints, bypassing the ASP.NET Core
-    /// fallback authorization policy. Use only when anonymous access is intentional.
-    /// </summary>
-    public static ModuleRegistration<ModuleMcp, ModuleMcpOption> AllowAnonymousHttp(
-        this ModuleRegistration<ModuleMcp, ModuleMcpOption> module)
-    {
-        module.Configure(options =>
-        {
-            options.HttpAuthorizationMode = McpHttpAuthorizationMode.AllowAnonymous;
-            options.McpHttpAuthorizationPolicy = null;
         });
         return module;
     }

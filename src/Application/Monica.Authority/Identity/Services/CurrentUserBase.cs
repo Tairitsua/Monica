@@ -1,13 +1,12 @@
-﻿using System.Security.Claims;
+using System.Security.Claims;
 using Monica.Authority.Identity.Abstractions;
 using Monica.Tool.Extensions;
 
 namespace Monica.Authority.Identity.Services;
 
-public abstract class CurrentUserBase(ClaimsPrincipal principal) : ICurrentUserBase
+public abstract class CurrentUserBase : ICurrentUserBase
 {
-    private static readonly Claim[] _emptyClaimsArray = [];
-    public ClaimsPrincipal ClaimsPrincipal { get; } = principal;
+    public abstract ClaimsPrincipal ClaimsPrincipal { get; }
 
     public virtual bool IsAuthenticated => ClaimsPrincipal.Identity?.IsAuthenticated is true;
     public virtual Claim? FindClaim(string claimType)
@@ -17,12 +16,12 @@ public abstract class CurrentUserBase(ClaimsPrincipal principal) : ICurrentUserB
 
     public virtual Claim[] FindClaims(string claimType)
     {
-        return ClaimsPrincipal.Claims.Where(c => c.Type == claimType).ToArray() ?? _emptyClaimsArray;
+        return ClaimsPrincipal.Claims.Where(c => c.Type == claimType).ToArray();
     }
 
     public virtual Claim[] GetAllClaims()
     {
-        return ClaimsPrincipal.Claims.ToArray() ?? _emptyClaimsArray;
+        return ClaimsPrincipal.Claims.ToArray();
     }
 
     public string? FindClaimValue(string claimType)

@@ -189,7 +189,7 @@
             foreach (var item in PageCatalog.GetNavItems())
             {
                 token.ThrowIfCancellationRequested();
-                if (item.Href.Contains('{') || !await PageAccess.IsRouteAuthorizedAsync(item.Page.ComponentType))
+                if (item.Href.Contains('{') || (await PageAccess.EvaluateRouteAsync(item.Page.ComponentType)).Status != PageAccessStatus.Allowed)
                     continue;
                 entries.Add(new SwaggerQuickSearchEntry(
                     SwaggerQuickSearchKind.Page,

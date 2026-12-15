@@ -43,13 +43,13 @@ Debug mode does not register modules, tracing interceptors, exporters, endpoints
 
 | Setting | Responsibility |
 | --- | --- |
-| `OperationalPageAccess.BypassAuthorization` | Explicitly bypass operational-page authorization. Default false; the existing Development access rule remains independent. |
+| Operational access | Configure $monica-infra-web (`references/access-control.md`) independently of debug mode. |
 | `OptionDiagnosticsExposureMode` | Redact module-option values or explicitly reveal sensitive values. `RevealSensitive` still requires Development. |
 | `ModuleRepositoryOption.EnableSensitiveDataLogging` | EF Core sensitive parameter logging under its existing repository contract. |
 | Logging levels, body capture, profiling | Their own owners control volume and additional data collection. |
 | `Application:AutonomousWork` | Automatic environmental work, independent of diagnostic disclosure. |
 
-Do not use the word debug to describe an authorization bypass or sensitive-value reveal. Configure shared diagnostics through `ConfigureApplication` or the canonical deployment input instead of module-specific debug setters. The independent access decision uses `OperationalPageAccess.BypassAuthorization`; changing the application debug mode must not enable it.
+Configure shared diagnostics through `ConfigureApplication` or the canonical deployment input. Enabling debug mode never grants access to an operational page or reveals sensitive values.
 
 ## Inspect actual and candidate state
 

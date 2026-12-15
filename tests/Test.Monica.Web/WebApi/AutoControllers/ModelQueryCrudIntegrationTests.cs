@@ -737,6 +737,7 @@ public sealed class ModelQueryCrudIntegrationTests
             builder.AddDependencyInjection();
             builder.AddResultEnvelope(options => options.FieldNames.Data = payloadName);
             builder.AddWebApiCrud(configureCrud: options => options.RoutePath = "api");
+            builder.AddAuthorization(a => a.For(SwaggerPermissions.View).AllowAnonymous());
             builder.AddSwagger();
             builder.AddRepository().AddRepositoryDbContext<ModelQueryCrudContext>(
                 (_, options) => options.UseSqlite("Data Source=unused"));

@@ -1,3 +1,4 @@
+using Monica.Core.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.AspNetCore.Builder;
@@ -99,18 +100,16 @@ public class ModuleSwaggerUI : MonicaModule<ModuleSwaggerUIOption>, IWebHostRequ
             var focus = Option.ChromeMode == SwaggerUiChromeMode.Standalone;
             registry.RegisterLocalizedPage<UISwaggerPage, SwaggerUiResource>(SwaggerRoutes.DEFAULT_ROUTE, "Page:Title",
                 icon: MoIcons.Book, categoryId: BuiltInNavigationCategoryIds.Documentation,
-                addToNav: Option.AddToNavigation, accessPolicyType: typeof(OperationalPageAccessPolicy<ModuleSwaggerUIOption>),
+                addToNav: Option.AddToNavigation, requiredPermission: SwaggerPermissions.View,
                 defaultFocusMode: focus);
             registry.RegisterLocalizedPage<UISwaggerPage, SwaggerUiResource>(SwaggerRoutes.DEFAULT_ROUTE + "/{DocumentName}", "Page:Title",
-                accessPolicyType: typeof(OperationalPageAccessPolicy<ModuleSwaggerUIOption>), defaultFocusMode: focus);
+                requiredPermission: SwaggerPermissions.View, defaultFocusMode: focus);
         }));
     }
 
     /// <inheritdoc />
     public override void ConfigureServices(ModuleContext<ModuleSwaggerUIOption> context)
     {
-        context.Services.AddScoped<OperationalPageAccessPolicy<ModuleSwaggerUIOption>>();
-        context.Services.AddScoped<ISwaggerEndpointAccessAuthorizer, SwaggerEndpointAccessAuthorizer>();
         context.Services.AddSingleton<SwaggerDocumentProjector>();
         context.Services.AddSingleton<SwaggerCrossDocumentIndex>();
         context.Services.AddScoped<SwaggerWorkbenchSession>();
@@ -122,12 +121,13 @@ public class ModuleSwaggerUI : MonicaModule<ModuleSwaggerUIOption>, IWebHostRequ
         context.RequireWebApplication().MapGet(SwaggerRoutes.DEFAULT_ROUTE + "/index.html",
             (HttpContext http) => Results.LocalRedirect(
                 $"{http.Request.PathBase}{SwaggerRoutes.DEFAULT_ROUTE}{http.Request.QueryString}"))
-            .WithMonicaEndpoint(MonicaEndpointKind.Ui);
+            .WithMonicaEndpoint(MonicaEndpointKind.Ui)
+            .RequirePermission(SwaggerPermissions.View);
     }
 }
 
 /// <summary>Configures the OpenAPI workbench's initial chrome, access and browser-session behavior.</summary>
-public class ModuleSwaggerUIOption : ModuleOptions<ModuleSwaggerUI>, IOperationalPageAccessOptions
+public class ModuleSwaggerUIOption : ModuleOptions<ModuleSwaggerUI>
 {
     /// <summary>Initial chrome state. Defaults to standalone focus mode.</summary>
     public SwaggerUiChromeMode ChromeMode { get; set; } = SwaggerUiChromeMode.Standalone;
@@ -138,9 +138,6 @@ public class ModuleSwaggerUIOption : ModuleOptions<ModuleSwaggerUI>, IOperationa
     /// <summary>Opts in to tab-scoped sessionStorage for authorization credentials. Default is circuit memory only.</summary>
     public bool PersistAuthorization { get; set; }
 
-    /// <summary>Optional policy override for both workbench routes and raw OpenAPI JSON.</summary>
-    public string? AuthorizationPolicyOverride { get; set; }
-
     /// <summary>Initially display paths rather than operation titles in the tree.</summary>
     public bool DefaultShowPathInTree { get; set; }
 
@@ -149,12 +146,4 @@ public class ModuleSwaggerUIOption : ModuleOptions<ModuleSwaggerUI>, IOperationa
 
     /// <summary>Caller-owned toolbar links; disabled links are omitted and enabled links are ordered by Order.</summary>
     public List<SwaggerNavigationButton> NavigationButtons { get; set; } = [];
-}
-
-internal sealed class SwaggerEndpointAccessAuthorizer(
-    OperationalPageAccessEvaluator evaluator,
-    IOptions<ModuleSwaggerUIOption> options) : ISwaggerEndpointAccessAuthorizer
-{
-    public Task<bool> IsAuthorizedAsync(HttpContext httpContext, CancellationToken cancellationToken = default) =>
-        evaluator.EvaluateAsync(httpContext.User, options.Value.AuthorizationPolicyOverride, cancellationToken);
 }

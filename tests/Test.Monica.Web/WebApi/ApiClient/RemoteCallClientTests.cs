@@ -1,3 +1,6 @@
+using Microsoft.AspNetCore.Http;
+using Monica.Core.Identity;
+using System.Security.Claims;
 using System.Diagnostics;
 using System.Dynamic;
 using System.IO.Compression;
@@ -26,6 +29,36 @@ public sealed class RemoteCallClientTests
 {
     private static readonly RemoteCallContext Call = new(
         new ApiServiceDescriptor("Orders", "private-app"), "CreateOrder", "orders/{id}");
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Send_WhenNoInboundTokenExists_ShouldNeverAttachImplicitSystemCredentials(bool authentication)
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var sent = new List<string?>();
+        await using var host = await new RpcFactory(registerClient: true, authentication: authentication, sent: sent)
+            .CreateAsync(cancellationToken: ct);
+        using var client = host.Services.GetRequiredService<IHttpClientFactory>().CreateClient("Monica.Application.Invocation.private-app");
+        using var background = await client.GetAsync("https://orders.invalid/", ct);
+        var http = host.Services.GetService<IHttpContextAccessor>();
+        if (http is not null) http.HttpContext = new DefaultHttpContext();
+        try
+        {
+            using var anonymous = await client.GetAsync("https://orders.invalid/", ct);
+            Assert.Equal(new string?[] { null, null }, sent);
+            if (authentication)
+            {
+                http!.HttpContext!.Request.Headers.Authorization = "Bearer incoming";
+                using var forwarded = await client.GetAsync("https://orders.invalid/", ct);
+                Assert.Equal("Bearer incoming", sent.Last());
+                using var identity = host.Services.GetRequiredService<CallerPrincipalScope>().Use(new ClaimsPrincipal(new ClaimsIdentity()));
+                using var suppressed = await client.GetAsync("https://orders.invalid/", ct);
+                Assert.Null(sent.Last());
+            }
+        }
+        finally { if (http is not null) http.HttpContext = null; }
+    }
 
     [Theory]
     [InlineData(200, 200)]
@@ -396,7 +429,7 @@ public sealed class RemoteCallClientTests
 
     private sealed class RpcFactory(long maxBytes = 16384, TimeProvider? clock = null, RecordingLogs? logs = null,
         bool registerClient = false, bool classifier = false, bool exposeDiagnostics = false,
-        JsonIgnoreCondition ignoreCondition = JsonIgnoreCondition.Never)
+        JsonIgnoreCondition ignoreCondition = JsonIgnoreCondition.Never, bool authentication = true, List<string?>? sent = null)
         : MonicaTestApplicationFactory<RemoteCallClientTests>
     {
         protected override Func<Type, bool> FilterDiscoveredType =>
@@ -404,13 +437,19 @@ public sealed class RemoteCallClientTests
 
         protected override void ConfigureMonica(IMonicaBuilder builder)
         {
-            builder.AddAuthentication(options => options.Secret = "test-only-jwt-signing-secret");
+            if (authentication) builder.AddAuthentication(options => options.Secret = "test-only-jwt-signing-secret");
             builder.AddJsonSerialization(options => options.DefaultIgnoreCondition = ignoreCondition);
             builder.ConfigureApplication(options => options.DebugMode = exposeDiagnostics);
             builder.AddResultEnvelope()
                 .UseResultFieldNames(names => names.Status = "code");
             var rpc = builder.AddApiClient(options => options.MaxResponseBodyBytes = maxBytes)
                 .ConfigDomainInfoProvider(new Domains(registerClient)).ConfigHttpClientRegisterProvider<HttpProvider>();
+            if (sent is not null) rpc.ConfigHttpClientBuilder(client => client.ConfigurePrimaryHttpMessageHandler(() =>
+                new Handler((request, _) =>
+                {
+                    sent.Add(request.Headers.Authorization?.ToString());
+                    return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK));
+                })));
             if (classifier) rpc.ConfigResponseClassifier<TestProviderClassifier>("test-provider");
         }
 

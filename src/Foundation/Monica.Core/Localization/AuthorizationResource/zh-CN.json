@@ -1,0 +1,9 @@
+{
+  "Authorization": {
+    "NotLoggedIn": "用户未登录",
+    "AccessTokenExpired": "用户访问令牌已过期",
+    "RefreshTokenExpired": "用户刷新令牌已过期",
+    "TokenException": "用户令牌异常",
+    "PermissionDenied": "权限不足"
+  }
+}

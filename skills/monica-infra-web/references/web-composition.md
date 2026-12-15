@@ -4,12 +4,12 @@ Choose the smallest package that supplies the endpoint:
 
 | Need | Host registration inside `builder.AddMonica(...)` |
 | --- | --- |
-| MVC and generated receivers without EF Core or Repository | `Monica.WebApi`: `monica.AddWebApi()` includes Application, AutoControllers, ModelQuery, conventional DI, Swagger, JWT authentication, mediator and exception handling. |
+| MVC and generated receivers without EF Core or Repository | `Monica.WebApi`: `monica.AddWebApi()` includes Application, AutoControllers, ModelQuery, conventional DI, Swagger, authorization, mediator and exception handling. |
 | EF Core translation without repository-backed controllers | `Monica.WebApi.Crud`: `monica.AddModelQuery().UseEntityFrameworkCore()`; see [ModelQuery](model-query.md). |
 | Repository-backed [typed CRUD](typed-crud.md) | `Monica.WebApi.Crud`: `monica.AddWebApiCrud()` plus the repository store. This includes EF translation. |
 | Architecture discovery and optional operator pages | `Monica.BuildingBlocks` and `Monica.BuildingBlocks.UI` under `src/BuildingBlocks/`; see [Building Blocks](building-block-catalog.md). Neither discovery nor `AddWebApi()` enables CRUD. |
 
-Select EventBus transports, permission-bit authorization and CORS independently.
+Select authentication, EventBus transports, permission handlers and CORS independently. The example opts into JWT. Configure [permission rules](access-control.md) for protected entry points, including Swagger.
 
 ## Compose one Web host
 

@@ -1,3 +1,4 @@
+using Monica.Core.Authorization;
 using AwesomeAssertions;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.Extensions.DependencyInjection;
@@ -27,25 +28,6 @@ public sealed class ModuleSeederUITests
     }
 
     [Fact]
-    public void Options_WhenNoPagePolicyIsConfigured_ShouldInheritShellPolicy()
-    {
-        var options = new ModuleSeederUIOption();
-
-        options.AuthorizationPolicyOverride.Should().BeNull();
-    }
-
-    [Fact]
-    public void Options_WhenPagePolicyIsConfigured_ShouldRetainOverride()
-    {
-        var options = new ModuleSeederUIOption
-        {
-            AuthorizationPolicyOverride = "SeederDiagnostics"
-        };
-
-        options.AuthorizationPolicyOverride.Should().Be("SeederDiagnostics");
-    }
-
-    [Fact]
     public async Task AddSeederUI_ShouldComposeRuntimeAndPageDependencies()
     {
         await using var app = Compose();
@@ -65,10 +47,10 @@ public sealed class ModuleSeederUITests
         using var secondScope = app.Services.CreateScope();
 
         var firstAccess = firstScope.ServiceProvider
-            .GetRequiredService<OperationalPageAccessPolicy<ModuleSeederUIOption>>();
-        firstScope.ServiceProvider.GetRequiredService<OperationalPageAccessPolicy<ModuleSeederUIOption>>()
+            .GetRequiredService<IPermissionAuthorizer>();
+        firstScope.ServiceProvider.GetRequiredService<IPermissionAuthorizer>()
             .Should().BeSameAs(firstAccess);
-        secondScope.ServiceProvider.GetRequiredService<OperationalPageAccessPolicy<ModuleSeederUIOption>>()
+        secondScope.ServiceProvider.GetRequiredService<IPermissionAuthorizer>()
             .Should().NotBeSameAs(firstAccess);
 
         var firstFactory = firstScope.ServiceProvider.GetRequiredService<SeederPageSessionFactory>();
@@ -92,7 +74,7 @@ public sealed class ModuleSeederUITests
         page.ComponentType.Should().Be(typeof(UISeederPage));
         page.DisplayName.ResourceType.Should().Be(typeof(SeederResource));
         page.DisplayName.Key.Should().Be("Navigation:Title");
-        page.AccessPolicyType.Should().Be(typeof(OperationalPageAccessPolicy<ModuleSeederUIOption>));
+        page.RequiredPermission.Should().Be(SeederPermissions.View);
         navigation.Page.Should().BeSameAs(page);
         navigation.CategoryId.Should().Be(NavigationCategoryId.Create("Monica.JobScheduler.UI.Seeder"));
         catalog.GetNavigationCategories().Single(category => category.Id == navigation.CategoryId)

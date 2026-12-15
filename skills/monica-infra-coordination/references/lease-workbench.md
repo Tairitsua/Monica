@@ -28,15 +28,15 @@ builder.AddMonica(monica =>
         namePrefix: "outbox:",
         kind: LeaseAuthorityKind.Redis,
         allowRevocation: false)));
+    monica.AddAuthorization(a => a.For(LockerPermissions.View).RequirePolicy("Operations"));
     monica.AddLockerUI(options =>
     {
-        options.AuthorizationPolicyOverride = "Operations";
         options.AutoRefreshSeconds = 30;
     });
 });
 ```
 
-`Operations` is an application-owned authorization policy registered by the host. The workbench uses the shell operational access policy in `$monica-infra-ui` (`references/shell-and-access.md`): outside Development, access fails closed unless a policy is configured (or the host explicitly enables the shell debug bypass). The facade checks current access before every inventory read, exact read and revocation, including cache hits. `LeaseDiagnosticsFacade` is scoped; its provider-reading service and inventory cache are host-owned singletons. Registering `AddLeaseDiagnostics` without the UI requires a caller-scoped `ILeaseDiagnosticsAccess` implementation; its default denies all operations. No HTTP endpoints are added automatically.
+Register the static `Operations` policy on the host. The workbench and scoped `LeaseDiagnosticsFacade` require `Locker.View` for inventory, exact reads and revocation, including cache hits. Configure this permission even for headless diagnostics. The inventory reader and cache are host-owned singletons. No HTTP endpoints are added automatically.
 
 An existing scheduler authority can be exposed with a keyed alias to `IJobSchedulerStore.CoordinatorLeases`. Register that alias explicitly and use the scheduler's actual scope and resource prefix. Do not create an independent memory store merely to populate the UI. A wrapper implementing only `IExclusiveLeaseStore` remains read-only even when its underlying database provider supports administration.
 

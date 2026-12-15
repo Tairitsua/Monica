@@ -1,3 +1,6 @@
+using Monica.Core.Mediator;
+using Monica.Application.Invocation.Abstractions;
+using Monica.Core.Identity;
 using System.Net;
 using System.Net.Http.Json;
 using Microsoft.AspNetCore.Hosting.Server;
@@ -15,10 +18,34 @@ namespace Test.Monica.Application;
 public sealed class ApplicationInvocationTests
 {
     [Fact]
+    public async Task Start_WhenHandlerAttributeRequiresAResource_ShouldRejectBeforeDispatch()
+    {
+        var factory = new InvocationTestApplicationFactory { RequireIdentityResource = true };
+        var failure = await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            factory.CreateAsync(cancellationToken: TestContext.Current.CancellationToken));
+        Assert.Contains("Testing.Identity", failure.Message);
+        Assert.Contains(nameof(QueryHandlerIdentity), failure.Message);
+    }
+
+    [Fact]
+    public async Task Identity_WhenPermissionAllowsAnonymous_ShouldAgreeAcrossGeneratedHttpLocalAndMediator()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var app = await new InvocationTestApplicationFactory { AllowAnonymousIdentity = true }.CreateAsync(cancellationToken: ct);
+        await using var scope = app.CreateScope(ct);
+        var request = new QueryIdentity();
+        Assert.Equal(ResultStatus.Ok, (await scope.Resolve<IMediator>().Send(request, ct)).Status);
+        Assert.Equal(ResultStatus.Ok, (await scope.Resolve<ILocalApiInvoker>().InvokeAsync(request, ct)).Status);
+        using var http = ((TestServer)app.Services.GetRequiredService<IServer>()).CreateClient();
+        using var response = await http.PostAsJsonAsync("/test/Testing/queries/Identity", request, ct);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+    }
+
+    [Fact]
     public async Task Send_WhenHandlerFails_ShouldRollBackAndAllowNextOperation()
     {
         await using var app = await new InvocationTestApplicationFactory().CreateAsync(cancellationToken: TestContext.Current.CancellationToken);
-        using var identity = app.Services.GetRequiredService<CurrentPrincipalContext>()
+        using var identity = app.Services.GetRequiredService<CallerPrincipalScope>()
             .Use(InvocationTestApplicationFactory.Principal("test"));
         await using var caller = app.CreateScope(TestContext.Current.CancellationToken);
         var client = caller.Resolve<ITestingCommandApi>();
@@ -53,7 +80,7 @@ public sealed class ApplicationInvocationTests
     public async Task Send_WhenCanceled_ShouldPropagateCancellationWithoutStartingWork()
     {
         await using var app = await new InvocationTestApplicationFactory().CreateAsync(cancellationToken: TestContext.Current.CancellationToken);
-        using var identity = app.Services.GetRequiredService<CurrentPrincipalContext>()
+        using var identity = app.Services.GetRequiredService<CallerPrincipalScope>()
             .Use(InvocationTestApplicationFactory.Principal("test"));
         await using var caller = app.CreateScope(TestContext.Current.CancellationToken);
         using var canceled = new CancellationTokenSource();
@@ -69,7 +96,7 @@ public sealed class ApplicationInvocationTests
     public async Task Store_WhenNestedCommandWrites_ShouldShareTransactionAndRollbackTogether(bool fail)
     {
         await using var app = await new InvocationTestApplicationFactory().CreateAsync(cancellationToken: TestContext.Current.CancellationToken);
-        using var identity = app.Services.GetRequiredService<CurrentPrincipalContext>()
+        using var identity = app.Services.GetRequiredService<CallerPrincipalScope>()
             .Use(InvocationTestApplicationFactory.Principal("test"));
         await using var caller = app.CreateScope(TestContext.Current.CancellationToken);
         var result = await caller.Resolve<ITestingCommandApi>().Store(new CommandStore("outer", fail) { CallNested = true }, TestContext.Current.CancellationToken);

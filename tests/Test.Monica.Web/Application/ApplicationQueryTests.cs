@@ -32,6 +32,8 @@ public sealed class ApplicationQueryTests
         {
             builder.AddAuthentication(options => options.Secret = "test-only-jwt-signing-secret");
             builder.AddApplication();
+            builder.AddAuthorization(auth => auth.AddPermissions("Testing", global::Monica.Core.Authorization.Models.PermissionScope.Application,
+                p => p.Read("Testing.Identity")));
             builder.AddApiClient().ConfigDomainInfoProvider(new TestingRpcDomains()).UseLocalTransport();
             builder.AddExecutionPipeline()
                 .AddBehavior<TransactionProbe<QueryGet>>()

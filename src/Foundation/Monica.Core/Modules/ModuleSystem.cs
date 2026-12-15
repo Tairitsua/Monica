@@ -1,3 +1,4 @@
+using Monica.Core.Authorization.Models;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Monica.Core;
@@ -32,6 +33,16 @@ public static class ModuleSystemBuilderExtensions
 /// </summary>
 public class ModuleSystem : MonicaModule<ModuleSystemOption>
 {
+    /// <inheritdoc />
+    public override void Describe(ModuleDescriptor module)
+    {
+        module.Require<ModuleAuthorization, ModuleAuthorizationOption>(static auth =>
+            auth.AddPermissions("ModuleSystem", PermissionScope.Operational, permissions =>
+            {
+                permissions.Read(ModuleSystemPermissions.View, PermissionTraits.Sensitive);
+            }, typeof(ModuleSystem)));
+    }
+
     /// <summary>
     /// Registers diagnostics services for the module system.
     /// </summary>

@@ -1,3 +1,6 @@
+using Monica.Core.Authorization;
+using Monica.Core.Authorization.Models;
+using Monica.Core.Identity;
 using System.Collections.Concurrent;
 using System.Security.Claims;
 using System.Text.Encodings.Web;
@@ -25,10 +28,23 @@ namespace Test.Monica.Application;
 
 internal class InvocationTestApplicationFactory : MonicaTestApplicationFactory<CommandHandlerStore>
 {
+    internal bool AllowAnonymousIdentity { get; init; }
+    internal bool RequireIdentityResource { get; init; }
+
     protected override void ConfigureMonica(IMonicaBuilder builder)
     {
         builder.AddAuthentication(options => options.Secret = "test-only-jwt-signing-secret");
         builder.AddApplication();
+        builder.AddAuthorization(options =>
+        {
+            options.AddPermissions("Testing", PermissionScope.Application, p =>
+            {
+                var identity = p.Read("Testing.Identity");
+                if (RequireIdentityResource) identity.RequiresResource<QueryIdentity>();
+            });
+            if (AllowAnonymousIdentity) options.For("Testing.Identity").AllowAnonymous();
+            else options.For("Testing.Identity").RequirePolicy("use");
+        });
         builder.AddApiClient().ConfigDomainInfoProvider(new TestingRpcDomains()).UseLocalTransport();
         builder.AddWebApi();
         builder.ConfigureApplication(options => options.DebugMode = true);
@@ -81,7 +97,7 @@ public sealed class OperationDbContext(DbContextOptions<OperationDbContext> opti
 
 [Authorize(Policy = "use")]
 public sealed class CommandHandlerStore(OperationDbContext db, OperationLease lease, ITestingQueryApi queries, ITestingCommandApi commands,
-    ICurrentPrincipalAccessor principal) : ApplicationRequestHandler<CommandStore, Result<OperationReceipt>>
+    ICallerPrincipalResolver principal) : ApplicationRequestHandler<CommandStore, Result<OperationReceipt>>
 {
     public override async Task<Result<OperationReceipt>> Handle(CommandStore request, CancellationToken cancellationToken)
     {
@@ -98,8 +114,8 @@ public sealed class CommandHandlerStore(OperationDbContext db, OperationLease le
     }
 }
 
-[Authorize(Policy = "use")]
-public sealed class QueryHandlerIdentity(OperationLease lease, ICurrentPrincipalAccessor principal, ScopeLedger ledger)
+[RequirePermission("Testing.Identity")]
+public sealed class QueryHandlerIdentity(OperationLease lease, ICallerPrincipalResolver principal, ScopeLedger ledger)
     : ApplicationRequestHandler<QueryIdentity, Result<OperationReceipt>>
 {
     public override async Task<Result<OperationReceipt>> Handle(QueryIdentity request, CancellationToken cancellationToken)

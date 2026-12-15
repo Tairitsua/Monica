@@ -1,3 +1,5 @@
+using Monica.Core.Identity;
+using Monica.Core.Authorization.Exceptions;
 using System.Text;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Builder;
@@ -71,6 +73,7 @@ public class ModuleAuthentication : MonicaModule<ModuleAuthenticationOption>, IW
     public override void Describe(ModuleDescriptor module)
     {
         module.AfterIfPresent<ModuleCors>();
+        module.BeforeIfPresent<ModuleAuthorization>();
         module.Require<ModuleLocalization, ModuleLocalizationOption>(
             static localization => localization.AddResource<AuthorityResource>());
     }
@@ -110,16 +113,13 @@ public class ModuleAuthentication : MonicaModule<ModuleAuthenticationOption>, IW
         var services = context.Services;
         services.TryAddSingleton<AuthorityMessageLocalizer>();
 
-        // Relies on AsyncLocal so the async static singleton keeps a separate HttpContext per request thread
-        services.AddHttpContextAccessor();
-        services.AddScoped<ICurrentUser, CurrentUser>();
+        services.AddCallerIdentity();
+        services.TryAddSingleton<IOutboundCredentialProvider, InboundBearerCredentialProvider>();
+        services.TryAddScoped<ICurrentUser, CurrentUser>();
         services.TryAddSingleton(TimeProvider.System);
         services.AddSingleton<JwtAuthManager>();
         services.AddSingleton<IJwtAuthManager>(sp => sp.GetRequiredService<JwtAuthManager>());
         services.AddSingleton<IAccessTokenIssuer>(sp => sp.GetRequiredService<JwtAuthManager>());
-        services.AddSingleton<ICurrentPrincipalAccessor, CurrentPrincipalAccessor>(); // Singleton is sufficient here
-        services.AddSingleton<CurrentPrincipalContext>();
-
         services.AddSingleton<IPasswordCrypto, PasswordCrypto>();
         services.Configure<SystemUserOptions>(options => options.SetCurSystemUser(EDefaultSystemUser.System));
         services.AddSingleton<ISystemUserManager, SystemUserManager>();
@@ -144,6 +144,14 @@ public class ModuleAuthentication : MonicaModule<ModuleAuthenticationOption>, IW
             };
             x.Events = new JwtBearerEvents
             {
+                OnAuthenticationFailed = context =>
+                {
+                    context.HttpContext.Features.Set(new AuthorizationException(
+                        context.Exception is SecurityTokenExpiredException
+                            ? AuthorizationException.ExceptionType.AccessTokenExpired
+                            : AuthorizationException.ExceptionType.TokenException));
+                    return Task.CompletedTask;
+                },
                 OnMessageReceived = context =>
                 {
                     var accessToken = context.Request.Query["access_token"].ToString();
@@ -162,15 +170,6 @@ public class ModuleAuthentication : MonicaModule<ModuleAuthenticationOption>, IW
                 }
             };
         });
-
-        #region Controller handling
-        // Could also implement this through the Options.Event in AddJwtBearer?
-        //services.AddControllers(o =>
-        //{
-        //    o.Filters.Add(new CustomAuthorizeFilter());
-        //});
-
-        #endregion
     }
 
     // Must be registered after the CORS middleware; otherwise CORS stops working

@@ -19,7 +19,7 @@ public sealed class ShellHomeResolverTests
     {
         var registry = new PageRegistry();
         registry.RegisterPage<OtherPage>("/late", "Late", homePriority: 20);
-        registry.RegisterPage<DeniedPage>("/denied", "Denied", accessPolicyType: typeof(DeniedPolicy), homePriority: -2);
+        registry.RegisterPage<DeniedPage>("/denied", "Denied", requiredPermission: "Denied", homePriority: -2);
         registry.RegisterPage<OtherPage>("/item/{id}", "Detail", homePriority: -1);
         registry.RegisterPage<FirstPage>("/first", "First", homePriority: 10);
         registry.Seal();
@@ -98,28 +98,23 @@ public sealed class ShellHomeResolverTests
     {
         var registry = new PageRegistry();
         if (systemInfo) registry.RegisterPage<UISystemInfoPage>("/system-info", "System",
-            accessPolicyType: protect ? typeof(DeniedPolicy) : null, homePriority: 0);
+            requiredPermission: protect ? "Denied" : null, homePriority: 0);
         registry.RegisterPage<OtherPage>("/other", "Other", categoryId: BuiltInNavigationCategoryIds.Documentation, addToNav: true);
-        registry.RegisterPage<DeniedPage>("/denied", "Denied", categoryId: BuiltInNavigationCategoryIds.AI, addToNav: true, accessPolicyType: typeof(DeniedPolicy));
+        registry.RegisterPage<DeniedPage>("/denied", "Denied", categoryId: BuiltInNavigationCategoryIds.AI, addToNav: true, requiredPermission: "Denied");
         registry.RegisterPage<FirstPage>("/first", "First", categoryId: BuiltInNavigationCategoryIds.Module, addToNav: true, navOrder: 500);
         registry.Seal();
         return registry;
     }
 
-    private static ServiceProvider Services() => new ServiceCollection().AddSingleton<DeniedPolicy>().BuildServiceProvider();
+    private static ServiceProvider Services() => new ServiceCollection().AddSingleton(TestPagePermissions.Create(false)).BuildServiceProvider();
 
     private static ShellHomeResolver Resolve(PageRegistry registry, IServiceProvider provider, ModuleShellUIOption options, params EndpointDataSource[] endpoints) =>
-        new(Options.Create(options), registry, new PageAccessEvaluator(registry, provider), endpoints);
+        new(Options.Create(options), registry, new PageAccessEvaluator(registry, provider.GetRequiredService<global::Monica.Core.Authorization.IPermissionAuthorizer>()), endpoints);
 
     private static EndpointDataSource Root(params object[] metadata) => new DefaultEndpointDataSource(
         new RouteEndpoint(_ => Task.CompletedTask, RoutePatternFactory.Parse("/"), 0, new EndpointMetadataCollection(metadata), "root"));
 
-    private sealed class DeniedPolicy : IPageAccessPolicy
-    {
-        public Task<bool> IsAuthorizedAsync(CancellationToken cancellationToken = default) => Task.FromResult(false);
-    }
     private sealed class FirstPage : ComponentBase;
     private sealed class OtherPage : ComponentBase;
     private sealed class DeniedPage : ComponentBase;
 }
-

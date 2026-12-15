@@ -11,12 +11,10 @@ builder.Services.AddAuthorization(options =>
 builder.AddMonica(monica =>
 {
     monica.AddSwagger(options => options.BusinessDocumentTitle = "Ordering API");
-    monica.AddUIShell(options =>
-        options.OperationalPageAccess.AuthorizationPolicy = "OperationsViewer");
+    monica.AddAuthorization(a => a.For(SwaggerPermissions.View).RequirePolicy("OperationsViewer"));
     monica.AddSwaggerUI(options =>
     {
         options.ChromeMode = SwaggerUiChromeMode.Standalone;
-        options.AuthorizationPolicyOverride = "OperationsViewer";
     }).AddNavigationButton("Product", "~/product");
 });
 var app = builder.Build();
@@ -27,7 +25,7 @@ app.MapMonica();
 
 - Default `Standalone` chrome starts in Shell focus mode; choose `Shell` to show navigation initially. Both share theme, culture, home resolution and lossless focus toggling.
 - `AddToNavigation` defaults to true and adds the documentation category item. `SetAsRootRoute()` opts in to a root redirect to `/swagger`. `/swagger/index.html` redirects to the page, preserving query and mounted PathBase.
-- Both page routes and the document endpoint `/swagger/{documentName}/swagger.json` share the operational access policy or module override: Development/bypass allows access, otherwise an absent or failed policy denies it. An additional headless `ModuleSwaggerOption.AuthorizationPolicy` or endpoint authorizer further restricts the HTTP JSON endpoint. `UseAuth` only describes the operation credential scheme, not workbench admission.
+- Both page routes and `/swagger/{documentName}/swagger.json` require `Swagger.View` in every environment. `UseAuth` describes the operation credential scheme. See $monica-infra-web (`references/access-control.md`) for admission.
 - Enabled buttons sort by `Order`. Local paths retain PathBase; absolute HTTP(S) links are supported.
 
 ## Browse documents and send requests

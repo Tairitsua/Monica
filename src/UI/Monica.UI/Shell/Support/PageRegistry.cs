@@ -122,7 +122,7 @@ internal sealed class PageRegistry : INavigationRegistryBuilder, IPageCatalog
         NavigationCategoryId? categoryId = null,
         bool addToNav = false,
         int navOrder = 0,
-        Type? accessPolicyType = null,
+        string? requiredPermission = null,
         string? description = null,
         bool defaultFocusMode = false,
         string? focusScope = null,
@@ -140,7 +140,7 @@ internal sealed class PageRegistry : INavigationRegistryBuilder, IPageCatalog
                 NormalizeRoute(route),
                 typeof(TPage),
                 UIRegistryText.Literal(displayName),
-                ValidateAccessPolicyType(accessPolicyType),
+                ValidatePermission(requiredPermission),
                 description is null ? null : UIRegistryText.Literal(description),
                 defaultFocusMode,
                 NormalizeFocusScope(focusScope),
@@ -159,7 +159,7 @@ internal sealed class PageRegistry : INavigationRegistryBuilder, IPageCatalog
         NavigationCategoryId? categoryId = null,
         bool addToNav = false,
         int navOrder = 0,
-        Type? accessPolicyType = null,
+        string? requiredPermission = null,
         string? descriptionKey = null,
         bool defaultFocusMode = false,
         string? focusScope = null,
@@ -178,7 +178,7 @@ internal sealed class PageRegistry : INavigationRegistryBuilder, IPageCatalog
                 NormalizeRoute(route),
                 typeof(TPage),
                 UIRegistryText.Localized<TResource>(displayNameKey),
-                ValidateAccessPolicyType(accessPolicyType),
+                ValidatePermission(requiredPermission),
                 descriptionKey is null ? null : UIRegistryText.Localized<TResource>(descriptionKey),
                 defaultFocusMode,
                 NormalizeFocusScope(focusScope),
@@ -288,22 +288,10 @@ internal sealed class PageRegistry : INavigationRegistryBuilder, IPageCatalog
         return normalized;
     }
 
-    private static Type? ValidateAccessPolicyType(Type? accessPolicyType)
+    private static string? ValidatePermission(string? permission)
     {
-        if (accessPolicyType is null)
-        {
-            return null;
-        }
-
-        if (!accessPolicyType.IsClass || accessPolicyType.IsAbstract ||
-            !typeof(IPageAccessPolicy).IsAssignableFrom(accessPolicyType))
-        {
-            throw new ArgumentException(
-                $"Page access policy type '{accessPolicyType.FullName}' must be a concrete {nameof(IPageAccessPolicy)} implementation.",
-                nameof(accessPolicyType));
-        }
-
-        return accessPolicyType;
+        if (permission is not null) ArgumentException.ThrowIfNullOrWhiteSpace(permission, "requiredPermission");
+        return permission;
     }
 
     private void AddBuiltInCategory(

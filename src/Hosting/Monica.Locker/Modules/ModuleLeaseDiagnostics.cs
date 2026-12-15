@@ -1,3 +1,4 @@
+using Monica.Core.Authorization;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Logging;
@@ -15,7 +16,7 @@ public static class ModuleLeaseDiagnosticsBuilderExtensions
 {
     extension(IMonicaBuilder builder)
     {
-        /// <summary>Adds lease diagnostics; configure explicit keyed store bindings and a scoped access evaluator.</summary>
+        /// <summary>Adds lease diagnostics; configure explicit keyed store bindings and a rule for Locker.View.</summary>
         public ModuleRegistration<ModuleLeaseDiagnostics, ModuleLeaseDiagnosticsOption> AddLeaseDiagnostics(
             Action<ModuleLeaseDiagnosticsOption>? configure = null) =>
             builder.AddModule<ModuleLeaseDiagnostics, ModuleLeaseDiagnosticsOption>(configure);
@@ -26,14 +27,19 @@ public static class ModuleLeaseDiagnosticsBuilderExtensions
 public sealed class ModuleLeaseDiagnostics : MonicaModule<ModuleLeaseDiagnosticsOption>
 {
     /// <inheritdoc />
+    public override void Describe(ModuleDescriptor module)
+    {
+        LockerPermissions.Declare(module);
+    }
+
+    /// <inheritdoc />
     public override void ConfigureServices(ModuleContext<ModuleLeaseDiagnosticsOption> context)
     {
         context.Services.TryAddSingleton(TimeProvider.System);
         context.Services.AddSingleton<LeaseInventoryReader>();
-        context.Services.TryAddScoped<ILeaseDiagnosticsAccess, DenyLeaseDiagnosticsAccess>();
         context.Services.AddScoped(provider => new LeaseDiagnosticsFacade(
             provider.GetRequiredService<LeaseInventoryReader>(),
-            provider.GetRequiredService<ILeaseDiagnosticsAccess>(),
+            provider.GetRequiredService<IPermissionAuthorizer>(),
             provider.GetRequiredService<ILogger<LeaseDiagnosticsFacade>>()));
     }
 }

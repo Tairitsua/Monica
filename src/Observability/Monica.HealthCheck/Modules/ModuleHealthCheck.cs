@@ -1,3 +1,4 @@
+using Monica.Core.Authorization.Models;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.AspNetCore.Http;
@@ -45,6 +46,16 @@ public static class ModuleHealthCheckBuilderExtensions
 /// </summary>
 public sealed class ModuleHealthCheck : MonicaModule<ModuleHealthCheckOption>, IWebModule
 {
+    /// <inheritdoc />
+    public override void Describe(ModuleDescriptor module)
+    {
+        module.Require<ModuleAuthorization, ModuleAuthorizationOption>(static auth =>
+            auth.AddPermissions("HealthCheck", PermissionScope.Operational, permissions =>
+            {
+                permissions.Read(HealthCheckPermissions.View);
+            }, typeof(ModuleHealthCheck)));
+    }
+
     private const string SELF_CHECK_NAME = "monica.self";
 
     /// <inheritdoc />

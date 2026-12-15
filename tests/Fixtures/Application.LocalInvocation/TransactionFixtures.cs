@@ -1,3 +1,5 @@
+using Monica.Core.Authorization.Models;
+using Monica.Core.Identity;
 using System.Security.Claims;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -33,6 +35,7 @@ internal class TransactionFactory(bool sharedConnection = true, bool application
     {
         builder.AddAuthentication(options => options.Secret = "test-only-jwt-signing-secret");
         if (application) builder.AddApplication();
+        builder.AddAuthorization(auth => auth.AddPermissions("Testing", PermissionScope.Application, p => p.Read("Testing.Identity")));
         builder.AddApiClient().ConfigDomainInfoProvider(new TestingRpcDomains()).UseLocalTransport();
         builder.AddEventBus().UseNoOpDistributedEventBus();
         builder.AddRepository()
@@ -115,7 +118,7 @@ public sealed class CommandHandlerCoordinate(TransactionPrimaryContext db, Trans
 }
 
 public sealed class CommandHandlerTransactionChild(TransactionSecondaryContext db, TransactionScope scope,
-    TransactionLedger ledger, ITestingQueryApi queries, ICurrentPrincipalAccessor principal)
+    TransactionLedger ledger, ITestingQueryApi queries, ICallerPrincipalResolver principal)
     : ApplicationRequestHandler<CommandTransactionChild, Result<TransactionReceipt>>
 {
     [ExecutionTransaction(ExecutionTransactionMode.Automatic, DbContextTypes = [typeof(TransactionSecondaryContext)])]

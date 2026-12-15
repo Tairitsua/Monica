@@ -1,3 +1,5 @@
+using Monica.Core.Authorization;
+using Monica.Modules;
 using Microsoft.Extensions.Logging;
 using Monica.Core.Results;
 using Monica.Locker.Leases;
@@ -11,10 +13,10 @@ namespace Monica.Locker.Facades;
 public sealed class LeaseDiagnosticsFacade
 {
     private readonly LeaseInventoryReader _reader;
-    private readonly ILeaseDiagnosticsAccess _access;
+    private readonly IPermissionAuthorizer _access;
     private readonly ILogger<LeaseDiagnosticsFacade> _logger;
 
-    internal LeaseDiagnosticsFacade(LeaseInventoryReader reader, ILeaseDiagnosticsAccess access,
+    internal LeaseDiagnosticsFacade(LeaseInventoryReader reader, IPermissionAuthorizer access,
         ILogger<LeaseDiagnosticsFacade> logger)
     {
         _reader = reader;
@@ -39,7 +41,8 @@ public sealed class LeaseDiagnosticsFacade
     {
         try
         {
-            if (!await _access.IsAuthorizedAsync(token)) return Result.Failure<T>("Lease diagnostics access denied.", ResultStatus.Forbidden);
+            var decision = await _access.AuthorizeAsync(LockerPermissions.View, ct: token);
+            if (!decision.IsAllowed) return decision.ToFailure<T>();
             token.ThrowIfCancellationRequested();
             return Result.Success(await operation(token));
         }

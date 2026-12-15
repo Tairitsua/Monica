@@ -1,3 +1,8 @@
+using Microsoft.AspNetCore.Http;
+using Monica.UI.Authorization;
+using Monica.Core.Authorization.Models;
+using Microsoft.AspNetCore.Components.Server.Circuits;
+using Monica.Core.Identity;
 using System.Net;
 using System.Net.Http.Json;
 using System.Security.Claims;
@@ -21,10 +26,45 @@ namespace Test.Monica.Application.UI;
 public sealed class ApplicationCircuitInvocationTests
 {
     [Fact]
+    public async Task EvaluateBatch_WhenCircuitIdentityChanges_ShouldReadLiveCallerAndHonorExplicitAnonymousScope()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var app = await new CircuitInvocationTestApplicationFactory().CreateAsync(cancellationToken: ct);
+        await using var scope = app.CreateScope(ct);
+        var http = scope.Resolve<IHttpContextAccessor>();
+        var circuit = (CircuitHandler)scope.Resolve<ICircuitPrincipalAccessor>();
+        var identity = scope.Resolve<CircuitAuthentication>();
+        var caller = scope.Resolve<ICallerPrincipalResolver>();
+        var view = scope.Resolve<PermissionViewState>();
+        identity.User = InvocationTestApplicationFactory.Principal("circuit");
+        http.HttpContext = new DefaultHttpContext { User = InvocationTestApplicationFactory.Principal("http") };
+        try
+        {
+            Assert.Equal("http", (await caller.GetPrincipalAsync(ct)).Identity!.Name);
+            await circuit.OnCircuitOpenedAsync(null!, ct);
+            Assert.Equal("circuit", caller.Principal.Identity!.Name);
+            var entries = await view.EvaluateBatchAsync(["Testing.Identity", "testing.identity"], ct);
+            Assert.True(Assert.Single(entries).Value.IsAllowed);
+            using (scope.Resolve<CallerPrincipalScope>().Use(new ClaimsPrincipal()))
+            {
+                var anonymous = await view.EvaluateAsync("Testing.Identity", ct: ct);
+                Assert.Equal(PermissionFailureKind.Unauthenticated, anonymous.Decision?.FailureKind);
+            }
+            identity.User = InvocationTestApplicationFactory.Principal("denied", allowed: false);
+            var updated = await view.EvaluateBatchAsync(["Testing.Identity"], ct);
+            Assert.Equal(PermissionFailureKind.Forbidden, updated["Testing.Identity"].Decision?.FailureKind);
+            await circuit.OnCircuitClosedAsync(null!, ct);
+            Assert.Equal("http", caller.Principal.Identity!.Name);
+        }
+        finally { http.HttpContext = null; }
+    }
+
+    [Fact]
     public async Task Send_WhenCircuitWritesTwice_ShouldUseFreshScopesAndRetainNestedScope()
     {
         await using var app = await new CircuitInvocationTestApplicationFactory().CreateAsync(cancellationToken: TestContext.Current.CancellationToken);
         await using var circuit = app.CreateScope(TestContext.Current.CancellationToken);
+        await ((CircuitHandler)circuit.Resolve<ICircuitPrincipalAccessor>()).OnCircuitOpenedAsync(null!, TestContext.Current.CancellationToken);
         circuit.Resolve<CircuitAuthentication>().User = InvocationTestApplicationFactory.Principal("first");
         var client = circuit.Resolve<ITestingCommandApi>();
         var first = await client.Store(new CommandStore("one"), TestContext.Current.CancellationToken);
@@ -41,7 +81,7 @@ public sealed class ApplicationCircuitInvocationTests
         Assert.True(app.Services.GetRequiredService<ScopeLedger>().Disposed[first.Data.ScopeId]);
         Assert.True(app.Services.GetRequiredService<ScopeLedger>().Disposed[second.Data.ScopeId]);
         await app.VerifyAsync<OperationDbContext>(async (db, ct) => Assert.Equal(2, await db.Entries.CountAsync(ct)), TestContext.Current.CancellationToken);
-        Assert.Null(app.Services.GetRequiredService<CurrentPrincipalContext>().Principal);
+        Assert.Null(app.Services.GetRequiredService<CallerPrincipalScope>().Current);
     }
 
     [Fact]
@@ -49,7 +89,9 @@ public sealed class ApplicationCircuitInvocationTests
     {
         await using var app = await new CircuitInvocationTestApplicationFactory().CreateAsync(cancellationToken: TestContext.Current.CancellationToken);
         await using var firstCircuit = app.CreateScope(TestContext.Current.CancellationToken);
+        await ((CircuitHandler)firstCircuit.Resolve<ICircuitPrincipalAccessor>()).OnCircuitOpenedAsync(null!, TestContext.Current.CancellationToken);
         await using var secondCircuit = app.CreateScope(TestContext.Current.CancellationToken);
+        await ((CircuitHandler)secondCircuit.Resolve<ICircuitPrincipalAccessor>()).OnCircuitOpenedAsync(null!, TestContext.Current.CancellationToken);
         firstCircuit.Resolve<CircuitAuthentication>().User = InvocationTestApplicationFactory.Principal("alice");
         secondCircuit.Resolve<CircuitAuthentication>().User = InvocationTestApplicationFactory.Principal("bob");
         var calls = await Task.WhenAll(
@@ -65,13 +107,14 @@ public sealed class ApplicationCircuitInvocationTests
     public async Task Send_WhenAnonymousOrDenied_ShouldNotUseAmbientSystemIdentity()
     {
         await using var app = await new CircuitInvocationTestApplicationFactory().CreateAsync(cancellationToken: TestContext.Current.CancellationToken);
-        using var ambient = app.Services.GetRequiredService<CurrentPrincipalContext>().Use(InvocationTestApplicationFactory.Principal("system"));
         await using var circuit = app.CreateScope(TestContext.Current.CancellationToken);
+        await ((CircuitHandler)circuit.Resolve<ICircuitPrincipalAccessor>()).OnCircuitOpenedAsync(null!, TestContext.Current.CancellationToken);
         circuit.Resolve<CircuitAuthentication>().User = new ClaimsPrincipal(new ClaimsIdentity());
         Assert.Equal(ResultStatus.Unauthorized, (await circuit.Resolve<ITestingQueryApi>().Identity(new QueryIdentity(), TestContext.Current.CancellationToken)).Status);
         circuit.Resolve<CircuitAuthentication>().User = InvocationTestApplicationFactory.Principal("denied", allowed: false);
         Assert.Equal(ResultStatus.Forbidden, (await circuit.Resolve<ITestingQueryApi>().Identity(new QueryIdentity(), TestContext.Current.CancellationToken)).Status);
-        Assert.Equal("system", app.Services.GetRequiredService<CurrentPrincipalContext>().Principal!.Identity!.Name);
+        using var ambient = app.Services.GetRequiredService<CallerPrincipalScope>().Use(InvocationTestApplicationFactory.Principal("explicit"));
+        Assert.Equal("explicit", (await circuit.Resolve<ICallerPrincipalResolver>().GetPrincipalAsync(TestContext.Current.CancellationToken)).Identity!.Name);
     }
 
     [Fact]
@@ -79,6 +122,7 @@ public sealed class ApplicationCircuitInvocationTests
     {
         await using var app = await new CircuitInvocationTestApplicationFactory().CreateAsync(cancellationToken: TestContext.Current.CancellationToken);
         await using var circuit = app.CreateScope(TestContext.Current.CancellationToken);
+        await ((CircuitHandler)circuit.Resolve<ICircuitPrincipalAccessor>()).OnCircuitOpenedAsync(null!, TestContext.Current.CancellationToken);
         var local = await circuit.Resolve<ITestingCommandApi>().Store(new CommandStore(""), TestContext.Current.CancellationToken);
         Assert.Equal(ResultStatus.BadRequest, local.Status);
         using var http = ((TestServer)app.Services.GetRequiredService<IServer>()).CreateClient();
@@ -104,7 +148,6 @@ internal sealed class CircuitInvocationTestApplicationFactory : InvocationTestAp
     {
         base.ConfigureServices(services);
         services.AddScoped<CircuitAuthentication>();
-        services.AddScoped<IApplicationCallerContext, TestCallerContext>();
         services.AddScoped<AuthenticationStateProvider>(provider => provider.GetRequiredService<CircuitAuthentication>());
     }
 }
@@ -113,10 +156,4 @@ internal sealed class CircuitAuthentication : AuthenticationStateProvider
 {
     public ClaimsPrincipal User { get; set; } = InvocationTestApplicationFactory.Principal("test");
     public override Task<AuthenticationState> GetAuthenticationStateAsync() => Task.FromResult(new AuthenticationState(User));
-}
-
-internal sealed class TestCallerContext(CircuitAuthentication authentication) : IApplicationCallerContext
-{
-    public async ValueTask<ClaimsPrincipal> GetPrincipalAsync(CancellationToken cancellationToken) =>
-        (await authentication.GetAuthenticationStateAsync().WaitAsync(cancellationToken)).User;
 }

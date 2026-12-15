@@ -7,7 +7,7 @@ using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
 using Monica.Authority.Authentication.Abstractions;
 using Monica.Authority.Authentication.Models;
-using Monica.Authority.Authorization.Exceptions;
+using Monica.Core.Authorization.Exceptions;
 using Monica.Authority.Identity.Extensions;
 using Monica.Authority.Localization;
 using Monica.Modules;

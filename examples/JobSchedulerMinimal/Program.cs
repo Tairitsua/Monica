@@ -12,6 +12,8 @@ builder.AddMonica(monica =>
     monica.AddJobScheduler()
         .UseInMemoryStore()
         .UseSchedulerScope("job-scheduler-minimal");
+    // This local sample deliberately exposes the scheduler. Use an authenticated policy on shared hosts.
+    monica.AddAuthorization(auth => auth.ForGroup("JobScheduler").AllowAnonymous());
     monica.AddJobSchedulerUI();
 });
 

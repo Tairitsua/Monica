@@ -1,7 +1,4 @@
-using Microsoft.AspNetCore.Authorization;
-using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
-using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Monica.AI.AgentCapabilities.Abstractions;
 using Monica.AI.AgentCapabilities.Models;
@@ -16,9 +13,7 @@ internal sealed class McpHostExposureLifecycle(
     LocalMcpServerCatalog localCatalog,
     McpHostExposureState exposureState,
     IAgentCapabilityStateStore stateStore,
-    IOptions<ModuleMcpOption> options,
-    IServiceProvider serviceProvider,
-    ILogger<McpHostExposureLifecycle> logger) : IHostedLifecycleService
+    IOptions<ModuleMcpOption> options) : IHostedLifecycleService
 {
     public async Task StartingAsync(CancellationToken cancellationToken)
     {
@@ -38,31 +33,6 @@ internal sealed class McpHostExposureLifecycle(
             throw new InvalidOperationException(
                 "Hosting multiple HTTP MCP servers requires McpHttpStateless = true (the default). " +
                 "MCP SDK 1.2.0 uses a singleton stateful session manager that is not partitioned by server name.");
-        }
-
-        if (exposureState.HttpEndpointsMapped && snapshot.HasExposedHttpServers)
-        {
-            var names = string.Join(", ", snapshot.HttpServers.Keys.OrderBy(name => name, StringComparer.OrdinalIgnoreCase));
-            switch (option.HttpAuthorizationMode)
-            {
-                case McpHttpAuthorizationMode.Unconfigured:
-                    throw new InvalidOperationException(
-                        $"HTTP MCP authorization is not configured for servers: {names}. " +
-                        "Call RequireHttpAuthorization(...) or AllowAnonymousHttp() explicitly.");
-                case McpHttpAuthorizationMode.RequireAuthorization:
-                    var policyProvider = serviceProvider.GetService<IAuthorizationPolicyProvider>()
-                        ?? throw new InvalidOperationException("HTTP MCP authorization requires ASP.NET Core AddAuthorization().");
-                    if (option.McpHttpAuthorizationPolicy is { } policy
-                        && await policyProvider.GetPolicyAsync(policy).WaitAsync(cancellationToken) is null)
-                    {
-                        throw new InvalidOperationException($"HTTP MCP authorization policy '{policy}' was not found.");
-                    }
-
-                    break;
-                case McpHttpAuthorizationMode.AllowAnonymous:
-                    logger.LogWarning("Anonymous HTTP MCP access is enabled for servers: {ServerNames}.", names);
-                    break;
-            }
         }
 
         cancellationToken.ThrowIfCancellationRequested();

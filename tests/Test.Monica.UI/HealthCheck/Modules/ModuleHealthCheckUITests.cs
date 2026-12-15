@@ -1,3 +1,4 @@
+using Monica.Core.Authorization;
 using AwesomeAssertions;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.Extensions.DependencyInjection;
@@ -15,14 +16,6 @@ namespace Test.Monica.HealthCheck.UI.Modules;
 
 public sealed class ModuleHealthCheckUITests
 {
-    [Fact]
-    public void Options_WhenNoPagePolicyIsConfigured_ShouldInheritShellPolicy()
-    {
-        var options = new ModuleHealthCheckUIOption();
-
-        options.AuthorizationPolicyOverride.Should().BeNull();
-    }
-
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
@@ -39,7 +32,7 @@ public sealed class ModuleHealthCheckUITests
 
         page.ComponentType.Should().Be(typeof(UIHealthCheckPage));
         page.DisplayName.ResourceType.Should().Be(typeof(HealthCheckResource));
-        page.AccessPolicyType.Should().Be(typeof(OperationalPageAccessPolicy<ModuleHealthCheckUIOption>));
+        page.RequiredPermission.Should().Be(HealthCheckPermissions.View);
         navigation.Page.Should().BeSameAs(page);
         navigation.CategoryId.Should().Be(NavigationCategoryId.Create("Monica.HealthCheck"));
         catalog.GetNavigationCategories().Single(category => category.Id == navigation.CategoryId)
@@ -48,18 +41,18 @@ public sealed class ModuleHealthCheckUITests
     }
 
     [Fact]
-    public async Task Composition_ShouldRegisterSharedAccessPolicyAsScoped()
+    public async Task Composition_ShouldRegisterSharedAuthorizerAsScoped()
     {
         await using var app = Compose();
         using var firstScope = app.Services.CreateScope();
         using var secondScope = app.Services.CreateScope();
 
         var firstAccess = firstScope.ServiceProvider
-            .GetRequiredService<OperationalPageAccessPolicy<ModuleHealthCheckUIOption>>();
+            .GetRequiredService<IPermissionAuthorizer>();
 
-        firstScope.ServiceProvider.GetRequiredService<OperationalPageAccessPolicy<ModuleHealthCheckUIOption>>()
+        firstScope.ServiceProvider.GetRequiredService<IPermissionAuthorizer>()
             .Should().BeSameAs(firstAccess);
-        secondScope.ServiceProvider.GetRequiredService<OperationalPageAccessPolicy<ModuleHealthCheckUIOption>>()
+        secondScope.ServiceProvider.GetRequiredService<IPermissionAuthorizer>()
             .Should().NotBeSameAs(firstAccess);
     }
 

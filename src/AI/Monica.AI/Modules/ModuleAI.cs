@@ -1,3 +1,4 @@
+using Monica.Core.Authorization.Models;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Monica.AI.AgentCapabilities.Abstractions;
@@ -53,6 +54,16 @@ public static class ModuleAIBuilderExtensions
 /// </summary>
 public class ModuleAI : MonicaModule<ModuleAIOption>
 {
+    /// <inheritdoc />
+    public override void Describe(ModuleDescriptor module)
+    {
+        module.Require<ModuleAuthorization, ModuleAuthorizationOption>(static auth =>
+            auth.AddPermissions("AI", PermissionScope.Operational, permissions =>
+            {
+                permissions.Read(AIPermissions.View, PermissionTraits.Sensitive);
+            }, typeof(ModuleAI)));
+    }
+
     /// <inheritdoc />
     public override void ConfigureServices(ModuleContext<ModuleAIOption> context)
     {

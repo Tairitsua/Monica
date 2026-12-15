@@ -15,12 +15,12 @@ namespace Test.Monica.Web.WebApi.Swagger;
 public sealed class SwaggerEndpointAccessTests
 {
     [Theory]
-    [InlineData(null, true, true, 200)]
-    [InlineData("missing", false, true, 401)]
-    [InlineData("missing", true, true, 403)]
+    [InlineData("anonymous", true, true, 200)]
+    [InlineData(null, false, true, 401)]
+    [InlineData(null, true, true, 403)]
     [InlineData("ops", true, true, 200)]
     [InlineData("ops", true, false, 403)]
-    public async Task OpenApi_WhenHeadlessPolicyAndAuthorizersAreConfigured_ShouldRequireEveryCheck(
+    public async Task OpenApi_WhenHeadless_ShouldApplyTheWinningPermissionRule(
         string? policy, bool authenticated, bool allow, int expected)
     {
         var ct = TestContext.Current.CancellationToken;
@@ -42,17 +42,17 @@ public sealed class SwaggerEndpointAccessTests
         {
             builder.Services.AddEndpointsApiExplorer();
             builder.Services.AddAuthorization(options => options.AddPolicy("ops", value => value.RequireAuthenticatedUser()));
-            builder.Services.AddSingleton<ISwaggerEndpointAccessAuthorizer>(new FixedAuthorizer(true));
-            builder.Services.AddSingleton<ISwaggerEndpointAccessAuthorizer>(new FixedAuthorizer(allow));
         }
 
-        protected override void ConfigureMonica(IMonicaBuilder builder) =>
-            builder.AddSwagger(options => { options.DisableXmlDocumentation = true; options.AuthorizationPolicy = policy; });
-    }
-
-    private sealed class FixedAuthorizer(bool allow) : ISwaggerEndpointAccessAuthorizer
-    {
-        public Task<bool> IsAuthorizedAsync(HttpContext httpContext, CancellationToken cancellationToken = default) => Task.FromResult(allow);
+        protected override void ConfigureMonica(IMonicaBuilder builder)
+        {
+            builder.AddSwagger(options => options.DisableXmlDocumentation = true);
+            builder.AddAuthorization(auth =>
+            {
+                if (policy == "anonymous") auth.For(SwaggerPermissions.View).AllowAnonymous();
+                else if (policy is not null) auth.For(SwaggerPermissions.View).RequirePolicy(policy);
+                if (!allow) auth.ForOperational().Deny();
+            });
+        }
     }
 }
-

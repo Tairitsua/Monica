@@ -242,8 +242,8 @@ public sealed class ModuleSkillSystemTests
             if (selection.Mcp)
             {
                 builder.AddMcp(options =>
-                    options.ExternalMcpClientProfileStoreFilePath = Path.Combine(root, "external-profiles.json"))
-                    .AllowAnonymousHttp();
+                    options.ExternalMcpClientProfileStoreFilePath = Path.Combine(root, "external-profiles.json"));
+                builder.AddAuthorization(auth => auth.For(McpPermissions.Invoke).AllowAnonymous());
             }
         }
 

@@ -1,0 +1,233 @@
+using Monica.Authority.Authentication.Abstractions;
+using System.Net;
+using System.Security.Claims;
+using System.Text.Encodings.Web;
+using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Hosting.Server;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.TestHost;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
+using Monica.Core.Authorization;
+using Monica.Core.Authorization.Models;
+using Monica.Core.Modularity.Abstractions;
+using Monica.Core.Modularity.Extensions;
+using Monica.Core.Results;
+using Monica.Modules;
+using Monica.Testing.Hosting;
+using Xunit;
+
+namespace Test.Monica.Authority.Authorization;
+
+public sealed class PermissionHttpTests
+{
+    private static CancellationToken Token => TestContext.Current.CancellationToken;
+    private static TestServer Server(MonicaTestApplication app) => (TestServer)app.Services.GetRequiredService<IServer>();
+
+    [Theory]
+    [InlineData(false, 401)]
+    [InlineData(true, 403)]
+    public async Task Request_WhenNoAuthenticationSchemeExists_ShouldUseHttpStatusWithoutLeakingPolicyDetails(bool authenticated, int expected)
+    {
+        await using var app = await new PermissionFactory(a =>
+        {
+            a.For("View").AllowAnonymous();
+            a.For("App.View").Deny("PrivateRule");
+        }, map: web =>
+        {
+            web.MapGet("/open", () => "open").RequirePermission("View");
+            web.MapGet("/restricted", () => "bad").RequirePermission("App.View");
+            web.MapGet("/envelope", () => "bad").WithMonicaEndpoint().RequirePermission("App.View");
+        }).CreateAsync(cancellationToken: Token);
+        var server = Server(app);
+        using var client = server.CreateClient();
+        Assert.Equal("open", await client.GetStringAsync("/open", Token));
+        var response = await server.SendAsync(context =>
+        {
+            context.Request.Method = "GET";
+            context.Request.Path = "/restricted";
+            if (authenticated) context.User = new ClaimsPrincipal(new ClaimsIdentity("test"));
+        }, Token);
+        Assert.Equal(expected, response.Response.StatusCode);
+        using var envelope = await client.GetAsync("/envelope", Token);
+        Assert.Equal(HttpStatusCode.Unauthorized, envelope.StatusCode);
+        var body = await envelope.Content.ReadAsStringAsync(Token);
+        Assert.Contains("401", body);
+        Assert.DoesNotContain("PrivateRule", body);
+        Assert.DoesNotContain("monica:perm:", body);
+    }
+
+    [Theory]
+    [InlineData(true, ResultErrorCodes.AccessTokenExpired)]
+    [InlineData(false, ResultErrorCodes.Unauthorized)]
+    public async Task Request_WhenBearerAuthenticationFails_ShouldPreserveTokenFailure(bool expired, string code)
+    {
+        await using var app = await new JwtFactory().CreateAsync(cancellationToken: Token);
+        using var client = Server(app).CreateClient();
+        var value = expired
+            ? app.Services.GetRequiredService<IAccessTokenIssuer>().GenerateTokens("reader", [], DateTime.UtcNow.AddDays(-1))
+            : "invalid-token";
+        client.DefaultRequestHeaders.Authorization = new("Bearer", value);
+        using var response = await client.GetAsync("/jwt", Token);
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+        Assert.Equal("Bearer", Assert.Single(response.Headers.WwwAuthenticate).Scheme);
+        Assert.Contains(code, await response.Content.ReadAsStringAsync(Token));
+    }
+
+    private sealed class JwtFactory : MonicaTestApplicationFactory<PermissionHttpTests>
+    {
+        protected override Func<Type, bool> FilterDiscoveredType => TestTypeDiscovery.InNamespace("Test.Monica.Authority");
+
+        protected override void ConfigureMonica(IMonicaBuilder builder)
+        {
+            builder.AddAuthorization(a =>
+            {
+                a.AddPermissions("Sample", PermissionScope.Application, p => p.Read("Jwt.View"));
+                a.For("Jwt.View").RequireAuthenticated();
+            }).ConfigureEndpoints(context => context.RequireWebApplication().MapGet("/jwt", () => "bad")
+                .WithMonicaEndpoint().RequirePermission("Jwt.View"));
+            builder.AddAuthentication(options => options.Secret = "host-owned-signing-secret-used-only-by-tests");
+        }
+    }
+
+    [Fact]
+    public async Task Request_WhenExplicitSchemeDoesNotExist_ShouldPreserveNativeConfigurationError()
+    {
+        await using var app = await new PermissionFactory(host: builder =>
+        {
+            builder.Services.AddAuthentication();
+            builder.Services.AddAuthorization(options => options.AddPolicy("explicit",
+                policy => policy.AddAuthenticationSchemes("missing").RequireAuthenticatedUser()));
+        }, map: web => web.MapGet("/bad", () => "bad").RequireAuthorization("explicit"))
+            .CreateAsync(cancellationToken: Token);
+        using var client = Server(app).CreateClient();
+        using var response = await client.GetAsync("/bad", Token);
+        Assert.Equal(HttpStatusCode.InternalServerError, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task Request_WhenDefaultChallengeExists_ShouldPreserveHeaderRedirectAndNonemptyBody()
+    {
+        await using var app = await new PermissionFactory(a => a.For("View").RequireAuthenticated(),
+            host: builder => builder.Services.AddAuthentication("test")
+                .AddScheme<AuthenticationSchemeOptions, TestChallenge>("test", _ => { }),
+            map: web => web.MapGet("/{kind}", () => "bad").WithMonicaEndpoint().RequirePermission("View"))
+            .CreateAsync(cancellationToken: Token);
+        using var client = Server(app).CreateClient();
+        using var challenge = await client.GetAsync("/api", Token);
+        Assert.Equal(HttpStatusCode.Unauthorized, challenge.StatusCode);
+        Assert.Equal("Test", Assert.Single(challenge.Headers.WwwAuthenticate).Scheme);
+        Assert.Contains("401", await challenge.Content.ReadAsStringAsync(Token));
+        using var redirect = await client.GetAsync("/redirect", Token);
+        Assert.Equal(HttpStatusCode.Redirect, redirect.StatusCode);
+        Assert.Equal("/login", redirect.Headers.Location!.OriginalString);
+        using var body = await client.GetAsync("/custom", Token);
+        Assert.Equal("custom challenge", await body.Content.ReadAsStringAsync(Token));
+    }
+
+    [Theory]
+    [InlineData("anonymous", "AllowAnonymous")]
+    [InlineData("resource", "requires a resource")]
+    [InlineData("elevated", "requires a resource")]
+    [InlineData("missing", "no explicit access contract")]
+    [InlineData("unknown", "Unknown Monica permission")]
+    public async Task Start_WhenMappedAccessContractIsInvalid_ShouldRejectEndpoint(string scenario, string expected)
+    {
+        var factory = new PermissionFactory(a => a.For("Optional").RequireAuthenticated()
+            .AddResourceRequirement<string>(new Microsoft.AspNetCore.Authorization.Infrastructure.AssertionRequirement(_ => true)),
+            map: web =>
+            {
+                var route = web.MapGet("/bad", () => "bad").WithMetadata(new OperationalAccessContract());
+                switch (scenario)
+                {
+                    case "anonymous": route.AllowAnonymous().RequirePermission("View"); break;
+                    case "resource": route.RequirePermission("Required"); break;
+                    case "elevated": route.RequirePermission("Optional"); break;
+                    case "unknown": route.AuthorizeInFacade("NotDeclared"); break;
+                }
+            });
+        var failure = await Assert.ThrowsAsync<InvalidOperationException>(() => factory.CreateAsync(cancellationToken: Token));
+        Assert.Contains(expected, failure.Message);
+    }
+
+    [Fact]
+    public async Task Request_WhenFacadeOwnsResource_ShouldDeferUntilLoadedAndEnforceInsideBoundary()
+    {
+        await using var app = await new PermissionFactory(a => a.For("Required").AllowAnonymous()
+            .AddResourceRequirement<string>(new Microsoft.AspNetCore.Authorization.Infrastructure.AssertionRequirement(c => Equals(c.Resource, "mine"))),
+            map: web => web.MapGet("/resource/{key}", async (string key, IPermissionAuthorizer access, CancellationToken ct) =>
+                (await access.AuthorizeAsync("Required", key, ct)).IsAllowed ? Results.Ok() : Results.StatusCode(403))
+                .WithMetadata(new OperationalAccessContract()).AuthorizeInFacade("Required"))
+            .CreateAsync(cancellationToken: Token);
+        using var client = Server(app).CreateClient();
+        using var mine = await client.GetAsync("/resource/mine", Token);
+        using var other = await client.GetAsync("/resource/other", Token);
+        Assert.Equal(HttpStatusCode.OK, mine.StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, other.StatusCode);
+    }
+
+    [Theory]
+    [InlineData("standard")]
+    [InlineData("permission")]
+    public async Task Mvc_WhenActionUsesAuthorization_ShouldEvaluateExactlyOnce(string route)
+    {
+        var factory = new MvcFactory();
+        await using var app = await factory.CreateAsync(cancellationToken: Token);
+        using var client = Server(app).CreateClient();
+        using var response = await client.GetAsync("/permission-mvc/" + route, Token);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal(1, factory.Calls);
+    }
+
+    private sealed class MvcFactory : MonicaTestApplicationFactory<PermissionMvcController>
+    {
+        internal int Calls;
+        protected override Func<Type, bool> FilterDiscoveredType => type => type == typeof(PermissionMvcController);
+
+        protected override void ConfigureHost(WebApplicationBuilder builder) =>
+            builder.Services.AddAuthorization(options => options.AddPolicy("once", policy =>
+                policy.RequireAssertion(_ => Interlocked.Increment(ref Calls) == 1)));
+
+        protected override void ConfigureMonica(IMonicaBuilder builder)
+        {
+            builder.AddAutoControllers();
+            builder.AddAuthorization(a =>
+            {
+                a.AddPermissions("Mvc", PermissionScope.Application, p => p.Read("Mvc.View"));
+                a.For("Mvc.View").RequirePolicy("once");
+            });
+        }
+    }
+
+    private sealed class TestChallenge(IOptionsMonitor<AuthenticationSchemeOptions> options, ILoggerFactory logger, UrlEncoder encoder)
+        : AuthenticationHandler<AuthenticationSchemeOptions>(options, logger, encoder)
+    {
+        protected override Task<AuthenticateResult> HandleAuthenticateAsync() => Task.FromResult(AuthenticateResult.NoResult());
+
+        protected override Task HandleChallengeAsync(AuthenticationProperties properties)
+        {
+            if (Request.Path == "/redirect") Response.Redirect("/login");
+            else
+            {
+                Response.StatusCode = 401;
+                Response.Headers.WWWAuthenticate = "Test";
+                if (Request.Path == "/custom") return Response.WriteAsync("custom challenge");
+            }
+            return Task.CompletedTask;
+        }
+    }
+}
+
+[ApiController, Route("permission-mvc")]
+public sealed class PermissionMvcController : ControllerBase
+{
+    [HttpGet("standard"), Authorize(Policy = "once")]
+    public Result Standard() => Result.Success();
+
+    [HttpGet("permission"), RequirePermission("Mvc.View")]
+    public Result Permission() => Result.Success();
+}

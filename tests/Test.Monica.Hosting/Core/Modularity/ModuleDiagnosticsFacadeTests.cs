@@ -475,12 +475,13 @@ public sealed class ModuleDiagnosticsFacadeTests
             monica.ConfigureTypeDiscovery(options => options
                 .ExcludeDefault()
                 .Add(typeof(ModuleDiagnosticsFacadeTests).Assembly));
-            monica.AddModuleSystem();
+            monica.AddExecutionPipeline();
         });
+        // ModuleSystem now brings its permission and localization discovery plans.
+        builder.Services.AddSingleton<ModuleDiagnosticsService>();
         using var host = builder.Build();
 
-        var inventory = host.Services.GetRequiredService<ModuleDiagnosticsFacade>()
-            .GetAssemblyInventory().Data!;
+        var inventory = host.Services.GetRequiredService<ModuleDiagnosticsService>().GetAssemblyInventory();
 
         inventory.Assemblies.Should().Contain(record =>
             record.Name == typeof(ModuleDiagnosticsFacadeTests).Assembly.GetName().Name

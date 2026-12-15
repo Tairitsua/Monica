@@ -71,6 +71,32 @@ class LocalizationValidatorTests(unittest.TestCase):
         self.assertNotIn((resource_a, 'Shared:Title'), validator.unused_keys)
         self.assertEqual(1, report['summary']['missing_count'])
 
+    def test_untyped_csharp_configuration_paths_are_distinct_from_indirect_message_keys(self) -> None:
+        self._add_project(
+            'MixedPackage',
+            resources={'MessagesResource': {
+                'en-US': {'Auth': {'Login': 'Sign in'}},
+                'zh-CN': {'Auth': {'Login': '登录'}},
+            }},
+            sources={
+                'Host.cs': (
+                    'var value = settings.GetSection("Application:DebugMode");'
+                    'string a = "Auth:Login", b = "Auth:Unknown";'
+                ),
+                'Labels.cs': 'string key = "Unlisted:Missing";',
+                'Errors.cs': 'class Errors(IStringLocalizer<MessagesResource> l) { string Text => l["Other:Missing"]; }',
+            },
+        )
+
+        validator, report = self._validate()
+        resource = self._resource_path('MixedPackage', 'MessagesResource')
+        self.assertNotIn((resource, 'Application:DebugMode'), validator.missing_keys)
+        self.assertNotIn((resource, 'Auth:Login'), validator.unused_keys)
+        self.assertIn((resource, 'Auth:Unknown'), validator.missing_keys)
+        self.assertIn((resource, 'Other:Missing'), validator.missing_keys)
+        self.assertIn((resource, 'Unlisted:Missing'), validator.missing_keys)
+        self.assertEqual(3, report['summary']['missing_count'])
+
     def test_dotted_literal_and_interpolated_keys_are_resource_scoped(self) -> None:
         self._add_project(
             'MixedPackage',

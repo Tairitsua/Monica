@@ -1,3 +1,5 @@
+using Monica.Core.Authorization;
+using Monica.Core.Authorization.Models;
 using System.Security.Claims;
 using Microsoft.Extensions.DependencyInjection;
 using Monica.Authority.Authorization.Abstractions;
@@ -21,7 +23,10 @@ public sealed class AuthorizationRegistrationTests
 
         Assert.True(checker.IsGranted(principal, Permission.Read));
         Assert.False(checker.IsGranted(principal, Permission.Write));
-        Assert.NotNull(application.Services.GetRequiredService<IPermissionChecker>());
+        await using var scope = application.CreateScope(TestContext.Current.CancellationToken);
+        var authorizer = scope.Resolve<IPermissionAuthorizer>();
+        Assert.True((await authorizer.AuthorizeAsync(principal, "Read", ct: TestContext.Current.CancellationToken)).IsAllowed);
+        Assert.False((await authorizer.AuthorizeAsync(principal, "Write", ct: TestContext.Current.CancellationToken)).IsAllowed);
     }
 
     private sealed class PermissionFactory : MonicaTestApplicationFactory<AuthorizationRegistrationTests>
@@ -31,8 +36,15 @@ public sealed class AuthorizationRegistrationTests
 
         protected override void ConfigureMonica(IMonicaBuilder builder)
         {
-            builder.AddAuthentication(options => options.Secret = "test-only-jwt-signing-secret");
-            builder.AddAuthorization<Permission>("permissions");
+            builder.AddAuthorization(options =>
+            {
+                options.AddPermissions("Test", PermissionScope.Application, p =>
+                {
+                    p.Read("Read");
+                    p.Write("Write");
+                });
+                options.ForApplication().RequireGrant();
+            }).AddPermissionBits<Permission>("permissions");
         }
     }
 

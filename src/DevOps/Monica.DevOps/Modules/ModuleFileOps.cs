@@ -1,3 +1,5 @@
+using Monica.Core.Authorization;
+using Monica.Core.Authorization.Models;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
@@ -23,6 +25,12 @@ public class ModuleFileOps : MonicaModule<ModuleFileOpsOption>, IWebModule
 {
     public override void Describe(ModuleDescriptor module)
     {
+        module.Require<ModuleAuthorization, ModuleAuthorizationOption>(static auth =>
+            auth.AddPermissions("FileOps", PermissionScope.Operational, permissions =>
+            {
+                permissions.Read(FileOpsPermissions.View, PermissionTraits.Sensitive);
+                permissions.Write(FileOpsPermissions.ManagePolicy, PermissionTraits.HostControl);
+            }, typeof(ModuleFileOps)));
         module.Require<ModuleLocalization, ModuleLocalizationOption>(
             static option => option.AddResource<FileOpsResource>());
     }
@@ -52,6 +60,8 @@ public class ModuleFileOps : MonicaModule<ModuleFileOpsOption>, IWebModule
                     async ([FromServices] FileOpsFacade facade, CancellationToken cancellationToken) =>
                         (await facade.GetRuntimeConfigAsync(cancellationToken)).GetResponse())
                 .WithName("GetFileOpsRuntimeConfig")
+                .WithMetadata(new OperationalAccessContract())
+                .RequirePermission(FileOpsPermissions.ManagePolicy)
                 .WithTags(tagName)
                 .WithSummary("Gets the current FileOps runtime configuration")
                 .WithDescription("Returns the current runtime configuration used by the mixed Monica FileOps module.");
@@ -62,6 +72,8 @@ public class ModuleFileOps : MonicaModule<ModuleFileOpsOption>, IWebModule
                         CancellationToken cancellationToken) =>
                         (await facade.SaveRuntimeConfigAsync(runtimeConfig, cancellationToken)).GetResponse())
                 .WithName("UpdateFileOpsRuntimeConfig")
+                .WithMetadata(new OperationalAccessContract())
+                .RequirePermission(FileOpsPermissions.ManagePolicy)
                 .WithTags(tagName)
                 .WithSummary("Updates the current FileOps runtime configuration")
                 .WithDescription("Replaces the in-memory runtime configuration that constrains allowed roots and file operation limits.");

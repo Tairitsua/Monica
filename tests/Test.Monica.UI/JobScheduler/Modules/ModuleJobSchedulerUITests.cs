@@ -1,3 +1,4 @@
+using Monica.Core.Authorization;
 using AwesomeAssertions;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.Extensions.DependencyInjection;
@@ -14,12 +15,6 @@ namespace Test.Monica.JobScheduler.UI.Modules;
 
 public sealed class ModuleJobSchedulerUITests
 {
-    [Fact]
-    public void Options_WhenNoPagePolicyIsConfigured_ShouldInheritShellPolicy()
-    {
-        new ModuleJobSchedulerUIOption().AuthorizationPolicyOverride.Should().BeNull();
-    }
-
     [Fact]
     public async Task AddJobSchedulerUi_ShouldComposeOnlyItsRuntimeLocalizationAndShellDependencies()
     {
@@ -63,23 +58,23 @@ public sealed class ModuleJobSchedulerUITests
 
         pages.Should().HaveCount(4);
         pages.Should().OnlyContain(page =>
-            page.AccessPolicyType == typeof(OperationalPageAccessPolicy<ModuleJobSchedulerUIOption>));
+            page.RequiredPermission == JobSchedulerPermissions.View);
     }
 
     [Fact]
-    public async Task Composition_ShouldRegisterSchedulerAccessPolicyAsScoped()
+    public async Task Composition_ShouldRegisterSchedulerAuthorizerAsScoped()
     {
         await using var app = ComposeJobSchedulerUi(useConvenienceEntry: true);
         using var firstScope = app.Services.CreateScope();
         using var secondScope = app.Services.CreateScope();
         var first = firstScope.ServiceProvider
-            .GetRequiredService<OperationalPageAccessPolicy<ModuleJobSchedulerUIOption>>();
+            .GetRequiredService<IPermissionAuthorizer>();
 
         firstScope.ServiceProvider
-            .GetRequiredService<OperationalPageAccessPolicy<ModuleJobSchedulerUIOption>>()
+            .GetRequiredService<IPermissionAuthorizer>()
             .Should().BeSameAs(first);
         secondScope.ServiceProvider
-            .GetRequiredService<OperationalPageAccessPolicy<ModuleJobSchedulerUIOption>>()
+            .GetRequiredService<IPermissionAuthorizer>()
             .Should().NotBeSameAs(first);
     }
 
