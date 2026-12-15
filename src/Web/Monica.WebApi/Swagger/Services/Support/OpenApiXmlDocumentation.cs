@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Reflection;
 using System.Text.RegularExpressions;
 using System.Xml;
@@ -12,17 +13,16 @@ namespace Monica.WebApi.Swagger.Services.Support;
 internal sealed partial class OpenApiXmlDocumentation
 {
     private readonly IReadOnlyDictionary<string, XElement> _members;
+    private readonly ConcurrentDictionary<MemberInfo, string?> _summaries = new();
 
-    private OpenApiXmlDocumentation(Dictionary<string, XElement> members)
-    {
-        _members = members;
-        using var reader = new XDocument(new XElement("doc", new XElement("members", members.Values))).CreateReader();
-        Navigator = new XPathDocument(reader).CreateNavigator();
-    }
-
-    internal XPathNavigator Navigator { get; }
+    private OpenApiXmlDocumentation(Dictionary<string, XElement> members) => _members = members;
 
     internal XElement? Find(MemberInfo member) => _members.GetValueOrDefault(XmlDocumentationMemberId.GetId(member));
+
+    internal string? Summary(MemberInfo member) => _summaries.GetOrAdd(member,
+        static (key, documentation) => Text(documentation.Find(key)?.Element("summary")), this);
+
+    internal string? FindSummaryXml(FieldInfo field) => Find(field)?.Element("summary")?.CreateNavigator().InnerXml;
 
     internal static string? Text(XElement? element)
     {

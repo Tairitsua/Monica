@@ -2,6 +2,7 @@
 
 @{
     var documents = ScopeDocuments;
+    var loading = Session.SearchScope == SwaggerSearchScope.All ? HasUnloaded : Work.ActiveSnapshot?.Status == SwaggerDocumentStatus.Loading;
     var methodCounts = documents.SelectMany(doc => doc.Operations).GroupBy(op => op.Method)
         .ToDictionary(group => group.Key, group => group.Count(), StringComparer.OrdinalIgnoreCase);
     var visibleMethods = Methods.Where(method => methodCounts.GetValueOrDefault(method) > 0 || Session.Methods.Contains(method)).ToArray();
@@ -138,7 +139,11 @@
             }
         }
     }
-    @if (!documents.Any(doc => doc.Operations.Any(op => Session.Matches(doc, op)) || doc.Schemas.Keys.Any(MatchesSchema)))
+    @if (loading)
+    {
+        <MoContentState Compact="true" Loading="true"><p>@L["Page:Loading"]</p></MoContentState>
+    }
+    else if (!documents.Any(doc => doc.Operations.Any(op => Session.Matches(doc, op)) || doc.Schemas.Keys.Any(MatchesSchema)))
     {
         <MoContentState Compact="true">
             <p>@L["Rail:NoMatches"]</p>

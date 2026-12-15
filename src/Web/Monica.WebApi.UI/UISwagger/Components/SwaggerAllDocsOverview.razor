@@ -1,32 +1,53 @@
 @inherits SwaggerWorkbenchComponent
 
+@{
+    var snapshots = Work.Index.Snapshots;
+    var loading = snapshots.Any(item => item.Status is SwaggerDocumentStatus.Unloaded or SwaggerDocumentStatus.Loading);
+    var documents = snapshots.Where(item => item.Document is not null).Select(item => item.Document!).ToArray();
+    var operations = documents.SelectMany(doc => doc.Operations).ToArray();
+}
+
 <div class="sw-overview">
     <section class="sw-hero">
         <div class="sw-hero__top">
             <div>
                 <div class="sw-hero__eyebrow"><MoIcon Icon="@MoIcons.Book" Size="16px" />@L["Overview:AllEyebrow"]</div>
                 <h1 class="sw-hero__title">@L["Overview:AllTitle"]</h1>
-                <div class="sw-hero__metric"><span class="sw-hero__num">@Operations.Length</span><span class="sw-hero__unit">@L["Overview:Endpoints"]</span></div>
-                <div class="sw-finding"><MoRichFinding Template="@L["Overview:AllFinding"].Value" Values="@Finding" /></div>
+                @if (loading)
+                {
+                    <div class="sw-hero__metric"><span class="sw-hero__num">@documents.Length/@snapshots.Count</span><span class="sw-hero__unit">@L["Overview:Ready"]</span></div>
+                    <div class="sw-finding" role="status">@L["Page:Loading"]</div>
+                }
+                else
+                {
+                    <div class="sw-hero__metric"><span class="sw-hero__num">@operations.Length</span><span class="sw-hero__unit">@L["Overview:Endpoints"]</span></div>
+                    <div class="sw-finding"><MoRichFinding Template="@L["Overview:AllFinding"].Value" Values="@Finding(documents.Length, operations)" /></div>
+                }
             </div>
             <div class="sw-hero__actions">
                 <MudButton Class="mo-vl-button" Variant="Variant.Outlined" StartIcon="@MoIcons.ShieldCheck" OnClick="Work.OpenBatchAuth">@L["Auth:BatchButton"]</MudButton>
-                <MudButton Class="mo-vl-button" Variant="Variant.Outlined" StartIcon="@MoIcons.Refresh" OnClick="Work.RefreshAllAsync">@L["Overview:RefreshAll"]</MudButton>
+                <MudButton Class="mo-vl-button" Variant="Variant.Outlined" StartIcon="@MoIcons.Refresh" Disabled="@loading" OnClick="Work.RefreshAllAsync">@L["Overview:RefreshAll"]</MudButton>
                 <MudButton Class="mo-vl-button" Variant="Variant.Filled" Color="Color.Primary" StartIcon="@MoIcons.Search" OnClick="SearchAll">@L["Overview:SearchAll"]</MudButton>
             </div>
         </div>
-        <MoFactGrid Facts="@Facts" Class="mo-vl-facts--strip sw-facts-4" />
-        <div class="sw-dist-section"><h3>@L["Overview:Composition"]</h3><SwaggerMethodComposition Operations="@Operations" Selected="@((string method) => Work.FilterMethodAsync(method, true))" /></div>
+        <MoFactGrid Facts="@Facts(documents)" Class="mo-vl-facts--strip sw-facts-4" />
+        <div class="sw-dist-section"><h3>@L["Overview:Composition"]</h3><SwaggerMethodComposition Operations="@operations" Selected="@((string method) => Work.FilterMethodAsync(method, true))" /></div>
     </section>
 
     <section class="sw-surface">
         <header class="sw-surface__head"><h2>@L["Overview:Ledger"]</h2><span class="sw-muted">@L["Overview:DocumentCount", Work.Index.DocumentNames.Count]</span></header>
-        @foreach (var entry in Work.Index.Snapshots)
+        @foreach (var entry in snapshots)
         {
             <div class="sw-doc-ledger-row" @key="entry.Name">
                 <div class="sw-ledger-identity">
                     <span class="sw-ledger-icon"><MoIcon Icon="@MoIcons.FileCode" Size="20px" /></span>
-                    <div><h3>@(entry.Document?.Title ?? entry.Name)</h3><span class="sw-muted sw-mono">@entry.Name · @entry.Document?.Version</span></div>
+                    <div>
+                        <h3>@(entry.Document?.Title ?? entry.Name)</h3>
+                        @if (entry.Document is { } info)
+                        {
+                            <span class="sw-muted sw-mono">@entry.Name · @info.Version</span>
+                        }
+                    </div>
                 </div>
                 <div class="sw-ledger-status">
                     <span class="sw-status-pill" data-status="@entry.Status.ToString().ToLowerInvariant()"><span class="sw-role-dot"></span>@StatusText(entry.Status)</span>
@@ -55,14 +76,14 @@
         }
     </section>
 
-    @if (Operations.Any(op => op.Deprecated || op.IsDocumentationOnly))
+    @if (operations.Any(op => op.Deprecated || op.IsDocumentationOnly))
     {
         <section class="sw-surface">
             <header class="sw-surface__head"><h2>@L["Overview:Findings"]</h2></header>
             <div class="sw-findings-grid">
                 @foreach (var kind in new[] { false, true })
                 {
-                    var entries = Documents.SelectMany(doc => doc.Operations.Where(op => kind ? op.IsDocumentationOnly : op.Deprecated).Select(op => (Doc: doc, Op: op))).ToArray();
+                    var entries = documents.SelectMany(doc => doc.Operations.Where(op => kind ? op.IsDocumentationOnly : op.Deprecated).Select(op => (Doc: doc, Op: op))).ToArray();
                     @if (entries.Length > 0)
                     {
                         <div>
@@ -80,17 +101,21 @@
 </div>
 
 @code {
-    private SwaggerDocumentModel[] Documents => Work.Index.Snapshots.Where(item => item.Document is not null).Select(item => item.Document!).ToArray();
-    private SwaggerOperationModel[] Operations => Documents.SelectMany(doc => doc.Operations).ToArray();
-    private IReadOnlyList<RenderFragment> Finding => [
-        Mark(MoVisualRole.Primary, Documents.Length.ToString()), Mark(MoVisualRole.Info, Operations.Count(op => op.IsSecured).ToString()),
-        Mark(MoVisualRole.Third, Operations.Count(op => op.IsDocumentationOnly).ToString()), Mark(MoVisualRole.Warning, Operations.Count(op => op.Deprecated).ToString())];
-    private IReadOnlyList<MoFact> Facts => [
-        new(L["Overview:DocumentStatus"], $"{Documents.Length}/{Work.Index.DocumentNames.Count}", L["Overview:Ready"]) { Role = MoVisualRole.Success },
-        new(L["Overview:Tags"], Documents.Sum(doc => doc.Operations.SelectMany(op => op.Tags).Distinct().Count()).ToString()),
-        new(L["Rail:Schemas"], Documents.Sum(doc => doc.Schemas.Count).ToString()),
-        new(L["Overview:AuthorizedDocs"], Documents.Count(doc => Session.HasAuthorization(doc.Name)).ToString()) { Role = MoVisualRole.Info }];
-    private async Task SearchAll() { await Work.ChangeSearchScopeAsync(SwaggerSearchScope.All); await Work.FocusRailSearchAsync(); }
+    private IReadOnlyList<RenderFragment> Finding(int ready, SwaggerOperationModel[] operations) => [
+        Mark(MoVisualRole.Primary, ready.ToString()), Mark(MoVisualRole.Info, operations.Count(op => op.IsSecured).ToString()),
+        Mark(MoVisualRole.Third, operations.Count(op => op.IsDocumentationOnly).ToString()), Mark(MoVisualRole.Warning, operations.Count(op => op.Deprecated).ToString())];
+    private IReadOnlyList<MoFact> Facts(SwaggerDocumentModel[] documents) => [
+        new(L["Overview:DocumentStatus"], $"{documents.Length}/{Work.Index.DocumentNames.Count}", L["Overview:Ready"]) { Role = MoVisualRole.Success },
+        new(L["Overview:Tags"], documents.Sum(doc => doc.Operations.SelectMany(op => op.Tags).Distinct().Count()).ToString()),
+        new(L["Rail:Schemas"], documents.Sum(doc => doc.Schemas.Count).ToString()),
+        new(L["Overview:AuthorizedDocs"], documents.Count(doc => Session.HasAuthorization(doc.Name)).ToString()) { Role = MoVisualRole.Info }];
+    private async Task SearchAll()
+    {
+        var loading = Work.ChangeSearchScopeAsync(SwaggerSearchScope.All);
+        await Work.FocusRailSearchAsync();
+        await loading;
+    }
+
     private async Task FilterDocument(string name, string method) { Work.ShowDocument(name); await Work.FilterMethodAsync(method, false); }
 }
 

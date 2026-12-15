@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json.Nodes;
@@ -43,8 +44,9 @@ public sealed class SwaggerDocumentProjector
     /// <summary>Projects OpenAPI 3.0 with path-scoped reference expansion and deterministic operation keys.</summary>
     public async Task<SwaggerDocumentModel> ProjectAsync(string name, OpenApiDocument document, CancellationToken cancellationToken = default)
     {
+        var projection = new SchemaProjection(document);
         var schemas = (document.Components?.Schemas ?? new Dictionary<string, IOpenApiSchema>())
-            .ToImmutableDictionary(pair => pair.Key, pair => ProjectSchema(pair.Value, document, pair.Key));
+            .ToImmutableDictionary(pair => pair.Key, pair => projection.Project(pair.Value, pair.Key));
         var operations = ImmutableArray.CreateBuilder<SwaggerOperationModel>();
         foreach (var (path, item) in document.Paths.OrderBy(pair => pair.Key, StringComparer.Ordinal))
         {
@@ -59,7 +61,7 @@ public sealed class SwaggerDocumentProjector
                     .DistinctBy(parameter => (parameter.In, parameter.Name))
                     .Select(parameter =>
                     {
-                        var schema = ProjectSchema(parameter.Schema, document);
+                        var schema = projection.Project(parameter.Schema);
                         var description = string.IsNullOrWhiteSpace(parameter.Description) ? schema.Description : parameter.Description;
                         return new SwaggerParameterModel(parameter.Name ?? "", parameter.In?.ToString() ?? "",
                             description, parameter.Required, schema,
@@ -67,13 +69,13 @@ public sealed class SwaggerDocumentProjector
                             parameter.Explode);
                     }).ToImmutableArray();
                 var request = operation.RequestBody is { } body
-                    ? new SwaggerRequestBody(body.Description, body.Required, Media(body.Content, document))
+                    ? new SwaggerRequestBody(body.Description, body.Required, projection.Media(body.Content))
                     : null;
                 var responses = (operation.Responses ?? []).Select(pair => new SwaggerResponseModel(pair.Key,
-                    pair.Value.Description, Media(pair.Value.Content, document),
+                    pair.Value.Description, projection.Media(pair.Value.Content),
                     (pair.Value.Headers ?? new Dictionary<string, IOpenApiHeader>()).Select(header =>
                         new SwaggerParameterModel(header.Key, "Header", header.Value.Description, header.Value.Required,
-                            ProjectSchema(header.Value.Schema, document), header.Value.Example?.ToJsonString())).ToImmutableArray()))
+                            projection.Project(header.Value.Schema), header.Value.Example?.ToJsonString())).ToImmutableArray()))
                     .OrderBy(response => response.StatusCode, StringComparer.Ordinal).ToImmutableArray();
                 var security = (operation.Security ?? document.Security ?? []).Select(requirement => requirement.Keys
                     .Select(key => key.Reference.Id ?? key.Name ?? "").ToImmutableArray()).ToImmutableArray();
@@ -84,114 +86,159 @@ public sealed class SwaggerDocumentProjector
             }
         }
 
-        var usage = schemas.Keys.ToDictionary(schema => schema, _ => new List<SwaggerOperationUsage>());
-        foreach (var operation in operations)
-        {
-            var roots = operation.Parameters.Select(parameter => parameter.Schema)
-                .Concat(operation.RequestBody?.Content.Select(media => media.Schema) ?? [])
-                .Concat(operation.Responses.SelectMany(response => response.Content.Select(media => media.Schema)
-                    .Concat(response.Headers.Select(header => header.Schema))));
-            foreach (var schema in roots.SelectMany(References).Distinct(StringComparer.Ordinal))
-                if (usage.TryGetValue(schema, out var list))
-                    list.Add(new SwaggerOperationUsage(operation.OperationKey, operation.Method, operation.Path, operation.Title));
-        }
-
-        var raw = await document.SerializeAsJsonAsync(OpenApiSpecVersion.OpenApi3_0, cancellationToken);
+        var projectedOperations = operations.ToImmutable();
+        var usage = BuildUsageIndex(schemas.Keys, projectedOperations);
+        using var json = new StringWriter(CultureInfo.InvariantCulture);
+        await document.SerializeAsync(new OpenApiJsonWriter(json), OpenApiSpecVersion.OpenApi3_0, cancellationToken);
         return new SwaggerDocumentModel(name, document.Info.Title ?? name, document.Info.Version ?? "",
             document.Info.Description,
             (document.Servers ?? []).Select(server => new SwaggerServer(
                 (server.Variables ?? new Dictionary<string, OpenApiServerVariable>()).Aggregate(server.Url ?? "/",
                     (url, variable) => url.Replace("{" + variable.Key + "}", variable.Value.Default, StringComparison.Ordinal)),
                 server.Description)).ToImmutableArray(),
-            operations.ToImmutable(), schemas,
+            projectedOperations, schemas,
             (document.Tags ?? new HashSet<OpenApiTag>()).Where(tag => tag.Name is not null).ToImmutableDictionary(tag => tag.Name!, tag => tag.Description),
             (document.Components?.SecuritySchemes ?? new Dictionary<string, IOpenApiSecurityScheme>()).Select(pair =>
                 new SwaggerSecurityScheme(pair.Key, pair.Value.Type?.ToString() ?? "", pair.Value.Scheme,
                     pair.Value.Name, pair.Value.In?.ToString(), pair.Value.Description)).ToImmutableArray(),
-            usage.ToImmutableDictionary(pair => pair.Key, pair => (IReadOnlyList<SwaggerOperationUsage>)pair.Value.ToImmutableArray()),
-            raw);
+            usage, json.ToString());
     }
 
-    /// <summary>Expands one schema while stopping ancestor cycles, not independent sibling references.</summary>
-    public SwaggerSchemaModel ProjectSchema(IOpenApiSchema? schema, OpenApiDocument document, string? rootName = null)
+    private static IReadOnlyDictionary<string, IReadOnlyList<SwaggerOperationUsage>> BuildUsageIndex(
+        IEnumerable<string> schemas, ImmutableArray<SwaggerOperationModel> operations)
     {
-        var ancestors = new HashSet<string>(StringComparer.Ordinal);
-        if (rootName is not null) ancestors.Add(rootName);
-        var active = new HashSet<IOpenApiSchema>(ReferenceEqualityComparer.Instance);
-        return Visit(schema);
-
-        SwaggerSchemaModel Visit(IOpenApiSchema? current)
+        var usage = schemas.ToDictionary(name => name, _ => new List<SwaggerOperationUsage>());
+        var visited = new HashSet<SwaggerSchemaModel>(ReferenceEqualityComparer.Instance);
+        var references = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var operation in operations)
         {
-            if (current is null) return new SwaggerSchemaModel();
-            if (current is OpenApiSchemaReference reference)
+            visited.Clear();
+            references.Clear();
+            foreach (var parameter in operation.Parameters) Collect(parameter.Schema);
+            if (operation.RequestBody is { } body)
+                foreach (var media in body.Content) Collect(media.Schema);
+            foreach (var response in operation.Responses)
             {
-                var id = reference.Reference.Id;
-                if (id is not null && !ancestors.Add(id))
-                    return new SwaggerSchemaModel { ReferenceName = id, IsCircularReference = true };
-                try
-                {
-                    var target = id is not null && document.Components?.Schemas?.TryGetValue(id, out var schemaTarget) == true
-                        ? schemaTarget : reference.Target;
-                    if (target is null)
-                        return new SwaggerSchemaModel { ReferenceName = id };
-                    var resolved = Visit(target);
-                    var referenceEnumValues = resolved.EnumValues;
-                    var referenceDescription = TrimGeneratedEnumDescription(reference.Reference.Description, ref referenceEnumValues);
-                    return resolved with
-                    {
-                        ReferenceName = id ?? resolved.ReferenceName,
-                        ReferenceAliases = resolved.ReferenceName is { } previous ? resolved.ReferenceAliases.Add(previous) : resolved.ReferenceAliases,
-                        Description = referenceDescription ?? resolved.Description,
-                        EnumValues = referenceEnumValues
-                    };
-                }
-                finally
-                {
-                    if (id is not null) ancestors.Remove(id);
-                }
+                foreach (var media in response.Content) Collect(media.Schema);
+                foreach (var header in response.Headers) Collect(header.Schema);
             }
 
-            if (!active.Add(current))
-                return new SwaggerSchemaModel { IsCircularReference = true };
+            if (references.Count == 0) continue;
+            var entry = new SwaggerOperationUsage(operation.OperationKey, operation.Method, operation.Path, operation.Title);
+            foreach (var name in references)
+                if (usage.TryGetValue(name, out var list)) list.Add(entry);
+        }
+        return usage.ToImmutableDictionary(pair => pair.Key, pair => (IReadOnlyList<SwaggerOperationUsage>)pair.Value.ToImmutableArray());
 
-            try
+        void Collect(SwaggerSchemaModel schema)
+        {
+            if (!visited.Add(schema)) return;
+            if (schema.ReferenceName is { } name) references.Add(name);
+            foreach (var alias in schema.ReferenceAliases) references.Add(alias);
+            foreach (var child in schema.Children) Collect(child);
+        }
+    }
+
+    /// <summary>Expands one schema, cutting only edges that revisit an ancestor on the current path.</summary>
+    public SwaggerSchemaModel ProjectSchema(IOpenApiSchema? schema, OpenApiDocument document, string? rootName = null) =>
+        new SchemaProjection(document).Project(schema, rootName);
+
+    private sealed class SchemaProjection(OpenApiDocument document)
+    {
+        private readonly Dictionary<IOpenApiSchema, SwaggerSchemaModel> _completed = new(ReferenceEqualityComparer.Instance);
+        private readonly HashSet<IOpenApiSchema> _active = new(ReferenceEqualityComparer.Instance);
+        private readonly HashSet<string> _ancestors = new(StringComparer.Ordinal);
+        private int _cycles;
+
+        public ImmutableArray<SwaggerMediaType> Media(IDictionary<string, OpenApiMediaType>? content) =>
+            content?.Select(pair => new SwaggerMediaType(pair.Key, Project(pair.Value.Schema),
+                (pair.Value.Example ?? pair.Value.Examples?.Values.FirstOrDefault()?.Value)?.ToJsonString())).ToImmutableArray() ?? [];
+
+        public SwaggerSchemaModel Project(IOpenApiSchema? schema, string? rootName = null)
+        {
+            if (schema is null) return new SwaggerSchemaModel();
+            if (rootName is null) return Visit(schema);
+            _ancestors.Add(rootName);
+            var result = Visit(schema);
+            _ancestors.Remove(rootName);
+            return result;
+        }
+
+        private SwaggerSchemaModel Visit(IOpenApiSchema current)
+        {
+            if (_completed.TryGetValue(current, out var completed)) return completed;
+            if (!_active.Add(current))
             {
-                var allOf = (current.AllOf ?? []).Select(Visit).ToImmutableArray();
-                var oneOf = (current.OneOf ?? []).Select(Visit).ToImmutableArray();
-                var anyOf = (current.AnyOf ?? []).Select(Visit).ToImmutableArray();
-                var type = current.Type ?? (current.Properties?.Count > 0 || current.AdditionalProperties is not null
-                    ? JsonSchemaType.Object : current.Items is not null ? JsonSchemaType.Array : 0);
-                var typeName = type == 0
-                    ? InferCompositionType(oneOf.Concat(anyOf).Concat(allOf))
-                    : (type & ~JsonSchemaType.Null) == 0 ? "null" : (type & ~JsonSchemaType.Null).ToString().ToLowerInvariant();
-                var names = ReadExtension(current.Extensions, "x-enumNames") as JsonArray;
-                var descriptions = ReadExtension(current.Extensions, "x-enumDescriptions") as JsonArray;
-                var enumValues = (current.Enum ?? []).Select((value, index) => new SwaggerEnumValue(value?.ToJsonString() ?? "null",
-                    ReadString(names, index), ReadString(descriptions, index))).ToImmutableArray();
-                var description = TrimGeneratedEnumDescription(current.Description, ref enumValues);
-                return new SwaggerSchemaModel
-                {
-                    Type = typeName,
-                    Format = current.Format, Description = description,
-                    Nullable = (type & JsonSchemaType.Null) != 0 || oneOf.Any(option => option.Type == "null" || option.Nullable) ||
-                        anyOf.Any(option => option.Type == "null" || option.Nullable),
-                    MinLength = current.MinLength, MaxLength = current.MaxLength, Minimum = current.Minimum, Maximum = current.Maximum,
-                    Pattern = current.Pattern, MinItems = current.MinItems, MaxItems = current.MaxItems, UniqueItems = current.UniqueItems,
-                    DefaultJson = current.Default?.ToJsonString(),
-                    ExampleJson = (current.Example ?? current.Examples?.FirstOrDefault())?.ToJsonString(),
-                    EnumValues = enumValues,
-                    Properties = (current.Properties ?? new Dictionary<string, IOpenApiSchema>()).Select(pair =>
-                        new SwaggerSchemaProperty(pair.Key, current.Required?.Contains(pair.Key) == true, Visit(pair.Value))).ToImmutableArray(),
-                    Items = current.Items is null ? null : Visit(current.Items),
-                    AdditionalProperties = current.AdditionalProperties is null ? null : Visit(current.AdditionalProperties),
-                    AdditionalPropertiesAllowed = current.AdditionalPropertiesAllowed,
-                    AllOf = allOf, OneOf = oneOf, AnyOf = anyOf
-                };
+                _cycles++;
+                return new SwaggerSchemaModel { ReferenceName = (current as OpenApiSchemaReference)?.Reference.Id, IsCircularReference = true };
             }
-            finally
+
+            // A branch containing a cut cycle depends on the path that reached it.
+            var cycles = _cycles;
+            var result = current is OpenApiSchemaReference reference ? Resolve(reference) : Expand(current);
+            _active.Remove(current);
+            if (cycles == _cycles) _completed.Add(current, result);
+            return result;
+        }
+
+        private SwaggerSchemaModel Resolve(OpenApiSchemaReference reference)
+        {
+            var id = reference.Reference.Id;
+            if (id is not null && !_ancestors.Add(id))
             {
-                active.Remove(current);
+                _cycles++;
+                return new SwaggerSchemaModel { ReferenceName = id, IsCircularReference = true };
             }
+            var target = id is not null && document.Components?.Schemas?.TryGetValue(id, out var schemaTarget) == true
+                ? schemaTarget : reference.Target;
+            var resolved = target is null ? null : Visit(target);
+            if (id is not null) _ancestors.Remove(id);
+            if (resolved is null) return new SwaggerSchemaModel { ReferenceName = id };
+
+            var enumValues = resolved.EnumValues;
+            var description = TrimGeneratedEnumDescription(reference.Reference.Description, ref enumValues);
+            return resolved with
+            {
+                ReferenceName = id ?? resolved.ReferenceName,
+                ReferenceAliases = resolved.ReferenceName is { } previous ? resolved.ReferenceAliases.Add(previous) : resolved.ReferenceAliases,
+                Description = description ?? resolved.Description,
+                EnumValues = enumValues
+            };
+        }
+
+        private SwaggerSchemaModel Expand(IOpenApiSchema current)
+        {
+            var allOf = current.AllOf?.Select(Visit).ToImmutableArray() ?? [];
+            var oneOf = current.OneOf?.Select(Visit).ToImmutableArray() ?? [];
+            var anyOf = current.AnyOf?.Select(Visit).ToImmutableArray() ?? [];
+            var type = current.Type ?? (current.Properties?.Count > 0 || current.AdditionalProperties is not null
+                ? JsonSchemaType.Object : current.Items is not null ? JsonSchemaType.Array : 0);
+            var typeName = type == 0
+                ? InferCompositionType(oneOf.Concat(anyOf).Concat(allOf))
+                : (type & ~JsonSchemaType.Null) == 0 ? "null" : (type & ~JsonSchemaType.Null).ToString().ToLowerInvariant();
+            var names = ReadExtension(current.Extensions, "x-enumNames") as JsonArray;
+            var descriptions = ReadExtension(current.Extensions, "x-enumDescriptions") as JsonArray;
+            var enumValues = current.Enum?.Select((value, index) => new SwaggerEnumValue(value?.ToJsonString() ?? "null",
+                ReadString(names, index), ReadString(descriptions, index))).ToImmutableArray() ?? [];
+            var description = TrimGeneratedEnumDescription(current.Description, ref enumValues);
+            return new SwaggerSchemaModel
+            {
+                Type = typeName,
+                Format = current.Format, Description = description,
+                Nullable = (type & JsonSchemaType.Null) != 0 || oneOf.Any(option => option.Type == "null" || option.Nullable) ||
+                    anyOf.Any(option => option.Type == "null" || option.Nullable),
+                MinLength = current.MinLength, MaxLength = current.MaxLength, Minimum = current.Minimum, Maximum = current.Maximum,
+                Pattern = current.Pattern, MinItems = current.MinItems, MaxItems = current.MaxItems, UniqueItems = current.UniqueItems,
+                DefaultJson = current.Default?.ToJsonString(),
+                ExampleJson = (current.Example ?? current.Examples?.FirstOrDefault())?.ToJsonString(),
+                EnumValues = enumValues,
+                Properties = current.Properties?.Select(pair =>
+                    new SwaggerSchemaProperty(pair.Key, current.Required?.Contains(pair.Key) == true, Visit(pair.Value))).ToImmutableArray() ?? [],
+                Items = current.Items is null ? null : Visit(current.Items),
+                AdditionalProperties = current.AdditionalProperties is null ? null : Visit(current.AdditionalProperties),
+                AdditionalPropertiesAllowed = current.AdditionalPropertiesAllowed,
+                AllOf = allOf, OneOf = oneOf, AnyOf = anyOf
+            };
         }
     }
 
@@ -199,20 +246,6 @@ public sealed class SwaggerDocumentProjector
     {
         var types = members.Select(member => member.Type).Where(type => type is not ("null" or "any")).Distinct().Take(2).ToArray();
         return types.Length == 1 ? types[0] : "any";
-    }
-
-    private ImmutableArray<SwaggerMediaType> Media(IDictionary<string, OpenApiMediaType>? content, OpenApiDocument document) =>
-        (content ?? new Dictionary<string, OpenApiMediaType>()).Select(pair =>
-            new SwaggerMediaType(pair.Key, ProjectSchema(pair.Value.Schema, document),
-                (pair.Value.Example ?? pair.Value.Examples?.Values.FirstOrDefault()?.Value)?.ToJsonString())).ToImmutableArray();
-
-    private static IEnumerable<string> References(SwaggerSchemaModel schema)
-    {
-        if (schema.ReferenceName is { } reference) yield return reference;
-        foreach (var alias in schema.ReferenceAliases) yield return alias;
-        foreach (var child in schema.Children)
-            foreach (var nested in References(child))
-                yield return nested;
     }
 
     private static JsonNode? ReadExtension(IDictionary<string, IOpenApiExtension>? extensions, string key) =>

@@ -20,7 +20,11 @@ monica.AddSwagger(options =>
 });
 ```
 
-`DocumentAssemblies` selects runtime XML documentation sources when enabled; those projects need XML documentation output. Monica merges the files once per host, resolving explicit `<inheritdoc cref="..."/>` references unless `DisableInheritDocFilter` is set. `DisableXmlDocumentation` skips the automatic XML loading. `UseAuth` adds JWT bearer security information to generated OpenAPI documents. It does not grant or restrict access to the workbench or JSON endpoint. If an endpoint exists but is missing from Swagger, inspect type discovery, its `ApiDescription` group, `DocumentNameResolver`, and the selected document before adding another controller.
+`DocumentAssemblies` selects runtime XML documentation sources. Enable XML documentation output in those projects. Monica merges the files once per host, resolving explicit `<inheritdoc cref="..."/>` references unless `DisableInheritDocFilter` is set. `DisableXmlDocumentation` skips automatic XML loading.
+
+Enum descriptions prefer `DescriptionAttribute`, then the XML field summary, then the member name. Each registration reuses resolved enum metadata and gives each schema its own JSON nodes. If you call `AddEnumDocumentation` directly, set `XmlNavigators` in its configuration callback. Registration captures the first nonblank summary for each field in source order.
+
+`UseAuth` adds JWT bearer security information to generated OpenAPI documents. It does not grant or restrict access to the workbench or JSON endpoint. If an endpoint exists but is missing from Swagger, inspect type discovery, its `ApiDescription` group, `DocumentNameResolver`, and the selected document before adding another controller.
 
 `ExtendOpenApiAction` receives a `SwaggerOpenApiGenerationBuilder`. Use `ConfigureOptions(Action<OpenApiOptions>)` to register first-party document, operation, or schema transformers for every document. Monica intersects the builder's `DocInclusionPredicate` with Monica-owned document routing: host filters can narrow operations but cannot mix role ownership. Documents registered with `AddDocument(name, info, configure)` are host-owned and are not subject to Monica's routing. Use `AdditionalDocuments` plus `DocumentNameResolver` or recognized groups when a new document should participate in Monica routing instead.
 

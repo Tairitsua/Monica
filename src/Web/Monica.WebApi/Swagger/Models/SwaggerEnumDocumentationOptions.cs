@@ -18,7 +18,8 @@ public class SwaggerEnumDocumentationOptions
     public bool IncludeDescriptions { get; set; } = true;
 
     /// <summary>
-    /// XML documentation navigators used to resolve enum member summaries. Leave null to skip XML-based descriptions.
+    /// XML documentation sources in priority order. When XML descriptions are enabled, registration
+    /// indexes the first nonblank summary for each field. Leave null to skip XML-based descriptions.
     /// </summary>
     public IReadOnlyList<XPathNavigator>? XmlNavigators { get; set; }
 }

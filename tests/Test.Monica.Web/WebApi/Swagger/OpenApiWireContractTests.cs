@@ -1,6 +1,9 @@
+using System.ComponentModel;
 using System.Reflection;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using System.Xml.Linq;
+using System.Xml.XPath;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Hosting.Server;
@@ -15,6 +18,8 @@ using Monica.Core.Results;
 using Monica.Modules;
 using Monica.Testing.Hosting;
 using Monica.WebApi.Swagger.Abstractions;
+using Monica.WebApi.Swagger.Extensions;
+using Monica.WebApi.Swagger.Models;
 using Xunit;
 
 namespace Test.Monica.Web.WebApi.Swagger;
@@ -61,9 +66,67 @@ public sealed class OpenApiWireContractTests
         Assert.True(schema.GetProperty("optionalWhen").GetProperty("nullable").GetBoolean());
     }
 
+    [Fact]
+    public async Task Generate_WhenEnumSummariesAreInherited_ShouldKeepDescriptionsAlignedWithNamesAndValues()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var host = await new WireFactory(false, options => options.DisableXmlDocumentation = false)
+            .CreateAsync(cancellationToken: ct);
+        var document = await host.Services.GetRequiredService<ISwaggerDocumentProvider>().GetDocumentAsync("v1", ct);
+        var properties = document.Components!.Schemas![typeof(WireDto).FullName!.Replace('+', '.')].Properties!;
+        foreach (var mode in new[] { properties["mode"], properties["explicitStringMode"] })
+        {
+            var descriptions = Assert.IsType<JsonNodeExtension>(mode.Extensions!["x-enumDescriptions"]);
+            Assert.Equal("""["Available","Awaiting input","Awaiting input","Unknown"]""", descriptions.Node!.ToJsonString());
+            Assert.Equal("7 = Ready (Available)\n\n8 = Pending (Awaiting input)\n\n9 = Waiting (Awaiting input)\n\n-1 = Unknown",
+                mode.Description);
+        }
+    }
+
+    [Fact]
+    public async Task Generate_WhenCustomEnumSourcesOverlap_ShouldIndexTheFirstNonblankSummaryAtRegistration()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var prefix = $"F:{typeof(WireMode).FullName!.Replace('+', '.')}";
+        var first = XDocument.Parse($"""
+            <doc><members>
+              <member name="{prefix}.Ready"><summary>First</summary></member>
+              <member name="{prefix}.Pending"><summary> </summary></member>
+            </members></doc>
+            """);
+        var second = XDocument.Parse($"""
+            <doc><members>
+              <member name="{prefix}.Ready"><summary>Later</summary></member>
+              <member name="{prefix}.Pending"><summary>Second</summary></member>
+            </members></doc>
+            """);
+        await using var host = await new WireFactory(false, options =>
+            options.ExtendOpenApiAction = swagger => swagger.ConfigureOptions(openApi =>
+            {
+                openApi.AddEnumDocumentation(enums =>
+                {
+                    enums.DescriptionSource = ESwaggerEnumDescriptionSource.XmlComments;
+                    enums.XmlNavigators = [first.CreateNavigator(), second.CreateNavigator()];
+                    enums.IncludeDescriptions = false;
+                });
+                first.Root!.RemoveNodes();
+            })).CreateAsync(cancellationToken: ct);
+        var document = await host.Services.GetRequiredService<ISwaggerDocumentProvider>().GetDocumentAsync("v1", ct);
+        var mode = document.Components!.Schemas![typeof(WireDto).FullName!.Replace('+', '.')].Properties!["mode"];
+        Assert.DoesNotContain("x-enumDescriptions", mode.Extensions!.Keys);
+        Assert.Contains("7 = Ready (First)\n\n8 = Pending (Second)", mode.Description);
+    }
+
     public enum WireMode
     {
-        Ready = 7
+        /// <summary>Overridden by the attribute.</summary>
+        [Description("Available")]
+        Ready = 7,
+        /// <summary>Awaiting <c>input</c></summary>
+        Pending = 8,
+        /// <inheritdoc cref="Pending"/>
+        Waiting = 9,
+        Unknown = -1
     }
 
     public enum FormattedMode
@@ -87,7 +150,8 @@ public sealed class OpenApiWireContractTests
         public WireMode ExplicitStringMode { get; set; }
     }
 
-    private sealed class WireFactory(bool strings) : MonicaTestApplicationFactory<OpenApiWireContractTests>
+    private sealed class WireFactory(bool strings, Action<ModuleSwaggerOption>? configureSwagger = null)
+        : MonicaTestApplicationFactory<OpenApiWireContractTests>
     {
         protected override IEnumerable<Assembly> TypeDiscoveryAssemblies => [typeof(OpenApiWireContractTests).Assembly];
 
@@ -101,7 +165,11 @@ public sealed class OpenApiWireContractTests
                 options.EnumTypeToIgnore = [typeof(ResultStatus)];
                 options.EnableEnumFormatValue = true;
             });
-            builder.AddSwagger(options => options.DisableXmlDocumentation = true);
+            builder.AddSwagger(options =>
+            {
+                options.DisableXmlDocumentation = true;
+                configureSwagger?.Invoke(options);
+            });
             builder.AddModule<WireModule, WireOptions>();
         }
     }

@@ -57,7 +57,7 @@
     private readonly List<string> _stack = [];
     private string? CurrentName => _stack.Count == 0 ? null : _stack[^1];
     private SwaggerSchemaModel? Current => CurrentName is null ? null :
-        Work.Index.Snapshots.FirstOrDefault(snapshot => snapshot.Name == _doc)?.Document?.Schemas.GetValueOrDefault(CurrentName);
+        Work.Index.GetSnapshot(_doc)?.Document?.Schemas.GetValueOrDefault(CurrentName);
 
     public void Show(string document, string name)
     {

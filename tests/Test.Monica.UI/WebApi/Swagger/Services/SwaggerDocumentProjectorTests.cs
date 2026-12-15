@@ -69,6 +69,92 @@ public sealed class SwaggerDocumentProjectorTests
         Assert.Equal(operation.OperationKey, (await projector.ProjectAsync("test", document, TestContext.Current.CancellationToken)).Operations[0].OperationKey);
     }
 
+    [Fact]
+    public async Task ProjectAsync_WhenReferencesShareATarget_ShouldReuseChildrenAndKeepLocalDescriptionsAndUsages()
+    {
+        var id = new OpenApiSchema { Type = JsonSchemaType.Integer };
+        var schemas = new Dictionary<string, IOpenApiSchema> { ["Id"] = id };
+        var document = new OpenApiDocument
+        {
+            Info = new OpenApiInfo { Title = "Test", Version = "v1" },
+            Paths = new OpenApiPaths(),
+            Components = new OpenApiComponents { Schemas = schemas }
+        };
+        schemas["Item"] = new OpenApiSchema
+        {
+            Description = "Shared item",
+            Properties = new Dictionary<string, IOpenApiSchema> { ["id"] = new OpenApiSchemaReference("Id", document) }
+        };
+        var source = new OpenApiSchemaReference("Item", document);
+        var target = new OpenApiSchemaReference("Item", document);
+        source.Reference.Description = "Source item";
+        target.Reference.Description = "Target item";
+        document.Paths["/copy"] = new OpenApiPathItem
+        {
+            Operations = new()
+            {
+                [HttpMethod.Post] = new OpenApiOperation
+                {
+                    RequestBody = new OpenApiRequestBody
+                    {
+                        Content = new Dictionary<string, OpenApiMediaType> { ["application/json"] = new() { Schema = source } }
+                    },
+                    Responses = new OpenApiResponses
+                    {
+                        ["200"] = new OpenApiResponse
+                        {
+                            Description = "OK",
+                            Content = new Dictionary<string, OpenApiMediaType> { ["application/json"] = new() { Schema = target } }
+                        }
+                    }
+                }
+            }
+        };
+
+        var projector = new SwaggerDocumentProjector();
+        var ct = TestContext.Current.CancellationToken;
+        var model = await projector.ProjectAsync("test", document, ct);
+        var operation = Assert.Single(model.Operations);
+        var input = Assert.Single(operation.RequestBody!.Content).Schema;
+        var output = Assert.Single(Assert.Single(operation.Responses).Content).Schema;
+        Assert.Equal("Shared item", model.Schemas["Item"].Description);
+        Assert.Equal("Source item", input.Description);
+        Assert.Equal("Target item", output.Description);
+        Assert.Same(Assert.Single(input.Properties).Schema, Assert.Single(output.Properties).Schema);
+        Assert.Equal(operation.OperationKey, Assert.Single(model.SchemaUsages["Item"]).OperationKey);
+        Assert.Equal(operation.OperationKey, Assert.Single(model.SchemaUsages["Id"]).OperationKey);
+
+        id.Type = JsonSchemaType.String;
+        var refreshed = await projector.ProjectAsync("test", document, ct);
+        Assert.Equal("string", Assert.Single(refreshed.Schemas["Item"].Properties).Schema.Type);
+        Assert.Equal("integer", Assert.Single(input.Properties).Schema.Type);
+    }
+
+    [Fact]
+    public async Task ProjectAsync_WhenComponentsReferToEachOther_ShouldCutTheBackEdgeRelativeToEachRoot()
+    {
+        var schemas = new Dictionary<string, IOpenApiSchema>();
+        var document = new OpenApiDocument
+        {
+            Info = new OpenApiInfo { Title = "Test", Version = "v1" },
+            Paths = new OpenApiPaths(),
+            Components = new OpenApiComponents { Schemas = schemas }
+        };
+        schemas["Parent"] = new OpenApiSchema { Items = new OpenApiSchemaReference("Child", document) };
+        schemas["Child"] = new OpenApiSchema { AdditionalProperties = new OpenApiSchemaReference("Parent", document) };
+
+        var model = await new SwaggerDocumentProjector().ProjectAsync("test", document, TestContext.Current.CancellationToken);
+
+        var child = model.Schemas["Parent"].Items!;
+        Assert.False(child.IsCircularReference);
+        Assert.True(child.AdditionalProperties!.IsCircularReference);
+        Assert.Equal("Parent", child.AdditionalProperties.ReferenceName);
+        var parent = model.Schemas["Child"].AdditionalProperties!;
+        Assert.False(parent.IsCircularReference);
+        Assert.True(parent.Items!.IsCircularReference);
+        Assert.Equal("Child", parent.Items.ReferenceName);
+    }
+
     [Theory]
     [InlineData("Monica.Core.Results.Result", "Result")]
     [InlineData("System.Collections.Generic.IReadOnlyList", "IReadOnlyList")]

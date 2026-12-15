@@ -64,7 +64,7 @@ public sealed record SwaggerEnumValue(string Json, string? Name, string? Descrip
         (string.IsNullOrEmpty(Description) || Description == Name ? "" : " — " + Description);
 }
 
-/// <summary>Immutable schema tree; circular edges have a reference name but no expanded children.</summary>
+/// <summary>Immutable schema with shared branches. Circular edges stop at the reference.</summary>
 public sealed record SwaggerSchemaModel
 {
     public string Type { get; init; } = "any";
@@ -94,10 +94,18 @@ public sealed record SwaggerSchemaModel
     public ImmutableArray<SwaggerSchemaModel> AnyOf { get; init; } = [];
 
     /// <summary>Enumerates all direct children, including composition members.</summary>
-    public IEnumerable<SwaggerSchemaModel> Children => Properties.Select(property => property.Schema)
-        .Concat(Items is null ? [] : [Items])
-        .Concat(AdditionalProperties is null ? [] : [AdditionalProperties])
-        .Concat(AllOf).Concat(OneOf).Concat(AnyOf);
+    public IEnumerable<SwaggerSchemaModel> Children
+    {
+        get
+        {
+            foreach (var property in Properties) yield return property.Schema;
+            if (Items is not null) yield return Items;
+            if (AdditionalProperties is not null) yield return AdditionalProperties;
+            foreach (var member in AllOf) yield return member;
+            foreach (var member in OneOf) yield return member;
+            foreach (var member in AnyOf) yield return member;
+        }
+    }
 
     /// <summary>Flattened direct form/object properties, including allOf inheritance.</summary>
     public IEnumerable<SwaggerSchemaProperty> EffectiveProperties => Properties.Concat(AllOf.SelectMany(schema => schema.EffectiveProperties))

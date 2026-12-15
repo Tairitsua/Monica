@@ -34,6 +34,40 @@ public sealed class SwaggerCrossDocumentIndexTests
         Assert.All(index.Snapshots, item => Assert.Equal(SwaggerDocumentStatus.Ready, item.Status));
     }
 
+    [Fact]
+    public async Task StartLoading_WhenPrerenderHandsOffToAnotherViewer_ShouldJoinTheSameProducerAfterCancellation()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var provider = new ControlledProvider();
+        var index = new SwaggerCrossDocumentIndex(provider, new SwaggerDocumentProjector(), Substitute.For<IHostApplicationLifetime>());
+        var initial = index.Snapshots;
+
+        index.StartLoading("GOOD");
+        var selected = index.Snapshots;
+        Assert.Equal(SwaggerDocumentStatus.Loading, selected[0].Status);
+        Assert.Equal(SwaggerDocumentStatus.Unloaded, selected[1].Status);
+        using var canceled = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        var caller = index.LoadDocumentAsync("good", cancellationToken: canceled.Token);
+        await canceled.CancelAsync();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => caller);
+
+        index.StartLoading(null);
+        await provider.BothStarted.Task.WaitAsync(ct);
+        var viewer = index.LoadDocumentAsync("good", cancellationToken: ct);
+        Assert.False(viewer.IsCompleted);
+        provider.Release.TrySetResult();
+
+        var ready = await viewer;
+        await index.EnsureAllLoadedAsync(ct);
+        Assert.Equal(2, provider.Calls);
+        Assert.Same(ready, index.GetSnapshot("GOOD"));
+        Assert.Equal(SwaggerDocumentStatus.Ready, ready.Status);
+        Assert.Equal(SwaggerDocumentStatus.Failed, index.GetSnapshot("bad")!.Status);
+        Assert.All(initial, snapshot => Assert.Equal(SwaggerDocumentStatus.Unloaded, snapshot.Status));
+        Assert.Equal(SwaggerDocumentStatus.Loading, selected[0].Status);
+        Assert.Equal(SwaggerDocumentStatus.Unloaded, selected[1].Status);
+    }
+
     private sealed class ControlledProvider : ISwaggerDocumentProvider
     {
         public IReadOnlyList<string> DocumentNames { get; } = ["good", "bad"];

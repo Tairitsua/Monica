@@ -17,6 +17,8 @@ internal static class SwaggerOpenApiConfigurator
         var native = catalog.Documents.Select(document => new SwaggerOpenApiDocument(document.Name, catalog.GetOpenApiInfo(document))).ToArray();
         var documents = native.Concat(extension.Documents).ToArray();
         SwaggerDocumentCatalog.ValidateDocumentNames(documents.Select(document => document.Name));
+        var enumTransformer = new SwaggerEnumSchemaTransformer(new(),
+            documentation is null ? null : documentation.FindSummaryXml);
 
         foreach (var document in documents)
         {
@@ -32,10 +34,7 @@ internal static class SwaggerOpenApiConfigurator
                 options.AddOperationTransformer<ResultEnvelopeOperationTransformer>();
                 if (documentation is not null)
                     options.IncludeXmlDocumentation(documentation, includeControllerXmlComments: true);
-                options.AddEnumDocumentation(enumOptions =>
-                {
-                    if (documentation is not null) enumOptions.XmlNavigators = [documentation.Navigator];
-                });
+                options.AddSchemaTransformer(enumTransformer);
 
                 options.AddDocumentTransformer((model, _, _) =>
                 {

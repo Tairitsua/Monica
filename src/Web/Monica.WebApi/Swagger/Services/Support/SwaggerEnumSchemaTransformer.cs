@@ -1,4 +1,4 @@
-using System.Xml.XPath;
+using System.Reflection;
 using Microsoft.OpenApi;
 using Microsoft.AspNetCore.OpenApi;
 using Monica.WebApi.Swagger.Models;
@@ -9,12 +9,13 @@ namespace Monica.WebApi.Swagger.Services.Support;
 /// Adds enum metadata extensions and enriched descriptions to Swagger schemas.
 /// </summary>
 internal sealed class SwaggerEnumSchemaTransformer(
-    ESwaggerEnumDescriptionSource descriptionSource,
-    IReadOnlyList<XPathNavigator>? xmlNavigators,
-    bool includeDescriptions) : IOpenApiSchemaTransformer
+    SwaggerEnumDocumentationOptions options,
+    Func<FieldInfo, string?>? findSummaryXml) : IOpenApiSchemaTransformer
 {
-    private const string XEnumNames = "x-enumNames";
-    private const string XEnumDescriptions = "x-enumDescriptions";
+    private const string X_ENUM_NAMES = "x-enumNames";
+    private const string X_ENUM_DESCRIPTIONS = "x-enumDescriptions";
+    private readonly SwaggerEnumDescriptionBuilder _builder = new(
+        options.DescriptionSource, findSummaryXml, options.IncludeDescriptions);
 
     public Task TransformAsync(OpenApiSchema concreteSchema, OpenApiSchemaTransformerContext context,
         CancellationToken cancellationToken)
@@ -25,24 +26,13 @@ internal sealed class SwaggerEnumSchemaTransformer(
             return Task.CompletedTask;
         }
 
+        var (names, descriptions, enumDescription) = _builder.Build(enumType);
         concreteSchema.Extensions ??= new Dictionary<string, IOpenApiExtension>();
-        concreteSchema.Extensions[XEnumNames] = new JsonNodeExtension(
-            SwaggerEnumDescriptionBuilder.GetEnumNamesArray(enumType));
-
-        if (includeDescriptions)
-        {
-            concreteSchema.Extensions[XEnumDescriptions] = new JsonNodeExtension(
-                SwaggerEnumDescriptionBuilder.GetEnumDescriptionsArray(enumType, descriptionSource, xmlNavigators));
-        }
+        concreteSchema.Extensions[X_ENUM_NAMES] = new JsonNodeExtension(names);
+        if (descriptions is not null)
+            concreteSchema.Extensions[X_ENUM_DESCRIPTIONS] = new JsonNodeExtension(descriptions);
         else
-        {
-            concreteSchema.Extensions.Remove(XEnumDescriptions);
-        }
-
-        var enumDescription = SwaggerEnumDescriptionBuilder.BuildEnumValuesDescription(
-            enumType,
-            descriptionSource,
-            xmlNavigators);
+            concreteSchema.Extensions.Remove(X_ENUM_DESCRIPTIONS);
 
         if (string.IsNullOrEmpty(concreteSchema.Description))
         {

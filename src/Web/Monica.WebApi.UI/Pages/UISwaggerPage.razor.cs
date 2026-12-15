@@ -54,8 +54,7 @@ public partial class UISwaggerPage
     public bool DrawerOpen { get; private set; }
     public string? HomeHref { get; private set; }
     public ModuleSwaggerUIOption Configuration => Options.Value;
-    public SwaggerDocumentSnapshot? ActiveSnapshot => Index.Snapshots.FirstOrDefault(snapshot =>
-        string.Equals(snapshot.Name, Session.ActiveDocument, StringComparison.OrdinalIgnoreCase));
+    public SwaggerDocumentSnapshot? ActiveSnapshot => Index.GetSnapshot(Session.ActiveDocument);
     public SwaggerDocumentModel? ActiveDocument => ActiveSnapshot?.Document;
     public SwaggerOperationModel? SelectedOperation => Session.View == SwaggerWorkbenchView.Operation
         ? ActiveDocument?.Operations.FirstOrDefault(operation => operation.OperationKey == Session.SelectedKey) : null;
@@ -64,6 +63,7 @@ public partial class UISwaggerPage
     protected override void OnInitialized()
     {
         _exitOwner = Shell.RegisterFocusModeExitOwner();
+        if (!RendererInfo.IsInteractive) return;
         Index.Changed += ExternalChanged;
         Shell.OnChanged += ExternalChanged;
     }
@@ -93,12 +93,19 @@ public partial class UISwaggerPage
         {
             var token = _lifetime.Token;
             HomeHref = SwaggerWorkbenchLinks.Resolve(Navigation.BaseUri, await HomeResolver.ResolveHrefAsync("/swagger", token));
-            if (Session.View == SwaggerWorkbenchView.AllDocs || Session.SearchScope == SwaggerSearchScope.All)
-                await Index.EnsureAllLoadedAsync(token);
-            else if (name is not null)
-                await Index.LoadDocumentAsync(name, cancellationToken: token);
+            if (_disposed || routeVersion != _routeVersion || name is null) return;
 
-            if (!_disposed && routeVersion == _routeVersion && name is not null && Session.View != SwaggerWorkbenchView.AllDocs)
+            // Prime the selected document during prerender. Let the circuit connect before
+            // competing with the rest of the overview for request threads.
+            if (!RendererInfo.IsInteractive)
+                Index.StartLoading(name);
+            else if (Session.View == SwaggerWorkbenchView.AllDocs || Session.SearchScope == SwaggerSearchScope.All)
+                Index.StartLoading(null);
+
+            if (Session.View == SwaggerWorkbenchView.AllDocs) return;
+            if (RendererInfo.IsInteractive) await Index.LoadDocumentAsync(name, cancellationToken: token);
+
+            if (!_disposed && routeVersion == _routeVersion)
             {
                 var invalidSelection = ActiveDocument is { } doc &&
                     (Session.View == SwaggerWorkbenchView.Operation && !doc.Operations.Any(operation => operation.OperationKey == Session.SelectedKey) ||

@@ -29,9 +29,9 @@
                 {
                     <MudSelectItem T="string" Value="@AllKey">@L["Rail:AllOverview"] (@Work.Index.DocumentNames.Count)</MudSelectItem>
                 }
-                @foreach (var name in Work.Index.DocumentNames)
+                @foreach (var entry in Work.Index.Snapshots)
                 {
-                    <MudSelectItem T="string" Value="@name">@(Work.Index.Snapshots.FirstOrDefault(item => item.Name == name)?.Document?.Title ?? name)</MudSelectItem>
+                    <MudSelectItem T="string" Value="@entry.Name">@(entry.Document?.Title ?? entry.Name)</MudSelectItem>
                 }
             </MudSelect>
         </div>

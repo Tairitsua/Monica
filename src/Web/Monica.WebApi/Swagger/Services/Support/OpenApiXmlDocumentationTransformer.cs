@@ -19,7 +19,7 @@ internal sealed class OpenApiXmlDocumentationTransformer(OpenApiXmlDocumentation
         operation.Description ??= OpenApiXmlDocumentation.Text(member?.Element("remarks"));
 
         if (includeController && action is not null && operation.Tags is { } tags &&
-            OpenApiXmlDocumentation.Text(documentation.Find(action.ControllerTypeInfo)?.Element("summary")) is { } controllerSummary)
+            documentation.Summary(action.ControllerTypeInfo) is { } controllerSummary)
         {
             foreach (var tag in tags)
             {
@@ -32,10 +32,10 @@ internal sealed class OpenApiXmlDocumentationTransformer(OpenApiXmlDocumentation
         {
             var property = description.ModelMetadata?.ContainerType?.GetProperty(description.ModelMetadata.PropertyName!);
             var parameterName = description.ParameterDescriptor?.Name ?? description.Name;
-            var text = OpenApiXmlDocumentation.Text(property is null
-                ? member?.Elements("param").FirstOrDefault(element =>
-                    string.Equals((string?)element.Attribute("name"), parameterName, StringComparison.OrdinalIgnoreCase))
-                : documentation.Find(property)?.Element("summary"));
+            var text = property is null
+                ? OpenApiXmlDocumentation.Text(member?.Elements("param").FirstOrDefault(element =>
+                    string.Equals((string?)element.Attribute("name"), parameterName, StringComparison.OrdinalIgnoreCase)))
+                : documentation.Summary(property);
             if (text is null) continue;
             if (description.Source == BindingSource.Body && operation.RequestBody is OpenApiRequestBody body)
                 body.Description ??= text;
@@ -59,9 +59,9 @@ internal sealed class OpenApiXmlDocumentationTransformer(OpenApiXmlDocumentation
         CancellationToken cancellationToken)
     {
         var type = Nullable.GetUnderlyingType(context.JsonTypeInfo.Type) ?? context.JsonTypeInfo.Type;
-        AppendSummary(OpenApiXmlDocumentation.Text(documentation.Find(type)?.Element("summary")));
+        AppendSummary(documentation.Summary(type));
         if (context.JsonPropertyInfo?.AttributeProvider is MemberInfo member &&
-            OpenApiXmlDocumentation.Text(documentation.Find(member)?.Element("summary")) is { } propertySummary)
+            documentation.Summary(member) is { } propertySummary)
         {
             // A component's type description is shared; property-specific text belongs to its reference.
             if (schema.Metadata?.TryGetValue("x-schema-id", out var id) == true && id is string { Length: > 0 })
