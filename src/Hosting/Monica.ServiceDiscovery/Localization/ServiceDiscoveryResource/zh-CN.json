@@ -2,19 +2,21 @@
   "CurrentInstance": {
     "Errors": {
       "ClientInfoNotConfigured": "当前服务未配置注册中心客户端信息",
-      "LoadFailed": "获取实例信息失败: {0}"
+      "LoadFailed": "获取实例信息失败"
     }
   },
   "Service": {
     "Errors": {
       "DomainNameRequired": "域名称不能为空",
       "DomainNotFound": "未找到域: {0}",
-      "ForceDeleteLeaderFailed": "强制删除 Leader 失败: {0}",
-      "GetDomainDetailFailed": "获取域详细信息失败: {0}",
-      "GetDomainsFailed": "获取域信息失败: {0}",
-      "GetLeaderStateFailed": "获取 Leader 状态失败: {0}",
-      "GetMergedServicesStatusFailed": "获取合并服务状态失败: {0}",
-      "GetServicesStatusFailed": "获取服务状态失败: {0}",
+      "ForceDeleteLeaderFailed": "强制删除 Leader 失败",
+      "GetDomainDetailFailed": "获取域详细信息失败",
+      "GetDomainsFailed": "获取域信息失败",
+      "NotLeader": "当前实例不是 Leader。",
+      "ReleaseLeaderFailed": "当前实例无法释放 Leader 身份。",
+      "GetLeaderStateFailed": "获取 Leader 状态失败",
+      "GetMergedServicesStatusFailed": "获取合并服务状态失败",
+      "GetServicesStatusFailed": "获取服务状态失败",
       "InfoProviderNotConfigured": "当前服务未配置 IServiceDiscoveryCatalogProvider",
       "StateManagerNotConfigured": "当前服务未配置注册中心状态管理器"
     }

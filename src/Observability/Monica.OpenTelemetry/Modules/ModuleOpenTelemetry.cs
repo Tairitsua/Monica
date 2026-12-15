@@ -1,3 +1,5 @@
+using Monica.Core.Authorization;
+using Monica.Core.Authorization.Models;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
@@ -58,6 +60,11 @@ public class ModuleOpenTelemetry : MonicaModule<ModuleOpenTelemetryOption>, IWeb
     /// <inheritdoc />
     public override void Describe(ModuleDescriptor module)
     {
+        module.Require<ModuleAuthorization, ModuleAuthorizationOption>(static auth =>
+            auth.AddPermissions(OpenTelemetryPermissions.Group, PermissionScope.Operational, permissions =>
+            {
+                permissions.Read(OpenTelemetryPermissions.View, PermissionTraits.Sensitive);
+            }, typeof(ModuleOpenTelemetry)));
         module.Require<ModuleLocalization>();
         module.Require<ModuleResultEnvelope>();
     }
@@ -134,7 +141,7 @@ public class ModuleOpenTelemetry : MonicaModule<ModuleOpenTelemetryOption>, IWeb
             if (Option.UsePrometheusEndpoint)
             {
                 endpoints.MapPrometheusScrapingEndpoint(Option.PrometheusEndpointPath)
-                    .WithMonicaEndpoint();
+                    .RequirePermission(OpenTelemetryPermissions.View);
             }
 
             if (!Option.EnableInProcessCollector)
@@ -146,6 +153,7 @@ public class ModuleOpenTelemetry : MonicaModule<ModuleOpenTelemetryOption>, IWeb
                     "/opentelemetry/snapshot",
                     async ([FromServices] OpenTelemetryFacade facade) =>
                         (await facade.GetSnapshotAsync()).GetResponse())
+                .RequirePermission(OpenTelemetryPermissions.View)
                 .WithName("Get OpenTelemetry in-process snapshot")
                 .WithTags(Option.GetApiGroupName())
                 .WithSummary("Returns the in-process metric snapshot collected by Monica.OpenTelemetry.")

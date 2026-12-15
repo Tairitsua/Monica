@@ -1,3 +1,5 @@
+using Monica.Core.Modularity;
+using Microsoft.AspNetCore.Routing;
 using Monica.Authority.Authentication.Abstractions;
 using System.Net;
 using System.Security.Claims;
@@ -27,6 +29,47 @@ public sealed class PermissionHttpTests
 {
     private static CancellationToken Token => TestContext.Current.CancellationToken;
     private static TestServer Server(MonicaTestApplication app) => (TestServer)app.Services.GetRequiredService<IServer>();
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Start_WhenModuleOmitsAccessContract_ShouldRejectGroupedEndpoint(bool registerAuthorization)
+    {
+        var failure = await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            new UncontractedFactory(registerAuthorization).CreateAsync(cancellationToken: Token));
+
+        Assert.Contains("/uncontracted-module", failure.Message);
+        Assert.Contains("no explicit access contract", failure.Message);
+    }
+
+    [Fact]
+    public async Task Start_WhenHostMapsAnOrdinaryRoute_ShouldLeaveItOutsideOperationalValidation()
+    {
+        await using var app = await new PermissionFactory(map: web => web.MapGet("/custom", () => "ok"))
+            .CreateAsync(cancellationToken: Token);
+        var route = Assert.Single(app.Services.GetRequiredService<EndpointDataSource>().Endpoints.OfType<RouteEndpoint>(),
+            endpoint => endpoint.RoutePattern.RawText == "/custom");
+        Assert.Null(route.Metadata.GetMetadata<OperationalAccessContract>());
+        using var client = Server(app).CreateClient();
+        Assert.Equal("ok", await client.GetStringAsync("/custom", Token));
+    }
+
+    private sealed class UncontractedFactory(bool registerAuthorization) : MonicaTestApplicationFactory<PermissionHttpTests>
+    {
+        protected override void ConfigureMonica(IMonicaBuilder builder)
+        {
+            if (registerAuthorization) builder.AddAuthorization();
+            builder.AddModule<UncontractedModule, UncontractedOptions>();
+        }
+    }
+
+    private sealed class UncontractedModule : MonicaModule<UncontractedOptions>, IWebHostRequiredModule
+    {
+        public override void ConfigureEndpoints(WebModuleContext<UncontractedOptions> context) =>
+            UseEndpoints(context, routes => routes.MapGet("/uncontracted-module", () => "unexpected"));
+    }
+
+    private sealed class UncontractedOptions : ModuleOptions<UncontractedModule>;
 
     [Theory]
     [InlineData(false, 401)]

@@ -49,7 +49,7 @@ public class EventBusProviderDiscoveryService(
     /// <summary>
     /// Gets registered providers with counts from the visible subscriptions and reported topic states.
     /// </summary>
-    public Result<List<EventBusProviderInfo>> GetRegisteredProviders()
+    internal Result<List<EventBusProviderInfo>> GetRegisteredProviders()
     {
         var result = GetProviderRegistrations();
         if (result.IsFailure() || result.Data is not { } providers) return result;
@@ -133,7 +133,7 @@ public class EventBusProviderDiscoveryService(
     /// <summary>
     /// Get Local Provider based on service key
     /// </summary>
-    public Result<ILocalEventBus> GetLocalProvider(string? serviceKey)
+    internal Result<ILocalEventBus> GetLocalProvider(string? serviceKey)
     {
         try
         {
@@ -153,14 +153,14 @@ public class EventBusProviderDiscoveryService(
         catch (Exception ex)
         {
             logger.LogError(ex, "获取 Local Provider 失败: {Key}", serviceKey);
-            return Result.Failure<ILocalEventBus>(localizer["Services:Providers:GetProviderFailed", ex.GetMessageRecursively()]);
+            return Result.Failure<ILocalEventBus>(localizer["Services:Providers:GetProviderFailed"]);
         }
     }
 
     /// <summary>
     /// Get Distributed Provider based on service key
     /// </summary>
-    public Result<IDistributedEventBus> GetDistributedProvider(string? serviceKey)
+    internal Result<IDistributedEventBus> GetDistributedProvider(string? serviceKey)
     {
         try
         {
@@ -182,7 +182,7 @@ public class EventBusProviderDiscoveryService(
         catch (Exception ex)
         {
             logger.LogError(ex, "获取 Distributed Provider 失败: {Key}", serviceKey);
-            return Result.Failure<IDistributedEventBus>(localizer["Services:Providers:GetProviderFailed", ex.GetMessageRecursively()]);
+            return Result.Failure<IDistributedEventBus>(localizer["Services:Providers:GetProviderFailed"]);
         }
     }
 
@@ -250,7 +250,7 @@ public class EventBusProviderDiscoveryService(
     private Result<List<EventBusProviderInfo>> DiscoveryFailure(Exception ex)
     {
         logger.LogError(ex, "获取已注册 EventBus Provider 失败");
-        return Result.Failure<List<EventBusProviderInfo>>(localizer["Services:Providers:GetRegisteredFailed", ex.GetMessageRecursively()]);
+        return Result.Failure<List<EventBusProviderInfo>>(localizer["Services:Providers:GetRegisteredFailed"]);
     }
 
     #endregion

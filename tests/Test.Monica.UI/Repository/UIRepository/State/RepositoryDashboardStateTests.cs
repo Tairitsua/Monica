@@ -333,7 +333,7 @@ public sealed class RepositoryDashboardStateTests
 
         state.UpdateResults.Should().HaveCount(bulk ? 2 : 1).And.OnlyContain(outcome => outcome.Succeeded);
         state.MigrationCommandError.Should().BeNull("the command completed even though its follow-up observation failed");
-        state.ErrorMessage.Should().Contain("Registry unavailable after the provider committed.");
+        state.ErrorMessage.Should().Be("Failed to load Repository DbContext diagnostics.");
         state.Contexts.Should().BeSameAs(oldContexts);
         state.ContextsCapturedAt.Should().Be(captured);
         state.IsUpdatingMigrations.Should().BeFalse();
@@ -359,7 +359,7 @@ public sealed class RepositoryDashboardStateTests
         else (await state.UpdateMigrationAsync(diagnostics.First.ContextId, Token)).Should().BeNull();
 
         state.UpdateResults.Should().BeEmpty();
-        state.MigrationCommandError.Should().Contain("Migration provider unavailable.");
+        state.MigrationCommandError.Should().Be("Failed to update Repository migrations.");
         state.ErrorMessage.Should().Be(state.MigrationCommandError);
         state.IsUpdatingMigrations.Should().BeFalse();
     }

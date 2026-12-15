@@ -59,7 +59,8 @@ public class ModuleOpenTelemetryUI : MonicaModule<ModuleOpenTelemetryUIOption>, 
                     category,
                     addToNav: true,
                     navOrder: 12,
-                    descriptionKey: "Pages:OpenTelemetryMetrics:Description");
+                    descriptionKey: "Pages:OpenTelemetryMetrics:Description",
+                    requiredPermission: OpenTelemetryPermissions.View);
 
                 registry.RegisterLocalizedPage<UIOpenTelemetryDashboardPage, OpenTelemetryUIResource>(
                     UIOpenTelemetryDashboardPage.SERIES_URL,
@@ -68,7 +69,8 @@ public class ModuleOpenTelemetryUI : MonicaModule<ModuleOpenTelemetryUIOption>, 
                     category,
                     addToNav: true,
                     navOrder: 13,
-                    descriptionKey: "Pages:SeriesWorkbench:Description");
+                    descriptionKey: "Pages:SeriesWorkbench:Description",
+                    requiredPermission: OpenTelemetryPermissions.View);
             }));
     }
 

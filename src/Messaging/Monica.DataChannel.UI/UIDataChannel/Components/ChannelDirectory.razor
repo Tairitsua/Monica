@@ -1,3 +1,5 @@
+@using Monica.Modules
+@using Monica.UI.Authorization
 @using Monica.Core.TypeDiscovery.Abstractions
 @using Monica.DataChannel.Models
 @inject IStringLocalizer<DataChannelResource> L
@@ -161,29 +163,31 @@
                                             <span class="dot-sep" aria-hidden="true"></span>
                                             <span class="dc-setup-count">@L["Design:SetupChannelCount", setup.ChannelIds.Count]</span>
                                         </div>
-                                        <div class="dc-setup-actions">
-                                            @if (setup.Mode != ActivationMode.Disabled)
-                                            {
-                                                @if (setup.State != DataChannelSetupState.Running)
+                                        <MoAuthorize Permission="@DataChannelPermissions.Operate" Context="access">
+                                            <div class="dc-setup-actions">
+                                                @if (setup.Mode != ActivationMode.Disabled)
                                                 {
-                                                    <button type="button" class="btn btn-soft btn-sm mo-vl-role--primary" disabled="@unavailable" @onclick="() => OnStart.InvokeAsync(setup.Id)">
-                                                        <MoIcon Icon="@MoIcons.Play" Size="14px" />@L["Setup:Start"]
-                                                    </button>
+                                                    @if (setup.State != DataChannelSetupState.Running)
+                                                    {
+                                                        <button type="button" class="btn btn-soft btn-sm mo-vl-role--primary" disabled="@unavailable" @onclick="() => OnStart.InvokeAsync(setup.Id)">
+                                                            <MoIcon Icon="@MoIcons.Play" Size="14px" />@L["Setup:Start"]
+                                                        </button>
+                                                    }
+                                                    @if (setup.State is not (DataChannelSetupState.Held or DataChannelSetupState.Stopped))
+                                                    {
+                                                        <button type="button" class="btn btn-outline btn-sm" disabled="@unavailable" @onclick="() => OnStop.InvokeAsync(setup.Id)">
+                                                            <MoIcon Icon="@MoIcons.Stop" Size="14px" />@L["Setup:Stop"]
+                                                        </button>
+                                                    }
+                                                    @if (setup.State != DataChannelSetupState.Held)
+                                                    {
+                                                        <button type="button" class="btn btn-ghost btn-sm" disabled="@unavailable" @onclick="() => OnRestart.InvokeAsync(setup.Id)">
+                                                            <MoIcon Icon="@MoIcons.Refresh" Size="14px" />@L["Setup:Restart"]
+                                                        </button>
+                                                    }
                                                 }
-                                                @if (setup.State is not (DataChannelSetupState.Held or DataChannelSetupState.Stopped))
-                                                {
-                                                    <button type="button" class="btn btn-outline btn-sm" disabled="@unavailable" @onclick="() => OnStop.InvokeAsync(setup.Id)">
-                                                        <MoIcon Icon="@MoIcons.Stop" Size="14px" />@L["Setup:Stop"]
-                                                    </button>
-                                                }
-                                                @if (setup.State != DataChannelSetupState.Held)
-                                                {
-                                                    <button type="button" class="btn btn-ghost btn-sm" disabled="@unavailable" @onclick="() => OnRestart.InvokeAsync(setup.Id)">
-                                                        <MoIcon Icon="@MoIcons.Refresh" Size="14px" />@L["Setup:Restart"]
-                                                    </button>
-                                                }
-                                            }
-                                        </div>
+                                            </div>
+                                        </MoAuthorize>
                                     </div>
                                     @if (setup.Error is { Length: > 0 } failure)
                                     {

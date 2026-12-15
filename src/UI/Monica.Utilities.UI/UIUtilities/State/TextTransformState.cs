@@ -56,13 +56,13 @@ public sealed class TextTransformState(TextTransformFacade textTransformFacade)
     /// </summary>
     /// <param name="operation">Transformation operation to execute.</param>
     /// <returns>The result envelope returned by the facade.</returns>
-    public Result<TextTransformResult> Execute(TextTransformOperation operation)
+    public async Task<Result<TextTransformResult>> ExecuteAsync(TextTransformOperation operation)
     {
         ErrorMessage = null;
 
         var request = new TextTransformRequest(InputText, operation);
         LastAttemptedRequest = request;
-        var result = textTransformFacade.Transform(request);
+        var result = await textTransformFacade.TransformAsync(request);
         var error = result.WithoutData();
         var transformed = result.Data;
         if (result.IsFailure() || transformed is null)

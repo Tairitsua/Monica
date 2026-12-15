@@ -2,6 +2,8 @@
 
 Reference `Monica.Utilities.UI` in a Web host. Register `monica.AddDiffHighlightUI()` inside `builder.AddMonica(...)`, then call `app.UseMonica()` and `app.MapMonica()`. The module includes the comparison service, result envelopes, localization and Shell. Protect `/diff-highlight-debug` through the Shell access policy (`$monica-infra-ui` → `references/shell-and-access.md`).
 
+Grant `DiffHighlight.View` for the workbench, all three comparison routes and calls to the scoped `DiffHighlightFacade`. HTTP exposure and caller access are independent.
+
 The workbench starts in Character mode. It keeps the last accepted comparison separate from the current drafts. Editing a draft marks that result stale; compare again to update it. Comparing two empty drafts deliberately produces an empty result, distinct from a comparison that has not run.
 
 ## Choose HTTP exposure independently

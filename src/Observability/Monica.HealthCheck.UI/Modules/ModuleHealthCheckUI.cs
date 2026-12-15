@@ -71,7 +71,7 @@ public sealed class ModuleHealthCheckUI : MonicaModule<ModuleHealthCheckUIOption
     /// <inheritdoc />
     public override void ConfigureServices(ModuleContext<ModuleHealthCheckUIOption> context)
     {
-        context.Services.TryAddSingleton<HealthCheckPageSessionFactory>();
+        context.Services.TryAddScoped<HealthCheckPageSessionFactory>();
     }
 }
 

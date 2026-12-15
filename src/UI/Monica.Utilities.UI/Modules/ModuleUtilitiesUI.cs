@@ -38,14 +38,16 @@ public class ModuleUtilitiesUI : MonicaModule<ModuleUtilitiesUIOption>, IUIModul
                     MoIcons.Network,
                     category,
                     addToNav: true,
-                    navOrder: 38);
+                    navOrder: 38,
+                    requiredPermission: UtilitiesPermissions.ConnectivityProbe);
                 registry.RegisterLocalizedPage<UIUtilitiesTextPage, UtilitiesResource>(
                     UIUtilitiesTextPage.PAGE_URL,
                     "Pages:TextTransform:Title",
                     MoIcons.Code,
                     category,
                     addToNav: true,
-                    navOrder: 39);
+                    navOrder: 39,
+                    requiredPermission: UtilitiesPermissions.TextTransform);
             }));
     }
 

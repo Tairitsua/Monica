@@ -1,3 +1,5 @@
+@using Monica.Modules
+@using Monica.UI.Authorization
 @using Monica.UI.Shared.Support
 @using Microsoft.Extensions.Logging
 @using Monica.UI.UIStackTrace.Support
@@ -7,46 +9,48 @@
 @inject ILogger<StackTraceViewer> Logger
 @inject IStringLocalizer<SharedResource> L
 
-<div class="stack-trace-viewer @(AllowRawView ? "has-display-modes" : null) @(_wrapLines ? "" : "is-unwrapped")">
-    <div class="trace-toolbar">
-        @if (AllowRawView)
-        {
-            <div class="mo-vl-segment trace-modes" role="group" aria-label="@L["StackTrace:Caption"]">
-                <button type="button" aria-pressed="@(!_raw ? "true" : "false")" @onclick="() => _raw = false">@L["StackTrace:Highlighted"]</button>
-                <button type="button" aria-pressed="@(_raw ? "true" : "false")" @onclick="() => _raw = true">@L["StackTrace:Raw"]</button>
+<MoAuthorize Permission="@StackTracePermissions.View" Context="access">
+    <div class="stack-trace-viewer @(AllowRawView ? "has-display-modes" : null) @(_wrapLines ? "" : "is-unwrapped")">
+        <div class="trace-toolbar">
+            @if (AllowRawView)
+            {
+                <div class="mo-vl-segment trace-modes" role="group" aria-label="@L["StackTrace:Caption"]">
+                    <button type="button" aria-pressed="@(!_raw ? "true" : "false")" @onclick="() => _raw = false">@L["StackTrace:Highlighted"]</button>
+                    <button type="button" aria-pressed="@(_raw ? "true" : "false")" @onclick="() => _raw = true">@L["StackTrace:Raw"]</button>
+                </div>
+            }
+            else
+            {
+                <span class="trace-caption">@L["StackTrace:Caption"]</span>
+            }
+            <div class="trace-actions">
+                <button type="button" class="trace-button trace-wrap" aria-pressed="@(_wrapLines ? "true" : "false")"
+                        aria-disabled="@(HasSource ? "false" : "true")" @onclick="ToggleWrap">@L["StackTrace:WrapLines"]</button>
+                <button type="button" class="trace-button trace-copy" aria-label="@L["StackTrace:CopyLabel"]"
+                        aria-disabled="@(CopyState.CanCopy ? "false" : "true")" aria-busy="@(CopyState.IsCopying ? "true" : "false")"
+                        @onclick="CopyToClipboard">
+                    <MoIcon Size="1.5rem" Icon="@MoIcons.Copy" aria-hidden="true" />
+                    <span>@L["StackTrace:Copy"]</span>
+                </button>
             </div>
+        </div>
+        <div class="trace-feedback" role="status" aria-live="polite" aria-atomic="true">@CopyFeedback</div>
+        @if (!HasSource)
+        {
+            <p class="trace-note">@L["StackTrace:NotProvided"]</p>
         }
         else
         {
-            <span class="trace-caption">@L["StackTrace:Caption"]</span>
+            @if (string.IsNullOrWhiteSpace(_source))
+            {
+                <p class="trace-note">@L["StackTrace:WhitespaceOnly"]</p>
+            }
+            <div class="trace-evidence">
+                <pre class="trace-source" tabindex="0" aria-label="@L["StackTrace:SourceLabel"]"><code>@SourceContent</code></pre>
+            </div>
         }
-        <div class="trace-actions">
-            <button type="button" class="trace-button trace-wrap" aria-pressed="@(_wrapLines ? "true" : "false")"
-                    aria-disabled="@(HasSource ? "false" : "true")" @onclick="ToggleWrap">@L["StackTrace:WrapLines"]</button>
-            <button type="button" class="trace-button trace-copy" aria-label="@L["StackTrace:CopyLabel"]"
-                    aria-disabled="@(CopyState.CanCopy ? "false" : "true")" aria-busy="@(CopyState.IsCopying ? "true" : "false")"
-                    @onclick="CopyToClipboard">
-                <MoIcon Size="1.5rem" Icon="@MoIcons.Copy" aria-hidden="true" />
-                <span>@L["StackTrace:Copy"]</span>
-            </button>
-        </div>
     </div>
-    <div class="trace-feedback" role="status" aria-live="polite" aria-atomic="true">@CopyFeedback</div>
-    @if (!HasSource)
-    {
-        <p class="trace-note">@L["StackTrace:NotProvided"]</p>
-    }
-    else
-    {
-        @if (string.IsNullOrWhiteSpace(_source))
-        {
-            <p class="trace-note">@L["StackTrace:WhitespaceOnly"]</p>
-        }
-        <div class="trace-evidence">
-            <pre class="trace-source" tabindex="0" aria-label="@L["StackTrace:SourceLabel"]"><code>@SourceContent</code></pre>
-        </div>
-    }
-</div>
+</MoAuthorize>
 
 @code {
     /// <summary>

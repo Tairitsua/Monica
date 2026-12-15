@@ -1,3 +1,5 @@
+using Microsoft.Extensions.Logging.Abstractions;
+using Monica.Testing.Authorization;
 using AwesomeAssertions;
 using Microsoft.Extensions.Options;
 using Monica.Core.Results;
@@ -15,7 +17,7 @@ public sealed class KafkaPollingSessionTests
     public async Task StateChanged_WhenIntervalChanges_ShouldAllowAnotherThreadToReadPublicSamplerState()
     {
         // This configuration-only control never calls the facade or selects a broker.
-        var facade = new KafkaConsoleFacade(null!, null!, null!, null!, null!, null!);
+        var facade = new KafkaConsoleFacade(TestPermissions.AllowAll(), NullLogger<KafkaConsoleFacade>.Instance, null!, null!, null!, null!, null!, null!);
         using var notificationEntered = new ManualResetEventSlim();
         using var stateRead = new ManualResetEventSlim();
         var token = TestContext.Current.CancellationToken;

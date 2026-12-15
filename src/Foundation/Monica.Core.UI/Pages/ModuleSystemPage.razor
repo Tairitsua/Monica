@@ -86,6 +86,9 @@
                     case ModuleSystemWorkbenchSection.Dependencies:
                         <ModuleWorkbenchDependencies Session="_session" Route="_route" />
                         break;
+                    case ModuleSystemWorkbenchSection.Permissions:
+                        <ModuleWorkbenchPermissions />
+                        break;
                     case ModuleSystemWorkbenchSection.Discovery:
                         <ModuleWorkbenchDiscovery Session="_session" Route="_route" />
                         break;
@@ -226,6 +229,7 @@
         ModuleSystemWorkbenchSection.Modules => MoIcons.Grid,
         ModuleSystemWorkbenchSection.Dependencies => MoIcons.Workflow,
         ModuleSystemWorkbenchSection.Discovery => MoIcons.FileSearch,
+        ModuleSystemWorkbenchSection.Permissions => MoIcons.ShieldCheck,
         _ => MoIcons.Package
     };
 

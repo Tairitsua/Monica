@@ -1,3 +1,5 @@
+using Monica.Core.Authorization;
+using Monica.Modules;
 using Microsoft.Extensions.Localization;
 using Microsoft.Extensions.Logging;
 using Monica.Core.Extensions;
@@ -12,6 +14,7 @@ namespace Monica.OpenTelemetry.InProcessCollector.Facades;
 /// Host-facing entry point for OpenTelemetry in-process metric snapshots.
 /// </summary>
 public sealed class OpenTelemetryFacade(
+    IPermissionAuthorizer authorizer,
     InProcessMetricsCollector collector,
     ILogger<OpenTelemetryFacade> logger,
     IStringLocalizer<OpenTelemetryResource> localizer)
@@ -31,18 +34,21 @@ public sealed class OpenTelemetryFacade(
     public Task<Result<OpenTelemetrySnapshot>> GetDashboardSnapshotAsync(string? instrumentId, string? seriesKey) =>
         ReadSnapshotAsync(() => collector.GetDashboardSnapshot(instrumentId, seriesKey));
 
-    private Task<Result<OpenTelemetrySnapshot>> ReadSnapshotAsync(Func<OpenTelemetrySnapshot> read)
+    private async Task<Result<OpenTelemetrySnapshot>> ReadSnapshotAsync(Func<OpenTelemetrySnapshot> read)
     {
+        var decision = await authorizer.AuthorizeAsync(OpenTelemetryPermissions.View);
+        if (!decision.IsAllowed) return decision.ToFailure<OpenTelemetrySnapshot>();
+
         try
         {
-            return Task.FromResult(Result.Success(read()));
+            return Result.Success(read());
         }
         catch (Exception ex)
         {
             logger.LogError(ex, "Failed to read OpenTelemetry in-process metrics snapshot.");
-            return Task.FromResult<Result<OpenTelemetrySnapshot>>(Result.Failure<OpenTelemetrySnapshot>(
-                localizer["Snapshot:ReadFailed", ex.GetMessageRecursively()],
-                ResultStatus.InternalError));
+            return Result.Failure<OpenTelemetrySnapshot>(
+                localizer["Snapshot:ReadFailed"],
+                ResultStatus.InternalError);
         }
     }
 }

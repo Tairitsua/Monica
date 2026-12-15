@@ -1,3 +1,5 @@
+@using Monica.Modules
+@using Monica.UI.Authorization
 @inherits DiscoveryComponent
 @implements IAsyncDisposable
 @using Monica.Core.Results
@@ -6,18 +8,20 @@
 @inject ISnackbar Snackbar
 @inject ServiceDiscoveryFacade Facade
 
-<button type="button" class="btn btn-soft role-@(Release ? "warning" : "error")" disabled="@(Disabled || _pending is not null || _completed is not null)"
-        title="@DisabledReason" @onclick="RequestAsync">
-    <MoIcon Icon="@(Release ? MoIcons.Power : MoIcons.Delete)" Size="15px" />@T(Release ? "hostRelease" : "sheetForceDelete")
-</button>
-@if (DisabledReason is not null && Disabled)
-{
-    <span class="sv-sheet-hint">@DisabledReason</span>
-}
-@if (_completed is not null)
-{
-    <span class="sv-sheet-hint" role="status">@_completed</span>
-}
+<MoAuthorize Permission="@ServiceDiscoveryPermissions.Manage" Context="access">
+    <button type="button" class="btn btn-soft role-@(Release ? "warning" : "error")" disabled="@(Disabled || _pending is not null || _completed is not null)"
+            title="@DisabledReason" @onclick="RequestAsync">
+        <MoIcon Icon="@(Release ? MoIcons.Power : MoIcons.Delete)" Size="15px" />@T(Release ? "hostRelease" : "sheetForceDelete")
+    </button>
+    @if (DisabledReason is not null && Disabled)
+    {
+        <span class="sv-sheet-hint">@DisabledReason</span>
+    }
+    @if (_completed is not null)
+    {
+        <span class="sv-sheet-hint" role="status">@_completed</span>
+    }
+</MoAuthorize>
 
 @code {
     [Parameter, EditorRequired] public string AppId { get; set; } = "";

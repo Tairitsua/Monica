@@ -62,7 +62,11 @@ public sealed class WorkbenchCompositionTests
     public async Task AddDiffHighlightUI_ShouldServeThePageAndHonorEndpointPolicy(bool enableApi)
     {
         var token = TestContext.Current.CancellationToken;
-        await using var host = await new Factory(builder => builder.AddDiffHighlightUI(options => options.EnableMinimalApi = enableApi))
+        await using var host = await new Factory(builder =>
+        {
+            builder.AddAuthorization(auth => auth.For(DiffHighlightPermissions.View).AllowAnonymous());
+            builder.AddDiffHighlightUI(options => options.EnableMinimalApi = enableApi);
+        })
             .CreateAsync(cancellationToken: token);
         using var client = ((TestServer)host.Services.GetRequiredService<IServer>()).CreateClient();
         using var page = await client.GetAsync(DiffHighlightPage.DIFF_HIGHLIGHT_URL, token);

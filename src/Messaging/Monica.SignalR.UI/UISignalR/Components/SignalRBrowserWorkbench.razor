@@ -1,3 +1,5 @@
+@using Monica.Modules
+@using Monica.UI.Authorization
 @inherits SignalRWorkspaceView
 @inject NavigationManager Navigation
 
@@ -71,10 +73,14 @@ else
                     </div>
                     <div class="sr-conduit-actions">
                         <button class="sr-btn sr-btn-primary" disabled="@Busy" @onclick="() => Connect(false)"><MoIcon Icon="@MoIcons.Cable" Size="15px" />@T(S.ConnectionState.IsConnected ? "Workspace:WbReconnect" : "Workspace:WbConnect")</button>
-                        @if (S.CanGenerateTestToken) { <button class="sr-btn mo-vl-soft-action mo-vl-role--primary" disabled="@Busy" title="@T("Workspace:WbTestUserHelper")" @onclick="() => Connect(true)"><MoIcon Icon="@MoIcons.Flask" Size="15px" />@T("Workspace:WbTestUserConnect")</button> }
+                        <MoAuthorize Permission="@SignalRPermissions.IssueTestToken" Context="access">
+                            @if (S.CanGenerateTestToken) { <button class="sr-btn mo-vl-soft-action mo-vl-role--primary" disabled="@Busy" title="@T("Workspace:WbTestUserHelper")" @onclick="() => Connect(true)"><MoIcon Icon="@MoIcons.Flask" Size="15px" />@T("Workspace:WbTestUserConnect")</button> }
+                        </MoAuthorize>
                         <button class="sr-btn sr-btn-outline" disabled="@(!S.ConnectionState.IsConnected || _connecting)" @onclick="Disconnect"><MoIcon Icon="@MoIcons.Unplug" Size="15px" />@T("Workspace:WbDisconnect")</button>
                     </div>
-                    @if (!S.CanGenerateTestToken) { <p class="sr-muted">@T("Workspace:WbTestUserUnavailable")</p> }
+                    <MoAuthorize Permission="@SignalRPermissions.IssueTestToken" Context="access">
+                        @if (!S.CanGenerateTestToken) { <p class="sr-muted">@T("Workspace:WbTestUserUnavailable")</p> }
+                    </MoAuthorize>
                 </div>
             </div>
             @if (S.ConnectionState.Status == "Reconnecting") { <div class="sr-conduit-notice"><MoSemanticCallout Severity="MoVisualRole.Warning" Title="@T("Workspace:WbReconnectingTitle")">@T("Workspace:WbReconnectingBody")</MoSemanticCallout></div> }
@@ -84,14 +90,23 @@ else
     <div class="sr-wb-grid">
         <section class="mo-vl-surface sr-desk" aria-label="@T("Workspace:DeskTitle")">
             <header class="mo-vl-surface-heading sr-desk-head"><span class="mo-vl-tile mo-vl-role--third"><MoIcon Icon="@MoIcons.Code" Size="16px" /></span><div class="sr-surface-title"><h2>@T("Workspace:DeskTitle")</h2><p class="mono">@T("Workspace:DeskCatalogScope", S.MethodCatalogHubRoute)</p></div><div class="sr-aside"><div class="mo-vl-segment" role="group" aria-label="@T("Workspace:DeskTitle")">
-                <button aria-pressed="@Aria(Tool == "invoke")" @onclick='() => Context.Set("tool", null)'><MoIcon Icon="@MoIcons.Terminal" Size="14px" />@T("Workspace:DeskTabs:Invoke")</button>
+                <MoAuthorize Permission="@SignalRPermissions.Send" Context="access">
+                    <button aria-pressed="@Aria(Tool == "invoke")" @onclick='() => Context.Set("tool", null)'><MoIcon Icon="@MoIcons.Terminal" Size="14px" />@T("Workspace:DeskTabs:Invoke")</button>
+                </MoAuthorize>
                 <button aria-pressed="@Aria(Tool == "callbacks")" @onclick='() => Context.Set("tool", "callbacks")'><MoIcon Icon="@MoIcons.Radio" Size="14px" />@T("Workspace:DeskTabs:Callbacks") <span class="sr-seg-n mono">@Enabled/@S.HubMethods.Count</span></button>
-                <button aria-pressed="@Aria(Tool == "quick")" @onclick='() => Context.Set("tool", "quick")'><MoIcon Icon="@MoIcons.Send" Size="14px" />@T("Workspace:DeskTabs:Quick")</button>
+                <MoAuthorize Permission="@SignalRPermissions.Send" Context="access">
+                    <button aria-pressed="@Aria(Tool == "quick")" @onclick='() => Context.Set("tool", "quick")'><MoIcon Icon="@MoIcons.Send" Size="14px" />@T("Workspace:DeskTabs:Quick")</button>
+                </MoAuthorize>
             </div></div></header>
             <div class="mo-vl-surface-body">
-                @if (Tool == "invoke") { <SignalRMethodInvoker /> }
-                else if (Tool == "callbacks") { <SignalRMethodListener /> }
-                else { <SignalRMessageSender /> }
+                <MoAuthorize Permission="@SignalRPermissions.Send" Context="access">
+                    <Authorized>
+                        @if (Tool == "invoke") { <SignalRMethodInvoker /> }
+                        else if (Tool == "callbacks") { <SignalRMethodListener /> }
+                        else { <SignalRMessageSender /> }
+                    </Authorized>
+                    <NotAuthorized><SignalRMethodListener /></NotAuthorized>
+                </MoAuthorize>
             </div>
         </section>
         <SignalRMessageLog />

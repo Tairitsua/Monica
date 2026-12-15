@@ -50,7 +50,7 @@ public sealed class RoleOwnedController : ControllerBase
 public static class RoleOwnedMinimalApi
 {
     public static void Map(IEndpointRouteBuilder endpoints)
-        => endpoints.MapGet("/role-owned/minimal", (int requiredValue) => requiredValue);
+        => endpoints.MapGet("/role-owned/minimal", (int requiredValue) => requiredValue).AllowAnonymous();
 }
 
 public sealed class OrdinaryApiHandler(InvocationLedger calls) : ApplicationRequestHandler<QueryOrdinary, Result<int>>

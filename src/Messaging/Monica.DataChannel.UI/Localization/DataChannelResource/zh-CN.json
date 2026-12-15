@@ -47,7 +47,6 @@
     "LoadingDescription": "正在读取已注册通道、端点元数据、中间件配置与保留的可观察历史。",
     "Ungrouped": "未分组",
     "OperationFailed": "操作失败。",
-    "OperationFailedDetail": "操作失败：{0}",
     "ReinitializeSucceeded": "通道 {0} 已完成初始化。",
     "HistoryCleared": "已清除通道 {0} 保留的可观察历史，累计计数保持不变。",
     "DebuggerDialogTitle": "消息调试器",
@@ -195,7 +194,7 @@
       "EmptyMessage": "（空消息）"
     },
     "Messages": {
-      "ReadFailed": "最新队列读取失败：{0}。继续显示先前捕获消息。"
+      "ReadFailed": "无法读取最新队列。继续显示先前捕获的消息。"
     }
   },
   "Navigation": {

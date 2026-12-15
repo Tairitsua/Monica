@@ -1,5 +1,5 @@
 {
   "Snapshot": {
-    "ReadFailed": "Failed to read OpenTelemetry in-process metrics snapshot: {0}"
+    "ReadFailed": "Failed to read OpenTelemetry in-process metrics snapshot"
   }
 }

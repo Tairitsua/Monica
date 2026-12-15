@@ -226,42 +226,42 @@
       "DefaultProviderKeyWithNoKey": "Default (no key)"
     },
     "Monitor": {
-      "GetSubscriptionsFailed": "Failed to get subscriptions: {0}",
-      "GetSubscriptionDetailFailed": "Failed to get subscription details: {0}",
-      "FilterSubscriptionsFailed": "Failed to filter subscriptions: {0}",
-      "StatisticsFailed": "Failed to calculate statistics: {0}",
-      "GetTopicStatusesFailed": "Failed to get topic runtime statuses: {0}",
+      "GetSubscriptionsFailed": "Failed to get subscriptions",
+      "GetSubscriptionDetailFailed": "Failed to get subscription details",
+      "FilterSubscriptionsFailed": "Failed to filter subscriptions",
+      "StatisticsFailed": "Failed to calculate statistics",
+      "GetTopicStatusesFailed": "Failed to get topic runtime statuses",
       "AlreadyActive": "Subscription is already active.",
       "CannotActivateDisposed": "Cannot activate a disposed subscription.",
       "Activated": "Subscription activated.",
-      "ActivateFailed": "Failed to activate subscription: {0}",
+      "ActivateFailed": "Failed to activate subscription",
       "OnlyActiveCanDeactivate": "Only active subscriptions can be deactivated. Current state: {0}",
       "Deactivated": "Subscription deactivated.",
-      "DeactivateFailed": "Failed to deactivate subscription: {0}",
+      "DeactivateFailed": "Failed to deactivate subscription",
       "AlreadyRemoved": "Subscription has already been removed.",
       "Removed": "Subscription removed.",
-      "RemoveFailed": "Failed to remove subscription: {0}",
+      "RemoveFailed": "Failed to remove subscription",
       "ActivationHeld": "Startup policy does not allow automatic receipt for this handler. Use explicit local delivery for a held handler."
     },
     "Test": {
-      "CreateJsonSampleFailed": "Failed to generate JSON sample: {0}",
-      "JsonValidationFailed": "JSON validation failed: {0}",
-      "PublishRuntimePayloadFailed": "Failed to publish test event: {0}",
-      "StartRuntimeListenerFailed": "Failed to start listener: {0}",
-      "StopRuntimeListenerFailed": "Failed to stop listener: {0}",
-      "PublishMessageFailed": "Publish failed: {0}",
+      "CreateJsonSampleFailed": "Failed to generate JSON sample",
+      "JsonValidationFailed": "JSON validation failed",
+      "PublishRuntimePayloadFailed": "Failed to publish test event",
+      "StartRuntimeListenerFailed": "Failed to start listener",
+      "StopRuntimeListenerFailed": "Failed to stop listener",
+      "PublishMessageFailed": "Publish failed",
       "ActiveSubscriptionExists": "An active subscription already exists. Stop it first.",
-      "SubscribeFailed": "Subscribe failed: {0}",
-      "UnsubscribeFailed": "Unsubscribe failed: {0}",
+      "SubscribeFailed": "Subscribe failed",
+      "UnsubscribeFailed": "Unsubscribe failed",
       "JsonDeserializeNull": "JSON deserialization produced a null result.",
       "LocalTargetUnavailable": "Local delivery requires an Active or Held handler. Disabled, inactive and removed handlers cannot run.",
-      "LocalDeliveryFailed": "Local delivery failed: {0}"
+      "LocalDeliveryFailed": "Local delivery failed"
     },
     "Providers": {
-      "GetRegisteredFailed": "Failed to get registered providers: {0}",
+      "GetRegisteredFailed": "Failed to get registered providers",
       "LocalNotFound": "Local provider was not found: {0}",
       "DistributedNotFound": "Distributed provider was not found: {0}",
-      "GetProviderFailed": "Failed to get provider: {0}"
+      "GetProviderFailed": "Failed to get provider"
     }
   },
   "Shared": {

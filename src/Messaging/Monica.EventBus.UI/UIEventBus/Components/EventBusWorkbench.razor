@@ -49,6 +49,7 @@
         <MoWorkbenchNavigation Compact="true" Class="eb-wbn" Label="@L["Precision:NavLabel"]">
             @foreach (var section in Enum.GetValues<EventBusWorkbenchView>())
             {
+                if (section == EventBusWorkbenchView.TestTools && !CanManage) continue;
                 var (count, role) = NavigationCount(section);
                 <a href="@Route(section)" class="eb-wbn-link" aria-current="@(View == section ? "page" : null)">
                     <MoIcon Icon="@SectionIcon(section)" Size="15px" /><span>@SectionTitle(section)</span>
@@ -88,7 +89,7 @@
                 case EventBusWorkbenchView.Providers: <EventBusProviderList /> break;
                 case EventBusWorkbenchView.Subscriptions: <EventBusRegistry /> break;
                 case EventBusWorkbenchView.Changes: <EventBusChangesLedger /> break;
-                case EventBusWorkbenchView.TestTools: <EventBusTestPanel /> break;
+                case EventBusWorkbenchView.TestTools when CanManage: <EventBusTestPanel /> break;
             }
         }
     </div>

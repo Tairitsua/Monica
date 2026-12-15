@@ -1,3 +1,5 @@
+@using Monica.Modules
+@using Monica.UI.Authorization
 @inherits KafkaWorkspaceView
 @using static Monica.Kafka.UI.UIEventBusKafka.Support.KafkaWorkspaceEvidence
 @{
@@ -103,7 +105,9 @@ else
         @if (rows.Length == 0)
         {
             <MoContentState><h2>@L[topics.Count == 0 ? "Topics:Empty" : "Replica:NoMatches"]</h2>
-                @if (topics.Count == 0) { <MudButton Class="mo-vl-button" Ripple="false" Variant="Variant.Outlined" Color="Color.Primary" Disabled="@Busy" OnClick="OnCreate">@L["Replica:CreateTopic"]</MudButton> }
+                <MoAuthorize Permission="@KafkaPermissions.Manage" Context="access">
+                    @if (topics.Count == 0) { <MudButton Class="mo-vl-button" Ripple="false" Variant="Variant.Outlined" Color="Color.Primary" Disabled="@Busy" OnClick="OnCreate">@L["Replica:CreateTopic"]</MudButton> }
+                </MoAuthorize>
             </MoContentState>
         }
         else
@@ -160,14 +164,16 @@ else
                                     <MudIconButton Class="mo-vl-icon-button mo-vl-icon-button--regular" Ripple="false" Icon="@MoIcons.Eye"
                                                    Href="@(canInspect ? Inspect("topic", row.TopicName, "messages") : null)" Disabled="@(!canInspect)"
                                                    title="@L["Replica:RecentMessages"]" aria-label="@L["Replica:RecentMessages"]" />
-                                    <MudIconButton Class="mo-vl-icon-button mo-vl-icon-button--regular" Ripple="false" Icon="@MoIcons.Split" Disabled="@(!canMutate)"
-                                                   OnClick="@(() => OnIncreasePartitions.InvokeAsync(row))" title="@L["Replica:IncreasePartitions"]" aria-label="@L["Replica:IncreasePartitions"]" />
-                                    <MudIconButton Class="mo-vl-icon-button mo-vl-icon-button--regular" Ripple="false" Icon="@MoIcons.Clock" Disabled="@(!canMutate)"
-                                                   OnClick="@(() => OnUpdateRetention.InvokeAsync(row))" title="@L["Replica:EditRetention"]" aria-label="@L["Replica:EditRetention"]" />
-                                    <MudIconButton Class="mo-vl-icon-button mo-vl-icon-button--regular" Ripple="false" Icon="@MoIcons.ClearList" Color="Color.Error" Disabled="@(!canMutate)"
-                                                   OnClick="@(() => OnClearMessages.InvokeAsync(row))" title="@L["Topics:Actions:ClearMessages"]" aria-label="@L["Topics:Actions:ClearMessages"]" />
-                                    <MudIconButton Class="mo-vl-icon-button mo-vl-icon-button--regular" Ripple="false" Icon="@MoIcons.Delete" Color="Color.Error" Disabled="@(!canMutate)"
-                                                   OnClick="@(() => OnDelete.InvokeAsync(row))" title="@L["Common:Actions:Delete"]" aria-label="@L["Common:Actions:Delete"]" />
+                                    <MoAuthorize Permission="@KafkaPermissions.Manage" Context="access">
+                                        <MudIconButton Class="mo-vl-icon-button mo-vl-icon-button--regular" Ripple="false" Icon="@MoIcons.Split" Disabled="@(!canMutate)"
+                                                       OnClick="@(() => OnIncreasePartitions.InvokeAsync(row))" title="@L["Replica:IncreasePartitions"]" aria-label="@L["Replica:IncreasePartitions"]" />
+                                        <MudIconButton Class="mo-vl-icon-button mo-vl-icon-button--regular" Ripple="false" Icon="@MoIcons.Clock" Disabled="@(!canMutate)"
+                                                       OnClick="@(() => OnUpdateRetention.InvokeAsync(row))" title="@L["Replica:EditRetention"]" aria-label="@L["Replica:EditRetention"]" />
+                                        <MudIconButton Class="mo-vl-icon-button mo-vl-icon-button--regular" Ripple="false" Icon="@MoIcons.ClearList" Color="Color.Error" Disabled="@(!canMutate)"
+                                                       OnClick="@(() => OnClearMessages.InvokeAsync(row))" title="@L["Topics:Actions:ClearMessages"]" aria-label="@L["Topics:Actions:ClearMessages"]" />
+                                        <MudIconButton Class="mo-vl-icon-button mo-vl-icon-button--regular" Ripple="false" Icon="@MoIcons.Delete" Color="Color.Error" Disabled="@(!canMutate)"
+                                                       OnClick="@(() => OnDelete.InvokeAsync(row))" title="@L["Common:Actions:Delete"]" aria-label="@L["Common:Actions:Delete"]" />
+                                    </MoAuthorize>
                                 </div>
                             </td>
                         </tr>

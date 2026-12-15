@@ -9,6 +9,7 @@ internal sealed class RepositoryDashboardScenarioFactory : MonicaTestApplication
 {
     protected override void ConfigureMonica(IMonicaBuilder builder)
     {
+        builder.AddAuthorization(auth => auth.ForGroup(RepositoryPermissions.Group).AllowAnonymous());
         builder.ConfigureModuleSystem(options =>
         {
             options.AutoAddMonicaHttpListener = false;

@@ -1,3 +1,5 @@
+using Monica.Core.Authorization;
+using Monica.Core.Authorization.Models;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting.Server;
 using Microsoft.AspNetCore.Hosting.Server.Features;
@@ -87,6 +89,12 @@ public class ModuleServiceDiscovery : MonicaModule<ModuleServiceDiscoveryOption>
 
     public override void Describe(ModuleDescriptor module)
     {
+        module.Require<ModuleAuthorization, ModuleAuthorizationOption>(static auth =>
+            auth.AddPermissions(ServiceDiscoveryPermissions.Group, PermissionScope.Operational, permissions =>
+            {
+                permissions.Read(ServiceDiscoveryPermissions.View, PermissionTraits.Sensitive);
+                permissions.Write(ServiceDiscoveryPermissions.Manage, PermissionTraits.Destructive);
+            }, typeof(ModuleServiceDiscovery)));
         module.Require<ModuleDomainCatalog>();
         module.RequireFeature(STATE_STORE_FEATURE);
         module.Require<ModuleLocalization, ModuleLocalizationOption>(
@@ -223,6 +231,7 @@ public class ModuleServiceDiscovery : MonicaModule<ModuleServiceDiscoveryOption>
             endpoints.MapGet(ServiceDiscoveryConventions.RegistryLeaderStatus,
                 async ([FromServices] ServiceDiscoveryFacade facade) =>
                     (await facade.GetRegistryLeaderStatusAsync()).GetResponse())
+            .RequirePermission(ServiceDiscoveryPermissions.View)
             .WithName("查询Leader状态")
             .WithTags(tagName)
             .WithSummary("查询 Leader 状态")
@@ -231,6 +240,7 @@ public class ModuleServiceDiscovery : MonicaModule<ModuleServiceDiscoveryOption>
             endpoints.MapGet(ServiceDiscoveryConventions.RegistryServiceStatus,
                 async ([FromServices] ServiceDiscoveryFacade facade) =>
                     (await facade.GetRegistryServiceStatusAsync()).GetResponse())
+            .RequirePermission(ServiceDiscoveryPermissions.View)
             .WithName("获取服务状态")
             .WithTags(tagName)
             .WithSummary("获取服务状态")
@@ -239,14 +249,16 @@ public class ModuleServiceDiscovery : MonicaModule<ModuleServiceDiscoveryOption>
             endpoints.MapPost("/registry/release-leader",
                 async ([FromServices] ServiceDiscoveryFacade facade) =>
                     (await facade.ReleaseLeaderAsync()).GetResponse())
+            .RequirePermission(ServiceDiscoveryPermissions.Manage)
             .WithName("释放Leader状态")
             .WithTags(tagName)
             .WithSummary("释放 Leader 状态")
             .WithDescription("强制当前实例释放 Leader 状态（用于调试/管理）");
 
             endpoints.MapGet("/registry/election-config",
-                ([FromServices] ServiceDiscoveryFacade facade) =>
-                    facade.GetElectionConfig().GetResponse())
+                async ([FromServices] ServiceDiscoveryFacade facade) =>
+                    (await facade.GetElectionConfigAsync()).GetResponse())
+            .RequirePermission(ServiceDiscoveryPermissions.View)
             .WithName("获取选举配置")
             .WithTags(tagName)
             .WithSummary("获取选举配置")

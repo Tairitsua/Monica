@@ -11,13 +11,18 @@ using Monica.Testing.Hosting;
 namespace Test.Monica.DataChannel.Support;
 
 internal sealed class DataChannelTestApplicationFactory(DataChannelScenario scenario, int historyCapacity = 3,
-    bool enableMinimalApi = false) : MonicaTestApplicationFactory<DataChannelTestApplicationFactory>
+    bool enableMinimalApi = false, bool inspectOnly = false) : MonicaTestApplicationFactory<DataChannelTestApplicationFactory>
 {
     protected override Func<Type, bool> FilterDiscoveredType =>
         TestTypeDiscovery.InNamespace("Test.Monica.DataChannel");
 
     protected override void ConfigureMonica(IMonicaBuilder builder)
     {
+        builder.AddAuthorization(auth =>
+        {
+            if (inspectOnly) auth.For(DataChannelPermissions.View).AllowAnonymous();
+            else auth.ForGroup(DataChannelPermissions.Group).AllowAnonymous();
+        });
         builder.ConfigureModuleSystem(options =>
         {
             options.AutoAddMonicaHttpListener = false;

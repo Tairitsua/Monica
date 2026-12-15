@@ -1,5 +1,4 @@
 @attribute [Route(PAGE_URL)]
-@using Microsoft.Extensions.Options
 @using Monica.Core.Modularity.Diagnostics.Models
 @using Monica.Modules
 @using Monica.StateStore.Abstractions
@@ -10,7 +9,6 @@
 @using Monica.UI.Shared.Components.Visual
 @using Monica.UI.Shell.Support
 @inject IStringLocalizer<StateStoreResource> L
-@inject IOptions<ModuleStateStoreUIOption> Options
 @inject NavigationManager Navigation
 @inject Monica.Core.Authorization.IPermissionAuthorizer Access
 
@@ -157,7 +155,7 @@
                                             @foreach (var feature in StateStoreInventory.Features)
                                             {
                                                 var supported = StateStoreInventory.Supports(provider, feature.Feature);
-                                                var blocked = supported && StateStoreInventory.IsBlocked(feature.Feature, Options.Value);
+                                                var blocked = supported && inventory.IsBlocked(feature.Feature);
                                                 var tip = L["Evidence:PipLabel", L[feature.Key], L[Availability(supported, blocked)]];
                                                 <span class="ss-cap-pip @(blocked ? "is-blocked" : supported ? "is-on" : "is-off")" title="@tip" aria-label="@tip">@L[feature.Abbreviation]</span>
                                             }
@@ -223,7 +221,7 @@
     };
 
     private static bool IsFallback(StateStoreProviderInfo provider) => provider.ProfileResolution == ModuleOptionProfileResolution.DefaultFallback;
-    private static string Availability(bool supported, bool blocked) => !supported ? "Evidence:Unsupported" : blocked ? "Evidence:HostBlocked" : "Evidence:Supported";
+    private static string Availability(bool supported, bool blocked) => !supported ? "Evidence:Unsupported" : blocked ? "Evidence:PermissionDenied" : "Evidence:Supported";
     private static string Pressed(bool pressed) => pressed ? "true" : "false";
 
     private RenderFragment Reason(int count, string key, MoVisualRole role) => @<span class="@role.ToCssClass() @(count == 0 ? "is-zero" : null)">

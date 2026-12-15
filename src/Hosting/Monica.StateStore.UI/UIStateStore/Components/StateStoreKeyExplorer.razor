@@ -1,11 +1,11 @@
 @using Monica.StateStore.Models
 @using Monica.StateStore.UI.Models
-@using Monica.StateStore.UI.Services
+@using Monica.StateStore.UI.Facades
 @using Monica.StateStore.UI.Support
 @using Monica.UI.Shared.Components.Dialogs
 @using Monica.UI.Shared.Components.States
 @using Monica.UI.Shared.Components.Visual
-@inject StateStoreUIService StateStoreService
+@inject StateStoreFacade StateStoreService
 @inject ISnackbar Snackbar
 @inject IDialogService DialogService
 @inject IStringLocalizer<StateStoreResource> L
@@ -16,7 +16,7 @@
 @if (selectedProvider is { } provider)
 {
     var visible = VisibleKeys;
-    var readOnly = !Options.AllowKeyCreation && !Options.AllowKeyEditing && !Options.AllowKeyDeletion;
+    var readOnly = !Inventory.CanWrite && !Inventory.CanDelete;
     <div class="ss-browser" @ref="_workspace" data-visit="@_visit" data-focus-version="@_focusVersion"
          data-provider-generation="@_providerGeneration" data-result-generation="@_resultGeneration"
          data-selection-generation="@_selectionGeneration" data-selected-key="@selectedKey?.Key"

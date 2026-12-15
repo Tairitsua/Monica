@@ -75,7 +75,7 @@ public sealed class ExecutionTimingPageStateTests
         state.Statistics.Should().BeSameAs(statistics);
         state.Statistics.Single().ExecutionCount.Should().Be(1);
         state.SnapshotCapturedAt.Should().Be(capturedAt);
-        var actual = facade.GetStatistics();
+        var actual = await facade.GetStatisticsAsync();
         actual.Status.Should().Be(ResultStatus.Ok);
         actual.Message.Should().BeNull();
         actual.Data.Should().ContainSingle().Which.ExecutionCount.Should().Be(2);
@@ -140,9 +140,9 @@ public sealed class ExecutionTimingPageStateTests
         running.Dispose();
         clock.Advance(TimeSpan.FromMinutes(1));
         control.FailRunning("Controlled running read unavailable.");
-        var originalFailure = scope.Resolve<ExecutionTimingFacade>().GetRunningOperations();
+        var originalFailure = await scope.Resolve<ExecutionTimingFacade>().GetRunningOperationsAsync();
         originalFailure.Status.Should().Be(ResultStatus.BadRequest);
-        originalFailure.Message.Should().Contain("Controlled running read unavailable.");
+        originalFailure.Message.Should().Be("Failed to load running execution timing operations.");
         originalFailure.Data.Should().BeNull();
 
         var failure = await state.RefreshAsync();
@@ -176,9 +176,9 @@ public sealed class ExecutionTimingPageStateTests
         await using var state = scope.Resolve<ExecutionTimingPageStateFactory>().Create();
 
         var failure = await state.InitializeAsync();
-        var originalFailure = scope.Resolve<ExecutionTimingFacade>().GetStatistics();
+        var originalFailure = await scope.Resolve<ExecutionTimingFacade>().GetStatisticsAsync();
         originalFailure.Status.Should().Be(ResultStatus.BadRequest);
-        originalFailure.Message.Should().Contain("Initial read unavailable.");
+        originalFailure.Message.Should().Be("Failed to load execution timing statistics.");
         originalFailure.Data.Should().BeNull();
 
         failure.Status.Should().Be(originalFailure.Status);
@@ -215,9 +215,9 @@ public sealed class ExecutionTimingPageStateTests
         var capturedAt = state.SnapshotCapturedAt;
         Complete(recorder, "state.periodic");
         control.FailRunning("Periodic read unavailable.");
-        var originalFailure = scope.Resolve<ExecutionTimingFacade>().GetRunningOperations();
+        var originalFailure = await scope.Resolve<ExecutionTimingFacade>().GetRunningOperationsAsync();
         originalFailure.Status.Should().Be(ResultStatus.BadRequest);
-        originalFailure.Message.Should().Contain("Periodic read unavailable.");
+        originalFailure.Message.Should().Be("Failed to load running execution timing operations.");
         originalFailure.Data.Should().BeNull();
         var failed = NextSettledChange(state, () => state.LoadError is not null);
         clock.Advance(TimeSpan.FromSeconds(2));
@@ -441,7 +441,7 @@ public sealed class ExecutionTimingPageStateTests
             (await manualRead).Status.Should().Be(ResultStatus.Conflict);
         }
 
-        var actual = scope.Resolve<ExecutionTimingFacade>().GetStatistics();
+        var actual = await scope.Resolve<ExecutionTimingFacade>().GetStatisticsAsync();
         actual.Status.Should().Be(ResultStatus.Ok);
         actual.Message.Should().BeNull();
         actual.Data.Should().ContainSingle().Which.ExecutionCount.Should().Be(2);

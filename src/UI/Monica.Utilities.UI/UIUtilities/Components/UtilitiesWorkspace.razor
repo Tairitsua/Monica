@@ -1,3 +1,4 @@
+@using Monica.UI.Authorization
 @using Microsoft.Extensions.Options
 @using Monica.Modules
 @using Monica.Utilities.UI.Pages
@@ -32,22 +33,26 @@
     </MoPageMasthead>
 
     <MoWorkbenchNavigation Label="@L["Page:Navigation"]" Compact="true">
-        <a href="@UIUtilitiesPage.PAGE_URL" aria-current="@(!IsTextPage ? "page" : null)">
-            <MoIcon Icon="@MoIcons.Network" />@L["Tabs:Connectivity"]
-            @if (Probe.IsBusy || Probe.LastResult is not null)
-            {
-                var role = Probe.IsBusy ? MoVisualRole.Info : Probe.LastResult!.Succeeded ? MoVisualRole.Success : MoVisualRole.Error;
-                <span class="mo-vl-swatch ut-route-dot @role.ToCssClass()" aria-hidden="true"></span>
-            }
-        </a>
-        <a href="@UIUtilitiesTextPage.PAGE_URL" aria-current="@(IsTextPage ? "page" : null)">
-            <MoIcon Icon="@MoIcons.Code" />@L["Tabs:TextJson"]
-            @if (Text.ErrorMessage is not null || Text.LastResult is not null)
-            {
-                var role = Text.ErrorMessage is not null ? MoVisualRole.Warning : MoVisualRole.Success;
-                <span class="mo-vl-swatch ut-route-dot @role.ToCssClass()" aria-hidden="true"></span>
-            }
-        </a>
+        <MoAuthorize Permission="@UtilitiesPermissions.ConnectivityProbe" Context="access">
+            <a href="@UIUtilitiesPage.PAGE_URL" aria-current="@(!IsTextPage ? "page" : null)">
+                <MoIcon Icon="@MoIcons.Network" />@L["Tabs:Connectivity"]
+                @if (Probe.IsBusy || Probe.LastResult is not null)
+                {
+                    var role = Probe.IsBusy ? MoVisualRole.Info : Probe.LastResult!.Succeeded ? MoVisualRole.Success : MoVisualRole.Error;
+                    <span class="mo-vl-swatch ut-route-dot @role.ToCssClass()" aria-hidden="true"></span>
+                }
+            </a>
+        </MoAuthorize>
+        <MoAuthorize Permission="@UtilitiesPermissions.TextTransform" Context="access">
+            <a href="@UIUtilitiesTextPage.PAGE_URL" aria-current="@(IsTextPage ? "page" : null)">
+                <MoIcon Icon="@MoIcons.Code" />@L["Tabs:TextJson"]
+                @if (Text.ErrorMessage is not null || Text.LastResult is not null)
+                {
+                    var role = Text.ErrorMessage is not null ? MoVisualRole.Warning : MoVisualRole.Success;
+                    <span class="mo-vl-swatch ut-route-dot @role.ToCssClass()" aria-hidden="true"></span>
+                }
+            </a>
+        </MoAuthorize>
     </MoWorkbenchNavigation>
 
     @ChildContent

@@ -1,3 +1,4 @@
+using Monica.Testing.Authorization;
 using System.Text.Json;
 using System.Reflection;
 using AwesomeAssertions;
@@ -524,6 +525,7 @@ public sealed class BuildingBlockCatalogTests
             .AddSingleton(service)
             .BuildServiceProvider();
         var facade = new BuildingBlocksFacade(
+            TestPermissions.AllowAll(),
             NullLogger<BuildingBlocksFacade>.Instance,
             serviceProvider);
 

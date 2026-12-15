@@ -2,19 +2,21 @@
   "CurrentInstance": {
     "Errors": {
       "ClientInfoNotConfigured": "Service Discovery client info is not configured for the current service.",
-      "LoadFailed": "Failed to load current instance information: {0}"
+      "LoadFailed": "Failed to load current instance information"
     }
   },
   "Service": {
     "Errors": {
       "DomainNameRequired": "Domain name cannot be empty.",
       "DomainNotFound": "Domain not found: {0}",
-      "ForceDeleteLeaderFailed": "Failed to force delete leader: {0}",
-      "GetDomainDetailFailed": "Failed to get domain details: {0}",
-      "GetDomainsFailed": "Failed to get domains: {0}",
-      "GetLeaderStateFailed": "Failed to get leader state: {0}",
-      "GetMergedServicesStatusFailed": "Failed to get merged service status: {0}",
-      "GetServicesStatusFailed": "Failed to get service status: {0}",
+      "ForceDeleteLeaderFailed": "Failed to force delete leader",
+      "GetDomainDetailFailed": "Failed to get domain details",
+      "GetDomainsFailed": "Failed to get domains",
+      "NotLeader": "This instance is not the current leader.",
+      "ReleaseLeaderFailed": "The instance could not release leadership.",
+      "GetLeaderStateFailed": "Failed to get leader state",
+      "GetMergedServicesStatusFailed": "Failed to get merged service status",
+      "GetServicesStatusFailed": "Failed to get service status",
       "InfoProviderNotConfigured": "IServiceDiscoveryCatalogProvider is not configured for the current service.",
       "StateManagerNotConfigured": "Service Discovery state manager is not configured for the current service."
     }

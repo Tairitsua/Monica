@@ -101,6 +101,7 @@ public sealed class BuildingBlocksFacadeTests
         protected override void ConfigureMonica(IMonicaBuilder builder)
         {
             builder.ConfigureModuleSystem(options => options.AutoAddMonicaHttpListener = false);
+            builder.AddAuthorization(auth => auth.For(BuildingBlocksPermissions.View).AllowAnonymous());
             builder.AddBuildingBlocks();
         }
     }

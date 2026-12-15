@@ -40,7 +40,8 @@ public class ModuleDataChannelUI : MonicaModule<ModuleDataChannelUIOption>, IUIM
                     category,
                     addToNav: true,
                     navOrder: 30,
-                    descriptionKey: "Workbench:DirectoryDescription");
+                    descriptionKey: "Workbench:DirectoryDescription",
+                    requiredPermission: DataChannelPermissions.View);
                 registry.RegisterLocalizedPage<UIDataChannelExceptionsPage, DataChannelResource>(
                     UIDataChannelExceptionsPage.PAGE_URL,
                     "Pages:DataChannelExceptions:Title",
@@ -48,7 +49,8 @@ public class ModuleDataChannelUI : MonicaModule<ModuleDataChannelUIOption>, IUIM
                     category,
                     addToNav: true,
                     navOrder: 31,
-                    descriptionKey: "Workbench:ExceptionsDescription");
+                    descriptionKey: "Workbench:ExceptionsDescription",
+                    requiredPermission: DataChannelPermissions.View);
             }));
     }
 

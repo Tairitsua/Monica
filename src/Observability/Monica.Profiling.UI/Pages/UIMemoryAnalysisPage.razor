@@ -126,11 +126,12 @@
 
     protected override void OnInitialized() => _state = Services.GetService<MemoryAnalysisPageState>();
 
-    protected override void OnAfterRender(bool firstRender)
+    protected override async Task OnAfterRenderAsync(bool firstRender)
     {
         if (!firstRender || _state is null || _retired) return;
 
-        _state.Refresh();
+        await _state.RefreshAsync();
+        if (_retired) return;
         _reading = false;
         StateHasChanged();
     }
@@ -167,7 +168,7 @@
         try
         {
             await Task.Yield();
-            if (!_retired && _state.Refresh()) Snackbar.Add(L["Page:Messages:Refreshed"], Severity.Success);
+            if (!_retired && await _state.RefreshAsync() && !_retired) Snackbar.Add(L["Page:Messages:Refreshed"], Severity.Success);
         }
         finally { _reading = false; }
     }

@@ -13,6 +13,21 @@ internal sealed class PermissionStartupValidator(IPermissionCatalog catalog, IAu
     internal IEndpointRouteBuilder? Routes { get; set; }
     internal IReadOnlyList<Type> ExecutionTypes { get; set; } = [];
 
+    // Without ModuleAuthorization no hosted validator runs. Only explicitly public routes are valid.
+    internal static void ValidateAnonymousOnly(IEndpointRouteBuilder group)
+    {
+        foreach (var endpoint in group.DataSources.SelectMany(source => source.Endpoints))
+        {
+            if (endpoint.Metadata.GetMetadata<PermissionEndpointMetadata>() is not null)
+                throw new InvalidOperationException($"Operational endpoint '{endpoint.DisplayName}' requires ModuleAuthorization.");
+            if (endpoint.Metadata.GetMetadata<IAllowAnonymous>() is null)
+                throw MissingContract(endpoint.DisplayName);
+        }
+    }
+
+    private static InvalidOperationException MissingContract(string? name) =>
+        new($"Operational endpoint '{name}' has no explicit access contract.");
+
     public async Task StartAsync(CancellationToken cancellationToken)
     {
         foreach (var policy in catalog.Policies)
@@ -34,9 +49,10 @@ internal sealed class PermissionStartupValidator(IPermissionCatalog catalog, IAu
                     endpoint.DisplayName ?? "HTTP endpoint");
                 var contracts = metadata.GetOrderedMetadata<PermissionEndpointMetadata>();
                 foreach (var contract in contracts) catalog.GetRequired(contract.Permission);
-                if (!direct && !contracts.Any(contract => contract.InFacade) && metadata.GetMetadata<OperationalAccessContract>() is not null
-                    && metadata.GetMetadata<IAllowAnonymous>() is null)
-                    throw new InvalidOperationException($"Operational endpoint '{endpoint.DisplayName}' has no explicit access contract.");
+                if (metadata.GetMetadata<OperationalAccessContract>() is not null
+                    && metadata.GetMetadata<IAllowAnonymous>() is null
+                    && !contracts.Any(contract => contract.InFacade || direct))
+                    throw MissingContract(endpoint.DisplayName);
             }
         }
 

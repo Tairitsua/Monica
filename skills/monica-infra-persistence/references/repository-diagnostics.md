@@ -21,7 +21,7 @@ app.MapMonica();
 app.Run();
 ```
 
-`AddRepositoryUI()` requires Repository, module-local localization, and the shell. The host owns access to these diagnostics and to any exposed facade operations; navigation visibility and the migration-production option are not authorization. Configure the host through shell and access in `$monica-infra-ui` (`references/shell-and-access.md`).
+`AddRepositoryUI()` requires Repository, module-local localization, and the shell. Grant `Repository.View` for sensitive connection, activity and migration evidence. The scoped `RepositoryDiagnosticsFacade` requires `Repository.Migrate` for applying one or all pending migrations. The production workbench restriction remains an additional condition. Configure the host through shell and access in `$monica-infra-ui` (`references/shell-and-access.md`).
 
 ## Inspect an explicitly selected entity design model
 

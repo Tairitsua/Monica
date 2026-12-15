@@ -24,6 +24,7 @@ public sealed class ModuleJobSchedulerServiceDiscoveryInsightTests
             monica.AddJobScheduler(static options => options.ProjectName = "owner-a")
                 .UseInMemoryStore()
                 .UseSchedulerScope("insight-tests");
+            monica.AddAuthorization(auth => auth.For(ServiceDiscoveryPermissions.View).AllowAnonymous());
             monica.AddServiceDiscovery()
                 .AsStandalone()
                 .UseMemoryStorage();

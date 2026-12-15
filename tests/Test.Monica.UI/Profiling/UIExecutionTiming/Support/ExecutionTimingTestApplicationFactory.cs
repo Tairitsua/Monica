@@ -26,6 +26,7 @@ internal sealed class ExecutionTimingTestApplicationFactory(
 
     protected override void ConfigureMonica(IMonicaBuilder builder)
     {
+        builder.AddAuthorization(auth => auth.ForGroup(ExecutionTimingPermissions.Group).AllowAnonymous());
         builder.ConfigureModuleSystem(options =>
         {
             options.EnableMinimalApiByDefault = false;

@@ -19,6 +19,7 @@ internal class OpenTelemetryTestApplicationFactory(
 
     protected override void ConfigureMonica(IMonicaBuilder builder)
     {
+        builder.AddAuthorization(auth => auth.ForGroup(OpenTelemetryPermissions.Group).AllowAnonymous());
         builder.ConfigureModuleSystem(options =>
         {
             options.AutoAddMonicaHttpListener = false;

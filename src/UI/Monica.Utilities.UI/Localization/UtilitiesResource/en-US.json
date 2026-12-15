@@ -156,8 +156,9 @@
     "OutputReused": "Output moved back into the input editor."
   },
   "ServiceMessages": {
+    "ProbeUnavailable": "The probe could not be completed.",
     "ConnectivityProbeFailed": "Connectivity probe failed: {0}",
-    "TextTransformFailed": "Text transformation failed: {0}",
+    "TextTransformFailed": "Text transformation failed",
     "ProbeHostRequired": "Enter a host name or IP address.",
     "ProbeInvalidPort": "Enter a port between 1 and 65535.",
     "ProbeInvalidUri": "The host and path do not form a valid HTTP address."

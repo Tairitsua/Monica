@@ -1,3 +1,4 @@
+using Monica.Core.Authorization;
 using Microsoft.Extensions.Localization;
 using Microsoft.Extensions.Options;
 using Microsoft.JSInterop;
@@ -12,6 +13,7 @@ namespace Monica.SignalR.UI.UISignalR.State;
 /// Creates page-owned SignalR debug state and its isolated browser session.
 /// </summary>
 public sealed class SignalRDebugPageStateFactory(
+    IPermissionAuthorizer authorizer,
     IOptions<ModuleSignalRUIOption> options,
     SignalRFacade signalRFacade,
     IJSRuntime jsRuntime,
@@ -25,6 +27,6 @@ public sealed class SignalRDebugPageStateFactory(
     public SignalRDebugPageState Create()
     {
         var jsClient = new SignalRDebugJsClient(jsRuntime, argumentParser, localizer);
-        return new SignalRDebugPageState(options, signalRFacade, jsClient, testTokenService);
+        return new SignalRDebugPageState(authorizer, options, signalRFacade, jsClient, testTokenService);
     }
 }

@@ -1,3 +1,5 @@
+using Monica.Core.Authorization;
+using Monica.Core.Authorization.Models;
 using System.Diagnostics.CodeAnalysis;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
@@ -53,6 +55,12 @@ public class ModuleSignalR : MonicaModule<ModuleSignalROption>, IWebHostRequired
 
     public override void Describe(ModuleDescriptor module)
     {
+        module.Require<ModuleAuthorization, ModuleAuthorizationOption>(static auth =>
+            auth.AddPermissions(SignalRPermissions.Group, PermissionScope.Operational, permissions =>
+            {
+                permissions.Read(SignalRPermissions.View, PermissionTraits.Sensitive);
+                permissions.Execute(SignalRPermissions.Send);
+            }, typeof(ModuleSignalR)));
         module.Require<ModuleJsonSerialization>();
         module.RequireFeature(SERVICES_FEATURE);
         // Browser WebSocket transports pass the access token via query string; the optional edge lets this module
@@ -105,6 +113,7 @@ public class ModuleSignalR : MonicaModule<ModuleSignalROption>, IWebHostRequired
                 {
                     return (await facade.GetHubInfosAsync()).GetResponse();
                 })
+                .RequirePermission(SignalRPermissions.View)
                 .WithName("Get SignalR hub metadata")
                 .WithTags(tagName)
                 .WithSummary("Gets metadata for all registered SignalR hubs.")
@@ -115,6 +124,7 @@ public class ModuleSignalR : MonicaModule<ModuleSignalROption>, IWebHostRequired
                 {
                     return (await facade.GetConnectedUsersAsync()).GetResponse();
                 })
+                .RequirePermission(SignalRPermissions.View)
                 .WithName("Get connected SignalR users")
                 .WithTags(tagName)
                 .WithSummary("Gets all currently connected SignalR users.")
@@ -125,6 +135,7 @@ public class ModuleSignalR : MonicaModule<ModuleSignalROption>, IWebHostRequired
                 {
                     return (await facade.GetSendDiagnosticsAsync()).GetResponse();
                 })
+                .RequirePermission(SignalRPermissions.View)
                 .WithName("Get SignalR send diagnostics")
                 .WithTags(tagName)
                 .WithSummary("Gets Monica-observed SignalR server-to-client send diagnostics.")

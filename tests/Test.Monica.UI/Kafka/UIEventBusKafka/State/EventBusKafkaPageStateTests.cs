@@ -1,3 +1,5 @@
+using Microsoft.Extensions.Logging.Abstractions;
+using Monica.Testing.Authorization;
 using AwesomeAssertions;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Localization;
@@ -279,7 +281,7 @@ public sealed class EventBusKafkaPageStateTests
         var performance = new KafkaPerformanceService(clusters, admin, null!, null!, repository);
         var offsets = Substitute.For<IKafkaOffsetMetricsProvider>();
         var topics = new KafkaTopicService(clusters, admin, offsets, null!);
-        var facade = new KafkaConsoleFacade(integration, clusters, new KafkaDashboardService(integration, clusters, performance),
+        var facade = new KafkaConsoleFacade(TestPermissions.AllowAll(), NullLogger<KafkaConsoleFacade>.Instance, integration, clusters, new KafkaDashboardService(integration, clusters, performance),
             topics, new KafkaConsumerGroupService(clusters, admin, null!), performance);
         return (new KafkaWorkbenchSessionFactory(facade, Options.Create(new ModuleEventBusKafkaUIOption()), new KeyLocalizer()), admin, offsets);
     }
@@ -304,7 +306,7 @@ public sealed class EventBusKafkaPageStateTests
             var integration = new KafkaIntegrationService(clusterService, options);
             Performance = new KafkaPerformanceService(clusterService, null!, null!, null!, repository);
             var dashboard = new KafkaDashboardService(integration, clusterService, Performance);
-            var facade = new KafkaConsoleFacade(integration, clusterService, dashboard, null!, null!, Performance);
+            var facade = new KafkaConsoleFacade(TestPermissions.AllowAll(), NullLogger<KafkaConsoleFacade>.Instance, integration, clusterService, dashboard, null!, null!, Performance);
             _polling = new KafkaPerformancePollingState(facade, Options.Create(new ModuleEventBusKafkaUIOption
             {
                 EnablePerformanceAutoRefresh = false

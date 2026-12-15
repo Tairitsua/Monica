@@ -56,7 +56,8 @@ public class ModuleExecutionTimingUI : MonicaModule<ModuleExecutionTimingUIOptio
                     category,
                     addToNav: true,
                     navOrder: 30,
-                    descriptionKey: "Page:Subtitle");
+                    descriptionKey: "Page:Subtitle",
+                    requiredPermission: ExecutionTimingPermissions.View);
             }));
     }
 

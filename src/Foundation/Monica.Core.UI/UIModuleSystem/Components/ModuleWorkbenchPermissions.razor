@@ -1,0 +1,91 @@
+@using Monica.Core.Authorization.Models
+@using Monica.Core.Modularity.Diagnostics.Facades
+@using Monica.UI.Shared.Components.States
+@inject ModuleDiagnosticsFacade Diagnostics
+@inject IStringLocalizer<ModuleSystemResource> L
+
+@if (_policies is null)
+{
+    <MoContentState Loading="@(!_failed)" role="status">
+        @L[_failed ? "Access:DeniedTitle" : "Load:Loading"]
+    </MoContentState>
+}
+else
+{
+    var rows = _policies.Where(Matches).ToArray();
+    <ModuleWorkbenchSurface Title="@L["Permissions:Title"]" Icon="@MoIcons.ShieldCheck"
+                            Description="@L["Permissions:Summary", rows.Length, _policies.Count]">
+        <div class="ms-toolbar">
+            <ModuleWorkbenchSearch Label="@L["Permissions:Search"]" @bind-Value="_search" />
+        </div>
+        @if (rows.Length == 0)
+        {
+            <MoContentState role="status">@L["Permissions:Empty"]</MoContentState>
+        }
+        else
+        {
+            <div class="ms-table-wrap" tabindex="0" role="region" aria-label="@L["Permissions:Title"]">
+                <table class="ms-table ms-permissions-table">
+                    <thead>
+                        <tr>
+                            <th scope="col">@L["Permissions:Name"]</th>
+                            <th scope="col">@L["Permissions:Group"]</th>
+                            <th scope="col">@L["Permissions:Scope"]</th>
+                            <th scope="col">@L["Permissions:Effect"]</th>
+                            <th scope="col">@L["Permissions:Traits"]</th>
+                            <th scope="col">@L["Permissions:Rule"]</th>
+                            <th scope="col">@L["Permissions:Resource"]</th>
+                            <th scope="col">@L["Permissions:Source"]</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var policy in rows)
+                        {
+                            <tr @key="policy.Permission">
+                                <td data-label="@L["Permissions:Name"]"><code>@policy.Permission</code></td>
+                                <td data-label="@L["Permissions:Group"]">@policy.OwnerGroup</td>
+                                <td data-label="@L["Permissions:Scope"]">@L[$"Permissions:Scopes:{policy.Scope}"]</td>
+                                <td data-label="@L["Permissions:Effect"]">@L[$"Permissions:Effects:{policy.Effect}"]</td>
+                                <td data-label="@L["Permissions:Traits"]">@Traits(policy.Traits)</td>
+                                <td data-label="@L["Permissions:Rule"]"><span class="mo-vl-capsule @RuleRole(policy.RuleKind).ToCssClass()">@L[$"Permissions:Rules:{policy.RuleKind}"]</span></td>
+                                <td data-label="@L["Permissions:Resource"]">@L[$"Permissions:Modes:{policy.EffectiveResourceMode}"]</td>
+                                <td data-label="@L["Permissions:Source"]"><code>@policy.Source</code></td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+    </ModuleWorkbenchSurface>
+}
+
+@code {
+    private IReadOnlyList<PermissionPolicySnapshot>? _policies;
+    private bool _failed;
+    private string _search = string.Empty;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var result = await Diagnostics.GetPermissionsAsync();
+        _policies = result.Data;
+        _failed = _policies is null;
+    }
+
+    private bool Matches(PermissionPolicySnapshot policy) =>
+        policy.Permission.Contains(_search, StringComparison.OrdinalIgnoreCase) ||
+        policy.OwnerGroup.Contains(_search, StringComparison.OrdinalIgnoreCase) ||
+        policy.Source.Contains(_search, StringComparison.OrdinalIgnoreCase);
+
+    private string Traits(PermissionTraits traits) => traits == PermissionTraits.None
+        ? L["Permissions:Flags:None"]
+        : string.Join(", ", Enum.GetValues<PermissionTraits>()
+            .Where(flag => flag != PermissionTraits.None && traits.HasFlag(flag))
+            .Select(flag => L[$"Permissions:Flags:{flag}"].Value));
+
+    private static MoVisualRole RuleRole(PermissionRuleKind kind) => kind switch
+    {
+        PermissionRuleKind.Deny => MoVisualRole.Error,
+        PermissionRuleKind.Unconfigured => MoVisualRole.Warning,
+        _ => MoVisualRole.Neutral
+    };
+}

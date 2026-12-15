@@ -1,7 +1,6 @@
 using System.Collections.Concurrent;
 using System.Diagnostics.CodeAnalysis;
 using Microsoft.Extensions.Localization;
-using Monica.Core.Extensions;
 using Monica.Core.Results;
 using Monica.EventBus.Kafka.Facades;
 using Monica.Kafka.UI.Localization;
@@ -974,9 +973,9 @@ public sealed class EventBusKafkaPageState(
             await action();
         }
         catch (OperationCanceledException) { throw; }
-        catch (Exception ex)
+        catch (Exception)
         {
-            ErrorMessage = ex.GetMessageRecursively();
+            ErrorMessage = localizer["Page:Messages:OperationFailed"].Value;
         }
         finally
         {
@@ -993,9 +992,9 @@ public sealed class EventBusKafkaPageState(
             return await action();
         }
         catch (OperationCanceledException) { throw; }
-        catch (Exception ex)
+        catch (Exception)
         {
-            ErrorMessage = ex.GetMessageRecursively();
+            ErrorMessage = localizer["Page:Messages:OperationFailed"].Value;
             return false;
         }
         finally

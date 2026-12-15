@@ -1,3 +1,5 @@
+@using Monica.Modules
+@using Monica.UI.Authorization
 @inject IStringLocalizer<DataChannelResource> L
 
 @{
@@ -68,10 +70,12 @@
             }
             @if (debugger?.IsDebuggerActive == true)
             {
-                <a href="@Query.Open(id, "middleware", DataChannelVisual.SelectionKey(debugger), debugger: true).Url(false)"
-                   class="dc-pill is-btn mo-vl-role--info dc-live-dbg">
-                    <MoIcon Icon="@MoIcons.Bug" Size="12px" />@liveLabel
-                </a>
+                <MoAuthorize Permission="@DataChannelPermissions.Debug" Context="access">
+                    <a href="@Query.Open(id, "middleware", DataChannelVisual.SelectionKey(debugger), debugger: true).Url(false)"
+                       class="dc-pill is-btn mo-vl-role--info dc-live-dbg">
+                        <MoIcon Icon="@MoIcons.Bug" Size="12px" />@liveLabel
+                    </a>
+                </MoAuthorize>
             }
         </div>
     </td>
@@ -111,12 +115,16 @@
             <a href="@pipeline" class="btn btn-soft btn-sm mo-vl-role--primary">@L["Channel:Actions:Inspect"]</a>
             <a class="icon-btn" href="@(new DataChannelQuery { Channel = id }.Url(true))" title="@L["Design:OpenExceptionsRoute"]"
                aria-label="@L["Design:OpenExceptionsRoute"]"><MoIcon Icon="@MoIcons.Warning" Size="15px" /></a>
-            <button type="button" class="icon-btn" title="@L["Channel:Actions:Reinitialize"]" aria-label="@L["Channel:Actions:Reinitialize"]"
-                    disabled="@(!Channel.CanReinitialize || IsBusy)" @onclick="() => OnReinitialize.InvokeAsync(id)">
-                <MoIcon Icon="@MoIcons.Refresh" Size="15px" />
-            </button>
-            <button type="button" class="icon-btn" title="@L["Design:ClearHistoryBtn"]" aria-label="@L["Design:ClearHistoryBtn"]"
-                    disabled="@IsBusy" @onclick="() => OnClear.InvokeAsync(id)"><MoIcon Icon="@MoIcons.ClearList" Size="15px" /></button>
+            <MoAuthorize Permission="@DataChannelPermissions.Operate" Context="access">
+                <button type="button" class="icon-btn" title="@L["Channel:Actions:Reinitialize"]" aria-label="@L["Channel:Actions:Reinitialize"]"
+                        disabled="@(!Channel.CanReinitialize || IsBusy)" @onclick="() => OnReinitialize.InvokeAsync(id)">
+                    <MoIcon Icon="@MoIcons.Refresh" Size="15px" />
+                </button>
+            </MoAuthorize>
+            <MoAuthorize Permission="@DataChannelPermissions.Manage" Context="access">
+                <button type="button" class="icon-btn" title="@L["Design:ClearHistoryBtn"]" aria-label="@L["Design:ClearHistoryBtn"]"
+                        disabled="@IsBusy" @onclick="() => OnClear.InvokeAsync(id)"><MoIcon Icon="@MoIcons.ClearList" Size="15px" /></button>
+            </MoAuthorize>
         </div>
     </td>
 </tr>

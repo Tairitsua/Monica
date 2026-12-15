@@ -35,7 +35,8 @@ public sealed class HealthCheckFacadeTests
                         diagnosticData),
                     tags: [global::Monica.HealthCheck.HealthCheckTags.Ready]));
 
-        var facade = application.Services.GetRequiredService<HealthCheckFacade>();
+        await using var scope = application.Services.CreateAsyncScope();
+        var facade = scope.ServiceProvider.GetRequiredService<HealthCheckFacade>();
         var result = await facade.GetSnapshotAsync(
             HealthCheckScope.Readiness,
             TestContext.Current.CancellationToken);
@@ -72,6 +73,7 @@ public sealed class HealthCheckFacadeTests
             monica.ConfigureTypeDiscovery(options => options
                 .ExcludeDefault()
                 .Add(typeof(ModuleHealthCheck).Assembly));
+            monica.AddAuthorization(auth => auth.For(HealthCheckPermissions.View).AllowAnonymous());
             monica.AddHealthCheck();
         });
         configureServices(builder.Services);

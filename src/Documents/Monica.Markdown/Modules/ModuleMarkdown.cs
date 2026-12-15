@@ -1,3 +1,4 @@
+using Monica.Core.Authorization.Models;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Monica.Core;
@@ -33,6 +34,11 @@ public class ModuleMarkdown : MonicaModule<ModuleMarkdownOption>
     /// <inheritdoc />
     public override void Describe(ModuleDescriptor module)
     {
+        module.Require<ModuleAuthorization, ModuleAuthorizationOption>(static auth =>
+            auth.AddPermissions(MarkdownPermissions.Group, PermissionScope.Operational, permissions =>
+            {
+                permissions.Read(MarkdownPermissions.View);
+            }, typeof(ModuleMarkdown)));
         module.Require<ModuleLocalization>();
     }
 
@@ -46,7 +52,7 @@ public class ModuleMarkdown : MonicaModule<ModuleMarkdownOption>
             FileSystemMarkdownDocumentProvider>();
         services.TryAddSingleton<IMarkdownDocumentSearcher, MarkdownDocumentSearchService>();
         services.AddSingleton<IMarkdownDocumentCatalog, MarkdownDocumentCatalogService>();
-        services.AddSingleton<MarkdownFacade>();
+        services.AddScoped<MarkdownFacade>();
     }
 }
 

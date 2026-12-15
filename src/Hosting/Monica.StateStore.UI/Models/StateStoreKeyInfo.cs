@@ -75,25 +75,3 @@ public class StateStoreKeyUpdateRequest
     /// </summary>
     public TimeSpan? TTL { get; set; }
 }
-
-/// <summary>
-/// Legacy key scan result kept for compatibility with existing components.
-/// </summary>
-public record KeyScanResult
-{
-    /// <summary>
-    /// Matched keys.
-    /// </summary>
-    public List<string> Keys { get; init; } = [];
-
-    /// <summary>
-    /// Total matched count.
-    /// </summary>
-    public int TotalCount { get; init; }
-
-    /// <summary>
-    /// Whether the matched snapshot was truncated by the requested display limit.
-    /// This result does not carry a cursor or a subsequent page.
-    /// </summary>
-    public bool HasMore { get; init; }
-}

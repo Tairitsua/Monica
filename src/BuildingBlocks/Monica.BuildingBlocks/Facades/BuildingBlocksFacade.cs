@@ -1,3 +1,5 @@
+using Monica.Core.Authorization;
+using Monica.Modules;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Monica.Core.Extensions;
@@ -11,6 +13,7 @@ namespace Monica.BuildingBlocks.Facades;
 /// Host-facing facade for building-block inspection and diagnostics.
 /// </summary>
 public sealed class BuildingBlocksFacade(
+    IPermissionAuthorizer authorizer,
     ILogger<BuildingBlocksFacade> logger,
     IServiceProvider serviceProvider)
 {
@@ -21,17 +24,20 @@ public sealed class BuildingBlocksFacade(
     /// Gets every discovered building block.
     /// </summary>
     /// <returns>A result envelope containing the building-block projections for the current host.</returns>
-    public Task<Result<List<BuildingBlockSummary>>> GetAllAsync()
+    public async Task<Result<List<BuildingBlockSummary>>> GetAllAsync()
     {
+        var decision = await authorizer.AuthorizeAsync(BuildingBlocksPermissions.View);
+        if (!decision.IsAllowed) return decision.ToFailure<List<BuildingBlockSummary>>();
+
         try
         {
-            return Task.FromResult(Result.Success<List<BuildingBlockSummary>>(CatalogService.GetAll()));
+            return Result.Success<List<BuildingBlockSummary>>(CatalogService.GetAll());
         }
+        catch (OperationCanceledException) { throw; }
         catch (Exception ex)
         {
             logger.LogError(ex, "Failed to load building blocks.");
-            return Task.FromResult<Result<List<BuildingBlockSummary>>>(
-                Result.Failure<List<BuildingBlockSummary>>($"Failed to load building blocks: {ex.GetMessageRecursively()}"));
+            return Result.Failure<List<BuildingBlockSummary>>("Failed to load building blocks.");
         }
     }
 
@@ -39,17 +45,20 @@ public sealed class BuildingBlocksFacade(
     /// Gets the current host's building-block status dashboard.
     /// </summary>
     /// <returns>A result envelope containing independent coverage, topology, and catalog-health metrics.</returns>
-    public Task<Result<BuildingBlockDashboardSnapshot>> GetDashboardAsync()
+    public async Task<Result<BuildingBlockDashboardSnapshot>> GetDashboardAsync()
     {
+        var decision = await authorizer.AuthorizeAsync(BuildingBlocksPermissions.View);
+        if (!decision.IsAllowed) return decision.ToFailure<BuildingBlockDashboardSnapshot>();
+
         try
         {
-            return Task.FromResult(Result.Success(CatalogService.GetDashboard()));
+            return Result.Success(CatalogService.GetDashboard());
         }
+        catch (OperationCanceledException) { throw; }
         catch (Exception ex)
         {
             logger.LogError(ex, "Failed to load the building-block dashboard.");
-            return Task.FromResult<Result<BuildingBlockDashboardSnapshot>>(
-                Result.Failure<BuildingBlockDashboardSnapshot>($"Failed to load the building-block dashboard: {ex.GetMessageRecursively()}"));
+            return Result.Failure<BuildingBlockDashboardSnapshot>("Failed to load the building-block dashboard.");
         }
     }
 
@@ -63,14 +72,18 @@ public sealed class BuildingBlocksFacade(
         string key,
         CancellationToken cancellationToken = default)
     {
+        var decision = await authorizer.AuthorizeAsync(BuildingBlocksPermissions.View, ct: cancellationToken);
+        if (!decision.IsAllowed) return decision.ToFailure<BuildingBlockDetail>();
+
         try
         {
             return Result.Success(await CatalogService.GetDetailAsync(key, cancellationToken));
         }
+        catch (OperationCanceledException) { throw; }
         catch (Exception ex)
         {
             logger.LogError(ex, "Failed to resolve building block {BuildingBlockKey}.", key);
-            return Result.Failure<BuildingBlockDetail>($"Failed to resolve building block: {ex.GetMessageRecursively()}");
+            return Result.Failure<BuildingBlockDetail>("Failed to resolve building block.");
         }
     }
 
@@ -78,17 +91,20 @@ public sealed class BuildingBlocksFacade(
     /// Gets discovered domain-event metadata.
     /// </summary>
     /// <returns>A result envelope containing domain-event metadata and representative payload structures.</returns>
-    public Task<Result<List<BuildingBlockDomainEventInfo>>> GetDomainEventsAsync()
+    public async Task<Result<List<BuildingBlockDomainEventInfo>>> GetDomainEventsAsync()
     {
+        var decision = await authorizer.AuthorizeAsync(BuildingBlocksPermissions.View);
+        if (!decision.IsAllowed) return decision.ToFailure<List<BuildingBlockDomainEventInfo>>();
+
         try
         {
-            return Task.FromResult(Result.Success<List<BuildingBlockDomainEventInfo>>(CatalogService.GetDomainEvents()));
+            return Result.Success<List<BuildingBlockDomainEventInfo>>(CatalogService.GetDomainEvents());
         }
+        catch (OperationCanceledException) { throw; }
         catch (Exception ex)
         {
             logger.LogError(ex, "Failed to load domain events.");
-            return Task.FromResult<Result<List<BuildingBlockDomainEventInfo>>>(
-                Result.Failure<List<BuildingBlockDomainEventInfo>>($"Failed to load domain events: {ex.GetMessageRecursively()}"));
+            return Result.Failure<List<BuildingBlockDomainEventInfo>>("Failed to load domain events.");
         }
     }
 
@@ -99,20 +115,20 @@ public sealed class BuildingBlocksFacade(
     /// <returns>A result containing the host identity and the complete reference in declaration order.</returns>
     /// <remarks>The query reads CLR metadata without constructing enum attributes or invoking enum code.</remarks>
     /// <exception cref="OperationCanceledException">The query was cancelled.</exception>
-    public Task<Result<EnumReferenceSnapshot>> GetEnumReferenceAsync(CancellationToken cancellationToken = default)
+    public async Task<Result<EnumReferenceSnapshot>> GetEnumReferenceAsync(CancellationToken cancellationToken = default)
     {
+        var decision = await authorizer.AuthorizeAsync(BuildingBlocksPermissions.View, ct: cancellationToken);
+        if (!decision.IsAllowed) return decision.ToFailure<EnumReferenceSnapshot>();
+
         try
         {
-            return Task.FromResult(Result.Success(CatalogService.GetEnumReference(cancellationToken)));
+            return Result.Success(CatalogService.GetEnumReference(cancellationToken));
         }
-        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
-        {
-            throw;
-        }
+        catch (OperationCanceledException) { throw; }
         catch (Exception ex)
         {
             logger.LogError(ex, "Failed to capture the enum reference.");
-            return Task.FromResult(Result.Failure<EnumReferenceSnapshot>("Failed to capture the enum reference."));
+            return Result.Failure<EnumReferenceSnapshot>("Failed to capture the enum reference.");
         }
     }
 
@@ -121,16 +137,20 @@ public sealed class BuildingBlocksFacade(
     /// </summary>
     /// <param name="name">An optional short enum type name used to filter the result.</param>
     /// <returns>A result envelope containing discovered enum metadata.</returns>
-    public Task<Result<List<DtoAssemblyEnumInfo>>> GetEnumInfoAsync(string? name = null)
+    public async Task<Result<List<DtoAssemblyEnumInfo>>> GetEnumInfoAsync(string? name = null)
     {
+        var decision = await authorizer.AuthorizeAsync(BuildingBlocksPermissions.View);
+        if (!decision.IsAllowed) return decision.ToFailure<List<DtoAssemblyEnumInfo>>();
+
         try
         {
-            return Task.FromResult(Result.Success<List<DtoAssemblyEnumInfo>>(CatalogService.GetEnumInfo(name)));
+            return Result.Success<List<DtoAssemblyEnumInfo>>(CatalogService.GetEnumInfo(name));
         }
+        catch (OperationCanceledException) { throw; }
         catch (Exception ex)
         {
             logger.LogError(ex, "Failed to load enum metadata.");
-            return Task.FromResult(Result.Failure<List<DtoAssemblyEnumInfo>>($"Failed to load enum metadata: {ex.GetMessageRecursively()}"));
+            return Result.Failure<List<DtoAssemblyEnumInfo>>("Failed to load enum metadata.");
         }
     }
 

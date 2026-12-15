@@ -6,7 +6,7 @@ Register `monica.AddHealthCheck()` inside `builder.AddMonica(...)`. Web hosts ex
 
 The built-in `monica.self` check reports process responsiveness and carries both `ready` and `live` tags. Tag dependency checks for the probes they should affect. An `Unhealthy` check makes its probe return HTTP 503. Both `Healthy` and `Degraded` return HTTP 200.
 
-Inject `HealthCheckFacade` and call `GetSnapshotAsync(HealthCheckScope.Readiness, ct)` for readiness. Other scopes are `Liveness` and `All` (default). A successful result means the query completed. Inspect the snapshot for health status.
+Both scoped diagnostic facades (`HealthCheckFacade` and `RoleHealthFacade`) require `HealthCheck.View`. The two anonymous probes are independent of this permission. Inject `HealthCheckFacade` and call `GetSnapshotAsync(HealthCheckScope.Readiness, ct)` for readiness. Other scopes are `Liveness` and `All` (default). A successful result means the query completed. Inspect the snapshot for health status.
 
 ## Role readiness and companion UI
 

@@ -13,6 +13,24 @@ namespace Test.Monica.DataChannel.Facades;
 public sealed class DataChannelFacadeTests
 {
     [Fact]
+    public async Task View_WhenGrantedAlone_ShouldProtectLifecycleHistoryAndLiveMiddleware()
+    {
+        var scenario = new DataChannelScenario();
+        var token = TestContext.Current.CancellationToken;
+        await using var app = await new DataChannelTestApplicationFactory(scenario, inspectOnly: true)
+            .CreateAsync(cancellationToken: token);
+        await using var scope = app.CreateScope(token);
+        var facade = scope.Resolve<DataChannelFacade>();
+        var snapshot = ResultAssertions.Success(await facade.GetManagementSnapshotAsync(token));
+        var channel = snapshot.Channels.Single();
+        Assert.Equal(ResultStatus.Unauthorized, (await facade.StartSetupAsync("missing", token)).Status);
+        Assert.Equal(ResultStatus.Unauthorized, (await facade.ClearChannelExceptionsAsync(channel.Id)).Status);
+        var middleware = await facade.GetMiddlewareByKeyAsync<MessageDebuggerMiddleware>(channel.Id, "missing");
+        Assert.Equal(ResultStatus.Unauthorized, middleware.Status);
+        Assert.Null(middleware.Data);
+    }
+
+    [Fact]
     public async Task Capture_WhenOrdinaryRecordsAndBoundedExceptionsExist_ShouldSeparateRetainedLifetimeAndRequestedCounts()
     {
         var scenario = new DataChannelScenario();

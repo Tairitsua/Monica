@@ -12,7 +12,7 @@
         @{ var active = work.Inventory.Resolve(ProviderIdentity); }
         <StateStoreWorkbenchHeader Workspace="work" ProviderIdentity="@(active?.UniqueId ?? ProviderIdentity)">
             <PrimaryAction>
-                @if (active?.SupportsKeyCreation == true && Options.Value.AllowKeyCreation)
+                @if (active?.SupportsKeyCreation == true && work.Inventory.CanWrite)
                 {
                     <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@MoIcons.Add" Class="mo-vl-button" Ripple="false" OnClick="CreateAsync">
                         @L["KeyExplorer:Actions:Create"]

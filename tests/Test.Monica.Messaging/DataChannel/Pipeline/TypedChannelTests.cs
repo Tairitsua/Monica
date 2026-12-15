@@ -72,6 +72,7 @@ public sealed class TypedChannelTests
         builder.AddMonica(monica =>
         {
             monica.ConfigureTypeDiscovery(config => config.ExcludeDefault());
+            monica.AddAuthorization(auth => auth.ForGroup(DataChannelPermissions.Group).AllowAnonymous());
             monica.AddDataChannel().UseSetup<TransportEndpointTests.ChannelSetup>();
         });
         using var host = builder.Build();
@@ -89,7 +90,8 @@ public sealed class TypedChannelTests
         await peer.SendAsync(bytes, address, ct);
         var first = await results.Reader.ReadAsync(ct);
         var second = await results.Reader.ReadAsync(ct);
-        var facade = host.Services.GetRequiredService<DataChannelFacade>();
+        await using var facadeScope = host.Services.CreateAsyncScope();
+        var facade = facadeScope.ServiceProvider.GetRequiredService<DataChannelFacade>();
         var status = Assert.Single(ResultAssertions.Success(await facade.GetChannelsStatusAsync(ct)));
         Assert.NotNull(status.Generation);
         Assert.Equal($"{nameof(TypedChannelTests)}.{nameof(Receiver)}", status.LocalContract?.ReceiverType);
@@ -262,6 +264,7 @@ public sealed class TypedChannelTests
         builder.AddMonica(monica =>
         {
             monica.ConfigureTypeDiscovery(config => config.ExcludeDefault());
+            monica.AddAuthorization(auth => auth.ForGroup(DataChannelPermissions.Group).AllowAnonymous());
             monica.AddDataChannel().UseNetworkTransport().UseSetup<TransportEndpointTests.ChannelSetup>();
         });
         using var host = builder.Build();
@@ -275,7 +278,8 @@ public sealed class TypedChannelTests
             await peer.GetStream().WriteAsync(new byte[] { 2, 3, 4, 5 }, ct);
             Assert.Equal(0x0102, await frames.Reader.ReadAsync(ct));
             Assert.Equal(0x0304, await frames.Reader.ReadAsync(ct));
-            var facade = host.Services.GetRequiredService<DataChannelFacade>();
+            await using var facadeScope = host.Services.CreateAsyncScope();
+            var facade = facadeScope.ServiceProvider.GetRequiredService<DataChannelFacade>();
             var status = Assert.Single(ResultAssertions.Success(await facade.GetChannelsStatusAsync(ct)));
             Assert.Equal("Connection", status.PeerContract?.FramingLifetime);
             Assert.Equal(1, status.PeerContract?.ActiveReaders);
@@ -426,11 +430,13 @@ public sealed class TypedChannelTests
         builder.AddMonica(monica =>
         {
             monica.ConfigureTypeDiscovery(config => config.ExcludeDefault());
+            monica.AddAuthorization(auth => auth.ForGroup(DataChannelPermissions.Group).AllowAnonymous());
             monica.AddDataChannel().UseSetup<TransportEndpointTests.ChannelSetup>();
         });
         using var host = builder.Build();
         await host.StartAsync(token);
-        var facade = host.Services.GetRequiredService<DataChannelFacade>();
+        await using var facadeScope = host.Services.CreateAsyncScope();
+        var facade = facadeScope.ServiceProvider.GetRequiredService<DataChannelFacade>();
         var status = Assert.Single(ResultAssertions.Success(await facade.GetChannelsStatusAsync(token)));
         var first = ResultAssertions.Success(await facade.GetMiddlewareByKeyAsync<MessageDebuggerMiddleware>(
             status.Id, status.Middlewares[0].ComponentKey))!;

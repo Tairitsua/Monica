@@ -1,3 +1,5 @@
+using Monica.Core.Authorization;
+using Monica.Core.Authorization.Models;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Monica.Core;
@@ -33,11 +35,22 @@ public static class ModuleMemoryDiagnosticsBuilderExtensions
 public class ModuleMemoryDiagnostics : MonicaModule<ModuleMemoryDiagnosticsOption>
 {
     /// <inheritdoc />
+    public override void Describe(ModuleDescriptor module)
+    {
+        module.Require<ModuleAuthorization, ModuleAuthorizationOption>(static auth =>
+            auth.AddPermissions(MemoryAnalysisPermissions.Group, PermissionScope.Operational, permissions =>
+            {
+                permissions.Read(MemoryAnalysisPermissions.View, PermissionTraits.Sensitive);
+            }, typeof(ModuleMemoryDiagnostics)));
+    }
+
+    /// <inheritdoc />
     public override void ConfigureServices(ModuleContext<ModuleMemoryDiagnosticsOption> context)
     {
         var services = context.Services;
         services.AddSingleton<MemoryDiagnosticsService>();
         services.AddScoped(sp => new MemoryDiagnosticsFacade(
+            sp.GetRequiredService<IPermissionAuthorizer>(),
             sp.GetRequiredService<MemoryDiagnosticsService>(),
             sp.GetRequiredService<ILogger<MemoryDiagnosticsFacade>>()));
     }

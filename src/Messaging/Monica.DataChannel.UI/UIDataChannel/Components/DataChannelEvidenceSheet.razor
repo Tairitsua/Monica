@@ -1,3 +1,5 @@
+@using Monica.Modules
+@using Monica.UI.Authorization
 @using Monica.UI.Shared.Components.Dialogs
 @using Monica.UI.Shared.Services
 @inject IStringLocalizer<DataChannelResource> L
@@ -41,13 +43,17 @@
             <div class="dc-sheet-tools">
                 <p class="dc-sheet-frozen">@L["Design:Sheet:FrozenNote", UiTime.FormatTime(channel.Status.CapturedAt)]</p>
                 <div class="dc-sheet-actions">
-                    <button type="button" class="btn btn-outline btn-sm" disabled="@(!channel.CanReinitialize || IsBusy)"
-                            @onclick="() => OnReinitialize.InvokeAsync(channel.Id)">
-                        <MoIcon Icon="@MoIcons.Refresh" Size="14px" />@L["Channel:Actions:Reinitialize"]
-                    </button>
-                    <button type="button" class="btn btn-outline btn-sm" disabled="@IsBusy" @onclick="() => OnClear.InvokeAsync(channel.Id)">
-                        <MoIcon Icon="@MoIcons.ClearList" Size="14px" />@L["Design:ClearHistoryBtn"]
-                    </button>
+                    <MoAuthorize Permission="@DataChannelPermissions.Operate" Context="access">
+                        <button type="button" class="btn btn-outline btn-sm" disabled="@(!channel.CanReinitialize || IsBusy)"
+                                @onclick="() => OnReinitialize.InvokeAsync(channel.Id)">
+                            <MoIcon Icon="@MoIcons.Refresh" Size="14px" />@L["Channel:Actions:Reinitialize"]
+                        </button>
+                    </MoAuthorize>
+                    <MoAuthorize Permission="@DataChannelPermissions.Manage" Context="access">
+                        <button type="button" class="btn btn-outline btn-sm" disabled="@IsBusy" @onclick="() => OnClear.InvokeAsync(channel.Id)">
+                            <MoIcon Icon="@MoIcons.ClearList" Size="14px" />@L["Design:ClearHistoryBtn"]
+                        </button>
+                    </MoAuthorize>
                     <a class="btn btn-ghost btn-sm dc-sheet-jump" href="@(new DataChannelQuery { Channel = channel.Id }.Url(!ExceptionsRoute))">
                         <MoIcon Icon="@MoIcons.ExternalLink" Size="14px" />@L[ExceptionsRoute ? "Design:ExBackToDir" : "Design:OpenExceptionsRoute"]
                     </a>

@@ -9,6 +9,7 @@ internal sealed class EventBusWorkbenchScenarioFactory : MonicaTestApplicationFa
 {
     protected override void ConfigureMonica(IMonicaBuilder builder)
     {
+        builder.AddAuthorization(auth => auth.ForGroup(EventBusPermissions.Group).AllowAnonymous());
         builder.ConfigureModuleSystem(options =>
         {
             options.AutoAddMonicaHttpListener = false;

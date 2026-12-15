@@ -60,7 +60,6 @@ public class ModuleFileOps : MonicaModule<ModuleFileOpsOption>, IWebModule
             endpoints.MapGet("/file-ops/runtime-config",
                     async ([FromServices] FileOpsFacade facade, CancellationToken cancellationToken) =>
                         (await facade.GetRuntimeConfigAsync(cancellationToken)).GetResponse())
-                .WithMetadata(new OperationalAccessContract())
                 .RequirePermission(FileOpsPermissions.View)
                 .WithName("GetFileOpsRuntimeConfig")
                 .WithTags(tagName)
@@ -72,7 +71,6 @@ public class ModuleFileOps : MonicaModule<ModuleFileOpsOption>, IWebModule
                         [FromServices] FileOpsFacade facade,
                         CancellationToken cancellationToken) =>
                         (await facade.SaveRuntimeConfigAsync(runtimeConfig, cancellationToken)).GetResponse())
-                .WithMetadata(new OperationalAccessContract())
                 .RequirePermission(FileOpsPermissions.ManagePolicy)
                 .WithName("UpdateFileOpsRuntimeConfig")
                 .WithTags(tagName)
@@ -84,7 +82,6 @@ public class ModuleFileOps : MonicaModule<ModuleFileOpsOption>, IWebModule
                         [FromServices] FileOpsFacade facade,
                         CancellationToken cancellationToken) =>
                         (await facade.BrowseAsync(path, cancellationToken)).GetResponse())
-                .WithMetadata(new OperationalAccessContract())
                 .RequirePermission(FileOpsPermissions.View)
                 .WithName("BrowseFileOpsPath")
                 .WithTags(tagName)
@@ -96,7 +93,6 @@ public class ModuleFileOps : MonicaModule<ModuleFileOpsOption>, IWebModule
                         [FromServices] FileOpsFacade facade,
                         CancellationToken cancellationToken) =>
                         (await facade.ReadTextFileAsync(path, cancellationToken)).GetResponse())
-                .WithMetadata(new OperationalAccessContract())
                 .RequirePermission(FileOpsPermissions.View)
                 .WithName("GetFileOpsTextContent")
                 .WithTags(tagName)
@@ -108,7 +104,6 @@ public class ModuleFileOps : MonicaModule<ModuleFileOpsOption>, IWebModule
                         [FromServices] FileOpsFacade facade,
                         CancellationToken cancellationToken) =>
                         (await facade.SaveTextFileAsync(request, cancellationToken)).GetResponse())
-                .WithMetadata(new OperationalAccessContract())
                 .RequirePermission(FileOpsPermissions.Write)
                 .WithName("UpdateFileOpsTextContent")
                 .WithTags(tagName)
@@ -120,7 +115,6 @@ public class ModuleFileOps : MonicaModule<ModuleFileOpsOption>, IWebModule
                         [FromServices] FileOpsFacade facade,
                         CancellationToken cancellationToken) =>
                         (await facade.CreateDirectoryAsync(request, cancellationToken)).GetResponse())
-                .WithMetadata(new OperationalAccessContract())
                 .RequirePermission(FileOpsPermissions.Write)
                 .WithName("CreateFileOpsDirectory")
                 .WithTags(tagName)
@@ -132,7 +126,6 @@ public class ModuleFileOps : MonicaModule<ModuleFileOpsOption>, IWebModule
                         [FromServices] FileOpsFacade facade,
                         CancellationToken cancellationToken) =>
                         (await facade.DeleteEntryAsync(request, cancellationToken)).GetResponse())
-                .WithMetadata(new OperationalAccessContract())
                 .RequirePermission(FileOpsPermissions.Delete)
                 .WithName("DeleteFileOpsEntry")
                 .WithTags(tagName)
@@ -166,7 +159,6 @@ public class ModuleFileOps : MonicaModule<ModuleFileOpsOption>, IWebModule
                         }
                     })
                 .DisableAntiforgery()
-                .WithMetadata(new OperationalAccessContract())
                 .RequirePermission(FileOpsPermissions.Write)
                 .WithName("UploadFileOpsFiles")
                 .WithTags(tagName)
@@ -175,7 +167,6 @@ public class ModuleFileOps : MonicaModule<ModuleFileOpsOption>, IWebModule
 
             endpoints.MapGet("/file-ops/download",
                     DownloadAsync)
-                .WithMetadata(new OperationalAccessContract())
                 .RequirePermission(FileOpsPermissions.Download)
                 .WithName("DownloadFileOpsEntry")
                 .WithTags(tagName)
@@ -185,7 +176,6 @@ public class ModuleFileOps : MonicaModule<ModuleFileOpsOption>, IWebModule
             endpoints.MapPost("/file-ops/download/archive",
                     DownloadArchiveAsync)
                 .DisableAntiforgery()
-                .WithMetadata(new OperationalAccessContract())
                 .RequirePermission(FileOpsPermissions.Download)
                 .WithName("DownloadFileOpsArchive")
                 .WithTags(tagName)

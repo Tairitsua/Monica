@@ -3,15 +3,15 @@ using Monica.Profiling.MemoryDiagnostics.Models;
 
 namespace Monica.Profiling.UI.UIMemoryAnalysis.State;
 
-internal sealed class MemoryAnalysisPageState(Func<Result<MemorySnapshot>> capture)
+internal sealed class MemoryAnalysisPageState(Func<Task<Result<MemorySnapshot>>> capture)
 {
     public MemorySnapshot? Snapshot { get; private set; }
     public MemorySnapshot? Baseline { get; private set; }
     public Result? Failure { get; private set; }
 
-    public bool Refresh()
+    public async Task<bool> RefreshAsync()
     {
-        var read = capture();
+        var read = await capture();
         if (read.IsFailure())
         {
             Failure = read.WithoutData();

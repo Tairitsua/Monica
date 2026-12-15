@@ -1,3 +1,6 @@
+using Monica.Modules;
+using Monica.UI.Authorization;
+using Monica.EventBus.UI.Facades;
 using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.Localization;
 using Microsoft.Extensions.Logging;
@@ -19,7 +22,9 @@ namespace Monica.EventBus.UI.UIEventBus.Components;
 public partial class EventBusWorkbench : IAsyncDisposable
 {
     [Inject] private EventBusWorkbenchState State { get; set; } = null!;
-    [Inject] private EventBusMonitorService Monitor { get; set; } = null!;
+    [Inject] private PermissionViewState Permissions { get; set; } = null!;
+    internal bool CanManage { get; private set; }
+    [Inject] private EventBusFacade Monitor { get; set; } = null!;
     [Inject] private EventBusTestService TestService { get; set; } = null!;
     [Inject] private IDialogService DialogService { get; set; } = null!;
     [Inject] private ISnackbar Snackbar { get; set; } = null!;
@@ -161,11 +166,18 @@ public partial class EventBusWorkbench : IAsyncDisposable
 
     private Task StartObservationAsync() => RunOwned(async () =>
     {
+        CanManage = (await Permissions.EvaluateAsync(EventBusPermissions.Manage, ct: _token)).IsAllowed;
+        var result = await Monitor.OpenChangeFeedAsync(_token);
+        if (result.Data is not { } feed) return;
         lock (_ownershipGate)
         {
-            if (_retired) return;
+            if (_retired)
+            {
+                feed.Dispose();
+                return;
+            }
             _observation = State.BeginObservation();
-            _feed = Monitor.OpenChangeFeed(_token);
+            _feed = feed;
             _reader = ReadFeedAsync(_feed);
             _poll = PollAsync();
         }
@@ -283,7 +295,7 @@ public partial class EventBusWorkbench : IAsyncDisposable
         if (firstRender) return StartObservationAsync();
 
         var id = Query["testId"];
-        if (_retired || id == _seenTestId || State.Snapshot is null) return Task.CompletedTask;
+        if (!CanManage || _retired || id == _seenTestId || State.Snapshot is null) return Task.CompletedTask;
         var row = State.Subscriptions.FirstOrDefault(item => item.SubscriptionId == id);
         _seenTestId = id;
         if (id is null) return Task.CompletedTask;

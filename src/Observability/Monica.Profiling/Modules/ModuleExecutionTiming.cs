@@ -1,3 +1,5 @@
+using Monica.Core.Authorization;
+using Monica.Core.Authorization.Models;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
@@ -75,6 +77,11 @@ public class ModuleExecutionTiming : MonicaModule<ModuleExecutionTimingOption>, 
 {
     public override void Describe(ModuleDescriptor module)
     {
+        module.Require<ModuleAuthorization, ModuleAuthorizationOption>(static auth =>
+            auth.AddPermissions(ExecutionTimingPermissions.Group, PermissionScope.Operational, permissions =>
+            {
+                permissions.Read(ExecutionTimingPermissions.View);
+            }, typeof(ModuleExecutionTiming)));
         module.Require<ModuleExecutionPipeline, ModuleExecutionPipelineOption>(option =>
             option.AddBehavior(
                 typeof(ExecutionTimingBehavior<,>),
@@ -107,6 +114,7 @@ public class ModuleExecutionTiming : MonicaModule<ModuleExecutionTimingOption>, 
         services.AddSingleton<IExecutionTimingFactory, ExecutionTimingFactory>();
         services.AddSingleton<ExecutionTimingService>();
         services.AddScoped(sp => new ExecutionTimingFacade(
+            sp.GetRequiredService<IPermissionAuthorizer>(),
             sp.GetRequiredService<ExecutionTimingService>(),
             sp.GetRequiredService<ILogger<ExecutionTimingFacade>>()));
     }
@@ -119,7 +127,8 @@ public class ModuleExecutionTiming : MonicaModule<ModuleExecutionTimingOption>, 
 
             endpoints.MapGet(
                     "/execution-timing/statistics",
-                    ([FromServices] ExecutionTimingFacade facade) => facade.GetStatistics().GetResponse())
+                    async ([FromServices] ExecutionTimingFacade facade) => (await facade.GetStatisticsAsync()).GetResponse())
+                .RequirePermission(ExecutionTimingPermissions.View)
                 .WithName("GetExecutionTimingStatistics")
                 .WithTags(tagName)
                 .WithSummary("Gets aggregated execution-timing statistics.")
@@ -127,7 +136,8 @@ public class ModuleExecutionTiming : MonicaModule<ModuleExecutionTimingOption>, 
 
             endpoints.MapGet(
                     "/execution-timing/running",
-                    ([FromServices] ExecutionTimingFacade facade) => facade.GetRunningOperations().GetResponse())
+                    async ([FromServices] ExecutionTimingFacade facade) => (await facade.GetRunningOperationsAsync()).GetResponse())
+                .RequirePermission(ExecutionTimingPermissions.View)
                 .WithName("GetRunningExecutionTimingOperations")
                 .WithTags(tagName)
                 .WithSummary("Gets currently running execution-timing operations.")

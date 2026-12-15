@@ -183,7 +183,7 @@ public sealed class ModuleMcp : MonicaModule<ModuleMcpOption>, IWebModule
         UseEndpoints(context, endpoints =>
         {
             endpoints.MapMcp(Option.CreateHttpEndpointRoutePattern())
-                .WithMetadata(new MonicaMcpEndpointMetadata(), new OperationalAccessContract())
+                .WithMetadata(new MonicaMcpEndpointMetadata())
                 .RequirePermission(McpPermissions.Invoke);
 
             app.ApplicationServices.GetRequiredService<McpHostExposureState>().MarkHttpEndpointsMapped();

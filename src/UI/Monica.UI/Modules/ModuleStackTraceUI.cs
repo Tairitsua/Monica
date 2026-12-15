@@ -1,3 +1,6 @@
+using Microsoft.Extensions.DependencyInjection.Extensions;
+using Monica.UI.Authorization;
+using Monica.Core.Authorization.Models;
 using Microsoft.Extensions.DependencyInjection;
 using Monica.Core;
 using Monica.Core.Modularity;
@@ -39,6 +42,11 @@ public class ModuleStackTraceUI : MonicaModule<ModuleStackTraceUIOption>, IUIMod
     /// <inheritdoc />
     public override void Describe(ModuleDescriptor module)
     {
+        module.Require<ModuleAuthorization, ModuleAuthorizationOption>(static auth =>
+            auth.AddPermissions(StackTracePermissions.Group, PermissionScope.Operational, permissions =>
+            {
+                permissions.Read(StackTracePermissions.View);
+            }, typeof(ModuleStackTraceUI)));
         module.Require<ModuleLocalization, ModuleLocalizationOption>(static option => option.AddResource<SharedResource>());
     }
 
@@ -47,6 +55,7 @@ public class ModuleStackTraceUI : MonicaModule<ModuleStackTraceUIOption>, IUIMod
     {
         // Register the stateless stack-trace parser once per host.
         context.Services.AddSingleton<StackTraceParser>();
+        context.Services.TryAddScoped<PermissionViewState>();
     }
 }
 

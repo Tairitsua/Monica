@@ -109,7 +109,7 @@ public partial class DiscoveryWorkbench : IAsyncDisposable
         Autonomous = Services.GetRequiredService<MonicaApplication>().Application.AutonomousWork;
         _endpointFacade = Services.GetRequiredService<ServiceEndpointDiscoveryFacade>();
         Nav.LocationChanged += OnLocationChanged;
-        CaptureEndpoints();
+        await CaptureEndpointsAsync();
         if (Membership is not null && Evidence is null) await RefreshMembershipAsync();
         if (!_disposed && CanPoll) _polling = PollAsync();
     }
@@ -153,20 +153,23 @@ public partial class DiscoveryWorkbench : IAsyncDisposable
             if (resolve) await _endpointFacade.RefreshAsync(_lifetime.Token);
             _lifetime.Token.ThrowIfCancellationRequested();
             if (membership && Membership is not null) await Membership.RefreshAsync(_lifetime.Token);
-            if (!membership) CaptureEndpoints();
+            if (!membership) await CaptureEndpointsAsync();
         }
         catch (OperationCanceledException) when (_lifetime.IsCancellationRequested) { }
         finally { _busy = false; }
         if (!_disposed) StateHasChanged();
     }
 
-    private void CaptureEndpoints()
+    private async Task CaptureEndpointsAsync()
     {
         try
         {
-            Endpoints = _endpointFacade.Capture().Data!;
-            _endpointError = null;
+            var result = await _endpointFacade.CaptureAsync(_lifetime.Token);
+            if (_disposed) return;
+            if (result.Data is { } snapshot) Endpoints = snapshot;
+            _endpointError = result.Message;
         }
+        catch (OperationCanceledException) when (_lifetime.IsCancellationRequested) { }
         catch (Exception error)
         {
             Logger.LogError(error, "Failed to capture outbound endpoint diagnostics.");

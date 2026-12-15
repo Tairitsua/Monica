@@ -59,9 +59,9 @@
             {
                 <MudAlert Severity="Severity.Warning" Variant="Variant.Outlined" Icon="@MoIcons.Warning">@L["Design:DebuggerUnavailable"]</MudAlert>
             }
-            @if (_readError is not null)
+            @if (_readFailed)
             {
-                <MudAlert Severity="Severity.Error" Variant="Variant.Outlined" Icon="@MoIcons.Error">@L["Debugger:Messages:ReadFailed", _readError]</MudAlert>
+                <MudAlert Severity="Severity.Error" Variant="Variant.Outlined" Icon="@MoIcons.Error">@L["Debugger:Messages:ReadFailed"]</MudAlert>
             }
 
             <section class="debugger-controls @(IsTyped ? "is-typed" : null)" aria-label="@L["Debugger:Controls:AriaLabel"]">
@@ -234,7 +234,7 @@
     private DebugMessageSnapshot? _selectedMessage;
     private string _filterKeyword = string.Empty;
     private string _observedKeyword = string.Empty;
-    private string? _readError;
+    private bool _readFailed;
     private int _maxQueueSize = 100;
     private int _observedCapacity = 100;
     private bool _settingsDirty;
@@ -303,7 +303,7 @@
         _settingsDirty = false;
         _unavailable = false;
         _isListening = false;
-        _readError = null;
+        _readFailed = false;
         await ReadSelectedAsync(point);
         if (_point == point) _selectedMessage = _messages.LastOrDefault();
     }
@@ -317,6 +317,8 @@
         if (_middleware is null)
         {
             if (point is not null) _knownStores.Remove(point.ComponentKey);
+            _messages = [];
+            _selectedMessage = null;
             _unavailable = true;
             _isListening = false;
             return;
@@ -336,7 +338,7 @@
             _settingsDirty = false;
         }
         if (!active) ReconcileDraft();
-        _readError = null;
+        _readFailed = false;
     }
 
     private void SetFilterKeyword(string keyword)
@@ -392,7 +394,7 @@
         catch (Exception exception)
         {
             Microsoft.Extensions.Logging.LoggerExtensions.LogError(Logger, exception, "DataChannel debugger command failed for channel {ChannelId}.", Channel.Id);
-            if (!_retired) Snackbar.Add(L["Workbench:OperationFailedDetail", exception.Message], Severity.Error);
+            if (!_retired) Snackbar.Add(L["Workbench:OperationFailed"], Severity.Error);
         }
         finally { _isExecutingCommand = false; }
     }
@@ -408,7 +410,11 @@
                 {
                     if (_retired || _middleware is null || _isExecutingCommand) return;
                     try { await ReadSelectedAsync(_point); }
-                    catch (Exception exception) { _readError = exception.Message; }
+                    catch (Exception exception)
+                    {
+                        Microsoft.Extensions.Logging.LoggerExtensions.LogError(Logger, exception, "DataChannel debugger read failed for channel {ChannelId}.", Channel.Id);
+                        _readFailed = true;
+                    }
                     if (!_retired) StateHasChanged();
                 });
             }

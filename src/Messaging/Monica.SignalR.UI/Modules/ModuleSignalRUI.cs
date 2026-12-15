@@ -1,3 +1,4 @@
+using Monica.Core.Authorization.Models;
 using Microsoft.Extensions.DependencyInjection;
 using Monica.Core;
 using Monica.Core.Modularity;
@@ -43,12 +44,16 @@ public class ModuleSignalRUI : MonicaModule<ModuleSignalRUIOption>, IUIModule
         var services = context.Services;
         services.AddScoped<SignalRDebugPageStateFactory>();
         services.AddScoped<SignalRInvocationArgumentParser>();
-        services.AddSingleton<SignalRDebugTestTokenService>();
+        services.AddScoped<SignalRDebugTestTokenService>();
     }
 
     public override void Describe(ModuleDescriptor module)
     {
         module.Require<ModuleSignalR>();
+        module.Require<ModuleAuthorization, ModuleAuthorizationOption>(static auth =>
+            auth.AddPermissions(SignalRPermissions.Group, PermissionScope.Operational, permissions =>
+                permissions.Execute(SignalRPermissions.IssueTestToken, PermissionTraits.Sensitive | PermissionTraits.HostControl),
+                typeof(ModuleSignalRUI)));
         module.Require<ModuleLocalization, ModuleLocalizationOption>(
             static option => option.AddResource<SignalRResource>());
         module.Require<ModuleShellUI, ModuleShellUIOption>(static option =>
@@ -65,13 +70,16 @@ public class ModuleSignalRUI : MonicaModule<ModuleSignalRUIOption>, IUIModule
                     MoIcons.Cable,
                     category,
                     addToNav: true,
-                    navOrder: 20);
+                    navOrder: 20,
+                    requiredPermission: SignalRPermissions.View);
                 registry.RegisterLocalizedPage<UISignalRDebugPage, SignalRResource>(
                     UISignalRDebugPage.SENDS_URL, "Workspace:Titles:Sends", MoIcons.HeartPulse,
-                    category, addToNav: true, navOrder: 21);
+                    category, addToNav: true, navOrder: 21,
+                    requiredPermission: SignalRPermissions.View);
                 registry.RegisterLocalizedPage<UISignalRDebugPage, SignalRResource>(
                     UISignalRDebugPage.CONNECTIONS_URL, "Workspace:Titles:Connections", MoIcons.Users,
-                    category, addToNav: true, navOrder: 22);
+                    category, addToNav: true, navOrder: 22,
+                    requiredPermission: SignalRPermissions.View);
             }));
     }
 }

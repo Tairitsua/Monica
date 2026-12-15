@@ -26,7 +26,8 @@ public sealed class ModuleServiceEndpointDiscoveryUI : MonicaModule<ModuleServic
             n.RegisterLocalizedPage<UIServiceDiscoveryEndpointsPage, ServiceDiscoveryUIResource>(
                 UIServiceDiscoveryEndpointsPage.PAGE_URL, "Workbench:Views:Endpoints:Title", MoIcons.Network,
                 category, addToNav: true, navOrder: 45,
-                descriptionKey: "Workbench:Views:Endpoints:Description");
+                descriptionKey: "Workbench:Views:Endpoints:Description",
+                requiredPermission: ServiceDiscoveryPermissions.View);
         }, focusScope: NavigationCategory.Value));
     }
 }

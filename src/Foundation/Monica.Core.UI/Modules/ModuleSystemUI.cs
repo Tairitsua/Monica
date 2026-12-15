@@ -66,6 +66,7 @@ public class ModuleSystemUI : MonicaModule<ModuleSystemUIOption>, IUIModule
         RegisterSection("modules", "Sections:Modules", "Navigation:Descriptions:Modules", MoIcons.Grid, 30);
         RegisterSection("dependencies", "Sections:Dependencies", "Navigation:Descriptions:Dependencies", MoIcons.Workflow, 40);
         RegisterSection("discovery", "Sections:Discovery", "Navigation:Descriptions:Discovery", MoIcons.FileSearch, 50);
+        RegisterSection("permissions", "Sections:Permissions", "Navigation:Descriptions:Permissions", MoIcons.ShieldCheck, 60);
 
         void RegisterSection(string segment, string labelKey, string descriptionKey, string icon, int order, bool addToNav = true)
         {

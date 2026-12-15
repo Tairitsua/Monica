@@ -194,7 +194,7 @@
                             @if (isListening) { <span class="eb-listen-pill"><MoIcon Icon="@MoIcons.Radio" Size="11px" />@L["Precision:SubListeningTag"]</span> }
                         </div></td>
                         <td class="eb-col-act" data-label="@L["Precision:ColActions"]">
-                            @if (row.State != EventSubscriptionState.Disposed)
+                            @if (Workbench.CanManage && row.State != EventSubscriptionState.Disposed)
                             {
                                 <div class="eb-row-actions">
                                     <button type="button" class="icon-btn @(isListening ? "eb-btn-listening" : null)" title="@L["SubscriptionLifecycle:Actions:Test"]" aria-label="@L["SubscriptionLifecycle:Actions:Test"]"

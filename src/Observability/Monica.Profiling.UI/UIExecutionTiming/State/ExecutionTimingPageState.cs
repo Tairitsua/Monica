@@ -93,7 +93,7 @@ public sealed class ExecutionTimingPageState(
     /// Captures both timing lists without changing the polling preference. Concurrent or disposed calls
     /// return Conflict with an empty message. Actual query failures retain the previous successful snapshot.
     /// </summary>
-    public Task<Result> RefreshAsync() => Task.FromResult(Refresh());
+    public Task<Result> RefreshAsync() => RefreshAsync(default);
 
     /// <summary>
     /// Stops and drains the page loop and any admitted read. Repeated calls share the same completion.
@@ -115,7 +115,7 @@ public sealed class ExecutionTimingPageState(
         }
     }
 
-    private Result Refresh(CancellationToken pollingCancellation = default)
+    private async Task<Result> RefreshAsync(CancellationToken pollingCancellation)
     {
         lock (_sync)
         {
@@ -130,7 +130,7 @@ public sealed class ExecutionTimingPageState(
         try
         {
             NotifyStateChanged();
-            return LoadData(pollingCancellation);
+            return await LoadDataAsync(pollingCancellation);
         }
         finally
         {
@@ -147,18 +147,18 @@ public sealed class ExecutionTimingPageState(
         }
     }
 
-    private Result LoadData(CancellationToken pollingCancellation)
+    private async Task<Result> LoadDataAsync(CancellationToken pollingCancellation)
     {
         lock (_sync)
         {
-            // A loading subscriber can retire the page before the first synchronous query begins.
+            // A loading subscriber can retire the page before the first query begins.
             if (_disposed || pollingCancellation.IsCancellationRequested)
             {
                 return InactiveResult();
             }
         }
 
-        var statisticsResult = executionTimingFacade.GetStatistics();
+        var statisticsResult = await executionTimingFacade.GetStatisticsAsync();
         var statisticsError = statisticsResult.WithoutData();
         var statistics = statisticsResult.Data;
         if (statisticsResult.IsFailure())
@@ -176,7 +176,7 @@ public sealed class ExecutionTimingPageState(
             }
         }
 
-        var runningResult = executionTimingFacade.GetRunningOperations();
+        var runningResult = await executionTimingFacade.GetRunningOperationsAsync();
         var runningError = runningResult.WithoutData();
         var runningOperations = runningResult.Data;
         if (runningResult.IsFailure())
@@ -271,7 +271,7 @@ public sealed class ExecutionTimingPageState(
                     break;
                 }
 
-                Refresh(cancellationToken);
+                await RefreshAsync(cancellationToken);
             }
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)

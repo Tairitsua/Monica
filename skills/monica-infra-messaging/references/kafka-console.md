@@ -1,5 +1,7 @@
 # Inspect Kafka broker evidence
 
+The scoped `KafkaConsoleFacade`, HTTP routes and console require `Kafka.View` for sensitive cluster, consumer and message reads. Grant `Kafka.Probe` to test a configured broker from the host. `Kafka.Manage` controls cluster edits, topic creation and deletion, partition and retention changes, and clearing topic data. These permissions apply to the console independently of application producers and consumers.
+
 Install `Monica.Kafka.UI` and register `monica.AddEventBusKafkaUI()` in an ASP.NET Core web host with the Monica shell to inspect clusters, topics, consumer groups, and offset performance under `/eventbus-kafka`.
 
 ## Configure clusters and storage

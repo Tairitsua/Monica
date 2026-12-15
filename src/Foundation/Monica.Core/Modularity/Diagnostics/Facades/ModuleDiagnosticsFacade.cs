@@ -1,3 +1,4 @@
+using Monica.Core.Authorization.Models;
 using Monica.Core.Authorization;
 using Monica.Modules;
 using Microsoft.Extensions.Logging;
@@ -18,18 +19,30 @@ public sealed class ModuleDiagnosticsFacade
     private readonly ModuleInitMetrics _metrics;
     private readonly ILogger<ModuleDiagnosticsFacade> _logger;
 
-    private readonly IPermissionAuthorizer authorizer;
+    private readonly IPermissionCatalog _catalog;
+    private readonly IPermissionAuthorizer _authorizer;
 
     internal ModuleDiagnosticsFacade(
         IPermissionAuthorizer authorizer,
+        IPermissionCatalog catalog,
         ModuleDiagnosticsService diagnostics,
         ModuleInitMetrics metrics,
         ILogger<ModuleDiagnosticsFacade> logger)
     {
-        this.authorizer = authorizer;
+        _authorizer = authorizer;
+        _catalog = catalog;
         _diagnostics = diagnostics;
         _metrics = metrics;
         _logger = logger;
+    }
+
+    /// <summary>Reads the host's compiled policies without resolving rules or evaluating grants for other callers.</summary>
+    public async Task<Result<IReadOnlyList<PermissionPolicySnapshot>>> GetPermissionsAsync(CancellationToken cancellationToken = default)
+    {
+        var decision = await _authorizer.AuthorizeAsync(ModuleSystemPermissions.View, ct: cancellationToken);
+        if (!decision.IsAllowed) return decision.ToFailure<IReadOnlyList<PermissionPolicySnapshot>>();
+
+        return Result.Success(_catalog.Policies);
     }
 
     /// <summary>Gets one immutable, revisioned diagnostics snapshot.</summary>
@@ -100,7 +113,7 @@ public sealed class ModuleDiagnosticsFacade
 
     private async Task<Result<T>> ExecuteAsync<T>(Func<T> action, string publicFailureMessage)
     {
-        var decision = await authorizer.AuthorizeAsync(ModuleSystemPermissions.View);
+        var decision = await _authorizer.AuthorizeAsync(ModuleSystemPermissions.View);
         if (!decision.IsAllowed) return decision.ToFailure<T>();
 
         try

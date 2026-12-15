@@ -1,3 +1,5 @@
+@using Monica.Modules
+@using Monica.UI.Authorization
 @using Monica.DataChannel.Abstractions.Communication
 @inject IStringLocalizer<DataChannelResource> L
 @inject IJSRuntime JS
@@ -129,11 +131,13 @@
                         <div class="dk-buttons">
                             @if (channel.Debugger is { } point)
                             {
-                                <button type="button" class="btn btn-sm dk-debug @(point.IsDebuggerActive ? "btn-soft mo-vl-role--info" : "btn-outline")"
-                                        aria-label="@L["Design:Sheet:OpenDebugger"]" @onclick="() => Change(Query.Open(channel.Id, component: DataChannelVisual.SelectionKey(point), debugger: true))">
-                                    <MoIcon Icon="@MoIcons.Bug" /><span>@(channel.ActiveCaptureCount > 1 ? L["Typed:MultipleLiveSampling", channel.ActiveCaptureCount] :
-                                        L[point.IsDebuggerActive ? "Design:BlueprintDebugLive" : "Map:Debug"])</span>
-                                </button>
+                                <MoAuthorize Permission="@DataChannelPermissions.Debug" Context="access">
+                                    <button type="button" class="btn btn-sm dk-debug @(point.IsDebuggerActive ? "btn-soft mo-vl-role--info" : "btn-outline")"
+                                            aria-label="@L["Design:Sheet:OpenDebugger"]" @onclick="() => Change(Query.Open(channel.Id, component: DataChannelVisual.SelectionKey(point), debugger: true))">
+                                        <MoIcon Icon="@MoIcons.Bug" /><span>@(channel.ActiveCaptureCount > 1 ? L["Typed:MultipleLiveSampling", channel.ActiveCaptureCount] :
+                                            L[point.IsDebuggerActive ? "Design:BlueprintDebugLive" : "Map:Debug"])</span>
+                                    </button>
+                                </MoAuthorize>
                             }
                             <button type="button" class="btn btn-outline btn-sm dk-isolate" @onclick="() => Change(Query with { Channel = Query.Channel is null ? channel.Id : null, Path = channel.Id })">
                                 <MoIcon Icon="@(Query.Channel is null ? MoIcons.Crosshair : MoIcons.Layers)" />@L[Query.Channel is null ? "Map:Isolate" : "Map:All"]

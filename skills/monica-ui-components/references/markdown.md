@@ -4,6 +4,8 @@ For embedded Markdown and Mermaid diagrams, use [`MoMarkdown`](#embed-markdown-a
 
 ## Register document libraries and Markdown UI
 
+Grant `Markdown.View` to read, search and refresh the registered catalog through the scoped `MarkdownFacade` or browse it in the Shell. Local document assets require the same permission on their HTTP requests. Publish only content suitable for the granted audience. Rendering a supplied Markdown string does not authorize a catalog read.
+
 - `Monica.Markdown` provides `AddMarkdown()` for the searchable catalog and `MarkdownFacade`. Register each root with `AddDocumentGroup(key, title, basePath)`. If your application uses `Monica.EventBus`, reference it directly.
 - `Monica.Markdown.UI` provides `AddMarkdownUI()` for `/markdown-docs` and local images. The web host calls `app.UseMonica()` and `app.MapMonica()`.
 

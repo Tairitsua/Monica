@@ -46,19 +46,24 @@ public class ModuleServiceDiscoveryUI : MonicaModule<ModuleServiceDiscoveryUIOpt
                     category,
                     addToNav: true,
                     navOrder: 40,
-                    descriptionKey: "Workbench:Views:Registry:Description");
+                    descriptionKey: "Workbench:Views:Registry:Description",
+                    requiredPermission: ServiceDiscoveryPermissions.View);
                 navigation.RegisterLocalizedPage<UIServiceDiscoveryAtlasPage, ServiceDiscoveryUIResource>(
                     UIServiceDiscoveryAtlasPage.PAGE_URL, "Workbench:Views:Atlas:Title", MoIcons.ChartScatter,
-                    category, addToNav: false, navOrder: 41, descriptionKey: "Workbench:Views:Atlas:Description");
+                    category, addToNav: false, navOrder: 41, descriptionKey: "Workbench:Views:Atlas:Description",
+                    requiredPermission: ServiceDiscoveryPermissions.View);
                 navigation.RegisterLocalizedPage<UIServiceDiscoveryDependenciesPage, ServiceDiscoveryUIResource>(
                     UIServiceDiscoveryDependenciesPage.PAGE_URL, "Workbench:Views:Dependencies:Title", MoIcons.Workflow,
-                    category, addToNav: true, navOrder: 42, descriptionKey: "Workbench:Views:Dependencies:Description");
+                    category, addToNav: true, navOrder: 42, descriptionKey: "Workbench:Views:Dependencies:Description",
+                    requiredPermission: ServiceDiscoveryPermissions.View);
                 navigation.RegisterLocalizedPage<UIServiceDiscoveryDomainsPage, ServiceDiscoveryUIResource>(
                     UIServiceDiscoveryDomainsPage.PAGE_URL, "Workbench:Views:Domains:Title", MoIcons.Building,
-                    category, addToNav: true, navOrder: 43, descriptionKey: "Workbench:Views:Domains:Description");
+                    category, addToNav: true, navOrder: 43, descriptionKey: "Workbench:Views:Domains:Description",
+                    requiredPermission: ServiceDiscoveryPermissions.View);
                 navigation.RegisterLocalizedPage<UIServiceDiscoveryHostPage, ServiceDiscoveryUIResource>(
                     UIServiceDiscoveryHostPage.PAGE_URL, "Workbench:Views:Host:Title", MoIcons.Monitor,
-                    category, addToNav: true, navOrder: 44, descriptionKey: "Workbench:Views:Host:Description");
+                    category, addToNav: true, navOrder: 44, descriptionKey: "Workbench:Views:Host:Description",
+                    requiredPermission: ServiceDiscoveryPermissions.View);
             }, focusScope: ModuleServiceEndpointDiscoveryUI.NavigationCategory.Value));
     }
 

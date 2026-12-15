@@ -45,6 +45,8 @@ Recovery links can choose the first authorized concrete navigation entry in hier
 
 ## Operational page access and error boundaries
 
+Use independent grants for each surface. For example, `Utilities.TextTransform` admits the text page while `Utilities.ConnectivityProbe` permits outbound probes. Shared viewers can also require their own permission, such as `StackTrace.View`. The Shell root redirect, host route redirects, Blazor infrastructure and static assets do not grant access to the destination component. Page admission still runs after navigation.
+
 Give each protected page a declared `requiredPermission`. The example requires an authenticated caller and a host authentication scheme. See $monica-infra-web (`references/access-control.md`) for grants, static policies and resource checks. Registering the shell alone leaves pages without a declared permission under host control.
 
 `PageRouteView` first checks component admission. It evaluates all distinct permissions on aliases before creating the component or publishing its `RouteData`. Disabled components yield NotFound. Unauthenticated callers see a sign-in prompt and other denials show an access error. A Development host also shows setup instructions when missing rules alone explain the denial. Debug mode never grants access. Navigation and recovery links use page access checks.

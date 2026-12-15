@@ -85,7 +85,7 @@ else
             _authorized = await PageAccess.IsAuthorizedAsync(PAGE_URL, _lifetime.Token);
             if (_lifetime.IsCancellationRequested) return;
             _checked = true;
-            _snapshot = _authorized ? Facade.GetSnapshot() : null;
+            _snapshot = _authorized ? (await Facade.GetSnapshotAsync()).Data : null;
             if (_authorized)
             {
                 _canInspectConfig = await PageAccess.IsAuthorizedAsync("/configuration/state", _lifetime.Token);

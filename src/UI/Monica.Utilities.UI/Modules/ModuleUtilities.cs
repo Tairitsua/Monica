@@ -1,3 +1,4 @@
+using Monica.Core.Authorization.Models;
 using Microsoft.Extensions.DependencyInjection;
 using Monica.Core;
 using Monica.Core.Modularity;
@@ -21,6 +22,12 @@ public class ModuleUtilities : MonicaModule<ModuleUtilitiesOption>
     /// </summary>
     public override void Describe(ModuleDescriptor module)
     {
+        module.Require<ModuleAuthorization, ModuleAuthorizationOption>(static auth =>
+            auth.AddPermissions(UtilitiesPermissions.Group, PermissionScope.Operational, permissions =>
+            {
+                permissions.Read(UtilitiesPermissions.TextTransform);
+                permissions.Execute(UtilitiesPermissions.ConnectivityProbe, PermissionTraits.HostControl);
+            }, typeof(ModuleUtilities)));
         module.Require<ModuleLocalization, ModuleLocalizationOption>(
             static option => option.AddResource<UtilitiesResource>());
     }

@@ -113,7 +113,6 @@ public class ModuleGit : MonicaModule<ModuleGitOption>, IWebModule
                 {
                     return await service.HandleAsync(provider, request, cancellationToken);
                 })
-                .WithMetadata(new OperationalAccessContract())
                 .AllowAnonymous()
                 .WithName("HandleGitWebhook")
                 .WithTags(tagName)

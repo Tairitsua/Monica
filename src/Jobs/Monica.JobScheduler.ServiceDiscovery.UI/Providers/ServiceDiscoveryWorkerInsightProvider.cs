@@ -31,13 +31,10 @@ internal sealed class ServiceDiscoveryWorkerInsightProvider(
             ?? throw new InvalidOperationException("Service discovery returned no service status data.");
 
         cancellationToken.ThrowIfCancellationRequested();
-        // The election configuration only carries heartbeat cadence constants; an unavailable config falls back to
-        // the module defaults instead of hiding every instance.
-        var electionResult = facade.GetElectionConfig();
-        var electionConfig = electionResult.IsFailure() ? null : electionResult.Data;
-        var healthyBoundary = (electionConfig?.HeartbeatPeriod ?? TimeSpan.FromSeconds(15))
-            * HEALTHY_HEARTBEAT_PERIODS;
-        var registrationTtl = electionConfig?.RegistrationTTL ?? TimeSpan.FromSeconds(46);
+        var electionResult = await facade.GetElectionConfigAsync();
+        if (electionResult.IsFailure()) throw new InvalidOperationException(electionResult.Message);
+        var healthyBoundary = electionResult.Data!.HeartbeatPeriod * HEALTHY_HEARTBEAT_PERIODS;
+        var registrationTtl = electionResult.Data.RegistrationTTL;
         var now = timeProvider.GetUtcNow();
 
         return services

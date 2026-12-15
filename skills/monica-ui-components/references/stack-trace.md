@@ -1,5 +1,7 @@
 # Embedded diagnostic text
 
+`AddStackTraceUI()` registers the parser and declares `StackTrace.View`. Grant this permission to display the shared `StackTraceViewer` in an interactive host with an authentication state provider. The viewer does not publish a standalone route. Gate the source data in its owning facade before passing it to the component.
+
 Use `StackTraceViewer` to read and copy captured diagnostic text inside an existing Monica UI. Register its module in the host's normal composition callback:
 
 ```csharp

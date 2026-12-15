@@ -46,7 +46,7 @@ public sealed class ChannelPipelineTests
         scenario.Primary.Outer.Initialization = _ => throw new InvalidOperationException("Later endpoint failure.");
         var failedRetry = await facade.ReInitializeChannelAsync(scenario.Primary.Id, scope.CancellationToken);
         failedRetry.Status.Should().Be(ResultStatus.BadRequest);
-        failedRetry.Message.Should().Contain("Later endpoint failure");
+        failedRetry.Message.Should().Be("Failed to reinitialize the channel.");
         var after = ResultAssertions.Success(await facade.GetChannelsStatusAsync(scope.CancellationToken)).Single();
         after.IsInitialized.Should().BeFalse();
         after.IsInitializing.Should().BeFalse();
@@ -104,7 +104,7 @@ public sealed class ChannelPipelineTests
             initializing.IsInitialized.Should().BeFalse();
             var rejected = await facade.ReInitializeChannelAsync(scenario.Primary.Id, scope.CancellationToken);
             rejected.Status.Should().Be(ResultStatus.BadRequest);
-            rejected.Message.Should().Contain("lifecycle operation is already in progress");
+            rejected.Message.Should().Be("Failed to reinitialize the channel.");
             pending.IsCompleted.Should().BeFalse();
             scenario.Primary.Outer.InitializationCalls.Should().Be(2, "a rejected attempt never calls an endpoint");
 

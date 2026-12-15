@@ -1,3 +1,4 @@
+using Monica.Core.Authorization;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
@@ -62,7 +63,8 @@ public class ModuleMarkdownUI : MonicaModule<ModuleMarkdownUIOption>, IWebHostRe
                     MoIcons.Book,
                     category,
                     addToNav: true,
-                    navOrder: 50);
+                    navOrder: 50,
+                    requiredPermission: MarkdownPermissions.View);
             });
         });
     }
@@ -104,15 +106,10 @@ public class ModuleMarkdownUI : MonicaModule<ModuleMarkdownUIOption>, IWebHostRe
                                                    or DirectoryNotFoundException
                                                    or KeyNotFoundException)
                         {
-                            return Results.NotFound(new
-                            {
-                                Message = ex.Message,
-                                GroupKey = groupKey,
-                                DocumentRelativePath = documentRelativePath,
-                                AssetPath = assetPath
-                            });
+                            return Results.NotFound();
                         }
                     })
+                .RequirePermission(MarkdownPermissions.View)
                 .WithName("GetMarkdownLocalImageAsset")
                 .WithTags(tagName)
                 .WithSummary("Gets a local markdown image asset")

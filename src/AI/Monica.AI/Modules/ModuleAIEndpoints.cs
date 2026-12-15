@@ -56,7 +56,6 @@ public sealed class ModuleAIEndpoints : MonicaModule<ModuleAIEndpointsOption>, I
                     var result = await providers.GetProvidersAsync();
                     return result.IsFailure() ? result.WithoutData().GetResponse() : TypedResults.Ok(result.Data);
                 })
-                .WithMetadata(new OperationalAccessContract())
                 .RequirePermission(AIPermissions.View)
                 .WithMonicaEndpoint();
         });

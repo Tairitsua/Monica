@@ -85,7 +85,7 @@ public sealed class EventBusTestServiceTests
         factory.HandlerState.Failure = new InvalidOperationException("local handler rejected");
         var failed = await service.DeliverLocalTestMessageAsync(target.Id, first.Data, TestContext.Current.CancellationToken);
         failed.Status.Should().Be(ResultStatus.BadRequest);
-        failed.Message.Should().Contain("local handler rejected");
+        failed.Message.Should().NotBeNullOrWhiteSpace().And.NotContain("local handler rejected");
 
         factory.HandlerState.Failure = null;
         var replay = await service.DeliverLocalTestMessageAsync(target.Id, first.Data, TestContext.Current.CancellationToken);
@@ -221,7 +221,7 @@ public sealed class EventBusTestServiceTests
     [Theory]
     [InlineData(EventSubscriptionScope.Distributed)]
     [InlineData(EventSubscriptionScope.Local)]
-    public async Task PublishRuntimePayloadAsync_WhenDeliveryFails_ShouldReturnFailureWithDiagnostic(
+    public async Task PublishRuntimePayloadAsync_WhenDeliveryFails_ShouldReturnSafeFailure(
         EventSubscriptionScope deliveryScope)
     {
         var failure = new InvalidOperationException("runtime delivery rejected");
@@ -236,7 +236,7 @@ public sealed class EventBusTestServiceTests
             subscription.Id, JSON_PAYLOAD, TestContext.Current.CancellationToken);
 
         result.Status.Should().Be(ResultStatus.BadRequest);
-        result.Message.Should().Contain(failure.Message);
+        result.Message.Should().NotBeNullOrWhiteSpace().And.NotContain(failure.Message);
         factory.HandlerState.Deliveries.Should().BeEmpty();
         factory.KeyedTransport.Messages.Should().BeEmpty();
     }
@@ -244,7 +244,7 @@ public sealed class EventBusTestServiceTests
     [Theory]
     [InlineData(EventSubscriptionScope.Distributed)]
     [InlineData(EventSubscriptionScope.Local)]
-    public async Task PublishRuntimePayloadAsync_WhenCancelled_ShouldReturnFailureWithoutDelivery(
+    public async Task PublishRuntimePayloadAsync_WhenCancelled_ShouldPropagateCancellationWithoutDelivery(
         EventSubscriptionScope deliveryScope)
     {
         var factory = new EventBusUITestApplicationFactory();
@@ -254,11 +254,9 @@ public sealed class EventBusTestServiceTests
         using var cancellation = new CancellationTokenSource();
         await cancellation.CancelAsync();
 
-        var result = await scope.ServiceProvider.GetRequiredService<EventBusTestService>().PublishRuntimePayloadAsync(
-            subscription.Id, JSON_PAYLOAD, cancellation.Token);
-
-        result.Status.Should().Be(ResultStatus.BadRequest);
-        result.Message.Should().NotBeNullOrWhiteSpace();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+            scope.ServiceProvider.GetRequiredService<EventBusTestService>().PublishRuntimePayloadAsync(
+                subscription.Id, JSON_PAYLOAD, cancellation.Token));
         factory.DefaultTransport.Messages.Should().BeEmpty();
         factory.KeyedTransport.Messages.Should().BeEmpty();
         factory.HandlerState.Deliveries.Should().BeEmpty();
@@ -361,6 +359,7 @@ public sealed class EventBusTestServiceTests
 
         protected override void ConfigureMonica(IMonicaBuilder builder)
         {
+            builder.AddAuthorization(auth => auth.ForGroup(EventBusPermissions.Group).AllowAnonymous());
             builder.ConfigureModuleSystem(options =>
             {
                 options.EnableMinimalApiByDefault = false;

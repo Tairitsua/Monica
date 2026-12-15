@@ -1,3 +1,5 @@
+using Monica.Core.Authorization;
+using Monica.Modules;
 using System.Text.Json;
 using Microsoft.Extensions.Localization;
 using Microsoft.Extensions.Logging;
@@ -14,6 +16,7 @@ namespace Monica.Utilities.UI.Text.Facades;
 /// </summary>
 public sealed class TextTransformFacade
 {
+    private readonly IPermissionAuthorizer _authorizer;
     private readonly TextTransformService _textTransformService;
     private readonly IStringLocalizer<UtilitiesResource> _localizer;
     private readonly ILogger<TextTransformFacade> _logger;
@@ -21,14 +24,17 @@ public sealed class TextTransformFacade
     /// <summary>
     /// Creates the text transformation facade.
     /// </summary>
+    /// <param name="authorizer">Checks the current caller on each operation.</param>
     /// <param name="textTransformService">Service that performs escaped-text and JSON rewriting operations.</param>
     /// <param name="localizer">Localizer used for developer-facing result messages.</param>
     /// <param name="logger">Logger used to record unexpected failures.</param>
     public TextTransformFacade(
+        IPermissionAuthorizer authorizer,
         TextTransformService textTransformService,
         IStringLocalizer<UtilitiesResource> localizer,
         ILogger<TextTransformFacade> logger)
     {
+        _authorizer = authorizer;
         _textTransformService = textTransformService;
         _localizer = localizer;
         _logger = logger;
@@ -39,8 +45,11 @@ public sealed class TextTransformFacade
     /// </summary>
     /// <param name="request">Transformation request describing the input text and operation.</param>
     /// <returns>A result envelope containing the transformed output.</returns>
-    public Result<TextTransformResult> Transform(TextTransformRequest request)
+    public async Task<Result<TextTransformResult>> TransformAsync(TextTransformRequest request)
     {
+        var decision = await _authorizer.AuthorizeAsync(UtilitiesPermissions.TextTransform);
+        if (!decision.IsAllowed) return decision.ToFailure<TextTransformResult>();
+
         try
         {
             return Result.Success(_textTransformService.Transform(request));
@@ -49,7 +58,7 @@ public sealed class TextTransformFacade
         {
             _logger.LogError(ex, "Failed to execute utilities text transform {Operation}.", request.Operation);
             return Result.Failure<TextTransformResult>(
-                _localizer["ServiceMessages:TextTransformFailed", ex.GetMessageRecursively()].Value,
+                _localizer["ServiceMessages:TextTransformFailed"].Value,
                 GetStatus(ex));
         }
     }

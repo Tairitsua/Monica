@@ -36,6 +36,8 @@ Standalone hosts and annotated interfaces or non-hub classes use candidate selec
 
 ## Browser debug workbench
 
+`SignalR.View` admits the three diagnostic pages and the hub, connected-user and send snapshots. Grant `SignalR.Send` for browser invocation, quick send and diagnostic callbacks. Issuing a test JWT additionally requires `SignalR.IssueTestToken` and the configured token capability. These workbench permissions do not change the consumer hub’s connection or method authorization.
+
 Add `monica.AddSignalRUI()` in the same registration callback to expose `/signalr-debug` through the Monica shell. The UI requires the SignalR module, localization, and shell UI; it does not replace the typed SignalR registration or hub mapping. `ModuleSignalRUIOption.DefaultAccessToken` defaults to null. `EnableTestUserConnection` also defaults to null, allowing test-user token generation only in Development and when an `IAccessTokenIssuer` is available. An explicit true or false overrides the environment check, but the issuer is still required. Generated tokens are valid JWTs for random users; enable this capability only on trusted debugging hosts.
 
 The workbench loads its packaged browser client from `_content/Monica.SignalR.UI/UISignalR/` when it creates a browser session. If the workbench loads but cannot start a session, check that the JavaScript asset and the mapped hub negotiation endpoint both respond.

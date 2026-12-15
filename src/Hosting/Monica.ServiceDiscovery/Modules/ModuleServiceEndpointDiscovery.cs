@@ -1,3 +1,5 @@
+using Monica.Core.Authorization;
+using Monica.Core.Authorization.Models;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using Microsoft.Extensions.ServiceDiscovery;
@@ -17,6 +19,16 @@ namespace Monica.Modules;
 /// </summary>
 public sealed class ModuleServiceEndpointDiscovery : MonicaModule<ModuleServiceEndpointDiscoveryOption>
 {
+    /// <inheritdoc />
+    public override void Describe(ModuleDescriptor module)
+    {
+        module.Require<ModuleAuthorization, ModuleAuthorizationOption>(static auth =>
+            auth.AddPermissions(ServiceDiscoveryPermissions.Group, PermissionScope.Operational, permissions =>
+            {
+                permissions.Read(ServiceDiscoveryPermissions.View, PermissionTraits.Sensitive);
+            }, typeof(ModuleServiceDiscovery)));
+    }
+
     /// <inheritdoc />
     public override void ValidateOptions(ModuleServiceEndpointDiscoveryOption options, string? profileName)
     {
@@ -45,7 +57,8 @@ public sealed class ModuleServiceEndpointDiscovery : MonicaModule<ModuleServiceE
             context.Services.AddPassThroughServiceEndpointProvider();
         context.Services.AddMetrics();
         context.Services.AddSingleton<EndpointDiagnostics>();
-        context.Services.AddSingleton(sp => new ServiceEndpointDiscoveryFacade(
+        context.Services.AddScoped(sp => new ServiceEndpointDiscoveryFacade(
+            sp.GetRequiredService<IPermissionAuthorizer>(),
             sp.GetRequiredService<ServiceEndpointResolver>(), sp.GetRequiredService<EndpointDiagnostics>(),
             sp.GetRequiredService<IOptions<ModuleServiceEndpointDiscoveryOption>>()));
     }

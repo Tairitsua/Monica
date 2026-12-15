@@ -199,8 +199,7 @@
       "KeyExists": "该 Key 已存在，请使用其他名称或编辑现有 Key。",
       "KeyCreate": "创建 Key 失败",
       "KeyDelete": "删除 Key 失败",
-      "KeysDelete": "删除所选 Key 失败",
-      "OperationDetail": "{0}：{1}"
+      "KeysDelete": "删除所选 Key 失败"
     },
     "Success": {
       "KeySaved": "Key 保存成功",
@@ -291,7 +290,7 @@
     "ForeignKeyBody": "Redis 找到了物理 Key，但该 Key 不含可读取的 Monica 状态哈希及其 data 和 version 字段。无前缀扫描可能包含其他应用的 Key，请核对提供者的数据库和 Key 前缀。",
     "ForeignScope": "同库可见非 StateStore 键（例如 monica:lease:*）。",
     "Formatted": "格式化 JSON",
-    "HostBlocked": "宿主已禁用",
+    "PermissionDenied": "无操作权限",
     "IncompatibleKey": "此 Key 的 Redis 存储结构与 Monica 不兼容。",
     "Inspect": "检查选项",
     "Isolated": "独立隔离",
@@ -362,8 +361,8 @@
     "Raw": "原始",
     "ReadFailed": "无法读取值",
     "ReadFailedBody": "提供者无法读取此 Key，请重新加载以重试。",
-    "ReadOnlyBody": "宿主已禁用 Key 的创建、编辑和删除，仍可查看值。",
-    "ReadOnlyTitle": "宿主只读策略",
+    "ReadOnlyBody": "你可以查看键值。创建、编辑和删除键需要额外授权。",
+    "ReadOnlyTitle": "仅有查看权限",
     "Ready": "可以开始浏览",
     "ReadyExact": "输入完整 Key 名称以读取此提供者中的载荷。",
     "ReadyScan": "输入通配模式以扫描 Key 窗口，或切换到精确查找。",
@@ -422,7 +421,7 @@
     "Value": "存储值",
     "WindowUnit": "/ 共匹配 {0} 项",
     "Wrap": "长行自动换行",
-    "WriteBlocked": "根据宿主或提供者策略，此修改不可用。",
+    "WriteBlocked": "此提供者不支持所请求的更改。",
     "DeleteWithoutToken": "选中项中有 Key 缺少比较令牌，已停止删除。",
     "ForeignDelete": "选中项包含存储结构不兼容的 Key，已停止删除。",
     "BulkConflict": "部分 Key 在删除期间发生变化，请刷新查看剩余记录。",

@@ -66,7 +66,6 @@ public class ModuleK8S : MonicaModule<ModuleK8SOption>, IWebModule
             endpoints.MapGet("/k8s/runtime-config",
                     async ([FromServices] K8SFacade facade, CancellationToken cancellationToken) =>
                         (await facade.GetRuntimeConfigAsync(cancellationToken)).GetResponse())
-                .WithMetadata(new OperationalAccessContract())
                 .RequirePermission(K8SPermissions.View)
                 .WithName("GetK8SRuntimeConfig")
                 .WithTags(tagName)
@@ -78,7 +77,6 @@ public class ModuleK8S : MonicaModule<ModuleK8SOption>, IWebModule
                         [FromServices] K8SFacade facade,
                         CancellationToken cancellationToken) =>
                         (await facade.SaveRuntimeConfigAsync(runtimeConfig, cancellationToken)).GetResponse())
-                .WithMetadata(new OperationalAccessContract())
                 .RequirePermission(K8SPermissions.ManageConfig)
                 .WithName("UpdateK8SRuntimeConfig")
                 .WithTags(tagName)
@@ -88,7 +86,6 @@ public class ModuleK8S : MonicaModule<ModuleK8SOption>, IWebModule
             endpoints.MapGet("/k8s/namespaces",
                     async ([FromServices] K8SFacade facade, CancellationToken cancellationToken) =>
                         (await facade.ListNamespacesAsync(cancellationToken)).GetResponse())
-                .WithMetadata(new OperationalAccessContract())
                 .RequirePermission(K8SPermissions.View)
                 .WithName("ListK8SNamespaces")
                 .WithTags(tagName)
@@ -100,7 +97,6 @@ public class ModuleK8S : MonicaModule<ModuleK8SOption>, IWebModule
                         [FromServices] K8SFacade facade,
                         CancellationToken cancellationToken) =>
                         (await facade.ListServicesAsync(namespaceName, cancellationToken)).GetResponse())
-                .WithMetadata(new OperationalAccessContract())
                 .RequirePermission(K8SPermissions.View)
                 .WithName("ListK8SServices")
                 .WithTags(tagName)
@@ -113,7 +109,6 @@ public class ModuleK8S : MonicaModule<ModuleK8SOption>, IWebModule
                         [FromServices] K8SFacade facade,
                         CancellationToken cancellationToken) =>
                         (await facade.ListResourcesAsync(namespaceName, resourceType, cancellationToken)).GetResponse())
-                .WithMetadata(new OperationalAccessContract())
                 .RequirePermission(K8SPermissions.View)
                 .WithName("ListK8SResources")
                 .WithTags(tagName)
@@ -126,7 +121,6 @@ public class ModuleK8S : MonicaModule<ModuleK8SOption>, IWebModule
                         [FromServices] K8SFacade facade,
                         CancellationToken cancellationToken) =>
                         (await facade.DescribeServiceAsync(namespaceName, serviceName, cancellationToken)).GetResponse())
-                .WithMetadata(new OperationalAccessContract())
                 .RequirePermission(K8SPermissions.View)
                 .WithName("DescribeK8SService")
                 .WithTags(tagName)
@@ -140,7 +134,6 @@ public class ModuleK8S : MonicaModule<ModuleK8SOption>, IWebModule
                         [FromServices] K8SFacade facade,
                         CancellationToken cancellationToken) =>
                         (await facade.DescribeResourceAsync(namespaceName, resourceType, resourceName, cancellationToken)).GetResponse())
-                .WithMetadata(new OperationalAccessContract())
                 .RequirePermission(K8SPermissions.View)
                 .WithName("DescribeK8SResource")
                 .WithTags(tagName)
@@ -153,7 +146,6 @@ public class ModuleK8S : MonicaModule<ModuleK8SOption>, IWebModule
                         [FromServices] K8SFacade facade,
                         CancellationToken cancellationToken) =>
                         (await facade.DescribePodAsync(namespaceName, podName, cancellationToken)).GetResponse())
-                .WithMetadata(new OperationalAccessContract())
                 .RequirePermission(K8SPermissions.View)
                 .WithName("DescribeK8SPod")
                 .WithTags(tagName)
@@ -166,7 +158,6 @@ public class ModuleK8S : MonicaModule<ModuleK8SOption>, IWebModule
                         [FromServices] K8SFacade facade,
                         CancellationToken cancellationToken) =>
                         (await facade.GetServiceRestartPreviewAsync(namespaceName, serviceName, cancellationToken)).GetResponse())
-                .WithMetadata(new OperationalAccessContract())
                 .RequirePermission(K8SPermissions.View)
                 .WithName("PreviewK8SServiceRestart")
                 .WithTags(tagName)
@@ -180,7 +171,6 @@ public class ModuleK8S : MonicaModule<ModuleK8SOption>, IWebModule
                         [FromServices] K8SFacade facade,
                         CancellationToken cancellationToken) =>
                         (await facade.GetBatchRestartPreviewAsync(namespaceName, resourceType, request.ResourceNames, cancellationToken)).GetResponse())
-                .WithMetadata(new OperationalAccessContract())
                 .RequirePermission(K8SPermissions.View)
                 .WithName("PreviewK8SResourceRestartBatch")
                 .WithTags(tagName)
@@ -192,7 +182,6 @@ public class ModuleK8S : MonicaModule<ModuleK8SOption>, IWebModule
                         [FromServices] K8SFacade facade,
                         CancellationToken cancellationToken) =>
                         (await facade.GetNamespaceRestartPreviewAsync(namespaceName, cancellationToken)).GetResponse())
-                .WithMetadata(new OperationalAccessContract())
                 .RequirePermission(K8SPermissions.View)
                 .WithName("PreviewK8SNamespaceRestart")
                 .WithTags(tagName)
@@ -206,7 +195,6 @@ public class ModuleK8S : MonicaModule<ModuleK8SOption>, IWebModule
                         [FromServices] K8SFacade facade,
                         CancellationToken cancellationToken) =>
                         (await facade.GetBatchScalePreviewAsync(namespaceName, resourceType, request.ResourceNames, K8SScaleOperation.ScaleDown, cancellationToken)).GetResponse())
-                .WithMetadata(new OperationalAccessContract())
                 .RequirePermission(K8SPermissions.View)
                 .WithName("PreviewK8SResourceScaleDownBatch")
                 .WithTags(tagName)
@@ -220,7 +208,6 @@ public class ModuleK8S : MonicaModule<ModuleK8SOption>, IWebModule
                         [FromServices] K8SFacade facade,
                         CancellationToken cancellationToken) =>
                         (await facade.GetBatchScalePreviewAsync(namespaceName, resourceType, request.ResourceNames, K8SScaleOperation.ScaleUp, cancellationToken)).GetResponse())
-                .WithMetadata(new OperationalAccessContract())
                 .RequirePermission(K8SPermissions.View)
                 .WithName("PreviewK8SResourceScaleUpBatch")
                 .WithTags(tagName)
@@ -232,7 +219,6 @@ public class ModuleK8S : MonicaModule<ModuleK8SOption>, IWebModule
                         [FromServices] K8SFacade facade,
                         CancellationToken cancellationToken) =>
                         (await facade.GetNamespaceScalePreviewAsync(namespaceName, K8SScaleOperation.ScaleDown, cancellationToken)).GetResponse())
-                .WithMetadata(new OperationalAccessContract())
                 .RequirePermission(K8SPermissions.View)
                 .WithName("PreviewK8SNamespaceScaleDown")
                 .WithTags(tagName)
@@ -244,7 +230,6 @@ public class ModuleK8S : MonicaModule<ModuleK8SOption>, IWebModule
                         [FromServices] K8SFacade facade,
                         CancellationToken cancellationToken) =>
                         (await facade.GetNamespaceScalePreviewAsync(namespaceName, K8SScaleOperation.ScaleUp, cancellationToken)).GetResponse())
-                .WithMetadata(new OperationalAccessContract())
                 .RequirePermission(K8SPermissions.View)
                 .WithName("PreviewK8SNamespaceScaleUp")
                 .WithTags(tagName)
@@ -257,7 +242,6 @@ public class ModuleK8S : MonicaModule<ModuleK8SOption>, IWebModule
                         [FromServices] K8SFacade facade,
                         CancellationToken cancellationToken) =>
                         (await facade.RestartServiceAsync(namespaceName, serviceName, cancellationToken)).GetResponse())
-                .WithMetadata(new OperationalAccessContract())
                 .RequirePermission(K8SPermissions.Operate)
                 .WithName("RestartK8SService")
                 .WithTags(tagName)
@@ -271,7 +255,6 @@ public class ModuleK8S : MonicaModule<ModuleK8SOption>, IWebModule
                         [FromServices] K8SFacade facade,
                         CancellationToken cancellationToken) =>
                         (await facade.RestartResourcesAsync(namespaceName, resourceType, request.ResourceNames, cancellationToken)).GetResponse())
-                .WithMetadata(new OperationalAccessContract())
                 .RequirePermission(K8SPermissions.Operate)
                 .WithName("RestartK8SResourceBatch")
                 .WithTags(tagName)
@@ -283,7 +266,6 @@ public class ModuleK8S : MonicaModule<ModuleK8SOption>, IWebModule
                         [FromServices] K8SFacade facade,
                         CancellationToken cancellationToken) =>
                         (await facade.RestartNamespaceAsync(namespaceName, cancellationToken)).GetResponse())
-                .WithMetadata(new OperationalAccessContract())
                 .RequirePermission(K8SPermissions.Operate)
                 .WithName("RestartK8SNamespace")
                 .WithTags(tagName)
@@ -297,7 +279,6 @@ public class ModuleK8S : MonicaModule<ModuleK8SOption>, IWebModule
                         [FromServices] K8SFacade facade,
                         CancellationToken cancellationToken) =>
                         (await facade.ScaleResourcesAsync(namespaceName, resourceType, request.ResourceNames, K8SScaleOperation.ScaleDown, cancellationToken)).GetResponse())
-                .WithMetadata(new OperationalAccessContract())
                 .RequirePermission(K8SPermissions.Operate)
                 .WithName("ScaleDownK8SResourceBatch")
                 .WithTags(tagName)
@@ -311,7 +292,6 @@ public class ModuleK8S : MonicaModule<ModuleK8SOption>, IWebModule
                         [FromServices] K8SFacade facade,
                         CancellationToken cancellationToken) =>
                         (await facade.ScaleResourcesAsync(namespaceName, resourceType, request.ResourceNames, K8SScaleOperation.ScaleUp, cancellationToken)).GetResponse())
-                .WithMetadata(new OperationalAccessContract())
                 .RequirePermission(K8SPermissions.Operate)
                 .WithName("ScaleUpK8SResourceBatch")
                 .WithTags(tagName)
@@ -323,7 +303,6 @@ public class ModuleK8S : MonicaModule<ModuleK8SOption>, IWebModule
                         [FromServices] K8SFacade facade,
                         CancellationToken cancellationToken) =>
                         (await facade.ScaleNamespaceAsync(namespaceName, K8SScaleOperation.ScaleDown, cancellationToken)).GetResponse())
-                .WithMetadata(new OperationalAccessContract())
                 .RequirePermission(K8SPermissions.Operate)
                 .WithName("ScaleDownK8SNamespace")
                 .WithTags(tagName)
@@ -335,7 +314,6 @@ public class ModuleK8S : MonicaModule<ModuleK8SOption>, IWebModule
                         [FromServices] K8SFacade facade,
                         CancellationToken cancellationToken) =>
                         (await facade.ScaleNamespaceAsync(namespaceName, K8SScaleOperation.ScaleUp, cancellationToken)).GetResponse())
-                .WithMetadata(new OperationalAccessContract())
                 .RequirePermission(K8SPermissions.Operate)
                 .WithName("ScaleUpK8SNamespace")
                 .WithTags(tagName)

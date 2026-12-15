@@ -59,19 +59,24 @@ public sealed class ModuleEventBusKafkaUI : MonicaModule<ModuleEventBusKafkaUIOp
                     category,
                     addToNav: true,
                     navOrder: 0,
-                    descriptionKey: "Workbench:Descriptions:Overview");
+                    descriptionKey: "Workbench:Descriptions:Overview",
+                    requiredPermission: KafkaPermissions.View);
                 registry.RegisterLocalizedPage<UIEventBusKafkaClustersPage, EventBusKafkaResource>(
                     UIEventBusKafkaClustersPage.PAGE_URL, "Workbench:Titles:Clusters", MoIcons.Server,
-                    category, addToNav: true, navOrder: 1, descriptionKey: "Workbench:Descriptions:Clusters");
+                    category, addToNav: true, navOrder: 1, descriptionKey: "Workbench:Descriptions:Clusters",
+                    requiredPermission: KafkaPermissions.View);
                 registry.RegisterLocalizedPage<UIEventBusKafkaTopicsPage, EventBusKafkaResource>(
                     UIEventBusKafkaTopicsPage.PAGE_URL, "Workbench:Titles:Topics", MoIcons.Folder,
-                    category, addToNav: true, navOrder: 2, descriptionKey: "Workbench:Descriptions:Topics");
+                    category, addToNav: true, navOrder: 2, descriptionKey: "Workbench:Descriptions:Topics",
+                    requiredPermission: KafkaPermissions.View);
                 registry.RegisterLocalizedPage<UIEventBusKafkaConsumerGroupsPage, EventBusKafkaResource>(
                     UIEventBusKafkaConsumerGroupsPage.PAGE_URL, "Workbench:Titles:ConsumerGroups", MoIcons.Users,
-                    category, addToNav: true, navOrder: 3, descriptionKey: "Workbench:Descriptions:ConsumerGroups");
+                    category, addToNav: true, navOrder: 3, descriptionKey: "Workbench:Descriptions:ConsumerGroups",
+                    requiredPermission: KafkaPermissions.View);
                 registry.RegisterLocalizedPage<UIEventBusKafkaPerformancePage, EventBusKafkaResource>(
                     UIEventBusKafkaPerformancePage.PAGE_URL, "Workbench:Titles:Performance", MoIcons.HeartPulse,
-                    category, addToNav: true, navOrder: 4, descriptionKey: "Workbench:Descriptions:Performance");
+                    category, addToNav: true, navOrder: 4, descriptionKey: "Workbench:Descriptions:Performance",
+                    requiredPermission: KafkaPermissions.View);
             }));
     }
 

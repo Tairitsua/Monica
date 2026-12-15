@@ -1,11 +1,11 @@
 @using System.Globalization
 @using Monica.UI.Shared.Components.Json
-@using Monica.StateStore.UI.Services
+@using Monica.StateStore.UI.Facades
 @using Monica.StateStore.UI.Models
 @using Monica.StateStore.Abstractions
 @using Monica.Core.Results
 @using Monica.StateStore.Models
-@inject StateStoreUIService StateStoreService
+@inject StateStoreFacade StateStoreService
 @inject IStringLocalizer<StateStoreResource> L
 @implements IAsyncDisposable
 

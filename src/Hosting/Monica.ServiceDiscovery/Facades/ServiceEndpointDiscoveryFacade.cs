@@ -1,3 +1,4 @@
+using Monica.Core.Authorization;
 using System.Diagnostics;
 using Microsoft.Extensions.Options;
 using Microsoft.Extensions.ServiceDiscovery;
@@ -14,21 +15,30 @@ namespace Monica.ServiceDiscovery.Facades;
 /// </summary>
 public sealed class ServiceEndpointDiscoveryFacade
 {
+    private readonly IPermissionAuthorizer _authorizer;
     private readonly ServiceEndpointResolver _resolver;
     private readonly EndpointDiagnostics _diagnostics;
     private readonly ModuleServiceEndpointDiscoveryOption _options;
-    private readonly SemaphoreSlim _refresh = new(1, 1);
 
-    internal ServiceEndpointDiscoveryFacade(ServiceEndpointResolver resolver, EndpointDiagnostics diagnostics,
+    internal ServiceEndpointDiscoveryFacade(
+        IPermissionAuthorizer authorizer,
+        ServiceEndpointResolver resolver, EndpointDiagnostics diagnostics,
         IOptions<ModuleServiceEndpointDiscoveryOption> options)
     {
+        _authorizer = authorizer;
         _resolver = resolver;
         _diagnostics = diagnostics;
         _options = options.Value;
     }
 
     /// <summary>Returns detached retained evidence without triggering network activity.</summary>
-    public Result<ServiceEndpointDiagnosticsSnapshot> Capture() => Result.Success(_diagnostics.Capture());
+    public async Task<Result<ServiceEndpointDiagnosticsSnapshot>> CaptureAsync(CancellationToken cancellationToken = default)
+    {
+        var decision = await _authorizer.AuthorizeAsync(ServiceDiscoveryPermissions.View, ct: cancellationToken);
+        if (!decision.IsAllowed) return decision.ToFailure<ServiceEndpointDiagnosticsSnapshot>();
+
+        return Result.Success(_diagnostics.Capture());
+    }
 
     /// <summary>
     /// Resolves declared targets with per-target deadlines and a 30-second overall budget. Cancellation propagates.
@@ -36,7 +46,10 @@ public sealed class ServiceEndpointDiscoveryFacade
     /// </summary>
     public async Task<Result> RefreshAsync(CancellationToken cancellationToken = default)
     {
-        if (!await _refresh.WaitAsync(0, cancellationToken)) return Result.Success();
+        var decision = await _authorizer.AuthorizeAsync(ServiceDiscoveryPermissions.View, ct: cancellationToken);
+        if (!decision.IsAllowed) return decision.ToFailure();
+
+        if (!await _diagnostics.RefreshGate.WaitAsync(0, cancellationToken)) return Result.Success();
         using var budget = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         budget.CancelAfter(TimeSpan.FromSeconds(30));
         try
@@ -65,7 +78,7 @@ public sealed class ServiceEndpointDiscoveryFacade
                 }
             }
         }
-        finally { _refresh.Release(); }
+        finally { _diagnostics.RefreshGate.Release(); }
         return Result.Success();
     }
 }

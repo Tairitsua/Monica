@@ -1,3 +1,5 @@
+@using Monica.Modules
+@using Monica.UI.Authorization
 @inherits KafkaWorkspaceView
 @implements IAsyncDisposable
 @using Monica.UI.Shared.Components.Json
@@ -177,11 +179,13 @@
             <div class="kf-evidence-actions">
                 @if (!topic.IsInternal && topic.IsMetadataAvailable && State.CanAdminSelectedCluster)
                 {
-                    <MudButton Class="mo-vl-button" Ripple="false" StartIcon="@MoIcons.Split" Variant="Variant.Outlined" Size="Size.Small" Disabled="@Busy" OnClick="@(() => OnPartitions.InvokeAsync(topic))">@L["Replica:IncreasePartitions"]</MudButton>
-                    <MudButton Class="mo-vl-button" Ripple="false" StartIcon="@MoIcons.Clock" Variant="Variant.Outlined" Size="Size.Small" Disabled="@Busy" OnClick="@(() => OnRetention.InvokeAsync(topic))">@L["Replica:EditRetention"]</MudButton>
-                    <button type="button" class="mo-vl-soft-action mo-vl-role--error" disabled="@Busy" @onclick="ClearMessagesAsync">
-                        <MoIcon Icon="@MoIcons.ClearList" Size="15px" />@L["Topics:Actions:ClearMessages"]
-                    </button>
+                    <MoAuthorize Permission="@KafkaPermissions.Manage" Context="access">
+                        <MudButton Class="mo-vl-button" Ripple="false" StartIcon="@MoIcons.Split" Variant="Variant.Outlined" Size="Size.Small" Disabled="@Busy" OnClick="@(() => OnPartitions.InvokeAsync(topic))">@L["Replica:IncreasePartitions"]</MudButton>
+                        <MudButton Class="mo-vl-button" Ripple="false" StartIcon="@MoIcons.Clock" Variant="Variant.Outlined" Size="Size.Small" Disabled="@Busy" OnClick="@(() => OnRetention.InvokeAsync(topic))">@L["Replica:EditRetention"]</MudButton>
+                        <button type="button" class="mo-vl-soft-action mo-vl-role--error" disabled="@Busy" @onclick="ClearMessagesAsync">
+                            <MoIcon Icon="@MoIcons.ClearList" Size="15px" />@L["Topics:Actions:ClearMessages"]
+                        </button>
+                    </MoAuthorize>
                 }
                 <MoCopyButton AsCommand="true" CommandVariant="Variant.Text" Label="@L["Replica:CopyIdentity"]" Value="@Name">@L["Replica:Copy"]</MoCopyButton>
             </div>
@@ -271,8 +275,10 @@
 
     private RenderFragment ClusterBlock(KafkaClusterSummary cluster) => @<text>
         <div class="kf-evidence-actions">
-            <MudButton Class="mo-vl-button" Ripple="false" Variant="Variant.Filled" Color="Color.Primary" Size="Size.Small" StartIcon="@MoIcons.Cable" Disabled="@(Busy || !cluster.Config.HasDirectKafkaAccess)"
-                       OnClick="@(() => OnTest.InvokeAsync(cluster))">@L["Clusters:Actions:Test"]</MudButton>
+            <MoAuthorize Permission="@KafkaPermissions.Probe" Context="access">
+                <MudButton Class="mo-vl-button" Ripple="false" Variant="Variant.Filled" Color="Color.Primary" Size="Size.Small" StartIcon="@MoIcons.Cable" Disabled="@(Busy || !cluster.Config.HasDirectKafkaAccess)"
+                           OnClick="@(() => OnTest.InvokeAsync(cluster))">@L["Clusters:Actions:Test"]</MudButton>
+            </MoAuthorize>
             <MoCopyButton AsCommand="true" CommandVariant="Variant.Text" Label="@L["Replica:CopyIdentity"]" Value="@cluster.Config.ClusterId">@L["Replica:Copy"]</MoCopyButton>
         </div>
         <MoFactGrid Class="mo-vl-facts--sheet" Facts="@([

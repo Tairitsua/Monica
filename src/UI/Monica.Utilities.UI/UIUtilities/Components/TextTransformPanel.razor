@@ -9,12 +9,12 @@
     <div class="ut-tx-bar" role="toolbar" aria-label="@L["TextJson:Title"]">
         <div class="ut-tx-ops">
             <MudButton Class="mo-vl-button" Ripple="false" Variant="Variant.Filled" Color="Color.Primary" DropShadow="false" StartIcon="@MoIcons.Braces"
-                       OnClick="() => Execute(TextTransformOperation.FormatJson)">@L["TextJson:Operations:FormatJson"]</MudButton>
-            <button type="button" class="ut-tx-decode mo-vl-soft-action mo-vl-role--info" @onclick="() => Execute(TextTransformOperation.DecodeEscapedText)">
+                       OnClick="() => ExecuteAsync(TextTransformOperation.FormatJson)">@L["TextJson:Operations:FormatJson"]</MudButton>
+            <button type="button" class="ut-tx-decode mo-vl-soft-action mo-vl-role--info" @onclick="() => ExecuteAsync(TextTransformOperation.DecodeEscapedText)">
                 <MoIcon Icon="@MoIcons.Wand" Size="15px" />@L["TextJson:Operations:DecodeEscapedText"]
             </button>
             <MudButton Class="mo-vl-button" Ripple="false" Variant="Variant.Outlined" StartIcon="@MoIcons.Minimize"
-                       OnClick="() => Execute(TextTransformOperation.MinifyJson)">@L["TextJson:Operations:MinifyJson"]</MudButton>
+                       OnClick="() => ExecuteAsync(TextTransformOperation.MinifyJson)">@L["TextJson:Operations:MinifyJson"]</MudButton>
         </div>
         <div class="ut-tx-tools-right">
             <MudButton Class="mo-vl-button" Ripple="false" Variant="Variant.Outlined" Size="Size.Small" StartIcon="@MoIcons.Rows"
@@ -157,9 +157,10 @@
     private void SetSheet(string? tab, bool replace) =>
         Navigation.NavigateTo(Navigation.GetUriWithQueryParameter("sheet", tab), replace: replace);
 
-    private void Execute(TextTransformOperation operation)
+    private async Task ExecuteAsync(TextTransformOperation operation)
     {
-        var result = State.Execute(operation);
+        var result = await State.ExecuteAsync(operation);
+        if (_disposed) return;
         _announcement = result.IsFailure() || State.LastResult is not { } accepted ? null : Summary(accepted);
         RequestFocus(result.IsFailure() ? FocusTarget.Error : FocusTarget.Output);
     }

@@ -1,3 +1,6 @@
+using Microsoft.Extensions.Logging;
+using Monica.Core.Authorization;
+using Monica.Modules;
 using Monica.Core.Extensions;
 using Monica.Core.Results;
 using Monica.Repository.Persistence.Abstractions;
@@ -9,6 +12,8 @@ namespace Monica.Repository.Facades;
 /// UI-facing Repository diagnostics entry point.
 /// </summary>
 public sealed class RepositoryDiagnosticsFacade(
+    IPermissionAuthorizer authorizer,
+    ILogger<RepositoryDiagnosticsFacade> logger,
     IRepositoryDbContextDiagnosticsService diagnosticsService)
 {
     /// <summary>
@@ -21,13 +26,18 @@ public sealed class RepositoryDiagnosticsFacade(
         bool revealConnectionStrings = false,
         CancellationToken cancellationToken = default)
     {
+        var decision = await authorizer.AuthorizeAsync(RepositoryPermissions.View, ct: cancellationToken);
+        if (!decision.IsAllowed) return decision.ToFailure<IReadOnlyList<RepositoryDbContextSnapshot>>();
+
         try
         {
             return Result.Success(await diagnosticsService.GetRegisteredContextsAsync(revealConnectionStrings, cancellationToken));
         }
+        catch (OperationCanceledException) { throw; }
         catch (Exception ex)
         {
-            return Result.Failure<IReadOnlyList<RepositoryDbContextSnapshot>>($"Failed to load Repository DbContext diagnostics: {ex.GetMessageRecursively()}");
+            logger.LogError(ex, "Repository diagnostics operation failed.");
+            return Result.Failure<IReadOnlyList<RepositoryDbContextSnapshot>>("Failed to load Repository DbContext diagnostics.");
         }
     }
 
@@ -41,13 +51,18 @@ public sealed class RepositoryDiagnosticsFacade(
         string contextId,
         CancellationToken cancellationToken = default)
     {
+        var decision = await authorizer.AuthorizeAsync(RepositoryPermissions.View, ct: cancellationToken);
+        if (!decision.IsAllowed) return decision.ToFailure<RepositoryActivityResult>();
+
         try
         {
             return Result.Success(await diagnosticsService.GetActivityAsync(contextId, cancellationToken));
         }
+        catch (OperationCanceledException) { throw; }
         catch (Exception ex)
         {
-            return Result.Failure<RepositoryActivityResult>($"Failed to load Repository activity diagnostics: {ex.GetMessageRecursively()}");
+            logger.LogError(ex, "Repository diagnostics operation failed.");
+            return Result.Failure<RepositoryActivityResult>("Failed to load Repository activity diagnostics.");
         }
     }
 
@@ -61,13 +76,18 @@ public sealed class RepositoryDiagnosticsFacade(
         string contextId,
         CancellationToken cancellationToken = default)
     {
+        var decision = await authorizer.AuthorizeAsync(RepositoryPermissions.View, ct: cancellationToken);
+        if (!decision.IsAllowed) return decision.ToFailure<RepositoryMigrationStatus>();
+
         try
         {
             return Result.Success(await diagnosticsService.GetMigrationStatusAsync(contextId, cancellationToken));
         }
+        catch (OperationCanceledException) { throw; }
         catch (Exception ex)
         {
-            return Result.Failure<RepositoryMigrationStatus>($"Failed to load Repository migration status: {ex.GetMessageRecursively()}");
+            logger.LogError(ex, "Repository diagnostics operation failed.");
+            return Result.Failure<RepositoryMigrationStatus>("Failed to load Repository migration status.");
         }
     }
 
@@ -83,13 +103,18 @@ public sealed class RepositoryDiagnosticsFacade(
         TimeSpan commandTimeout,
         CancellationToken cancellationToken = default)
     {
+        var decision = await authorizer.AuthorizeAsync(RepositoryPermissions.Migrate, ct: cancellationToken);
+        if (!decision.IsAllowed) return decision.ToFailure<RepositoryMigrationUpdateResult>();
+
         try
         {
             return Result.Success(await diagnosticsService.UpdateMigrationAsync(contextId, commandTimeout, cancellationToken));
         }
+        catch (OperationCanceledException) { throw; }
         catch (Exception ex)
         {
-            return Result.Failure<RepositoryMigrationUpdateResult>($"Failed to update Repository migrations: {ex.GetMessageRecursively()}");
+            logger.LogError(ex, "Repository diagnostics operation failed.");
+            return Result.Failure<RepositoryMigrationUpdateResult>("Failed to update Repository migrations.");
         }
     }
 
@@ -103,13 +128,18 @@ public sealed class RepositoryDiagnosticsFacade(
         TimeSpan commandTimeout,
         CancellationToken cancellationToken = default)
     {
+        var decision = await authorizer.AuthorizeAsync(RepositoryPermissions.Migrate, ct: cancellationToken);
+        if (!decision.IsAllowed) return decision.ToFailure<IReadOnlyList<RepositoryMigrationUpdateResult>>();
+
         try
         {
             return Result.Success(await diagnosticsService.UpdateAllPendingMigrationsAsync(commandTimeout, cancellationToken));
         }
+        catch (OperationCanceledException) { throw; }
         catch (Exception ex)
         {
-            return Result.Failure<IReadOnlyList<RepositoryMigrationUpdateResult>>($"Failed to update Repository migrations: {ex.GetMessageRecursively()}");
+            logger.LogError(ex, "Repository diagnostics operation failed.");
+            return Result.Failure<IReadOnlyList<RepositoryMigrationUpdateResult>>("Failed to update Repository migrations.");
         }
     }
 }

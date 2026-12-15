@@ -7,6 +7,8 @@ namespace Monica.ServiceDiscovery.Models;
 /// </summary>
 public class ElectionConfig
 {
+    internal ElectionConfig Copy() => (ElectionConfig)MemberwiseClone();
+
     /// <summary>
     /// Heartbeat period in seconds. Default: 15 seconds
     /// </summary>

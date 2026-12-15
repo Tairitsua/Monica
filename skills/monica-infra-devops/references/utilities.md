@@ -1,5 +1,7 @@
 # Utilities workspaces
 
+Grant `Utilities.TextTransform` for local text and JSON conversions. Grant `Utilities.ConnectivityProbe` only to operators trusted to initiate network traffic from this host. The probe is a host-control operation. Presets and text access never grant it. Each page and scoped facade checks its own permission.
+
 Reference `Monica.Utilities.UI` from the host to use the toolbox and configure its services.
 
 `AddUtilitiesUI()` contributes connectivity diagnostics at `/ui/utilities` and text/JSON transformation at `/ui/utilities/text`, bringing Utilities, Localization, and Shell UI under the host's shell access policy (`$monica-infra-ui`, `references/shell-and-access.md`).

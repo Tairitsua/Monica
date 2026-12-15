@@ -1,4 +1,6 @@
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.AspNetCore.Builder;
+using Monica.Core.Authorization;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.Logging;
 using Monica.Core.Modularity.Models;
@@ -306,7 +308,9 @@ public abstract class MonicaModule<TOptions> : MonicaModule
     internal sealed override bool RequiresWebHost => this is IWebHostRequiredModule;
 
     /// <summary>
-    /// Maps a grouped endpoint surface only when the module's Minimal API option is enabled.
+    /// Maps operational endpoints when the module's Minimal API option is enabled.
+    /// Each route must declare RequirePermission, AuthorizeInFacade or AllowAnonymous at startup.
+    /// Map probes, application hubs and UI infrastructure separately with their own endpoint kind.
     /// </summary>
     protected void UseEndpoints(WebModuleContext<TOptions> context, Action<IEndpointRouteBuilder> configure)
     {
@@ -318,8 +322,10 @@ public abstract class MonicaModule<TOptions> : MonicaModule
         context.ApplicationBuilder.UseEndpoints(endpoints =>
         {
             var monicaEndpoints = endpoints.MapGroup(string.Empty).WithMonicaEndpoint()
-                .WithMetadata(new MonicaEndpointOwner(GetType(), context.RegistrationOwner));
+                .WithMetadata(new MonicaEndpointOwner(GetType(), context.RegistrationOwner), new OperationalAccessContract());
             configure(monicaEndpoints);
+            if (endpoints.ServiceProvider.GetService<PermissionStartupValidator>() is null)
+                PermissionStartupValidator.ValidateAnonymousOnly(monicaEndpoints);
         });
     }
 }

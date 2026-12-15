@@ -16,6 +16,8 @@ public static class ServiceDiscoveryMetricNames
 
 internal sealed class EndpointDiagnostics
 {
+    // Coalesce refreshes across all operator scopes for this host.
+    internal SemaphoreSlim RefreshGate { get; } = new(1, 1);
     private readonly object _gate = new();
     private readonly ModuleServiceEndpointDiscoveryOption _options;
     private readonly TimeProvider _time;

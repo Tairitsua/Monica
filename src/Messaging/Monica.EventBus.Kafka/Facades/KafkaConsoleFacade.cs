@@ -1,3 +1,6 @@
+using Microsoft.Extensions.Logging;
+using Monica.Core.Authorization;
+using Monica.Modules;
 using Monica.Core.Extensions;
 using Monica.Core.Results;
 using Monica.EventBus.Kafka.Models;
@@ -9,6 +12,8 @@ namespace Monica.EventBus.Kafka.Facades;
 /// Host-facing Kafka console entry point used by Minimal APIs and Blazor UI.
 /// </summary>
 public sealed class KafkaConsoleFacade(
+    IPermissionAuthorizer authorizer,
+    ILogger<KafkaConsoleFacade> logger,
     KafkaIntegrationService integrationService,
     KafkaClusterService clusterService,
     KafkaDashboardService dashboardService,
@@ -21,7 +26,7 @@ public sealed class KafkaConsoleFacade(
     /// </summary>
     public Task<Result<KafkaIntegrationSnapshot>> GetIntegrationAsync(CancellationToken cancellationToken = default)
     {
-        return ExecuteAsync(() => integrationService.GetSnapshotAsync(cancellationToken), "Failed to load Kafka integration state");
+        return ExecuteAsync(KafkaPermissions.View, cancellationToken, () => integrationService.GetSnapshotAsync(cancellationToken), "Failed to load Kafka integration state");
     }
 
     /// <summary>
@@ -29,7 +34,7 @@ public sealed class KafkaConsoleFacade(
     /// </summary>
     public Task<Result<IReadOnlyList<KafkaClusterSummary>>> ListClustersAsync(CancellationToken cancellationToken = default)
     {
-        return ExecuteAsync(() => clusterService.ListClustersAsync(cancellationToken), "Failed to load Kafka clusters");
+        return ExecuteAsync(KafkaPermissions.View, cancellationToken, () => clusterService.ListClustersAsync(cancellationToken), "Failed to load Kafka clusters");
     }
 
     /// <summary>
@@ -37,7 +42,7 @@ public sealed class KafkaConsoleFacade(
     /// </summary>
     public Task<Result<KafkaClusterSummary>> UpsertClusterAsync(KafkaClusterUpsertRequest request, CancellationToken cancellationToken = default)
     {
-        return ExecuteAsync(() =>
+        return ExecuteAsync(KafkaPermissions.Manage, cancellationToken, () =>
         {
             ArgumentNullException.ThrowIfNull(request);
             return clusterService.UpsertClusterAsync(request.Cluster, cancellationToken);
@@ -49,7 +54,7 @@ public sealed class KafkaConsoleFacade(
     /// </summary>
     public Task<Result> DeleteClusterAsync(string clusterId, CancellationToken cancellationToken = default)
     {
-        return ExecuteAsync(() => clusterService.DeleteClusterAsync(clusterId, cancellationToken), "Kafka cluster deleted", "Failed to delete Kafka cluster");
+        return ExecuteAsync(KafkaPermissions.Manage, cancellationToken, () => clusterService.DeleteClusterAsync(clusterId, cancellationToken), "Kafka cluster deleted", "Failed to delete Kafka cluster");
     }
 
     /// <summary>
@@ -57,19 +62,19 @@ public sealed class KafkaConsoleFacade(
     /// </summary>
     public Task<Result<KafkaClusterSummary>> TestClusterAsync(string clusterId, CancellationToken cancellationToken = default)
     {
-        return ExecuteAsync(() => clusterService.TestConnectionAsync(clusterId, cancellationToken), "Failed to test Kafka cluster");
+        return ExecuteAsync(KafkaPermissions.Probe, cancellationToken, () => clusterService.TestConnectionAsync(clusterId, cancellationToken), "Failed to test Kafka cluster");
     }
 
     /// <summary>Verifies broker connectivity without enumerating topics or consumer groups.</summary>
     public Task<Result<KafkaClusterSummary>> ProbeBrokersAsync(string clusterId, CancellationToken cancellationToken = default) =>
-        ExecuteAsync(() => clusterService.TestConnectionAsync(clusterId, includeInventory: false, cancellationToken), "Failed to test Kafka cluster");
+        ExecuteAsync(KafkaPermissions.Probe, cancellationToken, () => clusterService.TestConnectionAsync(clusterId, includeInventory: false, cancellationToken), "Failed to test Kafka cluster");
 
     /// <summary>
     /// Gets a dashboard aggregate.
     /// </summary>
     public Task<Result<KafkaDashboardSnapshot>> GetDashboardAsync(string? clusterId = null, CancellationToken cancellationToken = default)
     {
-        return ExecuteAsync(() => dashboardService.GetDashboardAsync(clusterId, cancellationToken), "Failed to load Kafka dashboard");
+        return ExecuteAsync(KafkaPermissions.View, cancellationToken, () => dashboardService.GetDashboardAsync(clusterId, cancellationToken), "Failed to load Kafka dashboard");
     }
 
     /// <summary>
@@ -77,23 +82,23 @@ public sealed class KafkaConsoleFacade(
     /// </summary>
     public Task<Result<IReadOnlyList<KafkaTopicSummary>>> ListTopicsAsync(string clusterId, CancellationToken cancellationToken = default)
     {
-        return ExecuteAsync(() => topicService.ListTopicsAsync(clusterId, cancellationToken), "Failed to load Kafka topics");
+        return ExecuteAsync(KafkaPermissions.View, cancellationToken, () => topicService.ListTopicsAsync(clusterId, cancellationToken), "Failed to load Kafka topics");
     }
 
     /// <summary>Reads topic definitions and retention without querying partition watermarks.</summary>
     public Task<Result<IReadOnlyList<KafkaTopicSummary>>> ListTopicDefinitionsAsync(string clusterId, CancellationToken cancellationToken = default) =>
-        ExecuteAsync(() => topicService.ListDefinitionsAsync(clusterId, cancellationToken), "Failed to load Kafka topics");
+        ExecuteAsync(KafkaPermissions.View, cancellationToken, () => topicService.ListDefinitionsAsync(clusterId, cancellationToken), "Failed to load Kafka topics");
 
     /// <summary>Enriches previously observed definitions with retained-record estimates for the same cluster.</summary>
     public Task<Result<IReadOnlyList<KafkaTopicSummary>>> EnrichTopicBacklogsAsync(string clusterId, IReadOnlyList<KafkaTopicSummary> topics, CancellationToken cancellationToken = default) =>
-        ExecuteAsync(() => topicService.EnrichBacklogsAsync(clusterId, topics, cancellationToken), "Failed to load Kafka topic backlogs");
+        ExecuteAsync(KafkaPermissions.View, cancellationToken, () => topicService.EnrichBacklogsAsync(clusterId, topics, cancellationToken), "Failed to load Kafka topic backlogs");
 
     /// <summary>
     /// Creates a topic.
     /// </summary>
     public Task<Result> CreateTopicAsync(KafkaTopicCreateRequest request, CancellationToken cancellationToken = default)
     {
-        return ExecuteAsync(() =>
+        return ExecuteAsync(KafkaPermissions.Manage, cancellationToken, () =>
         {
             ArgumentNullException.ThrowIfNull(request);
             return topicService.CreateTopicAsync(request, cancellationToken);
@@ -105,7 +110,7 @@ public sealed class KafkaConsoleFacade(
     /// </summary>
     public Task<Result> DeleteTopicAsync(string clusterId, string topicName, CancellationToken cancellationToken = default)
     {
-        return ExecuteAsync(() => topicService.DeleteTopicAsync(clusterId, topicName, cancellationToken), "Kafka topic deleted", "Failed to delete Kafka topic");
+        return ExecuteAsync(KafkaPermissions.Manage, cancellationToken, () => topicService.DeleteTopicAsync(clusterId, topicName, cancellationToken), "Kafka topic deleted", "Failed to delete Kafka topic");
     }
 
     /// <summary>
@@ -116,7 +121,7 @@ public sealed class KafkaConsoleFacade(
         string topicName,
         CancellationToken cancellationToken = default)
     {
-        return ExecuteAsync(
+        return ExecuteAsync(KafkaPermissions.Manage, cancellationToken,
             () => topicService.ClearTopicMessagesAsync(clusterId, topicName, cancellationToken),
             "Kafka topic messages cleared",
             "Failed to clear Kafka topic messages");
@@ -127,7 +132,7 @@ public sealed class KafkaConsoleFacade(
     /// </summary>
     public Task<Result> IncreasePartitionsAsync(KafkaTopicPartitionRequest request, CancellationToken cancellationToken = default)
     {
-        return ExecuteAsync(() =>
+        return ExecuteAsync(KafkaPermissions.Manage, cancellationToken, () =>
         {
             ArgumentNullException.ThrowIfNull(request);
             return topicService.IncreasePartitionsAsync(request, cancellationToken);
@@ -139,7 +144,7 @@ public sealed class KafkaConsoleFacade(
     /// </summary>
     public Task<Result> UpdateRetentionAsync(KafkaTopicRetentionRequest request, CancellationToken cancellationToken = default)
     {
-        return ExecuteAsync(() =>
+        return ExecuteAsync(KafkaPermissions.Manage, cancellationToken, () =>
         {
             ArgumentNullException.ThrowIfNull(request);
             return topicService.UpdateRetentionAsync(request, cancellationToken);
@@ -151,7 +156,7 @@ public sealed class KafkaConsoleFacade(
     /// </summary>
     public Task<Result<KafkaTopicMessageBatch>> ReadTopicMessagesAsync(KafkaTopicMessagesRequest request, CancellationToken cancellationToken = default)
     {
-        return ExecuteAsync(() =>
+        return ExecuteAsync(KafkaPermissions.View, cancellationToken, () =>
         {
             ArgumentNullException.ThrowIfNull(request);
             return topicService.ReadMessagesAsync(request, cancellationToken);
@@ -166,7 +171,7 @@ public sealed class KafkaConsoleFacade(
         string topicName,
         CancellationToken cancellationToken = default)
     {
-        return ExecuteAsync(
+        return ExecuteAsync(KafkaPermissions.View, cancellationToken,
             () => topicService.GetTopicBacklogAsync(clusterId, topicName, cancellationToken),
             "Failed to load Kafka topic backlog");
     }
@@ -176,7 +181,7 @@ public sealed class KafkaConsoleFacade(
     /// </summary>
     public Task<Result<IReadOnlyList<KafkaConsumerGroupSummary>>> ListConsumerGroupsAsync(string clusterId, CancellationToken cancellationToken = default)
     {
-        return ExecuteAsync(() => consumerGroupService.ListConsumerGroupsAsync(clusterId, cancellationToken), "Failed to load Kafka consumer groups");
+        return ExecuteAsync(KafkaPermissions.View, cancellationToken, () => consumerGroupService.ListConsumerGroupsAsync(clusterId, cancellationToken), "Failed to load Kafka consumer groups");
     }
 
     /// <summary>
@@ -191,7 +196,7 @@ public sealed class KafkaConsoleFacade(
         string topicName,
         CancellationToken cancellationToken = default)
     {
-        return ExecuteAsync(
+        return ExecuteAsync(KafkaPermissions.View, cancellationToken,
             () => consumerGroupService.ListTopicConsumerGroupsAsync(clusterId, topicName, cancellationToken),
             "Failed to load Kafka topic consumer groups");
     }
@@ -208,7 +213,7 @@ public sealed class KafkaConsoleFacade(
         string groupId,
         CancellationToken cancellationToken = default)
     {
-        return ExecuteAsync(
+        return ExecuteAsync(KafkaPermissions.View, cancellationToken,
             () => consumerGroupService.GetConsumerGroupMembersAsync(clusterId, groupId, cancellationToken),
             "Failed to load Kafka consumer group members");
     }
@@ -227,7 +232,7 @@ public sealed class KafkaConsoleFacade(
         string? groupId = null,
         CancellationToken cancellationToken = default)
     {
-        return ExecuteAsync(
+        return ExecuteAsync(KafkaPermissions.View, cancellationToken,
             () => consumerGroupService.CaptureMetricsAsync(clusterId, topicName, groupId, cancellationToken),
             "Failed to capture Kafka consumer metrics");
     }
@@ -239,7 +244,7 @@ public sealed class KafkaConsoleFacade(
         string clusterId,
         CancellationToken cancellationToken = default)
     {
-        return ExecuteAsync(() => performanceService.GetLatestAsync(clusterId, cancellationToken), "Failed to load the latest Kafka performance snapshot");
+        return ExecuteAsync(KafkaPermissions.View, cancellationToken, () => performanceService.GetLatestAsync(clusterId, cancellationToken), "Failed to load the latest Kafka performance snapshot");
     }
 
     /// <summary>
@@ -247,31 +252,41 @@ public sealed class KafkaConsoleFacade(
     /// </summary>
     public Task<Result<KafkaPerformanceSnapshot>> CapturePerformanceAsync(string clusterId, CancellationToken cancellationToken = default)
     {
-        return ExecuteAsync(() => performanceService.CaptureAsync(clusterId, cancellationToken), "Failed to capture Kafka performance snapshot");
+        return ExecuteAsync(KafkaPermissions.View, cancellationToken, () => performanceService.CaptureAsync(clusterId, cancellationToken), "Failed to capture Kafka performance snapshot");
     }
 
-    private static async Task<Result<T>> ExecuteAsync<T>(Func<Task<T>> action, string failurePrefix)
+    private async Task<Result<T>> ExecuteAsync<T>(string permission, CancellationToken cancellationToken, Func<Task<T>> action, string failurePrefix)
     {
+        var decision = await authorizer.AuthorizeAsync(permission, ct: cancellationToken);
+        if (!decision.IsAllowed) return decision.ToFailure<T>();
+
         try
         {
             return Result.Success(await action());
         }
+        catch (OperationCanceledException) { throw; }
         catch (Exception ex)
         {
-            return Result.Failure<T>($"{failurePrefix}: {ex.GetMessageRecursively()}");
+            logger.LogError(ex, "{Operation}", failurePrefix);
+            return Result.Failure<T>(failurePrefix);
         }
     }
 
-    private static async Task<Result> ExecuteAsync(Func<Task> action, string successMessage, string failurePrefix)
+    private async Task<Result> ExecuteAsync(string permission, CancellationToken cancellationToken, Func<Task> action, string successMessage, string failurePrefix)
     {
+        var decision = await authorizer.AuthorizeAsync(permission, ct: cancellationToken);
+        if (!decision.IsAllowed) return decision.ToFailure();
+
         try
         {
             await action();
             return Result.Success().WithMessage(successMessage);
         }
+        catch (OperationCanceledException) { throw; }
         catch (Exception ex)
         {
-            return Result.Failure($"{failurePrefix}: {ex.GetMessageRecursively()}");
+            logger.LogError(ex, "{Operation}", failurePrefix);
+            return Result.Failure(failurePrefix);
         }
     }
 }

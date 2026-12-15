@@ -1,3 +1,5 @@
+using Monica.Testing.Authorization;
+using Monica.Core.Results;
 using System.Security.Claims;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.FileProviders;
@@ -15,13 +17,27 @@ namespace Test.Monica.SignalR.UI.UISignalR.Support;
 public sealed class SignalRDebugTestTokenServiceTests
 {
     [Fact]
-    public void GenerateTestUserToken_InDevelopmentWithoutOverride_ShouldMintTokenForRandomNonSystemUser()
+    public async Task GenerateTestUserTokenAsync_WhenPermissionDenied_ShouldNotCallIssuer()
+    {
+        var issuer = new RecordingAccessTokenIssuer();
+        var service = CreateService(issuer, Environments.Development, null, grant: false);
+
+        var result = await service.GenerateTestUserTokenAsync();
+
+        result.Status.Should().Be(ResultStatus.Forbidden);
+        result.Message.Should().Be("Access denied.");
+        result.Data.Should().BeNull();
+        issuer.LastCall.Should().BeNull();
+    }
+
+    [Fact]
+    public async Task GenerateTestUserTokenAsync_InDevelopmentWithoutOverride_ShouldMintTokenForRandomNonSystemUser()
     {
         var issuer = new RecordingAccessTokenIssuer();
         var service = CreateService(issuer, environmentName: Environments.Development, enableTestUserConnection: null);
 
         service.IsEnabled.Should().BeTrue();
-        var token = service.GenerateTestUserToken();
+        var token = (await service.GenerateTestUserTokenAsync()).Data!;
 
         token.Username.Should().StartWith("signalr-debug-").And.HaveLength("signalr-debug-".Length + 8);
         token.AccessToken.Should().Be($"token-{token.Username}");
@@ -36,12 +52,12 @@ public sealed class SignalRDebugTestTokenServiceTests
     }
 
     [Fact]
-    public void GenerateTestUserToken_WhenCalledTwice_ShouldMintDistinctRandomUsers()
+    public async Task GenerateTestUserTokenAsync_WhenCalledTwice_ShouldMintDistinctRandomUsers()
     {
         var service = CreateService(new RecordingAccessTokenIssuer(), Environments.Development, null);
 
-        var first = service.GenerateTestUserToken();
-        var second = service.GenerateTestUserToken();
+        var first = (await service.GenerateTestUserTokenAsync()).Data!;
+        var second = (await service.GenerateTestUserTokenAsync()).Data!;
 
         first.Username.Should().NotBe(second.Username);
     }
@@ -71,19 +87,19 @@ public sealed class SignalRDebugTestTokenServiceTests
     }
 
     [Fact]
-    public void GenerateTestUserToken_WhenDisabled_ShouldThrow()
+    public async Task GenerateTestUserTokenAsync_WhenDisabled_ShouldThrow()
     {
         var service = CreateService(new RecordingAccessTokenIssuer(), Environments.Production, null);
 
-        var action = () => service.GenerateTestUserToken();
+        var action = () => service.GenerateTestUserTokenAsync();
 
-        action.Should().Throw<InvalidOperationException>();
+        await action.Should().ThrowAsync<InvalidOperationException>();
     }
 
     private static SignalRDebugTestTokenService CreateService(
         RecordingAccessTokenIssuer? issuer,
         string environmentName,
-        bool? enableTestUserConnection)
+        bool? enableTestUserConnection, bool grant = true)
     {
         var services = new ServiceCollection();
         if (issuer is not null)
@@ -93,6 +109,7 @@ public sealed class SignalRDebugTestTokenServiceTests
 
         var option = new ModuleSignalRUIOption { EnableTestUserConnection = enableTestUserConnection };
         return new SignalRDebugTestTokenService(
+            TestPermissions.Create(_ => grant),
             services.BuildServiceProvider(),
             Options.Create(option),
             new TestHostEnvironment(environmentName));

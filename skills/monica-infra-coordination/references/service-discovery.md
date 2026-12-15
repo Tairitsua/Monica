@@ -61,5 +61,5 @@ builder.Services.AddHttpClient("orders", client =>
 
 - Supply addresses in host configuration under `Services` (e.g., `Services:orders-primary:https:0=https://orders.example/gateway`).
 - `EnablePassThrough` defaults to `false` (unconfigured services fail resolution); opt in only for intentional DNS pass-through. Declared `Targets` (max 256) are diagnostic/UI targets only and do not alter routing.
-- `ServiceEndpointDiscoveryFacade.Capture()` / `RefreshAsync()` resolves declared targets (5 s per target, 30 s total) without sending business requests. HTTP call observations end at response headers (max 200 samples / 15 min per target by default) and do not prove full Invocation completion; see [API invocation](../../monica-infra-execution/references/invocation.md).
+- `ServiceEndpointDiscoveryFacade.CaptureAsync()` / `RefreshAsync()` resolves declared targets (5 s per target, 30 s total) without sending business requests. HTTP call observations end at response headers (max 200 samples / 15 min per target by default) and do not prove full Invocation completion; see [API invocation](../../monica-infra-execution/references/invocation.md).
 - Meter `Monica.ServiceDiscovery` emits `monica.discovery.resolve.duration` and `monica.discovery.http.duration`.

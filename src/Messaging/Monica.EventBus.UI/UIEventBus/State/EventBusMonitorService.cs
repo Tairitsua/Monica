@@ -121,7 +121,7 @@ public sealed class EventBusMonitorService(
     /// <summary>
     /// Get all subscriptions
     /// </summary>
-    public async Task<Result<List<SubscriptionViewModel>>> GetAllSubscriptionsAsync()
+    internal async Task<Result<List<SubscriptionViewModel>>> GetAllSubscriptionsAsync()
     {
         try
         {
@@ -143,14 +143,14 @@ public sealed class EventBusMonitorService(
         catch (Exception ex)
         {
             logger.LogError(ex, "Failed to get all subscriptions");
-            return Result.Failure<List<SubscriptionViewModel>>(localizer["Services:Monitor:GetSubscriptionsFailed", ex.GetMessageRecursively()], ResultStatus.InternalError);
+            return Result.Failure<List<SubscriptionViewModel>>(localizer["Services:Monitor:GetSubscriptionsFailed"], ResultStatus.InternalError);
         }
     }
 
     /// <summary>
     /// Get subscription based on ID
     /// </summary>
-    public async Task<Result<SubscriptionViewModel?>> GetSubscriptionByIdAsync(EventSubscriptionId subscriptionId)
+    internal async Task<Result<SubscriptionViewModel?>> GetSubscriptionByIdAsync(EventSubscriptionId subscriptionId)
     {
         try
         {
@@ -167,7 +167,7 @@ public sealed class EventBusMonitorService(
         catch (Exception ex)
         {
             logger.LogError(ex, "Failed to get subscription by ID: {EventSubscriptionId}", subscriptionId);
-            return Result.Failure<SubscriptionViewModel?>(localizer["Services:Monitor:GetSubscriptionDetailFailed", ex.GetMessageRecursively()], ResultStatus.InternalError);
+            return Result.Failure<SubscriptionViewModel?>(localizer["Services:Monitor:GetSubscriptionDetailFailed"], ResultStatus.InternalError);
         }
     }
 
@@ -176,7 +176,7 @@ public sealed class EventBusMonitorService(
     /// </summary>
     /// <param name="filter">Conjunctive registration, runtime, scope, provider, discovery, and text filters.</param>
     /// <returns>Matching snapshots ordered by descending creation time, or a query failure.</returns>
-    public async Task<Result<List<SubscriptionViewModel>>> FilterSubscriptionsAsync(SubscriptionFilter filter)
+    internal async Task<Result<List<SubscriptionViewModel>>> FilterSubscriptionsAsync(SubscriptionFilter filter)
     {
         try
         {
@@ -188,7 +188,7 @@ public sealed class EventBusMonitorService(
         catch (Exception ex)
         {
             logger.LogError(ex, "Failed to filter subscriptions");
-            return Result.Failure<List<SubscriptionViewModel>>(localizer["Services:Monitor:FilterSubscriptionsFailed", ex.GetMessageRecursively()], ResultStatus.InternalError);
+            return Result.Failure<List<SubscriptionViewModel>>(localizer["Services:Monitor:FilterSubscriptionsFailed"], ResultStatus.InternalError);
         }
     }
 
@@ -261,7 +261,7 @@ public sealed class EventBusMonitorService(
     /// <summary>
     /// Get statistics
     /// </summary>
-    public async Task<Result<SubscriptionStatistics>> GetStatisticsAsync()
+    internal async Task<Result<SubscriptionStatistics>> GetStatisticsAsync()
     {
         try
         {
@@ -318,7 +318,7 @@ public sealed class EventBusMonitorService(
         catch (Exception ex)
         {
             logger.LogError(ex, "Failed to calculate statistics");
-            return Result.Failure<SubscriptionStatistics>(localizer["Services:Monitor:StatisticsFailed", ex.GetMessageRecursively()]);
+            return Result.Failure<SubscriptionStatistics>(localizer["Services:Monitor:StatisticsFailed"]);
         }
     }
 
@@ -329,7 +329,7 @@ public sealed class EventBusMonitorService(
     /// <summary>
     /// Activate subscription
     /// </summary>
-    public async Task<Result> ActivateSubscriptionAsync(EventSubscriptionId subscriptionId)
+    internal async Task<Result> ActivateSubscriptionAsync(EventSubscriptionId subscriptionId)
     {
         try
         {
@@ -368,14 +368,14 @@ public sealed class EventBusMonitorService(
         catch (Exception ex)
         {
             logger.LogError(ex, "Failed to activate subscription: {EventSubscriptionId}", subscriptionId);
-            return Result.Failure(localizer["Services:Monitor:ActivateFailed", ex.GetMessageRecursively()]);
+            return Result.Failure(localizer["Services:Monitor:ActivateFailed"]);
         }
     }
 
     /// <summary>
     /// Deactivate subscription
     /// </summary>
-    public async Task<Result> DeactivateSubscriptionAsync(EventSubscriptionId subscriptionId)
+    internal async Task<Result> DeactivateSubscriptionAsync(EventSubscriptionId subscriptionId)
     {
         try
         {
@@ -399,14 +399,14 @@ public sealed class EventBusMonitorService(
         catch (Exception ex)
         {
             logger.LogError(ex, "Failed to deactivate subscription: {EventSubscriptionId}", subscriptionId);
-            return Result.Failure(localizer["Services:Monitor:DeactivateFailed", ex.GetMessageRecursively()]);
+            return Result.Failure(localizer["Services:Monitor:DeactivateFailed"]);
         }
     }
 
     /// <summary>
     /// Remove subscription
     /// </summary>
-    public async Task<Result> UnsubscribeAsync(EventSubscriptionId subscriptionId)
+    internal async Task<Result> UnsubscribeAsync(EventSubscriptionId subscriptionId)
     {
         try
         {
@@ -430,7 +430,7 @@ public sealed class EventBusMonitorService(
         catch (Exception ex)
         {
             logger.LogError(ex, "Failed to unsubscribe: {EventSubscriptionId}", subscriptionId);
-            return Result.Failure(localizer["Services:Monitor:RemoveFailed", ex.GetMessageRecursively()]);
+            return Result.Failure(localizer["Services:Monitor:RemoveFailed"]);
         }
     }
 
@@ -452,7 +452,7 @@ public sealed class EventBusMonitorService(
     /// </remarks>
     /// <exception cref="ObjectDisposedException">The host has already disposed the monitoring service.</exception>
     /// <exception cref="OperationCanceledException">The supplied token was already cancelled.</exception>
-    public EventBusMonitorChangeFeed OpenChangeFeed(CancellationToken cancellationToken = default)
+    internal EventBusMonitorChangeFeed OpenChangeFeed(CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
         EventBusMonitorChangeFeed feed;
@@ -482,7 +482,7 @@ public sealed class EventBusMonitorService(
     /// <exception cref="ArgumentException">The token cannot be cancelled.</exception>
     /// <exception cref="OperationCanceledException">The token was already cancelled.</exception>
     /// <exception cref="ObjectDisposedException">The monitoring service has been disposed.</exception>
-    public ChannelReader<EventBusMonitorChange> SubscribeToChanges(CancellationToken cancellationToken)
+    internal ChannelReader<EventBusMonitorChange> SubscribeToChanges(CancellationToken cancellationToken)
     {
         if (!cancellationToken.CanBeCanceled)
         {
@@ -495,7 +495,7 @@ public sealed class EventBusMonitorService(
     /// <summary>
     /// Get the runtime status snapshots of all known topic subscriptions.
     /// </summary>
-    public Result<List<TopicSubscriptionStatus>> GetAllTopicStatuses()
+    internal Result<List<TopicSubscriptionStatus>> GetAllTopicStatuses()
     {
         try
         {
@@ -504,7 +504,7 @@ public sealed class EventBusMonitorService(
         catch (Exception ex)
         {
             logger.LogError(ex, "Failed to get topic statuses");
-            return Result.Failure<List<TopicSubscriptionStatus>>(localizer["Services:Monitor:GetTopicStatusesFailed", ex.GetMessageRecursively()], ResultStatus.InternalError);
+            return Result.Failure<List<TopicSubscriptionStatus>>(localizer["Services:Monitor:GetTopicStatusesFailed"], ResultStatus.InternalError);
         }
     }
 

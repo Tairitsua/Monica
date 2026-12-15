@@ -2,6 +2,8 @@
 
 Grant `Mcp.View` to inspect the catalog and `Mcp.Manage` to inspect or change external profiles, run probes or export skill packs. Read-only projections omit external headers and endpoint details. Grant `Mcp.Invoke` separately to HTTP clients. Configure these rules with `monica.AddAuthorization(...)`.
 
+The MCP HTTP transport is a Monica operational endpoint. Its route group requires `Mcp.Invoke` even if another policy admits the workbench. If startup reports a missing contract on an extension route, declare its permission at mapping time. See [endpoint access](../../monica-infra-web/references/access-control.md).
+
 `AddMcp()` discovers `McpServer<TSelf>` classes in the host's type-discovery scope and manages external HTTP MCP clients (bringing in AI and XML documentation modules). For class and file skills, see [runtime skills](runtime-skills.md).
 
 ## Host a local MCP server

@@ -199,8 +199,7 @@
       "KeyExists": "This key already exists. Choose another name or edit the existing key.",
       "KeyCreate": "Failed to create key",
       "KeyDelete": "Failed to delete key",
-      "KeysDelete": "Failed to delete selected keys",
-      "OperationDetail": "{0}: {1}"
+      "KeysDelete": "Failed to delete selected keys"
     },
     "Success": {
       "KeySaved": "Key saved successfully",
@@ -291,7 +290,7 @@
     "ForeignKeyBody": "Redis found the physical key, but it lacks a readable Monica state hash with data and version fields. An unprefixed scan can expose other applications’ keys. Check the provider’s database and key prefix.",
     "ForeignScope": "Foreign non-StateStore keys can appear on the same database, for example monica:lease:*.",
     "Formatted": "Formatted JSON",
-    "HostBlocked": "Host blocked",
+    "PermissionDenied": "Permission denied",
     "IncompatibleKey": "The key uses an incompatible Redis representation.",
     "Inspect": "Inspect",
     "Isolated": "Isolated",
@@ -362,8 +361,8 @@
     "Raw": "Raw",
     "ReadFailed": "Could not read value",
     "ReadFailedBody": "The provider could not read this key. Reload the key to try again.",
-    "ReadOnlyBody": "The host disables key creation, editing, and deletion. Values remain available to inspect.",
-    "ReadOnlyTitle": "Read-only host policy",
+    "ReadOnlyBody": "You can inspect values. Creating, editing and deleting keys require additional permissions.",
+    "ReadOnlyTitle": "View access only",
     "Ready": "Ready to browse",
     "ReadyExact": "Enter a full key name to read its payload from this provider.",
     "ReadyScan": "Enter a glob pattern to scan a window of keys, or switch to exact lookup.",
@@ -422,7 +421,7 @@
     "Value": "Value",
     "WindowUnit": "/ {0} matched",
     "Wrap": "Wrap long lines",
-    "WriteBlocked": "This modification is unavailable under the host or provider policy.",
+    "WriteBlocked": "This provider does not support the requested change.",
     "DeleteWithoutToken": "Deletion was stopped because a selected key had no comparison token.",
     "ForeignDelete": "Deletion was stopped because the selection contains an incompatible key.",
     "BulkConflict": "Some keys changed during deletion. Refresh to see which keys remain.",

@@ -1,3 +1,5 @@
+using Monica.Core.Authorization;
+using Monica.Modules;
 using Microsoft.Extensions.Logging;
 using Monica.Core.Extensions;
 using Monica.Core.Results;
@@ -11,13 +13,16 @@ namespace Monica.HealthCheck.Facades;
 /// </summary>
 public sealed class HealthCheckFacade
 {
+    private readonly IPermissionAuthorizer _authorizer;
     private readonly HealthCheckSnapshotService _snapshotService;
     private readonly ILogger<HealthCheckFacade> _logger;
 
     internal HealthCheckFacade(
+        IPermissionAuthorizer authorizer,
         HealthCheckSnapshotService snapshotService,
         ILogger<HealthCheckFacade> logger)
     {
+        _authorizer = authorizer;
         _snapshotService = snapshotService;
         _logger = logger;
     }
@@ -32,6 +37,9 @@ public sealed class HealthCheckFacade
         HealthCheckScope scope = HealthCheckScope.All,
         CancellationToken cancellationToken = default)
     {
+        var decision = await _authorizer.AuthorizeAsync(HealthCheckPermissions.View, ct: cancellationToken);
+        if (!decision.IsAllowed) return decision.ToFailure<HealthCheckSnapshot>();
+
         try
         {
             return Result.Success(await _snapshotService.GetSnapshotAsync(scope, cancellationToken));
@@ -43,7 +51,7 @@ public sealed class HealthCheckFacade
         catch (Exception ex)
         {
             _logger.LogError(ex, "Failed to execute health checks for scope {Scope}", scope);
-            return Result.Failure<HealthCheckSnapshot>($"Failed to execute health checks: {ex.GetMessageRecursively()}");
+            return Result.Failure<HealthCheckSnapshot>("Failed to execute health checks.");
         }
     }
 }

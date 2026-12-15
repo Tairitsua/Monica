@@ -214,7 +214,6 @@ public class ModuleSystemInfoUI : MonicaModule<ModuleSystemInfoUIOption>, IWebHo
             endpoints.MapGet("/system/info",
                 async ([FromServices] SystemInfoFacade systemInfoFacade) =>
                     (await systemInfoFacade.GetSnapshotAsync()).GetResponse())
-                .WithMetadata(new OperationalAccessContract())
                 .RequirePermission(SystemInfoPermissions.View)
                 .WithName("获取微服务信息")
                 .WithTags(tagName)
@@ -224,7 +223,6 @@ public class ModuleSystemInfoUI : MonicaModule<ModuleSystemInfoUIOption>, IWebHo
             endpoints.MapGet("/system/info/sensitive",
                 async ([FromServices] SystemInfoFacade facade) =>
                     (await facade.GetSensitiveSnapshotAsync()).GetResponse())
-                .WithMetadata(new OperationalAccessContract())
                 .RequirePermission(SystemInfoPermissions.ViewSensitive)
                 .WithName("GetSensitiveSystemInfo")
                 .WithTags(tagName);
@@ -234,7 +232,6 @@ public class ModuleSystemInfoUI : MonicaModule<ModuleSystemInfoUIOption>, IWebHo
                 endpoints.MapPost("/system/restart",
                     async ([FromServices] SystemInfoFacade systemInfoFacade) =>
                         (await systemInfoFacade.RequestSelfRestartAsync()).GetResponse())
-                    .WithMetadata(new OperationalAccessContract())
                     .RequirePermission(SystemInfoPermissions.Restart)
                     .WithName("Request service self restart")
                     .WithTags(tagName)

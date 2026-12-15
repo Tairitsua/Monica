@@ -1,3 +1,5 @@
+using Monica.Core.Authorization;
+using Monica.Modules;
 using Microsoft.Extensions.Logging;
 using Monica.UI.UIDiffHighlight.Abstractions;
 using Monica.UI.UIDiffHighlight.Models;
@@ -8,7 +10,9 @@ namespace Monica.UI.UIDiffHighlight.Facades;
 /// <summary>
 /// UI-facing service for diff highlighting operations.
 /// </summary>
-public class DiffHighlightFacade(IDiffHighlight diffHighlight, ILogger<DiffHighlightFacade> logger)
+public sealed class DiffHighlightFacade(
+    IPermissionAuthorizer authorizer,
+    IDiffHighlight diffHighlight, ILogger<DiffHighlightFacade> logger)
 {
     /// <summary>
     /// Runs a text diff and returns the highlighted result.
@@ -19,111 +23,36 @@ public class DiffHighlightFacade(IDiffHighlight diffHighlight, ILogger<DiffHighl
     /// <returns>A response containing the highlighted result.</returns>
     public async Task<Result<DiffHighlightResult>> HighlightAsync(string oldText, string newText, DiffHighlightOptions? options = null)
     {
-        try
-        {
-            logger.LogDebug("执行文本差异对比，oldText长度: {OldLength}, newText长度: {NewLength}",
-                oldText.Length, newText.Length);
+        var decision = await authorizer.AuthorizeAsync(DiffHighlightPermissions.View);
+        if (!decision.IsAllowed) return decision.ToFailure<DiffHighlightResult>();
 
-            var result = await diffHighlight.HighlightAsync(oldText, newText, options);
-            
-            logger.LogInformation("文本差异对比完成，处理时间: {ProcessingTime}ms, 变更数: {TotalChanges}",
-                result.ProcessingTimeMs, result.Statistics.TotalChanges);
-            
-            return Result.Success(result);
-        }
-        catch (ArgumentException ex)
-        {
-            logger.LogWarning(ex, "文本差异对比参数错误: {Message}", ex.Message);
-            return Result.Failure<DiffHighlightResult>($"参数错误: {ex.Message}");
-        }
-        catch (Exception ex)
-        {
-            logger.LogError(ex, "文本差异对比过程中发生错误");
-            return Result.Failure<DiffHighlightResult>($"文本差异对比失败: {ex.Message}");
-        }
-    }
-    
-    /// <summary>
-    /// Runs a text diff synchronously and returns the highlighted result.
-    /// </summary>
-    /// <param name="oldText">The original text.</param>
-    /// <param name="newText">The updated text.</param>
-    /// <param name="options">The diff options to apply.</param>
-    /// <returns>A response containing the highlighted result.</returns>
-    public Result<DiffHighlightResult> Highlight(string oldText, string newText, DiffHighlightOptions? options = null)
-    {
         try
         {
-            logger.LogDebug("执行文本差异对比（同步），oldText长度: {OldLength}, newText长度: {NewLength}",
-                oldText.Length, newText.Length);
-            
-            var result = diffHighlight.Highlight(oldText, newText, options);
-            
-            logger.LogInformation("文本差异对比完成，处理时间: {ProcessingTime}ms, 变更数: {TotalChanges}",
-                result.ProcessingTimeMs, result.Statistics.TotalChanges);
-            
-            return Result.Success(result);
+            return Result.Success(await diffHighlight.HighlightAsync(oldText, newText, options));
         }
         catch (ArgumentException ex)
         {
-            logger.LogWarning(ex, "文本差异对比参数错误: {Message}", ex.Message);
-            return Result.Failure<DiffHighlightResult>($"参数错误: {ex.Message}");
+            logger.LogWarning(ex, "Invalid text comparison request.");
+            return Result.Failure<DiffHighlightResult>("Invalid text comparison request.");
         }
         catch (Exception ex)
         {
-            logger.LogError(ex, "文本差异对比过程中发生错误");
-            return Result.Failure<DiffHighlightResult>($"文本差异对比失败: {ex.Message}");
+            logger.LogError(ex, "Text comparison failed.");
+            return Result.Failure<DiffHighlightResult>("Text comparison failed.", ResultStatus.InternalError);
         }
     }
-    
-    /// <summary>
-    /// Gets diff statistics without exposing the rendered content.
-    /// </summary>
-    /// <param name="oldText">The original text.</param>
-    /// <param name="newText">The updated text.</param>
-    /// <param name="options">The diff options to apply.</param>
-    /// <returns>A response containing the diff statistics.</returns>
+
+    /// <summary>Returns statistics for the supplied texts.</summary>
     public async Task<Result<DiffStatistics>> GetStatisticsAsync(string oldText, string newText, DiffHighlightOptions? options = null)
     {
-        try
-        {
-            logger.LogDebug("获取文本差异统计信息");
-            
-            var result = await diffHighlight.HighlightAsync(oldText, newText, options);
-            
-            logger.LogDebug("获取文本差异统计信息完成");
-            return Result.Success(result.Statistics);
-        }
-        catch (Exception ex)
-        {
-            logger.LogError(ex, "获取文本差异统计信息过程中发生错误");
-            return Result.Failure<DiffStatistics>($"获取统计信息失败: {ex.Message}");
-        }
+        var result = await HighlightAsync(oldText, newText, options);
+        return result.IsFailure() ? Result.FromFailure<DiffStatistics>(result) : Result.Success(result.Data!.Statistics);
     }
-    
-    /// <summary>
-    /// Checks whether two texts produce any changes.
-    /// </summary>
-    /// <param name="oldText">The original text.</param>
-    /// <param name="newText">The updated text.</param>
-    /// <param name="options">The diff options to apply.</param>
-    /// <returns>A response indicating whether the texts are identical.</returns>
+
+    /// <summary>Checks whether the supplied texts are identical.</summary>
     public async Task<Result<bool>> IsIdenticalAsync(string oldText, string newText, DiffHighlightOptions? options = null)
     {
-        try
-        {
-            logger.LogDebug("检查文本是否相同");
-            
-            var result = await diffHighlight.HighlightAsync(oldText, newText, options);
-            var isIdentical = !result.HasChanges;
-            
-            logger.LogDebug("文本相同性检查完成，结果: {IsIdentical}", isIdentical);
-            return Result.Success(isIdentical);
-        }
-        catch (Exception ex)
-        {
-            logger.LogError(ex, "检查文本相同性过程中发生错误");
-            return Result.Failure<bool>($"检查失败: {ex.Message}");
-        }
+        var result = await HighlightAsync(oldText, newText, options);
+        return result.IsFailure() ? Result.FromFailure<bool>(result) : Result.Success(!result.Data!.HasChanges);
     }
 }

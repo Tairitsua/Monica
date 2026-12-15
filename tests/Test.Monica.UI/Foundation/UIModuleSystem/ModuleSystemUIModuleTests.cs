@@ -30,7 +30,7 @@ public sealed class ModuleSystemUIModuleTests
         var workbenchPages = catalog.GetRegisteredPages()
             .Where(definition => definition.ComponentType == typeof(ModuleSystemPage))
             .ToArray();
-        workbenchPages.Should().HaveCount(6)
+        workbenchPages.Should().HaveCount(7)
             .And.OnlyContain(definition => definition.RequiredPermission == page.RequiredPermission);
         workbenchPages.Select(static definition => definition.Route).Should().BeEquivalentTo(
             route,
@@ -38,11 +38,12 @@ public sealed class ModuleSystemUIModuleTests
             $"{route}/performance",
             $"{route}/modules",
             $"{route}/dependencies",
-            $"{route}/discovery");
+            $"{route}/discovery",
+            $"{route}/permissions");
         var workbenchCategory = catalog.GetNavigationCategories()
             .Single(definition => definition.Id == BuiltInNavigationCategoryIds.Module);
         workbenchCategory.ParentId.Should().Be(BuiltInNavigationCategoryIds.Platform);
-        catalog.GetNavItems().Count(item => item.CategoryId == workbenchCategory.Id).Should().Be(5);
+        catalog.GetNavItems().Count(item => item.CategoryId == workbenchCategory.Id).Should().Be(6);
     }
 
     [Fact]

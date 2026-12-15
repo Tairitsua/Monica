@@ -1,3 +1,5 @@
+using Monica.Core.Authorization;
+using Monica.Core.Authorization.Models;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
@@ -29,6 +31,14 @@ public class ModuleDataChannel : MonicaModule<ModuleDataChannelOption>, IWebModu
 
     public override void Describe(ModuleDescriptor module)
     {
+        module.Require<ModuleAuthorization, ModuleAuthorizationOption>(static auth =>
+            auth.AddPermissions(DataChannelPermissions.Group, PermissionScope.Operational, permissions =>
+            {
+                permissions.Read(DataChannelPermissions.View);
+                permissions.Execute(DataChannelPermissions.Operate, PermissionTraits.HostControl);
+                permissions.Write(DataChannelPermissions.Manage, PermissionTraits.Destructive);
+                permissions.Execute(DataChannelPermissions.Debug, PermissionTraits.Sensitive | PermissionTraits.HostControl);
+            }, typeof(ModuleDataChannel)));
         module.Require<ModuleHostedService>();
         module.Require<ModuleResultEnvelope>();
         module.RequireFeature(CHANNEL_SETUP_FEATURE);
@@ -78,26 +88,30 @@ public class ModuleDataChannel : MonicaModule<ModuleDataChannelOption>, IWebModu
         {
             var tagName = Option.GetApiGroupName();
 
-            endpoints.MapGet("/channel-setups", ([FromServices] DataChannelFacade service) =>
-                    service.GetSetups().GetResponse())
+            endpoints.MapGet("/channel-setups", async ([FromServices] DataChannelFacade service) =>
+                    (await service.GetSetupsAsync()).GetResponse())
+                .RequirePermission(DataChannelPermissions.View)
                 .WithName("DataChannel.ListSetups").WithTags(tagName)
                 .WithSummary("List data-channel setup lifecycle evidence");
 
             endpoints.MapPost("/channel-setups/{id}/start", async (string id,
                     [FromServices] DataChannelFacade service, CancellationToken cancellationToken) =>
                     (await service.StartSetupAsync(id, cancellationToken)).GetResponse())
+                .RequirePermission(DataChannelPermissions.Operate)
                 .WithName("DataChannel.StartSetup").WithTags(tagName)
                 .WithSummary("Start one eligible data-channel setup");
 
             endpoints.MapPost("/channel-setups/{id}/stop", async (string id,
                     [FromServices] DataChannelFacade service, CancellationToken cancellationToken) =>
                     (await service.StopSetupAsync(id, cancellationToken)).GetResponse())
+                .RequirePermission(DataChannelPermissions.Operate)
                 .WithName("DataChannel.StopSetup").WithTags(tagName)
                 .WithSummary("Stop one data-channel setup and release its endpoints");
 
             endpoints.MapPost("/channel-setups/{id}/restart", async (string id,
                     [FromServices] DataChannelFacade service, CancellationToken cancellationToken) =>
                     (await service.RestartSetupAsync(id, cancellationToken)).GetResponse())
+                .RequirePermission(DataChannelPermissions.Operate)
                 .WithName("DataChannel.RestartSetup").WithTags(tagName)
                 .WithSummary("Restart one data-channel setup using frozen configuration");
 
@@ -109,6 +123,7 @@ public class ModuleDataChannel : MonicaModule<ModuleDataChannelOption>, IWebModu
                     var result = await service.ReInitializeChannelAsync(id, cancellationToken);
                     return result.GetResponse();
                 })
+                .RequirePermission(DataChannelPermissions.Operate)
                 .WithName("DataChannel.Reinitialize")
                 .WithTags(tagName)
                 .WithSummary("Reinitialize a data channel")
@@ -120,6 +135,7 @@ public class ModuleDataChannel : MonicaModule<ModuleDataChannelOption>, IWebModu
                     var result = await service.GetChannelsStatusAsync();
                     return result.GetResponse();
                 })
+                .RequirePermission(DataChannelPermissions.View)
                 .WithName("DataChannel.List")
                 .WithTags(tagName)
                 .WithSummary("List data-channel status")
@@ -133,6 +149,7 @@ public class ModuleDataChannel : MonicaModule<ModuleDataChannelOption>, IWebModu
                     var result = await service.GetChannelExceptionsAsync(id, count);
                     return result.GetResponse();
                 })
+                .RequirePermission(DataChannelPermissions.View)
                 .WithName("DataChannel.GetExceptions")
                 .WithTags(tagName)
                 .WithSummary("Get data-channel exceptions")
@@ -144,6 +161,7 @@ public class ModuleDataChannel : MonicaModule<ModuleDataChannelOption>, IWebModu
                     var result = await service.GetExceptionSummaryAsync();
                     return result.GetResponse();
                 })
+                .RequirePermission(DataChannelPermissions.View)
                 .WithName("DataChannel.GetExceptionSummary")
                 .WithTags(tagName)
                 .WithSummary("Get the data-channel exception summary")
@@ -156,6 +174,7 @@ public class ModuleDataChannel : MonicaModule<ModuleDataChannelOption>, IWebModu
                     var result = await service.ClearChannelExceptionsAsync(id);
                     return result.GetResponse();
                 })
+                .RequirePermission(DataChannelPermissions.Manage)
                 .WithName("DataChannel.ClearExceptions")
                 .WithTags(tagName)
                 .WithSummary("Clear retained data-channel history")

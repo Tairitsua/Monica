@@ -1,3 +1,5 @@
+@using Monica.Modules
+@using Monica.UI.Authorization
 @inject IStringLocalizer<DataChannelResource> L
 
 @{
@@ -63,10 +65,12 @@
                         </button>
                         @if (component.CanDebugMessages)
                         {
-                            <button type="button" class="btn btn-sm dc-spine-dbg @(component.IsDebuggerActive ? "btn-soft mo-vl-role--info" : "btn-outline")"
-                                    @onclick="() => OnOpenDebugger.InvokeAsync(key)">
-                                <MoIcon Icon="@MoIcons.Bug" Size="14px" />@L[component.IsDebuggerActive ? "Design:Sheet:DebuggerRunning" : "Design:Sheet:OpenDebuggerShort"]
-                            </button>
+                            <MoAuthorize Permission="@DataChannelPermissions.Debug" Context="access">
+                                <button type="button" class="btn btn-sm dc-spine-dbg @(component.IsDebuggerActive ? "btn-soft mo-vl-role--info" : "btn-outline")"
+                                        @onclick="() => OnOpenDebugger.InvokeAsync(key)">
+                                    <MoIcon Icon="@MoIcons.Bug" Size="14px" />@L[component.IsDebuggerActive ? "Design:Sheet:DebuggerRunning" : "Design:Sheet:OpenDebuggerShort"]
+                                </button>
+                            </MoAuthorize>
                         }
                     </div>
                 </li>

@@ -32,7 +32,7 @@ public sealed class ModuleMemoryAnalysisUITests
 
         await using var scope = application.CreateScope(cancellation);
         var before = DateTimeOffset.UtcNow;
-        var read = scope.Resolve<MemoryDiagnosticsFacade>().GetCurrentSnapshot();
+        var read = await scope.Resolve<MemoryDiagnosticsFacade>().GetCurrentSnapshotAsync();
 
         read.Status.Should().Be(ResultStatus.Ok);
         read.Message.Should().BeNullOrEmpty();
@@ -53,7 +53,7 @@ public sealed class ModuleMemoryAnalysisUITests
         }
 
         var state = scope.Resolve<MemoryAnalysisPageState>();
-        state.Refresh();
+        await state.RefreshAsync();
         state.Failure.Should().BeNull();
         state.Snapshot.Should().NotBeNull();
     }
@@ -70,6 +70,7 @@ public sealed class ModuleMemoryAnalysisUITests
 
         protected override void ConfigureMonica(IMonicaBuilder builder)
         {
+            builder.AddAuthorization(auth => auth.ForGroup(MemoryAnalysisPermissions.Group).AllowAnonymous());
             builder.AddMemoryAnalysisUI();
         }
     }

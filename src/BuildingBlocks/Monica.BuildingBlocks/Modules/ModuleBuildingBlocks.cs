@@ -1,3 +1,5 @@
+using Monica.Core.Authorization;
+using Monica.Core.Authorization.Models;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
@@ -48,6 +50,11 @@ public class ModuleBuildingBlocks : MonicaModule<ModuleBuildingBlocksOption>, IW
     /// <inheritdoc />
     public override void Describe(ModuleDescriptor module)
     {
+        module.Require<ModuleAuthorization, ModuleAuthorizationOption>(static auth =>
+            auth.AddPermissions(BuildingBlocksPermissions.Group, PermissionScope.Operational, permissions =>
+            {
+                permissions.Read(BuildingBlocksPermissions.View);
+            }, typeof(ModuleBuildingBlocks)));
         module.Require<ModuleJsonSerialization>();
         module.AfterIfPresent<ModuleWebApiCrud>();
     }
@@ -123,6 +130,7 @@ public class ModuleBuildingBlocks : MonicaModule<ModuleBuildingBlocksOption>, IW
                 {
                     return await buildingBlocksFacade.GetAllAsync();
                 })
+                .RequirePermission(BuildingBlocksPermissions.View)
                 .WithName("BuildingBlocks.List")
                 .WithTags(tagName)
                 .WithSummary("List discovered building blocks")
@@ -133,6 +141,7 @@ public class ModuleBuildingBlocks : MonicaModule<ModuleBuildingBlocksOption>, IW
                 {
                     return await buildingBlocksFacade.GetDashboardAsync();
                 })
+                .RequirePermission(BuildingBlocksPermissions.View)
                 .WithName("BuildingBlocks.Dashboard")
                 .WithTags(tagName)
                 .WithSummary("Get the building-block status dashboard")
@@ -143,6 +152,7 @@ public class ModuleBuildingBlocks : MonicaModule<ModuleBuildingBlocksOption>, IW
                 {
                     return await buildingBlocksFacade.GetDomainEventsAsync();
                 })
+                .RequirePermission(BuildingBlocksPermissions.View)
                 .WithName("BuildingBlocks.ListDomainEvents")
                 .WithTags(tagName)
                 .WithSummary("List discovered domain events")
@@ -155,6 +165,7 @@ public class ModuleBuildingBlocks : MonicaModule<ModuleBuildingBlocksOption>, IW
                 {
                     return await buildingBlocksFacade.GetDetailAsync(key, cancellationToken);
                 })
+                .RequirePermission(BuildingBlocksPermissions.View)
                 .WithName("BuildingBlocks.Detail")
                 .WithTags(tagName)
                 .WithSummary("Get building-block detail")
@@ -166,6 +177,7 @@ public class ModuleBuildingBlocks : MonicaModule<ModuleBuildingBlocksOption>, IW
                 {
                     return await buildingBlocksFacade.GetEnumInfoAsync(name);
                 })
+                .RequirePermission(BuildingBlocksPermissions.View)
                 .WithName("BuildingBlocks.ListEnums")
                 .WithTags(tagName)
                 .WithSummary("List discovered enum metadata")

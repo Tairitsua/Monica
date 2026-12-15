@@ -96,7 +96,6 @@ public class ModuleObservableInstanceUI : MonicaModule<ModuleObservableInstanceU
                     var result = await service.GetAllInstancesAsync();
                     return result.GetResponse();
                 })
-                .WithMetadata(new OperationalAccessContract())
                 .RequirePermission(ObservableInstancePermissions.View)
                 .WithName("获取所有Observable实例")
                 .WithTags(tagName)
@@ -111,7 +110,6 @@ public class ModuleObservableInstanceUI : MonicaModule<ModuleObservableInstanceU
                     var result = await service.GetInstanceByIdAsync(id);
                     return result.GetResponse();
                 })
-                .WithMetadata(new OperationalAccessContract())
                 .RequirePermission(ObservableInstancePermissions.View)
                 .WithName("获取Observable实例详情")
                 .WithTags(tagName)
@@ -125,7 +123,6 @@ public class ModuleObservableInstanceUI : MonicaModule<ModuleObservableInstanceU
                     var result = await service.GetInstancesWithExceptionsAsync();
                     return result.GetResponse();
                 })
-                .WithMetadata(new OperationalAccessContract())
                 .RequirePermission(ObservableInstancePermissions.View)
                 .WithName("获取有异常的实例")
                 .WithTags(tagName)
@@ -139,7 +136,6 @@ public class ModuleObservableInstanceUI : MonicaModule<ModuleObservableInstanceU
                     var result = await service.GetStatisticsAsync();
                     return result.GetResponse();
                 })
-                .WithMetadata(new OperationalAccessContract())
                 .RequirePermission(ObservableInstancePermissions.View)
                 .WithName("获取Observable实例统计")
                 .WithTags(tagName)
@@ -155,7 +151,6 @@ public class ModuleObservableInstanceUI : MonicaModule<ModuleObservableInstanceU
                     var result = await service.GetInstanceHistoryAsync(id, limit);
                     return result.GetResponse();
                 })
-                .WithMetadata(new OperationalAccessContract())
                 .RequirePermission(ObservableInstancePermissions.View)
                 .WithName("获取实例历史")
                 .WithTags(tagName)
@@ -170,7 +165,6 @@ public class ModuleObservableInstanceUI : MonicaModule<ModuleObservableInstanceU
                     var result = await service.GetInstanceExceptionsAsync(id);
                     return result.GetResponse();
                 })
-                .WithMetadata(new OperationalAccessContract())
                 .RequirePermission(ObservableInstancePermissions.View)
                 .WithName("获取实例异常")
                 .WithTags(tagName)
@@ -185,7 +179,6 @@ public class ModuleObservableInstanceUI : MonicaModule<ModuleObservableInstanceU
                     var result = await service.ClearInstanceHistoryAsync(id);
                     return result.GetResponse();
                 })
-                .WithMetadata(new OperationalAccessContract())
                 .RequirePermission(ObservableInstancePermissions.ClearHistory)
                 .WithName("清除实例历史")
                 .WithTags(tagName)

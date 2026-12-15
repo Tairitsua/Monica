@@ -1,4 +1,3 @@
-using Monica.Core.Extensions;
 using Monica.Core.Results;
 
 namespace Monica.Kafka.UI.UIEventBusKafka.State;
@@ -301,14 +300,14 @@ internal sealed class KafkaPollingSession<TSnapshot>(
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested
             || targetToken.IsCancellationRequested || captureToken.IsCancellationRequested) { throw; }
-        catch (Exception exception)
+        catch (Exception)
         {
             lock (_sync)
             {
                 if (!_retired && generation == _generation)
                 {
                     LastAttemptedAt = DateTimeOffset.UtcNow;
-                    LastError = exception.GetMessageRecursively();
+                    LastError = nameof(ResultStatus.InternalError);
                 }
             }
             return false;

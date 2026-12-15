@@ -106,8 +106,7 @@ public sealed class ModuleEventBusKafkaTests
         var envelope = await ReadEnvelopeAsync<KafkaTopicMessageBatch>(application, response, cancellationToken);
         envelope.Status.Should().Be(ResultStatus.BadRequest);
         envelope.Message.Should().NotBeNullOrWhiteSpace();
-        envelope.Message.Should().Contain(EXTERNAL_CLUSTER_ID)
-            .And.Contain("direct admin access is not configured");
+        envelope.Message.Should().Be("Failed to read Kafka topic messages");
         envelope.Data.Should().BeNull();
         var serializerOptions = application.Services.GetRequiredService<IJsonSerializerOptionsProvider>().SerializerOptions;
         envelope.TryGetError(serializerOptions, out var error).Should().BeTrue();
@@ -189,6 +188,7 @@ public sealed class ModuleEventBusKafkaTests
     {
         protected override void ConfigureMonica(IMonicaBuilder builder)
         {
+            builder.AddAuthorization(auth => auth.ForGroup(KafkaPermissions.Group).AllowAnonymous());
             builder.ConfigureModuleSystem(options =>
             {
                 options.AutoAddMonicaHttpListener = false;

@@ -1,3 +1,5 @@
+using Monica.Core.Authorization;
+using Monica.Core.Authorization.Models;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
@@ -40,6 +42,13 @@ public sealed class ModuleKafkaManagement : MonicaModule<ModuleKafkaManagementOp
 {
     public override void Describe(ModuleDescriptor module)
     {
+        module.Require<ModuleAuthorization, ModuleAuthorizationOption>(static auth =>
+            auth.AddPermissions(KafkaPermissions.Group, PermissionScope.Operational, permissions =>
+            {
+                permissions.Read(KafkaPermissions.View, PermissionTraits.Sensitive);
+                permissions.Execute(KafkaPermissions.Probe, PermissionTraits.HostControl);
+                permissions.Write(KafkaPermissions.Manage, PermissionTraits.Destructive);
+            }, typeof(ModuleKafkaManagement)));
         module.Require<ModuleResultEnvelope>();
         module.Require<ModuleLocalization, ModuleLocalizationOption>(static option => option.AddResource<KafkaManagementResource>());
     }
@@ -75,6 +84,7 @@ public sealed class ModuleKafkaManagement : MonicaModule<ModuleKafkaManagementOp
             endpoints.MapGet("/eventbus-kafka/integration",
                     async ([FromServices] KafkaConsoleFacade facade, CancellationToken cancellationToken) =>
                         (await facade.GetIntegrationAsync(cancellationToken)).GetResponse())
+                .RequirePermission(KafkaPermissions.View)
                 .WithName("GetEventBusKafkaIntegration")
                 .WithTags(tagName)
                 .WithSummary(localizer["Api:Integration:Get:Summary"].Value)
@@ -83,6 +93,7 @@ public sealed class ModuleKafkaManagement : MonicaModule<ModuleKafkaManagementOp
             endpoints.MapGet("/eventbus-kafka/clusters",
                     async ([FromServices] KafkaConsoleFacade facade, CancellationToken cancellationToken) =>
                         (await facade.ListClustersAsync(cancellationToken)).GetResponse())
+                .RequirePermission(KafkaPermissions.View)
                 .WithName("ListEventBusKafkaClusters")
                 .WithTags(tagName)
                 .WithSummary(localizer["Api:Clusters:List:Summary"].Value)
@@ -93,6 +104,7 @@ public sealed class ModuleKafkaManagement : MonicaModule<ModuleKafkaManagementOp
                         [FromServices] KafkaConsoleFacade facade,
                         CancellationToken cancellationToken) =>
                         (await facade.UpsertClusterAsync(request, cancellationToken)).GetResponse())
+                .RequirePermission(KafkaPermissions.Manage)
                 .WithName("UpsertEventBusKafkaCluster")
                 .WithTags(tagName)
                 .WithSummary(localizer["Api:Clusters:Upsert:Summary"].Value)
@@ -103,6 +115,7 @@ public sealed class ModuleKafkaManagement : MonicaModule<ModuleKafkaManagementOp
                         [FromServices] KafkaConsoleFacade facade,
                         CancellationToken cancellationToken) =>
                         (await facade.DeleteClusterAsync(clusterId, cancellationToken)).GetResponse())
+                .RequirePermission(KafkaPermissions.Manage)
                 .WithName("DeleteEventBusKafkaCluster")
                 .WithTags(tagName)
                 .WithSummary(localizer["Api:Clusters:Delete:Summary"].Value)
@@ -113,6 +126,7 @@ public sealed class ModuleKafkaManagement : MonicaModule<ModuleKafkaManagementOp
                         [FromServices] KafkaConsoleFacade facade,
                         CancellationToken cancellationToken) =>
                         (await facade.TestClusterAsync(clusterId, cancellationToken)).GetResponse())
+                .RequirePermission(KafkaPermissions.Probe)
                 .WithName("TestEventBusKafkaCluster")
                 .WithTags(tagName)
                 .WithSummary(localizer["Api:Clusters:Test:Summary"].Value)
@@ -123,6 +137,7 @@ public sealed class ModuleKafkaManagement : MonicaModule<ModuleKafkaManagementOp
                         [FromServices] KafkaConsoleFacade facade,
                         CancellationToken cancellationToken) =>
                         (await facade.GetDashboardAsync(clusterId, cancellationToken)).GetResponse())
+                .RequirePermission(KafkaPermissions.View)
                 .WithName("GetEventBusKafkaDashboard")
                 .WithTags(tagName)
                 .WithSummary(localizer["Api:Dashboard:Get:Summary"].Value)
@@ -133,6 +148,7 @@ public sealed class ModuleKafkaManagement : MonicaModule<ModuleKafkaManagementOp
                         [FromServices] KafkaConsoleFacade facade,
                         CancellationToken cancellationToken) =>
                         (await facade.ListTopicsAsync(clusterId, cancellationToken)).GetResponse())
+                .RequirePermission(KafkaPermissions.View)
                 .WithName("ListEventBusKafkaTopics")
                 .WithTags(tagName)
                 .WithSummary(localizer["Api:Topics:List:Summary"].Value)
@@ -143,6 +159,7 @@ public sealed class ModuleKafkaManagement : MonicaModule<ModuleKafkaManagementOp
                         [FromServices] KafkaConsoleFacade facade,
                         CancellationToken cancellationToken) =>
                         (await facade.CreateTopicAsync(request, cancellationToken)).GetResponse())
+                .RequirePermission(KafkaPermissions.Manage)
                 .WithName("CreateEventBusKafkaTopic")
                 .WithTags(tagName)
                 .WithSummary(localizer["Api:Topics:Create:Summary"].Value)
@@ -154,6 +171,7 @@ public sealed class ModuleKafkaManagement : MonicaModule<ModuleKafkaManagementOp
                         [FromServices] KafkaConsoleFacade facade,
                         CancellationToken cancellationToken) =>
                         (await facade.DeleteTopicAsync(clusterId, topicName, cancellationToken)).GetResponse())
+                .RequirePermission(KafkaPermissions.Manage)
                 .WithName("DeleteEventBusKafkaTopic")
                 .WithTags(tagName)
                 .WithSummary(localizer["Api:Topics:Delete:Summary"].Value)
@@ -165,6 +183,7 @@ public sealed class ModuleKafkaManagement : MonicaModule<ModuleKafkaManagementOp
                         [FromServices] KafkaConsoleFacade facade,
                         CancellationToken cancellationToken) =>
                         (await facade.ClearTopicMessagesAsync(clusterId, topicName, cancellationToken)).GetResponse())
+                .RequirePermission(KafkaPermissions.Manage)
                 .WithName("ClearEventBusKafkaTopicMessages")
                 .WithTags(tagName)
                 .WithSummary(localizer["Api:Topics:ClearMessages:Summary"].Value)
@@ -175,6 +194,7 @@ public sealed class ModuleKafkaManagement : MonicaModule<ModuleKafkaManagementOp
                         [FromServices] KafkaConsoleFacade facade,
                         CancellationToken cancellationToken) =>
                         (await facade.IncreasePartitionsAsync(request, cancellationToken)).GetResponse())
+                .RequirePermission(KafkaPermissions.Manage)
                 .WithName("IncreaseEventBusKafkaTopicPartitions")
                 .WithTags(tagName)
                 .WithSummary(localizer["Api:Topics:Partitions:Summary"].Value)
@@ -185,6 +205,7 @@ public sealed class ModuleKafkaManagement : MonicaModule<ModuleKafkaManagementOp
                         [FromServices] KafkaConsoleFacade facade,
                         CancellationToken cancellationToken) =>
                         (await facade.UpdateRetentionAsync(request, cancellationToken)).GetResponse())
+                .RequirePermission(KafkaPermissions.Manage)
                 .WithName("UpdateEventBusKafkaTopicRetention")
                 .WithTags(tagName)
                 .WithSummary(localizer["Api:Topics:Retention:Summary"].Value)
@@ -195,6 +216,7 @@ public sealed class ModuleKafkaManagement : MonicaModule<ModuleKafkaManagementOp
                         [FromServices] KafkaConsoleFacade facade,
                         CancellationToken cancellationToken) =>
                         (await facade.ReadTopicMessagesAsync(request, cancellationToken)).GetResponse())
+                .RequirePermission(KafkaPermissions.View)
                 .WithName("ReadEventBusKafkaTopicMessages")
                 .WithTags(tagName)
                 .WithSummary(localizer["Api:Topics:Messages:Summary"].Value)
@@ -206,6 +228,7 @@ public sealed class ModuleKafkaManagement : MonicaModule<ModuleKafkaManagementOp
                         [FromServices] KafkaConsoleFacade facade,
                         CancellationToken cancellationToken) =>
                         (await facade.GetTopicBacklogAsync(clusterId, topicName, cancellationToken)).GetResponse())
+                .RequirePermission(KafkaPermissions.View)
                 .WithName("GetEventBusKafkaTopicBacklog")
                 .WithTags(tagName)
                 .WithSummary(localizer["Api:Topics:Backlog:Summary"].Value)
@@ -216,6 +239,7 @@ public sealed class ModuleKafkaManagement : MonicaModule<ModuleKafkaManagementOp
                         [FromServices] KafkaConsoleFacade facade,
                         CancellationToken cancellationToken) =>
                         (await facade.ListConsumerGroupsAsync(clusterId, cancellationToken)).GetResponse())
+                .RequirePermission(KafkaPermissions.View)
                 .WithName("ListEventBusKafkaConsumerGroups")
                 .WithTags(tagName)
                 .WithSummary(localizer["Api:ConsumerGroups:List:Summary"].Value)
@@ -227,6 +251,7 @@ public sealed class ModuleKafkaManagement : MonicaModule<ModuleKafkaManagementOp
                         [FromServices] KafkaConsoleFacade facade,
                         CancellationToken cancellationToken) =>
                         (await facade.ListTopicConsumerGroupsAsync(clusterId, topicName, cancellationToken)).GetResponse())
+                .RequirePermission(KafkaPermissions.View)
                 .WithName("ListEventBusKafkaTopicConsumerGroups")
                 .WithTags(tagName)
                 .WithSummary(localizer["Api:ConsumerGroups:TopicList:Summary"].Value)
@@ -238,6 +263,7 @@ public sealed class ModuleKafkaManagement : MonicaModule<ModuleKafkaManagementOp
                         [FromServices] KafkaConsoleFacade facade,
                         CancellationToken cancellationToken) =>
                         (await facade.GetConsumerGroupMembersAsync(clusterId, groupId, cancellationToken)).GetResponse())
+                .RequirePermission(KafkaPermissions.View)
                 .WithName("GetEventBusKafkaConsumerGroupMembers")
                 .WithTags(tagName)
                 .WithSummary(localizer["Api:ConsumerGroups:Members:Summary"].Value)
@@ -250,6 +276,7 @@ public sealed class ModuleKafkaManagement : MonicaModule<ModuleKafkaManagementOp
                         [FromServices] KafkaConsoleFacade facade,
                         CancellationToken cancellationToken) =>
                         (await facade.CaptureConsumerMetricsAsync(clusterId, topicName, groupId, cancellationToken)).GetResponse())
+                .RequirePermission(KafkaPermissions.View)
                 .WithName("CaptureEventBusKafkaConsumerGroupMetrics")
                 .WithTags(tagName)
                 .WithSummary(localizer["Api:ConsumerGroups:Metrics:Summary"].Value)
@@ -260,6 +287,7 @@ public sealed class ModuleKafkaManagement : MonicaModule<ModuleKafkaManagementOp
                         [FromServices] KafkaConsoleFacade facade,
                         CancellationToken cancellationToken) =>
                         (await facade.GetLatestPerformanceAsync(clusterId, cancellationToken)).GetResponse())
+                .RequirePermission(KafkaPermissions.View)
                 .WithName("GetEventBusKafkaLatestPerformance")
                 .WithTags(tagName)
                 .WithSummary(localizer["Api:Performance:Latest:Summary"].Value)
@@ -270,6 +298,7 @@ public sealed class ModuleKafkaManagement : MonicaModule<ModuleKafkaManagementOp
                         [FromServices] KafkaConsoleFacade facade,
                         CancellationToken cancellationToken) =>
                         (await facade.CapturePerformanceAsync(clusterId, cancellationToken)).GetResponse())
+                .RequirePermission(KafkaPermissions.View)
                 .WithName("CaptureEventBusKafkaPerformance")
                 .WithTags(tagName)
                 .WithSummary(localizer["Api:Performance:Capture:Summary"].Value)

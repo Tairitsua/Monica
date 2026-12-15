@@ -1,3 +1,5 @@
+using Monica.UI.Authorization;
+using Monica.Modules;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Routing;
 using Microsoft.Extensions.Localization;
@@ -16,6 +18,7 @@ namespace Monica.DataChannel.UI.UIDataChannel.Components;
 /// <summary>A routed DataChannel workflow borrowing circuit evidence and owning admitted work and native dialogs.</summary>
 public partial class DataChannelWorkbench : IAsyncDisposable
 {
+    [Inject] private PermissionViewState Permissions { get; set; } = null!;
     [Inject] private DataChannelWorkbenchState State { get; set; } = null!;
     [Inject] private IDialogService DialogService { get; set; } = null!;
     [Inject] private ISnackbar Snackbar { get; set; } = null!;
@@ -104,7 +107,7 @@ public partial class DataChannelWorkbench : IAsyncDisposable
         {
             try
             {
-                if (component is null)
+                if (component is null || !(await Permissions.EvaluateAsync(DataChannelPermissions.Debug, ct: token)).IsAllowed)
                 {
                     Snackbar.Add(L["Design:DebuggerUnavailable"], Severity.Warning);
                     return;

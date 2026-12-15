@@ -54,14 +54,15 @@ public class ModuleMemoryAnalysisUI : MonicaModule<ModuleMemoryAnalysisUIOption>
                     BuiltInNavigationCategoryIds.Monitor,
                     addToNav: true,
                     navOrder: 60,
-                    descriptionKey: "Page:Description")));
+                    descriptionKey: "Page:Description",
+                    requiredPermission: MemoryAnalysisPermissions.View)));
     }
 
     /// <inheritdoc />
     public override void ConfigureServices(ModuleContext<ModuleMemoryAnalysisUIOption> context)
     {
         context.Services.AddTransient(services => new MemoryAnalysisPageState(
-            services.GetRequiredService<MemoryDiagnosticsFacade>().GetCurrentSnapshot));
+            services.GetRequiredService<MemoryDiagnosticsFacade>().GetCurrentSnapshotAsync));
     }
 }
 

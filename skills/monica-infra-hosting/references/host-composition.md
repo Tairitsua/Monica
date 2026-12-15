@@ -73,6 +73,8 @@ The selected file list comes entirely from its highest-priority contributing pro
 
 ## Module System workbench
 
+Open `/module-system-dashboard/permissions` with `ModuleSystem.View` to search by permission, owner group or rule source. The read-only table shows scope, effect, traits, winning rule kind and effective resource mode. `ModuleDiagnosticsFacade.GetPermissionsAsync()` returns the compiled `IPermissionCatalog.Policies` snapshot. This describes host policy at startup. To check a particular caller, use the [permission authorizer](../../monica-infra-web/references/access-control.md).
+
 In a Shell host, `monica.AddModuleSystemUI()` from `Monica.Core.UI` exposes five sections under `/module-system-dashboard` (Overview, Performance, Modules, Dependencies, Discovery) protected by the operational page access policy:
 
 - Refresh reads the startup composition snapshot and `ModuleDiagnosticsFacade.GetResourceActivationsAsync()` without rerunning callbacks or rescanning assemblies.

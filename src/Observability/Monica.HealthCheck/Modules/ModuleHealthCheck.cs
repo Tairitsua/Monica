@@ -1,3 +1,4 @@
+using Monica.Core.Authorization;
 using Monica.Core.Authorization.Models;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
@@ -50,7 +51,7 @@ public sealed class ModuleHealthCheck : MonicaModule<ModuleHealthCheckOption>, I
     public override void Describe(ModuleDescriptor module)
     {
         module.Require<ModuleAuthorization, ModuleAuthorizationOption>(static auth =>
-            auth.AddPermissions("HealthCheck", PermissionScope.Operational, permissions =>
+            auth.AddPermissions(HealthCheckPermissions.Group, PermissionScope.Operational, permissions =>
             {
                 permissions.Read(HealthCheckPermissions.View);
             }, typeof(ModuleHealthCheck)));
@@ -90,7 +91,8 @@ public sealed class ModuleHealthCheck : MonicaModule<ModuleHealthCheckOption>, I
                 static () => HealthCheckResult.Healthy("The Monica host process is responsive."),
                 tags: [HealthCheckTags.Live, HealthCheckTags.Ready, HealthCheckTags.Monica]);
 
-        context.Services.TryAddSingleton<RoleHealthFacade>(provider => new RoleHealthFacade(
+        context.Services.TryAddScoped<RoleHealthFacade>(provider => new RoleHealthFacade(
+            provider.GetRequiredService<IPermissionAuthorizer>(),
             provider.GetRequiredService<MonicaApplication>(), provider.GetService<IRoleHealthStateProvider>()));
         context.Application.Composition.OnServicesFinalized(services =>
         {
@@ -102,7 +104,8 @@ public sealed class ModuleHealthCheck : MonicaModule<ModuleHealthCheckOption>, I
 
         context.Services.TryAddSingleton<HealthCheckSnapshotService>(static provider =>
             new HealthCheckSnapshotService(provider.GetRequiredService<HealthCheckService>()));
-        context.Services.TryAddSingleton<HealthCheckFacade>(static provider => new HealthCheckFacade(
+        context.Services.TryAddScoped<HealthCheckFacade>(static provider => new HealthCheckFacade(
+            provider.GetRequiredService<IPermissionAuthorizer>(),
             provider.GetRequiredService<HealthCheckSnapshotService>(),
             provider.GetRequiredService<ILogger<HealthCheckFacade>>()));
     }
@@ -110,7 +113,7 @@ public sealed class ModuleHealthCheck : MonicaModule<ModuleHealthCheckOption>, I
     /// <inheritdoc />
     public override void ConfigureEndpoints(WebModuleContext<ModuleHealthCheckOption> context)
     {
-        UseEndpoints(context, endpoints =>
+        context.ApplicationBuilder.UseEndpoints(endpoints =>
         {
             if (Option.EnableReadinessEndpoint)
             {

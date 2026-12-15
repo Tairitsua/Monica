@@ -1,6 +1,8 @@
+using Monica.EventBus.UI.Facades;
 using System.Collections.Immutable;
 using Microsoft.Extensions.Logging;
-using Monica.Core.Extensions;
+using Microsoft.Extensions.Localization;
+using Monica.EventBus.UI.Localization;
 using Monica.Core.Results;
 using Monica.Core.Results.Abstractions;
 using Monica.EventBus.Models;
@@ -18,8 +20,8 @@ namespace Monica.EventBus.UI.UIEventBus.State;
 /// component callbacks, or background tasks. Read <see cref="Snapshot"/> once when comparing its aggregates.
 /// </remarks>
 public sealed class EventBusWorkbenchState(
-    EventBusMonitorService monitorService,
-    EventBusProviderDiscoveryService providerDiscoveryService,
+    EventBusFacade monitorService,
+    IStringLocalizer<EventBusResource> localizer,
     ILogger<EventBusWorkbenchState> logger)
 {
     internal const int ObservedChangeLimit = 100;
@@ -126,10 +128,10 @@ public sealed class EventBusWorkbenchState(
             var subscriptionResult = await monitorService.GetAllSubscriptionsAsync();
             if (!CheckRefreshResult(subscriptionResult, cancellationToken)) return;
 
-            var providerResult = providerDiscoveryService.GetProviderRegistrations();
+            var providerResult = await monitorService.GetProviderRegistrationsAsync();
             if (!CheckRefreshResult(providerResult, cancellationToken)) return;
 
-            var topicResult = monitorService.GetAllTopicStatuses();
+            var topicResult = await monitorService.GetAllTopicStatusesAsync();
             if (!CheckRefreshResult(topicResult, cancellationToken)) return;
 
             var capturedTopics = (topicResult.Data ?? []).Select(CloneTopicStatus).ToImmutableArray();
@@ -169,7 +171,7 @@ public sealed class EventBusWorkbenchState(
             lock (_stateLock)
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                _refreshError = exception.GetMessageRecursively();
+                _refreshError = localizer["Workbench:OperationFailed"].Value;
             }
 
             logger.LogError(exception, "Failed to capture EventBus workbench diagnostics");

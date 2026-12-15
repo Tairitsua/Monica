@@ -226,42 +226,42 @@
       "DefaultProviderKeyWithNoKey": "默认（无键）"
     },
     "Monitor": {
-      "GetSubscriptionsFailed": "获取订阅列表失败：{0}",
-      "GetSubscriptionDetailFailed": "获取订阅详情失败：{0}",
-      "FilterSubscriptionsFailed": "过滤订阅失败：{0}",
-      "StatisticsFailed": "统计失败：{0}",
-      "GetTopicStatusesFailed": "获取主题运行状态失败：{0}",
+      "GetSubscriptionsFailed": "获取订阅列表失败",
+      "GetSubscriptionDetailFailed": "获取订阅详情失败",
+      "FilterSubscriptionsFailed": "过滤订阅失败",
+      "StatisticsFailed": "统计失败",
+      "GetTopicStatusesFailed": "获取主题运行状态失败",
       "AlreadyActive": "订阅已经是活跃状态",
       "CannotActivateDisposed": "无法激活已释放的订阅",
       "Activated": "订阅已激活",
-      "ActivateFailed": "激活订阅失败：{0}",
+      "ActivateFailed": "激活订阅失败",
       "OnlyActiveCanDeactivate": "只能停用活跃订阅，当前状态：{0}",
       "Deactivated": "订阅已停用",
-      "DeactivateFailed": "停用订阅失败：{0}",
+      "DeactivateFailed": "停用订阅失败",
       "AlreadyRemoved": "订阅已经被移除",
       "Removed": "订阅已移除",
-      "RemoveFailed": "移除订阅失败：{0}",
+      "RemoveFailed": "移除订阅失败",
       "ActivationHeld": "启动策略不允许此处理器自动接收事件。等待手动执行的处理器可使用本地定向投递。"
     },
     "Test": {
-      "CreateJsonSampleFailed": "生成 JSON 示例失败：{0}",
-      "JsonValidationFailed": "JSON 验证失败：{0}",
-      "PublishRuntimePayloadFailed": "发布测试事件失败：{0}",
-      "StartRuntimeListenerFailed": "启动监听失败：{0}",
-      "StopRuntimeListenerFailed": "停止监听失败：{0}",
-      "PublishMessageFailed": "发布失败：{0}",
+      "CreateJsonSampleFailed": "生成 JSON 示例失败",
+      "JsonValidationFailed": "JSON 验证失败",
+      "PublishRuntimePayloadFailed": "发布测试事件失败",
+      "StartRuntimeListenerFailed": "启动监听失败",
+      "StopRuntimeListenerFailed": "停止监听失败",
+      "PublishMessageFailed": "发布失败",
       "ActiveSubscriptionExists": "已存在活动订阅，请先停止当前订阅",
-      "SubscribeFailed": "订阅失败：{0}",
-      "UnsubscribeFailed": "取消订阅失败：{0}",
+      "SubscribeFailed": "订阅失败",
+      "UnsubscribeFailed": "取消订阅失败",
       "JsonDeserializeNull": "JSON 反序列化结果为空",
       "LocalTargetUnavailable": "本地投递仅允许运行中或等待手动执行的处理器；未启用、已停用或已移除的处理器不可执行。",
-      "LocalDeliveryFailed": "本地投递失败：{0}"
+      "LocalDeliveryFailed": "本地投递失败"
     },
     "Providers": {
-      "GetRegisteredFailed": "获取已注册 Provider 失败：{0}",
+      "GetRegisteredFailed": "获取已注册 Provider 失败",
       "LocalNotFound": "未找到 Local Provider：{0}",
       "DistributedNotFound": "未找到 Distributed Provider：{0}",
-      "GetProviderFailed": "获取 Provider 失败：{0}"
+      "GetProviderFailed": "获取 Provider 失败"
     }
   },
   "Shared": {

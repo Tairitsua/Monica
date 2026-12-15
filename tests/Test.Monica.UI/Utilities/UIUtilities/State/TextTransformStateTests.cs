@@ -9,13 +9,13 @@ namespace Test.Monica.Utilities.UIUtilities.State;
 public sealed class TextTransformStateTests
 {
     [Fact]
-    public void Execute_WhenDraftChangesAndLaterAttemptsFail_ShouldRetainAcceptedSourceOperationAndOutput()
+    public async Task Execute_WhenDraftChangesAndLaterAttemptsFail_ShouldRetainAcceptedSourceOperationAndOutput()
     {
         var state = UtilitiesTestServices.CreateTextState();
         const string rawSource = "  {\"text\":\"\\u4e2d\\u6587\"} \r\n";
         state.InputText = rawSource;
 
-        var accepted = state.Execute(TextTransformOperation.FormatJson);
+        var accepted = await state.ExecuteAsync(TextTransformOperation.FormatJson);
 
         accepted.Status.Should().Be(ResultStatus.Ok);
         accepted.Message.Should().BeNull();
@@ -28,7 +28,7 @@ public sealed class TextTransformStateTests
         state.InputText = "{broken";
         state.HasInputChanges.Should().BeTrue();
         state.OutputText.Should().Be(acceptedOutput);
-        var malformed = state.Execute(TextTransformOperation.MinifyJson);
+        var malformed = await state.ExecuteAsync(TextTransformOperation.MinifyJson);
 
         malformed.Status.Should().Be(ResultStatus.BadRequest);
         malformed.Message.Should().NotBeNullOrWhiteSpace();
@@ -41,7 +41,7 @@ public sealed class TextTransformStateTests
         state.OutputText.Should().Be(acceptedOutput);
 
         state.InputText = " \r\n";
-        var empty = state.Execute(TextTransformOperation.DecodeEscapedText);
+        var empty = await state.ExecuteAsync(TextTransformOperation.DecodeEscapedText);
 
         empty.Status.Should().Be(ResultStatus.BadRequest);
         empty.Message.Should().NotBeNullOrWhiteSpace();
@@ -54,13 +54,13 @@ public sealed class TextTransformStateTests
     }
 
     [Fact]
-    public void Execute_WhenJsonHasWhitespaceAndStringLayer_ShouldReportProcessedLengthsAndReadableUnicode()
+    public async Task Execute_WhenJsonHasWhitespaceAndStringLayer_ShouldReportProcessedLengthsAndReadableUnicode()
     {
         var state = UtilitiesTestServices.CreateTextState();
         const string rawSource = " \r\n\"{\\\"text\\\":\\\"\\\\u4e2d\\\\u6587\\\"}\" \t";
         state.InputText = rawSource;
 
-        var result = state.Execute(TextTransformOperation.MinifyJson);
+        var result = await state.ExecuteAsync(TextTransformOperation.MinifyJson);
 
         result.Status.Should().Be(ResultStatus.Ok);
         result.Message.Should().BeNull();
@@ -75,13 +75,13 @@ public sealed class TextTransformStateTests
     }
 
     [Fact]
-    public void Execute_WhenDecodeHasNoEscapes_ShouldAcceptUnchangedSourceWithAccurateMetadata()
+    public async Task Execute_WhenDecodeHasNoEscapes_ShouldAcceptUnchangedSourceWithAccurateMetadata()
     {
         var state = UtilitiesTestServices.CreateTextState();
         const string source = "  already readable 中文\r\n";
         state.InputText = source;
 
-        var result = state.Execute(TextTransformOperation.DecodeEscapedText);
+        var result = await state.ExecuteAsync(TextTransformOperation.DecodeEscapedText);
 
         result.Status.Should().Be(ResultStatus.Ok);
         result.Message.Should().BeNull();
@@ -96,13 +96,13 @@ public sealed class TextTransformStateTests
     }
 
     [Fact]
-    public void UseOutputAsInputAndClear_WhenAnAttemptFailed_ShouldReuseRetainedOutputWithoutRewritingAttemptHistory()
+    public async Task UseOutputAsInputAndClear_WhenAnAttemptFailed_ShouldReuseRetainedOutputWithoutRewritingAttemptHistory()
     {
         var state = UtilitiesTestServices.CreateTextState();
         state.InputText = "\\u4e2d\\u6587";
-        var accepted = state.Execute(TextTransformOperation.DecodeEscapedText);
+        var accepted = await state.ExecuteAsync(TextTransformOperation.DecodeEscapedText);
         state.InputText = "{invalid";
-        state.Execute(TextTransformOperation.FormatJson);
+        await state.ExecuteAsync(TextTransformOperation.FormatJson);
         var attempted = state.LastAttemptedRequest;
         var acceptedRequest = state.AcceptedRequest;
 

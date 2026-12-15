@@ -5,7 +5,8 @@
       "Performance": "Trace initialization timing, critical paths, and regressions.",
       "Modules": "Inspect module registrations, options, and lifecycle evidence.",
       "Dependencies": "Explore module dependency topology and direct relationships.",
-      "Discovery": "Inspect scanned assemblies, discovered types, and exclusions."
+      "Discovery": "Inspect scanned assemblies, discovered types, and exclusions.",
+      "Permissions": "Inspect declared permissions and the rules compiled at startup."
     }
   },
   "Page": {
@@ -13,7 +14,7 @@
   },
   "Access": {
     "DeniedTitle": "Module diagnostics are unavailable",
-    "DeniedDescription": "This workbench is enabled automatically only in Development. Other environments require explicit enablement and an authorized host policy."
+    "DeniedDescription": "Viewing this workbench requires the ModuleSystem.View permission."
   },
   "Actions": {
     "ImportBaseline": "Import JSON baseline",
@@ -38,7 +39,50 @@
     "Performance": "Performance",
     "Modules": "Modules",
     "Dependencies": "Dependencies",
-    "Discovery": "Discovery"
+    "Discovery": "Discovery",
+    "Permissions": "Permissions"
+  },
+  "Permissions": {
+    "Title": "Compiled permissions",
+    "Summary": "Showing {0} of {1} permissions compiled at startup.",
+    "Search": "Search by permission, group or source",
+    "Empty": "No matching permissions.",
+    "Name": "Permission",
+    "Group": "Group",
+    "Scope": "Scope",
+    "Effect": "Effect",
+    "Traits": "Traits",
+    "Rule": "Effective rule",
+    "Resource": "Resource mode",
+    "Source": "Rule source",
+    "Scopes": {
+      "Application": "Application",
+      "Operational": "Operational"
+    },
+    "Effects": {
+      "Read": "Read",
+      "Execute": "Execute",
+      "Write": "Write"
+    },
+    "Flags": {
+      "None": "None",
+      "Sensitive": "Sensitive",
+      "Destructive": "Destructive",
+      "HostControl": "Host control"
+    },
+    "Rules": {
+      "Unconfigured": "Unconfigured",
+      "Deny": "Deny",
+      "AllowAnonymous": "Allow anonymous",
+      "Authenticated": "Authenticated",
+      "Policy": "Policy",
+      "Grant": "Grant"
+    },
+    "Modes": {
+      "None": "None",
+      "Supported": "Supported",
+      "Required": "Required"
+    }
   },
   "Load": {
     "Loading": "Loading the first immutable snapshot…",
@@ -212,7 +256,8 @@
       "Performance": "Startup Timing & Performance",
       "Modules": "Module Catalog & Options",
       "Dependencies": "Module Dependency Topology",
-      "Discovery": "Assemblies & Type Discovery"
+      "Discovery": "Assemblies & Type Discovery",
+      "Permissions": "Permission catalog"
     },
     "Outcomes": {
       "Succeeded": "Final · Healthy",

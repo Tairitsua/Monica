@@ -1,3 +1,5 @@
+@using Monica.Modules
+@using Monica.UI.Authorization
 @using Monica.UI.Shared.Services
 @inject IStringLocalizer<DataChannelResource> L
 @inject MoTimeFormatter UiTime
@@ -114,8 +116,10 @@
                                 <div class="dc-row-actions">
                                     <a class="btn btn-soft btn-sm mo-vl-role--error" href="@evidence">@L["Channel:Actions:Inspect"]</a>
                                     <a class="icon-btn" href="@Query.Open(ch.Id, "pipeline").Url(true)" title="@L["Design:Sheet:Tabs:Pipeline"]" aria-label="@L["Design:Sheet:Tabs:Pipeline"]"><MoIcon Icon="@MoIcons.Route" Size="15px" /></a>
-                                    <button type="button" class="icon-btn" disabled="@IsBusy(ch.Id)" title="@L["Design:ClearHistoryBtn"]"
-                                            aria-label="@L["Design:ClearHistoryBtn"]" @onclick="() => OnClear.InvokeAsync(ch.Id)"><MoIcon Icon="@MoIcons.ClearList" Size="15px" /></button>
+                                    <MoAuthorize Permission="@DataChannelPermissions.Manage" Context="access">
+                                        <button type="button" class="icon-btn" disabled="@IsBusy(ch.Id)" title="@L["Design:ClearHistoryBtn"]"
+                                                aria-label="@L["Design:ClearHistoryBtn"]" @onclick="() => OnClear.InvokeAsync(ch.Id)"><MoIcon Icon="@MoIcons.ClearList" Size="15px" /></button>
+                                    </MoAuthorize>
                                 </div>
                             </td>
                         </tr>

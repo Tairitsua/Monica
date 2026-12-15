@@ -1,10 +1,13 @@
+@using Monica.Modules
+@using Monica.UI.Authorization
+@inject PermissionViewState Permissions
 @using Monica.Core.Results
 @using Monica.StateStore.UI.Models
-@using Monica.StateStore.UI.Services
+@using Monica.StateStore.UI.Facades
 @using Monica.StateStore.UI.Support
 @using Monica.UI.Shared.Components.States
 @using Monica.UI.Shared.Components.Visual
-@inject StateStoreUIService Service
+@inject StateStoreFacade Service
 @inject IJSRuntime JS
 @inject IStringLocalizer<StateStoreResource> L
 @implements IAsyncDisposable
@@ -92,7 +95,8 @@
     {
         try
         {
-            var result = await Task.Run(Service.GetProviderSnapshot);
+            var access = await Permissions.EvaluateBatchAsync([StateStorePermissions.Write, StateStorePermissions.Delete]);
+            var result = await Service.GetProviderSnapshotAsync();
             if (_disposed) return;
             if (result.IsFailure() || result.Data is not { } snapshot)
             {
@@ -101,7 +105,11 @@
             }
 
             Snapshot = snapshot;
-            Inventory = new(snapshot.Providers);
+            Inventory = new(snapshot.Providers)
+            {
+                CanWrite = access[StateStorePermissions.Write].IsAllowed,
+                CanDelete = access[StateStorePermissions.Delete].IsAllowed
+            };
             _error = null;
         }
         finally

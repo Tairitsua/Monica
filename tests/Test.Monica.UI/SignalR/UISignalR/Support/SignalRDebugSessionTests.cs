@@ -1,3 +1,4 @@
+using Monica.Testing.Authorization;
 using System.Diagnostics.Metrics;
 using System.Security.Claims;
 using System.Text.Json;
@@ -293,8 +294,8 @@ public sealed class SignalRDebugSessionTests
             FacadeServices = new SwitchableInspectionProvider(inspection);
             Client = CreateClient(Session);
             var uiOptions = Options.Create(new ModuleSignalRUIOption());
-            State = new SignalRDebugPageState(uiOptions, new SignalRFacade(NullLogger<SignalRFacade>.Instance, FacadeServices),
-                Client, new SignalRDebugTestTokenService(_resources, uiOptions, new TestEnvironment()));
+            State = new SignalRDebugPageState(TestPermissions.AllowAll(), uiOptions, new SignalRFacade(TestPermissions.AllowAll(), NullLogger<SignalRFacade>.Instance, FacadeServices),
+                Client, new SignalRDebugTestTokenService(TestPermissions.AllowAll(), _resources, uiOptions, new TestEnvironment()));
         }
 
         public ModuleSignalROption SignalROptions { get; } = new();

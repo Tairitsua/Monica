@@ -15,7 +15,7 @@ builder.AddMonica(monica =>
 
 `AddMemoryAnalysisUI()` registers `/memory-analysis` under Monitor and requires the Memory Diagnostics, Localization and Shell modules. Reads occur only when the page opens or the user refreshes. For Web host setup and operational access, read Shell and access in `$monica-infra-ui` (`references/shell-and-access.md`).
 
-For backend use, register `monica.AddMemoryDiagnostics()` and resolve the scoped `MemoryDiagnosticsFacade`. Call `GetCurrentSnapshot()` and check the `Result<MemorySnapshot>` before reading its data. Each call reads the current process and returns an independent snapshot. It does not induce a GC, require an exporter or keep previous readings.
+For backend use, register `monica.AddMemoryDiagnostics()` and resolve the scoped `MemoryDiagnosticsFacade`. Grant `MemoryAnalysis.View` for sensitive process diagnostics in the facade and workbench. Call `GetCurrentSnapshotAsync()` and check the `Result<MemorySnapshot>` before reading its data. Each call reads the current process and returns an independent snapshot. It does not induce a GC, require an exporter or keep previous readings.
 
 ## Read the snapshot
 

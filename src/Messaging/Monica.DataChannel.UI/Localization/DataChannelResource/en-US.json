@@ -47,7 +47,6 @@
     "LoadingDescription": "Reading registered channels, component metadata, and retained observable history.",
     "Ungrouped": "Ungrouped",
     "OperationFailed": "The operation failed.",
-    "OperationFailedDetail": "The operation failed: {0}",
     "ReinitializeSucceeded": "Channel {0} completed initialization.",
     "HistoryCleared": "Retained observable history for channel {0} was cleared. Lifetime counters remain.",
     "DebuggerDialogTitle": "Message debugger",
@@ -195,7 +194,7 @@
       "EmptyMessage": "(empty message)"
     },
     "Messages": {
-      "ReadFailed": "The latest queue read failed: {0}. Previous captured messages remain visible."
+      "ReadFailed": "The queue could not be read. Previous captured messages remain visible."
     }
   },
   "Navigation": {

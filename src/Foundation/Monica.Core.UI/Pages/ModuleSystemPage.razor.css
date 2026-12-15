@@ -740,7 +740,13 @@
 .module-workbench-page ::deep .ms-table th { color: var(--mud-palette-text-secondary); font-size: 11.5px; font-weight: 650; text-align: start; }
 .module-workbench-page ::deep .ms-table :is(th, td) { border-bottom: 1px solid var(--mud-palette-divider); }
 .module-workbench-page ::deep .ms-table :is(th, td):last-child { text-align: end; }
-.module-workbench-page ::deep .ms-res-table td:last-child { text-align: start; }
+.module-workbench-page ::deep .ms-res-table td:last-child,
+.module-workbench-page ::deep .ms-permissions-table :is(th, td):last-child { text-align: start; }
+@container module-system (width > 680px) {
+    .module-workbench-page ::deep .ms-permissions-table th,
+    .module-workbench-page ::deep .ms-permissions-table td:not(:last-child) { white-space: nowrap; }
+    .module-workbench-page ::deep .ms-permissions-table td:last-child { min-width: 12rem; }
+}
 .module-workbench-page ::deep .ms-table td { overflow-wrap: anywhere; }
 .module-workbench-page ::deep .mo-vl-surface .ms-toolbar { padding-inline: 0; }
 .module-workbench-page ::deep .mo-vl-surface .ms-table-wrap { padding-inline: 0; }

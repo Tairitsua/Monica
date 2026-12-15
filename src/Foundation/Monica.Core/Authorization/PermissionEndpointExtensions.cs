@@ -5,7 +5,7 @@ namespace Monica.Core.Authorization;
 /// <summary>Declares the permission and which boundary owns its enforcement.</summary>
 public sealed record PermissionEndpointMetadata(string Permission, bool InFacade);
 
-/// <summary>Opts a migrated operational endpoint or endpoint group into startup access-contract validation.</summary>
+/// <summary>Marks an operational endpoint or group for mandatory startup access-contract validation.</summary>
 public sealed class OperationalAccessContract;
 
 /// <summary>Declares explicit operational access at the enforcing boundary.</summary>

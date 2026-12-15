@@ -57,28 +57,32 @@ public sealed class ModuleRepositoryUI : MonicaModule<ModuleRepositoryUIOption>,
                     MoIcons.Database,
                     category,
                     addToNav: true,
-                    navOrder: 35);
+                    navOrder: 35,
+                    requiredPermission: RepositoryPermissions.View);
                 registry.RegisterLocalizedPage<UIRepositoryActivityPage, RepositoryUIResource>(
                     UIRepositoryActivityPage.PAGE_URL,
                     "Workbench:Views:Activity:Label",
                     MoIcons.ChartTrend,
                     category,
                     addToNav: true,
-                    navOrder: 36);
+                    navOrder: 36,
+                    requiredPermission: RepositoryPermissions.View);
                 registry.RegisterLocalizedPage<UIRepositoryMigrationsPage, RepositoryUIResource>(
                     UIRepositoryMigrationsPage.PAGE_URL,
                     "Workbench:Views:Migrations:Label",
                     MoIcons.Workflow,
                     category,
                     addToNav: true,
-                    navOrder: 37);
+                    navOrder: 37,
+                    requiredPermission: RepositoryPermissions.View);
                 registry.RegisterLocalizedPage<UIRepositoryOptionsPage, RepositoryUIResource>(
                     UIRepositoryOptionsPage.PAGE_URL,
                     "Workbench:Views:Options:Label",
                     MoIcons.Sliders,
                     category,
                     addToNav: false,
-                    navOrder: 38);
+                    navOrder: 38,
+                    requiredPermission: RepositoryPermissions.View);
             }));
     }
 

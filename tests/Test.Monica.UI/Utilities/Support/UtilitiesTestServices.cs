@@ -1,3 +1,4 @@
+using Monica.Testing.Authorization;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using Monica.Modules;
@@ -14,11 +15,13 @@ namespace Test.Monica.Utilities.Support;
 internal static class UtilitiesTestServices
 {
     public static TextTransformState CreateTextState() => new(new TextTransformFacade(
+        TestPermissions.AllowAll(),
         new TextTransformService(),
         new EchoStringLocalizer<UtilitiesResource>(),
         NullLogger<TextTransformFacade>.Instance));
 
     public static ConnectivityProbeFacade CreateConnectivityFacade(ModuleUtilitiesOption options) => new(
+        TestPermissions.AllowAll(),
         new ConnectivityProbeService(Options.Create(options)),
         new EchoStringLocalizer<UtilitiesResource>(),
         NullLogger<ConnectivityProbeFacade>.Instance);

@@ -27,10 +27,11 @@ public sealed class ServiceDiscoveryPageState(ServiceDiscoveryFacade facade, Ser
             if (domains.IsFailure()) { Error = domains.Message; return; }
             var host = await facade.CaptureCurrentInstanceAsync(token);
             if (host.IsFailure()) { Error = host.Message; return; }
-            var policy = facade.GetElectionConfig().Data!;
+            var policy = await facade.GetElectionConfigAsync();
+            if (policy.IsFailure()) { Error = policy.Message; return; }
             token.ThrowIfCancellationRequested();
 
-            Evidence = new DiscoveryEvidence(DateTime.UtcNow, policy, evictionTracker.Apply(services.Data!),
+            Evidence = new DiscoveryEvidence(DateTime.UtcNow, policy.Data!, evictionTracker.Apply(services.Data!),
                 domains.Data!, topology.Data!, host.Data!);
             Error = null;
         }

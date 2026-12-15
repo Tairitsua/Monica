@@ -46,6 +46,7 @@ public sealed class ModuleDataChannelTests
         }
         protected override void ConfigureMonica(IMonicaBuilder builder)
         {
+            builder.AddAuthorization(auth => auth.ForGroup(DataChannelPermissions.Group).AllowAnonymous());
             builder.ConfigureModuleSystem(options => { options.AutoAddMonicaHttpListener = false; options.EnableMinimalApiByDefault = true; });
             builder.AddDataChannel().UseSetup<ForbiddenSetup>();
         }
@@ -171,6 +172,7 @@ public sealed class ModuleDataChannelTests
 
         protected override void ConfigureMonica(IMonicaBuilder builder)
         {
+            builder.AddAuthorization(auth => auth.ForGroup(DataChannelPermissions.Group).AllowAnonymous());
             builder.ConfigureModuleSystem(options =>
             {
                 options.AutoAddMonicaHttpListener = false;

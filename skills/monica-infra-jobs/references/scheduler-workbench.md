@@ -1,6 +1,6 @@
 # JobScheduler operator workbench
 
-Reference `Monica.JobScheduler.UI` and register a scheduler store and scope. The web host calls `app.UseMonica()` and `app.MapMonica()`. For live worker instances, add `Monica.JobScheduler.ServiceDiscovery.UI`, configure ServiceDiscovery storage and call `monica.AddJobSchedulerServiceDiscoveryInsight()`.
+Reference `Monica.JobScheduler.UI` and register a scheduler store and scope. The web host calls `app.UseMonica()` and `app.MapMonica()`. For live worker instances, add `Monica.JobScheduler.ServiceDiscovery.UI`, configure ServiceDiscovery storage and call `monica.AddJobSchedulerServiceDiscoveryInsight()`. Grant `ServiceDiscovery.View` separately for the sensitive registry and election reads performed by that provider. Scheduler permissions alone do not admit those reads.
 
 ## Verify a local job
 

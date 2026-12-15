@@ -1,3 +1,5 @@
+using Monica.Core.Results;
+using Monica.Core.Authorization;
 using System.Security.Claims;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
@@ -19,11 +21,12 @@ public sealed record SignalRDebugTestToken(string Username, string AccessToken);
 /// Mints random test-user access tokens for the SignalR debug page.
 /// </summary>
 /// <remarks>
-/// The minted token is a fully valid JWT for a fresh random user, so the capability is environment-gated: it is
+/// Issuance requires SignalR.IssueTestToken. The host capability is
 /// enabled by default only when the host runs in the Development environment and the Monica authentication module
 /// is registered. Hosts can force the behavior through <see cref="ModuleSignalRUIOption.EnableTestUserConnection"/>.
 /// </remarks>
 public sealed class SignalRDebugTestTokenService(
+    IPermissionAuthorizer authorizer,
     IServiceProvider serviceProvider,
     IOptions<ModuleSignalRUIOption> options,
     IHostEnvironment hostEnvironment)
@@ -51,8 +54,11 @@ public sealed class SignalRDebugTestTokenService(
     /// <exception cref="InvalidOperationException">
     /// Thrown when the capability is disabled or the authentication module is not registered.
     /// </exception>
-    public SignalRDebugTestToken GenerateTestUserToken()
+    public async Task<Result<SignalRDebugTestToken>> GenerateTestUserTokenAsync()
     {
+        var decision = await authorizer.AuthorizeAsync(SignalRPermissions.IssueTestToken);
+        if (!decision.IsAllowed) return decision.ToFailure<SignalRDebugTestToken>();
+
         if (!IsEnabled)
         {
             throw new InvalidOperationException(
@@ -71,6 +77,6 @@ public sealed class SignalRDebugTestTokenService(
             new(AuthorityClaimTypes.Nickname, TEST_USER_NICKNAME)
         };
 
-        return new SignalRDebugTestToken(username, issuer.GenerateTokens(username, claims, DateTime.Now));
+        return Result.Success(new SignalRDebugTestToken(username, issuer.GenerateTokens(username, claims, DateTime.Now)));
     }
 }

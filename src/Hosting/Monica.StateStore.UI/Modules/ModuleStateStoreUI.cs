@@ -1,10 +1,11 @@
+using Monica.Core.Authorization.Models;
 using Microsoft.Extensions.DependencyInjection;
 using Monica.Core;
 using Monica.Core.Modularity;
 using Monica.Core.Modularity.Abstractions;
 using Monica.StateStore.UI.Pages;
 using Monica.StateStore.UI.Localization;
-using Monica.StateStore.UI.Services;
+using Monica.StateStore.UI.Facades;
 using Monica.StateStore.UI.Services.Browser;
 using Monica.UI.Shell.Models;
 using Monica.UI.Localization;
@@ -37,6 +38,13 @@ public class ModuleStateStoreUI : MonicaModule<ModuleStateStoreUIOption>, IUIMod
     /// <inheritdoc />
     public override void Describe(ModuleDescriptor module)
     {
+        module.Require<ModuleAuthorization, ModuleAuthorizationOption>(static auth =>
+            auth.AddPermissions(StateStorePermissions.Group, PermissionScope.Operational, permissions =>
+            {
+                permissions.Read(StateStorePermissions.View, PermissionTraits.Sensitive);
+                permissions.Write(StateStorePermissions.Write);
+                permissions.Write(StateStorePermissions.Delete, PermissionTraits.Destructive);
+            }, typeof(ModuleStateStoreUI)));
         module.Require<ModuleStateStore>();
         module.Require<ModuleSystem>();
         module.Require<ModuleLocalization, ModuleLocalizationOption>(static option =>
@@ -57,21 +65,23 @@ public class ModuleStateStoreUI : MonicaModule<ModuleStateStoreUIOption>, IUIMod
                     MoIcons.Database,
                     category,
                     addToNav: true,
-                    navOrder: 20);
+                    navOrder: 20,
+                    requiredPermission: StateStorePermissions.View);
                 registry.RegisterLocalizedPage<UIStateStoreProvidersPage, StateStoreResource>(
                     UIStateStoreProvidersPage.PAGE_URL,
                     "Workbench:Providers",
                     MoIcons.Database,
                     category,
                     addToNav: true,
-                    navOrder: 10);
+                    navOrder: 10,
+                    requiredPermission: StateStorePermissions.View);
             }));
     }
 
     public override void ConfigureServices(ModuleContext<ModuleStateStoreUIOption> context)
     {
         var services = context.Services;
-        services.AddScoped<StateStoreUIService>();
+        services.AddScoped<StateStoreFacade>();
         services.AddSingleton<IStateStoreBrowserApi, RedisStateStoreBrowserApi>();
         services.AddSingleton<IStateStoreBrowserApi, MemoryStateStoreBrowserApi>();
         services.AddSingleton<IStateStoreBrowserApi, FallbackStateStoreBrowserApi>();
@@ -98,19 +108,4 @@ public class ModuleStateStoreUIOption : ModuleOptions<ModuleStateStoreUI>
     /// Turn it off when operators should explicitly submit a pattern before the provider enumerates keys.
     /// </summary>
     public bool AutoScanOnOpen { get; set; } = true;
-
-    /// <summary>
-    /// Allow editing of Key (set to false for read-only mode)
-    /// </summary>
-    public bool AllowKeyEditing { get; set; } = true;
-
-    /// <summary>
-    /// Allow deletion of Key
-    /// </summary>
-    public bool AllowKeyDeletion { get; set; } = true;
-
-    /// <summary>
-    /// Allow creation of Key
-    /// </summary>
-    public bool AllowKeyCreation { get; set; } = true;
 }

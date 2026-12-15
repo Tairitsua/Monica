@@ -1,3 +1,5 @@
+@using Monica.Modules
+@using Monica.UI.Authorization
 @inject IStringLocalizer<RepositoryUIResource> L
 @using static Monica.Repository.UI.UIRepository.Support.RepositoryPresentation
 
@@ -62,14 +64,16 @@
     <header class="mo-vl-surface-heading rp-surface-heading">
         <span class="mo-vl-tile @StandingRole(Standing(Context)).ToCssClass()"><MoIcon Icon="@MoIcons.Workflow" Size="16px" /></span>
         <div class="rp-heading-copy"><h2>@Context.Registration.DbContextName</h2><p>@L["Persistence:CommandScope", timeout]</p></div>
-        <div class="rp-actions">
-            <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@MoIcons.Download" Size="Size.Small"
-                       Disabled="@(!state.MigrationUpdatesEnabled || Workbench.Busy || state.ErrorMessage is not null || Context.PendingMigrationCount is not > 0)"
-                       OnClick="@(() => Workbench.ConfirmUpdateAsync(Context, false))">@L["Migrations:Actions:UpdateSelected"]</MudButton>
-            <MudButton Variant="Variant.Outlined" StartIcon="@MoIcons.CheckCheck" Size="Size.Small"
-                       Disabled="@(!state.MigrationUpdatesEnabled || Workbench.Busy || state.ErrorMessage is not null || pending.Length == 0)"
-                       OnClick="@(() => Workbench.ConfirmUpdateAsync(Context, true))">@L["Persistence:UpdateAll", Workbench.KnownPending]</MudButton>
-        </div>
+        <MoAuthorize Permission="@RepositoryPermissions.Migrate" Context="access">
+            <div class="rp-actions">
+                <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@MoIcons.Download" Size="Size.Small"
+                           Disabled="@(!state.MigrationUpdatesEnabled || Workbench.Busy || state.ErrorMessage is not null || Context.PendingMigrationCount is not > 0)"
+                           OnClick="@(() => Workbench.ConfirmUpdateAsync(Context, false))">@L["Migrations:Actions:UpdateSelected"]</MudButton>
+                <MudButton Variant="Variant.Outlined" StartIcon="@MoIcons.CheckCheck" Size="Size.Small"
+                           Disabled="@(!state.MigrationUpdatesEnabled || Workbench.Busy || state.ErrorMessage is not null || pending.Length == 0)"
+                           OnClick="@(() => Workbench.ConfirmUpdateAsync(Context, true))">@L["Persistence:UpdateAll", Workbench.KnownPending]</MudButton>
+            </div>
+        </MoAuthorize>
     </header>
     <div class="mo-vl-surface-body">
         <div class="rp-chips rp-mig-meta">

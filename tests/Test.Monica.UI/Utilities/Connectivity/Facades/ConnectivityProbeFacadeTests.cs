@@ -10,7 +10,7 @@ namespace Test.Monica.Utilities.Connectivity.Facades;
 public sealed class ConnectivityProbeFacadeTests
 {
     [Fact]
-    public async Task ProbeAsync_WhenCallerCancelsAdmittedHttpRequest_ShouldReturnFailedEnvelopeAndDrainConnection()
+    public async Task ProbeAsync_WhenCallerCancelsAdmittedHttpRequest_ShouldPropagateCancellationAndDrainConnection()
     {
         await using var endpoint = await ControlledHttpEndpoint.StartAsync();
         var facade = UtilitiesTestServices.CreateConnectivityFacade(new ModuleUtilitiesOption
@@ -36,11 +36,8 @@ public sealed class ConnectivityProbeFacadeTests
             cancellation.Cancel();
         }
 
-        var result = await pending.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
-
-        result.Status.Should().Be(ResultStatus.BadRequest);
-        result.Message.Should().NotBeNullOrWhiteSpace();
-        result.Data.Should().BeNull();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+            pending.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken));
         await endpoint.ObserveCanceledConnectionDrainAsync();
     }
 }

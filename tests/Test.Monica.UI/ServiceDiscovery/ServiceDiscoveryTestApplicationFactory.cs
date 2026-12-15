@@ -33,6 +33,7 @@ internal sealed class ServiceDiscoveryTestApplicationFactory(ServiceDiscoveryRol
             options.AutoAddMonicaHttpListener = false;
             options.EnableMinimalApiByDefault = false;
         });
+        builder.AddAuthorization(auth => auth.For(ServiceDiscoveryPermissions.View).AllowAnonymous());
         builder.AddServiceDiscovery(options =>
         {
             options.AppId = AppId;

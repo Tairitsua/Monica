@@ -107,11 +107,13 @@ public sealed class StateStoreInventory(IReadOnlyList<StateStoreProviderInfo> pr
     internal static bool Supports(StateStoreProviderInfo provider, EStateStoreBrowserFeatures feature) =>
         provider.BrowserFeatures.HasFlag(feature);
 
-    internal static bool IsBlocked(EStateStoreBrowserFeatures feature, ModuleStateStoreUIOption options) => feature switch
+    internal bool CanWrite { get; init; }
+    internal bool CanDelete { get; init; }
+
+    internal bool IsBlocked(EStateStoreBrowserFeatures feature) => feature switch
     {
-        EStateStoreBrowserFeatures.Create => !options.AllowKeyCreation,
-        EStateStoreBrowserFeatures.Update => !options.AllowKeyEditing,
-        EStateStoreBrowserFeatures.Delete or EStateStoreBrowserFeatures.BulkDelete => !options.AllowKeyDeletion,
+        EStateStoreBrowserFeatures.Create or EStateStoreBrowserFeatures.Update => !CanWrite,
+        EStateStoreBrowserFeatures.Delete or EStateStoreBrowserFeatures.BulkDelete => !CanDelete,
         _ => false
     };
 

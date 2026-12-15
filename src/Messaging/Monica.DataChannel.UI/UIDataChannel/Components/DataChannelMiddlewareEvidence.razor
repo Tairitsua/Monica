@@ -1,3 +1,5 @@
+@using Monica.Modules
+@using Monica.UI.Authorization
 @using System.Text.Json
 @using Monica.DataChannel.Models
 @using Monica.UI.Shared.Components.Json
@@ -185,13 +187,15 @@
                 </button>
                 @if (component.CanDebugMessages)
                 {
-                    <div class="dc-mw-row-actions">
-                        <button type="button" class="btn btn-sm @(component.IsDebuggerActive ? "btn-soft mo-vl-role--info" : "btn-outline")"
-                                @onclick="() => OnOpenDebugger.InvokeAsync(key)">
-                            <MoIcon Icon="@MoIcons.Bug" Size="14px" />
-                            <span>@L["Design:Sheet:OpenDebugger"]@if (component.IsDebuggerActive) { <text> · @L["Design:Sheet:DebuggerRunning"]</text> }</span>
-                        </button>
-                    </div>
+                    <MoAuthorize Permission="@DataChannelPermissions.Debug" Context="access">
+                        <div class="dc-mw-row-actions">
+                            <button type="button" class="btn btn-sm @(component.IsDebuggerActive ? "btn-soft mo-vl-role--info" : "btn-outline")"
+                                    @onclick="() => OnOpenDebugger.InvokeAsync(key)">
+                                <MoIcon Icon="@MoIcons.Bug" Size="14px" />
+                                <span>@L["Design:Sheet:OpenDebugger"]@if (component.IsDebuggerActive) { <text> · @L["Design:Sheet:DebuggerRunning"]</text> }</span>
+                            </button>
+                        </div>
+                    </MoAuthorize>
                 }
             </div>
         }

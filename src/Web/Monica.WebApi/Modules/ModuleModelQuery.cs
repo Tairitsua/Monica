@@ -84,7 +84,6 @@ public class ModuleModelQuery : MonicaModule<ModuleModelQueryOption>, IWebModule
                 };
                 await response.WriteAsJsonAsync(res);
             })
-            .WithMetadata(new OperationalAccessContract())
             .RequirePermission(ModelQueryPermissions.View)
             .WithName("GetModelQueryStatus")
             .WithTags(tagName)

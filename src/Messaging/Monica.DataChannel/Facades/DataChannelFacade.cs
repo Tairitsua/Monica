@@ -1,3 +1,5 @@
+using Monica.Core.Authorization;
+using Monica.Modules;
 using Microsoft.Extensions.Logging;
 using Monica.Core.Extensions;
 using Monica.Core.ObservableInstance.Models;
@@ -9,17 +11,21 @@ using Monica.DataChannel.Pipeline;
 namespace Monica.DataChannel.Facades;
 
 /// <summary>Provides host-facing detached management evidence and real DataChannel operations.</summary>
+/// <param name="authorizer">Checks the current caller on each operation.</param>
 /// <param name="manager">Manager exposing channels owned by this host.</param>
 /// <param name="logger">Host-owned logger for management failures.</param>
 /// <param name="lifecycle">The host-owned setup lifecycle and admission boundary.</param>
-public class DataChannelFacade(IDataChannelManager manager, ILogger<DataChannelFacade> logger, IDataChannelLifecycle lifecycle)
+public sealed class DataChannelFacade(
+    IPermissionAuthorizer authorizer,
+    IDataChannelManager manager, ILogger<DataChannelFacade> logger, IDataChannelLifecycle lifecycle)
 {
     /// <summary>Lists setups without constructing held implementations.</summary>
     /// <returns>Detached lifecycle evidence for every registered setup.</returns>
-    public Result<IReadOnlyList<DataChannelSetupSnapshot>> GetSetups() => Result.Success(lifecycle.GetSetups());
+    public Task<Result<IReadOnlyList<DataChannelSetupSnapshot>>> GetSetupsAsync() =>
+        CaptureAsync(DataChannelPermissions.View, lifecycle.GetSetups, "read channel setups");
 
     /// <summary>Explicitly starts one eligible setup; unrelated autonomous resources remain held.</summary>
-    /// <param name="id">Exact identity from <see cref="GetSetups"/>.</param>
+    /// <param name="id">Exact identity from <see cref="GetSetupsAsync"/>.</param>
     /// <param name="cancellationToken">Cancels admission and initialization; rollback always drains.</param>
     /// <returns>Success after initialization, or the lifecycle failure.</returns>
     public Task<Result> StartSetupAsync(string id, CancellationToken cancellationToken = default) =>
@@ -41,12 +47,15 @@ public class DataChannelFacade(IDataChannelManager manager, ILogger<DataChannelF
 
     private async Task<Result> ExecuteSetupAsync(string id, Func<Task> command, CancellationToken cancellationToken)
     {
+        var decision = await authorizer.AuthorizeAsync(DataChannelPermissions.Operate, ct: cancellationToken);
+        if (!decision.IsAllowed) return decision.ToFailure();
+
         try { await command(); return Result.Success(); }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { throw; }
         catch (Exception exception)
         {
             logger.LogError(exception, "DataChannel setup operation failed for {SetupId}.", id);
-            return Result.Failure(exception.GetMessageRecursively());
+            return Result.Failure("The channel setup operation failed.");
         }
     }
 
@@ -57,7 +66,7 @@ public class DataChannelFacade(IDataChannelManager manager, ILogger<DataChannelF
     /// <param name="cancellationToken">Cancels before and between channel reads.</param>
     /// <returns>Complete detached evidence, or a failed result without partial data.</returns>
     public Task<Result<DataChannelManagementSnapshot>> GetManagementSnapshotAsync(CancellationToken cancellationToken = default) =>
-        Capture(() =>
+        CaptureAsync(DataChannelPermissions.View, () =>
         {
             var capturedAt = DateTime.UtcNow;
             var statuses = new List<DataChannelStatusInfo>();
@@ -82,7 +91,7 @@ public class DataChannelFacade(IDataChannelManager manager, ILogger<DataChannelF
     /// <param name="cancellationToken">Cancels before and between channel reads.</param>
     /// <returns>Detached channel captures in manager order.</returns>
     public Task<Result<List<DataChannelStatusInfo>>> GetChannelsStatusAsync(CancellationToken cancellationToken = default) =>
-        Capture(() => manager.FetchAll().Select(channel =>
+        CaptureAsync(DataChannelPermissions.View, () => manager.FetchAll().Select(channel =>
         {
             cancellationToken.ThrowIfCancellationRequested();
             return CaptureStatus(channel, channel.Pipe.ObservableTracker.CaptureSnapshot(cancellationToken));
@@ -94,6 +103,9 @@ public class DataChannelFacade(IDataChannelManager manager, ILogger<DataChannelF
     /// <returns>The completed operation result, never early success for another active attempt.</returns>
     public async Task<Result> ReInitializeChannelAsync(string id, CancellationToken cancellationToken = default)
     {
+        var decision = await authorizer.AuthorizeAsync(DataChannelPermissions.Operate, ct: cancellationToken);
+        if (!decision.IsAllowed) return decision.ToFailure();
+
         try
         {
             cancellationToken.ThrowIfCancellationRequested();
@@ -106,7 +118,7 @@ public class DataChannelFacade(IDataChannelManager manager, ILogger<DataChannelF
         catch (Exception exception)
         {
             logger.LogError(exception, "Failed to reinitialize DataChannel {DataChannelId}.", id);
-            return Result.Failure($"Failed to reinitialize DataChannel '{id}': {exception.GetMessageRecursively()}");
+            return Result.Failure("Failed to reinitialize the channel.");
         }
     }
 
@@ -116,7 +128,7 @@ public class DataChannelFacade(IDataChannelManager manager, ILogger<DataChannelF
     /// <param name="cancellationToken">Cancels the tracker capture.</param>
     /// <returns>Detached exception evidence; source provenance is empty because the tracker does not record it.</returns>
     public Task<Result<DataChannelExceptionInfo>> GetChannelExceptionsAsync(string id, int count = 10,
-        CancellationToken cancellationToken = default) => Capture(() =>
+        CancellationToken cancellationToken = default) => CaptureAsync(DataChannelPermissions.View, () =>
         {
             var channel = RequireChannel(id);
             var tracker = channel.Pipe.ObservableTracker.CaptureSnapshot(cancellationToken);
@@ -151,7 +163,7 @@ public class DataChannelFacade(IDataChannelManager manager, ILogger<DataChannelF
     /// <param name="cancellationToken">Cancels before and between channel reads.</param>
     /// <returns>Retained and lifetime exception statistics, including channel capture times.</returns>
     public Task<Result<DataChannelExceptionSummaryInfo>> GetExceptionSummaryAsync(CancellationToken cancellationToken = default) =>
-        Capture(() =>
+        CaptureAsync(DataChannelPermissions.View, () =>
         {
             var capturedAt = DateTime.UtcNow;
             var items = manager.FetchAll().Select(channel =>
@@ -168,17 +180,20 @@ public class DataChannelFacade(IDataChannelManager manager, ILogger<DataChannelF
     /// </summary>
     /// <param name="id">Exact channel identifier.</param>
     /// <returns>The history-clear operation result.</returns>
-    public Task<Result> ClearChannelExceptionsAsync(string id)
+    public async Task<Result> ClearChannelExceptionsAsync(string id)
     {
+        var decision = await authorizer.AuthorizeAsync(DataChannelPermissions.Manage);
+        if (!decision.IsAllowed) return decision.ToFailure();
+
         try
         {
             RequireChannel(id).Pipe.ObservableTracker.ClearHistory();
-            return Task.FromResult(Result.Success().WithMessage("DataChannel retained observable history cleared successfully."));
+            return Result.Success().WithMessage("DataChannel retained observable history cleared successfully.");
         }
         catch (Exception exception)
         {
             logger.LogError(exception, "Failed to clear retained history for DataChannel {DataChannelId}.", id);
-            return Task.FromResult(Result.Failure($"Failed to clear retained history for DataChannel '{id}': {exception.GetMessageRecursively()}"));
+            return Result.Failure("Failed to clear retained channel history.");
         }
     }
 
@@ -188,13 +203,13 @@ public class DataChannelFacade(IDataChannelManager manager, ILogger<DataChannelF
     /// <param name="componentKey">Owner-issued key from a component capture.</param>
     /// <returns>The original live middleware, or failure for missing, removed, replaced or transient registrations.</returns>
     public Task<Result<T?>> GetMiddlewareByKeyAsync<T>(string channelId, string componentKey) where T : class =>
-        Capture<T?>(() =>
+        CaptureAsync<T?>(DataChannelPermissions.Debug, () =>
         {
             var pipe = RequireChannel(channelId).Pipe;
             var middleware = pipe.ResolveMiddleware(componentKey) as object
                 ?? pipe.ResolveTypedState(componentKey);
             return middleware is not TransientComponentProxyBase && middleware is T value ? value :
-                throw new InvalidOperationException($"Middleware registration '{componentKey}' is unavailable in DataChannel '{channelId}'.");
+                throw new ChannelLookupException($"Middleware registration '{componentKey}' is unavailable in DataChannel '{channelId}'.");
         }, $"retrieve middleware registration '{componentKey}' from DataChannel '{channelId}'");
 
     /// <summary>Resolves a persistent middleware by declared CLR short name, rejecting ambiguous matches.</summary>
@@ -203,18 +218,18 @@ public class DataChannelFacade(IDataChannelManager manager, ILogger<DataChannelF
     /// <param name="middlewareName">Declared CLR short name; use a component key for repeated names.</param>
     /// <returns>The unique live middleware, or a failed result when missing, ambiguous or transient.</returns>
     public Task<Result<T?>> GetMiddlewareAsync<T>(string channelId, string middlewareName) where T : class =>
-        Capture<T?>(() =>
+        CaptureAsync<T?>(DataChannelPermissions.Debug, () =>
         {
             var matches = RequireChannel(channelId).Pipe.GetMiddlewares().Where(component =>
                 (component is TransientComponentProxyBase proxy ? proxy.DeclaredComponentType : component.GetType()).Name == middlewareName).ToList();
             if (matches.Count > 1)
-                throw new InvalidOperationException($"Middleware name '{middlewareName}' is ambiguous in DataChannel '{channelId}'; use its component key.");
+                throw new ChannelLookupException($"Middleware name '{middlewareName}' is ambiguous in DataChannel '{channelId}'; use its component key.");
             return matches.SingleOrDefault() is T value && value is not TransientComponentProxyBase ? value :
-                throw new InvalidOperationException($"Middleware '{middlewareName}' was not found in DataChannel '{channelId}'.");
+                throw new ChannelLookupException($"Middleware '{middlewareName}' was not found in DataChannel '{channelId}'.");
         }, $"retrieve middleware '{middlewareName}' from DataChannel '{channelId}'");
 
     private DataChannel RequireChannel(string id) => manager.Fetch(id)
-        ?? throw new InvalidOperationException($"DataChannel '{id}' was not found.");
+        ?? throw new ChannelLookupException($"DataChannel '{id}' was not found.");
 
     private static DataChannelStatusInfo CaptureStatus(DataChannel channel, ObservableInstanceSnapshot tracker)
     {
@@ -278,20 +293,25 @@ public class DataChannelFacade(IDataChannelManager manager, ILogger<DataChannelF
         ChannelSummaries = items
     };
 
-    private Task<Result<T>> Capture<T>(Func<T> capture, string operation, CancellationToken cancellationToken = default)
+    private async Task<Result<T>> CaptureAsync<T>(string permission, Func<T> capture, string operation, CancellationToken cancellationToken = default)
     {
+        var decision = await authorizer.AuthorizeAsync(permission, ct: cancellationToken);
+        if (!decision.IsAllowed) return decision.ToFailure<T>();
+
         try
         {
-            cancellationToken.ThrowIfCancellationRequested();
             var result = capture();
             cancellationToken.ThrowIfCancellationRequested();
-            return Task.FromResult(Result.Success(result));
+            return Result.Success(result);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { throw; }
+        catch (ChannelLookupException exception) { return Result.Failure<T>(exception.Message); }
         catch (Exception exception)
         {
             logger.LogError(exception, "Failed to {Operation}.", operation);
-            return Task.FromResult<Result<T>>(Result.Failure<T>($"Failed to {operation}: {exception.GetMessageRecursively()}"));
+            return Result.Failure<T>($"Failed to {operation}.");
         }
     }
+
+    private sealed class ChannelLookupException(string message) : Exception(message);
 }

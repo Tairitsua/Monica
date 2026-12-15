@@ -1,3 +1,5 @@
+using Microsoft.AspNetCore.Routing;
+using Monica.Core.Authorization;
 using Microsoft.AspNetCore.SignalR;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
@@ -18,6 +20,31 @@ namespace Test.Monica.SignalR.Facades;
 
 public sealed class SignalRDebugCallbackTests
 {
+    [Fact]
+    public async Task View_WhenGrantedAlone_ShouldProtectCallbacksAndLeaveConsumerHubsIndependent()
+    {
+        var factory = new ProbeFactory(false, inspectOnly: true);
+        var token = TestContext.Current.CancellationToken;
+        await using var app = await factory.CreateAsync(cancellationToken: token);
+        await using var scope = app.CreateScope(token);
+        var facade = scope.Resolve<SignalRFacade>();
+        Assert.Equal(ResultStatus.Ok, (await facade.GetHubInfosAsync()).Status);
+        var denied = await facade.SendDebugCallbackAsync("/probe", "browser-id", nameof(ProbeHub.Echo), [42], token);
+        Assert.Equal(ResultStatus.Unauthorized, denied.Status);
+        Assert.Equal(0, (await facade.GetSendDiagnosticsAsync()).Data!.TotalStartedCount);
+        factory.HubClients.DidNotReceive().Client(Arg.Any<string>());
+
+        var routes = app.Services.GetRequiredService<EndpointDataSource>().Endpoints.OfType<RouteEndpoint>().ToArray();
+        var hub = Assert.Single(routes, e => e.RoutePattern.RawText == "/probe");
+        Assert.Null(hub.Metadata.GetMetadata<OperationalAccessContract>());
+        foreach (var path in new[] { "/signalr/hubs", "/signalr/connected-users", "/signalr/send-diagnostics" })
+        {
+            var route = Assert.Single(routes, e => e.RoutePattern.RawText == path);
+            Assert.NotNull(route.Metadata.GetMetadata<OperationalAccessContract>());
+            Assert.Equal(SignalRPermissions.View, route.Metadata.GetMetadata<PermissionEndpointMetadata>()?.Permission);
+        }
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
@@ -74,17 +101,29 @@ public sealed class SignalRDebugCallbackTests
         Assert.Equal(0, snapshot.TotalCompletedCount);
     }
 
-    private sealed class ProbeFactory(bool includeIdentifiers) : MonicaTestApplicationFactory<SignalRDebugCallbackTests>
+    private sealed class ProbeFactory(bool includeIdentifiers, bool inspectOnly = false) : MonicaTestApplicationFactory<SignalRDebugCallbackTests>
     {
         protected override Func<Type, bool> FilterDiscoveredType =>
             TestTypeDiscovery.InNamespace("Test.Monica.SignalR");
 
         public ISingleClientProxy Client { get; } = Substitute.For<ISingleClientProxy>();
         public IHubClients HubClients { get; } = Substitute.For<IHubClients>();
-        protected override void ConfigureMonica(IMonicaBuilder builder) => builder.AddSignalR(options =>
-            { options.EnableSendMetrics = true; options.IncludeSendDiagnosticTargetIdentifiers = includeIdentifiers; })
+        protected override void ConfigureMonica(IMonicaBuilder builder)
+        {
+            builder.AddAuthorization(auth =>
+            {
+                auth.For(SignalRPermissions.View).AllowAnonymous();
+                if (!inspectOnly) auth.For(SignalRPermissions.Send).AllowAnonymous();
+            });
+            builder.AddSignalR(options =>
+            {
+                options.EnableMinimalApi = true;
+                options.EnableSendMetrics = true;
+                options.IncludeSendDiagnosticTargetIdentifiers = includeIdentifiers;
+            })
             .AddSignalR<ISignalRHubOperator<IProbeClient, ICurrentUser>, ProbeOperator, IProbeClient, ICurrentUser>()
             .MapSignalRHub<ProbeHub>("/probe");
+        }
         protected override void ConfigureServices(IServiceCollection services)
         {
             base.ConfigureServices(services);

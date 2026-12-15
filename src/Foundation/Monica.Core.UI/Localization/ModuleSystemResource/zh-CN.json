@@ -5,7 +5,8 @@
       "Performance": "追踪初始化耗时、关键路径与性能回归。",
       "Modules": "检查模块注册、配置与生命周期证据。",
       "Dependencies": "探索模块依赖拓扑与直接依赖关系。",
-      "Discovery": "检查扫描程序集、发现的类型与排除规则。"
+      "Discovery": "检查扫描程序集、发现的类型与排除规则。",
+      "Permissions": "查看已声明的权限和启动时编译的规则。"
     }
   },
   "Page": {
@@ -13,7 +14,7 @@
   },
   "Access": {
     "DeniedTitle": "模块诊断不可用",
-    "DeniedDescription": "工作台仅在开发环境自动启用；其他环境必须显式开启并通过宿主授权策略。"
+    "DeniedDescription": "查看此工作台需要 ModuleSystem.View 权限。"
   },
   "Actions": {
     "ImportBaseline": "导入 JSON 基线",
@@ -38,7 +39,50 @@
     "Performance": "性能",
     "Modules": "模块",
     "Dependencies": "依赖",
-    "Discovery": "类型发现"
+    "Discovery": "类型发现",
+    "Permissions": "权限"
+  },
+  "Permissions": {
+    "Title": "已编译的权限",
+    "Summary": "共 {1} 项启动时编译的权限，当前显示 {0} 项。",
+    "Search": "搜索权限、分组或规则来源",
+    "Empty": "没有匹配的权限。",
+    "Name": "权限",
+    "Group": "分组",
+    "Scope": "范围",
+    "Effect": "操作类型",
+    "Traits": "风险特征",
+    "Rule": "生效规则",
+    "Resource": "资源模式",
+    "Source": "规则来源",
+    "Scopes": {
+      "Application": "应用",
+      "Operational": "运维"
+    },
+    "Effects": {
+      "Read": "读取",
+      "Execute": "执行",
+      "Write": "写入"
+    },
+    "Flags": {
+      "None": "无",
+      "Sensitive": "敏感",
+      "Destructive": "破坏性",
+      "HostControl": "主机控制"
+    },
+    "Rules": {
+      "Unconfigured": "未配置",
+      "Deny": "拒绝",
+      "AllowAnonymous": "允许匿名",
+      "Authenticated": "已认证",
+      "Policy": "策略",
+      "Grant": "授权检查"
+    },
+    "Modes": {
+      "None": "无",
+      "Supported": "支持",
+      "Required": "必需"
+    }
   },
   "Load": {
     "Loading": "正在加载首个不可变快照…",
@@ -212,7 +256,8 @@
       "Performance": "启动耗时与性能",
       "Modules": "模块目录与配置",
       "Dependencies": "模块依赖拓扑",
-      "Discovery": "程序集与类型发现"
+      "Discovery": "程序集与类型发现",
+      "Permissions": "权限目录"
     },
     "Outcomes": {
       "Succeeded": "已完成 · 正常",

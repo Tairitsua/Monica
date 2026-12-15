@@ -1,3 +1,4 @@
+using Monica.Testing.Authorization;
 using Xunit;
 using AwesomeAssertions;
 using Microsoft.Extensions.Localization;
@@ -289,12 +290,12 @@ public sealed class MarkdownViewerPageStateTests
         if (stage == "catalog")
         {
             state.Groups.Should().BeNull();
-            state.CatalogError.Should().Contain("catalog failure");
+            state.CatalogError.Should().Be("Failed to load document groups.");
         }
         else
         {
             state.SelectedDocument.Should().BeSameAs(document);
-            state.ContentError.Should().Contain("content failure");
+            state.ContentError.Should().Be("Failed to load document content.");
         }
     }
 
@@ -319,7 +320,7 @@ public sealed class MarkdownViewerPageStateTests
         await fixture.WaitForStateAsync(() => state.DocumentContent == "readable article");
 
         state.CurrentTree.Should().BeNull();
-        state.TreeError.Should().Contain("tree failure");
+        state.TreeError.Should().Be("Failed to load document tree.");
         state.SelectedDocument.Should().BeSameAs(document);
         state.Chapters.Should().ContainSingle().Which.Should().BeSameAs(document);
         state.ContentError.Should().BeNull();
@@ -543,6 +544,7 @@ public sealed class MarkdownViewerPageStateTests
             MARKDOWN_LAYOUT_MODULE_PATH);
         var navigation = new TestNavigationManager(initialRelativeUri);
         var facade = new MarkdownFacade(
+            TestPermissions.AllowAll(),
             catalog,
             Substitute.For<IMarkdownDocumentSearcher>(),
             NullLogger<MarkdownFacade>.Instance);

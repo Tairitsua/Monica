@@ -1,3 +1,6 @@
+using Monica.EventBus.UI.Facades;
+using Monica.Core.Authorization;
+using Monica.Core.Authorization.Models;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
@@ -41,6 +44,12 @@ public class ModuleEventBusUI : MonicaModule<ModuleEventBusUIOption>, IWebHostRe
 {
     public override void Describe(ModuleDescriptor module)
     {
+        module.Require<ModuleAuthorization, ModuleAuthorizationOption>(static auth =>
+            auth.AddPermissions(EventBusPermissions.Group, PermissionScope.Operational, permissions =>
+            {
+                permissions.Read(EventBusPermissions.View);
+                permissions.Write(EventBusPermissions.Manage, PermissionTraits.Destructive);
+            }, typeof(ModuleEventBusUI)));
         module.Require<ModuleEventBus>();
         module.Require<ModuleSystem>();
         module.Require<ModuleResultEnvelope>();
@@ -55,19 +64,24 @@ public class ModuleEventBusUI : MonicaModule<ModuleEventBusUIOption>, IWebHostRe
 
                 registry.RegisterLocalizedPage<UIEventBusMonitorPage, EventBusResource>(
                     UIEventBusMonitorPage.PAGE_URL, "Pages:EventBusMonitor:Title", MoIcons.Network,
-                    category, addToNav: true, navOrder: 40, descriptionKey: "Workbench:OverviewDescription");
+                    category, addToNav: true, navOrder: 40, descriptionKey: "Workbench:OverviewDescription",
+                    requiredPermission: EventBusPermissions.View);
                 registry.RegisterLocalizedPage<UIEventBusProvidersPage, EventBusResource>(
                     UIEventBusProvidersPage.PAGE_URL, "Pages:EventBusProviders:Title", MoIcons.Cloud,
-                    category, addToNav: true, navOrder: 41, descriptionKey: "Workbench:ProvidersDescription");
+                    category, addToNav: true, navOrder: 41, descriptionKey: "Workbench:ProvidersDescription",
+                    requiredPermission: EventBusPermissions.View);
                 registry.RegisterLocalizedPage<UIEventBusSubscriptionsPage, EventBusResource>(
                     UIEventBusSubscriptionsPage.PAGE_URL, "Pages:EventBusSubscriptions:Title", MoIcons.Route,
-                    category, addToNav: true, navOrder: 42, descriptionKey: "Workbench:SubscriptionsDescription");
+                    category, addToNav: true, navOrder: 42, descriptionKey: "Workbench:SubscriptionsDescription",
+                    requiredPermission: EventBusPermissions.View);
                 registry.RegisterLocalizedPage<UIEventBusChangesPage, EventBusResource>(
                     UIEventBusChangesPage.PAGE_URL, "Pages:EventBusChanges:Title", MoIcons.History,
-                    category, addToNav: true, navOrder: 43, descriptionKey: "Workbench:ChangesDescription");
+                    category, addToNav: true, navOrder: 43, descriptionKey: "Workbench:ChangesDescription",
+                    requiredPermission: EventBusPermissions.View);
                 registry.RegisterLocalizedPage<UIEventBusTestToolsPage, EventBusResource>(
                     UIEventBusTestToolsPage.PAGE_URL, "Pages:EventBusTestTools:Title", MoIcons.Flask,
-                    category, addToNav: true, navOrder: 44, descriptionKey: "Workbench:TestToolsDescription");
+                    category, addToNav: true, navOrder: 44, descriptionKey: "Workbench:TestToolsDescription",
+                    requiredPermission: EventBusPermissions.Manage);
             }));
     }
 
@@ -76,6 +90,7 @@ public class ModuleEventBusUI : MonicaModule<ModuleEventBusUIOption>, IWebHostRe
         var services = context.Services;
         // Register as Singleton to maintain real-time subscription status
         services.AddSingleton<EventBusMonitorService>();
+        services.AddScoped<EventBusFacade>();
 
         // Register a test service for distributed event bus testing
         services.AddScoped<EventBusTestService>();
@@ -96,11 +111,12 @@ public class ModuleEventBusUI : MonicaModule<ModuleEventBusUIOption>, IWebHostRe
 
             // Get all subscriptions
             endpoints.MapGet("/eventbus-ui/subscriptions",
-                async ([FromServices] EventBusMonitorService service) =>
+                async ([FromServices] EventBusFacade service) =>
                 {
                     var result = await service.GetAllSubscriptionsAsync();
                     return result.GetResponse();
                 })
+                .RequirePermission(EventBusPermissions.View)
                 .WithName(localizer["Api:Subscriptions:List:Name"].Value)
                 .WithTags(tagName)
                 .WithSummary(localizer["Api:Subscriptions:List:Summary"].Value)
@@ -109,12 +125,13 @@ public class ModuleEventBusUI : MonicaModule<ModuleEventBusUIOption>, IWebHostRe
             // Get subscription details
             endpoints.MapGet("/eventbus-ui/subscriptions/{id:guid}",
                 async ([FromRoute] Guid id,
-                       [FromServices] EventBusMonitorService service) =>
+                       [FromServices] EventBusFacade service) =>
                 {
                     var subscriptionId = new EventBus.Models.EventSubscriptionId(id);
                     var result = await service.GetSubscriptionByIdAsync(subscriptionId);
                     return result.GetResponse();
                 })
+                .RequirePermission(EventBusPermissions.View)
                 .WithName(localizer["Api:Subscriptions:Detail:Name"].Value)
                 .WithTags(tagName)
                 .WithSummary(localizer["Api:Subscriptions:Detail:Summary"].Value)
@@ -122,11 +139,12 @@ public class ModuleEventBusUI : MonicaModule<ModuleEventBusUIOption>, IWebHostRe
 
             // Get statistics
             endpoints.MapGet("/eventbus-ui/statistics",
-                async ([FromServices] EventBusMonitorService service) =>
+                async ([FromServices] EventBusFacade service) =>
                 {
                     var result = await service.GetStatisticsAsync();
                     return result.GetResponse();
                 })
+                .RequirePermission(EventBusPermissions.View)
                 .WithName(localizer["Api:Subscriptions:Statistics:Name"].Value)
                 .WithTags(tagName)
                 .WithSummary(localizer["Api:Subscriptions:Statistics:Summary"].Value)
@@ -134,11 +152,12 @@ public class ModuleEventBusUI : MonicaModule<ModuleEventBusUIOption>, IWebHostRe
 
             // Get runtime status of all topic subscriptions
             endpoints.MapGet("/eventbus-ui/topic-status",
-                ([FromServices] EventBusMonitorService service) =>
+                async ([FromServices] EventBusFacade service) =>
                 {
-                    var result = service.GetAllTopicStatuses();
+                    var result = await service.GetAllTopicStatusesAsync();
                     return result.GetResponse();
                 })
+                .RequirePermission(EventBusPermissions.View)
                 .WithName(localizer["Api:TopicStatus:List:Name"].Value)
                 .WithTags(tagName)
                 .WithSummary(localizer["Api:TopicStatus:List:Summary"].Value)
@@ -147,12 +166,13 @@ public class ModuleEventBusUI : MonicaModule<ModuleEventBusUIOption>, IWebHostRe
             // Activate subscription
             endpoints.MapPost("/eventbus-ui/subscriptions/{id:guid}/activate",
                 async ([FromRoute] Guid id,
-                       [FromServices] EventBusMonitorService service) =>
+                       [FromServices] EventBusFacade service) =>
                 {
                     var subscriptionId = new EventBus.Models.EventSubscriptionId(id);
                     var result = await service.ActivateSubscriptionAsync(subscriptionId);
                     return result.GetResponse();
                 })
+                .RequirePermission(EventBusPermissions.Manage)
                 .WithName(localizer["Api:Subscriptions:Activate:Name"].Value)
                 .WithTags(tagName)
                 .WithSummary(localizer["Api:Subscriptions:Activate:Summary"].Value)
@@ -161,12 +181,13 @@ public class ModuleEventBusUI : MonicaModule<ModuleEventBusUIOption>, IWebHostRe
             // Deactivate subscription
             endpoints.MapPost("/eventbus-ui/subscriptions/{id:guid}/deactivate",
                 async ([FromRoute] Guid id,
-                       [FromServices] EventBusMonitorService service) =>
+                       [FromServices] EventBusFacade service) =>
                 {
                     var subscriptionId = new EventBus.Models.EventSubscriptionId(id);
                     var result = await service.DeactivateSubscriptionAsync(subscriptionId);
                     return result.GetResponse();
                 })
+                .RequirePermission(EventBusPermissions.Manage)
                 .WithName(localizer["Api:Subscriptions:Deactivate:Name"].Value)
                 .WithTags(tagName)
                 .WithSummary(localizer["Api:Subscriptions:Deactivate:Summary"].Value)
@@ -175,12 +196,13 @@ public class ModuleEventBusUI : MonicaModule<ModuleEventBusUIOption>, IWebHostRe
             // Remove subscription
             endpoints.MapDelete("/eventbus-ui/subscriptions/{id:guid}",
                 async ([FromRoute] Guid id,
-                       [FromServices] EventBusMonitorService service) =>
+                       [FromServices] EventBusFacade service) =>
                 {
                     var subscriptionId = new EventBus.Models.EventSubscriptionId(id);
                     var result = await service.UnsubscribeAsync(subscriptionId);
                     return result.GetResponse();
                 })
+                .RequirePermission(EventBusPermissions.Manage)
                 .WithName(localizer["Api:Subscriptions:Remove:Name"].Value)
                 .WithTags(tagName)
                 .WithSummary(localizer["Api:Subscriptions:Remove:Summary"].Value)

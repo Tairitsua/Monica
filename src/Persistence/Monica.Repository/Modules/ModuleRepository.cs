@@ -1,3 +1,4 @@
+using Monica.Core.Authorization.Models;
 using System.Diagnostics.Metrics;
 using Monica.EventBus.Abstractions;
 using Monica.EventBus;
@@ -73,6 +74,12 @@ public class ModuleRepository : MonicaModule<ModuleRepositoryOption>
 
     public override void Describe(ModuleDescriptor module)
     {
+        module.Require<ModuleAuthorization, ModuleAuthorizationOption>(static auth =>
+            auth.AddPermissions(RepositoryPermissions.Group, PermissionScope.Operational, permissions =>
+            {
+                permissions.Read(RepositoryPermissions.View, PermissionTraits.Sensitive);
+                permissions.Write(RepositoryPermissions.Migrate, PermissionTraits.Destructive);
+            }, typeof(ModuleRepository)));
         module.Require<ModuleClock>();
         module.Require<ModuleExecutionPipeline, ModuleExecutionPipelineOption>(pipeline =>
             pipeline.AddBehavior(typeof(InboxExecutionBehavior<,>), ExecutionBehaviorOrder.UnitOfWork + 100,

@@ -1,3 +1,5 @@
+using Monica.Core.Authorization;
+using Monica.Modules;
 using Microsoft.Extensions.Localization;
 using Microsoft.Extensions.Logging;
 using Monica.Core.Extensions;
@@ -13,6 +15,7 @@ namespace Monica.Utilities.UI.Connectivity.Facades;
 /// </summary>
 public sealed class ConnectivityProbeFacade
 {
+    private readonly IPermissionAuthorizer _authorizer;
     private readonly ConnectivityProbeService _connectivityProbeService;
     private readonly IStringLocalizer<UtilitiesResource> _localizer;
     private readonly ILogger<ConnectivityProbeFacade> _logger;
@@ -20,14 +23,17 @@ public sealed class ConnectivityProbeFacade
     /// <summary>
     /// Creates the connectivity probe facade.
     /// </summary>
+    /// <param name="authorizer">Checks the current caller on each operation.</param>
     /// <param name="connectivityProbeService">Service that executes DNS, ICMP, TCP, and HTTP probe logic.</param>
     /// <param name="localizer">Localizer used for developer-facing result messages.</param>
     /// <param name="logger">Logger used to record unexpected failures.</param>
     public ConnectivityProbeFacade(
+        IPermissionAuthorizer authorizer,
         ConnectivityProbeService connectivityProbeService,
         IStringLocalizer<UtilitiesResource> localizer,
         ILogger<ConnectivityProbeFacade> logger)
     {
+        _authorizer = authorizer;
         _connectivityProbeService = connectivityProbeService;
         _localizer = localizer;
         _logger = logger;
@@ -44,10 +50,14 @@ public sealed class ConnectivityProbeFacade
         ConnectivityProbeRequest request,
         CancellationToken cancellationToken = default)
     {
+        var decision = await _authorizer.AuthorizeAsync(UtilitiesPermissions.ConnectivityProbe, ct: cancellationToken);
+        if (!decision.IsAllowed) return decision.ToFailure<ConnectivityProbeResult>();
+
         try
         {
             return Result.Success(await _connectivityProbeService.ProbeAsync(request, cancellationToken));
         }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { throw; }
         catch (Exception ex)
         {
             _logger.LogError(ex, "Failed to execute utilities connectivity probe for host {Host}.", request.Host);
@@ -56,7 +66,7 @@ public sealed class ConnectivityProbeFacade
                 ArgumentException { ParamName: nameof(ConnectivityProbeRequest.Host) } => _localizer["ServiceMessages:ProbeHostRequired"].Value,
                 ArgumentException { ParamName: nameof(ConnectivityProbeRequest.Port) } => _localizer["ServiceMessages:ProbeInvalidPort"].Value,
                 UriFormatException => _localizer["ServiceMessages:ProbeInvalidUri"].Value,
-                _ => ex.GetMessageRecursively()
+                _ => _localizer["ServiceMessages:ProbeUnavailable"].Value
             };
             return Result.Failure<ConnectivityProbeResult>(
                 _localizer["ServiceMessages:ConnectivityProbeFailed", explanation].Value,

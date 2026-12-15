@@ -106,7 +106,6 @@ public class ModuleLoggingUI : MonicaModule<ModuleLoggingUIOption>, IWebHostRequ
                     var result = await loggingService.ListFilesAsync(httpContext.RequestAborted);
                     return result.GetResponse();
                 })
-                .WithMetadata(new OperationalAccessContract())
                 .RequirePermission(LoggingPermissions.View)
                 .WithName("列出日志文件")
                 .WithTags(tagName)
@@ -119,6 +118,7 @@ public class ModuleLoggingUI : MonicaModule<ModuleLoggingUIOption>, IWebHostRequ
         var downloads = context.RequireWebApplication()
             .MapGroup("/logging-ui")
             .WithMonicaEndpoint(MonicaEndpointKind.Ui)
+            .WithMetadata(new OperationalAccessContract())
             .ExcludeFromDescription();
 
         downloads.MapGet("/files/{*filePath}",
@@ -149,7 +149,6 @@ public class ModuleLoggingUI : MonicaModule<ModuleLoggingUIOption>, IWebHostRequ
                     "text/plain",
                     downloadName);
             })
-            .WithMetadata(new OperationalAccessContract())
             .RequirePermission(LoggingPermissions.Download)
             .WithName("下载日志文件")
             .WithSummary("下载日志文件")
@@ -168,7 +167,6 @@ public class ModuleLoggingUI : MonicaModule<ModuleLoggingUIOption>, IWebHostRequ
 
                 return Results.File(export.Content, export.ContentType, export.FileName);
             })
-            .WithMetadata(new OperationalAccessContract())
             .RequirePermission(LoggingPermissions.Download)
             .WithName("导出当前日志")
             .WithSummary("导出当前日志")

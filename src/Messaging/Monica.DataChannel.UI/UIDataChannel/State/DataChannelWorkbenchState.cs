@@ -1,3 +1,5 @@
+using Microsoft.Extensions.Localization;
+using Monica.DataChannel.UI.Localization;
 using Microsoft.Extensions.Logging;
 using Monica.Core.Results;
 using Monica.DataChannel.Facades;
@@ -11,7 +13,8 @@ namespace Monica.DataChannel.UI.UIDataChannel.State;
 /// This state owns no timer, host pipeline, debugger, component callback or disposable page lifetime.
 /// Capture time advances only after a complete successful read. A failed refresh retains the previous evidence.
 /// </remarks>
-public sealed class DataChannelWorkbenchState(DataChannelFacade facade, ILogger<DataChannelWorkbenchState> logger)
+public sealed class DataChannelWorkbenchState(DataChannelFacade facade,
+    IStringLocalizer<DataChannelResource> localizer, ILogger<DataChannelWorkbenchState> logger)
 {
     private readonly SemaphoreSlim _gate = new(1, 1);
 
@@ -58,7 +61,7 @@ public sealed class DataChannelWorkbenchState(DataChannelFacade facade, ILogger<
             {
                 cancellationToken.ThrowIfCancellationRequested();
                 logger.LogError(exception, "DataChannel management capture failed");
-                RefreshError = exception.Message;
+                RefreshError = localizer["Workbench:OperationFailed"].Value;
             }
         }
         finally

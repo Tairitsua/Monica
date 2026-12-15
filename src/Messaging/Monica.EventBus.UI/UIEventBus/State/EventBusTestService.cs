@@ -1,3 +1,4 @@
+using Monica.Core.Authorization;
 using System.Collections.Concurrent;
 using System.Collections;
 using System.Reflection;
@@ -31,6 +32,7 @@ namespace Monica.EventBus.UI.UIEventBus.State;
 /// already admitted starts before cleanup. Components borrow the service and must not dispose it when a dialog closes.
 /// </remarks>
 public sealed class EventBusTestService(
+    IPermissionAuthorizer authorizer,
     IServiceScopeFactory serviceScopeFactory,
     IServiceProvider serviceProvider,
     IEventSubscriptionRegistry subscriptionRegistry,
@@ -190,7 +192,7 @@ public sealed class EventBusTestService(
         catch (Exception ex)
         {
             logger.LogError(ex, "Failed to create EventBus test JSON sample for {SubscriptionId}", subscriptionId);
-            return Result.Failure<string>(localizer["Services:Test:CreateJsonSampleFailed", ex.GetMessageRecursively()]);
+            return Result.Failure<string>(localizer["Services:Test:CreateJsonSampleFailed"]);
         }
     }
 
@@ -221,7 +223,7 @@ public sealed class EventBusTestService(
         catch (Exception ex)
         {
             logger.LogWarning(ex, "EventBus test JSON validation failed for {SubscriptionId}", subscriptionId);
-            return Result.Failure(localizer["Services:Test:JsonValidationFailed", ex.GetMessageRecursively()]);
+            return Result.Failure(localizer["Services:Test:JsonValidationFailed"]);
         }
     }
 
@@ -242,6 +244,9 @@ public sealed class EventBusTestService(
         string json,
         CancellationToken cancellationToken = default)
     {
+        var decision = await authorizer.AuthorizeAsync(EventBusPermissions.Manage, ct: cancellationToken);
+        if (!decision.IsAllowed) return decision.ToFailure();
+
         try
         {
             if (string.IsNullOrWhiteSpace(json))
@@ -292,7 +297,7 @@ public sealed class EventBusTestService(
         catch (Exception ex)
         {
             logger.LogError(ex, "Failed to publish EventBus UI runtime test payload for {SubscriptionId}", subscriptionId);
-            return Result.Failure(localizer["Services:Test:PublishRuntimePayloadFailed", ex.GetMessageRecursively()]);
+            return Result.Failure(localizer["Services:Test:PublishRuntimePayloadFailed"]);
         }
     }
 
@@ -318,7 +323,7 @@ public sealed class EventBusTestService(
         catch (Exception ex)
         {
             logger.LogWarning(ex, "Failed to prepare local EventBus test message for {SubscriptionId}", subscriptionId);
-            return Result.Failure<EventMessage>(localizer["Services:Test:JsonValidationFailed", ex.GetMessageRecursively()]);
+            return Result.Failure<EventMessage>(localizer["Services:Test:JsonValidationFailed"]);
         }
     }
 
@@ -331,6 +336,9 @@ public sealed class EventBusTestService(
     public async Task<Result> DeliverLocalTestMessageAsync(
         EventSubscriptionId subscriptionId, EventMessage message, CancellationToken cancellationToken = default)
     {
+        var decision = await authorizer.AuthorizeAsync(EventBusPermissions.Manage, ct: cancellationToken);
+        if (!decision.IsAllowed) return decision.ToFailure();
+
         try
         {
             ArgumentNullException.ThrowIfNull(message);
@@ -345,7 +353,7 @@ public sealed class EventBusTestService(
         catch (Exception ex)
         {
             logger.LogWarning(ex, "Failed to deliver local EventBus test message for {SubscriptionId}", subscriptionId);
-            return Result.Failure(localizer["Services:Test:LocalDeliveryFailed", ex.GetMessageRecursively()]);
+            return Result.Failure(localizer["Services:Test:LocalDeliveryFailed"]);
         }
     }
 
@@ -365,6 +373,9 @@ public sealed class EventBusTestService(
     /// </remarks>
     public async Task<Result<RuntimeTestListenerSnapshot>> StartRuntimeListenerAsync(EventSubscriptionId subscriptionId)
     {
+        var decision = await authorizer.AuthorizeAsync(EventBusPermissions.Manage);
+        if (!decision.IsAllowed) return decision.ToFailure<RuntimeTestListenerSnapshot>();
+
         await _runtimeListenerGate.WaitAsync();
         try
         {
@@ -421,7 +432,7 @@ public sealed class EventBusTestService(
         catch (Exception ex)
         {
             logger.LogError(ex, "Failed to start EventBus UI runtime listener for {SubscriptionId}", subscriptionId);
-            return Result.Failure<RuntimeTestListenerSnapshot>(localizer["Services:Test:StartRuntimeListenerFailed", ex.GetMessageRecursively()]);
+            return Result.Failure<RuntimeTestListenerSnapshot>(localizer["Services:Test:StartRuntimeListenerFailed"]);
         }
         finally
         {
@@ -441,6 +452,9 @@ public sealed class EventBusTestService(
     /// </remarks>
     public async Task<Result> StopRuntimeListenerAsync(EventSubscriptionId subscriptionId)
     {
+        var decision = await authorizer.AuthorizeAsync(EventBusPermissions.Manage);
+        if (!decision.IsAllowed) return decision.ToFailure();
+
         await _runtimeListenerGate.WaitAsync();
         try
         {
@@ -475,7 +489,7 @@ public sealed class EventBusTestService(
         catch (Exception ex)
         {
             logger.LogError(ex, "Failed to stop EventBus UI runtime listener for {SubscriptionId}", subscriptionId);
-            return Result.Failure(localizer["Services:Test:StopRuntimeListenerFailed", ex.GetMessageRecursively()]);
+            return Result.Failure(localizer["Services:Test:StopRuntimeListenerFailed"]);
         }
     }
 
@@ -522,6 +536,9 @@ public sealed class EventBusTestService(
 
     internal async Task<Result<TestEventMessage>> PublishStandaloneMessageAsync(string message, string? topicName, CancellationToken cancellationToken)
     {
+        var decision = await authorizer.AuthorizeAsync(EventBusPermissions.Manage, ct: cancellationToken);
+        if (!decision.IsAllowed) return decision.ToFailure<TestEventMessage>();
+
         try
         {
             if (string.IsNullOrWhiteSpace(message))
@@ -550,7 +567,7 @@ public sealed class EventBusTestService(
         catch (Exception ex)
         {
             logger.LogError(ex, "Publishing an EventBus test message failed");
-            return Result.Failure<TestEventMessage>(localizer["Services:Test:PublishMessageFailed", ex.GetMessageRecursively()]);
+            return Result.Failure<TestEventMessage>(localizer["Services:Test:PublishMessageFailed"]);
         }
     }
 
@@ -569,6 +586,9 @@ public sealed class EventBusTestService(
     private async Task<Result<IEventSubscription>> SubscribeToTestTopicCoreAsync(
         string topicName, EventBusStandaloneListenerLease? lease)
     {
+        var decision = await authorizer.AuthorizeAsync(EventBusPermissions.Manage);
+        if (!decision.IsAllowed) return decision.ToFailure<IEventSubscription>();
+
         await _legacySubscriptionGate.WaitAsync();
         try
         {
@@ -622,7 +642,7 @@ public sealed class EventBusTestService(
         catch (Exception ex)
         {
             logger.LogError(ex, "订阅测试主题失败");
-            return Result.Failure<IEventSubscription>(localizer["Services:Test:SubscribeFailed", ex.GetMessageRecursively()]);
+            return Result.Failure<IEventSubscription>(localizer["Services:Test:SubscribeFailed"]);
         }
         finally
         {
@@ -643,6 +663,12 @@ public sealed class EventBusTestService(
     private async Task<Result> UnsubscribeFromTestTopicCoreAsync(
         EventBusStandaloneListenerLease? lease, bool forceScopeCleanup = false)
     {
+        if (!forceScopeCleanup)
+        {
+            var decision = await authorizer.AuthorizeAsync(EventBusPermissions.Manage);
+            if (!decision.IsAllowed) return decision.ToFailure();
+        }
+
         await _legacySubscriptionGate.WaitAsync();
         try
         {
@@ -671,7 +697,7 @@ public sealed class EventBusTestService(
         catch (Exception ex)
         {
             logger.LogError(ex, "取消订阅失败");
-            return Result.Failure(localizer["Services:Test:UnsubscribeFailed", ex.GetMessageRecursively()]);
+            return Result.Failure(localizer["Services:Test:UnsubscribeFailed"]);
         }
         finally
         {

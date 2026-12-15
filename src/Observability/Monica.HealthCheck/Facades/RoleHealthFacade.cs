@@ -1,3 +1,6 @@
+using Monica.Core.Results;
+using Monica.Core.Authorization;
+using Monica.Modules;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
 using Monica.Core;
 using Monica.Core.ApplicationRoles;
@@ -16,16 +19,22 @@ public sealed record RoleResourceSnapshot(string Key, TypeActivationKind Kind, A
 /// <summary>Combines startup state, the latest completed role probes and the module-owned activation inventory.</summary>
 public sealed class RoleHealthFacade
 {
+    private readonly IPermissionAuthorizer _authorizer;
     private readonly MonicaApplication _application;
     private readonly IRoleHealthStateProvider? _roles;
 
-    internal RoleHealthFacade(MonicaApplication application, IRoleHealthStateProvider? roles)
-        => (_application, _roles) = (application, roles);
+    internal RoleHealthFacade(
+        IPermissionAuthorizer authorizer,
+        MonicaApplication application, IRoleHealthStateProvider? roles)
+        => (_authorizer, _application, _roles) = (authorizer, application, roles);
 
     /// <summary>Captures read-only evidence, including startup candidates visible in this instance. Returns null on hosts without an application model.</summary>
-    public RoleHealthDashboardSnapshot? GetSnapshot()
+    public async Task<Result<RoleHealthDashboardSnapshot?>> GetSnapshotAsync()
     {
-        if (_roles is null) return null;
+        var decision = await _authorizer.AuthorizeAsync(HealthCheckPermissions.View);
+        if (!decision.IsAllowed) return decision.ToFailure<RoleHealthDashboardSnapshot?>();
+
+        if (_roles is null) return Result.Success<RoleHealthDashboardSnapshot?>(null);
         var snapshot = _roles.GetSnapshot(includeCandidateValidation: true);
         var resources = _application.ActivationResources
             .Where(resource => resource.Kind is not (TypeActivationKind.Service or TypeActivationKind.RequestHandler))
@@ -36,6 +45,6 @@ public sealed class RoleHealthFacade
             .ToDictionary(group => group.Key, group => (IReadOnlyList<RoleResourceSnapshot>)group
                 .Select(item => new RoleResourceSnapshot(item.Resource.Key, item.Resource.Kind, item.Resource.Mode)).ToArray(),
                 StringComparer.OrdinalIgnoreCase);
-        return new RoleHealthDashboardSnapshot(snapshot, ApplicationRolesHealthCheck.Evaluate(snapshot), DateTimeOffset.UtcNow, resources);
+        return Result.Success<RoleHealthDashboardSnapshot?>(new RoleHealthDashboardSnapshot(snapshot, ApplicationRolesHealthCheck.Evaluate(snapshot), DateTimeOffset.UtcNow, resources));
     }
 }

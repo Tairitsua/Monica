@@ -1,3 +1,4 @@
+using Monica.Core.Authorization;
 using Microsoft.Extensions.Localization;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
@@ -10,6 +11,7 @@ using Monica.Core.Results;
 namespace Monica.ServiceDiscovery.Facades;
 
 public sealed class ServiceDiscoveryFacade(
+    IPermissionAuthorizer authorizer,
     ServiceDiscoveryQueryService queryService,
     IOptions<ModuleServiceDiscoveryOption> options,
     IStringLocalizer<ServiceDiscoveryResource> localizer,
@@ -42,6 +44,9 @@ public sealed class ServiceDiscoveryFacade(
 
     private async Task<Result<T>> CaptureAsync<T>(Func<Task<T>> read, CancellationToken cancellationToken)
     {
+        var decision = await authorizer.AuthorizeAsync(ServiceDiscoveryPermissions.View, ct: cancellationToken);
+        if (!decision.IsAllowed) return decision.ToFailure<T>();
+
         try
         {
             var captured = await read();
@@ -62,6 +67,9 @@ public sealed class ServiceDiscoveryFacade(
 
     public async Task<Result<List<RegisteredServiceStatus>>> GetServicesStatusAsync()
     {
+        var decision = await authorizer.AuthorizeAsync(ServiceDiscoveryPermissions.View);
+        if (!decision.IsAllowed) return decision.ToFailure<List<RegisteredServiceStatus>>();
+
         try
         {
             return Result.Success(await queryService.GetServicesStatusAsync());
@@ -73,12 +81,15 @@ public sealed class ServiceDiscoveryFacade(
         catch (Exception ex)
         {
             logger.LogError(ex, "Failed to get service status.");
-            return Result.Failure<List<RegisteredServiceStatus>>(localizer["Service:Errors:GetServicesStatusFailed", ex.Message].Value);
+            return Result.Failure<List<RegisteredServiceStatus>>(localizer["Service:Errors:GetServicesStatusFailed"].Value);
         }
     }
 
     public async Task<Result<LeaderStatusResponse>> GetRegistryLeaderStatusAsync()
     {
+        var decision = await authorizer.AuthorizeAsync(ServiceDiscoveryPermissions.View);
+        if (!decision.IsAllowed) return decision.ToFailure<LeaderStatusResponse>();
+
         try
         {
             return Result.Success(await queryService.GetRegistryLeaderStatusAsync());
@@ -90,12 +101,15 @@ public sealed class ServiceDiscoveryFacade(
         catch (Exception ex)
         {
             logger.LogError(ex, "Failed to get registry leader status.");
-            return Result.Failure<LeaderStatusResponse>($"获取 Leader 状态失败: {ex.Message}");
+            return Result.Failure<LeaderStatusResponse>(localizer["Service:Errors:GetLeaderStateFailed"].Value);
         }
     }
 
     public async Task<Result<RegistryServiceStatusResponse>> GetRegistryServiceStatusAsync()
     {
+        var decision = await authorizer.AuthorizeAsync(ServiceDiscoveryPermissions.View);
+        if (!decision.IsAllowed) return decision.ToFailure<RegistryServiceStatusResponse>();
+
         try
         {
             return Result.Success(await queryService.GetRegistryServiceStatusAsync());
@@ -107,18 +121,21 @@ public sealed class ServiceDiscoveryFacade(
         catch (Exception ex)
         {
             logger.LogError(ex, "Failed to get registry service status.");
-            return Result.Failure<RegistryServiceStatusResponse>($"获取服务状态失败: {ex.Message}");
+            return Result.Failure<RegistryServiceStatusResponse>(localizer["Service:Errors:GetServicesStatusFailed"].Value);
         }
     }
 
     /// <summary>Resigns this process's leadership and stops renewal. The provider grant expires naturally.</summary>
     public async Task<Result> ReleaseLeaderAsync()
     {
+        var decision = await authorizer.AuthorizeAsync(ServiceDiscoveryPermissions.Manage);
+        if (!decision.IsAllowed) return decision.ToFailure();
+
         try
         {
             if (!await queryService.ReleaseLeaderAsync())
             {
-                return Result.Failure("当前实例不是 Leader");
+                return Result.Failure(localizer["Service:Errors:NotLeader"].Value);
             }
 
             return Result.Success().WithMessage("已释放 Leader 状态");
@@ -130,17 +147,23 @@ public sealed class ServiceDiscoveryFacade(
         catch (Exception ex)
         {
             logger.LogError(ex, "Failed to release leader status.");
-            return Result.Failure($"释放 Leader 状态失败: {ex.Message}");
+            return Result.Failure(localizer["Service:Errors:ReleaseLeaderFailed"].Value);
         }
     }
 
-    public Result<ElectionConfig> GetElectionConfig()
+    public async Task<Result<ElectionConfig>> GetElectionConfigAsync()
     {
-        return Result.Success(_option.Election);
+        var decision = await authorizer.AuthorizeAsync(ServiceDiscoveryPermissions.View);
+        if (!decision.IsAllowed) return decision.ToFailure<ElectionConfig>();
+
+        return Result.Success(_option.Election.Copy());
     }
 
     public async Task<Result<List<RegisteredServiceStatus>>> GetMergedServicesStatusAsync()
     {
+        var decision = await authorizer.AuthorizeAsync(ServiceDiscoveryPermissions.View);
+        if (!decision.IsAllowed) return decision.ToFailure<List<RegisteredServiceStatus>>();
+
         try
         {
             return Result.Success(await queryService.GetMergedServicesStatusAsync());
@@ -148,12 +171,15 @@ public sealed class ServiceDiscoveryFacade(
         catch (Exception ex)
         {
             logger.LogError(ex, "Failed to get merged service status.");
-            return Result.Failure<List<RegisteredServiceStatus>>(localizer["Service:Errors:GetMergedServicesStatusFailed", ex.Message].Value);
+            return Result.Failure<List<RegisteredServiceStatus>>(localizer["Service:Errors:GetMergedServicesStatusFailed"].Value);
         }
     }
 
     public async Task<Result<List<DomainInfo>>> GetDomainsAsync()
     {
+        var decision = await authorizer.AuthorizeAsync(ServiceDiscoveryPermissions.View);
+        if (!decision.IsAllowed) return decision.ToFailure<List<DomainInfo>>();
+
         try
         {
             return Result.Success(await queryService.GetDomainsAsync());
@@ -165,12 +191,15 @@ public sealed class ServiceDiscoveryFacade(
         catch (Exception ex)
         {
             logger.LogError(ex, "Failed to get service discovery domains.");
-            return Result.Failure<List<DomainInfo>>(localizer["Service:Errors:GetDomainsFailed", ex.Message].Value);
+            return Result.Failure<List<DomainInfo>>(localizer["Service:Errors:GetDomainsFailed"].Value);
         }
     }
 
     public async Task<Result<DomainDetailInfo>> GetDomainDetailAsync(string domainName)
     {
+        var decision = await authorizer.AuthorizeAsync(ServiceDiscoveryPermissions.View);
+        if (!decision.IsAllowed) return decision.ToFailure<DomainDetailInfo>();
+
         if (string.IsNullOrWhiteSpace(domainName))
         {
             return Result.Failure<DomainDetailInfo>(localizer["Service:Errors:DomainNameRequired"].Value);
@@ -191,12 +220,15 @@ public sealed class ServiceDiscoveryFacade(
         catch (Exception ex)
         {
             logger.LogError(ex, "Failed to get domain detail for {DomainName}.", domainName);
-            return Result.Failure<DomainDetailInfo>(localizer["Service:Errors:GetDomainDetailFailed", ex.Message].Value);
+            return Result.Failure<DomainDetailInfo>(localizer["Service:Errors:GetDomainDetailFailed"].Value);
         }
     }
 
     public async Task<Result<LeaderState?>> GetLeaderStateAsync()
     {
+        var decision = await authorizer.AuthorizeAsync(ServiceDiscoveryPermissions.View);
+        if (!decision.IsAllowed) return decision.ToFailure<LeaderState?>();
+
         try
         {
             return Result.Success(await queryService.GetLeaderStateAsync());
@@ -208,12 +240,15 @@ public sealed class ServiceDiscoveryFacade(
         catch (Exception ex)
         {
             logger.LogError(ex, "Failed to get leader state.");
-            return Result.Failure<LeaderState?>(localizer["Service:Errors:GetLeaderStateFailed", ex.Message].Value);
+            return Result.Failure<LeaderState?>(localizer["Service:Errors:GetLeaderStateFailed"].Value);
         }
     }
 
     public async Task<Result<CurrentInstanceSnapshot>> GetCurrentInstanceSnapshotAsync()
     {
+        var decision = await authorizer.AuthorizeAsync(ServiceDiscoveryPermissions.View);
+        if (!decision.IsAllowed) return decision.ToFailure<CurrentInstanceSnapshot>();
+
         try
         {
             return Result.Success(await queryService.GetCurrentInstanceSnapshotAsync());
@@ -225,12 +260,15 @@ public sealed class ServiceDiscoveryFacade(
         catch (Exception ex)
         {
             logger.LogError(ex, "Failed to get current instance snapshot.");
-            return Result.Failure<CurrentInstanceSnapshot>(localizer["CurrentInstance:Errors:LoadFailed", ex.Message].Value);
+            return Result.Failure<CurrentInstanceSnapshot>(localizer["CurrentInstance:Errors:LoadFailed"].Value);
         }
     }
 
     public async Task<Result> ForceDeleteLeaderAsync(string appId)
     {
+        var decision = await authorizer.AuthorizeAsync(ServiceDiscoveryPermissions.Manage);
+        if (!decision.IsAllowed) return decision.ToFailure();
+
         try
         {
             await queryService.ForceDeleteLeaderAsync(appId);
@@ -243,7 +281,7 @@ public sealed class ServiceDiscoveryFacade(
         catch (Exception ex)
         {
             logger.LogError(ex, "Failed to force delete leader for application {AppId}.", appId);
-            return Result.Failure(localizer["Service:Errors:ForceDeleteLeaderFailed", ex.Message].Value);
+            return Result.Failure(localizer["Service:Errors:ForceDeleteLeaderFailed"].Value);
         }
     }
 }

@@ -156,8 +156,9 @@
     "OutputReused": "已将输出内容放回输入编辑器。"
   },
   "ServiceMessages": {
+    "ProbeUnavailable": "无法完成探测。",
     "ConnectivityProbeFailed": "连通性探测失败：{0}",
-    "TextTransformFailed": "文本转换失败：{0}",
+    "TextTransformFailed": "文本转换失败",
     "ProbeHostRequired": "请输入主机名或 IP 地址。",
     "ProbeInvalidPort": "请输入 1 到 65535 之间的端口。",
     "ProbeInvalidUri": "目标主机和路径无法组成有效的 HTTP 地址。"

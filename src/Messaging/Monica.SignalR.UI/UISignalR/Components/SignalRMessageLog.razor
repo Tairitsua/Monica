@@ -1,3 +1,5 @@
+@using Monica.Modules
+@using Monica.UI.Authorization
 @inherits SignalRWorkspaceView
 @inject NavigationManager Navigation
 
@@ -11,7 +13,7 @@
     </div></div>
     @if (S.Messages.Count == 0)
     {
-        <MoContentState Compact="true" Class="sr-trace-empty"><span class="mo-vl-tile mo-vl-role--neutral"><MoIcon Icon="@MoIcons.Messages" Size="18px" /></span><p>@T("Workspace:TrEmpty")</p>@if (!S.ConnectionState.IsConnected && S.AvailableHubs.Count > 0 && S.CanGenerateTestToken) { <button class="sr-btn sr-btn-sm mo-vl-soft-action mo-vl-role--primary" @onclick="TestConnect"><MoIcon Icon="@MoIcons.Flask" Size="14px" />@T("Workspace:WbTestUserConnect")</button> }</MoContentState>
+        <MoContentState Compact="true" Class="sr-trace-empty"><span class="mo-vl-tile mo-vl-role--neutral"><MoIcon Icon="@MoIcons.Messages" Size="18px" /></span><p>@T("Workspace:TrEmpty")</p>@if (!S.ConnectionState.IsConnected && S.AvailableHubs.Count > 0 && S.CanGenerateTestToken) { <MoAuthorize Permission="@SignalRPermissions.IssueTestToken" Context="access"><button class="sr-btn sr-btn-sm mo-vl-soft-action mo-vl-role--primary" @onclick="TestConnect"><MoIcon Icon="@MoIcons.Flask" Size="14px" />@T("Workspace:WbTestUserConnect")</button></MoAuthorize> }</MoContentState>
     }
     else if (Filtered.Count == 0)
     {

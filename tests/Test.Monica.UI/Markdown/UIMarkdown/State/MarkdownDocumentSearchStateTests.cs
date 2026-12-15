@@ -1,3 +1,4 @@
+using Monica.Testing.Authorization;
 using Xunit;
 using AwesomeAssertions;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -31,6 +32,7 @@ public sealed class MarkdownDocumentSearchStateTests
             });
         var state = new MarkdownDocumentSearchState(
             new MarkdownFacade(
+                TestPermissions.AllowAll(),
                 Substitute.For<IMarkdownDocumentCatalog>(),
                 searcher,
                 NullLogger<MarkdownFacade>.Instance),
@@ -109,7 +111,7 @@ public sealed class MarkdownDocumentSearchStateTests
             RootNode = new(new MarkdownDocumentNodeData(string.Empty, IsDocument: false))
         };
         var state = new MarkdownDocumentSearchState(
-            new MarkdownFacade(catalog, searcher, NullLogger<MarkdownFacade>.Instance),
+            new MarkdownFacade(TestPermissions.AllowAll(), catalog, searcher, NullLogger<MarkdownFacade>.Instance),
             Options.Create(new ModuleMarkdownOption()), Options.Create(new ModuleMarkdownUIOption()), originalGroup, "zh-CN");
         var search = state.OnQueryDebouncedAsync("lifetime");
         await started.Task.WaitAsync(TestContext.Current.CancellationToken);
@@ -150,7 +152,7 @@ public sealed class MarkdownDocumentSearchStateTests
             return Task.FromResult<IReadOnlyList<MarkdownDocumentSearchResult>>([latest]);
         });
         await using var state = new MarkdownDocumentSearchState(
-            new MarkdownFacade(Substitute.For<IMarkdownDocumentCatalog>(), searcher, NullLogger<MarkdownFacade>.Instance),
+            new MarkdownFacade(TestPermissions.AllowAll(), Substitute.For<IMarkdownDocumentCatalog>(), searcher, NullLogger<MarkdownFacade>.Instance),
             Options.Create(new ModuleMarkdownOption()), Options.Create(new ModuleMarkdownUIOption()), null, "zh-CN");
         var first = state.OnQueryDebouncedAsync("first");
         await firstStarted.Task.WaitAsync(TestContext.Current.CancellationToken);

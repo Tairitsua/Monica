@@ -1,4 +1,3 @@
-@using Microsoft.Extensions.Options
 @using Monica.Core.Modularity.Diagnostics.Models
 @using Monica.Modules
 @using Monica.StateStore.Abstractions
@@ -8,7 +7,6 @@
 @using Monica.UI.Shared.Components.States
 @using Monica.UI.Shared.Components.Visual
 @inject IStringLocalizer<StateStoreResource> L
-@inject IOptions<ModuleStateStoreUIOption> Options
 
 @if (!string.IsNullOrEmpty(Identity))
 {
@@ -126,7 +124,7 @@
                                 @foreach (var (feature, label, _) in StateStoreInventory.Features)
                                 {
                                     var supported = StateStoreInventory.Supports(provider, feature);
-                                    @Capability(label, supported, MoVisualRole.Success, supported && StateStoreInventory.IsBlocked(feature, Options.Value))
+                                    @Capability(label, supported, MoVisualRole.Success, supported && Inventory.IsBlocked(feature))
                                 }
                             </ul>
                         </section>
@@ -202,7 +200,7 @@
 
     private RenderFragment Capability(string label, bool supported, MoVisualRole supportedRole, bool blocked = false)
     {
-        var (text, role, icon) = blocked ? ("Evidence:HostBlocked", MoVisualRole.Warning, MoIcons.Lock)
+        var (text, role, icon) = blocked ? ("Evidence:PermissionDenied", MoVisualRole.Warning, MoIcons.Lock)
             : supported ? ("Evidence:Supported", supportedRole, MoIcons.Check)
                 : ("Evidence:Unsupported", MoVisualRole.Neutral, MoIcons.Minus);
         return @<li class="ss-cap-row @(!supported ? "is-off" : null)">

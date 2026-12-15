@@ -6,7 +6,7 @@ For the standalone workbench or HTTP exposure, use `$monica-infra-devops` → `r
 
 ## Compare through the real service contract
 
-`DiffHighlightFacade.HighlightAsync(original, updated, options)` returns a `Result<DiffHighlightResult>`. Check failure before reading its data. A successful result contains the full line models, side-specific numbers and character ranges, logical statistics, serialized output, options and processing duration. Statistics describe the complete comparison, including when a reader shows only one side.
+Grant `DiffHighlight.View` for the scoped facade and the computing viewer. Await comparisons, statistics and identity checks. `DiffHighlightFacade.HighlightAsync(original, updated, options)` returns a `Result<DiffHighlightResult>`. Check failure before reading its data. A successful result contains the full line models, side-specific numbers and character ranges, logical statistics, serialized output, options and processing duration. Statistics describe the complete comparison, including when a reader shows only one side.
 
 | Setting | Built-in behavior |
 | --- | --- |

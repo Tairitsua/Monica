@@ -74,7 +74,20 @@ public sealed class OperationalAccessTests
         Assert.Equal(ResultStatus.Unauthorized, (await system.GetSensitiveSnapshotAsync()).Status);
         Assert.Equal(ResultStatus.Unauthorized, (await system.RequestSelfRestartAsync()).Status);
 
-        Assert.Equal(read, (await scope.Resolve<ModuleDiagnosticsFacade>().GetSnapshotAsync()).Status);
+        var diagnostics = scope.Resolve<ModuleDiagnosticsFacade>();
+        Assert.Equal(read, (await diagnostics.GetSnapshotAsync()).Status);
+        var policies = await diagnostics.GetPermissionsAsync(Token);
+        Assert.Equal(read, policies.Status);
+        if (inspect)
+        {
+            Assert.Same(scope.Resolve<IPermissionCatalog>().Policies, policies.Data);
+            Assert.Null(policies.Message);
+        }
+        else
+        {
+            Assert.Null(policies.Data);
+            Assert.Equal("Authentication required.", policies.Message);
+        }
         Assert.Equal(read, (await scope.Resolve<DependencyInjectionDiagnosticsFacade>().GetSnapshotAsync()).Status);
         Assert.Equal(read, (await scope.Resolve<ExecutionPipelineCatalogFacade>().GetSnapshotAsync()).Status);
         var instances = scope.Resolve<ObservableInstanceFacade>();

@@ -1,3 +1,4 @@
+using Monica.Core.Authorization.Models;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Monica.Core;
@@ -18,6 +19,16 @@ namespace Monica.Modules;
 /// </summary>
 public class ModuleDiffHighlight : MonicaModule<ModuleDiffHighlightOption>
 {
+    /// <inheritdoc />
+    public override void Describe(ModuleDescriptor module)
+    {
+        module.Require<ModuleAuthorization, ModuleAuthorizationOption>(static auth =>
+            auth.AddPermissions(DiffHighlightPermissions.Group, PermissionScope.Operational, permissions =>
+            {
+                permissions.Read(DiffHighlightPermissions.View);
+            }, typeof(ModuleDiffHighlight)));
+    }
+
     /// <summary>
     /// Registers the diff highlighting services, facade, and rendering strategies.
     /// </summary>

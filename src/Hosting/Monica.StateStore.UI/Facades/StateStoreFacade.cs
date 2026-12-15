@@ -1,3 +1,5 @@
+using Monica.Core.Modularity.Diagnostics.Models;
+using Monica.Core.Authorization;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
@@ -7,7 +9,6 @@ using Monica.Core.Extensions;
 using Monica.Core.Modularity;
 using Monica.Core.Modularity.Models;
 using Monica.Core.Modularity.Services;
-using Monica.Core.Modularity.Diagnostics.Models;
 using Monica.Modules;
 using Monica.StateStore.UI.Models;
 using Monica.StateStore.UI.Services.Browser;
@@ -17,40 +18,30 @@ using Monica.StateStore.Models;
 using Monica.StateStore.UI.Localization;
 using Monica.StateStore.UI.Support;
 
-namespace Monica.StateStore.UI.Services;
+namespace Monica.StateStore.UI.Facades;
 
 /// <summary>
-/// UI service for state store provider discovery and dashboard operations.
+/// Scoped permission boundary for provider discovery, key inspection and mutations.
 /// </summary>
-public class StateStoreUIService(
+public sealed class StateStoreFacade(
+    IPermissionAuthorizer authorizer,
     IServiceProvider serviceProvider,
     MonicaApplication application,
     IOptions<ModuleStateStoreOption> stateStoreOption,
     IEnumerable<IStateStoreBrowserApi> browserApis,
     IStringLocalizer<StateStoreResource> localizer,
-    ILogger<StateStoreUIService> logger,
-    IOptions<ModuleStateStoreUIOption> browserOptions)
+    ILogger<StateStoreFacade> logger)
 {
     private readonly IReadOnlyList<IStateStoreBrowserApi> _browserApis = browserApis.ToList();
-    private IReadOnlyList<ModuleRuntimeSnapshot>? _providerSnapshots;
-
-    private IReadOnlyList<ModuleRuntimeSnapshot> ProviderSnapshots =>
-        _providerSnapshots ??= application.Modules.GetModuleProviders(typeof(ModuleStateStore));
 
     #region Provider Discovery
 
-    /// <summary>Returns the successfully resolved state store registrations.</summary>
-    public Result<List<StateStoreProviderInfo>> GetRegisteredProviders()
-    {
-        var result = GetProviderSnapshot();
-        return result.Data is { } snapshot
-            ? Result.Success(snapshot.Providers.ToList())
-            : Result.FromFailure<List<StateStoreProviderInfo>>(result);
-    }
-
     /// <summary>Captures state store registration evidence without probing backend health.</summary>
-    public Result<StateStoreProviderSnapshot> GetProviderSnapshot()
+    public async Task<Result<StateStoreProviderSnapshot>> GetProviderSnapshotAsync()
     {
+        var decision = await authorizer.AuthorizeAsync(StateStorePermissions.View);
+        if (!decision.IsAllowed) return decision.ToFailure<StateStoreProviderSnapshot>();
+
         try
         {
             var providers = new List<StateStoreProviderInfo>();
@@ -97,7 +88,7 @@ public class StateStoreUIService(
         }
     }
 
-    public Result<IStateStore> GetProvider(string? serviceKey)
+    private Result<IStateStore> GetProvider(string? serviceKey)
     {
         try
         {
@@ -115,7 +106,7 @@ public class StateStoreUIService(
         catch (Exception ex)
         {
             logger.LogError(ex, "Failed to get state store provider: {ServiceKey}", serviceKey);
-            return Result.Failure<IStateStore>(BuildDetailedErrorMessage("Service:Errors:ProviderLoad", ex));
+            return Result.Failure<IStateStore>(localizer["Service:Errors:ProviderLoad"]);
         }
     }
 
@@ -167,7 +158,7 @@ public class StateStoreUIService(
     {
         var providerTypeName = provider.GetType().FullName ?? string.Empty;
 
-        foreach (var snapshot in ProviderSnapshots)
+        foreach (var snapshot in application.Modules.GetModuleProviders(typeof(ModuleStateStore)))
         {
             if (snapshot.ModuleInstance is not IStateStoreModuleProvider moduleProvider)
             {
@@ -202,39 +193,15 @@ public class StateStoreUIService(
 
     #region Key Operations
 
-    public async Task<Result<KeyScanResult>> ScanKeysAsync(
-        string? serviceKey,
-        string pattern = "*",
-        int limit = 100,
-        CancellationToken cancellationToken = default)
-    {
-        var browseResult = await SearchKeysAsync(serviceKey, new StateStoreKeyBrowseRequest
-        {
-            Query = pattern,
-            Limit = limit,
-            SearchMode = EStateStoreKeySearchMode.PatternScan
-        }, cancellationToken);
-
-        if (browseResult.IsFailure())
-        {
-            return Result.FromFailure<KeyScanResult>(browseResult);
-        }
-
-        var data = browseResult.Data
-            ?? throw new InvalidOperationException("The state store key browse result was missing its data.");
-        return Result.Success(new KeyScanResult
-        {
-            Keys = data.Items.Select(item => item.Key).ToList(),
-            TotalCount = data.TotalCount,
-            HasMore = data.HasMore
-        });
-    }
-
+    /// <summary>Searches keys within the selected provider.</summary>
     public async Task<Result<StateStoreKeyBrowseResult>> SearchKeysAsync(
         string? serviceKey,
         StateStoreKeyBrowseRequest request,
         CancellationToken cancellationToken = default)
     {
+        var decision = await authorizer.AuthorizeAsync(StateStorePermissions.View, ct: cancellationToken);
+        if (!decision.IsAllowed) return decision.ToFailure<StateStoreKeyBrowseResult>();
+
         var providerResult = GetProvider(serviceKey);
         if (providerResult.IsFailure())
         {
@@ -259,18 +226,23 @@ public class StateStoreUIService(
         {
             throw;
         }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { throw; }
         catch (Exception ex)
         {
             logger.LogError(ex, "Failed to search keys for query: {Query}", request.Query);
-            return Result.Failure<StateStoreKeyBrowseResult>(BuildDetailedErrorMessage("Service:Errors:KeySearch", ex));
+            return Result.Failure<StateStoreKeyBrowseResult>(localizer["Service:Errors:KeySearch"]);
         }
     }
 
+    /// <summary>Reads one key and its value when available.</summary>
     public async Task<Result<StateStoreKeyInfo>> GetKeyAsync(
         string? serviceKey,
         string key,
         CancellationToken cancellationToken = default)
     {
+        var decision = await authorizer.AuthorizeAsync(StateStorePermissions.View, ct: cancellationToken);
+        if (!decision.IsAllowed) return decision.ToFailure<StateStoreKeyInfo>();
+
         var providerResult = GetProvider(serviceKey);
         if (providerResult.IsFailure())
         {
@@ -295,18 +267,23 @@ public class StateStoreUIService(
         {
             return Result.Failure<StateStoreKeyInfo>(localizer["Service:Errors:KeyNotFound", key]);
         }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { throw; }
         catch (Exception ex)
         {
             logger.LogError(ex, "Failed to load state store key: {Key}", key);
-            return Result.Failure<StateStoreKeyInfo>(BuildDetailedErrorMessage("Service:Errors:KeyLoad", ex));
+            return Result.Failure<StateStoreKeyInfo>(localizer["Service:Errors:KeyLoad"]);
         }
     }
 
+    /// <summary>Checks whether the selected key exists.</summary>
     public async Task<Result<bool>> KeyExistsAsync(
         string? serviceKey,
         string key,
         CancellationToken cancellationToken = default)
     {
+        var decision = await authorizer.AuthorizeAsync(StateStorePermissions.View, ct: cancellationToken);
+        if (!decision.IsAllowed) return decision.ToFailure<bool>();
+
         var providerResult = GetProvider(serviceKey);
         if (providerResult.IsFailure())
         {
@@ -319,18 +296,23 @@ public class StateStoreUIService(
         {
             return Result.Success(await provider.ExistAsync(key, cancellationToken));
         }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { throw; }
         catch (Exception ex)
         {
             logger.LogError(ex, "Failed to check whether key exists: {Key}", key);
-            return Result.Failure<bool>(BuildDetailedErrorMessage("Service:Errors:KeyCheck", ex));
+            return Result.Failure<bool>(localizer["Service:Errors:KeyCheck"]);
         }
     }
 
+    /// <summary>Writes a key using the supplied concurrency token when present.</summary>
     public async Task<Result> SaveKeyAsync(
         string? serviceKey,
         StateStoreKeyUpdateRequest request,
         CancellationToken cancellationToken = default)
     {
+        var decision = await authorizer.AuthorizeAsync(StateStorePermissions.Write, ct: cancellationToken);
+        if (!decision.IsAllowed) return decision.ToFailure();
+
         var providerResult = GetProvider(serviceKey);
         if (providerResult.IsFailure())
         {
@@ -366,18 +348,23 @@ public class StateStoreUIService(
 
             return Result.Success().WithMessage(localizer["Service:Success:KeySaved"]);
         }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { throw; }
         catch (Exception ex)
         {
             logger.LogError(ex, "Failed to save state store key: {Key}", request.Key);
-            return Result.Failure(BuildDetailedErrorMessage("Service:Errors:KeySave", ex));
+            return Result.Failure(localizer["Service:Errors:KeySave"]);
         }
     }
 
+    /// <summary>Creates a missing key and attempts an authorized readback.</summary>
     public async Task<Result<StateStoreKeyInfo>> CreateKeyAsync(
         string? serviceKey,
         StateStoreKeyUpdateRequest request,
         CancellationToken cancellationToken = default)
     {
+        var decision = await authorizer.AuthorizeAsync(StateStorePermissions.Write, ct: cancellationToken);
+        if (!decision.IsAllowed) return decision.ToFailure<StateStoreKeyInfo>();
+
         var providerResult = GetProvider(serviceKey);
         if (providerResult.IsFailure())
         {
@@ -418,19 +405,24 @@ public class StateStoreUIService(
                 Error = loadedKey?.Error ?? createdKey.Message ?? localizer["Service:Errors:KeyLoad"]
             });
         }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { throw; }
         catch (Exception ex)
         {
             logger.LogError(ex, "Failed to create state store key: {Key}", request.Key);
-            return Result.Failure<StateStoreKeyInfo>(BuildDetailedErrorMessage("Service:Errors:KeyCreate", ex));
+            return Result.Failure<StateStoreKeyInfo>(localizer["Service:Errors:KeyCreate"]);
         }
     }
 
+    /// <summary>Deletes a single key.</summary>
     public async Task<Result> DeleteKeyAsync(
         string? serviceKey,
         string key,
         string? etag = null,
         CancellationToken cancellationToken = default)
     {
+        var decision = await authorizer.AuthorizeAsync(StateStorePermissions.Delete, ct: cancellationToken);
+        if (!decision.IsAllowed) return decision.ToFailure();
+
         var providerResult = GetProvider(serviceKey);
         if (providerResult.IsFailure())
         {
@@ -469,18 +461,23 @@ public class StateStoreUIService(
 
             return Result.Success().WithMessage(localizer["Service:Success:KeyDeleted"]);
         }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { throw; }
         catch (Exception ex)
         {
             logger.LogError(ex, "Failed to delete state store key: {Key}", key);
-            return Result.Failure(BuildDetailedErrorMessage("Service:Errors:KeyDelete", ex));
+            return Result.Failure(localizer["Service:Errors:KeyDelete"]);
         }
     }
 
+    /// <summary>Deletes the specified keys as a batch.</summary>
     public async Task<Result> DeleteKeysAsync(
         string? serviceKey,
         IReadOnlyList<string> keys,
         CancellationToken cancellationToken = default)
     {
+        var decision = await authorizer.AuthorizeAsync(StateStorePermissions.Delete, ct: cancellationToken);
+        if (!decision.IsAllowed) return decision.ToFailure();
+
         var providerResult = GetProvider(serviceKey);
         if (providerResult.IsFailure())
         {
@@ -514,10 +511,11 @@ public class StateStoreUIService(
             }
             return Result.Success().WithMessage(localizer["Service:Success:KeysDeleted", keys.Count]);
         }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { throw; }
         catch (Exception ex)
         {
             logger.LogError(ex, "Failed to delete state store keys in bulk.");
-            return Result.Failure(BuildDetailedErrorMessage("Service:Errors:KeysDelete", ex));
+            return Result.Failure(localizer["Service:Errors:KeysDelete"]);
         }
     }
 
@@ -525,7 +523,6 @@ public class StateStoreUIService(
 
     private bool CanMutate(IStateStore provider, EStateStoreBrowserFeatures feature)
     {
-        if (StateStoreInventory.IsBlocked(feature, browserOptions.Value)) return false;
         var (type, _, _) = GetProviderMetadata(provider);
         return GetBrowserApi(type, provider).GetFeatures(provider).HasFlag(feature);
     }
@@ -538,11 +535,6 @@ public class StateStoreUIService(
             StateStoreDiagnosticKeyOutcome.Missing => localizer["Evidence:MissingKey"],
             _ => item.Error
         };
-    }
-
-    private string BuildDetailedErrorMessage(string operationKey, Exception ex)
-    {
-        return localizer["Service:Errors:OperationDetail", localizer[operationKey], ex.GetMessageRecursively()];
     }
 
     private static object? ParseRequestValue(StateStoreKeyUpdateRequest request)

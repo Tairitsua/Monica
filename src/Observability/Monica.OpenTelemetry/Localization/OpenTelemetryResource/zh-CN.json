@@ -1,5 +1,5 @@
 {
   "Snapshot": {
-    "ReadFailed": "读取 OpenTelemetry 进程内指标快照失败：{0}"
+    "ReadFailed": "读取 OpenTelemetry 进程内指标快照失败"
   }
 }

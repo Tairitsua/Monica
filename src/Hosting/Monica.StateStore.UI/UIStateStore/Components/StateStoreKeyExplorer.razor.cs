@@ -598,10 +598,10 @@ public partial class StateStoreKeyExplorer
 
     private bool CanSearch() => !isDisposed && selectedProvider is not null && !isSearching && !string.IsNullOrWhiteSpace(searchQuery);
     private bool CanViewKeys() => selectedProvider?.SupportsExactLookup == true;
-    private bool CanCreateSelectedProviderKeys() => !isDisposed && Options.AllowKeyCreation && selectedProvider?.SupportsKeyCreation == true;
-    private bool CanEditSelectedProviderKeys() => !isDisposed && Options.AllowKeyEditing && selectedProvider?.SupportsKeyUpdate == true;
-    private bool CanDeleteSelectedProviderKey() => !isDisposed && Options.AllowKeyDeletion && selectedProvider?.SupportsKeyDeletion == true;
-    private bool CanShowRowSelection() => Options.AllowKeyDeletion && selectedProvider?.SupportsBulkDelete == true;
+    private bool CanCreateSelectedProviderKeys() => !isDisposed && Inventory.CanWrite && selectedProvider?.SupportsKeyCreation == true;
+    private bool CanEditSelectedProviderKeys() => !isDisposed && Inventory.CanWrite && selectedProvider?.SupportsKeyUpdate == true;
+    private bool CanDeleteSelectedProviderKey() => !isDisposed && Inventory.CanDelete && selectedProvider?.SupportsKeyDeletion == true;
+    private bool CanShowRowSelection() => Inventory.CanDelete && selectedProvider?.SupportsBulkDelete == true;
     private bool IsSearchMode(EStateStoreKeySearchMode mode) => searchMode == mode;
     private string GetProviderCaption(StateStoreProviderInfo provider) => L.GetProviderDisplayName(provider) + " · " + L.GetProviderTypeText(provider.ProviderType);
     private string GetSearchLabel() => L[searchMode == EStateStoreKeySearchMode.PatternScan ? "KeyExplorer:Labels:KeyPattern" : "KeyExplorer:Labels:KeyName"];

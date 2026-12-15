@@ -53,6 +53,7 @@ public class ModuleSystem : MonicaModule<ModuleSystemOption>
         services.AddSingleton<ModuleDiagnosticsService>();
         services.AddScoped(static provider => new ModuleDiagnosticsFacade(
             provider.GetRequiredService<IPermissionAuthorizer>(),
+            provider.GetRequiredService<IPermissionCatalog>(),
             provider.GetRequiredService<ModuleDiagnosticsService>(),
             provider.GetRequiredService<ModuleInitMetrics>(),
             provider.GetRequiredService<Microsoft.Extensions.Logging.ILogger<ModuleDiagnosticsFacade>>()));

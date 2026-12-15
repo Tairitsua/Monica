@@ -42,6 +42,8 @@ Use `[RequirePermission("Orders.View")]` on a handler, MVC controller or action,
 
 For resource checks, map the endpoint with `.AuthorizeInFacade("Orders.Delete")`. This records ownership only. In the facade or handler, load the resource and enforce access before returning protected data or mutating state.
 
+Monica validates operational endpoint contracts at startup. Routes contributed with `MonicaModule.UseEndpoints` inherit `OperationalAccessContract`. Each must explicitly declare `.RequirePermission(...)`, `.AuthorizeInFacade(...)` or `.AllowAnonymous()`. A generic authentication requirement is insufficient. Separately mapped operational downloads, exports and OpenAPI documents carry the same marker. Health probes, Shell redirects, static assets and ordinary host routes remain outside this check.
+
 ```csharp
 var decision = await authorizer.AuthorizeAsync("Orders.Delete", order, ct);
 if (!decision.IsAllowed) return decision.ToFailure();

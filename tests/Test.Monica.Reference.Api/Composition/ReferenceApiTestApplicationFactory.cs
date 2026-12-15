@@ -73,6 +73,7 @@ internal sealed class ReferenceApiTestApplicationFactory : MonicaTestApplication
     {
             builder.AddAuthorization(auth => auth.ForGroup(ConfigurationPermissions.Group).AllowAnonymous());
         builder.AddAuthentication(options => options.Secret = "test-only-jwt-signing-secret");
+        builder.AddAuthorization(auth => auth.For(BuildingBlocksPermissions.View).AllowAnonymous());
         builder.ConfigureReferenceApplication(MonicaConfigurationInputPlan.Create(inputs =>
             inputs.UseFileConfigurationStore(options => options.RootDirectory = StoreDirectory)));
         builder.ConfigureModuleSystem(options => options.AutoAddMonicaHttpListener = false);

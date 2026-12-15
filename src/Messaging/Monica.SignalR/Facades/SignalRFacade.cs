@@ -1,3 +1,5 @@
+using Monica.Core.Authorization;
+using Monica.Modules;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.DependencyInjection;
 using Monica.Core.Extensions;
@@ -11,6 +13,7 @@ namespace Monica.SignalR.Facades;
 /// Public SignalR entry point used by Minimal API handlers and UI components.
 /// </summary>
 public sealed class SignalRFacade(
+    IPermissionAuthorizer authorizer,
     ILogger<SignalRFacade> logger,
     IServiceProvider serviceProvider)
 {
@@ -29,6 +32,9 @@ public sealed class SignalRFacade(
     public async Task<Result> SendDebugCallbackAsync(string hubRoute, string connectionId, string methodName,
         object?[] arguments, CancellationToken cancellationToken = default)
     {
+        var decision = await authorizer.AuthorizeAsync(SignalRPermissions.Send, ct: cancellationToken);
+        if (!decision.IsAllowed) return decision.ToFailure();
+
         try
         {
             await serviceProvider.GetRequiredService<SignalRDebugCallbackService>()
@@ -39,64 +45,73 @@ public sealed class SignalRFacade(
         catch (Exception exception)
         {
             logger.LogError(exception, "Failed to send a diagnostic SignalR callback.");
-            return Result.Failure(exception.GetMessageRecursively(), ResultStatus.InternalError);
+            return Result.Failure("Failed to send the diagnostic callback.", ResultStatus.InternalError);
         }
     }
 
     /// <summary>
     /// Gets metadata for all registered SignalR hubs.
     /// </summary>
-    public Task<Result<List<SignalRHubInfo>>> GetHubInfosAsync()
+    public async Task<Result<List<SignalRHubInfo>>> GetHubInfosAsync()
     {
+        var decision = await authorizer.AuthorizeAsync(SignalRPermissions.View);
+        if (!decision.IsAllowed) return decision.ToFailure<List<SignalRHubInfo>>();
+
         try
         {
             var inspectionService = serviceProvider.GetRequiredService<SignalRInspectionService>();
-            return Task.FromResult(Result.Success(inspectionService.GetHubInfos().ToList()));
+            return Result.Success(inspectionService.GetHubInfos().ToList());
         }
         catch (Exception ex)
         {
             logger.LogError(ex, "Failed to get SignalR hub metadata.");
-            return Task.FromResult<Result<List<SignalRHubInfo>>>(Result.Failure<List<SignalRHubInfo>>(
-                $"Failed to get SignalR hub metadata: {ex.GetMessageRecursively()}",
-                ResultStatus.InternalError));
+            return Result.Failure<List<SignalRHubInfo>>(
+                "Failed to get SignalR hub metadata.",
+                ResultStatus.InternalError);
         }
     }
 
     /// <summary>
     /// Gets the currently connected SignalR users.
     /// </summary>
-    public Task<Result<List<SignalRConnectedUserInfo>>> GetConnectedUsersAsync()
+    public async Task<Result<List<SignalRConnectedUserInfo>>> GetConnectedUsersAsync()
     {
+        var decision = await authorizer.AuthorizeAsync(SignalRPermissions.View);
+        if (!decision.IsAllowed) return decision.ToFailure<List<SignalRConnectedUserInfo>>();
+
         try
         {
             var inspectionService = serviceProvider.GetRequiredService<SignalRInspectionService>();
-            return Task.FromResult(Result.Success(inspectionService.GetConnectedUsers().ToList()));
+            return Result.Success(inspectionService.GetConnectedUsers().ToList());
         }
         catch (Exception ex)
         {
             logger.LogError(ex, "Failed to get connected SignalR users.");
-            return Task.FromResult<Result<List<SignalRConnectedUserInfo>>>(Result.Failure<List<SignalRConnectedUserInfo>>(
-                $"Failed to get connected SignalR users: {ex.GetMessageRecursively()}",
-                ResultStatus.InternalError));
+            return Result.Failure<List<SignalRConnectedUserInfo>>(
+                "Failed to get connected SignalR users.",
+                ResultStatus.InternalError);
         }
     }
 
     /// <summary>
     /// Gets Monica-observed SignalR server-to-client send diagnostics.
     /// </summary>
-    public Task<Result<SignalRSendDiagnosticsSnapshot>> GetSendDiagnosticsAsync()
+    public async Task<Result<SignalRSendDiagnosticsSnapshot>> GetSendDiagnosticsAsync()
     {
+        var decision = await authorizer.AuthorizeAsync(SignalRPermissions.View);
+        if (!decision.IsAllowed) return decision.ToFailure<SignalRSendDiagnosticsSnapshot>();
+
         try
         {
             var inspectionService = serviceProvider.GetRequiredService<SignalRInspectionService>();
-            return Task.FromResult(Result.Success(inspectionService.GetSendDiagnostics()));
+            return Result.Success(inspectionService.GetSendDiagnostics());
         }
         catch (Exception ex)
         {
             logger.LogError(ex, "Failed to get SignalR send diagnostics.");
-            return Task.FromResult<Result<SignalRSendDiagnosticsSnapshot>>(Result.Failure<SignalRSendDiagnosticsSnapshot>(
-                $"Failed to get SignalR send diagnostics: {ex.GetMessageRecursively()}",
-                ResultStatus.InternalError));
+            return Result.Failure<SignalRSendDiagnosticsSnapshot>(
+                "Failed to get SignalR send diagnostics.",
+                ResultStatus.InternalError);
         }
     }
 }

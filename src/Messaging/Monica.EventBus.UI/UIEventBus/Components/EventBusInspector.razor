@@ -91,7 +91,7 @@
                 <div><b>@L["Precision:ChFrozenTitle"]</b><p>@L["Precision:ChFrozenBody"]</p></div>
             </div>
         }
-        else if (current is not null)
+        else if (current is not null && Workbench.CanManage)
         {
             <div class="eb-insp-actions">
                 <button class="btn btn-sm btn-primary" type="button" @onclick="() => Workbench.OpenTest(row.SubscriptionId)"><MoIcon Icon="@MoIcons.Flask" Size="14px" />@L["SubscriptionLifecycle:Actions:Test"]</button>

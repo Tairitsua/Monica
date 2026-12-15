@@ -18,7 +18,10 @@ public enum ModuleSystemWorkbenchSection
     Dependencies,
 
     /// <summary>Type-discovery stages, queries, and assembly inventory.</summary>
-    Discovery
+    Discovery,
+
+    /// <summary>Read-only permission declarations and compiled host rules.</summary>
+    Permissions
 }
 
 internal static class ModuleSystemWorkbenchSectionExtensions
@@ -30,6 +33,7 @@ internal static class ModuleSystemWorkbenchSectionExtensions
         ModuleSystemWorkbenchSection.Modules => "modules",
         ModuleSystemWorkbenchSection.Dependencies => "dependencies",
         ModuleSystemWorkbenchSection.Discovery => "discovery",
+        ModuleSystemWorkbenchSection.Permissions => "permissions",
         _ => "overview"
     };
 
@@ -39,6 +43,7 @@ internal static class ModuleSystemWorkbenchSectionExtensions
         "modules" => ModuleSystemWorkbenchSection.Modules,
         "dependencies" => ModuleSystemWorkbenchSection.Dependencies,
         "discovery" => ModuleSystemWorkbenchSection.Discovery,
+        "permissions" => ModuleSystemWorkbenchSection.Permissions,
         _ => ModuleSystemWorkbenchSection.Overview
     };
 }

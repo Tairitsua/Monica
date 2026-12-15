@@ -1,3 +1,4 @@
+using Monica.Testing.Authorization;
 using Xunit;
 using AwesomeAssertions;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -49,10 +50,10 @@ public sealed class MarkdownGroupSwitcherStateTests
         await state.RefreshAsync();
 
         state.Groups.Should().BeSameAs(original);
-        state.ErrorMessage.Should().Contain("catalog unavailable");
+        state.ErrorMessage.Should().Be("Failed to load document groups.");
         state.IsRefreshing.Should().BeFalse();
     }
 
     private static MarkdownFacade CreateFacade(IMarkdownDocumentCatalog catalog) =>
-        new(catalog, Substitute.For<IMarkdownDocumentSearcher>(), NullLogger<MarkdownFacade>.Instance);
+        new(TestPermissions.AllowAll(), catalog, Substitute.For<IMarkdownDocumentSearcher>(), NullLogger<MarkdownFacade>.Instance);
 }

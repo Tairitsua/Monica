@@ -89,7 +89,6 @@ public class ModuleXmlDocumentation : MonicaModule<ModuleXmlDocumentationOption>
                     return Result.Failure("Failed to get the XML documentation cache.").GetResponse();
                 }
             })
-            .WithMetadata(new OperationalAccessContract())
             .RequirePermission(XmlDocumentationPermissions.View)
             .WithName("GetXmlDocumentationCache")
             .WithTags(tagName)
@@ -110,7 +109,6 @@ public class ModuleXmlDocumentation : MonicaModule<ModuleXmlDocumentationOption>
                     return Result.Failure("Failed to clear the XML documentation cache.").GetResponse();
                 }
             })
-            .WithMetadata(new OperationalAccessContract())
             .RequirePermission(XmlDocumentationPermissions.ClearCache)
             .WithName("ClearXmlDocumentationCache")
             .WithTags(tagName)

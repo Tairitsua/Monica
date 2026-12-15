@@ -1,3 +1,4 @@
+using Monica.Core.Authorization;
 using Microsoft.Extensions.Options;
 using Monica.Core.Results;
 using Monica.SignalR.Facades;
@@ -12,6 +13,7 @@ namespace Monica.SignalR.UI.UISignalR.State;
 /// Holds all mutable state for the SignalR debug page.
 /// </summary>
 public sealed class SignalRDebugPageState(
+    IPermissionAuthorizer authorizer,
     IOptions<ModuleSignalRUIOption> options,
     SignalRFacade signalRFacade,
     SignalRDebugJsClient jsClient,
@@ -373,7 +375,9 @@ public sealed class SignalRDebugPageState(
         SignalRDebugTestToken token;
         try
         {
-            token = testTokenService.GenerateTestUserToken();
+            var result = await testTokenService.GenerateTestUserTokenAsync();
+            if (_disposed || result.Data is not { } issued) return false;
+            token = issued;
         }
         catch (InvalidOperationException)
         {
@@ -410,6 +414,7 @@ public sealed class SignalRDebugPageState(
     /// </summary>
     public async Task<bool> SendMessageAsync()
     {
+        if (!(await authorizer.AuthorizeAsync(SignalRPermissions.Send)).IsAllowed || _disposed) return false;
         var success = await jsClient.SendMessageAsync(UserName, Message);
         SyncFromJsClient();
         NotifyStateChanged();
@@ -421,6 +426,7 @@ public sealed class SignalRDebugPageState(
     /// </summary>
     public async Task<bool> InvokeSelectedMethodAsync()
     {
+        if (!(await authorizer.AuthorizeAsync(SignalRPermissions.Send)).IsAllowed || _disposed) return false;
         var selectedMethod = HubMethods.FirstOrDefault(method => method.Name == SelectedMethodName);
         if (selectedMethod is null)
         {

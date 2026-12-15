@@ -270,6 +270,7 @@ public sealed class DataChannelLifecycleTests
         }
         protected override void ConfigureMonica(IMonicaBuilder builder)
         {
+            builder.AddAuthorization(auth => auth.ForGroup(DataChannelPermissions.Group).AllowAnonymous());
             builder.ConfigureModuleSystem(options => { options.AutoAddMonicaHttpListener = false; options.EnableMinimalApiByDefault = true; });
             if (disabled) builder.AddModule<DisabledAuthority, DisabledOptions>();
             builder.AddDataChannel(options => options.InitThreadCount = 1).UseNetworkTransport().UseSetup<FirstSetup>().UseSetup<SecondSetup>();

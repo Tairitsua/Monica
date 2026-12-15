@@ -1,3 +1,4 @@
+using Monica.Core.Authorization;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Monica.UI.Icons;
@@ -54,7 +55,8 @@ public class ModuleDiffHighlightUI : MonicaModule<ModuleDiffHighlightUIOption>, 
                     MoIcons.Columns,
                     category,
                     addToNav: true,
-                    navOrder: 60);
+                    navOrder: 60,
+                    requiredPermission: DiffHighlightPermissions.View);
             }));
     }
 
@@ -73,6 +75,7 @@ public class ModuleDiffHighlightUI : MonicaModule<ModuleDiffHighlightUIOption>, 
                 var result = await service.HighlightAsync(request.OldText, request.NewText, request.Options);
                 return result.GetResponse();
             })
+            .RequirePermission(DiffHighlightPermissions.View)
             .WithName("文本差异对比")
             .WithTags(tagName)
             .WithSummary("执行文本差异对比并生成高亮结果")
@@ -83,6 +86,7 @@ public class ModuleDiffHighlightUI : MonicaModule<ModuleDiffHighlightUIOption>, 
                 var result = await service.GetStatisticsAsync(request.OldText, request.NewText, request.Options);
                 return result.GetResponse();
             })
+            .RequirePermission(DiffHighlightPermissions.View)
             .WithName("获取差异统计信息")
             .WithTags(tagName)
             .WithSummary("获取文本差异统计信息")
@@ -93,6 +97,7 @@ public class ModuleDiffHighlightUI : MonicaModule<ModuleDiffHighlightUIOption>, 
                 var result = await service.IsIdenticalAsync(request.OldText, request.NewText, request.Options);
                 return result.GetResponse();
             })
+            .RequirePermission(DiffHighlightPermissions.View)
             .WithName("检查文本相同性")
             .WithTags(tagName)
             .WithSummary("检查两个文本是否相同")
