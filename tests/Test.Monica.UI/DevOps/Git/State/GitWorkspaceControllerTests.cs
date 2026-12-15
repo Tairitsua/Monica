@@ -10,6 +10,30 @@ public sealed class GitWorkspaceControllerTests
     private static readonly TimeSpan ObservationTimeout = TimeSpan.FromSeconds(10);
 
     [Fact]
+    public async Task RefreshAsync_WhenRemoteContainsCredentials_ShouldKeepSecretsOutOfRepositoryEvidence()
+    {
+        var status = new GitRepositoryStatus
+        {
+            Id = "private", RemoteUrl = "https://user:private-pass@example.invalid/repo?token=private-token",
+            LocalPath = "private", ResolvedLocalPath = "/workspace/private", IsAvailable = true,
+            IsDirty = false, State = GitRepositorySyncState.Ready, WorkingDirectorySizeBytes = 0
+        };
+        var service = new ControlledGitRepositoryService
+        {
+            Read = () => Task.FromResult<IReadOnlyList<GitRepositoryStatus>>([status])
+        };
+        await using var state = service.Create();
+        await ObserveAsync(state.RefreshAsync(includeMetadata: false));
+
+        var displayed = Assert.Single(state.Repositories).RemoteUrl;
+        Assert.Contains("example.invalid/repo", displayed);
+        Assert.DoesNotContain("private-pass", displayed);
+        Assert.DoesNotContain("private-token", displayed);
+        Assert.Contains("private-pass", status.RemoteUrl);
+        Assert.Equal(0, service.CredentialReads);
+    }
+
+    [Fact]
     public async Task TryBeginCommand_WhenConfirmationIsPending_ShouldReserveBeforeAnyProducerAndRejectOverlap()
     {
         var service = new ControlledGitRepositoryService();
@@ -120,7 +144,7 @@ public sealed class GitWorkspaceControllerTests
         Assert.Equal(observed, state.RepositoriesObservedAt);
         Assert.Equal("beta", state.SelectedId);
         Assert.Equal(GitWorkspaceReadKind.Repositories, state.RepositoryFailure?.Kind);
-        Assert.Contains("Inspection unavailable", state.RepositoryFailure?.Detail);
+        Assert.Equal("Failed to load Git repositories.", state.RepositoryFailure?.Detail);
         Assert.Null(state.MetadataFailure);
     }
 
@@ -143,7 +167,7 @@ public sealed class GitWorkspaceControllerTests
         Assert.Same(resolvers, state.Resolvers);
         Assert.Equal(observed, state.MetadataObservedAt);
         Assert.Equal(GitWorkspaceReadKind.Resolvers, state.MetadataFailure?.Kind);
-        Assert.Contains("Resolvers unavailable", state.MetadataFailure?.Detail);
+        Assert.Equal("Failed to load Git credential resolvers.", state.MetadataFailure?.Detail);
         Assert.Equal(0, service.RepositoryReads);
     }
 
@@ -242,7 +266,7 @@ public sealed class GitWorkspaceControllerTests
         Assert.False(failedResult.Success);
         Assert.Equal("Checkout failed.", failedResult.Message);
         Assert.Same(accepted, state.Repositories);
-        Assert.Contains("Read after command failed", state.RepositoryFailure?.Detail);
+        Assert.Equal("Failed to load Git repositories.", state.RepositoryFailure?.Detail);
         Assert.False(state.IsBusy);
     }
 
@@ -258,7 +282,7 @@ public sealed class GitWorkspaceControllerTests
 
         await ObserveAsync(state.ExecuteAsync(Begin(state, GitCommandKind.Sync)));
 
-        Assert.Contains("Backend unavailable", state.Outcome?.FacadeError);
+        Assert.Equal("Failed to synchronize Git repository", state.Outcome?.FacadeError);
         Assert.Empty(state.Outcome!.SyncResults);
         Assert.Null(state.RepositoryFailure);
         Assert.False(state.IsBusy);

@@ -60,7 +60,8 @@ public sealed class ConventionalRegistrationTests
     public async Task Diagnostics_WhenEnabled_ShouldCaptureRegistrationsCreatedDuringDiscoveryCommit()
     {
         using var host = BuildHost(enableDiagnostics: true);
-        var facade = host.Services.GetRequiredService<DependencyInjectionDiagnosticsFacade>();
+        using var hostFacadeScope = host.Services.CreateScope();
+        var facade = hostFacadeScope.ServiceProvider.GetRequiredService<DependencyInjectionDiagnosticsFacade>();
 
         var result = await facade.GetSnapshotAsync();
 
@@ -82,7 +83,8 @@ public sealed class ConventionalRegistrationTests
             services.AddKeyedSingleton<IKeyedOnlyService, KeyedOnlyService>("42");
         });
 
-        var result = await host.Services.GetRequiredService<DependencyInjectionDiagnosticsFacade>().GetSnapshotAsync();
+        using var hostFacadeScope = host.Services.CreateScope();
+        var result = await hostFacadeScope.ServiceProvider.GetRequiredService<DependencyInjectionDiagnosticsFacade>().GetSnapshotAsync();
         result.Status.Should().Be(ResultStatus.Ok);
         var descriptors = result.Data!.Descriptors;
         var conventions = descriptors.Where(d => d.ServiceType.EndsWith($".{nameof(IConventionNamedService)}", StringComparison.Ordinal)).ToArray();
@@ -108,6 +110,7 @@ public sealed class ConventionalRegistrationTests
             monica.ConfigureTypeDiscovery(options => options
                 .ExcludeDefault()
                 .Add(typeof(ConventionalRegistrationTests).Assembly));
+            monica.AddAuthorization(auth => auth.For(DependencyInjectionPermissions.View).AllowAnonymous());
             var dependencyInjection = monica.AddDependencyInjection();
             if (enableDiagnostics)
             {

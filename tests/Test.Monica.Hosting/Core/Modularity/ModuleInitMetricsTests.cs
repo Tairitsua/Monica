@@ -26,6 +26,7 @@ public sealed class ModuleInitMetricsTests
         builder.AddMonica(MonicaStartup.Start(), monica =>
         {
             monica.ConfigureTypeDiscovery(static options => options.ExcludeDefault());
+            monica.AddAuthorization(auth => auth.For(ModuleSystemPermissions.View).AllowAnonymous());
             monica.AddModuleSystem();
         });
         using var host = builder.Build();
@@ -45,6 +46,7 @@ public sealed class ModuleInitMetricsTests
         builder.AddMonica(MonicaStartup.Start(), monica =>
         {
             monica.ConfigureTypeDiscovery(static options => options.ExcludeDefault());
+            monica.AddAuthorization(auth => auth.For(ModuleSystemPermissions.View).AllowAnonymous());
             monica.AddModuleSystem();
         });
         using var host = builder.Build();
@@ -72,6 +74,7 @@ public sealed class ModuleInitMetricsTests
         {
             monica.ConfigureModuleSystem(static options => options.MaxConcurrentStartupWorkItems = 2);
             monica.ConfigureTypeDiscovery(static options => options.ExcludeDefault());
+            monica.AddAuthorization(auth => auth.For(ModuleSystemPermissions.View).AllowAnonymous());
             monica.AddModuleSystem();
             monica.AddModule<StartupWorkProbeModuleOne, StartupWorkProbeModuleOneOption>(options =>
                 options.AddConfigureServicesWork(
@@ -87,7 +90,8 @@ public sealed class ModuleInitMetricsTests
         {
             gate.WaitUntilEntered(HANG_GUARD, TestContext.Current.CancellationToken);
             await host.StartAsync(TestContext.Current.CancellationToken);
-            var snapshot = host.Services.GetRequiredService<ModuleDiagnosticsFacade>().GetSnapshot().Data!;
+            using var diagnosticsScope = host.Services.CreateScope();
+            var snapshot = (await diagnosticsScope.ServiceProvider.GetRequiredService<ModuleDiagnosticsFacade>().GetSnapshotAsync()).Data!;
 
             snapshot.IsFinal.Should().BeFalse();
             snapshot.Summary.ApplicationStartupDurationMs.Should().NotBeNull();

@@ -1,17 +1,17 @@
+using Monica.Core.Authorization;
+using Monica.Modules;
 using Monica.AI.Abstractions;
 using Monica.AI.Configuration.Models;
 using Monica.AI.Configuration.Services;
 using Monica.AI.Services;
 using Monica.AI.Models;
 using Monica.AI.Providers;
-using Monica.Core.Extensions;
 using Monica.Core.Results;
 
 namespace Monica.AI.Configuration.Facades;
 
 /// <summary>
-/// Operator-facing provider/model management. Hosts must apply their operational authorization policy before
-/// exposing these methods. Keys are write-only, protected by the host key ring, and absent from returned snapshots.
+/// Operator-facing provider/model management. Reads require AI.View and changes and tests require AI.Manage. Keys are write-only, protected by the host key ring, and absent from returned snapshots.
 /// </summary>
 public sealed class AIConfigurationFacade
 {
@@ -19,36 +19,74 @@ public sealed class AIConfigurationFacade
     private readonly IAIProviderFactory _providers;
     private readonly AIModelCatalog _catalog;
 
-    internal AIConfigurationFacade(AIConfigurationService configuration, IAIProviderFactory providers, AIModelCatalog catalog)
+    private readonly IPermissionAuthorizer authorizer;
+
+    internal AIConfigurationFacade(
+        IPermissionAuthorizer authorizer,
+        AIConfigurationService configuration, IAIProviderFactory providers, AIModelCatalog catalog)
     {
+        this.authorizer = authorizer;
         _configuration = configuration;
         _providers = providers;
         _catalog = catalog;
     }
 
     /// <summary>Reloads host settings and returns their current revision and credential-free effective values.</summary>
-    public Task<Result<AIConfigurationSnapshot>> GetAsync(CancellationToken ct = default) =>
-        ExecuteAsync(() => _configuration.RefreshAsync(ct));
+    public async Task<Result<AIConfigurationSnapshot>> GetAsync(CancellationToken ct = default)
+    {
+        var decision = await authorizer.AuthorizeAsync(AIPermissions.View, ct: ct);
+        if (!decision.IsAllowed) return decision.ToFailure<AIConfigurationSnapshot>();
+        var canManage = (await authorizer.AuthorizeAsync(AIPermissions.Manage, ct: ct)).IsAllowed;
+        return await ExecuteAsync(async () =>
+        {
+            var snapshot = await _configuration.RefreshAsync(ct);
+            if (canManage) return snapshot;
+
+            return snapshot with
+            {
+                Providers = snapshot.Providers.Select(provider => provider with
+                {
+                    Configuration = provider.Configuration with
+                    {
+                        BaseUrl = null, SystemPrompt = null, PromptCacheKey = null, Organization = null, Project = null
+                    },
+                    ValidationErrors = provider.ValidationErrors.Count == 0 ? [] : ["Provider configuration is invalid."]
+                }).ToArray()
+            };
+        });
+    }
 
     /// <summary>
     /// Creates or replaces a persisted provider override at the supplied revision. A null or empty API key keeps
     /// the existing key; <paramref name="clearApiKey"/> explicitly removes it. New requests see saved changes.
     /// </summary>
-    public Task<Result<AIConfigurationSnapshot>> UpsertProviderAsync(
+    public async Task<Result<AIConfigurationSnapshot>> UpsertProviderAsync(
         AIProviderConfiguration configuration,
         string? apiKey,
         bool clearApiKey,
         long expectedRevision,
-        CancellationToken ct = default) =>
-        ExecuteAsync(() => _configuration.UpsertAsync(configuration, apiKey, clearApiKey, expectedRevision, ct));
+        CancellationToken ct = default)
+    {
+        var decision = await authorizer.AuthorizeAsync(AIPermissions.Manage, ct: ct);
+        if (!decision.IsAllowed) return decision.ToFailure<AIConfigurationSnapshot>();
+        return await ExecuteAsync(() => _configuration.UpsertAsync(configuration, apiKey, clearApiKey, expectedRevision, ct));
+    }
 
     /// <summary>Deletes a runtime-created provider. Code-defined providers can be disabled but not deleted.</summary>
-    public Task<Result<AIConfigurationSnapshot>> RemoveProviderAsync(string providerId, long expectedRevision, CancellationToken ct = default) =>
-        ExecuteAsync(() => _configuration.RemoveAsync(providerId, expectedRevision, ct));
+    public async Task<Result<AIConfigurationSnapshot>> RemoveProviderAsync(string providerId, long expectedRevision, CancellationToken ct = default)
+    {
+        var decision = await authorizer.AuthorizeAsync(AIPermissions.Manage, ct: ct);
+        if (!decision.IsAllowed) return decision.ToFailure<AIConfigurationSnapshot>();
+        return await ExecuteAsync(() => _configuration.RemoveAsync(providerId, expectedRevision, ct));
+    }
 
     /// <summary>Removes a persisted override and restores all code-defined values, including the code credential.</summary>
-    public Task<Result<AIConfigurationSnapshot>> ResetProviderAsync(string providerId, long expectedRevision, CancellationToken ct = default) =>
-        ExecuteAsync(() => _configuration.ResetAsync(providerId, expectedRevision, ct));
+    public async Task<Result<AIConfigurationSnapshot>> ResetProviderAsync(string providerId, long expectedRevision, CancellationToken ct = default)
+    {
+        var decision = await authorizer.AuthorizeAsync(AIPermissions.Manage, ct: ct);
+        if (!decision.IsAllowed) return decision.ToFailure<AIConfigurationSnapshot>();
+        return await ExecuteAsync(() => _configuration.ResetAsync(providerId, expectedRevision, ct));
+    }
 
     /// <summary>
     /// Lists remote models without saving them or probing inference capabilities. Explicitly configured metadata
@@ -56,6 +94,9 @@ public sealed class AIConfigurationFacade
     /// </summary>
     public async Task<Result<IReadOnlyList<AIModelConfiguration>>> DiscoverModelsAsync(string providerId, CancellationToken ct = default)
     {
+        var decision = await authorizer.AuthorizeAsync(AIPermissions.Manage, ct: ct);
+        if (!decision.IsAllowed) return decision.ToFailure<IReadOnlyList<AIModelConfiguration>>();
+
         IAIProviderLease? lease = null;
         try
         {
@@ -68,7 +109,7 @@ public sealed class AIConfigurationFacade
             return Result.Success(MergeDiscoveredModels(setting.Configuration, remote));
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
-        catch (Exception ex) { return Result.Failure<IReadOnlyList<AIModelConfiguration>>(Redact(ex, lease)); }
+        catch (Exception) { return Result.Failure<IReadOnlyList<AIModelConfiguration>>("The provider request failed."); }
         finally { lease?.Dispose(); }
     }
 
@@ -81,22 +122,22 @@ public sealed class AIConfigurationFacade
     public async Task<Result<IReadOnlyList<AIModelConfiguration>>> DiscoverDraftModelsAsync(
         AIProviderConfiguration configuration, string? apiKey = null, bool useSavedApiKey = false, CancellationToken ct = default)
     {
-        var capturedKey = apiKey;
+        var decision = await authorizer.AuthorizeAsync(AIPermissions.Manage, ct: ct);
+        if (!decision.IsAllowed) return decision.ToFailure<IReadOnlyList<AIModelConfiguration>>();
+
         try
         {
             ct.ThrowIfCancellationRequested();
             var draft = _configuration.ResolveDraft(configuration, apiKey, useSavedApiKey);
-            capturedKey = draft.ApiKey;
             using var provider = AIConfiguredProviderFactory.Create(
                 AIConfiguredProviderFactory.CreateOptions(draft.Configuration, draft.ApiKey), _catalog);
             var remote = await provider.FetchRemoteModelsAsync(ct).ConfigureAwait(false);
             return Result.Success(MergeDiscoveredModels(configuration, remote));
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
-        catch (Exception ex)
+        catch (Exception)
         {
-            var message = _configuration.Redact(ex.GetMessageRecursively());
-            return Result.Failure<IReadOnlyList<AIModelConfiguration>>(string.IsNullOrEmpty(capturedKey) ? message : message.Replace(capturedKey, "[redacted]", StringComparison.Ordinal));
+            return Result.Failure<IReadOnlyList<AIModelConfiguration>>("Model discovery failed.");
         }
     }
 
@@ -126,6 +167,9 @@ public sealed class AIConfigurationFacade
     /// </summary>
     public async Task<Result> TestProviderAsync(string providerId, CancellationToken ct = default)
     {
+        var decision = await authorizer.AuthorizeAsync(AIPermissions.Manage, ct: ct);
+        if (!decision.IsAllowed) return decision.ToFailure();
+
         IAIProviderLease? lease = null;
         try
         {
@@ -135,13 +179,16 @@ public sealed class AIConfigurationFacade
             return Result.Success();
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
-        catch (Exception ex) { return Result.Failure(Redact(ex, lease)); }
+        catch (Exception) { return Result.Failure("The provider request failed."); }
         finally { lease?.Dispose(); }
     }
 
     /// <summary>Sends a deliberately small text request to verify one configured model; this may incur usage charges.</summary>
     public async Task<Result> TestModelAsync(string providerId, string modelName, CancellationToken ct = default)
     {
+        var decision = await authorizer.AuthorizeAsync(AIPermissions.Manage, ct: ct);
+        if (!decision.IsAllowed) return decision.ToFailure();
+
         IAIProviderLease? lease = null;
         try
         {
@@ -154,21 +201,17 @@ public sealed class AIConfigurationFacade
             return Result.Success();
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
-        catch (Exception ex) { return Result.Failure(Redact(ex, lease)); }
+        catch (Exception) { return Result.Failure("The provider request failed."); }
         finally { lease?.Dispose(); }
-    }
-
-    private string Redact(Exception exception, IAIProviderLease? lease)
-    {
-        var diagnostic = exception.GetMessageRecursively();
-        return _configuration.Redact(lease?.RedactDiagnostic(diagnostic) ?? diagnostic);
     }
 
     private async Task<Result<T>> ExecuteAsync<T>(Func<Task<T>> operation)
     {
         try { return Result.Success(await operation().ConfigureAwait(false)); }
         catch (OperationCanceledException) { throw; }
-        catch (Exception ex) { return Result.Failure<T>(_configuration.Redact(ex.GetMessageRecursively())); }
+        catch (AIConfigurationConflictException ex) { return Result.Failure<T>(ex.Message, ResultStatus.Conflict); }
+        catch (AIConfigurationValidationException ex) { return Result.Failure<T>(ex.Message, ResultStatus.BadRequest); }
+        catch (Exception) { return Result.Failure<T>("AI configuration operation failed."); }
     }
 
 }

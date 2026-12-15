@@ -42,8 +42,10 @@
         }
         else if (Browse?.CanUpload == true)
         {
-            <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@MoIcons.FileUpload" Disabled="@Controller.IsBusy"
-                       OnClick="Upload">@L["Design:ActUpload"]</MudButton>
+            <MoAuthorize Permission="@FileOpsPermissions.Write" Context="access">
+                <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@MoIcons.FileUpload" Disabled="@Controller.IsBusy"
+                           OnClick="Upload">@L["Design:ActUpload"]</MudButton>
+            </MoAuthorize>
         }
         else if (!AccessDenied)
         {

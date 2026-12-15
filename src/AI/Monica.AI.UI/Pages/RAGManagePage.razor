@@ -76,8 +76,10 @@
                         @if (snapshot.StoreError is not null)
                         { <p class="kr-muted" role="status">@snapshot.StoreError</p> }
                         <div class="kr-controls">
-                            <MudButton Size="Size.Small" Variant="Variant.Outlined" StartIcon="@MoIcons.Play" aria-disabled="@(_probing ? "true" : null)"
-                                       OnClick="ProbeStoreAsync">@K(_probing ? "sheetEmbedTesting" : "vsProbeBtn")</MudButton>
+                            <MoAuthorize Permission="@RAGPermissions.Manage" Context="access">
+                                <MudButton Size="Size.Small" Variant="Variant.Outlined" StartIcon="@MoIcons.Play" aria-disabled="@(_probing ? "true" : null)"
+                                           OnClick="ProbeStoreAsync">@K(_probing ? "sheetEmbedTesting" : "vsProbeBtn")</MudButton>
+                            </MoAuthorize>
                             <MudButton Size="Size.Small" StartIcon="@MoIcons.Sliders" OnClick='() => OpenEvidence("vector-store")'>@K("vsInspectBtn")</MudButton>
                         </div>
                     </section>

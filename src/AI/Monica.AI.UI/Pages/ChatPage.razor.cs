@@ -86,7 +86,7 @@ public partial class ChatPage : IAsyncDisposable
 
     protected override async Task OnInitializedAsync()
     {
-        _capabilityState = new(Capabilities, Mcp, L, Observations);
+        _capabilityState = new(Capabilities, Mcp, L, Observations, AgentCapabilityKind.Skill);
         PageState = StateFactory.Create();
         PageState.SetDialogDispatcher(action => InvokeAsync(action));
         PageState.StateChanged += OnStateChanged;

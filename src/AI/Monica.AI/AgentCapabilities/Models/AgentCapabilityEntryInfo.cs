@@ -94,7 +94,7 @@ public sealed record AgentCapabilityEntryInfo
     /// <summary>
     /// Full skill instructions or MCP initialization instructions.
     /// </summary>
-    public string? Content { get; }
+    public string? Content { get; private init; }
 
     /// <summary>
     /// Concrete .NET type for Monica-defined capabilities, or registration type for external entries.
@@ -129,7 +129,7 @@ public sealed record AgentCapabilityEntryInfo
     /// <summary>
     /// UI-localizable reason code or fallback display text explaining why the entry cannot currently be used.
     /// </summary>
-    public string? DisabledReason { get; }
+    public string? DisabledReason { get; private init; }
 
     /// <summary>
     /// Tools or scripts exposed by this entry.
@@ -149,7 +149,7 @@ public sealed record AgentCapabilityEntryInfo
     /// <summary>
     /// Optional source path for file-backed or externally registered entries.
     /// </summary>
-    public string? SourcePath { get; }
+    public string? SourcePath { get; private init; }
 
     /// <summary>
     /// MCP origin when <see cref="Kind"/> is <see cref="AgentCapabilityKind.Mcp"/>.
@@ -168,17 +168,17 @@ public sealed record AgentCapabilityEntryInfo
     /// <summary>
     /// HTTP route pattern for local HTTP MCP servers.
     /// </summary>
-    public string? McpEndpointPath { get; }
+    public string? McpEndpointPath { get; private init; }
 
     /// <summary>
     /// Optional externally reachable MCP URL configured for management UIs.
     /// </summary>
-    public string? McpDisplayUrl { get; }
+    public string? McpDisplayUrl { get; private init; }
 
     /// <summary>
     /// External HTTP MCP profile when this entry is backed by a remote MCP client.
     /// </summary>
-    public ExternalMcpClientProfile? McpExternalProfile { get; }
+    public ExternalMcpClientProfile? McpExternalProfile { get; private init; }
 
     /// <summary>
     /// MCP server name generated from this skill when <see cref="CanExposeAsMcpServer" /> is enabled.
@@ -208,7 +208,7 @@ public sealed record AgentCapabilityEntryInfo
     /// <summary>
     /// Error captured while discovering capability tools, if discovery failed.
     /// </summary>
-    public string? DiscoveryError { get; }
+    public string? DiscoveryError { get; private init; }
 
     /// <summary>
     /// Stable UI key used by management rows and reference-completion candidates.
@@ -228,4 +228,16 @@ public sealed record AgentCapabilityEntryInfo
             DisabledReason,
             Tools.Select(tool => tool.Name).ToList());
     }
+
+    // Keep the discovery cache intact for independently authorized callers.
+    internal AgentCapabilityEntryInfo WithoutSensitiveDetails() => this with
+    {
+        Content = null,
+        SourcePath = null,
+        McpDisplayUrl = null,
+        McpEndpointPath = null,
+        McpExternalProfile = null,
+        DiscoveryError = DiscoveryError is null ? null : "Discovery failed.",
+        DisabledReason = DisabledReason is null ? null : "Unavailable"
+    };
 }

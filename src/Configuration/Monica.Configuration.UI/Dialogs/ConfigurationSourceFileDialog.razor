@@ -35,14 +35,16 @@
                         <h4>@L["Sources:File:Content"]</h4>
                         @if (_hasSensitiveContent)
                         {
-                            <MudButton Size="Size.Small"
-                                       Variant="Variant.Outlined"
-                                       StartIcon="@(_revealSensitive ? MoIcons.EyeOff : MoIcons.Eye)"
-                                       aria-pressed="@(_revealSensitive ? "true" : "false")"
-                                       aria-label="@EyeLabel"
-                                       OnClick="ToggleRevealSensitive">
-                                @EyeLabel
-                            </MudButton>
+                            <MoAuthorize Permission="@ConfigurationPermissions.ViewSensitive" Context="access">
+                                <MudButton Size="Size.Small"
+                                           Variant="Variant.Outlined"
+                                           StartIcon="@(_revealSensitive ? MoIcons.EyeOff : MoIcons.Eye)"
+                                           aria-pressed="@(_revealSensitive ? "true" : "false")"
+                                           aria-label="@EyeLabel"
+                                           OnClick="ToggleRevealSensitive">
+                                    @EyeLabel
+                                </MudButton>
+                            </MoAuthorize>
                         }
                     </header>
                     <div oncopy="@(blockCopy ? "return false" : null)" oncut="@(blockCopy ? "return false" : null)">

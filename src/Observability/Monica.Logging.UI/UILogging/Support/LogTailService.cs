@@ -143,7 +143,7 @@ public sealed class LogTailService(
         catch (Exception ex)
         {
             logger.LogWarning(ex, "Failed to read log file {FilePath}.", LogFilePath);
-            return Result.Failure<LogReadResult>($"Failed to read log file: {ex.Message}");
+            return Result.Failure<LogReadResult>("Failed to read log file.");
         }
         finally { _readGate.Release(); }
     }
@@ -160,7 +160,11 @@ public sealed class LogTailService(
             return Result.Success(new LogReadResult(lines, start) { Generation = Generation, FileExists = File.Exists(LogFilePath), TotalLineCount = TotalFileLineCount, ReadAt = DateTimeOffset.UtcNow });
         }
         catch (OperationCanceledException) { throw; }
-        catch (Exception ex) { return Result.Failure<LogReadResult>($"Failed to read earlier log lines: {ex.Message}"); }
+        catch (Exception ex)
+        {
+            logger.LogWarning(ex, "Failed to read earlier log lines from {FilePath}.", LogFilePath);
+            return Result.Failure<LogReadResult>("Failed to read earlier log lines.");
+        }
         finally { _readGate.Release(); }
     }
 

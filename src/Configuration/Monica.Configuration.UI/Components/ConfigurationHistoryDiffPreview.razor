@@ -15,8 +15,10 @@
                 <ConfigurationBadge>@row.TargetSourceKey</ConfigurationBadge>
                 @if (pair.HasSensitiveFields)
                 {
-                    <MudButton Variant="Variant.Text" Size="Size.Small" StartIcon="@(revealed ? MoIcons.EyeOff : MoIcons.Eye)"
-                               OnClick="() => Toggle(row.HistoryId)">@L[revealed ? "Sensitive:Actions:Hide" : "Sensitive:Actions:Reveal"]</MudButton>
+                    <MoAuthorize Permission="@ConfigurationPermissions.ViewSensitive" Context="access">
+                        <MudButton Variant="Variant.Text" Size="Size.Small" StartIcon="@(revealed ? MoIcons.EyeOff : MoIcons.Eye)"
+                                   OnClick="() => Toggle(row.HistoryId)">@L[revealed ? "Sensitive:Actions:Hide" : "Sensitive:Actions:Reveal"]</MudButton>
+                    </MoAuthorize>
                 }
             </MudStack>
             @if (pair.HasHiddenChanges)

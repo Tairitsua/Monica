@@ -18,11 +18,11 @@ internal sealed class ConfigurationDebugPageState : IAsyncDisposable
         _lifetime = lifetime;
         Read = new(_lifetime, unavailableText, staleCopy: lines => lines.Select(line =>
             line.IsSensitive ? line with { RawText = line.MaskedText } : line).ToArray());
-        _load = () =>
+        _load = async () =>
         {
-            var result = facade.GetDebugEntries();
-            return Task.FromResult(result.IsFailure() ? Result.FromFailure<IReadOnlyList<ConfigurationDebugLine>>(result) :
-                Result.Success<IReadOnlyList<ConfigurationDebugLine>>(result.Data!.Select(ConfigurationDebugValueRedactor.FromEntry).ToArray()));
+            var result = await facade.GetDebugEntriesAsync();
+            return result.IsFailure() ? Result.FromFailure<IReadOnlyList<ConfigurationDebugLine>>(result) :
+                Result.Success<IReadOnlyList<ConfigurationDebugLine>>(result.Data!.Select(ConfigurationDebugValueRedactor.FromEntry).ToArray());
         };
     }
 

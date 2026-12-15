@@ -345,9 +345,7 @@ public class ObservableInstanceTracker : IDisposable
         foreach (var entry in history)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            entries.Add(new(entry.Sequence, entry.Timestamp, ObservableValueSnapshot.Capture(entry.PreviousState),
-                ObservableValueSnapshot.Capture(entry.CurrentState), entry.Message,
-                ObservableExceptionSnapshot.Capture(entry.Exception), entry.LogLevel));
+            entries.Add(ObservableStateEntrySnapshot.Capture(entry));
         }
         cancellationToken.ThrowIfCancellationRequested();
         return snapshot with { CurrentState = ObservableValueSnapshot.Capture(state), History = entries.AsReadOnly() };

@@ -69,7 +69,7 @@ public partial class ConfigurationDebugPage
         if (_operations.IsRetired || _state is null) return;
         try
         {
-            var policy = Facade.GetDebugModeState();
+            var policy = await Facade.GetDebugModeStateAsync();
             var failure = policy;
             _debugModeState = policy.Data;
             _debugModeError = policy.IsFailure() || _debugModeState is null

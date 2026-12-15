@@ -1,3 +1,4 @@
+using Monica.Core.Authorization;
 using Monica.Core.Authorization.Models;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -37,7 +38,7 @@ public class ModuleSystem : MonicaModule<ModuleSystemOption>
     public override void Describe(ModuleDescriptor module)
     {
         module.Require<ModuleAuthorization, ModuleAuthorizationOption>(static auth =>
-            auth.AddPermissions("ModuleSystem", PermissionScope.Operational, permissions =>
+            auth.AddPermissions(ModuleSystemPermissions.Group, PermissionScope.Operational, permissions =>
             {
                 permissions.Read(ModuleSystemPermissions.View, PermissionTraits.Sensitive);
             }, typeof(ModuleSystem)));
@@ -50,7 +51,8 @@ public class ModuleSystem : MonicaModule<ModuleSystemOption>
     {
         var services = context.Services;
         services.AddSingleton<ModuleDiagnosticsService>();
-        services.AddSingleton(static provider => new ModuleDiagnosticsFacade(
+        services.AddScoped(static provider => new ModuleDiagnosticsFacade(
+            provider.GetRequiredService<IPermissionAuthorizer>(),
             provider.GetRequiredService<ModuleDiagnosticsService>(),
             provider.GetRequiredService<ModuleInitMetrics>(),
             provider.GetRequiredService<Microsoft.Extensions.Logging.ILogger<ModuleDiagnosticsFacade>>()));

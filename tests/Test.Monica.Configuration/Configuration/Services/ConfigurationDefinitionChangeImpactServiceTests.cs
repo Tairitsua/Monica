@@ -1,3 +1,4 @@
+using Monica.Testing.Authorization;
 using AwesomeAssertions;
 using Monica.Configuration.Abstractions;
 using Monica.Configuration.Abstractions.Internal;
@@ -329,7 +330,7 @@ public sealed class ConfigurationDefinitionChangeImpactServiceTests
     }
 
     [Fact]
-    public async Task GetDefinitionChangeImpactAsync_WhenStoreFails_ShouldReturnRecursiveDiagnostic()
+    public async Task GetDefinitionChangeImpactAsync_WhenStoreFails_ShouldWithholdStoreDiagnostics()
     {
         var impactService = new FailingImpactService();
         var facade = CreateFacade(impactService);
@@ -337,8 +338,8 @@ public sealed class ConfigurationDefinitionChangeImpactServiceTests
         var result = await facade.GetDefinitionChangeImpactAsync([Target("Test.Definition")]);
 
         result.IsFailure().Should().BeTrue();
-        result.Message.Should().Contain("outer impact failure");
-        result.Message.Should().Contain("inner metadata failure");
+        result.Message.Should().NotBeNullOrWhiteSpace().And.NotContain("outer impact failure");
+        result.Message.Should().NotContain("inner metadata failure");
     }
 
     private static ConfigurationDefinitionChangeImpactService CreateService(
@@ -528,7 +529,7 @@ public sealed class ConfigurationDefinitionChangeImpactServiceTests
     {
         var provider = Substitute.For<IServiceProvider>();
         provider.GetService(typeof(IConfigurationDefinitionChangeImpactService)).Returns(definitionChangeImpactService);
-        return new ConfigurationFacade(provider);
+        return new ConfigurationFacade(provider, TestPermissions.AllowAll());
     }
 
     private sealed class FailingImpactService : IConfigurationDefinitionChangeImpactService

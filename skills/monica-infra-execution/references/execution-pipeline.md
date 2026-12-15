@@ -1,5 +1,7 @@
 # Register and diagnose execution behaviors
 
+The plan workbench and scoped `ExecutionPipelineCatalogFacade` require `ExecutionPipeline.View`. Authorization composes the pipeline and registers the operator facade. For a pipeline-only host, add `monica.AddAuthorization(a => a.For(ExecutionPipelinePermissions.View).RequireAuthenticated())` and configure the caller identity before requesting diagnostics.
+
 Inside `builder.AddMonica(...)`, use `monica.AddExecutionPipeline()` for a host that needs typed execution. Register each behavior once with the desired order and descriptor filter. In this example, the application supplies `AuditBehavior`, a closed implementation of `IExecutionBehavior<TInput, TResult>` for its input and result types.
 
 ```csharp

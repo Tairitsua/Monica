@@ -139,7 +139,7 @@
             <h2 id="oi-ex-list-title">@L["Design:ExceptionsTitle"]</h2>
             <span class="oi-count">@L["Design:ExResults", _matches.Length, Evidence.Exceptions.Length]</span>
         </div>
-        @if (HasFilters) { <MudButton Size="Size.Small" OnClick="ClearAllAsync">@L["Design:ClearFilters"]</MudButton> }
+        @if (HasFilters) { <MoAuthorize Permission="@ObservableInstancePermissions.ClearHistory" Context="access"><MudButton Size="Size.Small" OnClick="ClearAllAsync">@L["Design:ClearFilters"]</MudButton></MoAuthorize> }
     </header>
 
     <div class="oi-filters">
@@ -193,7 +193,7 @@
             <div class="mo-vl-tile mo-vl-role--success"><MoIcon Icon="@MoIcons.Success" Size="18px" /></div>
             <h3>@L["Design:ExEmptyTitle"]</h3>
             <p>@L["Design:ExEmptyBody"]</p>
-            @if (HasFilters) { <MudButton Variant="Variant.Outlined" Size="Size.Small" OnClick="ClearAllAsync">@L["Design:ClearFilters"]</MudButton> }
+            @if (HasFilters) { <MoAuthorize Permission="@ObservableInstancePermissions.ClearHistory" Context="access"><MudButton Variant="Variant.Outlined" Size="Size.Small" OnClick="ClearAllAsync">@L["Design:ClearFilters"]</MudButton></MoAuthorize> }
         </MoContentState>
     }
     else

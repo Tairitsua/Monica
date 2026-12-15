@@ -209,7 +209,8 @@ public sealed class StartupOptionsTests
         var factory = new StartupApplicationFactory();
         await using var application = await factory.CreateAsync(cancellationToken: TestContext.Current.CancellationToken);
         application.Services.GetService<IConfigurationStore>().Should().BeNull();
-        var facade = application.Services.GetRequiredService<ConfigurationFacade>();
+        using var applicationFacadeScope = application.Services.CreateScope();
+        var facade = applicationFacadeScope.ServiceProvider.GetRequiredService<ConfigurationFacade>();
 
         var definitions = RequireSuccess(await facade.GetDefinitionsAsync());
         var catalog = RequireSuccess(await facade.GetDefinitionCatalogAsync());
@@ -247,7 +248,8 @@ public sealed class StartupOptionsTests
     {
         var factory = new StartupApplicationFactory();
         await using var application = await factory.CreateAsync(cancellationToken: TestContext.Current.CancellationToken);
-        var facade = application.Services.GetRequiredService<ConfigurationFacade>();
+        using var applicationFacadeScope = application.Services.CreateScope();
+        var facade = applicationFacadeScope.ServiceProvider.GetRequiredService<ConfigurationFacade>();
         var path = LogicalPath.FromProperties(nameof(StartupOptionsValues.Attempts));
         var actual = factory.EarlyValue!;
 
@@ -343,6 +345,7 @@ public sealed class StartupOptionsTests
 
         protected override void ConfigureMonica(IMonicaBuilder builder)
         {
+            builder.AddAuthorization(auth => auth.ForGroup(ConfigurationPermissions.Group).AllowAnonymous());
             builder.AddConfiguration();
             if (changeDuringComposition) SetCandidate(nameof(StartupOptionsValues.Endpoint), "https://composition.test");
             if (readEarly)

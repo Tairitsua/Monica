@@ -1,3 +1,4 @@
+using Monica.Testing.Authorization;
 using Xunit;
 using AwesomeAssertions;
 using Bunit;
@@ -30,7 +31,7 @@ public sealed class ChatAttachmentImageTests : BunitContext
         Services.AddOptions<global::Monica.Modules.ModuleClockOption>();
         Services.AddSingleton<global::Monica.UI.Shared.Services.MoTimeFormatter>();
         Services.AddSingleton<IStringLocalizer<AIResource>, EchoStringLocalizer<AIResource>>();
-        Services.AddSingleton(new ChatAttachmentFacade(_store, new PartitionResolver()));
+        Services.AddSingleton(new ChatAttachmentFacade(TestPermissions.AllowAll(), _store, new PartitionResolver()));
     }
 
     [Fact]

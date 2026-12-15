@@ -38,7 +38,9 @@ else
                     <div class="capability-evidence-toolbar">
                         @if (entry.Kind == AgentCapabilityKind.Mcp && OnProbe.HasDelegate)
                         {
-                            <MudButton Class="mo-vl-button" Ripple="false" Variant="Variant.Filled" Color="Color.Primary" Size="Size.Small" StartIcon="@MoIcons.Pulse" Disabled="@Busy" OnClick="@(() => OnProbe.InvokeAsync(entry))">@L["Workspace:Probe"]</MudButton>
+                            <MoAuthorize Permission="@McpPermissions.Manage" Context="access">
+                                <MudButton Class="mo-vl-button" Ripple="false" Variant="Variant.Filled" Color="Color.Primary" Size="Size.Small" StartIcon="@MoIcons.Pulse" Disabled="@Busy" OnClick="@(() => OnProbe.InvokeAsync(entry))">@L["Workspace:Probe"]</MudButton>
+                            </MoAuthorize>
                         }
                         @if (entry.Kind == AgentCapabilityKind.Skill && OnEntryChanged.HasDelegate) { @EntrySwitch(entry) }
                         @Commands
@@ -95,8 +97,10 @@ else
                             <section class="capability-evidence-section">
                                 <h3>@L["Capabilities:Skill:McpServerTitle"]</h3>
                                 <p>@L["Capabilities:Skill:McpServerDescription", entry.SkillMcpServerName ?? entry.Name]</p>
-                                <AIWorkspaceSwitch Compact="true" Value="@entry.IsMcpServerExposureEnabled" ValueChanged="OnExposureChanged" Disabled="@Busy"
-                                    Label="@L["Capabilities:Skill:McpServerToggle"]" AccessibleName="@L["Capabilities:Skill:McpServerToggle"]" />
+                                <MoAuthorize Permission="@AIPermissions.Manage" Context="access">
+                                    <AIWorkspaceSwitch Compact="true" Value="@entry.IsMcpServerExposureEnabled" ValueChanged="OnExposureChanged" Disabled="@Busy"
+                                        Label="@L["Capabilities:Skill:McpServerToggle"]" AccessibleName="@L["Capabilities:Skill:McpServerToggle"]" />
+                                </MoAuthorize>
                                 @if (ExposurePending)
                                 {
                                     <MoSemanticCallout Class="record-callout" Severity="MoVisualRole.Warning" Icon="@MoIcons.Refresh" Title="@L["Workspace:RestartRequired"]">
@@ -266,8 +270,8 @@ else
         ? @<AIWorkspaceSnapshotNotice Diagnostic="@diagnostic" RetainedAt="@RetainedAt" Busy="@Busy" Retry="RetrySnapshot" />
         : null;
     private string ToggleText(bool value) => L[value ? "Capabilities:Status:Enabled" : "Capabilities:Status:Disabled"];
-    private RenderFragment EntrySwitch(AgentCapabilityEntryInfo entry) => @<AIWorkspaceSwitch Compact="true" Value="@entry.IsEntryEnabled"
-        ValueChanged="OnEntryChanged" Disabled="@Busy" Label="@L["Capabilities:Administration:EntryEnabled"]" AccessibleName="@L["Capabilities:Administration:EntryEnabled"]" />;
+    private RenderFragment EntrySwitch(AgentCapabilityEntryInfo entry) => @<MoAuthorize Permission="@(entry.Kind == AgentCapabilityKind.Mcp ? McpPermissions.Manage : AIPermissions.Manage)" Context="access"><AIWorkspaceSwitch Compact="true" Value="@entry.IsEntryEnabled"
+        ValueChanged="OnEntryChanged" Disabled="@Busy" Label="@L["Capabilities:Administration:EntryEnabled"]" AccessibleName="@L["Capabilities:Administration:EntryEnabled"]" /></MoAuthorize>;
     private static RenderFragment Gate(string label, bool passes, MoVisualRole fallback) =>
         @<span class="mo-vl-capsule @((passes ? MoVisualRole.Success : fallback).ToCssClass())">@label</span>;
     private RenderFragment Fact(string name, string? value, bool copy = false) => @<div>

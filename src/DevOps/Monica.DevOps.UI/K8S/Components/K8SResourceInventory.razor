@@ -207,9 +207,11 @@
                             <td class="k8-col-act" data-label="@L["Workspace:ColActions"]">
                                 <div class="k8-row-acts">
                                     <button type="button" class="k8-native-button is-small is-plain" @onclick="() => Workspace.OpenResource(key)">@L["Workspace:ActInspect"]</button>
-                                    <K8SOperationMenu Service="@service" Daemon="@(kind == K8SResourceType.DaemonSet)"
-                                                      Disabled="@(!Workspace.Visit.CanOperate)" Unavailable="@(!Workspace.CanUse(row))"
-                                                      Requested="action => Workspace.OperateAsync((K8SInventoryOperation)action, K8SOperationScope.Single, row)" />
+                                    <MoAuthorize Permission="@K8SPermissions.Operate" Context="access">
+                                        <K8SOperationMenu Service="@service" Daemon="@(kind == K8SResourceType.DaemonSet)"
+                                                          Disabled="@(!Workspace.Visit.CanOperate)" Unavailable="@(!Workspace.CanUse(row))"
+                                                          Requested="action => Workspace.OperateAsync((K8SInventoryOperation)action, K8SOperationScope.Single, row)" />
+                                    </MoAuthorize>
                                 </div>
                             </td>
                         </tr>
@@ -333,6 +335,6 @@
     }];
 
     private RenderFragment BatchButton(K8SInventoryOperation operation, MoVisualRole role, string icon, string label, bool unsupported) =>
-        @<button type="button" class="k8-native-button is-small is-soft @role.ToCssClass()" disabled="@(!Workspace.Visit.CanOperate || unsupported)"
-                 @onclick="() => Workspace.OperateAsync(operation, K8SOperationScope.Selected)"><MoIcon Icon="@icon" Size="14px" />@label</button>;
+        @<MoAuthorize Permission="@K8SPermissions.Operate" Context="access"><button type="button" class="k8-native-button is-small is-soft @role.ToCssClass()" disabled="@(!Workspace.Visit.CanOperate || unsupported)"
+                 @onclick="() => Workspace.OperateAsync(operation, K8SOperationScope.Selected)"><MoIcon Icon="@icon" Size="14px" />@label</button></MoAuthorize>;
 }

@@ -117,7 +117,7 @@ public partial class UILoggingFilesPage
     {
         try { _error = null; await action(); }
         catch (OperationCanceledException) when (_retirement.IsCancellationRequested) { }
-        catch (Exception error) { if (!_disposed) _error = error.Message; }
+        catch (Exception) { if (!_disposed) _error = L["Workbench:ReadFailed"].Value; }
         finally { if (!_disposed) { _busy = false; StateHasChanged(); } }
     }
 

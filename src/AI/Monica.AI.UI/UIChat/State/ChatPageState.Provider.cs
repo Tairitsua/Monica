@@ -13,7 +13,7 @@ public sealed partial class ChatPageState
     /// <summary>Atomically selects a provider and model for subsequent requests.</summary>
     public async Task SelectModelAsync((string ProviderId, string ModelName) selection) => _ = await RunCommandAsync(async () =>
     {
-        RefreshProviders();
+        await RefreshProvidersAsync();
         var provider = ChatProviderResolver.FindProvider(Providers, selection.ProviderId);
         if (provider is not { IsValid: true } || !ChatProviderResolver.GetChatModels(provider).Any(model => model.ModelName == selection.ModelName)) return false;
         if (CurrentSession is { } session && !await SaveSettingsCoreAsync(session, session.Settings with { ProviderId = selection.ProviderId, ModelName = selection.ModelName, ReasoningLevel = null })) return false;
@@ -98,7 +98,7 @@ public sealed partial class ChatPageState
     private async Task<bool> SaveSettingsCoreAsync(ChatSession session, ChatSessionSettings settings)
     {
         if (_disposed || HasHistoryConflict || HasHistoryLoadFailure || CurrentSession != session) return false;
-        var result = chatFacade.UpdateSettings(session, settings);
+        var result = await chatFacade.UpdateSettingsAsync(session, settings);
         var error = result;
         if (result.IsFailure()) { SetError(error.Message); return false; }
         var saved = await workspace.SaveSessionAsync(session, _lifetime.Token);

@@ -1,3 +1,5 @@
+using Monica.UI.Authorization;
+using Monica.Modules;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Routing;
 using Microsoft.Extensions.Localization;
@@ -17,6 +19,7 @@ namespace Monica.DevOps.UI.Git.Components;
 /// <summary>Composes each routed view and owns its detail reads and native confirmation lifetime.</summary>
 public partial class GitWorkspaceView
 {
+    [Inject] private PermissionViewState Permissions { get; set; } = default!;
     [Inject] private GitWorkspaceController Workspace { get; set; } = default!;
     [Inject] private GitFacade Facade { get; set; } = default!;
     [Inject] private NavigationManager Navigation { get; set; } = default!;
@@ -98,12 +101,18 @@ public partial class GitWorkspaceView
         })
         : Task.CompletedTask;
 
-    private Task RefreshAsync() => _retired ? Task.CompletedTask : Kind switch
+    private async Task RefreshAsync()
     {
-        GitWorkspacePageKind.History => Workspace.RefreshHistoryAsync(),
-        GitWorkspacePageKind.Credentials => Workspace.RefreshMetadataAsync(),
-        _ => Workspace.RefreshAsync()
-    };
+        if (_retired) return;
+        var credentials = await Permissions.EvaluateAsync(GitPermissions.ManageCredentials);
+        if (_retired) return;
+        await (Kind switch
+        {
+            GitWorkspacePageKind.History => Workspace.RefreshHistoryAsync(credentials.IsAllowed),
+            GitWorkspacePageKind.Credentials => Workspace.RefreshMetadataAsync(),
+            _ => Workspace.RefreshAsync(credentials.IsAllowed)
+        });
+    }
 
     private void OnWorkspaceChanged()
     {

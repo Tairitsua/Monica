@@ -1,7 +1,8 @@
+using Monica.Core.Authorization;
+using Monica.Modules;
 using Microsoft.Extensions.Logging;
 using Monica.AI.KnowledgeBase.Models;
 using Monica.AI.KnowledgeBase.Services;
-using Monica.Core.Extensions;
 using Monica.Core.Results;
 using Monica.Markdown.Abstractions;
 using Monica.Markdown.Models;
@@ -17,11 +18,15 @@ public sealed class KnowledgeDocumentFacade
     private readonly IMarkdownDocumentCatalog markdownCatalog;
     private readonly ILogger<KnowledgeDocumentFacade> logger;
 
+    private readonly IPermissionAuthorizer authorizer;
+
     internal KnowledgeDocumentFacade(
+        IPermissionAuthorizer authorizer,
         KnowledgeDocumentService service,
         IMarkdownDocumentCatalog markdownCatalog,
         ILogger<KnowledgeDocumentFacade> logger)
     {
+        this.authorizer = authorizer;
         this.service = service;
         this.markdownCatalog = markdownCatalog;
         this.logger = logger;
@@ -32,6 +37,9 @@ public sealed class KnowledgeDocumentFacade
     /// </summary>
     public async Task<Result<List<MarkdownDocumentGroup>>> GetMarkdownGroupsAsync()
     {
+        var decision = await authorizer.AuthorizeAsync(KnowledgeBasePermissions.View);
+        if (!decision.IsAllowed) return decision.ToFailure<List<MarkdownDocumentGroup>>();
+
         try
         {
             return Result.Success(await markdownCatalog.GetAllDocumentGroupsAsync());
@@ -47,6 +55,9 @@ public sealed class KnowledgeDocumentFacade
     /// </summary>
     public async Task<Result<IReadOnlyList<MarkdownDocument>>> GetMarkdownDocumentsAsync(string groupKey)
     {
+        var decision = await authorizer.AuthorizeAsync(KnowledgeBasePermissions.View);
+        if (!decision.IsAllowed) return decision.ToFailure<IReadOnlyList<MarkdownDocument>>();
+
         try
         {
             return Result.Success<IReadOnlyList<MarkdownDocument>>(await markdownCatalog.GetDocumentsAsync(groupKey));
@@ -65,6 +76,9 @@ public sealed class KnowledgeDocumentFacade
         string groupKey,
         IEnumerable<string> documentIds)
     {
+        var decision = await authorizer.AuthorizeAsync(KnowledgeBasePermissions.Manage);
+        if (!decision.IsAllowed) return decision.ToFailure<KnowledgeBaseDocumentImportResult>();
+
         try
         {
             return Result.Success(await service.ImportMarkdownAsync(knowledgeBaseId, groupKey, documentIds));
@@ -84,6 +98,9 @@ public sealed class KnowledgeDocumentFacade
     /// </remarks>
     public async Task<Result> UploadDocumentAsync(string knowledgeBaseId, string fileName, string content)
     {
+        var decision = await authorizer.AuthorizeAsync(KnowledgeBasePermissions.Manage);
+        if (!decision.IsAllowed) return decision.ToFailure();
+
         try
         {
             await service.UploadAsync(knowledgeBaseId, fileName, content);
@@ -92,7 +109,7 @@ public sealed class KnowledgeDocumentFacade
         catch (Exception ex)
         {
             logger.LogError(ex, "Failed to upload document '{FileName}'.", fileName);
-            return Result.Failure($"Failed to upload document: {ex.GetMessageRecursively()}");
+            return Result.Failure("Failed to upload document.");
         }
     }
 
@@ -101,6 +118,9 @@ public sealed class KnowledgeDocumentFacade
     /// </summary>
     public async Task<Result<IReadOnlyList<DocumentQueueItem>>> GetDocumentInventoryAsync(string knowledgeBaseId)
     {
+        var decision = await authorizer.AuthorizeAsync(KnowledgeBasePermissions.View);
+        if (!decision.IsAllowed) return decision.ToFailure<IReadOnlyList<DocumentQueueItem>>();
+
         try
         {
             return Result.Success(await service.GetInventoryAsync(knowledgeBaseId));
@@ -118,6 +138,9 @@ public sealed class KnowledgeDocumentFacade
         string knowledgeBaseId,
         string documentId)
     {
+        var decision = await authorizer.AuthorizeAsync(KnowledgeBasePermissions.View);
+        if (!decision.IsAllowed) return decision.ToFailure<KnowledgeBaseDocumentPreview>();
+
         try
         {
             var preview = await service.GetPreviewAsync(knowledgeBaseId, documentId);
@@ -136,6 +159,9 @@ public sealed class KnowledgeDocumentFacade
     /// </summary>
     public async Task<Result> RemoveDocumentAsync(string knowledgeBaseId, string documentId)
     {
+        var decision = await authorizer.AuthorizeAsync(KnowledgeBasePermissions.Manage);
+        if (!decision.IsAllowed) return decision.ToFailure();
+
         try
         {
             await service.RemoveAsync(knowledgeBaseId, documentId);
@@ -144,7 +170,7 @@ public sealed class KnowledgeDocumentFacade
         catch (Exception ex)
         {
             logger.LogError(ex, "Failed to remove document '{DocumentId}'.", documentId);
-            return Result.Failure($"Failed to remove document: {ex.GetMessageRecursively()}");
+            return Result.Failure("Failed to remove document.");
         }
     }
 
@@ -153,6 +179,9 @@ public sealed class KnowledgeDocumentFacade
     /// </summary>
     public async Task<Result<int>> ClearDocumentsAsync(string knowledgeBaseId)
     {
+        var decision = await authorizer.AuthorizeAsync(KnowledgeBasePermissions.Manage);
+        if (!decision.IsAllowed) return decision.ToFailure<int>();
+
         try
         {
             return Result.Success(await service.ClearAsync(knowledgeBaseId));
@@ -166,6 +195,6 @@ public sealed class KnowledgeDocumentFacade
     private Result<T> Failure<T>(Exception exception, string operation)
     {
         logger.LogError(exception, "Failed to {Operation}.", operation);
-        return Result.Failure<T>($"Failed to {operation}: {exception.GetMessageRecursively()}");
+        return Result.Failure<T>($"Failed to {operation}.");
     }
 }

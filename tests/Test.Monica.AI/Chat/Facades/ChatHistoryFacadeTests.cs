@@ -1,3 +1,4 @@
+using Monica.Testing.Authorization;
 using AwesomeAssertions;
 using Microsoft.Extensions.Options;
 using Monica.AI.Abstractions;
@@ -24,7 +25,7 @@ public sealed class ChatHistoryFacadeTests
         var resolver = Substitute.For<IChatHistoryPartitionResolver>();
         resolver.ResolveAsync(Arg.Any<CancellationToken>()).Returns(new ChatHistoryPartition("owner"));
         provider.LoadSessionAsync(Arg.Any<ChatHistoryPartition>(), "session", Arg.Any<CancellationToken>()).Returns(CreateSnapshot());
-        var facade = new ChatHistoryFacade(provider, resolver, CreateService());
+        var facade = new ChatHistoryFacade(TestPermissions.AllowAll(), provider, resolver, CreateService());
         var loaded = await facade.LoadSessionAsync("session", TestContext.Current.CancellationToken);
         loaded.Status.Should().Be(ResultStatus.Ok);
         loaded.Message.Should().BeNull();
@@ -46,7 +47,7 @@ public sealed class ChatHistoryFacadeTests
     {
         var resolver = Substitute.For<IChatHistoryPartitionResolver>();
         resolver.ResolveAsync(Arg.Any<CancellationToken>()).Returns(_ => ValueTask.FromException<ChatHistoryPartition>(new OperationCanceledException()));
-        var facade = new ChatHistoryFacade(Substitute.For<IChatHistoryProvider>(), resolver, CreateService());
+        var facade = new ChatHistoryFacade(TestPermissions.AllowAll(), Substitute.For<IChatHistoryProvider>(), resolver, CreateService());
         var action = async () => await facade.GetCatalogAsync(TestContext.Current.CancellationToken);
         await action.Should().ThrowAsync<OperationCanceledException>();
     }
@@ -69,7 +70,7 @@ public sealed class ChatHistoryFacadeTests
         provider.SetPinnedAsync(partition, "session", true, 7, ct).Returns(outcome);
         provider.SetArchivedAsync(partition, Arg.Any<IReadOnlyList<string>>(), true, 7, ct).Returns(outcome);
         provider.DeleteArchivedSessionsAsync(partition, Arg.Any<IReadOnlyList<string>>(), 7, ct).Returns(outcome);
-        var facade = new ChatHistoryFacade(provider, resolver, CreateService());
+        var facade = new ChatHistoryFacade(TestPermissions.AllowAll(), provider, resolver, CreateService());
 
         var result = operation switch
         {

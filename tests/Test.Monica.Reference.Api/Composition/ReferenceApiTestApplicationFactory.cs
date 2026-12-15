@@ -71,6 +71,7 @@ internal sealed class ReferenceApiTestApplicationFactory : MonicaTestApplication
 
     protected override void ConfigureMonica(IMonicaBuilder builder)
     {
+            builder.AddAuthorization(auth => auth.ForGroup(ConfigurationPermissions.Group).AllowAnonymous());
         builder.AddAuthentication(options => options.Secret = "test-only-jwt-signing-secret");
         builder.ConfigureReferenceApplication(MonicaConfigurationInputPlan.Create(inputs =>
             inputs.UseFileConfigurationStore(options => options.RootDirectory = StoreDirectory)));

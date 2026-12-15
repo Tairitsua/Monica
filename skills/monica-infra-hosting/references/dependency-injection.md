@@ -1,5 +1,7 @@
 # Conventional dependency injection and decoration
 
+The diagnostics workbench and scoped `DependencyInjectionDiagnosticsFacade.GetSnapshotAsync()` require `DependencyInjection.View`. Register a host rule for inspection. Conventional registration and resolution work independently of operator access.
+
 Within the host's `ConfigureTypeDiscovery(...)` scope, `monica.AddDependencyInjection()` requires a lifetime from `ITransientDependency`, `IScopedDependency`, `ISingletonDependency`, or an explicit attribute such as `[Dependency(ServiceLifetime.Scoped)]`. A bare `[Dependency]` supplies no lifetime.
 
 ## Conventional registration and ServiceBase

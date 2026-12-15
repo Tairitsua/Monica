@@ -11,8 +11,10 @@
         <div><h2>@L["Console:Versions:LatestDossier"]</h2><code>@ConfigurationUnifiedVersionDisplayFormatter.VersionLabel(Version) · @TimeDisplay.Format(Version.CreatedTime)</code></div>
         @if (RestoreRequested.HasDelegate)
         {
-            <MudButton Class="mo-vl-button" Variant="Variant.Outlined" Size="Size.Small" StartIcon="@MoIcons.Restore"
-                       Ripple="false" OnClick="() => RestoreRequested.InvokeAsync(Version)">@L["Console:Versions:RestorePreview"]</MudButton>
+            <MoAuthorize Permission="@ConfigurationPermissions.Edit" Context="access">
+                <MudButton Class="mo-vl-button" Variant="Variant.Outlined" Size="Size.Small" StartIcon="@MoIcons.Restore"
+                           Ripple="false" OnClick="() => RestoreRequested.InvokeAsync(Version)">@L["Console:Versions:RestorePreview"]</MudButton>
+            </MoAuthorize>
         }
     </header>
     <dl>

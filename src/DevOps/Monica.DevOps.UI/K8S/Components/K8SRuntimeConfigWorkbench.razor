@@ -146,10 +146,12 @@
                                     <input id="k8-ssh-pass" type="@(_visit.ShowPassword ? "text" : "password")" class="k8-input mono" spellcheck="false"
                                            autocomplete="new-password" aria-describedby="k8-pass-help"
                                            @bind="draft.Password" @bind:event="oninput" disabled="@(_visit.IsBusy || draft.ClearPassword)" />
-                                    <button type="button" class="k8-icon-button k8-pass-btn" aria-label="@L[_visit.ShowPassword ? "Workspace:CfgHidePass" : "Workspace:CfgShowPass"]"
-                                            aria-pressed="@(_visit.ShowPassword ? "true" : "false")" @onclick="() => _visit.ShowPassword = !_visit.ShowPassword">
-                                        <MoIcon Icon="@(_visit.ShowPassword ? MoIcons.EyeOff : MoIcons.Eye)" Size="15px" />
-                                    </button>
+                                    <MoAuthorize Permission="@K8SPermissions.ManageConfig" Context="access">
+                                        <button type="button" class="k8-icon-button k8-pass-btn" aria-label="@L[_visit.ShowPassword ? "Workspace:CfgHidePass" : "Workspace:CfgShowPass"]"
+                                                aria-pressed="@(_visit.ShowPassword ? "true" : "false")" @onclick="() => _visit.ShowPassword = !_visit.ShowPassword">
+                                            <MoIcon Icon="@(_visit.ShowPassword ? MoIcons.EyeOff : MoIcons.Eye)" Size="15px" />
+                                        </button>
+                                    </MoAuthorize>
                                 </div>
                                 <p id="k8-pass-help" class="k8-field-help">
                                     @L[_visit.HasPassword && !draft.ClearPassword ? "Workspace:CfgFieldPassHelp" : "Workspace:CfgErrPassRequired"]
@@ -309,8 +311,8 @@
 
     private string FieldName(K8SRuntimeConfigField field) => L[$"Workspace:ChangedField:{field}"];
     private static RenderFragment Mark(MoVisualRole role, string text) => @<MoValueMark Role="@role">@text</MoValueMark>;
-    private RenderFragment SaveButton() => @<MudButton Class="k8-button" Color="Color.Primary" Variant="Variant.Filled"
-        StartIcon="@MoIcons.Save" Size="Size.Small" Disabled="@(!CanSave)" OnClick="SaveAsync">@L["Workspace:CfgSave"]</MudButton>;
+    private RenderFragment SaveButton() => @<MoAuthorize Permission="@K8SPermissions.ManageConfig" Context="access"><MudButton Class="k8-button" Color="Color.Primary" Variant="Variant.Filled"
+        StartIcon="@MoIcons.Save" Size="Size.Small" Disabled="@(!CanSave)" OnClick="SaveAsync">@L["Workspace:CfgSave"]</MudButton></MoAuthorize>;
 
     private static RenderFragment GroupHeading(string icon, MoVisualRole role, string title, string description) => @<div class="k8-cfg-ghead">
         <span class="k8-empty-icon @role.ToCssClass()"><MoIcon Icon="@icon" Size="18px" /></span>

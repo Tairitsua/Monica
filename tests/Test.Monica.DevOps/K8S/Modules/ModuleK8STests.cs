@@ -84,6 +84,7 @@ public sealed class ModuleK8STests
     {
         protected override void ConfigureMonica(IMonicaBuilder builder)
         {
+            builder.AddAuthorization(auth => auth.ForGroup(K8SPermissions.Group).AllowAnonymous());
             builder.AddResultEnvelope();
             builder.AddK8S(options =>
             {

@@ -12,6 +12,7 @@
     "FilesUploaded": "Uploaded {0} file(s) into {1}."
   },
   "ServiceMessages": {
+    "OperationFailed": "FileOps operation failed.",
     "LoadRuntimeConfigFailed": "Failed to load FileOps runtime configuration: {0}",
     "SaveRuntimeConfigFailed": "Failed to save FileOps runtime configuration: {0}",
     "BrowseFailed": "Failed to browse path \"{0}\": {1}",

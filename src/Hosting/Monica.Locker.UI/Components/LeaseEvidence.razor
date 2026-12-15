@@ -115,7 +115,9 @@
                     <p>@L[evidence.CanRevoke ? "Admin:Warning" : "Admin:Unavailable"]</p>
                     @if (evidence.CanRevoke)
                     {
-                        <MudButton Class="ls-revoke-trigger" Variant="Variant.Outlined" Color="Color.Warning" StartIcon="@MoIcons.Key" Disabled="@Busy" OnClick="OpenConfirmation">@L["Admin:Revoke"]</MudButton>
+                        <MoAuthorize Permission="@LockerPermissions.Revoke" Context="access">
+                            <MudButton Class="ls-revoke-trigger" Variant="Variant.Outlined" Color="Color.Warning" StartIcon="@MoIcons.Key" Disabled="@Busy" OnClick="OpenConfirmation">@L["Admin:Revoke"]</MudButton>
+                        </MoAuthorize>
                     }
                 </section>
             }
@@ -138,7 +140,7 @@
 <MudDialog @ref="_confirmation" @bind-Visible="_confirmOpen" Options="_dialogOptions" DefaultFocus="DefaultFocus.LastChild">
     <TitleContent><MoDialogHeading Text="@L["Admin:ConfirmTitle"]" /></TitleContent>
     <DialogContent><p>@L["Admin:ConfirmDescription"]</p><p class="mo-vl-mono">@_target?.Authority.Id / @_target?.Authority.Scope / @_target?.Snapshot.Leases.FirstOrDefault()?.Resource.Name</p><MudAlert Severity="Severity.Warning" Dense="true">@L["Admin:Warning"]</MudAlert><MudCheckBox T="bool" @bind-Value="_acknowledged" Label="@L["Admin:Acknowledge"]" /></DialogContent>
-    <DialogActions><MudButton Color="Color.Warning" Variant="Variant.Filled" Disabled="@(!_acknowledged || Busy)" OnClick="ConfirmAsync">@L["Admin:Revoke"]</MudButton><MudButton Disabled="@Busy" OnClick="@(() => _confirmOpen = false)">@L["Common:Cancel"]</MudButton></DialogActions>
+    <DialogActions><MoAuthorize Permission="@LockerPermissions.Revoke" Context="access"><MudButton Color="Color.Warning" Variant="Variant.Filled" Disabled="@(!_acknowledged || Busy)" OnClick="ConfirmAsync">@L["Admin:Revoke"]</MudButton></MoAuthorize><MudButton Disabled="@Busy" OnClick="@(() => _confirmOpen = false)">@L["Common:Cancel"]</MudButton></DialogActions>
 </MudDialog>
 
 @code {

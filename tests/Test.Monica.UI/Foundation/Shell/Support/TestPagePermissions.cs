@@ -1,3 +1,6 @@
+using Microsoft.AspNetCore.Components.Authorization;
+using Microsoft.Extensions.DependencyInjection;
+using Monica.UI.Authorization;
 using Monica.Core.Authorization;
 using Monica.Core.Authorization.Models;
 using NSubstitute;
@@ -6,6 +9,18 @@ namespace Test.Monica.UI.Shell.Support;
 
 internal static class TestPagePermissions
 {
+    public static void AddPagePermissions(this IServiceCollection services)
+    {
+        var catalog = Substitute.For<IPermissionCatalog>();
+        catalog.GetPolicy(Arg.Any<string>()).Returns(call => new PermissionPolicySnapshot(
+            call.Arg<string>(), PermissionRuleKind.AllowAnonymous, "test", PermissionResourceMode.None,
+            null, null, "test", "test", PermissionScope.Operational, PermissionEffect.Read, PermissionTraits.None));
+        services.AddSingleton(catalog);
+        services.AddSingleton(Create());
+        services.AddSingleton(Substitute.For<AuthenticationStateProvider>());
+        services.AddScoped<PermissionViewState>();
+    }
+
     public static IPermissionAuthorizer Create(bool allowed = true) =>
         Create((_, _) => Task.FromResult(allowed));
 

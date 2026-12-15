@@ -1,5 +1,7 @@
 # MCP hosting and external tools
 
+Grant `Mcp.View` to inspect the catalog and `Mcp.Manage` to inspect or change external profiles, run probes or export skill packs. Read-only projections omit external headers and endpoint details. Grant `Mcp.Invoke` separately to HTTP clients. Configure these rules with `monica.AddAuthorization(...)`.
+
 `AddMcp()` discovers `McpServer<TSelf>` classes in the host's type-discovery scope and manages external HTTP MCP clients (bringing in AI and XML documentation modules). For class and file skills, see [runtime skills](runtime-skills.md).
 
 ## Host a local MCP server

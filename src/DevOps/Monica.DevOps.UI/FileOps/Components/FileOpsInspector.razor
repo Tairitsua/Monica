@@ -1,3 +1,4 @@
+@inject PermissionViewState Permissions
 @using Monica.UI.Shared.Components.Dialogs
 @inject IStringLocalizer<FileOpsUIResource> L
 @inject MoTimeFormatter UiTime
@@ -57,22 +58,28 @@
             <div class="fo-sheet-actions">
                 @if (File is { })
                 {
-                    <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@MoIcons.Save" Disabled="@(!CanSave)" OnClick="SaveAsync">
-                        @L["Design:InspSave"]
-                    </MudButton>
+                    <MoAuthorize Permission="@FileOpsPermissions.Write" Context="access">
+                        <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@MoIcons.Save" Disabled="@(!CanSave)" OnClick="SaveAsync">
+                            @L["Design:InspSave"]
+                        </MudButton>
+                    </MoAuthorize>
                     <button type="button" class="fo-outline" disabled="@Controller.IsBusy" @onclick="ReloadAsync"><MoIcon Icon="@MoIcons.Refresh" Size="15px" />@L["Design:InspReload"]</button>
                 }
                 @if (CanDownload)
                 {
-                    <button type="button" class="fo-outline" disabled="@Controller.IsBusy" @onclick="@(() => Download.InvokeAsync(InspectedPath))">
-                        <MoIcon Icon="@MoIcons.Download" Size="15px" />@L["Design:InspDownload"]
-                    </button>
+                    <MoAuthorize Permission="@FileOpsPermissions.Download" Context="access">
+                        <button type="button" class="fo-outline" disabled="@Controller.IsBusy" @onclick="@(() => Download.InvokeAsync(InspectedPath))">
+                            <MoIcon Icon="@MoIcons.Download" Size="15px" />@L["Design:InspDownload"]
+                        </button>
+                    </MoAuthorize>
                 }
                 @if (Entry is { CanDelete: true } deletable)
                 {
-                    <button type="button" class="mo-vl-soft-action mo-vl-role--error" disabled="@Controller.IsBusy" @onclick="@(() => DeleteAsync(deletable))">
-                        <MoIcon Icon="@MoIcons.Delete" Size="15px" />@L["Design:ActDelete"]
-                    </button>
+                    <MoAuthorize Permission="@FileOpsPermissions.Delete" Context="access">
+                        <button type="button" class="mo-vl-soft-action mo-vl-role--error" disabled="@Controller.IsBusy" @onclick="@(() => DeleteAsync(deletable))">
+                            <MoIcon Icon="@MoIcons.Delete" Size="15px" />@L["Design:ActDelete"]
+                        </button>
+                    </MoAuthorize>
                 }
             </div>
         </div>
@@ -126,7 +133,7 @@
                     </div>
                 }
                 <FileOpsTextEditor @key="InspectedPath" @ref="_editor" File="preview" Limit="config.MaxTextFileSizeBytes"
-                                   Draft="@Controller.DraftText" DraftChanged="DraftChanged" ReadOnly="@(!preview.CanSave)" />
+                                   Draft="@Controller.DraftText" DraftChanged="DraftChanged" ReadOnly="@(!_writeAllowed || !preview.CanSave)" />
             }
             else
             {
@@ -176,7 +183,10 @@
     private FileOpsEntrySummary? Next => _siblingIndex >= 0 && _siblingIndex < _siblings.Length - 1 ? _siblings[_siblingIndex + 1] : null;
 
     private bool CanDownload => File?.CanDownload ?? Entry?.CanDownload ?? false;
-    private bool CanSave => File is { CanSave: true } file && Config is { } config && Controller.IsDirty && !Controller.IsBusy &&
+    private bool _writeAllowed;
+    protected override async Task OnInitializedAsync() => _writeAllowed = (await Permissions.EvaluateAsync(FileOpsPermissions.Write)).IsAllowed;
+
+    private bool CanSave => _writeAllowed && File is { CanSave: true } file && Config is { } config && Controller.IsDirty && !Controller.IsBusy &&
         FileOpsTextEditor.ByteCount(file, Controller.DraftText) <= config.MaxTextFileSizeBytes;
     private string Status => L[File is null ? "Design:InspUnavailableBadge" : Controller.IsDirty ? "Design:InspDirty" : File.CanSave ? "Design:InspClean" : "Design:InspPreviewOnly"];
     private MoVisualRole Role => File is null || Controller.IsDirty ? MoVisualRole.Warning : File.CanSave ? MoVisualRole.Success : MoVisualRole.Info;

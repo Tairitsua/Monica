@@ -120,8 +120,10 @@
                                 <span class="cfg-provider-count">@L["Sources:Inventory:EffectiveCount", inventory.EffectiveValueCount]</span>
                                 @if (source.Kind == ConfigurationSourceKind.JsonFile)
                                 {
-                                    <MudButton Class="mo-vl-button" Variant="Variant.Outlined" Size="Size.Small" StartIcon="@MoIcons.FileText"
-                                               Ripple="false" OnClick="() => ShowFile(source.SourceKey)">@L["Sources:Actions:ViewFile"]</MudButton>
+                                    <MoAuthorize Permission="@ConfigurationPermissions.ViewSensitive" Context="access">
+                                        <MudButton Class="mo-vl-button" Variant="Variant.Outlined" Size="Size.Small" StartIcon="@MoIcons.FileText"
+                                                   Ripple="false" OnClick="() => ShowFile(source.SourceKey)">@L["Sources:Actions:ViewFile"]</MudButton>
+                                    </MoAuthorize>
                                 }
                                 <button type="button" class="cfg-provider-expand" aria-expanded="@(expanded ? "true" : "false")" aria-controls="@(dossierId + "-inventory")"
                                         @onclick="() => _opened[source.SourceKey] = !expanded">

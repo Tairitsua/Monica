@@ -246,10 +246,12 @@ else
                 <button type="button" class="fo-outline" aria-disabled="@(Busy ? "true" : "false")" @onclick="Reload">
                     <MoIcon Icon="@MoIcons.Refresh" Size="15px" />@L["Design:PolReload"]
                 </button>
-                <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@MoIcons.Check"
-                           Disabled="@(!form.IsDirty || !form.IsValid)" aria-disabled="@(Busy ? "true" : "false")" OnClick="Apply">
-                    @L["Design:PolApply"]
-                </MudButton>
+                <MoAuthorize Permission="@FileOpsPermissions.ManagePolicy" Context="access">
+                    <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@MoIcons.Check"
+                               Disabled="@(!form.IsDirty || !form.IsValid)" aria-disabled="@(Busy ? "true" : "false")" OnClick="Apply">
+                        @L["Design:PolApply"]
+                    </MudButton>
+                </MoAuthorize>
             </div>
         </footer>
     </section>

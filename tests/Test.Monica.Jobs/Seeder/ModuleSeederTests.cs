@@ -43,7 +43,8 @@ public sealed class ModuleSeederTests
             .CheckHealthAsync(TestContext.Current.CancellationToken);
 
         application.ModuleSnapshots.Should().Contain(static module => module.ModuleType == typeof(ModuleSeeder));
-        application.Services.GetRequiredService<SeederFacade>().Should().NotBeNull();
+        using var applicationFacadeScope = application.Services.CreateScope();
+        applicationFacadeScope.ServiceProvider.GetRequiredService<SeederFacade>().Should().NotBeNull();
         state.GetSnapshot().StartedAtUtc.Should().NotBeNull();
         report.Entries.Should().ContainKey("monica.seeder");
         report.Entries["monica.seeder"].Status.Should().Be(HealthStatus.Healthy);
@@ -62,7 +63,8 @@ public sealed class ModuleSeederTests
             cancellationToken: TestContext.Current.CancellationToken);
 
         var lifetime = application.Services.GetRequiredService<IHostApplicationLifetime>();
-        var result = await application.Services.GetRequiredService<SeederFacade>()
+        using var applicationFacadeScope = application.Services.CreateScope();
+        var result = await applicationFacadeScope.ServiceProvider.GetRequiredService<SeederFacade>()
             .GetSnapshotAsync(TestContext.Current.CancellationToken);
         var healthReport = await application.Services.GetRequiredService<HealthCheckService>()
             .CheckHealthAsync(TestContext.Current.CancellationToken);
@@ -169,6 +171,7 @@ public sealed class ModuleSeederTests
     {
         protected override void ConfigureMonica(IMonicaBuilder builder)
         {
+            builder.AddAuthorization(auth => auth.ForGroup(SeederPermissions.Group).AllowAnonymous());
             builder.AddSeeder();
         }
     }
@@ -180,6 +183,7 @@ public sealed class ModuleSeederTests
 
         protected override void ConfigureMonica(IMonicaBuilder builder)
         {
+            builder.AddAuthorization(auth => auth.ForGroup(SeederPermissions.Group).AllowAnonymous());
             builder.AddSeeder();
         }
     }

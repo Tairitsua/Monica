@@ -55,7 +55,8 @@ public sealed class ModuleTerminalUI : MonicaModule<ModuleTerminalUIOption>, IUI
                     MoIcons.Terminal,
                     category,
                     addToNav: true,
-                    navOrder: 58);
+                    navOrder: 58,
+                    requiredPermission: TerminalPermissions.Execute);
             }));
     }
 }

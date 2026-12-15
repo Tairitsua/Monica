@@ -190,6 +190,7 @@ public sealed partial class RAGManagePageState
         }
 
         var originKnowledgeBaseId = SelectedKnowledgeBase.Id;
+        var active = await _indexingFacade.IsBatchActiveAsync(originKnowledgeBaseId);
         var queueResult = await _knowledgeDocumentFacade.GetDocumentInventoryAsync(originKnowledgeBaseId);
         _session.CheckCurrent();
         if (revision != _queueReadRevision) return;
@@ -205,6 +206,7 @@ public sealed partial class RAGManagePageState
         else
         {
             QueueErrorMessage = string.Empty;
+            _activeBatchId = active.Data ? originKnowledgeBaseId : null;
             DocumentQueue = queue.ToList();
             await RefreshSelectedMetadataAsync(originKnowledgeBaseId);
             _session.CheckCurrent();
@@ -322,6 +324,7 @@ public sealed partial class RAGManagePageState
         if (!string.Equals(SelectedKnowledgeBase?.Id, knowledgeBaseId, StringComparison.OrdinalIgnoreCase)) return;
         if (!_queuePollingState.IsCurrentGeneration(generation)) return;
         var revision = Interlocked.Increment(ref _selectedMetadataRevision);
+        var active = await _indexingFacade.IsBatchActiveAsync(knowledgeBaseId);
         var metadata = await _knowledgeBaseFacade.GetByIdAsync(knowledgeBaseId);
         _session.CheckCurrent();
         await _session.PublishAsync(() =>
@@ -329,6 +332,7 @@ public sealed partial class RAGManagePageState
             if (!_queuePollingState.IsCurrentGeneration(generation)
                 || revision != _selectedMetadataRevision) return;
             QueueErrorMessage = string.Empty;
+            _activeBatchId = active.Data ? knowledgeBaseId : null;
             DocumentQueue = queue.ToList();
             ApplySelectedMetadata(knowledgeBaseId, metadata);
             RemoveUnavailableDocumentSelections();

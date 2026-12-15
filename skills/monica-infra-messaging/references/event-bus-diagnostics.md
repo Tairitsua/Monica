@@ -1,5 +1,7 @@
 # Inspect EventBus diagnostics
 
+The module option inspector calls the scoped `ModuleDiagnosticsFacade.GetModuleOptionsAsync(...)`. Grant `ModuleSystem.View` to readers who need this evidence. Event publishing and consumption use their own runtime contracts.
+
 `monica.AddEventBusUI()` (package `Monica.EventBus.UI`, no Kafka dependency) adds the five-page EventBus workbench along with Localization and Shell navigation. Local diagnostics and targeted local delivery require no distributed provider. Complete a web host with `app.UseMonica()` and `app.MapMonica()`, and protect both UI routes and optional `/eventbus-ui/*` Minimal APIs (`ModuleEventBusUIOption.EnableMinimalApi`) with host authorization.
 
 ```csharp

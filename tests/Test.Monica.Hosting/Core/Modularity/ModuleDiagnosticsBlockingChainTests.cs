@@ -23,6 +23,7 @@ public sealed class ModuleDiagnosticsBlockingChainTests
         builder.AddMonica(monica =>
         {
             monica.ConfigureTypeDiscovery(static options => options.ExcludeDefault());
+            monica.AddAuthorization(auth => auth.For(ModuleSystemPermissions.View).AllowAnonymous());
             monica.AddModuleSystem();
             monica.AddModule<DiagnosticsProviderModule, DiagnosticsProviderModuleOption>();
         });
@@ -125,7 +126,8 @@ public sealed class ModuleDiagnosticsBlockingChainTests
             profiler.RecordMilestone(ModuleCompositionMilestone.CompositionCompleted);
             profiler.StopModuleSystem();
 
-            var snapshotResult = host.Services.GetRequiredService<ModuleDiagnosticsFacade>().GetSnapshot();
+            using var diagnosticsScope = host.Services.CreateScope();
+            var snapshotResult = await diagnosticsScope.ServiceProvider.GetRequiredService<ModuleDiagnosticsFacade>().GetSnapshotAsync();
             snapshotResult.Data.Should().NotBeNull();
             var snapshot = snapshotResult.Data!;
             var firstSegment = snapshot.BlockingChain.Single(segment =>

@@ -1,3 +1,5 @@
+using Monica.Core.Authorization;
+using Monica.Core.Authorization.Models;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.Extensions;
@@ -43,6 +45,12 @@ public class ModuleLoggingUI : MonicaModule<ModuleLoggingUIOption>, IWebHostRequ
 {
     public override void Describe(ModuleDescriptor module)
     {
+        module.Require<ModuleAuthorization, ModuleAuthorizationOption>(static auth =>
+            auth.AddPermissions(LoggingPermissions.Group, PermissionScope.Operational, permissions =>
+            {
+                permissions.Read(LoggingPermissions.View, PermissionTraits.Sensitive);
+                permissions.Read(LoggingPermissions.Download, PermissionTraits.Sensitive);
+            }, typeof(ModuleLoggingUI)));
         module.Require<ModuleLogging>();
         module.Require<ModuleResultEnvelope>();
         module.Require<ModuleLocalization, ModuleLocalizationOption>(
@@ -62,7 +70,8 @@ public class ModuleLoggingUI : MonicaModule<ModuleLoggingUIOption>, IWebHostRequ
                     category,
                     addToNav: true,
                     navOrder: 30,
-                    descriptionKey: "Pages:LoggingMonitor:Description");
+                    descriptionKey: "Pages:LoggingMonitor:Description",
+                    requiredPermission: LoggingPermissions.View);
                 registry.RegisterLocalizedPage<UILoggingFilesPage, LoggingResource>(
                     UILoggingFilesPage.PAGE_URL,
                     "Pages:LoggingFiles:Title",
@@ -70,7 +79,8 @@ public class ModuleLoggingUI : MonicaModule<ModuleLoggingUIOption>, IWebHostRequ
                     category,
                     addToNav: true,
                     navOrder: 31,
-                    descriptionKey: "Pages:LoggingFiles:Description");
+                    descriptionKey: "Pages:LoggingFiles:Description",
+                    requiredPermission: LoggingPermissions.View);
             }));
     }
 
@@ -96,6 +106,8 @@ public class ModuleLoggingUI : MonicaModule<ModuleLoggingUIOption>, IWebHostRequ
                     var result = await loggingService.ListFilesAsync(httpContext.RequestAborted);
                     return result.GetResponse();
                 })
+                .WithMetadata(new OperationalAccessContract())
+                .RequirePermission(LoggingPermissions.View)
                 .WithName("列出日志文件")
                 .WithTags(tagName)
                 .WithSummary("列出日志文件")
@@ -137,6 +149,8 @@ public class ModuleLoggingUI : MonicaModule<ModuleLoggingUIOption>, IWebHostRequ
                     "text/plain",
                     downloadName);
             })
+            .WithMetadata(new OperationalAccessContract())
+            .RequirePermission(LoggingPermissions.Download)
             .WithName("下载日志文件")
             .WithSummary("下载日志文件")
             .WithDescription("下载指定的日志文件");
@@ -154,6 +168,8 @@ public class ModuleLoggingUI : MonicaModule<ModuleLoggingUIOption>, IWebHostRequ
 
                 return Results.File(export.Content, export.ContentType, export.FileName);
             })
+            .WithMetadata(new OperationalAccessContract())
+            .RequirePermission(LoggingPermissions.Download)
             .WithName("导出当前日志")
             .WithSummary("导出当前日志")
             .WithDescription("导出当前缓冲区中的日志");

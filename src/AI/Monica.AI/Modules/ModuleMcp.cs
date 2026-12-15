@@ -58,9 +58,11 @@ public sealed class ModuleMcp : MonicaModule<ModuleMcpOption>, IWebModule
     public override void Describe(ModuleDescriptor module)
     {
         module.Require<ModuleAuthorization, ModuleAuthorizationOption>(static auth =>
-            auth.AddPermissions("Mcp", PermissionScope.Operational, permissions =>
+            auth.AddPermissions(McpPermissions.Group, PermissionScope.Operational, permissions =>
             {
                 permissions.Execute(McpPermissions.Invoke, PermissionTraits.HostControl);
+                permissions.Read(McpPermissions.View);
+                permissions.Write(McpPermissions.Manage, PermissionTraits.Sensitive);
             }, typeof(ModuleMcp)));
         module.Require<ModuleXmlDocumentation>();
         module.Require<ModuleAI>();
@@ -106,6 +108,7 @@ public sealed class ModuleMcp : MonicaModule<ModuleMcpOption>, IWebModule
         services.TryAddEnumerable(
             ServiceDescriptor.Singleton<IAIChatAgentContributor, McpChatAgentContributor>());
         services.AddScoped(sp => new McpFacade(
+            sp.GetRequiredService<IPermissionAuthorizer>(),
             sp.GetRequiredService<IExternalMcpClientProfileStore>(),
             sp.GetRequiredService<MonicaMcpCatalog>(),
             sp.GetRequiredService<IAgentCapabilityService>(),

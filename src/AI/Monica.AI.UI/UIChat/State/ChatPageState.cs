@@ -179,7 +179,7 @@ public sealed partial class ChatPageState(
         _attached = true;
         try
         {
-            RefreshProviders();
+            await RefreshProvidersAsync();
             SelectedKnowledgeBaseIds = [.. _options.DefaultKnowledgeBaseIds];
             await workspace.InitializeAsync(_lifetime.Token);
             if (_disposed) return;
@@ -195,10 +195,10 @@ public sealed partial class ChatPageState(
     }
 
     /// <summary>Refreshes selectable provider metadata after operator settings changes.</summary>
-    public void RefreshProviders()
+    public async Task RefreshProvidersAsync()
     {
-        Providers = ChatProviderResolver.GetChatProviders(chatFacade.GetProviders());
-        var provider = ChatProviderResolver.GetPreferredChatProvider(Providers, chatFacade.GetDefaultProvider()?.ProviderId);
+        Providers = ChatProviderResolver.GetChatProviders((await chatFacade.GetProvidersAsync()).Data ?? []);
+        var provider = ChatProviderResolver.GetPreferredChatProvider(Providers, (await chatFacade.GetDefaultProviderAsync()).Data?.ProviderId);
         DefaultProviderId ??= provider?.ProviderId;
         DefaultModelName ??= ChatProviderResolver.GetPreferredChatModel(provider, provider?.DefaultModel);
     }

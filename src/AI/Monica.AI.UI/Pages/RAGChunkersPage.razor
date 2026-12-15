@@ -68,9 +68,11 @@
                                                     @foreach (var candidate in route.CandidateChunkerIds)
                                                     { <MudSelectItem T="string" Value="@candidate">@ChunkerName(management, candidate) · @candidate</MudSelectItem> }
                                                 </MudSelect>
-                                                <MudButton Variant="Variant.Filled" Size="Size.Small" Color="Color.Primary" StartIcon="@MoIcons.Check"
-                                                           Disabled="@(_applying || !dirty || preview?.Data is null || preview.Data.TargetChunkerId != target)"
-                                                           OnClick="@(() => ApplyRouteAsync(route, target))">@K("chkApply")</MudButton>
+                                                <MoAuthorize Permission="@RAGPermissions.Manage" Context="access">
+                                                    <MudButton Variant="Variant.Filled" Size="Size.Small" Color="Color.Primary" StartIcon="@MoIcons.Check"
+                                                               Disabled="@(_applying || !dirty || preview?.Data is null || preview.Data.TargetChunkerId != target)"
+                                                               OnClick="@(() => ApplyRouteAsync(route, target))">@K("chkApply")</MudButton>
+                                                </MoAuthorize>
                                             </div>
                                         </div>
                                         @if (dirty)

@@ -14,7 +14,8 @@ internal sealed class AgentCapabilityAdministrationState(
     AgentCapabilityFacade capabilities,
     McpFacade mcp,
     IStringLocalizer<AIResource> localizer,
-    AIWorkspaceProbeJournal probes) : IAsyncDisposable
+    AIWorkspaceProbeJournal probes,
+    AgentCapabilityKind catalogKind) : IAsyncDisposable
 {
     private readonly AIAdministrationOperationLifetime _lifetime = new();
     internal AgentCapabilityManagementInfo? Management { get; private set; }
@@ -26,15 +27,18 @@ internal sealed class AgentCapabilityAdministrationState(
     internal CapabilityProbeOutcome? Probe(string entry) =>
         Management is { } management ? probes.Mcp.GetValueOrDefault((management.Revision, entry)) : null;
 
+    private Task<Result<AgentCapabilityManagementInfo>> ReadCatalogAsync(CancellationToken ct) =>
+        catalogKind == AgentCapabilityKind.Mcp ? mcp.GetManagementInfoAsync(ct) : capabilities.GetManagementInfoAsync(ct);
+
     /// <summary>Reads current enablement and reuses cached discovery.</summary>
     internal Task<bool> LoadAsync(CancellationToken ct = default) =>
-        RunOperationAsync(token => ReadManagementAsync(capabilities.GetManagementInfoAsync, token), false, ct);
+        RunOperationAsync(token => ReadManagementAsync(ReadCatalogAsync, token), false, ct);
 
     /// <summary>Explicitly retires cached discovery and circuit probe evidence before reading.</summary>
     internal Task<bool> ReloadAsync(CancellationToken ct = default) => RunOperationAsync(token =>
     {
         probes.Mcp.Clear();
-        return ReadManagementAsync(capabilities.RefreshAsync, token);
+        return ReadManagementAsync(catalogKind == AgentCapabilityKind.Mcp ? mcp.RefreshAsync : capabilities.RefreshAsync, token);
     }, false, ct);
 
     internal Task<CapabilityMutationOutcome> SetCatalogEnabledAsync(AgentCapabilityKind kind, bool enabled) =>
@@ -120,7 +124,7 @@ internal sealed class AgentCapabilityAdministrationState(
             evictProbes();
             var cleanupWarning = string.IsNullOrWhiteSpace(result.Message)
                 ? null : localizer["Capabilities:Administration:DeletedOverrideCleanupFailed"].Value;
-            var refreshed = await ReadManagementAsync(capabilities.GetManagementInfoAsync, token,
+            var refreshed = await ReadManagementAsync(ReadCatalogAsync, token,
                 persisted: true, headers: headers, cleanupWarning: cleanupWarning);
             if (!refreshed)
                 return new CapabilityMutationOutcome(CapabilityMutationStatus.PersistedButRefreshFailed,

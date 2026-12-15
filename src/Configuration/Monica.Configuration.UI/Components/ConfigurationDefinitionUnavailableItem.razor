@@ -31,10 +31,12 @@
             }
             @if (Definition.LifecycleState == ConfigurationDefinitionLifecycleState.Retired)
             {
-                <button type="button" class="cfg-fault-purge" @onclick="() => PurgeRequested.InvokeAsync(Definition)"
-                        aria-label="@L["DefinitionPurge:Actions:PreviewAria", Definition.DisplayName]">
-                    <MoIcon Icon="@MoIcons.Delete" Size="12px" />@L["DefinitionPurge:Actions:Preview"]
-                </button>
+                <MoAuthorize Permission="@ConfigurationPermissions.Purge" Context="access">
+                    <button type="button" class="cfg-fault-purge" @onclick="() => PurgeRequested.InvokeAsync(Definition)"
+                            aria-label="@L["DefinitionPurge:Actions:PreviewAria", Definition.DisplayName]">
+                        <MoIcon Icon="@MoIcons.Delete" Size="12px" />@L["DefinitionPurge:Actions:Preview"]
+                    </button>
+                </MoAuthorize>
             }
         </div>
     }

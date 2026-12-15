@@ -22,9 +22,11 @@
             <div class="chat-probe-evidence">
                 @if (match.Model.Kind == AIModelKind.Chat)
                 {
-                    <MudButton Class="mo-vl-button" Ripple="false" Variant="Variant.Outlined" Size="Size.Small" StartIcon="@MoIcons.Pulse"
-                               Disabled="@(_busy || !match.Provider.Configuration.Enabled || match.Provider.ValidationErrors.Count > 0)"
-                               OnClick="@(() => TestAsync(match))">@L["Workspace:TestUsesTokens"]</MudButton>
+                    <MoAuthorize Permission="@AIPermissions.Manage" Context="access">
+                        <MudButton Class="mo-vl-button" Ripple="false" Variant="Variant.Outlined" Size="Size.Small" StartIcon="@MoIcons.Pulse"
+                                   Disabled="@(_busy || !match.Provider.Configuration.Enabled || match.Provider.ValidationErrors.Count > 0)"
+                                   OnClick="@(() => TestAsync(match))">@L["Workspace:TestUsesTokens"]</MudButton>
+                    </MoAuthorize>
                 }
                 <MudButton Class="mo-vl-button" Ripple="false" Variant="Variant.Text" Size="Size.Small" EndIcon="@MoIcons.ArrowUpRight"
                            Href="@($"/ai-providers?inspect={Uri.EscapeDataString(InspectKey)}")">@L["Workspace:ChatOpenProviders"]</MudButton>

@@ -17,7 +17,7 @@ public sealed class ModuleDiagnosticsSnapshotLifecycleTests
     private static readonly TimeSpan HANG_GUARD = TimeSpan.FromSeconds(10);
 
     [Fact]
-    public void GetSnapshot_WhenNoBarrierWorkTransitions_ShouldAdvanceUntilOneFinalReferenceRemains()
+    public async Task GetSnapshot_WhenNoBarrierWorkTransitions_ShouldAdvanceUntilOneFinalReferenceRemains()
     {
         using var gate = new ControlledWorkGate();
         var builder = Host.CreateApplicationBuilder();
@@ -25,6 +25,7 @@ public sealed class ModuleDiagnosticsSnapshotLifecycleTests
         {
             monica.ConfigureModuleSystem(static options => options.MaxConcurrentStartupWorkItems = 2);
             monica.ConfigureTypeDiscovery(static options => options.ExcludeDefault());
+            monica.AddAuthorization(auth => auth.For(ModuleSystemPermissions.View).AllowAnonymous());
             monica.AddModuleSystem();
             monica.AddModule<StartupWorkProbeModuleOne, StartupWorkProbeModuleOneOption>(options =>
                 options.AddConfigureServicesWork(
@@ -39,10 +40,11 @@ public sealed class ModuleDiagnosticsSnapshotLifecycleTests
             gate.WaitUntilEntered(HANG_GUARD, TestContext.Current.CancellationToken);
             host = builder.Build();
             var application = host.Services.GetRequiredService<global::Monica.Core.MonicaApplication>();
-            var facade = host.Services.GetRequiredService<ModuleDiagnosticsFacade>();
+            using var diagnosticsScope = host.Services.CreateScope();
+            var facade = diagnosticsScope.ServiceProvider.GetRequiredService<ModuleDiagnosticsFacade>();
 
-            var firstResult = facade.GetSnapshot();
-            var secondResult = facade.GetSnapshot();
+            var firstResult = await facade.GetSnapshotAsync();
+            var secondResult = await facade.GetSnapshotAsync();
 
             firstResult.Status.Should().Be(ResultStatus.Ok);
             secondResult.Status.Should().Be(ResultStatus.Ok);
@@ -62,8 +64,8 @@ public sealed class ModuleDiagnosticsSnapshotLifecycleTests
             gate.Release();
             application.Modules.DrainStartupWork();
 
-            var terminalResult = facade.GetSnapshot();
-            var repeatedResult = facade.GetSnapshot();
+            var terminalResult = await facade.GetSnapshotAsync();
+            var repeatedResult = await facade.GetSnapshotAsync();
 
             terminalResult.Status.Should().Be(ResultStatus.Ok);
             repeatedResult.Status.Should().Be(ResultStatus.Ok);

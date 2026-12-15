@@ -4,8 +4,8 @@ using Monica.Core.UI.UISystemInfo.Models;
 namespace Monica.Core.UI.UISystemInfo.State;
 
 internal sealed record SystemInfoFacadeCalls(
-    Func<Result<SystemInfoSnapshot>> GetSnapshot,
-    Func<Result> RequestSelfRestart);
+    Func<Task<Result<SystemInfoSnapshot>>> GetSnapshot,
+    Func<Task<Result>> RequestSelfRestart);
 
 /// <summary>
 /// Describes the availability of the first immutable System Info snapshot.
@@ -26,8 +26,7 @@ public enum SystemInfoPageLoadState
 /// Owns the immutable snapshot and live presentation clock for one rendered System Info page.
 /// </summary>
 /// <remarks>
-/// Snapshot capture is synchronous and host-local. Asynchrony is reserved for renderer notifications and the
-/// page-owned one-second clock; the session never moves facade work to a background thread.
+/// The caller is authorized asynchronously before capturing each host-local snapshot.
 /// </remarks>
 public sealed class SystemInfoPageSession : IAsyncDisposable
 {
@@ -76,7 +75,7 @@ public sealed class SystemInfoPageSession : IAsyncDisposable
     /// <summary>Gets the most recent refresh failure while the previous snapshot remains visible.</summary>
     public string? RefreshError => _state.RefreshError;
 
-    /// <summary>Gets whether a refresh request currently owns the synchronous facade boundary.</summary>
+    /// <summary>Gets whether a refresh request currently owns the facade boundary.</summary>
     public bool IsRefreshing => _state.IsRefreshing;
 
     /// <summary>Gets whether the host accepted a self-restart request from this page.</summary>
@@ -106,10 +105,10 @@ public sealed class SystemInfoPageSession : IAsyncDisposable
     /// Requests the host-owned restart workflow and records acceptance for this page instance.
     /// </summary>
     /// <returns>The facade result describing whether the request was accepted.</returns>
-    public Result RequestSelfRestart()
+    public async Task<Result> RequestSelfRestartAsync()
     {
         ThrowIfDisposed();
-        var result = _calls.RequestSelfRestart();
+        var result = await _calls.RequestSelfRestart();
         if (!result.IsFailure())
         {
             lock (_stateGate)
@@ -172,7 +171,7 @@ public sealed class SystemInfoPageSession : IAsyncDisposable
                 return false;
             }
 
-            var result = _calls.GetSnapshot();
+            var result = await _calls.GetSnapshot();
             var succeeded = CompleteSnapshotRequest(result);
             if (Snapshot is not null)
             {

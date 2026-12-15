@@ -10,6 +10,7 @@
     "RuntimeConfigSavedAllNamespaces": "Runtime configuration saved. Empty namespace scope allows all namespaces returned by kubectl."
   },
   "ServiceMessages": {
+    "OperationFailed": "K8S operation failed.",
     "LoadRuntimeConfigFailed": "Failed to load K8S runtime configuration: {0}",
     "SaveRuntimeConfigFailed": "Failed to save K8S runtime configuration: {0}",
     "ListNamespacesFailed": "Failed to list K8S namespaces: {0}",

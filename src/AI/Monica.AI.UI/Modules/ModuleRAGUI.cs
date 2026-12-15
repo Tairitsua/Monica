@@ -58,21 +58,24 @@ public class ModuleRAGUI : MonicaModule<ModuleRAGUIOption>, IUIModule
             MoIcons.ListVideo,
             BuiltInNavigationCategoryIds.KnowledgeRetrieval,
             addToNav: true,
-            navOrder: 4);
+            navOrder: 4,
+            requiredPermission: RAGPermissions.View);
         registry.RegisterLocalizedPage<RAGDebugPage, AIResource>(
             RAGDebugPage.PAGE_URL,
             "Pages:RAGDebug:Title",
             MoIcons.TextSearch,
             BuiltInNavigationCategoryIds.KnowledgeRetrieval,
             addToNav: true,
-            navOrder: 5);
+            navOrder: 5,
+            requiredPermission: RAGPermissions.View);
         registry.RegisterLocalizedPage<RAGChunkersPage, AIResource>(
             RAGChunkersPage.PAGE_URL,
             "Pages:RAGChunkers:Title",
             MoIcons.Workflow,
             BuiltInNavigationCategoryIds.KnowledgeRetrieval,
             addToNav: true,
-            navOrder: 6);
+            navOrder: 6,
+            requiredPermission: RAGPermissions.View);
     }
 
     public override void ConfigureServices(ModuleContext<ModuleRAGUIOption> context)

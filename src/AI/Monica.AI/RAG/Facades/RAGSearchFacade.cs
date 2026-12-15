@@ -1,7 +1,8 @@
+using Monica.Core.Authorization;
+using Monica.Modules;
 using Microsoft.Extensions.Logging;
 using Monica.AI.RAG.Models;
 using Monica.AI.RAG.Services;
-using Monica.Core.Extensions;
 using Monica.Core.Results;
 
 namespace Monica.AI.RAG.Facades;
@@ -12,8 +13,13 @@ public sealed class RAGSearchFacade
     private readonly RAGSearchService service;
     private readonly ILogger<RAGSearchFacade> logger;
 
-    internal RAGSearchFacade(RAGSearchService service, ILogger<RAGSearchFacade> logger)
+    private readonly IPermissionAuthorizer authorizer;
+
+    internal RAGSearchFacade(
+        IPermissionAuthorizer authorizer,
+        RAGSearchService service, ILogger<RAGSearchFacade> logger)
     {
+        this.authorizer = authorizer;
         this.service = service;
         this.logger = logger;
     }
@@ -26,6 +32,9 @@ public sealed class RAGSearchFacade
         RAGSearchEmbeddingOverride? embeddingOverride = null,
         CancellationToken ct = default)
     {
+        var decision = await authorizer.AuthorizeAsync(RAGPermissions.View, ct: ct);
+        if (!decision.IsAllowed) return decision.ToFailure<IReadOnlyList<TextSearchResult>>();
+
         try
         {
             return Result.Success(await service.SearchAsync(query, knowledgeBaseIds, topK, embeddingOverride, ct));
@@ -33,7 +42,7 @@ public sealed class RAGSearchFacade
         catch (Exception ex)
         {
             logger.LogError(ex, "Semantic search failed for '{Query}'.", query);
-            return Result.Failure<IReadOnlyList<TextSearchResult>>($"Search failed: {ex.GetMessageRecursively()}");
+            return Result.Failure<IReadOnlyList<TextSearchResult>>("Search failed.");
         }
     }
 }

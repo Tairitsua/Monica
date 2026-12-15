@@ -1,6 +1,7 @@
+using Monica.Core.Authorization;
+using Monica.Modules;
 using Microsoft.Extensions.Localization;
 using Microsoft.Extensions.Logging;
-using Monica.Core.Extensions;
 using Monica.Core.Results;
 using Monica.DevOps.Localization;
 using Monica.DevOps.Terminal.Models;
@@ -12,6 +13,7 @@ namespace Monica.DevOps.Terminal.Facades;
 /// Host-facing terminal session and command operations.
 /// </summary>
 public sealed class TerminalFacade(
+    IPermissionAuthorizer authorizer,
     TerminalSessionService sessionService,
     ILogger<TerminalFacade> logger,
     IStringLocalizer<TerminalResource> localizer)
@@ -130,6 +132,9 @@ public sealed class TerminalFacade(
         Func<Task<T>> action,
         string failureMessage)
     {
+        var decision = await authorizer.AuthorizeAsync(TerminalPermissions.Execute);
+        if (!decision.IsAllowed) return decision.ToFailure<T>();
+
         try
         {
             return Result.Success(await action());
@@ -138,7 +143,7 @@ public sealed class TerminalFacade(
         catch (Exception ex)
         {
             logger.LogError(ex, "{FailureMessage}", failureMessage);
-            return Result.Failure<T>($"{failureMessage}: {ex.GetMessageRecursively()}", GetResultStatus(ex));
+            return Result.Failure<T>(failureMessage, GetResultStatus(ex));
         }
     }
 
@@ -147,6 +152,9 @@ public sealed class TerminalFacade(
         string successMessage,
         string failureMessage)
     {
+        var decision = await authorizer.AuthorizeAsync(TerminalPermissions.Execute);
+        if (!decision.IsAllowed) return decision.ToFailure();
+
         try
         {
             await action();
@@ -156,7 +164,7 @@ public sealed class TerminalFacade(
         catch (Exception ex)
         {
             logger.LogError(ex, "{FailureMessage}", failureMessage);
-            return Result.Failure($"{failureMessage}: {ex.GetMessageRecursively()}", GetResultStatus(ex));
+            return Result.Failure(failureMessage, GetResultStatus(ex));
         }
     }
 

@@ -1,3 +1,4 @@
+using Monica.Testing.Authorization;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using Monica.DevOps.FileOps.Facades;
@@ -27,7 +28,7 @@ internal sealed class FileOpsFilesystemFixture : IDisposable
             NullLogger<FileOpsWorkspaceService>.Instance);
         Transfer = new FileOpsTransferService(Store, policy, NullLogger<FileOpsTransferService>.Instance);
         var localizer = new EchoStringLocalizer<FileOpsResource>();
-        Facade = new FileOpsFacade(Workspace, Transfer, new FileOpsMessageLocalizer(localizer), localizer,
+        Facade = new FileOpsFacade(TestPermissions.AllowAll(), Workspace, Transfer, new FileOpsMessageLocalizer(localizer), localizer,
             NullLogger<FileOpsFacade>.Instance);
     }
 

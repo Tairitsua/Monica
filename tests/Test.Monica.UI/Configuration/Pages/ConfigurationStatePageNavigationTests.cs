@@ -34,7 +34,8 @@ public sealed class ConfigurationStatePageNavigationTests
     {
         var fixture = new ReadFixture();
         await using var app = await fixture.CreateApplicationAsync();
-        await using var context = CreateContext(app);
+        await using var scope = app.CreateScope(TestContext.Current.CancellationToken);
+        await using var context = CreateContext(scope.Resolve<ConfigurationFacade>());
         var navigation = context.Services.GetRequiredService<NavigationManager>();
         navigation.NavigateTo(ROUTE + INITIAL_KEY);
         var cut = context.Render<ConfigurationStatePage>();
@@ -82,7 +83,8 @@ public sealed class ConfigurationStatePageNavigationTests
     {
         var fixture = new ReadFixture();
         await using var app = await fixture.CreateApplicationAsync();
-        await using var context = CreateContext(app);
+        await using var scope = app.CreateScope(TestContext.Current.CancellationToken);
+        await using var context = CreateContext(scope.Resolve<ConfigurationFacade>());
         var navigation = context.Services.GetRequiredService<NavigationManager>();
         navigation.NavigateTo(ROUTE + INITIAL_KEY);
         var cut = context.Render<ConfigurationStatePage>();
@@ -140,9 +142,9 @@ public sealed class ConfigurationStatePageNavigationTests
         Assert.False(cut.FindComponent<ConfigurationPageHeader>().Instance.Refreshing);
     }
 
-    private static ConfigurationUiTestContext CreateContext(MonicaTestApplication app)
+    private static ConfigurationUiTestContext CreateContext(ConfigurationFacade facade)
     {
-        var context = new ConfigurationUiTestContext(app.Services.GetRequiredService<ConfigurationFacade>(), configureServices: services =>
+        var context = new ConfigurationUiTestContext(facade, configureServices: services =>
         {
             services.AddSingleton<ConfigurationStateStore>();
             services.AddSingleton<ConfigurationJsonDraftService>();
@@ -218,7 +220,11 @@ public sealed class ConfigurationStatePageNavigationTests
     private sealed class ScenarioFactory : MonicaTestApplicationFactory<ConfigurationStatePageNavigationTests>
     {
         protected override Func<Type, bool>? FilterDiscoveredType => type => type == typeof(StartupFixture);
-        protected override void ConfigureMonica(IMonicaBuilder builder) => builder.AddConfiguration();
+        protected override void ConfigureMonica(IMonicaBuilder builder)
+        {
+            builder.AddAuthorization(auth => auth.ForGroup(ConfigurationPermissions.Group).AllowAnonymous());
+            builder.AddConfiguration();
+        }
     }
 
     [Configuration("CatalogStartupFixture", DefinitionKey = STARTUP_KEY, Kind = ConfigurationKind.Startup)]

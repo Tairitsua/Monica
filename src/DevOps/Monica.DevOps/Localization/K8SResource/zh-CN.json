@@ -10,6 +10,7 @@
     "RuntimeConfigSavedAllNamespaces": "运行时配置已保存。命名空间范围为空时，将允许 kubectl 返回的全部命名空间。"
   },
   "ServiceMessages": {
+    "OperationFailed": "K8S 操作失败。",
     "LoadRuntimeConfigFailed": "加载 K8S 运行时配置失败：{0}",
     "SaveRuntimeConfigFailed": "保存 K8S 运行时配置失败：{0}",
     "ListNamespacesFailed": "获取 K8S 命名空间失败：{0}",

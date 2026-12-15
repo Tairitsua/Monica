@@ -1,3 +1,5 @@
+using Monica.Testing.Authorization;
+using Monica.Core.UI.UISystemInfo.Services;
 using System.Collections;
 using System.Text.Json;
 using AwesomeAssertions;
@@ -33,7 +35,7 @@ public sealed class SystemInfoFacadeTests
         try
         {
             var application = host.Services.GetRequiredService<MonicaApplication>();
-            var result = CreateFacade(host).GetSnapshot();
+            var result = await CreateFacade(host).GetSnapshotAsync();
 
             result.Status.Should().Be(ResultStatus.Ok);
             result.Message.Should().BeNull();
@@ -54,13 +56,13 @@ public sealed class SystemInfoFacadeTests
     }
 
     [Fact]
-    public async Task GetSnapshot_WhenHostDidNotOptIn_ShouldOmitStartupTiming()
+    public async Task GetSensitiveSnapshot_WhenHostDidNotOptIn_ShouldOmitStartupTiming()
     {
         using var host = await StartHostAsync();
 
         try
         {
-            var result = CreateFacade(host).GetSnapshot();
+            var result = await CreateFacade(host).GetSensitiveSnapshotAsync();
 
             result.Status.Should().Be(ResultStatus.Ok);
             result.Message.Should().BeNull();
@@ -94,7 +96,7 @@ public sealed class SystemInfoFacadeTests
         try
         {
             Environment.SetEnvironmentVariable(markerName, markerValue);
-            var result = facade.GetSnapshot();
+            var result = await facade.GetSensitiveSnapshotAsync();
 
             result.Status.Should().Be(ResultStatus.Ok);
             result.Message.Should().BeNull();
@@ -175,7 +177,8 @@ public sealed class SystemInfoFacadeTests
     }
 
     private static SystemInfoFacade CreateFacade(IHost host, IServer? server = null) => new(
-        server ?? new TestServer(),
+        TestPermissions.AllowAll(),
+        new SystemInfoSnapshotProvider(server ?? new TestServer(),
         host.Services.GetRequiredService<MonicaApplication>(),
         Options.Create(new ModuleShellUIOption
         {
@@ -185,11 +188,11 @@ public sealed class SystemInfoFacadeTests
         }),
         new global::Monica.UI.Shared.Services.MoTimeFormatter(
             Options.Create(new ModuleShellUIOption()), Options.Create(new ModuleClockOption())),
-        host.Services.GetRequiredService<IHostEnvironment>(),
-        host.Services.GetRequiredService<IHostApplicationLifetime>(),
-        Options.Create(new ModuleSystemInfoUIOption()),
+        host.Services.GetRequiredService<IHostEnvironment>()),
+        new SystemInfoRestartCoordinator(host.Services.GetRequiredService<IHostApplicationLifetime>(),
+            Options.Create(new ModuleSystemInfoUIOption()), NullLogger<SystemInfoRestartCoordinator>.Instance),
         new EchoStringLocalizer<SystemInfoResource>(),
-        NullLoggerFactory.Instance);
+        NullLogger<SystemInfoFacade>.Instance);
 
     private static bool IsDictionary(Type type) =>
         typeof(IDictionary).IsAssignableFrom(type)

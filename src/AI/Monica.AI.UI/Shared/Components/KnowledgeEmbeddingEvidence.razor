@@ -65,9 +65,11 @@
                             <small>@K("sheetEmbedNotTested")</small>
                         }
                     </div>
-                    <MudButton Variant="Variant.Outlined" Size="Size.Small" StartIcon="@MoIcons.Play" Disabled="@(!model.IsProviderValid)"
-                               aria-disabled="@(_running.Contains(model.ModelKey) ? "true" : null)"
-                               OnClick="@(() => TestAsync(model))">@K(_running.Contains(model.ModelKey) ? "sheetEmbedTesting" : "sheetEmbedTest")</MudButton>
+                    <MoAuthorize Permission="@RAGPermissions.Manage" Context="access">
+                        <MudButton Variant="Variant.Outlined" Size="Size.Small" StartIcon="@MoIcons.Play" Disabled="@(!model.IsProviderValid)"
+                                   aria-disabled="@(_running.Contains(model.ModelKey) ? "true" : null)"
+                                   OnClick="@(() => TestAsync(model))">@K(_running.Contains(model.ModelKey) ? "sheetEmbedTesting" : "sheetEmbedTest")</MudButton>
+                    </MoAuthorize>
                 </footer>
             </article>
         }

@@ -12,11 +12,11 @@ public sealed class ModuleSystemWorkbenchSessionFactory
     /// <summary>Creates a factory backed by the host-local diagnostics facade.</summary>
     public ModuleSystemWorkbenchSessionFactory(ModuleDiagnosticsFacade diagnostics)
         : this(new ModuleDiagnosticsCalls(
-            diagnostics.GetSnapshot,
-            diagnostics.GetAssemblyInventory,
-            diagnostics.GetModuleOptions,
-            diagnostics.CreateExport,
-            diagnostics.GetResourceActivations))
+            diagnostics.GetSnapshotAsync,
+            diagnostics.GetAssemblyInventoryAsync,
+            diagnostics.GetModuleOptionsAsync,
+            diagnostics.CreateExportAsync,
+            diagnostics.GetResourceActivationsAsync))
     {
     }
 

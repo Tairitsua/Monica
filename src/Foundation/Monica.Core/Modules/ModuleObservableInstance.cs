@@ -1,3 +1,4 @@
+using Monica.Core.Authorization.Models;
 using Microsoft.Extensions.DependencyInjection;
 using Monica.Core;
 
@@ -31,10 +32,21 @@ public static class ModuleObservableInstanceBuilderExtensions
 /// </summary>
 public class ModuleObservableInstance : MonicaModule<ModuleObservableInstanceOption>
 {
+    /// <inheritdoc />
+    public override void Describe(ModuleDescriptor module)
+    {
+        module.Require<ModuleAuthorization, ModuleAuthorizationOption>(static auth =>
+            auth.AddPermissions(ObservableInstancePermissions.Group, PermissionScope.Operational, permissions =>
+            {
+                permissions.Read(ObservableInstancePermissions.View, PermissionTraits.Sensitive);
+                permissions.Write(ObservableInstancePermissions.ClearHistory, PermissionTraits.Destructive);
+            }, typeof(ModuleObservableInstance)));
+    }
+
 
     public override void ConfigureServices(ModuleContext<ModuleObservableInstanceOption> context)
     {
-        context.Services.AddSingleton<ObservableInstanceFacade>();
+        context.Services.AddScoped<ObservableInstanceFacade>();
         context.Services.AddSingleton<IObservableInstanceRegistry, ObservableInstanceRegistry>();
     }
 }

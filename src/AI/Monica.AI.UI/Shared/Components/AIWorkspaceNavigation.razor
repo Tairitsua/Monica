@@ -11,7 +11,7 @@
 @using Monica.UI.Shell.Support
 @inject IStringLocalizer<AIResource> L
 @inject AIConfigurationFacade Configuration
-@inject ChatFacade Chat
+@inject ProviderFacade ProviderCatalog
 @inject PageAccessEvaluator PageAccess
 @inject AgentCapabilityFacade Capabilities
 @inject ChatHistoryFacade History
@@ -65,8 +65,7 @@
     private IReadOnlyList<AgentCapabilityReferenceCandidate>? _capabilities;
     private AIConfigurationSnapshot? Providers => ProviderSnapshot ?? _providers;
     private int? ReadyProviders => Providers?.Providers.Count(IsReady);
-    private int ReadyModels => Chat.GetProviders().Where(provider => provider.IsValid)
-        .Sum(provider => provider.SupportedModels?.OfType<LLMModelInfo>().Count() ?? 0);
+    private int ReadyModels { get; set; }
     private int? Skills => CapabilitySnapshot?.Skills.Count(entry => entry.IsEnabled) ?? _capabilities?.Count(entry => entry.Kind == AgentCapabilityKind.Skill && entry.IsEnabled);
     private int? Mcp => CapabilitySnapshot?.McpEntries.Count(entry => entry.IsEnabled && entry.DiscoveryError is null) ?? _capabilities?.Count(entry => entry.Kind == AgentCapabilityKind.Mcp && entry.IsEnabled);
     private int? SkillTotal => CapabilitySnapshot?.Skills.Count ?? _capabilities?.Count(entry => entry.Kind == AgentCapabilityKind.Skill);
@@ -89,6 +88,10 @@
         {
             await _lifetime.RunAsync(async token =>
             {
+                var runtime = await ProviderCatalog.GetProvidersAsync();
+                if (_readVersion != version || _lifetime.IsRetired) return;
+                ReadyModels = runtime.Data?.Where(provider => provider.IsValid)
+                    .Sum(provider => provider.SupportedModels?.OfType<LLMModelInfo>().Count() ?? 0) ?? 0;
                 var providers = await PageAccess.IsAuthorizedAsync(ProviderManagePage.PAGE_URL, token);
                 var skills = await PageAccess.IsAuthorizedAsync(AgentCapabilityManagePage.PAGE_URL, token);
                 var mcp = await PageAccess.IsAuthorizedAsync(McpCapabilityManagePage.PAGE_URL, token);

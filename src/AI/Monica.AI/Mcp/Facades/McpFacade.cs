@@ -1,10 +1,11 @@
+using Monica.Core.Authorization;
+using Monica.Modules;
 using Microsoft.Extensions.Logging;
 using Monica.AI.AgentCapabilities.Abstractions;
 using Monica.AI.AgentCapabilities.Models;
 using Monica.AI.Mcp.Abstractions;
 using Monica.AI.Mcp.Models;
 using Monica.AI.Mcp.Services;
-using Monica.Core.Extensions;
 using Monica.Core.Results;
 
 namespace Monica.AI.Mcp.Facades;
@@ -20,18 +21,42 @@ public sealed class McpFacade
     private readonly McpSkillPackExporter skillPackExporter;
     private readonly ILogger<McpFacade> logger;
 
+    private readonly IPermissionAuthorizer authorizer;
+
     internal McpFacade(
+        IPermissionAuthorizer authorizer,
         IExternalMcpClientProfileStore profileStore,
         MonicaMcpCatalog catalog,
         IAgentCapabilityService capabilityService,
         McpSkillPackExporter skillPackExporter,
         ILogger<McpFacade> logger)
     {
+        this.authorizer = authorizer;
         this.profileStore = profileStore;
         this.catalog = catalog;
         this.capabilityService = capabilityService;
         this.skillPackExporter = skillPackExporter;
         this.logger = logger;
+    }
+
+    /// <summary>Reads the MCP catalog. Only profile managers receive connection details.</summary>
+    public async Task<Result<AgentCapabilityManagementInfo>> GetManagementInfoAsync(CancellationToken ct = default)
+    {
+        var decision = await authorizer.AuthorizeAsync(McpPermissions.View, ct: ct);
+        if (!decision.IsAllowed) return decision.ToFailure<AgentCapabilityManagementInfo>();
+
+        var manage = (await authorizer.AuthorizeAsync(McpPermissions.Manage, ct: ct)).IsAllowed;
+        return await ExecuteAsync(async () =>
+            (await capabilityService.GetManagementInfoAsync(ct)).Project(false, false, true, manage));
+    }
+
+    /// <summary>Invalidates discovery and returns the refreshed MCP catalog for a profile manager.</summary>
+    public async Task<Result<AgentCapabilityManagementInfo>> RefreshAsync(CancellationToken ct = default)
+    {
+        var decision = await authorizer.AuthorizeAsync(McpPermissions.Manage, ct: ct);
+        if (!decision.IsAllowed) return decision.ToFailure<AgentCapabilityManagementInfo>();
+
+        return await ExecuteAsync(async () => (await capabilityService.RefreshAsync(ct)).Project(false, false, true, true));
     }
 
     /// <summary>
@@ -41,6 +66,9 @@ public sealed class McpFacade
         string name,
         CancellationToken ct = default)
     {
+        var decision = await authorizer.AuthorizeAsync(McpPermissions.Manage, ct: ct);
+        if (!decision.IsAllowed) return decision.ToFailure<McpConnectivityTestResult>();
+
         return await ExecuteAsync(async () =>
             await catalog.TestConnectivityAsync(name, ct)
             ?? throw new KeyNotFoundException($"MCP entry '{name}' was not found."));
@@ -49,11 +77,14 @@ public sealed class McpFacade
     /// <summary>
     /// Tests a draft external MCP client profile without saving it.
     /// </summary>
-    public Task<Result<McpConnectivityTestResult>> TestExternalProfileAsync(
+    public async Task<Result<McpConnectivityTestResult>> TestExternalProfileAsync(
         ExternalMcpClientProfile profile,
         CancellationToken ct = default)
     {
-        return ExecuteAsync(() =>
+        var decision = await authorizer.AuthorizeAsync(McpPermissions.Manage, ct: ct);
+        if (!decision.IsAllowed) return decision.ToFailure<McpConnectivityTestResult>();
+
+        return await ExecuteAsync(() =>
         {
             ArgumentNullException.ThrowIfNull(profile);
             return catalog.TestExternalProfileAsync(profile, ct);
@@ -64,20 +95,19 @@ public sealed class McpFacade
     /// Saves and returns the normalized user-managed profile, then invalidates cached clients and tools.
     /// Does not read management metadata or write capability enablement state.
     /// </summary>
-    public Task<Result<ExternalMcpClientProfile>> SaveExternalProfileAsync(
+    public async Task<Result<ExternalMcpClientProfile>> SaveExternalProfileAsync(
         ExternalMcpClientProfile profile,
         CancellationToken ct = default)
     {
-        return ExecuteAsync(async () =>
-        {
-            ArgumentNullException.ThrowIfNull(profile);
-            var normalized = profile.NormalizeForPersistence();
-            if (catalog.HasProtectedEntryName(normalized.Name))
-            {
-                throw new InvalidOperationException(
-                    $"MCP entry '{normalized.Name}' is code-defined or local and cannot be overwritten from the UI.");
-            }
+        var decision = await authorizer.AuthorizeAsync(McpPermissions.Manage, ct: ct);
+        if (!decision.IsAllowed) return decision.ToFailure<ExternalMcpClientProfile>();
 
+        if (catalog.HasProtectedEntryName(profile.Name.Trim()))
+            return Result.Failure<ExternalMcpClientProfile>("A code-defined or local MCP entry cannot be overwritten.", ResultStatus.Conflict);
+
+        return await ExecuteAsync(async () =>
+        {
+            var normalized = profile.NormalizeForPersistence();
             await profileStore.SaveAsync(normalized, ct);
             // Once committed, invalidate even if the caller no longer waits for the result.
             await catalog.InvalidateExternalEntriesAsync();
@@ -90,11 +120,14 @@ public sealed class McpFacade
     /// removes its enablement override. An Ok result with a message means the deletion committed but
     /// the independent override cleanup did not complete; retry the cleanup, not the deletion.
     /// </summary>
-    public Task<Result> DeleteExternalProfileAsync(
+    public async Task<Result> DeleteExternalProfileAsync(
         string name,
         CancellationToken ct = default)
     {
-        return ExecuteCommandAsync(async () =>
+        var decision = await authorizer.AuthorizeAsync(McpPermissions.Manage, ct: ct);
+        if (!decision.IsAllowed) return decision.ToFailure();
+
+        return await ExecuteCommandAsync(async () =>
         {
             ArgumentException.ThrowIfNullOrWhiteSpace(name);
             if (!await profileStore.DeleteAsync(name, ct))
@@ -120,9 +153,12 @@ public sealed class McpFacade
     /// Invalidates external clients and forces discovery of the current profiles, including manual file changes.
     /// Does not write capability state or discover unrelated capability sources.
     /// </summary>
-    public Task<Result> ReloadExternalProfilesAsync(CancellationToken ct = default)
+    public async Task<Result> ReloadExternalProfilesAsync(CancellationToken ct = default)
     {
-        return ExecuteCommandAsync(async () =>
+        var decision = await authorizer.AuthorizeAsync(McpPermissions.Manage, ct: ct);
+        if (!decision.IsAllowed) return decision.ToFailure();
+
+        return await ExecuteCommandAsync(async () =>
         {
             await catalog.ReloadExternalEntriesAsync(ct);
             return Result.Success();
@@ -135,8 +171,11 @@ public sealed class McpFacade
     /// <param name="serverName">Logical name of a local HTTP MCP server in the catalog.</param>
     /// <param name="endpointUrl">Absolute HTTP endpoint the pack's helper scripts call by default.</param>
     /// <param name="targetRoot">Directory that receives <c>targetRoot/&lt;skill name&gt;</c>; must not already contain it.</param>
-    public Result<McpSkillPackExportResult> ExportSkillPack(string serverName, string endpointUrl, string targetRoot)
+    public async Task<Result<McpSkillPackExportResult>> ExportSkillPackAsync(string serverName, string endpointUrl, string targetRoot)
     {
+        var decision = await authorizer.AuthorizeAsync(McpPermissions.Manage);
+        if (!decision.IsAllowed) return decision.ToFailure<McpSkillPackExportResult>();
+
         return Execute(() =>
         {
             ArgumentException.ThrowIfNullOrWhiteSpace(serverName);
@@ -163,9 +202,9 @@ public sealed class McpFacade
         {
             throw;
         }
-        catch (Exception ex)
+        catch (Exception)
         {
-            return Result.Failure<T>(ex.GetMessageRecursively());
+            return Result.Failure<T>("Mcp operation failed.");
         }
     }
 
@@ -179,9 +218,9 @@ public sealed class McpFacade
         {
             throw;
         }
-        catch (Exception ex)
+        catch (Exception)
         {
-            return Result.Failure(ex.GetMessageRecursively());
+            return Result.Failure("Mcp operation failed.");
         }
     }
 
@@ -191,9 +230,9 @@ public sealed class McpFacade
         {
             return Result.Success<T>(operation());
         }
-        catch (Exception ex)
+        catch (Exception)
         {
-            return Result.Failure<T>(ex.GetMessageRecursively());
+            return Result.Failure<T>("Mcp operation failed.");
         }
     }
 }

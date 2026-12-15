@@ -269,6 +269,7 @@ public sealed partial class RAGManagePageState : IAsyncDisposable
             HasValidVectors: false
         };
 
+    private string? _activeBatchId;
     private bool IsBatchIndexingRunning
     {
         get
@@ -286,7 +287,7 @@ public sealed partial class RAGManagePageState : IAsyncDisposable
                 return true;
             }
 
-            return _indexingFacade.IsBatchActive(SelectedKnowledgeBase.Id);
+            return _activeBatchId == SelectedKnowledgeBase.Id;
         }
     }
 

@@ -54,7 +54,27 @@ public sealed record ObservableExceptionSnapshot(string TypeName, string Message
 /// <param name="LogLevel">The level recorded at the time of this entry.</param>
 public sealed record ObservableStateEntrySnapshot(long Sequence, DateTime Timestamp,
     ObservableValueSnapshot PreviousState, ObservableValueSnapshot CurrentState, string Message,
-    ObservableExceptionSnapshot? Exception, LogLevel? LogLevel);
+    ObservableExceptionSnapshot? Exception, LogLevel? LogLevel)
+{
+    internal static ObservableStateEntrySnapshot Capture(ObservableStateEntry entry) =>
+        new(entry.Sequence, entry.Timestamp, ObservableValueSnapshot.Capture(entry.PreviousState),
+            ObservableValueSnapshot.Capture(entry.CurrentState), entry.Message,
+            ObservableExceptionSnapshot.Capture(entry.Exception), entry.LogLevel);
+}
+
+/// <summary>Detached operator inventory. Capturing a row never copies history or hands out a mutable tracker.</summary>
+public sealed record ObservableInstanceSummary(
+    string InstanceId, string InstanceName, Type? InstanceType, string? InstanceKey, string? GroupId,
+    ObservableValueSnapshot CurrentState, DateTime StateChangedAt, DateTime RegisteredAt,
+    int TotalStateChanges, int TotalExceptions, int HistoryCount, int ExceptionCount,
+    bool HasExceptions, LogLevel? CurrentLogLevel, bool IsUnhealthy)
+{
+    internal static ObservableInstanceSummary Capture(ObservableInstanceTracker instance) =>
+        new(instance.InstanceId, instance.InstanceName, instance.InstanceType, instance.InstanceKey, instance.GroupId,
+            ObservableValueSnapshot.Capture(instance.CurrentState), instance.StateChangedAt, instance.RegisteredAt,
+            instance.TotalStateChanges, instance.TotalExceptions, instance.Count, instance.ExceptionCount,
+            instance.HasExceptions, instance.CurrentLogLevel, instance.IsUnhealthy());
+}
 
 /// <summary>Identifies one registration, including when the same instance ID is reused.</summary>
 /// <param name="InstanceId">The registry key.</param>

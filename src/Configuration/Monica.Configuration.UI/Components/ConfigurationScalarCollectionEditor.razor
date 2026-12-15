@@ -6,8 +6,10 @@
         @L["Console:State:CollectionSummary", _items.Count]
         @if (Sensitive)
         {
-            <MudIconButton Icon="@(_revealed ? MoIcons.EyeOff : MoIcons.Eye)" Size="Size.Small" aria-label="@L[_revealed ? "Sensitive:Actions:Hide" : "Sensitive:Actions:Reveal"]"
-                           OnClick="() => _revealed = !_revealed" />
+            <MoAuthorize Permission="@ConfigurationPermissions.ViewSensitive" Context="access">
+                <MudIconButton Icon="@(_revealed ? MoIcons.EyeOff : MoIcons.Eye)" Size="Size.Small" aria-label="@L[_revealed ? "Sensitive:Actions:Hide" : "Sensitive:Actions:Reveal"]"
+                               OnClick="() => _revealed = !_revealed" />
+            </MoAuthorize>
         }
     </div>
     @if (Node.IsScalarList())

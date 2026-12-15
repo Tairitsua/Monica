@@ -23,11 +23,11 @@ internal sealed class SystemInfoUiTestContext : BunitContext
     {
         JSInterop.Mode = JSRuntimeMode.Loose;
         Services.AddMudServices();
+        Services.AddPagePermissions();
         Services.AddOptions();
         var pages = new PageRegistry();
         pages.Seal();
         Services.AddSingleton<IPageCatalog>(pages);
-        Services.AddSingleton(TestPagePermissions.Create());
         Services.AddScoped<PageAccessEvaluator>();
         Services.AddSingleton<global::Monica.UI.Shared.Services.MoTimeFormatter>();
         Services.AddSingleton(localizer ?? new EchoStringLocalizer<SystemInfoResource>());

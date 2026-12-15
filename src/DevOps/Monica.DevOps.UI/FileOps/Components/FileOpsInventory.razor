@@ -2,6 +2,7 @@
 @using Monica.DevOps.UI.FileOps.Support
 @implements IAsyncDisposable
 @inject IJSRuntime JS
+@inject PermissionViewState Permissions
 @inject IStringLocalizer<FileOpsUIResource> L
 @inject MoTimeFormatter UiTime
 
@@ -63,12 +64,16 @@
                 <strong>@label</strong>
                 <div class="fo-batch-actions">
                     <button type="button" class="fo-ghost" disabled="@Controller.IsBusy" @onclick="ClearSelection">@L["Design:BatchClear"]</button>
-                    <button type="button" class="fo-outline" disabled="@(!canZip || Controller.IsBusy)" @onclick="DownloadSelection">
-                        <MoIcon Icon="@MoIcons.Archive" Size="15px" />@L["Design:BatchZip"]
-                    </button>
-                    <button type="button" class="mo-vl-soft-action mo-vl-role--error" disabled="@(!canDelete || Controller.IsBusy)" @onclick="DeleteSelection">
-                        <MoIcon Icon="@MoIcons.Delete" Size="15px" />@L["Design:BatchDelete"]
-                    </button>
+                    <MoAuthorize Permission="@FileOpsPermissions.Download" Context="access">
+                        <button type="button" class="fo-outline" disabled="@(!canZip || Controller.IsBusy)" @onclick="DownloadSelection">
+                            <MoIcon Icon="@MoIcons.Archive" Size="15px" />@L["Design:BatchZip"]
+                        </button>
+                    </MoAuthorize>
+                    <MoAuthorize Permission="@FileOpsPermissions.Delete" Context="access">
+                        <button type="button" class="mo-vl-soft-action mo-vl-role--error" disabled="@(!canDelete || Controller.IsBusy)" @onclick="DeleteSelection">
+                            <MoIcon Icon="@MoIcons.Delete" Size="15px" />@L["Design:BatchDelete"]
+                        </button>
+                    </MoAuthorize>
                 </div>
             </div>
             <p class="fo-batch-note">@L["Design:BatchZipRule"] @if (!canZip || !canDelete) { @L["Design:BatchIneligible"] }</p>
@@ -91,9 +96,11 @@
             <h2>@L["Design:InvEmptyTitle"]</h2><p>@L["Design:InvEmptyBody"]</p>
             @if (Browse.CanCreateDirectory)
             {
-                <button type="button" class="fo-outline" disabled="@Controller.IsBusy" @onclick="Create">
-                    <MoIcon Icon="@MoIcons.FolderPlus" Size="15px" />@L["Design:ActNewFolder"]
-                </button>
+                <MoAuthorize Permission="@FileOpsPermissions.Write" Context="access">
+                    <button type="button" class="fo-outline" disabled="@Controller.IsBusy" @onclick="Create">
+                        <MoIcon Icon="@MoIcons.FolderPlus" Size="15px" />@L["Design:ActNewFolder"]
+                    </button>
+                </MoAuthorize>
             }
         </MoContentState>
     }
@@ -169,17 +176,21 @@
                             <td class="fo-col-act" data-label="@L["Design:ColActions"]">
                                 <div class="fo-row-acts">
                                     <button type="button" class="fo-ghost" @onclick="@(() => Open.InvokeAsync(entry))">
-                                        @L[entry.IsDirectory ? "Design:ActOpen" : cap == FileOpsCapability.Editable ? "Design:ActEdit" : "Design:ActInspect"]
+                                        @L[entry.IsDirectory ? "Design:ActOpen" : _canWrite && cap == FileOpsCapability.Editable ? "Design:ActEdit" : "Design:ActInspect"]
                                     </button>
                                     @if (!entry.IsDirectory && entry.CanDownload)
                                     {
-                                        <button type="button" class="fo-icon" aria-label="@L["Design:RowDownload", entry.Name]" title="@L["Design:ActDownload"]"
-                                                @onclick="@(() => Download.InvokeAsync(entry.FullPath))"><MoIcon Icon="@MoIcons.Download" Size="16px" /></button>
+                                        <MoAuthorize Permission="@FileOpsPermissions.Download" Context="access">
+                                            <button type="button" class="fo-icon" aria-label="@L["Design:RowDownload", entry.Name]" title="@L["Design:ActDownload"]"
+                                                    @onclick="@(() => Download.InvokeAsync(entry.FullPath))"><MoIcon Icon="@MoIcons.Download" Size="16px" /></button>
+                                        </MoAuthorize>
                                     }
                                     @if (entry.CanDelete)
                                     {
-                                        <button type="button" class="fo-icon fo-delete" aria-label="@L["Design:RowDelete", entry.Name]" title="@L["Design:ActDelete"]"
-                                                @onclick="@(() => Delete.InvokeAsync(entry))"><MoIcon Icon="@MoIcons.Delete" Size="16px" /></button>
+                                        <MoAuthorize Permission="@FileOpsPermissions.Delete" Context="access">
+                                            <button type="button" class="fo-icon fo-delete" aria-label="@L["Design:RowDelete", entry.Name]" title="@L["Design:ActDelete"]"
+                                                    @onclick="@(() => Delete.InvokeAsync(entry))"><MoIcon Icon="@MoIcons.Delete" Size="16px" /></button>
+                                        </MoAuthorize>
                                     }
                                 </div>
                             </td>
@@ -214,6 +225,11 @@
     private bool AllChecked => _rows.Count > 0 && CheckedVisible == _rows.Count;
     private bool Mixed => !AllChecked && CheckedVisible != 0;
     private string SortIcon => Query.Descending ? MoIcons.ArrowDown : MoIcons.ArrowUp;
+
+    private bool _canWrite;
+
+    protected override async Task OnInitializedAsync() =>
+        _canWrite = (await Permissions.EvaluateAsync(FileOpsPermissions.Write)).IsAllowed;
 
     protected override void OnParametersSet()
     {

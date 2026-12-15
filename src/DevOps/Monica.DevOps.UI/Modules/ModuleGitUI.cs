@@ -55,21 +55,24 @@ public class ModuleGitUI : MonicaModule<ModuleGitUIOption>, IUIModule
                     MoIcons.FileCode,
                     category,
                     addToNav: true,
-                    navOrder: 55);
+                    navOrder: 55,
+                    requiredPermission: GitPermissions.View);
                 registry.RegisterLocalizedPage<UIGitSyncHistoryPage, GitResource>(
                     UIGitSyncHistoryPage.PAGE_URL,
                     "Pages:GitSyncHistory:Title",
                     MoIcons.History,
                     category,
                     addToNav: true,
-                    navOrder: 56);
+                    navOrder: 56,
+                    requiredPermission: GitPermissions.View);
                 registry.RegisterLocalizedPage<UIGitCredentialsPage, GitResource>(
                     UIGitCredentialsPage.PAGE_URL,
                     "Pages:GitCredentials:Title",
                     MoIcons.Key,
                     category,
                     addToNav: true,
-                    navOrder: 57);
+                    navOrder: 57,
+                    requiredPermission: GitPermissions.ManageCredentials);
             }));
     }
 

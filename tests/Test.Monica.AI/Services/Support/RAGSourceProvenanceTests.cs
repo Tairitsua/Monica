@@ -272,7 +272,7 @@ public sealed class RAGSourceProvenanceTests
         var result = await scope.Resolve<KnowledgeDocumentFacade>().RemoveDocumentAsync("SOURCE", DOCUMENT_ID);
 
         result.IsFailure().Should().BeTrue();
-        result.Message.Should().Contain("Vector backend failed.");
+        result.Message.Should().Contain("Failed to remove document.");
         await sources.DidNotReceive().DeleteContentAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
         (await scope.Resolve<IDocumentIndexStateStore>().GetDocumentStateAsync("source", DOCUMENT_ID, scope.CancellationToken))
             .Should().NotBeNull();
@@ -419,7 +419,7 @@ public sealed class RAGSourceProvenanceTests
 
         var preview = await scope.Resolve<RAGIndexingFacade>().GetDocumentChunksAsync("source", DOCUMENT_ID);
         preview.Status.Should().NotBe(ResultStatus.Ok);
-        preview.Message.Should().Contain("no available source content");
+        preview.Message.Should().Contain("Failed to load chunks");
         preview.Data.Should().BeNull();
         var indexed = await scope.Resolve<RAGIndexingFacade>().StartBatchAsync("source", [DOCUMENT_ID], ct: scope.CancellationToken);
         indexed.Status.Should().NotBe(ResultStatus.Ok);
@@ -463,7 +463,7 @@ public sealed class RAGSourceProvenanceTests
         var result = await scope.Resolve<RAGIndexingFacade>().GetDocumentChunksAsync("source", DOCUMENT_ID);
 
         result.Status.Should().NotBe(ResultStatus.Ok);
-        result.Message.Should().Contain("not found in knowledge base");
+        result.Message.Should().Contain("Failed to load chunks");
         result.Data.Should().BeNull();
     }
 
@@ -587,7 +587,7 @@ public sealed class RAGSourceProvenanceTests
         var incompatible = await search.SearchAsync("source content", ["source"],
             embeddingOverride: embeddingOverride, ct: scope.CancellationToken);
         incompatible.IsFailure().Should().BeTrue();
-        incompatible.Message.Should().Contain("dimensions");
+        incompatible.Message.Should().Contain("Search failed.");
         incompatible.Data.Should().BeNull();
     }
 
@@ -781,6 +781,9 @@ public sealed class RAGSourceProvenanceTests
     {
         protected override void ConfigureMonica(IMonicaBuilder builder)
         {
+            builder.AddAuthorization(auth => auth.ForGroup(AIPermissions.Group).AllowAnonymous());
+            builder.AddAuthorization(auth => auth.ForGroup(KnowledgeBasePermissions.Group).AllowAnonymous());
+            builder.AddAuthorization(auth => auth.ForGroup(RAGPermissions.Group).AllowAnonymous());
             builder.AddAI(options => options.StorageRootPath = root);
             builder.AddKnowledgeBase(options =>
             {

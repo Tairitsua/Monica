@@ -95,7 +95,7 @@ public sealed partial class ChatPageState
     private async Task<ChatSession?> TryCreateSessionAsync(bool discardAttachments = false)
     {
         if (_disposed || workspace.HasLoadFailure) return null;
-        RefreshProviders();
+        await RefreshProvidersAsync();
         if (Providers.Count == 0) return null;
         if (discardAttachments && !await DiscardAttachmentsAsync()) return null;
         var result = await chatFacade.CreateSessionAsync(CurrentProviderId, CurrentModelName,

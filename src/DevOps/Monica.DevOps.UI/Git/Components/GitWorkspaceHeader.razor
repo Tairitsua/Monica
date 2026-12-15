@@ -26,10 +26,12 @@
         </MudButton>
         @if (Kind == GitWorkspacePageKind.Repositories)
         {
-            <MudButton Variant="@(CanSyncAll ? Variant.Filled : Variant.Outlined)" Color="Color.Primary"
-                       Disabled="@(!CanSyncAll || Workspace.IsBusy)" OnClick="SyncAll" DropShadow="false" Class="git-header-action">
-                <MoIcon Icon="@MoIcons.Refresh" Size="16px" /> @Text.T("GitWorkbench:SyncAll")
-            </MudButton>
+            <MoAuthorize Permission="@GitPermissions.Sync" Context="access">
+                <MudButton Variant="@(CanSyncAll ? Variant.Filled : Variant.Outlined)" Color="Color.Primary"
+                           Disabled="@(!CanSyncAll || Workspace.IsBusy)" OnClick="SyncAll" DropShadow="false" Class="git-header-action">
+                    <MoIcon Icon="@MoIcons.Refresh" Size="16px" /> @Text.T("GitWorkbench:SyncAll")
+                </MudButton>
+            </MoAuthorize>
         }
     </Actions>
 </MoPageMasthead>

@@ -47,7 +47,11 @@ public sealed class WorkbenchCompositionTests
     public async Task AddSystemInfoUI_WhenEnabled_ShouldContributeTheDefaultHome()
     {
         var token = TestContext.Current.CancellationToken;
-        await using var host = await new Factory(builder => builder.AddSystemInfoUI()).CreateAsync(cancellationToken: token);
+        await using var host = await new Factory(builder =>
+        {
+            builder.AddAuthorization(auth => auth.For(SystemInfoPermissions.View).AllowAnonymous());
+            builder.AddSystemInfoUI();
+        }).CreateAsync(cancellationToken: token);
         await using var scope = host.CreateScope(token);
         Assert.Equal(UISystemInfoPage.PAGE_URL, await scope.Resolve<ShellHomeResolver>().ResolveHomeHrefAsync(token));
     }

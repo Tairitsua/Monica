@@ -79,11 +79,13 @@
                                     <td class="is-number">
                                         @if (source.Kind == ConfigurationSourceKind.JsonFile)
                                         {
-                                            <MudButton Class="configuration-sources-file-action" Variant="Variant.Outlined" Size="Size.Small" StartIcon="@MoIcons.FileText"
-                                                       aria-label="@L["Sources:Actions:ViewFileFor", source.DisplayName]" Disabled="@FileButtonDisabled(source)"
-                                                       aria-disabled="@(_fileDialogOpen ? "true" : "false")" OnClick="() => ViewFileAsync(source)">
-                                                @L["Sources:Actions:ViewFile"]
-                                            </MudButton>
+                                            <MoAuthorize Permission="@ConfigurationPermissions.ViewSensitive" Context="access">
+                                                <MudButton Class="configuration-sources-file-action" Variant="Variant.Outlined" Size="Size.Small" StartIcon="@MoIcons.FileText"
+                                                           aria-label="@L["Sources:Actions:ViewFileFor", source.DisplayName]" Disabled="@FileButtonDisabled(source)"
+                                                           aria-disabled="@(_fileDialogOpen ? "true" : "false")" OnClick="() => ViewFileAsync(source)">
+                                                    @L["Sources:Actions:ViewFile"]
+                                                </MudButton>
+                                            </MoAuthorize>
                                         }
                                     </td>
                                 </tr>

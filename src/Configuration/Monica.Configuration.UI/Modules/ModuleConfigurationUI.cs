@@ -59,42 +59,48 @@ public sealed class ModuleConfigurationUI : MonicaModule<ModuleConfigurationUIOp
             MoIcons.Sliders,
             BuiltInNavigationCategoryIds.Configuration,
             addToNav: true,
-            navOrder: 10);
+            navOrder: 10,
+            requiredPermission: ConfigurationPermissions.View);
         registry.RegisterLocalizedPage<ConfigurationHistoryPage, ConfigurationUIResource>(
             ConfigurationUiRoutes.HISTORY_ROUTE,
             "Pages:ConfigurationHistory:Title",
             MoIcons.History,
             BuiltInNavigationCategoryIds.Configuration,
             addToNav: true,
-            navOrder: 20);
+            navOrder: 20,
+            requiredPermission: ConfigurationPermissions.View);
         registry.RegisterLocalizedPage<ConfigurationVersionsPage, ConfigurationUIResource>(
             ConfigurationUiRoutes.VERSIONS_ROUTE,
             "Pages:ConfigurationVersions:Title",
             MoIcons.Restore,
             BuiltInNavigationCategoryIds.Configuration,
             addToNav: true,
-            navOrder: 25);
+            navOrder: 25,
+            requiredPermission: ConfigurationPermissions.View);
         registry.RegisterLocalizedPage<ConfigurationDebugPage, ConfigurationUIResource>(
             ConfigurationUiRoutes.DEBUG_ROUTE,
             "Pages:ConfigurationDebug:Title",
             MoIcons.Bug,
             BuiltInNavigationCategoryIds.Configuration,
             addToNav: true,
-            navOrder: 30);
+            navOrder: 30,
+            requiredPermission: ConfigurationPermissions.ViewSensitive);
         registry.RegisterLocalizedPage<ConfigurationSourcesPage, ConfigurationUIResource>(
             ConfigurationUiRoutes.SOURCES_ROUTE,
             "Pages:ConfigurationSources:Title",
             MoIcons.Workflow,
             BuiltInNavigationCategoryIds.Configuration,
             addToNav: true,
-            navOrder: 35);
+            navOrder: 35,
+            requiredPermission: ConfigurationPermissions.View);
         registry.RegisterLocalizedPage<ConfigurationStoragePage, ConfigurationUIResource>(
             ConfigurationUiRoutes.STORAGE_ROUTE,
             "Pages:ConfigurationStorage:Title",
             MoIcons.Database,
             BuiltInNavigationCategoryIds.Configuration,
             addToNav: true,
-            navOrder: 40);
+            navOrder: 40,
+            requiredPermission: ConfigurationPermissions.View);
     }
 
     /// <inheritdoc />

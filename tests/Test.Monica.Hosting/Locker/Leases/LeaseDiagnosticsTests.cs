@@ -184,7 +184,7 @@ public sealed class LeaseDiagnosticsTests
         new(builder =>
         {
             builder.AddLeaseDiagnostics(options => options.Authorities.Add(Authority));
-            builder.AddAuthorization(auth => auth.For(LockerPermissions.View).AllowAnonymous()
+            builder.AddAuthorization(auth => auth.For(LockerPermissions.View, LockerPermissions.Revoke).AllowAnonymous()
                 .AddRequirement(new AssertionRequirement(_ => access?.Allowed ?? true)));
         }, services =>
         {

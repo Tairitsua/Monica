@@ -119,9 +119,11 @@
                             {
                                 <div class="cfg-batch">
                                     <MudButton Class="mo-vl-button" Size="Size.Small" Ripple="false" OnClick="ClearSelection">@L["Console:History:BatchClear"]</MudButton>
-                                    <MudButton Class="mo-vl-button" Size="Size.Small" StartIcon="@MoIcons.Restore" Color="Color.Primary" Variant="Variant.Filled"
-                                               Ripple="false" Disabled="@(!SelectedRecords.All(CanRollbackRow))"
-                                               OnClick="RollbackSelectionAsync">@L["Console:History:Batch", SelectedRecords.Length]</MudButton>
+                                    <MoAuthorize Permission="@ConfigurationPermissions.Edit" Context="access">
+                                        <MudButton Class="mo-vl-button" Size="Size.Small" StartIcon="@MoIcons.Restore" Color="Color.Primary" Variant="Variant.Filled"
+                                                   Ripple="false" Disabled="@(!SelectedRecords.All(CanRollbackRow))"
+                                                   OnClick="RollbackSelectionAsync">@L["Console:History:Batch", SelectedRecords.Length]</MudButton>
+                                    </MoAuthorize>
                                 </div>
                             }
                             <div class="configuration-history-table">
@@ -171,8 +173,10 @@
                                                                OnClick="() => ShowHistoryAsync(context)">@L["History:Actions:ViewChange"]</MudButton>
                                                 </MudTooltip>
                                                 <MudTooltip Text="@RollbackTooltip(CanRollbackHistory(context))">
-                                                    <MudButton Class="mo-vl-button" Size="Size.Small" Ripple="false" Disabled="@(!CanRollbackHistory(context))"
-                                                               OnClick="() => RollbackHistoryAsync(context)">@L["Rollback:Confirm"]</MudButton>
+                                                    <MoAuthorize Permission="@ConfigurationPermissions.Edit" Context="access">
+                                                        <MudButton Class="mo-vl-button" Size="Size.Small" Ripple="false" Disabled="@(!CanRollbackHistory(context))"
+                                                                   OnClick="() => RollbackHistoryAsync(context)">@L["Rollback:Confirm"]</MudButton>
+                                                    </MoAuthorize>
                                                 </MudTooltip>
                                             </div>
                                         </MudTd>
@@ -218,8 +222,10 @@
                                                                OnClick="() => ShowGroupHistoryAsync(context)">@L["Group:ViewHistory"]</MudButton>
                                                 </MudTooltip>
                                                 <MudTooltip Text="@RollbackTooltip(CanRollbackGroup(context))">
-                                                    <MudButton Class="mo-vl-button" Size="Size.Small" Ripple="false" Disabled="@(!CanRollbackGroup(context))"
-                                                               OnClick="() => RollbackGroupAsync(context)">@L["Rollback:Confirm"]</MudButton>
+                                                    <MoAuthorize Permission="@ConfigurationPermissions.Edit" Context="access">
+                                                        <MudButton Class="mo-vl-button" Size="Size.Small" Ripple="false" Disabled="@(!CanRollbackGroup(context))"
+                                                                   OnClick="() => RollbackGroupAsync(context)">@L["Rollback:Confirm"]</MudButton>
+                                                    </MoAuthorize>
                                                 </MudTooltip>
                                             </div>
                                         </MudTd>

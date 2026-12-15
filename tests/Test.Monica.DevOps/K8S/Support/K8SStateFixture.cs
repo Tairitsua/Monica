@@ -1,3 +1,4 @@
+using Monica.Testing.Authorization;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using Monica.DevOps.K8S.Abstractions;
@@ -22,7 +23,7 @@ internal sealed class K8SStateFixture
         var discovery = new K8SResourceDiscoveryService(Provider);
         var localizer = new EchoStringLocalizer<K8SResource>();
         Cluster = new K8SClusterService(Store, discovery, Provider, NullLogger<K8SClusterService>.Instance);
-        Facade = new(Cluster,
+        Facade = new(TestPermissions.AllowAll(), Cluster,
             new K8SRestartService(discovery, Store, Provider), new K8SScaleService(discovery, Store, Provider),
             new K8SMessageLocalizer(localizer), localizer, NullLogger<K8SFacade>.Instance);
     }

@@ -37,6 +37,7 @@ public sealed class PermissionKernelTests
         {
             a.AddPermissions("Explicit", PermissionScope.Operational, p => p.Read("Separate"));
             a.ForGroup("Explicit").Deny();
+            a.ForGroup(ExecutionPipelinePermissions.Group).Deny();
         }, builder =>
         {
             builder.Environment.EnvironmentName = environment;

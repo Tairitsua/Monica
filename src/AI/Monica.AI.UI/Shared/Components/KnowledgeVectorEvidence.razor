@@ -42,8 +42,10 @@
 
     <div class="kr-probe-heading">
         <h3>@K("sheetVectorProbeTitle")</h3>
-        <MudButton Variant="Variant.Filled" Color="Color.Primary" Size="Size.Small" StartIcon="@MoIcons.Play"
-                    aria-disabled="@(_probing ? "true" : null)" OnClick="ProbeAsync">@K(_probing ? "sheetEmbedTesting" : "vsProbeBtn")</MudButton>
+        <MoAuthorize Permission="@RAGPermissions.Manage" Context="access">
+            <MudButton Variant="Variant.Filled" Color="Color.Primary" Size="Size.Small" StartIcon="@MoIcons.Play"
+                        aria-disabled="@(_probing ? "true" : null)" OnClick="ProbeAsync">@K(_probing ? "sheetEmbedTesting" : "vsProbeBtn")</MudButton>
+        </MoAuthorize>
     </div>
     @if (Workbench.VectorProbe is { } probe)
     {
@@ -66,9 +68,9 @@
     private string? _error;
     private bool _probing;
 
-    protected override void OnInitialized()
+    protected override async Task OnInitializedAsync()
     {
-        var result = Vectors.GetDiagnostics();
+        var result = await Vectors.GetDiagnosticsAsync();
         _details = result.Data;
         _error = result.Message;
     }

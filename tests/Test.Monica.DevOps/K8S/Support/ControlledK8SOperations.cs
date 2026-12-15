@@ -1,3 +1,4 @@
+using Monica.Testing.Authorization;
 using System.Text.Json;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
@@ -33,7 +34,7 @@ internal sealed class ControlledK8SOperations : IK8SProvider
         Scale = new(discovery, Store, this);
         Cluster = new(Store, discovery, this, NullLogger<K8SClusterService>.Instance);
         var localizer = new EchoStringLocalizer<K8SResource>();
-        Facade = new(Cluster, Restart, Scale, new K8SMessageLocalizer(localizer), localizer, NullLogger<K8SFacade>.Instance);
+        Facade = new(TestPermissions.AllowAll(), Cluster, Restart, Scale, new K8SMessageLocalizer(localizer), localizer, NullLogger<K8SFacade>.Instance);
     }
 
     public static K8SRuntimeConfigUpdate Configuration(string node)

@@ -1,3 +1,5 @@
+using Monica.Core.Authorization;
+using Monica.Core.Authorization.Models;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Logging;
@@ -40,6 +42,12 @@ public sealed class ModuleKnowledgeBase : MonicaModule<ModuleKnowledgeBaseOption
     /// <inheritdoc />
     public override void Describe(ModuleDescriptor module)
     {
+        module.Require<ModuleAuthorization, ModuleAuthorizationOption>(static auth =>
+            auth.AddPermissions(KnowledgeBasePermissions.Group, PermissionScope.Operational, permissions =>
+            {
+                permissions.Read(KnowledgeBasePermissions.View, PermissionTraits.Sensitive);
+                permissions.Write(KnowledgeBasePermissions.Manage);
+            }, typeof(ModuleKnowledgeBase)));
         module.Require<ModuleSkillSystem>();
         module.Require<ModuleMarkdown>();
     }
@@ -70,9 +78,11 @@ public sealed class ModuleKnowledgeBase : MonicaModule<ModuleKnowledgeBaseOption
         services.TryAddSingleton<KnowledgeDocumentService>();
         services.TryAddSingleton<IKnowledgeDocumentQueryService, KnowledgeDocumentQueryService>();
         services.AddScoped(sp => new KnowledgeBaseFacade(
+            sp.GetRequiredService<IPermissionAuthorizer>(),
             sp.GetRequiredService<KnowledgeBaseService>(),
             sp.GetRequiredService<ILogger<KnowledgeBaseFacade>>()));
         services.AddScoped(sp => new KnowledgeDocumentFacade(
+            sp.GetRequiredService<IPermissionAuthorizer>(),
             sp.GetRequiredService<KnowledgeDocumentService>(),
             sp.GetRequiredService<IMarkdownDocumentCatalog>(),
             sp.GetRequiredService<ILogger<KnowledgeDocumentFacade>>()));

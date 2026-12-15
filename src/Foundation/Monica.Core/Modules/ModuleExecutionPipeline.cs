@@ -2,7 +2,6 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Monica.Core.Execution;
 using Monica.Core.Execution.Abstractions;
-using Monica.Core.Execution.Facades;
 using Monica.Core.Execution.Models.Internal;
 using Monica.Core.Execution.Services;
 using Monica.Core.Modularity;
@@ -82,7 +81,6 @@ public sealed class ModuleExecutionPipeline : MonicaModule<ModuleExecutionPipeli
         services.TryAddSingleton<ExecutionScopeContext>();
         services.TryAddSingleton<IExecutionPipelineCatalog>(serviceProvider =>
             serviceProvider.GetRequiredService<ExecutionBehaviorPlanCache>());
-        services.TryAddSingleton<ExecutionPipelineCatalogFacade>();
         services.TryAddScoped<IExecutionPipeline, ExecutionPipeline>();
     }
 

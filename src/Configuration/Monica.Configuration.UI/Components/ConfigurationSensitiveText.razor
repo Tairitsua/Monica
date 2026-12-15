@@ -34,15 +34,17 @@ else
         {
             <span class="cfg-sensitive-masked" oncopy="return false" oncut="return false">@ConfigurationDisplayValue.Mask</span>
         }
-        <button type="button"
-                class="cfg-sensitive-eye"
-                aria-pressed="@(_revealed ? "true" : "false")"
-                aria-label="@EyeLabel"
-                title="@EyeLabel"
-                @onclick="Toggle"
-                @onclick:stopPropagation="true">
-            <MoIcon Icon="@(_revealed ? MoIcons.EyeOff : MoIcons.Eye)" Size="14px" />
-        </button>
+        <MoAuthorize Permission="@ConfigurationPermissions.ViewSensitive" Context="access">
+            <button type="button"
+                    class="cfg-sensitive-eye"
+                    aria-pressed="@(_revealed ? "true" : "false")"
+                    aria-label="@EyeLabel"
+                    title="@EyeLabel"
+                    @onclick="Toggle"
+                    @onclick:stopPropagation="true">
+                <MoIcon Icon="@(_revealed ? MoIcons.EyeOff : MoIcons.Eye)" Size="14px" />
+            </button>
+        </MoAuthorize>
     </span>
 }
 

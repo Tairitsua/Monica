@@ -1,10 +1,6 @@
-using Microsoft.AspNetCore.Hosting.Server;
-using Microsoft.Extensions.Hosting;
+using Monica.Core.Authorization;
 using Microsoft.Extensions.Localization;
 using Microsoft.Extensions.Logging;
-using Microsoft.Extensions.Options;
-using Monica.Core;
-using Monica.Core.ApplicationRoles;
 using Monica.Core.Results;
 using Monica.Modules;
 using Monica.Core.UI.Localization;
@@ -17,58 +13,46 @@ namespace Monica.Core.UI.UISystemInfo.Facades;
 /// <summary>
 /// Provides the UI and HTTP boundary for safe, point-in-time host diagnostics and the optional self-restart action.
 /// </summary>
-/// <param name="server">The host-owned server whose live feature collection publishes listening addresses.</param>
-/// <param name="monicaApplication">The host-owned Monica application state.</param>
-/// <param name="shellOptions">The application identity displayed by the Monica shell.</param>
-/// <param name="timeFormatter">The host-owned Clock timezone used by Monica pages.</param>
-/// <param name="hostEnvironment">The Generic Host environment.</param>
-/// <param name="applicationLifetime">The Generic Host lifetime controller.</param>
-/// <param name="systemInfoOptions">The system-information module options.</param>
-/// <param name="localizer">The host-scoped system-information localizer.</param>
-/// <param name="loggerFactory">The host logger factory.</param>
-/// <param name="roleHealth">The optional application-model source of role placement and recovery evidence.</param>
-public sealed class SystemInfoFacade(
-    IServer server,
-    MonicaApplication monicaApplication,
-    IOptions<ModuleShellUIOption> shellOptions,
-    MoTimeFormatter timeFormatter,
-    IHostEnvironment hostEnvironment,
-    IHostApplicationLifetime applicationLifetime,
-    IOptions<ModuleSystemInfoUIOption> systemInfoOptions,
-    IStringLocalizer<SystemInfoResource> localizer,
-    ILoggerFactory loggerFactory,
-    IRoleHealthStateProvider? roleHealth = null)
+public sealed class SystemInfoFacade
 {
-    /// <summary>Creates a facade for a host without an application-model contributor.</summary>
-    public SystemInfoFacade(IServer server, MonicaApplication monicaApplication,
-        IOptions<ModuleShellUIOption> shellOptions, MoTimeFormatter timeFormatter, IHostEnvironment hostEnvironment,
-        IHostApplicationLifetime applicationLifetime, IOptions<ModuleSystemInfoUIOption> systemInfoOptions,
-        IStringLocalizer<SystemInfoResource> localizer, ILoggerFactory loggerFactory)
-        : this(server, monicaApplication, shellOptions, timeFormatter, hostEnvironment, applicationLifetime,
-            systemInfoOptions, localizer, loggerFactory, null) { }
+    private readonly IPermissionAuthorizer _authorizer;
+    private readonly SystemInfoSnapshotProvider _snapshotProvider;
+    private readonly SystemInfoRestartCoordinator _restartCoordinator;
+    private readonly IStringLocalizer<SystemInfoResource> localizer;
+    private readonly ILogger<SystemInfoFacade> _logger;
 
-    private readonly SystemInfoSnapshotProvider _snapshotProvider = new(
-        server,
-        monicaApplication,
-        shellOptions,
-        timeFormatter,
-        hostEnvironment,
-        roleHealth);
-    private readonly SystemInfoRestartCoordinator _restartCoordinator = new(
-        applicationLifetime,
-        systemInfoOptions,
-        loggerFactory.CreateLogger<SystemInfoRestartCoordinator>());
-    private readonly ILogger<SystemInfoFacade> _logger = loggerFactory.CreateLogger<SystemInfoFacade>();
-
-    /// <summary>
-    /// Captures one immutable system-information snapshot for the current host.
-    /// </summary>
-    /// <returns>A successful result containing the snapshot, or a localized failure result.</returns>
-    public Result<SystemInfoSnapshot> GetSnapshot()
+    internal SystemInfoFacade(IPermissionAuthorizer authorizer, SystemInfoSnapshotProvider snapshots,
+        SystemInfoRestartCoordinator restart, IStringLocalizer<SystemInfoResource> localizer, ILogger<SystemInfoFacade> logger)
     {
+        _authorizer = authorizer;
+        _snapshotProvider = snapshots;
+        _restartCoordinator = restart;
+        this.localizer = localizer;
+        _logger = logger;
+    }
+
+    /// <summary>Returns the public runtime summary without host identifiers, paths or listening addresses.</summary>
+    public Task<Result<SystemInfoSnapshot>> GetSnapshotAsync() => CaptureAsync(false);
+
+    /// <summary>Returns the full host dossier only to callers with ViewSensitive.</summary>
+    public Task<Result<SystemInfoSnapshot>> GetSensitiveSnapshotAsync() => CaptureAsync(true);
+
+    private async Task<Result<SystemInfoSnapshot>> CaptureAsync(bool sensitive)
+    {
+        var decision = await _authorizer.AuthorizeAsync(sensitive ? SystemInfoPermissions.ViewSensitive : SystemInfoPermissions.View);
+        if (!decision.IsAllowed) return decision.ToFailure<SystemInfoSnapshot>();
+
         try
         {
-            return Result.Success(_snapshotProvider.Capture());
+            var snapshot = _snapshotProvider.Capture();
+            return Result.Success(sensitive ? snapshot : snapshot with
+            {
+                Process = snapshot.Process with { ProcessPath = null, ProcessId = 0 },
+                Host = snapshot.Host with { MachineName = "", UserName = "", UserDomainName = "", CurrentDirectory = "" },
+                Endpoints = [],
+                ApplicationModel = null,
+                MonicaHost = null
+            });
         }
         catch (SystemInfoUnavailableException ex)
         {
@@ -93,8 +77,11 @@ public sealed class SystemInfoFacade(
     /// Requests graceful host shutdown so an external supervisor can restart the process.
     /// </summary>
     /// <returns>A localized result describing whether shutdown was scheduled.</returns>
-    public Result RequestSelfRestart()
+    public async Task<Result> RequestSelfRestartAsync()
     {
+        var decision = await _authorizer.AuthorizeAsync(SystemInfoPermissions.Restart);
+        if (!decision.IsAllowed) return decision.ToFailure();
+
         try
         {
             var request = _restartCoordinator.Request();

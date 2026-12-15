@@ -1,3 +1,4 @@
+using Monica.Testing.Authorization;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using Monica.DevOps.Git.Abstractions;
@@ -37,7 +38,7 @@ internal sealed class ControlledGitRepositoryService : IGitRepositoryService
         var option = new ModuleGitOption();
         if (!manualEnabled) option.SetEnabledSyncTriggers(GitSyncTrigger.Startup);
         var options = Options.Create(option);
-        return new(new GitFacade(this, options, NullLogger<GitFacade>.Instance), options);
+        return new(new GitFacade(TestPermissions.AllowAll(), this, options, NullLogger<GitFacade>.Instance), options);
     }
 
     public Task<IReadOnlyList<GitRepositoryStatus>> GetRepositoriesAsync(CancellationToken cancellationToken = default)

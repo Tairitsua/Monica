@@ -117,7 +117,7 @@ public sealed partial class FileOpsWorkspaceControllerTests
         Assert.Equal(FileOpsOperationKind.SaveText, state.LastCommand!.Kind);
         Assert.False(state.LastRead!.Succeeded);
         Assert.Equal(FileOpsOperationKind.ReadText, state.LastRead!.Kind);
-        Assert.Contains("Saved file metadata could not be reread", state.LastRead!.Message);
+        Assert.Equal("ServiceMessages:OperationFailed", state.LastRead!.Message);
         Assert.Equal("persisted replacement", state.BaselineText);
         Assert.Equal("persisted replacement", state.DraftText);
         Assert.False(state.IsDirty);
@@ -170,7 +170,7 @@ public sealed partial class FileOpsWorkspaceControllerTests
         Assert.Equal(FileOpsOperationKind.CreateDirectory, state.LastCommand!.Kind);
         Assert.False(state.LastRead!.Succeeded);
         Assert.Equal(FileOpsOperationKind.Browse, state.LastRead!.Kind);
-        Assert.Contains("Post-create browse failed", state.LastRead!.Message);
+        Assert.Equal("ServiceMessages:OperationFailed", state.LastRead!.Message);
         Assert.Equal(acceptedPaths, state.SortedEntries.Select(entry => entry.FullPath));
         Assert.False(state.IsBusy);
     }
@@ -189,9 +189,9 @@ public sealed partial class FileOpsWorkspaceControllerTests
         await ObserveAsync(state.DeleteSelectedAsync((_, _) => Task.FromResult<bool?>(true)));
 
         Assert.False(state.LastCommand!.Succeeded);
-        Assert.Contains("Batch stopped after earlier deletion", state.LastCommand!.Message);
+        Assert.Equal("ServiceMessages:OperationFailed", state.LastCommand!.Message);
         Assert.False(state.LastRead!.Succeeded);
-        Assert.Contains("Post-delete browse failed", state.LastRead!.Message);
+        Assert.Equal("ServiceMessages:OperationFailed", state.LastRead!.Message);
         Assert.Equal(2, service.Browses.Count);
         Assert.Equal(ControlledFileOpsServices.Root, service.Browses.Last().Path);
         Assert.Equal(2, state.SortedEntries.Count);

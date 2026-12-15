@@ -103,8 +103,10 @@
                         </div>
                         @if (!IsPods)
                         {
-                            <K8SOperationMenu NamespaceMenu="true" Disabled="@(!Visit.CanOperate)" Unavailable="@(evidence is null || evidence.Workloads.Length == evidence.Orphans)"
-                                              Requested="value => OperateAsync((K8SInventoryOperation)value, K8SOperationScope.Namespace)" />
+                            <MoAuthorize Permission="@K8SPermissions.Operate" Context="access">
+                                <K8SOperationMenu NamespaceMenu="true" Disabled="@(!Visit.CanOperate)" Unavailable="@(evidence is null || evidence.Workloads.Length == evidence.Orphans)"
+                                                  Requested="value => OperateAsync((K8SInventoryOperation)value, K8SOperationScope.Namespace)" />
+                            </MoAuthorize>
                         }
                     </div>
                     @if (evidence is not null)

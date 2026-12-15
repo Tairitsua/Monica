@@ -1,3 +1,4 @@
+using Monica.Core.Authorization.Models;
 using Microsoft.Extensions.DependencyInjection;
 using Monica.Core;
 using Monica.Core.Modularity;
@@ -30,6 +31,16 @@ public static class ModuleDependencyInjectionBuilderExtensions
 
 public class ModuleDependencyInjection : MonicaModule<ModuleDependencyInjectionOption>
 {
+    /// <inheritdoc />
+    public override void Describe(ModuleDescriptor module)
+    {
+        module.Require<ModuleAuthorization, ModuleAuthorizationOption>(static auth =>
+            auth.AddPermissions(DependencyInjectionPermissions.Group, PermissionScope.Operational, permissions =>
+            {
+                permissions.Read(DependencyInjectionPermissions.View, PermissionTraits.Sensitive);
+            }, typeof(ModuleDependencyInjection)));
+    }
+
     private DependencyInjectionDiagnosticsRegistry? _diagnosticsRegistry;
 
     public override void ConfigureServices(ModuleContext<ModuleDependencyInjectionOption> context)
@@ -42,7 +53,7 @@ public class ModuleDependencyInjection : MonicaModule<ModuleDependencyInjectionO
 
             services.AddSingleton(_diagnosticsRegistry);
             services.AddSingleton<DependencyInjectionDiagnosticsService>();
-            services.AddSingleton<DependencyInjectionDiagnosticsFacade>();
+            services.AddScoped<DependencyInjectionDiagnosticsFacade>();
             services.AddHostedService<DependencyInjectionDiagnosticsHostedService>();
         context.Composition.AdmitHostedLifecycle(
             services.Last(descriptor => descriptor.ServiceType == typeof(Microsoft.Extensions.Hosting.IHostedService)),

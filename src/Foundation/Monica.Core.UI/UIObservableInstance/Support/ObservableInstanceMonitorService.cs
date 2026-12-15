@@ -224,7 +224,7 @@ public sealed class ObservableInstanceMonitorService(
             TotalStateChanges = allInstances.Sum(i => i.TotalStateChanges),
             TotalExceptions = allInstances.Sum(i => i.TotalExceptions),
             AverageHistoryPerInstance = allInstances.Count > 0
-                ? allInstances.Average(i => i.Count)
+                ? allInstances.Average(i => i.HistoryCount)
                 : 0,
             TopTypesByCount = allInstances
                 .Where(i => i.InstanceType != null)
@@ -304,7 +304,7 @@ public sealed class ObservableInstanceMonitorService(
         return _facade.ClearInstanceHistoryAsync(instanceId);
     }
 
-    private ObservableInstanceViewModel MapToViewModel(ObservableInstanceTracker instance)
+    private ObservableInstanceViewModel MapToViewModel(ObservableInstanceSummary instance)
     {
         return new ObservableInstanceViewModel
         {
@@ -313,27 +313,27 @@ public sealed class ObservableInstanceMonitorService(
             InstanceType = instance.InstanceType,
             InstanceKey = instance.InstanceKey,
             GroupId = instance.GroupId,
-            CurrentState = instance.CurrentState,
+            CurrentState = instance.CurrentState.Text,
             StateChangedAt = instance.StateChangedAt,
             RegisteredAt = instance.RegisteredAt,
             TotalStateChanges = instance.TotalStateChanges,
             TotalExceptions = instance.TotalExceptions,
-            HistoryCount = instance.Count,
+            HistoryCount = instance.HistoryCount,
             ExceptionCount = instance.ExceptionCount,
             HasExceptions = instance.HasExceptions,
             CurrentLogLevel = instance.CurrentLogLevel,
-            IsUnhealthy = instance.IsUnhealthy()
+            IsUnhealthy = instance.IsUnhealthy
         };
     }
 
-    private ObservableStateHistoryViewModel MapToHistoryViewModel(ObservableStateEntry history)
+    private ObservableStateHistoryViewModel MapToHistoryViewModel(ObservableStateEntrySnapshot history)
     {
         return new ObservableStateHistoryViewModel
         {
             Sequence = history.Sequence,
             Timestamp = history.Timestamp,
-            PreviousState = history.PreviousState,
-            CurrentState = history.CurrentState,
+            PreviousState = history.PreviousState.Text,
+            CurrentState = history.CurrentState.Text,
             Message = history.Message,
             Exception = history.Exception,
             LogLevel = history.LogLevel

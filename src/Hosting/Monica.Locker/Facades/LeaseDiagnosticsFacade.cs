@@ -35,13 +35,14 @@ public sealed class LeaseDiagnosticsFacade
     /// <summary>Revokes whichever grant exists at execution, not necessarily the displayed holder.</summary>
     /// <remarks>Requires current access, an opted-in binding and ILeaseAdministration. Does not stop existing work.</remarks>
     public Task<Result<bool>> RevokeAsync(string authorityId, LeaseResource resource,
-        CancellationToken cancellationToken = default) => RunAsync(token => _reader.RevokeAsync(authorityId, resource, token), cancellationToken);
+        CancellationToken cancellationToken = default) => RunAsync(token => _reader.RevokeAsync(authorityId, resource, token), cancellationToken, LockerPermissions.Revoke);
 
-    private async Task<Result<T>> RunAsync<T>(Func<CancellationToken, Task<T>> operation, CancellationToken token)
+    private async Task<Result<T>> RunAsync<T>(Func<CancellationToken, Task<T>> operation, CancellationToken token,
+        string permission = LockerPermissions.View)
     {
         try
         {
-            var decision = await _access.AuthorizeAsync(LockerPermissions.View, ct: token);
+            var decision = await _access.AuthorizeAsync(permission, ct: token);
             if (!decision.IsAllowed) return decision.ToFailure<T>();
             token.ThrowIfCancellationRequested();
             return Result.Success(await operation(token));

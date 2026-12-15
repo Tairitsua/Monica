@@ -37,6 +37,7 @@ public sealed class ApplicationActivationTests
         {
             monica.ConfigureTypeDiscovery(options => options.ExcludeDefault());
             monica.ConfigureApplication(options => retained = options);
+            monica.AddAuthorization(auth => auth.For(ModuleSystemPermissions.View).AllowAnonymous());
             monica.AddModuleSystem();
             monica.Composition.AdmitHostedLifecycle(descriptor, typeof(Coordinator));
         });
@@ -59,9 +60,10 @@ public sealed class ApplicationActivationTests
         Assert.Equal(automatic ? 1 : 0, factoryCalls);
         var opaque = Assert.Single(application.ActivationResources, resource => resource.ImplementationType is null);
         Assert.Equal(automatic ? ActivationMode.Automatic : ActivationMode.Manual, opaque.Mode);
-        var facade = host.Services.GetRequiredService<ModuleDiagnosticsFacade>();
-        var startup = facade.GetSnapshot().Data;
-        var portable = facade.GetResourceActivations().Data!;
+        using var diagnosticsScope = host.Services.CreateScope();
+        var facade = diagnosticsScope.ServiceProvider.GetRequiredService<ModuleDiagnosticsFacade>();
+        var startup = (await facade.GetSnapshotAsync()).Data;
+        var portable = (await facade.GetResourceActivationsAsync()).Data!;
         Assert.Single(portable, resource => resource.ImplementationTypeName is null);
         Assert.Contains(nameof(LocalInitialization), System.Text.Json.JsonSerializer.Serialize(portable));
         application.RecordActivation(new ResourceActivation
@@ -70,8 +72,8 @@ public sealed class ApplicationActivationTests
             Kind = TypeActivationKind.Seeder, Mode = ActivationMode.Manual, Reason = "An eligible prerequisite remains held."
         });
         Assert.DoesNotContain(portable, resource => resource.Key == "seeder:prerequisite");
-        Assert.Contains(facade.GetResourceActivations().Data!, resource => resource.Key == "seeder:prerequisite");
-        Assert.Same(startup, facade.GetSnapshot().Data);
+        Assert.Contains((await facade.GetResourceActivationsAsync()).Data!, resource => resource.Key == "seeder:prerequisite");
+        Assert.Same(startup, (await facade.GetSnapshotAsync()).Data);
         await host.StopAsync(TestContext.Current.CancellationToken);
     }
 
@@ -106,6 +108,7 @@ public sealed class ApplicationActivationTests
         {
             monica.ConfigureTypeDiscovery(options => options.ExcludeDefault());
             monica.ConfigureApplication(options => options.AutonomousWork = false);
+            monica.AddAuthorization(auth => auth.For(ModuleSystemPermissions.View).AllowAnonymous());
             monica.AddModuleSystem().PostConfigureServices(context =>
             {
                 void ChangePolicy(IServiceCollection services)

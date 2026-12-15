@@ -1,3 +1,4 @@
+using Monica.Core.Authorization;
 using Monica.Core.Authorization.Models;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -58,9 +59,11 @@ public class ModuleAI : MonicaModule<ModuleAIOption>
     public override void Describe(ModuleDescriptor module)
     {
         module.Require<ModuleAuthorization, ModuleAuthorizationOption>(static auth =>
-            auth.AddPermissions("AI", PermissionScope.Operational, permissions =>
+            auth.AddPermissions(AIPermissions.Group, PermissionScope.Operational, permissions =>
             {
-                permissions.Read(AIPermissions.View, PermissionTraits.Sensitive);
+                permissions.Read(AIPermissions.View);
+                permissions.Execute(AIPermissions.Chat);
+                permissions.Write(AIPermissions.Manage, PermissionTraits.Sensitive);
             }, typeof(ModuleAI)));
     }
 
@@ -72,6 +75,7 @@ public class ModuleAI : MonicaModule<ModuleAIOption>
         services.TryAddSingleton<IAIConfigurationStore, FileAIConfigurationStore>();
         services.TryAddSingleton<AIConfigurationService>();
         services.AddScoped(sp => new AIConfigurationFacade(
+            sp.GetRequiredService<IPermissionAuthorizer>(),
             sp.GetRequiredService<AIConfigurationService>(),
             sp.GetRequiredService<IAIProviderFactory>(),
             sp.GetRequiredService<AIModelCatalog>()));
@@ -116,10 +120,12 @@ public class ModuleAI : MonicaModule<ModuleAIOption>
         services.TryAddSingleton<IChatAttachmentStore, FileChatAttachmentStore>();
         services.AddScoped<ChatAttachmentFacade>();
         services.AddScoped(sp => new ChatFacade(
+            sp.GetRequiredService<IPermissionAuthorizer>(),
             sp.GetRequiredService<AIChatService>(),
             sp.GetRequiredService<IAIProviderFactory>(),
             sp.GetRequiredService<IChatHistoryPartitionResolver>()));
         services.AddScoped(sp => new ChatHistoryFacade(
+            sp.GetRequiredService<IPermissionAuthorizer>(),
             sp.GetRequiredService<IChatHistoryProvider>(),
             sp.GetRequiredService<IChatHistoryPartitionResolver>(),
             sp.GetRequiredService<AIChatService>()));

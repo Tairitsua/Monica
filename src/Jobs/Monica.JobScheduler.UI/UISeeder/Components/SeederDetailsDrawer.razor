@@ -218,10 +218,12 @@
         </ChildContent>
         <FooterContent>
             <div class="seeder-detail-footer">
-                <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@MoIcons.Play"
-                           Disabled="@(!Session.CanRunSelected)" OnClick="@(() => RequestConfirmation(preview))">
-                    @(Session.IsExecuting ? L["Manual:Running"] : L["Manual:Run"])
-                </MudButton>
+                <MoAuthorize Permission="@SeederPermissions.Execute" Context="access">
+                    <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@MoIcons.Play"
+                               Disabled="@(!Session.CanRunSelected)" OnClick="@(() => RequestConfirmation(preview))">
+                        @(Session.IsExecuting ? L["Manual:Running"] : L["Manual:Run"])
+                    </MudButton>
+                </MoAuthorize>
             </div>
         </FooterContent>
     </MoSideSheet>
@@ -241,10 +243,12 @@
         </DialogContent>
         <DialogActions>
             <MudButton Variant="Variant.Text" OnClick="CancelConfirmation">@L["Actions:Cancel"]</MudButton>
-            <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@MoIcons.Play"
-                       Disabled="@(!Session.CanRunSelected)" OnClick="ConfirmAsync">
-                @L["Manual:ConfirmRun"]
-            </MudButton>
+            <MoAuthorize Permission="@SeederPermissions.Execute" Context="access">
+                <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@MoIcons.Play"
+                           Disabled="@(!Session.CanRunSelected)" OnClick="ConfirmAsync">
+                    @L["Manual:ConfirmRun"]
+                </MudButton>
+            </MoAuthorize>
         </DialogActions>
     </MudDialog>
 }

@@ -300,8 +300,8 @@ public sealed class ModuleGitTests
             .UseGitLabWebhookProvider(options => options.Token = GitWebhookTestRequests.GitLabToken));
         await using var application = await factory.CreateAsync(cancellationToken: TestContext.Current.CancellationToken);
 
-        var result = application.Services.GetRequiredService<ModuleDiagnosticsFacade>()
-            .GetModuleOptions(ModuleKey.FromModuleType(typeof(ModuleGit)));
+        using var diagnosticsScope = application.Services.CreateScope();
+        var result = await diagnosticsScope.ServiceProvider.GetRequiredService<ModuleDiagnosticsFacade>().GetModuleOptionsAsync(ModuleKey.FromModuleType(typeof(ModuleGit)));
 
         Assert.Equal(ResultStatus.Ok, result.Status);
         Assert.NotNull(result.Data);
@@ -380,6 +380,7 @@ public sealed class ModuleGitTests
 
         protected override void ConfigureMonica(IMonicaBuilder builder)
         {
+            builder.AddAuthorization(auth => auth.For(ModuleSystemPermissions.View).AllowAnonymous());
             builder.AddModuleSystem();
             configure(builder.AddGit().UseSyncTriggers(GitSyncTrigger.Manual));
         }

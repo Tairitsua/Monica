@@ -1,3 +1,4 @@
+using Monica.Testing.Authorization;
 using System.ComponentModel.DataAnnotations;
 using System.Text.Json;
 using AwesomeAssertions;
@@ -33,12 +34,52 @@ public sealed class ManagedConfigurationRuntimeTests : IDisposable
     private string StoreDirectory => Path.Combine(_directory, "store");
 
     [Fact]
+    public async Task GetDefinitionState_WhenCallerChanges_ShouldWithholdEverySensitiveRepresentationAndReauthorizeCommands()
+    {
+        const string secret = "private-value-1937";
+        var grants = new HashSet<string> { ConfigurationPermissions.View };
+        var factory = CreateFactory([typeof(RestrictedOptions)],
+            hostSetup: configuration => configuration["Protected:Label"] = secret,
+            servicesSetup: services => services.AddScoped(_ => TestPermissions.Create(grants.Contains)));
+        await using var app = await factory.CreateAsync(cancellationToken: Token);
+        await using var scope = app.CreateScope(Token);
+        var facade = scope.Resolve<ConfigurationFacade>();
+        var ordinary = Require(await facade.GetDefinitionStateAsync(RUNTIME_KEY));
+        ordinary.TargetJson.Should().BeNull();
+        var label = ordinary.EffectiveValues.Single(value => value.LogicalPath == LogicalPath.FromProperties("Label"));
+        label.IsSensitive.Should().BeTrue();
+        label.DisplayValue.Should().BeNull();
+        label.SnapshotValue.Should().BeNull();
+        Require(await facade.GetEffectiveValueAsync(RUNTIME_KEY, LogicalPath.FromProperties("Visible"))).DisplayValue.Should().Contain("ordinary");
+        (await facade.GetDebugViewAsync()).Status.Should().Be(ResultStatus.Forbidden);
+        (await facade.GetSourceFileViewAsync("missing")).Status.Should().Be(ResultStatus.Forbidden);
+        (await facade.ReloadRuntimeConfigurationAsync()).Status.Should().Be(ResultStatus.Forbidden);
+        (await facade.BroadcastReloadAllAsync()).Status.Should().Be(ResultStatus.Forbidden);
+        (await facade.ApplyMutationGroupAsync(Group(Command(RUNTIME_KEY, "Visible", "null")), Token)).Status.Should().Be(ResultStatus.Forbidden);
+        (await facade.PurgeDefinitionAsync(new() { DefinitionKey = RUNTIME_KEY, ExpectedDefinitionRevision = 0 })).Status.Should().Be(ResultStatus.Forbidden);
+
+        grants.Add(ConfigurationPermissions.ViewSensitive);
+        Require(await facade.GetEffectiveValueAsync(RUNTIME_KEY, LogicalPath.FromProperties("Label"))).DisplayValue.Should().Contain(secret);
+        Require(await facade.GetDebugViewAsync()).Should().Contain(secret);
+        grants.Clear();
+        (await facade.GetDefinitionStateAsync(RUNTIME_KEY)).Status.Should().Be(ResultStatus.Forbidden);
+    }
+
+    [Configuration("Protected", DefinitionKey = RUNTIME_KEY)]
+    public sealed class RestrictedOptions
+    {
+        [OptionSetting(IsSensitive = true)] public string Label { get; set; } = "";
+        public string Visible { get; set; } = "ordinary";
+    }
+
+    [Fact]
     public async Task ApplyMutationGroup_WhenStoredFieldsWereRemoved_ShouldProjectKnownFieldsAndValidateOnlySubmittedUnknownKeys()
     {
         var factory = CreateFactory([typeof(RuntimeOptions)]);
         await using var app = await factory.CreateAsync(cancellationToken: Token);
         var store = app.Services.GetRequiredService<IConfigurationStore>();
-        var facade = app.Services.GetRequiredService<ConfigurationFacade>();
+        using var appFacadeScope = app.Services.CreateScope();
+        var facade = appFacadeScope.ServiceProvider.GetRequiredService<ConfigurationFacade>();
         var initial = Require(await facade.GetDefinitionStateAsync(RUNTIME_KEY));
         await store.SaveAsync(new()
         {
@@ -82,7 +123,8 @@ public sealed class ManagedConfigurationRuntimeTests : IDisposable
         var newer = CreateFactory([typeof(NewRuntimeOptions)]);
         await using (var app = await newer.CreateAsync(cancellationToken: Token))
         {
-            var facade = app.Services.GetRequiredService<ConfigurationFacade>();
+            using var appFacadeScope = app.Services.CreateScope();
+            var facade = appFacadeScope.ServiceProvider.GetRequiredService<ConfigurationFacade>();
             var state = Require(await facade.GetDefinitionStateAsync(RUNTIME_KEY));
             Require(await facade.ApplyMutationGroupAsync(Group(
                 Command(RUNTIME_KEY, "NewFlag", "true", state.EffectiveValueVersion)), Token));
@@ -91,7 +133,8 @@ public sealed class ManagedConfigurationRuntimeTests : IDisposable
         // Manual mode deliberately uses a different local schema and does not publish its own metadata.
         var older = CreateFactory([typeof(RuntimeOptions)], manual: true);
         await using var oldApp = await older.CreateAsync(cancellationToken: Token);
-        var oldFacade = oldApp.Services.GetRequiredService<ConfigurationFacade>();
+        using var oldAppFacadeScope = oldApp.Services.CreateScope();
+        var oldFacade = oldAppFacadeScope.ServiceProvider.GetRequiredService<ConfigurationFacade>();
         var oldStore = oldApp.Services.GetRequiredService<IConfigurationStore>();
         var oldState = Require(await oldFacade.GetDefinitionStateAsync(RUNTIME_KEY));
         oldState.TargetJson.Should().NotContain("NewFlag");
@@ -121,7 +164,8 @@ public sealed class ManagedConfigurationRuntimeTests : IDisposable
             var factory = CreateFactory([typeof(RuntimeOptions), typeof(OtherOptions)], manual: true, versions: true,
                 afterCompose: configuration => configuration.AddEnvironmentVariables(prefix));
             await using var app = await factory.CreateAsync(cancellationToken: Token);
-            var facade = app.Services.GetRequiredService<ConfigurationFacade>();
+            using var appFacadeScope = app.Services.CreateScope();
+            var facade = appFacadeScope.ServiceProvider.GetRequiredService<ConfigurationFacade>();
             var store = app.Services.GetRequiredService<IConfigurationStore>();
             var state = Require(await facade.GetDefinitionStateAsync(RUNTIME_KEY));
             Require(await facade.ApplyMutationGroupAsync(Group(Command(RUNTIME_KEY, "Timeout", "10", state.EffectiveValueVersion)), Token));
@@ -164,7 +208,8 @@ public sealed class ManagedConfigurationRuntimeTests : IDisposable
         long originalVersion;
         await using (var app = await factory.CreateAsync(cancellationToken: Token))
         {
-            var facade = app.Services.GetRequiredService<ConfigurationFacade>();
+            using var appFacadeScope = app.Services.CreateScope();
+            var facade = appFacadeScope.ServiceProvider.GetRequiredService<ConfigurationFacade>();
             var store = app.Services.GetRequiredService<IConfigurationStore>();
             var initial = Require(await facade.GetDefinitionStateAsync(RUNTIME_KEY));
             initial.WriteTargetKind.Should().Be(ConfigurationMutationTargetKind.ManagedJsonFile);
@@ -192,7 +237,8 @@ public sealed class ManagedConfigurationRuntimeTests : IDisposable
         // The raw historical document remains restorable after the definition changes.
         var newFactory = CreateFactory([typeof(NewRuntimeOptions)], versions: true, plan: plan);
         await using var newApp = await newFactory.CreateAsync(cancellationToken: Token);
-        var newFacade = newApp.Services.GetRequiredService<ConfigurationFacade>();
+        using var newAppFacadeScope = newApp.Services.CreateScope();
+        var newFacade = newAppFacadeScope.ServiceProvider.GetRequiredService<ConfigurationFacade>();
         var updated = Require(await newFacade.GetDefinitionStateAsync(RUNTIME_KEY));
         Require(await newFacade.ApplyMutationGroupAsync(Group(Command(RUNTIME_KEY, "Timeout", "21", revision: updated.TargetRevision)), Token));
         var overview = Require(await newFacade.GetDefinitionPublicationOverviewAsync(RUNTIME_KEY));
@@ -211,7 +257,8 @@ public sealed class ManagedConfigurationRuntimeTests : IDisposable
     {
         var factory = CreateFactory([typeof(RuntimeOptions), typeof(OtherOptions)], database: true);
         await using var app = await factory.CreateAsync(cancellationToken: Token);
-        var facade = app.Services.GetRequiredService<ConfigurationFacade>();
+        using var appFacadeScope = app.Services.CreateScope();
+        var facade = appFacadeScope.ServiceProvider.GetRequiredService<ConfigurationFacade>();
         var store = app.Services.GetRequiredService<IConfigurationStore>();
         var first = Require(await facade.GetDefinitionStateAsync(RUNTIME_KEY));
         var second = Require(await facade.GetDefinitionStateAsync(OTHER_KEY));
@@ -242,7 +289,8 @@ public sealed class ManagedConfigurationRuntimeTests : IDisposable
                 source.DefinitionKeys = [OTHER_KEY];
             }));
         await using var app = await factory.CreateAsync(cancellationToken: Token);
-        var facade = app.Services.GetRequiredService<ConfigurationFacade>();
+        using var appFacadeScope = app.Services.CreateScope();
+        var facade = appFacadeScope.ServiceProvider.GetRequiredService<ConfigurationFacade>();
         var store = app.Services.GetRequiredService<IConfigurationStore>();
         var main = Require(await facade.GetDefinitionStateAsync(RUNTIME_KEY));
         var other = Require(await facade.GetDefinitionStateAsync(OTHER_KEY));
@@ -265,7 +313,8 @@ public sealed class ManagedConfigurationRuntimeTests : IDisposable
         await store.SaveAsync(new() { Definition = Scan<RuntimeOptions>(), ExpectedVersion = 0, Json = """{"Timeout":13}""" }, Token);
         var factory = CreateFactory([typeof(RuntimeOptions), typeof(OtherOptions)], manual: true);
         await using var app = await factory.CreateAsync(cancellationToken: Token);
-        var facade = app.Services.GetRequiredService<ConfigurationFacade>();
+        using var appFacadeScope = app.Services.CreateScope();
+        var facade = appFacadeScope.ServiceProvider.GetRequiredService<ConfigurationFacade>();
 
         (await store.ListPublishedDefinitionEntriesAsync(Token)).Should().BeEmpty();
         (await store.GetAsync(OTHER_KEY, Token)).Should().BeNull();
@@ -286,12 +335,14 @@ public sealed class ManagedConfigurationRuntimeTests : IDisposable
         var factory = CreateFactory([typeof(RuntimeOptions)], hostSetup: configuration => ((IConfigurationBuilder)configuration).Add(source),
             notifier: new FailingNotifier());
         await using var app = await factory.CreateAsync(cancellationToken: Token);
-        var facade = app.Services.GetRequiredService<ConfigurationFacade>();
+        using var appFacadeScope = app.Services.CreateScope();
+        var facade = appFacadeScope.ServiceProvider.GetRequiredService<ConfigurationFacade>();
         var initial = Require(await facade.GetDefinitionStateAsync(RUNTIME_KEY));
         source.Fail = true;
         var result = Require(await facade.ApplyMutationGroupAsync(Group(Command(RUNTIME_KEY, "Timeout", "77", initial.EffectiveValueVersion)), Token));
 
         result.Status.Should().Be(ConfigurationMutationGroupApplyStatus.Applied);
+        result.PostCommitIssues.Should().OnlyContain(issue => issue.Detail == string.Empty);
         result.PostCommitIssues.Select(issue => issue.Kind).Should().Contain([
             ConfigurationPostCommitIssueKind.LocalReload, ConfigurationPostCommitIssueKind.DistributedNotification]);
         result.Message.Should().Contain("saved");
@@ -304,7 +355,8 @@ public sealed class ManagedConfigurationRuntimeTests : IDisposable
     {
         var factory = CreateFactory([typeof(CountedOptions)]);
         await using var app = await factory.CreateAsync(cancellationToken: Token);
-        var facade = app.Services.GetRequiredService<ConfigurationFacade>();
+        using var appFacadeScope = app.Services.CreateScope();
+        var facade = appFacadeScope.ServiceProvider.GetRequiredService<ConfigurationFacade>();
         var state = Require(await facade.GetDefinitionStateAsync("phase1.counted"));
         CountedOptions.Calls = 0;
         var request = Group(Command("phase1.counted", "Limit", "25", state.EffectiveValueVersion));
@@ -324,7 +376,8 @@ public sealed class ManagedConfigurationRuntimeTests : IDisposable
         var factory = CreateFactory([typeof(RuntimeOptions)]);
         await using var app = await factory.CreateAsync(cancellationToken: Token);
         var store = app.Services.GetRequiredService<IConfigurationStore>();
-        var facade = app.Services.GetRequiredService<ConfigurationFacade>();
+        using var appFacadeScope = app.Services.CreateScope();
+        var facade = appFacadeScope.ServiceProvider.GetRequiredService<ConfigurationFacade>();
         var state = Require(await facade.GetDefinitionStateAsync(RUNTIME_KEY));
         await store.SaveAsync(new()
         {
@@ -356,7 +409,8 @@ public sealed class ManagedConfigurationRuntimeTests : IDisposable
         var factory = CreateFactory([typeof(RuntimeOptions)], hostSetup: configuration => configuration.AddInMemoryCollection(
             new Dictionary<string, string?> { ["Phase1Runtime:Tags:0"] = "lower" }));
         await using var app = await factory.CreateAsync(cancellationToken: Token);
-        var facade = app.Services.GetRequiredService<ConfigurationFacade>();
+        using var appFacadeScope = app.Services.CreateScope();
+        var facade = appFacadeScope.ServiceProvider.GetRequiredService<ConfigurationFacade>();
         var store = app.Services.GetRequiredService<IConfigurationStore>();
         var monitor = app.Services.GetRequiredService<IOptionsMonitor<RuntimeOptions>>();
         monitor.CurrentValue.Tags.Should().Equal("lower");
@@ -386,7 +440,8 @@ public sealed class ManagedConfigurationRuntimeTests : IDisposable
             .AddManagedJsonFile(path, reloadOnChange: false)
             .UseManagedJsonMetadataDirectory(StoreDirectory));
         await using var app = await factory.CreateAsync(cancellationToken: Token);
-        var facade = app.Services.GetRequiredService<ConfigurationFacade>();
+        using var appFacadeScope = app.Services.CreateScope();
+        var facade = appFacadeScope.ServiceProvider.GetRequiredService<ConfigurationFacade>();
         var initial = Require(await facade.GetDefinitionStateAsync(RUNTIME_KEY));
         var other = Require(await facade.GetDefinitionStateAsync(OTHER_KEY));
         initial.TargetRevision.Should().Be(other.TargetRevision);
@@ -445,7 +500,8 @@ public sealed class ManagedConfigurationRuntimeTests : IDisposable
         await store.SaveAsync(new() { Definition = definition, ExpectedVersion = 0, Json = """{"Timeout":5}""" }, Token);
         var factory = CreateFactory([], manual: true);
         await using var app = await factory.CreateAsync(cancellationToken: Token);
-        var facade = app.Services.GetRequiredService<ConfigurationFacade>();
+        using var appFacadeScope = app.Services.CreateScope();
+        var facade = appFacadeScope.ServiceProvider.GetRequiredService<ConfigurationFacade>();
         var state = Require(await facade.GetDefinitionStateAsync(RUNTIME_KEY));
         var rejected = await facade.ApplyMutationGroupAsync(Group(Command(RUNTIME_KEY, "Timeout", "0", state.EffectiveValueVersion)), Token);
         rejected.Status.Should().Be(ResultStatus.BadRequest);
@@ -462,7 +518,8 @@ public sealed class ManagedConfigurationRuntimeTests : IDisposable
         var factory = CreateFactory([typeof(RuntimeOptions)]);
         await using var app = await factory.CreateAsync(cancellationToken: Token);
         var store = app.Services.GetRequiredService<IConfigurationStore>();
-        var facade = app.Services.GetRequiredService<ConfigurationFacade>();
+        using var appFacadeScope = app.Services.CreateScope();
+        var facade = appFacadeScope.ServiceProvider.GetRequiredService<ConfigurationFacade>();
         var retired = Scan<OtherOptions>() with { DefinitionKey = "retired" };
         var publisher = new ConfigurationPublisherIdentity { PublisherKey = "retired-owner", InstanceId = "old", Name = "Old" };
         await store.PublishAsync(ConfigurationDefinitionPublicationBatch.Create(publisher, [retired]), Token);
@@ -533,6 +590,7 @@ public sealed class ManagedConfigurationRuntimeTests : IDisposable
 
         protected override void ConfigureMonica(IMonicaBuilder builder)
         {
+            builder.AddAuthorization(auth => auth.ForGroup(ConfigurationPermissions.Group).AllowAnonymous());
             if (manual) builder.ConfigureApplication(options => options.AutonomousWork = false);
             var registration = builder.AddConfiguration(MonicaConfigurationInputPlan.Create(plan), options =>
             {

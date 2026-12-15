@@ -96,6 +96,6 @@ internal static class SystemInfoTestData
     internal static SystemInfoFacadeCalls Calls(
         Func<Result<SystemInfoSnapshot>>? getSnapshot = null,
         Func<Result>? requestSelfRestart = null) => new(
-        getSnapshot ?? (() => Result.Success(Snapshot())),
-        requestSelfRestart ?? (() => Result.Success()));
+        () => Task.FromResult(getSnapshot?.Invoke() ?? Result.Success(Snapshot())),
+        () => Task.FromResult(requestSelfRestart?.Invoke() ?? Result.Success()));
 }

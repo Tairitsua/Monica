@@ -57,7 +57,7 @@ For cluster acceptance, start without a prefilled output environment variable: p
 
 ## Inventory and runtime configuration
 
-The three peer routes share the host's Kubernetes access policy and deploy-time Clock timezone.
+The three peer routes require `K8S.View` and share the deploy-time Clock timezone. Grant this sensitive host permission for cluster inspection, logs, operation previews and connection summaries. Runtime connection updates require `K8S.ManageConfig`. Restart and scale commands require `K8S.Operate`. The HTTP routes and scoped facade enforce these checks even when the workbench is absent.
 
 - `/ui/k8s` shows namespace readiness and name guardrails, Service exposure composition, and rollout/start groups spanning at most two minutes. The atlas folds clean ready items by kind when a capture exceeds 20 workloads. Operators can expand groups during the visit. Exposure and wave controls filter the inventory.
 - `/ui/k8s/pods` shows bound Pod evidence from the same capture. Placement tracks represent reported node names, with a separate hatched track for unscheduled Pods. On captures above 40 bound Pods, each node can aggregate healthy Pods while keeping alerts and restarting Pods visible. Use a node heading to filter the ledger. Phase, container readiness, restarts, reported controller and resolved workload are independent evidence.

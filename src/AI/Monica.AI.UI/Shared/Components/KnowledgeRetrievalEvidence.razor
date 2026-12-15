@@ -47,7 +47,9 @@
                 <div class="kr-evidence-actions">
                     @if (StartIndexing.HasDelegate && failed.IsProviderValid && !Workbench.IsBatchActive(failed) && doc.Status == DocumentStatus.Error)
                     {
-                        <MudButton Size="Size.Small" Color="Color.Primary" Variant="Variant.Filled" StartIcon="@MoIcons.Play" OnClick="@(() => StartIndexing.InvokeAsync(doc))">@K("sheetRetryIndex")</MudButton>
+                        <MoAuthorize Permission="@RAGPermissions.Manage" Context="access">
+                            <MudButton Size="Size.Small" Color="Color.Primary" Variant="Variant.Filled" StartIcon="@MoIcons.Play" OnClick="@(() => StartIndexing.InvokeAsync(doc))">@K("sheetRetryIndex")</MudButton>
+                        </MoAuthorize>
                     }
                     <MudButton Size="Size.Small" Variant="Variant.Outlined" Href="@CHUNKERS" StartIcon="@MoIcons.Split">@K("sheetGoChunkers")</MudButton>
                     <MudButton Size="Size.Small" Href="@Collection(failed.Id)" StartIcon="@MoIcons.FolderOpen">@K("sheetOpenCollection")</MudButton>

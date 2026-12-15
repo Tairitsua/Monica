@@ -219,7 +219,7 @@
             if (!authorized) { _optionDiagnosticsAccessDenied = true; return; }
             var facade = Services.GetService<ModuleDiagnosticsFacade>();
             if (facade is null) { _optionDiagnosticsFailed = true; return; }
-            var result = facade.GetModuleOptions(target.ModuleKey, target.ProfileSelector);
+            var result = await facade.GetModuleOptionsAsync(target.ModuleKey, target.ProfileSelector);
             if (!CanAdopt(version, identity)) return;
             var diagnostics = result.Data;
             if (result.IsFailure()) { _optionDiagnosticsFailed = true; return; }

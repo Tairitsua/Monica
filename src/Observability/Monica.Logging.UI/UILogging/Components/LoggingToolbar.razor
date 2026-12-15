@@ -20,9 +20,11 @@
                        StartIcon="@MoIcons.Refresh"
                        OnClick="HandleRefresh">@L["Page:Components:Toolbar:Refresh"]</MudButton>
 
-            <MudButton Variant="Variant.Text"
-                       StartIcon="@MoIcons.Download"
-                       OnClick="HandleExport">@L["Page:Components:Toolbar:Export"]</MudButton>
+            <MoAuthorize Permission="@LoggingPermissions.Download" Context="access">
+                <MudButton Variant="Variant.Text"
+                           StartIcon="@MoIcons.Download"
+                           OnClick="HandleExport">@L["Page:Components:Toolbar:Export"]</MudButton>
+            </MoAuthorize>
         </MudStack>
 
         <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2">

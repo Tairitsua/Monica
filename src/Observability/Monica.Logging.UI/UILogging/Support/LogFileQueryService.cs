@@ -46,7 +46,7 @@ public sealed class LogFileQueryService(
         catch (Exception ex)
         {
             logger.LogWarning(ex, "Failed to list log directory {LogDirectory}.", _logDirectory);
-            return Task.FromResult(Result.Failure<IReadOnlyList<LogFileDescriptor>>($"Failed to list log directory: {ex.Message}"));
+            return Task.FromResult(Result.Failure<IReadOnlyList<LogFileDescriptor>>("Failed to list log directory."));
         }
     }
 
@@ -76,7 +76,7 @@ public sealed class LogFileQueryService(
         {
             stream?.Dispose();
             logger.LogWarning(ex, "Failed to open log file {RelativePath}.", relativePath);
-            return Task.FromResult(Result.Failure<FileStream>($"Failed to open log file: {ex.Message}"));
+            return Task.FromResult(Result.Failure<FileStream>("Failed to open log file."));
         }
     }
 
@@ -106,7 +106,7 @@ public sealed class LogFileQueryService(
         catch (Exception ex)
         {
             logger.LogWarning(ex, "Failed to read log context at physical line {LineNumber}.", targetLineNumber);
-            return Result.Failure<ContextLogResult>($"Failed to read log context: {ex.Message}");
+            return Result.Failure<ContextLogResult>("Failed to read log context.");
         }
     }
 

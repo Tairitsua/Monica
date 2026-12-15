@@ -254,10 +254,14 @@ else
                                 </td>
                                 <td data-label="@Text.T("GitWorkbench:InvCols:Actions")">
                                     <div class="git-row-actions">
-                                        <button type="button" class="mo-vl-soft-action mo-vl-role--primary" disabled="@(!Workspace.ManualSyncEnabled || Workspace.IsBusy)"
-                                                @onclick="() => Command.InvokeAsync((GitCommandKind.Sync, repository))">@Text.T("GitWorkbench:SyncAction")</button>
-                                        <button type="button" class="mo-vl-soft-action mo-vl-role--error" disabled="@Workspace.IsBusy"
-                                                @onclick="() => Command.InvokeAsync((GitCommandKind.DeleteLocal, repository))">@Text.T("GitWorkbench:DeleteAction")</button>
+                                        <MoAuthorize Permission="@GitPermissions.Sync" Context="access">
+                                            <button type="button" class="mo-vl-soft-action mo-vl-role--primary" disabled="@(!Workspace.ManualSyncEnabled || Workspace.IsBusy)"
+                                                    @onclick="() => Command.InvokeAsync((GitCommandKind.Sync, repository))">@Text.T("GitWorkbench:SyncAction")</button>
+                                        </MoAuthorize>
+                                        <MoAuthorize Permission="@GitPermissions.Delete" Context="access">
+                                            <button type="button" class="mo-vl-soft-action mo-vl-role--error" disabled="@Workspace.IsBusy"
+                                                    @onclick="() => Command.InvokeAsync((GitCommandKind.DeleteLocal, repository))">@Text.T("GitWorkbench:DeleteAction")</button>
+                                        </MoAuthorize>
                                         <a class="git-icon-link" href="@Route.InspectRepository(id)" aria-label="@Text.T("GitWorkbench:InspectRecord", id)" title="@Text.T("GitWorkbench:InspectAction")">
                                             <MoIcon Icon="@MoIcons.ChevronRight" Size="17px" />
                                         </a>

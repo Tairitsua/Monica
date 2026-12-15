@@ -1,3 +1,6 @@
+using Monica.Modules;
+using Monica.AI.Facades;
+using Monica.Testing.Authorization;
 using System.Text.Json;
 using AwesomeAssertions;
 using Monica.AI.Abstractions;
@@ -16,12 +19,43 @@ namespace Test.Monica.AI.Configuration;
 public sealed class AIConfigurationFacadeTests
 {
     [Fact]
+    public async Task GetAsync_WhenManagementIsRevoked_ShouldProjectSafeProviderMetadataWithoutChangingTheCache()
+    {
+        using var workspace = new ConfigurationTestWorkspace();
+        var ct = TestContext.Current.CancellationToken;
+        var configuration = workspace.CreateService();
+        const string secret = "private-operator-value";
+        var factory = Substitute.For<IAIProviderFactory>();
+        factory.GetAllProviderInfos().Returns([new AIProviderInfo
+        {
+            ProviderId = "one", DisplayName = "Example", ProviderType = "provider",
+            Metadata = new Dictionary<string, string> { ["custom"] = secret },
+            ConfigurationErrors = [secret], SystemPrompt = secret
+        }]);
+        var manage = true;
+        var authorization = TestPermissions.Create(name => name == AIPermissions.View || manage);
+        var facade = new AIConfigurationFacade(authorization, configuration, factory, workspace.Catalog);
+        var settings = Provider("one") with { SystemPrompt = secret, Organization = secret };
+        (await facade.UpsertProviderAsync(settings, "private-api-key", false, 0, ct)).Status.Should().Be(ResultStatus.Ok);
+        manage = false;
+        var read = await facade.GetAsync(ct);
+        read.Data!.Providers.Single().Configuration.ProviderId.Should().Be("one");
+        JsonSerializer.Serialize(read.Data).Should().NotContain(secret).And.NotContain("private-api-key");
+        var providers = await new ProviderFacade(authorization, factory).GetProvidersAsync();
+        providers.Data!.Single().DisplayName.Should().Be("Example");
+        JsonSerializer.Serialize(providers.Data).Should().NotContain(secret);
+        (await facade.RemoveProviderAsync("one", 1, ct)).Status.Should().Be(ResultStatus.Forbidden);
+        manage = true;
+        (await facade.GetAsync(ct)).Data!.Providers.Single().Configuration.SystemPrompt.Should().Be(secret);
+    }
+
+    [Fact]
     public async Task UpsertProviderAsync_WhenKeyIsSaved_ShouldProtectDiskAndRestoreAfterRestart()
     {
         using var workspace = new ConfigurationTestWorkspace();
         var configuration = workspace.CreateService();
         using var registry = new AIProviderRegistry([], configuration, workspace.Catalog);
-        var facade = new AIConfigurationFacade(configuration, registry, workspace.Catalog);
+        var facade = new AIConfigurationFacade(TestPermissions.AllowAll(), configuration, registry, workspace.Catalog);
 
         var result = await facade.UpsertProviderAsync(Provider("one") with { OpenAIProtocolProfile = OpenAIProtocolProfile.DeepSeek },
             "test-super-secret", false, 0, TestContext.Current.CancellationToken);
@@ -47,7 +81,7 @@ public sealed class AIConfigurationFacadeTests
         var first = workspace.CreateService();
         var second = workspace.CreateService();
         using var registry = new AIProviderRegistry([], second, workspace.Catalog);
-        var facade = new AIConfigurationFacade(second, registry, workspace.Catalog);
+        var facade = new AIConfigurationFacade(TestPermissions.AllowAll(), second, registry, workspace.Catalog);
         await first.UpsertAsync(Provider("winner"), "key", false, 0, TestContext.Current.CancellationToken);
 
         var result = await facade.UpsertProviderAsync(Provider("stale"), "key", false, 0, TestContext.Current.CancellationToken);
@@ -69,7 +103,7 @@ public sealed class AIConfigurationFacadeTests
         });
         var configuration = workspace.CreateService(definition);
         using var registry = new AIProviderRegistry([], configuration, workspace.Catalog);
-        var facade = new AIConfigurationFacade(configuration, registry, workspace.Catalog);
+        var facade = new AIConfigurationFacade(TestPermissions.AllowAll(), configuration, registry, workspace.Catalog);
         await facade.UpsertProviderAsync(Provider("code") with { Enabled = false }, "override-key", false, 0, TestContext.Current.CancellationToken);
 
         var result = await facade.ResetProviderAsync("code", 1, TestContext.Current.CancellationToken);
@@ -145,7 +179,7 @@ public sealed class AIConfigurationFacadeTests
         using var workspace = new ConfigurationTestWorkspace();
         var configuration = workspace.CreateService();
         using var registry = new AIProviderRegistry([], configuration, workspace.Catalog);
-        var facade = new AIConfigurationFacade(configuration, registry, workspace.Catalog);
+        var facade = new AIConfigurationFacade(TestPermissions.AllowAll(), configuration, registry, workspace.Catalog);
 
         var result = await facade.UpsertProviderAsync(Provider("unsafe") with
         {
@@ -190,7 +224,7 @@ public sealed class AIConfigurationFacadeTests
         lease.Provider.Returns(remote);
         var providers = Substitute.For<IAIProviderFactory>();
         providers.AcquireProvider("provider").Returns(lease);
-        var facade = new AIConfigurationFacade(configuration, providers, workspace.Catalog);
+        var facade = new AIConfigurationFacade(TestPermissions.AllowAll(), configuration, providers, workspace.Catalog);
 
         var result = await facade.DiscoverModelsAsync("provider", TestContext.Current.CancellationToken);
 
@@ -213,7 +247,7 @@ public sealed class AIConfigurationFacadeTests
         using var workspace = new ConfigurationTestWorkspace();
         var configuration = workspace.CreateService();
         using var registry = new AIProviderRegistry([], configuration, workspace.Catalog);
-        var facade = new AIConfigurationFacade(configuration, registry, workspace.Catalog);
+        var facade = new AIConfigurationFacade(TestPermissions.AllowAll(), configuration, registry, workspace.Catalog);
         var provider = Provider("provider") with
         {
             Models = [new AIModelConfiguration

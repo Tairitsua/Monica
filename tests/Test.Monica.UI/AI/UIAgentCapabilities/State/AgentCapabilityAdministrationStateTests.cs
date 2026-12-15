@@ -61,7 +61,7 @@ public sealed class AgentCapabilityAdministrationStateTests : IDisposable
         state.Management.Should().BeSameAs(scenario.Initial);
         state.CapturedAt.Should().Be(capturedAt);
         state.IsStale.Should().BeTrue();
-        state.Error.Should().Contain("[redacted]").And.NotContain("header-secret");
+        state.Error.Should().NotBeNullOrWhiteSpace().And.NotContain("header-secret");
         scenario.Probes.Mcp.Should().BeEmpty();
     }
 
@@ -103,7 +103,7 @@ public sealed class AgentCapabilityAdministrationStateTests : IDisposable
         state.CapturedAt.Should().Be(capturedAt);
         state.IsStale.Should().BeTrue();
         state.IsBusy.Should().BeFalse();
-        state.Error.Should().Contain("[redacted]").And.NotContain("header-secret");
+        state.Error.Should().NotBeNullOrWhiteSpace().And.NotContain("header-secret");
         state.Probe(affected.Key).Should().BeNull();
         scenario.Probes.Mcp.Should().BeEmpty();
         await scenario.Service.Received(2).GetManagementInfoAsync(Arg.Any<CancellationToken>());
@@ -153,7 +153,7 @@ public sealed class AgentCapabilityAdministrationStateTests : IDisposable
 
         outcome.Persisted.Should().BeFalse();
         outcome.Status.Should().Be(CapabilityMutationStatus.WriteFailed);
-        outcome.Error.Should().Contain("[redacted]").And.NotContain("header-secret");
+        outcome.Error.Should().NotBeNullOrWhiteSpace().And.NotContain("header-secret");
         outcome.Warning.Should().BeNull();
         state.Management.Should().BeSameAs(scenario.Initial);
         state.IsStale.Should().BeFalse();
@@ -259,7 +259,7 @@ public sealed class AgentCapabilityAdministrationStateTests : IDisposable
         var application = await new StateApplicationFactory(_root).CreateAsync(seams => seams.With(service).With(store), ct);
         var scope = application.CreateScope(ct);
         var probes = new AIWorkspaceProbeJournal();
-        var state = new AgentCapabilityAdministrationState(scope.Resolve<AgentCapabilityFacade>(), scope.Resolve<McpFacade>(), localizer, probes);
+        var state = new AgentCapabilityAdministrationState(scope.Resolve<AgentCapabilityFacade>(), scope.Resolve<McpFacade>(), localizer, probes, AgentCapabilityKind.Skill);
         return new Scenario(application, scope, state, service, store, initial, probes);
     }
 
@@ -289,6 +289,8 @@ public sealed class AgentCapabilityAdministrationStateTests : IDisposable
 
         protected override void ConfigureMonica(IMonicaBuilder builder)
         {
+            builder.AddAuthorization(auth => auth.ForGroup(AIPermissions.Group).AllowAnonymous());
+            builder.AddAuthorization(auth => auth.ForGroup(McpPermissions.Group).AllowAnonymous());
             builder.AddAI(options => options.StorageRootPath = root);
             builder.AddMcp(options => options.ExternalMcpClientProfileStoreFilePath = Path.Combine(root, "profiles.json"));
         }

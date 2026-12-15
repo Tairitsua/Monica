@@ -1,3 +1,4 @@
+using Monica.Testing.Authorization;
 using AwesomeAssertions;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.DependencyInjection;
@@ -178,6 +179,7 @@ public sealed class ObservableSnapshotTests
             builder.AddMonica(monica =>
             {
                 monica.ConfigureTypeDiscovery(d => d.ExcludeDefault());
+                monica.AddAuthorization(auth => auth.For(ObservableInstancePermissions.View).AllowAnonymous());
                 monica.AddObservableInstance(o => o.DefaultMaxHistorySize = capacity);
             });
             return builder.Build();
@@ -187,8 +189,10 @@ public sealed class ObservableSnapshotTests
         var one = first.Services.GetRequiredService<IObservableInstanceRegistry>().Register("same");
         var two = second.Services.GetRequiredService<IObservableInstanceRegistry>().Register("same");
         for (var i = 0; i < 4; i++) { one.RecordState("first host", i); two.RecordState("second host", i); }
-        var firstRead = await first.Services.GetRequiredService<ObservableInstanceFacade>().CaptureAsync(TestContext.Current.CancellationToken);
-        var secondRead = await second.Services.GetRequiredService<ObservableInstanceFacade>().CaptureAsync(TestContext.Current.CancellationToken);
+        using var firstFacadeScope = first.Services.CreateScope();
+        var firstRead = await firstFacadeScope.ServiceProvider.GetRequiredService<ObservableInstanceFacade>().CaptureAsync(TestContext.Current.CancellationToken);
+        using var secondFacadeScope = second.Services.CreateScope();
+        var secondRead = await secondFacadeScope.ServiceProvider.GetRequiredService<ObservableInstanceFacade>().CaptureAsync(TestContext.Current.CancellationToken);
         firstRead.IsSuccess().Should().BeTrue();
         secondRead.IsSuccess().Should().BeTrue();
         var firstInstances = firstRead.Data;
@@ -197,7 +201,7 @@ public sealed class ObservableSnapshotTests
         secondInstances!.Single().History.Should().HaveCount(4);
         firstInstances!.Single().Identity.Should().NotBe(secondInstances!.Single().Identity);
     }
-    private static ObservableInstanceFacade CreateFacade(ObservableInstanceRegistry registry) => new(registry, NullLogger<ObservableInstanceFacade>.Instance);
+    private static ObservableInstanceFacade CreateFacade(ObservableInstanceRegistry registry) => new(TestPermissions.AllowAll(), registry, NullLogger<ObservableInstanceFacade>.Instance);
     private enum State { Ready, Failed }
     private sealed class Payload { public string Content { get; set; } = string.Empty; }
     private sealed class FailingPayload { public string Content => throw new InvalidOperationException("Value cannot be serialized."); }

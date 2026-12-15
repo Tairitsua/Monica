@@ -50,8 +50,10 @@
                 <label class="kr-concurrency">@K("concurrencyLabel")
                     <input type="number" min="1" max="10" value="@Concurrency" @onchange="ChangeConcurrencyAsync" />
                 </label>
-                <MudButton Size="Size.Small" Variant="Variant.Filled" Color="Color.Primary" StartIcon="@MoIcons.Play"
-                           Disabled="@(Busy || Selected.Length == 0)" OnClick="@(() => StartBatches.InvokeAsync(Selected))">@K("indexSelected")</MudButton>
+                <MoAuthorize Permission="@RAGPermissions.Manage" Context="access">
+                    <MudButton Size="Size.Small" Variant="Variant.Filled" Color="Color.Primary" StartIcon="@MoIcons.Play"
+                               Disabled="@(Busy || Selected.Length == 0)" OnClick="@(() => StartBatches.InvokeAsync(Selected))">@K("indexSelected")</MudButton>
+                </MoAuthorize>
             </div>
         </div>
     </div>
@@ -134,11 +136,15 @@
                             <button type="button" class="kr-icon-action" title="@K("actInspectChunks")" aria-label="@K("actInspectChunks")" @onclick='() => Open(doc, "chunks")'><MoIcon Icon="@MoIcons.Split" Size="15px" /></button>
                             @if (CanSelect(doc))
                             {
-                                <button type="button" class="kr-icon-action" title="@K("actIndexNow")" aria-label="@K("actIndexNow")" disabled="@Busy" @onclick="() => StartOne.InvokeAsync(doc)"><MoIcon Icon="@MoIcons.Play" Size="15px" /></button>
+                                <MoAuthorize Permission="@RAGPermissions.Manage" Context="access">
+                                    <button type="button" class="kr-icon-action" title="@K("actIndexNow")" aria-label="@K("actIndexNow")" disabled="@Busy" @onclick="() => StartOne.InvokeAsync(doc)"><MoIcon Icon="@MoIcons.Play" Size="15px" /></button>
+                                </MoAuthorize>
                             }
                             @if (doc.Status == DocumentStatus.Done && collection is not null && !Workbench.IsBatchActive(collection))
                             {
-                                <button type="button" class="kr-icon-action" title="@K("actReindex")" aria-label="@K("actReindex")" @onclick="() => Reindex.InvokeAsync(doc)"><MoIcon Icon="@MoIcons.Refresh" Size="15px" /></button>
+                                <MoAuthorize Permission="@RAGPermissions.Manage" Context="access">
+                                    <button type="button" class="kr-icon-action" title="@K("actReindex")" aria-label="@K("actReindex")" @onclick="() => Reindex.InvokeAsync(doc)"><MoIcon Icon="@MoIcons.Refresh" Size="15px" /></button>
+                                </MoAuthorize>
                             }
                             @if (doc.Status == DocumentStatus.Error)
                             {
@@ -146,8 +152,10 @@
                             }
                             @if (IsCollection)
                             {
-                                <button type="button" class="kr-icon-action kr-danger" title="@K("actDeleteDoc")" aria-label="@K("actDeleteDoc")"
-                                        disabled="@(doc.Status == DocumentStatus.Indexing || collection is not null && Workbench.IsBatchActive(collection))" @onclick="() => Delete.InvokeAsync(doc)"><MoIcon Icon="@MoIcons.Delete" Size="15px" /></button>
+                                <MoAuthorize Permission="@KnowledgeBasePermissions.Manage" Context="access">
+                                    <button type="button" class="kr-icon-action kr-danger" title="@K("actDeleteDoc")" aria-label="@K("actDeleteDoc")"
+                                            disabled="@(doc.Status == DocumentStatus.Indexing || collection is not null && Workbench.IsBatchActive(collection))" @onclick="() => Delete.InvokeAsync(doc)"><MoIcon Icon="@MoIcons.Delete" Size="15px" /></button>
+                                </MoAuthorize>
                             }
                         </div></td>
                     </tr>

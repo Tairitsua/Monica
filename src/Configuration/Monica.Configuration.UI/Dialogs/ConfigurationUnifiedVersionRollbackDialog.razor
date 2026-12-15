@@ -19,7 +19,9 @@
     <DialogActions>
         <MudButton Disabled="@_saving" OnClick="() => MudDialog.Cancel()">@L["Common:Actions:Cancel"]</MudButton>
         @if (_conflict) { <MudButton OnClick="PreviewAsync">@L["Common:Actions:Refresh"]</MudButton> }
-        <MudButton Color="Color.Warning" Variant="Variant.Filled" Disabled="@(!CanApply)" OnClick="ApplyAsync">@L["Rollback:Confirm"]</MudButton>
+        <MoAuthorize Permission="@ConfigurationPermissions.Edit" Context="access">
+            <MudButton Color="Color.Warning" Variant="Variant.Filled" Disabled="@(!CanApply)" OnClick="ApplyAsync">@L["Rollback:Confirm"]</MudButton>
+        </MoAuthorize>
     </DialogActions>
 </MudDialog>
 

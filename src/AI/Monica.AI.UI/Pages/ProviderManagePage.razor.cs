@@ -31,7 +31,7 @@ public partial class ProviderManagePage
         .OrderBy(provider => Role(provider) switch { MoVisualRole.Success => 0, MoVisualRole.Error => 1, _ => 2 })
         .ThenByDescending(provider => provider.Configuration.IsDefault).ToArray();
     private AIProviderSettings? Focused => Providers.FirstOrDefault(item => Same(item.Configuration.ProviderId, ProviderId));
-    private AIProviderInfo? DefaultProvider => Chat.GetDefaultProvider();
+    private AIProviderInfo? DefaultProvider { get; set; }
     private bool IsModelInspection => Inspect?.StartsWith("model:", StringComparison.OrdinalIgnoreCase) == true;
     private AIProviderSettings? InspectedProvider => IsModelInspection
         ? ModelRows.FirstOrDefault(row => Same(Inspect, ModelKey(row.Provider, row.Model)))?.Provider
@@ -52,7 +52,11 @@ public partial class ProviderManagePage
         return RefreshAsync();
     }
 
-    private Task RefreshAsync() => State.RefreshAsync();
+    private async Task RefreshAsync()
+    {
+        await State.RefreshAsync();
+        DefaultProvider = (await ProviderCatalog.GetProvidersAsync()).Data?.FirstOrDefault(provider => provider.IsDefault);
+    }
     private void OnSearch(ChangeEventArgs args) => Navigation.NavigateTo(Route(("q", Normalize(args.Value))), replace: true);
     private void SetProviderFilter(string? providerId) => Navigation.NavigateTo(Route(("provider", providerId)));
     private void DismissInspection() => Navigation.NavigateTo(Route(("inspect", null), ("tab", null)), replace: true);

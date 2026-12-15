@@ -24,7 +24,7 @@ public sealed class ModuleK8SUITests
         {
             var page = Assert.Single(catalog.GetRegisteredPages(), definition => definition.Route == route.Trim('/'));
             Assert.Equal(typeof(UIK8SPage), page.ComponentType);
-            Assert.Null(page.RequiredPermission);
+            Assert.Equal(K8SPermissions.View, page.RequiredPermission);
 
             var routedOwner = Assert.Single(typeof(UIK8SPage).Assembly.GetTypes(), type =>
                 type.GetCustomAttributes<RouteAttribute>(inherit: false)
@@ -47,7 +47,7 @@ public sealed class ModuleK8SUITests
         foreach (var route in new[] { UIK8SPage.PAGE_URL, UIK8SPage.PODS_URL, UIK8SRuntimeConfigPage.PAGE_URL })
         {
             var page = Assert.Single(catalog.GetRegisteredPages(), definition => definition.Route == route.Trim('/'));
-            Assert.Null(page.RequiredPermission);
+            Assert.Equal(K8SPermissions.View, page.RequiredPermission);
             Assert.Equal(PageAccessStatus.Unauthenticated, (await evaluator.EvaluateRouteAsync(
                 page.ComponentType,
                 TestContext.Current.CancellationToken)).Status);
@@ -98,6 +98,7 @@ public sealed class ModuleK8SUITests
         protected override void ConfigureMonica(IMonicaBuilder builder)
         {
             builder.AddK8SUI();
+            builder.AddAuthorization(auth => auth.For(K8SPermissions.View).AllowAnonymous());
             if (denyInventoryComponent)
             {
                 builder.AddAuthorization(auth => auth.AddPermissions("Test", global::Monica.Core.Authorization.Models.PermissionScope.Operational,

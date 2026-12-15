@@ -29,12 +29,14 @@
     </DialogContent>
     <DialogActions>
         <MudButton OnClick="Cancel" Variant="Variant.Text">@L["Page:Dialogs:Restart:Cancel"]</MudButton>
-        <MudButton OnClick="Confirm"
-                   Variant="Variant.Filled"
-                   Color="Color.Error"
-                   StartIcon="@MoIcons.Power">
-            @L["Page:Dialogs:Restart:Confirm"]
-        </MudButton>
+        <MoAuthorize Permission="@SystemInfoPermissions.Restart" Context="access">
+            <MudButton OnClick="Confirm"
+                       Variant="Variant.Filled"
+                       Color="Color.Error"
+                       StartIcon="@MoIcons.Power">
+                @L["Page:Dialogs:Restart:Confirm"]
+            </MudButton>
+        </MoAuthorize>
     </DialogActions>
 </MudDialog>
 

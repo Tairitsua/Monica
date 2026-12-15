@@ -1,3 +1,5 @@
+using Monica.Core.Authorization;
+using Monica.Core.Authorization.Models;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
@@ -42,6 +44,14 @@ public class ModuleGit : MonicaModule<ModuleGitOption>, IWebModule
     /// <inheritdoc />
     public override void Describe(ModuleDescriptor module)
     {
+        module.Require<ModuleAuthorization, ModuleAuthorizationOption>(static auth =>
+            auth.AddPermissions(GitPermissions.Group, PermissionScope.Operational, permissions =>
+            {
+                permissions.Read(GitPermissions.View);
+                permissions.Execute(GitPermissions.Sync, PermissionTraits.HostControl);
+                permissions.Write(GitPermissions.Delete, PermissionTraits.Destructive | PermissionTraits.HostControl);
+                permissions.Write(GitPermissions.ManageCredentials, PermissionTraits.Sensitive | PermissionTraits.HostControl);
+            }, typeof(ModuleGit)));
         module.Require<ModuleEventBus>();
         module.Require<ModuleHostedService>();
     }
@@ -94,6 +104,7 @@ public class ModuleGit : MonicaModule<ModuleGitOption>, IWebModule
         {
             var tagName = Option.GetApiGroupName();
 
+            // The registered webhook provider authenticates its signature or secret before any sync.
             endpoints.MapPost("/git/webhooks/{provider}", async (
                     [FromRoute] string provider,
                     HttpRequest request,
@@ -102,6 +113,8 @@ public class ModuleGit : MonicaModule<ModuleGitOption>, IWebModule
                 {
                     return await service.HandleAsync(provider, request, cancellationToken);
                 })
+                .WithMetadata(new OperationalAccessContract())
+                .AllowAnonymous()
                 .WithName("HandleGitWebhook")
                 .WithTags(tagName)
                 .WithSummary("Handle inbound Git webhooks")

@@ -21,13 +21,14 @@ public sealed class ApplicationDebugModeProjectionTests
     {
         var factory = new Factory();
         await using var application = await factory.CreateAsync(cancellationToken: TestContext.Current.CancellationToken);
-        var facade = application.Services.GetRequiredService<ConfigurationFacade>();
-        var actual = facade.GetDebugModeState();
+        using var applicationFacadeScope = application.Services.CreateScope();
+        var facade = applicationFacadeScope.ServiceProvider.GetRequiredService<ConfigurationFacade>();
+        var actual = await facade.GetDebugModeStateAsync();
         Assert.True(actual.IsSuccess());
         Assert.True(actual.Data!.ActualValue);
         Assert.Equal(application.Services.GetRequiredService<IMonicaApplicationOptions>().DebugMode, actual.Data.ActualValue);
         factory.Configuration!["Application:DebugMode"] = "false";
-        var candidate = facade.GetDebugModeState();
+        var candidate = await facade.GetDebugModeStateAsync();
         Assert.True(candidate.IsSuccess());
         Assert.True(candidate.Data!.ActualValue);
         Assert.False(candidate.Data.CandidateValue);
@@ -60,6 +61,10 @@ public sealed class ApplicationDebugModeProjectionTests
             builder.Configuration.AddInMemoryCollection(new Dictionary<string, string?> { ["Application:DebugMode"] = "true" });
         }
 
-        protected override void ConfigureMonica(IMonicaBuilder builder) => builder.AddConfiguration();
+        protected override void ConfigureMonica(IMonicaBuilder builder)
+        {
+            builder.AddAuthorization(auth => auth.ForGroup(ConfigurationPermissions.Group).AllowAnonymous());
+            builder.AddConfiguration();
+        }
     }
 }

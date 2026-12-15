@@ -5,7 +5,7 @@
 @using Monica.UI.Shared.Services
 @inject IStringLocalizer<AIResource> L
 @inject MoTimeFormatter UiTime
-@inject ChatFacade Chat
+@inject ProviderFacade ProviderCatalog
 
 <header class="ai-administration-header">
     <div class="ai-administration-identity">
@@ -53,14 +53,18 @@
     /// <summary>Actions for the active route.</summary>
     [Parameter] public RenderFragment? Actions { get; set; }
 
+    private IReadOnlyList<Monica.AI.Models.AIProviderInfo> _runtimeProviders = [];
+
+    protected override async Task OnParametersSetAsync()
+        => _runtimeProviders = (await ProviderCatalog.GetProvidersAsync()).Data ?? [];
+
     private string HostRole
     {
         get
         {
-            var runtimeProviders = Chat.GetProviders();
-            if (!runtimeProviders.Any(provider => provider.IsValid)) return "mo-vl-role--error";
+            if (!_runtimeProviders.Any(provider => provider.IsValid)) return "mo-vl-role--error";
             return (ProviderSnapshot?.Providers.Any(provider => provider.ValidationErrors.Count > 0)
-                    ?? runtimeProviders.Any(provider => !provider.IsValid)) ? "mo-vl-role--warning" : "mo-vl-role--success";
+                    ?? _runtimeProviders.Any(provider => !provider.IsValid)) ? "mo-vl-role--warning" : "mo-vl-role--success";
         }
     }
 

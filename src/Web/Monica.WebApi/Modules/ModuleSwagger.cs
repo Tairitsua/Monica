@@ -30,7 +30,7 @@ public class ModuleSwagger : MonicaModule<ModuleSwaggerOption>, IWebHostRequired
     public override void Describe(ModuleDescriptor module)
     {
         module.Require<ModuleAuthorization, ModuleAuthorizationOption>(static auth =>
-            auth.AddPermissions("Swagger", PermissionScope.Operational, permissions =>
+            auth.AddPermissions(SwaggerPermissions.Group, PermissionScope.Operational, permissions =>
             {
                 permissions.Read(SwaggerPermissions.View, PermissionTraits.Sensitive);
             }, typeof(ModuleSwagger)));

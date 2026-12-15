@@ -33,7 +33,9 @@
                 <div class="cfg-dbg-chips"><button type="button" aria-pressed="@((Provider is null) ? "true" : "false")" @onclick="() => SetProvider(null)">@L["Console:Debug:FilterAllProviders"] <b>@_lines.Count</b></button>
                     @foreach (var group in ProviderGroups)
                     { <button type="button" class="@group.Role.ToCssClass()" aria-pressed="@((Provider == group.Source.SourceKey) ? "true" : "false")" @onclick="() => SetProvider(group.Source.SourceKey)"><i></i>@group.Source.DisplayName <b>@group.Count</b></button> }
-                    <button type="button" class="cfg-sensitive-filter" aria-pressed="@((Sensitive == true) ? "true" : "false")" @onclick="ToggleSensitiveFilter"><MoIcon Icon="@MoIcons.Lock" Size="12px" />@L["Console:Debug:FilterSensitiveOnly"] <b>@SensitiveLineCount</b></button>
+                    <MoAuthorize Permission="@ConfigurationPermissions.ViewSensitive" Context="access">
+                        <button type="button" class="cfg-sensitive-filter" aria-pressed="@((Sensitive == true) ? "true" : "false")" @onclick="ToggleSensitiveFilter"><MoIcon Icon="@MoIcons.Lock" Size="12px" />@L["Console:Debug:FilterSensitiveOnly"] <b>@SensitiveLineCount</b></button>
+                    </MoAuthorize>
                 </div>
             </div>
         </ChildContent>
@@ -88,12 +90,14 @@
                         @if (line.IsSensitive)
                         {
                             <MudTooltip Text="@(isRevealed ? L["Debug:HideSensitive"] : L["Debug:RevealSensitive"])">
-                                <MudButton Class="mo-vl-button" Variant="Variant.Outlined" StartIcon="@(isRevealed ? MoIcons.EyeOff : MoIcons.Eye)"
-                                           Size="Size.Small" Ripple="false" Disabled="@(_loading || _state?.Read.StaleValue is not null)"
-                                           aria-label="@(isRevealed ? L["Debug:HideSensitiveAria", line.Key] : L["Debug:RevealSensitiveAria", line.Key])"
-                                           aria-pressed="@(isRevealed ? "true" : "false")" OnClick="() => ToggleSensitiveLine(line.Index)">
-                                    @L[isRevealed ? "Console:Debug:Hide" : "Console:Debug:Reveal"]
-                                </MudButton>
+                                <MoAuthorize Permission="@ConfigurationPermissions.ViewSensitive" Context="access">
+                                    <MudButton Class="mo-vl-button" Variant="Variant.Outlined" StartIcon="@(isRevealed ? MoIcons.EyeOff : MoIcons.Eye)"
+                                               Size="Size.Small" Ripple="false" Disabled="@(_loading || _state?.Read.StaleValue is not null)"
+                                               aria-label="@(isRevealed ? L["Debug:HideSensitiveAria", line.Key] : L["Debug:RevealSensitiveAria", line.Key])"
+                                               aria-pressed="@(isRevealed ? "true" : "false")" OnClick="() => ToggleSensitiveLine(line.Index)">
+                                        @L[isRevealed ? "Console:Debug:Hide" : "Console:Debug:Reveal"]
+                                    </MudButton>
+                                </MoAuthorize>
                             </MudTooltip>
                         }
                     </div>

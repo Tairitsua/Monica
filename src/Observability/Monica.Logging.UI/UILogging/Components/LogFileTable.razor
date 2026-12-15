@@ -27,12 +27,14 @@
                 <MudTd>@FormatSize(context.Size)</MudTd>
                 <MudTd>@UiTime.Format(context.LastModified)</MudTd>
                 <MudTd>
-                    <MudButton Variant="Variant.Text"
-                               Size="Size.Small"
-                               StartIcon="@MoIcons.Download"
-                               OnClick="() => HandleDownload(context.RelativePath)">
-                        @L["Page:Components:Files:Download"]
-                    </MudButton>
+                    <MoAuthorize Permission="@LoggingPermissions.Download" Context="access">
+                        <MudButton Variant="Variant.Text"
+                                   Size="Size.Small"
+                                   StartIcon="@MoIcons.Download"
+                                   OnClick="() => HandleDownload(context.RelativePath)">
+                            @L["Page:Components:Files:Download"]
+                        </MudButton>
+                    </MoAuthorize>
                 </MudTd>
             </RowTemplate>
             <NoRecordsContent>

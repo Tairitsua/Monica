@@ -182,8 +182,11 @@ public sealed class ExecutionPipelineCatalogTests
     [Fact]
     public async Task GetSnapshotAsync_WhenCatalogIsRegistered_ShouldReturnSuccessfulFacadeResult()
     {
-        using var host = BuildHost(_ => { });
-        var facade = host.Services.GetRequiredService<ExecutionPipelineCatalogFacade>();
+        var builder = Host.CreateApplicationBuilder();
+        builder.AddMonica(monica => monica.AddAuthorization(auth => auth.For(ExecutionPipelinePermissions.View).AllowAnonymous()));
+        using var host = builder.Build();
+        using var hostFacadeScope = host.Services.CreateScope();
+        var facade = hostFacadeScope.ServiceProvider.GetRequiredService<ExecutionPipelineCatalogFacade>();
 
         var result = await facade.GetSnapshotAsync();
 

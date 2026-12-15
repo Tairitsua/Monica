@@ -364,7 +364,10 @@ public sealed class ChatSessionWorkspaceTests
             TestTypeDiscovery.InNamespace("Test.Monica.AI.UI");
 
         protected override void ConfigureMonica(IMonicaBuilder builder)
-            => builder.AddAI(options => options.StorageRootPath = directory);
+        {
+            builder.AddAuthorization(auth => auth.For(AIPermissions.Chat).AllowAnonymous());
+            builder.AddAI(options => options.StorageRootPath = directory);
+        }
 
         protected override void ConfigureServices(IServiceCollection services)
         {

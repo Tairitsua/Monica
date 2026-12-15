@@ -21,7 +21,7 @@ public sealed class ModuleResourceActivationSessionTests
         ]);
         await using var session = new ModuleSystemWorkbenchSession(ModuleSystemWorkbenchTestData.Calls() with
         {
-            GetResourceActivations = results.Dequeue
+            GetResourceActivations = () => Task.FromResult(results.Dequeue())
         });
         await session.InitializeAsync();
         var startup = session.Snapshot;
@@ -53,7 +53,7 @@ public sealed class ModuleResourceActivationSessionTests
             GetResourceActivations = () =>
             {
                 facadeCalls++;
-                return Result.Success<IReadOnlyList<ResourceActivationObservation>>([Observation("resource")]);
+                return Task.FromResult(Result.Success<IReadOnlyList<ResourceActivationObservation>>([Observation("resource")]));
             }
         }, () =>
         {
@@ -88,7 +88,7 @@ public sealed class ModuleResourceActivationSessionTests
             GetResourceActivations = () =>
             {
                 facadeCalls++;
-                return Result.Success<IReadOnlyList<ResourceActivationObservation>>([Observation("newer")]);
+                return Task.FromResult(Result.Success<IReadOnlyList<ResourceActivationObservation>>([Observation("newer")]));
             }
         }, () => ++authorizationChecks == 1 ? authorization.Task : Task.FromResult(true));
 

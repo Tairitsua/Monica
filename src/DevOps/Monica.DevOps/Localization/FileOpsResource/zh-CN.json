@@ -12,6 +12,7 @@
     "FilesUploaded": "已向 {1} 上传 {0} 个文件。"
   },
   "ServiceMessages": {
+    "OperationFailed": "FileOps 操作失败。",
     "LoadRuntimeConfigFailed": "加载文件运维运行时配置失败：{0}",
     "SaveRuntimeConfigFailed": "保存文件运维运行时配置失败：{0}",
     "BrowseFailed": "浏览路径“{0}”失败：{1}",

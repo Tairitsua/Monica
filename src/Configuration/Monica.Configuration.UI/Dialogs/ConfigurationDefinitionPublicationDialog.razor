@@ -40,7 +40,9 @@
                     <MoSemanticCallout Compact="true" Severity="MoVisualRole.Warning">@L["DefinitionPublication:RetiredNotice"]</MoSemanticCallout>
                     @if (PurgeRequested.HasDelegate)
                     {
-                        <MudButton Variant="Variant.Outlined" Color="Color.Error" StartIcon="@MoIcons.Delete" OnClick="PurgeRequested">@L["DefinitionPurge:Actions:Preview"]</MudButton>
+                        <MoAuthorize Permission="@ConfigurationPermissions.Purge" Context="access">
+                            <MudButton Variant="Variant.Outlined" Color="Color.Error" StartIcon="@MoIcons.Delete" OnClick="PurgeRequested">@L["DefinitionPurge:Actions:Preview"]</MudButton>
+                        </MoAuthorize>
                     }
                 }
                 <ConfigurationEvidenceTabs ActivePanelIndex="@((int)SelectedTab)" ActivePanelIndexChanged="SelectTab">

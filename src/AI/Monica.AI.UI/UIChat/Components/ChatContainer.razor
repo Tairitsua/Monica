@@ -76,7 +76,7 @@
                    OutputBudget="@State.CurrentSession?.Settings.MaxOutputTokens" CompactionPreferencesChanged="@State.SetCompactionPreferencesAsync"
                    SessionId="@State.CurrentSessionId" Attachments="@State.Attachments" OnUpload="@State.UploadAttachmentsAsync" OnRemoveAttachment="@State.RemoveAttachmentAsync"
                    CapabilityCandidates="@State.CapabilityCandidates" KnowledgeBases="@State.KnowledgeBases"
-                   SelectedKnowledgeBaseIds="@State.SelectedKnowledgeBaseIds" SelectedKnowledgeBaseIdsChanged="@State.SetSelectedKnowledgeBases"
+                   SelectedKnowledgeBaseIds="@State.SelectedKnowledgeBaseIds" SelectedKnowledgeBaseIdsChanged="@State.SetSelectedKnowledgeBasesAsync"
                    OnInspectReference="OnInspectReference" OnSend="@State.SendMessageAsync" OnCancel="@State.CancelAsync" OnModelChanged="@State.SelectModelAsync" />
     </div>
 </div>

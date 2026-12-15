@@ -1,5 +1,7 @@
 # Logging and local inspection
 
+Both monitor pages and the optional `GET /logging-ui/files` catalog require `Logging.View`. Grant `Logging.Download` separately for file downloads, current-buffer export and session export actions. The two download routes remain protected even with optional Minimal APIs disabled. Treat both permissions as sensitive because log records can contain application data.
+
 Register `monica.AddLogging()` inside `builder.AddMonica(...)` to install Monica's Serilog provider during builder composition. It clears existing logging providers.
 
 ```csharp

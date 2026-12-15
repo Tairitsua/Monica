@@ -138,12 +138,13 @@ public sealed class ModuleRegistrationStateTests
     }
 
     [Fact]
-    public void AddMonica_WhenContractPhaseCompletes_ShouldExposeItInSnapshotAndPortableExport()
+    public async Task AddMonica_WhenContractPhaseCompletes_ShouldExposeItInSnapshotAndPortableExport()
     {
         var builder = Host.CreateApplicationBuilder();
         builder.AddMonica(monica =>
         {
             monica.ConfigureTypeDiscovery(static options => options.ExcludeDefault());
+            monica.AddAuthorization(auth => auth.For(ModuleSystemPermissions.View).AllowAnonymous());
             monica.AddModuleSystem();
             monica.AddModule<ServiceContractProbeModule, ServiceContractProbeModuleOption>()
                 .ConfigureServices(context =>
@@ -151,10 +152,11 @@ public sealed class ModuleRegistrationStateTests
         });
 
         using var host = builder.Build();
-        var facade = host.Services.GetRequiredService<ModuleDiagnosticsFacade>();
+        using var diagnosticsScope = host.Services.CreateScope();
+        var facade = diagnosticsScope.ServiceProvider.GetRequiredService<ModuleDiagnosticsFacade>();
         var moduleKey = ModuleKey.FromModuleType(typeof(ServiceContractProbeModule));
-        var snapshot = facade.GetSnapshot().Data!;
-        var export = facade.CreateExport().Data!;
+        var snapshot = (await facade.GetSnapshotAsync()).Data!;
+        var export = (await facade.CreateExportAsync()).Data!;
 
         snapshot.SchemaVersion.Should().Be(ModuleDiagnosticsSnapshot.CURRENT_SCHEMA_VERSION);
         snapshot.TraceSpans.Should().ContainSingle(span =>

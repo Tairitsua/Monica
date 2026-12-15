@@ -113,8 +113,10 @@
                             <td class="lm-f-act">
                                 <div class="lm-f-act-wrap">
                                     <a class="file-open mo-vl-soft-action mo-vl-role--primary" href="@OpenUrl(file.RelativePath)" aria-label="@L["Workbench:OpenFile", file.FileName]">@L["Workbench:Open"]<MoIcon Icon="@MoIcons.ArrowUpRight" Size="14px" /></a>
-                                    <MudButton Variant="Variant.Outlined" Size="Size.Small" StartIcon="@MoIcons.Download" Disabled="@_busy" OnClick="@(() => DownloadAsync(file.RelativePath))"
-                                               aria-label="@L["Workbench:DownloadFile", file.FileName]">@L["Workbench:Download"]</MudButton>
+                                    <MoAuthorize Permission="@LoggingPermissions.Download" Context="access">
+                                        <MudButton Variant="Variant.Outlined" Size="Size.Small" StartIcon="@MoIcons.Download" Disabled="@_busy" OnClick="@(() => DownloadAsync(file.RelativePath))"
+                                                   aria-label="@L["Workbench:DownloadFile", file.FileName]">@L["Workbench:Download"]</MudButton>
+                                    </MoAuthorize>
                                 </div>
                             </td>
                         </tr>

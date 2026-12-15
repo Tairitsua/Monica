@@ -6,7 +6,9 @@
 builder.AddMonica(monica => monica.AddConfigurationUI());
 ```
 
-The six pages register with the Shell without a page access policy. The host must protect direct navigation and administrative operations through its own authorization. Admitted users can reveal sensitive values.
+Configure host rules for the scoped `ConfigurationFacade` and Shell pages. `Configuration.View` permits state, history, version, source inventory, validation and storage inspection. Sensitive values and raw historical documents are withheld server-side. Add `Configuration.ViewSensitive` for unmasked evidence, debug output and source files. It is the admission permission for the debug page.
+
+Grant `Configuration.Edit` for mutation previews, writes and rollbacks, `Configuration.Reload` for local and broadcast reloads, and `Configuration.Purge` for permanent definition or version deletion. Grant the page read permission separately to operators using the workbench. Programmatic configuration stores and binding remain independent of operator permissions.
 
 `EnableAffectedServiceConfirmation` defaults to true and includes the affected logical-service summary in the save review. Publisher evidence is a point-in-time observation.
 

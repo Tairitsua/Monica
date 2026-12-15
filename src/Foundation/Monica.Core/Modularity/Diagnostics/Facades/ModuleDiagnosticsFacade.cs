@@ -1,3 +1,5 @@
+using Monica.Core.Authorization;
+using Monica.Modules;
 using Microsoft.Extensions.Logging;
 using Monica.Core.Modularity.Diagnostics.Models;
 using Monica.Core.Modularity.Diagnostics.Services;
@@ -8,7 +10,7 @@ using Monica.Core.Results;
 namespace Monica.Core.Modularity.Diagnostics.Facades;
 
 /// <summary>
-/// Provides synchronous, read-only module diagnostics for local UI and host integration boundaries.
+/// Provides scoped, read-only module diagnostics for local UI and host integration boundaries.
 /// </summary>
 public sealed class ModuleDiagnosticsFacade
 {
@@ -16,20 +18,24 @@ public sealed class ModuleDiagnosticsFacade
     private readonly ModuleInitMetrics _metrics;
     private readonly ILogger<ModuleDiagnosticsFacade> _logger;
 
+    private readonly IPermissionAuthorizer authorizer;
+
     internal ModuleDiagnosticsFacade(
+        IPermissionAuthorizer authorizer,
         ModuleDiagnosticsService diagnostics,
         ModuleInitMetrics metrics,
         ILogger<ModuleDiagnosticsFacade> logger)
     {
+        this.authorizer = authorizer;
         _diagnostics = diagnostics;
         _metrics = metrics;
         _logger = logger;
     }
 
     /// <summary>Gets one immutable, revisioned diagnostics snapshot.</summary>
-    public Result<ModuleDiagnosticsSnapshot> GetSnapshot()
+    public Task<Result<ModuleDiagnosticsSnapshot>> GetSnapshotAsync()
     {
-        return Execute(
+        return ExecuteAsync(
             () =>
             {
                 var snapshot = _diagnostics.GetSnapshot();
@@ -40,25 +46,25 @@ public sealed class ModuleDiagnosticsFacade
     }
 
     /// <summary>Gets the lazily cached assembly-resolution and type-scan inventory.</summary>
-    public Result<TypeDiscoveryAssemblyInventory> GetAssemblyInventory()
+    public Task<Result<TypeDiscoveryAssemblyInventory>> GetAssemblyInventoryAsync()
     {
-        return Execute(
+        return ExecuteAsync(
             _diagnostics.GetAssemblyInventory,
             "Failed to load the type-discovery assembly inventory.");
     }
 
     /// <summary>Gets current per-resource activation observations independently of the immutable startup snapshot.</summary>
     /// <remarks>Held factories remain opaque. Native prerequisite updates can change later observations; reading never starts work.</remarks>
-    public Result<IReadOnlyList<ResourceActivationObservation>> GetResourceActivations() => Execute(
+    public Task<Result<IReadOnlyList<ResourceActivationObservation>>> GetResourceActivationsAsync() => ExecuteAsync(
         _diagnostics.GetResourceActivations, "Failed to load resource activation observations.");
 
     /// <summary>
     /// Gets a complete public-property catalog with bounded values for one module's finalized default options.
     /// </summary>
     /// <param name="moduleKey">The host-local module diagnostic key.</param>
-    public Result<ModuleOptionDiagnostics> GetModuleOptions(ModuleKey moduleKey)
+    public Task<Result<ModuleOptionDiagnostics>> GetModuleOptionsAsync(ModuleKey moduleKey)
     {
-        return Execute(
+        return ExecuteAsync(
             () => _diagnostics.GetModuleOptions(moduleKey),
             "Failed to load the module option diagnostics.");
     }
@@ -69,11 +75,11 @@ public sealed class ModuleDiagnosticsFacade
     /// </summary>
     /// <param name="moduleKey">The host-local module diagnostic key.</param>
     /// <param name="selector">The exact profile-selection and fallback behavior.</param>
-    public Result<ModuleOptionDiagnostics> GetModuleOptions(
+    public Task<Result<ModuleOptionDiagnostics>> GetModuleOptionsAsync(
         ModuleKey moduleKey,
         ModuleOptionProfileSelector selector)
     {
-        return Execute(
+        return ExecuteAsync(
             () =>
             {
                 ArgumentNullException.ThrowIfNull(selector);
@@ -85,15 +91,18 @@ public sealed class ModuleDiagnosticsFacade
     /// <summary>
     /// Creates a portable baseline without option values, assembly paths, stack traces, or raw exception details.
     /// </summary>
-    public Result<ModuleDiagnosticsExport> CreateExport()
+    public Task<Result<ModuleDiagnosticsExport>> CreateExportAsync()
     {
-        return Execute(
+        return ExecuteAsync(
             _diagnostics.CreateExport,
             "Failed to create the module diagnostics export.");
     }
 
-    private Result<T> Execute<T>(Func<T> action, string publicFailureMessage)
+    private async Task<Result<T>> ExecuteAsync<T>(Func<T> action, string publicFailureMessage)
     {
+        var decision = await authorizer.AuthorizeAsync(ModuleSystemPermissions.View);
+        if (!decision.IsAllowed) return decision.ToFailure<T>();
+
         try
         {
             return Result.Success(action());

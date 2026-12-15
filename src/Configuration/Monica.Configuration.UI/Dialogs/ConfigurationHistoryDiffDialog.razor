@@ -53,7 +53,9 @@
         <MudButton OnClick="() => MudDialog.Cancel()">@L["Common:Actions:Close"]</MudButton>
         @if (AllowRollback)
         {
-            <MudButton Color="Color.Warning" Variant="Variant.Filled" Disabled="@(_rollingBack || _selected.Count == 0)" OnClick="OpenRollbackAsync">@L["Rollback:Confirm"]</MudButton>
+            <MoAuthorize Permission="@ConfigurationPermissions.Edit" Context="access">
+                <MudButton Color="Color.Warning" Variant="Variant.Filled" Disabled="@(_rollingBack || _selected.Count == 0)" OnClick="OpenRollbackAsync">@L["Rollback:Confirm"]</MudButton>
+            </MoAuthorize>
         }
     </DialogActions>
 </MudDialog>

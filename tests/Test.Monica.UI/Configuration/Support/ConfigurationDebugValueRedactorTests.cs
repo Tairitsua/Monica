@@ -27,7 +27,7 @@ public sealed class ConfigurationDebugValueRedactorTests
     [InlineData("Messaging__ApiKey")]
     public void IsSensitiveKey_ClassifiesCredentialLikePaths(string key)
     {
-        Assert.True(ConfigurationDebugValueRedactor.IsSensitiveKey(key));
+        Assert.True(global::Monica.Configuration.Models.ConfigurationSensitivity.IsSensitiveKey(key));
     }
 
     [Theory]
@@ -37,7 +37,7 @@ public sealed class ConfigurationDebugValueRedactorTests
     [InlineData("Service:Endpoint")]
     public void IsSensitiveKey_DoesNotHideOrdinarySettings(string key)
     {
-        Assert.False(ConfigurationDebugValueRedactor.IsSensitiveKey(key));
+        Assert.False(global::Monica.Configuration.Models.ConfigurationSensitivity.IsSensitiveKey(key));
     }
 
     [Theory]
@@ -47,7 +47,7 @@ public sealed class ConfigurationDebugValueRedactorTests
     [InlineData("-----BEGIN PRIVATE KEY-----abc")]
     public void IsSensitiveValue_ClassifiesEmbeddedCredentialMaterial(string value)
     {
-        Assert.True(ConfigurationDebugValueRedactor.IsSensitiveValue(value));
+        Assert.True(global::Monica.Configuration.Models.ConfigurationSensitivity.IsSensitiveValue(value));
     }
 
     [Theory]
@@ -56,7 +56,7 @@ public sealed class ConfigurationDebugValueRedactorTests
     [InlineData("https://example.test/api")]
     public void IsSensitiveValue_DoesNotHideOrdinaryValues(string value)
     {
-        Assert.False(ConfigurationDebugValueRedactor.IsSensitiveValue(value));
+        Assert.False(global::Monica.Configuration.Models.ConfigurationSensitivity.IsSensitiveValue(value));
     }
 
     [Fact]

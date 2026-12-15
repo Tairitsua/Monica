@@ -1,3 +1,4 @@
+using Test.Monica.UI.Shell.Support;
 using Bunit;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Localization;
@@ -23,6 +24,7 @@ internal sealed class ConfigurationUiTestContext : BunitContext
     {
         JSInterop.Mode = JSRuntimeMode.Loose;
         Services.AddMudServices();
+        Services.AddPagePermissions();
         Services.AddOptions<ModuleShellUIOption>();
         Services.AddOptions<ModuleClockOption>();
         Services.AddSingleton<global::Monica.UI.Shared.Services.MoTimeFormatter>();

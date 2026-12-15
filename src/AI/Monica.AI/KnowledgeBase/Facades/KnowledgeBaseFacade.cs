@@ -1,6 +1,7 @@
+using Monica.Core.Authorization;
+using Monica.Modules;
 using Microsoft.Extensions.Logging;
 using Monica.AI.KnowledgeBase.Services;
-using Monica.Core.Extensions;
 using Monica.Core.Results;
 
 namespace Monica.AI.KnowledgeBase.Facades;
@@ -13,10 +14,14 @@ public sealed class KnowledgeBaseFacade
     private readonly KnowledgeBaseService service;
     private readonly ILogger<KnowledgeBaseFacade> logger;
 
+    private readonly IPermissionAuthorizer authorizer;
+
     internal KnowledgeBaseFacade(
+        IPermissionAuthorizer authorizer,
         KnowledgeBaseService service,
         ILogger<KnowledgeBaseFacade> logger)
     {
+        this.authorizer = authorizer;
         this.service = service;
         this.logger = logger;
     }
@@ -25,13 +30,20 @@ public sealed class KnowledgeBaseFacade
     /// Returns all knowledge bases.
     /// </summary>
     public async Task<Result<IReadOnlyList<Models.KnowledgeBase>>> GetAllAsync()
-        => await ExecuteAsync(() => service.GetAllAsync(), "load knowledge bases");
+    {
+        var decision = await authorizer.AuthorizeAsync(KnowledgeBasePermissions.View);
+        if (!decision.IsAllowed) return decision.ToFailure<IReadOnlyList<Models.KnowledgeBase>>();
+        return await ExecuteAsync(() => service.GetAllAsync(), "load knowledge bases");
+    }
 
     /// <summary>
     /// Returns one knowledge base by id.
     /// </summary>
     public async Task<Result<Models.KnowledgeBase>> GetByIdAsync(string id)
     {
+        var decision = await authorizer.AuthorizeAsync(KnowledgeBasePermissions.View);
+        if (!decision.IsAllowed) return decision.ToFailure<Models.KnowledgeBase>();
+
         try
         {
             var knowledgeBase = await service.GetByIdAsync(id);
@@ -53,6 +65,9 @@ public sealed class KnowledgeBaseFacade
         string name,
         string? description = null)
     {
+        var decision = await authorizer.AuthorizeAsync(KnowledgeBasePermissions.Manage);
+        if (!decision.IsAllowed) return decision.ToFailure<Models.KnowledgeBase>();
+
         try
         {
             return Result.Success(await service.CreateAsync(id, name, description));
@@ -71,6 +86,9 @@ public sealed class KnowledgeBaseFacade
         string name,
         string? description = null)
     {
+        var decision = await authorizer.AuthorizeAsync(KnowledgeBasePermissions.Manage);
+        if (!decision.IsAllowed) return decision.ToFailure<Models.KnowledgeBase>();
+
         try
         {
             return Result.Success(await service.UpdateAsync(id, name, description));
@@ -86,6 +104,9 @@ public sealed class KnowledgeBaseFacade
     /// </summary>
     public async Task<Result> DeleteAsync(string id)
     {
+        var decision = await authorizer.AuthorizeAsync(KnowledgeBasePermissions.Manage);
+        if (!decision.IsAllowed) return decision.ToFailure();
+
         try
         {
             await service.DeleteAsync(id);
@@ -94,7 +115,7 @@ public sealed class KnowledgeBaseFacade
         catch (Exception ex)
         {
             logger.LogError(ex, "Failed to delete knowledge base '{KnowledgeBaseId}'.", id);
-            return Result.Failure($"Failed to delete knowledge base: {ex.GetMessageRecursively()}");
+            return Result.Failure("Failed to delete knowledge base.");
         }
     }
 
@@ -113,6 +134,6 @@ public sealed class KnowledgeBaseFacade
     private Result<T> Failure<T>(Exception exception, string operation)
     {
         logger.LogError(exception, "Failed to {Operation}.", operation);
-        return Result.Failure<T>($"Failed to {operation}: {exception.GetMessageRecursively()}");
+        return Result.Failure<T>($"Failed to {operation}.");
     }
 }

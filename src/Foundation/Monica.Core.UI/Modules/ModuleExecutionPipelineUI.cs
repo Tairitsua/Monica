@@ -41,6 +41,7 @@ public sealed class ModuleExecutionPipelineUI : MonicaModule<ModuleExecutionPipe
     public override void Describe(ModuleDescriptor module)
     {
         module.Require<ModuleExecutionPipeline>();
+        module.Require<ModuleAuthorization>();
         module.Require<ModuleLocalization, ModuleLocalizationOption>(
             static option => option.AddResource<ExecutionPipelineResource>());
         module.Require<ModuleShellUI, ModuleShellUIOption>(static option =>
@@ -57,7 +58,8 @@ public sealed class ModuleExecutionPipelineUI : MonicaModule<ModuleExecutionPipe
                     MoIcons.Workflow,
                     category,
                     addToNav: true,
-                    navOrder: 20);
+                    navOrder: 20,
+                    requiredPermission: ExecutionPipelinePermissions.View);
             }));
     }
 

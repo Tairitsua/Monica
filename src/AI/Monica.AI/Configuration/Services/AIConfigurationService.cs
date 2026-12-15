@@ -372,7 +372,7 @@ internal sealed class AIConfigurationService(
         var findings = CollectConfigurationErrors(configuration);
         if (findings.Count > 0)
         {
-            throw new ArgumentException(string.Join(" ", findings));
+            throw new AIConfigurationValidationException(string.Join(" ", findings));
         }
     }
 
@@ -502,3 +502,6 @@ internal sealed record ResolvedAIProvider(
     string? ApiKey,
     string? CredentialError,
     IReadOnlyList<string> ValidationErrors);
+
+/// <summary>Contains only findings from the provider settings validator.</summary>
+internal sealed class AIConfigurationValidationException(string message) : ArgumentException(message);

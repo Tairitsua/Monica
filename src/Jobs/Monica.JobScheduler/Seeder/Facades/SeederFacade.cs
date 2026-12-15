@@ -1,6 +1,7 @@
+using Monica.JobScheduler.Seeder.Services.Support;
+using Monica.Core.Authorization;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
-using Monica.Core.Extensions;
 using Monica.Core.Results;
 using Monica.JobScheduler.Seeder.Abstractions;
 using Monica.JobScheduler.Seeder.Models;
@@ -12,6 +13,7 @@ namespace Monica.JobScheduler.Seeder.Facades;
 /// Exposes sanitized, current-process Seeder diagnostics to host and UI consumers.
 /// </summary>
 public sealed class SeederFacade(
+    IPermissionAuthorizer authorizer,
     ISeederState state,
     IOptions<ModuleSeederOption> options,
     ILogger<SeederFacade> logger,
@@ -24,6 +26,9 @@ public sealed class SeederFacade(
     /// </summary>
     public async Task<Result<SeederStateSnapshot>> RunAsync(string seederTypeName, CancellationToken cancellationToken = default)
     {
+        var decision = await authorizer.AuthorizeAsync(SeederPermissions.Execute, ct: cancellationToken);
+        if (!decision.IsAllowed) return decision.ToFailure<SeederStateSnapshot>();
+
         try
         {
             return Result.Success(await executor.RunAsync(seederTypeName, cancellationToken).ConfigureAwait(false));
@@ -32,10 +37,14 @@ public sealed class SeederFacade(
         {
             throw;
         }
+        catch (SeederBatchInProgressException ex)
+        {
+            return Result.Failure<SeederStateSnapshot>(ex.Message, ResultStatus.Conflict);
+        }
         catch (Exception exception)
         {
             logger.LogError(exception, "Failed to execute Seeder {SeederTypeName}.", seederTypeName);
-            return Result.Failure<SeederStateSnapshot>($"Failed to execute Seeder: {exception.GetMessageRecursively()}");
+            return Result.Failure<SeederStateSnapshot>("Failed to execute Seeder.");
         }
     }
 
@@ -44,8 +53,11 @@ public sealed class SeederFacade(
     /// </summary>
     /// <param name="cancellationToken">Cancels snapshot capture before it begins.</param>
     /// <returns>A successful result containing the diagnostics snapshot, or a failure result when capture fails.</returns>
-    public Task<Result<SeederDiagnosticsSnapshot>> GetSnapshotAsync(CancellationToken cancellationToken = default)
+    public async Task<Result<SeederDiagnosticsSnapshot>> GetSnapshotAsync(CancellationToken cancellationToken = default)
     {
+        var decision = await authorizer.AuthorizeAsync(SeederPermissions.View, ct: cancellationToken);
+        if (!decision.IsAllowed) return decision.ToFailure<SeederDiagnosticsSnapshot>();
+
         try
         {
             cancellationToken.ThrowIfCancellationRequested();
@@ -64,7 +76,7 @@ public sealed class SeederFacade(
                 },
                 Run = state.GetSnapshot()
             };
-            return Task.FromResult<Result<SeederDiagnosticsSnapshot>>(Result.Success(snapshot));
+            return Result.Success(snapshot);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
@@ -73,8 +85,7 @@ public sealed class SeederFacade(
         catch (Exception ex)
         {
             logger.LogError(ex, "Failed to capture Seeder diagnostics.");
-            return Task.FromResult<Result<SeederDiagnosticsSnapshot>>(
-                Result.Failure<SeederDiagnosticsSnapshot>($"Failed to capture Seeder diagnostics: {ex.GetMessageRecursively()}"));
+            return Result.Failure<SeederDiagnosticsSnapshot>("Failed to capture Seeder diagnostics.");
         }
     }
 }

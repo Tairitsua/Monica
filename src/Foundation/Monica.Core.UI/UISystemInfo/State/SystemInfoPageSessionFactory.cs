@@ -1,3 +1,5 @@
+using Monica.Core.Authorization;
+using Monica.Modules;
 using Monica.Core.UI.UISystemInfo.Facades;
 
 namespace Monica.Core.UI.UISystemInfo.State;
@@ -13,8 +15,12 @@ public sealed class SystemInfoPageSessionFactory
 
     /// <summary>Creates a factory backed by the host-local System Info facade.</summary>
     /// <param name="facade">The UI boundary that captures snapshots and requests a host restart.</param>
-    public SystemInfoPageSessionFactory(SystemInfoFacade facade)
-        : this(new SystemInfoFacadeCalls(facade.GetSnapshot, facade.RequestSelfRestart))
+    /// <param name="authorizer">Evaluates access to the detailed snapshot on each refresh.</param>
+    public SystemInfoPageSessionFactory(SystemInfoFacade facade, IPermissionAuthorizer authorizer)
+        : this(new SystemInfoFacadeCalls(async () =>
+            (await authorizer.AuthorizeAsync(SystemInfoPermissions.ViewSensitive)).IsAllowed
+                ? await facade.GetSensitiveSnapshotAsync()
+                : await facade.GetSnapshotAsync(), facade.RequestSelfRestartAsync))
     {
     }
 

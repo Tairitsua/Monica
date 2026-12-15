@@ -132,14 +132,16 @@
 
         @if (ShowEyeToggle)
         {
-            <button type="button"
-                    class="cfg-scalar-eye-btn"
-                    aria-pressed="@(_showSensitive ? "true" : "false")"
-                    aria-label="@EyeLabel"
-                    title="@EyeLabel"
-                    @onclick="ToggleSensitiveVisibility">
-                <MoIcon Icon="@(_showSensitive ? MoIcons.EyeOff : MoIcons.Eye)" Size="16px" />
-            </button>
+            <MoAuthorize Permission="@ConfigurationPermissions.ViewSensitive" Context="access">
+                <button type="button"
+                        class="cfg-scalar-eye-btn"
+                        aria-pressed="@(_showSensitive ? "true" : "false")"
+                        aria-label="@EyeLabel"
+                        title="@EyeLabel"
+                        @onclick="ToggleSensitiveVisibility">
+                    <MoIcon Icon="@(_showSensitive ? MoIcons.EyeOff : MoIcons.Eye)" Size="16px" />
+                </button>
+            </MoAuthorize>
         }
     </div>
 

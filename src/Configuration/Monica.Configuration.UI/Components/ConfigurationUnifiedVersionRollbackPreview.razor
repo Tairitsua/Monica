@@ -21,8 +21,10 @@
                 <strong>@target.DisplayName</strong><code>@target.TargetSourceKey</code>
                 @if (pair.HasSensitiveFields)
                 {
-                    <MudButton Size="Size.Small" StartIcon="@(reveal ? MoIcons.EyeOff : MoIcons.Eye)"
-                               OnClick="() => Toggle(target.DefinitionKey)">@L[reveal ? "Sensitive:Actions:Hide" : "Sensitive:Actions:Reveal"]</MudButton>
+                    <MoAuthorize Permission="@ConfigurationPermissions.ViewSensitive" Context="access">
+                        <MudButton Size="Size.Small" StartIcon="@(reveal ? MoIcons.EyeOff : MoIcons.Eye)"
+                                   OnClick="() => Toggle(target.DefinitionKey)">@L[reveal ? "Sensitive:Actions:Hide" : "Sensitive:Actions:Reveal"]</MudButton>
+                    </MoAuthorize>
                 }
             </MudStack>
             <ConfigurationJsonDiff OriginText="@pair.OriginText" NewText="@pair.TargetText"

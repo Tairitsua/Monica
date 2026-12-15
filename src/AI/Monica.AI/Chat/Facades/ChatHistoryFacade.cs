@@ -1,8 +1,9 @@
+using Monica.Core.Authorization;
+using Monica.Modules;
 using Monica.AI.Chat.Abstractions;
 using Monica.AI.Chat.Models;
 using Monica.AI.Models;
 using Monica.AI.Services;
-using Monica.Core.Extensions;
 using Monica.Core.Results;
 
 namespace Monica.AI.Chat.Facades;
@@ -14,11 +15,15 @@ public sealed class ChatHistoryFacade
     private readonly IChatHistoryPartitionResolver _partitionResolver;
     private readonly AIChatService _chatService;
 
+    private readonly IPermissionAuthorizer authorizer;
+
     internal ChatHistoryFacade(
+        IPermissionAuthorizer authorizer,
         IChatHistoryProvider historyProvider,
         IChatHistoryPartitionResolver partitionResolver,
         AIChatService chatService)
     {
+        this.authorizer = authorizer;
         _historyProvider = historyProvider;
         _partitionResolver = partitionResolver;
         _chatService = chatService;
@@ -27,6 +32,9 @@ public sealed class ChatHistoryFacade
     /// <summary>Loads the persisted catalog and current-session selection.</summary>
     public async Task<Result<ChatHistoryCatalog>> GetCatalogAsync(CancellationToken ct = default)
     {
+        var decision = await authorizer.AuthorizeAsync(AIPermissions.Chat, ct: ct);
+        if (!decision.IsAllowed) return decision.ToFailure<ChatHistoryCatalog>();
+
         try
         {
             var partition = await _partitionResolver.ResolveAsync(ct);
@@ -34,7 +42,7 @@ public sealed class ChatHistoryFacade
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            return Result.Failure<ChatHistoryCatalog>(ex.GetMessageRecursively());
+            return Result.Failure<ChatHistoryCatalog>("ChatHistory operation failed.");
         }
     }
 
@@ -45,6 +53,9 @@ public sealed class ChatHistoryFacade
         string sessionId,
         CancellationToken ct = default)
     {
+        var decision = await authorizer.AuthorizeAsync(AIPermissions.Chat, ct: ct);
+        if (!decision.IsAllowed) return decision.ToFailure<ChatSession?>();
+
         try
         {
             ArgumentException.ThrowIfNullOrWhiteSpace(sessionId);
@@ -58,7 +69,7 @@ public sealed class ChatHistoryFacade
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            return Result.Failure<ChatSession?>(ex.GetMessageRecursively());
+            return Result.Failure<ChatSession?>("ChatHistory operation failed.");
         }
     }
 
@@ -68,6 +79,9 @@ public sealed class ChatHistoryFacade
         long expectedRevision,
         CancellationToken ct = default)
     {
+        var decision = await authorizer.AuthorizeAsync(AIPermissions.Chat, ct: ct);
+        if (!decision.IsAllowed) return decision.ToFailure<ChatHistoryWriteResult>();
+
         try
         {
             ArgumentNullException.ThrowIfNull(session);
@@ -87,9 +101,13 @@ public sealed class ChatHistoryFacade
 
             return Result.Success(result);
         }
+        catch (UnauthorizedAccessException)
+        {
+            return Result.Failure<ChatHistoryWriteResult>("The conversation belongs to a different user or workspace.", ResultStatus.Forbidden);
+        }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            return Result.Failure<ChatHistoryWriteResult>(ex.GetMessageRecursively());
+            return Result.Failure<ChatHistoryWriteResult>("ChatHistory operation failed.");
         }
     }
 
@@ -99,6 +117,9 @@ public sealed class ChatHistoryFacade
         long expectedRevision,
         CancellationToken ct = default)
     {
+        var decision = await authorizer.AuthorizeAsync(AIPermissions.Chat, ct: ct);
+        if (!decision.IsAllowed) return decision.ToFailure<ChatHistoryWriteResult>();
+
         try
         {
             ArgumentException.ThrowIfNullOrWhiteSpace(sessionId);
@@ -112,7 +133,7 @@ public sealed class ChatHistoryFacade
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            return Result.Failure<ChatHistoryWriteResult>(ex.GetMessageRecursively());
+            return Result.Failure<ChatHistoryWriteResult>("ChatHistory operation failed.");
         }
     }
 
@@ -126,6 +147,9 @@ public sealed class ChatHistoryFacade
         long expectedRevision,
         CancellationToken ct = default)
     {
+        var decision = await authorizer.AuthorizeAsync(AIPermissions.Chat, ct: ct);
+        if (!decision.IsAllowed) return decision.ToFailure<ChatHistoryWriteResult>();
+
         try
         {
             ArgumentException.ThrowIfNullOrWhiteSpace(sessionId);
@@ -135,7 +159,7 @@ public sealed class ChatHistoryFacade
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            return Result.Failure<ChatHistoryWriteResult>(ex.GetMessageRecursively());
+            return Result.Failure<ChatHistoryWriteResult>("ChatHistory operation failed.");
         }
     }
 
@@ -149,6 +173,9 @@ public sealed class ChatHistoryFacade
         long expectedRevision,
         CancellationToken ct = default)
     {
+        var decision = await authorizer.AuthorizeAsync(AIPermissions.Chat, ct: ct);
+        if (!decision.IsAllowed) return decision.ToFailure<ChatHistoryWriteResult>();
+
         try
         {
             ValidateSelection(sessionIds);
@@ -158,7 +185,7 @@ public sealed class ChatHistoryFacade
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            return Result.Failure<ChatHistoryWriteResult>(ex.GetMessageRecursively());
+            return Result.Failure<ChatHistoryWriteResult>("ChatHistory operation failed.");
         }
     }
 
@@ -172,6 +199,9 @@ public sealed class ChatHistoryFacade
         long expectedRevision,
         CancellationToken ct = default)
     {
+        var decision = await authorizer.AuthorizeAsync(AIPermissions.Chat, ct: ct);
+        if (!decision.IsAllowed) return decision.ToFailure<ChatHistoryWriteResult>();
+
         try
         {
             ValidateSelection(sessionIds);
@@ -181,7 +211,7 @@ public sealed class ChatHistoryFacade
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            return Result.Failure<ChatHistoryWriteResult>(ex.GetMessageRecursively());
+            return Result.Failure<ChatHistoryWriteResult>("ChatHistory operation failed.");
         }
     }
 
@@ -190,6 +220,9 @@ public sealed class ChatHistoryFacade
         long expectedRevision,
         CancellationToken ct = default)
     {
+        var decision = await authorizer.AuthorizeAsync(AIPermissions.Chat, ct: ct);
+        if (!decision.IsAllowed) return decision.ToFailure<ChatHistoryWriteResult>();
+
         try
         {
             ArgumentOutOfRangeException.ThrowIfNegative(expectedRevision);
@@ -198,7 +231,7 @@ public sealed class ChatHistoryFacade
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            return Result.Failure<ChatHistoryWriteResult>(ex.GetMessageRecursively());
+            return Result.Failure<ChatHistoryWriteResult>("ChatHistory operation failed.");
         }
     }
 
@@ -208,6 +241,9 @@ public sealed class ChatHistoryFacade
         long expectedRevision,
         CancellationToken ct = default)
     {
+        var decision = await authorizer.AuthorizeAsync(AIPermissions.Chat, ct: ct);
+        if (!decision.IsAllowed) return decision.ToFailure<ChatHistoryWriteResult>();
+
         try
         {
             ArgumentOutOfRangeException.ThrowIfNegative(expectedRevision);
@@ -220,7 +256,7 @@ public sealed class ChatHistoryFacade
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            return Result.Failure<ChatHistoryWriteResult>(ex.GetMessageRecursively());
+            return Result.Failure<ChatHistoryWriteResult>("ChatHistory operation failed.");
         }
     }
 

@@ -10,11 +10,13 @@
             <MudSelect OpenIcon="@MoIcons.ChevronDown" CloseIcon="@MoIcons.ChevronUp" CheckedIcon="@MoIcons.SquareCheck" UncheckedIcon="@MoIcons.Square" IndeterminateIcon="@MoIcons.SquareMinus" T="string" @bind-Value="SelectedMarkdownGroup" Label="@L["RAG:Indexing:MarkdownGroup"]" Variant="Variant.Outlined" Margin="Margin.Dense" Disabled="@(PageState.IsMarkdownGroupsLoading || PageState.MarkdownGroups.Count == 0)">
                 @foreach (var group in PageState.MarkdownGroups) { <MudSelectItem T="string" Value="@group">@group</MudSelectItem> }
             </MudSelect>
-            <MudButton Variant="Variant.Outlined" Color="Color.Primary" StartIcon="@MoIcons.FolderOpen" OnClick="PageState.ShowDocumentImportDialogAsync" Disabled="@string.IsNullOrEmpty(SelectedMarkdownGroup)">@L["KnowledgeBase:DocumentImport:Add"]</MudButton>
+            <MoAuthorize Permission="@KnowledgeBasePermissions.Manage" Context="access">
+                <MudButton Variant="Variant.Outlined" Color="Color.Primary" StartIcon="@MoIcons.FolderOpen" OnClick="PageState.ShowDocumentImportDialogAsync" Disabled="@string.IsNullOrEmpty(SelectedMarkdownGroup)">@L["KnowledgeBase:DocumentImport:Add"]</MudButton>
+            </MoAuthorize>
         </div>
         <div class="file-import">
             <MudFileUpload T="IBrowserFile" Accept=".txt,.md,.pdf" MaximumFileCount="1" FilesChanged="PageState.UploadFileAsync">
-                <CustomContent Context="upload"><MudButton Variant="Variant.Outlined" StartIcon="@MoIcons.FileUpload" OnClick="upload.OpenFilePickerAsync">@L["RAG:Indexing:UploadFile"]</MudButton></CustomContent>
+                <CustomContent Context="upload"><MoAuthorize Permission="@KnowledgeBasePermissions.Manage" Context="access"><MudButton Variant="Variant.Outlined" StartIcon="@MoIcons.FileUpload" OnClick="upload.OpenFilePickerAsync">@L["RAG:Indexing:UploadFile"]</MudButton></MoAuthorize></CustomContent>
             </MudFileUpload>
             <span>@L["KnowledgeWorkbench:UploadHint"]</span>
         </div>

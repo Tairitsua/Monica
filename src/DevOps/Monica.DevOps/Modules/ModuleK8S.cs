@@ -1,3 +1,5 @@
+using Monica.Core.Authorization;
+using Monica.Core.Authorization.Models;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
@@ -23,6 +25,13 @@ public class ModuleK8S : MonicaModule<ModuleK8SOption>, IWebModule
 {
     public override void Describe(ModuleDescriptor module)
     {
+        module.Require<ModuleAuthorization, ModuleAuthorizationOption>(static auth =>
+            auth.AddPermissions(K8SPermissions.Group, PermissionScope.Operational, permissions =>
+            {
+                permissions.Read(K8SPermissions.View, PermissionTraits.Sensitive | PermissionTraits.HostControl);
+                permissions.Write(K8SPermissions.ManageConfig, PermissionTraits.HostControl);
+                permissions.Execute(K8SPermissions.Operate, PermissionTraits.Destructive | PermissionTraits.HostControl);
+            }, typeof(ModuleK8S)));
         module.Require<ModuleLocalization, ModuleLocalizationOption>(
             static option => option.AddResource<K8SResource>());
     }
@@ -57,6 +66,8 @@ public class ModuleK8S : MonicaModule<ModuleK8SOption>, IWebModule
             endpoints.MapGet("/k8s/runtime-config",
                     async ([FromServices] K8SFacade facade, CancellationToken cancellationToken) =>
                         (await facade.GetRuntimeConfigAsync(cancellationToken)).GetResponse())
+                .WithMetadata(new OperationalAccessContract())
+                .RequirePermission(K8SPermissions.View)
                 .WithName("GetK8SRuntimeConfig")
                 .WithTags(tagName)
                 .WithSummary("Gets the current K8S runtime configuration")
@@ -67,6 +78,8 @@ public class ModuleK8S : MonicaModule<ModuleK8SOption>, IWebModule
                         [FromServices] K8SFacade facade,
                         CancellationToken cancellationToken) =>
                         (await facade.SaveRuntimeConfigAsync(runtimeConfig, cancellationToken)).GetResponse())
+                .WithMetadata(new OperationalAccessContract())
+                .RequirePermission(K8SPermissions.ManageConfig)
                 .WithName("UpdateK8SRuntimeConfig")
                 .WithTags(tagName)
                 .WithSummary("Updates the K8S runtime configuration")
@@ -75,6 +88,8 @@ public class ModuleK8S : MonicaModule<ModuleK8SOption>, IWebModule
             endpoints.MapGet("/k8s/namespaces",
                     async ([FromServices] K8SFacade facade, CancellationToken cancellationToken) =>
                         (await facade.ListNamespacesAsync(cancellationToken)).GetResponse())
+                .WithMetadata(new OperationalAccessContract())
+                .RequirePermission(K8SPermissions.View)
                 .WithName("ListK8SNamespaces")
                 .WithTags(tagName)
                 .WithSummary("Lists available namespaces")
@@ -85,6 +100,8 @@ public class ModuleK8S : MonicaModule<ModuleK8SOption>, IWebModule
                         [FromServices] K8SFacade facade,
                         CancellationToken cancellationToken) =>
                         (await facade.ListServicesAsync(namespaceName, cancellationToken)).GetResponse())
+                .WithMetadata(new OperationalAccessContract())
+                .RequirePermission(K8SPermissions.View)
                 .WithName("ListK8SServices")
                 .WithTags(tagName)
                 .WithSummary("Lists services in a namespace")
@@ -96,6 +113,8 @@ public class ModuleK8S : MonicaModule<ModuleK8SOption>, IWebModule
                         [FromServices] K8SFacade facade,
                         CancellationToken cancellationToken) =>
                         (await facade.ListResourcesAsync(namespaceName, resourceType, cancellationToken)).GetResponse())
+                .WithMetadata(new OperationalAccessContract())
+                .RequirePermission(K8SPermissions.View)
                 .WithName("ListK8SResources")
                 .WithTags(tagName)
                 .WithSummary("Lists K8S resources by type")
@@ -107,6 +126,8 @@ public class ModuleK8S : MonicaModule<ModuleK8SOption>, IWebModule
                         [FromServices] K8SFacade facade,
                         CancellationToken cancellationToken) =>
                         (await facade.DescribeServiceAsync(namespaceName, serviceName, cancellationToken)).GetResponse())
+                .WithMetadata(new OperationalAccessContract())
+                .RequirePermission(K8SPermissions.View)
                 .WithName("DescribeK8SService")
                 .WithTags(tagName)
                 .WithSummary("Gets service details")
@@ -119,6 +140,8 @@ public class ModuleK8S : MonicaModule<ModuleK8SOption>, IWebModule
                         [FromServices] K8SFacade facade,
                         CancellationToken cancellationToken) =>
                         (await facade.DescribeResourceAsync(namespaceName, resourceType, resourceName, cancellationToken)).GetResponse())
+                .WithMetadata(new OperationalAccessContract())
+                .RequirePermission(K8SPermissions.View)
                 .WithName("DescribeK8SResource")
                 .WithTags(tagName)
                 .WithSummary("Gets resource details")
@@ -130,6 +153,8 @@ public class ModuleK8S : MonicaModule<ModuleK8SOption>, IWebModule
                         [FromServices] K8SFacade facade,
                         CancellationToken cancellationToken) =>
                         (await facade.DescribePodAsync(namespaceName, podName, cancellationToken)).GetResponse())
+                .WithMetadata(new OperationalAccessContract())
+                .RequirePermission(K8SPermissions.View)
                 .WithName("DescribeK8SPod")
                 .WithTags(tagName)
                 .WithSummary("Gets pod details")
@@ -141,6 +166,8 @@ public class ModuleK8S : MonicaModule<ModuleK8SOption>, IWebModule
                         [FromServices] K8SFacade facade,
                         CancellationToken cancellationToken) =>
                         (await facade.GetServiceRestartPreviewAsync(namespaceName, serviceName, cancellationToken)).GetResponse())
+                .WithMetadata(new OperationalAccessContract())
+                .RequirePermission(K8SPermissions.View)
                 .WithName("PreviewK8SServiceRestart")
                 .WithTags(tagName)
                 .WithSummary("Builds a service restart preview")
@@ -153,6 +180,8 @@ public class ModuleK8S : MonicaModule<ModuleK8SOption>, IWebModule
                         [FromServices] K8SFacade facade,
                         CancellationToken cancellationToken) =>
                         (await facade.GetBatchRestartPreviewAsync(namespaceName, resourceType, request.ResourceNames, cancellationToken)).GetResponse())
+                .WithMetadata(new OperationalAccessContract())
+                .RequirePermission(K8SPermissions.View)
                 .WithName("PreviewK8SResourceRestartBatch")
                 .WithTags(tagName)
                 .WithSummary("Builds a batch restart preview")
@@ -163,6 +192,8 @@ public class ModuleK8S : MonicaModule<ModuleK8SOption>, IWebModule
                         [FromServices] K8SFacade facade,
                         CancellationToken cancellationToken) =>
                         (await facade.GetNamespaceRestartPreviewAsync(namespaceName, cancellationToken)).GetResponse())
+                .WithMetadata(new OperationalAccessContract())
+                .RequirePermission(K8SPermissions.View)
                 .WithName("PreviewK8SNamespaceRestart")
                 .WithTags(tagName)
                 .WithSummary("Builds a namespace restart preview")
@@ -175,6 +206,8 @@ public class ModuleK8S : MonicaModule<ModuleK8SOption>, IWebModule
                         [FromServices] K8SFacade facade,
                         CancellationToken cancellationToken) =>
                         (await facade.GetBatchScalePreviewAsync(namespaceName, resourceType, request.ResourceNames, K8SScaleOperation.ScaleDown, cancellationToken)).GetResponse())
+                .WithMetadata(new OperationalAccessContract())
+                .RequirePermission(K8SPermissions.View)
                 .WithName("PreviewK8SResourceScaleDownBatch")
                 .WithTags(tagName)
                 .WithSummary("Builds a batch scale-down preview")
@@ -187,6 +220,8 @@ public class ModuleK8S : MonicaModule<ModuleK8SOption>, IWebModule
                         [FromServices] K8SFacade facade,
                         CancellationToken cancellationToken) =>
                         (await facade.GetBatchScalePreviewAsync(namespaceName, resourceType, request.ResourceNames, K8SScaleOperation.ScaleUp, cancellationToken)).GetResponse())
+                .WithMetadata(new OperationalAccessContract())
+                .RequirePermission(K8SPermissions.View)
                 .WithName("PreviewK8SResourceScaleUpBatch")
                 .WithTags(tagName)
                 .WithSummary("Builds a batch scale-up preview")
@@ -197,6 +232,8 @@ public class ModuleK8S : MonicaModule<ModuleK8SOption>, IWebModule
                         [FromServices] K8SFacade facade,
                         CancellationToken cancellationToken) =>
                         (await facade.GetNamespaceScalePreviewAsync(namespaceName, K8SScaleOperation.ScaleDown, cancellationToken)).GetResponse())
+                .WithMetadata(new OperationalAccessContract())
+                .RequirePermission(K8SPermissions.View)
                 .WithName("PreviewK8SNamespaceScaleDown")
                 .WithTags(tagName)
                 .WithSummary("Builds a namespace scale-down preview")
@@ -207,6 +244,8 @@ public class ModuleK8S : MonicaModule<ModuleK8SOption>, IWebModule
                         [FromServices] K8SFacade facade,
                         CancellationToken cancellationToken) =>
                         (await facade.GetNamespaceScalePreviewAsync(namespaceName, K8SScaleOperation.ScaleUp, cancellationToken)).GetResponse())
+                .WithMetadata(new OperationalAccessContract())
+                .RequirePermission(K8SPermissions.View)
                 .WithName("PreviewK8SNamespaceScaleUp")
                 .WithTags(tagName)
                 .WithSummary("Builds a namespace scale-up preview")
@@ -218,6 +257,8 @@ public class ModuleK8S : MonicaModule<ModuleK8SOption>, IWebModule
                         [FromServices] K8SFacade facade,
                         CancellationToken cancellationToken) =>
                         (await facade.RestartServiceAsync(namespaceName, serviceName, cancellationToken)).GetResponse())
+                .WithMetadata(new OperationalAccessContract())
+                .RequirePermission(K8SPermissions.Operate)
                 .WithName("RestartK8SService")
                 .WithTags(tagName)
                 .WithSummary("Restarts one service")
@@ -230,6 +271,8 @@ public class ModuleK8S : MonicaModule<ModuleK8SOption>, IWebModule
                         [FromServices] K8SFacade facade,
                         CancellationToken cancellationToken) =>
                         (await facade.RestartResourcesAsync(namespaceName, resourceType, request.ResourceNames, cancellationToken)).GetResponse())
+                .WithMetadata(new OperationalAccessContract())
+                .RequirePermission(K8SPermissions.Operate)
                 .WithName("RestartK8SResourceBatch")
                 .WithTags(tagName)
                 .WithSummary("Restarts selected resources")
@@ -240,6 +283,8 @@ public class ModuleK8S : MonicaModule<ModuleK8SOption>, IWebModule
                         [FromServices] K8SFacade facade,
                         CancellationToken cancellationToken) =>
                         (await facade.RestartNamespaceAsync(namespaceName, cancellationToken)).GetResponse())
+                .WithMetadata(new OperationalAccessContract())
+                .RequirePermission(K8SPermissions.Operate)
                 .WithName("RestartK8SNamespace")
                 .WithTags(tagName)
                 .WithSummary("Restarts services in a namespace")
@@ -252,6 +297,8 @@ public class ModuleK8S : MonicaModule<ModuleK8SOption>, IWebModule
                         [FromServices] K8SFacade facade,
                         CancellationToken cancellationToken) =>
                         (await facade.ScaleResourcesAsync(namespaceName, resourceType, request.ResourceNames, K8SScaleOperation.ScaleDown, cancellationToken)).GetResponse())
+                .WithMetadata(new OperationalAccessContract())
+                .RequirePermission(K8SPermissions.Operate)
                 .WithName("ScaleDownK8SResourceBatch")
                 .WithTags(tagName)
                 .WithSummary("Scales down selected resources")
@@ -264,6 +311,8 @@ public class ModuleK8S : MonicaModule<ModuleK8SOption>, IWebModule
                         [FromServices] K8SFacade facade,
                         CancellationToken cancellationToken) =>
                         (await facade.ScaleResourcesAsync(namespaceName, resourceType, request.ResourceNames, K8SScaleOperation.ScaleUp, cancellationToken)).GetResponse())
+                .WithMetadata(new OperationalAccessContract())
+                .RequirePermission(K8SPermissions.Operate)
                 .WithName("ScaleUpK8SResourceBatch")
                 .WithTags(tagName)
                 .WithSummary("Scales up selected resources")
@@ -274,6 +323,8 @@ public class ModuleK8S : MonicaModule<ModuleK8SOption>, IWebModule
                         [FromServices] K8SFacade facade,
                         CancellationToken cancellationToken) =>
                         (await facade.ScaleNamespaceAsync(namespaceName, K8SScaleOperation.ScaleDown, cancellationToken)).GetResponse())
+                .WithMetadata(new OperationalAccessContract())
+                .RequirePermission(K8SPermissions.Operate)
                 .WithName("ScaleDownK8SNamespace")
                 .WithTags(tagName)
                 .WithSummary("Scales down services in a namespace")
@@ -284,6 +335,8 @@ public class ModuleK8S : MonicaModule<ModuleK8SOption>, IWebModule
                         [FromServices] K8SFacade facade,
                         CancellationToken cancellationToken) =>
                         (await facade.ScaleNamespaceAsync(namespaceName, K8SScaleOperation.ScaleUp, cancellationToken)).GetResponse())
+                .WithMetadata(new OperationalAccessContract())
+                .RequirePermission(K8SPermissions.Operate)
                 .WithName("ScaleUpK8SNamespace")
                 .WithTags(tagName)
                 .WithSummary("Scales up services in a namespace")

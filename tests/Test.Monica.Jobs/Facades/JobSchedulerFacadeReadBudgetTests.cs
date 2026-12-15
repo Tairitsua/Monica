@@ -1,3 +1,4 @@
+using Monica.Testing.Authorization;
 using Monica.Core.Authorization;
 using NSubstitute;
 using System.Data.Common;

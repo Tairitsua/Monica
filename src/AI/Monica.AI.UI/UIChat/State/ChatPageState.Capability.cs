@@ -41,13 +41,13 @@ public sealed partial class ChatPageState
     }
 
     /// <summary>Updates knowledge retrieval tools for the next request.</summary>
-    public void SetSelectedKnowledgeBases(List<string> ids)
+    public async Task SetSelectedKnowledgeBasesAsync(List<string> ids)
     {
         if (IsInputBlocked || IsSending || IsUploading) return;
         var selection = ids.ToList();
         if (CurrentSession is { } session)
         {
-            var result = chatFacade.UpdateRuntimeContext(session, BuildRuntimeContext(selection));
+            var result = await chatFacade.UpdateRuntimeContextAsync(session, BuildRuntimeContext(selection));
             var error = result;
             if (result.IsFailure()) { SetError(error.Message); return; }
         }

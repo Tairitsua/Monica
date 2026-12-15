@@ -1,3 +1,4 @@
+using Monica.Core.Authorization;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
@@ -58,23 +59,27 @@ public class ModuleObservableInstanceUI : MonicaModule<ModuleObservableInstanceU
                     MoIcons.Package,
                     category,
                     addToNav: true,
-                    navOrder: 50);
+                    navOrder: 50,
+                    requiredPermission: ObservableInstancePermissions.View);
                 registry.RegisterLocalizedPage<UIObservableInstanceRegistryPage, ObservableInstanceResource>(
                     UIObservableInstanceRegistryPage.PAGE_URL, "Workbench:InstancesTitle", MoIcons.Package,
-                    category, addToNav: false, navOrder: 51);
+                    category, addToNav: false, navOrder: 51,
+                    requiredPermission: ObservableInstancePermissions.View);
                 registry.RegisterLocalizedPage<UIObservableInstanceGroupsPage, ObservableInstanceResource>(
                     UIObservableInstanceGroupsPage.PAGE_URL, "Workbench:GroupsTitle", MoIcons.Workspace,
-                    category, addToNav: false, navOrder: 52);
+                    category, addToNav: false, navOrder: 52,
+                    requiredPermission: ObservableInstancePermissions.View);
                 registry.RegisterLocalizedPage<UIObservableInstanceExceptionsPage, ObservableInstanceResource>(
                     UIObservableInstanceExceptionsPage.PAGE_URL, "Design:ExceptionsTitle", MoIcons.Error,
-                    category, addToNav: true, navOrder: 53);
+                    category, addToNav: true, navOrder: 53,
+                    requiredPermission: ObservableInstancePermissions.View);
             }));
     }
 
     public override void ConfigureServices(ModuleContext<ModuleObservableInstanceUIOption> context)
     {
         // The query service is stateless; the Blazor circuit owns workspace evidence and filters.
-        context.Services.AddSingleton<ObservableInstanceMonitorService>();
+        context.Services.AddScoped<ObservableInstanceMonitorService>();
         context.Services.AddScoped<ObservableWorkspaceState>();
     }
 
@@ -91,6 +96,8 @@ public class ModuleObservableInstanceUI : MonicaModule<ModuleObservableInstanceU
                     var result = await service.GetAllInstancesAsync();
                     return result.GetResponse();
                 })
+                .WithMetadata(new OperationalAccessContract())
+                .RequirePermission(ObservableInstancePermissions.View)
                 .WithName("获取所有Observable实例")
                 .WithTags(tagName)
                 .WithSummary("获取所有Observable实例")
@@ -104,6 +111,8 @@ public class ModuleObservableInstanceUI : MonicaModule<ModuleObservableInstanceU
                     var result = await service.GetInstanceByIdAsync(id);
                     return result.GetResponse();
                 })
+                .WithMetadata(new OperationalAccessContract())
+                .RequirePermission(ObservableInstancePermissions.View)
                 .WithName("获取Observable实例详情")
                 .WithTags(tagName)
                 .WithSummary("获取Observable实例详情")
@@ -116,6 +125,8 @@ public class ModuleObservableInstanceUI : MonicaModule<ModuleObservableInstanceU
                     var result = await service.GetInstancesWithExceptionsAsync();
                     return result.GetResponse();
                 })
+                .WithMetadata(new OperationalAccessContract())
+                .RequirePermission(ObservableInstancePermissions.View)
                 .WithName("获取有异常的实例")
                 .WithTags(tagName)
                 .WithSummary("获取有异常的实例")
@@ -128,6 +139,8 @@ public class ModuleObservableInstanceUI : MonicaModule<ModuleObservableInstanceU
                     var result = await service.GetStatisticsAsync();
                     return result.GetResponse();
                 })
+                .WithMetadata(new OperationalAccessContract())
+                .RequirePermission(ObservableInstancePermissions.View)
                 .WithName("获取Observable实例统计")
                 .WithTags(tagName)
                 .WithSummary("获取Observable实例统计")
@@ -142,6 +155,8 @@ public class ModuleObservableInstanceUI : MonicaModule<ModuleObservableInstanceU
                     var result = await service.GetInstanceHistoryAsync(id, limit);
                     return result.GetResponse();
                 })
+                .WithMetadata(new OperationalAccessContract())
+                .RequirePermission(ObservableInstancePermissions.View)
                 .WithName("获取实例历史")
                 .WithTags(tagName)
                 .WithSummary("获取实例历史")
@@ -155,6 +170,8 @@ public class ModuleObservableInstanceUI : MonicaModule<ModuleObservableInstanceU
                     var result = await service.GetInstanceExceptionsAsync(id);
                     return result.GetResponse();
                 })
+                .WithMetadata(new OperationalAccessContract())
+                .RequirePermission(ObservableInstancePermissions.View)
                 .WithName("获取实例异常")
                 .WithTags(tagName)
                 .WithSummary("获取实例异常")
@@ -168,6 +185,8 @@ public class ModuleObservableInstanceUI : MonicaModule<ModuleObservableInstanceU
                     var result = await service.ClearInstanceHistoryAsync(id);
                     return result.GetResponse();
                 })
+                .WithMetadata(new OperationalAccessContract())
+                .RequirePermission(ObservableInstancePermissions.ClearHistory)
                 .WithName("清除实例历史")
                 .WithTags(tagName)
                 .WithSummary("清除实例历史")

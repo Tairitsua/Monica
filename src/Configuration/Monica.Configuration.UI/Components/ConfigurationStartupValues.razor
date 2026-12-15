@@ -5,15 +5,17 @@
     @if (HasAnySensitiveValue)
     {
         <div class="cfg-startup-sensitive-bar">
-            <button type="button"
-                    class="cfg-startup-eye-btn"
-                    aria-pressed="@(_revealSensitive ? "true" : "false")"
-                    aria-label="@EyeLabel"
-                    title="@EyeLabel"
-                    @onclick="ToggleSensitive">
-                <MoIcon Icon="@(_revealSensitive ? MoIcons.EyeOff : MoIcons.Eye)" Size="14px" />
-                <span>@EyeLabel</span>
-            </button>
+            <MoAuthorize Permission="@ConfigurationPermissions.ViewSensitive" Context="access">
+                <button type="button"
+                        class="cfg-startup-eye-btn"
+                        aria-pressed="@(_revealSensitive ? "true" : "false")"
+                        aria-label="@EyeLabel"
+                        title="@EyeLabel"
+                        @onclick="ToggleSensitive">
+                    <MoIcon Icon="@(_revealSensitive ? MoIcons.EyeOff : MoIcons.Eye)" Size="14px" />
+                    <span>@EyeLabel</span>
+                </button>
+            </MoAuthorize>
         </div>
     }
     <div>

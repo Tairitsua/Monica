@@ -91,10 +91,10 @@ internal static class ModuleSystemWorkbenchTestData
         Func<Result<TypeDiscoveryAssemblyInventory>>? inventory = null,
         Func<ModuleKey, Result<ModuleOptionDiagnostics>>? options = null,
         Func<Result<ModuleDiagnosticsExport>>? export = null) => new(
-        snapshot ?? (() => Result.Success(Snapshot())),
-        inventory ?? (() => Result.Success(Inventory())),
-        options ?? (key => Result.Success(Options(key))),
-        export ?? (() => Result.Success(Export())));
+        () => Task.FromResult(snapshot?.Invoke() ?? Result.Success(Snapshot())),
+        () => Task.FromResult(inventory?.Invoke() ?? Result.Success(Inventory())),
+        key => Task.FromResult(options?.Invoke(key) ?? Result.Success(Options(key))),
+        () => Task.FromResult(export?.Invoke() ?? Result.Success(Export())));
 
     internal static TypeDiscoveryAssemblyInventory Inventory() => new()
     {

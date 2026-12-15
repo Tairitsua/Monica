@@ -49,8 +49,10 @@
                     <div class="d-flex align-center gap-1">
                         @if (pair.HasSensitiveFields)
                         {
-                            <MudIconButton Icon="@(reveal ? MoIcons.EyeOff : MoIcons.Eye)" Size="Size.Small" aria-label="@L[reveal ? "Sensitive:Actions:Hide" : "Sensitive:Actions:Reveal"]"
-                                           OnClick="() => Toggle(row.DefinitionKey)" />
+                            <MoAuthorize Permission="@ConfigurationPermissions.ViewSensitive" Context="access">
+                                <MudIconButton Icon="@(reveal ? MoIcons.EyeOff : MoIcons.Eye)" Size="Size.Small" aria-label="@L[reveal ? "Sensitive:Actions:Hide" : "Sensitive:Actions:Reveal"]"
+                                               OnClick="() => Toggle(row.DefinitionKey)" />
+                            </MoAuthorize>
                         }
                         <ConfigurationBadge>@KindText(row.ChangeKind)</ConfigurationBadge>
                     </div>

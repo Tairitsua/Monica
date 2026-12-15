@@ -24,7 +24,7 @@ builder.AddMonica(monica =>
 
 These are framework option defaults, not evidence that a running host uses them. `AddTerminalUI` requires Terminal, localization and Shell through its module dependencies. In a complete web host retain the ordinary `app.UseMonica()` and `app.MapMonica()` lifecycle. See `$monica-infra-ui` (`references/shell-and-access.md`) for shell composition and page policy configuration.
 
-The single public route is `/ui/terminal`, registered under Infrastructure. It has no built-in page-specific access policy. The host owns authentication and authorization for local command execution. Browser owner keys partition in-memory sessions; they do not authenticate a user or grant execution permission. A session working directory is a command target, not a sandbox. FileOps path rules do not constrain Terminal.
+The Infrastructure route `/ui/terminal` and every operation on the scoped `TerminalFacade` require `Terminal.Execute`. This permission grants interactive command execution with the host process identity. Restrict it to trusted host administrators. Browser owner keys partition in-memory sessions. FileOps path rules do not constrain Terminal.
 
 The environment detector, command runner and session service are host singletons. The facade is scoped and borrowed by a page. The session singleton owns actual commands and async shutdown; a routed visit owns only its reads, short admission calls, draft, polling and presentation work.
 

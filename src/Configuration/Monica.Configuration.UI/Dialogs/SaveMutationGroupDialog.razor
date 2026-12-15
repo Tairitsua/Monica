@@ -45,9 +45,11 @@
         {
             <MudButton Disabled="@_saving" OnClick="Dock">@L["Console:State:Dock"]</MudButton>
         }
-        <MudButton Color="Color.Primary" Variant="Variant.Filled" StartIcon="@MoIcons.Save" Disabled="@(!CanSave)" OnClick="SaveAsync">
-            @L[_saving ? "Dialogs:SaveGroup:Saving" : "Common:Actions:Save"]
-        </MudButton>
+        <MoAuthorize Permission="@ConfigurationPermissions.Edit" Context="access">
+            <MudButton Color="Color.Primary" Variant="Variant.Filled" StartIcon="@MoIcons.Save" Disabled="@(!CanSave)" OnClick="SaveAsync">
+                @L[_saving ? "Dialogs:SaveGroup:Saving" : "Common:Actions:Save"]
+            </MudButton>
+        </MoAuthorize>
     </DialogActions>
 </MudDialog>
 

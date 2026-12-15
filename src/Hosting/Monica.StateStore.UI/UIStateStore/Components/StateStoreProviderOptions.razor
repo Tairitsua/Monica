@@ -74,7 +74,7 @@
         if (!authorized) { _denied = true; return; }
         var facade = Services.GetService<ModuleDiagnosticsFacade>();
         if (facade is null) { _failed = true; return; }
-        var result = facade.GetModuleOptions(target.ModuleKey, target.ProfileSelector);
+        var result = await facade.GetModuleOptionsAsync(target.ModuleKey, target.ProfileSelector);
         var diagnostics = result.Data;
         if (result.IsFailure() || diagnostics is null) _failed = true;
         else

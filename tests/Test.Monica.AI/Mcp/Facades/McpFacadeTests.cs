@@ -91,6 +91,8 @@ public sealed class McpFacadeTests
 
         protected override void ConfigureMonica(IMonicaBuilder builder)
         {
+            builder.AddAuthorization(auth => auth.ForGroup(AIPermissions.Group).AllowAnonymous());
+            builder.AddAuthorization(auth => auth.For(McpPermissions.View, McpPermissions.Manage).AllowAnonymous());
             builder.AddAI(options => options.StorageRootPath = root);
             builder.AddMcp(options => options.ExternalMcpClientProfileStoreFilePath = profilesPath);
         }

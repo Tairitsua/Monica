@@ -47,7 +47,7 @@ public class ModuleSystemUI : MonicaModule<ModuleSystemUIOption>, IUIModule
     /// <inheritdoc />
     public override void ConfigureServices(ModuleContext<ModuleSystemUIOption> context)
     {
-        context.Services.AddSingleton<ModuleSystemWorkbenchSessionFactory>();
+        context.Services.AddScoped<ModuleSystemWorkbenchSessionFactory>();
     }
 
     private static void RegisterNavigation(INavigationRegistryBuilder registry)

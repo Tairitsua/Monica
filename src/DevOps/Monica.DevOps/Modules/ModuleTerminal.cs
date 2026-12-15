@@ -1,3 +1,4 @@
+using Monica.Core.Authorization.Models;
 using Microsoft.Extensions.DependencyInjection;
 using Monica.Core;
 using Monica.Core.Modularity;
@@ -41,6 +42,11 @@ public sealed class ModuleTerminal : MonicaModule<ModuleTerminalOption>
     /// <inheritdoc />
     public override void Describe(ModuleDescriptor module)
     {
+        module.Require<ModuleAuthorization, ModuleAuthorizationOption>(static auth =>
+            auth.AddPermissions(TerminalPermissions.Group, PermissionScope.Operational, permissions =>
+            {
+                permissions.Execute(TerminalPermissions.Execute, PermissionTraits.Sensitive | PermissionTraits.Destructive | PermissionTraits.HostControl);
+            }, typeof(ModuleTerminal)));
         module.Require<ModuleLocalization, ModuleLocalizationOption>(
             static option => option.AddResource<TerminalResource>());
     }

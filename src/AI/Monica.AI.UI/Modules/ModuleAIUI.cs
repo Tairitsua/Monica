@@ -65,7 +65,8 @@ public class ModuleAIUI : MonicaModule<ModuleAIUIOption>, IUIModule
             MoIcons.Bot,
             BuiltInNavigationCategoryIds.AI,
             addToNav: true,
-            navOrder: 1);
+            navOrder: 1,
+            requiredPermission: AIPermissions.Chat);
         registry.RegisterLocalizedPage<ProviderManagePage, AIResource>(
             ProviderManagePage.PAGE_URL,
             "Pages:AIProviderManage:Title",
@@ -89,7 +90,7 @@ public class ModuleAIUI : MonicaModule<ModuleAIUIOption>, IUIModule
             BuiltInNavigationCategoryIds.AI,
             addToNav: true,
             navOrder: 4,
-            requiredPermission: AIPermissions.View);
+            requiredPermission: McpPermissions.View);
     }
 
     public override void ConfigureServices(ModuleContext<ModuleAIUIOption> context)

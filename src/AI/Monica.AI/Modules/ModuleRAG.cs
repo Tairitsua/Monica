@@ -1,3 +1,5 @@
+using Monica.Core.Authorization;
+using Monica.Core.Authorization.Models;
 using System.Net;
 using Microsoft.Agents.AI;
 using Microsoft.Extensions.DependencyInjection;
@@ -51,6 +53,12 @@ public class ModuleRAG : MonicaModule<ModuleRAGOption>
     /// <inheritdoc />
     public override void Describe(ModuleDescriptor module)
     {
+        module.Require<ModuleAuthorization, ModuleAuthorizationOption>(static auth =>
+            auth.AddPermissions(RAGPermissions.Group, PermissionScope.Operational, permissions =>
+            {
+                permissions.Read(RAGPermissions.View, PermissionTraits.Sensitive);
+                permissions.Write(RAGPermissions.Manage);
+            }, typeof(ModuleRAG)));
         module.Require<ModuleKnowledgeBase>();
         module.Require<ModuleMarkdown>();
         module.RequireFeature(VECTOR_STORE_FEATURE);
@@ -79,19 +87,23 @@ public class ModuleRAG : MonicaModule<ModuleRAGOption>
         services.AddSingleton<RAGBatchIndexOperationRegistry>();
         services.AddScoped<BatchIndexCoordinator>();
         services.AddScoped(sp => new RAGSearchFacade(
+            sp.GetRequiredService<IPermissionAuthorizer>(),
             sp.GetRequiredService<RAGSearchService>(),
             sp.GetRequiredService<ILogger<RAGSearchFacade>>()));
         services.AddScoped(sp => new RAGIndexingFacade(
+            sp.GetRequiredService<IPermissionAuthorizer>(),
             sp.GetRequiredService<RAGDocumentService>(),
             sp.GetRequiredService<RAGReadinessService>(),
             sp.GetRequiredService<BatchIndexCoordinator>(),
             sp.GetRequiredService<ChunkViewCoordinator>(),
             sp.GetRequiredService<ILogger<RAGIndexingFacade>>()));
         services.AddScoped(sp => new RAGVectorStoreFacade(
+            sp.GetRequiredService<IPermissionAuthorizer>(),
             sp.GetRequiredService<RAGVectorStoreService>(),
             sp.GetRequiredService<ILogger<RAGVectorStoreFacade>>()));
         services.AddScoped<EmbeddingModelFacade>();
         services.AddScoped(sp => new ChunkerFacade(
+            sp.GetRequiredService<IPermissionAuthorizer>(),
             sp.GetRequiredService<RAGChunkingService>(),
             sp.GetRequiredService<ILogger<ChunkerFacade>>()));
 

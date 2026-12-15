@@ -1,3 +1,4 @@
+using Monica.Testing.Authorization;
 using AwesomeAssertions;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
@@ -26,7 +27,7 @@ public sealed class SeederFacadeTests
         };
         var graph = SeederGraph.Create([typeof(FacadeSeeder)], options);
         ISeederState state = new SeederState(graph, TimeProvider.System);
-        var facade = new SeederFacade(state, Options.Create(options), NullLogger<SeederFacade>.Instance,
+        var facade = new SeederFacade(TestPermissions.AllowAll(), state, Options.Create(options), NullLogger<SeederFacade>.Instance,
             Substitute.For<ISeederExecutor>());
 
         var result = await facade.GetSnapshotAsync(TestContext.Current.CancellationToken);
@@ -47,7 +48,7 @@ public sealed class SeederFacadeTests
         var options = new ModuleSeederOption();
         var graph = SeederGraph.Create([typeof(FacadeSeeder)], options);
         ISeederState state = new SeederState(graph, TimeProvider.System);
-        var facade = new SeederFacade(state, Options.Create(options), NullLogger<SeederFacade>.Instance,
+        var facade = new SeederFacade(TestPermissions.AllowAll(), state, Options.Create(options), NullLogger<SeederFacade>.Instance,
             Substitute.For<ISeederExecutor>());
         using var cancellation = new CancellationTokenSource();
         await cancellation.CancelAsync();

@@ -1,3 +1,5 @@
+using Monica.Core.Authorization;
+using Monica.Modules;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Monica.AI.Abstractions;
@@ -5,7 +7,6 @@ using Monica.AI.KnowledgeBase.Abstractions;
 using Monica.AI.Models;
 using Monica.AI.RAG.Models;
 using Monica.AI.RAG.Services;
-using Monica.Core.Extensions;
 using Monica.Core.Results;
 
 namespace Monica.AI.RAG.Facades;
@@ -14,13 +15,17 @@ namespace Monica.AI.RAG.Facades;
 /// Host-facing facade for embedding model discovery and knowledge-base binding.
 /// </summary>
 public class EmbeddingModelFacade(
+    IPermissionAuthorizer authorizer,
     IServiceProvider serviceProvider,
     IAIProviderFactory providerFactory,
     IKnowledgeBaseStore knowledgeBaseStore,
     ILogger<EmbeddingModelFacade> logger)
 {
-    public Task<Result<IReadOnlyList<EmbeddingModelOption>>> GetEmbeddingModelsAsync()
+    public async Task<Result<IReadOnlyList<EmbeddingModelOption>>> GetEmbeddingModelsAsync()
     {
+        var decision = await authorizer.AuthorizeAsync(RAGPermissions.View);
+        if (!decision.IsAllowed) return decision.ToFailure<IReadOnlyList<EmbeddingModelOption>>();
+
         try
         {
             var options = providerFactory.GetAllProviderInfos()
@@ -44,21 +49,23 @@ public class EmbeddingModelFacade(
                 .ToList()
                 .AsReadOnly();
 
-            return Task.FromResult(Result.Success<IReadOnlyList<EmbeddingModelOption>>(options));
+            return Result.Success<IReadOnlyList<EmbeddingModelOption>>(options);
         }
         catch (Exception ex)
         {
             logger.LogError(ex, "Failed to get embedding model options.");
-            return Task.FromResult<Result<IReadOnlyList<EmbeddingModelOption>>>(
-                Result.Failure<IReadOnlyList<EmbeddingModelOption>>($"Failed to load embedding models: {ex.GetMessageRecursively()}"));
+            return Result.Failure<IReadOnlyList<EmbeddingModelOption>>("Failed to load embedding models.");
         }
     }
 
     /// <summary>
     /// Gets diagnostic metadata for every configured embedding model, including invalid providers.
     /// </summary>
-    public Task<Result<IReadOnlyList<EmbeddingModelDiagnosticInfo>>> GetEmbeddingModelDiagnosticsAsync()
+    public async Task<Result<IReadOnlyList<EmbeddingModelDiagnosticInfo>>> GetEmbeddingModelDiagnosticsAsync()
     {
+        var decision = await authorizer.AuthorizeAsync(RAGPermissions.View);
+        if (!decision.IsAllowed) return decision.ToFailure<IReadOnlyList<EmbeddingModelDiagnosticInfo>>();
+
         try
         {
             var diagnostics = providerFactory.GetAllProviderInfos()
@@ -73,7 +80,7 @@ public class EmbeddingModelFacade(
                         ModelName = model.ModelName,
                         Dimensions = model.Dimensions,
                         Description = model.Description,
-                        ConfigurationErrors = provider.ConfigurationErrors ?? []
+                        ConfigurationErrors = provider.ConfigurationErrors is { Count: > 0 } ? ["Provider configuration is invalid."] : []
                     }) ?? [])
                 .GroupBy(
                     option => EmbeddingModelOption.ToModelKey(option.ProviderId, option.ModelName),
@@ -84,13 +91,12 @@ public class EmbeddingModelFacade(
                 .ToList()
                 .AsReadOnly();
 
-            return Task.FromResult(Result.Success<IReadOnlyList<EmbeddingModelDiagnosticInfo>>(diagnostics));
+            return Result.Success<IReadOnlyList<EmbeddingModelDiagnosticInfo>>(diagnostics);
         }
         catch (Exception ex)
         {
             logger.LogError(ex, "Failed to get embedding model diagnostics.");
-            return Task.FromResult<Result<IReadOnlyList<EmbeddingModelDiagnosticInfo>>>(
-                Result.Failure<IReadOnlyList<EmbeddingModelDiagnosticInfo>>($"Failed to load embedding diagnostics: {ex.GetMessageRecursively()}"));
+            return Result.Failure<IReadOnlyList<EmbeddingModelDiagnosticInfo>>("Failed to load embedding diagnostics.");
         }
     }
 
@@ -105,6 +111,9 @@ public class EmbeddingModelFacade(
         string modelName,
         CancellationToken ct = default)
     {
+        var decision = await authorizer.AuthorizeAsync(RAGPermissions.Manage, ct: ct);
+        if (!decision.IsAllowed) return decision.ToFailure<EmbeddingModelConnectionTestResult>();
+
         try
         {
             if (string.IsNullOrWhiteSpace(providerId))
@@ -165,13 +174,16 @@ public class EmbeddingModelFacade(
                 ProviderId = providerId,
                 ModelName = modelName,
                 Succeeded = false,
-                Message = ex.GetMessageRecursively()
+                Message = "EmbeddingModel operation failed."
             });
         }
     }
 
     public async Task<Result<EmbeddingModelOption?>> GetKnowledgeBaseEmbeddingModelAsync(string kbId)
     {
+        var decision = await authorizer.AuthorizeAsync(RAGPermissions.View);
+        if (!decision.IsAllowed) return decision.ToFailure<EmbeddingModelOption?>();
+
         try
         {
             var kb = await knowledgeBaseStore.GetKnowledgeBaseAsync(kbId);
@@ -218,7 +230,7 @@ public class EmbeddingModelFacade(
         catch (Exception ex)
         {
             logger.LogError(ex, "Failed to get embedding model for KB '{KbId}'", kbId);
-            return Result.Failure<EmbeddingModelOption?>($"Failed to get embedding model: {ex.GetMessageRecursively()}");
+            return Result.Failure<EmbeddingModelOption?>("Failed to get embedding model.");
         }
     }
 
@@ -228,6 +240,9 @@ public class EmbeddingModelFacade(
         string modelName,
         bool clearIndex = true)
     {
+        var decision = await authorizer.AuthorizeAsync(RAGPermissions.Manage);
+        if (!decision.IsAllowed) return decision.ToFailure();
+
         try
         {
             if (string.IsNullOrWhiteSpace(providerId))
@@ -274,8 +289,8 @@ public class EmbeddingModelFacade(
                 "Failed to set embedding binding for KB '{KbId}' to provider '{ProviderId}' model '{ModelName}'",
                 kbId, providerId, modelName);
             return ex is InvalidOperationException or KeyNotFoundException
-                ? Result.Failure(ex.GetMessageRecursively())
-                : Result.Failure($"Failed to set embedding model: {ex.GetMessageRecursively()}");
+                ? Result.Failure("EmbeddingModel operation failed.")
+                : Result.Failure("Failed to set embedding model.");
         }
     }
 

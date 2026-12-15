@@ -60,9 +60,10 @@ public sealed class ModuleSeeder : MonicaModule<ModuleSeederOption>
     public override void Describe(ModuleDescriptor module)
     {
         module.Require<ModuleAuthorization, ModuleAuthorizationOption>(static auth =>
-            auth.AddPermissions("Seeder", PermissionScope.Operational, permissions =>
+            auth.AddPermissions(SeederPermissions.Group, PermissionScope.Operational, permissions =>
             {
                 permissions.Read(SeederPermissions.View);
+                permissions.Execute(SeederPermissions.Execute);
             }, typeof(ModuleSeeder)));
         module.Require<ModuleHostedService>();
         module.Require<ModuleHealthCheck>();
@@ -117,7 +118,7 @@ public sealed class ModuleSeeder : MonicaModule<ModuleSeederOption>
         services.AddSingleton(_graph);
         services.AddSingleton<SeederState>();
         services.AddSingleton<ISeederState>(static provider => provider.GetRequiredService<SeederState>());
-        services.AddSingleton<SeederFacade>();
+        services.AddScoped<SeederFacade>();
         services.TryAddSingleton<ISeederRetryDelay, SeederRetryDelay>();
         services.AddSingleton<SeederScheduler>();
         if (Application.TypeActivation is IRoleHealthStateProvider)

@@ -1,7 +1,9 @@
+using Monica.Core.Authorization;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
-using Monica.AI.Abstractions;
+using Monica.AI.Facades;
+using Monica.Core.Results;
 using Monica.Core;
 using Monica.Core.Modularity.Abstractions;
 using Monica.Core.Modularity.Extensions;
@@ -47,11 +49,15 @@ public sealed class ModuleAIEndpoints : MonicaModule<ModuleAIEndpointsOption>, I
     /// <inheritdoc />
     public override void ConfigureEndpoints(WebModuleContext<ModuleAIEndpointsOption> context)
     {
-        var app = context.ApplicationBuilder;
         UseEndpoints(context, endpoints =>
         {
-            endpoints.MapGet($"{Option.RoutePrefix}/providers", (IAIProviderFactory providers) =>
-                    TypedResults.Ok(providers.GetAllProviderInfos()))
+            endpoints.MapGet($"{Option.RoutePrefix}/providers", async Task<IResult> (ProviderFacade providers) =>
+                {
+                    var result = await providers.GetProvidersAsync();
+                    return result.IsFailure() ? result.WithoutData().GetResponse() : TypedResults.Ok(result.Data);
+                })
+                .WithMetadata(new OperationalAccessContract())
+                .RequirePermission(AIPermissions.View)
                 .WithMonicaEndpoint();
         });
     }

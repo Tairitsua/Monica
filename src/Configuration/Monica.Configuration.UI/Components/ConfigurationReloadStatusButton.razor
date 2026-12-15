@@ -78,14 +78,18 @@
         <FooterContent>
             <div class="configuration-reload-work">
                 <div>
-                    <MudButton Variant="Variant.Filled" Color="Color.Primary" Size="Size.Small" StartIcon="@MoIcons.Refresh"
-                               Disabled="@(!CanReload)" OnClick="ReloadAsync">
-                        @(_reloading ? L["State:ReloadStatus:Reloading"] : L["State:ReloadStatus:ManualReload"])
-                    </MudButton>
-                    <MudButton Variant="Variant.Outlined" Size="Size.Small" StartIcon="@MoIcons.Megaphone"
-                               Disabled="@(!CanReload || !_hasChangeNotifier)" OnClick="BroadcastReloadAllAsync">
-                        @(_broadcasting ? L["State:ReloadStatus:Broadcasting"] : L["State:ReloadStatus:BroadcastReloadAll"])
-                    </MudButton>
+                    <MoAuthorize Permission="@ConfigurationPermissions.Reload" Context="access">
+                        <MudButton Variant="Variant.Filled" Color="Color.Primary" Size="Size.Small" StartIcon="@MoIcons.Refresh"
+                                   Disabled="@(!CanReload)" OnClick="ReloadAsync">
+                            @(_reloading ? L["State:ReloadStatus:Reloading"] : L["State:ReloadStatus:ManualReload"])
+                        </MudButton>
+                    </MoAuthorize>
+                    <MoAuthorize Permission="@ConfigurationPermissions.Reload" Context="access">
+                        <MudButton Variant="Variant.Outlined" Size="Size.Small" StartIcon="@MoIcons.Megaphone"
+                                   Disabled="@(!CanReload || !_hasChangeNotifier)" OnClick="BroadcastReloadAllAsync">
+                            @(_broadcasting ? L["State:ReloadStatus:Broadcasting"] : L["State:ReloadStatus:BroadcastReloadAll"])
+                        </MudButton>
+                    </MoAuthorize>
                     <MudButton Variant="Variant.Text" Size="Size.Small" Disabled="@(_loading || _reloading || _broadcasting)" OnClick="RefreshAsync">
                         @L["State:ReloadStatus:RefreshStatus"]
                     </MudButton>

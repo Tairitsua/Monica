@@ -1,6 +1,7 @@
+using Monica.Core.Authorization;
+using Monica.Modules;
 using Monica.AI.AgentCapabilities.Abstractions;
 using Monica.AI.AgentCapabilities.Models;
-using Monica.Core.Extensions;
 using Monica.Core.Results;
 
 namespace Monica.AI.Facades;
@@ -8,66 +9,102 @@ namespace Monica.AI.Facades;
 /// <summary>
 /// UI-facing entry point for inspecting and toggling independently registered agent capabilities.
 /// </summary>
-public sealed class AgentCapabilityFacade(IAgentCapabilityService capabilityService)
+public sealed class AgentCapabilityFacade(
+    IPermissionAuthorizer authorizer,
+    IPermissionCatalog permissions,
+    IAgentCapabilityService capabilityService)
 {
     /// <summary>
     /// Gets the current management view for all registered capability sources using cached discovery.
     /// </summary>
-    public Task<Result<AgentCapabilityManagementInfo>> GetManagementInfoAsync(CancellationToken ct = default)
+    public async Task<Result<AgentCapabilityManagementInfo>> GetManagementInfoAsync(CancellationToken ct = default)
     {
-        return ExecuteAsync(() => capabilityService.GetManagementInfoAsync(ct));
+        var decision = await authorizer.AuthorizeAsync(AIPermissions.View, ct: ct);
+        if (!decision.IsAllowed) return decision.ToFailure<AgentCapabilityManagementInfo>();
+
+        var manage = (await authorizer.AuthorizeAsync(AIPermissions.Manage, ct: ct)).IsAllowed;
+        return await ReadAsync(capabilityService.GetManagementInfoAsync, manage, ct);
     }
 
     /// <summary>
     /// Explicitly invalidates discovery caches and rebuilds the management view without writing enablement state.
     /// </summary>
-    public Task<Result<AgentCapabilityManagementInfo>> RefreshAsync(CancellationToken ct = default)
+    public async Task<Result<AgentCapabilityManagementInfo>> RefreshAsync(CancellationToken ct = default)
     {
-        return ExecuteAsync(() => capabilityService.RefreshAsync(ct));
+        var decision = await authorizer.AuthorizeAsync(AIPermissions.Manage, ct: ct);
+        if (!decision.IsAllowed) return decision.ToFailure<AgentCapabilityManagementInfo>();
+
+        return await ReadAsync(capabilityService.RefreshAsync, true, ct);
+    }
+
+    private async Task<bool> CanViewMcpAsync(CancellationToken ct) =>
+        permissions.TryGet(McpPermissions.View, out _) && (await authorizer.AuthorizeAsync(McpPermissions.View, ct: ct)).IsAllowed;
+
+    private async Task<Result<AgentCapabilityManagementInfo>> ReadAsync(
+        Func<CancellationToken, Task<AgentCapabilityManagementInfo>> load, bool manageSkills, CancellationToken ct)
+    {
+        var viewMcp = await CanViewMcpAsync(ct);
+        var manageMcp = viewMcp && (await authorizer.AuthorizeAsync(McpPermissions.Manage, ct: ct)).IsAllowed;
+        return await ExecuteAsync(async () => (await load(ct)).Project(true, manageSkills, viewMcp, manageMcp));
     }
 
     /// <summary>
     /// Gets reference-completion candidates from enabled and disabled capabilities.
     /// </summary>
-    public Task<Result<IReadOnlyList<AgentCapabilityReferenceCandidate>>> GetReferenceCandidatesAsync(
+    public async Task<Result<IReadOnlyList<AgentCapabilityReferenceCandidate>>> GetReferenceCandidatesAsync(
         string? query = null,
         CancellationToken ct = default)
     {
-        return ExecuteAsync(() => capabilityService.GetReferenceCandidatesAsync(query, ct));
+        var decision = await authorizer.AuthorizeAsync(AIPermissions.View, ct: ct);
+        if (!decision.IsAllowed) return decision.ToFailure<IReadOnlyList<AgentCapabilityReferenceCandidate>>();
+
+        var viewMcp = await CanViewMcpAsync(ct);
+        return await ExecuteAsync<IReadOnlyList<AgentCapabilityReferenceCandidate>>(async () =>
+            (await capabilityService.GetReferenceCandidatesAsync(query, ct))
+                .Where(candidate => candidate.Kind != AgentCapabilityKind.Mcp || viewMcp).ToArray());
     }
 
     /// <summary>
     /// Persists the global runtime switch for a capability catalog; does not rebuild management or invalidate discovery.
     /// </summary>
-    public Task<Result> SetCatalogEnabledAsync(
+    public async Task<Result> SetCatalogEnabledAsync(
         AgentCapabilityKind kind,
         bool isEnabled,
         CancellationToken ct = default)
     {
-        return ExecuteAsync(() => capabilityService.SetCatalogEnabledAsync(kind, isEnabled, ct));
+        var decision = await authorizer.AuthorizeAsync(kind == AgentCapabilityKind.Mcp ? McpPermissions.Manage : AIPermissions.Manage, ct: ct);
+        if (!decision.IsAllowed) return decision.ToFailure();
+
+        return await ExecuteAsync(() => capabilityService.SetCatalogEnabledAsync(kind, isEnabled, ct));
     }
 
     /// <summary>
     /// Persists the runtime switch for one capability entry without rebuilding management.
     /// </summary>
-    public Task<Result> SetEntryEnabledAsync(
+    public async Task<Result> SetEntryEnabledAsync(
         AgentCapabilityKind kind,
         string name,
         bool isEnabled,
         CancellationToken ct = default)
     {
-        return ExecuteAsync(() => capabilityService.SetEntryEnabledAsync(kind, name, isEnabled, ct));
+        var decision = await authorizer.AuthorizeAsync(kind == AgentCapabilityKind.Mcp ? McpPermissions.Manage : AIPermissions.Manage, ct: ct);
+        if (!decision.IsAllowed) return decision.ToFailure();
+
+        return await ExecuteAsync(() => capabilityService.SetEntryEnabledAsync(kind, name, isEnabled, ct));
     }
 
     /// <summary>
     /// Persists whether a skill should be exposed as an MCP server on the next host startup without rebuilding management.
     /// </summary>
-    public Task<Result> SetSkillMcpServerEnabledAsync(
+    public async Task<Result> SetSkillMcpServerEnabledAsync(
         string skillName,
         bool isEnabled,
         CancellationToken ct = default)
     {
-        return ExecuteAsync(() => capabilityService.SetSkillMcpServerEnabledAsync(skillName, isEnabled, ct));
+        var decision = await authorizer.AuthorizeAsync(AIPermissions.Manage, ct: ct);
+        if (!decision.IsAllowed) return decision.ToFailure();
+
+        return await ExecuteAsync(() => capabilityService.SetSkillMcpServerEnabledAsync(skillName, isEnabled, ct));
     }
 
     private static async Task<Result> ExecuteAsync(Func<Task> operation)
@@ -81,9 +118,9 @@ public sealed class AgentCapabilityFacade(IAgentCapabilityService capabilityServ
         {
             throw;
         }
-        catch (Exception ex)
+        catch (Exception)
         {
-            return Result.Failure(ex.GetMessageRecursively());
+            return Result.Failure("AgentCapability operation failed.");
         }
     }
 
@@ -97,9 +134,9 @@ public sealed class AgentCapabilityFacade(IAgentCapabilityService capabilityServ
         {
             throw;
         }
-        catch (Exception ex)
+        catch (Exception)
         {
-            return Result.Failure<T>(ex.GetMessageRecursively());
+            return Result.Failure<T>("AgentCapability operation failed.");
         }
     }
 }

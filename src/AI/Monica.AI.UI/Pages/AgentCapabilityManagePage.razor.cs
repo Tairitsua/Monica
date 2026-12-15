@@ -68,7 +68,7 @@ public partial class AgentCapabilityManagePage : IAsyncDisposable
 
     protected override Task OnInitializedAsync()
     {
-        _state = new(CapabilityFacade, McpFacade, L, Observations);
+        _state = new(CapabilityFacade, McpFacade, L, Observations, CatalogKind);
         _dialogs = new(DialogService, action => InvokeAsync(action));
         return _state.LoadAsync();
     }

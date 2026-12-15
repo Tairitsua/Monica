@@ -53,8 +53,10 @@
         <div class="system-info-lower">
             <SystemInfoDossier Snapshot="@snapshot" RoleHealthUrl="@_roleHealthUrl" />
             <div class="system-info-side">
-                <SystemInfoCustomLinkPanel Links="@CustomLinks" />
-                <SystemInfoEndpoints Snapshot="@snapshot" />
+                <MoAuthorize Permission="@SystemInfoPermissions.ViewSensitive" Context="access">
+                    <SystemInfoCustomLinkPanel Links="@CustomLinks" />
+                    <SystemInfoEndpoints Snapshot="@snapshot" />
+                </MoAuthorize>
             </div>
         </div>
     }
@@ -164,7 +166,7 @@
             return;
         }
 
-        var result = session.RequestSelfRestart();
+        var result = await session.RequestSelfRestartAsync();
         var error = result;
         if (result.IsFailure())
         {

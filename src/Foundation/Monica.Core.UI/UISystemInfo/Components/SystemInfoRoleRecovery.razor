@@ -13,7 +13,9 @@
         <div class="recovery-actions">
             @if (EnableRestart)
             {
-                <MudButton Variant="Variant.Outlined" Color="Color.Default" StartIcon="@MoIcons.Power" Disabled="@RestartRequested" OnClick="OnRestart">@L["Page:Actions:Restart"]</MudButton>
+                <MoAuthorize Permission="@SystemInfoPermissions.Restart" Context="access">
+                    <MudButton Variant="Variant.Outlined" Color="Color.Default" StartIcon="@MoIcons.Power" Disabled="@RestartRequested" OnClick="OnRestart">@L["Page:Actions:Restart"]</MudButton>
+                </MoAuthorize>
             }
             @if (RoleHealthUrl is not null)
             {

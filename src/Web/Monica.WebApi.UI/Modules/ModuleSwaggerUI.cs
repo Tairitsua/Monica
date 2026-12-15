@@ -122,6 +122,7 @@ public class ModuleSwaggerUI : MonicaModule<ModuleSwaggerUIOption>, IWebHostRequ
             (HttpContext http) => Results.LocalRedirect(
                 $"{http.Request.PathBase}{SwaggerRoutes.DEFAULT_ROUTE}{http.Request.QueryString}"))
             .WithMonicaEndpoint(MonicaEndpointKind.Ui)
+            .WithMetadata(new OperationalAccessContract())
             .RequirePermission(SwaggerPermissions.View);
     }
 }

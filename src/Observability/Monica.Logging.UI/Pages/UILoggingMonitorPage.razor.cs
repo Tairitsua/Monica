@@ -1,3 +1,4 @@
+using Monica.Modules;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Web;
 using Monica.Core.Results;
@@ -237,7 +238,7 @@ public partial class UILoggingMonitorPage
             await action();
         }
         catch (OperationCanceledException) when (_retirement.IsCancellationRequested) { }
-        catch (Exception error) { if (!_disposed) _error = error.Message; }
+        catch (Exception) { if (!_disposed) _error = L["Workbench:ReadFailed"].Value; }
         finally
         {
             if (entered) _commands.Release();
@@ -412,6 +413,7 @@ public partial class UILoggingMonitorPage
 
     private Task ExportRetainedAsync() => RunCommandAsync(async () =>
     {
+        if (!(await Authorizer.AuthorizeAsync(LoggingPermissions.Download)).IsAllowed) return;
         var result = await _session!.ExportBufferAsync();
         var error = result.WithoutData();
         var export = result.Data;
@@ -419,8 +421,12 @@ public partial class UILoggingMonitorPage
         else await _transfer!.ExportAsync(export);
     });
 
-    private Task ExportVisibleAsync() => RunCommandAsync(() => _snapshot is null ? Task.CompletedTask :
-        _transfer!.ExportAsync(LogReadingSession.ExportSnapshot(_snapshot with { Lines = ViewLines, Source = ViewSource, GeneratedAt = ViewReadAt ?? _snapshot.GeneratedAt })));
+    private Task ExportVisibleAsync() => RunCommandAsync(async () =>
+    {
+        if (!(await Authorizer.AuthorizeAsync(LoggingPermissions.Download)).IsAllowed || _snapshot is null) return;
+        await _transfer!.ExportAsync(LogReadingSession.ExportSnapshot(_snapshot with
+            { Lines = ViewLines, Source = ViewSource, GeneratedAt = ViewReadAt ?? _snapshot.GeneratedAt }));
+    });
 
     public ValueTask DisposeAsync()
     {

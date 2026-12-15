@@ -79,6 +79,7 @@ public sealed class ModuleAIChatHistoryTests
     {
         protected override void ConfigureMonica(IMonicaBuilder builder)
         {
+            builder.AddAuthorization(auth => auth.ForGroup(AIPermissions.Group).AllowAnonymous());
             builder.AddAI(options => { options.StorageRootPath = root; options.WorkspaceId = "test-workspace"; })
                 .AddOpenAIProvider(options =>
                 {

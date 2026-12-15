@@ -1,5 +1,7 @@
 # Startup seeders
 
+The Seeder workbench and `SeederFacade.GetSnapshotAsync()` require `Seeder.View`. Grant `Seeder.Execute` separately for manual runs and their eligible prerequisites. Resolve the facade inside the caller scope. Startup admission and the internal executor retain their own lifecycle rules.
+
 `monica.AddSeeder()` (package `Monica.JobScheduler`, namespace `Monica.JobScheduler.Seeder`) discovers concrete `ISeeder` implementations, validates their dependency graph, registers eligible seeders as transient services, and starts scheduling **after** the Generic Host publishes `ApplicationStarted`. HostedService and HealthCheck dependencies are registered automatically.
 
 ## Declare and order seeders

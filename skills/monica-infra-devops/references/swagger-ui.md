@@ -1,5 +1,7 @@
 # OpenAPI workbench
 
+Grant `Swagger.View` for both the workbench and the underlying OpenAPI documents. The `/swagger/index.html` redirect checks the same permission. An unconfigured host denies access.
+
 `AddSwaggerUI()` (package `Monica.WebApi.UI`) adds the controlled Interactive Server workbench at `/swagger` and `/swagger/{DocumentName}`. It composes OpenAPI, localization and Shell UI hosting. Enable `<RequiresAspNetWebAssets>true</RequiresAspNetWebAssets>` in the executable project, even for API-only hosts. See [API documentation and visibility](../../monica-infra-web/references/api-documentation-and-visibility.md) for document assignment.
 
 ## Register and control access

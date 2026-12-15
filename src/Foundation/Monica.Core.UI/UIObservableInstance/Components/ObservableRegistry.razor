@@ -56,7 +56,9 @@
             <div class="oi-inv-head-actions">
                 @if (HasFilters)
                 {
-                    <MudButton Size="Size.Small" OnClick="ClearAllAsync">@L["Design:ClearFilters"]</MudButton>
+                    <MoAuthorize Permission="@ObservableInstancePermissions.ClearHistory" Context="access">
+                        <MudButton Size="Size.Small" OnClick="ClearAllAsync">@L["Design:ClearFilters"]</MudButton>
+                    </MoAuthorize>
                 }
                 <MudButton Size="Size.Small" Variant="Variant.Outlined" StartIcon="@MoIcons.Grid" Class="oi-mx-btn"
                            aria-expanded="@Pressed(_matrix)" aria-controls="oi-group-type-matrix" OnClick="() => _matrix = !_matrix">
@@ -208,7 +210,7 @@
                 <div class="mo-vl-tile mo-vl-role--neutral"><MoIcon Icon="@MoIcons.Search" Size="18px" /></div>
                 <h3>@L["Design:NoMatchesTitle"]</h3>
                 <p>@L["Design:NoMatchesBody"]</p>
-                @if (HasFilters) { <MudButton Variant="Variant.Outlined" Size="Size.Small" OnClick="ClearAllAsync">@L["Design:ClearFilters"]</MudButton> }
+                @if (HasFilters) { <MoAuthorize Permission="@ObservableInstancePermissions.ClearHistory" Context="access"><MudButton Variant="Variant.Outlined" Size="Size.Small" OnClick="ClearAllAsync">@L["Design:ClearFilters"]</MudButton></MoAuthorize> }
             </MoContentState>
         }
         else if (Grouped)
@@ -300,7 +302,9 @@
                         <td class="oi-col-act" data-label="@L["Design:Cols:Actions"]">
                             <div class="oi-row-actions">
                                 <MudButton Size="Size.Small" Variant="Variant.Outlined" OnClick="() => Open(item)">@L["Design:Inspect"]</MudButton>
-                                <MudButton Size="Size.Small" Disabled="@(Busy || item.Retained == 0)" OnClick="() => Clear.InvokeAsync(item.Snapshot)">@L["Design:ClearHistory"]</MudButton>
+                                <MoAuthorize Permission="@ObservableInstancePermissions.ClearHistory" Context="access">
+                                    <MudButton Size="Size.Small" Disabled="@(Busy || item.Retained == 0)" OnClick="() => Clear.InvokeAsync(item.Snapshot)">@L["Design:ClearHistory"]</MudButton>
+                                </MoAuthorize>
                             </div>
                         </td>
                     </tr>

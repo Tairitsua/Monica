@@ -36,7 +36,7 @@ public sealed class K8SClusterServiceTests
         if (failPodRead)
         {
             Assert.Null(response.Data);
-            Assert.Equal("Pod evidence failed.", response.Message);
+            Assert.Equal("ServiceMessages:OperationFailed", response.Message);
         }
         else
         {

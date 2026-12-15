@@ -99,7 +99,8 @@ public sealed class SeederActivationTests
         await probe.TargetStarted.Task.WaitAsync(Token);
         try
         {
-            var result = await application.Services.GetRequiredService<SeederFacade>().RunAsync(Identity("Independent"), Token);
+            using var applicationFacadeScope = application.Services.CreateScope();
+            var result = await applicationFacadeScope.ServiceProvider.GetRequiredService<SeederFacade>().RunAsync(Identity("Independent"), Token);
             Assert.False(result.IsSuccess());
             Assert.Contains("already running", result.Message);
             Assert.DoesNotContain("Independent", probe.Calls);
@@ -242,6 +243,7 @@ public sealed class SeederActivationTests
             new Dictionary<string, string?> { ["Application:AutonomousWork"] = "false" });
         protected override void ConfigureMonica(IMonicaBuilder builder)
         {
+            builder.AddAuthorization(auth => auth.ForGroup(SeederPermissions.Group).AllowAnonymous());
             if (!standalone)
                 builder.AddModule<ActivationModule, ActivationOptions>(options =>
                 {

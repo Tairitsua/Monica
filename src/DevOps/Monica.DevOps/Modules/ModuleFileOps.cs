@@ -4,8 +4,6 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Localization;
-using Microsoft.Extensions.Logging;
 using Monica.Core;
 using Monica.Core.Modularity;
 using Monica.Core.Modularity.Abstractions;
@@ -26,9 +24,12 @@ public class ModuleFileOps : MonicaModule<ModuleFileOpsOption>, IWebModule
     public override void Describe(ModuleDescriptor module)
     {
         module.Require<ModuleAuthorization, ModuleAuthorizationOption>(static auth =>
-            auth.AddPermissions("FileOps", PermissionScope.Operational, permissions =>
+            auth.AddPermissions(FileOpsPermissions.Group, PermissionScope.Operational, permissions =>
             {
-                permissions.Read(FileOpsPermissions.View, PermissionTraits.Sensitive);
+                permissions.Read(FileOpsPermissions.View, PermissionTraits.Sensitive | PermissionTraits.HostControl);
+                permissions.Read(FileOpsPermissions.Download, PermissionTraits.Sensitive | PermissionTraits.HostControl);
+                permissions.Write(FileOpsPermissions.Write, PermissionTraits.HostControl);
+                permissions.Write(FileOpsPermissions.Delete, PermissionTraits.Destructive | PermissionTraits.HostControl);
                 permissions.Write(FileOpsPermissions.ManagePolicy, PermissionTraits.HostControl);
             }, typeof(ModuleFileOps)));
         module.Require<ModuleLocalization, ModuleLocalizationOption>(
@@ -59,9 +60,9 @@ public class ModuleFileOps : MonicaModule<ModuleFileOpsOption>, IWebModule
             endpoints.MapGet("/file-ops/runtime-config",
                     async ([FromServices] FileOpsFacade facade, CancellationToken cancellationToken) =>
                         (await facade.GetRuntimeConfigAsync(cancellationToken)).GetResponse())
-                .WithName("GetFileOpsRuntimeConfig")
                 .WithMetadata(new OperationalAccessContract())
-                .RequirePermission(FileOpsPermissions.ManagePolicy)
+                .RequirePermission(FileOpsPermissions.View)
+                .WithName("GetFileOpsRuntimeConfig")
                 .WithTags(tagName)
                 .WithSummary("Gets the current FileOps runtime configuration")
                 .WithDescription("Returns the current runtime configuration used by the mixed Monica FileOps module.");
@@ -71,9 +72,9 @@ public class ModuleFileOps : MonicaModule<ModuleFileOpsOption>, IWebModule
                         [FromServices] FileOpsFacade facade,
                         CancellationToken cancellationToken) =>
                         (await facade.SaveRuntimeConfigAsync(runtimeConfig, cancellationToken)).GetResponse())
-                .WithName("UpdateFileOpsRuntimeConfig")
                 .WithMetadata(new OperationalAccessContract())
                 .RequirePermission(FileOpsPermissions.ManagePolicy)
+                .WithName("UpdateFileOpsRuntimeConfig")
                 .WithTags(tagName)
                 .WithSummary("Updates the current FileOps runtime configuration")
                 .WithDescription("Replaces the in-memory runtime configuration that constrains allowed roots and file operation limits.");
@@ -83,6 +84,8 @@ public class ModuleFileOps : MonicaModule<ModuleFileOpsOption>, IWebModule
                         [FromServices] FileOpsFacade facade,
                         CancellationToken cancellationToken) =>
                         (await facade.BrowseAsync(path, cancellationToken)).GetResponse())
+                .WithMetadata(new OperationalAccessContract())
+                .RequirePermission(FileOpsPermissions.View)
                 .WithName("BrowseFileOpsPath")
                 .WithTags(tagName)
                 .WithSummary("Browses a directory inside the allowed roots")
@@ -93,6 +96,8 @@ public class ModuleFileOps : MonicaModule<ModuleFileOpsOption>, IWebModule
                         [FromServices] FileOpsFacade facade,
                         CancellationToken cancellationToken) =>
                         (await facade.ReadTextFileAsync(path, cancellationToken)).GetResponse())
+                .WithMetadata(new OperationalAccessContract())
+                .RequirePermission(FileOpsPermissions.View)
                 .WithName("GetFileOpsTextContent")
                 .WithTags(tagName)
                 .WithSummary("Reads a text file inside the allowed roots")
@@ -103,6 +108,8 @@ public class ModuleFileOps : MonicaModule<ModuleFileOpsOption>, IWebModule
                         [FromServices] FileOpsFacade facade,
                         CancellationToken cancellationToken) =>
                         (await facade.SaveTextFileAsync(request, cancellationToken)).GetResponse())
+                .WithMetadata(new OperationalAccessContract())
+                .RequirePermission(FileOpsPermissions.Write)
                 .WithName("UpdateFileOpsTextContent")
                 .WithTags(tagName)
                 .WithSummary("Saves a text file")
@@ -113,6 +120,8 @@ public class ModuleFileOps : MonicaModule<ModuleFileOpsOption>, IWebModule
                         [FromServices] FileOpsFacade facade,
                         CancellationToken cancellationToken) =>
                         (await facade.CreateDirectoryAsync(request, cancellationToken)).GetResponse())
+                .WithMetadata(new OperationalAccessContract())
+                .RequirePermission(FileOpsPermissions.Write)
                 .WithName("CreateFileOpsDirectory")
                 .WithTags(tagName)
                 .WithSummary("Creates a directory")
@@ -123,6 +132,8 @@ public class ModuleFileOps : MonicaModule<ModuleFileOpsOption>, IWebModule
                         [FromServices] FileOpsFacade facade,
                         CancellationToken cancellationToken) =>
                         (await facade.DeleteEntryAsync(request, cancellationToken)).GetResponse())
+                .WithMetadata(new OperationalAccessContract())
+                .RequirePermission(FileOpsPermissions.Delete)
                 .WithName("DeleteFileOpsEntry")
                 .WithTags(tagName)
                 .WithSummary("Deletes a file system entry")
@@ -155,6 +166,8 @@ public class ModuleFileOps : MonicaModule<ModuleFileOpsOption>, IWebModule
                         }
                     })
                 .DisableAntiforgery()
+                .WithMetadata(new OperationalAccessContract())
+                .RequirePermission(FileOpsPermissions.Write)
                 .WithName("UploadFileOpsFiles")
                 .WithTags(tagName)
                 .WithSummary("Uploads one or more files")
@@ -162,6 +175,8 @@ public class ModuleFileOps : MonicaModule<ModuleFileOpsOption>, IWebModule
 
             endpoints.MapGet("/file-ops/download",
                     DownloadAsync)
+                .WithMetadata(new OperationalAccessContract())
+                .RequirePermission(FileOpsPermissions.Download)
                 .WithName("DownloadFileOpsEntry")
                 .WithTags(tagName)
                 .WithSummary("Downloads a file")
@@ -170,6 +185,8 @@ public class ModuleFileOps : MonicaModule<ModuleFileOpsOption>, IWebModule
             endpoints.MapPost("/file-ops/download/archive",
                     DownloadArchiveAsync)
                 .DisableAntiforgery()
+                .WithMetadata(new OperationalAccessContract())
+                .RequirePermission(FileOpsPermissions.Download)
                 .WithName("DownloadFileOpsArchive")
                 .WithTags(tagName)
                 .WithSummary("Downloads selected entries as a ZIP archive")
@@ -178,74 +195,17 @@ public class ModuleFileOps : MonicaModule<ModuleFileOpsOption>, IWebModule
     }
 
     private static async Task<IResult> DownloadAsync(
-        [FromQuery] string path,
-        [FromServices] IFileOpsTransferService transferService,
-        [FromServices] FileOpsMessageLocalizer messageLocalizer,
-        [FromServices] IStringLocalizer<FileOpsResource> localizer,
-        [FromServices] ILogger<ModuleFileOps> logger,
-        CancellationToken cancellationToken)
-    {
-        try
-        {
-            var descriptor = await transferService.OpenDownloadAsync(path, cancellationToken);
-            return Results.File(
-                descriptor.ContentStream,
-                descriptor.ContentType,
-                descriptor.FileName,
-                lastModified: descriptor.LastModifiedAt);
-        }
-        catch (Exception ex)
-        {
-            logger.LogError(ex, "Failed to download FileOps file {Path}.", path);
-            var response = Result.Failure(
-                localizer["ServiceMessages:DownloadFailed", path, messageLocalizer.TranslateExceptionMessage(ex)].Value,
-                GetResultStatus(ex));
-            return response.GetResponse();
-        }
-    }
+        [FromQuery] string path, [FromServices] FileOpsFacade facade, CancellationToken cancellationToken)
+        => DownloadResponse(await facade.OpenDownloadAsync(path, cancellationToken));
 
     private static async Task<IResult> DownloadArchiveAsync(
-        [FromBody] FileOpsArchiveDownloadRequest request,
-        [FromServices] IFileOpsTransferService transferService,
-        [FromServices] FileOpsMessageLocalizer messageLocalizer,
-        [FromServices] IStringLocalizer<FileOpsResource> localizer,
-        [FromServices] ILogger<ModuleFileOps> logger,
-        CancellationToken cancellationToken)
-    {
-        try
-        {
-            var descriptor = await transferService.OpenArchiveDownloadAsync(request, cancellationToken);
-            return Results.File(
-                descriptor.ContentStream,
-                descriptor.ContentType,
-                descriptor.FileName,
-                lastModified: descriptor.LastModifiedAt);
-        }
-        catch (Exception ex)
-        {
-            logger.LogError(ex, "Failed to download FileOps archive with {PathCount} selected path(s).", request.Paths?.Count ?? 0);
-            var response = Result.Failure(
-                localizer["ServiceMessages:ArchiveDownloadFailed", messageLocalizer.TranslateExceptionMessage(ex)].Value,
-                GetResultStatus(ex));
-            return response.GetResponse();
-        }
-    }
+        [FromBody] FileOpsArchiveDownloadRequest request, [FromServices] FileOpsFacade facade, CancellationToken cancellationToken)
+        => DownloadResponse(await facade.OpenArchiveDownloadAsync(request, cancellationToken));
 
-    private static ResultStatus GetResultStatus(Exception exception)
-    {
-        return exception switch
-        {
-            ArgumentException => ResultStatus.BadRequest,
-            InvalidOperationException => ResultStatus.BadRequest,
-            KeyNotFoundException => ResultStatus.BadRequest,
-            DirectoryNotFoundException => ResultStatus.BadRequest,
-            FileNotFoundException => ResultStatus.BadRequest,
-            IOException => ResultStatus.BadRequest,
-            UnauthorizedAccessException => ResultStatus.Forbidden,
-            DevOps.FileOps.Exceptions.FileOpsOperationException => ResultStatus.BadRequest,
-            _ => ResultStatus.InternalError
-        };
-    }
+    private static IResult DownloadResponse(Result<FileOpsDownloadDescriptor> result)
+        => result.Data is { } file
+            ? Results.File(file.ContentStream, file.ContentType, file.FileName, lastModified: file.LastModifiedAt)
+            : result.WithoutData().GetResponse();
 }
 
 public static class ModuleFileOpsBuilderExtensions

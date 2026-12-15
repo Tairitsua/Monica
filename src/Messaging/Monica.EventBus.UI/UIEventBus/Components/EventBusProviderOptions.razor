@@ -77,7 +77,7 @@ else
             if (_retired) return;
             if (!allowed) { _denied = true; return; }
             if (Services.GetService<ModuleDiagnosticsFacade>() is not { } facade) { _failed = true; return; }
-            var result = facade.GetModuleOptions(target.ModuleKey, target.ProfileSelector);
+            var result = await facade.GetModuleOptionsAsync(target.ModuleKey, target.ProfileSelector);
             var diagnostics = result.Data;
             _failed = result.IsFailure() || diagnostics is null;
             if (!_failed) _options = diagnostics;

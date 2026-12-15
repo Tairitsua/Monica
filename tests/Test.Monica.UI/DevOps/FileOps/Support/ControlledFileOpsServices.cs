@@ -1,3 +1,4 @@
+using Monica.Testing.Authorization;
 using Microsoft.Extensions.Logging.Abstractions;
 using Monica.DevOps.FileOps.Abstractions;
 using Monica.DevOps.FileOps.Facades;
@@ -52,7 +53,7 @@ internal sealed class ControlledFileOpsServices : IFileOpsWorkspaceService, IFil
     public FileOpsFacade CreateFacade()
     {
         var localizer = new EchoStringLocalizer<FileOpsResource>();
-        return new FileOpsFacade(this, this, new FileOpsMessageLocalizer(localizer), localizer,
+        return new FileOpsFacade(TestPermissions.AllowAll(), this, this, new FileOpsMessageLocalizer(localizer), localizer,
             NullLogger<FileOpsFacade>.Instance);
     }
 

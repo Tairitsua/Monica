@@ -7,11 +7,11 @@ using Monica.Core.UI.UIModuleSystem.Support;
 namespace Monica.Core.UI.UIModuleSystem.State;
 
 internal sealed record ModuleDiagnosticsCalls(
-    Func<Result<ModuleDiagnosticsSnapshot>> GetSnapshot,
-    Func<Result<TypeDiscoveryAssemblyInventory>> GetAssemblyInventory,
-    Func<ModuleKey, Result<ModuleOptionDiagnostics>> GetModuleOptions,
-    Func<Result<ModuleDiagnosticsExport>> CreateExport,
-    Func<Result<IReadOnlyList<ResourceActivationObservation>>>? GetResourceActivations = null);
+    Func<Task<Result<ModuleDiagnosticsSnapshot>>> GetSnapshot,
+    Func<Task<Result<TypeDiscoveryAssemblyInventory>>> GetAssemblyInventory,
+    Func<ModuleKey, Task<Result<ModuleOptionDiagnostics>>> GetModuleOptions,
+    Func<Task<Result<ModuleDiagnosticsExport>>> CreateExport,
+    Func<Task<Result<IReadOnlyList<ResourceActivationObservation>>>>? GetResourceActivations = null);
 
 /// <summary>
 /// Owns the immutable snapshot, filters, selection, lazy requests, comparison, and polling lifetime of one page.
@@ -445,7 +445,7 @@ public sealed class ModuleSystemWorkbenchSession : IAsyncDisposable
         ResourceActivationsState = ModuleSystemLazyLoadState.Loading;
         NotifyChanged();
         if (!await EnsureAuthorizedAsync(() => version == Volatile.Read(ref _activationRequestVersion))) return;
-        var result = _calls.GetResourceActivations?.Invoke();
+        var result = _calls.GetResourceActivations is { } load ? await load() : null;
         if (_disposed || version != Volatile.Read(ref _activationRequestVersion)) return;
         if (result is not null && result.IsSuccess() && result.Data is { } resources)
         {
@@ -591,14 +591,14 @@ public sealed class ModuleSystemWorkbenchSession : IAsyncDisposable
             return;
         }
 
-        CompleteAssemblyInventoryRequest(requestVersion, _calls.GetAssemblyInventory());
+        CompleteAssemblyInventoryRequest(requestVersion, await _calls.GetAssemblyInventory());
     }
 
     /// <summary>Returns the sanitized current-schema payload produced by Core after rechecking access.</summary>
     public async Task<Result<ModuleDiagnosticsExport>> CreateExportAsync()
     {
         return await EnsureAuthorizedAsync()
-            ? _calls.CreateExport()
+            ? await _calls.CreateExport()
             : Result.Failure<ModuleDiagnosticsExport>("Module diagnostics access was denied.");
     }
 
@@ -637,7 +637,7 @@ public sealed class ModuleSystemWorkbenchSession : IAsyncDisposable
             return;
         }
 
-        var result = _calls.GetModuleOptions(moduleKey);
+        var result = await _calls.GetModuleOptions(moduleKey);
         if (!IsCurrentOptionRequest(requestVersion, moduleKey))
         {
             return;
@@ -951,7 +951,7 @@ public sealed class ModuleSystemWorkbenchSession : IAsyncDisposable
             return;
         }
 
-        CompleteSnapshotRequest(requestVersion, _calls.GetSnapshot());
+        CompleteSnapshotRequest(requestVersion, await _calls.GetSnapshot());
     }
 
     private void EnsurePolling()

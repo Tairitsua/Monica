@@ -113,10 +113,12 @@
             <MudButton Href="@ObservableViewQuery.Link(Navigation, ObservableViewQuery.ExceptionsPath, ("source", InstanceId))"
                        Size="Size.Small" Variant="Variant.Outlined" StartIcon="@MoIcons.Error">@L["Design:OpenInExceptions"]</MudButton>
         }
-        <button type="button" class="mo-vl-soft-action mo-vl-role--warning oi-clear" @ref="_clearButton"
-                aria-disabled="@(CanClear ? "false" : "true")" @onclick="ClearSelectionAsync">
-            <MoIcon Icon="@MoIcons.Delete" Size="14px" />@L["Design:ClearHistory"]
-        </button>
+        <MoAuthorize Permission="@ObservableInstancePermissions.ClearHistory" Context="access">
+            <button type="button" class="mo-vl-soft-action mo-vl-role--warning oi-clear" @ref="_clearButton"
+                    aria-disabled="@(CanClear ? "false" : "true")" @onclick="ClearSelectionAsync">
+                <MoIcon Icon="@MoIcons.Delete" Size="14px" />@L["Design:ClearHistory"]
+            </button>
+        </MoAuthorize>
     </div>;
 
     private RenderFragment Current => @<text>

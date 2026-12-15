@@ -26,7 +26,8 @@ internal sealed class McpTestApplicationFactory(
     Action<ModuleRegistration<ModuleMcp, ModuleMcpOption>>? configureMcp = null,
     Action<WebApplicationBuilder>? configureHost = null,
     Action<IServiceCollection>? configureServices = null,
-    Action<ModuleAuthorizationOption>? authorize = null)
+    Action<ModuleAuthorizationOption>? authorize = null,
+    Action<ModuleAuthorizationOption>? management = null)
     : MonicaTestApplicationFactory<McpTestApplicationFactory>
 {
     protected override IEnumerable<Assembly> TypeDiscoveryAssemblies => [typeof(ModuleMcp).Assembly];
@@ -35,7 +36,8 @@ internal sealed class McpTestApplicationFactory(
 
     protected override void ConfigureMonica(IMonicaBuilder builder)
     {
-        ConfigureModules(builder, files, servers, knowledgeBase, rag, configureMcp);
+        ConfigureModules(builder, files, servers, knowledgeBase, rag, configureMcp, management);
+        builder.AddAIEndpoints();
         if (authorize is not null) builder.AddAuthorization(authorize);
     }
 
@@ -52,9 +54,12 @@ internal sealed class McpTestApplicationFactory(
         McpServer[]? servers = null,
         bool knowledgeBase = false,
         bool rag = false,
-        Action<ModuleRegistration<ModuleMcp, ModuleMcpOption>>? configureMcp = null)
+        Action<ModuleRegistration<ModuleMcp, ModuleMcpOption>>? configureMcp = null,
+        Action<ModuleAuthorizationOption>? management = null)
     {
         var root = files.Options.Value.StorageRootPath;
+        builder.AddAuthorization(management ?? (auth => auth.For(AIPermissions.View, AIPermissions.Manage,
+            McpPermissions.View, McpPermissions.Manage).AllowAnonymous()));
         builder.AddAI(options => options.StorageRootPath = root);
         if (knowledgeBase)
         {

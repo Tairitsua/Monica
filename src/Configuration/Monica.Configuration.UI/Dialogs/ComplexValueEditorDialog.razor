@@ -44,14 +44,16 @@
             <div class="configuration-complex-tools">
                 @if (ScopeHasSensitiveNodes)
                 {
-                    <button type="button"
-                            class="configuration-complex-icon"
-                            aria-pressed="@Pressed(_revealSensitive)"
-                            aria-label="@EyeLabel"
-                            title="@EyeLabel"
-                            @onclick="ToggleRevealSensitive">
-                        <MoIcon Icon="@(_revealSensitive ? MoIcons.EyeOff : MoIcons.Eye)" Size="16px" />
-                    </button>
+                    <MoAuthorize Permission="@ConfigurationPermissions.ViewSensitive" Context="access">
+                        <button type="button"
+                                class="configuration-complex-icon"
+                                aria-pressed="@Pressed(_revealSensitive)"
+                                aria-label="@EyeLabel"
+                                title="@EyeLabel"
+                                @onclick="ToggleRevealSensitive">
+                            <MoIcon Icon="@(_revealSensitive ? MoIcons.EyeOff : MoIcons.Eye)" Size="16px" />
+                        </button>
+                    </MoAuthorize>
                 }
                 <div class="configuration-complex-segment" role="group" aria-label="@L["Dialogs:ComplexEditor:Modes:Label"]">
                     <button type="button" aria-pressed="@Pressed(_mode == EditorMode.Visual)" @onclick="() => SetMode(EditorMode.Visual)">@L["Dialogs:ComplexEditor:Modes:Visual"]</button>

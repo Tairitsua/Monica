@@ -1,7 +1,8 @@
+using Monica.Core.Authorization;
+using Monica.Modules;
 using Microsoft.Extensions.AI;
 using Monica.AI.Abstractions;
 using Monica.AI.Models;
-using Monica.Core.Extensions;
 using Monica.Core.Results;
 
 namespace Monica.AI.Facades;
@@ -9,17 +10,52 @@ namespace Monica.AI.Facades;
 /// <summary>
 /// Host-facing facade for AI provider inspection and connectivity checks.
 /// </summary>
-public sealed class ProviderFacade(IAIProviderFactory providerFactory)
+public sealed class ProviderFacade(
+    IPermissionAuthorizer authorizer,
+    IAIProviderFactory providerFactory)
 {
     /// <summary>Returns current provider metadata without acquiring network clients.</summary>
-    public IReadOnlyList<AIProviderInfo> GetProviders()
+    public async Task<Result<IReadOnlyList<AIProviderInfo>>> GetProvidersAsync()
     {
-        return providerFactory.GetAllProviderInfos();
+        var decision = await authorizer.AuthorizeAsync(AIPermissions.View);
+        if (!decision.IsAllowed) return decision.ToFailure<IReadOnlyList<AIProviderInfo>>();
+
+        return ReadProviders(providerFactory);
     }
+
+    internal static Result<IReadOnlyList<AIProviderInfo>> ReadProviders(IAIProviderFactory providers)
+    {
+        try
+        {
+            return Result.Success<IReadOnlyList<AIProviderInfo>>(providers.GetAllProviderInfos().Select(PublicInfo).ToArray());
+        }
+        catch (Exception)
+        {
+            return Result.Failure<IReadOnlyList<AIProviderInfo>>("Provider discovery failed.");
+        }
+    }
+
+    // Provider implementations can supply arbitrary metadata, diagnostics and hidden system instructions.
+    internal static AIProviderInfo PublicInfo(AIProviderInfo provider) => new()
+    {
+        ProviderId = provider.ProviderId,
+        DisplayName = provider.DisplayName,
+        ProviderType = provider.ProviderType,
+        DefaultModel = provider.DefaultModel,
+        SupportedModels = provider.SupportedModels,
+        IsValid = provider.IsValid,
+        IsDefault = provider.IsDefault,
+        Icon = provider.Icon,
+        Status = provider.Status,
+        SupportsRemoteModelListing = provider.SupportsRemoteModelListing
+    };
 
     /// <summary>Runs the provider's small inference connectivity check under a captured configuration lease.</summary>
     public async Task<Result> TestProviderAsync(string providerId, CancellationToken ct = default)
     {
+        var decision = await authorizer.AuthorizeAsync(AIPermissions.Manage, ct: ct);
+        if (!decision.IsAllowed) return decision.ToFailure();
+
         using var lease = providerFactory.AcquireProvider(providerId);
         var provider = lease?.Provider;
         if (provider == null)
@@ -32,15 +68,18 @@ public sealed class ProviderFacade(IAIProviderFactory providerFactory)
             await provider.TestConnectionAsync(ct);
             return Result.Success();
         }
-        catch (Exception ex)
+        catch (Exception)
         {
-            return Result.Failure(lease!.RedactDiagnostic(ex.GetMessageRecursively()));
+            return Result.Failure("The provider request failed.");
         }
     }
 
     /// <summary>Sends a small inference request to one configured chat model.</summary>
     public async Task<Result> TestModelAsync(string providerId, string modelName, CancellationToken ct = default)
     {
+        var decision = await authorizer.AuthorizeAsync(AIPermissions.Manage, ct: ct);
+        if (!decision.IsAllowed) return decision.ToFailure();
+
         using var lease = providerFactory.AcquireProvider(providerId);
         var provider = lease?.Provider;
         if (provider == null)
@@ -64,9 +103,9 @@ public sealed class ProviderFacade(IAIProviderFactory providerFactory)
                 ct);
             return Result.Success();
         }
-        catch (Exception ex)
+        catch (Exception)
         {
-            return Result.Failure($"Model test failed: {lease!.RedactDiagnostic(ex.GetMessageRecursively())}");
+            return Result.Failure("Model test failed: provider request failed.");
         }
     }
 
@@ -74,6 +113,9 @@ public sealed class ProviderFacade(IAIProviderFactory providerFactory)
     public async Task<Result<IReadOnlyList<AIRemoteModelInfo>>> FetchRemoteModelsAsync(
         string providerId, CancellationToken ct = default)
     {
+        var decision = await authorizer.AuthorizeAsync(AIPermissions.Manage, ct: ct);
+        if (!decision.IsAllowed) return decision.ToFailure<IReadOnlyList<AIRemoteModelInfo>>();
+
         using var lease = providerFactory.AcquireProvider(providerId);
         var provider = lease?.Provider;
         if (provider == null)
@@ -91,17 +133,20 @@ public sealed class ProviderFacade(IAIProviderFactory providerFactory)
             var models = await provider.FetchRemoteModelsAsync(ct);
             return Result.Success(models);
         }
-        catch (Exception ex)
+        catch (Exception)
         {
-            return Result.Failure<IReadOnlyList<AIRemoteModelInfo>>(lease!.RedactDiagnostic(ex.GetMessageRecursively()));
+            return Result.Failure<IReadOnlyList<AIRemoteModelInfo>>("The provider request failed.");
         }
     }
 
     /// <summary>Whether the configured protocol offers a remote model-list operation.</summary>
-    public bool SupportsRemoteModelListing(string providerId)
+    public async Task<Result<bool>> SupportsRemoteModelListingAsync(string providerId)
     {
+        var decision = await authorizer.AuthorizeAsync(AIPermissions.View);
+        if (!decision.IsAllowed) return decision.ToFailure<bool>();
+
         var provider = providerFactory.GetProviderInfo(providerId);
-        return provider?.SupportsRemoteModelListing ?? false;
+        return Result.Success(provider?.SupportsRemoteModelListing ?? false);
     }
 
     /// <summary>
@@ -111,6 +156,9 @@ public sealed class ProviderFacade(IAIProviderFactory providerFactory)
     public async Task<Result<int>> ProbeEmbeddingDimensionsAsync(
         string providerId, string modelName, CancellationToken ct = default)
     {
+        var decision = await authorizer.AuthorizeAsync(AIPermissions.Manage, ct: ct);
+        if (!decision.IsAllowed) return decision.ToFailure<int>();
+
         using var lease = providerFactory.AcquireProvider(providerId);
         var provider = lease?.Provider;
         if (provider == null)
@@ -132,9 +180,9 @@ public sealed class ProviderFacade(IAIProviderFactory providerFactory)
 
             return Result.Success(dimensions);
         }
-        catch (Exception ex)
+        catch (Exception)
         {
-            return Result.Failure<int>($"Embedding probe failed: {lease!.RedactDiagnostic(ex.GetMessageRecursively())}");
+            return Result.Failure<int>("Embedding probe failed: provider request failed.");
         }
     }
 }

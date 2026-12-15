@@ -267,8 +267,8 @@
         </button>;
 
     private RenderFragment ActionButton(K8SResourceSummary row, K8SInventoryOperation operation, MoVisualRole role, string icon, string label, bool unsupported) =>
-        @<button type="button" class="k8-sheet-button @role.ToCssClass()" disabled="@((!Workspace.CanUse(row) && _launch != operation) || unsupported)"
+        @<MoAuthorize Permission="@K8SPermissions.Operate" Context="access"><button type="button" class="k8-sheet-button @role.ToCssClass()" disabled="@((!Workspace.CanUse(row) && _launch != operation) || unsupported)"
                  aria-disabled="@(_launch == operation ? "true" : null)" @onclick="() => RunOperationAsync(row, operation)">
             <MoIcon Icon="@icon" Size="14px" />@label
-        </button>;
+        </button></MoAuthorize>;
 }

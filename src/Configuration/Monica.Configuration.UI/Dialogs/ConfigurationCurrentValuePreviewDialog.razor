@@ -9,8 +9,10 @@
             <div><strong>@DefinitionState.Definition.DisplayName</strong> · <code>@Node.RelativePath</code></div>
             @if (ConfigurationNodes.ContainsSensitiveValue(Schema))
             {
-                <MudButton Variant="Variant.Outlined" StartIcon="@(_reveal ? MoIcons.EyeOff : MoIcons.Eye)"
-                           OnClick="() => _reveal = !_reveal">@L[_reveal ? "Sensitive:Actions:Hide" : "Sensitive:Actions:Reveal"]</MudButton>
+                <MoAuthorize Permission="@ConfigurationPermissions.ViewSensitive" Context="access">
+                    <MudButton Variant="Variant.Outlined" StartIcon="@(_reveal ? MoIcons.EyeOff : MoIcons.Eye)"
+                               OnClick="() => _reveal = !_reveal">@L[_reveal ? "Sensitive:Actions:Hide" : "Sensitive:Actions:Reveal"]</MudButton>
+                </MoAuthorize>
             }
             <MudText Typo="Typo.subtitle2">@L["State:Target:CurrentEffective"]</MudText>
             <MoJson Value="@DisplayEffective" ReadOnly="true" MaxHeight="240px" />

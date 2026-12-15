@@ -218,6 +218,9 @@ public sealed class ModuleSkillSystemTests
 
         protected override void ConfigureMonica(IMonicaBuilder builder)
         {
+            builder.AddAuthorization(auth => auth.ForGroup(AIPermissions.Group).AllowAnonymous());
+            builder.AddAuthorization(auth => auth.ForGroup(KnowledgeBasePermissions.Group).AllowAnonymous());
+            builder.AddAuthorization(auth => auth.ForGroup(RAGPermissions.Group).AllowAnonymous());
             builder.AddAI(options => options.StorageRootPath = root);
             if (selection.KnowledgeBase)
             {

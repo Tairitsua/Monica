@@ -21,7 +21,7 @@ builder.AddMonica(monica =>
 
 `AddFileOpsUI` requires FileOps, contributes `FileOpsResource` localization and registers both Files routes. Web hosts use `app.UseMonica()` and `app.MapMonica()`.
 
-The Files workspace requires `FileOps.View`. Configure `FileOps.ManagePolicy` separately for the editor and its policy read and update endpoints. The editor checks permission before reading and applying policy. A denied visitor can return to Files if authorized. Protect other file API operations at the host boundary. See $monica-infra-web (`references/access-control.md`).
+The Files workspace, text inspection and runtime policy reads require `FileOps.View`. Grant `FileOps.Download` separately for file and archive transfers, `FileOps.Write` for text saves, directory creation and uploads, and `FileOps.Delete` for removals. The policy page and policy updates require `FileOps.ManagePolicy`. Grant policy editors `FileOps.View` so they can load the current policy. Endpoint authorization and the scoped facade enforce these permissions independently of filesystem restrictions. See $monica-infra-web (`references/access-control.md`).
 
 ## Files and policy share one visit
 

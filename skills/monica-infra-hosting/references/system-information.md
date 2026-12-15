@@ -1,5 +1,7 @@
 # System information
 
+Grant `SystemInfo.View` for the workbench and the ordinary `GET /system/info` summary. The scoped `SystemInfoFacade.GetSensitiveSnapshotAsync()`, `GET /system/info/sensitive`, machine identity, paths, addresses and private shortcuts require `SystemInfo.ViewSensitive`. Grant `SystemInfo.Restart` separately for the self-restart action and `POST /system/restart`. The endpoint also requires host opt-in. Configure the optional Minimal APIs independently of page registration.
+
 Reference `Monica.Core.UI` and register `monica.AddSystemInfoUI()` inside `builder.AddMonica(...)` to expose `/system-info` in the shell. Secure this workbench at the host boundary (`$monica-infra-ui`, `references/shell-and-access.md`).
 
 ## Configure links and optional self-restart

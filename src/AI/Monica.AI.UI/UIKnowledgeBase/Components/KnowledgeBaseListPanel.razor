@@ -16,27 +16,33 @@
     </div>
 
     <div class="panel-actions">
-        <MudButton Size="Size.Small"
-                   Variant="Variant.Text"
-                   StartIcon="@MoIcons.Add"
-                   OnClick="@PageState.ShowCreateKnowledgeBaseDialogAsync">
-            @L["Common:Create"]
-        </MudButton>
-        <MudButton Size="Size.Small"
-                   Variant="Variant.Text"
-                   StartIcon="@MoIcons.Edit"
-                   Disabled="@(PageState.SelectedKnowledgeBase is null)"
-                   OnClick="@PageState.ShowEditKnowledgeBaseDialogAsync">
-            @L["Common:Edit"]
-        </MudButton>
-        <MudButton Size="Size.Small"
-                   Variant="Variant.Text"
-                   Color="Color.Error"
-                   StartIcon="@MoIcons.Delete"
-                   Disabled="@(PageState.SelectedKnowledgeBase is null)"
-                   OnClick="@PageState.DeleteSelectedKnowledgeBaseAsync">
-            @L["Common:Delete"]
-        </MudButton>
+        <MoAuthorize Permission="@KnowledgeBasePermissions.Manage" Context="access">
+            <MudButton Size="Size.Small"
+                       Variant="Variant.Text"
+                       StartIcon="@MoIcons.Add"
+                       OnClick="@PageState.ShowCreateKnowledgeBaseDialogAsync">
+                @L["Common:Create"]
+            </MudButton>
+        </MoAuthorize>
+        <MoAuthorize Permission="@KnowledgeBasePermissions.Manage" Context="access">
+            <MudButton Size="Size.Small"
+                       Variant="Variant.Text"
+                       StartIcon="@MoIcons.Edit"
+                       Disabled="@(PageState.SelectedKnowledgeBase is null)"
+                       OnClick="@PageState.ShowEditKnowledgeBaseDialogAsync">
+                @L["Common:Edit"]
+            </MudButton>
+        </MoAuthorize>
+        <MoAuthorize Permission="@KnowledgeBasePermissions.Manage" Context="access">
+            <MudButton Size="Size.Small"
+                       Variant="Variant.Text"
+                       Color="Color.Error"
+                       StartIcon="@MoIcons.Delete"
+                       Disabled="@(PageState.SelectedKnowledgeBase is null)"
+                       OnClick="@PageState.DeleteSelectedKnowledgeBaseAsync">
+                @L["Common:Delete"]
+            </MudButton>
+        </MoAuthorize>
     </div>
 
     @if (PageState.IsInitialLoading)

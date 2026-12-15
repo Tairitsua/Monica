@@ -32,7 +32,7 @@ public sealed class GitWorkspaceController(GitFacade facade, IOptions<ModuleGitO
     /// <summary>Gets configured manual admission policy; the facade remains authoritative.</summary>
     public bool ManualSyncEnabled => EnabledSyncTriggers.Contains(GitSyncTrigger.Manual);
     /// <summary>Gets the admitted synchronization triggers from the facade.</summary>
-    public IReadOnlyList<GitSyncTrigger> EnabledSyncTriggers => facade.EnabledSyncTriggers;
+    public IReadOnlyList<GitSyncTrigger> EnabledSyncTriggers { get; private set; } = [];
     /// <summary>Gets the last accepted in-memory runtime history.</summary>
     public GitSyncHistorySnapshot? History { get; private set; }
     /// <summary>Gets the last accepted disk-free repository references.</summary>
@@ -86,10 +86,10 @@ public sealed class GitWorkspaceController(GitFacade facade, IOptions<ModuleGitO
     });
 
     /// <summary>Refreshes history and related metadata without opening disk worktrees.</summary>
-    public Task RefreshHistoryAsync() => Refresh(async () =>
+    public Task RefreshHistoryAsync(bool includeMetadata = true) => Refresh(async () =>
     {
         await ReadHistoryAsync();
-        if (!IsRetired) await ReadMetadataAndReferencesAsync();
+        if (!IsRetired && includeMetadata) await ReadMetadataAndReferencesAsync();
     });
 
     private Task Refresh(Func<Task> read)
@@ -195,6 +195,7 @@ public sealed class GitWorkspaceController(GitFacade facade, IOptions<ModuleGitO
 
     private async Task ReadAsync(bool metadata)
     {
+        EnabledSyncTriggers = (await facade.GetEnabledSyncTriggersAsync()).Data ?? [];
         var repositories = await facade.GetRepositoriesAsync();
         if (IsRetired) return;
         var values = repositories.Data;

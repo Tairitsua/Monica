@@ -1,5 +1,7 @@
 # Query model fields and data
 
+The optional `GET /model-query/status` endpoint requires `ModelQuery.View`. For example, configure `monica.AddAuthorization(a => a.For(ModelQueryPermissions.View).RequirePolicy("Operations"))` after registering that host policy. Model-query construction and execution remain independent of this diagnostics permission.
+
 ModelQuery (pure annotations and filter/field-selection contracts in `Monica.ApplicationModel` under `Monica.ApplicationModel.ModelQuery.*`; execution engine in `Monica.WebApi` under `Monica.WebApi.ModelQuery.*`) describes the queryable fields of an existing CLR model and uses those descriptions for filters, wildcard searches and dynamic field selection. Register it independently with `AddModelQuery()` or as part of `AddWebApi()`.
 
 For EF Core, reference `Monica.WebApi.Crud` and call `monica.AddModelQuery().UseEntityFrameworkCore()` in the host. This enables translation without MVC or repositories; `AddWebApiCrud()` already enables it. `Like`, `ExpLike` and `ApplySearch` use in-memory matching for collections and `List<T>.AsQueryable()`. Only an EF Core `IAsyncQueryProvider` receives `EF.Functions.Like`. For other remote providers register an `IModelQueryLikeExpressionTranslator` that returns `null` for unsupported providers. Without a match, composition throws `ModelQueryExpressionGenerationException` instead of enumerating remotely sourced data locally.

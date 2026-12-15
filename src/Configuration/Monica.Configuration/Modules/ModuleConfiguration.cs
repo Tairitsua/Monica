@@ -1,3 +1,4 @@
+using Monica.Core.Authorization.Models;
 using Monica.Core.Configuration;
 using Monica.Core.ApplicationRoles;
 using Monica.Core.Modularity.Annotations;
@@ -90,6 +91,20 @@ public static class ModuleConfigurationBuilderExtensions
 /// </summary>
 public sealed class ModuleConfiguration : MonicaModule<ModuleConfigurationOption>, IWebModule, IRoleStartupPreflight
 {
+    /// <inheritdoc />
+    public override void Describe(ModuleDescriptor module)
+    {
+        module.Require<ModuleAuthorization, ModuleAuthorizationOption>(static auth =>
+            auth.AddPermissions(ConfigurationPermissions.Group, PermissionScope.Operational, permissions =>
+            {
+                permissions.Read(ConfigurationPermissions.View);
+                permissions.Read(ConfigurationPermissions.ViewSensitive, PermissionTraits.Sensitive);
+                permissions.Execute(ConfigurationPermissions.Reload);
+                permissions.Write(ConfigurationPermissions.Edit);
+                permissions.Write(ConfigurationPermissions.Purge, PermissionTraits.Destructive);
+            }, typeof(ModuleConfiguration)));
+    }
+
     private static readonly MethodInfo ADD_OPTIONS_METHOD = GetRequiredGenericMethod(
         typeof(OptionsServiceCollectionExtensions),
         nameof(OptionsServiceCollectionExtensions.AddOptions),
@@ -196,7 +211,7 @@ public sealed class ModuleConfiguration : MonicaModule<ModuleConfigurationOption
             Reason = _runtimeContext.AutonomousWork ? "Managed configuration may publish and initialize its store."
                 : "Managed configuration reads existing values; publication and initialization are disabled."
         });
-        services.TryAddSingleton<ConfigurationFacade>();
+        services.TryAddScoped<ConfigurationFacade>();
     }
 
     /// <inheritdoc />

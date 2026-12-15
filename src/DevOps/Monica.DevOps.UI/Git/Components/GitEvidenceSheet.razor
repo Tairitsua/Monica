@@ -78,13 +78,17 @@
         <div class="git-evidence-actions">
             @if (isRepository && repository is not null)
             {
-                <MudButton Variant="Variant.Filled" Color="Color.Primary" Size="Size.Small" DropShadow="false"
-                           Disabled="@(!Workspace.ManualSyncEnabled || Workspace.IsBusy)"
-                           OnClick="() => Command.InvokeAsync((GitCommandKind.Sync, repository))">
-                    <MoIcon Icon="@MoIcons.Refresh" Size="15px" />@Text.T("GitWorkbench:SyncWorkingCopy")
-                </MudButton>
-                <MudButton Variant="Variant.Outlined" Color="Color.Error" Size="Size.Small" Disabled="@Workspace.IsBusy"
-                           OnClick="() => Command.InvokeAsync((GitCommandKind.DeleteLocal, repository))">@Text.T("GitWorkbench:DeleteLocalCopy")</MudButton>
+                <MoAuthorize Permission="@GitPermissions.Sync" Context="access">
+                    <MudButton Variant="Variant.Filled" Color="Color.Primary" Size="Size.Small" DropShadow="false"
+                               Disabled="@(!Workspace.ManualSyncEnabled || Workspace.IsBusy)"
+                               OnClick="() => Command.InvokeAsync((GitCommandKind.Sync, repository))">
+                        <MoIcon Icon="@MoIcons.Refresh" Size="15px" />@Text.T("GitWorkbench:SyncWorkingCopy")
+                    </MudButton>
+                </MoAuthorize>
+                <MoAuthorize Permission="@GitPermissions.Delete" Context="access">
+                    <MudButton Variant="Variant.Outlined" Color="Color.Error" Size="Size.Small" Disabled="@Workspace.IsBusy"
+                               OnClick="() => Command.InvokeAsync((GitCommandKind.DeleteLocal, repository))">@Text.T("GitWorkbench:DeleteLocalCopy")</MudButton>
+                </MoAuthorize>
                 <MoCopyButton Value="@Text.Safe(repository.ResolvedLocalPath)" Label="@Text.T("GitWorkbench:Copy")">@Text.T("GitWorkbench:Copy")</MoCopyButton>
             }
             else if (credentialId is not null)

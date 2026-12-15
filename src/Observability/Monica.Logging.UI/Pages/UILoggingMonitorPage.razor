@@ -1,3 +1,4 @@
+@inject Monica.Core.Authorization.IPermissionAuthorizer Authorizer
 @inject Monica.UI.Shared.Services.MoTimeFormatter UiTime
 @attribute [Route(PAGE_URL)]
 @using Monica.Logging.UI.UILogging.Models
@@ -20,10 +21,12 @@
                             Failed="@(_error is not null || _snapshot?.Error is not null)" FilesUrl="@FilesUrl" ReaderUrl="@ReaderUrl" Following="@IsRunning" ReadAt="@_snapshot?.GeneratedAt" Count="@_fileCount">
         <Commands>
             <MudButton Variant="Variant.Outlined" StartIcon="@MoIcons.Refresh" Disabled="@(_busy || _initializing)" OnClick="ReadLatestAsync">@L["Workbench:ReadLatest"]</MudButton>
-            <MudMenu Label="@L["Design:ExportShort"]" StartIcon="@MoIcons.Download" EndIcon="@MoIcons.ChevronDown" Variant="Variant.Outlined" Disabled="@(_busy || _snapshot is null)">
-                <MudMenuItem Icon="@MoIcons.Archive" OnClick="ExportRetainedAsync">@L["LogChart:ExportCount", L["Design:ExportRetained"], _snapshot?.RetainedLines.Count ?? 0]</MudMenuItem>
-                <MudMenuItem Icon="@MoIcons.Filter" OnClick="ExportVisibleAsync">@L["LogChart:ExportCount", L["Design:ExportVisible"], ViewLines.Count]</MudMenuItem>
-            </MudMenu>
+            <MoAuthorize Permission="@LoggingPermissions.Download" Context="access">
+                <MudMenu Label="@L["Design:ExportShort"]" StartIcon="@MoIcons.Download" EndIcon="@MoIcons.ChevronDown" Variant="Variant.Outlined" Disabled="@(_busy || _snapshot is null)">
+                    <MudMenuItem Icon="@MoIcons.Archive" OnClick="ExportRetainedAsync">@L["LogChart:ExportCount", L["Design:ExportRetained"], _snapshot?.RetainedLines.Count ?? 0]</MudMenuItem>
+                    <MudMenuItem Icon="@MoIcons.Filter" OnClick="ExportVisibleAsync">@L["LogChart:ExportCount", L["Design:ExportVisible"], ViewLines.Count]</MudMenuItem>
+                </MudMenu>
+            </MoAuthorize>
             <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@(IsRunning ? MoIcons.Pause : MoIcons.Play)" Disabled="@(_busy || _initializing)" OnClick="ToggleFollowingAsync">@L[IsRunning ? "Workbench:Pause" : "Workbench:Follow"]</MudButton>
         </Commands>
     </LoggingWorkspaceHeader>

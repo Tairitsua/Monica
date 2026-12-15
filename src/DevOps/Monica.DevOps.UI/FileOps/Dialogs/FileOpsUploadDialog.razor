@@ -35,9 +35,11 @@
     </DialogContent>
     <DialogActions>
         <MudButton Disabled="@_uploading" OnClick="Cancel">@L["Common:Cancel"]</MudButton>
-        <MudButton Variant="Variant.Filled" Color="Color.Primary" Disabled="@(!CanUpload)" OnClick="UploadAsync">
-            @L["Design:DlgUploadConfirm"]
-        </MudButton>
+        <MoAuthorize Permission="@FileOpsPermissions.Write" Context="access">
+            <MudButton Variant="Variant.Filled" Color="Color.Primary" Disabled="@(!CanUpload)" OnClick="UploadAsync">
+                @L["Design:DlgUploadConfirm"]
+            </MudButton>
+        </MoAuthorize>
     </DialogActions>
 </MudDialog>
 

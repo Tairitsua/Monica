@@ -26,6 +26,7 @@ public class ObservableInstanceViewModel
     /// <summary>
     /// Type of the instance
     /// </summary>
+    [System.Text.Json.Serialization.JsonIgnore]
     public Type? InstanceType { get; set; }
 
     /// <summary>

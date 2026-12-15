@@ -1,5 +1,7 @@
 # Git working-copy workspace
 
+Grant `Git.View` for repository status and synchronization history. Manual synchronization requires `Git.Sync` and the manual trigger. Deleting a working copy requires `Git.Delete`. Credential inspection, resolver metadata and credential references require `Git.ManageCredentials`. All these checks run in the scoped `GitFacade`. The anonymous HTTP route `POST /git/webhooks/{provider}` authenticates requests through the configured provider's secret or signature checks.
+
 The runtime registration ships in `Monica.DevOps`. A host that installs this workbench also references `Monica.DevOps.UI`.
 
 Register `AddGit()` and `AddGitUI()` inside `builder.AddMonica(...)` to expose `/git-repositories`, `/git-repositories/history`, and `/git-credentials`. `AddGit()` brings EventBus and HostedService; `AddGitUI()` brings Localization and Shell UI and relies on host protection for the workbench (`$monica-infra-ui`, `references/shell-and-access.md`).

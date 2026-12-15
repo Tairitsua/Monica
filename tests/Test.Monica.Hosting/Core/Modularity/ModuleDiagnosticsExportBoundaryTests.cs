@@ -21,7 +21,7 @@ public sealed class ModuleDiagnosticsExportBoundaryTests
     private const string RAW_PATH_SENTINEL = @"D:\private\module-diagnostics-secret.txt";
 
     [Fact]
-    public void CreateExport_WhenLiveDiagnosticsContainFailureAndAssemblyPath_ShouldOmitRawDetails()
+    public async Task CreateExport_WhenLiveDiagnosticsContainFailureAndAssemblyPath_ShouldOmitRawDetails()
     {
         var builder = Host.CreateApplicationBuilder();
         builder.AddMonicaWithTestDiscovery(typeof(ModuleDiagnosticsExportBoundaryTests).Assembly, TestTypeDiscovery.InNamespace("Test.Monica.Core"), monica =>
@@ -29,6 +29,7 @@ public sealed class ModuleDiagnosticsExportBoundaryTests
             monica.ConfigureTypeDiscovery(options => options
                 .ExcludeDefault()
                 .Add(typeof(ModuleDiagnosticsExportBoundaryTests).Assembly));
+            monica.AddAuthorization(auth => auth.For(ModuleSystemPermissions.View).AllowAnonymous());
             monica.AddModuleSystem();
             monica.AddModule<ExportFailureProbeModule, ExportFailureProbeOption>(options =>
             {
@@ -42,9 +43,10 @@ public sealed class ModuleDiagnosticsExportBoundaryTests
         var rawFailure = application.Profiling.GetCompositionPerformance().StartupWorkItems
             .Single(work => work.Name == ExportFailureProbeModule.WORK_NAME)
             .ErrorMessage;
-        var facade = host.Services.GetRequiredService<ModuleDiagnosticsFacade>();
-        var inventory = facade.GetAssemblyInventory();
-        var export = facade.CreateExport();
+        using var diagnosticsScope = host.Services.CreateScope();
+        var facade = diagnosticsScope.ServiceProvider.GetRequiredService<ModuleDiagnosticsFacade>();
+        var inventory = await facade.GetAssemblyInventoryAsync();
+        var export = await facade.CreateExportAsync();
 
         rawFailure.Should().Contain(RAW_FAILURE_SENTINEL).And.Contain(RAW_PATH_SENTINEL);
         inventory.Status.Should().Be(ResultStatus.Ok);

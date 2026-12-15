@@ -31,7 +31,8 @@ public sealed class SaveMutationGroupDialogTests : IDisposable
     public async Task Save_WhenPreviewIsValid_ShouldApplyDirectlyAndReturnDurableOutcome()
     {
         await using var app = await CreateApplicationAsync();
-        var facade = app.Services.GetRequiredService<ConfigurationFacade>();
+        using var appFacadeScope = app.Services.CreateScope();
+        var facade = appFacadeScope.ServiceProvider.GetRequiredService<ConfigurationFacade>();
         var store = app.Services.GetRequiredService<IConfigurationStore>();
         var state = (await facade.GetDefinitionStateAsync(KEY)).Data!;
         await using var context = new ConfigurationUiTestContext(facade, new ModuleConfigurationUIOption { EnableAffectedServiceConfirmation = false });
@@ -49,7 +50,8 @@ public sealed class SaveMutationGroupDialogTests : IDisposable
     public async Task Save_WhenImpactSummaryIsEnabled_ShouldShowItInTheSameReviewAndCancelWithoutWriting()
     {
         await using var app = await CreateApplicationAsync();
-        var facade = app.Services.GetRequiredService<ConfigurationFacade>();
+        using var appFacadeScope = app.Services.CreateScope();
+        var facade = appFacadeScope.ServiceProvider.GetRequiredService<ConfigurationFacade>();
         var store = app.Services.GetRequiredService<IConfigurationStore>();
         var state = (await facade.GetDefinitionStateAsync(KEY)).Data!;
         await using var context = new ConfigurationUiTestContext(facade);
@@ -67,7 +69,8 @@ public sealed class SaveMutationGroupDialogTests : IDisposable
     public async Task Preview_WhenInvalid_ShouldDisplayStructuredIssueAndDisableSave()
     {
         await using var app = await CreateApplicationAsync();
-        var facade = app.Services.GetRequiredService<ConfigurationFacade>();
+        using var appFacadeScope = app.Services.CreateScope();
+        var facade = appFacadeScope.ServiceProvider.GetRequiredService<ConfigurationFacade>();
         var state = (await facade.GetDefinitionStateAsync(KEY)).Data!;
         await using var context = new ConfigurationUiTestContext(facade, new ModuleConfigurationUIOption { EnableAffectedServiceConfirmation = false });
         _ = await OpenAsync(context, Change(state, "\"\""));
@@ -85,7 +88,8 @@ public sealed class SaveMutationGroupDialogTests : IDisposable
     public async Task Save_WhenVersionConflicts_ShouldOfferReloadAndKeepPersistedValue()
     {
         await using var app = await CreateApplicationAsync();
-        var facade = app.Services.GetRequiredService<ConfigurationFacade>();
+        using var appFacadeScope = app.Services.CreateScope();
+        var facade = appFacadeScope.ServiceProvider.GetRequiredService<ConfigurationFacade>();
         var store = app.Services.GetRequiredService<IConfigurationStore>();
         var state = (await facade.GetDefinitionStateAsync(KEY)).Data!;
         await using var context = new ConfigurationUiTestContext(facade, new ModuleConfigurationUIOption { EnableAffectedServiceConfirmation = false });
@@ -103,7 +107,8 @@ public sealed class SaveMutationGroupDialogTests : IDisposable
     public async Task Save_WhenCandidateBecomesInvalidAfterPreview_ShouldDisplayActualWriteIssues()
     {
         await using var app = await CreateApplicationAsync();
-        var facade = app.Services.GetRequiredService<ConfigurationFacade>();
+        using var appFacadeScope = app.Services.CreateScope();
+        var facade = appFacadeScope.ServiceProvider.GetRequiredService<ConfigurationFacade>();
         var store = app.Services.GetRequiredService<IConfigurationStore>();
         var state = (await facade.GetDefinitionStateAsync(KEY)).Data!;
         await using var context = new ConfigurationUiTestContext(facade, new ModuleConfigurationUIOption { EnableAffectedServiceConfirmation = false });
@@ -157,8 +162,12 @@ public sealed class SaveMutationGroupDialogTests : IDisposable
     private sealed class ScenarioFactory(string directory) : MonicaTestApplicationFactory<SaveMutationGroupDialogTests>
     {
         protected override Func<Type, bool>? FilterDiscoveredType => type => type == typeof(OptionsFixture);
-        protected override void ConfigureMonica(IMonicaBuilder builder) => builder.AddConfiguration(
+        protected override void ConfigureMonica(IMonicaBuilder builder)
+        {
+            builder.AddAuthorization(auth => auth.ForGroup(ConfigurationPermissions.Group).AllowAnonymous());
+            builder.AddConfiguration(
             MonicaConfigurationInputPlan.Create(plan => plan.UseFileConfigurationStore(options => options.RootDirectory = directory)));
+        }
     }
 
     [Configuration("UiSave", DefinitionKey = KEY)]

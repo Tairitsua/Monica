@@ -1,3 +1,4 @@
+using Monica.Testing.Authorization;
 using System.Runtime.CompilerServices;
 using System.Text.Json;
 using AwesomeAssertions;
@@ -408,7 +409,7 @@ public sealed class AIChatServicePersistenceTests
         else fixture.Client.Stream = (_, _, _) => throw error;
         var resolver = Substitute.For<IChatHistoryPartitionResolver>();
         resolver.ResolveAsync(Arg.Any<CancellationToken>()).Returns(new ChatHistoryPartition("owner"));
-        var facade = new ChatFacade(fixture.Service, Substitute.For<IAIProviderFactory>(), resolver);
+        var facade = new ChatFacade(TestPermissions.AllowAll(), fixture.Service, Substitute.For<IAIProviderFactory>(), resolver);
         var ct = TestContext.Current.CancellationToken;
         await using var session = await fixture.Service.CreateSessionAsync("provider", ct: ct);
 
@@ -418,7 +419,7 @@ public sealed class AIChatServicePersistenceTests
         const string message = "Provider stopped: [REDACTED]";
         var failure = events[^1];
         failure.Status.Should().Be(ResultStatus.BadRequest);
-        failure.Message.Should().Be(message);
+        failure.Message.Should().Be("Chat execution failed.");
         failure.Data.Should().BeNull();
         events.Should().NotContain(item => item.Data is ChatCompletedEvent);
         var turn = session.Turns.Single();

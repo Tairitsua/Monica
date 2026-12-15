@@ -43,7 +43,8 @@ public class ModuleK8SUI : MonicaModule<ModuleK8SUIOption>, IUIModule
                     category,
                     addToNav: true,
                     navOrder: 35,
-                    descriptionKey: "Workbench:Inventory:Subtitle");
+                    descriptionKey: "Workbench:Inventory:Subtitle",
+                    requiredPermission: K8SPermissions.View);
                 registry.RegisterLocalizedPage<UIK8SPage, K8SUIResource>(
                     UIK8SPage.PODS_URL,
                     "Workspace:Titles:Pods",
@@ -51,7 +52,8 @@ public class ModuleK8SUI : MonicaModule<ModuleK8SUIOption>, IUIModule
                     category,
                     addToNav: true,
                     navOrder: 36,
-                    descriptionKey: "Workspace:PlacementDesc");
+                    descriptionKey: "Workspace:PlacementDesc",
+                    requiredPermission: K8SPermissions.View);
                 registry.RegisterLocalizedPage<UIK8SPage, K8SUIResource>(
                     UIK8SRuntimeConfigPage.PAGE_URL,
                     "Workbench:Config:Title",
@@ -59,7 +61,8 @@ public class ModuleK8SUI : MonicaModule<ModuleK8SUIOption>, IUIModule
                     category,
                     addToNav: true,
                     navOrder: 37,
-                    descriptionKey: "Workbench:Config:Subtitle");
+                    descriptionKey: "Workbench:Config:Subtitle",
+                    requiredPermission: K8SPermissions.View);
             }));
     }
 }

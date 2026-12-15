@@ -24,13 +24,14 @@ namespace Test.Monica.Core.Modularity;
 public sealed class ModuleDiagnosticsFacadeTests
 {
     [Fact]
-    public void GetSnapshot_WhenCompositionIsTerminal_ShouldReturnOneStableRevisionAndReference()
+    public async Task GetSnapshot_WhenCompositionIsTerminal_ShouldReturnOneStableRevisionAndReference()
     {
         using var host = CreateHost();
-        var facade = host.Services.GetRequiredService<ModuleDiagnosticsFacade>();
+        using var diagnosticsScope = host.Services.CreateScope();
+        var facade = diagnosticsScope.ServiceProvider.GetRequiredService<ModuleDiagnosticsFacade>();
 
-        var first = facade.GetSnapshot();
-        var second = facade.GetSnapshot();
+        var first = await facade.GetSnapshotAsync();
+        var second = await facade.GetSnapshotAsync();
 
         first.Status.Should().Be(ResultStatus.Ok);
         first.Data.Should().NotBeNull();
@@ -42,10 +43,11 @@ public sealed class ModuleDiagnosticsFacadeTests
     }
 
     [Fact]
-    public void GetSnapshot_WhenConfiguredBudgetIsExceeded_ShouldEmitStructuredWarning()
+    public async Task GetSnapshot_WhenConfiguredBudgetIsExceeded_ShouldEmitStructuredWarning()
     {
         using var host = CreateHost(configureBudgets: true);
-        var snapshot = host.Services.GetRequiredService<ModuleDiagnosticsFacade>().GetSnapshot().Data!;
+        using var diagnosticsScope = host.Services.CreateScope();
+        var snapshot = (await diagnosticsScope.ServiceProvider.GetRequiredService<ModuleDiagnosticsFacade>().GetSnapshotAsync()).Data!;
 
         snapshot.Outcome.Should().Be(ModuleCompositionOutcome.Degraded);
         snapshot.Summary.PerformanceBudgets.Should().ContainSingle(evaluation =>
@@ -57,14 +59,15 @@ public sealed class ModuleDiagnosticsFacadeTests
     }
 
     [Fact]
-    public void GetModuleOptions_WhenNoProjectionPolicyIsConfigured_ShouldExposeAutomaticBoundedConfiguration()
+    public async Task GetModuleOptions_WhenNoProjectionPolicyIsConfigured_ShouldExposeAutomaticBoundedConfiguration()
     {
         using var host = CreateHost();
-        var facade = host.Services.GetRequiredService<ModuleDiagnosticsFacade>();
-        var module = facade.GetSnapshot().Data!.Modules.Single(item =>
+        using var diagnosticsScope = host.Services.CreateScope();
+        var facade = diagnosticsScope.ServiceProvider.GetRequiredService<ModuleDiagnosticsFacade>();
+        var module = (await facade.GetSnapshotAsync()).Data!.Modules.Single(item =>
             item.TypeName == nameof(DiagnosticsConsumerModule));
 
-        var diagnostics = facade.GetModuleOptions(module.ModuleKey);
+        var diagnostics = await facade.GetModuleOptionsAsync(module.ModuleKey);
 
         diagnostics.Status.Should().Be(ResultStatus.Ok);
         diagnostics.Data!.IsFinalized.Should().BeTrue();
@@ -123,13 +126,14 @@ public sealed class ModuleDiagnosticsFacadeTests
     }
 
     [Fact]
-    public void GetModuleOptions_WhenNestedOptionsAndCollectionsArePresent_ShouldApplyProjectionBounds()
+    public async Task GetModuleOptions_WhenNestedOptionsAndCollectionsArePresent_ShouldApplyProjectionBounds()
     {
         using var host = CreateHost();
-        var facade = host.Services.GetRequiredService<ModuleDiagnosticsFacade>();
+        using var diagnosticsScope = host.Services.CreateScope();
+        var facade = diagnosticsScope.ServiceProvider.GetRequiredService<ModuleDiagnosticsFacade>();
         var moduleKey = ModuleKey.FromModuleType(typeof(DiagnosticsConsumerModule));
 
-        var diagnostics = facade.GetModuleOptions(moduleKey).Data!;
+        var diagnostics = (await facade.GetModuleOptionsAsync(moduleKey)).Data!;
         var authentication = diagnostics.Entries.Single(entry => entry.Name == "Authentication");
         var endpoints = diagnostics.Entries.Single(entry => entry.Name == "Endpoints");
 
@@ -150,12 +154,13 @@ public sealed class ModuleDiagnosticsFacadeTests
     }
 
     [Fact]
-    public void GetModuleOptions_WhenCollectionEnumerationFails_ShouldReturnUnavailableTruncatedEntry()
+    public async Task GetModuleOptions_WhenCollectionEnumerationFails_ShouldReturnUnavailableTruncatedEntry()
     {
         using var host = CreateHost(configureFaultingCollection: true);
-        var facade = host.Services.GetRequiredService<ModuleDiagnosticsFacade>();
+        using var diagnosticsScope = host.Services.CreateScope();
+        var facade = diagnosticsScope.ServiceProvider.GetRequiredService<ModuleDiagnosticsFacade>();
 
-        var diagnostics = facade.GetModuleOptions(
+        var diagnostics = await facade.GetModuleOptionsAsync(
             ModuleKey.FromModuleType(typeof(DiagnosticsConsumerModule)));
 
         diagnostics.Status.Should().Be(ResultStatus.Ok);
@@ -168,14 +173,15 @@ public sealed class ModuleDiagnosticsFacadeTests
     }
 
     [Fact]
-    public void GetModuleOptions_WhenReadRepeatedlyInRedactedMode_ShouldReturnTheCachedProjection()
+    public async Task GetModuleOptions_WhenReadRepeatedlyInRedactedMode_ShouldReturnTheCachedProjection()
     {
         using var host = CreateHost();
-        var facade = host.Services.GetRequiredService<ModuleDiagnosticsFacade>();
+        using var diagnosticsScope = host.Services.CreateScope();
+        var facade = diagnosticsScope.ServiceProvider.GetRequiredService<ModuleDiagnosticsFacade>();
         var moduleKey = ModuleKey.FromModuleType(typeof(DiagnosticsConsumerModule));
 
-        var first = facade.GetModuleOptions(moduleKey);
-        var second = facade.GetModuleOptions(moduleKey);
+        var first = await facade.GetModuleOptionsAsync(moduleKey);
+        var second = await facade.GetModuleOptionsAsync(moduleKey);
 
         first.Status.Should().Be(ResultStatus.Ok);
         second.Status.Should().Be(ResultStatus.Ok);
@@ -186,7 +192,8 @@ public sealed class ModuleDiagnosticsFacadeTests
     public async Task GetModuleOptions_WhenRedactedRequestsRace_ShouldExecuteOneProjection()
     {
         using var host = CreateHost();
-        var facade = host.Services.GetRequiredService<ModuleDiagnosticsFacade>();
+        using var diagnosticsScope = host.Services.CreateScope();
+        var facade = diagnosticsScope.ServiceProvider.GetRequiredService<ModuleDiagnosticsFacade>();
         var service = host.Services.GetRequiredService<ModuleDiagnosticsService>();
         var moduleKey = ModuleKey.FromModuleType(typeof(DiagnosticsConsumerModule));
         var cancellationToken = TestContext.Current.CancellationToken;
@@ -201,11 +208,11 @@ public sealed class ModuleDiagnosticsFacadeTests
         });
 
         var requests = Enumerable.Range(0, 12)
-            .Select(_ => Task.Run(() =>
+            .Select(_ => Task.Run(async () =>
             {
                 callersReady.Signal();
                 start.Wait(cancellationToken);
-                return facade.GetModuleOptions(moduleKey).Data!;
+                return (await facade.GetModuleOptionsAsync(moduleKey)).Data!;
             }, cancellationToken))
             .ToArray();
         callersReady.Wait(cancellationToken);
@@ -223,16 +230,17 @@ public sealed class ModuleDiagnosticsFacadeTests
     }
 
     [Fact]
-    public void GetModuleOptions_WhenSensitiveValueRevealIsEnabled_ShouldRevealBoundedSensitiveValues()
+    public async Task GetModuleOptions_WhenSensitiveValueRevealIsEnabled_ShouldRevealBoundedSensitiveValues()
     {
         using var host = CreateHost(
             exposureMode: ModuleOptionDiagnosticsExposureMode.RevealSensitive,
             configureProjectionPolicy: true);
-        var facade = host.Services.GetRequiredService<ModuleDiagnosticsFacade>();
+        using var diagnosticsScope = host.Services.CreateScope();
+        var facade = diagnosticsScope.ServiceProvider.GetRequiredService<ModuleDiagnosticsFacade>();
         var moduleKey = ModuleKey.FromModuleType(typeof(DiagnosticsConsumerModule));
 
-        var first = facade.GetModuleOptions(moduleKey);
-        var second = facade.GetModuleOptions(moduleKey);
+        var first = await facade.GetModuleOptionsAsync(moduleKey);
+        var second = await facade.GetModuleOptionsAsync(moduleKey);
 
         first.Status.Should().Be(ResultStatus.Ok);
         first.Data!.ExposureMode.Should().Be(ModuleOptionDiagnosticsExposureMode.RevealSensitive);
@@ -273,13 +281,14 @@ public sealed class ModuleDiagnosticsFacadeTests
     }
 
     [Fact]
-    public void GetModuleOptions_WhenPolicyAndAttributeMarkAmbiguousValues_ShouldRedactBothByDefault()
+    public async Task GetModuleOptions_WhenPolicyAndAttributeMarkAmbiguousValues_ShouldRedactBothByDefault()
     {
         using var host = CreateHost(configureProjectionPolicy: true);
-        var facade = host.Services.GetRequiredService<ModuleDiagnosticsFacade>();
+        using var diagnosticsScope = host.Services.CreateScope();
+        var facade = diagnosticsScope.ServiceProvider.GetRequiredService<ModuleDiagnosticsFacade>();
 
-        var diagnostics = facade.GetModuleOptions(
-            ModuleKey.FromModuleType(typeof(DiagnosticsConsumerModule))).Data!;
+        var diagnostics = (await facade.GetModuleOptionsAsync(
+            ModuleKey.FromModuleType(typeof(DiagnosticsConsumerModule)))).Data!;
 
         diagnostics.Entries.Should().Contain(entry =>
             entry.Name == "PolicySensitive"
@@ -304,6 +313,7 @@ public sealed class ModuleDiagnosticsFacadeTests
             monica.ConfigureTypeDiscovery(static options => options.ExcludeDefault());
             monica.ConfigureModuleSystem(options =>
                 options.OptionDiagnosticsExposureMode = ModuleOptionDiagnosticsExposureMode.RevealSensitive);
+            monica.AddAuthorization(auth => auth.For(ModuleSystemPermissions.View).AllowAnonymous());
             monica.AddModuleSystem();
         });
 
@@ -312,15 +322,16 @@ public sealed class ModuleDiagnosticsFacadeTests
     }
 
     [Fact]
-    public void GetModuleOptions_WhenExposureModeBecomesInvalid_ShouldFailClosed()
+    public async Task GetModuleOptions_WhenExposureModeBecomesInvalid_ShouldFailClosed()
     {
         using var host = CreateHost();
         host.Services.GetRequiredService<MonicaApplication>()
             .ModuleSystemConfiguration.OptionDiagnosticsExposureMode =
                 (ModuleOptionDiagnosticsExposureMode)int.MaxValue;
-        var facade = host.Services.GetRequiredService<ModuleDiagnosticsFacade>();
+        using var diagnosticsScope = host.Services.CreateScope();
+        var facade = diagnosticsScope.ServiceProvider.GetRequiredService<ModuleDiagnosticsFacade>();
 
-        var diagnostics = facade.GetModuleOptions(
+        var diagnostics = await facade.GetModuleOptionsAsync(
             ModuleKey.FromModuleType(typeof(DiagnosticsConsumerModule)));
 
         diagnostics.Status.Should().Be(ResultStatus.BadRequest);
@@ -329,22 +340,23 @@ public sealed class ModuleDiagnosticsFacadeTests
     }
 
     [Fact]
-    public void GetModuleOptions_WhenSelectingProfiles_ShouldHonorExactAndExplicitFallbackSemantics()
+    public async Task GetModuleOptions_WhenSelectingProfiles_ShouldHonorExactAndExplicitFallbackSemantics()
     {
         using var host = CreateHost(configureProfile: true);
-        var facade = host.Services.GetRequiredService<ModuleDiagnosticsFacade>();
+        using var diagnosticsScope = host.Services.CreateScope();
+        var facade = diagnosticsScope.ServiceProvider.GetRequiredService<ModuleDiagnosticsFacade>();
         var moduleKey = ModuleKey.FromModuleType(typeof(DiagnosticsConsumerModule));
 
-        var named = facade.GetModuleOptions(
+        var named = await facade.GetModuleOptionsAsync(
             moduleKey,
             ModuleOptionProfileSelector.Named("blue"));
-        var namedOrDefault = facade.GetModuleOptions(
+        var namedOrDefault = await facade.GetModuleOptionsAsync(
             moduleKey,
             ModuleOptionProfileSelector.NamedOrDefault("blue"));
-        var fallback = facade.GetModuleOptions(
+        var fallback = await facade.GetModuleOptionsAsync(
             moduleKey,
             ModuleOptionProfileSelector.NamedOrDefault("missing"));
-        var missing = facade.GetModuleOptions(
+        var missing = await facade.GetModuleOptionsAsync(
             moduleKey,
             ModuleOptionProfileSelector.Named("missing"));
 
@@ -371,11 +383,12 @@ public sealed class ModuleDiagnosticsFacadeTests
     [Theory]
     [InlineData("")]
     [InlineData("  ")]
-    public void GetModuleOptions_WhenAliasedServiceKeyIsBlank_ShouldPreserveTheRequestedKey(string serviceKey)
+    public async Task GetModuleOptions_WhenAliasedServiceKeyIsBlank_ShouldPreserveTheRequestedKey(string serviceKey)
     {
         using var host = CreateHost(configureProfile: true);
-        var facade = host.Services.GetRequiredService<ModuleDiagnosticsFacade>();
-        var result = facade.GetModuleOptions(
+        using var diagnosticsScope = host.Services.CreateScope();
+        var facade = diagnosticsScope.ServiceProvider.GetRequiredService<ModuleDiagnosticsFacade>();
+        var result = await facade.GetModuleOptionsAsync(
             ModuleKey.FromModuleType(typeof(DiagnosticsConsumerModule)),
             ModuleOptionProfileSelector.NamedOrDefault(serviceKey));
 
@@ -387,12 +400,13 @@ public sealed class ModuleDiagnosticsFacadeTests
     }
 
     [Fact]
-    public void GetModuleOptions_WhenProfileSelectorIsNull_ShouldRemainInsideTheResultBoundary()
+    public async Task GetModuleOptions_WhenProfileSelectorIsNull_ShouldRemainInsideTheResultBoundary()
     {
         using var host = CreateHost();
-        var facade = host.Services.GetRequiredService<ModuleDiagnosticsFacade>();
+        using var diagnosticsScope = host.Services.CreateScope();
+        var facade = diagnosticsScope.ServiceProvider.GetRequiredService<ModuleDiagnosticsFacade>();
 
-        var diagnostics = facade.GetModuleOptions(
+        var diagnostics = await facade.GetModuleOptionsAsync(
             ModuleKey.FromModuleType(typeof(DiagnosticsConsumerModule)),
             null!);
 
@@ -402,12 +416,13 @@ public sealed class ModuleDiagnosticsFacadeTests
     }
 
     [Fact]
-    public void CreateExport_ShouldUsePortableIdsAndOmitOptionsPathsAndRawFailures()
+    public async Task CreateExport_ShouldUsePortableIdsAndOmitOptionsPathsAndRawFailures()
     {
         using var host = CreateHost();
-        var facade = host.Services.GetRequiredService<ModuleDiagnosticsFacade>();
+        using var diagnosticsScope = host.Services.CreateScope();
+        var facade = diagnosticsScope.ServiceProvider.GetRequiredService<ModuleDiagnosticsFacade>();
 
-        var export = facade.CreateExport();
+        var export = await facade.CreateExportAsync();
         var json = JsonSerializer.Serialize(export.Data);
 
         export.Status.Should().Be(ResultStatus.Ok);
@@ -416,7 +431,7 @@ public sealed class ModuleDiagnosticsFacadeTests
         export.Data.Edges.Should().Contain(edge =>
             edge.SourceModuleId == ModuleKey.FromModuleType(typeof(DiagnosticsConsumerModule)).Id
             && edge.TargetModuleId == ModuleKey.FromModuleType(typeof(DiagnosticsProviderModule)).Id);
-        var snapshotJson = JsonSerializer.Serialize(facade.GetSnapshot().Data);
+        var snapshotJson = JsonSerializer.Serialize((await facade.GetSnapshotAsync()).Data);
 
         json.Should().NotContain("super-secret");
         snapshotJson.Should().NotContain("super-secret");
@@ -427,18 +442,19 @@ public sealed class ModuleDiagnosticsFacadeTests
     }
 
     [Fact]
-    public void CreateExport_AfterSensitiveOptionsWereMaterialized_ShouldStillOmitEveryOptionValue()
+    public async Task CreateExport_AfterSensitiveOptionsWereMaterialized_ShouldStillOmitEveryOptionValue()
     {
         using var host = CreateHost(
             exposureMode: ModuleOptionDiagnosticsExposureMode.RevealSensitive,
             configureProjectionPolicy: true);
-        var facade = host.Services.GetRequiredService<ModuleDiagnosticsFacade>();
+        using var diagnosticsScope = host.Services.CreateScope();
+        var facade = diagnosticsScope.ServiceProvider.GetRequiredService<ModuleDiagnosticsFacade>();
         var moduleKey = ModuleKey.FromModuleType(typeof(DiagnosticsConsumerModule));
 
-        var materialized = facade.GetModuleOptions(moduleKey);
+        var materialized = await facade.GetModuleOptionsAsync(moduleKey);
         var optionJson = JsonSerializer.Serialize(materialized.Data);
-        var exportJson = JsonSerializer.Serialize(facade.CreateExport().Data);
-        var snapshotJson = JsonSerializer.Serialize(facade.GetSnapshot().Data);
+        var exportJson = JsonSerializer.Serialize((await facade.CreateExportAsync()).Data);
+        var snapshotJson = JsonSerializer.Serialize((await facade.GetSnapshotAsync()).Data);
 
         materialized.Status.Should().Be(ResultStatus.Ok);
         optionJson.Should().Contain("super-secret");
@@ -449,11 +465,12 @@ public sealed class ModuleDiagnosticsFacadeTests
     }
 
     [Fact]
-    public void GetSnapshot_WhenTerminalCollectionsArePublished_ShouldRejectMutationAndKeepCachedIdentity()
+    public async Task GetSnapshot_WhenTerminalCollectionsArePublished_ShouldRejectMutationAndKeepCachedIdentity()
     {
         using var host = CreateHost(configureBudgets: true);
-        var facade = host.Services.GetRequiredService<ModuleDiagnosticsFacade>();
-        var snapshot = facade.GetSnapshot().Data!;
+        using var diagnosticsScope = host.Services.CreateScope();
+        var facade = diagnosticsScope.ServiceProvider.GetRequiredService<ModuleDiagnosticsFacade>();
+        var snapshot = (await facade.GetSnapshotAsync()).Data!;
         IList<ModuleDiagnosticsModule> modules = snapshot.Modules;
         IDictionary<string, string> arguments = snapshot.Findings.Single().Arguments;
 
@@ -462,7 +479,7 @@ public sealed class ModuleDiagnosticsFacadeTests
 
         replaceModule.Should().Throw<NotSupportedException>();
         addArgument.Should().Throw<NotSupportedException>();
-        facade.GetSnapshot().Data.Should().BeSameAs(snapshot);
+        (await facade.GetSnapshotAsync()).Data.Should().BeSameAs(snapshot);
         snapshot.Findings.Single().Arguments.Should().NotContainKey("injected");
     }
 
@@ -491,12 +508,13 @@ public sealed class ModuleDiagnosticsFacadeTests
     }
 
     [Fact]
-    public void GetSnapshot_WhenWebCompositionCallbackFails_ShouldBecomeTerminalWithOneSanitizedFinding()
+    public async Task GetSnapshot_WhenWebCompositionCallbackFails_ShouldBecomeTerminalWithOneSanitizedFinding()
     {
         var builder = WebApplication.CreateBuilder();
         builder.AddMonicaWithTestDiscovery(typeof(ModuleDiagnosticsFacadeTests).Assembly, TestTypeDiscovery.InNamespace("Test.Monica.Core"), monica =>
         {
             monica.ConfigureTypeDiscovery(static options => options.ExcludeDefault());
+            monica.AddAuthorization(auth => auth.For(ModuleSystemPermissions.View).AllowAnonymous());
             monica.AddModuleSystem();
             monica.AddModule<FailingDiagnosticsWebModule, FailingDiagnosticsWebModuleOption>();
         });
@@ -506,7 +524,8 @@ public sealed class ModuleDiagnosticsFacadeTests
 
         configurePipeline.Should().Throw<InvalidOperationException>()
             .WithMessage("*sensitive-web-failure*");
-        var snapshot = app.Services.GetRequiredService<ModuleDiagnosticsFacade>().GetSnapshot().Data!;
+        using var diagnosticsScope = app.Services.CreateScope();
+        var snapshot = (await diagnosticsScope.ServiceProvider.GetRequiredService<ModuleDiagnosticsFacade>().GetSnapshotAsync()).Data!;
         snapshot.IsFinal.Should().BeTrue();
         snapshot.Outcome.Should().Be(ModuleCompositionOutcome.Failed);
         snapshot.Findings.Should().ContainSingle(finding =>
@@ -516,13 +535,14 @@ public sealed class ModuleDiagnosticsFacadeTests
     }
 
     [Fact]
-    public void GetAssemblyInventory_WhenReadRepeatedly_ShouldReturnTheCachedInventory()
+    public async Task GetAssemblyInventory_WhenReadRepeatedly_ShouldReturnTheCachedInventory()
     {
         using var host = CreateHost();
-        var facade = host.Services.GetRequiredService<ModuleDiagnosticsFacade>();
+        using var diagnosticsScope = host.Services.CreateScope();
+        var facade = diagnosticsScope.ServiceProvider.GetRequiredService<ModuleDiagnosticsFacade>();
 
-        var first = facade.GetAssemblyInventory();
-        var second = facade.GetAssemblyInventory();
+        var first = await facade.GetAssemblyInventoryAsync();
+        var second = await facade.GetAssemblyInventoryAsync();
 
         first.Status.Should().Be(ResultStatus.Ok);
         second.Data.Should().BeSameAs(first.Data);
@@ -531,10 +551,11 @@ public sealed class ModuleDiagnosticsFacadeTests
     }
 
     [Fact]
-    public void GetSnapshot_ShouldExposeDirectEdgesAndLongestDependencyDepth()
+    public async Task GetSnapshot_ShouldExposeDirectEdgesAndLongestDependencyDepth()
     {
         using var host = CreateHost();
-        var snapshot = host.Services.GetRequiredService<ModuleDiagnosticsFacade>().GetSnapshot().Data!;
+        using var diagnosticsScope = host.Services.CreateScope();
+        var snapshot = (await diagnosticsScope.ServiceProvider.GetRequiredService<ModuleDiagnosticsFacade>().GetSnapshotAsync()).Data!;
         var consumer = snapshot.Modules.Single(module =>
             module.TypeName == nameof(DiagnosticsConsumerModule));
 
@@ -578,6 +599,7 @@ public sealed class ModuleDiagnosticsFacadeTests
 
             if (configureProjectionPolicy)
             {
+                monica.AddAuthorization(auth => auth.For(ModuleSystemPermissions.View).AllowAnonymous());
                 monica.AddModuleSystem(options => options
                     .ConfigureModuleOptionDiagnostics<DiagnosticsConsumerModule, DiagnosticsConsumerModuleOption>(
                         policy => policy
@@ -585,6 +607,7 @@ public sealed class ModuleDiagnosticsFacadeTests
             }
             else
             {
+                monica.AddAuthorization(auth => auth.For(ModuleSystemPermissions.View).AllowAnonymous());
                 monica.AddModuleSystem();
             }
 

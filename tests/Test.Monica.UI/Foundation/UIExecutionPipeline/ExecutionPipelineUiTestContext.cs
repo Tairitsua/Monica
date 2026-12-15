@@ -1,3 +1,4 @@
+using Monica.Testing.Authorization;
 using Bunit;
 using System.Collections.Immutable;
 using Microsoft.Extensions.DependencyInjection;
@@ -29,6 +30,7 @@ internal sealed class ExecutionPipelineUiTestContext : BunitContext
         Services.AddSingleton<IStringLocalizer<ExecutionPipelineResource>, EchoStringLocalizer<ExecutionPipelineResource>>();
         Services.AddSingleton<IExecutionPipelineCatalog>(new StubExecutionPipelineCatalog(snapshot));
         Services.AddSingleton(serviceProvider => new ExecutionPipelineCatalogFacade(
+            TestPermissions.AllowAll(),
             serviceProvider.GetRequiredService<IExecutionPipelineCatalog>(),
             NullLogger<ExecutionPipelineCatalogFacade>.Instance));
         Services.AddScoped<ExecutionPipelinePageState>();

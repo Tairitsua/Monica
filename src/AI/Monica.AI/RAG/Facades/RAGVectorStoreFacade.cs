@@ -1,7 +1,8 @@
+using Monica.Core.Authorization;
+using Monica.Modules;
 using Microsoft.Extensions.Logging;
 using Monica.AI.RAG.Models;
 using Monica.AI.RAG.Services;
-using Monica.Core.Extensions;
 using Monica.Core.Results;
 
 namespace Monica.AI.RAG.Facades;
@@ -12,10 +13,14 @@ public sealed class RAGVectorStoreFacade
     private readonly RAGVectorStoreService service;
     private readonly ILogger<RAGVectorStoreFacade> logger;
 
+    private readonly IPermissionAuthorizer authorizer;
+
     internal RAGVectorStoreFacade(
+        IPermissionAuthorizer authorizer,
         RAGVectorStoreService service,
         ILogger<RAGVectorStoreFacade> logger)
     {
+        this.authorizer = authorizer;
         this.service = service;
         this.logger = logger;
     }
@@ -24,16 +29,28 @@ public sealed class RAGVectorStoreFacade
 
     /// <summary>Validates representative vector records for a knowledge base.</summary>
     public async Task<Result<KnowledgeBaseVectorValidationResult>> ValidateAsync(string knowledgeBaseId)
-        => await ExecuteAsync(
+    {
+        var decision = await authorizer.AuthorizeAsync(RAGPermissions.View);
+        if (!decision.IsAllowed) return decision.ToFailure<KnowledgeBaseVectorValidationResult>();
+        return await ExecuteAsync(
             () => service.ValidateAsync(knowledgeBaseId),
             $"validate vectors for '{knowledgeBaseId}'");
+    }
 
     /// <summary>Returns vector-store diagnostics.</summary>
-    public Result<VectorStoreDiagnosticInfo> GetDiagnostics()
+    public async Task<Result<VectorStoreDiagnosticInfo>> GetDiagnosticsAsync()
     {
+        var decision = await authorizer.AuthorizeAsync(RAGPermissions.View);
+        if (!decision.IsAllowed) return decision.ToFailure<VectorStoreDiagnosticInfo>();
+
         try
         {
-            return Result.Success(service.GetDiagnostics());
+            var diagnostics = service.GetDiagnostics();
+            return Result.Success(diagnostics with
+            {
+                ConfigurationEntries = diagnostics.ConfigurationEntries
+                    .Select(entry => entry.IsSensitive ? entry with { Value = "[redacted]" } : entry).ToArray()
+            });
         }
         catch (Exception ex)
         {
@@ -44,9 +61,13 @@ public sealed class RAGVectorStoreFacade
     /// <summary>Tests vector-store connectivity.</summary>
     public async Task<Result<VectorStoreConnectionTestResult>> TestConnectionAsync(CancellationToken ct = default)
     {
+        var decision = await authorizer.AuthorizeAsync(RAGPermissions.Manage, ct: ct);
+        if (!decision.IsAllowed) return decision.ToFailure<VectorStoreConnectionTestResult>();
+
         try
         {
-            return Result.Success(await service.TestConnectionAsync(ct));
+            var probe = await service.TestConnectionAsync(ct);
+            return Result.Success(probe.Succeeded ? probe : probe with { Message = "Vector-store connection failed." });
         }
         catch (Exception ex)
         {
@@ -55,29 +76,44 @@ public sealed class RAGVectorStoreFacade
             {
                 Succeeded = false,
                 ProbeCollectionName = string.Empty,
-                Message = ex.GetMessageRecursively()
+                Message = "RAGVectorStore operation failed."
             });
         }
     }
 
     /// <summary>Returns vector collection existence status.</summary>
     public async Task<Result<KnowledgeBaseVectorCollectionStatus>> GetCollectionStatusAsync(string knowledgeBaseId)
-        => await ExecuteAsync(
-            () => service.GetCollectionStatusAsync(knowledgeBaseId),
+    {
+        var decision = await authorizer.AuthorizeAsync(RAGPermissions.View);
+        if (!decision.IsAllowed) return decision.ToFailure<KnowledgeBaseVectorCollectionStatus>();
+        return await ExecuteAsync(
+            async () =>
+            {
+                var status = await service.GetCollectionStatusAsync(knowledgeBaseId);
+                return status.ErrorMessage is null ? status : status with { ErrorMessage = "Collection check failed." };
+            },
             $"load vector collection status for '{knowledgeBaseId}'");
+    }
 
     /// <summary>Clears and resets a vector collection.</summary>
     public async Task<Result<KnowledgeBaseVectorCollectionOverwriteResult>> OverwriteCollectionAsync(
         string knowledgeBaseId)
-        => await ExecuteAsync(
+    {
+        var decision = await authorizer.AuthorizeAsync(RAGPermissions.Manage);
+        if (!decision.IsAllowed) return decision.ToFailure<KnowledgeBaseVectorCollectionOverwriteResult>();
+        return await ExecuteAsync(
             () => service.OverwriteCollectionAsync(knowledgeBaseId),
             $"overwrite vector collection for '{knowledgeBaseId}'");
+    }
 
     /// <summary>Removes RAG support while preserving source documents.</summary>
     public async Task<Result<KnowledgeBaseRagSupportRemovalResult>> RemoveSupportAsync(
         string knowledgeBaseId,
         bool forceLocalMetadataRemoval = false)
     {
+        var decision = await authorizer.AuthorizeAsync(RAGPermissions.Manage);
+        if (!decision.IsAllowed) return decision.ToFailure<KnowledgeBaseRagSupportRemovalResult>();
+
         try
         {
             return Result.Success(await service.RemoveSupportAsync(knowledgeBaseId, forceLocalMetadataRemoval));
@@ -91,7 +127,7 @@ public sealed class RAGVectorStoreFacade
                     .AppendMetadata(CAN_FORCE_REMOVE_RAG_SUPPORT_METADATA_KEY, true);
             }
 
-            return Result.Failure<KnowledgeBaseRagSupportRemovalResult>(ex.GetMessageRecursively());
+            return Result.Failure<KnowledgeBaseRagSupportRemovalResult>("RAGVectorStore operation failed.");
         }
     }
 
@@ -110,6 +146,6 @@ public sealed class RAGVectorStoreFacade
     private Result<T> Failure<T>(Exception exception, string operation)
     {
         logger.LogError(exception, "Failed to {Operation}.", operation);
-        return Result.Failure<T>($"Failed to {operation}: {exception.GetMessageRecursively()}");
+        return Result.Failure<T>($"Failed to {operation}.");
     }
 }

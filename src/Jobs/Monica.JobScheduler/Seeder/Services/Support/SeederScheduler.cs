@@ -86,7 +86,7 @@ internal sealed class SeederScheduler(
     private void EnterBatch()
     {
         if (Interlocked.CompareExchange(ref _batchRunning, 1, 0) != 0)
-            throw new InvalidOperationException("A seeder batch is already running. Wait for it to finish before starting another.");
+            throw new SeederBatchInProgressException();
     }
 
     private async Task RunBatchAsync(IEnumerable<SeederDescriptor> selected, CancellationToken cancellationToken)
@@ -470,3 +470,6 @@ internal sealed class SeederScheduler(
         public static SeederExecutionResult Succeeded { get; } = new(SeederStatus.Succeeded, null);
     }
 }
+
+internal sealed class SeederBatchInProgressException()
+    : InvalidOperationException("A seeder batch is already running. Wait for it to finish before starting another.");

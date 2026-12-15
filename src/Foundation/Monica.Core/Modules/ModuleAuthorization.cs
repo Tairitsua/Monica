@@ -1,3 +1,4 @@
+using Monica.Core.Execution.Facades;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Authorization.Policy;
 using Microsoft.AspNetCore.Builder;
@@ -46,6 +47,7 @@ public class ModuleAuthorization : MonicaModule<ModuleAuthorizationOption>, IWeb
     {
         var services = context.Services;
         services.AddCallerIdentity();
+        services.TryAddScoped<ExecutionPipelineCatalogFacade>();
         // MVC may already have installed the platform default. Preserve any host implementation.
         var existing = services.LastOrDefault(s => s.ServiceType == typeof(IAuthorizationMiddlewareResultHandler) && !s.IsKeyedService);
         if (existing?.ImplementationType == typeof(AuthorizationMiddlewareResultHandler)) services.Remove(existing);
@@ -90,6 +92,13 @@ public class ModuleAuthorization : MonicaModule<ModuleAuthorizationOption>, IWeb
 /// <summary>Composition-time declarations and host rules. An explicit denial always wins, otherwise the most specific rule wins.</summary>
 public class ModuleAuthorizationOption : ModuleOptions<ModuleAuthorization>
 {
+    /// <summary>Declares diagnostics for the pipeline required by authorization itself.</summary>
+    public ModuleAuthorizationOption()
+    {
+        AddPermissions(ExecutionPipelinePermissions.Group, PermissionScope.Operational,
+            p => p.Read(ExecutionPipelinePermissions.View, PermissionTraits.Sensitive), typeof(ModuleExecutionPipeline));
+    }
+
     internal List<PermissionDefinition> Definitions { get; } = [];
     internal List<PermissionRule> Rules { get; } = [];
 

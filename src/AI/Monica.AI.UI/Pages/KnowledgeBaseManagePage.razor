@@ -15,7 +15,9 @@
     <Actions>
         @if (KnowledgeBaseId is null)
         {
-            <MudButton Variant="Variant.Filled" Color="Color.Primary" Size="Size.Small" StartIcon="@MoIcons.Add" OnClick="@(() => EditAsync(null))">@K("createKb")</MudButton>
+            <MoAuthorize Permission="@KnowledgeBasePermissions.Manage" Context="access">
+                <MudButton Variant="Variant.Filled" Color="Color.Primary" Size="Size.Small" StartIcon="@MoIcons.Add" OnClick="@(() => EditAsync(null))">@K("createKb")</MudButton>
+            </MoAuthorize>
         }
         else
         {
@@ -26,8 +28,12 @@
                 {
                     <MudButton Href="@Retrieve(selected.Id)" Variant="Variant.Outlined" Size="Size.Small" StartIcon="@MoIcons.TextSearch">@K("testRetrieval")</MudButton>
                 }
-                <MudButton Variant="Variant.Outlined" Size="Size.Small" StartIcon="@MoIcons.Edit" OnClick="@(() => EditAsync(selected))">@K("edit")</MudButton>
-                <MudButton Color="Color.Error" Size="Size.Small" StartIcon="@MoIcons.Delete" Disabled="@Workbench.IsBatchActive(selected)" OnClick="@(() => DeleteAsync(selected))">@K("del")</MudButton>
+                <MoAuthorize Permission="@KnowledgeBasePermissions.Manage" Context="access">
+                    <MudButton Variant="Variant.Outlined" Size="Size.Small" StartIcon="@MoIcons.Edit" OnClick="@(() => EditAsync(selected))">@K("edit")</MudButton>
+                </MoAuthorize>
+                <MoAuthorize Permission="@KnowledgeBasePermissions.Manage" Context="access">
+                    <MudButton Color="Color.Error" Size="Size.Small" StartIcon="@MoIcons.Delete" Disabled="@Workbench.IsBatchActive(selected)" OnClick="@(() => DeleteAsync(selected))">@K("del")</MudButton>
+                </MoAuthorize>
             }
         }
     </Actions>
@@ -54,7 +60,9 @@
                     <span class="kr-tile-icon @MoVisualRole.Primary.ToCssClass()"><MoIcon Icon="@MoIcons.Library" Size="18px" /></span>
                     <h2>@K("corpusEmptyTitle")</h2><p>@K("corpusEmptyDesc")</p>
                     <div class="kr-button-row">
-                        <MudButton Variant="Variant.Filled" Color="Color.Primary" Size="Size.Small" StartIcon="@MoIcons.Add" OnClick="@(() => EditAsync(null))">@K("createKb")</MudButton>
+                        <MoAuthorize Permission="@KnowledgeBasePermissions.Manage" Context="access">
+                            <MudButton Variant="Variant.Filled" Color="Color.Primary" Size="Size.Small" StartIcon="@MoIcons.Add" OnClick="@(() => EditAsync(null))">@K("createKb")</MudButton>
+                        </MoAuthorize>
                         <MudButton Variant="Variant.Outlined" Size="Size.Small" StartIcon="@MoIcons.Database" OnClick='() => OpenEvidence("vector-store")'>@K("vectorInspectStore")</MudButton>
                         <MudButton Variant="Variant.Outlined" Size="Size.Small" StartIcon="@MoIcons.Cpu" OnClick='() => OpenEvidence("embedding-models")'>@K("bindingInspectModels")</MudButton>
                     </div>
@@ -215,8 +223,12 @@
                                         <a class="kr-icon-action" href="@Retrieve(kb.Id)" title="@K("testRetrieval")" aria-label="@K("testRetrieval")"><MoIcon Icon="@MoIcons.TextSearch" Size="15px" /></a>
                                     }
                                     <button type="button" class="kr-icon-action" title="@K("quickInspect")" aria-label="@K("quickInspect")" @onclick='() => OpenEvidence(Inspect("kb", kb.Id))'><MoIcon Icon="@MoIcons.Eye" Size="15px" /></button>
-                                    <button type="button" class="kr-icon-action" title="@K("edit")" aria-label="@K("edit")" @onclick="() => EditAsync(kb)"><MoIcon Icon="@MoIcons.Edit" Size="15px" /></button>
-                                    <button type="button" class="kr-icon-action kr-danger" title="@K("del")" aria-label="@K("del")" disabled="@Workbench.IsBatchActive(kb)" @onclick="() => DeleteAsync(kb)"><MoIcon Icon="@MoIcons.Delete" Size="15px" /></button>
+                                    <MoAuthorize Permission="@KnowledgeBasePermissions.Manage" Context="access">
+                                        <button type="button" class="kr-icon-action" title="@K("edit")" aria-label="@K("edit")" @onclick="() => EditAsync(kb)"><MoIcon Icon="@MoIcons.Edit" Size="15px" /></button>
+                                    </MoAuthorize>
+                                    <MoAuthorize Permission="@KnowledgeBasePermissions.Manage" Context="access">
+                                        <button type="button" class="kr-icon-action kr-danger" title="@K("del")" aria-label="@K("del")" disabled="@Workbench.IsBatchActive(kb)" @onclick="() => DeleteAsync(kb)"><MoIcon Icon="@MoIcons.Delete" Size="15px" /></button>
+                                    </MoAuthorize>
                                 </div></td>
                             </tr>
                         }
@@ -265,7 +277,9 @@
                             <MudButton Size="Size.Small" StartIcon="@MoIcons.Cpu" OnClick='() => OpenEvidence("embedding-models")'>@K("bindingInspectModels")</MudButton>
                             @if (kb.IsBound)
                             {
-                                <MudButton Color="Color.Error" Variant="Variant.Text" Size="Size.Small" StartIcon="@MoIcons.Delete" Disabled="@locked" OnClick="@(() => RemoveSupportAsync(kb))">@K("bindingRemove")</MudButton>
+                                <MoAuthorize Permission="@RAGPermissions.Manage" Context="access">
+                                    <MudButton Color="Color.Error" Variant="Variant.Text" Size="Size.Small" StartIcon="@MoIcons.Delete" Disabled="@locked" OnClick="@(() => RemoveSupportAsync(kb))">@K("bindingRemove")</MudButton>
+                                </MoAuthorize>
                             }
                         </div>
                     </header>
@@ -282,9 +296,11 @@
                                 <MudSelectItem T="string" Value="@model.ModelKey">@ModelLabel(model)</MudSelectItem>
                             }
                         </MudSelect>
-                        <MudButton Variant="Variant.Filled" Color="Color.Primary" Size="Size.Small" StartIcon="@MoIcons.Check"
-                                   Disabled="@(locked || string.IsNullOrEmpty(activeModel) || activeModel == kb.BindingKey)"
-                                   OnClick="@(() => ChangeBindingAsync(kb, activeModel))">@K(kb.IsBound ? "bindingSwitch" : "bindingEnable")</MudButton>
+                        <MoAuthorize Permission="@RAGPermissions.Manage" Context="access">
+                            <MudButton Variant="Variant.Filled" Color="Color.Primary" Size="Size.Small" StartIcon="@MoIcons.Check"
+                                       Disabled="@(locked || string.IsNullOrEmpty(activeModel) || activeModel == kb.BindingKey)"
+                                       OnClick="@(() => ChangeBindingAsync(kb, activeModel))">@K(kb.IsBound ? "bindingSwitch" : "bindingEnable")</MudButton>
+                        </MoAuthorize>
                     </div>
                     <p class="kr-muted">@K(locked ? "batchLockedHint" : kb.IsBound ? "bindingSwitchHint" : "bindingLookupHint")</p>
                 </section>
@@ -302,7 +318,7 @@
                     <p>@CollectionFinding(kb)</p>
                     @if (kb.VectorState == "Missing")
                     {
-                        <div><MudButton Class="kr-recover-button" Color="Color.Warning" Size="Size.Small" StartIcon="@MoIcons.Refresh" Disabled="@locked" OnClick="@(() => QueueAllAsync(kb))">@K("vectorQueueAllReindex")</MudButton></div>
+                        <div><MoAuthorize Permission="@RAGPermissions.Manage" Context="access"><MudButton Class="kr-recover-button" Color="Color.Warning" Size="Size.Small" StartIcon="@MoIcons.Refresh" Disabled="@locked" OnClick="@(() => QueueAllAsync(kb))">@K("vectorQueueAllReindex")</MudButton></MoAuthorize></div>
                     }
                     <div class="kr-sample-note"><span class="mo-vl-swatch kr-hatch" aria-hidden="true"></span><span>@K("vectorSampleNote")</span></div>
                 </section>
@@ -319,9 +335,13 @@
                            Disabled="@(_markdownGroups.Count == 0 || _mutating)" OpenIcon="@MoIcons.ChevronDown" CloseIcon="@MoIcons.ChevronUp">
                     @foreach (var group in _markdownGroups) { <MudSelectItem T="string" Value="@group.Key">@($"{group.Key} · {group.Title}")</MudSelectItem> }
                 </MudSelect>
-                <MudButton Variant="Variant.Outlined" Size="Size.Small" StartIcon="@MoIcons.FolderOpen" Disabled="@string.IsNullOrEmpty(_markdownGroup)" aria-disabled="@(_mutating ? "true" : null)"
-                           OnClick="@(() => ImportAsync(kb))">@K("importMarkdownBtn")</MudButton>
-                <MudButton Variant="Variant.Outlined" Size="Size.Small" StartIcon="@MoIcons.Upload" aria-disabled="@(_mutating ? "true" : null)" OnClick="@(() => UploadAsync(kb))">@K("uploadFileBtn")</MudButton>
+                <MoAuthorize Permission="@KnowledgeBasePermissions.Manage" Context="access">
+                    <MudButton Variant="Variant.Outlined" Size="Size.Small" StartIcon="@MoIcons.FolderOpen" Disabled="@string.IsNullOrEmpty(_markdownGroup)" aria-disabled="@(_mutating ? "true" : null)"
+                               OnClick="@(() => ImportAsync(kb))">@K("importMarkdownBtn")</MudButton>
+                </MoAuthorize>
+                <MoAuthorize Permission="@KnowledgeBasePermissions.Manage" Context="access">
+                    <MudButton Variant="Variant.Outlined" Size="Size.Small" StartIcon="@MoIcons.Upload" aria-disabled="@(_mutating ? "true" : null)" OnClick="@(() => UploadAsync(kb))">@K("uploadFileBtn")</MudButton>
+                </MoAuthorize>
             </div>
             @if (_sourceError is not null) { <p class="kr-muted" role="alert">@_sourceError</p> }
         </section>
@@ -331,9 +351,15 @@
                                SetSelection="SetSelected" OpenEvidence="@(key => OpenEvidence(key))" StartBatches="StartBatchesAsync" StartOne="StartOneAsync"
                                Reindex="ReindexAsync" Delete="DeleteDocumentAsync">
             <Actions>
-                <MudButton Size="Size.Small" Disabled="@(locked || !kb.IsBound || kb.Documents.Count == 0)" StartIcon="@MoIcons.Refresh" OnClick="@(() => QueueAllAsync(kb))">@K("vectorQueueAllReindex")</MudButton>
-                <MudButton Size="Size.Small" Color="Color.Error" Disabled="@(locked || kb.Pending + kb.Errors == 0)" StartIcon="@MoIcons.Delete" OnClick="@(() => ClearDocumentsAsync(kb, false))">@K("removeUnfinished")</MudButton>
-                <MudButton Size="Size.Small" Color="Color.Error" Disabled="@(locked || kb.Documents.Count == 0)" StartIcon="@MoIcons.Delete" OnClick="@(() => ClearDocumentsAsync(kb, true))">@K("clearAllDocs")</MudButton>
+                <MoAuthorize Permission="@RAGPermissions.Manage" Context="access">
+                    <MudButton Size="Size.Small" Disabled="@(locked || !kb.IsBound || kb.Documents.Count == 0)" StartIcon="@MoIcons.Refresh" OnClick="@(() => QueueAllAsync(kb))">@K("vectorQueueAllReindex")</MudButton>
+                </MoAuthorize>
+                <MoAuthorize Permission="@RAGPermissions.Manage" Context="access">
+                    <MudButton Size="Size.Small" Color="Color.Error" Disabled="@(locked || kb.Pending + kb.Errors == 0)" StartIcon="@MoIcons.Delete" OnClick="@(() => ClearDocumentsAsync(kb, false))">@K("removeUnfinished")</MudButton>
+                </MoAuthorize>
+                <MoAuthorize Permission="@KnowledgeBasePermissions.Manage" Context="access">
+                    <MudButton Size="Size.Small" Color="Color.Error" Disabled="@(locked || kb.Documents.Count == 0)" StartIcon="@MoIcons.Delete" OnClick="@(() => ClearDocumentsAsync(kb, true))">@K("clearAllDocs")</MudButton>
+                </MoAuthorize>
             </Actions>
         </KnowledgeQueueLedger>
     </text>;

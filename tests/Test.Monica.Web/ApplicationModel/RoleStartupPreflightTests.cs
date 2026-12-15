@@ -49,7 +49,8 @@ public sealed class RoleStartupPreflightTests
         Assert.Equal(RoleCriticality.Optional, worker.EffectiveCriticality);
         var issue = Assert.Single(Assert.Single(worker.Faults).ConfigurationIssues);
         Assert.Equal(WorkerStartupOptions.KEY, issue.DefinitionKey);
-        var validation = await app.Services.GetRequiredService<ConfigurationFacade>()
+        using var appFacadeScope = app.Services.CreateScope();
+        var validation = await appFacadeScope.ServiceProvider.GetRequiredService<ConfigurationFacade>()
             .GetRuntimeValidationReportAsync(TestContext.Current.CancellationToken);
         Assert.NotNull(validation.Data);
         Assert.False(validation.Data.IsValid);
@@ -79,7 +80,7 @@ public sealed class RoleStartupPreflightTests
         Assert.Equal(RoleHealthStatus.Faulted, repairedCandidate.Status);
         Assert.True(repairedCandidate.Faults.Single().ConfigurationIssues.Single().CandidateObservedValidInThisInstance);
         Assert.Throws<StartupConfigurationUnavailableException>(() => app.Services.GetRequiredService<IOptions<WorkerStartupOptions>>().Value);
-        var result = await app.Services.GetRequiredService<ConfigurationFacade>().GetDefinitionStateAsync(WorkerStartupOptions.KEY);
+        var result = await appFacadeScope.ServiceProvider.GetRequiredService<ConfigurationFacade>().GetDefinitionStateAsync(WorkerStartupOptions.KEY);
         Assert.NotNull(result.Data);
         Assert.Equal(ConfigurationStartupStatus.Faulted, result.Data.StartupStatus);
         var attempts = Assert.Single(result.Data.EffectiveValues);
@@ -137,7 +138,8 @@ public sealed class RoleStartupPreflightTests
         var options = app.Services.GetRequiredService<IOptions<WorkerStartupOptions>>();
         var unavailable = Assert.Throws<StartupConfigurationUnavailableException>(() => options.Value);
         Assert.Equal(ConfigurationStartupStatus.NotRequiredOnHost, unavailable.Status);
-        var result = await app.Services.GetRequiredService<ConfigurationFacade>().GetDefinitionStateAsync(WorkerStartupOptions.KEY);
+        using var appFacadeScope = app.Services.CreateScope();
+        var result = await appFacadeScope.ServiceProvider.GetRequiredService<ConfigurationFacade>().GetDefinitionStateAsync(WorkerStartupOptions.KEY);
         Assert.Equal(ConfigurationStartupStatus.NotRequiredOnHost, result.Data?.StartupStatus);
         Assert.False(result.Data?.StartupCandidate?.RequiresRestart);
         Assert.Empty(result.Data!.StartupCandidate!.ValidationReport.Issues);
@@ -162,7 +164,8 @@ public sealed class RoleStartupPreflightTests
         var role = app.Services.GetRequiredService<IRoleHealthStateProvider>().GetSnapshot(true).Roles.Single(entry => entry.RoleId == WORKER_ROLE);
         var diagnostic = Assert.Single(role.Faults.SelectMany(fault => fault.ConfigurationIssues),
             issue => issue.DefinitionKey == "test.nested-startup");
-        var report = await app.Services.GetRequiredService<ConfigurationFacade>()
+        using var appFacadeScope = app.Services.CreateScope();
+        var report = await appFacadeScope.ServiceProvider.GetRequiredService<ConfigurationFacade>()
             .GetRuntimeValidationReportAsync(TestContext.Current.CancellationToken);
         Assert.NotNull(report.Data);
         var issue = Assert.Single(report.Data.Issues, finding => finding.DefinitionKey == "test.nested-startup");
@@ -344,6 +347,7 @@ public sealed class RoleStartupPreflightTests
 
         protected override void ConfigureMonica(IMonicaBuilder builder)
         {
+            builder.AddAuthorization(auth => auth.ForGroup(ConfigurationPermissions.Group).AllowAnonymous());
             builder.ConfigureApplication(options =>
             {
                 options.AppId = appId;

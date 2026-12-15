@@ -122,7 +122,7 @@
         try
         {
             // File writes are synchronous; drain the actual host operation even when retirement cancels its UI owner.
-            var result = await Task.Run(() => McpFacade.ExportSkillPack(server, endpoint, targetRoot), cancellationToken);
+            var result = await Task.Run(() => McpFacade.ExportSkillPackAsync(server, endpoint, targetRoot), cancellationToken);
             if (_lifetime.IsRetired || cancellationToken.IsCancellationRequested) return;
             var error = result.WithoutData();
             var export = result.Data;

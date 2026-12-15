@@ -1,3 +1,5 @@
+using Monica.Core.Authorization;
+using Monica.Modules;
 using System.Runtime.CompilerServices;
 using Monica.AI.Abstractions;
 using Monica.AI.Chat.Abstractions;
@@ -6,7 +8,6 @@ using Monica.AI.Chat.Services;
 using Monica.AI.Models;
 using Monica.AI.Services;
 using Monica.AI.Services.Support;
-using Monica.Core.Extensions;
 using Monica.Core.Results;
 
 namespace Monica.AI.Facades;
@@ -20,35 +21,79 @@ public sealed class ChatFacade
     private readonly IAIProviderFactory _providerFactory;
     private readonly IChatHistoryPartitionResolver _partitionResolver;
 
-    internal ChatFacade(AIChatService chatService, IAIProviderFactory providerFactory,
+    private readonly IPermissionAuthorizer authorizer;
+
+    internal ChatFacade(
+        IPermissionAuthorizer authorizer,
+        AIChatService chatService, IAIProviderFactory providerFactory,
         IChatHistoryPartitionResolver partitionResolver)
     {
+        this.authorizer = authorizer;
         _chatService = chatService;
         _providerFactory = providerFactory;
         _partitionResolver = partitionResolver;
     }
 
     /// <summary>Current host-shared provider metadata, excluding credentials.</summary>
-    public IReadOnlyList<AIProviderInfo> GetProviders() => _providerFactory.GetAllProviderInfos();
+    public async Task<Result<IReadOnlyList<AIProviderInfo>>> GetProvidersAsync()
+    {
+        var decision = await authorizer.AuthorizeAsync(AIPermissions.Chat);
+        if (!decision.IsAllowed) return decision.ToFailure<IReadOnlyList<AIProviderInfo>>();
+
+        return ProviderFacade.ReadProviders(_providerFactory);
+    }
     /// <summary>Current host default provider metadata.</summary>
-    public AIProviderInfo? GetDefaultProvider() => _providerFactory.GetDefaultProviderInfo();
+    public async Task<Result<AIProviderInfo?>> GetDefaultProviderAsync()
+    {
+        var decision = await authorizer.AuthorizeAsync(AIPermissions.Chat);
+        if (!decision.IsAllowed) return decision.ToFailure<AIProviderInfo?>();
+
+        try
+        {
+            var provider = _providerFactory.GetDefaultProviderInfo();
+            return Result.Success<AIProviderInfo?>(provider is null ? null : ProviderFacade.PublicInfo(provider));
+        }
+        catch (Exception)
+        {
+            return Result.Failure<AIProviderInfo?>("Provider discovery failed.");
+        }
+    }
 
     /// <summary>Changes choices for the next new turn without mutating an in-flight request.</summary>
-    public Result UpdateSettings(ChatSession session, ChatSessionSettings settings)
-        => Apply(() => _chatService.UpdateSettings(session, settings));
+    public async Task<Result> UpdateSettingsAsync(ChatSession session, ChatSessionSettings settings)
+    {
+        var decision = await authorizer.AuthorizeAsync(AIPermissions.Chat);
+        if (!decision.IsAllowed) return decision.ToFailure();
+
+        return Apply(() => _chatService.UpdateSettings(session, settings));
+    }
 
     /// <summary>Changes the conversation display title.</summary>
-    public Result Rename(ChatSession session, string title) => Apply(() => session.Rename(title));
+    public async Task<Result> RenameAsync(ChatSession session, string title)
+    {
+        var decision = await authorizer.AuthorizeAsync(AIPermissions.Chat);
+        if (!decision.IsAllowed) return decision.ToFailure();
+
+        return Apply(() => session.Rename(title));
+    }
 
     /// <summary>Changes runtime tool context for subsequent execution.</summary>
-    public Result UpdateRuntimeContext(ChatSession session, AIChatRuntimeContext runtimeContext)
-        => Apply(() => session.SetRuntimeContext(runtimeContext));
+    public async Task<Result> UpdateRuntimeContextAsync(ChatSession session, AIChatRuntimeContext runtimeContext)
+    {
+        var decision = await authorizer.AuthorizeAsync(AIPermissions.Chat);
+        if (!decision.IsAllowed) return decision.ToFailure();
+
+        return Apply(() => session.SetRuntimeContext(runtimeContext));
+    }
 
     /// <summary>Creates an isolated conversation with choices applied when its first turn begins.</summary>
     public async Task<Result<ChatSession>> CreateSessionAsync(string? providerId = null, string? modelName = null,
         string? systemPrompt = null, AIChatRuntimeContext? runtimeContext = null, string? reasoningLevel = null,
         string? title = null, CancellationToken ct = default)
     {
+        var decision = await authorizer.AuthorizeAsync(AIPermissions.Chat, ct: ct);
+        if (!decision.IsAllowed) return decision.ToFailure<ChatSession>();
+
         try
         {
             var partition = await _partitionResolver.ResolveAsync(ct);
@@ -57,7 +102,7 @@ public sealed class ChatFacade
             return Result.Success(session);
         }
         catch (OperationCanceledException) { throw; }
-        catch (Exception ex) { return Result.Failure<ChatSession>(ex.GetMessageRecursively()); }
+        catch (Exception) { return Result.Failure<ChatSession>("Chat operation failed."); }
     }
 
     /// <summary>Sends plain text and returns ordered Monica-owned stream events.</summary>
@@ -85,18 +130,24 @@ public sealed class ChatFacade
     /// <summary>Summarizes complete older turns while retaining the original transcript and execution ledger.</summary>
     public async Task<Result<ChatCompactionResult>> CompactAsync(ChatSession session, CancellationToken ct = default)
     {
+        var decision = await authorizer.AuthorizeAsync(AIPermissions.Chat, ct: ct);
+        if (!decision.IsAllowed) return decision.ToFailure<ChatCompactionResult>();
+
         try
         {
             session.BindPartition(await _partitionResolver.ResolveAsync(ct));
             return Result.Success(await _chatService.CompactAsync(session, ct));
         }
         catch (OperationCanceledException) { throw; }
-        catch (Exception ex) { return Result.Failure<ChatCompactionResult>(ex.GetMessageRecursively()); }
+        catch (Exception) { return Result.Failure<ChatCompactionResult>("Chat operation failed."); }
     }
 
     /// <summary>Cancels active generation or a paused approval and releases the runtime without executing pending tools.</summary>
     public async Task<Result> CancelAsync(ChatSession session, CancellationToken ct = default)
     {
+        var decision = await authorizer.AuthorizeAsync(AIPermissions.Chat, ct: ct);
+        if (!decision.IsAllowed) return decision.ToFailure();
+
         try
         {
             session.BindPartition(await _partitionResolver.ResolveAsync(ct));
@@ -104,15 +155,28 @@ public sealed class ChatFacade
             return Result.Success();
         }
         catch (OperationCanceledException) { throw; }
-        catch (Exception ex) { return Result.Failure(ex.GetMessageRecursively()); }
+        catch (Exception) { return Result.Failure("Chat operation failed."); }
     }
 
     /// <summary>Records a failure in the UI consumer against the latest turn.</summary>
-    public Result RecordError(ChatSession session, string error) => Apply(() => session.RecordError(error));
+    public async Task<Result> RecordErrorAsync(ChatSession session, string error)
+    {
+        var decision = await authorizer.AuthorizeAsync(AIPermissions.Chat);
+        if (!decision.IsAllowed) return decision.ToFailure();
+
+        return Apply(() => session.RecordError(error));
+    }
 
     private async IAsyncEnumerable<Result<ChatStreamEvent>> ProcessAsync(ChatSession session,
         Func<IAsyncEnumerable<ChatStreamEvent>> createStream, [EnumeratorCancellation] CancellationToken ct)
     {
+        var decision = await authorizer.AuthorizeAsync(AIPermissions.Chat, ct: ct);
+        if (!decision.IsAllowed)
+        {
+            yield return decision.ToFailure<ChatStreamEvent>();
+            yield break;
+        }
+
         IAsyncEnumerator<ChatStreamEvent>? enumerator = null;
         string? error = null;
         try
@@ -120,7 +184,7 @@ public sealed class ChatFacade
             session.BindPartition(await _partitionResolver.ResolveAsync(ct));
             enumerator = createStream().GetAsyncEnumerator(ct);
         }
-        catch (Exception ex) { error = ChatInspectionRedactor.SummarizeFailure(ex.Message); }
+        catch (Exception) { error = "Chat execution failed."; }
         if (error is not null) { yield return Result.Failure<ChatStreamEvent>(error); yield break; }
 
         var streamEnumerator = enumerator!;
@@ -131,7 +195,7 @@ public sealed class ChatFacade
                 bool hasNext = false;
                 try { hasNext = await streamEnumerator.MoveNextAsync(); }
                 catch (OperationCanceledException) { yield break; }
-                catch (Exception ex) { error = ChatInspectionRedactor.SummarizeFailure(ex.Message); }
+                catch (Exception) { error = "Chat execution failed."; }
                 if (error is not null) { yield return Result.Failure<ChatStreamEvent>(error); yield break; }
                 if (!hasNext) yield break;
                 yield return Result.Success<ChatStreamEvent>(streamEnumerator.Current);
@@ -142,6 +206,6 @@ public sealed class ChatFacade
     private static Result Apply(Action action)
     {
         try { action(); return Result.Success(); }
-        catch (Exception ex) { return Result.Failure(ex.GetMessageRecursively()); }
+        catch (Exception) { return Result.Failure("Chat operation failed."); }
     }
 }

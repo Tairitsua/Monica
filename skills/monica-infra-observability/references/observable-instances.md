@@ -1,5 +1,7 @@
 # Observable instance evidence
 
+Grant `ObservableInstance.View` for the monitor and instance, history, exception and statistics reads. Clearing recorded history requires `ObservableInstance.ClearHistory`. The scoped facade and optional monitor endpoints enforce each permission. Publishing observations through the runtime service needs no operator grant. Inventory queries return detached `ObservableInstanceSummary` rows and history queries return `ObservableStateEntrySnapshot` records. Keep live trackers inside the runtime registry.
+
 Register `monica.AddObservableInstance()` inside `builder.AddMonica(...)` when an application object needs a host-owned state tracker and bounded diagnostic history (`DefaultMaxHistorySize` defaults to `100`).
 
 ## Register trackers and capture snapshots

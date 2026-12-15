@@ -1,3 +1,5 @@
+using Monica.Core.Authorization;
+using Monica.Core.Authorization.Models;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
@@ -34,6 +36,16 @@ public static class ModuleModelQueryBuilderExtensions
 /// </summary>
 public class ModuleModelQuery : MonicaModule<ModuleModelQueryOption>, IWebModule
 {
+    /// <inheritdoc />
+    public override void Describe(ModuleDescriptor module)
+    {
+        module.Require<ModuleAuthorization, ModuleAuthorizationOption>(static auth =>
+            auth.AddPermissions(ModelQueryPermissions.Group, PermissionScope.Operational, permissions =>
+            {
+                permissions.Read(ModelQueryPermissions.View, PermissionTraits.Sensitive);
+            }, typeof(ModuleModelQuery)));
+    }
+
     public override void ConfigureServices(ModuleContext<ModuleModelQueryOption> context)
     {
         var services = context.Services;
@@ -72,6 +84,8 @@ public class ModuleModelQuery : MonicaModule<ModuleModelQueryOption>, IWebModule
                 };
                 await response.WriteAsJsonAsync(res);
             })
+            .WithMetadata(new OperationalAccessContract())
+            .RequirePermission(ModelQueryPermissions.View)
             .WithName("GetModelQueryStatus")
             .WithTags(tagName)
             .WithSummary("Gets ModelQuery status")

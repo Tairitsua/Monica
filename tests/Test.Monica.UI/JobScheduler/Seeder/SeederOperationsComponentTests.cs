@@ -1,3 +1,4 @@
+using Test.Monica.UI.Shell.Support;
 using AwesomeAssertions;
 using Bunit;
 using Microsoft.Extensions.DependencyInjection;
@@ -138,6 +139,7 @@ public sealed class SeederOperationsComponentTests
         var context = new BunitContext();
         context.JSInterop.Mode = JSRuntimeMode.Loose;
         context.Services.AddMudServices();
+        context.Services.AddPagePermissions();
         context.Services.AddOptions<global::Monica.Modules.ModuleShellUIOption>();
         context.Services.AddOptions<global::Monica.Modules.ModuleClockOption>();
         context.Services.AddSingleton<global::Monica.UI.Shared.Services.MoTimeFormatter>();

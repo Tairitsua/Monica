@@ -114,12 +114,14 @@
                                   OnClick="() => OnRowClick.InvokeAsync(context)"
                                   title="@L["Shared:Actions:ViewDetails"]"
                                   aria-label="@L["Shared:Actions:ViewDetails"]" />
-                    <MudIconButton Icon="@MoIcons.ClearList"
-                                  Size="Size.Small"
-                                  Color="Color.Warning"
-                                  OnClick="() => OnClearHistory.InvokeAsync(context)"
-                                  title="@L["Shared:Actions:ClearHistory"]"
-                                  aria-label="@L["Shared:Actions:ClearHistory"]" />
+                    <MoAuthorize Permission="@ObservableInstancePermissions.ClearHistory" Context="access">
+                        <MudIconButton Icon="@MoIcons.ClearList"
+                                      Size="Size.Small"
+                                      Color="Color.Warning"
+                                      OnClick="() => OnClearHistory.InvokeAsync(context)"
+                                      title="@L["Shared:Actions:ClearHistory"]"
+                                      aria-label="@L["Shared:Actions:ClearHistory"]" />
+                    </MoAuthorize>
                 </MudTd>
             }
         </RowTemplate>

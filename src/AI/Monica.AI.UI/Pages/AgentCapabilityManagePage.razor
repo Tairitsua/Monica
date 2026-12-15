@@ -14,10 +14,14 @@
     <AIAdministrationHeader Title="@PageTitleText" Description="@PageSubtitleText" Current="@ActiveRoute"
                             CapabilitySnapshot="@_state.Management" CapturedAt="@_state.CapturedAt">
         <Actions>
-            <MudButton Class="mo-vl-button" Ripple="false" Variant="@(IsSkill ? Variant.Filled : Variant.Outlined)" Color="@(IsSkill ? Color.Primary : Color.Default)" StartIcon="@MoIcons.Refresh" Disabled="@Busy" OnClick="ReloadAsync">@L["Capabilities:Refresh"]</MudButton>
+            <MoAuthorize Permission="@(IsSkill ? AIPermissions.Manage : McpPermissions.Manage)" Context="access">
+                <MudButton Class="mo-vl-button" Ripple="false" Variant="@(IsSkill ? Variant.Filled : Variant.Outlined)" Color="@(IsSkill ? Color.Primary : Color.Default)" StartIcon="@MoIcons.Refresh" Disabled="@Busy" OnClick="ReloadAsync">@L["Capabilities:Refresh"]</MudButton>
+            </MoAuthorize>
             @if (!IsSkill)
             {
-                <MudButton Class="mo-vl-button" Ripple="false" Variant="Variant.Filled" Color="Color.Primary" StartIcon="@MoIcons.Add" Disabled="@Busy" OnClick="ShowAddMcpProfileDialogAsync">@L["Capabilities:Mcp:Add"]</MudButton>
+                <MoAuthorize Permission="@McpPermissions.Manage" Context="access">
+                    <MudButton Class="mo-vl-button" Ripple="false" Variant="Variant.Filled" Color="Color.Primary" StartIcon="@MoIcons.Add" Disabled="@Busy" OnClick="ShowAddMcpProfileDialogAsync">@L["Capabilities:Mcp:Add"]</MudButton>
+                </MoAuthorize>
             }
         </Actions>
     </AIAdministrationHeader>
@@ -43,8 +47,10 @@
         {
             <AIWorkspaceEmptyState Icon="@MoIcons.Workflow" Title="@L["Workspace:EmptyMcpTitle"]" Description="@L["Workspace:EmptyMcpBody"]">
                 <Actions>
-                    <MudButton Class="mo-vl-button" Ripple="false" Variant="Variant.Filled" Color="Color.Primary" StartIcon="@MoIcons.Add"
-                               Disabled="@Busy" OnClick="ShowAddMcpProfileDialogAsync">@L["Capabilities:Mcp:Add"]</MudButton>
+                    <MoAuthorize Permission="@McpPermissions.Manage" Context="access">
+                        <MudButton Class="mo-vl-button" Ripple="false" Variant="Variant.Filled" Color="Color.Primary" StartIcon="@MoIcons.Add"
+                                   Disabled="@Busy" OnClick="ShowAddMcpProfileDialogAsync">@L["Capabilities:Mcp:Add"]</MudButton>
+                    </MoAuthorize>
                 </Actions>
             </AIWorkspaceEmptyState>
         }
@@ -248,7 +254,9 @@
             <span class="aiw-status-text @(enabled ? "mo-vl-role--success" : "mo-vl-role--warning")"><i class="mo-vl-swatch"></i>@L[IsSkill ? "Capabilities:Administration:SkillsGateTitle" : "Capabilities:Administration:McpGateTitle"]</span>
             <span class="aiw-gate-band-desc">@L[IsSkill ? "Capabilities:Administration:SkillsScope" : "Capabilities:Administration:McpScope"]</span>
         </div>
-        <AIWorkspaceSwitch Prominent="true" Value="@enabled" ValueChanged="SetCatalogEnabledAsync" Disabled="@Busy" Label="@L[enabled ? "Capabilities:Administration:CatalogEnabled" : "Workspace:CatalogPaused"]" />
+        <MoAuthorize Permission="@(IsSkill ? AIPermissions.Manage : McpPermissions.Manage)" Context="access">
+            <AIWorkspaceSwitch Prominent="true" Value="@enabled" ValueChanged="SetCatalogEnabledAsync" Disabled="@Busy" Label="@L[enabled ? "Capabilities:Administration:CatalogEnabled" : "Workspace:CatalogPaused"]" />
+        </MoAuthorize>
     </div>;
 
     private RenderFragment FileSources(IReadOnlyList<AgentCapabilityFileSkillSourceStatusInfo> sources)
@@ -359,10 +367,12 @@
                             @if (entry.CanExposeAsMcpServer)
                             {
                                 <div class="aiw-mcp-expose-cell">
-                                    <AIWorkspaceSwitch Compact="true" Value="@entry.IsMcpServerExposureEnabled"
-                                                       ValueChanged="@((bool value) => SetSkillMcpServerEnabledAsync(entry, value))"
-                                                       Disabled="@Busy" AccessibleName="@L["Workspace:ExposeEntry", entry.Name]"
-                                                       Label="@L[entry.IsMcpServerExposureEnabled ? "Capabilities:Status:Enabled" : "Capabilities:Status:Disabled"]" />
+                                    <MoAuthorize Permission="@(IsSkill ? AIPermissions.Manage : McpPermissions.Manage)" Context="access">
+                                        <AIWorkspaceSwitch Compact="true" Value="@entry.IsMcpServerExposureEnabled"
+                                                           ValueChanged="@((bool value) => SetSkillMcpServerEnabledAsync(entry, value))"
+                                                           Disabled="@Busy" AccessibleName="@L["Workspace:ExposeEntry", entry.Name]"
+                                                           Label="@L[entry.IsMcpServerExposureEnabled ? "Capabilities:Status:Enabled" : "Capabilities:Status:Disabled"]" />
+                                    </MoAuthorize>
                                     @if (IsExposurePending(entry, _state.Management!.McpEntries))
                                     {
                                         <span class="mo-vl-badge mo-vl-role--warning">@L["Workspace:RestartRequired"]</span>
@@ -380,9 +390,11 @@
                         </td>
                         <td data-label="@L["Capabilities:Administration:EntrySetting"]">
                             <div class="skill-entry-actions">
-                                <AIWorkspaceSwitch Compact="true" Value="@entry.IsEntryEnabled"
-                                                   ValueChanged="@((bool value) => SetEntryEnabledAsync(entry, value))"
-                                                   Disabled="@Busy" AccessibleName="@L["Workspace:EnableEntry", entry.Name]" />
+                                <MoAuthorize Permission="@(IsSkill ? AIPermissions.Manage : McpPermissions.Manage)" Context="access">
+                                    <AIWorkspaceSwitch Compact="true" Value="@entry.IsEntryEnabled"
+                                                       ValueChanged="@((bool value) => SetEntryEnabledAsync(entry, value))"
+                                                       Disabled="@Busy" AccessibleName="@L["Workspace:EnableEntry", entry.Name]" />
+                                </MoAuthorize>
                                 <a class="skill-inspect-link" href="@InspectHref(entry)">
                                     @L["Workspace:Inspect"]
                                     <MoIcon Icon="@MoIcons.ChevronRight" Size="13px" />
@@ -441,23 +453,25 @@
     </div>;
 
     private RenderFragment McpActions(AgentCapabilityEntryInfo entry, bool expanded, bool includeProbe) => @<text>
-        @if (includeProbe)
-        {
-            <MudButton Ripple="false" Class="mo-vl-button" Variant="Variant.Outlined" Size="Size.Small" StartIcon="@MoIcons.Pulse" Disabled="@Busy" OnClick="@(() => TestAndShowAsync(entry))">@L["Workspace:Probe"]</MudButton>
-        }
-        @if (CanCopyMcpConfig(entry))
-        {
-            @Action(MoIcons.Copy, L["Capabilities:Mcp:CopyConfig"], () => CopyMcpConfigAsync(entry), expanded, Busy || _clipboardBusy)
-        }
-        @if (CanExportSkillPack(entry))
-        {
-            @Action(MoIcons.Download, L["Capabilities:Mcp:ExportSkill:Action"], () => ShowSkillPackExportDialogAsync(entry), expanded, Busy)
-        }
-        @if (entry.IsUserManaged)
-        {
-            @Action(MoIcons.Edit, L["Common:Edit"], () => ShowEditMcpProfileDialogAsync(entry), expanded, Busy)
-            @Action(MoIcons.Delete, L["Common:Delete"], () => DeleteMcpProfileAsync(entry), expanded, Busy, Color.Error)
-        }
+        <MoAuthorize Permission="@McpPermissions.Manage" Context="access">
+            @if (includeProbe)
+            {
+                <MudButton Ripple="false" Class="mo-vl-button" Variant="Variant.Outlined" Size="Size.Small" StartIcon="@MoIcons.Pulse" Disabled="@Busy" OnClick="@(() => TestAndShowAsync(entry))">@L["Workspace:Probe"]</MudButton>
+            }
+            @if (CanCopyMcpConfig(entry))
+            {
+                @Action(MoIcons.Copy, L["Capabilities:Mcp:CopyConfig"], () => CopyMcpConfigAsync(entry), expanded, Busy || _clipboardBusy)
+            }
+            @if (CanExportSkillPack(entry))
+            {
+                @Action(MoIcons.Download, L["Capabilities:Mcp:ExportSkill:Action"], () => ShowSkillPackExportDialogAsync(entry), expanded, Busy)
+            }
+            @if (entry.IsUserManaged)
+            {
+                @Action(MoIcons.Edit, L["Common:Edit"], () => ShowEditMcpProfileDialogAsync(entry), expanded, Busy)
+                @Action(MoIcons.Delete, L["Common:Delete"], () => DeleteMcpProfileAsync(entry), expanded, Busy, Color.Error)
+            }
+        </MoAuthorize>
         @if (!expanded && Related(entry) is { } skill)
         {
             <MudIconButton Class="mo-vl-icon-button" Ripple="false" Icon="@MoIcons.Puzzle" Href="@InspectHref(skill)" Size="Size.Small" aria-label="@L["Workspace:InspectSkill"]" title="@L["Workspace:InspectSkill"]" />

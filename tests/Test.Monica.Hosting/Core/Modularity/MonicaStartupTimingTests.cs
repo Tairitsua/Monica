@@ -24,20 +24,21 @@ public sealed class MonicaStartupTimingTests
         ConfigureMonica(builder);
         using var host = builder.Build();
         var application = host.Services.GetRequiredService<MonicaApplication>();
-        var diagnostics = host.Services.GetRequiredService<ModuleDiagnosticsFacade>();
+        using var diagnosticsScope = host.Services.CreateScope();
+        var diagnostics = diagnosticsScope.ServiceProvider.GetRequiredService<ModuleDiagnosticsFacade>();
 
-        var beforeStart = diagnostics.GetSnapshot().Data!;
+        var beforeStart = (await diagnostics.GetSnapshotAsync()).Data!;
 
         application.StartupTiming.Should().BeNull();
         beforeStart.IsFinal.Should().BeTrue();
         beforeStart.Summary.ApplicationStartupDurationMs.Should().BeNull();
-        diagnostics.GetSnapshot().Data.Should().BeSameAs(beforeStart);
+        (await diagnostics.GetSnapshotAsync()).Data.Should().BeSameAs(beforeStart);
 
         await host.StartAsync(TestContext.Current.CancellationToken);
         try
         {
             application.StartupTiming.Should().BeNull();
-            diagnostics.GetSnapshot().Data.Should().BeSameAs(beforeStart);
+            (await diagnostics.GetSnapshotAsync()).Data.Should().BeSameAs(beforeStart);
         }
         finally
         {
@@ -58,9 +59,10 @@ public sealed class MonicaStartupTimingTests
         ConfigureMonica(builder, startup);
         using var host = builder.Build();
         var application = host.Services.GetRequiredService<MonicaApplication>();
-        var diagnostics = host.Services.GetRequiredService<ModuleDiagnosticsFacade>();
+        using var diagnosticsScope = host.Services.CreateScope();
+        var diagnostics = diagnosticsScope.ServiceProvider.GetRequiredService<ModuleDiagnosticsFacade>();
         var pending = application.StartupTiming;
-        var beforeReady = diagnostics.GetSnapshot().Data!;
+        var beforeReady = (await diagnostics.GetSnapshotAsync()).Data!;
         var readinessSignal = application.Profiling.WaitForApplicationReadyAsync(
             TestContext.Current.CancellationToken);
 
@@ -71,7 +73,7 @@ public sealed class MonicaStartupTimingTests
         pending.DurationMs.Should().BeNull();
         beforeReady.IsFinal.Should().BeTrue();
         beforeReady.Summary.ApplicationStartupDurationMs.Should().BeNull();
-        diagnostics.GetSnapshot().Data.Should().BeSameAs(beforeReady);
+        (await diagnostics.GetSnapshotAsync()).Data.Should().BeSameAs(beforeReady);
         readinessSignal.IsCompleted.Should().BeFalse();
 
         await host.StartAsync(TestContext.Current.CancellationToken);
@@ -84,17 +86,17 @@ public sealed class MonicaStartupTimingTests
             ready.ReadyAtUtc.Should().BeOnOrAfter(ready.StartedAtUtc);
             ready.DurationMs.Should().BeGreaterThanOrEqualTo(elapsedBeforeComposition.TotalMilliseconds);
 
-            var snapshot = diagnostics.GetSnapshot().Data!;
+            var snapshot = (await diagnostics.GetSnapshotAsync()).Data!;
             snapshot.IsFinal.Should().BeTrue();
             snapshot.Should().NotBeSameAs(beforeReady);
             snapshot.Revision.Should().BeGreaterThan(beforeReady.Revision);
             snapshot.SchemaVersion.Should().Be(ModuleDiagnosticsSnapshot.CURRENT_SCHEMA_VERSION);
             snapshot.Summary.ApplicationStartupDurationMs.Should().Be(ready.DurationMs);
-            diagnostics.CreateExport().Data!.Summary.ApplicationStartupDurationMs.Should().Be(ready.DurationMs);
+            (await diagnostics.CreateExportAsync()).Data!.Summary.ApplicationStartupDurationMs.Should().Be(ready.DurationMs);
 
             application.Profiling.MarkApplicationReady();
             application.StartupTiming.Should().BeSameAs(ready);
-            diagnostics.GetSnapshot().Data.Should().BeSameAs(snapshot);
+            (await diagnostics.GetSnapshotAsync()).Data.Should().BeSameAs(snapshot);
         }
         finally
         {
@@ -218,18 +220,19 @@ public sealed class MonicaStartupTimingTests
         builder.Services.AddHostedService<FailingStartupService>();
         using var host = builder.Build();
         var application = host.Services.GetRequiredService<MonicaApplication>();
-        var diagnostics = host.Services.GetRequiredService<ModuleDiagnosticsFacade>();
-        var beforeStart = diagnostics.GetSnapshot().Data!;
+        using var diagnosticsScope = host.Services.CreateScope();
+        var diagnostics = diagnosticsScope.ServiceProvider.GetRequiredService<ModuleDiagnosticsFacade>();
+        var beforeStart = (await diagnostics.GetSnapshotAsync()).Data!;
 
         Func<Task> start = () => host.StartAsync(TestContext.Current.CancellationToken);
 
         await start.Should().ThrowAsync<InvalidOperationException>()
             .WithMessage("host-start-failure");
-        var afterFailure = diagnostics.GetSnapshot().Data!;
+        var afterFailure = (await diagnostics.GetSnapshotAsync()).Data!;
         afterFailure.IsFinal.Should().BeTrue();
         afterFailure.Summary.ApplicationStartupDurationMs.Should().BeNull();
         application.StartupTiming!.IsReady.Should().BeFalse();
-        diagnostics.GetSnapshot().Data.Should().BeSameAs(afterFailure);
+        (await diagnostics.GetSnapshotAsync()).Data.Should().BeSameAs(afterFailure);
         afterFailure.Revision.Should().BeGreaterThanOrEqualTo(beforeStart.Revision);
     }
 
@@ -242,15 +245,16 @@ public sealed class MonicaStartupTimingTests
         builder.Services.AddHostedService<FailingStartedLifecycleService>();
         using var host = builder.Build();
         var application = host.Services.GetRequiredService<MonicaApplication>();
-        var diagnostics = host.Services.GetRequiredService<ModuleDiagnosticsFacade>();
+        using var diagnosticsScope = host.Services.CreateScope();
+        var diagnostics = diagnosticsScope.ServiceProvider.GetRequiredService<ModuleDiagnosticsFacade>();
 
         Func<Task> start = () => host.StartAsync(TestContext.Current.CancellationToken);
 
         await start.Should().ThrowAsync<InvalidOperationException>()
             .WithMessage("lifecycle-started-failure");
         application.StartupTiming!.IsReady.Should().BeFalse();
-        diagnostics.GetSnapshot().Data!.IsFinal.Should().BeTrue();
-        diagnostics.GetSnapshot().Data!.Summary.ApplicationStartupDurationMs.Should().BeNull();
+        (await diagnostics.GetSnapshotAsync()).Data!.IsFinal.Should().BeTrue();
+        (await diagnostics.GetSnapshotAsync()).Data!.Summary.ApplicationStartupDurationMs.Should().BeNull();
     }
 
     [Fact]
@@ -277,6 +281,7 @@ public sealed class MonicaStartupTimingTests
         static void Configure(IMonicaBuilder monica)
         {
             monica.ConfigureTypeDiscovery(static options => options.ExcludeDefault());
+            monica.AddAuthorization(auth => auth.For(ModuleSystemPermissions.View).AllowAnonymous());
             monica.AddModuleSystem();
         }
 

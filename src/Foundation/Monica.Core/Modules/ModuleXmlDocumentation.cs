@@ -1,3 +1,5 @@
+using Monica.Core.Authorization;
+using Monica.Core.Authorization.Models;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
@@ -32,6 +34,17 @@ public static class ModuleXmlDocumentationBuilderExtensions
 /// </summary>
 public class ModuleXmlDocumentation : MonicaModule<ModuleXmlDocumentationOption>, IWebModule
 {
+    /// <inheritdoc />
+    public override void Describe(ModuleDescriptor module)
+    {
+        module.Require<ModuleAuthorization, ModuleAuthorizationOption>(static auth =>
+            auth.AddPermissions(XmlDocumentationPermissions.Group, PermissionScope.Operational, permissions =>
+            {
+                permissions.Read(XmlDocumentationPermissions.View, PermissionTraits.Sensitive);
+                permissions.Write(XmlDocumentationPermissions.ClearCache, PermissionTraits.Destructive);
+            }, typeof(ModuleXmlDocumentation)));
+    }
+
     /// <summary>
     /// Configures services.
     /// </summary>
@@ -71,11 +84,13 @@ public class ModuleXmlDocumentation : MonicaModule<ModuleXmlDocumentationOption>
                     })).GetResponse();
                 }
                 catch (OperationCanceledException) { throw; }
-                catch (Exception ex)
+                catch (Exception)
                 {
-                    return Result.Failure($"Failed to get the XML documentation cache: {ex.Message}").GetResponse();
+                    return Result.Failure("Failed to get the XML documentation cache.").GetResponse();
                 }
             })
+            .WithMetadata(new OperationalAccessContract())
+            .RequirePermission(XmlDocumentationPermissions.View)
             .WithName("GetXmlDocumentationCache")
             .WithTags(tagName)
             .WithSummary("Gets the XML documentation cache")
@@ -90,11 +105,13 @@ public class ModuleXmlDocumentation : MonicaModule<ModuleXmlDocumentationOption>
                     return Result.Success().WithMessage("The XML documentation cache was cleared.").GetResponse();
                 }
                 catch (OperationCanceledException) { throw; }
-                catch (Exception ex)
+                catch (Exception)
                 {
-                    return Result.Failure($"Failed to clear the XML documentation cache: {ex.Message}").GetResponse();
+                    return Result.Failure("Failed to clear the XML documentation cache.").GetResponse();
                 }
             })
+            .WithMetadata(new OperationalAccessContract())
+            .RequirePermission(XmlDocumentationPermissions.ClearCache)
             .WithName("ClearXmlDocumentationCache")
             .WithTags(tagName)
             .WithSummary("Clears the XML documentation cache")

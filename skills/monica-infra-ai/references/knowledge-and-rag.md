@@ -1,5 +1,7 @@
 # Knowledge inventory and semantic retrieval
 
+Use `KnowledgeBase.View` for the knowledge workbench and document inspection. Import, upload, update and removal require `KnowledgeBase.Manage`. Use `RAG.View` for retrieval, chunk, indexing and vector diagnostics. Grant `RAG.Manage` for indexing commands, routing changes, embedding configuration and collection maintenance. A combined workflow needs both sets of read permissions. These rules apply to scoped facades. Trusted runtime consumers use the module service abstractions.
+
 The AI runtime uses the document catalog in `Monica.Markdown`. A host can select the separate `Monica.Markdown.UI` document browser independently of AI previews.
 
 `AddKnowledgeBase()` provides knowledge-base metadata and document inventory without requiring embeddings or a vector store. It brings in the skill system and Markdown services. Its default document-index state and source-content stores are file-backed under `monica_data/rag/`, relative to the running application directory; replace them through the knowledge-base registration extensions only when the host needs another store. `KnowledgeBaseFacade` creates and manages bases, and `KnowledgeDocumentFacade` uploads or imports documents, previews source, and reports inventory.

@@ -24,8 +24,10 @@
             </button>
             @if (Browse?.CanCreateDirectory == true)
             {
-                <button type="button" class="fo-outline" disabled="@(Controller.IsBusy && !CreateActive)"
-                        aria-disabled="@Aria(CreateActive)" @onclick="Create"><MoIcon Icon="@MoIcons.FolderPlus" Size="15px" />@L["Design:ActNewFolder"]</button>
+                <MoAuthorize Permission="@FileOpsPermissions.Write" Context="access">
+                    <button type="button" class="fo-outline" disabled="@(Controller.IsBusy && !CreateActive)"
+                            aria-disabled="@Aria(CreateActive)" @onclick="Create"><MoIcon Icon="@MoIcons.FolderPlus" Size="15px" />@L["Design:ActNewFolder"]</button>
+                </MoAuthorize>
             }
         </div>
     </div>

@@ -122,7 +122,7 @@ public sealed class FileOpsTextAndUploadFilesystemTests
             TestContext.Current.CancellationToken);
 
         Assert.Equal(ResultStatus.BadRequest, result.Status);
-        Assert.Contains("Controlled copy failure after prefix", result.Message);
+        Assert.Equal("ServiceMessages:OperationFailed", result.Message);
         Assert.Null(result.Data);
         Assert.True(input.CanRead);
         Assert.Equal(FailingUploadInput.Prefix, await File.ReadAllBytesAsync(path, TestContext.Current.CancellationToken));

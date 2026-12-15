@@ -80,15 +80,19 @@
     <section class="system-info-evidence" aria-labelledby="system-info-host-title">
         <EvidenceHeader Icon="@MoIcons.Server" Tone="neutral" HeadingId="system-info-host-title" Title="@L["Page:Sections:Environment:Title"]" Description="@L["Page:Sections:Environment:Description"]" />
         <dl class="system-info-facts">
-            <EvidenceRow Label="@L["Page:Sections:Environment:Machine"]"><SystemInfoCopyValue Value="@Snapshot.Host.MachineName" Class="is-path" /></EvidenceRow>
-            <EvidenceRow Label="@L["Page:Sections:Environment:ProcessUser"]" Value="@ProcessUser" />
+            <MoAuthorize Permission="@SystemInfoPermissions.ViewSensitive" Context="access">
+                <EvidenceRow Label="@L["Page:Sections:Environment:Machine"]"><SystemInfoCopyValue Value="@Snapshot.Host.MachineName" Class="is-path" /></EvidenceRow>
+                <EvidenceRow Label="@L["Page:Sections:Environment:ProcessUser"]" Value="@ProcessUser" />
+            </MoAuthorize>
             <EvidenceRow Label="@L["Page:Sections:Environment:OperatingSystem"]" Value="@Snapshot.Host.OperatingSystem" Monospace="false" />
             <EvidenceRow Label="@L["Page:Sections:Environment:OperatingSystemBitness"]" Value="@OperatingSystemBitness" Monospace="false" />
             <EvidenceRow Label="@L["Page:Sections:Environment:TimeZone"]" Value="@Snapshot.Host.TimeZone.ToDisplayString()" Monospace="false" />
-            <EvidenceRow Label="@L["Page:Sections:Environment:WorkingDirectory"]" Wide="true"><SystemInfoCopyValue Value="@Snapshot.Host.CurrentDirectory" Class="is-path" /></EvidenceRow>
-            <EvidenceRow Label="@L["Page:Sections:Environment:ProcessPath"]" Wide="true">
-                @if (Snapshot.Process.ProcessPath is { Length: > 0 } path) { <SystemInfoCopyValue Value="@path" Class="is-path" /> } else { <span>—</span> }
-            </EvidenceRow>
+            <MoAuthorize Permission="@SystemInfoPermissions.ViewSensitive" Context="access">
+                <EvidenceRow Label="@L["Page:Sections:Environment:WorkingDirectory"]" Wide="true"><SystemInfoCopyValue Value="@Snapshot.Host.CurrentDirectory" Class="is-path" /></EvidenceRow>
+                <EvidenceRow Label="@L["Page:Sections:Environment:ProcessPath"]" Wide="true">
+                    @if (Snapshot.Process.ProcessPath is { Length: > 0 } path) { <SystemInfoCopyValue Value="@path" Class="is-path" /> } else { <span>—</span> }
+                </EvidenceRow>
+            </MoAuthorize>
         </dl>
     </section>
     <section class="system-info-evidence" aria-labelledby="system-info-artifact-title">

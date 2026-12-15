@@ -301,8 +301,11 @@ public sealed class ModelQueryBehaviorTests(ModelQueryTestApplicationFactory fac
 
     private sealed class StatusFactory : MonicaTestApplicationFactory<ModuleModelQuery>
     {
-        protected override void ConfigureMonica(IMonicaBuilder builder) =>
+        protected override void ConfigureMonica(IMonicaBuilder builder)
+        {
+            builder.AddAuthorization(auth => auth.For(ModelQueryPermissions.View).AllowAnonymous());
             builder.AddModelQuery(options => options.EnableMinimalApi = true);
+        }
     }
 
     private sealed class IncludeIgnoredFactory : MonicaTestApplicationFactory<ModuleModelQuery>

@@ -1,3 +1,8 @@
+using Monica.Core.UI.UISystemInfo.Services;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Localization;
+using Monica.Core.Authorization;
+using Monica.Core.Authorization.Models;
 using Monica.UI.Icons;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
@@ -149,6 +154,13 @@ public class ModuleSystemInfoUI : MonicaModule<ModuleSystemInfoUIOption>, IWebHo
     /// <inheritdoc />
     public override void Describe(ModuleDescriptor module)
     {
+        module.Require<ModuleAuthorization, ModuleAuthorizationOption>(static auth =>
+            auth.AddPermissions(SystemInfoPermissions.Group, PermissionScope.Operational, permissions =>
+            {
+                permissions.Read(SystemInfoPermissions.View);
+                permissions.Read(SystemInfoPermissions.ViewSensitive, PermissionTraits.Sensitive);
+                permissions.Execute(SystemInfoPermissions.Restart, PermissionTraits.Destructive | PermissionTraits.HostControl);
+            }, typeof(ModuleSystemInfoUI)));
         module.Require<ModuleLocalization, ModuleLocalizationOption>(
             static option => option.AddResource<SystemInfoResource>());
         module.Require<ModuleShellUI, ModuleShellUIOption>(static option =>
@@ -167,7 +179,8 @@ public class ModuleSystemInfoUI : MonicaModule<ModuleSystemInfoUIOption>, IWebHo
                     addToNav: true,
                     navOrder: 50,
                     descriptionKey: "Page:Summary",
-                    homePriority: 0);
+                    homePriority: 0,
+                    requiredPermission: SystemInfoPermissions.View);
             }));
     }
 
@@ -177,9 +190,16 @@ public class ModuleSystemInfoUI : MonicaModule<ModuleSystemInfoUIOption>, IWebHo
     public override void ConfigureServices(ModuleContext<ModuleSystemInfoUIOption> context)
     {
         var services = context.Services;
-        // The singleton facade owns the host-wide restart latch and its immutable snapshot provider.
-        services.TryAddSingleton<SystemInfoFacade>();
-        services.TryAddSingleton<SystemInfoPageSessionFactory>();
+        // All request and circuit scopes share the same pending shutdown.
+        services.TryAddSingleton<SystemInfoRestartCoordinator>();
+        services.TryAddSingleton<SystemInfoSnapshotProvider>();
+        services.TryAddScoped(sp => new SystemInfoFacade(
+            sp.GetRequiredService<IPermissionAuthorizer>(),
+            sp.GetRequiredService<SystemInfoSnapshotProvider>(),
+            sp.GetRequiredService<SystemInfoRestartCoordinator>(),
+            sp.GetRequiredService<IStringLocalizer<SystemInfoResource>>(),
+            sp.GetRequiredService<ILogger<SystemInfoFacade>>()));
+        services.TryAddScoped<SystemInfoPageSessionFactory>();
     }
 
     /// <summary>
@@ -192,18 +212,30 @@ public class ModuleSystemInfoUI : MonicaModule<ModuleSystemInfoUIOption>, IWebHo
             var tagName = Option.GetApiGroupName();
 
             endpoints.MapGet("/system/info",
-                ([FromServices] SystemInfoFacade systemInfoFacade) =>
-                    systemInfoFacade.GetSnapshot().GetResponse())
+                async ([FromServices] SystemInfoFacade systemInfoFacade) =>
+                    (await systemInfoFacade.GetSnapshotAsync()).GetResponse())
+                .WithMetadata(new OperationalAccessContract())
+                .RequirePermission(SystemInfoPermissions.View)
                 .WithName("获取微服务信息")
                 .WithTags(tagName)
                 .WithSummary("获取微服务信息")
                 .WithDescription("获取微服务信息");
 
+            endpoints.MapGet("/system/info/sensitive",
+                async ([FromServices] SystemInfoFacade facade) =>
+                    (await facade.GetSensitiveSnapshotAsync()).GetResponse())
+                .WithMetadata(new OperationalAccessContract())
+                .RequirePermission(SystemInfoPermissions.ViewSensitive)
+                .WithName("GetSensitiveSystemInfo")
+                .WithTags(tagName);
+
             if (Option.EnableSelfRestartAction)
             {
                 endpoints.MapPost("/system/restart",
-                    ([FromServices] SystemInfoFacade systemInfoFacade) =>
-                        systemInfoFacade.RequestSelfRestart().GetResponse())
+                    async ([FromServices] SystemInfoFacade systemInfoFacade) =>
+                        (await systemInfoFacade.RequestSelfRestartAsync()).GetResponse())
+                    .WithMetadata(new OperationalAccessContract())
+                    .RequirePermission(SystemInfoPermissions.Restart)
                     .WithName("Request service self restart")
                     .WithTags(tagName)
                     .WithSummary("Requests a graceful self restart for the current service.")

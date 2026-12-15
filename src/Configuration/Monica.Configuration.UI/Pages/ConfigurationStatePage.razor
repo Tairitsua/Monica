@@ -1,3 +1,4 @@
+@inject PermissionViewState Permissions
 @using Monica.Configuration.Serialization
 @attribute [Route(PAGE_URL)]
 @implements IAsyncDisposable
@@ -20,8 +21,10 @@
                                aria-pressed="@(Docked ? "true" : "false")" OnClick="ToggleDock">@L["Console:State:Dock"]</MudButton>
                     @if (Pending.Count > 0)
                     {
-                        <MudButton Class="mo-vl-button cfg-review-save" Variant="Variant.Filled" Color="Color.Primary" StartIcon="@MoIcons.Save"
-                                   OnClick="ReviewAsync">@L["Console:State:ReviewCount", Pending.Count]</MudButton>
+                        <MoAuthorize Permission="@ConfigurationPermissions.Edit" Context="access">
+                            <MudButton Class="mo-vl-button cfg-review-save" Variant="Variant.Filled" Color="Color.Primary" StartIcon="@MoIcons.Save"
+                                       OnClick="ReviewAsync">@L["Console:State:ReviewCount", Pending.Count]</MudButton>
+                        </MoAuthorize>
                     }
                 </div>
             </Actions>
@@ -109,9 +112,9 @@
                                         <div class="cfg-editor-icons">
                                             @if (CanEdit)
                                             {
-                                                <MudTooltip Text="@L["Common:Actions:EditJson"]"><MudIconButton Icon="@MoIcons.Braces" Size="Size.Small" aria-label="@L["Common:Actions:EditJson"]" OnClick="EditRootJsonAsync" /></MudTooltip>
-                                                <MudTooltip Text="@L["ImportExport:Export:DefinitionAction"]"><MudIconButton Icon="@MoIcons.Download" Size="Size.Small" aria-label="@L["ImportExport:Export:DefinitionAction"]"
-                                                    OnClick="() => OpenExportAsync(_selected.DefinitionKey, _selected.DisplayName)" /></MudTooltip>
+                                                <MudTooltip Text="@L["Common:Actions:EditJson"]"><MoAuthorize Permission="@ConfigurationPermissions.ViewSensitive" Context="access"><MudIconButton Icon="@MoIcons.Braces" Size="Size.Small" aria-label="@L["Common:Actions:EditJson"]" OnClick="EditRootJsonAsync" /></MoAuthorize></MudTooltip>
+                                                <MudTooltip Text="@L["ImportExport:Export:DefinitionAction"]"><MoAuthorize Permission="@ConfigurationPermissions.ViewSensitive" Context="access"><MudIconButton Icon="@MoIcons.Download" Size="Size.Small" aria-label="@L["ImportExport:Export:DefinitionAction"]"
+                                                    OnClick="() => OpenExportAsync(_selected.DefinitionKey, _selected.DisplayName)" /></MoAuthorize></MudTooltip>
                                             }
                                             @if (_state is not null)
                                             {
@@ -123,7 +126,7 @@
                                             }
                                             @if (_selected.LifecycleState == ConfigurationDefinitionLifecycleState.Retired)
                                             {
-                                                <MudTooltip Text="@L["DefinitionPurge:Actions:Preview"]"><MudIconButton Icon="@MoIcons.Delete" Color="Color.Error" Size="Size.Small" aria-label="@L["DefinitionPurge:Actions:Preview"]" OnClick="OpenSelectedPurgeAsync" /></MudTooltip>
+                                                <MudTooltip Text="@L["DefinitionPurge:Actions:Preview"]"><MoAuthorize Permission="@ConfigurationPermissions.Purge" Context="access"><MudIconButton Icon="@MoIcons.Delete" Color="Color.Error" Size="Size.Small" aria-label="@L["DefinitionPurge:Actions:Preview"]" OnClick="OpenSelectedPurgeAsync" /></MoAuthorize></MudTooltip>
                                             }
                                         </div>
                                     </div>
@@ -199,7 +202,9 @@
                 <div class="configuration-draft-actions">
                     <MudButton Variant="Variant.Outlined" StartIcon="@MoIcons.Columns" OnClick="ToggleDock">@L["Console:State:Dock"]</MudButton>
                     <MudButton OnClick="UndoAllAsync" StartIcon="@MoIcons.Undo">@L["State:Actions:UndoAll"]</MudButton>
-                    <MudButton Color="Color.Primary" Variant="Variant.Filled" StartIcon="@MoIcons.Save" OnClick="ReviewAsync">@L["Workbench:Review"]</MudButton>
+                    <MoAuthorize Permission="@ConfigurationPermissions.Edit" Context="access">
+                        <MudButton Color="Color.Primary" Variant="Variant.Filled" StartIcon="@MoIcons.Save" OnClick="ReviewAsync">@L["Workbench:Review"]</MudButton>
+                    </MoAuthorize>
                 </div>
             </section>
         }
@@ -208,7 +213,11 @@
 
 @code {
     private RenderFragment PackageActions => @<div class="cfg-package-actions">
-        <button type="button" class="cfg-package-action" disabled="@_loadingCatalog" @onclick="OpenImportAsync"><MoIcon Icon="@MoIcons.FileUpload" Size="12px" />@L["Common:Actions:Import"]</button>
-        <button type="button" class="cfg-package-action" disabled="@_loadingCatalog" @onclick="() => OpenExportAsync(null, null)"><MoIcon Icon="@MoIcons.Download" Size="12px" />@L["Common:Actions:Export"]</button>
+        <MoAuthorize Permission="@ConfigurationPermissions.Edit" Context="access">
+            <button type="button" class="cfg-package-action" disabled="@_loadingCatalog" @onclick="OpenImportAsync"><MoIcon Icon="@MoIcons.FileUpload" Size="12px" />@L["Common:Actions:Import"]</button>
+        </MoAuthorize>
+        <MoAuthorize Permission="@ConfigurationPermissions.ViewSensitive" Context="access">
+            <button type="button" class="cfg-package-action" disabled="@_loadingCatalog" @onclick="() => OpenExportAsync(null, null)"><MoIcon Icon="@MoIcons.Download" Size="12px" />@L["Common:Actions:Export"]</button>
+        </MoAuthorize>
     </div>;
 }

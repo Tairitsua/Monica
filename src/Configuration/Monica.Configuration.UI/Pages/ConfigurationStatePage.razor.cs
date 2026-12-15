@@ -48,7 +48,8 @@ public partial class ConfigurationStatePage
 
     private IReadOnlyList<PendingChange> Pending => StateStore.GetPending();
     private IReadOnlyList<ConfigurationValidationIssue> Issues => StateStore.GetValidationIssues().Concat(_runtimeReport?.Issues ?? []).ToArray();
-    private bool CanEdit => _selected?.CanMutate == true && _state?.WriteTargetKind is not null && !_loadingDefinition;
+    private bool _editAllowed;
+    private bool CanEdit => _editAllowed && _selected?.CanMutate == true && _state?.WriteTargetKind is not null && !_loadingDefinition;
     private bool Docked => ReviewMode == "docked" || ReviewDock == true;
     private IReadOnlyDictionary<string, int> PendingCounts => Pending.GroupBy(change => change.DefinitionKey, StringComparer.OrdinalIgnoreCase)
         .ToDictionary(group => group.Key, group => group.Count(), StringComparer.OrdinalIgnoreCase);
@@ -72,6 +73,7 @@ public partial class ConfigurationStatePage
     protected override async Task OnParametersSetAsync()
     {
         if (_operations.IsRetired) return;
+        _editAllowed = (await Permissions.EvaluateAsync(Monica.Modules.ConfigurationPermissions.Edit)).IsAllowed;
         _lifecycle = Enum.TryParse<ConfigurationDefinitionLifecycleFilter>(Lifecycle, out var lifecycle)
             ? lifecycle : ConfigurationDefinitionLifecycleFilter.Active;
         var search = (Search ?? string.Empty, MatchValues == true);

@@ -36,7 +36,7 @@ builder.AddMonica(monica =>
 });
 ```
 
-Register the static `Operations` policy on the host. The workbench and scoped `LeaseDiagnosticsFacade` require `Locker.View` for inventory, exact reads and revocation, including cache hits. Configure this permission even for headless diagnostics. The inventory reader and cache are host-owned singletons. No HTTP endpoints are added automatically.
+Register the static `Operations` policy on the host. The workbench and scoped `LeaseDiagnosticsFacade` require `Locker.View` for inventory and exact reads, including cache hits. Grant `Locker.Revoke` separately to administrators who can revoke leases. The same checks apply to headless diagnostics. The inventory reader and cache are host-owned singletons. No HTTP endpoints are added automatically.
 
 An existing scheduler authority can be exposed with a keyed alias to `IJobSchedulerStore.CoordinatorLeases`. Register that alias explicitly and use the scheduler's actual scope and resource prefix. Do not create an independent memory store merely to populate the UI. A wrapper implementing only `IExclusiveLeaseStore` remains read-only even when its underlying database provider supports administration.
 

@@ -12,13 +12,17 @@
             @if (Sensitive && !_revealed)
             {
                 <MudAlert Severity="Severity.Info">@L["Sensitive:MaskBanner:JsonDescription"]</MudAlert>
-                <MudButton Variant="Variant.Outlined" StartIcon="@MoIcons.Eye" OnClick="() => _revealed = true">@L["Sensitive:Actions:RevealJson"]</MudButton>
+                <MoAuthorize Permission="@ConfigurationPermissions.ViewSensitive" Context="access">
+                    <MudButton Variant="Variant.Outlined" StartIcon="@MoIcons.Eye" OnClick="() => _revealed = true">@L["Sensitive:Actions:RevealJson"]</MudButton>
+                </MoAuthorize>
             }
             else
             {
                 @if (Sensitive)
                 {
-                    <MudButton Variant="Variant.Text" StartIcon="@MoIcons.EyeOff" OnClick="() => _revealed = false">@L["Sensitive:Actions:MaskJson"]</MudButton>
+                    <MoAuthorize Permission="@ConfigurationPermissions.ViewSensitive" Context="access">
+                        <MudButton Variant="Variant.Text" StartIcon="@MoIcons.EyeOff" OnClick="() => _revealed = false">@L["Sensitive:Actions:MaskJson"]</MudButton>
+                    </MoAuthorize>
                 }
                 <MoJson @bind-Value="_json" @bind-Value:after="() => _draft = null" ReadOnly="false" ShowToolbar="false" ShowStatus="false" Rows="12" MaxHeight="320px" Label="@L["ImportExport:JsonEditor:Json"]" />
                 @if (_draft is { } draft)
@@ -39,7 +43,9 @@
     <DialogActions>
         <MudButton OnClick="() => MudDialog.Cancel()">@L["Common:Actions:Cancel"]</MudButton>
         <MudButton Variant="Variant.Outlined" Disabled="@(!CanAnalyze)" StartIcon="@MoIcons.Search" OnClick="Analyze">@L["ImportExport:JsonEditor:Analyze"]</MudButton>
-        <MudButton Variant="Variant.Filled" Color="Color.Primary" Disabled="@(!CanAnalyze || _draft is { ValidationIssues.Count: > 0 })" OnClick="Stage">@L["ImportExport:JsonEditor:Apply"]</MudButton>
+        <MoAuthorize Permission="@ConfigurationPermissions.Edit" Context="access">
+            <MudButton Variant="Variant.Filled" Color="Color.Primary" Disabled="@(!CanAnalyze || _draft is { ValidationIssues.Count: > 0 })" OnClick="Stage">@L["ImportExport:JsonEditor:Apply"]</MudButton>
+        </MoAuthorize>
     </DialogActions>
 </MudDialog>
 

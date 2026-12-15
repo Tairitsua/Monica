@@ -1,3 +1,4 @@
+using Monica.Testing.Authorization;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
@@ -22,7 +23,7 @@ internal sealed class TerminalRuntimeFixture : IAsyncDisposable
         var configured = Options.Create(options ?? new ModuleTerminalOption());
         Runner = new(Detector, configured, NullLogger<TerminalCommandRunner>.Instance, Factory, timeProvider);
         SessionService = new(Runner, Detector, configured, logger);
-        Facade = new(SessionService, NullLogger<TerminalFacade>.Instance, new EchoStringLocalizer<TerminalResource>());
+        Facade = new(TestPermissions.AllowAll(), SessionService, NullLogger<TerminalFacade>.Instance, new EchoStringLocalizer<TerminalResource>());
     }
     public string Root { get; }
     public ControlledTerminalProcessFactory Factory { get; } = new();

@@ -100,13 +100,15 @@
     </DialogContent>
     <DialogActions>
         <MudButton OnClick="Cancel">@L["Common:Actions:Cancel"]</MudButton>
-        <MudButton Color="Color.Error"
-                   Variant="Variant.Filled"
-                   StartIcon="@MoIcons.Delete"
-                   Disabled="@(!Preview.CanPurge || !_confirmed)"
-                   OnClick="Confirm">
-            @L["DefinitionPurge:Actions:Purge"]
-        </MudButton>
+        <MoAuthorize Permission="@ConfigurationPermissions.Purge" Context="access">
+            <MudButton Color="Color.Error"
+                       Variant="Variant.Filled"
+                       StartIcon="@MoIcons.Delete"
+                       Disabled="@(!Preview.CanPurge || !_confirmed)"
+                       OnClick="Confirm">
+                @L["DefinitionPurge:Actions:Purge"]
+            </MudButton>
+        </MoAuthorize>
     </DialogActions>
 </MudDialog>
 

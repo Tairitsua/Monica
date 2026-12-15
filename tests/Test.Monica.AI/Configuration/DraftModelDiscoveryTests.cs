@@ -1,3 +1,4 @@
+using Monica.Testing.Authorization;
 using AwesomeAssertions;
 using Monica.AI.Configuration.Facades;
 using Monica.AI.Configuration.Models;
@@ -18,7 +19,7 @@ public sealed class DraftModelDiscoveryTests
         using var workspace = new ConfigurationTestWorkspace();
         var settings = workspace.CreateService();
         using var registry = new AIProviderRegistry([], settings, workspace.Catalog);
-        var facade = new AIConfigurationFacade(settings, registry, workspace.Catalog);
+        var facade = new AIConfigurationFacade(TestPermissions.AllowAll(), settings, registry, workspace.Catalog);
 
         var result = await facade.DiscoverDraftModelsAsync(new AIProviderConfiguration { ProviderId = "", BaseUrl = endpoint.BaseUrl },
             "draft-key", ct: TestContext.Current.CancellationToken);
@@ -42,7 +43,7 @@ public sealed class DraftModelDiscoveryTests
         var settings = workspace.CreateService(new AIProviderDefinition(EAIProviderType.OpenAI,
             new OpenAIProviderOptions { ProviderId = "saved", ApiKey = "code-key", BaseUrl = "https://old.invalid" }));
         using var registry = new AIProviderRegistry([], settings, workspace.Catalog);
-        var facade = new AIConfigurationFacade(settings, registry, workspace.Catalog);
+        var facade = new AIConfigurationFacade(TestPermissions.AllowAll(), settings, registry, workspace.Catalog);
         var draft = new AIProviderConfiguration
         {
             ProviderId = "saved", BaseUrl = endpoint.BaseUrl,
@@ -71,13 +72,13 @@ public sealed class DraftModelDiscoveryTests
         using var workspace = new ConfigurationTestWorkspace();
         var settings = workspace.CreateService();
         using var registry = new AIProviderRegistry([], settings, workspace.Catalog);
-        var facade = new AIConfigurationFacade(settings, registry, workspace.Catalog);
+        var facade = new AIConfigurationFacade(TestPermissions.AllowAll(), settings, registry, workspace.Catalog);
 
         var result = await facade.DiscoverDraftModelsAsync(new AIProviderConfiguration { ProviderId = "draft", BaseUrl = endpoint.BaseUrl },
             "draft-secret", ct: TestContext.Current.CancellationToken);
 
         result.Status.Should().NotBe(ResultStatus.Ok);
-        result.Message.Should().NotContain("draft-secret").And.Contain("[redacted]");
+        result.Message.Should().Be("Model discovery failed.").And.NotContain("draft-secret");
         workspace.Store.Read().Revision.Should().Be(0);
     }
 
@@ -89,7 +90,7 @@ public sealed class DraftModelDiscoveryTests
         var settings = workspace.CreateService(new AIProviderDefinition(EAIProviderType.OpenAI,
             new OpenAIProviderOptions { ProviderId = "saved", ApiKey = "saved-key" }));
         using var registry = new AIProviderRegistry([], settings, workspace.Catalog);
-        var facade = new AIConfigurationFacade(settings, registry, workspace.Catalog);
+        var facade = new AIConfigurationFacade(TestPermissions.AllowAll(), settings, registry, workspace.Catalog);
 
         var result = await facade.DiscoverDraftModelsAsync(
             new AIProviderConfiguration { ProviderId = "saved", BaseUrl = endpoint.BaseUrl },
@@ -114,7 +115,7 @@ public sealed class DraftModelDiscoveryTests
         using var workspace = new ConfigurationTestWorkspace();
         var settings = workspace.CreateService();
         using var registry = new AIProviderRegistry([], settings, workspace.Catalog);
-        var facade = new AIConfigurationFacade(settings, registry, workspace.Catalog);
+        var facade = new AIConfigurationFacade(TestPermissions.AllowAll(), settings, registry, workspace.Catalog);
         using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
         var fetching = facade.DiscoverDraftModelsAsync(new AIProviderConfiguration { ProviderId = "draft", BaseUrl = endpoint.BaseUrl }, "key", ct: cancellation.Token);
         await endpoint.Credential.Task.WaitAsync(TestContext.Current.CancellationToken);

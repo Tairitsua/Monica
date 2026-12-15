@@ -53,7 +53,8 @@ public class ModuleDependencyInjectionUI : MonicaModule<ModuleDependencyInjectio
                     category,
                     addToNav: true,
                     navOrder: 10,
-                    descriptionKey: "Pages:DependencyInjection:Description");
+                    descriptionKey: "Pages:DependencyInjection:Description",
+                    requiredPermission: DependencyInjectionPermissions.View);
 
                 registry.RegisterLocalizedPage<UIDependencyInjectionServicesPage, DependencyInjectionResource>(
                     UIDependencyInjectionServicesPage.PAGE_URL,
@@ -62,7 +63,8 @@ public class ModuleDependencyInjectionUI : MonicaModule<ModuleDependencyInjectio
                     category,
                     addToNav: true,
                     navOrder: 20,
-                    descriptionKey: "Pages:DependencyInjectionServices:Description");
+                    descriptionKey: "Pages:DependencyInjectionServices:Description",
+                    requiredPermission: DependencyInjectionPermissions.View);
             }));
     }
 

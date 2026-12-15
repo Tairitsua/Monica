@@ -23,7 +23,7 @@ internal sealed class KnowledgeRetrievalState(
 
     internal bool HasActiveBatches => Snapshot?.Collections.Any(c => c.Evidence.BatchActive || c.Indexing > 0) == true
         || _batches.Values.Any(task => !task.IsCompleted);
-    internal bool IsBatchActive(KnowledgeCollectionView collection) => indexing.IsBatchActive(collection.Id)
+    internal bool IsBatchActive(KnowledgeCollectionView collection) => collection.Evidence.BatchActive
         || _batches.TryGetValue(collection.Id, out var task) && !task.IsCompleted;
     internal Result? BatchOutcome(string id) =>
         _batches.TryGetValue(id, out var task) && task.IsCompletedSuccessfully ? task.Result : null;
@@ -37,7 +37,7 @@ internal sealed class KnowledgeRetrievalState(
             var inventory = indexing.GetCollectionReadinessAsync(sample, ct);
             var models = embeddings.GetEmbeddingModelDiagnosticsAsync();
             var routing = chunkers.GetManagementStateAsync();
-            var store = vectors.GetDiagnostics();
+            var store = await vectors.GetDiagnosticsAsync();
             await Task.WhenAll(inventory, models, routing);
             ct.ThrowIfCancellationRequested();
 
@@ -80,7 +80,7 @@ internal sealed class KnowledgeRetrievalState(
 
     internal void SubmitBatch(string id, string[] documentIds, int concurrency)
     {
-        if (indexing.IsBatchActive(id) || (_batches.TryGetValue(id, out var task) && !task.IsCompleted)) return;
+        if (Snapshot?.Find(id)?.Evidence.BatchActive == true || (_batches.TryGetValue(id, out var task) && !task.IsCompleted)) return;
         _batches[id] = RunBatchAsync(id, documentIds, concurrency);
     }
 

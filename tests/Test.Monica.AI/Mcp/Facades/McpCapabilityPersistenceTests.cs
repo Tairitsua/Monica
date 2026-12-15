@@ -1,3 +1,10 @@
+using System.Net;
+using Monica.AI.Chat.Facades;
+using Monica.AI.KnowledgeBase.Facades;
+using Monica.AI.RAG.Facades;
+using Monica.AI.Configuration.Facades;
+using Microsoft.AspNetCore.Routing;
+using Monica.Core.Authorization;
 using System.Runtime.CompilerServices;
 using System.Text.Json;
 using AwesomeAssertions;
@@ -30,6 +37,52 @@ namespace Test.Monica.AI.Mcp.Facades;
 
 public sealed class McpCapabilityPersistenceTests
 {
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    [InlineData(true, true)]
+    public async Task Catalog_WhenInspectionIsGranted_ShouldKeepExecutionAndExternalHeadersPrivate(bool ai, bool mcp)
+    {
+        using var files = new FileChatStorageFixture();
+        var ct = TestContext.Current.CancellationToken;
+        const string secret = "private-connection-header";
+        await WriteProfilesAsync(files.Files.GetPath("external-profiles.json"), ct, Valid("private") with
+        {
+            Endpoint = "invalid-endpoint", Headers = new() { ["Authorization"] = secret }
+        });
+        var factory = new McpTestApplicationFactory(files, knowledgeBase: true, rag: true, management: auth =>
+        {
+            if (ai) auth.For(AIPermissions.View, KnowledgeBasePermissions.View, RAGPermissions.View).AllowAnonymous();
+            if (mcp) auth.For(McpPermissions.View).AllowAnonymous();
+        });
+        await using var application = await factory.CreateAsync(cancellationToken: ct);
+        await using var scope = application.CreateScope(ct);
+        var inspect = ai ? ResultStatus.Ok : ResultStatus.Unauthorized;
+        var management = await scope.Resolve<AgentCapabilityFacade>().GetManagementInfoAsync(ct);
+        management.Status.Should().Be(inspect);
+        if (ai) management.Data!.McpEntries.Any(entry => entry.Name == "private").Should().Be(mcp);
+        JsonSerializer.Serialize(management.Data).Should().NotContain(secret);
+        var profile = scope.Resolve<McpFacade>();
+        var catalog = await profile.GetManagementInfoAsync(ct);
+        catalog.Status.Should().Be(mcp ? ResultStatus.Ok : ResultStatus.Unauthorized);
+        if (mcp) catalog.Data!.McpEntries.Single(entry => entry.Name == "private").McpExternalProfile.Should().BeNull();
+        (await profile.SaveExternalProfileAsync(Valid("new"), ct)).Status.Should().Be(ResultStatus.Unauthorized);
+        (await scope.Resolve<AIConfigurationFacade>().GetAsync(ct)).Status.Should().Be(inspect);
+        (await scope.Resolve<ChatFacade>().CreateSessionAsync(ct: ct)).Status.Should().Be(ResultStatus.Unauthorized);
+        (await scope.Resolve<ChatHistoryFacade>().GetCatalogAsync(ct)).Status.Should().Be(ResultStatus.Unauthorized);
+        (await scope.Resolve<KnowledgeBaseFacade>().GetAllAsync()).Status.Should().Be(inspect);
+        (await scope.Resolve<KnowledgeBaseFacade>().DeleteAsync("missing")).Status.Should().Be(ResultStatus.Unauthorized);
+        (await scope.Resolve<RAGIndexingFacade>().GetCollectionReadinessAsync(ct: ct)).Status.Should().Be(inspect);
+        (await scope.Resolve<RAGIndexingFacade>().CancelBatchAsync("missing", ct)).Status.Should().Be(ResultStatus.Unauthorized);
+        using var http = McpTestApplicationFactory.CreateHttpClient(application);
+        using var response = await http.GetAsync("/ai/providers", ct);
+        response.StatusCode.Should().Be(ai ? HttpStatusCode.OK : HttpStatusCode.Unauthorized);
+        var endpoint = application.Services.GetRequiredService<EndpointDataSource>().Endpoints.OfType<RouteEndpoint>()
+            .Single(route => route.RoutePattern.RawText == "/ai/providers");
+        endpoint.Metadata.GetMetadata<OperationalAccessContract>().Should().NotBeNull();
+    }
+
     [Fact]
     public async Task Commands_WhenExternalStoreIsCorrupt_ShouldFailOnlyAtItsOwnBoundaryAndIsolateDisabledChat()
     {
@@ -50,14 +103,14 @@ public sealed class McpCapabilityPersistenceTests
         var management = await capabilities.GetManagementInfoAsync(ct);
         management.IsFailure().Should().BeTrue();
         management.Data.Should().BeNull();
-        management.Message.Should().Contain(path);
+        management.Message.Should().NotBeNullOrWhiteSpace().And.NotContain(path);
         var save = await mcp.SaveExternalProfileAsync(Valid("test"), ct);
         save.IsFailure().Should().BeTrue();
         save.Data.Should().BeNull();
-        save.Message.Should().Contain(path);
+        save.Message.Should().NotBeNullOrWhiteSpace().And.NotContain(path);
         var delete = await mcp.DeleteExternalProfileAsync("test", ct);
         delete.IsFailure().Should().BeTrue();
-        delete.Message.Should().Contain(path);
+        delete.Message.Should().NotBeNullOrWhiteSpace().And.NotContain(path);
         (await File.ReadAllBytesAsync(path, ct)).Should().Equal(original);
 
         // Independent capability commands commit without querying broken external discovery.
@@ -109,9 +162,9 @@ public sealed class McpCapabilityPersistenceTests
 
         await File.WriteAllTextAsync(path, "{broken", ct);
         (await capabilities.GetManagementInfoAsync(ct)).Data!.McpEntries.Should().ContainSingle(entry => entry.Name == "original");
-        (await capabilities.RefreshAsync(ct)).Message.Should().Contain(path);
+        (await capabilities.RefreshAsync(ct)).Message.Should().NotBeNullOrWhiteSpace().And.NotContain(path);
         (await capabilities.GetManagementInfoAsync(ct)).IsFailure().Should().BeTrue();
-        (await mcp.ReloadExternalProfilesAsync(ct)).Message.Should().Contain(path);
+        (await mcp.ReloadExternalProfilesAsync(ct)).Message.Should().NotBeNullOrWhiteSpace().And.NotContain(path);
 
         // The failed cold load is not cached. All structurally valid rows remain individually repairable.
         await WriteProfilesAsync(path, ct,
@@ -206,7 +259,7 @@ public sealed class McpCapabilityPersistenceTests
         var result = await scope.Resolve<AgentCapabilityFacade>().GetManagementInfoAsync(ct);
         result.IsFailure().Should().BeTrue();
         result.Data.Should().BeNull();
-        result.Message.Should().Contain("conflicts with another MCP entry");
+        result.Message.Should().Be("AgentCapability operation failed.");
     }
 
     [Fact]

@@ -24,23 +24,24 @@ public sealed class ModuleDiagnosticsSnapshotConcurrencyTests
     {
         using var projectionGate = new SnapshotProjectionGate();
         using var host = CreateHost();
-        var facade = host.Services.GetRequiredService<ModuleDiagnosticsFacade>();
+        using var diagnosticsScope = host.Services.CreateScope();
+        var facade = diagnosticsScope.ServiceProvider.GetRequiredService<ModuleDiagnosticsFacade>();
         var diagnostics = host.Services.GetRequiredService<ModuleDiagnosticsService>();
         diagnostics.SetSnapshotProjectionObserver(projectionGate.WaitForRelease);
         try
         {
             var firstProjection = Task.Factory.StartNew(
-                facade.GetSnapshot,
+                facade.GetSnapshotAsync,
                 CancellationToken.None,
                 TaskCreationOptions.LongRunning,
-                TaskScheduler.Default);
+                TaskScheduler.Default).Unwrap();
             projectionGate.WaitUntilEntered(HANG_GUARD, TestContext.Current.CancellationToken);
-            var competingProjection = facade.GetSnapshot();
+            var competingProjection = await facade.GetSnapshotAsync();
             projectionGate.Release();
             var firstResult = await firstProjection.WaitAsync(
                 HANG_GUARD,
                 TestContext.Current.CancellationToken);
-            var results = new[] { firstResult, competingProjection, facade.GetSnapshot() };
+            var results = new[] { firstResult, competingProjection, await facade.GetSnapshotAsync() };
 
             results.Should().OnlyContain(result => result.Status == ResultStatus.Ok && result.Data != null);
             var snapshots = results.Select(static result => result.Data!).ToArray();
@@ -64,28 +65,29 @@ public sealed class ModuleDiagnosticsSnapshotConcurrencyTests
         using var projectionGate = new SnapshotProjectionGate();
         using var host = CreateHost(gate);
         var application = host.Services.GetRequiredService<MonicaApplication>();
-        var facade = host.Services.GetRequiredService<ModuleDiagnosticsFacade>();
+        using var diagnosticsScope = host.Services.CreateScope();
+        var facade = diagnosticsScope.ServiceProvider.GetRequiredService<ModuleDiagnosticsFacade>();
         var diagnostics = host.Services.GetRequiredService<ModuleDiagnosticsService>();
         try
         {
             gate.WaitUntilEntered(HANG_GUARD, TestContext.Current.CancellationToken);
-            var initial = facade.GetSnapshot().Data!;
+            var initial = (await facade.GetSnapshotAsync()).Data!;
             diagnostics.SetSnapshotProjectionObserver(projectionGate.WaitForRelease);
             var inFlightLiveProjection = Task.Factory.StartNew(
-                () => facade.GetSnapshot().Data!,
+                async () => (await facade.GetSnapshotAsync()).Data!,
                 CancellationToken.None,
                 TaskCreationOptions.LongRunning,
-                TaskScheduler.Default);
+                TaskScheduler.Default).Unwrap();
             projectionGate.WaitUntilEntered(HANG_GUARD, TestContext.Current.CancellationToken);
 
             gate.Release();
             application.Modules.DrainStartupWork();
-            var terminal = facade.GetSnapshot().Data!;
+            var terminal = (await facade.GetSnapshotAsync()).Data!;
             projectionGate.Release();
             var lateProjectionResult = await inFlightLiveProjection.WaitAsync(
                 HANG_GUARD,
                 TestContext.Current.CancellationToken);
-            var repeated = facade.GetSnapshot().Data!;
+            var repeated = (await facade.GetSnapshotAsync()).Data!;
 
             initial.IsFinal.Should().BeFalse();
             initial.Outcome.Should().BeNull();
@@ -119,6 +121,7 @@ public sealed class ModuleDiagnosticsSnapshotConcurrencyTests
         {
             monica.ConfigureModuleSystem(static options => options.MaxConcurrentStartupWorkItems = 2);
             monica.ConfigureTypeDiscovery(static options => options.ExcludeDefault());
+            monica.AddAuthorization(auth => auth.For(ModuleSystemPermissions.View).AllowAnonymous());
             monica.AddModuleSystem();
             if (gate is not null)
             {
