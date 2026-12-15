@@ -1,7 +1,9 @@
 using System.Net.Http.Json;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using Monica.ApplicationModel.Abstractions;
 using Monica.Core.ApplicationRoles;
+using Monica.Core.Identity;
 using Monica.Core.JsonSerialization.Abstractions;
 using Monica.Core.Mediator;
 using Monica.Core.Results;
@@ -25,7 +27,8 @@ internal sealed class ApplicationApiInvoker(
     IEnumerable<IApplicationInvocationAuthorityPolicy> authorities,
     IServiceProvider services,
     IRoleHealthStateProvider? roleHealth = null,
-    IRoleQuarantineRequestMetrics? metrics = null) : IApplicationApiInvoker
+    IRoleQuarantineRequestMetrics? metrics = null,
+    ICircuitPrincipalAccessor? circuit = null) : IApplicationApiInvoker
 {
     private readonly IApplicationInvocationAuthorityPolicy? _authority = authorities.SingleOrDefault();
 
@@ -68,6 +71,11 @@ internal sealed class ApplicationApiInvoker(
         }
 
         ApiTransactionPolicy.EnsureRemoteAllowed(services, transaction);
+        // Pooled HTTP handlers cannot resolve the active circuit from their own DI scope.
+        var callers = circuit is { IsInCircuit: true } ? services.GetRequiredService<CallerPrincipalScope>() : null;
+        using var identity = callers is { Current: null }
+            ? callers.Use(await circuit!.GetPrincipalAsync(cancellationToken))
+            : null;
         using var client = clients.CreateClient(catalog.GetClientName(destination.AppId, destination.ProviderKey));
         var operationName = requestType.Name.StartsWith("Command", StringComparison.Ordinal) ? requestType.Name["Command".Length..]
             : requestType.Name.StartsWith("Query", StringComparison.Ordinal) ? requestType.Name["Query".Length..] : requestType.Name;

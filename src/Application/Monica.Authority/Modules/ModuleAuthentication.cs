@@ -121,7 +121,11 @@ public class ModuleAuthentication : MonicaModule<ModuleAuthenticationOption>, IW
         services.AddSingleton<IJwtAuthManager>(sp => sp.GetRequiredService<JwtAuthManager>());
         services.AddSingleton<IAccessTokenIssuer>(sp => sp.GetRequiredService<JwtAuthManager>());
         services.AddSingleton<IPasswordCrypto, PasswordCrypto>();
-        services.Configure<SystemUserOptions>(options => options.SetCurSystemUser(EDefaultSystemUser.System));
+        // A host-defined catalog owns the system IDs, including the first reserved ID.
+        services.PostConfigure<SystemUserOptions>(options =>
+        {
+            if (options.SystemUserEnums is null) options.SetCurSystemUser(EDefaultSystemUser.System);
+        });
         services.AddSingleton<ISystemUserManager, SystemUserManager>();
         services.AddAuthentication(x =>
         {

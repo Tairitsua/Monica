@@ -119,9 +119,25 @@ public sealed class ModuleAuthenticationTests
         sessions.UsersRefreshTokensReadOnlyDictionary.Should().BeEmpty();
     }
 
+    [Fact]
+    public async Task ConfigSystemUser_WhenHostSuppliesAccounts_ShouldReplaceTheDefaultCatalog()
+    {
+        var factory = new AuthenticationFactory(Environments.Development, customAccounts: true);
+        await using var app = await factory.CreateAsync(cancellationToken: TestContext.Current.CancellationToken);
+        var users = app.Services.GetRequiredService<ISystemUserManager>();
+        var accounts = users.GetAllSystemUserInfos().ToArray();
+
+        Assert.Equal(2, accounts.Length);
+        Assert.Equal(2, accounts.Select(account => account.UserId).Distinct().Count());
+        Assert.Equal("Worker", users.GetCurSystemUserPrinciple().Identity!.Name);
+        Assert.Equal(users.GetTokenOfSystemUser(Account.Worker), users.GetTokenOfCurSystemUser());
+    }
+
+    private enum Account { Worker, Reader }
+
     private sealed class AuthenticationFactory(
         string environmentName,
-        Action<ModuleAuthenticationOption>? configure = null, TimeProvider? clock = null)
+        Action<ModuleAuthenticationOption>? configure = null, TimeProvider? clock = null, bool customAccounts = false)
         : MonicaTestApplicationFactory<ModuleAuthenticationTests>
     {
         protected override Func<Type, bool> FilterDiscoveredType =>
@@ -133,7 +149,10 @@ public sealed class ModuleAuthenticationTests
             if (clock is not null) builder.Services.AddSingleton(clock);
         }
 
-        protected override void ConfigureMonica(IMonicaBuilder builder) =>
-            builder.AddAuthentication(configure);
+        protected override void ConfigureMonica(IMonicaBuilder builder)
+        {
+            var registration = builder.AddAuthentication(configure);
+            if (customAccounts) registration.ConfigSystemUser(Account.Worker);
+        }
     }
 }

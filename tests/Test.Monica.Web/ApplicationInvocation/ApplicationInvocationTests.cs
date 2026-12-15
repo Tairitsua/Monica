@@ -2,6 +2,8 @@ using System.Collections.Concurrent;
 using System.ComponentModel.DataAnnotations;
 using System.Diagnostics.Metrics;
 using System.Net;
+using System.Net.Http.Headers;
+using System.Security.Claims;
 using System.Reflection;
 using System.Text;
 using System.Text.Json;
@@ -26,6 +28,7 @@ using Monica.Configuration.Annotations;
 using Monica.Configuration.Models;
 using Monica.Core.ApplicationRoles;
 using Monica.Core.Execution;
+using Monica.Core.Identity;
 using Monica.Core.Mediator;
 using Monica.Core.Modularity;
 using Monica.Core.Modularity.Abstractions;
@@ -527,6 +530,48 @@ public sealed class ApplicationInvocationTests
             services.AddSingleton<RecordingTransport>();
             services.AddSingleton<AuthorityChoice>();
         }
+    }
+
+    [Fact]
+    public async Task Invoke_WhenRemoteFromCircuit_ShouldExposeLiveCallerToCredentialProviderAndRestoreScope()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var circuit = new TestCircuit();
+        await using var host = await new InvocationApplicationFactory().CreateAsync(seams =>
+        {
+            seams.With<ICircuitPrincipalAccessor>(circuit);
+            seams.With<IOutboundCredentialProvider>(sp => new CircuitCredentials(sp.GetRequiredService<CallerPrincipalScope>()));
+        }, ct);
+        await using var scope = host.CreateScope(ct);
+        var invoker = scope.Resolve<IApplicationApiInvoker>();
+        var callers = scope.Resolve<CallerPrincipalScope>();
+        var sent = scope.Resolve<RecordingTransport>().Calls;
+
+        await invoker.InvokeAsync(new CommandConstrained(88), RequiredEndpoint, ct);
+        Assert.Null(callers.Current);
+        using (callers.Use(new ClaimsPrincipal(new ClaimsIdentity())))
+            await invoker.InvokeAsync(new CommandConstrained(88), RequiredEndpoint, ct);
+        circuit.User = "second";
+        await invoker.InvokeAsync(new CommandConstrained(88), RequiredEndpoint, ct);
+
+        Assert.Equal(new string?[] { "Bearer first", null, "Bearer second" }, sent.Select(r => r.Authorization));
+        Assert.Null(callers.Current);
+    }
+
+    private sealed class TestCircuit : ICircuitPrincipalAccessor
+    {
+        public string User { get; set; } = "first";
+        public bool IsInCircuit => true;
+        public ClaimsPrincipal? Current => null;
+        public ValueTask<ClaimsPrincipal> GetPrincipalAsync(CancellationToken cancellationToken = default)
+            => ValueTask.FromResult(new ClaimsPrincipal(new ClaimsIdentity([new Claim(ClaimTypes.Name, User)], "test")));
+    }
+
+    private sealed class CircuitCredentials(CallerPrincipalScope callers) : IOutboundCredentialProvider
+    {
+        public ValueTask<AuthenticationHeaderValue?> GetCredentialAsync(CancellationToken cancellationToken = default)
+            => ValueTask.FromResult(callers.Current?.Identity?.Name is { } user
+                ? new AuthenticationHeaderValue("Bearer", user) : null);
     }
 
     private sealed class OrdinaryHttpProvider : IApiHttpClientRegisterProvider

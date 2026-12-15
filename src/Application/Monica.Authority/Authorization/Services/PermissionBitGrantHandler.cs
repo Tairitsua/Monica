@@ -10,7 +10,9 @@ public sealed class PermissionBitGrantHandler<TEnum>(IPermissionBitChecker<TEnum
 {
     protected override Task HandleRequirementAsync(AuthorizationHandlerContext context, PermissionGrantRequirement requirement)
     {
-        if (checker.IsGranted(context.User, requirement.Permission.Name))
+        // Enum.TryParse also accepts numbers, whitespace and comma-separated combinations.
+        var name = requirement.Permission.Name;
+        if (Enum.IsDefined(typeof(TEnum), name) && checker.IsGranted(context.User, name))
             context.Succeed(requirement);
         return Task.CompletedTask;
     }

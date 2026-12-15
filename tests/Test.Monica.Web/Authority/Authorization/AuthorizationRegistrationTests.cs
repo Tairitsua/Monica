@@ -29,6 +29,21 @@ public sealed class AuthorizationRegistrationTests
         Assert.False((await authorizer.AuthorizeAsync(principal, "Write", ct: TestContext.Current.CancellationToken)).IsAllowed);
     }
 
+    [Theory]
+    [InlineData("1")]
+    [InlineData("Read, Read")]
+    [InlineData(" Read ")]
+    public async Task Grant_WhenPermissionIsNotAnExactMemberName_ShouldNotInterpretItAsABit(string name)
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var application = await new PermissionFactory().CreateAsync(cancellationToken: ct);
+        var checker = application.Services.GetRequiredService<IPermissionBitChecker<Permission>>();
+        var principal = new ClaimsPrincipal(new ClaimsIdentity([checker.ToClaim([Permission.Read])], "test"));
+        await using var scope = application.CreateScope(ct);
+
+        Assert.False((await scope.Resolve<IPermissionAuthorizer>().AuthorizeAsync(principal, name, ct: ct)).IsAllowed);
+    }
+
     private sealed class PermissionFactory : MonicaTestApplicationFactory<AuthorizationRegistrationTests>
     {
         protected override Func<Type, bool> FilterDiscoveredType =>
@@ -42,6 +57,9 @@ public sealed class AuthorizationRegistrationTests
                 {
                     p.Read("Read");
                     p.Write("Write");
+                    p.Read("1");
+                    p.Read("Read, Read");
+                    p.Read(" Read ");
                 });
                 options.ForApplication().RequireGrant();
             }).AddPermissionBits<Permission>("permissions");
