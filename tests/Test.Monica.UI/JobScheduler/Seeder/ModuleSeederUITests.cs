@@ -40,7 +40,7 @@ public sealed class ModuleSeederUITests
     }
 
     [Fact]
-    public async Task Composition_ShouldRegisterScopedAccessAndSingletonSessionFactory()
+    public async Task Composition_ShouldRegisterScopedAccessAndScopedSessionFactory()
     {
         await using var app = Compose();
         using var firstScope = app.Services.CreateScope();
@@ -54,7 +54,10 @@ public sealed class ModuleSeederUITests
             .Should().NotBeSameAs(firstAccess);
 
         var firstFactory = firstScope.ServiceProvider.GetRequiredService<SeederPageSessionFactory>();
-        secondScope.ServiceProvider.GetRequiredService<SeederPageSessionFactory>().Should().BeSameAs(firstFactory);
+        firstScope.ServiceProvider.GetRequiredService<SeederPageSessionFactory>()
+            .Should().BeSameAs(firstFactory);
+        secondScope.ServiceProvider.GetRequiredService<SeederPageSessionFactory>()
+            .Should().NotBeSameAs(firstFactory);
     }
 
     [Theory]
@@ -89,6 +92,11 @@ public sealed class ModuleSeederUITests
         var builder = WebApplication.CreateBuilder(new WebApplicationOptions
         {
             ApplicationName = typeof(ModuleSeederUI).Assembly.GetName().Name
+        });
+        builder.Host.UseDefaultServiceProvider(options =>
+        {
+            options.ValidateScopes = true;
+            options.ValidateOnBuild = true;
         });
         builder.AddMonica(monica =>
         {

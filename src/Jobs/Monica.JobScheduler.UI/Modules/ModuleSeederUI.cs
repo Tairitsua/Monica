@@ -67,7 +67,7 @@ public sealed class ModuleSeederUI : MonicaModule<ModuleSeederUIOption>, IUIModu
     /// <inheritdoc />
     public override void ConfigureServices(ModuleContext<ModuleSeederUIOption> context)
     {
-        context.Services.TryAddSingleton<SeederPageSessionFactory>();
+        context.Services.TryAddScoped<SeederPageSessionFactory>();
     }
 }
 
