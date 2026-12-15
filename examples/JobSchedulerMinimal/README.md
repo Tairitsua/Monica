@@ -10,7 +10,9 @@ dotnet run --project examples/JobSchedulerMinimal/JobSchedulerMinimal.csproj
 
 Open <http://127.0.0.1:5298/job-scheduler>.
 
-The launch profile uses the `Development` environment so Blazor static web assets from the referenced UI modules are available during `dotnet run`.
+Open the [execution ledger](http://127.0.0.1:5298/job-scheduler/executions) and refresh it after two runs. Compare the successful `Minimal heartbeat` records with the terminal timestamps, about 30 seconds apart.
+
+The launch profile uses `Development`. The [web project](JobSchedulerMinimal.csproj) has no local `.razor` files and sets `RequiresAspNetWebAssets` to `true` to include the Blazor script. When adapting this example, enable the in-memory scheduler and dashboard only in development. Use the matching `Monica.JobScheduler.UI` package, preserve existing routes and reuse the host’s composition callback. The root redirect and project reference belong to this standalone sample.
 
 ## What It Registers
 

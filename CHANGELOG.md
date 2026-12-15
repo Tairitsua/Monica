@@ -4,9 +4,17 @@ All notable changes to Monica are documented in this file.
 
 This project follows semantic versioning for public NuGet packages. Release candidates may still include breaking changes before the stable `1.0.0` release.
 
-## [Unreleased]
+## [1.0.0-rc.16] - Unreleased
+
+### Added
+
+- The order application includes an internal, permission-checked draft-count query on the Reporting role. [Behavior tests](tests/Test.Monica.Reference.Api/Composition/InternalOperationTests.cs) cover local execution, split placement, caller admission and refusal to cross a shared physical transaction.
+- [Task-oriented Skills](skills/monica-application/SKILL.md) and [building block templates](skills/monica-application-building-blocks/references/templates) describe application roles, invocation, testing and hosting. The release exports a checksummed knowledge snapshot for Monica Docs.
 
 ### Breaking Changes
+
+- Applications use a unified domain and role model. Host placement is a deployment decision. Use [application architecture](skills/monica-application/SKILL.md), [deployment](skills/monica-application-deployment/SKILL.md) and [execution](skills/monica-infra-execution/SKILL.md) together when moving an operation.
+- The Framework distribution contains Skills and their release metadata. The independently versioned [Guide client](https://monica.dpdns.org/downloads) can install the bundle for a project. The Framework archive contains no Guide executable.
 
 - Library projects moved from the repository root into 16 vertical pillars under `src/<Pillar>/<Package>/` (71 projects). `Monica.Experimental` remains in the solution under `experiments/` but is not a framework package. Every `Monica.*.UI` package sits beside the runtime it extends and uses a `RootNamespace` equal to its package ID. Repositories that consume Monica from source reference `src/<Pillar>/Monica.<Name>/Monica.<Name>.csproj`.
 - Eleven packages were merged, split, or renamed; see Migration.

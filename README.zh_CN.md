@@ -1,227 +1,89 @@
 # Monica
 
-<p align="center">
-  <img src="logo.png" alt="Monica Logo" width="200" />
-</p>
+**让 AI 按团队的方式写 .NET 应用。**
 
-<p align="center">
-  <a href="https://github.com/Tairitsua/Monica/actions/workflows/unit-tests.yml"><img src="https://github.com/Tairitsua/Monica/actions/workflows/unit-tests.yml/badge.svg" alt="Unit Tests"></a>
-  <a href="https://www.nuget.org/packages?q=Monica"><img src="https://img.shields.io/nuget/v/Monica.Core.svg" alt="NuGet"></a>
-  <a href="https://github.com/Tairitsua/Monica/blob/main/LICENSE.txt"><img src="https://img.shields.io/github/license/Tairitsua/Monica" alt="License"></a>
-  <a href="https://monica.dpdns.org/"><img src="https://img.shields.io/badge/docs-online-brightgreen.svg" alt="Documentation"></a>
-  <a href="https://deepwiki.com/Tairitsua/Monica"><img src="https://deepwiki.com/badge.svg" alt="Ask DeepWiki"></a>
-</p>
+[![Build](https://github.com/Tairitsua/Monica/actions/workflows/unit-tests.yml/badge.svg)](https://github.com/Tairitsua/Monica/actions/workflows/unit-tests.yml) [![NuGet](https://img.shields.io/nuget/vpre/Monica.Core.svg?color=5146df)](https://www.nuget.org/packages/Monica.Core) [![MIT](https://img.shields.io/github/license/Tairitsua/Monica)](LICENSE.txt)
 
-<p align="center">
-  <a href="README.md">English</a> | 简体中文
-</p>
+[快速开始](https://monica.dpdns.org/zh-CN/docs/getting-started) · [体验工作台](https://monica.dpdns.org/zh-CN/workbench) · [Agent Skills](https://monica.dpdns.org/zh-CN/skills) · [English](README.md)
 
-<p align="center">
-  <strong>AI agent 能遵循的架构，人类能检查的系统。</strong>
-</p>
+Monica 是面向编码 Agent 的开源 .NET 应用框架。你提出需求，Agent 根据项目约定和构件模板落笔。评审时，团队可以用测试检查行为，打开工作台核对运行结果。
 
-Monica 是面向 Agent 驱动开发的模块化 .NET 基础设施库。应用可按需采用各个模块；开发者与编码 Agent 共用模块组合、DDD 构件和运行时诊断的类型化语言，使生成的代码结构可预期，运行中的系统可检查。
+> **.NET 10 · 1.0.0-rc.16** · 当前为候选版本，1.0 正式发布前仍可能调整公开契约。
 
-> **候选版本**：Monica 1.0.0-rc.12 是用于验证和反馈的预发布版本。在 1.0.0 稳定版之前仍可能出现破坏性变更。
+## 先做成一件事
 
-## 快速链接
+两条路径都可以直接开始，无需安装 Monica Guide 或本地 Skills。
 
-- 文档站点：<https://monica.dpdns.org/>
-- Monica.Docs 示例仓库：<https://github.com/Tairitsua/Monica.Docs>
-- JobScheduler 使用知识：<https://monica.dpdns.org/zh-CN/skills/monica-infra-jobs>
-- 更新日志：[CHANGELOG.md](CHANGELOG.md)
+### 给已有 ASP.NET Core 项目加定时任务
 
-## 为什么是 Monica
+打开[定时任务指南](https://monica.dpdns.org/zh-CN/docs/getting-started/recurring-job)，点「交给 Agent」复制完整说明，也可以自己按步骤做。
 
-- AI 可以很快产出代码，但如果没有统一规格，代码会在规模增长后变得脆弱且难以观测。
-- Monica 把基础设施本身变成规格：`AddMonica(...)` 先记录一个宿主的完整模块图，验证依赖与循环，再按确定性阶段应用注册。
-- 每个组合都属于具体宿主；同一进程中的多个宿主不共享模块注册表、选项或构件目录。
-- 仓库以 `skills/` 作为 Monica Agent Skills 的唯一源码；`.agents/` 与 `.claude/` 下的投影由 `python scripts/sync_agent_skills.py --write` 按需生成，属于本地 Agent 状态、不进入 git，生成器只接管受管 Monica 目录，外部 Skill 原样保留。
+> 只在开发环境每 30 秒记录一次心跳。调度器使用独立作用域和内存存储，保留现有首页与路由。完成后，在工作台给我看两次成功记录。
 
-## 工作台导览
+引入与项目同版的 `Monica.JobScheduler.UI`，沿用宿主已有的 `AddMonica` 注册点。如果可执行项目里没有 `.razor` 文件，在它的项目文件中设置 `<RequiresAspNetWebAssets>true</RequiresAspNetWebAssets>`，让工作台能加载 Blazor 脚本。
 
-[![观看《走进 Monica》，54 秒工作台实机短片](https://raw.githubusercontent.com/Tairitsua/Monica/dda9bd982a0aa48e862eb37b39abc1316d6cb39a/.github/media/tour-poster.webp)](https://monica.dpdns.org/demo/media/tour.html?film=readme&lang=zh)
+打开 `/job-scheduler/executions`，刷新执行账本。对照终端日志，确认 **Minimal heartbeat** 连续两次成功，时间相隔约 30 秒。重启后内存记录清空。
 
-沿着模块依赖图查看上下游，检查失败作业，追溯配置来源，再看一条遥测采样和一次 AI 工具调用。短片使用 Northstar Commerce 的虚构零售数据。[在 Monica Docs 中动手体验](https://monica.dpdns.org/zh-CN#example)
+[定时任务模板](skills/monica-application-building-blocks/references/templates/job.md) · [调度器 Skill](skills/monica-infra-jobs/references/scheduler.md) · [独立运行示例](examples/JobSchedulerMinimal/Program.cs)
 
-## JobScheduler 代码示例
+### 运行订单参考应用
 
-```csharp
-using Microsoft.Extensions.Logging;
-using Monica.Core.Modularity.Extensions;
-using Monica.JobScheduler.Abstractions;
-using Monica.JobScheduler.Annotations;
-using Monica.Modules;
+准备好 .NET 10 SDK，在本仓库根目录启动[订单应用](examples/Monica.ReferenceApplication)。
 
-var builder = WebApplication.CreateBuilder(args);
-
-builder.AddMonica(monica =>
-{
-    monica.ConfigureApplication(options =>
-    {
-        options.AppName = "Orders";
-        options.AppId = "orders";
-    });
-
-    monica.AddJobScheduler(options => options.ProjectName = "Orders")
-        .UseSchedulerScope("local-dev")
-        .UseInMemoryStore();
-
-    monica.AddJobSchedulerUI();
-});
-
-var app = builder.Build();
-app.UseMonica();
-app.MapMonica();
-app.Run();
-
-[JobConfig(
-    JobName = "Heartbeat",
-    Description = "每五分钟写一次心跳日志。",
-    CronSchedule = "0 */5 * * * *")]
-public sealed class HeartbeatJob(ILogger<HeartbeatJob> logger) : RecurringJob(logger)
-{
-    public override Task ExecuteAsync(CancellationToken cancellationToken)
-    {
-        logger.LogInformation("Heartbeat job ran.");
-        return Task.CompletedTask;
-    }
-}
+```bash
+dotnet run --project examples/Monica.ReferenceApplication/src/AppHost/Monica.Reference.Api --launch-profile Manual
 ```
 
-使用持久化生产 store 时，worker 崩溃后执行租约会以至少一次语义恢复，fencing 会拒绝已过期租约继续修改状态。每个宿主按自己的 owner 身份同步、调度并执行本地发现的作业；同一 scope 内的副本通过持久化 CAS 协调。并发门以 scheduler scope、owner 和 `JobKey` 为身份。但 fencing 无法让任意业务副作用自动获得严格一次语义；作业仍应使用幂等键或事务型业务边界保护这些副作用。
+打开[订单页](http://localhost:5275/orders)，审批 `MON-1002`。刚启动的示例有两张草稿，审批后应从 **2 张变成 1 张**。刷新页面，确认审批结果仍在。重启应用会重置示例数据。
 
-- 定时作业和触发式作业共享同一套持久化执行模型。
-- 每个宿主同时运行本地定义同步、调度器和 worker；持久化游标、并发门与执行租约共同保证副本之间的分布式正确性。
-- JobScheduler UI 工作区提供运行时 Tab：展示当前宿主的生效配置、存储身份、本机调度面就绪状态，以及范围内每个所有者的持久化足迹（在线阈值 = 3 个快照同步间隔，契约随数据下发）。同时注册了 ServiceDiscovery 的宿主可再加 `monica.AddJobSchedulerServiceDiscoveryInsight()`（包 `Monica.JobScheduler.ServiceDiscovery.UI`），为该 Tab 增加基于心跳的 Worker 实例视图；未接入时仅隐藏该表并显示接入提示，不影响其余内容。
-- 需要浏览器运维界面时，在同一个 `AddMonica(...)` 回调中加入 `monica.AddJobSchedulerUI()`。UI 需要 ASP.NET Core Web 宿主来提供 Blazor 路由和静态资源。
-- 最小可运行参考见 [`examples/JobSchedulerMinimal`](examples/JobSchedulerMinimal)，它演示了如何用最少 ASP.NET Core 宿主在 `/job-scheduler` 跑起 JobScheduler + JobScheduler UI。
+[跟着一笔订单读代码](https://monica.dpdns.org/zh-CN/docs/getting-started/orders) · [用 .NET 模板创建宿主](src/Tooling/Monica.Templates) · [在浏览器里试用](https://monica.dpdns.org/zh-CN/workbench)
 
-## 宿主级配置
+## 明天把报表拆出去，调用方要改吗？
 
-应用身份和模块系统默认值在同一个宿主组合边界中配置：
+订单应用需要统计草稿数量。这项查询只供内部调用，并且必须由报表角色执行。两个决定都写在请求上。
 
 ```csharp
-builder.AddMonica(monica =>
-{
-    monica.ConfigureApplication(options =>
-    {
-        options.AppName = "My Application";
-        options.AppId = "my-application";
-    });
-
-    monica.ConfigureModuleSystem(options =>
-    {
-        options.DefaultApiGroupName = "Core";
-    });
-});
+[ApplicationOperation]
+[RunOnRole(ReferenceRoles.OrderingReporting)]
+public sealed record QueryGetOrderBacklog : IQuery<OrderBacklogDto>;
 ```
 
-回调返回后模块图即被封闭，保留下来的 `ModuleRegistration<,>` 句柄不能再修改组合。
+合并部署或拆分部署，[调用方](examples/Monica.ReferenceApplication/src/Domains/Ordering/Roles.Ordering/DomainServices/DomainOrderBacklog.cs)都使用生成的 `IOrderingQueryApi` 调用同一个方法。[处理器](examples/Monica.ReferenceApplication/src/Domains/Ordering/Roles.Ordering.Reporting/HandlersQuery/QueryHandlerGetOrderBacklog.cs)检查 `ReadOrderBacklog` 权限。[这项请求](examples/Monica.ReferenceApplication/src/Shared/Platform.Protocol/PublishedLanguages/DomainOrdering/Requests/QueryGetOrderBacklog.cs)不会出现在公开 API 描述中。
 
-## 仪表板、主题与国际化
+宿主配置好角色、接收端、传输和调用方信任后，可以用[行为测试](tests/Test.Monica.Reference.Api/Composition/InternalOperationTests.cs)核对三条路径。
 
-Monica.UI 之上还提供多个运维型 Blazor UI：JobScheduler、Configuration、DependencyInjection、BuildingBlocks、ModuleSystem、AI 等。UI 层共用同一套主题契约，支持多个可切换主题，并内置 `en-US` + `zh-CN` 本地化资源。
+| 部署与事务条件 | 可以验证的结果 |
+| --- | --- |
+| 报表角色在本地 | 进程内执行，出站调用 0 次。 |
+| 报表角色在另一台宿主 | 报表端收到 1 次调用，分别检查调用方准入和业务权限。 |
+| 已有共享物理事务 | 必须跨进程的调用在发送前被拒绝，出站调用 0 次。 |
 
-## 随仓库交付的 Agent Skills
+在仓库根目录另开终端运行测试。
 
-Monica 自有 Skill 的唯一源码位于 `skills/`；`.claude/skills/` 与 `.agents/skills/` 中对应的受管 Monica 子目录是面向仓库内发现的生成投影（本地按需生成、不进入 git），不应直接编辑或提交。
-
-UI 任务可按用途选择 [宿主与 Shell 集成](skills/monica-infra-ui)、[共享 Blazor 组件](skills/monica-ui-components) 或 [DevOps 工作台](skills/monica-infra-devops)。完整的基础设施、应用架构、框架开发、测试与贡献技能及其归属见 [Skill 目录](.monica/agent-skill-catalog.json)。
-
-[Monica.Docs](https://monica.dpdns.org/) 从不可变发布资产 `monica-knowledge.json` 及其校验值发布这些 Skill，并维护稳定的中英文编辑文档；本地网站开发可预览当前源码。
-
-- 初始化、配置与诊断入口：`monica-guide`；上游问题分类与草稿准备：`monica-contribution`
-- 框架入口：`monica-framework`、`monica-development`、`monica-architecture`、`monica-ui-development`、`monica-ui-design`、`monica-ui-audit`、`monica-docs-authoring`、`monica-requirement-design`、`monica-unit-testing`、`monica-ui-bridge-debug`
-- 第三方生态入口：`monica-third-party-module-development`，用于创建、校验、测试、打包和发布 `<Publisher>.Monica.<Package>` 包；一个 NuGet 包可以包含多个内聚模块
-- 基于 Monica 的应用系统入口：[统一领域与角色架构](skills/monica-application/references/03-unified-architecture.md)和 [Building Block 开发规范](skills/monica-application-building-blocks)
-- 外部配套 Skill（例如 `inspect-dependency-source` 与 `playwright-cli`）由各 Agent 环境单独安装和管理，Monica 的投影与更新流程不会改写它们
-
-第三方包不得使用官方 `Monica.*` 前缀与紫色 Logo。兼容标识、包命名和独立维护声明见 [BRANDING.md](BRANDING.md)，完整中英文规范见 [Monica.Docs](https://monica.dpdns.org/)。
-
-## 包成熟度
-
-| 层级 | 承诺 | 代表能力 |
-|---|---|---|
-| **Stable** | 1.0 支持的应用主路径 | Core、BuildingBlocks、WebApi、Configuration、Repository、JobScheduler、OpenTelemetry、UI |
-| **Integrations** | 围绕外部系统的版本化适配器 | EF Core、Kafka、Redis、SignalR |
-| **Labs** | 保持快速演进的实验能力 | AI/RAG/MCP、DataChannel、DevOps/Profiling、Office、Experimental |
-
-已退役的 Dapr 适配器和 DataChannel 绑定可在独立的 [Dapr 源码归档](https://github.com/Tairitsua/Tairitsua.Monica.Dapr) 查阅。
-
-Stable 不依赖 Labs，Integration 也始终是按需引入的 provider-specific 包；CI 会同时验证包分类完整性和 maturity tier 的单向依赖规则。
-
-## 架构速览
-
-### 模块模式
-
-- `Module{Name} : MonicaModule<Module{Name}Option>`：宿主拥有的模块生命周期策略
-- `Module{Name}Option : ModuleOptions<Module{Name}>`：启动时冻结的配置与默认值
-- `Module{Name}BuilderExtensions`：返回宿主绑定 `ModuleRegistration<,>` 的 `monica.Add{Name}()` 入口
-- `Module{Name}RegistrationExtensions`：在该注册句柄上补充 provider 与能力选择的可选扩展
-
-模块通过 `Describe(ModuleDescriptor)` 声明硬依赖与可选顺序关系。模块可直接读取自己的最终 `Option`；读取其他模块配置时，只能沿这些已声明关系访问。业务类型工作通过 `DeclareTypeDiscovery(...)` 声明一次；Monica 会把所有非空结构化查询合并到一次类型全集扫描中，再按模块图顺序串行提交匹配结果。
-
-### 构件模式
-
-构件是职责明确且可由 Monica 根据受支持的类型契约识别的应用代码元素。当前可发现的类型包括 `ApplicationService`、`CrudApplicationService`、`DomainService`、`Repository`、`DomainEvent`、`DomainEventHandler`、`LocalEventHandler`、`Seeder`、`RecurringJob`、`TriggeredJob`、`HttpApi`、`Entity`、`RequestDto`、`Configuration` 和 `HostedService`。
-
-每个被发现的构件还可以声明明确的 Agent 上下文和需求追踪关系：
-
-```csharp
-using Monica.Application.Abstractions;
-using Monica.ApplicationModel.Annotations;
-
-[BuildingBlockMetadata(
-    "审核订单",
-    Owner = "订单团队",
-    Description = "审核满足条件的订单。",
-    Tags = ["ordering", "approval"])]
-[BuildingBlockRequirement("ORD-REQ-001")]
-public sealed record CommandApproveOrder(Guid OrderId) : ICommand;
+```bash
+dotnet test tests/Test.Monica.Reference.Api --filter FullyQualifiedName~InternalOperationTests
 ```
 
-元数据用于描述构件，不会使不受支持的类型自动成为构件；处理器等其他构件应各自声明元数据。`Monica.BuildingBlocks.UI` 的 `/building-blocks` 工作区展示当前宿主的构件状态，包括类型分布、依赖关系、告警，以及彼此独立的元数据、描述、负责人和需求覆盖率。`/framework/building-blocks`、`/framework/building-blocks/dashboard` 与 `/framework/building-blocks/{key}` 提供类型化目录数据，不会把反射对象暴露到 UI 或 API 边界。
+通信方式由宿主选择。当前远程实现使用 HTTP，gRPC 已预留，适配器尚未提供。独立提交的远程操作无法随调用方事务一起回滚。
 
-构件的详细约定可以在 `monica-application-building-blocks` 和 Monica.Docs 的概念页里继续查看。
+[模拟拆分部署](https://monica.dpdns.org/zh-CN/docs/guides/split-reporting) · [理解事务边界](https://monica.dpdns.org/zh-CN/blog/transaction-boundaries) · [从 Service Weaver 谈设计取舍](https://monica.dpdns.org/zh-CN/blog/service-weaver)
 
-### 模块诊断
+## 打开工作台，看看系统怎么运行
 
-宿主通过 `monica.AddModuleSystem()` 显式启用 Core 诊断。它注册的 `ModuleDiagnosticsFacade` 为组合结果、耗时、回调、启动工作、类型发现阶段、诊断发现和直接依赖拓扑提供不可变且带修订号的快照。程序集清单按需加载，模块配置诊断单独获取；可移植导出不会包含配置数据、程序集路径、堆栈或原始异常详情。`monica.AddModuleSystemUI()` 会自动包含 Core 诊断模块。
+[![观看 54 秒的 Monica 运维工作台演示](https://raw.githubusercontent.com/Tairitsua/Monica/dda9bd982a0aa48e862eb37b39abc1316d6cb39a/.github/media/tour-poster.webp)](https://monica.dpdns.org/demo/media/tour.html?film=readme&lang=zh)
 
-每个公开模块配置属性都会以清理后的类型名保留在目录中。普通有界值自动展示；`[ModuleOptionDiagnosticsSensitive]` 或宿主策略标记的敏感内容会按类型缩减为非敏感的存在状态、数量或受保护地址。`RevealSensitive` 只会揭示有界敏感标量，并且只能用于 Development 环境中的专用调试。模块系统工作台默认也只在 Development 开放；其他环境必须显式启用并提供宿主授权策略。
+沿着[模块依赖图](https://monica.dpdns.org/zh-CN/workbench?view=graph)查依赖，在[构件目录](https://monica.dpdns.org/zh-CN/workbench?view=catalog)找到请求处理器，或追查[一次失败的任务](https://monica.dpdns.org/zh-CN/workbench?view=jobs)。浏览器演示使用示例数据。在自己的宿主中按需启用诊断模块，并在开放页面前配置访问权限。
 
-## 技术栈
+## 把团队约定留在项目里
 
-- [.NET 10](https://github.com/dotnet/runtime)
-- [ASP.NET Core](https://github.com/dotnet/aspnetcore)
-- [Entity Framework Core](https://github.com/dotnet/efcore)
-- [MudBlazor](https://github.com/MudBlazor/MudBlazor)
-- [Microsoft Agent Framework](https://github.com/microsoft/agent-framework)
-- [Serilog](https://github.com/serilog/serilog)
-- [FluentValidation](https://github.com/FluentValidation/FluentValidation)
-- [Polly](https://github.com/App-vNext/Polly)
+- 写下领域边界、角色分工和项目约定。[应用 Skill](skills/monica-application/SKILL.md) 会引导 Agent 先读这些内容。
+- 选一份[构件模板](https://monica.dpdns.org/zh-CN/templates)，对照项目里的相邻实现，再用[行为测试](skills/monica-application-unit-testing/SKILL.md)验证改动。
+- [Skills 原文](skills/)可以直接读。团队需要固定版本或离线使用时，再[配置 Monica Guide](https://monica.dpdns.org/zh-CN/docs/getting-started/agent-setup)。
 
-## 贡献
+## 包与社区
 
-1. Fork 仓库。
-2. 创建分支。
-3. 提交修改。
-4. 提交 Pull Request。
+[Stable 包](https://monica.dpdns.org/zh-CN/modules)是 1.0 的主要支持范围，集成适配器按需引入，Labs 仍会快速变化。发布第三方包前可以查阅[扩展开发](skills/monica-third-party-module-development/SKILL.md)和[品牌规范](BRANDING.md)。
 
-完整贡献和发布说明见 [CONTRIBUTING.md](CONTRIBUTING.md)。
+[文档](https://monica.dpdns.org/zh-CN) · [只读 API](https://api.monica.dpdns.org/) · [更新日志](CHANGELOG.md) · [参与贡献](CONTRIBUTING.md) · [问题反馈](https://github.com/Tairitsua/Monica/issues) · [讨论](https://github.com/Tairitsua/Monica/discussions) · [安全](SECURITY.md)
 
-## 鸣谢
-
-Monica 的一小部分模块实现思路参考了 [ABP Framework](https://github.com/abpframework/abp)，该项目采用 LGPL-3.0 许可证。任何直接改编的代码都会保留其原始声明和许可证条款。Monica 是独立项目，与 ABP 没有关联关系。
-
-## 许可证
-
-MIT License。见 [LICENSE.txt](LICENSE.txt)。
-
-## 联系方式
-
-- Issues：<https://github.com/Tairitsua/Monica/issues>
-- Discussions：<https://github.com/Tairitsua/Monica/discussions>
-- 文档站点：<https://monica.dpdns.org/>
-- 安全：[SECURITY.md](SECURITY.md)
+Monica 使用 [MIT 许可证](LICENSE.txt)。少量模块的设计参考了 [ABP Framework](https://github.com/abpframework/abp)（LGPL-3.0）。直接改编的代码保留原始声明。Monica 为独立项目，与 ABP 无隶属关系。

@@ -2,6 +2,14 @@
 
 Reference `Monica.JobScheduler.UI` and register a scheduler store and scope. The web host calls `app.UseMonica()` and `app.MapMonica()`. For live worker instances, add `Monica.JobScheduler.ServiceDiscovery.UI`, configure ServiceDiscovery storage and call `monica.AddJobSchedulerServiceDiscoveryInsight()`.
 
+## Verify a local job
+
+In Development, follow `examples/JobSchedulerMinimal`. Add `UseInMemoryStore()`, a distinct scheduler scope and `AddJobSchedulerUI()` to the host callback. Preserve existing routes. A .NET 10 executable without local `.razor` files needs `RequiresAspNetWebAssets=true`.
+
+Refresh `/job-scheduler/executions`. Match two successful `Minimal heartbeat` entries to logs about 30 seconds apart. Restarting clears in-memory history. For an unresponsive page, check `$monica-infra-ui` → `references/troubleshooting/static-assets.md`.
+
+## Use a durable store
+
 This example uses the [EF Core scheduler store](scheduler.md) with Npgsql. Supply `builder`, `connectionString` and both named ASP.NET Core policies.
 
 ```csharp

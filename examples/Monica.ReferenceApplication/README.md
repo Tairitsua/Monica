@@ -65,7 +65,13 @@ dotnet run --project examples/Monica.ReferenceApplication/src/AppHost/Monica.Ref
 
 Both processes contain the implementations. Placement controls HTTP ingress and autonomous ownership; the ordinary host still serves the UI's `GetOrderSummary` call locally while its reporting role is remote. Only the reporting owner composes that role's scheduler and exposes its summary receiver. In Manual mode its job stays available for explicit execution; Automatic mode permits scheduling. These demo processes have independent dictionaries. A real split requires shared domain stores appropriate for ordinary local calls.
 
-No demo operation depends on a process-owned resource, so none uses `RunOnRole` or needs a remote provider. A constrained operation declares `RunOnRole` on its published request and uses the native invocation provider. This example does not demonstrate selective host artifacts or an ownership catalog.
+The internal [draft-count request](src/Shared/Platform.Protocol/PublishedLanguages/DomainOrdering/Requests/QueryGetOrderBacklog.cs) uses `[ApplicationOperation]` and `[RunOnRole(ReferenceRoles.OrderingReporting)]`. [Ordering](src/Domains/Ordering/Roles.Ordering/DomainServices/DomainOrderBacklog.cs) calls the same generated `IOrderingQueryApi` in either placement. The [handler](src/Domains/Ordering/Roles.Ordering.Reporting/HandlersQuery/QueryHandlerGetOrderBacklog.cs) requires `ReadOrderBacklog`. This internal query is separate from the UI's public order summary.
+
+The [two-host tests](../../tests/Test.Monica.Reference.Api/Composition/InternalOperationTests.cs) configure HTTP routing and caller admission. They check local execution, one remote call after the split, and zero sends when a shared physical transaction prevents crossing the process boundary. The two launch profiles alone do not configure that test topology.
+
+```bash
+dotnet test tests/Test.Monica.Reference.Api --filter FullyQualifiedName~InternalOperationTests
+```
 
 ## APIs and explicit work
 
