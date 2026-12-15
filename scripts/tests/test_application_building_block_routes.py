@@ -40,9 +40,15 @@ def direct_targets(source: Path) -> set[str]:
 
 class ApplicationBuildingBlockRouteTests(unittest.TestCase):
     def test_application_routes_directly_to_building_blocks(self) -> None:
-        self.assertIn(
-            "monica-application-building-blocks/SKILL.md",
-            direct_targets(SKILLS / "monica-application/SKILL.md"),
+        targets = direct_targets(SKILLS / "monica-application/SKILL.md")
+        self.assertIn("monica-application-building-blocks/SKILL.md", targets)
+        self.assertIn("monica-application-building-blocks/references/scenarios/composition-by-semantics.md", targets)
+
+    def test_compose_cross_domain_transaction_and_invocation_semantics(self) -> None:
+        self.assert_task_routes(
+            "scenarios/composition-by-semantics.md",
+            "monica-infra-execution/references/invocation.md#contract-and-generation-ownership",
+            "monica-infra-persistence/references/transactions.md#business-outcomes-and-explicit-abort",
         )
 
     def assert_task_routes(self, task: str, *owners: str) -> None:

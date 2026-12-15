@@ -30,6 +30,7 @@ For [bounded CRUD](references/model/adapters-and-support-types.md#bounded-crud),
 
 ## Choose execution semantics
 
+- Start from the simplest local composition that satisfies the business promise: compose cross-domain joint-success writes through generated `I{Domain}CommandApi` calls with default `ApiTransaction.Shared` when local execution, a shared scoped connection and compatible isolation apply. Introduce independent commits, queues, events, jobs, locks or extra states only for a demonstrated constraint, and verify what guarantees any removed legacy boundary provided ([design order & deletion test](references/scenarios/composition-by-semantics.md)).
 - Choose among two published declarations, role-local HTTP and a private step: outside the published `PublishedLanguages` request namespace only `[HttpEndpoint]` can expose local HTTP; `[ApplicationOperation]` triggers `AC1005` ([request choices](references/templates/request.md)).
 - Keep writes that must commit together in one transaction, directly or through a [before-commit reaction](references/scenarios/composition-by-semantics.md#what-must-commit-together) using `IDomainEventHandler<T>`.
 - Ordinary local publication waits for `LocalEventHandler` in a separate scope, not the original transaction ([failure boundaries](references/scenarios/composition-by-semantics.md#what-must-survive-failure)).

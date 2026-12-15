@@ -48,7 +48,9 @@ if (child.IsFailure())
 return child;
 ```
 
-Continuing after a failed Shared child does **not** roll back that child's writes (Monica does not create nested savepoints). Validate before writing when possible, or abort explicitly and translate `TransactionRollbackOnlyException` outside the owning transaction boundary.
+Continuing after a failed Shared child does **not** roll back that child's writes (Monica does not create nested savepoints). When refactoring an independent child into a `Shared` participant, verify whether it previously relied on rolling back partial writes while returning a handled failure to its caller. Validate before writing when possible, or abort explicitly and translate `TransactionRollbackOnlyException` outside the owning transaction boundary.
+
+Rolling back a transaction also undoes any failure status, `RetryCount` or error text staged inside that transaction. Persist retry or failure metadata either by leaving an earlier committed `Pending` row intact or through a short separate update after rollback completes.
 
 ## Domain defaults and shared connections
 
@@ -80,7 +82,7 @@ Precedence: explicit `UnitOfWorkScopeOptions` > method `[ExecutionTransaction]` 
 
 ## Shared and independent API calls
 
-Generated APIs default to `ApiTransaction.Shared`. Opt into an independently committed boundary at the call site via `WithTransaction(ApiTransaction.Independent)` (returns a lightweight immutable view borrowing the client's scope):
+Generated APIs default to `ApiTransaction.Shared`. `Shared` is a **participation policy**, not automatic grouping: joining one physical transaction requires local execution, an active enclosing writable UnitOfWork owner, a compatible scoped `DbConnection` and provider, registered participating contexts, and compatible isolation requirements (a nested call cannot upgrade an active transaction's `IsolationLevel`). Without an enclosing UnitOfWork, sequential `Shared` calls commit separately. Opt into an independently committed boundary at the call site via `WithTransaction(ApiTransaction.Independent)` (returns a lightweight immutable view borrowing the client's scope):
 
 ```csharp
 using Monica.ApplicationModel.Models;

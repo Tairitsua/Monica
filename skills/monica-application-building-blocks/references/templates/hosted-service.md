@@ -4,6 +4,16 @@
 
 Choose `MoHostedService` for owned resource start/stop and `MoBackgroundService` for a continuous asynchronous loop. Both are `HostedService` building blocks. Use a [seeder](../model/adapters-and-support-types.md#startup-seeder) for finite preparation or a [job](job.md) for independent runs. Do not introduce a second worker for a processor already owned by DataChannel.
 
+Select the intake mechanism by durability need before copying the in-memory buffer example below:
+
+| Business need | Preferred shape |
+| --- | --- |
+| No asynchronous handoff needed | Call directly in the same transaction ([composition semantics](../scenarios/composition-by-semantics.md)) |
+| Restart loss is acceptable or state is rebuildable | Bounded in-memory buffer (`Channel<T>`) with `MoBackgroundService` (example below) |
+| Accepted work must eventually be processed across restarts | Persist durable `Pending` work in the owning business table; use one bounded-concurrency `MoBackgroundService` that scans on startup/idle, accepts a non-authoritative wakeup signal, and claims rows inside the processing transaction via database row lock or conditional update |
+
+When using durable pending rows, keep four constraints clear: a wakeup signal is an optimization, never the reliability source; committing a `Processing` claim ahead of work reintroduces lease expiry and orphan recovery; one service class still runs on every active replica and needs database-level concurrency protection; and locking one pending row does not by itself enforce strict cross-record arrival order.
+
 ## Placement and naming
 
 Put `HostedService{Purpose}.cs` or `BackgroundService{Purpose}.cs` under the owning role's `HostedServices/`. Declare the concrete service first, then its exclusive input, buffer and work item. Only the service is a discovered kind here. Keep registrations in the role's existing `ApplicationRegistration`.

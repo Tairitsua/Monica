@@ -2,6 +2,24 @@
 
 Use one development model for combined and split deployments. Business ownership belongs to domains, application responsibilities belong to domain-owned roles, and project references determine which implementations a host artifact contains. Deployment configuration places roles under logical AppIds. A normal host may compose most roles while a separate host carries OCR, GPU, native, licensed, or otherwise incompatible runtime dependencies. Create another host for a real dependency or runtime composition need, not for every role or AppId.
 
+## Six separate architectural dimensions
+
+Do not infer a network hop, database split or separate transaction from logical ownership or AppId placement alone. Evaluate each dimension by its actual contract:
+
+| Dimension | Decides | Must not be inferred to imply |
+| --- | --- | --- |
+| **Domain** | Business rules, invariants, data and migration ownership | A separate database, process or transaction |
+| **Role** | Application entry points, autonomous work and live resource ownership | Remote HTTP invocation for its ordinary handlers |
+| **Host artifact** | Which implementations are compiled into this executable | That all included roles are active locally |
+| **AppId** | Logical deployment placement of active roles across replicas | That another AppId's included ordinary operations require HTTP |
+| **Invocation** | Whether a call runs Local (in-process) or via HTTP (authority, `[RunOnRole]`, inclusion) | That internal exposure means Local, or that cross-domain means HTTP |
+| **UnitOfWork** | Which writes commit or roll back atomically | That same host or same connection string automatically shares a transaction |
+
+Two corollary rules govern composition across domains:
+
+- **Logical responsibility is distinct from transaction ownership.** Reusable command and query handlers express business outcomes and participate in the enclosing operation's UnitOfWork by default. Transaction boundaries, explicit aborts and outer conflict retries belong to the outermost operation owner; a child handler must not implicitly hijack ownership by opening its own independent DI scope for writes.
+- **Simplest valid composition first.** When two domains' implementations are included locally and their contexts share a scoped connection under a compatible transaction owner, compose them directly through generated domain APIs with default `ApiTransaction.Shared` before introducing independent commits, asynchronous handoffs or compensation workflows. See `$monica-application-building-blocks` → `references/scenarios/composition-by-semantics.md`.
+
 ## Physical ownership
 
 ```text
