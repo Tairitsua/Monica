@@ -366,7 +366,6 @@ MigrationBackup/
 # Fody - auto-generated XML schema
 FodyWeavers.xsd
 /NuGet.Config
-/rules/mudblazor/src
 .auto-claude
 
 # Agent state and generated skill projections; regenerate locally with scripts/sync_agent_skills.py

@@ -7,7 +7,6 @@ using Monica.Core.Modularity;
 using Monica.Core.Modularity.Abstractions;
 using Monica.Core.Modularity.Models;
 using Monica.UI.Hosting;
-using Monica.UI.Icons;
 using Monica.UI.Localization;
 using Monica.UI.Shared.Components.Dialogs;
 using Monica.UI.Shared.Services;
@@ -15,8 +14,6 @@ using Monica.UI.Shell.Models;
 using Monica.UI.Shell.State;
 using Monica.UI.Shell.Support;
 using Monica.UI.Theming;
-using MudBlazor;
-using MudBlazor.Services;
 
 namespace Monica.Modules;
 
@@ -50,15 +47,6 @@ public class ModuleUIConsole : MonicaModule<ModuleUIConsoleOption>, IWebHostRequ
     public override void ConfigureServices(ModuleContext<ModuleUIConsoleOption> context)
     {
         var services = context.Services;
-        services.AddMudServices(options =>
-        {
-            options.SnackbarConfiguration.NormalIcon = MoIcons.CalendarDays;
-            options.SnackbarConfiguration.InfoIcon = MoIcons.Info;
-            options.SnackbarConfiguration.SuccessIcon = MoIcons.Success;
-            options.SnackbarConfiguration.WarningIcon = MoIcons.Warning;
-            options.SnackbarConfiguration.ErrorIcon = MoIcons.Error;
-        });
-
         services.AddSingleton<MoTimeFormatter>();
         services.AddScoped<MoDialogs>();
         services.AddScoped<MoNotifications>();
