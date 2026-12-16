@@ -27,6 +27,9 @@ public sealed record MoDialogOutcome(bool Accepted, object? Value);
 public sealed class MoDialogSession
 {
     private readonly MoDialogs _owner;
+    private readonly Lock _gate = new();
+    private readonly TaskCompletionSource _retirement = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    private Func<Task>? _retire;
     private readonly TaskCompletionSource<MoDialogOutcome> _completion = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
     internal MoDialogSession(MoDialogs owner,
@@ -56,13 +59,60 @@ public sealed class MoDialogSession
     /// <summary>The final decision. Completion does not wait for renderer or component disposal.</summary>
     public Task<MoDialogOutcome> Completion => _completion.Task;
 
+    /// <summary>
+    /// Completes after the decision and any registered business cleanup. The owner observes cleanup
+    /// failure here. A session without registered work retires immediately on decision, even before render.
+    /// </summary>
+    public Task Retirement => _retirement.Task;
+
+    /// <summary>
+    /// Registers one business cleanup before starting work. Returns false if the session has already
+    /// completed or another cleanup owns it. A rejected callback is never invoked.
+    /// </summary>
+    /// <remarks>
+    /// Register during initialization. Share the same idempotent task with component disposal. The callback
+    /// starts outside the dialog lock on the deciding thread and must not wait for renderer disposal,
+    /// this session's retirement, or an operation that itself awaits retirement.
+    /// </remarks>
+    public bool TryRegisterRetirement(Func<Task> retire)
+    {
+        lock (_gate)
+        {
+            if (_completion.Task.IsCompleted || _retire is not null) return false;
+            _retire = retire;
+            return true;
+        }
+    }
+
     /// <summary>Accepts the session with optional caller-defined data.</summary>
     public void Accept(object? value = null) => _owner.Finish(this, new(true, value));
 
     /// <summary>Retires this session without a result, including when its owner leaves.</summary>
     public void Cancel() => _owner.Finish(this, new(false, null));
 
-    internal void Complete(MoDialogOutcome result) => _completion.TrySetResult(result);
+    internal void Complete(MoDialogOutcome result)
+    {
+        Func<Task>? retire;
+        lock (_gate)
+        {
+            _completion.SetResult(result);
+            retire = _retire;
+            _retire = null;
+        }
+        if (retire is null) _retirement.SetResult();
+        else _ = RetireAsync(retire);
+    }
+
+    private async Task RetireAsync(Func<Task> retire)
+    {
+        try
+        {
+            await retire();
+            _retirement.SetResult();
+        }
+        catch (OperationCanceledException exception) { _retirement.SetCanceled(exception.CancellationToken); }
+        catch (Exception exception) { _retirement.SetException(exception); }
+    }
 }
 
 /// <summary>
@@ -121,13 +171,14 @@ public sealed class MoDialogs : IDisposable
         lock (_gate)
         {
             if (!_sessions.Remove(session)) return;
-            session.Complete(result);
         }
+        session.Complete(result);
         Changed?.Invoke();
     }
 
     internal void Retire(bool navigation)
     {
+        List<MoDialogSession> sessions = [];
         lock (_gate)
         {
             if (!navigation) _disposed = true;
@@ -136,9 +187,10 @@ public sealed class MoDialogs : IDisposable
                 var session = _sessions[index];
                 if (navigation && !session.Options.CloseOnNavigation) continue;
                 _sessions.RemoveAt(index);
-                session.Complete(new(false, null));
+                sessions.Add(session);
             }
         }
+        foreach (var session in sessions) session.Complete(new(false, null));
         Changed?.Invoke();
     }
 
