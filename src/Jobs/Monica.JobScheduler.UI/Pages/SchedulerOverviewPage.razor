@@ -9,7 +9,6 @@
 @inject IOptions<ModuleJobSchedulerUIOption> UiOptions
 @inject IStringLocalizer<JobSchedulerResource> L
 @inject SchedulerTimePresentation TimePresentation
-@inject NavigationManager Navigation
 
 @implements IAsyncDisposable
 
@@ -50,7 +49,7 @@
                     }
 
                     <SchedulerPulse Definitions="@overview.Definitions" CapturedAtUtc="@overview.CapturedAtUtc" StateCounts="@overview.ExecutionStateCounts" RefreshVersion="@_manualRefreshVersion"
-                                    WindowMinutes="@WindowMinutes" WindowChanged="SetWindow" Search="@Search" SearchChanged="SetSearch" />
+                                    WindowMinutes="@WindowMinutes" Search="@Search" />
 
 
                 }
@@ -73,8 +72,6 @@
     /// <summary>Gets the route-held pulse name, key or owner filter.</summary>
     [SupplyParameterFromQuery(Name = "q")] public string? Search { get; set; }
     private int WindowMinutes => Window switch { "15m" => 15, "6h" => 360, "24h" => 1440, _ => 60 };
-    private void SetWindow(int minutes) => Navigation.NavigateTo(Navigation.GetUriWithQueryParameter("window", minutes == 15 ? "15m" : minutes == 360 ? "6h" : minutes == 1440 ? "24h" : "1h"));
-    private void SetSearch(string value) => Navigation.NavigateTo(Navigation.GetUriWithQueryParameter("q", string.IsNullOrEmpty(value) ? null : value), replace: true);
     private void SetAutoRefresh(bool enabled) { if (_state is { } state && !_disposed) state.SetAutoRefreshEnabled(enabled); }
 
     protected override async Task OnInitializedAsync()

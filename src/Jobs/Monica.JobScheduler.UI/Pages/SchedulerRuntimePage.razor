@@ -48,7 +48,7 @@
                     {
                         <SchedulerRuntimeLocalPlaneCard Overview="@overview" />
                         <SchedulerCoordinationPanel Overview="@overview" />
-                        <SchedulerOwnerInsightTable Overview="@overview" />
+                        <SchedulerOwnerInsightTable Overview="@overview" Search="@Search" Filter="@Freshness" />
                         <SchedulerRuntimeConfigurationPanel Overview="@overview" />
                     }
                     else if (state.IsQueryFailed && !state.IsLoading)
