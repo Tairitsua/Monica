@@ -508,10 +508,10 @@
         @<span class="aiw-status-text @Role(entry).ToCssClass()"><i class="mo-vl-swatch"></i>@L[StatusKey(entry)]</span>;
 
     private RenderFragment SourceMode(string? value, string label) => @<a href="@Route(("source", value))"
-        aria-pressed="@(Same(value, Source) ? "true" : "false")">@L[label]</a>;
+        aria-current="@(Same(value, Source) ? "true" : null)">@L[label]</a>;
 
     private RenderFragment Filter(string key, string? value, string label, int count, MoVisualRole role) => @<a class="aiw-chip @role.ToCssClass() @(count == 0 ? "is-zero" : null)"
-        aria-pressed="@(Same(value, key == "avail" ? Availability : Source) ? "true" : "false")" href="@Route((key, value))">
+        aria-current="@(Same(value, key == "avail" ? Availability : Source) ? "true" : null)" href="@Route((key, value))">
         <i class="mo-vl-swatch @(count == 0 ? "mo-vl-swatch--empty" : null)"></i>@label <b>@count</b></a>;
 
     private RenderFragment Reason(MoVisualRole role, string label, int count) => @<span class="@role.ToCssClass()"><i class="mo-vl-swatch @(count == 0 ? "mo-vl-swatch--empty" : null)"></i>@label <b>@count</b></span>;

@@ -6,10 +6,8 @@ namespace Monica.Core.UI.UIModuleSystem.Support;
 /// <summary>
 /// Owns one dependency graph's JavaScript module and browser handle, including serialized render and teardown races.
 /// </summary>
-internal sealed class ModuleDependencyGraphInteropSession(IJSRuntime jsRuntime) : IAsyncDisposable
+internal sealed class ModuleDependencyGraphInteropSession(IJSRuntime jsRuntime, string modulePath) : IAsyncDisposable
 {
-    internal const string GRAPH_MODULE_PATH = "./_content/Monica.Core.UI/js/module-dependency-graph.js";
-
     private readonly SemaphoreSlim _gate = new(1, 1);
     private readonly CancellationTokenSource _lifetimeCancellation = new();
     private readonly object _disposeSync = new();
@@ -47,7 +45,7 @@ internal sealed class ModuleDependencyGraphInteropSession(IJSRuntime jsRuntime) 
 
             if (_module is null)
             {
-                var importedModule = await jsRuntime.InvokeAsync<IJSObjectReference>("import", GRAPH_MODULE_PATH);
+                var importedModule = await jsRuntime.InvokeAsync<IJSObjectReference>("import", modulePath);
                 if (_disposed)
                 {
                     await DisposeReferenceAsync(importedModule);

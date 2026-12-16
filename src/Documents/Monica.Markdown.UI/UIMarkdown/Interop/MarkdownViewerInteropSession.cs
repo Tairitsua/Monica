@@ -14,9 +14,6 @@ internal sealed class MarkdownViewerInteropSession(
     Func<double, double, Task>? viewportChangedAsync = null)
     : IAsyncDisposable
 {
-    private const string MARKDOWN_LAYOUT_MODULE_PATH =
-        "./_content/Monica.Markdown.UI/js/markdown-layout.js";
-
     private readonly SemaphoreSlim _gate = new(1, 1);
     private readonly TaskCompletionSource _disposedCompletion =
         new(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -31,7 +28,7 @@ internal sealed class MarkdownViewerInteropSession(
     /// Imports the viewer module and creates the instance-scoped JavaScript session.
     /// </summary>
     /// <remarks>Initialization is idempotent; pane visibility belongs to the measured workspace state.</remarks>
-    internal async Task InitializeAsync(ElementReference viewerRoot)
+    internal async Task InitializeAsync(ElementReference viewerRoot, string modulePath)
     {
         await _gate.WaitAsync();
 
@@ -47,9 +44,7 @@ internal sealed class MarkdownViewerInteropSession(
                 return;
             }
 
-            var module = await jsRuntime.InvokeAsync<IJSObjectReference>(
-                "import",
-                MARKDOWN_LAYOUT_MODULE_PATH);
+            var module = await jsRuntime.InvokeAsync<IJSObjectReference>("import", modulePath);
             DotNetObjectReference<MarkdownViewerInteropSession>? callbackReference = null;
             IJSObjectReference? viewerSession = null;
             var ownershipPublished = false;

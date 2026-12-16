@@ -12,7 +12,6 @@ using Monica.UI.Shell.Support;
 using Monica.ServiceDiscovery.Facades;
 using Monica.ServiceDiscovery.Models;
 using Monica.ServiceDiscovery.UI.UIServiceDiscovery.State;
-using Monica.UI.Primitives;
 using Monica.UI.Shared.Services;
 
 namespace Monica.ServiceDiscovery.UI.UIServiceDiscovery.Workbench;
@@ -36,10 +35,9 @@ public partial class DiscoveryWorkbench : IAsyncDisposable
         new("Endpoints", ENDPOINTS, MoIcons.Network)
     ];
 
+    private const string KeyboardModule = "./_content/Monica.ServiceDiscovery.UI/UIServiceDiscovery/workbenchKeys.js";
     private readonly CancellationTokenSource _lifetime = new();
     private MoQueryNavigation _locations = null!;
-    private ElementReference _root;
-    private MoElementModule? _keyboard;
     private Task? _polling;
     private Task? _refresh;
     private bool _busy;
@@ -126,11 +124,14 @@ public partial class DiscoveryWorkbench : IAsyncDisposable
         if (!_disposed && CanPoll) _polling = PollAsync();
     }
 
-    protected override Task OnAfterRenderAsync(bool firstRender)
+    protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        if (!firstRender || _disposed) return Task.CompletedTask;
-        _keyboard = new MoElementModule(JS, "./_content/Monica.ServiceDiscovery.UI/UIServiceDiscovery/workbenchKeys.js");
-        return _keyboard.InvokeVoidAsync("attach", _root);
+        if (!firstRender || _disposed) return;
+        // First entry through interactive navigation can skip the server-rendered module tag.
+        // The module registers its custom element once and owns no .NET callback or object handle.
+        try { await JS.InvokeVoidAsync("import", KeyboardModule); }
+        catch (JSDisconnectedException) { }
+        catch (OperationCanceledException) when (_disposed) { }
     }
 
     private void OnLocationChanged(object? sender, LocationChangedEventArgs args)
@@ -233,7 +234,6 @@ public partial class DiscoveryWorkbench : IAsyncDisposable
         await _lifetime.CancelAsync();
         if (_polling is not null) await _polling;
         if (_refresh is not null) await _refresh;
-        if (_keyboard is not null) await _keyboard.DisposeAsync();
         _lifetime.Dispose();
     }
 

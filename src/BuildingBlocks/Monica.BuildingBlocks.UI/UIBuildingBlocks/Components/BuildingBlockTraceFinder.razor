@@ -1,4 +1,10 @@
 @inject IJSRuntime JS
+@inject Monica.UI.Hosting.UIBrowserLifetime BrowserLifetime
+
+@if (!RendererInfo.IsInteractive)
+{
+    <script type="module" src="@SearchScript"></script>
+}
 
 <div class="bb-finder @(Compact ? "is-compact" : null)" @ref="_root" data-mo-revision="@_search">
     <div class="bb-search-box mo-vl-search-clearable">
@@ -38,6 +44,7 @@
     [Parameter] public bool Compact { get; set; }
     private readonly string _listId = "bb-finder-" + Guid.NewGuid().ToString("N");
     private BuildingBlockSummary[] _hits = [];
+    private string SearchScript => Assets["_content/Monica.UI.Console/js/navigation-search.js"];
     private string _search = "";
     private ElementReference _root;
     private string T(string key, params object[] args) => L.Workbench("graph:" + key, args);
@@ -47,7 +54,7 @@
         if (!firstRender) return;
         try
         {
-            await using var module = await JS.InvokeAsync<IJSObjectReference>("import", "./_content/Monica.UI.Console/js/navigation-search.js");
+            await using var module = new JsModuleSession(JS, $"./{SearchScript}", BrowserLifetime);
             await module.InvokeVoidAsync("bindPalette", _root, true);
         }
         catch (JSDisconnectedException) { }

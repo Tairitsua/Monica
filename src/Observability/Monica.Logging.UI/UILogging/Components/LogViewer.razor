@@ -16,6 +16,11 @@
 @inject ILogger<LogViewer> Logger
 @implements IAsyncDisposable
 
+@if (!RendererInfo.IsInteractive)
+{
+    <script type="module" src="@JsModulePath"></script>
+}
+
 <section class="log-viewer-wrapper @(Workbench ? "log-workbench-viewer" : null)" aria-label="@L["Workbench:Viewer:Heading"]" data-source-generation="@Source?.Generation" data-position-revision="@_positionRevision.ToString(CultureInfo.InvariantCulture)">
     <header class="log-viewer-header">
         <div class="log-viewer-heading"><h2>@L["Workbench:Viewer:Heading"]</h2><span>@L["Workbench:Viewer:Scope", PageStartDisplay, PageEnd, CurrentLines.Count]</span></div>

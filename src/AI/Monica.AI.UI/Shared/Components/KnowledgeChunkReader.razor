@@ -32,7 +32,7 @@
             </div>
         </div>
     }
-    <pre class="kr-chunk-stream" aria-label="@K("sheetBoundaryMode")">@foreach (var span in _segments)
+    <pre class="kr-chunk-stream" role="region" tabindex="0" aria-label="@K("sheetBoundaryMode")">@foreach (var span in _segments)
     {
         var active = span.Start == _anchor;
         if (span.Role is { } role)

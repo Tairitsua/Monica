@@ -138,7 +138,7 @@
     padding: 16px 24px;
     text-align: start;
 }
-.tm-transcript-state ::deep .tm-empty-transcript h3 {
+.tm-transcript-state ::deep .tm-empty-transcript h2 {
     font-size: 15px;
     font-weight: 600;
 }

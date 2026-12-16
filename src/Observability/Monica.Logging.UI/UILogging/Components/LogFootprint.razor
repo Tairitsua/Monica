@@ -44,22 +44,22 @@
         <div>
             <dt><i class="mo-vl-swatch mo-vl-swatch--instrument mo-vl-swatch--label mo-vl-role--primary" aria-hidden="true"></i>@L["Design:FilesFactDir"]</dt>
             <dd>@Path.GetFileName(Path.TrimEndingDirectorySeparator(DirectoryName))</dd>
-            <small title="@DirectoryName">@DirectoryName</small>
+            <dd class="lm-policy-detail" title="@DirectoryName">@DirectoryName</dd>
         </div>
         <div>
             <dt><i class="mo-vl-swatch mo-vl-swatch--instrument mo-vl-swatch--label mo-vl-role--info" aria-hidden="true"></i>@L["Design:FilesFactSink"]</dt>
             <dd>@(DefaultSink ?? L["LogChart:NoDefaultWriter"].Value)</dd>
-            @if (_writer is { } writer) { <small>@Size(writer.Size)</small> }
+            @if (_writer is { } writer) { <dd class="lm-policy-detail">@Size(writer.Size)</dd> }
         </div>
         <div>
             <dt><i class="mo-vl-swatch mo-vl-swatch--instrument mo-vl-swatch--label @(_near is null ? "mo-vl-role--neutral" : "mo-vl-role--warning")" aria-hidden="true"></i>@L["Design:FilesFactPolicy"]</dt>
             <dd>@(SizeLimit is { } limit ? Size(limit) : "—")</dd>
-            @if (DefaultSink is not null) { <small>@L["LogChart:Rolling", Options.Value.RollingInterval, Options.Value.RetainedFileCountLimit?.ToString() ?? "∞"]</small> }
+            @if (DefaultSink is not null) { <dd class="lm-policy-detail">@L["LogChart:Rolling", Options.Value.RollingInterval, Options.Value.RetainedFileCountLimit?.ToString() ?? "∞"]</dd> }
         </div>
         <div>
             <dt><i class="mo-vl-swatch mo-vl-swatch--instrument mo-vl-swatch--label @(Following ? "mo-vl-role--info" : "mo-vl-role--neutral")" aria-hidden="true"></i>@L["Design:FilesFactCurrent"]</dt>
             <dd>@(Current is null ? "—" : Path.GetFileName(Current))</dd>
-            <small>@L[Following ? "Design:FilesFactCurrentFollowing" : "Design:FilesFactCurrentPaused"]</small>
+            <dd class="lm-policy-detail">@L[Following ? "Design:FilesFactCurrentFollowing" : "Design:FilesFactCurrentPaused"]</dd>
         </div>
     </dl>
     @if (_segments.Length > 0)

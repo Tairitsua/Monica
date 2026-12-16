@@ -1,7 +1,11 @@
 @inherits DiscoveryComponent
 
 <PageTitle>@Title</PageTitle>
-<div class="mo-workbench-container sv-frame" @ref="_root">
+@if (!RendererInfo.IsInteractive)
+{
+    <script type="module" src="@KeyboardModule"></script>
+}
+<mo-discovery-workbench class="mo-workbench-container sv-frame">
     <div class="mo-page-shell mo-page-shell--workbench mo-page-shell--full-width sv-page" data-view="@View">
         <MoPageMasthead Title="@Title" Crumb="@T("eyebrow")" Icon="@Current.Icon">
             <Meta>
@@ -101,4 +105,4 @@
             </CascadingValue>
         }
     </div>
-</div>
+</mo-discovery-workbench>

@@ -1,4 +1,23 @@
-export function track(marker) {
+class RecordFocus extends HTMLElement {
+    static observedAttributes = ["data-open"];
+
+    connectedCallback() {
+        this.tracker = track(this);
+    }
+
+    disconnectedCallback() {
+        this.tracker?.shutdown();
+        this.tracker = null;
+    }
+
+    attributeChangedCallback(name, previous, value) {
+        if (previous !== null && value === null) this.tracker?.restore();
+    }
+}
+
+customElements.define("mo-ai-record-focus", RecordFocus);
+
+function track(marker) {
     const parent = marker.parentElement;
     const events = new AbortController();
     let opener = null;
@@ -30,6 +49,7 @@ export function track(marker) {
             if (document.querySelector(".mo-side-sheet")) return;
             stopWaiting();
             frame = requestAnimationFrame(() => {
+                if (!parent.isConnected || marker.hasAttribute("data-open")) return;
                 const target = opener?.isConnected ? opener : parent.querySelector("[data-aiw-focus-home]");
                 opener = null;
                 target?.focus({ preventScroll: true });

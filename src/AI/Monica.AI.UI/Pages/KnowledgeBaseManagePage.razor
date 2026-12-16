@@ -279,7 +279,7 @@
                 <section class="kr-two-pane">
                     <header class="kr-setup-head">
                         <div class="kr-inline kr-two-copy">
-                            <div><h3>@K("bindingPanelTitle")</h3></div>
+                            <div><h2>@K("bindingPanelTitle")</h2></div>
                             <KnowledgeStatus Role="@(kb.IsBound ? kb.IsProviderValid ? MoVisualRole.Success : MoVisualRole.Error : MoVisualRole.Neutral)">
                                 @K(kb.IsBound ? kb.IsProviderValid ? "bindingPanelStatusBound" : "providerInvalidTag" : "bindingPanelStatusLookup")
                             </KnowledgeStatus>
@@ -323,7 +323,7 @@
                 <section class="kr-two-pane">
                     <header class="kr-setup-head">
                         <div class="kr-inline kr-two-copy">
-                            <div><h3>@K("vectorPanelTitle")</h3></div>
+                            <div><h2>@K("vectorPanelTitle")</h2></div>
                             <KnowledgeStatus Role="@VectorRole(kb.VectorState)">@VectorLabel(kb)</KnowledgeStatus>
                         </div>
                         <div class="kr-button-row">

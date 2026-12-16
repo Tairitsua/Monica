@@ -37,7 +37,7 @@ function onFocus(event) {
 }
 
 export function connect(root) {
-    if (!root) return;
+    if (!root?.isConnected) return;
     if (!wired.has(root)) {
         wired.add(root);
         root.addEventListener("keydown", onKeyDown);

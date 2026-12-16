@@ -33,12 +33,11 @@
     min-width: 0;
 }
 .git-axis-row { align-items: end; min-height: 33px; margin-top: 5px; }
-.git-axis-zone { padding: 0 0 7px 10px; color: var(--mo-color-text-muted); font-size: 11px; }
-.git-axis { position: relative; height: 33px; min-width: 0; }
+.git-axis-caption { display: flex; flex-wrap: wrap; gap: 0 10px; padding: 0 0 7px 10px; color: var(--mo-color-text-muted); font-size: 11px; }
+.git-axis { container-type: inline-size; position: relative; height: 33px; min-width: 0; }
 .git-axis-hatch { position: absolute; inset: 9px auto 5px 0; border-inline-end: 1px dashed var(--mo-color-input-border); border-radius: 3px; }
 .git-tick { position: absolute; bottom: 6px; transform: translateX(-50%); font-size: 11px; color: var(--mo-color-text-muted); white-space: nowrap; }
-.git-boot { position: absolute; bottom: 5px; transform: translateX(6px); border-radius: 5px; padding-inline: 5px; color: var(--mo-color-text-muted); background: var(--mo-color-surface); font-size: 11px; white-space: nowrap; }
-.git-now { position: absolute; right: 0; bottom: 0; padding: 2px 7px; border-radius: 5px 5px 0 5px; background: var(--mo-color-inverse); color: var(--mo-color-on-inverse); font-size: 11.5px; white-space: nowrap; }
+.git-now { justify-self: end; padding: 2px 7px; border-radius: 5px 5px 0 5px; background: var(--mo-color-inverse); color: var(--mo-color-on-inverse); font-size: 11.5px; white-space: nowrap; }
 .git-now b { font-weight: 600; }
 
 .git-lane-group { display: flex; align-items: center; gap: 8px; min-height: 34px; padding-inline: 9px; background: color-mix(in srgb, var(--mo-color-text) 3%, transparent); box-shadow: inset 0 1px 0 var(--mo-color-divider), inset 0 -1px 0 var(--mo-color-divider); font-size: 12px; font-weight: 600; }
@@ -88,6 +87,9 @@
     box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--git-mark-color) 40%, transparent);
 }
 
+@container (max-width: 340px) {
+    .git-tick:nth-of-type(odd) { display: none; }
+}
 @container page (max-width: 1000px) {
     .git-timeline { --git-lane-label: 204px; --git-lane-meta: 78px; }
 }
@@ -98,13 +100,13 @@
     .git-timeline { padding: 17px 16px 14px; }
 }
 @container page (max-width: 600px) {
-    .git-axis-row { grid-template-columns: minmax(0, 1fr); gap: 0; }
-    .git-axis-zone { display: none; }
+    .git-axis-row { grid-template-columns: minmax(0, 1fr) auto; gap: 0 8px; }
+    .git-axis-caption { padding: 0; }
+    .git-axis { grid-area: 2 / 1 / 3 / -1; }
     .git-lane { grid-template-columns: minmax(0, 1fr) auto; gap: 2px 8px; padding-block: 6px; }
     .git-lane-label { grid-column: 1; grid-row: 1; padding: 0; }
     .git-lane-meta { grid-column: 2; grid-row: 1; padding-inline-end: 0; }
     .git-track { grid-column: 1 / -1; grid-row: 2; min-height: 28px; }
-    .git-tick:nth-of-type(odd) { display: none; }
     .git-timeline-legend { gap: 6px 11px; }
 }
 

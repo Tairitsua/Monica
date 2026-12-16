@@ -15,7 +15,7 @@
     display: inline-flex;
     padding: 1px 6px;
     border-radius: 999px;
-    color: color-mix(in srgb, var(--mo-vl-role) 76%, var(--mo-color-text));
+    color: color-mix(in srgb, var(--mo-vl-role) 55%, var(--mo-color-text));
     background: color-mix(in srgb, var(--mo-vl-role) 14%, var(--mo-color-surface));
     font: 600 11px / 1.5 var(--mo-font-family-mono, monospace);
 }

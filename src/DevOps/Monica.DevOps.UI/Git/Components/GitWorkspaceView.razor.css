@@ -126,7 +126,7 @@
 .git-workspace ::deep .git-fact dt { display: flex; align-items: center; gap: 7px; color: var(--mo-color-text-muted); font-size: 12px; }
 .git-workspace ::deep .git-fact dd { margin-block: 4px 1px; color: var(--mo-color-text); font-size: 24px; font-weight: 450; letter-spacing: -.035em; line-height: 1.25; overflow-wrap: anywhere; }
 .git-workspace ::deep .git-fact dd small { margin-inline-start: 5px; color: var(--mo-color-text-muted); font-size: 12px; font-weight: 400; letter-spacing: 0; }
-.git-workspace ::deep .git-fact-detail { color: var(--mo-color-text-muted); font-size: 12px; line-height: 1.45; }
+.git-workspace ::deep .git-fact-detail { display: block; margin-top: 1px; letter-spacing: normal; font-weight: 400; color: var(--mo-color-text-muted); font-size: 12px; line-height: 1.45; }
 
 .git-workspace ::deep .git-panel-head {
     display: flex;

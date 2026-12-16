@@ -18,6 +18,8 @@ Hosts reference `Monica.ServiceDiscovery.UI` for either workbench. Headless memb
 
 Search uses `MoQuerySearch` with URL replacement after composition and a short pause. Filtering and sorting preserve other query parameters. Role health links appear only when the local board is registered and authorized.
 
+Arrow keys and Home/End navigate the heartbeat horizon, dependency matrix, subdomain directory and endpoint targets. The discovery document loads the grid keyboard module once. Its custom element attaches local listeners when the workbench mounts and removes them when it leaves the document.
+
 ## Reading workbench evidence accurately
 
 - Opening a service with `?inspect=<appId>` freezes a detached snapshot. Reopen the inspector to see later updates.

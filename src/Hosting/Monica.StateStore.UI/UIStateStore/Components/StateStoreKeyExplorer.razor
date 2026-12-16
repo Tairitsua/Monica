@@ -339,7 +339,7 @@
                 @if (item.Error is not null)
                 { <span class="ss-read-pill @(item.IsUnverifiedWrite ? "mo-vl-role--warning" : "mo-vl-role--error")"><i class="ss-read-dot" aria-hidden="true"></i>@L[item.IsUnverifiedWrite ? "Evidence:Unverified" : "KeyExplorer:Statuses:LoadFailed"]</span> }
                 else if (item.IsValueLoaded)
-                { <span class="ss-read-pill mo-vl-role--info"><i class="ss-read-dot" aria-hidden="true"></i><span class="mo-vl-mono">@GetTtlText(item)</span>@if (item.RawValue is { } raw) { <span class="ss-read-bytes mo-vl-mono">@FormatBytes(raw)</span> }</span> }
+                { <span class="ss-read-pill mo-vl-role--info"><i class="ss-read-dot" aria-hidden="true"></i><span class="mo-vl-mono">@GetTtlText(item)</span>@if (item.RawValue is { } raw) { <span class="mo-vl-mono">@FormatBytes(raw)</span> }</span> }
                 else
                 { <span class="ss-read-unread" aria-hidden="true"><MoIcon Icon="@MoIcons.ChevronRight" Size="14px" /></span> }
             </span>

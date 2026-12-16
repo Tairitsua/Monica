@@ -4,6 +4,10 @@
 @using Monica.UI.Shared.Components.States
 @using Monica.UI.Shared.Components.Visual
 
+@if (!RendererInfo.IsInteractive)
+{
+    <script type="module" src="@Assets[SCRIPT_PATH]"></script>
+}
 <div class="mo-workbench-container er-frame" @ref="_root">
     <div class="mo-page-shell mo-page-shell--workbench mo-page-shell--full-width er-page">
         <MoPageMasthead Title="@L["Pages:EnumReference:Title"]" Crumb="@L["EnumInfoViewer:Desk:Eyebrow"]" Icon="@MoIcons.Braces">

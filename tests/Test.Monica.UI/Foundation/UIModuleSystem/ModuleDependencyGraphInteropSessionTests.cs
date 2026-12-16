@@ -16,6 +16,8 @@ namespace Test.Monica.UI.UIModuleSystem;
 
 public sealed class ModuleDependencyGraphInteropSessionTests
 {
+    private const string GRAPH_MODULE_PATH = "./_content/Monica.Core.UI/js/module-dependency-graph.js";
+
     [Fact]
     public async Task Component_disposal_during_retry_waits_for_browser_cleanup_before_releasing_callback()
     {
@@ -40,7 +42,8 @@ public sealed class ModuleDependencyGraphInteropSessionTests
         context.JSInterop.Mode = JSRuntimeMode.Loose;
         context.Services.AddSingleton<IStringLocalizer<ModuleSystemResource>, EchoStringLocalizer<ModuleSystemResource>>();
         context.Services.AddSingleton<IJSRuntime>(new TestJsModuleRuntime(context.JSInterop.JSRuntime,
-            ModuleDependencyGraphInteropSession.GRAPH_MODULE_PATH, module));
+            GRAPH_MODULE_PATH, module));
+        context.SetRendererInfo(new RendererInfo("Server", true));
         var snapshot = ModuleSystemWorkbenchTestData.Snapshot();
         var cut = context.Render<ModuleDependencyGraphCanvas>(parameters => parameters
             .Add(canvas => canvas.Revision, snapshot.Revision)
@@ -84,8 +87,8 @@ public sealed class ModuleDependencyGraphInteropSessionTests
         var secondModule = CreateModule(secondHandle);
         var modules = new Queue<IJSObjectReference>([firstModule, secondModule]);
         var runtime = new ControlledJsRuntime(() => ValueTask.FromResult(modules.Dequeue()));
-        await using var first = new ModuleDependencyGraphInteropSession(runtime);
-        await using var second = new ModuleDependencyGraphInteropSession(runtime);
+        await using var first = new ModuleDependencyGraphInteropSession(runtime, GRAPH_MODULE_PATH);
+        await using var second = new ModuleDependencyGraphInteropSession(runtime, GRAPH_MODULE_PATH);
 
         await first.RenderAsync(default(ElementReference), new { nodes = Array.Empty<object>() }, "first", new object());
         await second.RenderAsync(default(ElementReference), new { nodes = Array.Empty<object>() }, "second", new object());
@@ -113,7 +116,7 @@ public sealed class ModuleDependencyGraphInteropSessionTests
             importStarted.TrySetResult(true);
             return new ValueTask<IJSObjectReference>(importCompletion.Task);
         });
-        var session = new ModuleDependencyGraphInteropSession(runtime);
+        var session = new ModuleDependencyGraphInteropSession(runtime, GRAPH_MODULE_PATH);
 
         var render = session.RenderAsync(default, new { }, "late-import", new object());
         await importStarted.Task.WaitAsync(TestContext.Current.CancellationToken);
@@ -139,7 +142,7 @@ public sealed class ModuleDependencyGraphInteropSessionTests
             return new ValueTask<object?>(createCompletion.Task);
         });
         var runtime = new ControlledJsRuntime(() => ValueTask.FromResult<IJSObjectReference>(module));
-        var session = new ModuleDependencyGraphInteropSession(runtime);
+        var session = new ModuleDependencyGraphInteropSession(runtime, GRAPH_MODULE_PATH);
 
         var render = session.RenderAsync(default, new { }, "late-handle", new object());
         await createStarted.Task.WaitAsync(TestContext.Current.CancellationToken);
@@ -169,7 +172,7 @@ public sealed class ModuleDependencyGraphInteropSessionTests
             handle,
             dispose: () => ValueTask.FromException(new JSException("context destroyed")));
         var runtime = new ControlledJsRuntime(() => ValueTask.FromResult<IJSObjectReference>(module));
-        var session = new ModuleDependencyGraphInteropSession(runtime);
+        var session = new ModuleDependencyGraphInteropSession(runtime, GRAPH_MODULE_PATH);
         await session.RenderAsync(default, new { }, "circuit-loss", new object());
 
         var disposals = Enumerable.Range(0, 8)
@@ -199,7 +202,7 @@ public sealed class ModuleDependencyGraphInteropSessionTests
             dispose: () => ValueTask.FromException(
                 new JSDisconnectedException("circuit disconnected")));
         var runtime = new ControlledJsRuntime(() => ValueTask.FromResult<IJSObjectReference>(module));
-        var session = new ModuleDependencyGraphInteropSession(runtime);
+        var session = new ModuleDependencyGraphInteropSession(runtime, GRAPH_MODULE_PATH);
         await session.RenderAsync(default, new { }, "circuit-disconnected", new object());
 
         Func<Task> dispose = async () => await session.DisposeAsync();
@@ -216,7 +219,7 @@ public sealed class ModuleDependencyGraphInteropSessionTests
         var runtime = new ControlledJsRuntime(() =>
             ValueTask.FromException<IJSObjectReference>(
                 new JSDisconnectedException("circuit disconnected")));
-        await using var session = new ModuleDependencyGraphInteropSession(runtime);
+        await using var session = new ModuleDependencyGraphInteropSession(runtime, GRAPH_MODULE_PATH);
 
         Func<Task> render = async () =>
         {
@@ -234,7 +237,7 @@ public sealed class ModuleDependencyGraphInteropSessionTests
         var handle = new ControlledJsReference();
         var module = CreateModule(handle);
         var runtime = new ControlledJsRuntime(() => ValueTask.FromResult<IJSObjectReference>(module));
-        await using var session = new ModuleDependencyGraphInteropSession(runtime);
+        await using var session = new ModuleDependencyGraphInteropSession(runtime, GRAPH_MODULE_PATH);
 
         await session.RenderAsync(default, new { }, "commands", new object());
         await session.InvokeAsync("zoomIn");
@@ -257,7 +260,7 @@ public sealed class ModuleDependencyGraphInteropSessionTests
                 : ValueTask.FromResult<object?>(handle);
         });
         var runtime = new ControlledJsRuntime(() => ValueTask.FromResult<IJSObjectReference>(module));
-        await using var session = new ModuleDependencyGraphInteropSession(runtime);
+        await using var session = new ModuleDependencyGraphInteropSession(runtime, GRAPH_MODULE_PATH);
 
         var failed = await session.RenderAsync(default, new { }, "same-graph", new object());
         var retried = await session.RenderAsync(default, new { }, "same-graph", new object());

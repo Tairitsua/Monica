@@ -11,7 +11,8 @@
 }
 else
 {
-    <div class="@BrandClass" aria-label="@Options.Value.GetAppName()">@BrandContent</div>
+    <div class="@BrandClass" role="@(IconOnly ? "img" : null)"
+         aria-label="@(IconOnly ? Options.Value.GetAppName() : null)">@BrandContent</div>
 }
 
 @code {

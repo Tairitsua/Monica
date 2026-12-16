@@ -1,6 +1,12 @@
 @using Microsoft.JSInterop
+@using Monica.UI.Primitives
 @implements IAsyncDisposable
 @inject IJSRuntime JS
+
+@if (!RendererInfo.IsInteractive)
+{
+    <script type="module" src="@Script"></script>
+}
 
 @code {
     /// <summary>Id of the adjacent listbox. Render a keyed button per option and a sibling live readout.</summary>
@@ -9,34 +15,16 @@
     /// <summary>Also accept Left and Right for a board of cells. Vertical lists leave them to the browser.</summary>
     [Parameter] public bool Horizontal { get; set; }
 
-    private JsModuleSession? _module;
+    private string Script => Assets["_content/Monica.HealthCheck.UI/Components/HealthListKeyPolicy.razor.js"];
+    private MoElementModule? _module;
 
-    protected override async Task OnAfterRenderAsync(bool firstRender)
+    protected override Task OnAfterRenderAsync(bool firstRender)
     {
-        if (!firstRender) return;
-
-        _module = new JsModuleSession(JS, "./_content/Monica.HealthCheck.UI/Components/HealthListKeyPolicy.razor.js");
-        try
-        {
-            await _module.InvokeVoidAsync("attach", ElementId, Horizontal);
-        }
-        catch (JSDisconnectedException) { }
+        if (!firstRender) return Task.CompletedTask;
+        _module = new MoElementModule(JS, $"./{Script}");
+        return _module.InvokeVoidAsync("attach", ElementId, Horizontal);
     }
 
-    /// <summary>Retires the list's keyboard, pointer and snapshot observers together.</summary>
-    public async ValueTask DisposeAsync()
-    {
-        if (_module is not { } module) return;
-        _module = null;
-        try
-        {
-            await module.InvokeVoidAsync("detach", ElementId);
-        }
-        catch (JSDisconnectedException) { }
-        catch (OperationCanceledException) { }
-        finally
-        {
-            await module.DisposeAsync();
-        }
-    }
+    /// <summary>Retires the module handle. The browser releases the observer with its list.</summary>
+    public ValueTask DisposeAsync() => _module?.DisposeAsync() ?? ValueTask.CompletedTask;
 }

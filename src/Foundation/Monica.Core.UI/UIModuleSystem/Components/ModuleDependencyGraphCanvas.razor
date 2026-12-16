@@ -3,6 +3,10 @@
 @inject IJSRuntime JS
 @inject IStringLocalizer<ModuleSystemResource> L
 
+@if (!RendererInfo.IsInteractive)
+{
+    <script type="module" src="@Assets[MODULE_ASSET]"></script>
+}
 <div class="ms-d3-wrap" aria-busy="@(_state == GraphState.Loading ? "true" : null)">
     <div class="ms-d3-stage">
         <div class="ms-d3-canvas" @ref="_graphRoot"></div>
@@ -61,6 +65,8 @@
 </div>
 
 @code {
+    private const string MODULE_ASSET = "_content/Monica.Core.UI/js/module-dependency-graph.js";
+
     [Parameter, EditorRequired] public long Revision { get; set; }
     [Parameter, EditorRequired] public IReadOnlyList<ModuleDiagnosticsModule> Nodes { get; set; } = [];
     [Parameter, EditorRequired] public IReadOnlyList<ModuleDiagnosticsDependencyEdge> Edges { get; set; } = [];
@@ -94,7 +100,7 @@
         var identity = $"{Revision}:{CultureInfo.CurrentUICulture.Name}:{FocusId}:{Layout}:{SearchText}:{Capability}:{Impact}:{string.Join('|', Nodes.Select(module => module.ModuleKey.Id))}";
         if (_submitted == identity) return;
         _submitted = identity;
-        _interop ??= new(JS);
+        _interop ??= new(JS, $"./{Assets[MODULE_ASSET]}");
         _callback ??= DotNetObjectReference.Create(this);
         var outcome = await _interop.RenderAsync(_graphRoot, GraphModel(), identity, _callback);
         if (_disposed || _submitted != identity || outcome == ModuleDependencyGraphRenderOutcome.Cancelled) return;

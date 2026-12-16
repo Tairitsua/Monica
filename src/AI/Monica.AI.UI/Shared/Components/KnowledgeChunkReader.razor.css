@@ -17,7 +17,7 @@
 .kr-chunk-segment-label {
     display: inline; margin-inline-end: 4px; padding: 1px 4px; border-radius: 4px; user-select: none;
     background: color-mix(in srgb,var(--mo-vl-role) 17%,var(--mo-color-surface));
-    color: color-mix(in srgb,var(--mo-vl-role) 76%,var(--mo-color-text)); font-size: 10.5px;
+    color: color-mix(in srgb,var(--mo-vl-role) 55%,var(--mo-color-text)); font-size: 10.5px;
 }
 .kr-chunk-legend, .kr-chunk-buttons { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
 .kr-chunk-legend ::deep .kr-reason { display: inline-flex; align-items: center; gap: 6px; font-size: 11px; color: var(--mo-color-text-muted); }

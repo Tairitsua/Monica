@@ -12,6 +12,10 @@
 @implements IDisposable
 
 <PageTitle>@Title</PageTitle>
+@if (!RendererInfo.IsInteractive)
+{
+    <script type="module" src="@DependencyInjectionTape.GetModulePath(Assets)"></script>
+}
 <div class="mo-workbench-container">
     <div class="di-page mo-page-shell mo-page-shell--workbench" @ref="_root" aria-busy="@((Session.Busy || !_ready) ? "true" : null)">
         <MoPageMasthead Title="@Title" Icon="@PageIcon" HeadingId="di-page-title">
@@ -288,7 +292,7 @@
     {
         try
         {
-            await using var module = await JS.InvokeAsync<IJSObjectReference>("import", DependencyInjectionTape.ModulePath);
+            await using var module = await JS.InvokeAsync<IJSObjectReference>("import", DependencyInjectionTape.GetModulePath(Assets));
             if (!_disposed) { await module.InvokeVoidAsync(operation, _root); }
         }
         catch (JSDisconnectedException) { }

@@ -7,6 +7,10 @@
 @using Monica.AI.UI.UIChat.Support
 
 <PageTitle>@L["Pages:AIChat:Title"]</PageTitle>
+@if (!RendererInfo.IsInteractive)
+{
+    <script type="module" src="@ChatLayoutInteropSession.MODULE_PATH"></script>
+}
 <HeadContent><link href="_content/Monica.AI.UI/css/ai-chat-page.css" rel="stylesheet" /></HeadContent>
 @{
     RenderFragment history = @<div class="history-panel">

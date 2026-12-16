@@ -95,12 +95,12 @@ public partial class GitWorkspaceView
             await UpdateDetailAsync();
     }
 
-    protected override Task OnAfterRenderAsync(bool firstRender) => firstRender
-        ? TrackDetailAsync(async () =>
-        {
-            await using var module = await JS.InvokeAsync<IJSObjectReference>("import", "./_content/Monica.DevOps.UI/Git/git-activity.js");
-        })
-        : Task.CompletedTask;
+    internal const string ActivityModule = "./_content/Monica.DevOps.UI/Git/git-activity.js";
+
+    protected override Task OnAfterRenderAsync(bool firstRender) =>
+        firstRender && Kind != GitWorkspacePageKind.Credentials
+            ? TrackDetailAsync(() => JS.InvokeVoidAsync("import", ActivityModule).AsTask())
+            : Task.CompletedTask;
 
     private async Task RefreshAsync()
     {
