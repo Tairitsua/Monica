@@ -1,0 +1,49 @@
+@typeparam TItem
+
+@ChildContent(Items.Skip((_page - 1) * _size).Take(_size))
+
+@if (Items.Count > PageSizes[0])
+{
+    <MoCompactPager Total="@Items.Count" PageSize="@_size" @bind-Page="_page"
+                    ShowSinglePage="true" ShowBoundaryButtons="true">
+        <PageSizeContent>
+            <label class="mo-stack mo-row mo-align-center mo-gap-1">
+                <span>@PageSizeLabel</span>
+                <select class="mo-input mo-select-compact" @bind="_size" @bind:after="ResetPage">
+                    @foreach (var size in PageSizes)
+                    {
+                        <option value="@size">@size</option>
+                    }
+                </select>
+            </label>
+        </PageSizeContent>
+    </MoCompactPager>
+}
+
+@code {
+    /// <summary>All matching rows in display order. The caller owns filtering, sorting and loading.</summary>
+    [Parameter, EditorRequired] public IReadOnlyList<TItem> Items { get; set; } = [];
+    /// <summary>Positive page sizes in ascending order. The first size is also the default.</summary>
+    [Parameter, EditorRequired] public int[] PageSizes { get; set; } = [];
+    /// <summary>Localized label for the page-size selector.</summary>
+    [Parameter, EditorRequired] public string PageSizeLabel { get; set; } = null!;
+    /// <summary>Filter identity. A changed filter returns to page one without resetting the page size.</summary>
+    [Parameter] public string? Filter { get; set; }
+    /// <summary>Renders only the current page. Empty results pass an empty sequence.</summary>
+    [Parameter, EditorRequired] public RenderFragment<IEnumerable<TItem>> ChildContent { get; set; } = null!;
+
+    private string? _previousFilter;
+    private int _page = 1;
+    private int _size;
+
+    protected override void OnInitialized() => _size = PageSizes[0];
+
+    protected override void OnParametersSet()
+    {
+        if (_previousFilter != Filter) ResetPage();
+        _previousFilter = Filter;
+        _page = Math.Min(_page, 1 + Math.Max(0, Items.Count - 1) / _size);
+    }
+
+    private void ResetPage() => _page = 1;
+}

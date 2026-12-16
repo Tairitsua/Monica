@@ -10,6 +10,14 @@
                 @PageSizeContent
                 @if (ShowPageNavigation)
                 {
+                    @if (ShowBoundaryButtons)
+                    {
+                        <button type="button" aria-label="@L["Pager:First"]" title="@L["Pager:First"]"
+                                aria-disabled="@(Page <= 1 ? "true" : null)" tabindex="@(Page <= 1 ? "-1" : null)"
+                                @onclick="() => RequestPageAsync(1)">
+                            <MoIcon Icon="@MoIcons.FirstPage" Size="15px" />
+                        </button>
+                    }
                     <button type="button" aria-label="@L["Pager:Previous"]" title="@L["Pager:Previous"]"
                             aria-disabled="@(Page <= 1 ? "true" : null)" tabindex="@(Page <= 1 ? "-1" : null)"
                             @onclick="() => RequestPageAsync(Page - 1)">
@@ -21,6 +29,14 @@
                             @onclick="() => RequestPageAsync(Page + 1)">
                         <MoIcon Icon="@MoIcons.ChevronRight" Size="15px" />
                     </button>
+                    @if (ShowBoundaryButtons)
+                    {
+                        <button type="button" aria-label="@L["Pager:Last"]" title="@L["Pager:Last"]"
+                                aria-disabled="@(Page >= Pages ? "true" : null)" tabindex="@(Page >= Pages ? "-1" : null)"
+                                @onclick="() => RequestPageAsync(Pages)">
+                            <MoIcon Icon="@MoIcons.LastPage" Size="15px" />
+                        </button>
+                    }
                 }
             </div>
         }
@@ -38,13 +54,15 @@
     [Parameter] public bool ShowSinglePage { get; set; }
     /// <summary>When showing a single page, include its disabled navigation controls. Defaults to true.</summary>
     [Parameter] public bool ShowSinglePageControls { get; set; } = true;
+    /// <summary>Show first and last page buttons next to previous and next. Defaults to false.</summary>
+    [Parameter] public bool ShowBoundaryButtons { get; set; }
     /// <summary>Optional page-size selector. The caller updates the size and bounds the page.</summary>
     [Parameter] public RenderFragment? PageSizeContent { get; set; }
 
     /// <summary>Requests a one-based page. Callers own navigation and selection.</summary>
     [Parameter] public EventCallback<int> PageChanged { get; set; }
 
-    private Task RequestPageAsync(int requested) => requested >= 1 && requested <= Pages
+    private Task RequestPageAsync(int requested) => requested != Page && requested >= 1 && requested <= Pages
         ? PageChanged.InvokeAsync(requested)
         : Task.CompletedTask;
 

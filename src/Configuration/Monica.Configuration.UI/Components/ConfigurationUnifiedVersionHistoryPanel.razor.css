@@ -7,15 +7,15 @@
 .configuration-version-ledger-filter { display: grid; align-items: center; gap: 2px; min-width: 0; flex: 0 1 320px; margin-inline-start: auto; }
 .configuration-version-ledger-filter > span { color: var(--mo-color-text-muted); font-size: 11.5px; }
 .configuration-version-table { min-width: 0; }
-.configuration-version-table ::deep .mud-table-root { width: 100%; table-layout: fixed; }
+.configuration-version-table table { width: 100%; table-layout: fixed; }
 .configuration-version-column-snapshot { width: 17%; }
 .configuration-version-column-scope { width: 29%; }
 .configuration-version-column-audit { width: 25%; }
 .configuration-version-column-actions { width: 29%; }
-.configuration-version-table ::deep .mud-table-cell { padding: 8px 12px; vertical-align: middle; }
-.configuration-version-table ::deep .mud-table-head .mud-table-cell { padding-block: 10px; color: var(--mo-color-text-muted); font-size: 11.5px; font-weight: 500; background: var(--mo-color-surface-muted); }
-.configuration-version-table ::deep .mud-table-head .mud-table-cell:last-child { text-align: end; }
-.configuration-version-table ::deep .configuration-version-selected { background: color-mix(in srgb, var(--mo-color-accent) 5%, var(--mo-color-surface)); }
+.configuration-version-table :is(th, td) { padding: 8px 12px; vertical-align: middle; }
+.configuration-version-table thead th { padding-block: 10px; color: var(--mo-color-text-muted); font-size: 11.5px; font-weight: 500; background: var(--mo-color-surface-muted); }
+.configuration-version-table thead th:last-child { text-align: end; }
+.configuration-version-table .configuration-version-selected { background: color-mix(in srgb, var(--mo-color-accent) 5%, var(--mo-color-surface)); }
 .configuration-version-identity, .configuration-version-audit { display: grid; justify-items: start; gap: 2px; min-width: 0; }
 .cfg-snapshot-marks, .cfg-snapshot-group { display: flex; align-items: center; flex-wrap: wrap; gap: 3px 6px; min-width: 0; }
 .cfg-snapshot-marks strong { font: 650 13px/1.5 var(--mo-font-family-mono); }
@@ -31,19 +31,16 @@
 .cfg-snapshot-reason p { margin: 2px 0 0; overflow-wrap: anywhere; }
 .configuration-version-actions { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 3px; min-width: 0; }
 .configuration-version-ledger-footer { display: flex; align-items: center; gap: 7px; padding: 9px 14px; border-top: 1px solid var(--mo-color-divider); color: var(--mo-color-text-muted); font-size: 11.5px; }
-.configuration-version-table ::deep .mud-table-empty-row { width: 100%; padding: 0; }
 
 @container page (max-width: 880px) { .configuration-version-identity time { white-space: normal; } }
 @container page (max-width: 720px) {
     .configuration-version-ledger-heading { padding-inline: 14px; }
     .configuration-version-ledger-filter { margin-inline-start: 0; flex-basis: 100%; }
-    .configuration-version-table ::deep colgroup, .configuration-version-table ::deep .mud-table-head { display: none; }
-    .configuration-version-table ::deep :is(.mud-table-root,.mud-table-body,.mud-table-row) { display: block; width: 100%; }
-    .configuration-version-table ::deep .mud-table-row { padding: 10px 14px; border-bottom: 1px solid var(--mo-color-divider); }
-    .configuration-version-table ::deep .mud-table-cell { display: grid; grid-template-columns: minmax(0, .8fr) minmax(0, 1fr); gap: 4px 12px; width: 100%; padding: 4px 0; border: 0; box-shadow: none; }
-    .configuration-version-table ::deep .mud-table-cell > * { grid-column: 2; }
-    .configuration-version-table ::deep .mud-table-cell[data-label]:not([data-label=""])::before { display: block; content: attr(data-label); color: var(--mo-color-text-muted); font-size: 11.5px; font-weight: 500; }
-    .configuration-version-table ::deep .mud-table-empty-row { display: block; }
-    .configuration-version-table ::deep .mud-table-empty-row::before { display: none; }
+    .configuration-version-table colgroup, .configuration-version-table thead { display: none; }
+    .configuration-version-table :is(table,tbody,tr) { display: block; width: 100%; }
+    .configuration-version-table tr { padding: 10px 14px; border-bottom: 1px solid var(--mo-color-divider); }
+    .configuration-version-table :is(th, td) { display: grid; grid-template-columns: minmax(0, .8fr) minmax(0, 1fr); gap: 4px 12px; width: 100%; padding: 4px 0; border: 0; box-shadow: none; }
+    .configuration-version-table :is(th, td) > * { grid-column: 2; }
+    .configuration-version-table :is(th, td)[data-label]:not([data-label=""])::before { display: block; content: attr(data-label); color: var(--mo-color-text-muted); font-size: 11.5px; font-weight: 500; }
     .configuration-version-actions { justify-content: flex-end; }
 }

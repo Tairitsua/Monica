@@ -791,8 +791,7 @@
       "InvalidPath": "逻辑路径无效"
     },
     "Pagination": {
-      "RowsPerPage": "每页快照数",
-      "InfoFormat": "第 {first_item}-{last_item} 项，共 {all_items} 项"
+      "RowsPerPage": "每页快照数"
     }
   },
   "ValidationRules": {

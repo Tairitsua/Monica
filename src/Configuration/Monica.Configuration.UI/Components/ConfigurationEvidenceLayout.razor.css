@@ -43,6 +43,6 @@
     padding: 20px;
 }
 
-.configuration-evidence-page ::deep .mud-alert-text-error {
+.configuration-evidence-page ::deep .mo-alert[data-tone="error"] {
     color: color-mix(in srgb, var(--mo-color-error) 40%, var(--mo-color-text));
 }

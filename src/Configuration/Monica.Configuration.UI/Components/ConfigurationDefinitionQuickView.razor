@@ -27,8 +27,8 @@
                             <div><dt>@L["State:Target:WriteTarget"]</dt><dd>@state.TargetSourceKey</dd></div>
                         }
                     </dl>
-                    <MudTabs>
-                        <MudTabPanel Text="@L["Console:QuickView:Live"]">
+                    <MoTabs Class="cfg-qv-tabs">
+                        <MoTab Label="@L["Console:QuickView:Live"]" PanelKey="@("Live")">
                             @foreach (var value in Fields(state))
                             {
                                 var node = ConfigurationNodes.Resolve(state.Definition.Root, value.LogicalPath);
@@ -43,8 +43,8 @@
                                 </div>
                             }
                             <ConfigurationValidationIssueList Issues="_issues" />
-                        </MudTabPanel>
-                        <MudTabPanel Text="@L["Console:QuickView:Sources"]">
+                        </MoTab>
+                        <MoTab Label="@L["Console:QuickView:Sources"]" PanelKey="@("Sources")">
                             @foreach (var source in _sources)
                             {
                                 <div class="mo-card pa-2 mb-2">
@@ -52,10 +52,10 @@
                                     <div>@L["Console:QuickView:Supplied"] @source.SuppliedValueCount · @L["Sources:Effective"] @source.EffectiveValueCount</div>
                                 </div>
                             }
-                        </MudTabPanel>
+                        </MoTab>
                         @if (state.Definition.Kind == ConfigurationKind.Managed)
                         {
-                            <MudTabPanel Text="@L["Console:QuickView:Publishers"]">
+                            <MoTab Label="@L["Console:QuickView:Publishers"]" PanelKey="@("Publishers")">
                                 @if (_publication is { } publication)
                                 {
                                     <ConfigurationSchemaMetadataChip DefinitionRevision="publication.DefinitionRevision" SchemaVersion="publication.SchemaVersion" SchemaHash="@state.Definition.SchemaHash" />
@@ -64,10 +64,10 @@
                                         <div class="pa-2"><code>@publisher.PublisherKey</code> · @ConfigurationReloadBehaviorFormatter.Label(publisher.ReloadBehavior, L)</div>
                                     }
                                 }
-                            </MudTabPanel>
+                            </MoTab>
                         }
-                        <MudTabPanel Text="@L["Console:QuickView:History"]">@HistoryList</MudTabPanel>
-                    </MudTabs>
+                        <MoTab Label="@L["Console:QuickView:History"]" PanelKey="@("History")">@HistoryList</MoTab>
+                    </MoTabs>
                 }
                 else
                 {
