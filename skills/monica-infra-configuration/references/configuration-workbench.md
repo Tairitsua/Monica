@@ -23,7 +23,7 @@ Grant `Configuration.Edit` for mutation previews, writes and rollbacks, `Configu
 | `/configuration/versions` | Browse and compare up to 200 saved target-document captures, restore them, or delete saved versions. |
 | `/configuration/debug` | Inspect Microsoft configuration debug entries and the raw debug view with credential display masking. |
 
-Use `q` in a state, source, debug, or version URL to share a search. Keep confidential terms out of URLs. In the state catalog, press `/` outside editable fields to focus search, use the arrow keys to highlight a result, and press Enter to inspect it. Enter waits for results matching the typed query. Escape clears the search.
+Use `q` in a state, source, debug, or version URL to share a search. Keep confidential terms out of URLs. In the state catalog, press `/` outside editable fields to focus search, use the arrow keys to highlight a result, and press Enter to inspect it. Enter waits for results matching the typed query. Clearing or replacing the query before results arrive cancels the pending selection. After a result opens, further searches keep the selected editor target. Escape clears the search.
 
 State search matches definition and field metadata. The Values switch includes effective-value search and excludes sensitive fields and sensitive aggregates. Select a definition or logical path using the catalog, search result, or links from another workspace. Values, draft differences, history, and versions mask declared sensitive values; reveal explicitly when required.
 

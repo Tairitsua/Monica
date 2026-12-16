@@ -412,6 +412,7 @@
 }
 .cfg-cat-child-btn {
     display: flex;
+    text-decoration: none;
     align-items: flex-start;
     justify-content: flex-start;
     gap: 6px;

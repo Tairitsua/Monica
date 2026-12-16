@@ -74,11 +74,11 @@
             <div class="configuration-state-grid @(Docked ? "cfg-is-docked" : null)">
                 <aside class="configuration-state-catalog" aria-label="@L["Workbench:Catalog"]">
                     <ConfigurationDefinitionList Actions="@PackageActions" Definitions="_definitions" SelectedDefinition="_selected"
-                        SelectedDefinitionChanged="SelectDefinitionAsync" PurgeRequested="OpenPurgeAsync" ProblemDetailsRequested="SelectDefinitionAsync"
+                        PurgeRequested="OpenPurgeAsync"
                         LifecycleFilter="_lifecycle" NodeSearchMatches="_nodeMatches"
                         DefinitionDetails="_details" DriftedDefinitionKeys="@DriftedKeys" RestartDefinitionKeys="_restartKeys"
                         IndexingSearch="@_activeIndexIncludesValues.HasValue" IndexedDefinitionCount="@_details.Count" TotalIndexableDefinitions="@_definitions.Count(definition => definition.CanManage)"
-                        NodeSearchMatchSelected="SelectMatchAsync" SearchText="@_search.Text"
+                        SearchText="@_search.Text"
                         PendingCountsByDefinition="@PendingCounts" RuntimeValidationCountsByDefinition="@IssueCounts" />
                 </aside>
                 <section class="configuration-state-editor" aria-label="@L["Workbench:Editor"]">

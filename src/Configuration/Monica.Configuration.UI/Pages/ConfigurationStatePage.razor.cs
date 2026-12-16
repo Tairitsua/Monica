@@ -238,15 +238,12 @@ public partial class ConfigurationStatePage
         else _nodeMatches[key] = matches;
     }
 
-    private Task SelectDefinitionAsync(ConfigurationDefinitionSummary definition) => NavigateTo(definition.DefinitionKey, null);
     private Task SelectPathAsync(LogicalPath path) => NavigateTo(_selected?.DefinitionKey, path);
-    private Task SelectMatchAsync(ConfigurationNodeSearchMatch match) => NavigateTo(match.DefinitionKey, match.Node.RelativePath);
     private Task JumpIssueAsync(ConfigurationValidationIssue issue) => NavigateTo(issue.DefinitionKey, issue.LogicalPath);
     private Task JumpChangeAsync(PendingChange change) => NavigateTo(change.DefinitionKey, change.LogicalPath);
     private Task NavigateTo(string? definition, LogicalPath? path)
     {
-        NavigationManager.NavigateTo(NavigationManager.GetUriWithQueryParameters(new Dictionary<string, object?>
-        { ["definitionKey"] = definition, ["path"] = path is { Depth: > 0 } ? path.ToCanonicalString() : null, ["sheet"] = null }));
+        NavigationManager.NavigateTo(NavigationManager.StateSelection(definition, path));
         return Task.CompletedTask;
     }
 

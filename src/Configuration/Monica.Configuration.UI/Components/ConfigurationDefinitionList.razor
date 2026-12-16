@@ -2,6 +2,7 @@
 @using Monica.Configuration.Utils
 @implements IAsyncDisposable
 @inject IJSRuntime JS
+@inject NavigationManager Navigation
 @inject IStringLocalizer<ConfigurationUIResource> L
 
 @if (!RendererInfo.IsInteractive)
@@ -135,8 +136,7 @@
                                         @if (!definition.CanManage)
                                         {
                                             <ConfigurationDefinitionUnavailableItem Definition="@definition" SearchTerms="@_searchTerms"
-                                                Selected="@selected" SelectedRequested="@SelectedDefinitionChanged"
-                                                ProblemDetailsRequested="@ProblemDetailsRequested" PurgeRequested="@PurgeRequested" />
+                                                Selected="@selected" PurgeRequested="@PurgeRequested" />
                                         }
                                         else
                                         {
@@ -146,7 +146,8 @@
                                             var glyph = GetGlyph(definition, runtimeIssueCount);
                                             var expanded = _expandedMatchDefinitions.Contains(definition.DefinitionKey);
                                             <button type="button" class="cfg-cat-item @(selected ? "is-selected" : null)" data-cfg-choice
-                                                    aria-current="@(selected ? "true" : null)" @onclick="() => SelectedDefinitionChanged.InvokeAsync(definition)">
+                                                    aria-current="@(selected ? "true" : null)" data-mo-query-key="definitionKey"
+                                                    value="@definition.DefinitionKey" data-mo-reset-keys="path sheet">
                                                 <span class="cfg-cat-glyph @glyph.Tone @(selected ? "is-selected" : null)" aria-hidden="true">
                                                     <MoIcon Icon="@glyph.Icon" Size="12px" />
                                                 </span>
@@ -191,8 +192,8 @@
                                                     @foreach (var match in VisibleNodeMatches(definition))
                                                     {
                                                         <li @key="match.PathLabel">
-                                                            <button type="button" class="cfg-cat-child-btn" data-cfg-choice
-                                                                    @onclick="() => NodeSearchMatchSelected.InvokeAsync(match)">
+                                                            <a class="cfg-cat-child-btn" data-cfg-choice data-mo-preserve-query="q group values lifecycle review dock revision"
+                                                               href="@Navigation.StateSelection(match.DefinitionKey, match.Node.RelativePath)">
                                                                 <span class="cfg-cat-branch"><MoIcon Icon="@MoIcons.CornerDownRight" Size="12px" /></span>
                                                                 <span class="cfg-cat-child-text">
                                                                     <span class="cfg-cat-child-name"><MoSearchHit Text="@match.DisplayName" Terms="@_searchTerms" /></span>
@@ -206,7 +207,7 @@
                                                                         <span class="cfg-cat-val-hit">@L["Console:State:SearchValueMatch"]: <MoSearchHit Text="@value" Terms="@_searchTerms" /></span>
                                                                     }
                                                                 </span>
-                                                            </button>
+                                                            </a>
                                                         </li>
                                                     }
                                                     @if (matches.Count > MAX_VISIBLE_NODE_MATCHES)
@@ -240,14 +241,12 @@
 
     [Parameter] public RenderFragment? Actions { get; set; }
     [Parameter] public IReadOnlyList<ConfigurationDefinitionSummary> Definitions { get; set; } = [];
+    /// <summary>Reflects the editor selection. Catalog choices update the definitionKey and path in the page URL.</summary>
     [Parameter] public ConfigurationDefinitionSummary? SelectedDefinition { get; set; }
-    [Parameter] public EventCallback<ConfigurationDefinitionSummary> SelectedDefinitionChanged { get; set; }
     [Parameter] public EventCallback<ConfigurationDefinitionSummary> PurgeRequested { get; set; }
-    [Parameter] public EventCallback<ConfigurationDefinitionSummary> ProblemDetailsRequested { get; set; }
     [Parameter] public ConfigurationDefinitionLifecycleFilter LifecycleFilter { get; set; } = ConfigurationDefinitionLifecycleFilter.Active;
     [Parameter] public IReadOnlyDictionary<string, IReadOnlyList<ConfigurationNodeSearchMatch>> NodeSearchMatches { get; set; } =
         new Dictionary<string, IReadOnlyList<ConfigurationNodeSearchMatch>>(StringComparer.OrdinalIgnoreCase);
-    [Parameter] public EventCallback<ConfigurationNodeSearchMatch> NodeSearchMatchSelected { get; set; }
     [Parameter] public string SearchText { get; set; } = string.Empty;
     [Parameter] public IReadOnlyDictionary<string, int> PendingCountsByDefinition { get; set; } =
         new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
