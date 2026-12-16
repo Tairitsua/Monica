@@ -45,7 +45,7 @@
     private string BarWidth(JobExecutionState state) => FormattableString.Invariant($"width:{(Total == 0 ? 0 : Count(state)*100d/Total):0.####}%");
     private string Share(long count) => Total == 0 ? "—" : count > 0 && count * 100d / Total < .1 ? L["Workspace:ShareBelow", 0.001.ToString("P1", CultureInfo.CurrentCulture)] : (count / (double)Total).ToString("P1", CultureInfo.CurrentCulture);
     private string Label(JobExecutionState state) => $"{L[$"ExecutionStates:{state}"]} · {Count(state):N0} · {Share(Count(state))}";
-    private string Destination(JobExecutionState state) => $"/job-scheduler/executions?states={state}&from={Uri.EscapeDataString(Snapshot.StartTimeUtc.ToString("O", CultureInfo.InvariantCulture))}&to={Uri.EscapeDataString(Snapshot.EndTimeUtc.ToString("O", CultureInfo.InvariantCulture))}"
+    private string Destination(JobExecutionState state) => $"job-scheduler/executions?states={state}&from={Uri.EscapeDataString(Snapshot.StartTimeUtc.ToString("O", CultureInfo.InvariantCulture))}&to={Uri.EscapeDataString(Snapshot.EndTimeUtc.ToString("O", CultureInfo.InvariantCulture))}"
         + (Snapshot.OwnerKey is { } owner ? $"&owner={Uri.EscapeDataString(owner)}" : "")
         + (Snapshot.JobKey is { } job ? $"&job={Uri.EscapeDataString(job)}" : "");
     private IEnumerable<(JobExecutionState State, double From, double To)> Arcs

@@ -115,7 +115,7 @@
     private JobExecutionState? _activeState;
 
     private static string GetExecutionHref(JobExecutionState state) =>
-        $"/job-scheduler/executions?states={Uri.EscapeDataString(state.ToString())}";
+        $"job-scheduler/executions?states={Uri.EscapeDataString(state.ToString())}";
 
     private static string FormatShare(int count, long total) => total == 0
         ? "—"

@@ -311,7 +311,7 @@ public partial class JobCatalogOperationalTable : IAsyncDisposable
         : summary.RunningExecutionCount > 0 ? L["ExecutionStates:Running"] : GetLifecycleLabel(summary);
 
     private string GetDetailHref(JobOperationalSummary summary) =>
-        JobSchedulerUiUrls.JobDefinition(summary.Definition.Id, Navigation.ToAbsoluteUri(Navigation.Uri).PathAndQuery);
+        JobSchedulerUiUrls.JobDefinition(summary.Definition.Id, Navigation);
 
     /// <inheritdoc />
     public ValueTask DisposeAsync()

@@ -4,7 +4,7 @@ Reference `Monica.JobScheduler.UI` and register a scheduler store and scope. `Ad
 
 ## Verify a local job
 
-In Development, follow `examples/JobSchedulerMinimal`. Add `UseInMemoryStore()`, a distinct scheduler scope and `AddJobSchedulerUI()` to the host callback. Preserve existing routes. A .NET 10 executable without local `.razor` files needs `RequiresAspNetWebAssets=true`.
+In Development, follow `examples/JobSchedulerMinimal`. Add `UseInMemoryStore()`, a distinct scheduler scope and `AddJobSchedulerUI()` to the host callback. For a host mounted below the site root, configure its path base before `UseMonica()`. Verify that the catalog, definition detail and return link keep the prefix and filters. A .NET 10 executable without local `.razor` files needs `RequiresAspNetWebAssets=true`.
 
 Refresh `/job-scheduler/executions`. Match two successful `Minimal heartbeat` entries to logs about 30 seconds apart. Restarting clears in-memory history. For an unresponsive page, check `$monica-infra-ui` → `references/troubleshooting/static-assets.md`.
 

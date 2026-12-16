@@ -169,10 +169,10 @@ public partial class ExecutionDetailDialog : IAsyncDisposable
     {
         if (_lifetime.IsRetired) return;
         var template = _state?.Execution?.Template;
-        var returnUrl = Navigation.ToAbsoluteUri(Navigation.Uri).PathAndQuery;
+        var link = template is null ? JobCatalogPage.PAGE_URL.TrimStart('/')
+            : JobSchedulerUiUrls.JobDefinition(new JobId(template.OwnerKey, template.JobKey), Navigation);
         Dialog.Cancel();
-        Navigation.NavigateTo(template is null ? JobCatalogPage.PAGE_URL
-            : JobSchedulerUiUrls.JobDefinition(new JobId(template.OwnerKey, template.JobKey), returnUrl));
+        Navigation.NavigateTo(link);
     }
 
     private void Close() => Dialog.Cancel();
@@ -180,7 +180,7 @@ public partial class ExecutionDetailDialog : IAsyncDisposable
     private void OpenExecutionLedger()
     {
         if (_lifetime.IsRetired || _state?.Execution is not { } execution) return;
-        var url = $"{JobExecutionsPage.PAGE_URL}?q={Uri.EscapeDataString(execution.InstanceId)}&owner={Uri.EscapeDataString(execution.Template.OwnerKey)}&job={Uri.EscapeDataString(execution.Template.JobKey)}&range=all";
+        var url = $"{JobExecutionsPage.PAGE_URL.TrimStart('/')}?q={Uri.EscapeDataString(execution.InstanceId)}&owner={Uri.EscapeDataString(execution.Template.OwnerKey)}&job={Uri.EscapeDataString(execution.Template.JobKey)}&range=all";
         Dialog.Cancel();
         Navigation.NavigateTo(url);
     }

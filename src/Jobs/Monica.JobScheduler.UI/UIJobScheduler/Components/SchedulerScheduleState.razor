@@ -10,7 +10,7 @@
         <small>@string.Join(" · ", Reasons)</small>
     }
     @if (Status == "AwaitingSynchronization")
-    { <a href="@($"/job-scheduler/runtime?coordinator={Uri.EscapeDataString(Summary.Definition.OwnerKey)}")">@L["Architecture:InspectCoordinator"] <MoIcon Icon="@MoIcons.ArrowRight" Size="12px" /></a> }
+    { <a href="@($"job-scheduler/runtime?coordinator={Uri.EscapeDataString(Summary.Definition.OwnerKey)}")">@L["Architecture:InspectCoordinator"] <MoIcon Icon="@MoIcons.ArrowRight" Size="12px" /></a> }
 </div>
 @code {
     /// <summary>Gets the authoritative persisted cursor and suspension reasons, distinct from Cron projections.</summary>

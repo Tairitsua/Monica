@@ -61,7 +61,7 @@ public partial class JobDefinitionDetailPage : IAsyncDisposable
     private object? _commandAdmission;
     private bool _initialScheduleOpened;
     private string? _appliedEditor;
-    private string ReturnUrl => Return is { } value && (value == "/job-scheduler" || value.StartsWith("/job-scheduler/", StringComparison.Ordinal)) ? value : JobCatalogPage.PAGE_URL;
+    private string ReturnUrl => JobSchedulerUiUrls.ReturnLink(Navigation, Return);
     private string SelectedView => View is "schedule" or "policy" ? View : "evidence";
 
     private void SelectView(string view) => Navigation.NavigateTo(Navigation.GetUriWithQueryParameter("view", view == "evidence" ? null : view));

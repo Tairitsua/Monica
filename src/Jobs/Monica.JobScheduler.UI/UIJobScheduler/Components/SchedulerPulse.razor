@@ -450,7 +450,7 @@
     private bool Expanded(string key) => _expanded.GetValueOrDefault($"{_byOwner}:{key}", _byOwner || key is "attention" or "unknown" or "inactive");
     private void Toggle(string key) => _expanded[$"{_byOwner}:{key}"] = !Expanded(key);
     private string GroupLabel(string key) => _byOwner ? key : L[$"Workspace:PulseGroups:{key}"];
-    private string JobUrl(JobDefinition job) => JobSchedulerUiUrls.JobDefinition(job.Id, Navigation.ToAbsoluteUri(Navigation.Uri).PathAndQuery);
+    private string JobUrl(JobDefinition job) => JobSchedulerUiUrls.JobDefinition(job.Id, Navigation);
     private RenderFragment AttentionFinding(SchedulerJobEvidence job) =>
         @<MoRichFinding Template="@L["Workspace:JobAttentionFinding"].Value" Values="@([JobMark(job), ReasonText(job)])" />;
     private RenderFragment JobMark(SchedulerJobEvidence job) =>

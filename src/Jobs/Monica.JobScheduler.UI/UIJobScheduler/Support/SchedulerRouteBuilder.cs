@@ -18,6 +18,6 @@ internal static class SchedulerRouteBuilder
         Add("from", from?.ToString("O", CultureInfo.InvariantCulture));
         Add("to", to?.ToString("O", CultureInfo.InvariantCulture));
         Add("instanceId", instanceId);
-        return "/job-scheduler/executions" + (values.Count == 0 ? "" : "?" + string.Join('&', values));
+        return "job-scheduler/executions" + (values.Count == 0 ? "" : "?" + string.Join('&', values));
     }
 }

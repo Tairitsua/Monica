@@ -58,7 +58,7 @@
                 }
                 <div class="cleanup-related">
                     <a href="@Ledger(item.Id)" class="mo-button" data-variant="outlined"><MoIcon Icon="@MoIcons.Receipt" />@L["Workspace:OpenLedger"]</a>
-                    @if (item.Definition is not null) { <a href="@($"/job-scheduler/jobs/{Uri.EscapeDataString(item.Id.OwnerKey)}/{Uri.EscapeDataString(item.Id.JobKey)}")" class="mo-button" data-variant="text">@L["Cleanup:OpenDefinition"]<MoIcon Icon="@MoIcons.ArrowRight" /></a> }
+                    @if (item.Definition is not null) { <a href="@($"job-scheduler/jobs/{Uri.EscapeDataString(item.Id.OwnerKey)}/{Uri.EscapeDataString(item.Id.JobKey)}")" class="mo-button" data-variant="text">@L["Cleanup:OpenDefinition"]<MoIcon Icon="@MoIcons.ArrowRight" /></a> }
                 </div>
                 <p class="cleanup-note">@L["Cleanup:RenameNote"]</p>
                 @if (item.State == JobDefinitionCleanupState.OwnerUnconfirmed) { <p class="cleanup-note">@L["Cleanup:RetireHint"]</p> }
