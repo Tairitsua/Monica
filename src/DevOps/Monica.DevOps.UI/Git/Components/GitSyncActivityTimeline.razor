@@ -23,7 +23,7 @@
             <h2>@Text.T("GitWorkbench:TlTitle")</h2>
             <p>@Text.T("GitWorkbench:TlDesc")</p>
         </div>
-        <a href="@GitWorkspaceRoute.PathFor(GitWorkspacePageKind.History)" class="mo-button git-history-link" data-variant="outlined" data-size="small">
+        <a href="@GitWorkspaceRoute.Href(GitWorkspacePageKind.History)" class="mo-button git-history-link" data-variant="outlined" data-size="small">
             <MoIcon Icon="@MoIcons.History" Size="15px" /> @Text.T("GitWorkbench:TlOpenHistory") <MoIcon Icon="@MoIcons.ArrowRight" Size="14px" />
         </a>
     </header>

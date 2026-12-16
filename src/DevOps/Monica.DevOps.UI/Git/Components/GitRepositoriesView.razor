@@ -7,7 +7,7 @@
             <MoIcon Icon="@MoIcons.Inbox" Size="24px" />
             <h2>@Text.T("GitWorkbench:EmptyTitle")</h2>
             <p>@Text.T("GitWorkbench:EmptyBody")</p>
-            <a href="@GitWorkspaceRoute.PathFor(GitWorkspacePageKind.Credentials)" class="mo-button" data-variant="outlined">@Text.T("GitWorkbench:EmptyGoCredentials")</a>
+            <a href="@GitWorkspaceRoute.Href(GitWorkspacePageKind.Credentials)" class="mo-button" data-variant="outlined">@Text.T("GitWorkbench:EmptyGoCredentials")</a>
         </MoContentState>
     </section>
 }

@@ -43,7 +43,7 @@
     @foreach (var page in Enum.GetValues<GitWorkspacePageKind>())
     {
         var (badge, alert) = Badge(page);
-        <a href="@GitWorkspaceRoute.PathFor(page)" aria-current="@(Kind == page ? "page" : null)">
+        <a href="@GitWorkspaceRoute.Href(page)" aria-current="@(Kind == page ? "page" : null)">
             <MoIcon Icon="@Icon(page)" />
             <span>@Text.T($"GitWorkbench:Nav{page}")</span>
             <span class="git-nav-count mo-vl-mono @(alert ? "git-nav-count-alert" : null)">@badge</span>

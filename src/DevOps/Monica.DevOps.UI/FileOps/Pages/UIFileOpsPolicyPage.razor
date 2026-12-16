@@ -9,4 +9,5 @@
 @code {
     /// <summary>The independent runtime-policy route in the Files workbench.</summary>
     public const string PAGE_URL = "/ui/file-ops/policy";
+    internal static string Href => PAGE_URL.TrimStart('/');
 }

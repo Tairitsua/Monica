@@ -80,6 +80,7 @@
             if (!_retired) await module.InvokeVoidAsync("sync", _textarea, _gutter, _inputSignal);
         }
         catch (JSDisconnectedException) { }
+        catch (OperationCanceledException) when (_retired) { }
     }
 
     private async Task NotifyDraftAsync() => await FlushAsync();
@@ -159,6 +160,7 @@
         _hit = _hit < 0 && direction < 0 ? _matches.Count - 1 : (_hit + direction + _matches.Count) % _matches.Count;
         try { await (await _import).InvokeVoidAsync("selectMatch", _textarea, _matches[_hit], _search.Length); }
         catch (JSDisconnectedException) { }
+        catch (OperationCanceledException) when (_retired) { }
     }
 
     public async ValueTask DisposeAsync()

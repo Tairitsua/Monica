@@ -100,6 +100,7 @@
             if (!_disposed) await module.InvokeVoidAsync("connect", _root);
         }
         catch (JSDisconnectedException) { }
+        catch (OperationCanceledException) when (_disposed) { }
     }
 
     public async ValueTask DisposeAsync()
@@ -108,5 +109,6 @@
         if (_interactionModule is null) return;
         try { await (await _interactionModule).DisposeAsync(); }
         catch (JSDisconnectedException) { }
+        catch (OperationCanceledException) { }
     }
 }
