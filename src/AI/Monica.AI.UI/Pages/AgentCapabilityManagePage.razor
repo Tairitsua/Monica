@@ -15,12 +15,15 @@
                             CapabilitySnapshot="@_state.Management" CapturedAt="@_state.CapturedAt">
         <Actions>
             <MoAuthorize Permission="@(IsSkill ? AIPermissions.Manage : McpPermissions.Manage)" Context="access">
-                <button type="button" class="mo-button" data-tone="@(IsSkill ? "primary" : null)" data-variant="@(IsSkill ? "filled" : "outlined")" disabled="@Busy" @onclick="ReloadAsync"><MoIcon Icon="@MoIcons.Refresh" />@L["Capabilities:Refresh"]</button>
+                <button type="button" class="mo-button" data-tone="@(IsSkill ? "primary" : null)"
+                        data-variant="@(IsSkill ? "filled" : "outlined")"
+                        disabled="@Busy" @onclick="ReloadAsync"><MoIcon Icon="@MoIcons.Refresh" />@L["Capabilities:Refresh"]</button>
             </MoAuthorize>
             @if (!IsSkill)
             {
                 <MoAuthorize Permission="@McpPermissions.Manage" Context="access">
-                    <button type="button" class="mo-button" data-tone="primary" data-variant="filled" disabled="@Busy" @onclick="ShowAddMcpProfileDialogAsync"><MoIcon Icon="@MoIcons.Add" />@L["Capabilities:Mcp:Add"]</button>
+                    <button type="button" class="mo-button" data-tone="primary" data-variant="filled"
+                            disabled="@Busy" @onclick="ShowAddMcpProfileDialogAsync"><MoIcon Icon="@MoIcons.Add" />@L["Capabilities:Mcp:Add"]</button>
                 </MoAuthorize>
             }
         </Actions>
@@ -48,7 +51,8 @@
             <AIWorkspaceEmptyState Icon="@MoIcons.Workflow" Title="@L["Workspace:EmptyMcpTitle"]" Description="@L["Workspace:EmptyMcpBody"]">
                 <Actions>
                     <MoAuthorize Permission="@McpPermissions.Manage" Context="access">
-                        <button type="button" class="mo-button" data-tone="primary" data-variant="filled" disabled="@Busy" @onclick="ShowAddMcpProfileDialogAsync"><MoIcon Icon="@MoIcons.Add" />@L["Capabilities:Mcp:Add"]</button>
+                        <button type="button" class="mo-button" data-tone="primary" data-variant="filled"
+                                disabled="@Busy" @onclick="ShowAddMcpProfileDialogAsync"><MoIcon Icon="@MoIcons.Add" />@L["Capabilities:Mcp:Add"]</button>
                     </MoAuthorize>
                 </Actions>
             </AIWorkspaceEmptyState>
@@ -65,7 +69,9 @@
                     <span class="mo-vl-capsule mo-vl-role--neutral">@VisibleEntries.Count / @Entries.Count</span></div>
                 <div class="aiw-inv-controls">
                     <label class="aiw-search"><MoIcon Icon="@MoIcons.Search" Size="15px" />
-                        <input type="search" value="@Query" @oninput="OnSearch" placeholder="@L[IsSkill ? "Workspace:SearchSkills" : "Workspace:SearchMcp"]" aria-label="@L[IsSkill ? "Workspace:SearchSkills" : "Workspace:SearchMcp"]" />
+                        <input type="search" value="@Query" @oninput="OnSearch"
+                               placeholder="@L[IsSkill ? "Workspace:SearchSkills" : "Workspace:SearchMcp"]"
+                               aria-label="@L[IsSkill ? "Workspace:SearchSkills" : "Workspace:SearchMcp"]" />
                     </label>
                     @if (IsSkill)
                     {
@@ -270,7 +276,9 @@
                 </div>
                 <div class="aiw-sources-right">
                     @if (issueCount > 0) { <span class="mo-vl-capsule mo-vl-role--warning"><i class="mo-vl-swatch"></i>@L["Workspace:SourceIssues", issueCount]</span> }
-                    <button type="button" class="mo-button" data-variant="outlined" data-size="small" @onclick="@(() => _sourcesExpanded = !expanded)" aria-expanded="@(expanded ? "true" : "false")" aria-controls="ai-skill-root-status">@L[expanded ? "Workspace:HideRootDetails" : "Workspace:ShowRootDetails"]<MoIcon Icon="@(expanded ? MoIcons.ChevronUp : MoIcons.ChevronDown)" /></button>
+                    <button type="button" class="mo-button" data-variant="outlined" data-size="small"
+                            @onclick="@(() => _sourcesExpanded = !expanded)"
+                            aria-expanded="@(expanded ? "true" : "false")" aria-controls="ai-skill-root-status">@L[expanded ? "Workspace:HideRootDetails" : "Workspace:ShowRootDetails"]<MoIcon Icon="@(expanded ? MoIcons.ChevronUp : MoIcons.ChevronDown)" /></button>
                 </div>
             </div>
             @if (expanded)
@@ -454,7 +462,8 @@
         <MoAuthorize Permission="@McpPermissions.Manage" Context="access">
             @if (includeProbe)
             {
-                <button type="button" class="mo-button" data-variant="outlined" data-size="small" disabled="@Busy" @onclick="@(() => TestAndShowAsync(entry))"><MoIcon Icon="@MoIcons.Pulse" />@L["Workspace:Probe"]</button>
+                <button type="button" class="mo-button" data-variant="outlined" data-size="small"
+                        disabled="@Busy" @onclick="@(() => TestAndShowAsync(entry))"><MoIcon Icon="@MoIcons.Pulse" />@L["Workspace:Probe"]</button>
             }
             @if (CanCopyMcpConfig(entry))
             {
@@ -477,8 +486,11 @@
     </text>;
 
     private RenderFragment Action(string icon, string label, Func<Task> invoke, bool expanded, bool disabled, string? tone = null) =>
-        expanded ? @<button type="button" class="mo-button @(tone == "error" ? "record-danger-button" : null)" data-tone="@tone" data-variant="@(tone == "error" ? "text" : "outlined")" data-size="small" disabled="@disabled" @onclick="@invoke"><MoIcon Icon="@icon" />@label</button>
-            : @<button type="button" class="mo-icon-button" data-tone="@tone" data-size="small" disabled="@disabled" @onclick="@invoke" aria-label="@label" title="@label"><MoIcon Icon="@icon" /></button>;
+        expanded ? @<button type="button" class="mo-button @(tone == "error" ? "record-danger-button" : null)"
+                data-tone="@tone" data-variant="@(tone == "error" ? "text" : "outlined")" data-size="small"
+                disabled="@disabled" @onclick="@invoke"><MoIcon Icon="@icon" />@label</button>
+            : @<button type="button" class="mo-icon-button" data-tone="@tone" data-size="small"
+                    disabled="@disabled" @onclick="@invoke" aria-label="@label" title="@label"><MoIcon Icon="@icon" /></button>;
 
     private RenderFragment Identity(AgentCapabilityEntryInfo entry, bool showTransport = false) => @<div class="capability-identity">
         <div class="aiw-cell-id">

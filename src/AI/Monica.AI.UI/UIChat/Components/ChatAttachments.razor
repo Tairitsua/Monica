@@ -18,7 +18,8 @@
         else
         {
             <span class="mo-chip attachment-document" data-variant="outlined" data-size="small">
-                <button type="button" class="attachment-preview" disabled="@Disabled" @onclick="() => PreviewAsync(originSession, attachment)">
+                <button type="button" class="attachment-preview" disabled="@Disabled"
+                        @onclick="() => PreviewAsync(originSession, attachment)">
                     <MoIcon Icon="@MoIcons.FileText" Size="16px" />
                     <span>@attachment.FileName</span>
                     <span class="attachment-size">@($"{attachment.Size / 1024d:0.#} KB")</span>

@@ -60,10 +60,16 @@
                     <div class="effort-picker">
                         <span>@L["Workbench:Effort"]</span>
                         <div class="effort-choices">
-                            <button type="button" class="mo-button" data-variant="text" data-size="small" disabled="@Disabled" @onclick="@(() => ReasoningLevelChanged.InvokeAsync((string?)null))" aria-pressed="@(ReasoningLevel is null ? "true" : "false")">@L["Workbench:ReasoningDefault"]</button>
+                            <button type="button" class="mo-button" data-variant="text" data-size="small"
+                                    disabled="@Disabled"
+                                    @onclick="@(() => ReasoningLevelChanged.InvokeAsync((string?)null))"
+                                    aria-pressed="@(ReasoningLevel is null ? "true" : "false")">@L["Workbench:ReasoningDefault"]</button>
                             @foreach (var level in CurrentModel!.ReasoningLevels)
                             {
-                                <button type="button" class="mo-button" data-variant="text" data-size="small" disabled="@Disabled" @onclick="@(() => ReasoningLevelChanged.InvokeAsync(level.Id))" aria-pressed="@(level.Id == ReasoningLevel ? "true" : "false")">@(level.DisplayName ?? level.Id)</button>
+                                <button type="button" class="mo-button" data-variant="text" data-size="small"
+                                        disabled="@Disabled"
+                                        @onclick="@(() => ReasoningLevelChanged.InvokeAsync(level.Id))"
+                                        aria-pressed="@(level.Id == ReasoningLevel ? "true" : "false")">@(level.DisplayName ?? level.Id)</button>
                             }
                         </div>
                     </div>

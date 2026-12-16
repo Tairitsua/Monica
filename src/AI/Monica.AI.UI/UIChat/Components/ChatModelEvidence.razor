@@ -23,7 +23,9 @@
                 @if (match.Model.Kind == AIModelKind.Chat)
                 {
                     <MoAuthorize Permission="@AIPermissions.Manage" Context="access">
-                        <button type="button" class="mo-button" data-variant="outlined" data-size="small" disabled="@(_busy || !match.Provider.Configuration.Enabled || match.Provider.ValidationErrors.Count > 0)" @onclick="@(() => TestAsync(match))"><MoIcon Icon="@MoIcons.Pulse" />@L["Workspace:TestUsesTokens"]</button>
+                        <button type="button" class="mo-button" data-variant="outlined" data-size="small"
+                                disabled="@(_busy || !match.Provider.Configuration.Enabled || match.Provider.ValidationErrors.Count > 0)"
+                                @onclick="@(() => TestAsync(match))"><MoIcon Icon="@MoIcons.Pulse" />@L["Workspace:TestUsesTokens"]</button>
                     </MoAuthorize>
                 }
                 <a href="@($"/ai-providers?inspect={Uri.EscapeDataString(InspectKey)}")" class="mo-button" data-variant="text" data-size="small">@L["Workspace:ChatOpenProviders"]<MoIcon Icon="@MoIcons.ArrowUpRight" /></a>

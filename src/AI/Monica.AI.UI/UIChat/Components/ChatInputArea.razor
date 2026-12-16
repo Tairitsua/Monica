@@ -91,11 +91,15 @@
             <div class="input-send">
                 @if (IsSending)
                 {
-                    <button type="button" class="mo-icon-button composer-stop" data-tone="error" @onclick="HandleCancel" aria-label="@L["Chat:Input:Stop"]"><MoIcon Icon="@MoIcons.Stop" /></button>
+                    <button type="button" class="mo-icon-button composer-stop" data-tone="error"
+                            @onclick="HandleCancel" aria-label="@L["Chat:Input:Stop"]"><MoIcon Icon="@MoIcons.Stop" /></button>
                 }
                 else
                 {
-                    <button type="button" class="mo-button composer-send-label" data-tone="primary" data-variant="filled" data-size="small" disabled="@((string.IsNullOrWhiteSpace(InputText) && Attachments.Count == 0) || EditorDisabled || IsUploading || AttachmentIncompatible || ModelName is null || !CanSend)" @onclick="HandleSend" aria-label="@L["Chat:Input:Send"]"><MoIcon Icon="@MoIcons.Send" />@L["Workspace:Send"]</button>
+                    <button type="button" class="mo-button composer-send-label" data-tone="primary" data-variant="filled"
+                            data-size="small"
+                            disabled="@((string.IsNullOrWhiteSpace(InputText) && Attachments.Count == 0) || EditorDisabled || IsUploading || AttachmentIncompatible || ModelName is null || !CanSend)"
+                            @onclick="HandleSend" aria-label="@L["Chat:Input:Send"]"><MoIcon Icon="@MoIcons.Send" />@L["Workspace:Send"]</button>
                 }
             </div>
             </div>

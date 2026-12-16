@@ -77,9 +77,11 @@
                         { <p class="kr-muted" role="status">@snapshot.StoreError</p> }
                         <div class="kr-controls">
                             <MoAuthorize Permission="@RAGPermissions.Manage" Context="access">
-                                <button type="button" class="mo-button" data-variant="outlined" data-size="small" @onclick="ProbeStoreAsync" aria-disabled="@(_probing ? "true" : null)"><MoIcon Icon="@MoIcons.Play" />@K(_probing ? "sheetEmbedTesting" : "vsProbeBtn")</button>
+                                <button type="button" class="mo-button" data-variant="outlined" data-size="small"
+                                        @onclick="ProbeStoreAsync" aria-disabled="@(_probing ? "true" : null)"><MoIcon Icon="@MoIcons.Play" />@K(_probing ? "sheetEmbedTesting" : "vsProbeBtn")</button>
                             </MoAuthorize>
-                            <button type="button" class="mo-button" data-variant="text" data-size="small" @onclick="@(() => OpenEvidence("vector-store"))"><MoIcon Icon="@MoIcons.Sliders" />@K("vsInspectBtn")</button>
+                            <button type="button" class="mo-button" data-variant="text" data-size="small"
+                                    @onclick="@(() => OpenEvidence("vector-store"))"><MoIcon Icon="@MoIcons.Sliders" />@K("vsInspectBtn")</button>
                         </div>
                     </section>
                     <section class="kr-two-pane">
@@ -115,7 +117,8 @@
                                     <span class="kr-data-tag kr-model-tag @MoVisualRole.Third.ToCssClass()"><code>@model.ModelName · @Dimensions(model.Dimensions)</code></span>
                                 }
                             </div>
-                            <button type="button" class="mo-button" data-variant="outlined" data-size="small" @onclick="@(() => OpenEvidence("embedding-models"))"><MoIcon Icon="@MoIcons.ClipboardCheck" />@K("emInspectBtn")</button>
+                            <button type="button" class="mo-button" data-variant="outlined" data-size="small"
+                                    @onclick="@(() => OpenEvidence("embedding-models"))"><MoIcon Icon="@MoIcons.ClipboardCheck" />@K("emInspectBtn")</button>
                         </div>
                     </section>
                 </div>
@@ -123,7 +126,8 @@
                 {
                     <div class="kr-band">
                         <header class="kr-section-head"><div><h2>@K("queueLanesTitle")</h2><p>@K("queueLanesDesc")</p></div>
-                            @if (KbFilter is not null) { <button type="button" class="mo-button" data-variant="text" data-size="small" @onclick="@(() => SetQuery("kb", null))">@K("kbFilterAll")</button> }
+                            @if (KbFilter is not null) { <button type="button" class="mo-button" data-variant="text"
+                                    data-size="small" @onclick="@(() => SetQuery("kb", null))">@K("kbFilterAll")</button> }
                         </header>
                         <div class="kr-q-grid" data-kr-roving aria-label="@K("queueLanesTitle")">
                             @foreach (var kb in bound)

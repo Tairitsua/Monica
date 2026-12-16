@@ -3,7 +3,9 @@
 @inject IStringLocalizer<AIResource> L
 
 <div class="reasoning-picker">
-    <button type="button" class="mo-button reasoning-trigger" data-variant="outlined" disabled="@Disabled" @onclick="TogglePanel" aria-expanded="@(_open ? "true" : "false")" aria-controls="@_panelId" aria-label="@L["Settings:ReasoningLevels"]">
+    <button type="button" class="mo-button reasoning-trigger" data-variant="outlined"
+            disabled="@Disabled" @onclick="TogglePanel" aria-expanded="@(_open ? "true" : "false")"
+            aria-controls="@_panelId" aria-label="@L["Settings:ReasoningLevels"]">
         <span class="reasoning-chips">
             @if (Selected.Count == 0) { <span class="reasoning-placeholder">@L["Settings:SelectReasoning"]</span> }
             @foreach (var id in Selected)
@@ -20,7 +22,9 @@
         {
             <div class="reasoning-menu" role="region" aria-label="@L["Settings:ReasoningLevels"]">
                 <div class="aiw-menu-search">
-                    <input class="mo-input aiw-search-field" aria-label="@L["Settings:SearchReasoning"]" type="text" @bind="_search" @bind:event="oninput" placeholder="@L["Settings:SearchReasoning"]" disabled="@Disabled" autofocus />
+                    <input class="mo-input aiw-search-field" aria-label="@L["Settings:SearchReasoning"]" type="text"
+                           @bind="_search" @bind:event="oninput" placeholder="@L["Settings:SearchReasoning"]"
+                           disabled="@Disabled" autofocus />
                 </div>
                 <div class="reasoning-options" role="group" aria-label="@L["Settings:ReasoningLevels"]">
                     @{
@@ -30,17 +34,22 @@
                     {
                         var selected = Selected.Contains(id, StringComparer.OrdinalIgnoreCase);
                         <div class="reasoning-choice @(selected ? "is-selected" : null)" @key="id">
-                            <label class="mo-check"><input type="checkbox" @bind:get="@selected" @bind:set="@(value => ToggleAsync(id, value))" disabled="@Disabled" /><span>@id</span></label>
+                            <label class="mo-check"><input type="checkbox" @bind:get="@selected"
+                                    @bind:set="@(value => ToggleAsync(id, value))" disabled="@Disabled" /><span>@id</span></label>
                             @if (IsDefault(id)) { <span class="mo-vl-badge mo-vl-role--primary">@L["Workspace:Default"]</span> }
                         </div>
                     }
                     @if (matches.Length == 0) { <p>@L["Settings:NoReasoningMatches"]</p> }
                 </div>
                 <div class="reasoning-default">
-                    <label class="mo-field"><span>@L["Settings:DefaultReasoning"]</span><select class="mo-input" @bind:get="@(DefaultLevel ?? string.Empty)" @bind:set="ChangeDefaultAsync" disabled="@Disabled">
-                        <option value="@string.Empty">@L["Settings:ReasoningAuto"]</option>
-                        @foreach (var id in Selected) { <option value="@id">@id</option> }
-                    </select></label>
+                    <label class="mo-field">
+                        <span>@L["Settings:DefaultReasoning"]</span>
+                        <select class="mo-input" @bind:get="@(DefaultLevel ?? string.Empty)"
+                                @bind:set="ChangeDefaultAsync" disabled="@Disabled">
+                            <option value="@string.Empty">@L["Settings:ReasoningAuto"]</option>
+                            @foreach (var id in Selected) { <option value="@id">@id</option> }
+                        </select>
+                    </label>
                 </div>
             </div>
         }

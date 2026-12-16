@@ -43,7 +43,8 @@
     <div class="kr-probe-heading">
         <h3>@K("sheetVectorProbeTitle")</h3>
         <MoAuthorize Permission="@RAGPermissions.Manage" Context="access">
-            <button type="button" class="mo-button" data-tone="primary" data-variant="filled" data-size="small" @onclick="ProbeAsync" aria-disabled="@(_probing ? "true" : null)"><MoIcon Icon="@MoIcons.Play" />@K(_probing ? "sheetEmbedTesting" : "vsProbeBtn")</button>
+            <button type="button" class="mo-button" data-tone="primary" data-variant="filled" data-size="small"
+                    @onclick="ProbeAsync" aria-disabled="@(_probing ? "true" : null)"><MoIcon Icon="@MoIcons.Play" />@K(_probing ? "sheetEmbedTesting" : "vsProbeBtn")</button>
         </MoAuthorize>
     </div>
     @if (Workbench.VectorProbe is { } probe)

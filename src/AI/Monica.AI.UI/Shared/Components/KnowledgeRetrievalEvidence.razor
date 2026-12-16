@@ -38,7 +38,8 @@
             else if (_error is { } failure)
             {
                 <MoContentState Compact="true"><MoIcon Icon="@MoIcons.Error" Size="24px" /><h3>@K("evidenceLoadFailed")</h3><p>@failure</p>
-                    <button type="button" class="mo-button" data-variant="outlined" data-size="small" @onclick="LoadAsync">@K("refresh")</button>
+                    <button type="button" class="mo-button" data-variant="outlined" data-size="small"
+                            @onclick="LoadAsync">@K("refresh")</button>
                 </MoContentState>
             }
             else if (_kind == "error" && CollectionView is { } failed && Document is { } doc)
@@ -47,7 +48,8 @@
                     @if (StartIndexing.HasDelegate && failed.IsProviderValid && !Workbench.IsBatchActive(failed) && doc.Status == DocumentStatus.Error)
                     {
                         <MoAuthorize Permission="@RAGPermissions.Manage" Context="access">
-                            <button type="button" class="mo-button" data-tone="primary" data-variant="filled" data-size="small" @onclick="@(() => StartIndexing.InvokeAsync(doc))"><MoIcon Icon="@MoIcons.Play" />@K("sheetRetryIndex")</button>
+                            <button type="button" class="mo-button" data-tone="primary" data-variant="filled"
+                                    data-size="small" @onclick="@(() => StartIndexing.InvokeAsync(doc))"><MoIcon Icon="@MoIcons.Play" />@K("sheetRetryIndex")</button>
                         </MoAuthorize>
                     }
                     <a href="@CHUNKERS" class="mo-button" data-variant="outlined" data-size="small"><MoIcon Icon="@MoIcons.Split" />@K("sheetGoChunkers")</a>
@@ -267,7 +269,8 @@
         else if (_error is { } error)
         {
             <MoContentState Compact="true"><MoIcon Icon="@MoIcons.Error" Size="24px" /><h3>@K("evidenceLoadFailed")</h3><p>@error</p>
-                <button type="button" class="mo-button" data-variant="outlined" data-size="small" @onclick="LoadAsync">@K("refresh")</button>
+                <button type="button" class="mo-button" data-variant="outlined" data-size="small"
+                        @onclick="LoadAsync">@K("refresh")</button>
             </MoContentState>
         }
         else { @MissingContent }

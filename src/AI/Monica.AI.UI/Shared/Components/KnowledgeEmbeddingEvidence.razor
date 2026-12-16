@@ -66,7 +66,9 @@
                         }
                     </div>
                     <MoAuthorize Permission="@RAGPermissions.Manage" Context="access">
-                        <button type="button" class="mo-button" data-variant="outlined" data-size="small" disabled="@(!model.IsProviderValid)" @onclick="@(() => TestAsync(model))" aria-disabled="@(_running.Contains(model.ModelKey) ? "true" : null)"><MoIcon Icon="@MoIcons.Play" />@K(_running.Contains(model.ModelKey) ? "sheetEmbedTesting" : "sheetEmbedTest")</button>
+                        <button type="button" class="mo-button" data-variant="outlined" data-size="small"
+                                disabled="@(!model.IsProviderValid)" @onclick="@(() => TestAsync(model))"
+                                aria-disabled="@(_running.Contains(model.ModelKey) ? "true" : null)"><MoIcon Icon="@MoIcons.Play" />@K(_running.Contains(model.ModelKey) ? "sheetEmbedTesting" : "sheetEmbedTest")</button>
                     </MoAuthorize>
                 </footer>
             </article>

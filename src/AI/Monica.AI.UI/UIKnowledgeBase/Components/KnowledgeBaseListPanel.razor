@@ -17,17 +17,22 @@
 
     <div class="panel-actions">
         <MoAuthorize Permission="@KnowledgeBasePermissions.Manage" Context="access">
-            <button type="button" class="mo-button" data-variant="text" data-size="small" @onclick="@PageState.ShowCreateKnowledgeBaseDialogAsync"><MoIcon Icon="@MoIcons.Add" />
+            <button type="button" class="mo-button" data-variant="text" data-size="small"
+                    @onclick="@PageState.ShowCreateKnowledgeBaseDialogAsync"><MoIcon Icon="@MoIcons.Add" />
                 @L["Common:Create"]
             </button>
         </MoAuthorize>
         <MoAuthorize Permission="@KnowledgeBasePermissions.Manage" Context="access">
-            <button type="button" class="mo-button" data-variant="text" data-size="small" disabled="@(PageState.SelectedKnowledgeBase is null)" @onclick="@PageState.ShowEditKnowledgeBaseDialogAsync"><MoIcon Icon="@MoIcons.Edit" />
+            <button type="button" class="mo-button" data-variant="text" data-size="small"
+                    disabled="@(PageState.SelectedKnowledgeBase is null)"
+                    @onclick="@PageState.ShowEditKnowledgeBaseDialogAsync"><MoIcon Icon="@MoIcons.Edit" />
                 @L["Common:Edit"]
             </button>
         </MoAuthorize>
         <MoAuthorize Permission="@KnowledgeBasePermissions.Manage" Context="access">
-            <button type="button" class="mo-button" data-tone="error" data-variant="text" data-size="small" disabled="@(PageState.SelectedKnowledgeBase is null)" @onclick="@PageState.DeleteSelectedKnowledgeBaseAsync"><MoIcon Icon="@MoIcons.Delete" />
+            <button type="button" class="mo-button" data-tone="error" data-variant="text" data-size="small"
+                    disabled="@(PageState.SelectedKnowledgeBase is null)"
+                    @onclick="@PageState.DeleteSelectedKnowledgeBaseAsync"><MoIcon Icon="@MoIcons.Delete" />
                 @L["Common:Delete"]
             </button>
         </MoAuthorize>
@@ -45,7 +50,8 @@
                     @PageState.LoadingPhaseText
                 </p>
             </div>
-            <progress class="mo-progress loading-progress" aria-label="@PageState.LoadingPhaseText" data-tone="primary" max="100" value="@PageState.LoadingProgressValue"></progress>
+            <progress class="mo-progress loading-progress" aria-label="@PageState.LoadingPhaseText" data-tone="primary"
+                      max="100" value="@PageState.LoadingProgressValue"></progress>
             <div class="loading-skeletons" aria-hidden="true">
                 <span></span>
                 <span></span>

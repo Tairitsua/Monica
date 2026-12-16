@@ -15,10 +15,13 @@
     @if (_isEditing)
     {
         <div class="edit-area">
-            <textarea class="mo-input" aria-label="@L["Chat:Actions:Edit"]" @bind="_editContent" @bind:event="oninput" rows="3"></textarea>
+            <textarea class="mo-input" aria-label="@L["Chat:Actions:Edit"]"
+                      @bind="_editContent" @bind:event="oninput" rows="3"></textarea>
             <div class="edit-actions">
-                <button type="button" class="mo-button" data-variant="text" data-size="small" @onclick="HandleCancelEdit">@L["Common:Actions:Cancel"]</button>
-                <button type="button" class="mo-button" data-tone="primary" data-variant="filled" data-size="small" @onclick="HandleSaveEdit">@L["Workbench:EditAndResend"]</button>
+                <button type="button" class="mo-button" data-variant="text" data-size="small"
+                        @onclick="HandleCancelEdit">@L["Common:Actions:Cancel"]</button>
+                <button type="button" class="mo-button" data-tone="primary" data-variant="filled" data-size="small"
+                        @onclick="HandleSaveEdit">@L["Workbench:EditAndResend"]</button>
             </div>
         </div>
     }
@@ -67,9 +70,13 @@
         }
         @if (!IsUser && Steps.Count > 0) { <ChatExecutionMetrics Steps="@Steps" OnInspectModel="OnInspectModel" /> }
         <div class="message-actions">
-            <button type="button" class="mo-icon-button" data-size="small" @onclick="HandleCopy" aria-disabled="@(_copying ? "true" : "false")" aria-label="@L["Chat:Actions:Copy"]"><MoIcon Icon="@MoIcons.Copy" /></button>
-            @if (IsUser) { <button type="button" class="mo-icon-button" data-size="small" disabled="@Disabled" @onclick="HandleStartEdit" aria-label="@L["Chat:Actions:Edit"]"><MoIcon Icon="@MoIcons.Edit" /></button> }
-            else { <button type="button" class="mo-icon-button" data-size="small" disabled="@Disabled" @onclick="HandleRetry" aria-label="@L["Chat:Actions:Retry"]"><MoIcon Icon="@MoIcons.Refresh" /></button> }
+            <button type="button" class="mo-icon-button" data-size="small"
+                    @onclick="HandleCopy" aria-disabled="@(_copying ? "true" : "false")"
+                    aria-label="@L["Chat:Actions:Copy"]"><MoIcon Icon="@MoIcons.Copy" /></button>
+            @if (IsUser) { <button type="button" class="mo-icon-button" data-size="small"
+                    disabled="@Disabled" @onclick="HandleStartEdit" aria-label="@L["Chat:Actions:Edit"]"><MoIcon Icon="@MoIcons.Edit" /></button> }
+            else { <button type="button" class="mo-icon-button" data-size="small"
+                    disabled="@Disabled" @onclick="HandleRetry" aria-label="@L["Chat:Actions:Retry"]"><MoIcon Icon="@MoIcons.Refresh" /></button> }
         </div>
     </footer>;
 
