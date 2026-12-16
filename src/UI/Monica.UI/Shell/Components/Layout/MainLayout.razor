@@ -1,13 +1,12 @@
 @using Monica.UI.Shell.State
 @using Monica.UI.Shell.Support
 @inherits LayoutComponentBase
-@inject ThemeState ThemeService
 @inject ShellState Shell
 @inject IJSRuntime JS
 @inject IStringLocalizer<SharedResource> L
 @implements IAsyncDisposable
 
-<div class="mo-layout" data-theme="@ThemeService.GetThemeDataAttribute()"
+<div class="mo-layout"
      data-layout="@(Shell.Layout == Monica.UI.Shell.Models.ShellNavigationLayout.Sidebar ? "sidebar" : "topbar")"
      data-sidebar-collapsed="@Shell.SidebarCollapsed.ToString().ToLowerInvariant()"
      data-focus-mode="@Shell.IsFocusMode.ToString().ToLowerInvariant()">
@@ -36,8 +35,7 @@
 
     protected override void OnInitialized()
     {
-        ThemeService.OnThemeChanged += HandleThemeChanged;
-        Shell.OnChanged += HandleThemeChanged;
+        Shell.OnChanged += HandleShellChanged;
     }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
@@ -53,12 +51,11 @@
 
     public async ValueTask DisposeAsync()
     {
-        ThemeService.OnThemeChanged -= HandleThemeChanged;
-        Shell.OnChanged -= HandleThemeChanged;
+        Shell.OnChanged -= HandleShellChanged;
         if (_shortcut is not null)
             await _shortcut.DisposeAsync();
         await _renderTracker.CompleteAsync();
     }
 
-    private void HandleThemeChanged() => _renderTracker.Queue(() => InvokeAsync(StateHasChanged));
+    private void HandleShellChanged() => _renderTracker.Queue(() => InvokeAsync(StateHasChanged));
 }

@@ -1,25 +1,31 @@
 @inherits LayoutComponentBase
-@using Monica.UI.Shell.State
+@using Monica.UI.Hosting
 @using Monica.UI.Shell.Support
-@inject ThemeState Theme
 @inject IPageCatalog Pages
 @inject IStringLocalizer<OrderingUIResource> L
-@inject IDialogService Dialogs
 
-<div class="product-layout">
-    <aside aria-label="@L["Ordering:Product"]">
-        <strong>@L["Ordering:Product"]</strong>
-        <NavLink href="/" Match="NavLinkMatch.All">@L["Ordering:Orders"]</NavLink>
-        @if (Pages.GetRegisteredPages().Any(page => page.Route == "module-system-dashboard"))
-        {
-            <a href="/module-system-dashboard">@L["Ordering:Diagnostics"]</a>
-        }
-        <button type="button" @onclick="Theme.ToggleTheme">@L["Ordering:Theme"]</button>
-        <button type="button" @onclick="ShowHelpAsync">@L["Ordering:Help"]</button>
+<DraftNavigation />
+<div class="product-layout" data-dark="@_dark">
+    <header>
+        <a class="brand" href="./"><span aria-hidden="true">O</span>@L["Ordering:Product"]</a>
+        <nav aria-label="@L["Ordering:Product"]">
+            <NavLink href="orders">@L["Ordering:Orders"]</NavLink>
+            @if (Pages.GetRegisteredPages().Any(page => page.Route == "module-system-dashboard"))
+            {
+                <a href="module-system-dashboard">@L["Ordering:Diagnostics"] <span aria-hidden="true">↗</span></a>
+            }
+            <button type="button" disabled="@(!RendererInfo.IsInteractive)" @onclick="() => _dark = !_dark" aria-pressed="@(_dark ? "true" : "false")">@L["Ordering:Theme"]</button>
+            <button type="button" popovertarget="ordering-help">@L["Ordering:Help"]</button>
+        </nav>
+    </header>
+    <aside id="ordering-help" popover="auto" aria-labelledby="ordering-help-title">
+        <strong id="ordering-help-title">@L["Ordering:Help"]</strong>
+        <p>@L["Ordering:HelpText"]</p>
+        <button type="button" popovertarget="ordering-help" popovertargetaction="hide">@L["Ordering:Close"]</button>
     </aside>
     <main>@Body</main>
 </div>
 
 @code {
-    private Task ShowHelpAsync() => Dialogs.ShowMessageBoxAsync(L["Ordering:Help"], L["Ordering:HelpText"], yesText: L["Ordering:Close"]);
+    private bool _dark;
 }

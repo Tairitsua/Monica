@@ -14,11 +14,11 @@
 
 .cron-description-badge ::deep .mud-icon-button {
     flex: 0 0 auto;
-    color: var(--mud-palette-info);
+    color: var(--mo-color-info);
 }
 
 .cron-description-badge ::deep .mud-icon-button:hover,
 .cron-description-badge ::deep .mud-icon-button:focus-visible {
-    color: var(--mud-palette-primary);
-    background-color: color-mix(in srgb, var(--mud-palette-primary) 10%, transparent);
+    color: var(--mo-color-accent);
+    background-color: color-mix(in srgb, var(--mo-color-accent) 10%, transparent);
 }

@@ -72,7 +72,7 @@ export function addZoomBehavior(svg, targetGroup, options = {}) {
 }
 
 /**
- * Create modern rounded arrow markers - using the MudBlazor color system
+ * Create rounded arrow markers using the connector color.
  * @param {Object} svg - SVG element
  * @param {string} id - tag ID
  * @param {Object} options - Arrow configuration
@@ -180,7 +180,7 @@ export function createArrowMarker(svg, id = 'arrowhead', options = {}) {
 }
 
 /**
- * Get a modern connector style configuration - using the MudBlazor color system
+ * Read connector styles from the Console theme.
  * @param {boolean} isDarkMode - whether it is dark mode
  * @param {boolean} isHighlight - whether it is highlighted
  * @param {Object} markerIds - custom marker IDs
@@ -192,7 +192,7 @@ export function getModernLinkStyle(isDarkMode, isHighlight = false, markerIds = 
     
     if (isHighlight) {
         return {
-            stroke: isDarkMode ? 'var(--mud-palette-primary-lighten)' : 'var(--mud-palette-primary)',
+            stroke: isDarkMode ? 'var(--mo-color-accent-light)' : 'var(--mo-color-accent)',
             strokeWidth: 3,
             strokeOpacity: 0.9,
             filter: null,
@@ -202,9 +202,7 @@ export function getModernLinkStyle(isDarkMode, isHighlight = false, markerIds = 
         };
     } else {
         return {
-            stroke: isDarkMode
-                ? 'var(--mud-palette-divider)'
-                : 'var(--mud-palette-divider)',
+            stroke: 'var(--mo-color-divider)',
             strokeWidth: 2,
             strokeOpacity: isDarkMode ? 0.7 : 0.8,
             filter: null,
@@ -216,56 +214,28 @@ export function getModernLinkStyle(isDarkMode, isHighlight = false, markerIds = 
 }
 
 /**
- * Get modern node style configuration - using MudBlazor color system
- * @param {boolean} isDarkMode - whether it is dark mode
+ * Resolve node presentation through inherited theme roles.
+ * @param {boolean} isDarkMode - retained by the graph renderer API
  * @param {string} nodeType - node type
  * @returns {Object} node style configuration
  */
 export function getModernNodeStyle(isDarkMode, nodeType = 'simple') {
     const baseStyle = {
-        // Text Color - Use theme text color
-        textColor: isDarkMode
-            ? 'var(--mud-palette-text-primary)'
-            : 'var(--mud-palette-text-primary)',
-        
-        // border color
-        strokeColor: isDarkMode
-            ? 'var(--mud-palette-lines-default)'
-            : 'var(--mud-palette-lines-default)',
-            
+        textColor: 'var(--mo-color-text)',
+        strokeColor: 'var(--mo-color-border)',
         strokeWidth: 2,
-        
-        // shadow effect
-        filter: 'drop-shadow(0 2px 8px rgba(var(--mud-palette-dark-rgb),0.1))'
+        filter: 'drop-shadow(0 2px 8px rgba(var(--mo-color-inverse-rgb),0.1))'
     };
-    
-    if (nodeType === 'complex') {
-        return {
-            ...baseStyle,
-            // Complex nodes uniformly use the Surface color as the background
-            backgroundColor: isDarkMode 
-                ? 'var(--mud-palette-surface, rgba(55,55,64,1))' 
-                : 'var(--mud-palette-surface, rgba(255,255,255,1))',
-            
-            // Use Primary color for title bar
-            headerColor: isDarkMode 
-                ? 'var(--mud-palette-primary, rgba(119,107,231,1))' 
-                : 'var(--mud-palette-primary, rgba(89,74,226,1))',
-                
-            headerTextColor: 'var(--mud-palette-primary-text, rgba(255,255,255,1))',
-            
-            // Content area text color
-            contentTextColor: baseStyle.textColor,
-            
-            // status bar background
-            footerColor: isDarkMode 
-                ? 'var(--mud-palette-background-gray, rgba(39,39,47,1))' 
-                : 'var(--mud-palette-background-gray, rgba(245,245,245,1))'
-        };
-    }
-    
-    // Simple node styles - use type-dependent colors but adjust brightness to fit the theme
-    return baseStyle;
+
+    if (nodeType !== 'complex') return baseStyle;
+    return {
+        ...baseStyle,
+        backgroundColor: 'var(--mo-color-surface)',
+        headerColor: 'var(--mo-color-accent)',
+        headerTextColor: 'var(--mo-color-on-accent)',
+        contentTextColor: baseStyle.textColor,
+        footerColor: 'var(--mo-color-surface-muted)'
+    };
 }
 
 /**

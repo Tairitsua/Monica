@@ -21,7 +21,7 @@
     else if (!_isAuthorized || _session?.IsAccessDenied == true)
     {
         <div class="health-page-state" role="alert">
-            <MoIcon Icon="@MoIcons.Lock" Size="2.25rem" Style="color:var(--mud-palette-warning);" />
+            <MoIcon Icon="@MoIcons.Lock" Size="2.25rem" Style="color:var(--mo-color-warning);" />
             <MudText Typo="Typo.h5">@L["Access:DeniedTitle"]</MudText>
             <MudText Typo="Typo.body1" Color="Color.Secondary">@L["Access:DeniedDescription"]</MudText>
         </div>
@@ -63,7 +63,7 @@
                     break;
                 case HealthCheckPageLoadState.Failed:
                     <div class="health-page-state" role="alert">
-                        <MoIcon Icon="@MoIcons.CloudOff" Size="2.25rem" Style="color:var(--mud-palette-error);" />
+                        <MoIcon Icon="@MoIcons.CloudOff" Size="2.25rem" Style="color:var(--mo-color-error);" />
                         <MudText Typo="Typo.h6">@L["State:LoadFailed"]</MudText>
                         <MudText Typo="Typo.body2" Color="Color.Secondary">@session.LoadError</MudText>
                         <MudButton Variant="Variant.Outlined"

@@ -14,10 +14,10 @@
 .cfg-impact-review li { display: flex; align-items: center; flex-wrap: wrap; gap: 5px 8px; }
 .cfg-impact-table { min-width: 0; border-radius: 8px 8px 0 0; overflow-x: auto; }
 .cfg-impact-table table { width: 100%; min-width: 420px; table-layout: fixed; border-collapse: collapse; }
-.cfg-impact-table :is(th, td) { text-align: start; overflow-wrap: anywhere; border-bottom: 1px solid var(--mud-palette-divider); }
+.cfg-impact-table :is(th, td) { text-align: start; overflow-wrap: anywhere; border-bottom: 1px solid var(--mo-color-divider); }
 .cfg-impact-table th:first-child { width: 21%; }
 .cfg-impact-table th:nth-child(2) { width: 26%; }
-.cfg-impact-table thead th { padding: 9px 14px; background: var(--mud-palette-background-gray); color: var(--mud-palette-text-secondary); font-size: 12px; font-weight: 500; }
+.cfg-impact-table thead th { padding: 9px 14px; background: var(--mo-color-surface-muted); color: var(--mo-color-text-muted); font-size: 12px; font-weight: 500; }
 .cfg-impact-table tbody :is(th, td) { padding: 11px 14px; vertical-align: top; font-size: 13px; }
 .cfg-impact-table tbody th { font-weight: 600; }
 @media (max-width: 600px) {

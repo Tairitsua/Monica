@@ -28,8 +28,8 @@
     gap: 5px;
     padding: 2px 7px;
     border-radius: 999px;
-    background: color-mix(in srgb, var(--mo-vl-role) 12%, var(--mud-palette-surface));
-    color: color-mix(in srgb, var(--mo-vl-role) 76%, var(--mud-palette-text-primary));
+    background: color-mix(in srgb, var(--mo-vl-role) 12%, var(--mo-color-surface));
+    color: color-mix(in srgb, var(--mo-vl-role) 76%, var(--mo-color-text));
     font-size: 11px;
     font-weight: 600;
 }
@@ -54,9 +54,9 @@
     min-width: 0;
     padding: 10px 12px;
     border-radius: var(--mo-radius-control, 6px);
-    background: var(--mud-palette-surface);
-    box-shadow: inset 0 0 0 1px var(--mud-palette-divider);
-    color: var(--mud-palette-text-secondary);
+    background: var(--mo-color-surface);
+    box-shadow: inset 0 0 0 1px var(--mo-color-divider);
+    color: var(--mo-color-text-muted);
     font-size: 11.5px;
 }
 
@@ -79,21 +79,21 @@
 
 .dc-kf-meter-row b,
 .dc-kf-stat-pair b {
-    color: var(--mud-palette-text-primary);
+    color: var(--mo-color-text);
     font-weight: 600;
 }
 
 .dc-kf-stat-pair {
     margin-top: 2px;
     padding-top: 6px;
-    border-top: 1px dashed var(--mud-palette-divider);
+    border-top: 1px dashed var(--mo-color-divider);
 }
 
 .dc-kf-bar {
     height: 5px;
     overflow: hidden;
     border-radius: 999px;
-    background: var(--mud-palette-background-gray);
+    background: var(--mo-color-surface-muted);
 }
 
 .dc-kf-bar > span {
@@ -109,8 +109,8 @@
     margin: 0;
     overflow: hidden;
     border-radius: var(--mo-radius-control, 6px);
-    background: var(--mud-palette-surface);
-    box-shadow: inset 0 0 0 1px var(--mud-palette-divider);
+    background: var(--mo-color-surface);
+    box-shadow: inset 0 0 0 1px var(--mo-color-divider);
 }
 
 .dc-kf-funnel > div {
@@ -119,7 +119,7 @@
     gap: 3px;
     min-width: 0;
     padding: 8px 10px;
-    border-inline-start: 1px solid var(--mud-palette-divider);
+    border-inline-start: 1px solid var(--mo-color-divider);
 }
 
 .dc-kf-funnel > div:first-child {
@@ -128,7 +128,7 @@
 
 .dc-kf-funnel dt,
 .dc-kf-funnel small {
-    color: var(--mud-palette-text-secondary);
+    color: var(--mo-color-text-muted);
     font-size: 11px;
     font-weight: 400;
 }
@@ -136,23 +136,23 @@
 .dc-kf-funnel dd {
     margin: 0;
     overflow-wrap: anywhere;
-    color: var(--mud-palette-text-primary);
+    color: var(--mo-color-text);
     font-size: 14.5px;
     font-weight: 600;
 }
 
 .dc-kf-funnel .dc-kf-warning,
 .dc-kf-stat-pair .dc-kf-warning {
-    color: color-mix(in srgb, var(--mud-palette-warning) 76%, var(--mud-palette-text-primary));
+    color: color-mix(in srgb, var(--mo-color-warning) 76%, var(--mo-color-text));
 }
 
 .dc-kf-funnel .dc-kf-error,
 .dc-kf-stat-pair .dc-kf-error {
-    color: color-mix(in srgb, var(--mud-palette-error) 76%, var(--mud-palette-text-primary));
+    color: color-mix(in srgb, var(--mo-color-error) 76%, var(--mo-color-text));
 }
 
 .dc-kf-muted {
-    color: var(--mud-palette-text-secondary);
+    color: var(--mo-color-text-muted);
     font-size: 12.5px;
 }
 
@@ -170,6 +170,6 @@
     }
 
     .dc-kf-funnel > div:nth-child(n + 3) {
-        border-top: 1px solid var(--mud-palette-divider);
+        border-top: 1px solid var(--mo-color-divider);
     }
 }

@@ -9,8 +9,8 @@
     position: relative;
     min-height: 26rem;
     min-width: 0;
-    border-right: 1px solid var(--mud-palette-divider);
-    background: color-mix(in srgb, var(--mud-palette-primary) 3%, var(--mud-palette-surface));
+    border-right: 1px solid var(--mo-color-divider);
+    background: color-mix(in srgb, var(--mo-color-accent) 3%, var(--mo-color-surface));
 }
 
 .execution-pipeline-explorer__list-content {
@@ -32,7 +32,7 @@
     .execution-pipeline-explorer__list {
         min-height: 0;
         border-right: 0;
-        border-bottom: 1px solid var(--mud-palette-divider);
+        border-bottom: 1px solid var(--mo-color-divider);
     }
     .execution-pipeline-explorer__list-content {
         position: static;

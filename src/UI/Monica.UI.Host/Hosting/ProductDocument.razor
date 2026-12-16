@@ -1,0 +1,18 @@
+@using System.Globalization
+@inject NavigationManager Navigation
+
+<!DOCTYPE html>
+<html lang="@CultureInfo.CurrentUICulture.Name" data-mo-surface="product">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <base href="@Navigation.BaseUri" />
+    <DocumentStyles Surface="UISurface.Product" />
+    <HeadOutlet @rendermode="InteractiveServer" />
+</head>
+<body class="mo-host-document">
+    <AppRouter @rendermode="InteractiveServer" />
+    <DocumentRecovery />
+    <script src="@Assets["_framework/blazor.web.js"]"></script>
+</body>
+</html>

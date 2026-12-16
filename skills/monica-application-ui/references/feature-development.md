@@ -25,7 +25,7 @@ Disable duplicate submissions while an owned write is pending. Do not write duri
 
 Use native Blazor `@page` routes. Register the presentation assembly through `AddUIHost`; a route does not require a Shell menu entry or a module. Route-level presentation gating is independent of authoritative handler authorization. Hosts using attribute-based page authorization should compose `AuthorizeRouteView` in their own router; `PageRouteView` enforces Monica catalog policies, not arbitrary page `[Authorize]` attributes.
 
-Product layouts own viewport/scroll geometry and navigation. Shared providers render once above the router through `UIProviders` (included by `AppRouter`). Reuse theme palette/tokens and local assets. Component CSS belongs in `.razor.css`; no implicit sidebar width or app-bar offset is assumed for product pages.
+Product layouts own viewport/scroll geometry and navigation. The neutral product document has no shared theme or dialog services. Use native HTML, product styles and local assets. Component CSS belongs in `.razor.css`; no implicit sidebar width or app-bar offset is assumed for product pages.
 
 Resources live at the presentation project root `Localization/`. The host registers them with `AddLocalization(options => options.AddResource<ProductResource>())`; no business UI module is necessary. A page can inject its resource directly without registering a navigation label. Shared mechanics and resource validation remain in the existing UI skills.
 

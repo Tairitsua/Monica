@@ -2,7 +2,7 @@
 .configuration-saved-version-delete p { margin: 0 0 20px; font-size: 13px; line-height: 1.7; }
 .configuration-saved-version-delete dl { display: grid; gap: 16px; margin: 0; }
 .configuration-saved-version-delete dl > div { min-width: 0; }
-.configuration-saved-version-delete dt { margin-bottom: 6px; color: color-mix(in srgb, var(--mud-palette-text-secondary) 25%, var(--mud-palette-text-primary)); font-size: 11px; }
+.configuration-saved-version-delete dt { margin-bottom: 6px; color: color-mix(in srgb, var(--mo-color-text-muted) 25%, var(--mo-color-text)); font-size: 11px; }
 .configuration-saved-version-delete dd { margin: 0; font-size: 12px; line-height: 1.7; overflow-wrap: anywhere; }
 .configuration-saved-version-delete code { font-size: 11px; }
 .configuration-saved-version-delete-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; padding: 8px 16px 16px; }

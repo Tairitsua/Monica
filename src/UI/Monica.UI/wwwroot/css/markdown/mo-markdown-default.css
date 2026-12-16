@@ -1,6 +1,6 @@
 /* Native Markdown structure shared by every renderer, including RAG previews and named diagram views. */
 .mo-markdown-body {
-    color: var(--mud-palette-text-primary);
+    color: var(--mo-color-text);
     min-width: 0;
     overflow-wrap: anywhere;
     line-height: 1.65;
@@ -33,8 +33,8 @@
 .mo-markdown-body blockquote {
     margin-block: 1rem;
     padding: .75rem 1rem;
-    border-inline-start: 3px solid var(--mud-palette-primary);
-    background: var(--mud-palette-background-gray);
+    border-inline-start: 3px solid var(--mo-color-accent);
+    background: var(--mo-color-surface-muted);
 }
 
 .mo-markdown-body :where(hr, .mud-divider) {
@@ -59,7 +59,7 @@
     max-width: 100%;
     height: auto;
     margin: 1.5rem auto;
-    border-radius: var(--mud-default-borderradius);
+    border-radius: var(--mo-radius-default);
 }
 
 .mo-markdown-body pre {
@@ -72,8 +72,8 @@
 .mo-markdown-body :not(pre) > code {
     padding: .1em .3em;
     border-radius: 4px;
-    background: var(--mud-palette-background-gray);
-    color: var(--mud-palette-text-primary);
+    background: var(--mo-color-surface-muted);
+    color: var(--mo-color-text);
     font-family: var(--mo-font-family-mono);
     overflow-wrap: anywhere;
 }
@@ -81,22 +81,22 @@
 .mo-markdown-body :where(.mo-markdown-details, details) {
     margin-block: 1rem;
     padding: .75rem 1rem;
-    border: 1px solid var(--mud-palette-divider);
-    border-radius: var(--mud-default-borderradius);
+    border: 1px solid var(--mo-color-divider);
+    border-radius: var(--mo-radius-default);
 }
 
 .mo-markdown-body details > summary { cursor: pointer; font-weight: 600; }
-.mo-markdown-body a.mud-link { color: var(--mud-palette-primary); }
+.mo-markdown-body a.mud-link { color: var(--mo-color-accent); }
 
 .mo-markdown-style-default {
     --mo-markdown-body-max-width: none;
     --mo-markdown-body-font-size: 0.98rem;
     --mo-markdown-body-line-height: 1.75;
-    --mo-markdown-panel-background: var(--mud-palette-surface);
-    --mo-markdown-panel-border: var(--mud-palette-lines-default);
-    --mo-markdown-accent: var(--mud-palette-primary);
-    --mo-markdown-muted: var(--mud-palette-text-secondary);
-    --mo-markdown-inline-code-background: rgba(var(--mud-palette-primary-rgb), 0.1);
+    --mo-markdown-panel-background: var(--mo-color-surface);
+    --mo-markdown-panel-border: var(--mo-color-border);
+    --mo-markdown-accent: var(--mo-color-accent);
+    --mo-markdown-muted: var(--mo-color-text-muted);
+    --mo-markdown-inline-code-background: rgba(var(--mo-color-accent-rgb), 0.1);
 }
 
 .mo-markdown-style-default .mo-markdown-body {
@@ -155,7 +155,7 @@
 .mo-markdown-style-default .mo-markdown-body :not(pre) > code {
     background: var(--mo-markdown-inline-code-background);
     margin: 1px 3px;
-    color: var(--mo-markdown-inline-code-foreground, var(--mud-palette-primary));
+    color: var(--mo-markdown-inline-code-foreground, var(--mo-color-accent));
     border-radius: 6px;
 }
 
@@ -163,7 +163,7 @@
     border-left-color: var(--mo-markdown-accent);
     background: color-mix(in srgb, var(--mo-markdown-panel-background) 92%, transparent);
     color: var(--mo-markdown-muted);
-    border-radius: 0 var(--mud-default-borderradius) var(--mud-default-borderradius) 0;
+    border-radius: 0 var(--mo-radius-default) var(--mo-radius-default) 0;
 }
 
 .mo-markdown-style-default .mo-markdown-body a,

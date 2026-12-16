@@ -5,11 +5,11 @@
     gap: 8px;
     min-width: 0;
     padding-block: 8px;
-    border-bottom: 1px dashed var(--mud-palette-lines-default);
+    border-bottom: 1px dashed var(--mo-color-border);
 }
 
 .ut-key-value.is-wide { grid-column: 1 / -1; }
-.ut-key-value dt { color: var(--mud-palette-text-secondary); overflow-wrap: anywhere; }
+.ut-key-value dt { color: var(--mo-color-text-muted); overflow-wrap: anywhere; }
 .ut-key-value dd { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 6px; min-width: 0; margin: 0; overflow-wrap: anywhere; }
 
 @container utilities (max-width: 560px) {

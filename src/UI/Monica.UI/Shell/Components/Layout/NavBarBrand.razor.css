@@ -1,5 +1,5 @@
 .navbar-brand { display: flex; align-items: center; gap: 10px; min-width: 0; color: var(--mo-color-shell-frame-text); text-decoration: none; border-radius: 8px; }
-.navbar-brand:focus-visible { outline: 2px solid var(--mud-palette-primary); outline-offset: 4px; }
+.navbar-brand:focus-visible { outline: 2px solid var(--mo-color-accent); outline-offset: 4px; }
 .brand-logo { width: 32px; height: 32px; display: grid; place-items: center; flex: none; }
 .brand-logo ::deep .mo-brand-icon { width: 100%; height: 100%; }
 .brand-text { display: flex; align-items: baseline; gap: 10px; min-width: 0; }
@@ -12,7 +12,7 @@
 .navbar-brand--contextual .brand-name { max-width: 100%; font-size: 14.5px; }
 .navbar-brand--contextual .brand-version-container { gap: 4px 6px; }
 .navbar-brand--contextual .brand-version { flex: 1; }
-.brand-environment { display: inline-flex; align-items: center; gap: 5px; max-width: 100%; padding: 1px 7px 1px 6px; border-radius: 999px; background: color-mix(in srgb, var(--mud-palette-info) 10%, var(--mo-color-shell-frame)); color: color-mix(in srgb, var(--mud-palette-info) 48%, var(--mo-color-shell-frame-text)); font-size: 11.5px; line-height: 1.4; overflow-wrap: anywhere; }
-.brand-environment::before { content: ''; flex: none; width: 5px; height: 5px; border-radius: 1.5px; background: var(--mud-palette-info); }
+.brand-environment { display: inline-flex; align-items: center; gap: 5px; max-width: 100%; padding: 1px 7px 1px 6px; border-radius: 999px; background: color-mix(in srgb, var(--mo-color-info) 10%, var(--mo-color-shell-frame)); color: color-mix(in srgb, var(--mo-color-info) 48%, var(--mo-color-shell-frame-text)); font-size: 11.5px; line-height: 1.4; overflow-wrap: anywhere; }
+.brand-environment::before { content: ''; flex: none; width: 5px; height: 5px; border-radius: 1.5px; background: var(--mo-color-info); }
 @media (max-width: 929px) { .brand-name { max-width: min(180px, 34vw); } }
 @media (max-width: 420px) { .navbar-brand:not(.navbar-brand--contextual) .brand-version-container { display: none; } }

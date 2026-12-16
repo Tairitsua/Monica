@@ -95,8 +95,8 @@
 }
 
 :root {
-    --mo-font-family-body: var(--mud-typography-default-family, 'MoDefaultBody', 'IBM Plex Sans', 'Noto Sans SC', 'Microsoft YaHei UI', 'PingFang SC', sans-serif);
-    --mo-font-family-display: var(--mud-typography-h1-family, 'MoDefaultDisplay', Oxanium, 'MoDefaultBody', 'IBM Plex Sans', sans-serif);
+    --mo-font-family-body: 'MoDefaultBody', 'IBM Plex Sans', 'Noto Sans SC', 'Microsoft YaHei UI', 'PingFang SC', sans-serif;
+    --mo-font-family-display: 'MoDefaultDisplay', Oxanium, 'MoDefaultBody', 'IBM Plex Sans', sans-serif;
     --mo-font-family-mono: 'MoDefaultMono', 'Geist Mono', 'Cascadia Mono', 'Consolas', ui-monospace, monospace;
 }
 

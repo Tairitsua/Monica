@@ -2,18 +2,18 @@
     flex: none;
     overflow: hidden;
     background: linear-gradient(180deg,
-        color-mix(in srgb, var(--tm-wash-role, var(--mo-vl-role)) 5%, var(--mud-palette-surface)),
-        var(--mud-palette-surface) 148px);
+        color-mix(in srgb, var(--tm-wash-role, var(--mo-vl-role)) 5%, var(--mo-color-surface)),
+        var(--mo-color-surface) 148px);
 }
-.tm-sig.mo-vl-role--neutral { --tm-wash-role: var(--mud-palette-primary); }
+.tm-sig.mo-vl-role--neutral { --tm-wash-role: var(--mo-color-accent); }
 .tm-session-bar {
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: 10px 14px;
     padding: 8px 16px;
-    border-bottom: 1px solid var(--mud-palette-divider);
-    background: color-mix(in srgb, var(--mud-palette-background-gray) 68%, var(--mud-palette-surface));
+    border-bottom: 1px solid var(--mo-color-divider);
+    background: color-mix(in srgb, var(--mo-color-surface-muted) 68%, var(--mo-color-surface));
 }
 .tm-session-tabs {
     display: flex;
@@ -36,19 +36,19 @@
     padding: 4px 11px;
     border-radius: 8px;
     background: transparent;
-    color: var(--mud-palette-text-secondary);
+    color: var(--mo-color-text-muted);
     font-size: 12.5px;
     font-weight: 500;
     transition: background-color var(--mo-duration-fast, 120ms) var(--mo-ease, ease), box-shadow var(--mo-duration-fast, 120ms) var(--mo-ease, ease), color var(--mo-duration-fast, 120ms) var(--mo-ease, ease);
 }
 .tm-sess-tab:hover {
-    background: color-mix(in srgb, var(--mud-palette-text-primary) 4%, var(--mud-palette-surface));
-    color: var(--mud-palette-text-primary);
+    background: color-mix(in srgb, var(--mo-color-text) 4%, var(--mo-color-surface));
+    color: var(--mo-color-text);
 }
 .tm-sess-tab.is-active {
-    background: var(--mud-palette-surface);
-    color: var(--mud-palette-text-primary);
-    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--mud-palette-primary) 38%, var(--mud-palette-lines-inputs)), 0 1px 2px color-mix(in srgb, var(--mud-palette-text-primary) 5%, transparent);
+    background: var(--mo-color-surface);
+    color: var(--mo-color-text);
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--mo-color-accent) 38%, var(--mo-color-input-border)), 0 1px 2px color-mix(in srgb, var(--mo-color-text) 5%, transparent);
 }
 .tm-sess-name {
     min-width: 0;
@@ -57,7 +57,7 @@
     font-weight: 600;
 }
 .tm-sess-dir {
-    color: var(--mud-palette-text-secondary);
+    color: var(--mo-color-text-muted);
     font-size: 11.5px;
     max-width: 150px;
     overflow: hidden;
@@ -68,7 +68,7 @@
     max-inline-size: min(30ch, 100%);
     overflow: hidden;
     text-overflow: ellipsis;
-    color: var(--mud-palette-text-secondary);
+    color: var(--mo-color-text-muted);
     font-size: 11.5px;
     white-space: nowrap;
 }
@@ -96,7 +96,7 @@
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-    color: var(--mud-palette-text-secondary);
+    color: var(--mo-color-text-muted);
     font-size: 12px;
 }
 .tm-session-dot {
@@ -113,19 +113,19 @@
     height: 20px;
     padding: 0 6px;
     border: 0;
-    background: color-mix(in srgb, var(--mo-vl-role) 12%, var(--mud-palette-surface));
-    color: color-mix(in srgb, var(--mo-vl-role) 76%, var(--mud-palette-text-primary));
+    background: color-mix(in srgb, var(--mo-vl-role) 12%, var(--mo-color-surface));
+    color: color-mix(in srgb, var(--mo-vl-role) 76%, var(--mo-color-text));
     font: 600 10.5px/1 var(--mo-font-family-mono);
     letter-spacing: .04em;
 }
 .tm-sess-tab:disabled { opacity: .5; }
-.tm-sess-tab:focus-visible { outline: 2px solid var(--mud-palette-primary); outline-offset: -2px; }
+.tm-sess-tab:focus-visible { outline: 2px solid var(--mo-color-accent); outline-offset: -2px; }
 .tm-display-label {
     display: flex;
     align-items: center;
     gap: 8px;
     margin-block-end: 2px;
-    color: var(--mud-palette-text-secondary);
+    color: var(--mo-color-text-muted);
     font-size: 12px;
 }
 .tm-display-label .mo-vl-status--pill {
@@ -134,8 +134,8 @@
     height: 20px;
     min-height: 0;
     padding: 0 8px 0 7px;
-    background: color-mix(in srgb, var(--mo-vl-role) 12%, var(--mud-palette-surface));
-    color: color-mix(in srgb, var(--mo-vl-role) 74%, var(--mud-palette-text-primary));
+    background: color-mix(in srgb, var(--mo-vl-role) 12%, var(--mo-color-surface));
+    color: color-mix(in srgb, var(--mo-vl-role) 74%, var(--mo-color-text));
     font-size: 10.5px;
     font-weight: 650;
     letter-spacing: .06em;
@@ -148,8 +148,8 @@
     display: grid;
     grid-template-columns: repeat(4, minmax(0, 1fr));
     gap: 1px;
-    border-top: 1px solid var(--mud-palette-divider);
-    background: var(--mud-palette-divider);
+    border-top: 1px solid var(--mo-color-divider);
+    background: var(--mo-color-divider);
 }
 .tm-fact {
     display: grid;
@@ -157,19 +157,19 @@
     gap: 3px;
     min-width: 0;
     padding: 11px 18px 12px;
-    background: var(--mud-palette-surface);
+    background: var(--mo-color-surface);
 }
 .tm-fact dt {
     display: flex;
     align-items: center;
     gap: 8px;
-    color: var(--mud-palette-text-secondary);
+    color: var(--mo-color-text-muted);
     font-size: 12px;
 }
 .tm-fact dd {
     min-width: 0;
     margin: 0;
-    color: var(--mud-palette-text-primary);
+    color: var(--mo-color-text);
     font-size: 16px;
     line-height: 1.35;
     font-variant-numeric: tabular-nums;
@@ -177,9 +177,9 @@
     text-overflow: ellipsis;
     white-space: nowrap;
 }
-.tm-fact dd small { margin-inline-start: 5px; color: var(--mud-palette-text-secondary); font-size: 11.5px; }
-.tm-fact dd.tm-fact-note { color: var(--mud-palette-text-secondary); font-size: 11.5px; }
-.tm-fact .tm-hatch { background-image: var(--tm-unobserved-pattern); background-color: var(--mud-palette-surface); }
+.tm-fact dd small { margin-inline-start: 5px; color: var(--mo-color-text-muted); font-size: 11.5px; }
+.tm-fact dd.tm-fact-note { color: var(--mo-color-text-muted); font-size: 11.5px; }
+.tm-fact .tm-hatch { background-image: var(--tm-unobserved-pattern); background-color: var(--mo-color-surface); }
 
 @container terminal (max-width: 960px) {
     .tm-sig-hero { grid-template-columns: minmax(0, 1fr); gap: 14px; }

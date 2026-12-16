@@ -23,7 +23,7 @@
 }
 
 .mo-markdown-code:focus-visible {
-    outline: 2px solid var(--mud-palette-primary);
+    outline: 2px solid var(--mo-color-accent);
     outline-offset: 2px;
     border-radius: 6px;
 }
@@ -44,8 +44,8 @@
     opacity: 1;
 }
 
-.mo-markdown-code--copied ::deep .mo-markdown-code__icon { color: var(--mud-palette-success); }
-.mo-markdown-code--failed ::deep .mo-markdown-code__icon { color: var(--mud-palette-error); }
+.mo-markdown-code--copied ::deep .mo-markdown-code__icon { color: var(--mo-color-success); }
+.mo-markdown-code--failed ::deep .mo-markdown-code__icon { color: var(--mo-color-error); }
 
 @media (hover: none) {
     .mo-markdown-code ::deep .mo-markdown-code__icon { opacity: .82; }

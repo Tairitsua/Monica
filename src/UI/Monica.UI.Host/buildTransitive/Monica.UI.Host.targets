@@ -1,0 +1,19 @@
+<Project>
+  <!-- Preserve the SDK's bundle identity even if PackageId differs from AssemblyName. -->
+  <Target Name="MonicaCollectDocumentStyles" BeforeTargets="GetAssemblyAttributes"
+          DependsOnTargets="ResolveScopedCssInputs"
+          Condition="'$(UsingMicrosoftNETSdkRazor)' == 'true' and '$(DisableScopedCssBundling)' != 'true'">
+    <PropertyGroup>
+      <_MonicaAssetBase>$(StaticWebAssetBasePath)</_MonicaAssetBase>
+      <_MonicaAssetBase Condition="'$(_MonicaAssetBase)' == ''">_content/$(PackageId)</_MonicaAssetBase>
+    </PropertyGroup>
+    <ItemGroup Condition="'@(ScopedCssInput)' != ''">
+      <AssemblyMetadata Include="Monica.UI.ScopedCss" Condition="'$(UsingMicrosoftNETSdkWeb)' != 'true'"
+                        Value="$(_MonicaAssetBase)/$(PackageId).bundle.scp.css" />
+      <AssemblyMetadata Include="Monica.UI.EntryBundle" Condition="'$(UsingMicrosoftNETSdkWeb)' == 'true'"
+                        Value="$(PackageId).styles.css" />
+      <AssemblyMetadata Include="Monica.UI.EntryCss" Condition="'$(UsingMicrosoftNETSdkWeb)' == 'true'"
+                        Value="@(ScopedCssInput, ', ')" />
+    </ItemGroup>
+  </Target>
+</Project>

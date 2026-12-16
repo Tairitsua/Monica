@@ -1,0 +1,25 @@
+.product-layout {
+    --ink: #132f35;
+    --muted: #4f6770;
+    --line: #cfdddf;
+    --brand: #00695d;
+    --paper: #fff;
+    --background: #f5f8f8;
+    --inverse: #fff;
+    --error: #a72a35;
+    --focus-ring: #c88224;
+    --popover-shadow: #06292c36;
+    --button-shadow: #092f3217;
+}
+
+.product-layout[data-dark] {
+    color-scheme: dark;
+    --ink: #e6f1ef;
+    --muted: #a5bebc;
+    --line: #355054;
+    --brand: #7cdecf;
+    --paper: #173034;
+    --background: #102629;
+    --inverse: #0a2a2b;
+    --error: #ffb4ad;
+}

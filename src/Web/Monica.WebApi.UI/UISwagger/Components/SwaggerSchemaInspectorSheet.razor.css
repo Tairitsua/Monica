@@ -19,7 +19,7 @@
     font-size: 15.5px;
     font-weight: 500;
     line-height: 1.35;
-    color: var(--mud-palette-text-primary);
+    color: var(--mo-color-text);
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -28,7 +28,7 @@
 .sw-sheet-subtitle {
     font-size: 12px;
     font-weight: 400;
-    color: var(--mud-palette-text-secondary);
+    color: var(--mo-color-text-muted);
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -41,9 +41,9 @@
     height: 28px;
     padding: 0 9px;
     border-radius: 6px;
-    border: 1px solid var(--mud-palette-divider);
-    background: var(--mud-palette-surface);
-    color: var(--mud-palette-text-secondary);
+    border: 1px solid var(--mo-color-divider);
+    background: var(--mo-color-surface);
+    color: var(--mo-color-text-muted);
     font-size: 12px;
     font-weight: 500;
     cursor: pointer;
@@ -51,9 +51,9 @@
 }
 
 .sw-sheet-action-btn:hover {
-    color: var(--mud-palette-primary);
-    border-color: color-mix(in srgb, var(--mud-palette-primary) 35%, var(--mud-palette-divider));
-    background: var(--mud-palette-background-gray);
+    color: var(--mo-color-accent);
+    border-color: color-mix(in srgb, var(--mo-color-accent) 35%, var(--mo-color-divider));
+    background: var(--mo-color-surface-muted);
 }
 
 .sw-mono {
@@ -66,7 +66,7 @@
     flex-wrap: wrap;
     gap: 5px;
     padding: 8px 0 2px;
-    color: var(--mud-palette-text-secondary);
+    color: var(--mo-color-text-muted);
     font-size: 12px;
 }
 
@@ -75,7 +75,7 @@
     border: 0;
     padding: 2px 5px;
     border-radius: 4px;
-    color: var(--mud-palette-primary);
+    color: var(--mo-color-accent);
     font: 500 12px var(--mo-font-family-mono, monospace);
     cursor: pointer;
     overflow-wrap: anywhere;
@@ -83,13 +83,13 @@
 }
 
 .sw-sheet-breadcrumb button:hover {
-    background: var(--mud-palette-background-gray);
+    background: var(--mo-color-surface-muted);
 }
 
 .sw-sheet-breadcrumb__current {
     font-size: 12px;
     font-weight: 500;
-    color: var(--mud-palette-text-primary);
+    color: var(--mo-color-text);
 }
 
 .sw-sheet-stack {
@@ -107,7 +107,7 @@
 
 .sw-sheet-desc {
     font-size: 12.5px;
-    color: var(--mud-palette-text-secondary);
+    color: var(--mo-color-text-muted);
     line-height: 1.55;
 }
 
@@ -128,8 +128,8 @@
 }
 
 .sw-sheet-card {
-    border: 1px solid var(--mud-palette-divider);
+    border: 1px solid var(--mo-color-divider);
     border-radius: 8px;
-    background: var(--mud-palette-surface);
+    background: var(--mo-color-surface);
     overflow: hidden;
 }

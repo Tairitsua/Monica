@@ -7,7 +7,7 @@
     width: 100%;
     min-width: 0;
     border-radius: 8px;
-    background: var(--mud-palette-surface);
+    background: var(--mo-color-surface);
 }
 
 .log-filter-shell ::deep .mud-stack-row {

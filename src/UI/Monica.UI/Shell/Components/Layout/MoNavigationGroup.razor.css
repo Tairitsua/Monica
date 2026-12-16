@@ -1,13 +1,13 @@
 .mo-navigation-group { min-width: 0; }
-.mo-navigation-group__toggle { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 34px; padding: 6px 8px; border: 0; border-radius: 8px; background: transparent; color: var(--mo-color-shell-frame-muted); font: 400 13.5px/1.35 var(--mud-typography-default-family); text-align: start; cursor: pointer; transition: background-color 120ms ease, color 120ms ease; }
+.mo-navigation-group__toggle { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 34px; padding: 6px 8px; border: 0; border-radius: 8px; background: transparent; color: var(--mo-color-shell-frame-muted); font: 400 13.5px/1.35 var(--mo-font-family-body); text-align: start; cursor: pointer; transition: background-color 120ms ease, color 120ms ease; }
 .mo-navigation-group__toggle:hover { background: var(--mo-color-shell-frame-hover); color: var(--mo-color-shell-frame-text); }
-.mo-navigation-group__toggle:focus-visible { outline: 2px solid var(--mud-palette-primary); outline-offset: -2px; }
+.mo-navigation-group__toggle:focus-visible { outline: 2px solid var(--mo-color-accent); outline-offset: -2px; }
 .mo-navigation-group__toggle ::deep .mo-navigation-group__icon { flex: none; opacity: .85; }
 .mo-navigation-group__label { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .mo-navigation-group__count { flex: none; color: var(--mo-color-shell-frame-muted); font: 500 11px var(--mo-font-family-mono); }
 .mo-navigation-group__chevron { display: flex; align-items: center; flex: 0 0 14px; color: var(--mo-color-shell-frame-muted); transform: rotate(-90deg); transition: transform 150ms ease; }
 .mo-navigation-group__chevron.is-expanded { transform: rotate(0); }
-.mo-navigation-group__children { margin: 1px 0 6px 16px; padding-left: 10px; border-left: 1px solid var(--mud-palette-divider); }
+.mo-navigation-group__children { margin: 1px 0 6px 16px; padding-left: 10px; border-left: 1px solid var(--mo-color-divider); }
 .mo-navigation-group__children[hidden] { display: none; }
 .mo-navigation-group.is-root > .mo-navigation-group__toggle { min-height: 38px; font-weight: 500; }
 @media (prefers-reduced-motion: reduce) { .mo-navigation-group__toggle, .mo-navigation-group__chevron { transition: none; } }

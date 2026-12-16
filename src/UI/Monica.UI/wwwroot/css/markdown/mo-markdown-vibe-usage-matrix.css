@@ -4,11 +4,11 @@
 .mo-theme-vibe-usage-matrix-dark .mo-markdown-style-default {
     --mo-markdown-body-font-size: 0.95rem;
     --mo-markdown-body-line-height: 1.72;
-    --mo-markdown-panel-background: color-mix(in srgb, var(--mud-palette-surface) 86%, transparent);
-    --mo-markdown-panel-border: color-mix(in srgb, var(--mud-palette-primary) 28%, var(--mud-palette-lines-default));
-    --mo-markdown-accent: var(--mud-palette-primary);
-    --mo-markdown-muted: var(--mud-palette-text-secondary);
-    --mo-markdown-inline-code-background: color-mix(in srgb, var(--mud-palette-primary) 12%, transparent);
+    --mo-markdown-panel-background: color-mix(in srgb, var(--mo-color-surface) 86%, transparent);
+    --mo-markdown-panel-border: color-mix(in srgb, var(--mo-color-accent) 28%, var(--mo-color-border));
+    --mo-markdown-accent: var(--mo-color-accent);
+    --mo-markdown-muted: var(--mo-color-text-muted);
+    --mo-markdown-inline-code-background: color-mix(in srgb, var(--mo-color-accent) 12%, transparent);
 }
 
 :root[data-theme="vibe-usage-matrix-light"] .mo-markdown-style-default .mo-markdown-body,

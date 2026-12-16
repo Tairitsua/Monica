@@ -32,15 +32,15 @@
 .session-list-content { display: flex; flex: 1; flex-direction: column; gap: 14px; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
 .session-list-content.is-empty ::deep .mo-content-state { flex: 1; }
 .session-group { display: flex; flex-direction: column; gap: 3px; }
-.session-group-heading { padding: 2px 8px; color: var(--mud-palette-text-secondary); font-size: 11px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; }
-.session-footer { flex: none; padding-top: 8px; border-top: 1px solid var(--mud-palette-divider); }
+.session-group-heading { padding: 2px 8px; color: var(--mo-color-text-muted); font-size: 11px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; }
+.session-footer { flex: none; padding-top: 8px; border-top: 1px solid var(--mo-color-divider); }
 .session-footer ::deep .archive-manager-button {
     justify-content: flex-start;
     width: 100%;
     min-height: 28px;
     padding: 0 10px;
     border-radius: 7px;
-    color: var(--mud-palette-text-secondary);
+    color: var(--mo-color-text-muted);
     font-size: 12.5px;
     font-weight: 500;
     text-transform: none;
@@ -52,8 +52,8 @@
     min-width: 19px;
     padding: 1px 5px;
     border-radius: 999px;
-    background: var(--mud-palette-background-gray);
-    color: var(--mud-palette-text-secondary);
+    background: var(--mo-color-surface-muted);
+    color: var(--mo-color-text-muted);
     font: 500 11px / 1.4 var(--mo-font-family-mono, monospace);
     text-align: center;
 }

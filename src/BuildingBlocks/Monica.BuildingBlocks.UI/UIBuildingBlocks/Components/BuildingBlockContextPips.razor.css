@@ -1,10 +1,10 @@
-.role-primary { --vl-role: var(--mud-palette-primary); }
-.role-info { --vl-role: var(--mud-palette-info); }
+.role-primary { --vl-role: var(--mo-color-accent); }
+.role-info { --vl-role: var(--mo-color-info); }
 .role-third { --vl-role: var(--mo-color-role-third); }
-.role-neutral { --vl-role: var(--mud-palette-text-secondary); }
-.role-success { --vl-role: var(--mud-palette-success); }
-.role-warning { --vl-role: var(--mud-palette-warning); }
-.role-error { --vl-role: var(--mud-palette-error); }
+.role-neutral { --vl-role: var(--mo-color-text-muted); }
+.role-success { --vl-role: var(--mo-color-success); }
+.role-warning { --vl-role: var(--mo-color-warning); }
+.role-error { --vl-role: var(--mo-color-error); }
 
 .bb-pips { display: inline-flex; align-items: center; gap: 3px; flex: none; }
 
@@ -19,13 +19,13 @@
 }
 
 .bb-pip.is-covered {
-    background: color-mix(in srgb, var(--vl-role) 14%, var(--mud-palette-surface));
-    color: color-mix(in srgb, var(--vl-role) 66%, var(--mud-palette-text-primary));
+    background: color-mix(in srgb, var(--vl-role) 14%, var(--mo-color-surface));
+    color: color-mix(in srgb, var(--vl-role) 66%, var(--mo-color-text));
     box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--vl-role) 28%, transparent);
 }
 
 .bb-pip.is-missing {
-    background: var(--mud-palette-background-gray);
-    color: var(--mud-palette-text-secondary);
-    box-shadow: inset 0 0 0 1px var(--mud-palette-divider);
+    background: var(--mo-color-surface-muted);
+    color: var(--mo-color-text-muted);
+    box-shadow: inset 0 0 0 1px var(--mo-color-divider);
 }

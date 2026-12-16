@@ -7,7 +7,7 @@
         <!-- Title with Active Filter Badge -->
         <MudStack Row="true" Justify="Justify.SpaceBetween" AlignItems="AlignItems.Center">
             <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2">
-                <MoIcon Icon="@MoIcons.ListFilter" Style="color:var(--mud-palette-primary)" Size="1.5rem" />
+                <MoIcon Icon="@MoIcons.ListFilter" Style="color:var(--mo-color-accent)" Size="1.5rem" />
                 <MudText Typo="Typo.h6">@L["Filter:Title"]</MudText>
                 @if (Filter?.HasAnyFilter == true)
                 {
@@ -67,19 +67,19 @@
                         <MudSelectItem T="HealthState?" Value="@(null)">@L["Filter:Options:All"]</MudSelectItem>
                         <MudSelectItem T="HealthState?" Value="@HealthState.Healthy">
                             <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="1">
-                                <MoIcon Icon="@MoIcons.Circle" Size="1.25rem" Style="color:var(--mud-palette-success)" />
+                                <MoIcon Icon="@MoIcons.Circle" Size="1.25rem" Style="color:var(--mo-color-success)" />
                                 <span>@L.GetHealthStateText(HealthState.Healthy)</span>
                             </MudStack>
                         </MudSelectItem>
                         <MudSelectItem T="HealthState?" Value="@HealthState.Unhealthy">
                             <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="1">
-                                <MoIcon Icon="@MoIcons.Circle" Size="1.25rem" Style="color:var(--mud-palette-error)" />
+                                <MoIcon Icon="@MoIcons.Circle" Size="1.25rem" Style="color:var(--mo-color-error)" />
                                 <span>@L.GetHealthStateText(HealthState.Unhealthy)</span>
                             </MudStack>
                         </MudSelectItem>
                         <MudSelectItem T="HealthState?" Value="@HealthState.Unknown">
                             <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="1">
-                                <MoIcon Icon="@MoIcons.Circle" Size="1.25rem" Style="color:var(--mud-palette-text-secondary)" />
+                                <MoIcon Icon="@MoIcons.Circle" Size="1.25rem" Style="color:var(--mo-color-text-muted)" />
                                 <span>@L.GetHealthStateText(HealthState.Unknown)</span>
                             </MudStack>
                         </MudSelectItem>

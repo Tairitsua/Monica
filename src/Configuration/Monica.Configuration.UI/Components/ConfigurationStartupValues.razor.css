@@ -6,7 +6,7 @@
 }
 
 .configuration-startup-values dt {
-    color: var(--mud-palette-text-secondary);
+    color: var(--mo-color-text-muted);
     font-size: 12px;
 }
 
@@ -21,7 +21,7 @@
     white-space: pre-wrap;
     overflow-wrap: anywhere;
     font-size: 13px;
-    color: var(--mud-palette-text-primary);
+    color: var(--mo-color-text);
 }
 
 .cfg-startup-sensitive-bar {
@@ -34,20 +34,20 @@
     align-items: center;
     gap: 6px;
     padding: 3px 9px;
-    border: 1px solid var(--mud-palette-divider);
+    border: 1px solid var(--mo-color-divider);
     border-radius: 6px;
-    background: var(--mud-palette-surface);
-    color: var(--mud-palette-text-secondary);
+    background: var(--mo-color-surface);
+    color: var(--mo-color-text-muted);
     font-size: 12px;
     cursor: pointer;
 }
 
 .cfg-startup-eye-btn:hover {
-    color: var(--mud-palette-text-primary);
-    background: var(--mud-palette-action-default-hover);
+    color: var(--mo-color-text);
+    background: var(--mo-color-hover);
 }
 
 .cfg-startup-eye-btn[aria-pressed="true"] {
-    border-color: var(--mud-palette-primary);
-    color: var(--mud-palette-primary);
+    border-color: var(--mo-color-accent);
+    color: var(--mo-color-accent);
 }

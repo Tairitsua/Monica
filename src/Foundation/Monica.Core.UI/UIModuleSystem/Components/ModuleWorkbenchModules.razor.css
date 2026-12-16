@@ -34,4 +34,4 @@
     text-overflow: ellipsis;
 }
 
-.ms-toolbar-row ::deep .ms-select .mud-input-outlined-border { border-color: var(--mud-palette-lines-inputs); }
+.ms-toolbar-row ::deep .ms-select .mud-input-outlined-border { border-color: var(--mo-color-input-border); }

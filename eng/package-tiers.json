@@ -54,6 +54,7 @@
         "Monica.Testing.UI",
         "Monica.Tool",
         "Monica.UI",
+        "Monica.UI.Host",
         "Monica.Utilities.UI",
         "Monica.WebApi",
         "Monica.WebApi.Crud",

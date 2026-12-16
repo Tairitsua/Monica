@@ -18,7 +18,7 @@
 
 .execution-pipeline-behavior-chain__header h3 {
     margin: 0 0 7px;
-    font-family: var(--mud-typography-default-family);
+    font-family: var(--mo-font-family-body);
     font-size: 15px;
     font-weight: 600;
 }
@@ -27,16 +27,16 @@
 .execution-pipeline-behavior-chain__terminal p,
 .execution-pipeline-behavior-chain__direct {
     margin: 0;
-    color: var(--execution-muted-text, var(--mud-palette-text-secondary));
+    color: var(--execution-muted-text, var(--mo-color-text-muted));
     font-size: 12px;
     line-height: 1.75;
 }
 
 .execution-pipeline-behavior-chain__count {
     padding: 5px 8px;
-    border: 1px solid var(--mud-palette-divider);
+    border: 1px solid var(--mo-color-divider);
     border-radius: 5px;
-    color: var(--execution-muted-text, var(--mud-palette-text-secondary));
+    color: var(--execution-muted-text, var(--mo-color-text-muted));
     font-family: var(--mo-font-family-mono);
     font-size: 10px;
     line-height: 1.5;
@@ -62,7 +62,7 @@
     bottom: 0;
     left: 16px;
     width: 1px;
-    background: color-mix(in srgb, var(--mud-palette-primary) 23%, var(--mud-palette-divider));
+    background: color-mix(in srgb, var(--mo-color-accent) 23%, var(--mo-color-divider));
     content: "";
 }
 
@@ -77,10 +77,10 @@
     height: 34px;
     align-items: center;
     justify-content: center;
-    border: 1px solid color-mix(in srgb, var(--mud-palette-primary) 25%, var(--mud-palette-divider));
+    border: 1px solid color-mix(in srgb, var(--mo-color-accent) 25%, var(--mo-color-divider));
     border-radius: 50%;
-    background: color-mix(in srgb, var(--mud-palette-primary) 7%, var(--mud-palette-surface));
-    color: var(--mud-palette-primary);
+    background: color-mix(in srgb, var(--mo-color-accent) 7%, var(--mo-color-surface));
+    color: var(--mo-color-accent);
     font-family: var(--mo-font-family-mono);
     font-size: 12px;
 }
@@ -88,9 +88,9 @@
 .execution-pipeline-behavior-chain__content {
     min-width: 0;
     padding: 16px 18px;
-    border: 1px solid color-mix(in srgb, var(--mud-palette-primary) 28%, var(--mud-palette-divider));
+    border: 1px solid color-mix(in srgb, var(--mo-color-accent) 28%, var(--mo-color-divider));
     border-radius: 6px;
-    background: color-mix(in srgb, var(--mud-palette-primary) 3%, var(--mud-palette-surface));
+    background: color-mix(in srgb, var(--mo-color-accent) 3%, var(--mo-color-surface));
 }
 
 .execution-pipeline-behavior-chain__type {
@@ -99,12 +99,12 @@
     align-items: start;
     gap: 5px;
     min-width: 0;
-    color: var(--execution-muted-text, var(--mud-palette-text-secondary));
+    color: var(--execution-muted-text, var(--mo-color-text-muted));
     font-size: 10px;
 }
 
 .execution-pipeline-behavior-chain__type strong {
-    color: var(--mud-palette-text-primary);
+    color: var(--mo-color-text);
     font-size: 13px;
     font-weight: 600;
     line-height: 1.6;
@@ -116,7 +116,7 @@
 .execution-pipeline-behavior-chain__terminal code {
     display: block;
     max-width: 100%;
-    color: var(--execution-muted-text, var(--mud-palette-text-secondary));
+    color: var(--execution-muted-text, var(--mo-color-text-muted));
     font-family: var(--mo-font-family-mono);
     font-size: 11px;
     line-height: 1.75;
@@ -128,7 +128,7 @@
     flex-direction: column;
     gap: 5px;
     margin-top: 12px;
-    color: var(--execution-muted-text, var(--mud-palette-text-secondary));
+    color: var(--execution-muted-text, var(--mo-color-text-muted));
     font-size: 10px;
 }
 
@@ -139,8 +139,8 @@
     gap: 7px 14px;
     margin-top: 14px;
     padding-top: 12px;
-    border-top: 1px solid var(--mud-palette-divider);
-    color: var(--execution-muted-text, var(--mud-palette-text-secondary));
+    border-top: 1px solid var(--mo-color-divider);
+    color: var(--execution-muted-text, var(--mo-color-text-muted));
     font-size: 11px;
 }
 
@@ -157,9 +157,9 @@
     height: 34px;
     align-items: center;
     justify-content: center;
-    border: 1px dashed var(--mud-palette-divider);
+    border: 1px dashed var(--mo-color-divider);
     border-radius: 50%;
-    color: var(--execution-muted-text, var(--mud-palette-text-secondary));
+    color: var(--execution-muted-text, var(--mo-color-text-muted));
 }
 
 .execution-pipeline-behavior-chain__terminal > div {
@@ -169,8 +169,8 @@
 
 .execution-pipeline-behavior-chain__terminal h4 {
     margin: 0 0 5px;
-    color: var(--mud-palette-text-primary);
-    font-family: var(--mud-typography-default-family);
+    color: var(--mo-color-text);
+    font-family: var(--mo-font-family-body);
     font-size: 12px;
     font-weight: 600;
 }
@@ -184,7 +184,7 @@
     margin-bottom: 18px;
     padding: 14px 16px;
     border-radius: 6px;
-    background: color-mix(in srgb, var(--mud-palette-primary) 4%, var(--mud-palette-surface));
+    background: color-mix(in srgb, var(--mo-color-accent) 4%, var(--mo-color-surface));
 }
 
 @container execution-plan (max-width: 500px) {

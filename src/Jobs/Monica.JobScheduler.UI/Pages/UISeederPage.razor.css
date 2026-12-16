@@ -25,8 +25,8 @@
     width: 52px;
     height: 52px;
     border-radius: 14px;
-    background: var(--mud-palette-text-primary);
-    color: var(--mud-palette-surface);
+    background: var(--mo-color-text);
+    color: var(--mo-color-surface);
 }
 .seeder-masthead code {
     min-width: 0;
@@ -41,11 +41,11 @@
 .seeder-capture {
     display: grid;
     text-align: end;
-    color: var(--mud-palette-text-secondary);
+    color: var(--mo-color-text-muted);
     font-size: .6875rem;
 }
 .seeder-capture time {
-    color: var(--mud-palette-text-primary);
+    color: var(--mo-color-text);
     font: 600 .8125rem var(--mo-font-family-mono);
 }
 .seeder-masthead-actions ::deep .mud-button-root {
@@ -55,9 +55,9 @@
 }
 .seeder-surface {
     min-width: 0;
-    border: 1px solid var(--mud-palette-divider);
+    border: 1px solid var(--mo-color-divider);
     border-radius: 12px;
-    background: var(--mud-palette-surface);
+    background: var(--mo-color-surface);
 }
 .seeder-page ::deep .mo-content-state p {
     overflow-wrap: anywhere;

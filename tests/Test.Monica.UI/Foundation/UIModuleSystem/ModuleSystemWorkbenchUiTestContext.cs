@@ -31,6 +31,7 @@ internal sealed class ModuleSystemWorkbenchUiTestContext : BunitContext
         configureServices?.Invoke(Services);
 
         var pages = new PageRegistry();
+        ConsoleCategories.Register(pages);
         pages.RegisterPage<ModuleSystemPage>(
             ModuleSystemPage.MODULE_SYSTEM_DASHBOARD_URL,
             "Module system",

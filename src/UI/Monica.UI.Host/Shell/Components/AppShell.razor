@@ -1,0 +1,26 @@
+@using Microsoft.AspNetCore.Components.Endpoints
+@using Microsoft.AspNetCore.Http
+@using Microsoft.Extensions.Options
+@using Monica.Modules
+@using Monica.UI.Shell.Support
+@inject IPageCatalog Pages
+@inject IOptions<ModuleUIHostOption> Options
+
+<DynamicComponent Type="@Document" />
+
+@code {
+    [CascadingParameter] private HttpContext Context { get; set; } = null!;
+
+    private Type Document
+    {
+        get
+        {
+            var page = Context.GetEndpoint()?.Metadata.GetMetadata<ComponentTypeMetadata>()?.Type;
+            var options = Options.Value;
+            var surface = page is null ? null : Pages.GetSurface(page);
+            return surface == UISurface.Console || (surface is null && options.IsConsoleOnly)
+                ? options.ConsoleDocument!
+                : options.ProductDocument;
+        }
+    }
+}

@@ -28,6 +28,7 @@ internal sealed class SystemInfoUiTestContext : BunitContext
         Services.AddPagePermissions();
         Services.AddOptions();
         var pages = new PageRegistry();
+        ConsoleCategories.Register(pages);
         pages.Seal();
         Services.AddSingleton<IPageCatalog>(pages);
         Services.AddSingleton(Substitute.For<ILocalizationCatalog>());

@@ -9,7 +9,7 @@
     height: 100dvh;
     overflow: hidden;
     background: var(--mo-color-shell-frame);
-    color: var(--mud-palette-text-primary);
+    color: var(--mo-color-text);
 }
 .mo-layout[data-sidebar-collapsed="true"] { --mo-shell-sidebar-width: 64px; }
 .mo-layout[data-layout="topbar"] {
@@ -23,10 +23,10 @@
     min-height: 0;
     margin: 0 8px 8px 0;
     overflow: hidden;
-    border: 1px solid var(--mud-palette-divider);
+    border: 1px solid var(--mo-color-divider);
     border-radius: 14px;
-    background: var(--mud-palette-background);
-    box-shadow: var(--mud-elevation-1);
+    background: var(--mo-color-background);
+    box-shadow: var(--mo-shadow-1);
 }
 .mo-layout[data-layout="topbar"] .mo-main-content { margin-left: 8px; }
 .mo-body-content {
@@ -67,18 +67,18 @@
     align-items: center;
     gap: 6px;
     padding: 5px 10px;
-    border: 1px solid var(--mud-palette-divider);
+    border: 1px solid var(--mo-color-divider);
     border-radius: 20px;
-    background: color-mix(in srgb, var(--mud-palette-surface) 85%, transparent);
-    color: var(--mud-palette-text-secondary);
+    background: color-mix(in srgb, var(--mo-color-surface) 85%, transparent);
+    color: var(--mo-color-text-muted);
     font-size: 12px;
     cursor: pointer;
 }
 .mo-focus-exit-pill:is(:hover, :focus-visible) {
-    background: var(--mud-palette-surface);
-    color: var(--mud-palette-text-primary);
+    background: var(--mo-color-surface);
+    color: var(--mo-color-text);
 }
 .mo-focus-exit-pill kbd {
-    color: var(--mud-palette-text-secondary);
+    color: var(--mo-color-text-muted);
     font-size: 10px;
 }

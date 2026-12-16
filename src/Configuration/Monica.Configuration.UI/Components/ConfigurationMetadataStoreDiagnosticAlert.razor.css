@@ -9,8 +9,8 @@
     max-width: 100%;
     padding: 0.5rem;
     overflow-wrap: anywhere;
-    background-color: var(--mud-palette-background-gray);
-    color: var(--mud-palette-text-secondary);
-    font-family: var(--mud-typography-default-family);
-    font-size: var(--mud-typography-caption-size);
+    background-color: var(--mo-color-surface-muted);
+    color: var(--mo-color-text-muted);
+    font-family: var(--mo-font-family-body);
+    font-size: var(--mo-font-size-caption);
 }
