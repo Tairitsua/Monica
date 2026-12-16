@@ -24,6 +24,7 @@ internal sealed class ConfigurationUiTestContext : BunitContext
     {
         JSInterop.Mode = JSRuntimeMode.Loose;
         Services.AddMudServices();
+        Services.AddScoped<global::Monica.UI.Shared.Components.Dialogs.MoNotifications>();
         Services.AddPagePermissions();
         Services.AddOptions<ModuleShellUIOption>();
         Services.AddOptions<ModuleClockOption>();
