@@ -5,7 +5,6 @@ using Monica.AI.Configuration.Models;
 using Monica.AI.Providers;
 using Monica.Core.Results;
 using Monica.AI.UI.Shared.Support;
-using MudBlazor;
 using Monica.UI.Shared.Components.Dialogs;
 
 namespace Monica.AI.UI.UIProvider.Components;
@@ -36,14 +35,18 @@ public partial class ModelConfigurationDialog
     private readonly AIAdministrationOperationLifetime _lifetime = new();
     private bool _saving, _fetching;
     private AIModelConfiguration _initialModel = new() { ModelName = string.Empty };
-    private MudTextField<string>? _nameField, _contextField, _outputField;
+    private ElementReference _nameField, _contextField, _outputField;
     private string _name = string.Empty, _contextText = string.Empty, _outputText = string.Empty;
     private string? _display, _description, _defaultReasoning, _error, _metadataMessage;
     private AIModelKind _kind;
-    private int? _dimensions;
+    private readonly IntegerDraft _dimensions = new(optional: true);
     private bool? _images, _documents, _tools, _reasoning;
     private List<ReasoningForm> _levels = [];
     private bool Busy => _saving || _fetching;
+    private bool NumericDraftValid => _kind == AIModelKind.Embedding
+        ? _dimensions.IsValid
+        : ProviderType != EAIProviderType.Anthropic || _levels.All(level => level.Budget.IsValid);
+    private bool CanUseDraft => !Busy && NumericDraftValid && !InvalidContext && (_kind != AIModelKind.Chat || !InvalidOutput);
     private string ProviderCaption => string.IsNullOrWhiteSpace(ProviderName) ? ProviderType.ToString() : $"{ProviderName} ({ProviderType})";
     private bool InvalidContext => !TokenQuantity.TryParse(_contextText, out _);
     private bool InvalidOutput => !TokenQuantity.TryParse(_outputText, out _);
@@ -72,7 +75,7 @@ public partial class ModelConfigurationDialog
     {
         _name = model.ModelName; _display = model.DisplayName; _description = model.Description; _kind = model.Kind;
         _contextText = TokenQuantity.Format(model.ContextWindow); _outputText = TokenQuantity.Format(model.MaxOutputTokens);
-        _dimensions = model.EmbeddingDimensions;
+        _dimensions.Value = model.EmbeddingDimensions;
         _images = model.SupportsImage; _documents = model.SupportsDocuments; _tools = model.SupportsTools; _reasoning = model.SupportsReasoning;
         _defaultReasoning = model.DefaultReasoningLevel;
         _levels = model.ReasoningLevels.Select(ReasoningForm.From).ToList();
@@ -113,14 +116,14 @@ public partial class ModelConfigurationDialog
     private AIModelConfiguration Build(int? context, int? output) => _initialModel with
     {
         ModelName = _name.Trim(), DisplayName = string.IsNullOrWhiteSpace(_display) ? null : _display.Trim(), Description = _description, Kind = _kind,
-        ContextWindow = context, MaxOutputTokens = output, EmbeddingDimensions = _kind == AIModelKind.Embedding ? _dimensions : null,
+        ContextWindow = context, MaxOutputTokens = output, EmbeddingDimensions = _kind == AIModelKind.Embedding ? _dimensions.Value : null,
         SupportsImage = _kind == AIModelKind.Chat ? _images : null, SupportsDocuments = _kind == AIModelKind.Chat ? _documents : null,
         SupportsTools = _kind == AIModelKind.Chat ? _tools : null, SupportsReasoning = _kind == AIModelKind.Chat ? _reasoning : null,
         ReasoningLevels = _kind == AIModelKind.Chat ? _levels.Select(level => new AIReasoningLevel
         {
             Id = level.Id.Trim(), DisplayName = level.DisplayName,
             ProviderValue = string.IsNullOrWhiteSpace(level.ProviderValue) ? null : level.ProviderValue.Trim(),
-            BudgetTokens = ProviderType == EAIProviderType.Anthropic ? level.Budget : null
+            BudgetTokens = ProviderType == EAIProviderType.Anthropic ? level.Budget.Value : null
         }).ToArray() : [],
         DefaultReasoningLevel = _kind == AIModelKind.Chat
             ? _levels.FirstOrDefault(level => level.Id.Trim().Equals(_defaultReasoning, StringComparison.OrdinalIgnoreCase))?.Id.Trim()
@@ -137,7 +140,7 @@ public partial class ModelConfigurationDialog
     private Task FetchMetadataAsync() => _lifetime.RunAsync(FetchMetadataCoreAsync);
     private async Task FetchMetadataCoreAsync(CancellationToken cancellationToken)
     {
-        if (Busy || _lifetime.IsRetired || OnDiscover is null || string.IsNullOrWhiteSpace(_name)) return;
+        if (Busy || !NumericDraftValid || _lifetime.IsRetired || OnDiscover is null || string.IsNullOrWhiteSpace(_name)) return;
         if (!TokenQuantity.TryParse(_contextText, out var context))
         { _error = L["Settings:InvalidTokenQuantity"]; await FocusFieldAsync(_contextField); return; }
         if (!TryReadOutput(out var output))
@@ -164,7 +167,7 @@ public partial class ModelConfigurationDialog
 
     private bool DraftMatches(AIModelConfiguration draft)
     {
-        if (!TokenQuantity.TryParse(_contextText, out var context) || !TryReadOutput(out var output)) return false;
+        if (!NumericDraftValid || !TokenQuantity.TryParse(_contextText, out var context) || !TryReadOutput(out var output)) return false;
         var current = Build(context, output);
         return current.ReasoningLevels.SequenceEqual(draft.ReasoningLevels)
             && (current with { ReasoningLevels = draft.ReasoningLevels }) == draft;
@@ -173,22 +176,22 @@ public partial class ModelConfigurationDialog
     private Task SaveAsync() => _lifetime.RunAsync(SaveCoreAsync);
     private async Task SaveCoreAsync(CancellationToken cancellationToken)
     {
-        if (Busy || _lifetime.IsRetired) return;
+        if (Busy || !NumericDraftValid || _lifetime.IsRetired) return;
         if (string.IsNullOrWhiteSpace(_name)) { _error = L["Settings:IdRequired"]; await FocusFieldAsync(_nameField); return; }
         if (!TokenQuantity.TryParse(_contextText, out var context))
         { _error = L["Settings:InvalidTokenQuantity"]; await FocusFieldAsync(_contextField); return; }
         if (!TryReadOutput(out var output))
         { _error = L["Settings:InvalidTokenQuantity"]; await FocusFieldAsync(_outputField); return; }
         var capacity = _kind == AIModelKind.Chat ? ChatContextCapacity.Resolve(null, context).Tokens : context;
-        if ((_kind == AIModelKind.Embedding && _dimensions is <= 0) || (capacity is { } limit && output >= limit))
+        if (capacity is { } limit && output >= limit)
         { _error = L["Settings:InvalidModelLimits"]; return; }
         if (_kind == AIModelKind.Chat)
         {
             if (_levels.Any(level => string.IsNullOrWhiteSpace(level.Id))
                 || _levels.Select(level => level.Id.Trim()).Distinct(StringComparer.OrdinalIgnoreCase).Count() != _levels.Count)
             { _error = L["Settings:InvalidLevels"]; return; }
-            var invalidBudget = ProviderType == EAIProviderType.Anthropic && _levels.Any(level => level.Budget is { } budget
-                && (budget < 1024 || output is { } maximum && budget >= maximum || string.Equals(level.ProviderValue, "none", StringComparison.OrdinalIgnoreCase)));
+            var invalidBudget = ProviderType == EAIProviderType.Anthropic && _levels.Any(level => level.Budget.Value is { } budget
+                && (output is { } maximum && budget >= maximum || string.Equals(level.ProviderValue, "none", StringComparison.OrdinalIgnoreCase)));
             if ((_reasoning == false && _levels.Count > 0) || invalidBudget)
             { _error = L["Settings:InvalidReasoningConfiguration"]; return; }
         }
@@ -208,9 +211,9 @@ public partial class ModelConfigurationDialog
         finally { if (!_lifetime.IsRetired) _saving = false; }
     }
 
-    private async Task FocusFieldAsync(MudTextField<string>? field)
+    private async Task FocusFieldAsync(ElementReference field)
     {
-        if (_lifetime.IsRetired || field is null) return;
+        if (_lifetime.IsRetired) return;
         try { await field.FocusAsync(); }
         catch (JSDisconnectedException) { }
     }
@@ -225,7 +228,7 @@ public partial class ModelConfigurationDialog
         public string Id { get; set; } = string.Empty;
         public string? DisplayName { get; set; }
         public string? ProviderValue { get; set; }
-        public int? Budget { get; set; }
-        public static ReasoningForm From(AIReasoningLevel level) => new() { Id = level.Id, DisplayName = level.DisplayName, ProviderValue = level.ProviderValue, Budget = level.BudgetTokens };
+        public IntegerDraft Budget { get; } = new(minimum: 1024, optional: true);
+        public static ReasoningForm From(AIReasoningLevel level) => new() { Id = level.Id, DisplayName = level.DisplayName, ProviderValue = level.ProviderValue, Budget = { Value = level.BudgetTokens } };
     }
 }

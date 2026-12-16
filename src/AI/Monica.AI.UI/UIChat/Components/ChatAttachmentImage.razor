@@ -8,17 +8,17 @@
 @inject IStringLocalizer<AIResource> L
 
 <div class="image-attachment" @ref="_root">
-    <MudButton Ripple="false" Class="image-preview-button" Disabled="@Disabled" OnClick="OnPreview" aria-label="@L["Workbench:PreviewImage", Attachment.FileName]" title="@Attachment.FileName">
+    <button type="button" class="mo-button image-preview-button" data-variant="text" disabled="@Disabled" @onclick="OnPreview" aria-label="@L["Workbench:PreviewImage", Attachment.FileName]" title="@Attachment.FileName">
         <span class="image-preview">
             @if (_source is not null) { <img src="@_source" alt="@Attachment.FileName" loading="lazy" decoding="async" /> }
-            else if (_loading) { <MudProgressCircular Indeterminate="true" Size="Size.Small" /> }
+            else if (_loading) { <span class="mo-spinner" data-size="small" aria-hidden="true"></span> }
             else { <MoIcon Icon="@MoIcons.ImageOff" Size="1.5rem" /> }
         </span>
         <span class="image-name">@Attachment.FileName</span>
-    </MudButton>
+    </button>
     @if (Removable)
     {
-        <span class="image-remove"><MudIconButton Class="mo-vl-icon-button" Ripple="false" Icon="@MoIcons.Close" Size="Size.Small" Disabled="@Disabled" OnClick="OnRemove" aria-label="@L["Workbench:RemoveAttachment", Attachment.FileName]" /></span>
+        <span class="image-remove"><button type="button" class="mo-icon-button" data-size="small" disabled="@Disabled" @onclick="OnRemove" aria-label="@L["Workbench:RemoveAttachment", Attachment.FileName]"><MoIcon Icon="@MoIcons.Close" /></button></span>
     }
 </div>
 

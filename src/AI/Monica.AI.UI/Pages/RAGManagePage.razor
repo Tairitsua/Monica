@@ -77,10 +77,9 @@
                         { <p class="kr-muted" role="status">@snapshot.StoreError</p> }
                         <div class="kr-controls">
                             <MoAuthorize Permission="@RAGPermissions.Manage" Context="access">
-                                <MudButton Size="Size.Small" Variant="Variant.Outlined" StartIcon="@MoIcons.Play" aria-disabled="@(_probing ? "true" : null)"
-                                           OnClick="ProbeStoreAsync">@K(_probing ? "sheetEmbedTesting" : "vsProbeBtn")</MudButton>
+                                <button type="button" class="mo-button" data-variant="outlined" data-size="small" @onclick="ProbeStoreAsync" aria-disabled="@(_probing ? "true" : null)"><MoIcon Icon="@MoIcons.Play" />@K(_probing ? "sheetEmbedTesting" : "vsProbeBtn")</button>
                             </MoAuthorize>
-                            <MudButton Size="Size.Small" StartIcon="@MoIcons.Sliders" OnClick='() => OpenEvidence("vector-store")'>@K("vsInspectBtn")</MudButton>
+                            <button type="button" class="mo-button" data-variant="text" data-size="small" @onclick="@(() => OpenEvidence("vector-store"))"><MoIcon Icon="@MoIcons.Sliders" />@K("vsInspectBtn")</button>
                         </div>
                     </section>
                     <section class="kr-two-pane">
@@ -116,7 +115,7 @@
                                     <span class="kr-data-tag kr-model-tag @MoVisualRole.Third.ToCssClass()"><code>@model.ModelName · @Dimensions(model.Dimensions)</code></span>
                                 }
                             </div>
-                            <MudButton Size="Size.Small" Variant="Variant.Outlined" StartIcon="@MoIcons.ClipboardCheck" OnClick='() => OpenEvidence("embedding-models")'>@K("emInspectBtn")</MudButton>
+                            <button type="button" class="mo-button" data-variant="outlined" data-size="small" @onclick="@(() => OpenEvidence("embedding-models"))"><MoIcon Icon="@MoIcons.ClipboardCheck" />@K("emInspectBtn")</button>
                         </div>
                     </section>
                 </div>
@@ -124,7 +123,7 @@
                 {
                     <div class="kr-band">
                         <header class="kr-section-head"><div><h2>@K("queueLanesTitle")</h2><p>@K("queueLanesDesc")</p></div>
-                            @if (KbFilter is not null) { <MudButton Size="Size.Small" OnClick='() => SetQuery("kb", null)'>@K("kbFilterAll")</MudButton> }
+                            @if (KbFilter is not null) { <button type="button" class="mo-button" data-variant="text" data-size="small" @onclick="@(() => SetQuery("kb", null))">@K("kbFilterAll")</button> }
                         </header>
                         <div class="kr-q-grid" data-kr-roving aria-label="@K("queueLanesTitle")">
                             @foreach (var kb in bound)
@@ -151,7 +150,7 @@
                 <section class="kr-panel"><MoContentState>
                     <MoIcon Icon="@MoIcons.ListVideo" Size="24px" />
                     <h2>@K("idxEmptyKbsTitle")</h2><p>@K("idxEmptyKbsDesc")</p>
-                    <MudButton Href="@CORPUS" Variant="Variant.Filled" Color="Color.Primary" StartIcon="@MoIcons.Library">@K("goManageSources")</MudButton>
+                    <a href="@CORPUS" class="mo-button" data-tone="primary" data-variant="filled"><MoIcon Icon="@MoIcons.Library" />@K("goManageSources")</a>
                 </MoContentState></section>
             }
             else
@@ -164,7 +163,7 @@
                     <Actions>
                         @if (snapshot.Find(KbFilter) is { } selected)
                         {
-                            <MudButton Href="@Collection(selected.Id, new Uri(Nav.Uri).PathAndQuery)" Size="Size.Small" StartIcon="@MoIcons.FolderOpen">@K("openWorkspace")</MudButton>
+                            <a href="@Collection(selected.Id, new Uri(Nav.Uri).PathAndQuery)" class="mo-button" data-variant="text" data-size="small"><MoIcon Icon="@MoIcons.FolderOpen" />@K("openWorkspace")</a>
                         }
                     </Actions>
                 </KnowledgeQueueLedger>

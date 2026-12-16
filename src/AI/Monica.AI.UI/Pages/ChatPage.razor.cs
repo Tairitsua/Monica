@@ -128,10 +128,6 @@ public partial class ChatPage : IAsyncDisposable
 
     private void ToggleSessionDrawer() => SetSessionDrawerOpen(!_sessionDrawerOpen);
     private void CloseSessionDrawer() => SetSessionDrawerOpen(false);
-    private void HandleHistoryKeyDown(Microsoft.AspNetCore.Components.Web.KeyboardEventArgs args)
-    {
-        if (args.Key == "Escape" && _compactHistory && _sessionDrawerOpen) CloseSessionDrawer();
-    }
 
     private async Task CreateSessionAsync()
     {

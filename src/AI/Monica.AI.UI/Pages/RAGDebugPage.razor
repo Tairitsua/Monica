@@ -17,7 +17,7 @@
             <section class="kr-panel"><MoContentState>
                 <MoIcon Icon="@MoIcons.TextSearch" Size="24px" />
                 <h2>@K("retEmptyKbsTitle")</h2><p>@K("retEmptyKbsDesc")</p>
-                <MudButton Href="@CORPUS" Variant="Variant.Filled" Color="Color.Primary" StartIcon="@MoIcons.Library">@K("goManageSources")</MudButton>
+                <a href="@CORPUS" class="mo-button" data-tone="primary" data-variant="filled"><MoIcon Icon="@MoIcons.Library" />@K("goManageSources")</a>
             </MoContentState></section>
         }
         else if (Workbench.Snapshot is { } snapshot)
@@ -59,9 +59,9 @@
                                 <input type="search" value="@ScopeFilter" placeholder="@K("retScopeFilter")" aria-label="@K("retScopeFilter")"
                                        @oninput="FilterScope" />
                             </label>
-                            <MudButton Size="Size.Small" OnClick="SelectAll">@K("retSelectAll")</MudButton>
-                            <MudButton Size="Size.Small" OnClick="@(() => SelectScope(scopes.Where(item => item.CanSearch).Select(item => item.Collection.Id)))">@K("retSelectSearchable")</MudButton>
-                            <MudButton Size="Size.Small" OnClick="@(() => SelectScope([]))">@K("retClearScope")</MudButton>
+                            <button type="button" class="mo-button" data-variant="text" data-size="small" @onclick="SelectAll">@K("retSelectAll")</button>
+                            <button type="button" class="mo-button" data-variant="text" data-size="small" @onclick="@(() => SelectScope(scopes.Where(item => item.CanSearch).Select(item => item.Collection.Id)))">@K("retSelectSearchable")</button>
+                            <button type="button" class="mo-button" data-variant="text" data-size="small" @onclick="@(() => SelectScope([]))">@K("retClearScope")</button>
                         </div>
                     </header>
                     <div class="kr-scope-grid">
@@ -88,22 +88,18 @@
                         <label class="kr-field"><MoIcon Icon="@MoIcons.TextSearch" Size="15px" />
                             <input type="search" @bind="_query" @bind:event="oninput" placeholder="@K("retQueryPlaceholder")" aria-label="@K("retQueryPlaceholder")" />
                         </label>
-                        <MudSelect Class="mo-select-compact" PopoverClass="mo-select-compact-popover" Dense="true" IconSize="Size.Small" T="int" Value="@EffectiveTopK" ValueChanged="SetTopK" aria-label="@K("retTopK")"
-                                   Variant="Variant.Outlined" Margin="Margin.Dense" OpenIcon="@MoIcons.ChevronDown" CloseIcon="@MoIcons.ChevronUp">
+                        <select class="mo-input" aria-label="@K("retTopK")" @bind:get="@EffectiveTopK" @bind:set="SetTopK">
                             @foreach (var k in TopKChoices)
-                            { <MudSelectItem T="int" Value="@k">@K("topKOption", k)</MudSelectItem> }
-                        </MudSelect>
-                        <MudSelect Class="mo-select-compact" PopoverClass="mo-select-compact-popover" Dense="true" IconSize="Size.Small" T="string" Value="@(ModelKey ?? "")" ValueChanged="SetModel" aria-label="@K("retOverride")"
-                                   Variant="Variant.Outlined" Margin="Margin.Dense" OpenIcon="@MoIcons.ChevronDown" CloseIcon="@MoIcons.ChevronUp">
-                            <MudSelectItem T="string" Value="@string.Empty">@K("retUseOwnModel")</MudSelectItem>
+                            { <option value="@k">@K("topKOption", k)</option> }
+                        </select>
+                        <select class="mo-input" aria-label="@K("retOverride")" @bind:get="@(ModelKey ?? "")" @bind:set="value => SetModel(value ?? string.Empty)">
+                            <option value="@string.Empty">@K("retUseOwnModel")</option>
                             @foreach (var model in snapshot.Models.Where(m => m.IsProviderValid))
                             {
-                                <MudSelectItem T="string" Value="@model.ModelKey">@model.ModelName · @model.ProviderDisplayName @(Dimensions(model) is { } value ? $"· {value}d" : "")</MudSelectItem>
+                                <option value="@model.ModelKey">@model.ModelName · @model.ProviderDisplayName @(Dimensions(model) is { } value ? $"· {value}d" : "")</option>
                             }
-                        </MudSelect>
-                        <MudButton ButtonType="ButtonType.Submit" Size="Size.Small" Variant="Variant.Filled" Color="Color.Primary" StartIcon="@MoIcons.TextSearch"
-                                   Disabled="@(_searching || picked.Length == 0 || conflicts.Length > 0 || (!string.IsNullOrEmpty(ModelKey) && Override is null))"
-                                   aria-disabled="@(string.IsNullOrWhiteSpace(_query) ? "true" : null)">@K(_searching ? "retSearching" : "retRunSearch")</MudButton>
+                        </select>
+                        <button type="submit" class="mo-button" data-tone="primary" data-variant="filled" data-size="small" disabled="@(_searching || picked.Length == 0 || conflicts.Length > 0 || (!string.IsNullOrEmpty(ModelKey) && Override is null))" aria-disabled="@(string.IsNullOrWhiteSpace(_query) ? "true" : null)"><MoIcon Icon="@MoIcons.TextSearch" />@K(_searching ? "retSearching" : "retRunSearch")</button>
                     </form>
                     <div class="kr-examples"><span class="kr-muted">@K("retPresetsLabel")</span>
                         @foreach (var sample in SampleQueries)
@@ -193,12 +189,12 @@
                 }
                 @if (_searching)
                 {
-                    <MoContentState Loading="true" Compact="true"><MudProgressCircular Indeterminate="true" Size="Size.Small" /><p>@K("retSearching")</p></MoContentState>
+                    <MoContentState Loading="true" Compact="true"><span class="mo-spinner" data-size="small" aria-hidden="true"></span><p>@K("retSearching")</p></MoContentState>
                 }
                 else if (_searchError is not null)
                 {
                     <MoContentState Compact="true"><MoIcon Icon="@MoIcons.Error" Size="24px" /><h3>@K("searchFailed")</h3><p>@_searchError</p>
-                        <MudButton Size="Size.Small" Color="Color.Primary" OnClick="SearchAsync">@K("retrySearch")</MudButton>
+                        <button type="button" class="mo-button" data-tone="primary" data-variant="text" data-size="small" @onclick="SearchAsync">@K("retrySearch")</button>
                     </MoContentState>
                 }
                 else if (_results.Count == 0)
@@ -236,8 +232,7 @@
                                         <strong>@(hit.SourceName ?? hit.SourceLink ?? "—")</strong>
                                         @if (HasEvidence(hit))
                                         {
-                                            <MudButton Variant="Variant.Outlined" Size="Size.Small" StartIcon="@MoIcons.Split"
-                                                       OnClick="@(() => InspectHit(hit))">@K("viewInDocument")</MudButton>
+                                            <button type="button" class="mo-button" data-variant="outlined" data-size="small" @onclick="@(() => InspectHit(hit))"><MoIcon Icon="@MoIcons.Split" />@K("viewInDocument")</button>
                                         }
                                     </header>
                                     <div class="kr-inline">

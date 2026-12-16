@@ -4,21 +4,22 @@
 @inject IStringLocalizer<AIResource> L
 
 <div class="embedding-model-selector-wrapper">
-    <MudSelect OpenIcon="@MoIcons.ChevronDown" CloseIcon="@MoIcons.ChevronUp" CheckedIcon="@MoIcons.SquareCheck" UncheckedIcon="@MoIcons.Square" IndeterminateIcon="@MoIcons.SquareMinus" T="string" Value="@SelectedModelKey" ValueChanged="OnModelChanged" Label="@L["RAG:EmbeddingModel:Label"]"
-               ToStringFunc="FormatSelection" Variant="Variant.Outlined" Margin="Margin.Dense" Dense="true"
-               Disabled="@(!HasAvailableModels || IsDisabled)" Adornment="Adornment.Start" AdornmentIcon="@MoIcons.Cpu" Class="model-select">
-        @foreach (var model in AvailableModels)
-        {
-            <MudSelectItem T="string" Value="@model.ModelKey" aria-label="@GetOptionDescription(model)">
-                <div class="model-option" title="@GetOptionDescription(model)">
-                    <span class="model-name">@model.ModelName</span>
-                    <span class="model-provider">@model.ProviderDisplayName</span>
-                    <span class="model-dimensions">@L["RAG:EmbeddingModel:Dimensions", FormatDimensions(model.Dimensions)]</span>
-                    @if (!string.IsNullOrWhiteSpace(model.Description)) { <span class="model-description">@model.Description</span> }
-                </div>
-            </MudSelectItem>
-        }
-    </MudSelect>
+    <label class="mo-field">
+        <span>@L["RAG:EmbeddingModel:Label"]</span>
+        <select class="mo-input model-select" @bind:get="SelectedModelKey" @bind:set="OnModelChanged"
+                disabled="@(!HasAvailableModels || IsDisabled)">
+            @if (CurrentModel is null)
+            {
+                <option value="@(SelectedModelKey ?? string.Empty)" disabled>@FormatSelection(SelectedModelKey)</option>
+            }
+            @foreach (var model in AvailableModels)
+            {
+                <option value="@model.ModelKey" title="@GetOptionDescription(model)">
+                    @model.ModelName · @model.ProviderDisplayName · @L["RAG:EmbeddingModel:Dimensions", FormatDimensions(model.Dimensions)]
+                </option>
+            }
+        </select>
+    </label>
     @if (CurrentModel is { } current)
     {
         <p class="model-info">@current.ProviderDisplayName · @L["RAG:EmbeddingModel:Dimensions", FormatDimensions(current.Dimensions)]

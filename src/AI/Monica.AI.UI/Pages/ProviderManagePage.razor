@@ -23,14 +23,14 @@
     <AIAdministrationHeader Title="@L["Workspace:Providers"]" Description="@L["Workspace:ProviderScope"]" Current="@PAGE_URL"
                             ProviderSnapshot="@(State.HasLoaded ? State.Snapshot : null)" CapturedAt="@State.CapturedAt">
         <Actions>
-            <MudButton Class="mo-vl-button" Ripple="false" Variant="Variant.Outlined" StartIcon="@MoIcons.Refresh" Disabled="@State.IsBusy" OnClick="RefreshAsync">@L["Common:Actions:Refresh"]</MudButton>
+            <button type="button" class="mo-button" data-variant="outlined" disabled="@State.IsBusy" @onclick="RefreshAsync"><MoIcon Icon="@MoIcons.Refresh" />@L["Common:Actions:Refresh"]</button>
             <MoAuthorize Permission="@AIPermissions.Manage" Context="access">
-                <MudButton Class="mo-vl-button" Ripple="false" Variant="Variant.Filled" Color="Color.Primary" StartIcon="@MoIcons.Add" Disabled="@State.IsBusy" OnClick="@(() => EditProviderAsync(null))">@L["Settings:AddProvider"]</MudButton>
+                <button type="button" class="mo-button" data-tone="primary" data-variant="filled" disabled="@State.IsBusy" @onclick="@(() => EditProviderAsync(null))"><MoIcon Icon="@MoIcons.Add" />@L["Settings:AddProvider"]</button>
             </MoAuthorize>
         </Actions>
     </AIAdministrationHeader>
 
-    @if (State.IsBusy) { <MudProgressLinear Indeterminate="true" Color="Color.Primary" aria-label="@L["Administration:Loading"]" /> }
+    @if (State.IsBusy) { <progress class="mo-progress" data-tone="primary" aria-label="@L["Administration:Loading"]"></progress> }
     @if (State.Error is { } error)
     {
         <AIWorkspaceSnapshotNotice Diagnostic="@error" RetainedAt="@(State.IsStale ? State.CapturedAt : null)"
@@ -45,8 +45,7 @@
         <AIWorkspaceEmptyState Icon="@MoIcons.Network" Title="@L["Administration:NoProviders"]" Description="@L["Settings:EmptyProviders"]">
             <Actions>
                 <MoAuthorize Permission="@AIPermissions.Manage" Context="access">
-                    <MudButton Class="mo-vl-button" Ripple="false" Variant="Variant.Filled" Color="Color.Primary" StartIcon="@MoIcons.Add"
-                               Disabled="@State.IsBusy" OnClick="@(() => EditProviderAsync(null))">@L["Settings:AddProvider"]</MudButton>
+                    <button type="button" class="mo-button" data-tone="primary" data-variant="filled" disabled="@State.IsBusy" @onclick="@(() => EditProviderAsync(null))"><MoIcon Icon="@MoIcons.Add" />@L["Settings:AddProvider"]</button>
                 </MoAuthorize>
             </Actions>
         </AIWorkspaceEmptyState>
@@ -349,69 +348,65 @@
 
     private RenderFragment ProviderActions(AIProviderSettings provider) => @<div class="aiw-provider-ribbon-actions">
         <MoAuthorize Permission="@AIPermissions.Manage" Context="access">
-            <MudButton Class="mo-vl-button" Disabled="@State.IsBusy" Size="Size.Small" Ripple="false" Variant="Variant.Filled" Color="Color.Primary" StartIcon="@MoIcons.Add"
-                       OnClick="@(() => EditModelAsync(provider, null))">@L["Settings:AddModel"]</MudButton>
+            <button type="button" class="mo-button" data-tone="primary" data-variant="filled" data-size="small" disabled="@State.IsBusy" @onclick="@(() => EditModelAsync(provider, null))"><MoIcon Icon="@MoIcons.Add" />@L["Settings:AddModel"]</button>
         </MoAuthorize>
         <MoAuthorize Permission="@AIPermissions.Manage" Context="access">
-            <MudButton Class="mo-vl-button" Disabled="@(State.IsBusy || !IsReady(provider))" Size="Size.Small" Ripple="false" Variant="Variant.Outlined" StartIcon="@MoIcons.Search"
-                       OnClick="@(() => DiscoverAsync(provider))">@L["Workspace:DiscoverModels"]</MudButton>
+            <button type="button" class="mo-button" data-variant="outlined" data-size="small" disabled="@(State.IsBusy || !IsReady(provider))" @onclick="@(() => DiscoverAsync(provider))"><MoIcon Icon="@MoIcons.Search" />@L["Workspace:DiscoverModels"]</button>
         </MoAuthorize>
         <MoAuthorize Permission="@AIPermissions.Manage" Context="access">
-            <MudButton Class="mo-vl-button" Disabled="@(State.IsBusy || !provider.Configuration.Enabled)" Size="Size.Small" Ripple="false" Variant="Variant.Outlined" StartIcon="@MoIcons.Pulse"
-                       OnClick="@(() => TestAsync(provider, null))">@L["Workspace:TestConnection"]</MudButton>
+            <button type="button" class="mo-button" data-variant="outlined" data-size="small" disabled="@(State.IsBusy || !provider.Configuration.Enabled)" @onclick="@(() => TestAsync(provider, null))"><MoIcon Icon="@MoIcons.Pulse" />@L["Workspace:TestConnection"]</button>
         </MoAuthorize>
         <MoAuthorize Permission="@AIPermissions.Manage" Context="access">
-            <MudButton Class="mo-vl-button" Disabled="@State.IsBusy" Size="Size.Small" Ripple="false" Variant="Variant.Outlined" StartIcon="@MoIcons.Edit"
-                       OnClick="@(() => EditProviderAsync(provider))">@L["Workspace:EditProviderEvidence"]</MudButton>
+            <button type="button" class="mo-button" data-variant="outlined" data-size="small" disabled="@State.IsBusy" @onclick="@(() => EditProviderAsync(provider))"><MoIcon Icon="@MoIcons.Edit" />@L["Workspace:EditProviderEvidence"]</button>
         </MoAuthorize>
         <MoAuthorize Permission="@AIPermissions.Manage" Context="access">
-            <MudButton Class="mo-vl-button" Disabled="@(State.IsBusy || provider.ValidationErrors.Count > 0)" Size="Size.Small" Ripple="false" OnClick="@(() => ToggleProviderAsync(provider))">@L[provider.Configuration.Enabled ? "Workspace:Disable" : "Workspace:Enable"]</MudButton>
+            <button type="button" class="mo-button" data-variant="text" data-size="small" disabled="@(State.IsBusy || provider.ValidationErrors.Count > 0)" @onclick="@(() => ToggleProviderAsync(provider))">@L[provider.Configuration.Enabled ? "Workspace:Disable" : "Workspace:Enable"]</button>
         </MoAuthorize>
-        @if (provider.IsCodeDefined && provider.HasOverride) { <MoAuthorize Permission="@AIPermissions.Manage" Context="access"><MudButton Class="mo-vl-button" Disabled="@State.IsBusy" Size="Size.Small" Ripple="false" StartIcon="@MoIcons.Restore" OnClick="@(() => ResetOrRemoveAsync(provider, true))">@L["Settings:ResetOverride"]</MudButton></MoAuthorize> }
-        @if (!provider.IsCodeDefined) { <MoAuthorize Permission="@AIPermissions.Manage" Context="access"><MudButton Disabled="@State.IsBusy" Size="Size.Small" Ripple="false" Class="mo-vl-button record-danger-button" Color="Color.Error" StartIcon="@MoIcons.Delete" OnClick="@(() => ResetOrRemoveAsync(provider, false))">@L["Common:Delete"]</MudButton></MoAuthorize> }
+        @if (provider.IsCodeDefined && provider.HasOverride) { <MoAuthorize Permission="@AIPermissions.Manage" Context="access"><button type="button" class="mo-button" data-variant="text" data-size="small" disabled="@State.IsBusy" @onclick="@(() => ResetOrRemoveAsync(provider, true))"><MoIcon Icon="@MoIcons.Restore" />@L["Settings:ResetOverride"]</button></MoAuthorize> }
+        @if (!provider.IsCodeDefined) { <MoAuthorize Permission="@AIPermissions.Manage" Context="access"><button type="button" class="mo-button record-danger-button" data-tone="error" data-variant="text" data-size="small" disabled="@State.IsBusy" @onclick="@(() => ResetOrRemoveAsync(provider, false))"><MoIcon Icon="@MoIcons.Delete" />@L["Common:Delete"]</button></MoAuthorize> }
     </div>;
 
     private RenderFragment ModelActions(AIProviderSettings provider, AIModelConfiguration model, bool textActions) => @<div class="@(textActions ? "aiw-provider-evidence-actions" : "model-row-actions")">
         @if (textActions)
         {
             <MoAuthorize Permission="@AIPermissions.Manage" Context="access">
-                <MudButton Class="mo-vl-button" Ripple="false" Size="Size.Small" Disabled="@State.IsBusy" Variant="Variant.Filled" Color="Color.Primary" StartIcon="@MoIcons.Edit" OnClick="@(() => EditModelAsync(provider, model))">@L["Common:Edit"]</MudButton>
+                <button type="button" class="mo-button" data-tone="primary" data-variant="filled" data-size="small" disabled="@State.IsBusy" @onclick="@(() => EditModelAsync(provider, model))"><MoIcon Icon="@MoIcons.Edit" />@L["Common:Edit"]</button>
             </MoAuthorize>
             @if (model.Kind == AIModelKind.Chat)
             {
                 <MoAuthorize Permission="@AIPermissions.Manage" Context="access">
-                    <MudButton Class="mo-vl-button" Ripple="false" Size="Size.Small" Variant="Variant.Outlined" StartIcon="@MoIcons.Zap" Disabled="@(State.IsBusy || !IsReady(provider))" OnClick="@(() => TestAsync(provider, model))">@L["Workspace:TestUsesTokens"]</MudButton>
+                    <button type="button" class="mo-button" data-variant="outlined" data-size="small" disabled="@(State.IsBusy || !IsReady(provider))" @onclick="@(() => TestAsync(provider, model))"><MoIcon Icon="@MoIcons.Zap" />@L["Workspace:TestUsesTokens"]</button>
                 </MoAuthorize>
                 @if (!IsExplicitDefault(provider, model))
                 {
                     <MoAuthorize Permission="@AIPermissions.Manage" Context="access">
-                        <MudButton Class="mo-vl-button" Ripple="false" Size="Size.Small" Variant="Variant.Outlined" StartIcon="@MoIcons.Star" Disabled="@State.IsBusy" OnClick="@(() => SetDefaultAsync(provider, model))">@L["Workspace:SetDefault"]</MudButton>
+                        <button type="button" class="mo-button" data-variant="outlined" data-size="small" disabled="@State.IsBusy" @onclick="@(() => SetDefaultAsync(provider, model))"><MoIcon Icon="@MoIcons.Star" />@L["Workspace:SetDefault"]</button>
                     </MoAuthorize>
                 }
             }
             <MoAuthorize Permission="@AIPermissions.Manage" Context="access">
-                <MudButton Ripple="false" Size="Size.Small" Class="mo-vl-button record-danger-button" Color="Color.Error" StartIcon="@MoIcons.Delete" Disabled="@State.IsBusy" OnClick="@(() => DeleteModelAsync(provider, model))">@L["Common:Delete"]</MudButton>
+                <button type="button" class="mo-button record-danger-button" data-tone="error" data-variant="text" data-size="small" disabled="@State.IsBusy" @onclick="@(() => DeleteModelAsync(provider, model))"><MoIcon Icon="@MoIcons.Delete" />@L["Common:Delete"]</button>
             </MoAuthorize>
         }
         else
         {
             <MoAuthorize Permission="@AIPermissions.Manage" Context="access">
-                <MudButton Class="mo-vl-button" StartIcon="@MoIcons.Edit" Variant="Variant.Outlined" Size="Size.Small" Ripple="false" Disabled="@State.IsBusy" OnClick="@(() => EditModelAsync(provider, model))">@L["Common:Edit"]</MudButton>
+                <button type="button" class="mo-button" data-variant="outlined" data-size="small" disabled="@State.IsBusy" @onclick="@(() => EditModelAsync(provider, model))"><MoIcon Icon="@MoIcons.Edit" />@L["Common:Edit"]</button>
             </MoAuthorize>
             @if (model.Kind == AIModelKind.Chat)
             {
                 <MoAuthorize Permission="@AIPermissions.Manage" Context="access">
-                    <MudButton Class="mo-vl-button" StartIcon="@MoIcons.Zap" Variant="Variant.Text" Size="Size.Small" Ripple="false" Disabled="@(State.IsBusy || !provider.Configuration.Enabled)" aria-label="@L["Workspace:TestUsesTokens"]" title="@L["Workspace:TestUsesTokens"]" OnClick="@(() => TestAsync(provider, model))">@L["Workspace:TestShort"]</MudButton>
+                    <button type="button" class="mo-button" data-variant="text" data-size="small" disabled="@(State.IsBusy || !provider.Configuration.Enabled)" @onclick="@(() => TestAsync(provider, model))" aria-label="@L["Workspace:TestUsesTokens"]" title="@L["Workspace:TestUsesTokens"]"><MoIcon Icon="@MoIcons.Zap" />@L["Workspace:TestShort"]</button>
                 </MoAuthorize>
                 @if (!IsExplicitDefault(provider, model))
                 {
                     <MoAuthorize Permission="@AIPermissions.Manage" Context="access">
-                        <MudIconButton Class="mo-vl-icon-button" Icon="@MoIcons.Star" Size="Size.Small" Ripple="false" Disabled="@State.IsBusy" aria-label="@L["Workspace:SetDefault"]" title="@L["Workspace:SetDefault"]" OnClick="@(() => SetDefaultAsync(provider, model))" />
+                        <button type="button" class="mo-icon-button" data-size="small" disabled="@State.IsBusy" @onclick="@(() => SetDefaultAsync(provider, model))" aria-label="@L["Workspace:SetDefault"]" title="@L["Workspace:SetDefault"]"><MoIcon Icon="@MoIcons.Star" /></button>
                     </MoAuthorize>
                 }
             }
             <MoAuthorize Permission="@AIPermissions.Manage" Context="access">
-                <MudIconButton Class="mo-vl-icon-button" Icon="@MoIcons.Delete" Size="Size.Small" Ripple="false" Color="Color.Error" Disabled="@State.IsBusy" aria-label="@L["Common:Delete"]" title="@L["Common:Delete"]" OnClick="@(() => DeleteModelAsync(provider, model))" />
+                <button type="button" class="mo-icon-button" data-tone="error" data-size="small" disabled="@State.IsBusy" @onclick="@(() => DeleteModelAsync(provider, model))" aria-label="@L["Common:Delete"]" title="@L["Common:Delete"]"><MoIcon Icon="@MoIcons.Delete" /></button>
             </MoAuthorize>
         }
     </div>;

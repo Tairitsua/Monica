@@ -6,7 +6,7 @@ export function reveal(root, visit, version, kind, key) {
     if (kind === "catalog" && !compact) return;
     const open = root.dataset.catalogOpen === "true";
     if ((kind === "catalog") !== open) return;
-    const shell = root.closest(".mo-body-content");
+    const shell = root.closest(".mo-body-content") ?? document.scrollingElement;
     if (!shell) return;
     let target;
     if (kind === "catalog") {
@@ -24,10 +24,12 @@ export function reveal(root, visit, version, kind, key) {
     // Wide selection retains native row focus; compact selection focuses the revealed target.
     if (compact) target.focus({ preventScroll: true });
     const revealed = kind === "detail" ? target.closest(".detail-header")
-        : target.matches("input") ? target.closest(".mud-input-control") ?? target : target;
-    const bounds = shell.getBoundingClientRect(), band = revealed.getBoundingClientRect();
-    const appBar = document.querySelector(".mud-appbar")?.getBoundingClientRect();
-    const top = Math.max(bounds.top, appBar?.bottom ?? bounds.top) + 12;
+        : target.matches("input") ? target.closest(".mo-field") ?? target : target;
+    const bounds = shell === document.scrollingElement
+        ? { top: 0, bottom: innerHeight }
+        : shell.getBoundingClientRect();
+    const band = revealed.getBoundingClientRect();
+    const top = bounds.top + 12;
     const bottom = bounds.bottom - 12;
     // Preserve the shell position when already visible; otherwise move only the necessary distance.
     // An oversized heading can only expose its stable start, not fit the complete band.

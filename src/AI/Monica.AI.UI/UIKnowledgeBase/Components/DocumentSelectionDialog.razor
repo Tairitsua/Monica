@@ -19,12 +19,12 @@
                            placeholder="@L["KnowledgeDialogs:FilterSources"]" />
                 </label>
                 <div class="selection-actions">
-                    <MudButton Size="Size.Small" OnClick="SelectAll" Disabled="@(SelectedDocuments.Count == AvailableDocuments.Count)">
+                    <button type="button" class="mo-button" data-variant="text" data-size="small" disabled="@(SelectedDocuments.Count == AvailableDocuments.Count)" @onclick="SelectAll">
                         @L["RAG:DocumentSelection:SelectAll"]
-                    </MudButton>
-                    <MudButton Size="Size.Small" OnClick="DeselectAll" Disabled="@(SelectedDocuments.Count == 0)">
+                    </button>
+                    <button type="button" class="mo-button" data-variant="text" data-size="small" disabled="@(SelectedDocuments.Count == 0)" @onclick="DeselectAll">
                         @L["RAG:DocumentSelection:DeselectAll"]
-                    </MudButton>
+                    </button>
                     <span class="selection-count">@L["RAG:DocumentSelection:Selected", SelectedDocuments.Count]</span>
                 </div>
             </div>
@@ -50,11 +50,10 @@
     </ChildContent>
     <FooterContent>
         <div class="dialog-actions">
-            <MudButton Size="Size.Small" OnClick="Cancel">@L["Common:Cancel"]</MudButton>
-            <MudButton Size="Size.Small" Color="Color.Primary" Variant="Variant.Filled" StartIcon="@MoIcons.FilePlus"
-                       OnClick="Submit" Disabled="@(SelectedDocuments.Count == 0)">
+            <button type="button" class="mo-button" data-variant="text" data-size="small" @onclick="Cancel">@L["Common:Cancel"]</button>
+            <button type="button" class="mo-button" data-tone="primary" data-variant="filled" data-size="small" disabled="@(SelectedDocuments.Count == 0)" @onclick="Submit"><MoIcon Icon="@MoIcons.FilePlus" />
                 @L["KnowledgeDialogs:AddSelected", SelectedDocuments.Count]
-            </MudButton>
+            </button>
         </div>
     </FooterContent>
 </MoDialog>

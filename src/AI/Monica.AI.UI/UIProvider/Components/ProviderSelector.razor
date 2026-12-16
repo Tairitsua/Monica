@@ -2,23 +2,21 @@
 @using Monica.AI.UI.Localization
 @inject IStringLocalizer<AIResource> L
 
-<div class="provider-selector">
-    <MudMenu Label="@(Providers.FirstOrDefault(p => p.ProviderId == SelectedProviderId)?.DisplayName ?? L["Provider:Label"])"
-             EndIcon="@MoIcons.ChevronDown" AriaLabel="@L["Provider:Label"]" Dense="true" Disabled="@Disabled">
-        @foreach (var provider in Providers)
-        {
-            <MudMenuItem OnClick="@(() => SelectedProviderIdChanged.InvokeAsync(provider.ProviderId))"
-                         Icon="@(provider.ProviderId == SelectedProviderId ? MoIcons.Check : null)">
-                @provider.DisplayName
-            </MudMenuItem>
-        }
-    </MudMenu>
-</div>
+<select class="mo-input provider-selector" aria-label="@L["Provider:Label"]" disabled="@Disabled"
+        @bind:get="SelectedProviderId" @bind:set="@(id => SelectedProviderIdChanged.InvokeAsync(id!))">
+    @if (!Providers.Any(p => p.ProviderId == SelectedProviderId))
+    {
+        <option value="" disabled selected>@L["Provider:Label"]</option>
+    }
+    @foreach (var provider in Providers)
+    {
+        <option value="@provider.ProviderId">@provider.DisplayName</option>
+    }
+</select>
 
 @code {
     [Parameter] public IReadOnlyList<AIProviderInfo> Providers { get; set; } = [];
     [Parameter] public string? SelectedProviderId { get; set; }
-    [Parameter] public string? SelectedModelName { get; set; }
     [Parameter] public bool Disabled { get; set; }
     [Parameter] public EventCallback<string> SelectedProviderIdChanged { get; set; }
 }

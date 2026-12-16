@@ -11,11 +11,11 @@
     </button>
     <div class="catalog-body" id="@_bodyId">
         <div class="catalog-heading"><h2>@L["KnowledgeWorkbench:Collections"]</h2><span>@Items.Count</span></div>
-        <div class="catalog-search"><MudTextField T="string" @bind-Value="_search" Label="@L["KnowledgeWorkbench:SearchCollections"]" Immediate="true" Variant="Variant.Outlined" Margin="Margin.Dense" Adornment="Adornment.Start" AdornmentIcon="@MoIcons.Search" /></div>
-        @if (IsLoading) { <div class="catalog-message"><MoContentState Loading="true" Compact="true"><p>@LoadingText</p><MudProgressLinear Indeterminate="true" Color="Color.Primary" /></MoContentState></div> }
+        <div class="catalog-search"><label class="mo-field"><span>@L["KnowledgeWorkbench:SearchCollections"]</span><input class="mo-input" aria-label="@L["KnowledgeWorkbench:SearchCollections"]" type="text" @bind="_search" @bind:event="oninput" /></label></div>
+        @if (IsLoading) { <div class="catalog-message"><MoContentState Loading="true" Compact="true"><p>@LoadingText</p><progress class="mo-progress" data-tone="primary"></progress></MoContentState></div> }
         else if (!string.IsNullOrWhiteSpace(ErrorMessage))
         {
-            <div class="catalog-message" role="alert"><MoContentState Compact="true"><p>@ErrorMessage</p>@if (Retry.HasDelegate) { <MudButton OnClick="() => Retry.InvokeAsync()">@L["KnowledgeWorkbench:Retry"]</MudButton> }</MoContentState></div>
+            <div class="catalog-message" role="alert"><MoContentState Compact="true"><p>@ErrorMessage</p>@if (Retry.HasDelegate) { <button type="button" class="mo-button" data-variant="text" @onclick="() => Retry.InvokeAsync()">@L["KnowledgeWorkbench:Retry"]</button> }</MoContentState></div>
         }
         else
         {

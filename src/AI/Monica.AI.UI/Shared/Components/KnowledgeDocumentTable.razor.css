@@ -1,0 +1,59 @@
+.document-table {
+    min-width: 0;
+    container: documents / inline-size;
+    border-top: 1px solid var(--mo-color-border);
+}
+.document-table table {
+    width: 100%;
+    table-layout: fixed;
+    border-collapse: collapse;
+}
+.document-table ::deep th {
+    padding: 12px 16px;
+    color: var(--mo-color-text-muted);
+    background: color-mix(in srgb, var(--mo-color-accent) 3%, var(--mo-color-surface));
+    font-size: 12px;
+    font-weight: 500;
+    overflow-wrap: anywhere;
+}
+.document-table ::deep .name-column { width: 38%; }
+.document-table ::deep .selection-column { width: 76px; }
+.document-table ::deep th:last-child { width: 160px; }
+.document-table ::deep td {
+    padding: 16px;
+    font-size: 13px;
+    overflow-wrap: anywhere;
+}
+.document-range { margin-inline-end: auto; color: var(--mo-color-text-muted); }
+.mo-pager { font-size: 12px; }
+.mo-pager select { width: auto; min-width: 4rem; }
+@container documents (max-width: 820px) {
+    /* Retain the table header in the accessibility tree. */
+    thead {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        clip-path: inset(50%);
+        overflow: hidden;
+    }
+    tbody, tr { display: block; }
+    tr { padding: 8px 0; border-bottom: 1px solid var(--mo-color-divider); }
+    .document-table ::deep td {
+        display: grid;
+        grid-template-columns: minmax(4rem, 30%) minmax(0, 1fr);
+        align-items: center;
+        gap: 4px 12px;
+        padding: 6px 16px;
+        border: 0;
+    }
+    .document-table ::deep td::before {
+        content: attr(data-label);
+        font-size: 12px;
+        color: var(--mo-color-text-muted);
+    }
+    .document-table ::deep td > * { grid-column: 2; min-width: 0; justify-self: start; }
+    .mo-pager { gap: 4px; padding: 12px; }
+}
+@container documents (max-width: 400px) {
+    .document-range { flex-basis: 100%; text-align: end; }
+}

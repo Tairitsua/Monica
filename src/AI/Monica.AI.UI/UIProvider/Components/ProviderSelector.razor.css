@@ -1,3 +1,1 @@
-.provider-selector { min-width: 0; }
-.provider-selector ::deep .mud-button-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.provider-selector ::deep .mud-button-icon-end { margin-right: 0; }
+.provider-selector { min-width: 0; text-overflow: ellipsis; }

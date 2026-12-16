@@ -21,11 +21,9 @@
         </header>
         @if (_record is not null)
         {
-            <MudTabs Class="aiw-record-dock-tabs" ActivePanelIndex="@TabIndex" ActivePanelIndexChanged="SelectTab"
-                     Elevation="0" Rounded="false" MinimumTabWidth="0" HideSlider="true"
-                     PrevIcon="@MoIcons.ChevronLeft" NextIcon="@MoIcons.ChevronRight">
+            <MoTabs Class="aiw-record-dock-tabs" Label="@_title" ActiveIndex="@TabIndex" ActiveIndexChanged="SelectTab">
                 @TabPanels
-            </MudTabs>
+            </MoTabs>
         }
         else { <div class="record-dock-missing">@Missing</div> }
     </aside>
@@ -94,7 +92,7 @@ else
     private RenderFragment TabPanels => @<text>
         @foreach (var tab in _tabs)
         {
-            <MudTabPanel @key="tab.Key" Text="@tab.Label">
+            <MoTab PanelKey="tab.Key" Label="@tab.Label">
                 <div class="record-pane">
                     @if (!Docked && OnLocate.HasDelegate)
                     {
@@ -117,7 +115,7 @@ else
                                                     ? EventCallback.Factory.Create(this, () => OnSelectRecord.InvokeAsync(id)) : default)" />
                     }
                 </div>
-            </MudTabPanel>
+            </MoTab>
         }
     </text>;
 

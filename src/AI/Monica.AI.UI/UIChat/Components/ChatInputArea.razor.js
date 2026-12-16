@@ -15,7 +15,7 @@ export function initComposerKeyboard(root, dotNetRef, initialValue, placeholder,
         };
     }
 
-    let isPickerOpen = false;
+    const picker = createReferencePicker(editor, root.querySelector("[data-reference-picker]"));
     let isComposing = false;
     let hasPendingLocalInput = false;
     let currentValue = initialValue ?? "";
@@ -36,6 +36,7 @@ export function initComposerKeyboard(root, dotNetRef, initialValue, placeholder,
 
         disposed = true;
         removalObserver.disconnect();
+        picker.close();
         editor.removeEventListener("input", handleInput);
         editor.removeEventListener("click", handleTokenClick);
         editor.removeEventListener("keydown", handleKeyDown);
@@ -117,7 +118,7 @@ export function initComposerKeyboard(root, dotNetRef, initialValue, placeholder,
             return;
         }
 
-        if (isCompositionKey(event)) {
+        if (isComposing || isCompositionKey(event)) {
             event.stopPropagation();
             return;
         }
@@ -129,12 +130,9 @@ export function initComposerKeyboard(root, dotNetRef, initialValue, placeholder,
             return;
         }
 
-        if (isPickerOpen && shouldPreventPickerKey(event)) {
-            event.preventDefault();
-            return;
-        }
+        if (picker.handleKey(event)) return;
 
-        if (!isPickerOpen && event.key === "Enter" && !event.shiftKey) {
+        if (event.key === "Enter" && !event.shiftKey) {
             event.preventDefault();
         }
     };
@@ -251,7 +249,7 @@ export function initComposerKeyboard(root, dotNetRef, initialValue, placeholder,
                 hasPendingLocalInput = false;
                 if (restore) restoredVersion = version;
             }
-            isPickerOpen = pickerOpen === true;
+            picker.synchronize(pickerOpen && !nextDisabled && !preserveLocalInput);
             disabled = nextDisabled === true;
             editor.setAttribute("contenteditable", disabled ? "false" : "true");
             if (focus === true && !disabled) editor.focus();
@@ -268,14 +266,82 @@ function isCompositionKey(event) {
         || event.keyCode === 229;
 }
 
-function shouldPreventPickerKey(event) {
-    return event.key === "ArrowDown"
-        || event.key === "ArrowUp"
-        || event.key === "Tab"
-        || event.key === "Escape"
-        || (event.key === "Enter" && !event.shiftKey);
-}
+// Candidate discovery belongs to the chat draft. Navigation and the active descendant stay local.
+function createReferencePicker(editor, popup) {
+    let tracking;
+    let active;
 
+    function position() {
+        const anchor = editor.getBoundingClientRect();
+        const roomAbove = anchor.top - 8;
+        const roomBelow = innerHeight - anchor.bottom - 8;
+        const above = roomAbove >= roomBelow;
+        popup.style.maxHeight = Math.min(276, Math.max(0, above ? roomAbove : roomBelow)) + "px";
+        popup.style.left = Math.max(4, Math.min(anchor.left, innerWidth - popup.offsetWidth - 4)) + "px";
+        popup.style.top = (above ? anchor.top - popup.offsetHeight - 4 : anchor.bottom + 4) + "px";
+    }
+
+    function highlight(option) {
+        if (active === option) return;
+        active?.setAttribute("aria-selected", "false");
+        active = option;
+        if (active) {
+            active.setAttribute("aria-selected", "true");
+            editor.setAttribute("aria-activedescendant", active.id);
+            active.scrollIntoView({ block: "nearest" });
+        } else {
+            editor.removeAttribute("aria-activedescendant");
+        }
+    }
+
+    function close() {
+        tracking?.abort();
+        tracking = null;
+        highlight(null);
+        if (popup.matches(":popover-open")) popup.hidePopover();
+    }
+
+    function synchronize(open) {
+        if (!open) return close();
+        if (!tracking) {
+            tracking = new AbortController();
+            const signal = tracking.signal;
+            window.addEventListener("resize", position, { signal });
+            document.addEventListener("scroll", position, { capture: true, signal });
+            // Keep the editor caret while a pointer chooses an option.
+            popup.addEventListener("mousedown", e => e.preventDefault(), { signal });
+            popup.showPopover();
+        }
+        position();
+        if (!popup.contains(active)) highlight(popup.querySelector('[role="option"]'));
+        if (active) editor.setAttribute("aria-activedescendant", active.id);
+    }
+
+    function handleKey(event) {
+        if (!tracking) return false;
+        if (event.key === "Escape") {
+            close();
+            // Prevent the native Escape action, but let Blazor close the draft picker.
+            event.preventDefault();
+            return true;
+        }
+        const rows = [...popup.querySelectorAll('[role="option"]')];
+        if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+            const delta = event.key === "ArrowDown" ? 1 : -1;
+            if (rows.length) highlight(rows[(rows.indexOf(active) + delta + rows.length) % rows.length]);
+        } else if (event.key === "Enter" || event.key === "Tab") {
+            if (!active && event.key === "Tab") return false;
+            if (!event.repeat) active?.click();
+        } else {
+            return false;
+        }
+        event.preventDefault();
+        event.stopPropagation();
+        return true;
+    }
+
+    return { synchronize, handleKey, close };
+}
 function renderEditor(editor, value, caretIndex, referenceIcons) {
     editor.replaceChildren(...createEditorNodes(value, referenceIcons));
     setCaretIndex(editor, normalizeCaret(caretIndex, value));

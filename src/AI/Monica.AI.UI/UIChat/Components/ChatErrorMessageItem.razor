@@ -4,26 +4,22 @@
 @inject IStringLocalizer<AIResource> L
 
 <div class="message-wrapper error-message">
-    <MudStack Row="true" Spacing="2" Class="message-content-stack">
+    <div class="mo-stack mo-row mo-gap-2 message-content-stack">
         <div class="error-bubble" role="status">
             <div class="error-heading">
-                <MudText Typo="Typo.subtitle2">@L["Chat:Error:Title"]</MudText>
+                <p class="mo-text mo-subtitle2">@L["Chat:Error:Title"]</p>
             </div>
-            <MudText Typo="Typo.body2" Class="error-text">@Message.Content</MudText>
+            <p class="mo-text mo-body2 error-text">@Message.Content</p>
             <div class="error-meta">
-                <MudText Typo="Typo.caption" Class="error-time">
+                <span class="mo-text mo-caption error-time">
                     @UiTime.FormatTime(Message.CreatedAt)
-                </MudText>
-                <MudButton Class="mo-vl-button" Ripple="false" Variant="Variant.Text"
-                           Color="Color.Error"
-                           Size="Size.Small"
-                           StartIcon="@MoIcons.Refresh"
-                           Disabled="@Disabled" OnClick="@HandleRetry">
+                </span>
+                <button type="button" class="mo-button" data-tone="error" data-variant="text" data-size="small" disabled="@Disabled" @onclick="@HandleRetry"><MoIcon Icon="@MoIcons.Refresh" />
                     @L["Chat:Actions:Retry"]
-                </MudButton>
+                </button>
             </div>
         </div>
-    </MudStack>
+    </div>
 </div>
 
 @code {

@@ -2,7 +2,6 @@ using Microsoft.Extensions.Localization;
 using Monica.AI.Chat.Models;
 using Monica.AI.UI.Localization;
 using Monica.UI.Icons;
-using MudBlazor;
 
 namespace Monica.AI.UI.UIChat.Support;
 
@@ -26,21 +25,15 @@ internal static class ChatExecutionPresentation
         _ => localizer["Workbench:Status:Interrupted"]
     };
 
-    internal static Color StatusColor(ChatExecutionStatus status) => status switch
+    internal static string StatusTone(ChatExecutionStatus status) => status switch
     {
-        ChatExecutionStatus.Completed => Color.Success,
-        ChatExecutionStatus.Failed => Color.Error,
-        ChatExecutionStatus.Cancelled or ChatExecutionStatus.Interrupted => Color.Warning,
-        _ => Color.Info
+        ChatExecutionStatus.Completed => "success",
+        ChatExecutionStatus.Failed => "error",
+        ChatExecutionStatus.Cancelled or ChatExecutionStatus.Interrupted => "warning",
+        _ => "info"
     };
 
-    internal static string StatusIconStyle(ChatExecutionStatus status) => StatusColor(status) switch
-    {
-        Color.Success => "color:var(--mo-color-success)",
-        Color.Error => "color:var(--mo-color-error)",
-        Color.Warning => "color:var(--mo-color-warning)",
-        _ => "color:var(--mo-color-info)"
-    };
+    internal static string StatusIconStyle(ChatExecutionStatus status) => $"color:var(--mo-color-{StatusTone(status)})";
 
     internal static string Icon(ChatExecutionStepKind kind) => kind switch
     {
