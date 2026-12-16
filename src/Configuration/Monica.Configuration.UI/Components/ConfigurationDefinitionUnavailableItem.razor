@@ -1,7 +1,7 @@
 @inject IStringLocalizer<ConfigurationUIResource> L
 
 <div class="configuration-definition-unavailable-item @(Selected ? "is-selected" : null)">
-    <button type="button" class="cfg-cat-item @(Selected ? "is-selected" : null) @(KeyboardActive ? "is-kbd-active" : null)"
+    <button type="button" class="cfg-cat-item @(Selected ? "is-selected" : null)" data-cfg-choice
             aria-current="@(Selected ? "true" : null)" @onclick="() => SelectedRequested.InvokeAsync(Definition)">
         <span class="configuration-definition-unavailable-icon" aria-hidden="true">
             <MoIcon Icon="@MoIcons.Error" Size="12px" />
@@ -47,8 +47,6 @@
     [Parameter] public IReadOnlyList<string> SearchTerms { get; set; } = [];
     /// <summary>Gets whether this unavailable definition is the current editor target.</summary>
     [Parameter] public bool Selected { get; set; }
-    /// <summary>Gets whether this definition is the active catalog keyboard target.</summary>
-    [Parameter] public bool KeyboardActive { get; set; }
     /// <summary>Gets the callback for inspecting the unavailable definition in the editor.</summary>
     [Parameter] public EventCallback<ConfigurationDefinitionSummary> SelectedRequested { get; set; }
     /// <summary>Gets the callback for opening the authoritative metadata diagnostic.</summary>

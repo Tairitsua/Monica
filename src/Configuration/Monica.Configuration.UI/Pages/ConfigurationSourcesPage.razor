@@ -70,12 +70,12 @@
         </ConfigurationSignature>
         <div class="configuration-source-evidence">
         <div class="configuration-source-filter">
-            <ConfigurationSearchBox Value="@Search" ValueChanged="@(text => SetQuery(nameof(Search), text))"
+            <MoQuerySearch Query="@Search" ClearLabel="@L["Console:ClearSearch"]"
                                     Label="@L["Storage:Workbench:SearchSources"]" />
             <div class="cfg-filter-chips" role="group" aria-label="@L["Console:Sources:FilterAll"]">
                 @foreach (var filter in SourceFilters)
                 {
-                    <button type="button" aria-pressed="@((Filter ?? "All") == filter.Id ? "true" : "false")" @onclick="() => SelectFilter(filter.Id)">@L[filter.Label]</button>
+                    <button type="button" aria-pressed="@((Filter ?? "All") == filter.Id ? "true" : "false")" data-mo-query-key="filter" value="@(filter.Id == "All" ? null : filter.Id)" data-mo-replace>@L[filter.Label]</button>
                 }
             </div>
             @if (_hasLoadedSourceInventories && (!string.IsNullOrWhiteSpace(Search) || Filter is not null and not "All"))

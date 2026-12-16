@@ -203,10 +203,6 @@ public partial class ConfigurationSourcesPage
         if (_ladder.TryGetValue(next, out var element)) await element.FocusAsync();
     }
 
-    private void SelectFilter(string filter) => SetQuery(nameof(Filter), filter == "All" ? null : filter);
-    private void SetQuery(string name, string? value) => Navigation.NavigateTo(
-        Navigation.GetUriWithQueryParameter(name == nameof(Search) ? "q" : "filter", string.IsNullOrWhiteSpace(value) ? null : value), replace: true);
-
     private IEnumerable<ConfigurationSourceInventory> FilteredSourceInventories => _sourceInventories.Where(inventory =>
         (Filter switch { "Writable" => inventory.Source.IsWritable, "Managed" => inventory.Source.IsManagedByMonica,
             "Overridden" => inventory.SuppliedValueCount > inventory.EffectiveValueCount, _ => true }) && SourceMatches(inventory));

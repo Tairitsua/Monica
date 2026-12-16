@@ -238,13 +238,6 @@ public partial class ConfigurationStatePage
         else _nodeMatches[key] = matches;
     }
 
-    private void ChangeSearch(string search) => SetQuery("q", string.IsNullOrEmpty(search) ? null : search);
-    private Task ChangeLifecycleAsync(ConfigurationDefinitionLifecycleFilter filter)
-    {
-        NavigationManager.NavigateTo(NavigationManager.GetUriWithQueryParameters(new Dictionary<string, object?>
-        { ["lifecycle"] = filter.ToString(), ["definitionKey"] = null, ["path"] = null }), replace: true);
-        return Task.CompletedTask;
-    }
     private Task SelectDefinitionAsync(ConfigurationDefinitionSummary definition) => NavigateTo(definition.DefinitionKey, null);
     private Task SelectPathAsync(LogicalPath path) => NavigateTo(_selected?.DefinitionKey, path);
     private Task SelectMatchAsync(ConfigurationNodeSearchMatch match) => NavigateTo(match.DefinitionKey, match.Node.RelativePath);
