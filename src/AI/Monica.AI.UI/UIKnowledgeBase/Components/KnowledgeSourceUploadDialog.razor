@@ -7,12 +7,11 @@
 @inject KnowledgeRetrievalState Workbench
 @implements IAsyncDisposable
 
-<MudDialog DefaultFocus="DefaultFocus.FirstChild" TitleClass="pa-0" ContentClass="pa-0" ActionsClass="pa-0"
-           Style="width:min(760px,calc(100vw - 24px));max-height:calc(100dvh - 24px);margin:12px">
+<MoDialog Class="kr-dialog">
     <TitleContent>
-        <KnowledgeOverlayHeading Title="@K("dlgUploadTitle")" Icon="@MoIcons.Upload" Role="MoVisualRole.Third" Close="Cancel" />
+        <KnowledgeOverlayHeading Title="@K("dlgUploadTitle")" Icon="@MoIcons.Upload" Role="MoVisualRole.Third" />
     </TitleContent>
-    <DialogContent>
+    <ChildContent>
         <div class="kr-upload-form">
             <label class="kr-upload-field">@K("dlgUploadFileName")
                 <input type="text" @bind="_fileName" @bind:event="oninput" spellcheck="false" />
@@ -38,20 +37,22 @@
                 <textarea @bind="_content" @bind:event="oninput" rows="8" spellcheck="false"></textarea>
             </label>
         </div>
-    </DialogContent>
-    <DialogActions>
+    </ChildContent>
+    <FooterContent>
         <div class="kr-upload-actions">
             <MudButton Size="Size.Small" OnClick="Cancel">@K("dlgCancel")</MudButton>
             <MudButton Size="Size.Small" Variant="Variant.Filled" Color="Color.Primary" StartIcon="@MoIcons.Upload"
                        Disabled="@(!CanSubmit)" OnClick="Submit">@K("dlgUploadSubmit")</MudButton>
         </div>
-    </DialogActions>
-</MudDialog>
+    </FooterContent>
+</MoDialog>
 
 @code {
-    [CascadingParameter] private IMudDialogInstance Dialog { get; set; } = null!;
+    [CascadingParameter] private MoDialogSession Dialog { get; set; } = null!;
     private const int MAX_BYTES = 10 * 1024 * 1024;
     private readonly AIAdministrationOperationLifetime _lifetime = new();
+    protected override void OnInitialized() => Dialog.TryRegisterRetirement(() => _lifetime.RetireAsync().AsTask());
+
     private bool _reading;
     private string _fileName = "", _content = "";
     private string? _error;
@@ -88,7 +89,7 @@
 
     private void Submit()
     {
-        if (CanSubmit) Dialog.Close(DialogResult.Ok(new KnowledgeSourceUpload(_fileName.Trim(), _content)));
+        if (CanSubmit) Dialog.Accept(new KnowledgeSourceUpload(_fileName.Trim(), _content));
     }
 
     public ValueTask DisposeAsync() => _lifetime.RetireAsync();

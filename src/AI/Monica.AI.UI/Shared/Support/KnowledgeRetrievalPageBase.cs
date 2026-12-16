@@ -2,7 +2,7 @@ using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.Localization;
 using Monica.AI.UI.Localization;
 using Monica.Core.Results;
-using MudBlazor;
+using Monica.UI.Shared.Components.Dialogs;
 
 namespace Monica.AI.UI.Shared.Support;
 
@@ -11,8 +11,8 @@ namespace Monica.AI.UI.Shared.Support;
 public abstract class KnowledgeRetrievalPageBase : ComponentBase, IAsyncDisposable
 {
     [Inject] private KnowledgeRetrievalState State { get; set; } = null!;
-    [Inject] private IDialogService Dialogs { get; set; } = null!;
-    [Inject] private ISnackbar Snackbar { get; set; } = null!;
+    [Inject] private MoDialogs Dialogs { get; set; } = null!;
+    [Inject] private MoNotifications Notices { get; set; } = null!;
     [Inject] private IStringLocalizer<AIResource> Localizer { get; set; } = null!;
     [Inject] private NavigationManager Navigation { get; set; } = null!;
 
@@ -37,7 +37,7 @@ public abstract class KnowledgeRetrievalPageBase : ComponentBase, IAsyncDisposab
     /// <inheritdoc />
     protected override async Task OnInitializedAsync()
     {
-        _dialogs = new AIAdministrationDialogSession(Dialogs, action => InvokeAsync(action));
+        _dialogs = new AIAdministrationDialogSession(Dialogs);
         await CaptureAsync(false);
     }
 
@@ -115,14 +115,14 @@ public abstract class KnowledgeRetrievalPageBase : ComponentBase, IAsyncDisposab
     {
         if (IsRetired) return;
         if (outcome.IsFailure())
-            Snackbar.Add(outcome.Message ?? K("failedOperation"), Severity.Error);
+            Notices.Publish(outcome.Message ?? K("failedOperation"), MoNoticeKind.Error);
         else
-            Snackbar.Add(K("saved"), Severity.Success);
+            Notices.Publish(K("saved"), MoNoticeKind.Success);
     }
 
     private protected void Warn(string message)
     {
-        if (!IsRetired) Snackbar.Add(message, Severity.Warning);
+        if (!IsRetired) Notices.Publish(message, MoNoticeKind.Warning);
     }
 
     private protected Task<bool> ConfirmAsync(string title, string description, string confirm) =>

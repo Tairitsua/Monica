@@ -44,6 +44,8 @@
 </AIWorkspaceRecordSheet>
 
 @code {
+    [CascadingParameter] private MoDialogSession Dialog { get; set; } = null!;
+
     [Parameter, EditorRequired]
     public required string SourcePath { get; set; }
 
@@ -59,8 +61,11 @@
     private int _generation;
     private string? _loadedGroup;
 
+    protected override void OnInitialized() => Dialog.TryRegisterRetirement(() => _reads.RetireAsync().AsTask());
+
     protected override Task OnParametersSetAsync()
     {
+        if (Dialog.Completion.IsCompleted) return Task.CompletedTask;
         var normalizedSourcePath = NormalizeSourcePath(SourcePath);
         if (_reads.IsRetired || string.Equals(_loadedSourcePath, normalizedSourcePath, StringComparison.OrdinalIgnoreCase) && _loadedGroup == SourceGroupKey)
         {

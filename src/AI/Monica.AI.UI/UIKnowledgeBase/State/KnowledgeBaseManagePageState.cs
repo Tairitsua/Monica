@@ -5,9 +5,9 @@ using Monica.AI.KnowledgeBase.Models;
 using Monica.AI.UI.Localization;
 using Monica.AI.UI.Shared.Support;
 using Monica.Core.Results;
-using MudBlazor;
 using DocumentQueueItemModel = Monica.AI.KnowledgeBase.Models.DocumentQueueItem;
 using KnowledgeBaseModel = Monica.AI.KnowledgeBase.Models.KnowledgeBase;
+using Monica.UI.Shared.Components.Dialogs;
 
 namespace Monica.AI.UI.UIKnowledgeBase.State;
 
@@ -25,7 +25,7 @@ public sealed partial class KnowledgeBaseManagePageState : IAsyncDisposable
     private readonly KnowledgeBaseFacade _knowledgeBaseFacade;
     private readonly KnowledgeDocumentFacade _knowledgeDocumentFacade;
     private readonly IAIProviderFactory _providerFactory;
-    private readonly ISnackbar _snackbar;
+    private readonly MoNotifications _notices;
     private readonly IStringLocalizer<AIResource> _localizer;
 
     /// <summary>
@@ -35,15 +35,15 @@ public sealed partial class KnowledgeBaseManagePageState : IAsyncDisposable
         KnowledgeBaseFacade knowledgeBaseFacade,
         KnowledgeDocumentFacade knowledgeDocumentFacade,
         IAIProviderFactory providerFactory,
-        ISnackbar snackbar,
-        IDialogService dialogService,
+        MoNotifications notices,
+        MoDialogs dialogService,
         IStringLocalizer<AIResource> localizer,
         Func<Action, Task> dispatch)
     {
         _knowledgeBaseFacade = knowledgeBaseFacade;
         _knowledgeDocumentFacade = knowledgeDocumentFacade;
         _providerFactory = providerFactory;
-        _snackbar = snackbar;
+        _notices = notices;
         _session = new(() => SelectedKnowledgeBase?.Id, dialogService, dispatch);
         _localizer = localizer;
     }
@@ -190,7 +190,7 @@ public sealed partial class KnowledgeBaseManagePageState : IAsyncDisposable
         {
             CatalogErrorMessage = error.Message ?? _localizer["Common:Error"].Value;
             NotifyStateChanged();
-            _snackbar.Add($"{_localizer["Common:Error"]}: {error.Message}", Severity.Error);
+            _notices.Publish($"{_localizer["Common:Error"]}: {error.Message}", MoNoticeKind.Error);
             return false;
         }
 
@@ -223,7 +223,7 @@ public sealed partial class KnowledgeBaseManagePageState : IAsyncDisposable
         var groups = groupsResult.Data;
         if (groupsResult.IsFailure() || groups is null)
         {
-            _snackbar.Add($"{_localizer["Common:Error"]}: {error.Message}", Severity.Error);
+            _notices.Publish($"{_localizer["Common:Error"]}: {error.Message}", MoNoticeKind.Error);
             return false;
         }
 
@@ -258,7 +258,7 @@ public sealed partial class KnowledgeBaseManagePageState : IAsyncDisposable
         if (inventoryResult.IsFailure() || documents is null)
         {
             InventoryErrorMessage = error.Message ?? _localizer["Common:Error"].Value;
-            _snackbar.Add($"{_localizer["Common:Error"]}: {error.Message}", Severity.Error);
+            _notices.Publish($"{_localizer["Common:Error"]}: {error.Message}", MoNoticeKind.Error);
             DocumentInventory = [];
         }
         else

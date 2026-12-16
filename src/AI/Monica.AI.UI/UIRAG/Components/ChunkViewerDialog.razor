@@ -1,6 +1,5 @@
 @using System.Text
 @using System.Web
-@using Monica.UI.Shared.Components.Dialogs
 @using Microsoft.Extensions.Localization
 @using Monica.AI.KnowledgeBase.Models
 @using Monica.AI.RAG.Models
@@ -51,6 +50,8 @@
 </MoSideSheet>
 
 @code {
+    [CascadingParameter] private MoDialogSession Dialog { get; set; } = null!;
+
 
 
     /// <summary>The source document display name used by the native dialog heading.</summary>
@@ -102,6 +103,8 @@
 
     private bool UseMarkdownRendering =>
         string.Equals(SourceKind, KnowledgeDocumentSourceKinds.Markdown, StringComparison.OrdinalIgnoreCase);
+
+    protected override void OnInitialized() => _retired = !Dialog.TryRegisterRetirement(RetireAsync);
 
     protected override void OnParametersSet()
     {
@@ -258,12 +261,14 @@
     }
 
     /// <summary>Retires rendering before draining matched-chunk interop and its late module imports.</summary>
-    public ValueTask DisposeAsync()
+    public ValueTask DisposeAsync() => new(RetireAsync());
+
+    private Task RetireAsync()
     {
         lock (_disposeGate)
         {
             _retired = true;
-            return new ValueTask(_disposeTask ??= DisposeCoreAsync());
+            return _disposeTask ??= DisposeCoreAsync();
         }
     }
 

@@ -7,8 +7,8 @@ using Monica.AI.UI.Shared.Support;
 using Monica.AI.UI.UIKnowledgeBase.Components;
 using Monica.Core.Results;
 using Monica.Markdown.Models;
-using MudBlazor;
 using static Monica.AI.UI.Shared.Support.KnowledgeRetrievalRoutes;
+using Monica.UI.Shared.Components.Dialogs;
 
 namespace Monica.AI.UI.Pages;
 
@@ -106,7 +106,7 @@ public partial class KnowledgeBaseManagePage
 
     private Task EditAsync(KnowledgeCollectionView? collection) => MutateAsync(async token =>
     {
-        var parameters = new DialogParameters
+        var parameters = new Dictionary<string, object?>
         {
             [nameof(CreateKnowledgeBaseDialog.InitialId)] = collection?.Id,
             [nameof(CreateKnowledgeBaseDialog.InitialName)] = collection?.Collection.Name,
@@ -118,7 +118,7 @@ public partial class KnowledgeBaseManagePage
         var edit = await DialogSession.ShowAsync<CreateKnowledgeBaseDialog>(
             K(collection is null ? "dlgCreateTitle" : "dlgEditTitle"), parameters, SmallDialog);
         token.ThrowIfCancellationRequested();
-        if (edit is not { Canceled: false, Data: KnowledgeBaseDialogResult data }) return;
+        if (edit is not { Accepted: true, Value: KnowledgeBaseDialogResult data }) return;
         var result = collection is null ? await Bases.CreateAsync(data.Id, data.Name, data.Description)
             : await Bases.UpdateAsync(collection.Id, data.Name, data.Description);
         token.ThrowIfCancellationRequested();
@@ -208,15 +208,15 @@ public partial class KnowledgeBaseManagePage
         var available = await Documents.GetMarkdownDocumentsAsync(group);
         token.ThrowIfCancellationRequested();
         if (available.IsFailure() || available.Data is not { } source) { Report(available.WithoutData()); return; }
-        var parameters = new DialogParameters
+        var parameters = new Dictionary<string, object?>
         {
             [nameof(DocumentSelectionDialog.AvailableDocuments)] = source.ToList(),
             [nameof(DocumentSelectionDialog.ExistingDocumentIds)] = kb.Documents.Select(d => d.Id).ToHashSet(StringComparer.OrdinalIgnoreCase)
         };
         var dialog = await DialogSession.ShowAsync<DocumentSelectionDialog>(K("dlgImportTitle"), parameters,
-            SmallDialog with { MaxWidth = MaxWidth.Medium });
+            SmallDialog with { Width = "58rem" });
         token.ThrowIfCancellationRequested();
-        if (dialog is not { Canceled: false, Data: List<string> ids }) return;
+        if (dialog is not { Accepted: true, Value: List<string> ids }) return;
         Report((await Documents.ImportMarkdownDocumentsAsync(kb.Id, group, ids)).WithoutData());
         await Workbench.RefreshAsync(force: true, sample: true, token);
     });
@@ -224,9 +224,9 @@ public partial class KnowledgeBaseManagePage
     private Task UploadAsync(KnowledgeCollectionView kb) => MutateAsync(async token =>
     {
         var dialog = await DialogSession.ShowAsync<KnowledgeSourceUploadDialog>(K("dlgUploadTitle"), new(),
-            SmallDialog with { MaxWidth = MaxWidth.Medium });
+            SmallDialog with { Width = "58rem" });
         token.ThrowIfCancellationRequested();
-        if (dialog is not { Canceled: false, Data: KnowledgeSourceUpload data }) return;
+        if (dialog is not { Accepted: true, Value: KnowledgeSourceUpload data }) return;
         Report(await Documents.UploadDocumentAsync(kb.Id, data.FileName, data.Content));
         await Workbench.RefreshAsync(force: true, sample: true, token);
     });
@@ -239,6 +239,6 @@ public partial class KnowledgeBaseManagePage
         finally { _mutating = false; }
     });
 
-    private static readonly DialogOptions SmallDialog = new()
-    { MaxWidth = MaxWidth.Small, FullWidth = true, CloseOnEscapeKey = true, BackgroundClass = "mo-side-sheet-backdrop" };
+    private static readonly MoDialogOptions SmallDialog = new()
+    { Width = "36rem" };
 }

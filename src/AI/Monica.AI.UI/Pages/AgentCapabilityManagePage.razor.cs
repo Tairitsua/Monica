@@ -12,8 +12,8 @@ using Monica.AI.UI.Shared.Support;
 using Monica.AI.UI.UIAgentCapabilities.State;
 using Monica.AI.UI.UIMcp.Components;
 using Monica.UI.Icons;
-using MudBlazor;
 using static Monica.AI.UI.UIAgentCapabilities.State.AgentCapabilityPresentation;
+using Monica.UI.Shared.Components.Dialogs;
 
 namespace Monica.AI.UI.Pages;
 
@@ -32,8 +32,8 @@ public partial class AgentCapabilityManagePage : IAsyncDisposable
 
     [Inject] private AgentCapabilityFacade CapabilityFacade { get; set; } = null!;
     [Inject] private McpFacade McpFacade { get; set; } = null!;
-    [Inject] private IDialogService DialogService { get; set; } = null!;
-    [Inject] private ISnackbar Snackbar { get; set; } = null!;
+    [Inject] private MoDialogs Dialogs { get; set; } = null!;
+    [Inject] private MoNotifications Notices { get; set; } = null!;
     [Inject] private IStringLocalizer<AIResource> L { get; set; } = null!;
     [Inject] private IJSRuntime JSRuntime { get; set; } = null!;
     [Inject] private NavigationManager NavigationManager { get; set; } = null!;
@@ -69,7 +69,7 @@ public partial class AgentCapabilityManagePage : IAsyncDisposable
     protected override Task OnInitializedAsync()
     {
         _state = new(CapabilityFacade, McpFacade, L, Observations, CatalogKind);
-        _dialogs = new(DialogService, action => InvokeAsync(action));
+        _dialogs = new(Dialogs);
         return _state.LoadAsync();
     }
 
@@ -115,8 +115,8 @@ public partial class AgentCapabilityManagePage : IAsyncDisposable
     private void ShowMutationOutcome(CapabilityMutationOutcome outcome)
     {
         if (_ui.IsRetired || !outcome.Persisted) return;
-        Snackbar.Add(outcome.Warning ?? L["Common:Success"].Value,
-            outcome.Warning is null ? Severity.Success : Severity.Warning);
+        Notices.Publish(outcome.Warning ?? L["Common:Success"].Value,
+            outcome.Warning is null ? MoNoticeKind.Success : MoNoticeKind.Warning);
     }
 
     private Task ShowAddMcpProfileDialogAsync() => ShowMcpProfileDialogAsync(null);
@@ -128,7 +128,7 @@ public partial class AgentCapabilityManagePage : IAsyncDisposable
         if (Busy || _ui.IsRetired) return;
         var capture = _state.CaptureExternalProfile(entry);
         CapabilityMutationOutcome? saveOutcome = null;
-        var parameters = new DialogParameters
+        var parameters = new Dictionary<string, object?>
         {
             [nameof(ExternalMcpProfileDialog.Profile)] = capture.Profile,
             [nameof(ExternalMcpProfileDialog.IsEdit)] = entry is not null,
@@ -160,7 +160,7 @@ public partial class AgentCapabilityManagePage : IAsyncDisposable
         if (Busy || _ui.IsRetired) return;
         await _state.TestMcpAsync(entry);
         if (_ui.IsRetired || _state.Probe(entry.Key) is not { } probe) return;
-        if (probe.Result is { } result) Snackbar.Add(Connectivity(L, result), result.Success ? Severity.Success : Severity.Error);
+        if (probe.Result is { } result) Notices.Publish(Connectivity(L, result), result.Success ? MoNoticeKind.Success : MoNoticeKind.Error);
         NavigationManager.NavigateTo(InspectHref(entry, "connection"), replace: Same(entry.Key, Inspect));
     }
 
@@ -195,7 +195,7 @@ public partial class AgentCapabilityManagePage : IAsyncDisposable
                 var endpoint = ResolveMcpEndpointUrl(entry);
                 if (!Uri.TryCreate(endpoint, UriKind.Absolute, out var uri) || uri.Scheme is not ("http" or "https"))
                 {
-                    _ui.TryApply(() => Snackbar.Add(L["Capabilities:Mcp:CopyConfigFailed"], Severity.Error));
+                    _ui.TryApply(() => Notices.Publish(L["Capabilities:Mcp:CopyConfigFailed"], MoNoticeKind.Error));
                     return;
                 }
                 if (entry.McpExternalProfile?.Headers.Count > 0 && !await _dialogs.ConfirmAsync(L["Common:Confirm"],
@@ -211,11 +211,11 @@ public partial class AgentCapabilityManagePage : IAsyncDisposable
                 var json = JsonSerializer.Serialize(payload, new JsonSerializerOptions { WriteIndented = true });
                 var copied = await JSRuntime.InvokeAsync<bool>("MoClipboard.copyText", token, json);
                 token.ThrowIfCancellationRequested();
-                _ui.TryApply(() => Snackbar.Add(L[copied ? "Capabilities:Mcp:CopyConfigSuccess" : "Capabilities:Mcp:CopyConfigFailed"], copied ? Severity.Success : Severity.Error));
+                _ui.TryApply(() => Notices.Publish(L[copied ? "Capabilities:Mcp:CopyConfigSuccess" : "Capabilities:Mcp:CopyConfigFailed"], copied ? MoNoticeKind.Success : MoNoticeKind.Error));
             });
         }
         catch (OperationCanceledException) when (_ui.IsRetired) { }
-        catch (Exception) { _ui.TryApply(() => Snackbar.Add(L["Capabilities:Mcp:CopyConfigFailed"], Severity.Error)); }
+        catch (Exception) { _ui.TryApply(() => Notices.Publish(L["Capabilities:Mcp:CopyConfigFailed"], MoNoticeKind.Error)); }
         finally { _ui.TryApply(() => _clipboardBusy = false); }
     }
 

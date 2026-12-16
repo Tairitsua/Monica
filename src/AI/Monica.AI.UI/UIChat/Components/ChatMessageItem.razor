@@ -5,10 +5,10 @@
 @using Monica.UI.Shared.Components.Markdown
 @using Monica.AI.UI.Shared.Support
 @implements IAsyncDisposable
-@inject IDialogService DialogService
+@inject MoDialogs Dialogs
 @inject IJSRuntime JSRuntime
 @inject NavigationManager NavigationManager
-@inject ISnackbar Snackbar
+@inject MoNotifications Notices
 @inject IStringLocalizer<AIResource> L
 
 <article class="message-wrapper @(IsUser ? "user-message" : "assistant-message")">
@@ -111,7 +111,7 @@
         _dialogs = CreateDialogOwner();
     }
 
-    private AIAdministrationDialogSession CreateDialogOwner() => new(DialogService, action => InvokeAsync(action));
+    private AIAdministrationDialogSession CreateDialogOwner() => new(Dialogs);
 
     protected override Task OnParametersSetAsync()
     {
@@ -147,11 +147,11 @@
                     token.ThrowIfCancellationRequested();
                     // The browser clipboard producer has no cancellation contract. Drain its real result.
                     var success = await JSRuntime.InvokeAsync<bool>("MoClipboard.copyText", content);
-                    await PublishAsync(generation, () => Snackbar.Add(success ? L["Chat:Clipboard:Copied"] : L["Chat:Clipboard:CopyFailed"],
-                        success ? Severity.Success : Severity.Error));
+                    await PublishAsync(generation, () => Notices.Publish(success ? L["Chat:Clipboard:Copied"] : L["Chat:Clipboard:CopyFailed"],
+                        success ? MoNoticeKind.Success : MoNoticeKind.Error));
                 }
                 catch (OperationCanceledException) when (token.IsCancellationRequested) { }
-                catch (Exception) { await PublishAsync(generation, () => Snackbar.Add(L["Chat:Clipboard:CopyFailed"], Severity.Error)); }
+                catch (Exception) { await PublishAsync(generation, () => Notices.Publish(L["Chat:Clipboard:CopyFailed"], MoNoticeKind.Error)); }
                 finally
                 {
                     _copying = false;
@@ -180,7 +180,7 @@
         if (_operations.IsRetired || Disabled) return;
         if (string.IsNullOrWhiteSpace(_editContent))
         {
-            Snackbar.Add(L["Chat:Validation:MessageRequired"], Severity.Warning);
+            Notices.Publish(L["Chat:Validation:MessageRequired"], MoNoticeKind.Warning);
             return;
         }
 
@@ -226,7 +226,7 @@
                     {
                         await dialogs.ShowAsync<ChatSourcePreviewDialog>(L["Chat:SourcePreview:Title"],
                             new() { [nameof(ChatSourcePreviewDialog.SourcePath)] = sourcePath },
-                            new() { FullWidth = true, MaxWidth = MaxWidth.False, Position = DialogPosition.CenterRight, CloseOnEscapeKey = true, BackgroundClass = "mo-side-sheet-backdrop" });
+                            new() { Width = "600px" });
                         return;
                     }
                     if (CanPublish(generation)) NavigationManager.NavigateTo(targetUrl);
@@ -234,7 +234,7 @@
                 catch (OperationCanceledException) when (token.IsCancellationRequested) { }
                 catch (Exception exception)
                 {
-                    await PublishAsync(generation, () => Snackbar.Add($"{L["Chat:SourcePreview:OpenFailed"]}: {exception.Message}", Severity.Error));
+                    await PublishAsync(generation, () => Notices.Publish($"{L["Chat:SourcePreview:OpenFailed"]}: {exception.Message}", MoNoticeKind.Error));
                 }
                 finally { _openingLink = false; }
             });

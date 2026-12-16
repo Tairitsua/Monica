@@ -4,17 +4,16 @@
 @using Monica.AI.UI.Localization
 @using Monica.Core.Results
 @inject McpFacade McpFacade
-@inject ISnackbar Snackbar
-@using Monica.UI.Shared.Components.Dialogs
+@inject MoNotifications Notices
 @using Monica.AI.UI.Shared.Support
 @inject IStringLocalizer<AIResource> L
 @implements IAsyncDisposable
 
-<MudDialog Style="width:calc(100vw - 24px);max-height:calc(100dvh - 24px);margin:12px" Gutters="false" TitleClass="pa-0" ContentClass="pa-0" ActionsClass="pa-0">
+<MoDialog Dismissible="@(!_isExporting)">
     <TitleContent>
         <div class="export-dialog-heading"><MoDialogHeading Text="@L["Capabilities:Mcp:ExportSkill:Title"]" /></div>
     </TitleContent>
-    <DialogContent>
+    <ChildContent>
         <div class="export-form">
             <MudText Typo="Typo.body2">
                 @L["Capabilities:Mcp:ExportSkill:Summary", ServerName, ToolCount]
@@ -42,8 +41,8 @@
                           HelperText="@L["Capabilities:Mcp:ExportSkill:TargetRootHint"]" />
             @if (_error is not null) { <MudAlert Icon="@MoIcons.Error" Severity="Severity.Error" Dense="true">@_error</MudAlert> }
         </div>
-    </DialogContent>
-    <DialogActions>
+    </ChildContent>
+    <FooterContent>
         <div class="export-dialog-actions">
         <MudButton Class="mo-vl-button" Ripple="false" OnClick="Cancel">@L["Common:Cancel"]</MudButton>
         <MudButton Class="mo-vl-button" Ripple="false" Color="Color.Primary"
@@ -58,12 +57,12 @@
             @L["Capabilities:Mcp:ExportSkill:Submit"]
         </MudButton>
         </div>
-    </DialogActions>
-</MudDialog>
+    </FooterContent>
+</MoDialog>
 
 @code {
     [CascadingParameter]
-    private IMudDialogInstance MudDialog { get; set; } = null!;
+    private MoDialogSession Dialog { get; set; } = null!;
 
     [Parameter] public string ServerName { get; set; } = string.Empty;
     [Parameter] public string DefaultEndpoint { get; set; } = string.Empty;
@@ -96,8 +95,11 @@
            && !string.IsNullOrWhiteSpace(_targetRoot)
            && string.IsNullOrWhiteSpace(EndpointValidationMessage);
 
+    protected override void OnInitialized() => Dialog.TryRegisterRetirement(RetireAsync);
+
     protected override void OnParametersSet()
     {
+        if (Dialog.Completion.IsCompleted) return;
         if (_initialized) return;
         _initialized = true;
         if (string.IsNullOrEmpty(_endpoint))
@@ -131,8 +133,8 @@
                 _error = string.IsNullOrWhiteSpace(error.Message) ? L["Error:Generic"] : error.Message;
                 return;
             }
-            Snackbar.Add(L["Capabilities:Mcp:ExportSkill:Success", export.SkillDirectoryPath, export.Pack.ToolCount], Severity.Success);
-            MudDialog.Close(DialogResult.Ok(export));
+            Notices.Publish(L["Capabilities:Mcp:ExportSkill:Success", export.SkillDirectoryPath, export.Pack.ToolCount], MoNoticeKind.Success);
+            Dialog.Accept(export);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { }
         catch (Exception) { if (!_lifetime.IsRetired) _error = L["Error:Generic"]; }
@@ -141,11 +143,7 @@
 
     /// <summary>Cancels pending admission and drains host filesystem export before releasing the dialog.</summary>
     public ValueTask DisposeAsync() => _lifetime.RetireAsync();
+    private Task RetireAsync() => _lifetime.RetireAsync().AsTask();
 
-    private async Task Cancel()
-    {
-        var retirement = DisposeAsync();
-        MudDialog.Cancel();
-        await retirement;
-    }
+    private void Cancel() => Dialog.Cancel();
 }

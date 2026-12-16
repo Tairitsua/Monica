@@ -10,7 +10,7 @@
 @implements IAsyncDisposable
 @inject AIConfigurationFacade Configuration
 @inject AIWorkspaceProbeJournal Journal
-@inject IDialogService DialogService
+@inject MoDialogs Dialogs
 @inject MoTimeFormatter UiTime
 @inject IStringLocalizer<AIResource> L
 
@@ -60,7 +60,7 @@ else
     private AIAdministrationDialogSession _confirmation = null!;
     private bool _busy;
 
-    protected override void OnInitialized() => _confirmation = new(DialogService, action => InvokeAsync(action));
+    protected override void OnInitialized() => _confirmation = new(Dialogs);
 
     private ProviderProbeOutcome? Probe(ModelEntry entry) => Snapshot is { } snapshot
         ? Journal.Providers.GetValueOrDefault((snapshot.Revision, entry.Provider.Configuration.ProviderId, entry.Model.ModelName))

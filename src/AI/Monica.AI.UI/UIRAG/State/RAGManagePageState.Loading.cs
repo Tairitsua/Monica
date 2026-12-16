@@ -1,8 +1,8 @@
 using Monica.AI.KnowledgeBase.Models;
 using Monica.Core.Results;
-using MudBlazor;
 using DocumentQueueItemModel = Monica.AI.KnowledgeBase.Models.DocumentQueueItem;
 using KnowledgeBaseModel = Monica.AI.KnowledgeBase.Models.KnowledgeBase;
+using Monica.UI.Shared.Components.Dialogs;
 
 namespace Monica.AI.UI.UIRAG.State;
 
@@ -122,7 +122,7 @@ public sealed partial class RAGManagePageState
         {
             CatalogErrorMessage = error.Message ?? _localizer["Common:Error"].Value;
             NotifyStateChanged();
-            _snackbar.Add($"{_localizer["Common:Error"]}: {error.Message}", Severity.Error);
+            _notices.Publish($"{_localizer["Common:Error"]}: {error.Message}", MoNoticeKind.Error);
             return false;
         }
 
@@ -155,7 +155,7 @@ public sealed partial class RAGManagePageState
         var models = modelsResult.Data;
         if (modelsResult.IsFailure() || models is null)
         {
-            _snackbar.Add($"{_localizer["Common:Error"]}: {error.Message}", Severity.Error);
+            _notices.Publish($"{_localizer["Common:Error"]}: {error.Message}", MoNoticeKind.Error);
             return false;
         }
 
@@ -200,7 +200,7 @@ public sealed partial class RAGManagePageState
         if (queueResult.IsFailure() || queue is null)
         {
             QueueErrorMessage = error.Message ?? _localizer["Common:Error"].Value;
-            _snackbar.Add($"{_localizer["Common:Error"]}: {error.Message}", Severity.Error);
+            _notices.Publish($"{_localizer["Common:Error"]}: {error.Message}", MoNoticeKind.Error);
             DocumentQueue = [];
         }
         else
@@ -282,7 +282,7 @@ public sealed partial class RAGManagePageState
         {
             VectorValidationErrorMessage = error.Message ?? _localizer["Common:Error"].Value;
             SelectedKnowledgeBaseVectorValidation = null;
-            _snackbar.Add($"{_localizer["Common:Error"]}: {error.Message}", Severity.Error);
+            _notices.Publish($"{_localizer["Common:Error"]}: {error.Message}", MoNoticeKind.Error);
         }
         else
         {
@@ -372,7 +372,7 @@ public sealed partial class RAGManagePageState
         if (!_queuePollingState.IsCurrentGeneration(generation)) return;
         QueueErrorMessage = message;
         DocumentQueue = [];
-        _snackbar.Add($"{_localizer["Common:Error"]}: {message}", Severity.Error);
+        _notices.Publish($"{_localizer["Common:Error"]}: {message}", MoNoticeKind.Error);
         NotifyStateChanged();
     });
 }

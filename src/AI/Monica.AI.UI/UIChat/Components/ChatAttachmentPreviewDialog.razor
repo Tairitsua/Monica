@@ -32,17 +32,27 @@
     </ChildContent>
 </AIWorkspaceRecordSheet>
 @code {
+    [CascadingParameter] private MoDialogSession Dialog { get; set; } = null!;
+
     [Parameter, EditorRequired] public required ChatAttachmentReference Attachment { get; set; }
     [Parameter, EditorRequired] public required string SessionId { get; set; }
     private readonly CancellationTokenSource _lifetime = new();
     private Task? _read;
+    private readonly Lock _retireGate = new();
     private Task? _retirement;
     private bool _loading = true;
     private bool _disposed;
     private string? _error;
     private string? _imageSource;
     private string? _text;
-    protected override Task OnInitializedAsync() => _read = ReadAsync();
+    protected override Task OnInitializedAsync()
+    {
+        lock (_retireGate)
+        {
+            if (!Dialog.TryRegisterRetirement(RetireAsync)) return Task.CompletedTask;
+            return _read = ReadAsync();
+        }
+    }
     private async Task ReadAsync()
     {
         try
@@ -59,8 +69,14 @@
         catch (Exception exception) { if (!_disposed) _error = exception.Message; }
         finally { if (!_disposed) _loading = false; }
     }
-    public ValueTask DisposeAsync() => new(_retirement ??= RetireAsync());
-    private async Task RetireAsync()
+    public ValueTask DisposeAsync() => new(RetireAsync());
+
+    private Task RetireAsync()
+    {
+        lock (_retireGate) return _retirement ??= RetireCoreAsync();
+    }
+
+    private async Task RetireCoreAsync()
     {
         _disposed = true;
         try

@@ -4,7 +4,7 @@ using Monica.AI.UI.UIChat.Support;
 using Monica.AI.UI.UIChat.Components;
 using Monica.AI.UI.UIProvider.Components;
 using Monica.Core.Results;
-using MudBlazor;
+using Monica.UI.Shared.Components.Dialogs;
 
 namespace Monica.AI.UI.UIChat.State;
 
@@ -42,7 +42,7 @@ public sealed partial class ChatPageState
         if (CurrentSession is not { } session) return false;
         var capturedSettings = session.Settings;
         var capturedRevision = session.PersistenceRevision;
-        var parameters = new DialogParameters
+        var parameters = new Dictionary<string, object?>
         {
             [nameof(ProviderSystemPromptDialog.ProviderName)] = CurrentProviderName,
             [nameof(ProviderSystemPromptDialog.SystemPrompt)] = session.SystemPrompt,
@@ -50,9 +50,9 @@ public sealed partial class ChatPageState
         };
         var result = await ShowDialogAsync<ProviderSystemPromptDialog>(
             localizer["Provider:Settings:SystemPrompt"], parameters,
-            new DialogOptions { MaxWidth = MaxWidth.Medium, FullWidth = true, CloseButton = true }, _lifetime.Token);
-        if (_disposed || CurrentSession != session || session.Settings != capturedSettings || session.PersistenceRevision != capturedRevision || result is not { Canceled: false }) return false;
-        return await SaveSettingsCoreAsync(session, capturedSettings with { SystemPrompt = result.Data as string });
+            new MoDialogOptions { Width = "58rem" }, _lifetime.Token);
+        if (_disposed || CurrentSession != session || session.Settings != capturedSettings || session.PersistenceRevision != capturedRevision || result is not { Accepted: true }) return false;
+        return await SaveSettingsCoreAsync(session, capturedSettings with { SystemPrompt = result.Value as string });
     });
 
     internal async Task<int?> OpenConversationSettingsAsync(int readingWidth, Func<int, Task> previewWidth)
@@ -71,9 +71,9 @@ public sealed partial class ChatPageState
                 [nameof(ConversationSettingsDialog.OnPreviewWidth)] = previewWidth,
                 [nameof(ConversationSettingsDialog.OnCompact)] = session is not null && CurrentModel is not null
                     ? (Func<Task<ChatContextUsage?>>)CompactInSettingsAsync : null
-            }, new() { MaxWidth = MaxWidth.Medium, FullWidth = true, CloseButton = true, CloseOnEscapeKey = true }, _lifetime.Token);
+            }, new() { Width = "58rem" }, _lifetime.Token);
             if (_disposed || CurrentSession != session || session?.Settings != settings || session?.PersistenceRevision != revision
-                || result is not { Canceled: false, Data: ConversationSettingsEdit edit }) return false;
+                || result is not { Accepted: true, Value: ConversationSettingsEdit edit }) return false;
             if (session is not null && edit.Settings is not null && edit.Settings != settings
                 && !await SaveSettingsCoreAsync(session, edit.Settings)) return false;
             selectedWidth = edit.ReadingWidth;
@@ -88,7 +88,7 @@ public sealed partial class ChatPageState
                 // The settings command already owns the chat operation slot.
                 await RunOperationCoreAsync(ct => CompactContextAsync(session, ct));
                 revision = session.PersistenceRevision;
-                if (!_disposed && ErrorMessage is { } error) snackbar.Add(error, Severity.Error);
+                if (!_disposed && ErrorMessage is { } error) notices.Publish(error, MoNoticeKind.Error);
                 return session.ContextUsage;
             }
         });

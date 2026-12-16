@@ -4,14 +4,14 @@ using Monica.AI.AgentCapabilities.Models;
 using Monica.AI.Mcp.Models;
 using Monica.AI.UI.Shared.Support;
 using Monica.Core.Results;
-using MudBlazor;
+using Monica.UI.Shared.Components.Dialogs;
 
 namespace Monica.AI.UI.UIMcp.Components;
 
 /// <summary>Owns an external MCP profile draft and connection evidence until save or cancellation.</summary>
 public partial class ExternalMcpProfileDialog
 {
-    [CascadingParameter] private IMudDialogInstance MudDialog { get; set; } = null!;
+    [CascadingParameter] private MoDialogSession Dialog { get; set; } = null!;
     /// <summary>Initial profile to edit; null starts an empty draft.</summary>
     [Parameter] public ExternalMcpClientProfile? Profile { get; set; }
     /// <summary>Locks the stable name when editing an existing profile.</summary>
@@ -53,8 +53,11 @@ public partial class ExternalMcpProfileDialog
 
     private bool TestResultMatches => CanSubmit && _testedProfile is { } tested && ProfilesMatch(tested, CreateProfile());
 
+    protected override void OnInitialized() => Dialog.TryRegisterRetirement(RetireAsync);
+
     protected override void OnParametersSet()
     {
+        if (Dialog.Completion.IsCompleted) return;
         if (_initialized) return;
         if (Profile is not null)
         {
@@ -106,7 +109,7 @@ public partial class ExternalMcpProfileDialog
             var error = OnSave is { } save ? await save(profile, cancellationToken) : null;
             if (_lifetime.IsRetired || cancellationToken.IsCancellationRequested) return;
             if (error is not null) { _error = SafeDiagnostic(error, profile); return; }
-            MudDialog.Close(DialogResult.Ok(profile));
+            Dialog.Accept(profile);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { }
         catch (Exception) { if (!_lifetime.IsRetired) _error = L["Error:Generic"]; }
@@ -137,12 +140,7 @@ public partial class ExternalMcpProfileDialog
         return diagnostic;
     }
 
-    private async Task Cancel()
-    {
-        var retirement = DisposeAsync();
-        MudDialog.Cancel();
-        await retirement;
-    }
+    private void Cancel() => Dialog.Cancel();
 
     private string FormatConnectivityMessage(McpConnectivityTestResult result) => result.Message switch
     {
@@ -155,14 +153,16 @@ public partial class ExternalMcpProfileDialog
     };
 
     /// <summary>Cancels and drains admitted tests and saves, then clears dialog-held header values.</summary>
-    public ValueTask DisposeAsync() => _lifetime.RetireAsync(() =>
+    public ValueTask DisposeAsync() => new(RetireAsync());
+
+    private Task RetireAsync() => _lifetime.RetireAsync(() =>
     {
         foreach (var header in _headers) header.Value = string.Empty;
         _headers.Clear();
         _testedProfile?.Headers.Clear();
         _testedProfile = null; _lastTestResult = null; _error = null;
         return ValueTask.CompletedTask;
-    });
+    }).AsTask();
 
     private sealed class HeaderRow(string name = "", string value = "")
     {

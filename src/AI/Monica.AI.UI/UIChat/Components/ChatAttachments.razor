@@ -2,7 +2,7 @@
 @using Monica.AI.UI.Localization
 @using Monica.AI.UI.Shared.Support
 @implements IAsyncDisposable
-@inject IDialogService DialogService
+@inject MoDialogs Dialogs
 @inject IStringLocalizer<AIResource> L
 
 <div class="attachments">
@@ -39,7 +39,7 @@
 
     protected override void OnInitialized() => _dialogs = CreateDialogOwner();
 
-    private AIAdministrationDialogSession CreateDialogOwner() => new(DialogService, action => InvokeAsync(action));
+    private AIAdministrationDialogSession CreateDialogOwner() => new(Dialogs);
 
     protected override Task OnParametersSetAsync()
     {
@@ -65,7 +65,7 @@
                 await dialogs.ShowAsync<ChatAttachmentPreviewDialog>(attachment.FileName,
                     new() { [nameof(ChatAttachmentPreviewDialog.Attachment)] = attachment,
                         [nameof(ChatAttachmentPreviewDialog.SessionId)] = originSession },
-                    new() { FullWidth = true, MaxWidth = MaxWidth.False, Position = DialogPosition.CenterRight, CloseOnEscapeKey = true, BackgroundClass = "mo-side-sheet-backdrop" });
+                    new() { Width = "600px" });
             });
         }
         catch (OperationCanceledException) when (_operations.IsRetired) { }

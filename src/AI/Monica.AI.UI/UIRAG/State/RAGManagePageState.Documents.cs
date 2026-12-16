@@ -2,7 +2,7 @@ using Monica.AI.KnowledgeBase.Models;
 using Monica.AI.RAG.Models;
 using Monica.AI.UI.UIRAG.Components;
 using Monica.Core.Results;
-using MudBlazor;
+using Monica.UI.Shared.Components.Dialogs;
 
 namespace Monica.AI.UI.UIRAG.State;
 
@@ -29,7 +29,7 @@ public sealed partial class RAGManagePageState
         var view = result.Data;
         if (result.IsFailure() || view is null)
         {
-            _snackbar.Add($"{_localizer["Common:Error"]}: {error.Message}", Severity.Error);
+            _notices.Publish($"{_localizer["Common:Error"]}: {error.Message}", MoNoticeKind.Error);
             return;
         }
 
@@ -40,7 +40,7 @@ public sealed partial class RAGManagePageState
             _ => document.Status.ToString()
         };
 
-        var parameters = new DialogParameters
+        var parameters = new Dictionary<string, object?>
         {
             { nameof(ChunkViewerDialog.DocumentName), document.Name },
             { nameof(ChunkViewerDialog.DocumentPath), view.DocumentPath },
@@ -55,7 +55,7 @@ public sealed partial class RAGManagePageState
         await _session.ShowAsync<ChunkViewerDialog>(
             _localizer["RAG:ChunkViewer:Title"],
             parameters,
-            new DialogOptions { MaxWidth = MaxWidth.Large, FullWidth = true });
+            new MoDialogOptions { Width = "76rem" });
         _session.CheckCurrent();
     }
 
@@ -81,11 +81,11 @@ public sealed partial class RAGManagePageState
         var error = result;
         if (result.IsFailure())
         {
-            _snackbar.Add($"{_localizer["Common:Error"]}: {error.Message}", Severity.Error);
+            _notices.Publish($"{_localizer["Common:Error"]}: {error.Message}", MoNoticeKind.Error);
             return;
         }
 
-        _snackbar.Add(_localizer["Common:Success"], Severity.Success);
+        _notices.Publish(_localizer["Common:Success"], MoNoticeKind.Success);
         await RefreshSelectedKnowledgeBaseAsync();
         _session.CheckCurrent();
         await LoadDocumentQueueAsync();
@@ -104,10 +104,9 @@ public sealed partial class RAGManagePageState
             ? _localizer["Common:Error"].Value
             : document.ErrorMessage;
 
-        await _session.ShowMessageBoxAsync(
+        await _session.ShowErrorAsync(
             _localizer["Common:Error"],
-            $"{document.Name}\n\n{message}",
-            yesText: _localizer["Common:Close"]);
+            $"{document.Name}\n\n{message}");
         _session.CheckCurrent();
     }
 }
