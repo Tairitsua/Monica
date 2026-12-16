@@ -141,7 +141,7 @@
                             <td data-label="@T("colInstances")"><DiscoveryBadge Role="@(row.State.IsLeader ? "primary" : "neutral")" Diamond="@row.State.IsLeader">@T(row.State.IsLeader ? "leaderStatuses:Leader" : "leaderStatuses:Follower")</DiscoveryBadge></td>
                             <td data-label="@T("colFreshness")"><DiscoveryBadge Role="@HeartbeatRole(row.Health)">@T("hbHealth:" + row.Health) · @T("ageSeconds", Num(row.Age))</DiscoveryBadge></td>
                             <td data-label="@T("colBuild")"><code class="@(row.Version != Instance.Version ? "sv-skew-tag role-warning" : null)">@(row.Version ?? "—")</code></td>
-                            <td data-label="@T("colEndpoints")"><code>@(row.State.Metadata.GetValueOrDefault("K8S_LISTENING_ADDRESSES") ?? row.State.Metadata.GetValueOrDefault("LISTENING_ADDRESS") ?? "—")</code></td>
+                            <td data-label="@T("colEndpoints")"><code>@(AddressSummary(row.State) ?? "—")</code></td>
                         </tr>
                     }
                 </tbody>

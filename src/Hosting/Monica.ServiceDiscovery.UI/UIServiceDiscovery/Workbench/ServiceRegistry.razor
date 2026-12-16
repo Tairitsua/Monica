@@ -334,7 +334,7 @@ else
     {
         var keys = Workbench.UiSettings!.DisplayMetadataKeys;
         return service.Instances.SelectMany(instance => instance.State.Metadata)
-            .Where(entry => !IsListeningAddress(entry.Key) && keys.Contains(entry.Key, StringComparer.Ordinal))
+            .Where(entry => !DiscoveryListeningAddresses.IsKey(entry.Key) && keys.Contains(entry.Key, StringComparer.Ordinal))
             .Distinct();
     }
 

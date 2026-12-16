@@ -1,13 +1,17 @@
 @inherits DiscoveryComponent
 
-@if (Metadata.Count == 0)
+@{
+    var entries = DiscoveryListeningAddresses.VisibleMetadata(Metadata, HideListeningAddresses)
+        .OrderBy(entry => entry.Key, StringComparer.Ordinal).ToArray();
+}
+@if (entries.Length == 0)
 {
     <p class="sv-sheet-note">@T("sheetNoMetadata")</p>
 }
 else
 {
     <dl class="sv-meta-dl">
-        @foreach (var (key, value) in Metadata.OrderBy(entry => entry.Key, StringComparer.Ordinal))
+        @foreach (var (key, value) in entries)
         {
             var addresses = key.Contains("ADDRESS", StringComparison.OrdinalIgnoreCase)
                 ? value.Split([';', ','], StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries) : [];
