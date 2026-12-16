@@ -21,6 +21,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <ProjectReference Include="../Monica.UI.Primitives/Monica.UI.Primitives.csproj" />
     <ProjectReference Include="..\..\Foundation\Monica.Core\Monica.Core.csproj" />
   </ItemGroup>
 
