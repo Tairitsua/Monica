@@ -11,10 +11,11 @@
             {
                 var tab = Tabs[i];
                 var selected = tab == current;
+                var target = new MoTabTarget(i, tab.PanelKey, tab.Label);
                 <button @key="tab.PanelKey" type="button" id="@(_id)-@(i)" role="tab" class="mo-tab"
                         aria-selected="@(selected ? "true" : "false")" aria-controls="@(_id)-@(i)-panel"
                         aria-label="@(tab.LabelContent is null ? null : tab.Label)" disabled="@tab.Disabled"
-                        tabindex="@(selected ? 0 : -1)" @onclick="() => ActivateAsync(tab)">
+                        tabindex="@(selected ? 0 : -1)" @onclick="() => ActivateAsync(target)">
                     @if (tab.LabelContent is not null) { @tab.LabelContent }
                     else
                     {
@@ -63,11 +64,16 @@
     private MoTab? CurrentTab() =>
         Tabs.ElementAtOrDefault(ActiveIndex) is { Disabled: false } selected ? selected : Tabs.FirstOrDefault(tab => !tab.Disabled);
 
-    private Task ActivateAsync(MoTab tab)
+    private Task ActivateAsync(MoTabTarget target)
     {
-        var index = Tabs.IndexOf(tab);
-        return index < 0 || tab.Disabled || index == ActiveIndex
-            ? Task.CompletedTask
-            : ActiveIndexChanged.InvokeAsync(index);
+        // Declarations are recreated every render, including while a browser event is in flight.
+        for (var i = 0; i < Tabs.Count; i++)
+        {
+            var tab = Tabs[i];
+            if (target.Matches(i, tab.PanelKey, tab.Label, tab.Disabled))
+                return i == ActiveIndex ? Task.CompletedTask : ActiveIndexChanged.InvokeAsync(i);
+        }
+
+        return Task.CompletedTask;
     }
 }
