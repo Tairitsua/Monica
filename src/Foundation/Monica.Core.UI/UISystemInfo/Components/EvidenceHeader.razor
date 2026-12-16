@@ -8,7 +8,12 @@
     </div>
     @if (Count.HasValue)
     {
-        <span class="system-info-evidence-header__count" title="@CountLabel" aria-label="@CountLabel">@Count</span>
+        @if (!string.IsNullOrEmpty(CountLabel))
+        {
+            <span class="mo-vl-display__reading">@CountLabel</span>
+        }
+        <span class="system-info-evidence-header__count" title="@CountLabel"
+              aria-hidden="@(string.IsNullOrEmpty(CountLabel) ? null : "true")">@Count</span>
     }
     @ChildContent
 </header>
