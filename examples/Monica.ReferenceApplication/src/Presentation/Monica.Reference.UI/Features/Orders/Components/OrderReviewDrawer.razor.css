@@ -1,0 +1,48 @@
+button, input {
+    padding: .65rem .85rem;
+    border-radius: .5rem;
+    border: 1px solid var(--line);
+    color: var(--ink);
+    background: var(--paper);
+    font: inherit;
+    line-height: 1.4;
+}
+button { font-weight: 600; cursor: pointer; color: var(--brand); }
+button:enabled:hover { border-color: var(--brand); }
+.open-review { font-size: .9rem; }
+button.primary { border-color: var(--brand); color: var(--inverse); background: var(--brand); }
+button:disabled, button[inert] { opacity: .52; cursor: not-allowed; }
+
+dialog, [role="listbox"] {
+    color: var(--ink);
+    background: var(--paper);
+    border: 1px solid var(--line);
+    box-shadow: 0 1rem 3rem var(--popover-shadow);
+    font: inherit;
+    overflow-wrap: anywhere;
+}
+dialog { padding: clamp(1rem, 4vw, 2rem); width: min(29rem, 100%); }
+dialog::backdrop { background: var(--popover-shadow); }
+.drawer { margin: 0 0 0 auto; max-height: 100dvh; max-width: 100%; height: 100dvh; }
+.confirmation { border-radius: 1rem; max-width: calc(100% - 1.5rem); }
+header, footer, .search, [role="option"]:not([hidden]) {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: .75rem;
+}
+h2 { margin: 0; font-size: 1.35rem; letter-spacing: -.02em; }
+p, dt { color: var(--muted); }
+footer { margin-top: 1.5rem; flex-wrap: wrap; }
+.search { align-items: end; gap: .35rem; }
+label { flex: 1; min-width: 0; font-weight: 600; }
+input { display: block; width: 100%; margin-top: .4rem; font-weight: 400; }
+[role="listbox"] { max-width: min(25rem, calc(100vw - 1rem)); max-height: min(18rem, 42dvh); padding: .25rem; border-radius: .6rem; }
+[role="option"] { padding: .65rem .8rem; border-radius: .4rem; cursor: pointer; }
+[role="option"] strong { flex: none; max-width: 55%; font-variant-numeric: tabular-nums; }
+[role="option"]:hover { background: var(--background); }
+[role="option"][aria-selected="true"] { background: var(--brand); color: var(--inverse); }
+[role="listbox"] p { padding: 0 .75rem; }
+[role="alert"] p, [aria-invalid="true"] { color: var(--error); }
+dl { display: grid; gap: .75rem 1.5rem; grid-template-columns: auto minmax(0, 1fr); margin: 1.5rem 0; }
+dd { margin: 0; text-align: end; font-weight: 600; font-variant-numeric: tabular-nums; }

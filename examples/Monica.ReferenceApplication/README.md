@@ -40,7 +40,19 @@ src/
 
 Create shared projects only when they contain real shared code. Protocol references `Monica.ApplicationModel`, `Monica.EventBus` and `Monica.Generators`, without the `Monica.Application` execution runtime. The core, roles and host directly reference the capabilities they use. The Ordering approval handler uses the EventBus base and declares its catalog metadata with ApplicationModel. The executable composes the architecture catalog and Web API. This example has no reusable product infrastructure, independent foundation library, shared testing library or migration project to extract. Four allowed Platform responsibilities do not require four empty projects.
 
-Each core/role assembly declares `ApplicationDomain` or `ApplicationRole`. The host's `[assembly: ApplicationHost]` generates its manifest and operation callers/receivers from the referenced implementations. Protocol independently generates the stable Ordering API interfaces. The host includes both roles; each role references only its own core and published contracts. The UI references Protocol and Monica.Application.UI.
+Each core/role assembly declares `ApplicationDomain` or `ApplicationRole`. The host's `[assembly: ApplicationHost]` generates its manifest and operation callers/receivers from the referenced implementations. Protocol independently generates the stable Ordering API interfaces. The host includes both roles; each role references only its own core and published contracts. The UI references Protocol and Monica.Application.UI. Its draft review drawer opts into Monica.UI.Primitives for local selection and modal behavior. The product controls its own HTML and CSS. See the [file list and copy instructions](../../skills/monica-application-ui/references/feature-development.md#copy-the-ordering-example).
+
+## Verify a standalone copy
+
+From the repository root after a Release solution build, run
+
+```bash
+npm ci --prefix eng/ui-smoke --ignore-scripts
+(cd eng/ui-smoke && npx --no-install playwright install chromium)
+python eng/verify-ui-example.py
+```
+
+This check packs the public projects, uses the restored package cache as the third-party source, and creates a temporary Ordering application outside the repository. Its six projects consume only NuGet packages. It changes the presentation namespace, heading and palette, adds a click listener to the picker and verifies the published application in Chromium. The sample requires no running services. No packages are uploaded.
 
 `Program.cs` keeps `AddMonica`, `Build`, `UseMonica`, `MapMonica` and `Run`. Its `Composition/ReferenceApplicationComposition.cs` owns the executable's module/provider choices and is reused by the host tests. Monica selects `Application:AppId`, validates the complete `Deployment:Applications` map and projects the selected `AppName`. The reporting assembly's `RoleRegistration.ConfigureActive` contributes JobScheduler before the module graph closes. No host role-registration table is maintained. Scheduler scope defaults to `Deployment:Scope`; the issued workload owner remains `ordering.reporting` when placement changes.
 

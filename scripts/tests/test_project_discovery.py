@@ -207,6 +207,7 @@ class ProjectDiscoveryTests(unittest.TestCase):
                          razor_files=("View.razor",), libraries=libraries)
             for name, libraries in (
                 ("Monica.UI.Host", ("Monica.Core/1",)),
+                ("Monica.Reference.UI", ("Monica.Application.UI/1", "Monica.UI.Host/1", "Monica.UI.Primitives/1")),
                 ("Monica.UI.Primitives", ("Microsoft.AspNetCore.Components.Web/10",)),
                 ("Monica.UI.Content", ("Markdig/1",)),
                 ("Monica.UI.Console", ("Monica.UI.Host/1", "Monica.UI.Primitives/1", "Monica.Core/1")),
@@ -214,7 +215,7 @@ class ProjectDiscoveryTests(unittest.TestCase):
         ))
         result, output = self.check_ui_dependencies()
         self.assertEqual(0, result, output)
-        self.assertIn("4 restored projects", output)
+        self.assertIn("5 restored projects", output)
 
     def test_ui_layers_reject_transitive_dependencies_across_boundaries(self) -> None:
         for name, dependency in (
@@ -228,6 +229,8 @@ class ProjectDiscoveryTests(unittest.TestCase):
             ("Monica.UI.Host", "Markdig"),
             ("Monica.UI.Content", "Monica.Core"),
             ("Monica.UI.Primitives", "Monica.UI.Host"),
+            ("Monica.Application.UI", "Monica.UI.Primitives"),
+            ("Monica.Reference.UI", "Monica.UI.Console"),
             ("Monica.UI.Console", "Monica.WebApi.UI"),
             ("Monica.UI.Console", "Monica.UI.Content"),
             ("Monica.UI.Console", "Markdig"),

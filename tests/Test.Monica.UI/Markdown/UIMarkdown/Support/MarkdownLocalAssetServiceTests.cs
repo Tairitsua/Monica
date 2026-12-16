@@ -171,7 +171,9 @@ public sealed class MarkdownLocalAssetServiceTests : IDisposable
         string documentPath = "en-US/guide.md")
     {
         var renderUrl = service.BuildRenderUrl(authoredUrl, true, "review", documentPath)!;
-        var query = QueryHelpers.ParseQuery(new Uri("http://localhost" + renderUrl).Query);
+        var url = new Uri(new Uri("http://localhost/lab/"), renderUrl);
+        url.AbsolutePath.Should().Be("/lab/markdown-ui/assets/review");
+        var query = QueryHelpers.ParseQuery(url.Query);
         // Simulate only standard HTTP query binding, retaining the authored URL's encoding.
         query["assetPath"].ToString().Should().Be(authoredUrl);
         query["documentRelativePath"].ToString().Should().Be(documentPath);

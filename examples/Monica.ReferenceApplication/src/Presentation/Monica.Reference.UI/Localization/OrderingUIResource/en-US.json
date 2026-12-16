@@ -21,6 +21,18 @@
     "Empty": "No orders yet. Create the first draft.",
     "Summary": "{0} orders · {1} drafts awaiting approval",
     "Saved": "Order saved.",
-    "Unsaved": "Discard your unsaved order and leave?"
+    "Unsaved": "Discard your unsaved order and leave?",
+    "ReviewDrafts": "Review drafts",
+    "FindDraft": "Choose a draft from the current list. Check the details before you approve it.",
+    "OrderOrCustomer": "Order number or customer",
+    "ShowDrafts": "Show drafts",
+    "NoMatch": "No matching drafts.",
+    "ReviewSelection": "Selection unconfirmed. Check the current draft before continuing.",
+    "CheckSelection": "Check selection",
+    "Unavailable": "This order is no longer available. Choose another draft.",
+    "Review": "Review order",
+    "DraftCount": "Drafts in this list · {0}",
+    "ConfirmApproval": "Approve this order?",
+    "Back": "Back to drafts"
   }
 }

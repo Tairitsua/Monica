@@ -12,6 +12,7 @@ public sealed record MarkdownViewerLocation(
     string? AnchorId = null,
     string? Culture = null)
 {
+    /// <summary>Rooted route template for registration. Generate links with <see cref="ToRelativeUri"/>.</summary>
     public const string PAGE_URL = "/markdown-docs";
 
     private const string GROUP_QUERY_KEY = "group";
@@ -48,7 +49,7 @@ public sealed record MarkdownViewerLocation(
     }
 
     /// <summary>
-    /// Builds a relative URI for the markdown viewer route.
+    /// Builds a link relative to the application base URI, preserving any host path prefix.
     /// </summary>
     public string ToRelativeUri()
     {
@@ -73,13 +74,11 @@ public sealed record MarkdownViewerLocation(
         if (!string.IsNullOrWhiteSpace(TreeFilter)) query["q"] = TreeFilter;
         if (!string.IsNullOrWhiteSpace(SearchHit)) query["hit"] = SearchHit;
 
-        var uri = query.Count == 0
-            ? PAGE_URL
-            : QueryHelpers.AddQueryString(PAGE_URL, query);
-
+        var route = PAGE_URL[1..];
+        var uri = query.Count == 0 ? route : QueryHelpers.AddQueryString(route, query);
         return string.IsNullOrWhiteSpace(AnchorId)
             ? uri
-            : $"{uri}#{AnchorId}";
+            : $"{uri}#{Uri.EscapeDataString(AnchorId)}";
     }
 
     /// <summary>
@@ -93,7 +92,7 @@ public sealed record MarkdownViewerLocation(
     /// </param>
     /// <param name="originalUrl">The markdown link URL as authored in the document.</param>
     /// <returns>
-    /// A markdown viewer route when the link targets another local markdown document; otherwise <see langword="null" />.
+    /// An application-relative viewer link for a local document or heading, otherwise <see langword="null" />.
     /// </returns>
     public static string? TryResolveDocumentLink(
         string? groupKey,
@@ -103,14 +102,23 @@ public sealed record MarkdownViewerLocation(
     {
         if (string.IsNullOrWhiteSpace(groupKey)
             || string.IsNullOrWhiteSpace(currentDocumentRelativePath)
-            || !TryParseRelativeMarkdownLink(originalUrl, out var targetDocumentRelativePath, out var anchorId))
-        {
+            || string.IsNullOrWhiteSpace(originalUrl))
             return null;
-        }
 
-        var resolvedDocumentRelativePath = ResolveDocumentRelativePath(
-            currentDocumentRelativePath,
-            targetDocumentRelativePath);
+        // A bare fragment resolves against the document's base element, which points at the app root.
+        string? anchorId;
+        string? resolvedDocumentRelativePath;
+        if (originalUrl.TrimStart().StartsWith('#'))
+        {
+            anchorId = NormalizeAnchorId(originalUrl);
+            resolvedDocumentRelativePath = currentDocumentRelativePath;
+        }
+        else
+        {
+            if (!TryParseRelativeMarkdownLink(originalUrl, out var targetDocumentRelativePath, out anchorId))
+                return null;
+            resolvedDocumentRelativePath = ResolveDocumentRelativePath(currentDocumentRelativePath, targetDocumentRelativePath);
+        }
 
         if (string.IsNullOrWhiteSpace(resolvedDocumentRelativePath))
         {
@@ -142,22 +150,15 @@ public sealed record MarkdownViewerLocation(
     }
 
     private static bool TryParseRelativeMarkdownLink(
-        string? originalUrl,
+        string originalUrl,
         [NotNullWhen(true)] out string? targetDocumentRelativePath,
         out string? anchorId)
     {
         targetDocumentRelativePath = null;
         anchorId = null;
 
-        if (string.IsNullOrWhiteSpace(originalUrl))
-        {
-            return false;
-        }
-
         var trimmed = originalUrl.Trim();
-        if (trimmed.StartsWith('#')
-            || trimmed.StartsWith('/')
-            || trimmed.StartsWith("//", StringComparison.Ordinal)
+        if (trimmed.StartsWith('/')
             || Path.IsPathRooted(trimmed)
             || Uri.TryCreate(trimmed, UriKind.Absolute, out _))
         {
