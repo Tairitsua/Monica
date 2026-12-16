@@ -26,6 +26,7 @@ internal sealed class BrowserBinding : IAsyncDisposable
             if (!Retired) await _module.InvokeVoidAsync("mount", id, _receiver);
         }
         catch (JSDisconnectedException) { }
+        catch (OperationCanceledException) when (Retired) { }
     }
 
     public async ValueTask DisposeAsync()
@@ -39,6 +40,7 @@ internal sealed class BrowserBinding : IAsyncDisposable
             {
                 try { await _module.DisposeAsync(); }
                 catch (JSDisconnectedException) { }
+                catch (OperationCanceledException) { }
             }
         }
     }
