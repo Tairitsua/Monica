@@ -6,7 +6,7 @@ const { once } = require('node:events');
 const { existsSync } = require('node:fs');
 const { homedir } = require('node:os');
 const { join } = require('node:path');
-const { chromium } = require('playwright');
+const { chromium, firefox } = require('playwright');
 
 async function openBrowser() {
     const options = { headless: true };
@@ -68,13 +68,76 @@ async function verify(browser, url) {
     assert.ok(requests.some(path => path.includes('/Storefront.UI/') && path.endsWith('.bundle.scp.css')));
     assert.deepEqual(requests.filter(path => /MudBlazor|Monica\.Reference|Monica\.UI\.(Console|Content)|\.styles\.css/i.test(path)), []);
     assert.deepEqual(failures, []);
+    await page.close();
 }
 
-async function main() {
-    const browser = await openBrowser();
+async function verifyDocuments(browser, url) {
+    const context = await browser.newContext({ viewport: { width: 1320, height: 840 } });
+    const page = await context.newPage();
+    const failures = [];
+    const documents = [];
+    const assets = [];
+    page.on('pageerror', error => failures.push(error.message));
+    page.on('response', response => {
+        if (response.status() >= 400) failures.push(response.status() + ' ' + response.url());
+    });
+    page.on('request', request => {
+        const path = new URL(request.url()).pathname;
+        if (request.resourceType() === 'document') documents.push(path);
+        else if (['script', 'stylesheet', 'font'].includes(request.resourceType())) assets.push([documents.at(-1), path]);
+    });
+    try {
+        const product = page.locator('html[data-mo-surface="product"] form button:enabled');
+        const workbench = page.locator('html[data-mo-surface="console"] .mo-console-document:not([inert]) .sw-root');
+        await page.goto(url + '/orders');
+        await product.waitFor();
+        const draft = page.locator('form input').first();
+        await draft.fill('UNSAVED');
+        const dialogs = [];
+        page.on('dialog', async dialog => {
+            dialogs.push(dialog.type());
+            if (dialogs.length === 1) await dialog.dismiss();
+            else await dialog.accept();
+        });
+        await page.locator('nav a[href="module-system-dashboard"]').click();
+        // A real server action after cancellation must still target the original layout and form.
+        const theme = page.locator('nav button[aria-pressed]');
+        await theme.click();
+        await page.locator('nav button[aria-pressed="true"]').waitFor();
+        assert.deepEqual(dialogs, ['confirm']);
+        assert.deepEqual(documents, ['/orders']);
+        assert.equal(await draft.inputValue(), 'UNSAVED');
+
+        await page.locator('nav [data-api]').click();
+        await workbench.waitFor();
+        assert.deepEqual(dialogs, ['confirm', 'confirm']);
+        assert.equal(new URL(page.url()).search, '?trip=orders');
+        assert.equal(new URL(page.url()).hash, '#api');
+        await page.goBack({ waitUntil: 'domcontentloaded' });
+        await product.waitFor();
+        await page.goForward({ waitUntil: 'domcontentloaded' });
+        await workbench.waitFor();
+        await page.locator('.sw-rail-op').first().click();
+        await page.waitForURL(u => u.searchParams.has('op'));
+
+        assert.deepEqual(documents, ['/orders', '/swagger/v1', '/orders', '/swagger/v1']);
+        assert.ok(assets.some(([doc, path]) => doc === '/swagger/v1' && path.includes('Monica.UI.Console/')));
+        for (const [doc, path] of assets) {
+            assert.doesNotMatch(path, /MudBlazor|\.styles\.css/i);
+            if (doc === '/orders') assert.doesNotMatch(path, /Monica\.UI\.(Console|Content)|Monica\.WebApi\.UI/);
+            if (doc === '/swagger/v1') assert.doesNotMatch(path, /Storefront\.UI/);
+        }
+        assert.deepEqual(failures, []);
+    } finally {
+        await context.close();
+    }
+}
+
+async function withHost(directory, diagnostics, run) {
     const child = spawn('dotnet', ['Storefront.Api.dll', '--urls', 'http://127.0.0.1:0'], {
-        cwd: process.argv[2], windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'],
+        cwd: directory, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'],
         env: { ...process.env, ASPNETCORE_ENVIRONMENT: 'Production', DOTNET_ENVIRONMENT: 'Production',
+            ReferenceUI__EnableDiagnostics: String(diagnostics),
             Logging__LogLevel__Default: 'Warning', 'Logging__LogLevel__Microsoft.Hosting.Lifetime': 'Information' }
     });
     const ended = once(child, 'close');
@@ -90,16 +153,31 @@ async function main() {
             });
             ended.then(() => { clearTimeout(timer); reject(new Error('Ordering host exited')); }, reject);
         });
-        await verify(browser, url);
-        assert.doesNotMatch(log, /fail:|crit:/i);
-        console.log('Package-only Ordering smoke passed.');
+        await run(url);
+        assert.doesNotMatch(log, /fail:|crit:|Unhandled exception in circuit/i);
     } catch (error) {
         console.error(log.slice(-3000));
         throw error;
     } finally {
-        await browser.close();
         if (child.exitCode === null) child.kill();
         await ended;
+    }
+}
+
+async function main() {
+    const browser = await openBrowser();
+    try {
+        await withHost(process.argv[2], false, url => verify(browser, url));
+        console.log('Package-only Ordering smoke passed.');
+        await withHost(process.argv[3], true, async url => {
+            await verifyDocuments(browser, url);
+            const second = await firefox.launch({ headless: true });
+            try { await verifyDocuments(second, url); }
+            finally { await second.close(); }
+        });
+        console.log('Product and Console navigation passed in Chromium and Firefox.');
+    } finally {
+        await browser.close();
     }
 }
 

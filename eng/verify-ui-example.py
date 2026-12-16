@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import base64
+import hashlib
 import json
 from pathlib import Path
 import subprocess
@@ -94,10 +96,10 @@ def copy_application(work: Path) -> list[Path]:
             ET.SubElement(props, "GenerateDocumentationFile").text = "true"
         if folder.name == HOST:
             ET.SubElement(props, "RequiresAspNetWebAssets").text = "true"
-        items = ET.SubElement(project, "ItemGroup")
+            # The standalone build defaults to Product. Opt into the same diagnostics code as the reference host.
+            props.append(template.find("PropertyGroup/DefineConstants"))
         for group in template.findall("ItemGroup"):
-            if group.get("Condition"):
-                continue  # Omit the optional diagnostics profile.
+            items = ET.SubElement(project, "ItemGroup", group.attrib)
             for item in group:
                 if item.tag == "ProjectReference":
                     package = renamed(Path(item.get("Include").replace("\\", "/")).stem)
@@ -118,6 +120,11 @@ def copy_application(work: Path) -> list[Path]:
     customize(drawer, "@attributes=\"picker.Toggle\"",
               '@attributes="picker.Toggle" @onclick="Track" data-tracked="@_clicks"')
     customize(drawer, "@code {", "@code {\n    private int _clicks;\n    private void Track() => _clicks++;")
+    layout = work / UI / "Layout/OrderingLayout.razor"
+    customize(layout, "@inject IPageCatalog Pages", "@inject IPageCatalog Pages\n@inject NavigationManager Navigation")
+    customize(layout, '<a href="module-system-dashboard">',
+              '<button type="button" data-api @onclick="OpenApi">API</button><a href="module-system-dashboard">')
+    customize(layout, "@code {", '@code {\n    private void OpenApi() => Navigation.NavigateTo("swagger/v1?trip=orders#api");')
     return projects
 
 
@@ -125,19 +132,33 @@ def publish_application(work: Path, feed: Path) -> None:
     cache = subprocess.check_output(
         ["dotnet", "nuget", "locals", "global-packages", "--list", "--force-english-output"], text=True
     ).strip().split(": ", 1)[1]
-    for project in copy_application(work):
-        run("dotnet", "restore", project, "--source", feed, "--source", cache,
+    projects = copy_application(work)
+    host_project = next(p for p in projects if p.stem == HOST)
+    profiles = [(project, False) for project in projects]
+    profiles.append((host_project, True))
+    for project, mixed in profiles:
+        host = project == host_project
+        props = ["-p:IncludeDiagnostics=true"] if mixed else []
+        run("dotnet", "restore", project, "--source", feed, "--source", cache, *props,
             "--packages", work / "packages", "-warnaserror", "-v:q", cwd=work)
         assets = json.loads((project.parent / "obj/project.assets.json").read_bytes())
         for library, details in assets["libraries"].items():
             name, version = library.rsplit("/", 1)
-            if (details["type"] != "package" or name.lower() in FORBIDDEN or
+            if (details["type"] != "package" or name.lower() in {"monica.ui", "mudblazor"} or
+                    (not mixed and name.lower() in FORBIDDEN) or
                     (name.startswith("Monica.") and version != VERSION)):
                 raise RuntimeError(f"Unexpected dependency in {project.name}: {library}")
-        host = project.stem == HOST
-        run("dotnet", "publish" if host else "pack", project, "--no-restore", "-c", "Release",
-            "-o", work / "published" if host else feed, "-warnaserror", "-v:q", cwd=work)
-        print(f"Verified {project.name}", flush=True)
+            if version == VERSION:
+                package = feed / f"{name}.{version}.nupkg"
+                digest = base64.b64encode(hashlib.sha512(package.read_bytes()).digest()).decode("ascii")
+                if details["sha512"] != digest:
+                    raise RuntimeError(f"Different build of {library} restored from the machine cache")
+        output = feed
+        if host:
+            output = work / ("mixed" if mixed else "published")
+        run("dotnet", "publish" if host else "pack", project, "--no-restore", "-c", "Release", *props,
+            "-o", output, "-warnaserror", "-v:q", cwd=work)
+        print(f"Verified {project.name} ({output.name})", flush=True)
 
 
 def main() -> None:
@@ -148,7 +169,7 @@ def main() -> None:
         feed = work / "feed"
         pack_framework(work, feed)
         publish_application(work, feed)
-        run("node", ROOT / "eng/ui-smoke/orders.cjs", work / "published", cwd=work)
+        run("node", ROOT / "eng/ui-smoke/orders.cjs", work / "published", work / "mixed", cwd=work)
 
 
 if __name__ == "__main__":
