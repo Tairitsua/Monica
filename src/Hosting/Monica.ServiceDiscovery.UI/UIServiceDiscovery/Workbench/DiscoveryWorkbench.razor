@@ -40,7 +40,7 @@
                         @(Error is not null ? T("autoFailing") : Auto ? T("autoOn", ServiceDiscoveryPageState.RefreshInterval.TotalSeconds) : T("autoOff"))
                     </button>
                 }
-                <button type="button" class="btn btn-primary" disabled="@_busy" @onclick="RefreshAsync">
+                <button type="button" class="mo-button" data-variant="filled" data-tone="primary" disabled="@_busy" @onclick="RefreshAsync">
                     <MoIcon Icon="@MoIcons.Refresh" Size="16px" />@T(IsEndpoint ? "epRefreshAction" : "refresh")
                 </button>
             </Actions>
@@ -78,7 +78,7 @@
                     @if (Error is not null)
                     {
                         <p class="mono sv-state-err" role="alert">@Error</p>
-                        <button type="button" class="btn btn-primary" @onclick="RefreshAsync">@T("retry")</button>
+                        <button type="button" class="mo-button" data-variant="filled" data-tone="primary" @onclick="RefreshAsync">@T("retry")</button>
                     }
                 </MoContentState>
             </section>

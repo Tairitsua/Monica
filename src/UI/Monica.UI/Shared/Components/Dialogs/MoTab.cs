@@ -9,7 +9,9 @@ public sealed class MoTab : ComponentBase
 
     /// <summary>
     /// Stable panel identity for a dynamic list. Use a unique key to preserve component state when
-    /// inserting or reordering panels. Without a key, the renderer retains panels by position.
+    /// inserting or reordering panels. Without a key, the renderer retains panels by position
+    /// and a pending activation requires the same label in that position. Use stable keys when
+    /// labels can change or repeat in a dynamic list.
     /// </summary>
     [Parameter] public object? PanelKey { get; set; }
 

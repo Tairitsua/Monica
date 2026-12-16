@@ -1,22 +1,20 @@
-using Microsoft.AspNetCore.Components;
+using Monica.UI.Shared.Services;
 using Monica.BuildingBlocks.Models;
 using Monica.BuildingBlocks.UI.Pages;
 using static Monica.BuildingBlocks.UI.UIBuildingBlocks.Models.BuildingBlockPresentation;
 
 namespace Monica.BuildingBlocks.UI.UIBuildingBlocks.Models;
 
-internal sealed class BuildingBlocksView(NavigationManager navigation, string path, BuildingBlockDashboardSnapshot snapshot, BuildingBlocksSnapshotIndex index)
+internal sealed class BuildingBlocksView(MoQueryNavigation navigation, string path, BuildingBlockDashboardSnapshot snapshot, BuildingBlocksSnapshotIndex index)
 {
-    internal BuildingBlocksView(NavigationManager navigation, string path, BuildingBlockDashboardSnapshot snapshot)
-        : this(navigation, path, snapshot, new BuildingBlocksSnapshotIndex(snapshot)) { }
-
     internal const string Unassigned = "__unassigned__";
     internal const string Untagged = "__untagged__";
     internal const string RoleDependenciesUrl = "service-discovery-manage/dependencies?granularity=role";
     internal const string DependenciesUrl = RoleDependenciesUrl + "&routing=remote";
 
     internal BuildingBlockDashboardSnapshot Snapshot { get; } = snapshot;
-    internal BuildingBlockQueryState Query { get; } = BuildingBlockQueryState.Read(navigation, path == UIBuildingBlocksCatalogPage.PAGE_URL);
+    private readonly string _applied = navigation.Target;
+    internal BuildingBlockQueryState Query { get; } = BuildingBlockQueryState.Read(navigation.Target, path == UIBuildingBlocksCatalogPage.PAGE_URL);
     internal bool IsOverview => path == UIBuildingBlocksPage.PAGE_URL;
     internal bool IsGraph => path == UIBuildingBlocksGraphPage.PAGE_URL;
     internal IReadOnlyList<BuildingBlockSummary> Blocks => Snapshot.Blocks;
@@ -42,7 +40,13 @@ internal sealed class BuildingBlocksView(NavigationManager navigation, string pa
     internal void Replace(params (string Key, string? Value)[] changes) => Go(true, changes);
 
     private void Go(bool replace, (string Key, string? Value)[] changes)
-        => navigation.NavigateTo(Here(changes), new NavigationOptions { ReplaceHistoryEntry = replace });
+    {
+        // A second control can change before the previous view has been acknowledged and replaced.
+        var query = navigation.Target == _applied
+            ? Query
+            : BuildingBlockQueryState.Read(navigation.Target, path == UIBuildingBlocksCatalogPage.PAGE_URL);
+        navigation.NavigateTo(query.Link(path.TrimStart('/'), true, changes), replace);
+    }
 
     internal void SetFilter(string key, string? value) => Change((key, value), ("page", null), ("connected", null));
     internal void Toggle(string key)

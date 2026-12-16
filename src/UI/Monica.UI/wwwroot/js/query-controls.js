@@ -1,3 +1,26 @@
+// Read the browser URL at the time of the action. Server-rendered controls may still
+// describe an older URL when several filters change within one network round trip.
+function applyQuery(control, value, replaceHistoryEntry) {
+    const url = new URL(location.href);
+    const key = control.dataset.moQueryKey;
+    // A navigation guard can decline the previous request. Compare against the applied value.
+    if (value === (url.searchParams.get(key) ?? "")) return false;
+    if (value) url.searchParams.set(key, value);
+    else url.searchParams.delete(key);
+    for (const reset of control.dataset.moResetKeys?.split(/\s+/) ?? []) {
+        if (reset) url.searchParams.delete(reset);
+    }
+    Blazor.navigateTo(url.href, { replaceHistoryEntry });
+    return true;
+}
+
+document.addEventListener("change", event => {
+    const field = event.target;
+    if (!(field instanceof HTMLSelectElement) || !field.dataset.moQueryKey) return;
+    const value = field.value === field.dataset.moDefault ? "" : field.value;
+    applyQuery(field, value, field.hasAttribute("data-mo-replace"));
+});
+
 // Applying a URL change must not replace a newer draft.
 class QuerySearch extends HTMLElement {
     static observedAttributes = ["data-query"];
@@ -38,24 +61,7 @@ class QuerySearch extends HTMLElement {
         clearTimeout(this.#timer);
         const value = input.value.trim() ? input.value : "";
         if (this.#composing) return;
-        // Update history before the next click. A delayed server navigation could undo that click.
-        const url = new URL(location.href);
-        const key = this.dataset.queryKey;
-        // Location-changing handlers may decline a visit. A rejected value may be tried again.
-        if (value === (url.searchParams.get(key) ?? "")) return;
-        this.#requested = value;
-        if (value) url.searchParams.set(key, value);
-        else url.searchParams.delete(key);
-        for (const reset of this.dataset.resetKeys?.split(/\s+/) ?? []) {
-            if (reset) url.searchParams.delete(reset);
-        }
-        Blazor.navigateTo(url.href, { replaceHistoryEntry: true });
-    }
-
-    connectedCallback() {
-        // The first keystrokes can precede an on-demand import on a slow connection.
-        const input = this.querySelector("input");
-        if (input && input.value !== this.dataset.query) this.#schedule(input);
+        if (applyQuery(this, value, true)) this.#requested = value;
     }
 
     #schedule(input) {
@@ -69,7 +75,7 @@ class QuerySearch extends HTMLElement {
     attributeChangedCallback(_, previous, current) {
         if (previous === null) return;
         const value = current ?? "";
-        const applied = new URL(location.href).searchParams.get(this.dataset.queryKey) ?? "";
+        const applied = new URL(location.href).searchParams.get(this.dataset.moQueryKey) ?? "";
         if (value !== applied) return;
         const acknowledged = value === this.#requested;
         this.#requested = undefined;

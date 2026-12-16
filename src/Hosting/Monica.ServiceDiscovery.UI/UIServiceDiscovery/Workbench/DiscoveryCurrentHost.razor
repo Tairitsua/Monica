@@ -109,7 +109,15 @@
                 <div><dt>@T("hostFields:roles")</dt><dd>
                     @foreach (var role in Host.RoleIds)
                     {
-                        <a class="sv-role-pill sv-role-pill-link role-@HealthRole(Model.RoleById.GetValueOrDefault(role)?.Status)" href="@Workbench.Link("health-checks/roles", ("role", role))"><span class="sw"></span><code>@role</code></a>
+                        var tone = HealthRole(Model.RoleById.GetValueOrDefault(role)?.Status);
+                        @if (Workbench.CanOpenRoleHealth)
+                        {
+                            <a class="sv-role-pill sv-role-pill-link role-@tone" href="@Workbench.Link(DiscoveryWorkbench.ROLE_HEALTH, ("role", role))"><span class="sw"></span><code>@role</code></a>
+                        }
+                        else
+                        {
+                            <span class="sv-role-pill role-@tone"><span class="sw"></span><code>@role</code></span>
+                        }
                     }
                 </dd></div>
             </dl>
@@ -133,7 +141,7 @@
                             <td data-label="@T("colInstances")"><DiscoveryBadge Role="@(row.State.IsLeader ? "primary" : "neutral")" Diamond="@row.State.IsLeader">@T(row.State.IsLeader ? "leaderStatuses:Leader" : "leaderStatuses:Follower")</DiscoveryBadge></td>
                             <td data-label="@T("colFreshness")"><DiscoveryBadge Role="@HeartbeatRole(row.Health)">@T("hbHealth:" + row.Health) · @T("ageSeconds", Num(row.Age))</DiscoveryBadge></td>
                             <td data-label="@T("colBuild")"><code class="@(row.Version != Instance.Version ? "sv-skew-tag role-warning" : null)">@(row.Version ?? "—")</code></td>
-                            <td data-label="@T("colEndpoints")"><code>@(row.State.Metadata.GetValueOrDefault("K8S_LISTENING_ADDRESSES") ?? row.State.Metadata.GetValueOrDefault("LISTENING_ADDRESS") ?? "—")</code></td>
+                            <td data-label="@T("colEndpoints")"><code>@(AddressSummary(row.State) ?? "—")</code></td>
                         </tr>
                     }
                 </tbody>

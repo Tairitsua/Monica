@@ -125,6 +125,7 @@
         (UIBuildingBlocksGraphPage.PAGE_URL, "Pages:BuildingBlocks:Graph:Title", "navGraph", MoIcons.Network)
     ];
 
+    private MoQueryNavigation _locations = null!;
     private BuildingBlocksView? _view;
     private bool _disposed;
     private (string Path, string Title, string Nav, string Icon) Current => Routes.First(entry => entry.Path == ActiveRoute);
@@ -133,6 +134,7 @@
 
     protected override async Task OnInitializedAsync()
     {
+        _locations = new(Navigation);
         Navigation.LocationChanged += LocationChanged;
         ReadView();
         await Session.LoadAsync();
@@ -150,12 +152,13 @@
     private void ReadView()
     {
         if (Session.Snapshot is { } snapshot)
-            _view = new(Navigation, ActiveRoute, snapshot, Session.Index);
+            _view = new(_locations, ActiveRoute, snapshot, Session.Index);
     }
 
     private void LocationChanged(object? sender, LocationChangedEventArgs args)
     {
-        if (args.Location.Split('?', '#')[0].TrimEnd('/') != Navigation.ToAbsoluteUri(ActiveRoute.TrimStart('/')).AbsoluteUri)
+        if (!_locations.Observe(args.Location) ||
+            args.Location.Split('?', '#')[0].TrimEnd('/') != Navigation.ToAbsoluteUri(ActiveRoute.TrimStart('/')).AbsoluteUri)
             return;
 
         _ = InvokeAsync(() =>

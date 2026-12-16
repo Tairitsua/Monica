@@ -50,7 +50,7 @@
 <div class="sv-dom-workspace">
     <section class="mo-vl-surface sv-dom-rail" aria-label="@Workbench.Title">
         <div class="sv-dom-rail-controls">
-            <DiscoverySearch Value="@Workbench.Param("q")" Label="@T("domSearchPlaceholder")" ClearLabel="@T("clearSearch")" ValueChanged='value => Workbench.Pick("q", value.Length == 0 ? null : value, true)' />
+            <MoQuerySearch Query="@Workbench.Param("q")" Label="@T("domSearchPlaceholder")" ClearLabel="@T("clearSearch")" />
             <div class="fchips" role="group" aria-label="@T("domFilterAll")">
                 <MoFilterChip Role="MoVisualRole.Primary" Pill Class="mo-vl-chip--instrument" Label="@T("domFilterAll")" Count="@_pool.Count" Selected="@(Filter == "all")" SelectedChanged='() => Workbench.Pick("coverage", null)' />
                 @foreach (var filter in Coverage)

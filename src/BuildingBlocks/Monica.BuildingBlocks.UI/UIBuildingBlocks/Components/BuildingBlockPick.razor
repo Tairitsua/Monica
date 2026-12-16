@@ -1,5 +1,5 @@
 <select class="mo-input bb-pick-box @(Compact ? "is-sm" : null)" aria-label="@Label" value="@Value"
-        @onchange="args => OnChange.InvokeAsync(args.Value?.ToString() ?? string.Empty)">
+        data-mo-query-key="@QueryKey" data-mo-reset-keys="@ResetKeys">
     @if (!Options.Any(item => item.Value == Value))
     {
         <option value="@Value" disabled>@Value</option>
@@ -20,8 +20,11 @@
     /// <summary>Stable keys and localized labels in display order.</summary>
     [Parameter, EditorRequired] public IReadOnlyList<(string Value, string Label)> Options { get; set; } = [];
 
-    /// <summary>Applies the selected key to the workbench query.</summary>
-    [Parameter, EditorRequired] public EventCallback<string> OnChange { get; set; }
+    /// <summary>Query parameter updated by the selection. An empty option removes it.</summary>
+    [Parameter, EditorRequired] public string QueryKey { get; set; } = "";
+
+    /// <summary>Space-separated dependent query keys to remove, if any.</summary>
+    [Parameter] public string? ResetKeys { get; set; }
 
     /// <summary>Uses a shorter field for graph and pagination controls. Defaults to false.</summary>
     [Parameter] public bool Compact { get; set; }

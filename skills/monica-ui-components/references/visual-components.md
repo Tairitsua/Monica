@@ -21,6 +21,8 @@ Visual instruments live in `Monica.UI.Shared.Components.Visual` (styled by `src/
 | Copy an identifier or evidence | `MoCopyButton` | Supply `Value` (empty disables) and localized `Label`. `AsCommand="true"` renders a compact labelled command. Use `CommandVariant="filled"` and `CommandTone="primary"` when Copy is the surface's primary action. |
 | Mark literal search terms | `MoSearchHit` | Supply authorized plain `Text` and the filter's `Terms`. Razor encodes every part. Matching is ordinal and case insensitive. The earliest match wins and ties prefer the longest term. |
 | Search a route-backed register | `MoQuerySearch` | In `Monica.UI.Shared.Components.Navigation`, pass a localized `Label` and optional `Placeholder`. Supply `ClearLabel` to show a localized clear button that returns focus to the field, or omit it for native search behavior. Bind `Query` to the current URL value. `QueryKey` defaults to `q`. Set `ResetKeys` to a space-separated list such as `page connected` to remove related values. The browser uses Blazor replace navigation after composition and 180 ms of inactivity or a native change. Blank input removes the key. Keep filtering and authorization on the server. |
+| Change a plain URL filter | `select.mo-input` | Supply `value` from the URL, `data-mo-query-key` for the key and optionally `data-mo-default` for an option that removes the key. `data-mo-reset-keys` lists dependent keys separated by spaces. `data-mo-replace` replaces the current entry. The Console document owns change handling. Reserve this for URL filters, away from edits or writes. |
+| Combine server-side filters | `MoQueryNavigation` | Keep one instance per workbench. Use `Set` for query deltas or build the next filter URL from `Target`. Call `Observe` on each location change and skip intermediate acknowledgements. Use for same-page filters without navigation vetoes. |
 | Page through filtered records | `MoCompactPager` | Supply 1-based `Page`, positive `PageSize`, filtered `Total`, and `PageChanged`. Hides on empty results. Give each pager its own localized `Label` when a page contains multiple registers. Set `ShowBoundaryButtons` to `true` to include first and last page controls alongside previous and next. The default is `false`. |
 | Two contributions on one scale | `MoTwoRoleMeter` | Supply both values, `ScaleMaximum`, roles, and `AccessibleDescription` on one shared scale. |
 | Ranked records with optional detail | `MoRankedLedger` / `MoLedgerRow` | Supply stable keys, provenance, and totals; set `OnRowSelected` only when clickable. |
@@ -61,7 +63,7 @@ A session captures its opening parameters. Keep draft state inside the editor an
 Successful navigation cancels pending sessions by default. Use `CloseOnNavigation = false` only when the caller outlives that navigation.
 
 - Ask a localized, plain-text question with `await Dialogs.ConfirmAsync(title, message, confirmLabel, cancelLabel, danger: true)`. Cancel receives initial focus. Use `OpenConfirmation` when the owner needs the handle.
-- Announce localized text with `Notifications.Publish(message, MoNoticeKind.Success)`. The active modal temporarily owns the presentation so notices remain accessible. The queue retains at most five items. Info and Success expire after six seconds on screen. Warning and Error stay until dismissed or evicted.
+- Announce localized text with `Notifications.Publish(message, MoNoticeKind.Success)`. New notices appear in the active modal. Opening a second modal leaves earlier transient notices at their source. Persistent alerts follow the active modal. Closing an outlet returns outstanding notices to the next active outlet. The queue retains at most five items. Info and Success expire after six seconds on screen. Warning and Error stay until dismissed or evicted.
 
 ## Modal evidence side sheets
 
@@ -79,7 +81,7 @@ Use `MoSideSheet` for a modal inspector. `HeaderContent` places a stationary too
 
 ## Tabs
 
-Declare `MoTab` directly in `MoTabs` or a side sheet's `TabPanels`. Use `Label` for the localized name, `LabelContent` for a custom label, and `Accessory` on `MoTabs` or `TabAccessory` on the sheet for adjacent controls. Give each dynamic panel a stable, unique `PanelKey` to preserve its component identity across insertions and reordering.
+Declare `MoTab` directly in `MoTabs` or a side sheet's `TabPanels`. Use `Label` for the localized name, `LabelContent` for a custom label, and `Accessory` on `MoTabs` or `TabAccessory` on the sheet for adjacent controls. Give each dynamic panel a stable, unique `PanelKey` to preserve its component identity across insertions and reordering. An in-flight click follows the key to its current position. Without a key, activation requires the same position and label. Disabled and removed tabs ignore pending clicks.
 
 Bind `ActiveIndex` on `MoTabs` or `ActiveTabIndex` on a sheet for a controlled zero-based selection. Without a change callback the index initializes local state. Disabled or missing selections fall back to the first enabled tab. Arrow keys, Home and End move focus locally. Enter or Space activates the focused tab. Inactive content unmounts by default. Use `KeepAlive` on `MoTabs` to retain all panel drafts.
 

@@ -54,23 +54,27 @@ else
             <ChildContent>
                 <div class="sv-toolbar">
                     <div class="sv-toolbar-row">
-                        <DiscoverySearch Value="@Q" Label="@T("searchPlaceholder")" ClearLabel="@T("clearSearch")" ValueChanged='value => Workbench.Pick("q", value.Length == 0 ? null : value, true)' />
-                        <MudSelect T="string" Value="@Domain" ValueChanged='value => Workbench.Pick("domain", value == "all" ? null : value)'
-                                   Class="sv-select-field sv-reg-select" Dense Variant="Variant.Outlined" Margin="Margin.Dense" aria-label="@T("colDomains")">
-                            <MudSelectItem Value="@("all")">@T("allDomains") (@DomainOptions.Length)</MudSelectItem>
-                            <MudSelectItem Value="@("unassigned")">@T("unassignedDomain")</MudSelectItem>
+                        <MoQuerySearch Query="@Q" Label="@T("searchPlaceholder")" ClearLabel="@T("clearSearch")" />
+                        <select class="mo-input mo-select-compact sv-select-field sv-reg-select" aria-label="@T("colDomains")"
+                                value="@Domain" data-mo-query-key="domain" data-mo-default="all">
+                            <option value="all">@T("allDomains") (@DomainOptions.Length)</option>
+                            <option value="unassigned">@T("unassignedDomain")</option>
+                            @if (Domain is not ("all" or "unassigned") && !DomainOptions.Contains(Domain))
+                            {
+                                <option value="@Domain">@Domain</option>
+                            }
                             @foreach (var id in DomainOptions)
                             {
-                                <MudSelectItem Value="@id">@id</MudSelectItem>
+                                <option value="@id">@id</option>
                             }
-                        </MudSelect>
-                        <MudSelect T="string" Value="@Sort" ValueChanged='value => Workbench.Pick("sort", value == "attention" ? null : value)'
-                                   Class="sv-select-field sv-reg-select" Dense Variant="Variant.Outlined" Margin="Margin.Dense" aria-label="@T("sortLabel")">
+                        </select>
+                        <select class="mo-input mo-select-compact sv-select-field sv-reg-select" aria-label="@T("sortLabel")"
+                                value="@Sort" data-mo-query-key="sort" data-mo-default="attention">
                             @foreach (var value in Sorts)
                             {
-                                <MudSelectItem Value="@value">@T("sortOptions:" + value)</MudSelectItem>
+                                <option value="@value">@T("sortOptions:" + value)</option>
                             }
-                        </MudSelect>
+                        </select>
                         <MoFilterChip Role="MoVisualRole.Primary" Label="@T("onlyRegistered")" Pill ShowDot Class="mo-vl-chip--instrument" Selected="@OnlyRegistered"
                                       SelectedChanged='value => Workbench.Pick("registered", value ? "1" : null)' />
                         @if (HasFilters)
@@ -225,7 +229,7 @@ else
     private bool Atlas => Workbench.Param("view") == "atlas";
     private string? Q => Workbench.Param("q");
     private string Domain => Workbench.Param("domain") ?? "all";
-    private string Sort => Workbench.Param("sort") ?? "attention";
+    private string Sort => Workbench.Param("sort") is { } sort && Sorts.Contains(sort) ? sort : "attention";
     private string Status => Workbench.Param("status") ?? "all";
     private bool OnlyRegistered => Workbench.Param("registered") == "1";
     private bool HasFilters => Q is not null || Domain != "all" || Status != "all" || OnlyRegistered;
@@ -330,7 +334,7 @@ else
     {
         var keys = Workbench.UiSettings!.DisplayMetadataKeys;
         return service.Instances.SelectMany(instance => instance.State.Metadata)
-            .Where(entry => !IsListeningAddress(entry.Key) && keys.Contains(entry.Key, StringComparer.Ordinal))
+            .Where(entry => !DiscoveryListeningAddresses.IsKey(entry.Key) && keys.Contains(entry.Key, StringComparer.Ordinal))
             .Distinct();
     }
 

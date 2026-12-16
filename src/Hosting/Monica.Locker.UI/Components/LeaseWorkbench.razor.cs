@@ -4,6 +4,7 @@ using Monica.Core.Results;
 using Monica.Locker.Leases;
 using Monica.Locker.Leases.Diagnostics;
 using Monica.Locker.UI.State;
+using Monica.UI.Shared.Services;
 
 namespace Monica.Locker.UI.Components;
 
@@ -22,6 +23,7 @@ public partial class LeaseWorkbench
     [Parameter] public string? RefreshInterval { get; set; }
     private const string SchedulerRoute = "job-scheduler/runtime";
     private bool _canOpenScheduler;
+    private MoQueryNavigation _locations = null!;
     private LeaseProbe? _probe;
     private readonly CancellationTokenSource _lifetime = new();
     private readonly CancellationToken _token;
@@ -38,6 +40,7 @@ public partial class LeaseWorkbench
 
     protected override Task OnInitializedAsync() => TrackAsync(async token =>
     {
+        _locations = new(Navigation);
         await State.RefreshAsync(token);
         _canOpenScheduler = !State.AccessDenied && await PageAccess.IsAuthorizedAsync(SchedulerRoute, token);
         _accessChecked = true;
@@ -45,6 +48,7 @@ public partial class LeaseWorkbench
 
     protected override Task OnParametersSetAsync()
     {
+        if (!_locations.Observe(Navigation.Uri)) return Task.CompletedTask;
         if (int.TryParse(RefreshInterval, out var seconds) && LeaseWorkbenchState.RefreshIntervals.Contains(seconds)
             && State.RefreshSeconds != seconds)
         {
@@ -97,7 +101,7 @@ public partial class LeaseWorkbench
         if (!LeaseWorkbenchState.RefreshIntervals.Contains(seconds)) return;
         State.RefreshSeconds = seconds;
         Wake();
-        Navigation.NavigateTo(Navigation.GetUriWithQueryParameter("leaseRefresh", seconds), replace: true);
+        _locations.Set(new Dictionary<string, object?> { ["leaseRefresh"] = seconds }, replace: true);
     }
 
     private void Wake() { if (!_retired && _wake.CurrentCount == 0) _wake.Release(); }
@@ -172,22 +176,22 @@ public partial class LeaseWorkbench
 
     private Task FocusProbeAsync() => _probe?.FocusResourceAsync() ?? Task.CompletedTask;
 
-    private void ClearFilters() => Navigation.NavigateTo(Navigation.GetUriWithQueryParameters(new Dictionary<string, object?>
+    private void ClearFilters() => _locations.Set(new Dictionary<string, object?>
     {
         ["authority"] = null, ["holder"] = null, ["state"] = null, ["q"] = null
-    }), replace: true);
+    }, replace: true);
 
     private void SetAuthority(string id) => SetFilter(("authority", Authority == id ? null : id));
-    private void SetFilter((string Key, string? Value) filter) => Navigation.NavigateTo(
-        Navigation.GetUriWithQueryParameter(filter.Key, filter.Value), replace: true);
-    private void OpenResource(LeaseRow row) => Navigation.NavigateTo(Navigation.GetUriWithQueryParameters(new Dictionary<string, object?>
+    private void SetFilter((string Key, string? Value) filter) =>
+        _locations.Set(new Dictionary<string, object?> { [filter.Key] = filter.Value }, replace: true);
+    private void OpenResource(LeaseRow row) => _locations.Set(new Dictionary<string, object?>
     {
         ["targetAuthority"] = row.Authority.Id, ["source"] = null, ["resource"] = row.Record.Resource.Name
-    }));
-    private void CloseResource() => Navigation.NavigateTo(Navigation.GetUriWithQueryParameters(new Dictionary<string, object?>
+    });
+    private void CloseResource() => _locations.Set(new Dictionary<string, object?>
     {
         ["source"] = null, ["targetAuthority"] = null, ["resource"] = null
-    }));
+    });
 
     public ValueTask DisposeAsync() => new(_retirement ??= RetireAsync());
     private async Task RetireAsync()
