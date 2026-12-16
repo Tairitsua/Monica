@@ -259,20 +259,21 @@ internal sealed class MarkdownViewerPageState(
 
     private async Task HandleAfterRenderCoreAsync(ElementReference viewerRoot, bool firstRender)
     {
-        if (IsDisposeRequested || _interopSession is null)
+        if (IsDisposeRequested || _interopSession is not { } interop)
         {
             return;
         }
 
         if (!string.IsNullOrEmpty(viewerRoot.Id))
         {
-            await _interopSession.InitializeAsync(viewerRoot);
+            await interop.InitializeAsync(viewerRoot);
+            if (IsDisposeRequested) return;
         }
 
         if (_pendingScrollToTop)
         {
             _pendingScrollToTop = false;
-            await _interopSession.ScrollToTopAsync();
+            await interop.ScrollToTopAsync();
         }
 
         if (_pendingHeadingTrackerRefresh)
@@ -293,7 +294,7 @@ internal sealed class MarkdownViewerPageState(
         {
             _pendingDocumentReveal = null;
             var document = SelectedDocument!;
-            await _interopSession!.RevealDocumentHeadingAsync(document.GroupKey, document.RelativePath, document.Culture);
+            await interop.RevealDocumentHeadingAsync(document.GroupKey, document.RelativePath, document.Culture);
         }
     }
 

@@ -1,7 +1,9 @@
 using Monica.Testing.Authorization;
 using Xunit;
 using AwesomeAssertions;
+using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.Localization;
+using Microsoft.JSInterop;
 using Microsoft.Extensions.Logging.Abstractions;
 using Monica.Core.Localization.Models;
 using Monica.Markdown.Abstractions;
@@ -376,6 +378,36 @@ public sealed class MarkdownViewerPageStateTests
         state.ContentError.Should().BeNull();
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task HandleAfterRenderAsync_WhenDisposedDuringImport_ShouldNotScrollTheRetiredArticle(bool disconnected)
+    {
+        var log = new JsInteropEventLog();
+        var import = new ControlledJsOperation(log, "runtime.import");
+        var module = new ControlledJsObjectReference(log, "module");
+        var document = CreateDocument();
+        var group = CreateGroup(document);
+        var catalog = Substitute.For<IMarkdownDocumentCatalog>();
+        catalog.GetAllDocumentGroupsAsync().Returns(Task.FromResult(new List<MarkdownDocumentGroup> { group }));
+        catalog.GetDocumentTreeAsync("docs", Arg.Any<string?>()).Returns(Task.FromResult(group.RootNode));
+        catalog.GetDocumentContentAsync(document).Returns(Task.FromResult("content"));
+        var fixture = CreateFixture(catalog, "/markdown-docs?group=docs&document=guide.md", importOperation: import);
+        var state = fixture.State;
+        await state.InitializeAsync();
+        await fixture.WaitForStateAsync(() => state.DocumentContent == "content");
+
+        var render = state.HandleAfterRenderAsync(new ElementReference("viewer"), firstRender: true);
+        await import.Started.WaitAsync(TestContext.Current.CancellationToken);
+        var retirement = state.DisposeAsync().AsTask();
+        if (disconnected) import.Fail(new JSDisconnectedException("Circuit closed"));
+        else import.Complete(module);
+
+        await Task.WhenAll(render, retirement);
+        module.Invocations.Should().BeEmpty();
+        module.DisposeCount.Should().Be(disconnected ? 0 : 1);
+    }
+
     [Fact]
     public async Task DisposeAsync_WhenRendererDispatchIsIncomplete_ShouldDrainActualRender()
     {
@@ -530,10 +562,11 @@ public sealed class MarkdownViewerPageStateTests
     private static ViewerStateFixture CreateFixture(
         IMarkdownDocumentCatalog catalog,
         string initialRelativeUri = "/markdown-docs",
-        MoDialogs? dialogs = null)
+        MoDialogs? dialogs = null,
+        ControlledJsOperation? importOperation = null)
     {
         var eventLog = new JsInteropEventLog();
-        var import = new ControlledJsOperation(eventLog, "runtime.import");
+        var import = importOperation ?? new ControlledJsOperation(eventLog, "runtime.import");
         var runtime = new ControlledJsRuntime(
             eventLog,
             import,
