@@ -42,9 +42,12 @@ internal sealed class SchedulerPaging<T>(
                 {
                     if (previous is not null) await previous.CancelAsync();
                     request.Token.ThrowIfCancellationRequested();
+                    if (lifetime.IsRetired) return;
                     var captured = Current;
                     var result = await load(captured, request.Token);
                     request.Token.ThrowIfCancellationRequested();
+                    // Linked cancellation callbacks can still be queued when retirement starts.
+                    if (lifetime.IsRetired) return;
                     // A refresh may invalidate the last page. Never loop on a moving catalog.
                     if (result.TotalCount > 0 && (long)(captured.Number - 1) * captured.Size >= result.TotalCount)
                     {
