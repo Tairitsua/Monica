@@ -11,12 +11,17 @@ namespace Monica.UI.Primitives;
 /// Optional signal of permanent circuit closure. Leave it live during temporary transport loss
 /// and component retirement. Without it, reference release uses the runtime's normal timeout.
 /// </param>
+/// <param name="resolver">The document's JavaScript module resolver. Defaults to dynamic import.</param>
 /// <remarks>
 /// Await each call from its originating lifecycle method or event handler. Calls can overlap.
 /// Browser code owns element cleanup and must ignore detached roots. Use a separate lifetime for
 /// requests, writes, callbacks or other operations requiring a result or a drain before release.
 /// </remarks>
-public sealed class MoElementModule(IJSRuntime runtime, string path, CancellationToken circuitClosed = default)
+public sealed class MoElementModule(
+    IJSRuntime runtime,
+    string path,
+    CancellationToken circuitClosed = default,
+    string resolver = "import")
     : IAsyncDisposable
 {
     private Task? _import;
@@ -47,7 +52,7 @@ public sealed class MoElementModule(IJSRuntime runtime, string path, Cancellatio
         IJSObjectReference module;
         try
         {
-            module = await runtime.InvokeAsync<IJSObjectReference>("import", path);
+            module = await runtime.InvokeAsync<IJSObjectReference>(resolver, path);
         }
         catch (JSDisconnectedException) { return; }
         catch (OperationCanceledException) when (IsRetired) { return; }

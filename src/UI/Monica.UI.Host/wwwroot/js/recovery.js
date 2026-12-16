@@ -1,4 +1,5 @@
 import { hasDraft, reloadDocument } from "./drafts.js";
+import { prepareModules, resolveModule } from "./document-modules.js";
 import { positionRecovery } from "./recovery-position.js";
 import { findMissedLocation } from "./document-navigation.js";
 
@@ -88,4 +89,4 @@ retry.addEventListener("click", async () => {
     }
 });
 
-globalThis.MoHost = { findMissedLocation, reconnectionHandler };
+globalThis.MoHost = { findMissedLocation, reconnectionHandler, prepareModules, module: resolveModule };

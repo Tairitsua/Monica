@@ -6,7 +6,7 @@
 
 @if (!RendererInfo.IsInteractive)
 {
-    <script type="module" src="@Assets[MODULE_ASSET]"></script>
+    <script type="module" data-mo-module src="@Assets[MODULE_ASSET]"></script>
 }
 <div class="ms-d3-wrap" aria-busy="@(_state == GraphState.Loading ? "true" : null)">
     <div class="ms-d3-stage">

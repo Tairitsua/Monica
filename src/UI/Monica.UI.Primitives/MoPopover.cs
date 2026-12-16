@@ -96,6 +96,7 @@ public sealed class MoPopover : ComponentBase, IAsyncDisposable
     private MoPopoverParts _parts = null!;
 
     [Inject] private IJSRuntime JS { get; set; } = null!;
+    [CascadingParameter(Name = "MoModuleResolver")] private string ModuleResolver { get; set; } = "import";
 
     /// <summary>Enables menu roles and keyboard handling. Choose the mode when mounting the component.</summary>
     [Parameter] public bool Menu { get; set; }
@@ -117,7 +118,8 @@ public sealed class MoPopover : ComponentBase, IAsyncDisposable
 
     /// <inheritdoc />
     protected override Task OnAfterRenderAsync(bool firstRender) => firstRender
-        ? _binding.AttachAsync(JS, "popover", _parts.Id, Dismissed.HasDelegate ? DotNetObjectReference.Create(this) : null)
+        ? _binding.AttachAsync(JS, "popover", _parts.Id,
+            Dismissed.HasDelegate ? DotNetObjectReference.Create(this) : null, ModuleResolver)
         : Task.CompletedTask;
 
     /// <summary>Receives dismissal of this opening. Leaf actions belong to the caller.</summary>

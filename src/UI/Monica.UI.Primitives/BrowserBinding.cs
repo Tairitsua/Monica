@@ -13,13 +13,18 @@ internal sealed class BrowserBinding : IAsyncDisposable
     private Task _connecting = Task.CompletedTask;
     public bool Retired { get; private set; }
 
-    public Task AttachAsync(IJSRuntime js, string file, string id, IDisposable? receiver = null)
+    public Task AttachAsync(
+        IJSRuntime js,
+        string file,
+        string id,
+        IDisposable? receiver = null,
+        string resolver = "import")
     {
         _receiver = receiver;
-        return _connecting = ConnectAsync(js, file, id);
+        return _connecting = ConnectAsync(js, file, id, resolver);
     }
 
-    private async Task ConnectAsync(IJSRuntime js, string file, string id)
+    private async Task ConnectAsync(IJSRuntime js, string file, string id, string resolver)
     {
         // A connection can drop after rendering the root but before import or mount replies.
         // Only retry setup. The browser installs handlers once per live element.
@@ -30,7 +35,7 @@ internal sealed class BrowserBinding : IAsyncDisposable
             _attaching = attempt;
             try
             {
-                _module ??= await js.InvokeAsync<IJSObjectReference>("import", attempt.Token,
+                _module ??= await js.InvokeAsync<IJSObjectReference>(resolver, attempt.Token,
                     $"./_content/Monica.UI.Primitives/{file}.js");
                 if (!Retired) await _module.InvokeVoidAsync("mount", attempt.Token, id, _receiver);
                 return;

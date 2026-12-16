@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Components;
 using Microsoft.JSInterop;
 using Monica.UI.Hosting;
+using Monica.UI.Shell.Support;
 
 namespace Monica.Core.UI.UIModuleSystem.Support;
 
@@ -50,7 +51,7 @@ internal sealed class ModuleDependencyGraphInteropSession(
             if (_module is null)
             {
                 using var call = browser.StartCall();
-                var importedModule = await jsRuntime.InvokeAsync<IJSObjectReference>("import", call.Token, modulePath);
+                var importedModule = await jsRuntime.InvokeAsync<IJSObjectReference>(JsModuleSession.DocumentResolver, call.Token, modulePath);
                 if (_disposed)
                 {
                     await DisposeReferenceAsync(importedModule);

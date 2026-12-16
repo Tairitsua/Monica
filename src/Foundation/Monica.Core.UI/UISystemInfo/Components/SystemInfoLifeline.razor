@@ -1,3 +1,4 @@
+@using Monica.UI.Shell.Support
 @using System.Globalization
 @using Microsoft.Extensions.Localization
 @using Monica.Core.UI.Localization
@@ -11,7 +12,7 @@
 
 @if (!RendererInfo.IsInteractive)
 {
-    <script type="module" src="@Assets[MODULE_ASSET]"></script>
+    <script type="module" data-mo-module src="@Assets[MODULE_ASSET]"></script>
 }
 <div class="system-lifeline" @ref="_root">
     <div class="lifeline-heading">
@@ -158,7 +159,7 @@
     protected override Task OnAfterRenderAsync(bool firstRender)
     {
         if (!firstRender) return Task.CompletedTask;
-        _interop = new MoElementModule(JS, $"./{Assets[MODULE_ASSET]}", BrowserLifetime.Closed);
+        _interop = new MoElementModule(JS, $"./{Assets[MODULE_ASSET]}", BrowserLifetime.Closed, JsModuleSession.DocumentResolver);
         _callback = DotNetObjectReference.Create(this);
         return _interop.InvokeVoidAsync("observe", _root, _callback);
     }

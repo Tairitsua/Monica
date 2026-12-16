@@ -21,6 +21,13 @@ public sealed class JsModuleSession(
     UIBrowserLifetime? lifetime = null,
     string resolver = "import") : IAsyncDisposable
 {
+    /// <summary>
+    /// Uses the document's preloaded module namespace when available, otherwise imports the requested URL.
+    /// Requires <c>DocumentRecovery</c> and the Host startup scripts. Opt into preloading by including the
+    /// same URL on a server-rendered module script marked <c>data-mo-module</c>.
+    /// </summary>
+    public const string DocumentResolver = "MoHost.module";
+
     private readonly SemaphoreSlim _gate = new(1, 1);
     private readonly object _disposeSync = new();
     private IJSObjectReference? _module;

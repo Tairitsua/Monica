@@ -50,7 +50,7 @@ public sealed class ModuleDependencyGraphInteropSessionTests : IDisposable
         context.Services.AddSingleton(_browser);
         context.Services.AddSingleton<IStringLocalizer<ModuleSystemResource>, EchoStringLocalizer<ModuleSystemResource>>();
         context.Services.AddSingleton<IJSRuntime>(new TestJsModuleRuntime(context.JSInterop.JSRuntime,
-            GRAPH_MODULE_PATH, module));
+            GRAPH_MODULE_PATH, module, "MoHost.module"));
         context.SetRendererInfo(new RendererInfo("Server", true));
         var snapshot = ModuleSystemWorkbenchTestData.Snapshot();
         var cut = context.Render<ModuleDependencyGraphCanvas>(parameters => parameters
@@ -94,7 +94,7 @@ public sealed class ModuleDependencyGraphInteropSessionTests : IDisposable
         var firstModule = CreateModule(firstHandle);
         var secondModule = CreateModule(secondHandle);
         var modules = new Queue<IJSObjectReference>([firstModule, secondModule]);
-        var runtime = new ControlledJsRuntime(() => ValueTask.FromResult(modules.Dequeue()));
+        var runtime = ControlledJsRuntime.ForDocument(() => ValueTask.FromResult(modules.Dequeue()));
         await using var first = new ModuleDependencyGraphInteropSession(runtime, GRAPH_MODULE_PATH, _browser);
         await using var second = new ModuleDependencyGraphInteropSession(runtime, GRAPH_MODULE_PATH, _browser);
 
@@ -119,7 +119,7 @@ public sealed class ModuleDependencyGraphInteropSessionTests : IDisposable
             TaskCreationOptions.RunContinuationsAsynchronously);
         var importStarted = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
         var module = new ControlledJsReference();
-        var runtime = new ControlledJsRuntime(() =>
+        var runtime = ControlledJsRuntime.ForDocument(() =>
         {
             importStarted.TrySetResult(true);
             return new ValueTask<IJSObjectReference>(importCompletion.Task);
@@ -149,7 +149,7 @@ public sealed class ModuleDependencyGraphInteropSessionTests : IDisposable
             createStarted.TrySetResult(true);
             return new ValueTask<object?>(createCompletion.Task);
         });
-        var runtime = new ControlledJsRuntime(() => ValueTask.FromResult<IJSObjectReference>(module));
+        var runtime = ControlledJsRuntime.ForDocument(() => ValueTask.FromResult<IJSObjectReference>(module));
         var session = new ModuleDependencyGraphInteropSession(runtime, GRAPH_MODULE_PATH, _browser);
 
         var render = session.RenderAsync(default, new { }, "late-handle", new object());
@@ -179,7 +179,7 @@ public sealed class ModuleDependencyGraphInteropSessionTests : IDisposable
         var module = CreateModule(
             handle,
             dispose: () => ValueTask.FromException(new JSException("context destroyed")));
-        var runtime = new ControlledJsRuntime(() => ValueTask.FromResult<IJSObjectReference>(module));
+        var runtime = ControlledJsRuntime.ForDocument(() => ValueTask.FromResult<IJSObjectReference>(module));
         var session = new ModuleDependencyGraphInteropSession(runtime, GRAPH_MODULE_PATH, _browser);
         await session.RenderAsync(default, new { }, "circuit-loss", new object());
 
@@ -209,7 +209,7 @@ public sealed class ModuleDependencyGraphInteropSessionTests : IDisposable
             handle,
             dispose: () => ValueTask.FromException(
                 new JSDisconnectedException("circuit disconnected")));
-        var runtime = new ControlledJsRuntime(() => ValueTask.FromResult<IJSObjectReference>(module));
+        var runtime = ControlledJsRuntime.ForDocument(() => ValueTask.FromResult<IJSObjectReference>(module));
         var session = new ModuleDependencyGraphInteropSession(runtime, GRAPH_MODULE_PATH, _browser);
         await session.RenderAsync(default, new { }, "circuit-disconnected", new object());
 
@@ -224,7 +224,7 @@ public sealed class ModuleDependencyGraphInteropSessionTests : IDisposable
     [Fact]
     public async Task Circuit_disconnection_during_a_late_render_is_safe()
     {
-        var runtime = new ControlledJsRuntime(() =>
+        var runtime = ControlledJsRuntime.ForDocument(() =>
             ValueTask.FromException<IJSObjectReference>(
                 new JSDisconnectedException("circuit disconnected")));
         await using var session = new ModuleDependencyGraphInteropSession(runtime, GRAPH_MODULE_PATH, _browser);
@@ -244,7 +244,7 @@ public sealed class ModuleDependencyGraphInteropSessionTests : IDisposable
     {
         var handle = new ControlledJsReference();
         var module = CreateModule(handle);
-        var runtime = new ControlledJsRuntime(() => ValueTask.FromResult<IJSObjectReference>(module));
+        var runtime = ControlledJsRuntime.ForDocument(() => ValueTask.FromResult<IJSObjectReference>(module));
         await using var session = new ModuleDependencyGraphInteropSession(runtime, GRAPH_MODULE_PATH, _browser);
 
         await session.RenderAsync(default, new { }, "commands", new object());
@@ -267,7 +267,7 @@ public sealed class ModuleDependencyGraphInteropSessionTests : IDisposable
                 ? ValueTask.FromException<object?>(new JSException("initialization failed"))
                 : ValueTask.FromResult<object?>(handle);
         });
-        var runtime = new ControlledJsRuntime(() => ValueTask.FromResult<IJSObjectReference>(module));
+        var runtime = ControlledJsRuntime.ForDocument(() => ValueTask.FromResult<IJSObjectReference>(module));
         await using var session = new ModuleDependencyGraphInteropSession(runtime, GRAPH_MODULE_PATH, _browser);
 
         var failed = await session.RenderAsync(default, new { }, "same-graph", new object());
@@ -290,7 +290,7 @@ public sealed class ModuleDependencyGraphInteropSessionTests : IDisposable
             return new ValueTask(pending.Task);
         });
         var module = CreateModule(handle);
-        var runtime = new ControlledJsRuntime(() => ValueTask.FromResult<IJSObjectReference>(module));
+        var runtime = ControlledJsRuntime.ForDocument(() => ValueTask.FromResult<IJSObjectReference>(module));
         var session = new ModuleDependencyGraphInteropSession(runtime, GRAPH_MODULE_PATH, _browser);
         await session.RenderAsync(default, new { }, "graph", new object());
 
@@ -310,7 +310,7 @@ public sealed class ModuleDependencyGraphInteropSessionTests : IDisposable
     {
         var handle = new ControlledJsReference(dispose: () => ValueTask.FromCanceled(new CancellationToken(true)));
         var module = CreateModule(handle);
-        var runtime = new ControlledJsRuntime(() => ValueTask.FromResult<IJSObjectReference>(module));
+        var runtime = ControlledJsRuntime.ForDocument(() => ValueTask.FromResult<IJSObjectReference>(module));
         var session = new ModuleDependencyGraphInteropSession(runtime, GRAPH_MODULE_PATH, _browser);
         await session.RenderAsync(default, new { }, "graph", new object());
 
@@ -335,8 +335,12 @@ public sealed class ModuleDependencyGraphInteropSessionTests : IDisposable
 }
 
 internal sealed class ControlledJsRuntime(
-    Func<ValueTask<IJSObjectReference>> import) : IJSRuntime
+    Func<ValueTask<IJSObjectReference>> import,
+    string resolver = "import") : IJSRuntime
 {
+    public static ControlledJsRuntime ForDocument(Func<ValueTask<IJSObjectReference>> import) =>
+        new(import, "MoHost.module");
+
     public int ImportCalls { get; private set; }
 
     public ValueTask<TValue> InvokeAsync<TValue>(string identifier, object?[]? args) =>
@@ -347,7 +351,7 @@ internal sealed class ControlledJsRuntime(
         CancellationToken cancellationToken,
         object?[]? args)
     {
-        identifier.Should().Be("import");
+        identifier.Should().Be(resolver);
         ImportCalls++;
         return (TValue)(object)await import();
     }

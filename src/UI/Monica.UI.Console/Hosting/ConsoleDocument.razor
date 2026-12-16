@@ -13,12 +13,12 @@
     <base href="@Navigation.BaseUri" />
     <ThemeStartup />
     @* Resolve first-render imports before Blazor starts. A closing socket cannot acknowledge a pending import. *@
-    <script type="module" src="@Assets["_content/Monica.UI.Console/js/console-document.js"]"></script>
+    <script type="module" data-mo-module src="@Assets["_content/Monica.UI.Console/js/console-document.js"]"></script>
     @if (ConsoleOptions.Value.EnableShell)
     {
-        <script type="module" src="@Assets["_content/Monica.UI.Console/js/shell-document.js"]"></script>
+        <script type="module" data-mo-module src="@Assets["_content/Monica.UI.Console/js/shell-document.js"]"></script>
     }
-    <script type="module" src="_content/Monica.UI.Primitives/popover.js"></script>
+    <script type="module" data-mo-module src="_content/Monica.UI.Primitives/popover.js"></script>
     <link rel="stylesheet" href="@Assets["_content/Monica.UI.Console/css/mo-theme-main.css"]" />
     <DocumentStyles Surface="UISurface.Console" />
     <link rel="icon" type="image/ico" href="@Assets["_content/Monica.UI.Console/favicon.ico"]" />
@@ -29,7 +29,7 @@
     <DocumentRecovery />
     <script src="@Assets["_content/Monica.UI.Console/js/mo-clipboard.js"]"></script>
     <script src="@Assets["_content/Monica.UI.Console/js/console-shortcuts.js"]"></script>
-    <script type="module" src="@Assets["_content/Monica.UI.Console/js/query-controls.js"]"></script>
+    <script type="module" data-mo-module src="@Assets["_content/Monica.UI.Console/js/query-controls.js"]"></script>
     <script src="@Assets["_framework/blazor.web.js"]" autostart="false"></script>
     <script src="@Assets["_content/Monica.UI.Host/js/document-start.js"]"></script>
 </body>

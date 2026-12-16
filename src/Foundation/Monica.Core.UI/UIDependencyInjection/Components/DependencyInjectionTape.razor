@@ -1,3 +1,4 @@
+@using Monica.UI.Shell.Support
 @inject IStringLocalizer<DependencyInjectionResource> L
 @inject IJSRuntime JS
 @inject Monica.UI.Hosting.UIBrowserLifetime BrowserLifetime
@@ -217,7 +218,7 @@
     protected override Task OnAfterRenderAsync(bool firstRender)
     {
         if (!firstRender || Model.Descriptors.Length == 0 || _disposed) return Task.CompletedTask;
-        _module = new MoElementModule(JS, GetModulePath(Assets), BrowserLifetime.Closed);
+        _module = new MoElementModule(JS, GetModulePath(Assets), BrowserLifetime.Closed, JsModuleSession.DocumentResolver);
         _reference = DotNetObjectReference.Create(this);
         return _module.InvokeVoidAsync("bindTape", _root, _reference);
     }

@@ -1,3 +1,4 @@
+@using Monica.UI.Shell.Support
 @using Microsoft.JSInterop
 @using Monica.Configuration.Utils
 @implements IAsyncDisposable
@@ -7,7 +8,7 @@
 
 @if (!RendererInfo.IsInteractive)
 {
-    <script type="module" src="@ConfigurationScrollInteropSession.MODULE_PATH"></script>
+    <script type="module" data-mo-module src="@ConfigurationScrollInteropSession.MODULE_PATH"></script>
 }
 <div class="configuration-definition-list-shell">
     <section class="configuration-definition-list">
@@ -343,7 +344,7 @@
         {
             if (register)
             {
-                _module = await JS.InvokeAsync<IJSObjectReference>("import", ConfigurationScrollInteropSession.MODULE_PATH);
+                _module = await JS.InvokeAsync<IJSObjectReference>(JsModuleSession.DocumentResolver, ConfigurationScrollInteropSession.MODULE_PATH);
                 if (_disposed) return;
                 await _module.InvokeVoidAsync("registerCatalogSlashShortcut", _shortcutOwner, _searchBox!.InputElement, _scrollContainer);
             }

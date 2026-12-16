@@ -1,3 +1,4 @@
+@using Monica.UI.Shell.Support
 @inject IStringLocalizer<DependencyInjectionResource> L
 @inject IJSRuntime JS
 
@@ -79,7 +80,7 @@
         {
             try
             {
-                await using var module = await JS.InvokeAsync<IJSObjectReference>("import", DependencyInjectionTape.GetModulePath(Assets));
+                await using var module = await JS.InvokeAsync<IJSObjectReference>(JsModuleSession.DocumentResolver, DependencyInjectionTape.GetModulePath(Assets));
                 await module.InvokeVoidAsync("bindMatrix", _grid);
             }
             catch (JSDisconnectedException) { }
