@@ -186,7 +186,7 @@
     }
 
     private bool HasPreviousVersion(ConfigurationUnifiedVersionSummary version) => Versions.SkipWhile(item => item.Version != version.Version).Skip(1).Any();
-    private string GroupUrl(string groupId) => Navigation.GetUriWithQueryParameters(Navigation.ToAbsoluteUri(ConfigurationUiRoutes.HISTORY_ROUTE).ToString(),
+    private string GroupUrl(string groupId) => Navigation.GetUriWithQueryParameters(Navigation.ToAbsoluteUri(ConfigurationUiRoutes.HISTORY_ROUTE.TrimStart('/')).ToString(),
         new Dictionary<string, object?> { ["groupId"] = groupId });
     /// <summary>Drains admitted confirmation, actual deletion, and parent reconciliation before teardown.</summary>
     public ValueTask DisposeAsync() => _lifetime.RetireAsync();
