@@ -12,7 +12,7 @@ body:
     id: package
     attributes:
       label: Affected package or module
-      placeholder: Monica.JobScheduler, Monica.Repository, Monica.UI, etc.
+      placeholder: Monica.JobScheduler, Monica.Repository, Monica.UI.Console, etc.
     validations:
       required: true
   - type: input

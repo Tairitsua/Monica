@@ -7,7 +7,7 @@ namespace Monica.UI.Shell.Components.Layout;
 /// <summary>Owns one navigation menu's pointer observer and serializes its browser calls with teardown.</summary>
 internal sealed class NavigationPopoverInteropSession : IAsyncDisposable
 {
-    private const string MODULE_PATH = "./_content/Monica.UI/js/navigation-popover.js";
+    private const string MODULE_PATH = "./_content/Monica.UI.Console/js/navigation-popover.js";
     private readonly SemaphoreSlim _gate = new(1, 1);
     private readonly CancellationTokenSource _lifetimeCancellation = new();
     private readonly CancellationToken _lifetimeToken;

@@ -1,4 +1,4 @@
-import * as d3 from "../../Monica.UI/lib/d3.min.mjs";
+import * as d3 from "../../Monica.UI.Console/lib/d3.min.mjs";
 
 // The topology is composed of hard dependencies. Depth is the longest prerequisite chain
 // and orb size expresses direct dependent count. Visual treatment comes from the accepted workbench.

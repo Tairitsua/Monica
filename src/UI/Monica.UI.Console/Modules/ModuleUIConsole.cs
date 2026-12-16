@@ -37,7 +37,7 @@ public class ModuleUIConsole : MonicaModule<ModuleUIConsoleOption>, IWebHostRequ
         module.Require<ModuleUIHost, ModuleUIHostOption>(options =>
         {
             options.UseConsoleDocument<ConsoleDocument>();
-            options.AddStyleSheet(UISurface.Console, "_content/Monica.UI/Monica.UI.bundle.scp.css");
+            options.AddStyleSheet(UISurface.Console, "_content/Monica.UI.Console/Monica.UI.Console.bundle.scp.css");
         });
         module.Require<ModuleClock>();
         module.Require<ModuleLocalization, ModuleLocalizationOption>(options => options.AddResource<SharedResource>());

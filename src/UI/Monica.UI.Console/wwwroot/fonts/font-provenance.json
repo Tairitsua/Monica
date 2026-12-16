@@ -99,7 +99,7 @@
       },
       "subset": {
         "tool": "skills/monica-ui-development/scripts/subset_ui_font.py",
-        "command": "--mode generate --charset gb2312 --source-font .tmp/monica-ui-font-sources/notoserifsc_variable.ttf --target-font src/UI/Monica.UI/wwwroot/fonts/NotoSerifSC-Variable.woff2",
+        "command": "--mode generate --charset gb2312 --source-font .tmp/monica-ui-font-sources/notoserifsc_variable.ttf --target-font src/UI/Monica.UI.Console/wwwroot/fonts/NotoSerifSC-Variable.woff2",
         "charset": "Every character GB2312 encodes, the ranges in GB2312_EXTRA_RANGES, and every character in src/*/Monica*/Localization/**/*.json excluding test projects.",
         "previous_asset": "Complete variable WOFF2 with 30,928 codepoints and 11,032,420 bytes.",
         "source_cmap_codepoints": 30928,
@@ -296,7 +296,7 @@
       "css_stretch": "normal",
       "subset": {
         "tool": "skills/monica-ui-development/scripts/subset_ui_font.py",
-        "command": "--mode generate --charset gb2312 --source-font .tmp/monica-ui-font-sources/xiaolai_regular.ttf --target-font src/UI/Monica.UI/wwwroot/fonts/Xiaolai-Regular.woff2",
+        "command": "--mode generate --charset gb2312 --source-font .tmp/monica-ui-font-sources/xiaolai_regular.ttf --target-font src/UI/Monica.UI.Console/wwwroot/fonts/Xiaolai-Regular.woff2",
         "charset": "Every character GB2312 encodes, the ranges in GB2312_EXTRA_RANGES, and every character in src/*/Monica*/Localization/**/*.json excluding test projects.",
         "previous_asset": "Localization-only subset with 570 codepoints.",
         "source_cmap_codepoints": 44871,

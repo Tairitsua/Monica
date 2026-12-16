@@ -147,7 +147,7 @@ public partial class DiffResultPresentation : IDisposable
             _pendingReveal = null;
             var focusLine = _focusRevealedLine;
             _focusRevealedLine = false;
-            await using var module = await JS.InvokeAsync<IJSObjectReference>("import", "./_content/Monica.UI/js/diff-reader.js");
+            await using var module = await JS.InvokeAsync<IJSObjectReference>("import", "./_content/Monica.UI.Console/js/diff-reader.js");
             if (!_retired && _pendingReveal is null)
                 await module.InvokeVoidAsync("reveal", _body, line, focusLine);
         }

@@ -1,4 +1,4 @@
-import * as d3 from '../../Monica.UI/lib/d3.min.mjs';
+import * as d3 from '../../Monica.UI.Console/lib/d3.min.mjs';
 
 // The layered, radial and force layouts share the same graph, semantic edges and camera.
 const easeOutCubic = progress => 1 - (1 - progress) ** 3;

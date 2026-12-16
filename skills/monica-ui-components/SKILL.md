@@ -5,7 +5,7 @@ description: Reuse Monica shared Blazor UI components, visual instruments, modal
 
 # Monica shared UI components
 
-Select an existing `Monica.UI` or `Monica.Markdown` component by semantic meaning before writing page-local markup.
+Select an existing `Monica.UI.Primitives`, `Monica.UI.Console` or `Monica.UI.Content` component by semantic meaning before writing page-local markup.
 
 ## Visual instruments, layout, and feedback
 

@@ -30,7 +30,7 @@
         if (!firstRender) return;
         try
         {
-            await using var module = await JS.InvokeAsync<IJSObjectReference>("import", "./_content/Monica.UI/js/navigation-search.js");
+            await using var module = await JS.InvokeAsync<IJSObjectReference>("import", "./_content/Monica.UI.Console/js/navigation-search.js");
             if (!Session.Completion.IsCompleted)
                 await module.InvokeVoidAsync("bindPalette", _root);
         }

@@ -1,5 +1,5 @@
-import * as d3 from "../../Monica.UI/lib/d3.min.mjs";
-import { roundedRectPath, topRoundedRectPath, bottomRoundedRectPath, chevronPoints } from "../../Monica.UI/js/graph/canvas-graph-theme.js";
+import * as d3 from "../../Monica.UI.Console/lib/d3.min.mjs";
+import { roundedRectPath, topRoundedRectPath, bottomRoundedRectPath, chevronPoints } from "../../Monica.UI.Console/js/graph/canvas-graph-theme.js";
 import { edgeGeometryToSvgPath } from "./buildingBlockGraphLayout.js";
 import { computeGraphFocus, suppressRestingEdges, paintGraphStatic, paintGraphOverlay } from "./buildingBlockGraphCanvasRenderer.js";
 

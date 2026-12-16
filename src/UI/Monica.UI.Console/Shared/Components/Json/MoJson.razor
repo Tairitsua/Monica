@@ -265,7 +265,7 @@
     {
         try
         {
-            _module = await JS.InvokeAsync<IJSObjectReference>("import", "./_content/Monica.UI/Shared/Components/Json/MoJson.razor.js");
+            _module = await JS.InvokeAsync<IJSObjectReference>("import", "./_content/Monica.UI.Console/Shared/Components/Json/MoJson.razor.js");
             if (!_retired) _connection = await _module.InvokeAsync<IJSObjectReference>("connect", _root);
         }
         catch (JSDisconnectedException) { }

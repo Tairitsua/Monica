@@ -10,7 +10,7 @@
   "DiffHighlightPage": {
     "PageTitle": "Text comparison",
     "Title": "Text comparison",
-    "Description": "Monica.UI reusable diff component and diagnostic workbench",
+    "Description": "Monica.UI.Console reusable diff component and diagnostic workbench",
     "Drafts": "Comparison drafts",
     "ConfigOptions": "Comparison rules",
     "MaxCharacterDiffLength": "Character detail limit",

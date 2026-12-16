@@ -10,7 +10,7 @@ namespace Monica.UI.Shell.Support;
 /// </summary>
 public class BrowserStorage(IJSRuntime jsRuntime, ILogger<BrowserStorage> logger) : IBrowserStorage
 {
-    private const string MODULE_PATH = "./_content/Monica.UI/js/mo-browser-storage.js";
+    private const string MODULE_PATH = "./_content/Monica.UI.Console/js/mo-browser-storage.js";
     private const string QUOTA_EXCEEDED_ERROR = "quota-exceeded";
     private const string STORAGE_UNAVAILABLE_ERROR = "storage-unavailable";
 

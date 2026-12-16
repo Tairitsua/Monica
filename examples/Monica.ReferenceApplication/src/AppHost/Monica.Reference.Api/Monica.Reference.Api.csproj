@@ -29,7 +29,7 @@
 
   <ItemGroup Condition="'$(IncludeDiagnostics)' == 'true'">
     <ProjectReference Include="../../../../../src/Configuration/Monica.Configuration.UI/Monica.Configuration.UI.csproj" />
-    <ProjectReference Include="../../../../../src/UI/Monica.UI/Monica.UI.csproj" />
+    <ProjectReference Include="../../../../../src/UI/Monica.UI.Console/Monica.UI.Console.csproj" />
     <ProjectReference Include="../../../../../src/Foundation/Monica.Core.UI/Monica.Core.UI.csproj" />
     <ProjectReference Include="../../../../../src/Web/Monica.WebApi.UI/Monica.WebApi.UI.csproj" />
   </ItemGroup>

@@ -24,8 +24,8 @@ from pathlib import Path, PurePosixPath
 
 
 ROOT = Path(__file__).resolve().parents[1]
-ASSETS_PATH = Path("src/UI/Monica.UI/Icons/Assets")
-CATALOG_PATH = Path("src/UI/Monica.UI/Icons/MoIcons.g.cs")
+ASSETS_PATH = Path("src/UI/Monica.UI.Console/Icons/Assets")
+CATALOG_PATH = Path("src/UI/Monica.UI.Console/Icons/MoIcons.g.cs")
 GALLERY_PATH = Path(".ui-design/moicon/index.html")
 SVG_NS = "http://www.w3.org/2000/svg"
 GROUP = ('<g fill="none" stroke="currentColor" stroke-linecap="round" '
@@ -315,10 +315,10 @@ def render_gallery(catalog: dict[str, tuple[str, str]], version: str) -> str:
 <html lang="en" data-theme="default-light">
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>MoIcon · Monica icon catalog</title>
-<link rel="icon" href="../../src/UI/Monica.UI/wwwroot/favicon.ico">
-<link rel="stylesheet" href="../../src/UI/Monica.UI/wwwroot/css/mo-fonts.css">
-<link rel="stylesheet" href="../../src/UI/Monica.UI/wwwroot/css/themes/mo-palette.css">
-<link rel="stylesheet" href="../../src/UI/Monica.UI/wwwroot/css/themes/mo-theme-default.css">
+<link rel="icon" href="../../src/UI/Monica.UI.Console/wwwroot/favicon.ico">
+<link rel="stylesheet" href="../../src/UI/Monica.UI.Console/wwwroot/css/mo-fonts.css">
+<link rel="stylesheet" href="../../src/UI/Monica.UI.Console/wwwroot/css/themes/mo-palette.css">
+<link rel="stylesheet" href="../../src/UI/Monica.UI.Console/wwwroot/css/themes/mo-theme-default.css">
 <style>
 * { box-sizing: border-box; }
 body { margin: 0; background: var(--mo-color-background); color: var(--mo-color-text); font: 15px/1.5 var(--mo-font-family-body, sans-serif); }

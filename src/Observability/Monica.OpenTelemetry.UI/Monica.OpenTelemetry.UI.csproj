@@ -8,7 +8,7 @@
   <ItemGroup>
     <ProjectReference Include="..\..\Foundation\Monica.Core\Monica.Core.csproj" />
     <ProjectReference Include="..\Monica.OpenTelemetry\Monica.OpenTelemetry.csproj" />
-    <ProjectReference Include="..\..\UI\Monica.UI\Monica.UI.csproj" />
+    <ProjectReference Include="..\..\UI\Monica.UI.Console\Monica.UI.Console.csproj" />
   </ItemGroup>
 
   <ItemGroup>

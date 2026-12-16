@@ -1,4 +1,4 @@
-import * as d3 from "../../Monica.UI/lib/d3.min.mjs";
+import * as d3 from "../../Monica.UI.Console/lib/d3.min.mjs";
 
 /** A manually ticked simulation shared by the module worker and the cancellable browser fallback. */
 export function createForceRun(job) {

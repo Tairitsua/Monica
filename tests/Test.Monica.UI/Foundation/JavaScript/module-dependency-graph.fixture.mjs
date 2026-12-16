@@ -1,9 +1,9 @@
 import { registerHooks } from "node:module";
 
-const d3 = new URL("../../../../src/UI/Monica.UI/wwwroot/lib/d3.min.mjs", import.meta.url);
+const d3 = new URL("../../../../src/UI/Monica.UI.Console/wwwroot/lib/d3.min.mjs", import.meta.url);
 const hook = registerHooks({
     resolve(specifier, context, nextResolve) {
-        return nextResolve(specifier === "../../Monica.UI/lib/d3.min.mjs" ? d3.href : specifier, context);
+        return nextResolve(specifier === "../../Monica.UI.Console/lib/d3.min.mjs" ? d3.href : specifier, context);
     }
 });
 

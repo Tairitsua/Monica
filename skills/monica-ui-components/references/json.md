@@ -1,6 +1,6 @@
 # JSON viewing and editing
 
-Use `Monica.UI.Shared.Components.Json.MoJson` for JSON evidence and drafts. It belongs to the shared `Monica.UI` library; feature modules do not need a separate JSON module or editor package. A normal Monica UI host supplies localization, theme assets, interactivity and `MoClipboard.copyText` through its shell. All assets are local.
+Use `Monica.UI.Shared.Components.Json.MoJson` for JSON evidence and drafts. It belongs to the shared `Monica.UI.Console` library; feature modules do not need a separate JSON module or editor package. A normal Monica UI host supplies localization, theme assets, interactivity and `MoClipboard.copyText` through its shell. All assets are local.
 
 ## Display a value or edit a draft
 

@@ -1,12 +1,12 @@
 # Reuse shared visual components
 
-Select the existing component by semantic meaning before writing page-local markup. These components ship in `Monica.UI` and require normal UI hosting from `$monica-infra-ui` (`references/application-hosting.md`). Callers supply localized text, admitted values, navigation targets, and business state; components own their geometry and interaction semantics.
+Select the existing component by semantic meaning before writing page-local markup. These components ship in `Monica.UI.Console` and require normal UI hosting from `$monica-infra-ui` (`references/application-hosting.md`). Callers supply localized text, admitted values, navigation targets, and business state; components own their geometry and interaction semantics.
 
 For application-owned markup and styles, see [headless browser interactions](primitives.md) for dialogs, selection, popovers and keyboard navigation.
 
 ## Select a component
 
-Visual instruments live in `Monica.UI.Shared.Components.Visual` (styled by `src/UI/Monica.UI/wwwroot/css/components/mo-visual-language.css`; never copy or override its fill/radius/padding in page CSS):
+Visual instruments live in `Monica.UI.Shared.Components.Visual` (styled by `src/UI/Monica.UI.Console/wwwroot/css/components/mo-visual-language.css`; never copy or override its fill/radius/padding in page CSS):
 
 | Need | Component | Caller responsibility and boundary |
 | --- | --- | --- |

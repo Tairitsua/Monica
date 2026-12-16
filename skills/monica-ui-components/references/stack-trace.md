@@ -12,7 +12,7 @@ builder.AddMonica(monica =>
 });
 ```
 
-The Web host keeps its normal `app.UseMonica()` and `app.MapMonica()` lifecycle. `AddStackTraceUI()` registers the stateless `StackTraceParser` once per host and contributes its own localization prerequisite and `SharedResource`. It does not add a page or require the entire shell. The example includes the shell because it supplies the ordinary rendering, theme and static-asset setup. A custom rendering host separately owns MudBlazor services/providers, the local theme/font assets, and `_content/Monica.UI/js/mo-clipboard.js`; the viewer borrows the host's `IJSRuntime` and never disposes it.
+The Web host keeps its normal `app.UseMonica()` and `app.MapMonica()` lifecycle. `AddStackTraceUI()` registers the stateless `StackTraceParser` once per host and contributes its own localization prerequisite and `SharedResource`. It does not add a page or require the entire shell. The example includes the shell because it supplies the ordinary rendering, theme and static-asset setup. A custom rendering host separately owns MudBlazor services/providers, the local theme/font assets, and `_content/Monica.UI.Console/js/mo-clipboard.js`; the viewer borrows the host's `IJSRuntime` and never disposes it.
 
 ```razor
 @using Monica.UI.UIStackTrace.Components
@@ -54,4 +54,4 @@ Use the pure support and composition tests under `tests/Test.Monica.UI/Foundatio
 
 ## Display module option diagnostics
 
-For structured options, use `ModuleOptionDiagnosticsPanel` from `Monica.UI.Shared.Components.Diagnostics` with `Diagnostics` bound to the captured `ModuleOptionDiagnostics` model. Pass the diagnostic projection, not the live options object or a hand-built JSON dump. The reusable panel belongs to `Monica.UI`; it does not require a `Monica.Core.UI` workbench. See `src/Messaging/Monica.EventBus.UI/UIEventBus/Components/EventBusProviderOptions.razor` in Monica for an embedded example.
+For structured options, use `ModuleOptionDiagnosticsPanel` from `Monica.UI.Shared.Components.Diagnostics` with `Diagnostics` bound to the captured `ModuleOptionDiagnostics` model. Pass the diagnostic projection, not the live options object or a hand-built JSON dump. The reusable panel belongs to `Monica.UI.Console`; it does not require a `Monica.Core.UI` workbench. See `src/Messaging/Monica.EventBus.UI/UIEventBus/Components/EventBusProviderOptions.razor` in Monica for an embedded example.

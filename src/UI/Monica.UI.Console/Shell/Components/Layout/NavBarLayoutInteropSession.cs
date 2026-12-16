@@ -11,7 +11,7 @@ internal sealed class NavBarLayoutInteropSession(
     IJSRuntime jsRuntime,
     NavBar callbackTarget) : IAsyncDisposable
 {
-    internal const string LAYOUT_MODULE_PATH = "./_content/Monica.UI/js/navbar-layout.js";
+    internal const string LAYOUT_MODULE_PATH = "./_content/Monica.UI.Console/js/navbar-layout.js";
 
     private readonly SemaphoreSlim _gate = new(1, 1);
     private readonly CancellationTokenSource _lifetimeCancellation = new();

@@ -12,7 +12,7 @@ namespace Monica.UI.Shell.Components.Layout;
 internal sealed class NavigationSearchInteropSession<TTarget>(IJSRuntime jsRuntime, TTarget callbackTarget) : IAsyncDisposable
     where TTarget : class
 {
-    private readonly JsModuleSession _module = new(jsRuntime, "./_content/Monica.UI/js/navigation-search.js");
+    private readonly JsModuleSession _module = new(jsRuntime, "./_content/Monica.UI.Console/js/navigation-search.js");
     private readonly object _disposeSync = new();
     private IJSObjectReference? _observer;
     private DotNetObjectReference<TTarget>? _callbackReference;

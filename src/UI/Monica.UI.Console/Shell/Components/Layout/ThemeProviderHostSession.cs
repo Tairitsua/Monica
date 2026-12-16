@@ -11,7 +11,7 @@ namespace Monica.UI.Shell.Components.Layout;
 /// </summary>
 internal sealed class ThemeProviderHostSession : IAsyncDisposable
 {
-    private const string THEME_MODULE_PATH = "./_content/Monica.UI/js/theme-helper.js";
+    private const string THEME_MODULE_PATH = "./_content/Monica.UI.Console/js/theme-helper.js";
 
     private readonly ThemeState _theme;
     private readonly IBrowserStorage _storage;

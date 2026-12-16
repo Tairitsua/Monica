@@ -3,11 +3,11 @@ import { registerHooks } from "node:module";
 import test from "node:test";
 
 // Razor static assets use sibling package URLs in the browser. Resolve these to the source tree in Node.
-const assets = new URL("../../../../src/UI/Monica.UI/wwwroot/", import.meta.url);
+const assets = new URL("../../../../src/UI/Monica.UI.Console/wwwroot/", import.meta.url);
 const hook = registerHooks({
     resolve(specifier, context, nextResolve) {
-        if (specifier.startsWith("../../Monica.UI/"))
-            return nextResolve(new URL(specifier.slice("../../Monica.UI/".length), assets).href, context);
+        if (specifier.startsWith("../../Monica.UI.Console/"))
+            return nextResolve(new URL(specifier.slice("../../Monica.UI.Console/".length), assets).href, context);
         return nextResolve(specifier, context);
     }
 });

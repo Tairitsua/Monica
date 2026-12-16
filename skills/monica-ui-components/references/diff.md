@@ -1,6 +1,6 @@
 # Text comparison and embedded Diff viewers
 
-For embedded comparisons, reference `Monica.UI` and call `AddDiffHighlight()` inside `builder.AddMonica(...)`. This registers the service and facade only. It never publishes HTTP routes, even when the host enables minimal APIs globally.
+For embedded comparisons, reference `Monica.UI.Console` and call `AddDiffHighlight()` inside `builder.AddMonica(...)`. This registers the service and facade only. It never publishes HTTP routes, even when the host enables minimal APIs globally.
 
 For the standalone workbench or HTTP exposure, use `$monica-infra-devops` → `references/diff-workbench.md`.
 

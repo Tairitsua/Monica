@@ -68,7 +68,7 @@ runpy.run_path(sys.argv[0], run_name='__main__')
         return scripts
 
     def test_repository_defaults_are_shared_across_all_locations(self) -> None:
-        resource = self.repository / "src/UI/Monica.UI/Localization/Pages/demo.json"
+        resource = self.repository / "src/UI/Monica.UI.Console/Localization/Pages/demo.json"
         resource.parent.mkdir(parents=True)
         resource.write_text('{"title": "\\u2603"}', encoding="utf-8")
         excluded = self.repository / "src/Testing/Monica.Testing/Localization"
@@ -87,7 +87,7 @@ print(json.dumps([str(font.REPO_ROOT), str(font.DEFAULT_SOURCE_FONT), str(font.D
                 root, source, target, directories = json.loads(result.stdout)
                 self.assertEqual(str(self.repository), root)
                 self.assertEqual(str(self.repository / ".tmp/monica-ui-font-sources/zcool_qingke_huangyou.ttf"), source)
-                self.assertEqual(str(self.repository / "src/UI/Monica.UI/wwwroot/fonts/Komi-ZCOOL-QingKe-HuangYou.woff2"), target)
+                self.assertEqual(str(self.repository / "src/UI/Monica.UI.Console/wwwroot/fonts/Komi-ZCOOL-QingKe-HuangYou.woff2"), target)
                 self.assertEqual([str(resource.parent.parent)], directories)
         self.assertEqual([], list(self.sandbox.rglob(".tmp")))
 
@@ -123,7 +123,7 @@ print(json.dumps(font.REPO_ROOT))
         resource = self.sandbox / "explicit-resources"
         resource.mkdir()
         (resource / "demo.json").write_text('{"title": "\\u2603"}', encoding="utf-8")
-        default_resource = self.repository / "src/UI/Monica.UI/Localization"
+        default_resource = self.repository / "src/UI/Monica.UI.Console/Localization"
         default_resource.mkdir(parents=True)
         (default_resource / "unselected.json").write_text('{"title": "\\u2665"}', encoding="utf-8")
         source = self.sandbox / "external-fonts/input.ttf"
