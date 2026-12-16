@@ -178,7 +178,7 @@
         _reveal = false;
         var focus = _focus;
         _focus = false;
-        _browser ??= new MoElementModule(JS, "./_content/Monica.Core.UI/js/observable-instance.js");
+        _browser ??= new MoElementModule(JS, $"./{Assets[ObservableWorkspace.CHART_ASSET]}");
         await _browser.InvokeVoidAsync("reveal", _root, "[data-pinned]", "nearest", focus);
     }
 
