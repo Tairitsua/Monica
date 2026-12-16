@@ -9,7 +9,6 @@
     align-items: flex-start;
     gap: 14px;
     min-width: 0;
-    padding: 22px 56px 14px 22px;
 }
 
 .policy-workbench__title > div:last-child {
@@ -49,7 +48,7 @@
     gap: 14px;
     width: 100%;
     min-width: 0;
-    padding: 0 22px;
+    padding: 16px 22px 0;
 }
 
 .policy-workbench__help,
@@ -221,7 +220,7 @@
     }
 }
 
-.policy-workbench__title--cron { padding-bottom: 16px; gap: 12px; }
+.policy-workbench__title--cron { gap: 12px; }
 .policy-workbench__title--cron > div > span { font-size: 12px; }
 .policy-workbench__title--cron .policy-workbench__title-icon ::deep .mo-icon { width: 17px; height: 17px; }
 .policy-workbench--cron { padding-bottom: 20px; }
@@ -231,7 +230,6 @@
 .policy-workbench__actions--cron .mo-button { font-weight: 500; box-shadow: none; }
 
 @media (max-width: 600px) {
-    .policy-workbench__title { padding: 18px 52px 14px 16px; }
     .policy-workbench { padding-inline: 16px; }
     .policy-workbench__actions { flex-wrap: wrap; gap: 10px; padding: 16px; }
     .policy-workbench__actions > div { margin-inline-start: auto; }

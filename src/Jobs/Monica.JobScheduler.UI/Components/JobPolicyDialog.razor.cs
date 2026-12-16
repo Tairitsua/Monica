@@ -13,7 +13,7 @@ using Monica.JobScheduler.UI.UIJobScheduler.State;
 using Monica.JobScheduler.UI.UIJobScheduler.Support;
 using Monica.Modules;
 using Monica.UI.Authorization;
-using MudBlazor;
+using Monica.UI.Shared.Components.Dialogs;
 
 namespace Monica.JobScheduler.UI.Components;
 
@@ -41,7 +41,7 @@ public partial class JobPolicyDialog : IAsyncDisposable
     private bool _reloadRequired;
 
     [Inject] private IJSRuntime JS { get; set; } = null!;
-    [CascadingParameter] private IMudDialogInstance MudDialog { get; set; } = null!;
+    [CascadingParameter] private MoDialogSession Dialog { get; set; } = null!;
     [Inject] private JobSchedulerFacade Facade { get; set; } = null!;
     [Inject] private PermissionViewState Access { get; set; } = null!;
     [Inject] private IStringLocalizer<JobSchedulerResource> L { get; set; } = null!;
@@ -202,7 +202,7 @@ public partial class JobPolicyDialog : IAsyncDisposable
                 request.State.ClearConflict();
                 _committed = true;
             })) return;
-        if (!IsDisposed) MudDialog.Close(DialogResult.Ok(policy));
+        if (!IsDisposed) Dialog.Accept(policy);
     }
 
     private async Task ReconcileAsync(PolicySaveRequest request, bool uncertain, CancellationToken cancellationToken)
@@ -307,7 +307,7 @@ public partial class JobPolicyDialog : IAsyncDisposable
 
     private string EnabledLabel(bool enabled) => enabled ? L["Policy:Values:Enabled"] : L["Policy:Values:Disabled"];
     private string FormatDuration(TimeSpan value) => TimePresentation.FormatDuration(value);
-    private void Cancel() { if (!IsDisposed && !_isSaving) MudDialog.Cancel(); }
+    private void Cancel() { if (!IsDisposed && !_isSaving) Dialog.Cancel(); }
 
     /// <summary>Cancels and drains the admitted save, then releases its draft; concurrent calls share actual completion.</summary>
     public ValueTask DisposeAsync() => _lifetime.RetireAsync(() =>

@@ -3,8 +3,8 @@
 @using Monica.JobScheduler.UI.UIJobScheduler.Executions.Support
 
 @inject JobExecutionsStateFactory PageStateFactory
-@inject IDialogService DialogService
-@inject ISnackbar Snackbar
+@inject MoDialogs Dialogs
+@inject MoNotifications Notifications
 @inject IStringLocalizer<JobSchedulerResource> L
 @inject SchedulerTimePresentation TimePresentation
 @inject NavigationManager Navigation
@@ -120,8 +120,8 @@ else if (_state is { } state)
 
     protected override async Task OnInitializedAsync()
     {
-        _inspectors = new(id => ExecutionDetailDialogLauncher.OpenAsync(DialogService, L, id), RefreshAsync);
-        _confirmations = new(OpenConfirmationAsync, CompleteCancellationAsync);
+        _inspectors = new(id => ExecutionDetailDialogLauncher.Open(Dialogs, L, id), RefreshAsync);
+        _confirmations = new(OpenConfirmation, CompleteCancellationAsync);
         var state = PageStateFactory.CreatePageState();
         _state = state;
         _routeParameters=RouteParameters;
@@ -269,33 +269,19 @@ else if (_state is { } state)
         catch (OperationCanceledException) when (_lifetime.IsRetired || state.IsDisposed) { }
     }
 
-    private Task<IDialogReference> OpenConfirmationAsync(CancellationRequest request)
-    {
-        var parameters = new DialogParameters<MudMessageBox>
-        {
-            { box => box.Title, L["Executions:Cancel:Title"].Value },
-            { box => box.MessageContent, (RenderFragment)(builder =>
-                {
-                    builder.OpenComponent<ExecutionCancellationMessage>(0);
-                    builder.AddAttribute(1, nameof(ExecutionCancellationMessage.Message), L["Executions:Cancel:Message", request.InstanceId].Value);
-                    builder.CloseComponent();
-                }) },
-            { box => box.YesText, L["Executions:Actions:Cancel"].Value },
-            { box => box.CancelText, L["Common:Keep"].Value }
-        };
-        return DialogService.ShowAsync<MudMessageBox>(null, parameters,
-            new DialogOptions { CloseButton = true, CloseOnEscapeKey = true, FullWidth = true, MaxWidth = MaxWidth.Small });
-    }
+    private MoDialogSession OpenConfirmation(CancellationRequest request) =>
+        Dialogs.OpenConfirmation(L["Executions:Cancel:Title"], L["Executions:Cancel:Message", request.InstanceId],
+            L["Executions:Actions:Cancel"], L["Common:Keep"], danger: true);
 
-    private async Task CompleteCancellationAsync(CancellationRequest request, DialogResult? confirmation)
+    private async Task CompleteCancellationAsync(CancellationRequest request, MoDialogOutcome confirmation)
     {
-        if (_lifetime.IsRetired || _state != request.State || confirmation is not { Canceled: false, Data: true }) return;
+        if (_lifetime.IsRetired || _state != request.State || !confirmation.Accepted) return;
         try
         {
             var result = await request.State.RequestCancellationAsync(request.InstanceId);
             if (_lifetime.IsRetired || _state != request.State) return;
             var feedback = ExecutionUiPresentation.GetCancellationFeedback(result, L);
-            Snackbar.Add(feedback.Message, feedback.Severity);
+            Notifications.Publish(feedback.Message, feedback.Kind);
             await RefreshAsync();
         }
         catch (OperationCanceledException) when (_lifetime.IsRetired || request.State.IsDisposed) { }

@@ -1,6 +1,6 @@
 // Blazor owns every edit and domain decision. This single form owns rapid input and submit admission.
 export function attach(form, actions, receiver) {
-    const dialog = form.closest('dialog, [role=dialog]');
+    const dialog = form.closest('dialog');
     const lock = actions.querySelector('[data-policy-lock]');
     const unconfirmed = actions.querySelector('[data-policy-unconfirmed]');
     let revision = Number(form.dataset.edit);

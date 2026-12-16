@@ -2,8 +2,7 @@ using Monica.JobScheduler.UI.Components;
 using Monica.JobScheduler.UI.Localization;
 using Monica.JobScheduler.UI.UIJobScheduler.Executions.Support;
 using Monica.Testing.Localization;
-using MudBlazor;
-using NSubstitute;
+using Monica.UI.Shared.Components.Dialogs;
 using Xunit;
 
 namespace Test.Monica.JobScheduler.UI.UIJobScheduler.Executions.Support;
@@ -13,41 +12,28 @@ public sealed class ExecutionDetailDialogLauncherTests
     [Theory]
     [InlineData(" execution ")]
     [InlineData(" \towner:上海/job?revision=2026#execution%25 \r\n")]
-    public async Task OpenAsync_WhenIdentityContainsWhitespaceUnicodeOrReservedCharacters_ShouldPassItVerbatimToNativeService(
+    public void Open_WhenIdentityContainsWhitespaceUnicodeOrReservedCharacters_ShouldPassItVerbatimToNativeService(
         string instanceId)
     {
-        var service = Substitute.For<IDialogService>();
-        var reference = Substitute.For<IDialogReference>();
-        DialogParameters? capturedParameters = null;
-        service.ShowAsync<ExecutionDetailDialog>(
-                Arg.Any<string?>(), Arg.Any<DialogParameters>())
-            .Returns(call =>
-            {
-                capturedParameters = call.Arg<DialogParameters>();
-                return Task.FromResult(reference);
-            });
-
-        var actual = await ExecutionDetailDialogLauncher.OpenAsync(
+        using var service = new MoDialogs();
+        var actual = ExecutionDetailDialogLauncher.Open(
             service, new EchoStringLocalizer<JobSchedulerResource>(), instanceId);
 
-        Assert.Same(reference, actual);
-        Assert.Equal(instanceId, Assert.IsAssignableFrom<DialogParameters>(capturedParameters)
-            .Get<string>(nameof(ExecutionDetailDialog.InstanceId)));
-        Assert.Single(service.ReceivedCalls());
+        Assert.Same(Assert.Single(service.Active), actual);
+        Assert.Equal(typeof(ExecutionDetailDialog), actual.ComponentType);
+        Assert.Equal(instanceId, actual.Parameters[nameof(ExecutionDetailDialog.InstanceId)]);
     }
 
     [Theory]
     [InlineData(null)]
     [InlineData("")]
     [InlineData(" \t\r\n")]
-    public async Task OpenAsync_WhenIdentityIsBlank_ShouldRejectBeforeCallingNativeService(string? instanceId)
+    public void Open_WhenIdentityIsBlank_ShouldRejectBeforeCallingNativeService(string? instanceId)
     {
-        var service = Substitute.For<IDialogService>();
-
-        await Assert.ThrowsAnyAsync<ArgumentException>(() =>
-            ExecutionDetailDialogLauncher.OpenAsync(
+        using var service = new MoDialogs();
+        Assert.ThrowsAny<ArgumentException>(() =>
+            ExecutionDetailDialogLauncher.Open(
                 service, new EchoStringLocalizer<JobSchedulerResource>(), instanceId!));
-
-        Assert.Empty(service.ReceivedCalls());
+        Assert.Empty(service.Active);
     }
 }

@@ -6,7 +6,7 @@
 @inject IStringLocalizer<JobSchedulerResource> L
 @inject TimeProvider TimeProvider
 @inject SchedulerTimePresentation TimePresentation
-@inject IDialogService DialogService
+@inject MoDialogs Dialogs
 
 @implements IAsyncDisposable
 
@@ -92,7 +92,7 @@
     private ExecutionDialogSession _dialogs = null!;
 
     protected override void OnInitialized() => _dialogs = new ExecutionDialogSession(
-        instanceId => ExecutionDetailDialogLauncher.OpenAsync(DialogService, L, instanceId),
+        instanceId => ExecutionDetailDialogLauncher.Open(Dialogs, L, instanceId),
         () => OnRefresh.InvokeAsync());
 
     public ValueTask DisposeAsync() => _dialogs.DisposeAsync();

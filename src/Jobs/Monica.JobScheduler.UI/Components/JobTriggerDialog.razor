@@ -1,3 +1,4 @@
+@using System.Globalization
 @using Monica.UI.Shared.Components.Json
 @using System.Text.Json
 @using Monica.JobScheduler.UI.Localization
@@ -10,7 +11,7 @@
 
 @implements IAsyncDisposable
 
-<MudDialog>
+<MoDialog Width="36rem" Dismissible="@(!_isSubmitting)" DismissRequested="Cancel">
     <TitleContent>
         <div class="trigger-dialog__title">
             <h3>@L["Trigger:Title"]</h3>
@@ -18,7 +19,7 @@
             <code title="@Definition.Declaration.JobKey">@Definition.Declaration.JobKey</code>
         </div>
     </TitleContent>
-    <DialogContent>
+    <ChildContent>
         <MoAuthorize Permission="@JobSchedulerPermissions.View" Context="view">
             <NotAuthorized><div class="mo-alert" role="alert" data-tone="error">@L["Access:ActionDenied"]</div></NotAuthorized>
             <Authorized>
@@ -60,37 +61,30 @@
                                             @L["Trigger:Delay:Description"]
                                         </small>
                                     </div>
-                                    <MudSwitch T="bool"
-                                               Value="@_delayEnabled"
-                                               ValueChanged="SetDelayEnabled"
-                                               Color="Color.Primary"
-                                               Disabled="@_isSubmitting"
-                                               aria-label="@L["Trigger:Delay:Enable"]">
+                                    <label class="trigger-dialog__delay">
+                                        <input class="mo-check" type="checkbox" role="switch" disabled="@_isSubmitting"
+                                               @bind:get="_delayEnabled" @bind:set="SetDelayEnabled" />
                                         @L["Trigger:Delay:Enable"]
-                                    </MudSwitch>
+                                    </label>
                                 </div>
 
                                 @if (_delayEnabled)
                                 {
                                     <div class="trigger-dialog__availability-fields">
-                                        <MudDatePicker Date="@_availableDate"
-                                                       DateChanged="SetAvailableDate"
-                                                       Label="@L["Trigger:Delay:Date"]"
-                                                       DateFormat="yyyy-MM-dd"
-                                                       MinDate="@TimePresentation.ToSchedulerWallTime(TimeProvider.GetUtcNow()).Date"
-                                                       Clearable="true"
-                                                       Variant="Variant.Outlined"
-                                                       Margin="Margin.Dense"
-                                                       Disabled="@_isSubmitting"
-                                                       Error="@(_availabilityError is not null)" AdornmentIcon="@MoIcons.Calendar" PreviousIcon="@MoIcons.ChevronLeft" NextIcon="@MoIcons.ChevronRight" ClearIcon="@MoIcons.Close" />
-                                        <MudTimePicker Time="@_availableTime"
-                                                       TimeChanged="SetAvailableTime"
-                                                       Label="@L["Trigger:Delay:Time"]"
-                                                       Clearable="true"
-                                                       Variant="Variant.Outlined"
-                                                       Margin="Margin.Dense"
-                                                       Disabled="@_isSubmitting"
-                                                       Error="@(_availabilityError is not null)" AdornmentIcon="@MoIcons.Clock" ClearIcon="@MoIcons.Close" />
+                                        <label class="mo-field">
+                                            @L["Trigger:Delay:Date"]
+                                            <input class="mo-input" type="date" disabled="@_isSubmitting"
+                                                   min="@TimePresentation.ToSchedulerWallTime(TimeProvider.GetUtcNow()).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)"
+                                                   aria-invalid="@(_availabilityError is null ? "false" : "true")"
+                                                   @bind:get="_availableDate" @bind:set="SetAvailableDate" />
+                                        </label>
+                                        <label class="mo-field">
+                                            @L["Trigger:Delay:Time"]
+                                            <input class="mo-input" type="time" disabled="@_isSubmitting"
+                                                   aria-invalid="@(_availabilityError is null ? "false" : "true")"
+                                                   value="@_availableTime?.ToString(@"hh\:mm", CultureInfo.InvariantCulture)"
+                                                   @onchange="SetAvailableTime" />
+                                        </label>
                                     </div>
                                     @if (_availabilityError is not null)
                                     {
@@ -111,8 +105,8 @@
                 </MoAuthorize>
             </Authorized>
         </MoAuthorize>
-    </DialogContent>
-    <DialogActions>
+    </ChildContent>
+    <FooterContent>
         <div class="trigger-dialog__actions">
             <button type="button" class="mo-button" data-variant="text" disabled="@_isSubmitting" @onclick="Cancel" aria-label="@L["Common:Cancel"]">
                 @L["Common:Cancel"]
@@ -125,16 +119,17 @@
                 </SchedulerAction>
             </MoAuthorize>
         </div>
-    </DialogActions>
-</MudDialog>
+    </FooterContent>
+</MoDialog>
 
 @code {
     private readonly SchedulerOperationLifetime _lifetime = new();
     private readonly string _instanceId = Guid.NewGuid().ToString("N");
 
     [CascadingParameter]
-    private IMudDialogInstance MudDialog { get; set; } = null!;
+    private MoDialogSession Dialog { get; set; } = null!;
 
+    /// <summary>The exact triggered definition to execute with the submitted arguments.</summary>
     [Parameter, EditorRequired]
     public JobDefinition Definition { get; set; } = null!;
 
@@ -211,7 +206,7 @@
                 return;
             }
 
-            MudDialog.Close(DialogResult.Ok(execution));
+            Dialog.Accept(execution);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { throw; }
         catch (Exception)
@@ -328,14 +323,15 @@
         _availabilityError = null;
     }
 
-    private void SetAvailableTime(TimeSpan? value)
+    private void SetAvailableTime(ChangeEventArgs e)
     {
         if (IsDisposed)
         {
             return;
         }
 
-        _availableTime = value;
+        _availableTime = TimeSpan.TryParseExact(e.Value as string, @"hh\:mm", CultureInfo.InvariantCulture,
+            out var time) ? time : null;
         _availabilityError = null;
     }
 
@@ -347,7 +343,7 @@
     {
         if (!IsDisposed)
         {
-            MudDialog.Cancel();
+            Dialog.Cancel();
         }
     }
 

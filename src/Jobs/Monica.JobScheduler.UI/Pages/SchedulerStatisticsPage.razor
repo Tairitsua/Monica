@@ -8,7 +8,7 @@
 @inject SchedulerStatisticsPageStateFactory PageStateFactory
 @inject IStringLocalizer<JobSchedulerResource> L
 @inject SchedulerTimePresentation TimePresentation
-@inject IDialogService DialogService
+@inject MoDialogs Dialogs
 @inject NavigationManager Navigation
 
 @implements IAsyncDisposable
@@ -113,7 +113,7 @@
 
     protected override async Task OnInitializedAsync()
     {
-        _inspectors = new(id => ExecutionDetailDialogLauncher.OpenAsync(DialogService, L, id), RefreshAsync);
+        _inspectors = new(id => ExecutionDetailDialogLauncher.Open(Dialogs, L, id), RefreshAsync);
         _routeQuery = (Owner, Job, RouteRange);
         var state = PageStateFactory.Create(Owner, Job, RouteRange);
         _state = state;
@@ -132,7 +132,7 @@
         _inspectors = null;
         if (previous is not null) await previous.DisposeAsync();
         if (version != _queryVersion || _lifetime.IsRetired) return;
-        _inspectors = new(id => ExecutionDetailDialogLauncher.OpenAsync(DialogService, L, id), RefreshAsync);
+        _inspectors = new(id => ExecutionDetailDialogLauncher.Open(Dialogs, L, id), RefreshAsync);
         await RunStateAsync(current => current.SetQueryAsync(query.Owner, query.Job, query.RouteRange));
     }
 

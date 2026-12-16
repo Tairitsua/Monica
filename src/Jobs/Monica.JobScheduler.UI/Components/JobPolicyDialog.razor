@@ -1,9 +1,7 @@
-@using Monica.UI.Shared.Components.Dialogs
 @using Monica.JobScheduler.UI.Localization
 
-<MudDialog Class="@(ScheduleOnly ? "scheduler-schedule-dialog" : "scheduler-policy-dialog")"
-           Style="width:760px;max-width:calc(100vw - 32px)"
-           Gutters="false" TitleClass="pa-0" ContentClass="pa-0" ActionsClass="pa-0">
+<MoDialog Class="@(ScheduleOnly ? "scheduler-schedule-dialog" : "scheduler-policy-dialog")" Width="47.5rem"
+          Dismissible="@(!_isSaving)" DismissRequested="Cancel">
     <TitleContent>
         <div class="policy-workbench__title @(ScheduleOnly ? "policy-workbench__title--cron" : null)">
             <div class="policy-workbench__title-icon" aria-hidden="true">
@@ -15,7 +13,7 @@
             </div>
         </div>
     </TitleContent>
-    <DialogContent>
+    <ChildContent>
         <form id="@_editorId" @ref="_form" inert data-edit="@_edit" data-receipt="@_receipt">
             <MoAuthorize Permission="@JobSchedulerPermissions.View" Context="view">
                 <NotAuthorized><div class="mo-alert" role="alert" data-tone="error">@L["Access:ActionDenied"]</div></NotAuthorized>
@@ -161,8 +159,8 @@
                 </Authorized>
             </MoAuthorize>
         </form>
-    </DialogContent>
-    <DialogActions>
+    </ChildContent>
+    <FooterContent>
         <div @ref="_actions" class="policy-workbench__actions @(ScheduleOnly ? "policy-workbench__actions--cron" : null)">
             <small aria-live="polite">
                 @(ScheduleOnly
@@ -185,5 +183,5 @@
                 </fieldset>
             </div>
         </div>
-    </DialogActions>
-</MudDialog>
+    </FooterContent>
+</MoDialog>

@@ -6,7 +6,7 @@
 @using Monica.JobScheduler.UI.UIJobScheduler.Executions.Support
 @inject JobSchedulerFacade Facade
 @inject PermissionViewState Access
-@inject IDialogService DialogService
+@inject MoDialogs Dialogs
 @inject IStringLocalizer<JobSchedulerResource> L
 @inject SchedulerTimePresentation TimePresentation
 @inject Monica.UI.Shared.Services.MoTimeFormatter ClockFormatter
@@ -275,7 +275,7 @@
         || job.Definition.OwnerKey.Contains(_filter, StringComparison.OrdinalIgnoreCase)
         || job.Definition.Declaration.JobKey.Contains(_filter, StringComparison.OrdinalIgnoreCase));
 
-    protected override void OnInitialized() => _inspectors = new(id => ExecutionDetailDialogLauncher.OpenAsync(DialogService, L, id), LoadAsync);
+    protected override void OnInitialized() => _inspectors = new(id => ExecutionDetailDialogLauncher.Open(Dialogs, L, id), LoadAsync);
     protected override Task OnParametersSetAsync()
     {
         _filter = Search ?? string.Empty;

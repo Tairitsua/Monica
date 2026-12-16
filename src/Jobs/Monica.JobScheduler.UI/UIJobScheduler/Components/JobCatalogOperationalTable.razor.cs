@@ -11,7 +11,7 @@ using Monica.JobScheduler.UI.UIJobScheduler.Executions.Support;
 using Monica.JobScheduler.UI.UIJobScheduler.Shared;
 using Monica.JobScheduler.UI.UIJobScheduler.Support;
 using Monica.UI.Icons;
-using MudBlazor;
+using Monica.UI.Shared.Components.Dialogs;
 
 namespace Monica.JobScheduler.UI.UIJobScheduler.Components;
 
@@ -33,10 +33,10 @@ public partial class JobCatalogOperationalTable : IAsyncDisposable
     private IJSRuntime JsRuntime { get; set; } = null!;
 
     [Inject]
-    private ISnackbar Snackbar { get; set; } = null!;
+    private MoNotifications Notifications { get; set; } = null!;
 
     [Inject]
-    private IDialogService DialogService { get; set; } = null!;
+    private MoDialogs Dialogs { get; set; } = null!;
 
     [Inject] private NavigationManager Navigation { get; set; } = null!;
 
@@ -152,7 +152,7 @@ public partial class JobCatalogOperationalTable : IAsyncDisposable
     {
         _paging = new(_operations, PageSize, (page, token) => ServerData(page, token));
         _dialogs = new ExecutionDialogSession(
-            instanceId => ExecutionDetailDialogLauncher.OpenAsync(DialogService, L, instanceId),
+            instanceId => ExecutionDetailDialogLauncher.Open(Dialogs, L, instanceId),
             ReloadAsync);
     }
 
@@ -211,9 +211,9 @@ public partial class JobCatalogOperationalTable : IAsyncDisposable
         }
 
         if (IsDisposed) return;
-        Snackbar.Add(
+        Notifications.Publish(
             copied ? L["Catalog:Actions:CopiedKey"] : L["Catalog:Actions:CopyKeyFailed"],
-            copied ? Severity.Success : Severity.Warning);
+            copied ? MoNoticeKind.Success : MoNoticeKind.Warning);
     }
 
     private string GetNextRunStatusLabel(JobOperationalSummary summary) => summary.RecurringScheduleStatus switch

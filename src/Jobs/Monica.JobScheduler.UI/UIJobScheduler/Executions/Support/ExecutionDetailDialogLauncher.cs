@@ -1,7 +1,7 @@
 using Microsoft.Extensions.Localization;
 using Monica.JobScheduler.UI.Components;
 using Monica.JobScheduler.UI.Localization;
-using MudBlazor;
+using Monica.UI.Shared.Components.Dialogs;
 
 namespace Monica.JobScheduler.UI.UIJobScheduler.Executions.Support;
 
@@ -11,10 +11,10 @@ namespace Monica.JobScheduler.UI.UIJobScheduler.Executions.Support;
 internal static class ExecutionDetailDialogLauncher
 {
     /// <summary>
-    /// Opens one execution-detail dialog and returns after the dialog is visible.
+    /// Reserves an execution-detail dialog session before the inspector renders.
     /// </summary>
-    internal static Task<IDialogReference> OpenAsync(
-        IDialogService dialogService,
+    internal static MoDialogSession Open(
+        MoDialogs dialogService,
         IStringLocalizer<JobSchedulerResource> localizer,
         string instanceId)
     {
@@ -22,24 +22,19 @@ internal static class ExecutionDetailDialogLauncher
         ArgumentNullException.ThrowIfNull(localizer);
         ArgumentException.ThrowIfNullOrWhiteSpace(instanceId);
 
-        var parameters = new DialogParameters<ExecutionDetailDialog>
-        {
-            { dialog => dialog.InstanceId, instanceId }
-        };
-        return dialogService.ShowAsync<ExecutionDetailDialog>(
-            localizer["ExecutionDetail:Title"],
-            parameters);
+        return dialogService.Open<ExecutionDetailDialog>(localizer["ExecutionDetail:Title"],
+            new Dictionary<string, object?> { [nameof(ExecutionDetailDialog.InstanceId)] = instanceId });
     }
 
     /// <summary>
     /// Opens one execution-detail dialog and observes it until it closes.
     /// </summary>
     internal static async Task ShowAsync(
-        IDialogService dialogService,
+        MoDialogs dialogService,
         IStringLocalizer<JobSchedulerResource> localizer,
         string instanceId)
     {
-        var dialog = await OpenAsync(dialogService, localizer, instanceId);
-        await dialog.Result;
+        var dialog = Open(dialogService, localizer, instanceId);
+        await dialog.Completion;
     }
 }

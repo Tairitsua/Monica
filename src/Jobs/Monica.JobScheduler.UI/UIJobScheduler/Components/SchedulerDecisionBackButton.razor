@@ -1,10 +1,23 @@
 @inject IStringLocalizer<JobSchedulerResource> L
 
-<button type="button" class="mo-button" data-variant="text" autofocus disabled="@Disabled" @onclick="OnClick">@L["Cleanup:Back"]</button>
+<button @ref="_back" data-scheduler-back type="button" class="mo-button" data-variant="text" autofocus disabled="@Disabled" @onclick="OnClick">@L["Cleanup:Back"]</button>
 
 @code {
     /// <summary>Gets whether an admitted decision is still in progress.</summary>
     [Parameter] public bool Disabled { get; set; }
     /// <summary>Gets the native dialog cancellation action.</summary>
     [Parameter] public EventCallback OnClick { get; set; }
+
+    private ElementReference _back;
+    private bool _focusAfterPreview;
+
+    /// <inheritdoc />
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        // The modal focuses an initially enabled button. A delayed preview may temporarily disable every control.
+        if (firstRender) _focusAfterPreview = Disabled;
+        if (!_focusAfterPreview || Disabled) return;
+        _focusAfterPreview = false;
+        await _back.FocusAsync(preventScroll: true);
+    }
 }

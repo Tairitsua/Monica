@@ -1,11 +1,10 @@
 using System.Text.Json;
-using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Localization;
 using Monica.JobScheduler.Models.Execution;
 using Monica.JobScheduler.UI.Localization;
 using Monica.JobScheduler.UI.UIJobScheduler.Executions.State;
 using Monica.UI.Icons;
-using MudBlazor;
+using Monica.UI.Shared.Components.Dialogs;
 
 namespace Monica.JobScheduler.UI.UIJobScheduler.Executions.Support;
 
@@ -26,38 +25,29 @@ internal static class ExecutionUiPresentation
             INDENTED_JSON_OPTIONS);
     }
 
-    internal static (string Message, Severity Severity) GetCancellationFeedback(
+    internal static (string Message, MoNoticeKind Kind) GetCancellationFeedback(
         ExecutionCancellationUiResult result,
         IStringLocalizer<JobSchedulerResource> localizer)
     {
         if (result.Error is not null)
         {
-            return (result.Error, Severity.Error);
+            return (result.Error, MoNoticeKind.Error);
         }
 
         if (!result.IsAuthorized)
         {
-            return (localizer["Access:ActionDenied"].Value, Severity.Error);
+            return (localizer["Access:ActionDenied"].Value, MoNoticeKind.Error);
         }
 
         return result.Status switch
         {
-            JobCancellationStatus.Cancelled => (localizer["Executions:Cancel:Cancelled"].Value, Severity.Success),
-            JobCancellationStatus.CancellationRequested => (localizer["Executions:Cancel:Requested"].Value, Severity.Success),
-            JobCancellationStatus.AlreadyTerminal => (localizer["Executions:Cancel:AlreadyTerminal"].Value, Severity.Info),
-            JobCancellationStatus.NotFound => (localizer["Executions:Cancel:NotFound"].Value, Severity.Warning),
-            _ => (localizer["Executions:Cancel:Failed"].Value, Severity.Error)
+            JobCancellationStatus.Cancelled => (localizer["Executions:Cancel:Cancelled"].Value, MoNoticeKind.Success),
+            JobCancellationStatus.CancellationRequested => (localizer["Executions:Cancel:Requested"].Value, MoNoticeKind.Success),
+            JobCancellationStatus.AlreadyTerminal => (localizer["Executions:Cancel:AlreadyTerminal"].Value, MoNoticeKind.Info),
+            JobCancellationStatus.NotFound => (localizer["Executions:Cancel:NotFound"].Value, MoNoticeKind.Warning),
+            _ => (localizer["Executions:Cancel:Failed"].Value, MoNoticeKind.Error)
         };
     }
-
-    internal static Color GetLogLevelColor(LogLevel logLevel) => logLevel switch
-    {
-        LogLevel.Trace or LogLevel.Debug => Color.Default,
-        LogLevel.Information => Color.Info,
-        LogLevel.Warning => Color.Warning,
-        LogLevel.Error or LogLevel.Critical => Color.Error,
-        _ => Color.Default
-    };
 
     internal static string GetStateIcon(JobExecutionState state) => state switch
     {

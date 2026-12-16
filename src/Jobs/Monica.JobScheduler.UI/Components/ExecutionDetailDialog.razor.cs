@@ -13,7 +13,7 @@ using Monica.JobScheduler.UI.UIJobScheduler.Executions.Support;
 using Monica.JobScheduler.UI.UIJobScheduler.Shared;
 using Monica.JobScheduler.UI.UIJobScheduler.Support;
 using Monica.Modules;
-using MudBlazor;
+using Monica.UI.Shared.Components.Dialogs;
 
 namespace Monica.JobScheduler.UI.Components;
 
@@ -23,14 +23,14 @@ public partial class ExecutionDetailDialog : IAsyncDisposable
     [Inject] private AuthenticationStateProvider Authentication { get; set; } = null!;
     [Inject] private JobExecutionsStateFactory PageStateFactory { get; set; } = null!;
     [Inject] private IStringLocalizer<JobSchedulerResource> L { get; set; } = null!;
-    [Inject] private IDialogService DialogService { get; set; } = null!;
+    [Inject] private MoDialogs Dialogs { get; set; } = null!;
     [Inject] private IJSRuntime JsRuntime { get; set; } = null!;
-    [Inject] private ISnackbar Snackbar { get; set; } = null!;
+    [Inject] private MoNotifications Notifications { get; set; } = null!;
     [Inject] private NavigationManager Navigation { get; set; } = null!;
     [Inject] private SchedulerTimePresentation TimePresentation { get; set; } = null!;
     [Inject] private TimeProvider TimeProvider { get; set; } = null!;
     [Inject] private IOptions<ModuleJobSchedulerUIOption> Options { get; set; } = null!;
-    [CascadingParameter] private IMudDialogInstance MudDialog { get; set; } = null!;
+    [CascadingParameter] private MoDialogSession Dialog { get; set; } = null!;
 
     private string AccessDeniedDescription => L["Access:DeniedDescription"].Value;
 
@@ -52,7 +52,7 @@ public partial class ExecutionDetailDialog : IAsyncDisposable
 
     protected override async Task OnInitializedAsync()
     {
-        _confirmations = new(OpenConfirmationAsync, CompleteCancellationAsync);
+        _confirmations = new(OpenConfirmation, CompleteCancellationAsync);
         var state = PageStateFactory.CreateDetailState(InstanceId);
         _state = state;
         state.StateChanged += OnStateChangedAsync;
@@ -96,8 +96,6 @@ public partial class ExecutionDetailDialog : IAsyncDisposable
     {
         if (_lifetime.IsRetired) return;
         StateHasChanged();
-        // MudBlazor renders TitleContent in the owning container, outside this component's render tree.
-        MudDialog.StateHasChanged();
     });
 
     private async Task RefreshAsync()
@@ -125,8 +123,8 @@ public partial class ExecutionDetailDialog : IAsyncDisposable
                     copied = false;
                 }
                 if (!_lifetime.IsRetired)
-                    Snackbar.Add(copied ? L["ExecutionDetail:Copied"] : L["ExecutionDetail:CopyFailed"],
-                        copied ? Severity.Success : Severity.Warning);
+                    Notifications.Publish(copied ? L["ExecutionDetail:Copied"] : L["ExecutionDetail:CopyFailed"],
+                        copied ? MoNoticeKind.Success : MoNoticeKind.Warning);
             });
         }
         catch (OperationCanceledException) when (_lifetime.IsRetired || state.IsDisposed) { }
@@ -147,27 +145,13 @@ public partial class ExecutionDetailDialog : IAsyncDisposable
         catch (OperationCanceledException) when (_lifetime.IsRetired || state.IsDisposed) { }
     }
 
-    private Task<IDialogReference> OpenConfirmationAsync(CancellationRequest request)
-    {
-        var parameters = new DialogParameters<MudMessageBox>
-        {
-            { box => box.Title, L["Executions:Cancel:Title"].Value },
-            { box => box.MessageContent, (RenderFragment)(builder =>
-                {
-                    builder.OpenComponent<ExecutionCancellationMessage>(0);
-                    builder.AddAttribute(1, nameof(ExecutionCancellationMessage.Message), L["Executions:Cancel:Message", request.InstanceId].Value);
-                    builder.CloseComponent();
-                }) },
-            { box => box.YesText, L["Executions:Actions:Cancel"].Value },
-            { box => box.CancelText, L["Common:Keep"].Value }
-        };
-        return DialogService.ShowAsync<MudMessageBox>(null, parameters,
-            new DialogOptions { CloseButton = true, CloseOnEscapeKey = true, FullWidth = true, MaxWidth = MaxWidth.Small });
-    }
+    private MoDialogSession OpenConfirmation(CancellationRequest request) =>
+        Dialogs.OpenConfirmation(L["Executions:Cancel:Title"], L["Executions:Cancel:Message", request.InstanceId],
+            L["Executions:Actions:Cancel"], L["Common:Keep"], danger: true);
 
-    private async Task CompleteCancellationAsync(CancellationRequest request, DialogResult? confirmation)
+    private async Task CompleteCancellationAsync(CancellationRequest request, MoDialogOutcome confirmation)
     {
-        if (_lifetime.IsRetired || _state != request.State || confirmation is not { Canceled: false, Data: true }) return;
+        if (_lifetime.IsRetired || _state != request.State || !confirmation.Accepted) return;
         try
         {
             // The state owns one immutable identity; verify it still matches the actual native request.
@@ -175,7 +159,7 @@ public partial class ExecutionDetailDialog : IAsyncDisposable
             var result = await request.State.RequestCancellationAsync();
             if (_lifetime.IsRetired) return;
             var feedback = ExecutionUiPresentation.GetCancellationFeedback(result, L);
-            Snackbar.Add(feedback.Message, feedback.Severity);
+            Notifications.Publish(feedback.Message, feedback.Kind);
         }
         catch (OperationCanceledException) when (_lifetime.IsRetired || request.State.IsDisposed) { }
     }
@@ -185,18 +169,18 @@ public partial class ExecutionDetailDialog : IAsyncDisposable
         if (_lifetime.IsRetired) return;
         var template = _state?.Execution?.Template;
         var returnUrl = Navigation.ToAbsoluteUri(Navigation.Uri).PathAndQuery;
-        MudDialog.Close();
+        Dialog.Cancel();
         Navigation.NavigateTo(template is null ? JobCatalogPage.PAGE_URL
             : JobSchedulerUiUrls.JobDefinition(new JobId(template.OwnerKey, template.JobKey), returnUrl));
     }
 
-    private void Close() => MudDialog.Close();
+    private void Close() => Dialog.Cancel();
 
     private void OpenExecutionLedger()
     {
         if (_lifetime.IsRetired || _state?.Execution is not { } execution) return;
         var url = $"{JobExecutionsPage.PAGE_URL}?q={Uri.EscapeDataString(execution.InstanceId)}&owner={Uri.EscapeDataString(execution.Template.OwnerKey)}&job={Uri.EscapeDataString(execution.Template.JobKey)}&range=all";
-        MudDialog.Close();
+        Dialog.Cancel();
         Navigation.NavigateTo(url);
     }
 
@@ -211,11 +195,11 @@ public partial class ExecutionDetailDialog : IAsyncDisposable
                 if (!await state.ReauthorizeAsync() || _lifetime.IsRetired) return;
                 var copied = await JsRuntime.InvokeAsync<bool>("MoClipboard.copyText", token, exactId);
                 if (!_lifetime.IsRetired)
-                    Snackbar.Add(L[copied ? "Workspace:IdCopied" : "ExecutionDetail:CopyFailed"], copied ? Severity.Success : Severity.Warning);
+                    Notifications.Publish(L[copied ? "Workspace:IdCopied" : "ExecutionDetail:CopyFailed"], copied ? MoNoticeKind.Success : MoNoticeKind.Warning);
             });
         }
         catch (OperationCanceledException) when (_lifetime.IsRetired || state.IsDisposed) { }
-        catch (JSException) { if (!_lifetime.IsRetired) Snackbar.Add(L["ExecutionDetail:CopyFailed"], Severity.Warning); }
+        catch (JSException) { if (!_lifetime.IsRetired) Notifications.Publish(L["ExecutionDetail:CopyFailed"], MoNoticeKind.Warning); }
     }
 
     /// <inheritdoc />

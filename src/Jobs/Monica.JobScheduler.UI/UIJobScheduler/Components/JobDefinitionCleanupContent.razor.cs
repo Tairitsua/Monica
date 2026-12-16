@@ -5,7 +5,7 @@ using Monica.JobScheduler.Models;
 using Monica.JobScheduler.Models.Definitions;
 using Monica.JobScheduler.UI.UIJobScheduler.State;
 using Monica.JobScheduler.UI.UIJobScheduler.Support;
-using MudBlazor;
+using Monica.UI.Shared.Components.Dialogs;
 
 namespace Monica.JobScheduler.UI.UIJobScheduler.Components;
 
@@ -47,8 +47,8 @@ public partial class JobDefinitionCleanupContent
     {
         _state = Factory.Create();
         _state.Changed += ChangedAsync;
-        _cleanupDialog = new(OpenCleanupDialogAsync, CompletedAsync);
-        _ownerDialog = new(OpenOwnerDialogAsync, CompletedAsync);
+        _cleanupDialog = new(OpenCleanupDialog, CompletedAsync);
+        _ownerDialog = new(OpenOwnerDialog, CompletedAsync);
         await _state.CheckAccessAsync();
     }
 
@@ -129,33 +129,28 @@ public partial class JobDefinitionCleanupContent
     private Task PreviewItemAsync(JobId id) => _state is { CanRemoveInspection: true, IsStale: false, Busy: false }
         ? _cleanupDialog!.OpenAsync([id]) : Task.CompletedTask;
 
-    private Task<IDialogReference> OpenCleanupDialogAsync(JobId[] ids) => Dialogs.ShowAsync<DefinitionCleanupDialog>(L["Cleanup:Preview"],
-        new DialogParameters<DefinitionCleanupDialog>
-        {
-            { dialog => dialog.Ids, ids },
-            { dialog => dialog.OperationError, (Func<string?>)(() => _state?.OperationError) },
-            { dialog => dialog.Preview, (Func<IReadOnlyList<JobId>, bool, Task<JobDefinitionCleanupPlan?>>)_state!.PreviewAsync },
-            { dialog => dialog.Apply, (Func<JobDefinitionCleanupPlan, Task<JobDefinitionMaintenanceResult?>>)_state.RemoveAsync }
-        }, DecisionOptions);
+    private MoDialogSession OpenCleanupDialog(JobId[] ids) => Dialogs.Open<DefinitionCleanupDialog>(L["Cleanup:Preview"],
+        new Dictionary<string, object?> {
+            [nameof(DefinitionCleanupDialog.Ids)] = ids,
+            [nameof(DefinitionCleanupDialog.OperationError)] = (Func<string?>)(() => _state?.OperationError),
+            [nameof(DefinitionCleanupDialog.Preview)] = (Func<IReadOnlyList<JobId>, bool, Task<JobDefinitionCleanupPlan?>>)_state!.PreviewAsync,
+            [nameof(DefinitionCleanupDialog.Apply)] = (Func<JobDefinitionCleanupPlan, Task<JobDefinitionMaintenanceResult?>>)_state.RemoveAsync
+        });
 
-    private Task<IDialogReference> OpenOwnerDialogAsync(string owner) => Dialogs.ShowAsync<OwnerRetirementDialog>(L["Cleanup:RetireTitle"],
-        new DialogParameters<OwnerRetirementDialog>
-        {
-            { dialog => dialog.Owner, owner },
-            { dialog => dialog.OperationError, (Func<string?>)(() => _state?.OperationError) },
-            { dialog => dialog.Preview, (Func<string, Task<JobOwnerRetirementPreview?>>)_state!.PreviewRetirementAsync },
-            { dialog => dialog.Apply, (Func<JobOwnerRetirementPreview, Task<JobDefinitionMaintenanceResult?>>)_state.RetireAsync }
-        }, DecisionOptions);
+    private MoDialogSession OpenOwnerDialog(string owner) => Dialogs.Open<OwnerRetirementDialog>(L["Cleanup:RetireTitle"],
+        new Dictionary<string, object?> {
+            [nameof(OwnerRetirementDialog.Owner)] = owner,
+            [nameof(OwnerRetirementDialog.OperationError)] = (Func<string?>)(() => _state?.OperationError),
+            [nameof(OwnerRetirementDialog.Preview)] = (Func<string, Task<JobOwnerRetirementPreview?>>)_state!.PreviewRetirementAsync,
+            [nameof(OwnerRetirementDialog.Apply)] = (Func<JobOwnerRetirementPreview, Task<JobDefinitionMaintenanceResult?>>)_state.RetireAsync
+        });
 
-    private async Task CompletedAsync<T>(T request, DialogResult? result)
+    private async Task CompletedAsync<T>(T request, MoDialogOutcome result)
     {
-        if (_disposed || result?.Canceled != false) return;
+        if (_disposed || !result.Accepted) return;
         InspectorVisibilityChanged(false);
         await RefreshAsync();
     }
-
-    private static DialogOptions DecisionOptions => new()
-    { FullWidth = true, MaxWidth = MaxWidth.Medium, CloseButton = false, CloseOnEscapeKey = true, BackdropClick = false };
 
     /// <summary>Retires both dialog producers and state before draining either side of the route.</summary>
     public ValueTask DisposeAsync()
