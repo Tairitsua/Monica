@@ -1,9 +1,8 @@
 @using Microsoft.Extensions.Localization
 @using Monica.AI.KnowledgeBase.Models
 @using Monica.AI.UI.Localization
-@using Monica.UI.Localization
+@using Monica.UI.Shared.Components.Visual
 @inject IStringLocalizer<AIResource> L
-@inject IStringLocalizer<SharedResource> Shared
 
 <div class="document-table">
     @if (Items.Count == 0)
@@ -23,31 +22,17 @@
                 }
             </tbody>
         </table>
-        <nav class="mo-pager" aria-label="@Shared["Pager:Navigation"]">
-            <span class="document-range" role="status">@Shared["Pager:Range", (_page - 1) * _pageSize + 1, Math.Min(_page * _pageSize, Items.Count), Items.Count]</span>
-            <select class="mo-input" aria-label="@L["KnowledgeWorkbench:RowsPerPage"]" @bind="_pageSize" @bind:after="ResetPage">
-                <option value="10">10</option>
-                <option value="25">25</option>
-                <option value="50">50</option>
-            </select>
-            <button type="button" class="mo-icon-button" data-size="small" disabled="@(_page == 1)"
-                    aria-label="@L["KnowledgeWorkbench:FirstPage"]" @onclick="ResetPage">
-                <MoIcon Icon="@MoIcons.FirstPage" />
-            </button>
-            <button type="button" class="mo-icon-button" data-size="small" disabled="@(_page == 1)"
-                    aria-label="@Shared["Pager:Previous"]" @onclick="() => _page = Math.Max(_page - 1, 1)">
-                <MoIcon Icon="@MoIcons.ChevronLeft" />
-            </button>
-            <span>@Shared["Pager:Position", _page, PageCount]</span>
-            <button type="button" class="mo-icon-button" data-size="small" disabled="@(_page == PageCount)"
-                    aria-label="@Shared["Pager:Next"]" @onclick="() => _page = Math.Min(_page + 1, PageCount)">
-                <MoIcon Icon="@MoIcons.ChevronRight" />
-            </button>
-            <button type="button" class="mo-icon-button" data-size="small" disabled="@(_page == PageCount)"
-                    aria-label="@L["KnowledgeWorkbench:LastPage"]" @onclick="() => _page = PageCount">
-                <MoIcon Icon="@MoIcons.LastPage" />
-            </button>
-        </nav>
+        <MoCompactPager Page="@_page" PageSize="@_pageSize" Total="@Items.Count" ShowSinglePage ShowBoundaryButtons
+                        PageChanged="page => _page = page">
+            <PageSizeContent>
+                <select class="mo-input" aria-label="@L["KnowledgeWorkbench:RowsPerPage"]"
+                        @bind="_pageSize" @bind:after="ResetPage">
+                    <option value="10">10</option>
+                    <option value="25">25</option>
+                    <option value="50">50</option>
+                </select>
+            </PageSizeContent>
+        </MoCompactPager>
     }
 </div>
 

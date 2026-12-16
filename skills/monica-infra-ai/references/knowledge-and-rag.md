@@ -32,6 +32,8 @@ monica.AddAI().AddOpenAIProvider(options =>
 
 `text-embedding-3-small` is an embedding entry in Monica's reserved model catalog. For a custom model, register matching `EmbeddingModelInfo` through `AddModel(...)` before referencing it. Advertising only chat models does not supply an embedding generator. Use provider ID `embeddings` and the advertised model name in step 2 below; registering the provider does not select it for a knowledge base. Registration and model-kind checks are in `src/AI/Monica.AI/Modules/ModuleAI.cs`, `src/AI/Monica.AI/Providers/OpenAI/OpenAIReservedModels.cs`, and `src/AI/Monica.AI/Providers/OpenAI/OpenAIProvider.cs`.
 
+The Console upload dialog reads source text up to 10 MiB. A failed read preserves the draft and blocks submission until the user edits the text or selects a readable file. Filename changes alone cannot confirm the previous content.
+
 The application workflow is:
 
 1. Create a base with `KnowledgeBaseFacade.CreateAsync(id, name, description)` and check the `Result` result. Import selected Markdown documents with `KnowledgeDocumentFacade.ImportMarkdownDocumentsAsync(...)` after configuring a Markdown document group, or use `UploadDocumentAsync(...)` for source text. Uploads and imports add pending inventory; they do not index vectors. The former `RAGIndexingFacade.AddDocumentsAsync` bypass has been removed; use these inventory operations instead.
