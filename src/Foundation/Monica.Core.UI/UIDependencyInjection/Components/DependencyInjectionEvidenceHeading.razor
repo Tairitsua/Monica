@@ -22,7 +22,7 @@
         {
             try
             {
-                await using var module = await JS.InvokeAsync<IJSObjectReference>("import", DependencyInjectionTape.ModulePath);
+                await using var module = await JS.InvokeAsync<IJSObjectReference>("import", DependencyInjectionTape.GetModulePath(Assets));
                 await module.InvokeVoidAsync("focusEvidenceHeading", _heading);
             }
             catch (JSDisconnectedException) { }

@@ -397,7 +397,7 @@ public sealed class MarkdownViewerPageStateTests
         await state.InitializeAsync();
         await fixture.WaitForStateAsync(() => state.DocumentContent == "content");
 
-        var render = state.HandleAfterRenderAsync(new ElementReference("viewer"), firstRender: true);
+        var render = state.HandleAfterRenderAsync(new ElementReference("viewer"), MARKDOWN_LAYOUT_MODULE_PATH);
         await import.Started.WaitAsync(TestContext.Current.CancellationToken);
         var retirement = state.DisposeAsync().AsTask();
         if (disconnected) import.Fail(new JSDisconnectedException("Circuit closed"));

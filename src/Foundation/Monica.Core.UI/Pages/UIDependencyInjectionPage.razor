@@ -1,6 +1,10 @@
 @attribute [Route(PAGE_URL)]
 @using Monica.Core.UI.UIDependencyInjection.Components
 
+@if (!RendererInfo.IsInteractive)
+{
+    <script type="module" src="@DependencyInjectionTape.GetModulePath(Assets)"></script>
+}
 <DependencyInjectionWorkbench />
 
 @code {

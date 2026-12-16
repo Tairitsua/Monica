@@ -21,7 +21,7 @@ public sealed class MarkdownViewerInteropSessionTests
         var runtime = new ControlledJsRuntime(eventLog, import, MARKDOWN_LAYOUT_MODULE_PATH);
         var session = new MarkdownViewerInteropSession(runtime, _ => Task.CompletedTask);
 
-        var initialization = session.InitializeAsync(default);
+        var initialization = session.InitializeAsync(default, MARKDOWN_LAYOUT_MODULE_PATH);
         await import.Started.WaitAsync(TestContext.Current.CancellationToken);
 
         var disposal = session.DisposeAsync().AsTask();
@@ -47,7 +47,7 @@ public sealed class MarkdownViewerInteropSessionTests
         var shutdown = fixture.ViewerSession.Plan("shutdown");
         shutdown.Complete();
 
-        var initialization = fixture.Session.InitializeAsync(default);
+        var initialization = fixture.Session.InitializeAsync(default, MARKDOWN_LAYOUT_MODULE_PATH);
         await createSession.Started.WaitAsync(TestContext.Current.CancellationToken);
 
         var disposal = fixture.Session.DisposeAsync().AsTask();
@@ -77,7 +77,7 @@ public sealed class MarkdownViewerInteropSessionTests
         var createSession = fixture.Module.Plan("createMarkdownViewerSession");
         createSession.Fail(new JSDisconnectedException("Circuit disconnected."));
 
-        await fixture.Session.InitializeAsync(default);
+        await fixture.Session.InitializeAsync(default, MARKDOWN_LAYOUT_MODULE_PATH);
 
         fixture.Module.DisposeCount.Should().Be(1);
         fixture.ViewerSession.DisposeCount.Should().Be(0);
@@ -158,7 +158,7 @@ public sealed class MarkdownViewerInteropSessionTests
         var runtimeInvocationCount = fixture.Runtime.InvocationCount;
         var viewerInvocationCount = fixture.ViewerSession.Invocations.Count;
 
-        await fixture.Session.InitializeAsync(default(ElementReference));
+        await fixture.Session.InitializeAsync(default, MARKDOWN_LAYOUT_MODULE_PATH);
         await fixture.Session.ClearSearchHitAsync();
         await fixture.Session.RefreshHeadingTrackerAsync([], null);
 
@@ -363,7 +363,7 @@ public sealed class MarkdownViewerInteropSessionTests
             var createSession = fixture.Module.Plan("createMarkdownViewerSession");
             createSession.Complete(fixture.ViewerSession);
 
-            await fixture.Session.InitializeAsync(default);
+            await fixture.Session.InitializeAsync(default, MARKDOWN_LAYOUT_MODULE_PATH);
             fixture.Module.Invocations.Should().ContainSingle(invocation =>
                 invocation.Identifier == "createMarkdownViewerSession");
             return fixture;

@@ -10,5 +10,8 @@
   </ItemGroup>
   <ItemGroup>
     <EmbeddedResource Include="Localization\**\*.json" />
+    <StaticWebAssetFingerprintPattern Include="MarkdownLayoutModule"
+                                     Pattern="js/markdown-layout.js"
+                                     Expression="#[.{fingerprint}]" />
   </ItemGroup>
 </Project>

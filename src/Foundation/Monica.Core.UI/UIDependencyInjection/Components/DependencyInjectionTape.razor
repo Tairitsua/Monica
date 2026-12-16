@@ -177,7 +177,8 @@
 </div>
 
 @code {
-    internal const string ModulePath = "./_content/Monica.Core.UI/UIDependencyInjection/Components/DependencyInjectionTape.razor.js";
+    internal static string GetModulePath(ResourceAssetCollection assets) =>
+        $"./{assets["_content/Monica.Core.UI/UIDependencyInjection/Components/DependencyInjectionTape.razor.js"]}";
 
     [Parameter, EditorRequired] public DependencyInjectionWorkbenchSnapshot Model { get; set; } = default!;
     [Parameter, EditorRequired] public EventCallback<string> OpenImplementation { get; set; }
@@ -215,7 +216,7 @@
     protected override Task OnAfterRenderAsync(bool firstRender)
     {
         if (!firstRender || Model.Descriptors.Length == 0 || _disposed) return Task.CompletedTask;
-        _module = new MoElementModule(JS, ModulePath);
+        _module = new MoElementModule(JS, GetModulePath(Assets));
         _reference = DotNetObjectReference.Create(this);
         return _module.InvokeVoidAsync("bindTape", _root, _reference);
     }
