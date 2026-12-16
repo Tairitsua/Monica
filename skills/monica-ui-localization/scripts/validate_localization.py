@@ -160,12 +160,14 @@ class LocalizationValidator:
             return True
 
         relative_parts = tuple(part.casefold() for part in relative_path.parts)
-        return (
-            any(part in EXCLUDED_RELATIVE_DIRECTORIES for part in relative_parts)
-            or (
-                '.ui-design' in relative_parts
-                and 'evidence' in relative_parts[relative_parts.index('.ui-design') + 1:]
-            )
+        if any(part in EXCLUDED_RELATIVE_DIRECTORIES for part in relative_parts):
+            return True
+        if '.ui-design' not in relative_parts:
+            return False
+        design = relative_parts[relative_parts.index('.ui-design') + 1:]
+        return 'evidence' in design or any(
+            parent.startswith('oracles-') and child == 'source'
+            for parent, child in zip(design, design[1:])
         )
 
     def _discover_ui_projects(self) -> List[Path]:

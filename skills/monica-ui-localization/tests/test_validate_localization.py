@@ -577,8 +577,14 @@ class LocalizationValidatorTests(unittest.TestCase):
         self.assertEqual('FAILED', report['summary']['status'])
 
     def test_scoped_design_archives_cannot_pollute_repository_validation(self) -> None:
-        for archive_kind in ('duplicate', 'malformed', 'unused'):
-            with self.subTest(archive_kind=archive_kind):
+        for archive_kind, directory in (
+            ('duplicate', 'evidence'),
+            ('malformed', 'evidence'),
+            ('unused', 'evidence'),
+            ('before', 'oracles-before/source'),
+            ('after', 'oracles-after-first-close/source'),
+        ):
+            with self.subTest(archive_kind=archive_kind, directory=directory):
                 self._write(f'{archive_kind}/Fixture.slnx', '<Solution />')
                 shell = self._add_project(
                     f'{archive_kind}/Shell',
@@ -606,8 +612,8 @@ class LocalizationValidatorTests(unittest.TestCase):
                         ),
                     },
                 )
-                archive_name = f'{archive_kind}/.ui-design/review/evidence/bridge-preparation/Archived'
-                resource = 'SharedResource' if archive_kind == 'duplicate' else 'ArchivedResource'
+                archive_name = f'{archive_kind}/.ui-design/review/{directory}/bridge-preparation/Archived'
+                resource = 'SharedResource' if archive_kind in ('duplicate', 'before', 'after') else 'ArchivedResource'
                 key = 'Unused' if archive_kind == 'unused' else 'Title'
                 archive = self._add_project(
                     archive_name,
@@ -644,6 +650,7 @@ class LocalizationValidatorTests(unittest.TestCase):
         projects = (
             ('Production/Evidence/Owner', 'ProductionResource'),
             ('.ui-design/review/evidence-copy/Owner', 'CopyResource'),
+            ('.ui-design/review/oracles-before-copy/Owner', 'LiveComparisonResource'),
             ('.ui-design/review/.evidence-copy/Owner', 'DotCopyResource'),
             ('.ui-design/review/bridge/ReviewHost', 'BridgeResource'),
         )
