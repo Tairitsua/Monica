@@ -16,14 +16,14 @@
             </span>
             <span class="option-entry__summary">
                 <code>@FormattedValue</code>
-                <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Color="@EntryColor" CheckedIcon="@MoIcons.Check" CloseIcon="@MoIcons.Close">
+                <span class="mo-chip" data-size="small" data-variant="outlined" data-tone="@EntryTone">
                     @KindText
-                </MudChip>
+                </span>
                 @if (ShowsSeparateTruncationIndicator)
                 {
-                    <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Color="Color.Warning" CheckedIcon="@MoIcons.Check" CloseIcon="@MoIcons.Close">
+                    <span class="mo-chip" data-size="small" data-variant="outlined" data-tone="warning">
                         @L["ModuleDrawer:Options:EntryTruncated"]
-                    </MudChip>
+                    </span>
                 }
                 <MoIcon Class="option-entry__chevron" Icon="@MoIcons.ChevronDown" Size="1.25rem" />
             </span>
@@ -53,14 +53,14 @@ else
         </span>
         <span class="option-entry__summary">
             <code class="@(IsRevealedValue ? "option-entry__value--revealed" : null)">@FormattedValue</code>
-            <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Color="@EntryColor" CheckedIcon="@MoIcons.Check" CloseIcon="@MoIcons.Close">
+            <span class="mo-chip" data-size="small" data-variant="outlined" data-tone="@EntryTone">
                 @KindText
-            </MudChip>
+            </span>
             @if (ShowsSeparateTruncationIndicator)
             {
-                <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Color="Color.Warning" CheckedIcon="@MoIcons.Check" CloseIcon="@MoIcons.Close">
+                <span class="mo-chip" data-size="small" data-variant="outlined" data-tone="warning">
                     @L["ModuleDrawer:Options:EntryTruncated"]
-                </MudChip>
+                </span>
             }
         </span>
     </div>
@@ -106,16 +106,16 @@ else
         _ => MoIcons.Ban
     };
 
-    private Color EntryColor => ContainsRevealedSensitiveContent
-        ? Color.Error
+    private string EntryTone => ContainsRevealedSensitiveContent
+        ? "error"
         : Entry.Kind switch
         {
-            ModuleOptionDiagnosticValueKind.Presence => Color.Warning,
-            ModuleOptionDiagnosticValueKind.Object => Color.Primary,
-            ModuleOptionDiagnosticValueKind.Collection or ModuleOptionDiagnosticValueKind.Count => Color.Info,
-            ModuleOptionDiagnosticValueKind.Unavailable => Color.Error,
-            ModuleOptionDiagnosticValueKind.Unsupported => Color.Default,
-            _ => Color.Secondary
+            ModuleOptionDiagnosticValueKind.Presence => "warning",
+            ModuleOptionDiagnosticValueKind.Object => "primary",
+            ModuleOptionDiagnosticValueKind.Collection or ModuleOptionDiagnosticValueKind.Count => "info",
+            ModuleOptionDiagnosticValueKind.Unavailable => "error",
+            ModuleOptionDiagnosticValueKind.Unsupported => "default",
+            _ => "secondary"
         };
 
     private string KindText => Entry.IsSensitive || ContainsRevealedSensitiveContent

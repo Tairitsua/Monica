@@ -69,7 +69,7 @@
     background: var(--mo-color-surface);
 }
 
-.trace-copy ::deep :is(.mud-icon-root, .mo-icon) {
+.trace-copy ::deep .mo-icon {
     flex: 0 0 18px;
     width: 18px;
     height: 18px;

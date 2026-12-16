@@ -23,8 +23,8 @@ public static class ModuleStackTraceUIBuilderExtensions
         /// <param name="action">Optional module configuration.</param>
         /// <returns>The host-bound stack trace UI registration.</returns>
         /// <remarks>
-        /// The host supplies MudBlazor services/providers, Monica static assets, and the shared
-        /// <c>MoClipboard.copyText</c> script for copying. Registering this module does not add the shell.
+        /// The host supplies Console assets and the <c>MoClipboard.copyText</c> script for copying.
+        /// Registering these viewers does not enable the Shell or register page routes.
         /// </remarks>
         public ModuleRegistration<ModuleStackTraceUI, ModuleStackTraceUIOption> AddStackTraceUI(
             Action<ModuleStackTraceUIOption>? action = null)

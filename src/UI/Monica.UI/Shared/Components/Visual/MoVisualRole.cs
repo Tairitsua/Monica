@@ -2,7 +2,7 @@ namespace Monica.UI.Shared.Components.Visual;
 
 /// <summary>
 /// Palette roles a visual-language element can carry. Each role resolves through
-/// MudBlazor palette variables and shared color derivations; no element paints a literal color.
+/// the Console palette and shared semantic color tokens.
 /// </summary>
 public enum MoVisualRole
 {

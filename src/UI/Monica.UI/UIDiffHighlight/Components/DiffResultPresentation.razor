@@ -208,7 +208,7 @@
             </div>
             @if (!IsCurrent && CompareRequested.HasDelegate)
             {
-                <MudButton Class="mo-vl-button" Ripple="false" Size="Size.Small" Variant="Variant.Outlined" OnClick="() => CompareRequested.InvokeAsync()">@L["DiffViewer:CompareNow"]</MudButton>
+                <button type="button" class="mo-button mo-vl-button" data-size="small" data-variant="outlined" @onclick="() => CompareRequested.InvokeAsync()">@L["DiffViewer:CompareNow"]</button>
             }
         </div>
         @PresentationControls
