@@ -16,26 +16,26 @@
     height: 30px;
     padding: 0 6px 0 9px;
     border-radius: var(--mo-radius-control, 7px);
-    background: var(--mud-palette-surface);
-    box-shadow: inset 0 0 0 1px var(--mud-palette-lines-inputs);
-    color: var(--mud-palette-text-secondary);
+    background: var(--mo-color-surface);
+    box-shadow: inset 0 0 0 1px var(--mo-color-input-border);
+    color: var(--mo-color-text-muted);
 }
 .fo-editor-find input {
     flex: 1;
     min-width: 0;
     border: 0;
     background: none;
-    color: var(--mud-palette-text-primary);
+    color: var(--mo-color-text);
     font-size: 12.5px;
     outline: none;
 }
-.fo-editor-find:focus-within { box-shadow: inset 0 0 0 1.5px var(--mud-palette-primary); }
-.fo-find-count { font-size: 11px; color: var(--mud-palette-text-secondary); white-space: nowrap; }
+.fo-editor-find:focus-within { box-shadow: inset 0 0 0 1.5px var(--mo-color-accent); }
+.fo-find-count { font-size: 11px; color: var(--mo-color-text-muted); white-space: nowrap; }
 .fo-budget {
     display: inline-flex;
     align-items: center;
     gap: 8px;
-    color: color-mix(in srgb, var(--mo-vl-role) 76%, var(--mud-palette-text-primary));
+    color: color-mix(in srgb, var(--mo-vl-role) 76%, var(--mo-color-text));
     font-size: 11.5px;
     font-weight: 500;
 }
@@ -43,7 +43,7 @@
     width: 68px;
     height: 6px;
     border-radius: 3px;
-    background: var(--mud-palette-background-gray);
+    background: var(--mo-color-surface-muted);
     overflow: hidden;
 }
 .fo-budget-track i { display: block; height: 100%; background: var(--mo-vl-role); border-radius: 3px; }
@@ -54,20 +54,20 @@
     min-height: 340px;
     height: clamp(340px, 52vh, 640px);
     border-radius: var(--mo-radius-tile, 9px);
-    background: var(--mud-palette-background);
-    box-shadow: inset 0 0 0 1px var(--mud-palette-lines-inputs);
+    background: var(--mo-color-background);
+    box-shadow: inset 0 0 0 1px var(--mo-color-input-border);
     overflow: hidden;
 }
-.fo-codebox:focus-within { box-shadow: inset 0 0 0 1.5px var(--mud-palette-primary); }
-.fo-codebox.is-readonly { background: var(--mud-palette-background-gray); }
+.fo-codebox:focus-within { box-shadow: inset 0 0 0 1.5px var(--mo-color-accent); }
+.fo-codebox.is-readonly { background: var(--mo-color-surface-muted); }
 .fo-gutter {
     display: flex;
     flex-direction: column;
     overflow: hidden;
     padding: 12px 8px 12px 4px;
-    border-right: 1px solid var(--mud-palette-divider);
-    background: color-mix(in srgb, var(--mud-palette-text-primary) 2.5%, transparent);
-    color: var(--mud-palette-text-secondary);
+    border-right: 1px solid var(--mo-color-divider);
+    background: color-mix(in srgb, var(--mo-color-text) 2.5%, transparent);
+    color: var(--mo-color-text-muted);
     font-size: 12px;
     line-height: 21px;
     text-align: right;
@@ -80,7 +80,7 @@
     padding: 12px 14px;
     border: 0;
     background: transparent;
-    color: var(--mud-palette-text-primary);
+    color: var(--mo-color-text);
     font-size: 12.5px;
     line-height: 21px;
     resize: none;
@@ -92,10 +92,10 @@
     display: flex;
     align-items: center;
     gap: 7px;
-    color: var(--mud-palette-text-secondary);
+    color: var(--mo-color-text-muted);
     font-size: 12px;
 }
-.fo-save-note svg { flex: none; color: var(--mud-palette-text-secondary); }
+.fo-save-note svg { flex: none; color: var(--mo-color-text-muted); }
 
 
 .fo-gutter pre { margin: 0; font: inherit; }
@@ -106,11 +106,11 @@
     width: 24px;
     height: 24px;
     border-radius: 5px;
-    color: var(--mud-palette-text-secondary);
+    color: var(--mo-color-text-muted);
 }
-.fo-editor-find .fo-icon:hover:not(:disabled) { background: var(--mud-palette-action-default-hover); }
+.fo-editor-find .fo-icon:hover:not(:disabled) { background: var(--mo-color-hover); }
 .fo-editor-find .fo-icon:disabled { opacity: .45; }
-.fo-field-err { color: var(--mud-palette-error); font-size: 12px; }
+.fo-field-err { color: var(--mo-color-error); font-size: 12px; }
 
 @media (max-width: 640px) {
     .fo-codebox { grid-template-columns: 38px minmax(0, 1fr); min-height: 260px; height: clamp(260px, 50vh, 480px); }

@@ -1,6 +1,6 @@
 .ut-facts-band {
-    border-top: 1px solid var(--mud-palette-divider);
-    border-bottom: 1px solid var(--mud-palette-divider);
+    border-top: 1px solid var(--mo-color-divider);
+    border-bottom: 1px solid var(--mo-color-divider);
 }
 .ut-facts-band .mo-vl-fact { padding: 14px 18px; }
 .ut-facts-band .mo-vl-fact dd { font-size: 19px; font-weight: 450; }
@@ -8,13 +8,13 @@
 .ut-stage-block {
     padding: 14px 16px;
     border-radius: 8px;
-    background: var(--mud-palette-surface);
-    box-shadow: inset 0 0 0 1px var(--mud-palette-lines-default);
+    background: var(--mo-color-surface);
+    box-shadow: inset 0 0 0 1px var(--mo-color-border);
     transition: box-shadow var(--mo-duration-fast, 120ms) var(--mo-ease, ease), background-color var(--mo-duration-fast, 120ms) var(--mo-ease, ease);
 }
 .ut-stage-block.is-focused {
-    background: color-mix(in srgb, var(--mud-palette-primary) 4%, var(--mud-palette-surface));
-    box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--mud-palette-primary) 48%, transparent);
+    background: color-mix(in srgb, var(--mo-color-accent) 4%, var(--mo-color-surface));
+    box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--mo-color-accent) 48%, transparent);
 }
 .ut-stage-head {
     display: flex;
@@ -26,7 +26,7 @@
 }
 .ut-stage-head h3 { font-size: 14px; font-weight: 600; }
 .ut-addr-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
-.ut-addr-label { color: var(--mud-palette-text-secondary); font-size: 12.5px; }
+.ut-addr-label { color: var(--mo-color-text-muted); font-size: 12.5px; }
 .ut-addr-chips { display: flex; flex-wrap: wrap; gap: 6px; }
 .ut-addr-chip {
     display: inline-flex;
@@ -34,8 +34,8 @@
     gap: 4px;
     padding: 2px 4px 2px 9px;
     border-radius: 6px;
-    background: color-mix(in srgb, var(--mud-palette-info) 10%, var(--mud-palette-surface));
-    color: color-mix(in srgb, var(--mud-palette-info) 74%, var(--mud-palette-text-primary));
+    background: color-mix(in srgb, var(--mo-color-info) 10%, var(--mo-color-surface));
+    color: color-mix(in srgb, var(--mo-color-info) 74%, var(--mo-color-text));
     font-size: 12.5px;
     font-weight: 500;
 }
@@ -43,10 +43,10 @@
 
 .ut-facts-band .mo-vl-facts { border: 0; border-radius: 0; --mo-vl-facts-min: 120px; }
 .ut-facts-band .mo-vl-fact dd:not(.ut-fact-note) {
-    color: color-mix(in srgb, var(--mo-vl-role) 46%, var(--mud-palette-text-primary));
+    color: color-mix(in srgb, var(--mo-vl-role) 46%, var(--mo-color-text));
 }
 .ut-facts-band .mo-vl-fact .ut-fact-note {
-    color: var(--mud-palette-text-secondary);
+    color: var(--mo-color-text-muted);
     font-size: 11px;
     letter-spacing: 0;
 }
@@ -59,7 +59,7 @@
     font-size: 12.5px;
     margin: 0;
 }
-.ut-muted { color: var(--mud-palette-text-secondary); font-size: 13px; }
+.ut-muted { color: var(--mo-color-text-muted); font-size: 13px; }
 .ut-addr-chip { min-width: 0; max-width: 100%; overflow-wrap: anywhere; }
 @container utilities (max-width: 560px) {
     .ut-stage-list { padding-inline: 14px; }

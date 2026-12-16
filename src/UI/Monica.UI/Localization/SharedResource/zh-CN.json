@@ -32,9 +32,10 @@
     "Cancel": "取消",
     "Dark": "深色",
     "Light": "浅色",
+    "System": "跟随系统",
     "Options": {
-      "MudBlazor": {
-        "Name": "MudBlazor 默认",
+      "Classic": {
+        "Name": "经典",
         "Description": "熟悉的 Material 表面与清晰的视觉节奏"
       },
       "Default": {

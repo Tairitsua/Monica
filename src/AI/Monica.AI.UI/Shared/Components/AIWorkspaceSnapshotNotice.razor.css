@@ -1,5 +1,5 @@
 .snapshot-retry {
-    color: color-mix(in srgb, var(--mud-palette-primary) 80%, var(--mud-palette-text-primary));
+    color: color-mix(in srgb, var(--mo-color-accent) 80%, var(--mo-color-text));
     font-weight: 600;
     text-decoration-color: currentColor;
     text-underline-offset: 2px;

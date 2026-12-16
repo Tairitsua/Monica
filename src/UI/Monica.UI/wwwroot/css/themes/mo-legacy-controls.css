@@ -1,0 +1,1111 @@
+/* Transitional controls only. Remove this import with the last legacy controls.
+ * Native roles are the sole palette source. No aliases point back from native roles.
+ */
+:root {
+    --mud-palette-black: var(--mo-color-shadow);
+    --mud-palette-white: #ffffff;
+    --mud-palette-primary: var(--mo-color-accent);
+    --mud-palette-primary-rgb: var(--mo-color-accent-rgb);
+    --mud-palette-primary-text: var(--mo-color-on-accent);
+    --mud-palette-primary-darken: var(--mo-color-accent-strong);
+    --mud-palette-primary-lighten: var(--mo-color-accent-light);
+    --mud-palette-primary-hover: var(--mo-color-accent-hover);
+    --mud-palette-secondary: var(--mo-color-secondary);
+    --mud-palette-secondary-rgb: var(--mo-color-secondary-rgb);
+    --mud-palette-secondary-text: var(--mo-color-on-secondary);
+    --mud-palette-secondary-darken: var(--mo-color-secondary-strong);
+    --mud-palette-secondary-lighten: var(--mo-color-secondary-light);
+    --mud-palette-secondary-hover: var(--mo-color-secondary-hover);
+    --mud-palette-tertiary: var(--mo-color-tertiary);
+    --mud-palette-tertiary-rgb: 30,200,165;
+    --mud-palette-tertiary-text: var(--mo-color-on-tertiary);
+    --mud-palette-tertiary-darken: #19a98c;
+    --mud-palette-tertiary-lighten: #ffffff;
+    --mud-palette-tertiary-hover: #1ec8a50f;
+    --mud-palette-info: var(--mo-color-info);
+    --mud-palette-info-rgb: var(--mo-color-info-rgb);
+    --mud-palette-info-text: var(--mo-color-on-info);
+    --mud-palette-info-darken: var(--mo-color-info-strong);
+    --mud-palette-info-lighten: var(--mo-color-info-light);
+    --mud-palette-info-hover: var(--mo-color-info-hover);
+    --mud-palette-success: var(--mo-color-success);
+    --mud-palette-success-rgb: var(--mo-color-success-rgb);
+    --mud-palette-success-text: var(--mo-color-on-success);
+    --mud-palette-success-darken: var(--mo-color-success-strong);
+    --mud-palette-success-lighten: var(--mo-color-success-light);
+    --mud-palette-success-hover: var(--mo-color-success-hover);
+    --mud-palette-warning: var(--mo-color-warning);
+    --mud-palette-warning-rgb: var(--mo-color-warning-rgb);
+    --mud-palette-warning-text: var(--mo-color-on-warning);
+    --mud-palette-warning-darken: var(--mo-color-warning-strong);
+    --mud-palette-warning-lighten: var(--mo-color-warning-light);
+    --mud-palette-warning-hover: var(--mo-color-warning-hover);
+    --mud-palette-error: var(--mo-color-error);
+    --mud-palette-error-rgb: var(--mo-color-error-rgb);
+    --mud-palette-error-text: var(--mo-color-on-error);
+    --mud-palette-error-darken: var(--mo-color-error-strong);
+    --mud-palette-error-lighten: var(--mo-color-error-light);
+    --mud-palette-error-hover: var(--mo-color-error-hover);
+    --mud-palette-dark: var(--mo-color-inverse);
+    --mud-palette-dark-rgb: var(--mo-color-inverse-rgb);
+    --mud-palette-dark-text: var(--mo-color-on-inverse);
+    --mud-palette-dark-darken: #000000;
+    --mud-palette-dark-lighten: #ffffff;
+    --mud-palette-dark-hover: #16161d0e;
+    --mud-palette-text-primary: var(--mo-color-text);
+    --mud-palette-text-primary-rgb: 26,26,26;
+    --mud-palette-text-secondary: var(--mo-color-text-muted);
+    --mud-palette-text-disabled: var(--mo-color-text-disabled);
+    --mud-palette-action-default: var(--mo-color-action);
+    --mud-palette-action-default-hover: var(--mo-color-hover);
+    --mud-palette-action-disabled: var(--mo-color-disabled);
+    --mud-palette-action-disabled-background: var(--mo-color-disabled-background);
+    --mud-palette-surface: var(--mo-color-surface);
+    --mud-palette-background: var(--mo-color-background);
+    --mud-palette-background-gray: var(--mo-color-surface-muted);
+    --mud-palette-drawer-background: var(--mo-color-sidebar);
+    --mud-palette-drawer-text: #1a1a1a;
+    --mud-palette-drawer-icon: #63778e;
+    --mud-palette-appbar-background: var(--mo-color-topbar);
+    --mud-palette-appbar-text: #1a1a1a;
+    --mud-palette-lines-default: var(--mo-color-border);
+    --mud-palette-lines-inputs: var(--mo-color-input-border);
+    --mud-palette-table-lines: var(--mo-color-table-border);
+    --mud-palette-table-striped: var(--mo-color-table-stripe);
+    --mud-palette-table-hover: var(--mo-color-table-hover);
+    --mud-palette-divider: var(--mo-color-divider);
+    --mud-palette-divider-rgb: 227,227,234;
+    --mud-palette-divider-light: var(--mo-color-divider-light);
+    --mud-palette-skeleton: #0000001c;
+    --mud-palette-gray-default: #9E9E9E;
+    --mud-palette-gray-light: #cac4d0;
+    --mud-palette-gray-darker: #616161;
+    --mud-palette-overlay-dark: var(--mo-color-overlay);
+    --mud-palette-overlay-light: rgba(255, 255, 255, 0.78);
+    --mud-palette-border-opacity: 1;
+    --mud-ripple-color: var(--mud-palette-text-primary);
+    --mud-ripple-opacity: 0.1;
+    --mud-ripple-opacity-secondary: 0.2;
+    --mud-elevation-0: none;
+    --mud-elevation-1: var(--mo-shadow-1);
+    --mud-elevation-2: var(--mo-shadow-2);
+    --mud-elevation-3: var(--mo-shadow-3);
+    --mud-elevation-4: var(--mo-shadow-4);
+    --mud-elevation-5: 0 3px 8px -3px color-mix(in srgb, var(--mud-palette-black) 14%, transparent);
+    --mud-elevation-6: var(--mo-shadow-6);
+    --mud-elevation-7: 0 4px 10px -4px color-mix(in srgb, var(--mud-palette-black) 16%, transparent);
+    --mud-elevation-8: var(--mo-shadow-8);
+    --mud-elevation-9: 0 4px 12px -4px color-mix(in srgb, var(--mud-palette-black) 18%, transparent);
+    --mud-elevation-10: 0 5px 14px -5px color-mix(in srgb, var(--mud-palette-black) 20%, transparent);
+    --mud-elevation-11: 0 5px 14px -5px color-mix(in srgb, var(--mud-palette-black) 20%, transparent);
+    --mud-elevation-12: 0 6px 16px -6px color-mix(in srgb, var(--mud-palette-black) 22%, transparent);
+    --mud-elevation-13: 0 6px 16px -6px color-mix(in srgb, var(--mud-palette-black) 22%, transparent);
+    --mud-elevation-14: 0 6px 18px -6px color-mix(in srgb, var(--mud-palette-black) 22%, transparent);
+    --mud-elevation-15: 0 6px 18px -6px color-mix(in srgb, var(--mud-palette-black) 22%, transparent);
+    --mud-elevation-16: 0 8px 20px -8px color-mix(in srgb, var(--mud-palette-black) 24%, transparent);
+    --mud-elevation-17: 0 8px 20px -8px color-mix(in srgb, var(--mud-palette-black) 24%, transparent);
+    --mud-elevation-18: 0 8px 22px -8px color-mix(in srgb, var(--mud-palette-black) 24%, transparent);
+    --mud-elevation-19: 0 8px 22px -8px color-mix(in srgb, var(--mud-palette-black) 24%, transparent);
+    --mud-elevation-20: 0 10px 24px -10px color-mix(in srgb, var(--mud-palette-black) 26%, transparent);
+    --mud-elevation-21: 0 10px 24px -10px color-mix(in srgb, var(--mud-palette-black) 26%, transparent);
+    --mud-elevation-22: 0 10px 26px -10px color-mix(in srgb, var(--mud-palette-black) 26%, transparent);
+    --mud-elevation-23: 0 10px 26px -10px color-mix(in srgb, var(--mud-palette-black) 26%, transparent);
+    --mud-elevation-24: var(--mo-shadow-24);
+    --mud-elevation-25: 0 12px 28px -12px color-mix(in srgb, var(--mud-palette-black) 28%, transparent);
+    --mud-default-borderradius: var(--mo-radius-default);
+    --mud-drawer-width-left: 280px;
+    --mud-drawer-width-right: 280px;
+    --mud-drawer-width-mini-left: 64px;
+    --mud-drawer-width-mini-right: 64px;
+    --mud-appbar-height: 56px;
+    --mud-typography-default-family: var(--mo-font-family-body);
+    --mud-typography-default-size: var(--mo-font-size-body);
+    --mud-typography-default-weight: var(--mo-font-weight-body);
+    --mud-typography-default-lineheight: var(--mo-line-height-body);
+    --mud-typography-default-letterspacing: var(--mo-letter-spacing-body);
+    --mud-typography-default-text-transform: none;
+    --mud-typography-h1-family: var(--mo-font-family-display);
+    --mud-typography-h1-size: var(--mo-font-size-display);
+    --mud-typography-h1-weight: var(--mo-font-weight-display);
+    --mud-typography-h1-lineheight: 1.167;
+    --mud-typography-h1-letterspacing: 0;
+    --mud-typography-h1-text-transform: none;
+    --mud-typography-h2-family: var(--mo-font-family-heading);
+    --mud-typography-h2-size: var(--mo-font-size-heading);
+    --mud-typography-h2-weight: var(--mo-font-weight-heading);
+    --mud-typography-h2-lineheight: 1.2;
+    --mud-typography-h2-letterspacing: 0;
+    --mud-typography-h2-text-transform: none;
+    --mud-typography-h3-family: var(--mo-font-family-display);
+    --mud-typography-h3-size: 2rem;
+    --mud-typography-h3-weight: 400;
+    --mud-typography-h3-lineheight: 1.167;
+    --mud-typography-h3-letterspacing: 0;
+    --mud-typography-h3-text-transform: none;
+    --mud-typography-h4-family: var(--mo-font-family-display);
+    --mud-typography-h4-size: 1.5rem;
+    --mud-typography-h4-weight: 400;
+    --mud-typography-h4-lineheight: 1.235;
+    --mud-typography-h4-letterspacing: 0;
+    --mud-typography-h4-text-transform: none;
+    --mud-typography-h5-family: MoDefaultDisplay, Oxanium, MoDefaultBody, 'IBM Plex Sans', 'Noto Sans SC', 'Microsoft YaHei UI', 'PingFang SC', sans-serif;
+    --mud-typography-h5-size: 1.125rem;
+    --mud-typography-h5-weight: 600;
+    --mud-typography-h5-lineheight: 1.35;
+    --mud-typography-h5-letterspacing: 0;
+    --mud-typography-h5-text-transform: none;
+    --mud-typography-h6-family: MoDefaultDisplay, Oxanium, MoDefaultBody, 'IBM Plex Sans', 'Noto Sans SC', 'Microsoft YaHei UI', 'PingFang SC', sans-serif;
+    --mud-typography-h6-size: 1rem;
+    --mud-typography-h6-weight: 600;
+    --mud-typography-h6-lineheight: 1.6;
+    --mud-typography-h6-letterspacing: 0;
+    --mud-typography-h6-text-transform: none;
+    --mud-typography-subtitle1-family: MoDefaultDisplay, Oxanium, MoDefaultBody, 'IBM Plex Sans', 'Noto Sans SC', 'Microsoft YaHei UI', 'PingFang SC', sans-serif;
+    --mud-typography-subtitle1-size: 1rem;
+    --mud-typography-subtitle1-weight: 400;
+    --mud-typography-subtitle1-lineheight: 1.5;
+    --mud-typography-subtitle1-letterspacing: 0;
+    --mud-typography-subtitle1-text-transform: none;
+    --mud-typography-subtitle2-family: var(--mo-font-family-body);
+    --mud-typography-subtitle2-size: 0.875rem;
+    --mud-typography-subtitle2-weight: 500;
+    --mud-typography-subtitle2-lineheight: 1.45;
+    --mud-typography-subtitle2-letterspacing: 0;
+    --mud-typography-subtitle2-text-transform: none;
+    --mud-typography-body1-family: var(--mo-font-family-body);
+    --mud-typography-body1-size: var(--mo-font-size-text);
+    --mud-typography-body1-weight: 400;
+    --mud-typography-body1-lineheight: 1.7;
+    --mud-typography-body1-letterspacing: 0;
+    --mud-typography-body1-text-transform: none;
+    --mud-typography-body2-family: var(--mo-font-family-body);
+    --mud-typography-body2-size: var(--mo-font-size-body-small);
+    --mud-typography-body2-weight: 400;
+    --mud-typography-body2-lineheight: 1.65;
+    --mud-typography-body2-letterspacing: 0;
+    --mud-typography-body2-text-transform: none;
+    --mud-typography-button-family: MoDefaultBody, 'IBM Plex Sans', 'Noto Sans SC', 'Microsoft YaHei UI', 'PingFang SC', sans-serif;
+    --mud-typography-button-size: 0.875rem;
+    --mud-typography-button-weight: 500;
+    --mud-typography-button-lineheight: 1.25;
+    --mud-typography-button-letterspacing: 0;
+    --mud-typography-button-text-transform: none;
+    --mud-typography-caption-family: MoDefaultBody, 'IBM Plex Sans', 'Noto Sans SC', 'Microsoft YaHei UI', 'PingFang SC', sans-serif;
+    --mud-typography-caption-size: var(--mo-font-size-caption);
+    --mud-typography-caption-weight: 400;
+    --mud-typography-caption-lineheight: 1.35;
+    --mud-typography-caption-letterspacing: 0;
+    --mud-typography-caption-text-transform: none;
+    --mud-typography-overline-family: MoDefaultDisplay, Oxanium, MoDefaultBody, 'IBM Plex Sans', 'Noto Sans SC', 'Microsoft YaHei UI', 'PingFang SC', sans-serif;
+    --mud-typography-overline-size: 0.75rem;
+    --mud-typography-overline-weight: 600;
+    --mud-typography-overline-lineheight: 1.25;
+    --mud-typography-overline-letterspacing: 0;
+    --mud-typography-overline-text-transform: uppercase;
+    --mud-zindex-drawer: 1100;
+    --mud-zindex-appbar: 1300;
+    --mud-zindex-dialog: 1400;
+    --mud-zindex-popover: var(--mo-z-popover);
+    --mud-zindex-snackbar: 1500;
+    --mud-zindex-tooltip: 1600;
+    --mud-native-html-color-scheme: light;
+}
+
+:root[data-theme^="default-"] {
+    --mud-drawer-width-left: 232px;
+    --mud-drawer-width-right: 260px;
+    --mud-typography-h1-lineheight: 1.08;
+    --mud-typography-h1-letterspacing: -0.035em;
+    --mud-typography-h2-lineheight: 1.12;
+    --mud-typography-h2-letterspacing: -0.03em;
+    --mud-typography-h3-size: 1.625rem;
+    --mud-typography-h3-weight: 650;
+    --mud-typography-h3-lineheight: 1.18;
+    --mud-typography-h3-letterspacing: -0.025em;
+    --mud-typography-h4-size: 1.375rem;
+    --mud-typography-h4-weight: 650;
+    --mud-typography-h4-lineheight: 1.25;
+    --mud-typography-h4-letterspacing: -0.02em;
+    --mud-typography-h5-family: MoPrecision, 'Microsoft YaHei UI', 'Microsoft YaHei', 'PingFang SC', 'Noto Sans SC', system-ui, sans-serif;
+    --mud-typography-h5-weight: 650;
+    --mud-typography-h5-letterspacing: -0.012em;
+    --mud-typography-h6-family: MoPrecision, 'Microsoft YaHei UI', 'Microsoft YaHei', 'PingFang SC', 'Noto Sans SC', system-ui, sans-serif;
+    --mud-typography-h6-weight: 650;
+    --mud-typography-h6-lineheight: 1.4;
+    --mud-typography-h6-letterspacing: -0.006em;
+    --mud-typography-subtitle1-family: MoPrecision, 'Microsoft YaHei UI', 'Microsoft YaHei', 'PingFang SC', 'Noto Sans SC', system-ui, sans-serif;
+    --mud-typography-subtitle1-weight: 600;
+    --mud-typography-subtitle2-weight: 600;
+    --mud-typography-subtitle2-lineheight: 1.4;
+    --mud-typography-body1-lineheight: 1.55;
+    --mud-typography-body2-lineheight: 1.5;
+    --mud-typography-button-family: MoPrecision, 'Microsoft YaHei UI', 'Microsoft YaHei', 'PingFang SC', 'Noto Sans SC', system-ui, sans-serif;
+    --mud-typography-button-weight: 600;
+    --mud-typography-caption-family: MoPrecision, 'Microsoft YaHei UI', 'Microsoft YaHei', 'PingFang SC', 'Noto Sans SC', system-ui, sans-serif;
+    --mud-typography-caption-letterspacing: 0.01em;
+    --mud-typography-overline-family: MoPrecision, 'Microsoft YaHei UI', 'Microsoft YaHei', 'PingFang SC', 'Noto Sans SC', system-ui, sans-serif;
+    --mud-typography-overline-size: 0.6875rem;
+    --mud-typography-overline-letterspacing: 0.09em;
+}
+
+:root[data-theme="default-light"] {
+    --mud-palette-tertiary-rgb: 238,234,253;
+    --mud-palette-tertiary-darken: #d2c7fa;
+    --mud-palette-tertiary-hover: #eeeafd0e;
+    --mud-palette-dark-darken: #0b0b0f;
+    --mud-palette-dark-lighten: #2b2b35;
+    --mud-palette-text-primary-rgb: 22,22,29;
+    --mud-palette-drawer-text: #5c5d6b;
+    --mud-palette-appbar-text: #16161d;
+    --mud-palette-gray-default: #878896;
+    --mud-palette-gray-light: #CFD0DA;
+    --mud-palette-gray-darker: #30303A;
+}
+
+:root[data-theme="default-dark"] {
+    --mud-palette-tertiary-rgb: 39,39,42;
+    --mud-palette-tertiary-darken: #141415;
+    --mud-palette-tertiary-lighten: #3b3b40;
+    --mud-palette-tertiary-hover: #27272a14;
+    --mud-palette-dark-darken: #d5d5df;
+    --mud-palette-dark-hover: #ededf214;
+    --mud-palette-text-primary-rgb: 237,237,242;
+    --mud-palette-drawer-text: #a2a2b0;
+    --mud-palette-drawer-icon: #8b9eb5;
+    --mud-palette-appbar-text: #ededf2;
+    --mud-palette-divider-rgb: 39,39,47;
+    --mud-palette-skeleton: #ffffff1c;
+    --mud-palette-gray-default: #71717E;
+    --mud-palette-gray-light: #A2A2B0;
+    --mud-palette-gray-darker: #393944;
+    --mud-palette-overlay-light: rgba(24, 24, 27, 0.5);
+    --mud-native-html-color-scheme: dark;
+}
+
+:root[data-theme^="classic-"] {
+    --mud-palette-tertiary-lighten: #2adfbb;
+    --mud-drawer-width-left: 240px;
+    --mud-drawer-width-right: 240px;
+    --mud-typography-h1-letterspacing: -.01562em;
+    --mud-typography-h2-letterspacing: -.00833em;
+    --mud-typography-h3-size: 3rem;
+    --mud-typography-h4-size: 2.125rem;
+    --mud-typography-h4-letterspacing: .00735em;
+    --mud-typography-h5-size: 1.5rem;
+    --mud-typography-h5-weight: 400;
+    --mud-typography-h5-lineheight: 1.334;
+    --mud-typography-h6-size: 1.25rem;
+    --mud-typography-h6-weight: 500;
+    --mud-typography-h6-letterspacing: .0075em;
+    --mud-typography-subtitle1-lineheight: 1.75;
+    --mud-typography-subtitle1-letterspacing: .00938em;
+    --mud-typography-subtitle2-size: .875rem;
+    --mud-typography-subtitle2-lineheight: 1.57;
+    --mud-typography-subtitle2-letterspacing: .00714em;
+    --mud-typography-body1-lineheight: 1.5;
+    --mud-typography-body1-letterspacing: .00938em;
+    --mud-typography-body2-lineheight: 1.43;
+    --mud-typography-body2-letterspacing: .01071em;
+    --mud-typography-button-size: .875rem;
+    --mud-typography-button-lineheight: 1.75;
+    --mud-typography-button-letterspacing: .02857em;
+    --mud-typography-button-text-transform: uppercase;
+    --mud-typography-caption-lineheight: 1.66;
+    --mud-typography-caption-letterspacing: .03333em;
+    --mud-typography-overline-size: .75rem;
+    --mud-typography-overline-weight: 400;
+    --mud-typography-overline-lineheight: 2.66;
+    --mud-typography-overline-letterspacing: .08333em;
+    --mud-typography-overline-text-transform: none;
+}
+
+:root[data-theme="classic-light"] {
+    --mud-palette-dark-darken: #2e2e2e;
+    --mud-palette-dark-lighten: #575757;
+    --mud-palette-dark-hover: #4242420f;
+    --mud-palette-text-primary-rgb: 66,66,66;
+    --mud-palette-drawer-text: #424242;
+    --mud-palette-drawer-icon: #616161;
+    --mud-palette-appbar-text: #424242;
+    --mud-palette-divider-rgb: 224,224,224;
+    --mud-palette-gray-light: #e8e8e8;
+    --mud-palette-overlay-light: #ffffff7f;
+}
+
+:root[data-theme="classic-dark"] {
+    --mud-palette-dark-darken: #17171c;
+    --mud-palette-dark-lighten: #383843;
+    --mud-palette-dark-hover: #27272f0f;
+    --mud-palette-text-primary-rgb: 238,237,245;
+    --mud-palette-drawer-text: #eeedf5;
+    --mud-palette-drawer-icon: #b0adbf;
+    --mud-palette-appbar-text: #eeedf5;
+    --mud-palette-divider-rgb: 41,40,56;
+    --mud-palette-skeleton: #ffffff1c;
+    --mud-palette-gray-light: #2a2833;
+    --mud-palette-overlay-light: #1e1e2d80;
+    --mud-native-html-color-scheme: dark;
+}
+
+:root[data-theme^="hermes-teal-"] {
+    --mud-typography-h1-lineheight: 1.05;
+    --mud-typography-h1-letterspacing: -0.02em;
+    --mud-typography-h2-lineheight: 1.08;
+    --mud-typography-h2-letterspacing: -0.02em;
+    --mud-typography-h3-lineheight: 1.12;
+    --mud-typography-h3-letterspacing: -0.01em;
+    --mud-typography-h4-weight: 500;
+    --mud-typography-h4-lineheight: 1.2;
+    --mud-typography-h4-letterspacing: -0.01em;
+    --mud-typography-h5-family: MoHermesDisplay, 'Noto Serif SC', 'Arial Narrow', sans-serif;
+    --mud-typography-h5-lineheight: 1.3;
+    --mud-typography-h6-family: MoHermesDisplay, 'Noto Serif SC', 'Arial Narrow', sans-serif;
+    --mud-typography-h6-lineheight: 1.35;
+    --mud-typography-h6-letterspacing: 0.01em;
+    --mud-typography-subtitle1-family: MoHermesBody, 'Noto Serif SC', sans-serif;
+    --mud-typography-subtitle1-lineheight: 1.55;
+    --mud-typography-subtitle1-letterspacing: 0.02em;
+    --mud-typography-subtitle2-weight: 400;
+    --mud-typography-subtitle2-letterspacing: 0.02em;
+    --mud-typography-body1-lineheight: 1.65;
+    --mud-typography-body1-letterspacing: 0.01em;
+    --mud-typography-body2-lineheight: 1.55;
+    --mud-typography-body2-letterspacing: 0.01em;
+    --mud-typography-button-family: MoHermesBody, 'Noto Serif SC', sans-serif;
+    --mud-typography-button-size: 0.8125rem;
+    --mud-typography-button-weight: 400;
+    --mud-typography-button-lineheight: 1.35;
+    --mud-typography-button-letterspacing: 0.06em;
+    --mud-typography-caption-family: MoHermesDisplay, 'Noto Serif SC', 'Arial Narrow', sans-serif;
+    --mud-typography-caption-lineheight: 1.2;
+    --mud-typography-caption-letterspacing: 0.12em;
+    --mud-typography-caption-text-transform: uppercase;
+    --mud-typography-overline-family: MoHermesDisplay, 'Noto Serif SC', 'Arial Narrow', sans-serif;
+    --mud-typography-overline-size: 0.68rem;
+    --mud-typography-overline-weight: 500;
+    --mud-typography-overline-lineheight: 1.1;
+    --mud-typography-overline-letterspacing: 0.16em;
+}
+
+:root[data-theme="hermes-teal-light"] {
+    --mud-palette-tertiary-rgb: 255,246,234;
+    --mud-palette-tertiary-darken: #f1e6d6;
+    --mud-palette-tertiary-hover: #fff6ea0a;
+    --mud-palette-dark-darken: #091b19;
+    --mud-palette-dark-lighten: #1b3c38;
+    --mud-palette-dark-hover: #1029270a;
+    --mud-palette-text-primary-rgb: 16,41,39;
+    --mud-palette-drawer-text: #102927;
+    --mud-palette-drawer-icon: #14302c;
+    --mud-palette-appbar-text: #102927;
+    --mud-palette-divider-rgb: 16,41,39;
+    --mud-palette-gray-default: #5e756c;
+    --mud-palette-gray-light: #c5bbb0;
+    --mud-palette-gray-darker: #102927;
+    --mud-palette-overlay-light: rgba(255, 246, 234, 0.72);
+}
+
+:root[data-theme="hermes-teal-dark"] {
+    --mud-palette-tertiary-rgb: 19,40,38;
+    --mud-palette-tertiary-darken: #0b1f1f;
+    --mud-palette-tertiary-lighten: #1d302e;
+    --mud-palette-tertiary-hover: #1328260f;
+    --mud-palette-dark-darken: #d8c2aa;
+    --mud-palette-dark-lighten: #fff6ea;
+    --mud-palette-dark-hover: #f7ead70f;
+    --mud-palette-text-primary-rgb: 255,230,203;
+    --mud-palette-drawer-text: #ffe6cb;
+    --mud-palette-drawer-icon: #8aaa9a;
+    --mud-palette-appbar-text: #ffe6cb;
+    --mud-palette-divider-rgb: 255,230,203;
+    --mud-palette-skeleton: #ffffff1c;
+    --mud-palette-gray-default: #8aaa9a;
+    --mud-palette-gray-light: #c6d3cd;
+    --mud-palette-gray-darker: #324542;
+    --mud-palette-overlay-light: rgba(255, 230, 203, 0.12);
+    --mud-native-html-color-scheme: dark;
+}
+
+:root[data-theme^="vibe-usage-matrix-"] {
+    --mud-drawer-width-left: 272px;
+    --mud-drawer-width-right: 272px;
+    --mud-typography-h1-lineheight: 1;
+    --mud-typography-h1-letterspacing: -0.04em;
+    --mud-typography-h2-lineheight: 1.02;
+    --mud-typography-h2-letterspacing: -0.04em;
+    --mud-typography-h3-weight: 900;
+    --mud-typography-h3-lineheight: 1.04;
+    --mud-typography-h3-letterspacing: -0.03em;
+    --mud-typography-h4-weight: 700;
+    --mud-typography-h4-lineheight: 1.12;
+    --mud-typography-h4-letterspacing: -0.02em;
+    --mud-typography-h5-family: 'Geist Mono', 'Microsoft YaHei UI', 'PingFang SC', SFMono-Regular, Consolas, 'Liberation Mono', 'Courier New', monospace;
+    --mud-typography-h5-weight: 700;
+    --mud-typography-h5-lineheight: 1.24;
+    --mud-typography-h5-letterspacing: -0.01em;
+    --mud-typography-h6-family: 'Geist Mono', 'Microsoft YaHei UI', 'PingFang SC', SFMono-Regular, Consolas, 'Liberation Mono', 'Courier New', monospace;
+    --mud-typography-h6-weight: 700;
+    --mud-typography-h6-lineheight: 1.3;
+    --mud-typography-subtitle1-family: 'Geist Mono', 'Microsoft YaHei UI', 'PingFang SC', SFMono-Regular, Consolas, 'Liberation Mono', 'Courier New', monospace;
+    --mud-typography-subtitle1-size: 0.95rem;
+    --mud-typography-subtitle1-weight: 500;
+    --mud-typography-subtitle1-letterspacing: 0.02em;
+    --mud-typography-subtitle2-size: 0.82rem;
+    --mud-typography-subtitle2-letterspacing: 0.04em;
+    --mud-typography-body1-weight: 500;
+    --mud-typography-body1-lineheight: 1.6;
+    --mud-typography-body2-weight: 500;
+    --mud-typography-body2-lineheight: 1.55;
+    --mud-typography-body2-letterspacing: 0.01em;
+    --mud-typography-button-family: 'Geist Mono', 'Microsoft YaHei UI', 'PingFang SC', SFMono-Regular, Consolas, 'Liberation Mono', 'Courier New', monospace;
+    --mud-typography-button-size: 0.78rem;
+    --mud-typography-button-weight: 700;
+    --mud-typography-button-letterspacing: 0.12em;
+    --mud-typography-button-text-transform: uppercase;
+    --mud-typography-caption-family: 'Geist Mono', 'Microsoft YaHei UI', 'PingFang SC', SFMono-Regular, Consolas, 'Liberation Mono', 'Courier New', monospace;
+    --mud-typography-caption-weight: 500;
+    --mud-typography-caption-lineheight: 1.25;
+    --mud-typography-caption-letterspacing: 0.14em;
+    --mud-typography-caption-text-transform: uppercase;
+    --mud-typography-overline-family: 'Geist Mono', 'Microsoft YaHei UI', 'PingFang SC', SFMono-Regular, Consolas, 'Liberation Mono', 'Courier New', monospace;
+    --mud-typography-overline-size: 0.68rem;
+    --mud-typography-overline-weight: 700;
+    --mud-typography-overline-lineheight: 1.2;
+    --mud-typography-overline-letterspacing: 0.18em;
+}
+
+:root[data-theme="vibe-usage-matrix-light"] {
+    --mud-palette-tertiary-rgb: 229,255,232;
+    --mud-palette-tertiary-darken: #d0f2d4;
+    --mud-palette-tertiary-lighten: #f4fff6;
+    --mud-palette-tertiary-hover: #e5ffe80a;
+    --mud-palette-dark-darken: #020803;
+    --mud-palette-dark-lighten: #0d2614;
+    --mud-palette-dark-hover: #0412060a;
+    --mud-palette-text-primary-rgb: 6,43,18;
+    --mud-palette-drawer-text: #062b12;
+    --mud-palette-drawer-icon: #00a73a;
+    --mud-palette-appbar-text: #062b12;
+    --mud-palette-divider-rgb: 0,179,54;
+    --mud-palette-gray-default: #2d6b3b;
+    --mud-palette-gray-light: #9bc8a5;
+    --mud-palette-gray-darker: #062b12;
+    --mud-palette-overlay-light: rgba(255, 255, 255, 0.72);
+}
+
+:root[data-theme="vibe-usage-matrix-dark"] {
+    --mud-palette-tertiary-rgb: 8,21,8;
+    --mud-palette-tertiary-darken: #050d05;
+    --mud-palette-tertiary-lighten: #102210;
+    --mud-palette-tertiary-hover: #08150814;
+    --mud-palette-dark-darken: #b8ffbf;
+    --mud-palette-dark-hover: #e8ffe914;
+    --mud-palette-text-primary-rgb: 215,255,217;
+    --mud-palette-drawer-text: #d7ffd9;
+    --mud-palette-drawer-icon: #00ff41;
+    --mud-palette-appbar-text: #d7ffd9;
+    --mud-palette-divider-rgb: 0,255,65;
+    --mud-palette-skeleton: #ffffff1c;
+    --mud-palette-gray-default: #73ff94;
+    --mud-palette-gray-light: #b8ffbf;
+    --mud-palette-gray-darker: #0d3516;
+    --mud-palette-overlay-light: rgba(0, 255, 65, 0.10);
+    --mud-native-html-color-scheme: dark;
+}
+
+:root[data-theme^="material-design-3-"] {
+    --mud-typography-h1-lineheight: 4rem;
+    --mud-typography-h1-letterspacing: -0.015625rem;
+    --mud-typography-h2-lineheight: 3.25rem;
+    --mud-typography-h3-size: 2.25rem;
+    --mud-typography-h3-lineheight: 2.75rem;
+    --mud-typography-h4-size: 2rem;
+    --mud-typography-h4-lineheight: 2.5rem;
+    --mud-typography-h5-family: MoM3Display, MoM3Text, Roboto, sans-serif;
+    --mud-typography-h5-weight: 500;
+    --mud-typography-h5-lineheight: 1.5rem;
+    --mud-typography-h6-family: MoM3Display, MoM3Text, Roboto, sans-serif;
+    --mud-typography-h6-weight: 500;
+    --mud-typography-h6-lineheight: 1.5rem;
+    --mud-typography-subtitle1-family: MoM3Display, MoM3Text, Roboto, sans-serif;
+    --mud-typography-subtitle1-size: 1.375rem;
+    --mud-typography-subtitle1-lineheight: 1.75rem;
+    --mud-typography-subtitle2-size: 1rem;
+    --mud-typography-subtitle2-lineheight: 1.5rem;
+    --mud-typography-subtitle2-letterspacing: 0.009375rem;
+    --mud-typography-body1-lineheight: 1.5rem;
+    --mud-typography-body1-letterspacing: 0.03125rem;
+    --mud-typography-body2-lineheight: 1.25rem;
+    --mud-typography-body2-letterspacing: 0.015625rem;
+    --mud-typography-button-family: MoM3Text, Roboto, sans-serif;
+    --mud-typography-button-lineheight: 1.25rem;
+    --mud-typography-button-letterspacing: 0.00625rem;
+    --mud-typography-caption-family: MoM3Text, Roboto, sans-serif;
+    --mud-typography-caption-weight: 500;
+    --mud-typography-caption-lineheight: 1rem;
+    --mud-typography-caption-letterspacing: 0.03125rem;
+    --mud-typography-overline-family: MoM3Text, Roboto, sans-serif;
+    --mud-typography-overline-weight: 500;
+    --mud-typography-overline-lineheight: 1rem;
+    --mud-typography-overline-letterspacing: 0.03125rem;
+}
+
+:root[data-theme="material-design-3-light"] {
+    --mud-palette-tertiary-rgb: 125,82,96;
+    --mud-palette-tertiary-darken: #633b48;
+    --mud-palette-tertiary-lighten: #986977;
+    --mud-palette-tertiary-hover: #7d526014;
+    --mud-palette-dark-lighten: #322f35;
+    --mud-palette-dark-hover: #1d1b2014;
+    --mud-palette-text-primary-rgb: 29,27,32;
+    --mud-palette-drawer-text: #1d1b20;
+    --mud-palette-drawer-icon: #49454f;
+    --mud-palette-appbar-text: #1d1b20;
+    --mud-palette-divider-rgb: 202,196,208;
+    --mud-palette-gray-default: #79747e;
+    --mud-palette-gray-darker: #1d1b20;
+    --mud-palette-overlay-light: rgba(255, 251, 255, 0.72);
+}
+
+:root[data-theme="material-design-3-dark"] {
+    --mud-palette-tertiary-rgb: 239,184,200;
+    --mud-palette-tertiary-darken: #d29dac;
+    --mud-palette-tertiary-lighten: #ffd8e4;
+    --mud-palette-tertiary-hover: #efb8c814;
+    --mud-palette-dark-darken: #cac4d0;
+    --mud-palette-dark-hover: #e6e0e914;
+    --mud-palette-text-primary-rgb: 230,224,233;
+    --mud-palette-drawer-text: #e6e0e9;
+    --mud-palette-drawer-icon: #cac4d0;
+    --mud-palette-appbar-text: #e6e0e9;
+    --mud-palette-divider-rgb: 73,69,79;
+    --mud-palette-skeleton: #ffffff1c;
+    --mud-palette-gray-default: #938f99;
+    --mud-palette-gray-darker: #49454f;
+    --mud-palette-overlay-light: rgba(230, 224, 233, 0.12);
+    --mud-native-html-color-scheme: dark;
+}
+
+:root[data-theme^="fluent-design-"] {
+    --mud-drawer-width-left: 272px;
+    --mud-drawer-width-right: 272px;
+    --mud-typography-h1-lineheight: 3rem;
+    --mud-typography-h2-lineheight: 2.5rem;
+    --mud-typography-h3-size: 1.75rem;
+    --mud-typography-h3-weight: 600;
+    --mud-typography-h3-lineheight: 2.25rem;
+    --mud-typography-h4-weight: 600;
+    --mud-typography-h4-lineheight: 2rem;
+    --mud-typography-h5-family: 'Segoe UI Variable', 'Segoe UI', Roboto, Arial, sans-serif;
+    --mud-typography-h5-size: 1.25rem;
+    --mud-typography-h5-lineheight: 1.75rem;
+    --mud-typography-h6-family: 'Segoe UI Variable', 'Segoe UI', Roboto, Arial, sans-serif;
+    --mud-typography-h6-lineheight: 1.5rem;
+    --mud-typography-subtitle1-family: 'Segoe UI Variable', 'Segoe UI', Roboto, Arial, sans-serif;
+    --mud-typography-subtitle1-weight: 600;
+    --mud-typography-subtitle1-lineheight: 1.5rem;
+    --mud-typography-subtitle2-weight: 600;
+    --mud-typography-subtitle2-lineheight: 1.25rem;
+    --mud-typography-body1-lineheight: 1.25rem;
+    --mud-typography-body2-lineheight: 1.125rem;
+    --mud-typography-button-family: 'Segoe UI Variable', 'Segoe UI', Roboto, Arial, sans-serif;
+    --mud-typography-button-weight: 400;
+    --mud-typography-button-lineheight: 1.25rem;
+    --mud-typography-caption-family: 'Segoe UI Variable', 'Segoe UI', Roboto, Arial, sans-serif;
+    --mud-typography-caption-lineheight: 1rem;
+    --mud-typography-overline-family: 'Cascadia Mono', Consolas, 'Geist Mono', monospace;
+    --mud-typography-overline-lineheight: 1rem;
+}
+
+:root[data-theme="fluent-design-light"] {
+    --mud-palette-tertiary-rgb: 118,118,118;
+    --mud-palette-tertiary-darken: #5f5f5f;
+    --mud-palette-tertiary-lighten: #8f8f8f;
+    --mud-palette-tertiary-hover: #7676760a;
+    --mud-palette-dark-lighten: #2b2b2b;
+    --mud-palette-dark-hover: #1a1a1a0a;
+    --mud-palette-drawer-icon: #5c5c5c;
+    --mud-palette-divider-rgb: 229,229,229;
+    --mud-palette-gray-default: #767676;
+    --mud-palette-gray-light: #d6d6d6;
+    --mud-palette-gray-darker: #2b2b2b;
+    --mud-palette-overlay-light: rgba(255, 255, 255, 0.70);
+}
+
+:root[data-theme="fluent-design-dark"] {
+    --mud-palette-tertiary-rgb: 168,168,168;
+    --mud-palette-tertiary-darken: #858585;
+    --mud-palette-tertiary-lighten: #c8c8c8;
+    --mud-palette-tertiary-hover: #a8a8a80f;
+    --mud-palette-dark-darken: #d6d6d6;
+    --mud-palette-dark-hover: #f3f3f30f;
+    --mud-palette-text-primary-rgb: 243,243,243;
+    --mud-palette-drawer-text: #f3f3f3;
+    --mud-palette-drawer-icon: #cfcfcf;
+    --mud-palette-appbar-text: #f3f3f3;
+    --mud-palette-divider-rgb: 58,58,58;
+    --mud-palette-skeleton: #ffffff1c;
+    --mud-palette-gray-default: #8a8a8a;
+    --mud-palette-gray-light: #b8b8b8;
+    --mud-palette-gray-darker: #3a3a3a;
+    --mud-palette-overlay-light: rgba(255, 255, 255, 0.10);
+    --mud-native-html-color-scheme: dark;
+}
+
+:root[data-theme^="fresh-"] {
+    --mud-palette-gray-default: #9CA3AF;
+    --mud-palette-gray-light: #D1D5DB;
+    --mud-palette-gray-darker: #4B5563;
+    --mud-drawer-width-left: 260px;
+    --mud-drawer-width-right: 260px;
+    --mud-typography-h1-letterspacing: -.01562em;
+    --mud-typography-h2-letterspacing: -.00833em;
+    --mud-typography-h3-size: 3rem;
+    --mud-typography-h4-size: 2.125rem;
+    --mud-typography-h4-letterspacing: .00735em;
+    --mud-typography-h5-size: 1.5rem;
+    --mud-typography-h5-weight: 400;
+    --mud-typography-h5-lineheight: 1.334;
+    --mud-typography-h6-size: 1.25rem;
+    --mud-typography-h6-weight: 500;
+    --mud-typography-h6-letterspacing: .0075em;
+    --mud-typography-subtitle1-lineheight: 1.75;
+    --mud-typography-subtitle1-letterspacing: .00938em;
+    --mud-typography-subtitle2-size: .875rem;
+    --mud-typography-subtitle2-lineheight: 1.57;
+    --mud-typography-subtitle2-letterspacing: .00714em;
+    --mud-typography-body1-lineheight: 1.5;
+    --mud-typography-body1-letterspacing: .00938em;
+    --mud-typography-body2-lineheight: 1.43;
+    --mud-typography-body2-letterspacing: .01071em;
+    --mud-typography-button-size: .875rem;
+    --mud-typography-button-lineheight: 1.75;
+    --mud-typography-button-letterspacing: .02857em;
+    --mud-typography-button-text-transform: uppercase;
+    --mud-typography-caption-lineheight: 1.66;
+    --mud-typography-caption-letterspacing: .03333em;
+    --mud-typography-overline-size: .75rem;
+    --mud-typography-overline-weight: 400;
+    --mud-typography-overline-lineheight: 2.66;
+    --mud-typography-overline-letterspacing: .08333em;
+    --mud-typography-overline-text-transform: none;
+    --mud-zindex-appbar: 1200;
+    --mud-zindex-dialog: 1300;
+}
+
+:root[data-theme="fresh-light"] {
+    --mud-palette-tertiary-rgb: 236,168,186;
+    --mud-palette-tertiary-darken: #e58aa2;
+    --mud-palette-tertiary-lighten: #f2c4d1;
+    --mud-palette-tertiary-hover: #eca8ba0f;
+    --mud-palette-dark-darken: #374151;
+    --mud-palette-dark-lighten: #6b7280;
+    --mud-palette-dark-hover: #4b55630f;
+    --mud-palette-text-primary-rgb: 55,65,81;
+    --mud-palette-drawer-text: #4b5563;
+    --mud-palette-drawer-icon: #6b7280;
+    --mud-palette-appbar-text: #4b5563;
+    --mud-palette-divider-rgb: 229,231,235;
+    --mud-palette-overlay-light: rgba(255,255,255,0.7);
+}
+
+:root[data-theme="fresh-dark"] {
+    --mud-palette-tertiary-rgb: 242,184,202;
+    --mud-palette-tertiary-darken: #ec98b2;
+    --mud-palette-tertiary-lighten: #f8d8e2;
+    --mud-palette-tertiary-hover: #f2b8ca19;
+    --mud-palette-dark-darken: #9ca3af;
+    --mud-palette-dark-lighten: #e5e7eb;
+    --mud-palette-dark-hover: #d1d5db19;
+    --mud-palette-text-primary-rgb: 243,244,246;
+    --mud-palette-drawer-text: #d1d5db;
+    --mud-palette-drawer-icon: #9ca3af;
+    --mud-palette-appbar-text: #d1d5db;
+    --mud-palette-divider-rgb: 55,65,81;
+    --mud-palette-skeleton: #ffffff1c;
+    --mud-palette-overlay-light: rgba(255,255,255,0.1);
+    --mud-native-html-color-scheme: dark;
+}
+
+:root[data-theme^="macaron-sweetheart-"] {
+    --mud-drawer-width-left: 276px;
+    --mud-drawer-width-right: 276px;
+    --mud-typography-h1-lineheight: 1.18;
+    --mud-typography-h2-lineheight: 1.22;
+    --mud-typography-h3-weight: 600;
+    --mud-typography-h3-lineheight: 1.28;
+    --mud-typography-h4-size: 1.625rem;
+    --mud-typography-h4-weight: 600;
+    --mud-typography-h4-lineheight: 1.35;
+    --mud-typography-h5-family: DynaPuff, Xiaolai, Nunito, sans-serif;
+    --mud-typography-h5-size: 1.375rem;
+    --mud-typography-h5-weight: 500;
+    --mud-typography-h5-lineheight: 1.42;
+    --mud-typography-h6-family: DynaPuff, Xiaolai, Nunito, sans-serif;
+    --mud-typography-h6-size: 1.125rem;
+    --mud-typography-h6-weight: 500;
+    --mud-typography-h6-lineheight: 1.5;
+    --mud-typography-subtitle1-family: DynaPuff, Xiaolai, Nunito, sans-serif;
+    --mud-typography-subtitle1-weight: 500;
+    --mud-typography-subtitle1-lineheight: 1.55;
+    --mud-typography-subtitle2-size: 0.9375rem;
+    --mud-typography-subtitle2-lineheight: 1.55;
+    --mud-typography-button-family: DynaPuff, Xiaolai, Nunito, sans-serif;
+    --mud-typography-button-lineheight: 1.5;
+    --mud-typography-caption-family: Nunito, Xiaolai, DynaPuff, sans-serif;
+    --mud-typography-caption-lineheight: 1.5;
+    --mud-typography-overline-family: DynaPuff, Xiaolai, Nunito, sans-serif;
+    --mud-typography-overline-weight: 500;
+    --mud-typography-overline-lineheight: 1.5;
+    --mud-typography-overline-text-transform: none;
+    --mud-zindex-drawer: 1200;
+    --mud-zindex-appbar: 1100;
+    --mud-zindex-dialog: 1300;
+}
+
+:root[data-theme="macaron-sweetheart-light"] {
+    --mud-palette-tertiary-rgb: 184,232,199;
+    --mud-palette-tertiary-darken: #8dd4a3;
+    --mud-palette-tertiary-lighten: #d9f7e2;
+    --mud-palette-tertiary-hover: #b8e8c711;
+    --mud-palette-dark-darken: #3f2a35;
+    --mud-palette-dark-lighten: #7e6271;
+    --mud-palette-dark-hover: #5d425011;
+    --mud-palette-text-primary-rgb: 93,66,80;
+    --mud-palette-drawer-text: #5d4250;
+    --mud-palette-drawer-icon: #a45c7a;
+    --mud-palette-appbar-text: #5d4250;
+    --mud-palette-divider-rgb: 244,143,177;
+    --mud-palette-gray-default: #B28CA0;
+    --mud-palette-gray-light: #D6B8C8;
+    --mud-palette-gray-darker: #5D4250;
+}
+
+:root[data-theme="macaron-sweetheart-dark"] {
+    --mud-palette-tertiary-rgb: 198,242,212;
+    --mud-palette-tertiary-darken: #9cddb2;
+    --mud-palette-tertiary-lighten: #e1fae9;
+    --mud-palette-tertiary-hover: #c6f2d416;
+    --mud-palette-dark-darken: #ebd0db;
+    --mud-palette-dark-hover: #fff1f716;
+    --mud-palette-text-primary-rgb: 255,241,247;
+    --mud-palette-drawer-text: #fff1f7;
+    --mud-palette-drawer-icon: #f2b5cc;
+    --mud-palette-appbar-text: #fff1f7;
+    --mud-palette-divider-rgb: 255,177,202;
+    --mud-palette-skeleton: #ffffff1c;
+    --mud-palette-gray-default: #A98494;
+    --mud-palette-gray-light: #C8A6B5;
+    --mud-palette-gray-darker: #604357;
+    --mud-palette-overlay-light: rgba(255, 241, 247, 0.12);
+    --mud-native-html-color-scheme: dark;
+}
+
+:root[data-theme^="ink-landscape-"] {
+    --mud-drawer-width-left: 272px;
+    --mud-drawer-width-right: 272px;
+    --mud-typography-h1-lineheight: 1.25;
+    --mud-typography-h2-lineheight: 1.3;
+    --mud-typography-h3-size: 1.875rem;
+    --mud-typography-h3-weight: 500;
+    --mud-typography-h3-lineheight: 1.35;
+    --mud-typography-h4-weight: 500;
+    --mud-typography-h4-lineheight: 1.4;
+    --mud-typography-h5-family: 'Noto Serif SC', 'Source Han Serif SC', serif;
+    --mud-typography-h5-size: 1.25rem;
+    --mud-typography-h5-weight: 500;
+    --mud-typography-h5-lineheight: 1.45;
+    --mud-typography-h6-family: 'Noto Serif SC', 'Source Han Serif SC', serif;
+    --mud-typography-h6-size: 1.125rem;
+    --mud-typography-h6-lineheight: 1.5;
+    --mud-typography-subtitle1-family: 'Noto Serif SC', 'Source Han Serif SC', serif;
+    --mud-typography-subtitle1-weight: 500;
+    --mud-typography-subtitle1-lineheight: 1.65;
+    --mud-typography-subtitle2-lineheight: 1.6;
+    --mud-typography-button-family: 'Noto Serif SC', 'Source Han Serif SC', serif;
+    --mud-typography-button-lineheight: 1.5;
+    --mud-typography-caption-family: 'Noto Serif SC', 'Source Han Serif SC', serif;
+    --mud-typography-caption-lineheight: 1.6;
+    --mud-typography-overline-family: 'Noto Serif SC', 'Source Han Serif SC', serif;
+    --mud-typography-overline-weight: 500;
+    --mud-typography-overline-lineheight: 1.6;
+    --mud-typography-overline-text-transform: none;
+    --mud-zindex-drawer: 1200;
+    --mud-zindex-appbar: 1100;
+    --mud-zindex-dialog: 1300;
+}
+
+:root[data-theme="ink-landscape-light"] {
+    --mud-palette-tertiary-rgb: 234,223,205;
+    --mud-palette-tertiary-darken: #d5c5ab;
+    --mud-palette-tertiary-lighten: #f6efe4;
+    --mud-palette-tertiary-hover: #eadfcd0c;
+    --mud-palette-dark-darken: #111511;
+    --mud-palette-dark-lighten: #373d35;
+    --mud-palette-dark-hover: #20241f0c;
+    --mud-palette-text-primary-rgb: 37,41,34;
+    --mud-palette-drawer-text: #2f332e;
+    --mud-palette-drawer-icon: #756853;
+    --mud-palette-appbar-text: #2f332e;
+    --mud-palette-divider-rgb: 47,51,46;
+    --mud-palette-gray-default: #8c8474;
+    --mud-palette-gray-light: #beb5a4;
+    --mud-palette-gray-darker: #3f4239;
+    --mud-palette-overlay-light: rgba(255, 250, 241, 0.72);
+}
+
+:root[data-theme="ink-landscape-dark"] {
+    --mud-palette-tertiary-rgb: 42,48,41;
+    --mud-palette-tertiary-darken: #1f251f;
+    --mud-palette-tertiary-lighten: #363d35;
+    --mud-palette-tertiary-hover: #2a302911;
+    --mud-palette-dark-darken: #d7ccb9;
+    --mud-palette-dark-lighten: #fff8eb;
+    --mud-palette-dark-hover: #efe7d711;
+    --mud-palette-text-primary-rgb: 240,232,216;
+    --mud-palette-drawer-text: #ede5d5;
+    --mud-palette-drawer-icon: #b0aa9a;
+    --mud-palette-appbar-text: #ede5d5;
+    --mud-palette-divider-rgb: 240,232,216;
+    --mud-palette-skeleton: #ffffff1c;
+    --mud-palette-gray-default: #8d8879;
+    --mud-palette-gray-light: #b8b09e;
+    --mud-palette-gray-darker: #3f433b;
+    --mud-palette-overlay-light: rgba(240, 232, 216, 0.10);
+    --mud-native-html-color-scheme: dark;
+}
+
+:root[data-theme^="zen-ink-"] {
+    --mud-palette-gray-default: #8c8c8c;
+    --mud-typography-h1-lineheight: 1.2;
+    --mud-typography-h1-letterspacing: 0.02em;
+    --mud-typography-h2-lineheight: 1.3;
+    --mud-typography-h2-letterspacing: 0.02em;
+    --mud-typography-h3-weight: 500;
+    --mud-typography-h3-lineheight: 1.4;
+    --mud-typography-h3-letterspacing: 0.02em;
+    --mud-typography-h4-weight: 500;
+    --mud-typography-h4-lineheight: 1.5;
+    --mud-typography-h4-letterspacing: 0.02em;
+    --mud-typography-h5-family: 'Noto Serif SC', 'Source Han Serif SC', STZhongsong, serif;
+    --mud-typography-h5-size: 1.25rem;
+    --mud-typography-h5-lineheight: 1.6;
+    --mud-typography-h5-letterspacing: 0.02em;
+    --mud-typography-h6-family: 'Noto Serif SC', 'Source Han Serif SC', STZhongsong, serif;
+    --mud-typography-h6-size: 1.125rem;
+    --mud-typography-h6-letterspacing: 0.02em;
+    --mud-typography-subtitle1-family: 'Noto Serif SC', 'Source Han Serif SC', STZhongsong, serif;
+    --mud-typography-subtitle1-weight: 500;
+    --mud-typography-subtitle1-lineheight: 1.7;
+    --mud-typography-subtitle1-letterspacing: 0.02em;
+    --mud-typography-subtitle2-lineheight: 1.7;
+    --mud-typography-subtitle2-letterspacing: 0.02em;
+    --mud-typography-body1-lineheight: 1.8;
+    --mud-typography-body1-letterspacing: 0.02em;
+    --mud-typography-body2-lineheight: 1.7;
+    --mud-typography-body2-letterspacing: 0.02em;
+    --mud-typography-button-family: 'Noto Serif SC', 'Source Han Serif SC', STZhongsong, serif;
+    --mud-typography-button-lineheight: 1.5;
+    --mud-typography-button-letterspacing: 0.05em;
+    --mud-typography-caption-family: 'Noto Serif SC', 'Source Han Serif SC', STZhongsong, serif;
+    --mud-typography-caption-lineheight: 1.6;
+    --mud-typography-caption-letterspacing: 0.02em;
+    --mud-typography-overline-family: 'Noto Serif SC', 'Source Han Serif SC', STZhongsong, serif;
+    --mud-typography-overline-lineheight: 1.6;
+    --mud-typography-overline-letterspacing: 0.1em;
+    --mud-zindex-drawer: 1200;
+    --mud-zindex-appbar: 1100;
+    --mud-zindex-dialog: 1300;
+}
+
+:root[data-theme="zen-ink-light"] {
+    --mud-palette-tertiary-rgb: 89,89,89;
+    --mud-palette-tertiary-darken: #404040;
+    --mud-palette-tertiary-lighten: #737373;
+    --mud-palette-tertiary-hover: #5959590a;
+    --mud-palette-dark-lighten: #2b2b2b;
+    --mud-palette-dark-hover: #1212120a;
+    --mud-palette-drawer-icon: #595959;
+    --mud-palette-divider-rgb: 0,0,0;
+    --mud-palette-gray-light: #d9d9d9;
+    --mud-palette-gray-darker: #262626;
+    --mud-palette-overlay-light: #ffffffcc;
+}
+
+:root[data-theme="zen-ink-dark"] {
+    --mud-palette-tertiary-rgb: 166,166,166;
+    --mud-palette-tertiary-darken: #737373;
+    --mud-palette-tertiary-lighten: #cccccc;
+    --mud-palette-tertiary-hover: #a6a6a614;
+    --mud-palette-dark-darken: #d9d9d9;
+    --mud-palette-dark-hover: #f0f0f014;
+    --mud-palette-text-primary-rgb: 224,224,224;
+    --mud-palette-drawer-text: #e0e0e0;
+    --mud-palette-drawer-icon: #a6a6a6;
+    --mud-palette-appbar-text: #e0e0e0;
+    --mud-palette-divider-rgb: 255,255,255;
+    --mud-palette-skeleton: #ffffff1c;
+    --mud-palette-gray-light: #595959;
+    --mud-palette-gray-darker: #e0e0e0;
+    --mud-palette-overlay-light: rgba(255, 255, 255, 0.15);
+    --mud-native-html-color-scheme: dark;
+}
+
+:root[data-theme^="comic-burst-"] {
+    --mud-typography-h1-lineheight: 0.98;
+    --mud-typography-h1-letterspacing: 0.01em;
+    --mud-typography-h2-lineheight: 1;
+    --mud-typography-h2-letterspacing: 0.01em;
+    --mud-typography-h3-lineheight: 1.05;
+    --mud-typography-h3-letterspacing: 0.01em;
+    --mud-typography-h4-lineheight: 1.12;
+    --mud-typography-h4-letterspacing: 0.01em;
+    --mud-typography-h5-family: 'Komi Manga Display', Anton, 'ZCOOL QingKe HuangYou', 'Microsoft YaHei UI', 'PingFang SC', 'Hiragino Sans GB', 'Source Han Sans SC', 'WenQuanYi Micro Hei', sans-serif;
+    --mud-typography-h5-size: 1.25rem;
+    --mud-typography-h5-weight: 400;
+    --mud-typography-h5-lineheight: 1.18;
+    --mud-typography-h5-letterspacing: 0.01em;
+    --mud-typography-h6-family: 'Komi Manga Display', Anton, 'ZCOOL QingKe HuangYou', 'Microsoft YaHei UI', 'PingFang SC', 'Hiragino Sans GB', 'Source Han Sans SC', 'WenQuanYi Micro Hei', sans-serif;
+    --mud-typography-h6-size: 1.05rem;
+    --mud-typography-h6-weight: 400;
+    --mud-typography-h6-lineheight: 1.25;
+    --mud-typography-h6-letterspacing: 0.01em;
+    --mud-typography-subtitle1-family: 'Microsoft YaHei UI', 'PingFang SC', 'Hiragino Sans GB', 'Source Han Sans SC', 'WenQuanYi Micro Hei', system-ui, sans-serif;
+    --mud-typography-subtitle1-weight: 700;
+    --mud-typography-subtitle2-weight: 700;
+    --mud-typography-button-family: 'Komi Manga Display', Anton, 'ZCOOL QingKe HuangYou', 'Microsoft YaHei UI', 'PingFang SC', 'Hiragino Sans GB', 'Source Han Sans SC', 'WenQuanYi Micro Hei', sans-serif;
+    --mud-typography-button-size: 0.9rem;
+    --mud-typography-button-weight: 400;
+    --mud-typography-button-lineheight: 1.2;
+    --mud-typography-button-letterspacing: 0.03em;
+    --mud-typography-button-text-transform: uppercase;
+    --mud-typography-caption-family: 'Microsoft YaHei UI', 'PingFang SC', 'Hiragino Sans GB', 'Source Han Sans SC', 'WenQuanYi Micro Hei', system-ui, sans-serif;
+    --mud-typography-caption-weight: 500;
+    --mud-typography-caption-lineheight: 1.5;
+    --mud-typography-overline-family: 'Komi Manga Mono', 'JetBrains Mono', 'Geist Mono', SFMono-Regular, Consolas, 'Liberation Mono', monospace;
+    --mud-typography-overline-size: 0.72rem;
+    --mud-typography-overline-weight: 700;
+    --mud-typography-overline-lineheight: 1.3;
+    --mud-typography-overline-letterspacing: 0.08em;
+    --mud-zindex-drawer: 1200;
+    --mud-zindex-appbar: 1100;
+    --mud-zindex-dialog: 1300;
+}
+
+:root[data-theme="comic-burst-light"] {
+    --mud-palette-tertiary-rgb: 27,21,13;
+    --mud-palette-tertiary-darken: #0c0804;
+    --mud-palette-tertiary-lighten: #3a3024;
+    --mud-palette-tertiary-hover: #1b150d14;
+    --mud-palette-dark-darken: #0c0804;
+    --mud-palette-dark-lighten: #3a3024;
+    --mud-palette-dark-hover: #1b150d14;
+    --mud-palette-text-primary-rgb: 27,21,13;
+    --mud-palette-drawer-text: #1b150d;
+    --mud-palette-drawer-icon: #d8202a;
+    --mud-palette-appbar-text: #1b150d;
+    --mud-palette-divider-rgb: 27,21,13;
+    --mud-palette-gray-default: #695F50;
+    --mud-palette-gray-light: #BFB29C;
+    --mud-palette-gray-darker: #1B150D;
+    --mud-palette-overlay-light: rgba(255, 246, 227, 0.72);
+}
+
+:root[data-theme="comic-burst-dark"] {
+    --mud-palette-tertiary-rgb: 240,233,218;
+    --mud-palette-tertiary-darken: #cdbfa9;
+    --mud-palette-tertiary-lighten: #fff6e3;
+    --mud-palette-tertiary-hover: #f0e9da19;
+    --mud-palette-dark-darken: #cdbfa9;
+    --mud-palette-dark-lighten: #fff6e3;
+    --mud-palette-dark-hover: #f0e9da19;
+    --mud-palette-text-primary-rgb: 240,233,218;
+    --mud-palette-drawer-text: #f0e9da;
+    --mud-palette-drawer-icon: #ff4a54;
+    --mud-palette-appbar-text: #f0e9da;
+    --mud-palette-divider-rgb: 240,233,218;
+    --mud-palette-skeleton: #ffffff1c;
+    --mud-palette-gray-default: #B9AD98;
+    --mud-palette-gray-light: #DED3C0;
+    --mud-palette-gray-darker: #3B3328;
+    --mud-palette-overlay-light: rgba(240, 233, 218, 0.14);
+    --mud-native-html-color-scheme: dark;
+}
+
+:root[data-theme^="grove-"] {
+    --mud-palette-dark-lighten: #335647;
+    --mud-drawer-width-left: 290px;
+    --mud-drawer-width-right: 290px;
+    --mud-typography-h1-lineheight: 1.22;
+    --mud-typography-h1-letterspacing: -0.025em;
+    --mud-typography-h2-lineheight: 1.25;
+    --mud-typography-h2-letterspacing: -0.02em;
+    --mud-typography-h3-size: 1.75rem;
+    --mud-typography-h3-lineheight: 1.3;
+    --mud-typography-h3-letterspacing: -0.015em;
+    --mud-typography-h4-lineheight: 1.35;
+    --mud-typography-h4-letterspacing: -0.01em;
+    --mud-typography-h5-family: MoDefaultBody, 'IBM Plex Sans', 'Noto Sans SC', 'Microsoft YaHei UI', 'PingFang SC', sans-serif;
+    --mud-typography-h5-letterspacing: -0.01em;
+    --mud-typography-h6-family: MoDefaultBody, 'IBM Plex Sans', 'Noto Sans SC', 'Microsoft YaHei UI', 'PingFang SC', sans-serif;
+    --mud-typography-h6-lineheight: 1.4;
+    --mud-typography-h6-letterspacing: -0.005em;
+    --mud-typography-subtitle1-family: MoDefaultBody, 'IBM Plex Sans', 'Noto Sans SC', 'Microsoft YaHei UI', 'PingFang SC', sans-serif;
+    --mud-typography-subtitle1-weight: 600;
+    --mud-typography-subtitle2-weight: 600;
+    --mud-typography-subtitle2-lineheight: 1.4;
+    --mud-typography-body1-lineheight: 1.55;
+    --mud-typography-body2-lineheight: 1.5;
+    --mud-typography-button-weight: 600;
+    --mud-typography-caption-letterspacing: 0.01em;
+    --mud-typography-overline-family: MoDefaultBody, 'IBM Plex Sans', 'Noto Sans SC', 'Microsoft YaHei UI', 'PingFang SC', sans-serif;
+    --mud-typography-overline-size: 0.6875rem;
+    --mud-typography-overline-letterspacing: 0.09em;
+}
+
+:root[data-theme="grove-light"] {
+    --mud-palette-tertiary-rgb: 220,231,212;
+    --mud-palette-tertiary-darken: #cadabe;
+    --mud-palette-tertiary-lighten: #eff4eb;
+    --mud-palette-tertiary-hover: #dce7d40e;
+    --mud-palette-dark-darken: #182d24;
+    --mud-palette-dark-hover: #223f330e;
+    --mud-palette-text-primary-rgb: 35,60,49;
+    --mud-palette-drawer-text: #233c31;
+    --mud-palette-drawer-icon: #63725f;
+    --mud-palette-appbar-text: #233c31;
+    --mud-palette-divider-rgb: 220,224,211;
+    --mud-palette-gray-default: #939e8d;
+    --mud-palette-gray-light: #c5cdbd;
+    --mud-palette-gray-darker: #3e5545;
+    --mud-palette-overlay-light: rgba(245, 245, 239, 0.78);
+}
+
+:root[data-theme="grove-dark"] {
+    --mud-palette-tertiary-rgb: 54,74,52;
+    --mud-palette-tertiary-darken: #273626;
+    --mud-palette-tertiary-lighten: #465f44;
+    --mud-palette-tertiary-hover: #364a3414;
+    --mud-palette-dark-darken: #172b20;
+    --mud-palette-dark-hover: #223d3014;
+    --mud-palette-text-primary-rgb: 231,236,221;
+    --mud-palette-drawer-text: #e7ecdd;
+    --mud-palette-drawer-icon: #a0af9c;
+    --mud-palette-appbar-text: #e7ecdd;
+    --mud-palette-divider-rgb: 53,68,57;
+    --mud-palette-skeleton: #ffffff1c;
+    --mud-palette-gray-default: #83937d;
+    --mud-palette-gray-light: #a0af9c;
+    --mud-palette-gray-darker: #354439;
+    --mud-palette-overlay-light: rgba(28, 40, 34, 0.65);
+    --mud-native-html-color-scheme: dark;
+}
+
+:is(.mo-theme-fluent-design-light, .mo-theme-fluent-design-dark, .mo-theme-material-design-3-light, .mo-theme-material-design-3-dark)
+    .mud-button-filled-primary:not(:disabled, [disabled], .mud-disabled, [aria-disabled="true"]) {
+    --mud-ripple-opacity: 0.06 !important;
+}
+
+.k8s-confirm-actions .k8s-confirm-action.mud-button-root:is(.mud-button-filled-error, .mud-button-filled-warning):not(:disabled):not(.mud-disabled) {
+    --mud-ripple-color: var(--mo-color-surface);
+}

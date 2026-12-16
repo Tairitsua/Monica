@@ -4,7 +4,7 @@
 }
 
 .mud-overlay.mo-shell-dialog-backdrop .mud-overlay-scrim.mud-overlay-dark {
-    background: color-mix(in srgb, var(--mud-palette-overlay-dark) 56%, transparent);
+    background: color-mix(in srgb, var(--mo-color-overlay) 56%, transparent);
 }
 
 /* Command palettes use a fixed result viewport so centering never shifts the input bar while typing. */
@@ -35,7 +35,7 @@
 
 :root[data-theme] .mud-dialog.mo-theme-dialog .mud-dialog-title {
     padding: 18px 22px 14px;
-    border-bottom: 1px solid var(--mud-palette-divider);
+    border-bottom: 1px solid var(--mo-color-divider);
 }
 
 :root[data-theme] .mud-dialog.mo-theme-dialog .mud-dialog-title .mud-button-close {
@@ -49,13 +49,13 @@
 
 :root[data-theme] .mud-dialog.mo-theme-dialog .mud-dialog-actions {
     padding: 12px 22px;
-    border-top: 1px solid var(--mud-palette-divider);
-    background: color-mix(in srgb, var(--mud-palette-background-gray) 56%, var(--mud-palette-surface));
+    border-top: 1px solid var(--mo-color-divider);
+    background: color-mix(in srgb, var(--mo-color-surface-muted) 56%, var(--mo-color-surface));
 }
 
 [data-theme$="-dark"] .mud-dialog:is(.navigation-search-dialog, .mo-command-search-dialog, .mo-theme-dialog) {
-    box-shadow: 0 0 0 1px color-mix(in srgb, var(--mud-palette-text-primary) 7%, transparent),
-        0 24px 56px -12px color-mix(in srgb, var(--mud-palette-black) 72%, transparent) !important;
+    box-shadow: 0 0 0 1px color-mix(in srgb, var(--mo-color-text) 7%, transparent),
+        0 24px 56px -12px color-mix(in srgb, var(--mo-color-shadow) 72%, transparent) !important;
 }
 
 @keyframes mo-search-dialog-enter {

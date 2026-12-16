@@ -20,6 +20,10 @@ public static partial class MonicaThemeKindExtensions
         return token.ToLowerInvariant();
     }
 
+    /// <summary>Gets the effective light or dark token used by document roots and local palette previews.</summary>
+    public static string ToDataAttribute(this MonicaThemeKind themeKind, bool dark)
+        => $"{themeKind.ToCssToken()}-{(dark ? "dark" : "light")}";
+
     [GeneratedRegex("([A-Z]+)([A-Z][a-z])")]
     private static partial Regex AcronymBoundaryRegex();
 

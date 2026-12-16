@@ -1,5 +1,5 @@
 .shell-page-state {
-    --status-color: #24758a;
+    --status-color: Highlight;
     margin: clamp(1rem, 6vw, 5rem) auto;
     padding-inline: 1rem;
     max-inline-size: 66ch;
@@ -7,8 +7,8 @@
     overflow-wrap: anywhere;
 }
 
-.shell-page-state[data-tone="warning"] { --status-color: #ba7317; }
-.shell-page-state[data-tone="error"] { --status-color: #be4949; }
+.shell-page-state[data-tone="warning"] { --status-color: MarkText; }
+.shell-page-state[data-tone="error"] { --status-color: CanvasText; }
 
 .shell-page-state__surface {
     background: color-mix(in srgb, var(--status-color) 6%, transparent);

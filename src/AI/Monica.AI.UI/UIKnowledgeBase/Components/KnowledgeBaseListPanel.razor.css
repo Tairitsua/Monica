@@ -4,8 +4,8 @@
     gap: 12px;
     min-height: 0;
     padding: 16px;
-    background: var(--mud-palette-surface);
-    border: 1px solid var(--mud-palette-lines-default);
+    background: var(--mo-color-surface);
+    border: 1px solid var(--mo-color-border);
     border-radius: 12px;
     overflow-y: auto;
 }
@@ -16,7 +16,7 @@
     align-items: center;
     gap: 8px;
     padding-bottom: 8px;
-    border-bottom: 1px solid var(--mud-palette-lines-default);
+    border-bottom: 1px solid var(--mo-color-border);
 }
 
 .panel-title-group {
@@ -27,7 +27,7 @@
 }
 
 .panel-title-icon {
-    color: var(--mud-palette-primary);
+    color: var(--mo-color-accent);
 }
 
 .panel-title {
@@ -43,8 +43,8 @@
 .panel-actions ::deep .mud-button-root {
     min-height: 30px;
     border-radius: 999px;
-    border: 1px solid var(--mud-palette-lines-default);
-    background-color: var(--mud-palette-surface);
+    border: 1px solid var(--mo-color-border);
+    background-color: var(--mo-color-surface);
     padding: 0 12px;
 }
 
@@ -99,20 +99,20 @@
 
 .kb-card {
     border-radius: 10px;
-    border: 1px solid var(--mud-palette-lines-default);
-    background-color: var(--mud-palette-surface);
+    border: 1px solid var(--mo-color-border);
+    background-color: var(--mo-color-surface);
     cursor: pointer;
     transition: border-color 0.2s ease, background-color 0.2s ease;
 }
 
 .kb-card:hover {
-    border-color: rgba(var(--mud-palette-primary-rgb), 0.45);
-    background-color: rgba(var(--mud-palette-primary-rgb), 0.05);
+    border-color: rgba(var(--mo-color-accent-rgb), 0.45);
+    background-color: rgba(var(--mo-color-accent-rgb), 0.05);
 }
 
 .kb-card.selected {
-    background-color: rgba(var(--mud-palette-primary-rgb), 0.08);
-    border-color: var(--mud-palette-primary);
+    background-color: rgba(var(--mo-color-accent-rgb), 0.08);
+    border-color: var(--mo-color-accent);
 }
 
 .kb-card-content {
@@ -133,7 +133,7 @@
 
 .kb-name {
     font-weight: 600;
-    color: var(--mud-palette-text-primary);
+    color: var(--mo-color-text);
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -143,7 +143,7 @@
 .kb-stats,
 .kb-embedding-model {
     font-size: 0.75rem;
-    color: var(--mud-palette-text-secondary);
+    color: var(--mo-color-text-muted);
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;

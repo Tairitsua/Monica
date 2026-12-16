@@ -1,5 +1,4 @@
 @using Monica.UI.Shell.State
-@using Monica.UI.Theming
 @implements IAsyncDisposable
 @inject IJSRuntime JSRuntime
 @inject ThemeState ThemeService
@@ -8,9 +7,9 @@
 <div class="mo-markdown-mermaid-block @(FrameReader ? "mo-markdown-mermaid-block--framed" : null)" @ref="_blockRef">
     @if (_renderError is not null)
     {
-        <MudAlert Severity="Severity.Error" Variant="Variant.Outlined" Dense="true" Icon="@MoIcons.Error">
-            @_renderError
-        </MudAlert>
+        <div class="mo-alert" data-tone="error" role="alert">
+            <MoIcon Icon="@MoIcons.Error" /> @_renderError
+        </div>
     }
     @if (!_diagramReady && _renderError is null && !string.IsNullOrWhiteSpace(Definition))
     {
@@ -197,7 +196,7 @@
                     throw;
                 }
                 if (_disposed) return;
-                var rendered = await controller.InvokeAsync<MermaidRenderResult>("render", definition, BuildThemePayload(), Nodes, NodeActivated.HasDelegate);
+                var rendered = await controller.InvokeAsync<MermaidRenderResult>("render", definition, ThemeService.GetThemeDataAttribute(), Nodes, NodeActivated.HasDelegate);
                 if (_disposed) return;
                 if (version == _requestedVersion)
                 {
@@ -241,17 +240,6 @@
             RequestDiagram();
             StateHasChanged();
         });
-    }
-
-    private MermaidThemePayload BuildThemePayload()
-    {
-        var palette = ThemeService.IsDarkMode ? ThemeService.CurrentTheme.PaletteDark : ThemeService.CurrentTheme.PaletteLight;
-        return new MermaidThemePayload(
-            ThemeService.CurrentThemeKind, ThemeService.IsDarkMode,
-            palette.Primary.ToString(), palette.Secondary.ToString(), palette.Surface.ToString(),
-            palette.BackgroundGray.ToString(), palette.TextPrimary.ToString(), palette.TextSecondary.ToString(),
-            palette.Info.ToString(), palette.Success.ToString(), palette.Warning.ToString(), palette.Error.ToString(),
-            ThemeService.CurrentTheme.Typography.Default.FontFamily);
     }
 
     public async ValueTask DisposeAsync()
@@ -298,11 +286,6 @@
         }
         catch (Exception exception) when (exception is JSDisconnectedException or JSException or TaskCanceledException) { }
     }
-
-    private sealed record MermaidThemePayload(
-        MonicaThemeKind ThemeKind, bool IsDarkMode, string Primary, string Secondary,
-        string Surface, string Background, string TextPrimary, string TextSecondary,
-        string Info, string Success, string Warning, string Error, string[]? FontFamily);
 
     private sealed record MermaidRenderResult(bool Rendered, string[] Roles);
 }

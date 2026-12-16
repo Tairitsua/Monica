@@ -41,7 +41,7 @@
             <MudTd DataLabel="@L["Shared:Fields:Type"]">
                 <MudTooltip Text="@context.InstanceTypeFullName" RootClass="cell-tooltip">
                     <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="1" Class="type-cell">
-                        <MoIcon Icon="@MoIcons.Shapes" Size="1.25rem" Style="color:var(--mud-palette-text-secondary)" />
+                        <MoIcon Icon="@MoIcons.Shapes" Size="1.25rem" Style="color:var(--mo-color-text-muted)" />
                         <span class="cell-text">@L.GetInstanceTypeText(context)</span>
                     </MudStack>
                 </MudTooltip>
@@ -130,7 +130,7 @@
         </PagerContent>
         <NoRecordsContent>
             <MudStack AlignItems="AlignItems.Center" Spacing="2" Class="pa-4">
-                <MoIcon Icon="@MoIcons.ClipboardList" Size="2.25rem" Style="color:var(--mud-palette-secondary)" />
+                <MoIcon Icon="@MoIcons.ClipboardList" Size="2.25rem" Style="color:var(--mo-color-secondary)" />
                 <MudText Typo="Typo.body1" Color="Color.Secondary">@L["Shared:States:NoInstances"]</MudText>
             </MudStack>
         </NoRecordsContent>

@@ -9,7 +9,7 @@
 .telemetry-evidence-heading > div { min-width: 0; }
 .telemetry-evidence-heading h2 { font-size: 17px; font-weight: 600; letter-spacing: -.015em; margin: 4px 0 6px; }
 .telemetry-evidence-eyebrow, .telemetry-evidence-flags, .telemetry-evidence-meta, .telemetry-evidence-primary > p {
-    color: var(--mud-palette-text-secondary);
+    color: var(--mo-color-text-muted);
     font-size: 12px;
     overflow-wrap: anywhere;
 }
@@ -19,24 +19,24 @@
 .telemetry-evidence h3 { font-size: 13.5px; font-weight: 600; }
 .telemetry-evidence-actions { gap: 8px; }
 .telemetry-evidence-copy ::deep .mo-vl-button {
-    color: color-mix(in srgb, var(--mo-vl-role) 72%, var(--mud-palette-text-primary));
-    background: color-mix(in srgb, var(--mo-vl-role) 12%, var(--mud-palette-surface));
+    color: color-mix(in srgb, var(--mo-vl-role) 72%, var(--mo-color-text));
+    background: color-mix(in srgb, var(--mo-vl-role) 12%, var(--mo-color-surface));
 }
 .telemetry-evidence-copy ::deep .mo-vl-button:hover {
-    background: color-mix(in srgb, var(--mo-vl-role) 19%, var(--mud-palette-surface));
+    background: color-mix(in srgb, var(--mo-vl-role) 19%, var(--mo-color-surface));
 }
 .telemetry-evidence-primary {
     justify-items: start;
     padding: 16px 18px;
     border-radius: var(--mo-radius-tile, 8px);
-    background: var(--mud-palette-background-gray);
-    box-shadow: inset 0 0 0 1px var(--mud-palette-divider);
+    background: var(--mo-color-surface-muted);
+    box-shadow: inset 0 0 0 1px var(--mo-color-divider);
     overflow-wrap: anywhere;
     --mo-vl-display-size: 34px;
 }
 .telemetry-evidence-primary > p { margin-block-end: 10px; font-size: 12.5px; font-weight: 500; }
 .telemetry-evidence-primary ::deep .mo-vl-display__value { font-weight: 350; line-height: 1.05; letter-spacing: -.03em; }
-.telemetry-evidence-nonfinite ::deep .mo-vl-display__value { color: color-mix(in srgb, var(--mud-palette-error) 74%, var(--mud-palette-text-primary)); }
+.telemetry-evidence-nonfinite ::deep .mo-vl-display__value { color: color-mix(in srgb, var(--mo-color-error) 74%, var(--mo-color-text)); }
 .telemetry-evidence-lines { display: grid; gap: 0; margin: 0; }
 .telemetry-evidence-lines > div {
     display: grid;
@@ -44,14 +44,14 @@
     align-items: baseline;
     gap: 12px;
     padding: 9px 0;
-    border-block-end: 1px dashed var(--mud-palette-divider);
+    border-block-end: 1px dashed var(--mo-color-divider);
 }
-.telemetry-evidence-lines dt { color: var(--mud-palette-text-secondary); font-size: 12.5px; overflow-wrap: anywhere; }
+.telemetry-evidence-lines dt { color: var(--mo-color-text-muted); font-size: 12.5px; overflow-wrap: anywhere; }
 .telemetry-evidence-lines dd { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; margin: 0; min-width: 0; font-size: 13px; overflow-wrap: anywhere; }
 .telemetry-evidence-lines dd ::deep .mo-copy-button { margin-block: -4px; }
 .telemetry-evidence-meta code { min-width: 0; font-size: 11.5px; }
 .telemetry-evidence-lines code { white-space: normal; font: .9em var(--mo-font-family-mono); }
 .telemetry-evidence-buckets { border-collapse: collapse; font-size: 12px; }
-.telemetry-evidence-buckets :is(th, td) { padding: 7px 10px; border-block-end: 1px solid var(--mud-palette-divider); text-align: start; }
-.telemetry-evidence-buckets th { background: var(--mud-palette-background-gray); color: var(--mud-palette-text-secondary); font-weight: 500; }
-.telemetry-evidence-buckets .is-selected { background: color-mix(in srgb, var(--mud-palette-primary) 10%, var(--mud-palette-surface)); }
+.telemetry-evidence-buckets :is(th, td) { padding: 7px 10px; border-block-end: 1px solid var(--mo-color-divider); text-align: start; }
+.telemetry-evidence-buckets th { background: var(--mo-color-surface-muted); color: var(--mo-color-text-muted); font-weight: 500; }
+.telemetry-evidence-buckets .is-selected { background: color-mix(in srgb, var(--mo-color-accent) 10%, var(--mo-color-surface)); }

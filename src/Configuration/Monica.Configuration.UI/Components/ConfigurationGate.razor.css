@@ -7,28 +7,28 @@
     padding: 12px 20px;
     border: 0;
     background: transparent;
-    color: var(--mud-palette-text-primary);
+    color: var(--mo-color-text);
     text-align: left;
     cursor: pointer;
     transition: background-color 120ms ease-out;
 }
-.cfg-gate + .cfg-gate { box-shadow: inset 1px 0 0 var(--mud-palette-divider); }
-.cfg-gate:hover { background: color-mix(in srgb, var(--mud-palette-text-primary) 3.5%, var(--mud-palette-surface)); }
+.cfg-gate + .cfg-gate { box-shadow: inset 1px 0 0 var(--mo-color-divider); }
+.cfg-gate:hover { background: color-mix(in srgb, var(--mo-color-text) 3.5%, var(--mo-color-surface)); }
 .cfg-gate-label {
     display: inline-flex;
     align-items: center;
     gap: 8px;
     min-width: 0;
-    color: var(--mud-palette-text-secondary);
+    color: var(--mo-color-text-muted);
     font-size: 12.5px;
     font-weight: 500;
 }
-.cfg-gate-label .i { flex: none; color: var(--mud-palette-text-secondary); }
+.cfg-gate-label .i { flex: none; color: var(--mo-color-text-muted); }
 .cfg-gate-val { display: inline-flex; align-items: center; gap: 6px; flex: none; }
-.cfg-gate-val > .i { color: var(--mud-palette-text-secondary); }
+.cfg-gate-val > .i { color: var(--mo-color-text-muted); }
 
-.cfg-verdict {display:inline-flex;align-items:center;gap:6px;min-width:0;line-height:1.35;font-size:12px;border-radius:16px;padding:5px 9px;color:var(--mo-vl-role);background:color-mix(in srgb,var(--mo-vl-role) 9%,var(--mud-palette-surface));}
+.cfg-verdict {display:inline-flex;align-items:center;gap:6px;min-width:0;line-height:1.35;font-size:12px;border-radius:16px;padding:5px 9px;color:var(--mo-vl-role);background:color-mix(in srgb,var(--mo-vl-role) 9%,var(--mo-color-surface));}
 .cfg-verdict i {height:6px;width:6px;flex:none;border-radius:2px;background:var(--mo-vl-role);} .cfg-gate-val {flex:0 1 auto;min-width:0;}
 
-.cfg-gate:focus-visible { outline: 2px solid var(--mud-palette-primary); outline-offset: -2px; }
-@container page (max-width: 780px) { .cfg-gate + .cfg-gate { box-shadow: inset 0 1px 0 var(--mud-palette-divider); } }
+.cfg-gate:focus-visible { outline: 2px solid var(--mo-color-accent); outline-offset: -2px; }
+@container page (max-width: 780px) { .cfg-gate + .cfg-gate { box-shadow: inset 0 1px 0 var(--mo-color-divider); } }

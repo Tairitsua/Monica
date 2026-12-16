@@ -11,9 +11,9 @@
 
 :root[data-theme],
 [class*="mo-theme-"] {
-    --mo-appbar-background: var(--mud-palette-appbar-background);
+    --mo-appbar-background: var(--mo-color-topbar);
     --mo-appbar-dark-background: var(--mo-appbar-background);
-    --mo-appbar-border-bottom: 1px solid var(--mud-palette-divider);
+    --mo-appbar-border-bottom: 1px solid var(--mo-color-divider);
     --mo-appbar-box-shadow: none;
     --mo-navbar-brand-logo-size: 32px;
     --mo-navbar-brand-name-size: 0.9375rem;
@@ -26,9 +26,9 @@
     --mo-appbar-menu-item-padding-inline: 12px;
     --mo-appbar-menu-item-min-height: 36px;
     --mo-appbar-menu-item-gap: 10px;
-    --mo-appbar-menu-item-text: var(--mud-palette-text-primary);
-    --mo-appbar-menu-item-icon: var(--mud-palette-text-secondary);
-    --mo-appbar-menu-item-font-family: var(--mud-typography-default-family);
+    --mo-appbar-menu-item-text: var(--mo-color-text);
+    --mo-appbar-menu-item-icon: var(--mo-color-text-muted);
+    --mo-appbar-menu-item-font-family: var(--mo-font-family-body);
     --mo-appbar-menu-item-font-size: 0.8125rem;
     --mo-appbar-menu-item-font-weight: 400;
     --mo-appbar-menu-item-letter-spacing: 0;
@@ -38,30 +38,30 @@
     --mo-appbar-menu-item-hover-border: 1px solid transparent;
     --mo-appbar-menu-item-hover-shadow: none;
     --mo-appbar-menu-item-hover-transform: none;
-    --mo-appbar-menu-item-hover-background: var(--mud-palette-action-default-hover);
-    --mo-appbar-menu-item-hover-text: var(--mud-palette-text-primary);
-    --mo-appbar-menu-item-hover-icon: var(--mud-palette-text-primary);
+    --mo-appbar-menu-item-hover-background: var(--mo-color-hover);
+    --mo-appbar-menu-item-hover-text: var(--mo-color-text);
+    --mo-appbar-menu-item-hover-icon: var(--mo-color-text);
     --mo-appbar-menu-item-active-border: 1px solid transparent;
     --mo-appbar-menu-item-active-shadow: none;
     --mo-appbar-menu-item-active-transform: none;
-    --mo-appbar-menu-item-active-background: var(--mud-palette-primary-hover);
-    --mo-appbar-menu-item-active-text: var(--mud-palette-primary);
-    --mo-appbar-menu-item-active-icon: var(--mud-palette-primary);
+    --mo-appbar-menu-item-active-background: var(--mo-color-accent-hover);
+    --mo-appbar-menu-item-active-text: var(--mo-color-accent);
+    --mo-appbar-menu-item-active-icon: var(--mo-color-accent);
     --mo-appbar-menu-item-active-font-weight: 600;
     --mo-appbar-menu-item-transition: background-color 140ms ease, color 140ms ease;
 
-    --mo-color-navigation-rail-background: var(--mud-palette-background-gray);
-    --mo-color-navigation-rail-text: var(--mud-palette-text-secondary);
-    --mo-color-navigation-context-background: var(--mud-palette-drawer-background);
+    --mo-color-navigation-rail-background: var(--mo-color-surface-muted);
+    --mo-color-navigation-rail-text: var(--mo-color-text-muted);
+    --mo-color-navigation-context-background: var(--mo-color-sidebar);
 }
 
 /* A preview resets only brand roles; it never becomes an application theme wrapper. */
 :root[data-theme],
 [class*="mo-theme-"],
 .mo-brand-icon[data-theme] {
-    --mo-color-brand-background: var(--mud-palette-primary);
-    --mo-color-brand-foreground: var(--mud-palette-primary-text);
-    --mo-color-brand-accent: var(--mud-palette-primary-text);
+    --mo-color-brand-background: var(--mo-color-accent);
+    --mo-color-brand-foreground: var(--mo-color-on-accent);
+    --mo-color-brand-accent: var(--mo-color-on-accent);
     --mo-brand-frame-radius: 8px;
     --mo-brand-frame-width: 0;
     --mo-brand-mark-width: 3;
@@ -96,12 +96,12 @@
 
 [class*="mo-theme-"] :is(.mud-table-container, .mud-data-grid) {
     box-shadow: none !important;
-    background: var(--mud-palette-surface) !important;
+    background: var(--mo-color-surface) !important;
 }
 
 [class*="mo-theme-"] .mud-table-head .mud-table-cell {
-    background: var(--mud-palette-background-gray) !important;
-    color: color-mix(in srgb, var(--mud-palette-text-secondary) 80%, var(--mud-palette-text-primary)) !important;
+    background: var(--mo-color-surface-muted) !important;
+    color: color-mix(in srgb, var(--mo-color-text-muted) 80%, var(--mo-color-text)) !important;
     font-size: 0.75rem;
     font-weight: 600;
     letter-spacing: 0;
@@ -109,7 +109,7 @@
 }
 
 [class*="mo-theme-"] :is(.mud-table, .mud-data-grid) .mud-table-cell {
-    border-bottom-color: var(--mud-palette-divider);
+    border-bottom-color: var(--mo-color-divider);
 }
 
 /* Flush tables delegate their outer corners to the enclosing surface. */
@@ -119,9 +119,9 @@
 }
 
 [class*="mo-theme-"] .mud-dialog {
-    background: var(--mud-palette-surface) !important;
-    border: 1px solid var(--mud-palette-divider) !important;
-    box-shadow: var(--mud-elevation-24) !important;
+    background: var(--mo-color-surface) !important;
+    border: 1px solid var(--mo-color-divider) !important;
+    box-shadow: var(--mo-shadow-24) !important;
 }
 
 /* Title actions need a containing block even when a theme removes dialog animation. */
@@ -131,27 +131,27 @@
 
 /* Native title actions remain readable when ActionDefault is a low-contrast accent. */
 [class*="mo-theme-"] .mud-dialog-title .mud-button-close:not(:disabled) {
-    color: color-mix(in srgb, var(--mud-palette-text-secondary) 80%, var(--mud-palette-text-primary));
+    color: color-mix(in srgb, var(--mo-color-text-muted) 80%, var(--mo-color-text));
 }
 
 /* Focused captions use readable text; native borders and rings retain the theme accent. */
 :where(:root[data-theme], [class*="mo-theme-"])
     .mud-input:focus-within
     ~ label.mud-input-label.mud-input-label-inputcontrol:where(:not(.mud-disabled):not(.mud-input-error)) {
-    color: var(--mud-palette-text-primary);
+    color: var(--mo-color-text);
 }
 
 /* Overlay depth is separate from panel paint; the shell owns its navigation popovers. */
 :root[data-theme] .mud-popover:not(.mo-navbar-menu-popover):not(.mo-shell-action-popover):not(.mud-tooltip) {
-    box-shadow: var(--mud-elevation-8) !important;
+    box-shadow: var(--mo-shadow-8) !important;
 }
 
 :root[data-theme] :is(.mud-tooltip, .mud-snackbar) {
-    box-shadow: var(--mud-elevation-4) !important;
+    box-shadow: var(--mo-shadow-4) !important;
 }
 
 [class*="mo-theme-"] :is(.mud-button-root, .mud-icon-button, .mud-nav-link, .mud-menu-item):focus-visible {
-    outline: 2px solid var(--mud-palette-primary);
+    outline: 2px solid var(--mo-color-accent);
     outline-offset: 2px;
 }
 
@@ -162,38 +162,38 @@
 :root[data-theme^="grove-"],
 [class*="mo-theme-grove-"],
 .mo-brand-icon[data-theme^="grove-"] {
-    --mo-color-brand-background: var(--mud-palette-dark);
-    --mo-color-brand-foreground: var(--mud-palette-dark-text);
-    --mo-color-brand-accent: var(--mud-palette-primary);
+    --mo-color-brand-background: var(--mo-color-inverse);
+    --mo-color-brand-foreground: var(--mo-color-on-inverse);
+    --mo-color-brand-accent: var(--mo-color-accent);
     --mo-brand-frame-radius: 10px;
     --mo-brand-leaf-opacity: 1;
 }
 
 :root[data-theme="grove-light"],
 .mo-theme-grove-light {
-    --mo-color-navigation-rail-background: var(--mud-palette-dark);
-    --mo-color-navigation-rail-text: var(--mud-palette-dark-text);
+    --mo-color-navigation-rail-background: var(--mo-color-inverse);
+    --mo-color-navigation-rail-text: var(--mo-color-on-inverse);
 }
 
 :root[data-theme="grove-dark"],
 .mo-theme-grove-dark {
-    --mo-color-navigation-rail-background: color-mix(in srgb, var(--mud-palette-background) 92%, var(--mud-palette-dark));
-    --mo-color-navigation-rail-text: var(--mud-palette-dark-text);
+    --mo-color-navigation-rail-background: color-mix(in srgb, var(--mo-color-background) 92%, var(--mo-color-inverse));
+    --mo-color-navigation-rail-text: var(--mo-color-on-inverse);
 }
 
 
 :root[data-theme="grove-light"],
 .mo-theme-grove-light,
 .mo-brand-icon[data-theme="grove-light"] {
-    --mo-color-brand-accent: var(--mud-palette-tertiary);
+    --mo-color-brand-accent: var(--mo-color-tertiary);
 }
 
 :root[data-theme^="material-design-3-"],
 [class*="mo-theme-material-design-3-"],
 .mo-brand-icon[data-theme^="material-design-3-"] {
-    --mo-color-brand-background: var(--mud-palette-tertiary);
-    --mo-color-brand-foreground: var(--mud-palette-tertiary-text);
-    --mo-color-brand-accent: var(--mud-palette-primary);
+    --mo-color-brand-background: var(--mo-color-tertiary);
+    --mo-color-brand-foreground: var(--mo-color-on-tertiary);
+    --mo-color-brand-accent: var(--mo-color-accent);
     --mo-brand-frame-radius: 18px;
     --mo-brand-mark-width: 3.5;
 }
@@ -217,9 +217,9 @@
 :root[data-theme^="macaron-sweetheart-"],
 [class*="mo-theme-macaron-sweetheart-"],
 .mo-brand-icon[data-theme^="macaron-sweetheart-"] {
-    --mo-color-brand-background: color-mix(in srgb, var(--mud-palette-primary) 12%, var(--mud-palette-surface));
-    --mo-color-brand-foreground: var(--mud-palette-primary);
-    --mo-color-brand-accent: var(--mud-palette-primary);
+    --mo-color-brand-background: color-mix(in srgb, var(--mo-color-accent) 12%, var(--mo-color-surface));
+    --mo-color-brand-foreground: var(--mo-color-accent);
+    --mo-color-brand-accent: var(--mo-color-accent);
     --mo-brand-frame-radius: 14px;
     --mo-brand-mark-width: 3.5;
     --mo-brand-heart-opacity: 1;
@@ -236,7 +236,7 @@
 :root[data-theme^="hermes-teal-"],
 [class*="mo-theme-hermes-teal-"],
 .mo-brand-icon[data-theme^="hermes-teal-"] {
-    --mo-color-brand-accent: var(--mud-palette-secondary);
+    --mo-color-brand-accent: var(--mo-color-secondary);
     --mo-brand-frame-radius: 2px;
     --mo-brand-mark-width: 2;
     --mo-brand-frame-width: 0.8;
@@ -247,9 +247,9 @@
 :root[data-theme^="vibe-usage-matrix-"],
 [class*="mo-theme-vibe-usage-matrix-"],
 .mo-brand-icon[data-theme^="vibe-usage-matrix-"] {
-    --mo-color-brand-background: var(--mud-palette-background);
-    --mo-color-brand-foreground: var(--mud-palette-primary);
-    --mo-color-brand-accent: var(--mud-palette-primary);
+    --mo-color-brand-background: var(--mo-color-background);
+    --mo-color-brand-foreground: var(--mo-color-accent);
+    --mo-color-brand-accent: var(--mo-color-accent);
     --mo-brand-frame-radius: 0px;
     --mo-brand-frame-width: 1;
     --mo-brand-mark-width: 2;
@@ -270,9 +270,9 @@
 :root[data-theme^="zen-ink-"],
 [class*="mo-theme-zen-ink-"],
 .mo-brand-icon[data-theme^="zen-ink-"] {
-    --mo-color-brand-background: var(--mud-palette-surface);
-    --mo-color-brand-foreground: var(--mud-palette-primary);
-    --mo-color-brand-accent: var(--mud-palette-error);
+    --mo-color-brand-background: var(--mo-color-surface);
+    --mo-color-brand-foreground: var(--mo-color-accent);
+    --mo-color-brand-accent: var(--mo-color-error);
     --mo-brand-frame-radius: 2px;
     --mo-brand-frame-width: 0.8;
     --mo-brand-mark-width: 3.5;
@@ -283,7 +283,7 @@
 :root[data-theme^="comic-burst-"],
 [class*="mo-theme-comic-burst-"],
 .mo-brand-icon[data-theme^="comic-burst-"] {
-    --mo-color-brand-accent: var(--mud-palette-text-primary);
+    --mo-color-brand-accent: var(--mo-color-text);
     --mo-brand-frame-radius: 0px;
     --mo-brand-frame-width: 1.5;
     --mo-brand-mark-width: 4;

@@ -4,30 +4,30 @@
     gap: 24px;
     min-width: 0;
     padding: 20px;
-    color: var(--mud-palette-text-primary);
+    color: var(--mo-color-text);
 }
 .unified-version-diff-context {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     min-width: 0;
-    border: 1px solid var(--mud-palette-lines-default);
-    border-radius: var(--mud-default-borderradius);
+    border: 1px solid var(--mo-color-border);
+    border-radius: var(--mo-radius-default);
     overflow: clip;
-    background: var(--mud-palette-surface);
+    background: var(--mo-color-surface);
 }
 .unified-version-diff-context section {
     min-width: 0;
     padding: 20px;
 }
 .unified-version-diff-context section[data-snapshot="target"] {
-    border-left: 1px solid var(--mud-palette-lines-default);
-    background: color-mix(in srgb, var(--mud-palette-primary) 8%, var(--mud-palette-surface));
+    border-left: 1px solid var(--mo-color-border);
+    background: color-mix(in srgb, var(--mo-color-accent) 8%, var(--mo-color-surface));
 }
 .unified-version-diff-context p {
     margin: 0;
     font-size: 13px;
     line-height: 1.6;
-    color: color-mix(in srgb, var(--mud-palette-text-secondary) 25%, var(--mud-palette-text-primary));
+    color: color-mix(in srgb, var(--mo-color-text-muted) 25%, var(--mo-color-text));
 }
 .unified-version-diff-context .unified-version-diff-label {
     font-weight: 600;
@@ -49,7 +49,7 @@
     margin-bottom: 5px;
     font-size: 12px;
     line-height: 1.5;
-    color: color-mix(in srgb, var(--mud-palette-text-secondary) 25%, var(--mud-palette-text-primary));
+    color: color-mix(in srgb, var(--mo-color-text-muted) 25%, var(--mo-color-text));
 }
 .unified-version-diff-context dd {
     margin: 0;
@@ -73,13 +73,13 @@
     width: 100%;
     gap: 8px;
     padding: 16px 20px;
-    border-top: 1px solid var(--mud-palette-lines-default);
+    border-top: 1px solid var(--mo-color-border);
 }
 @container (max-width: 680px) {
     .unified-version-diff-context { grid-template-columns: minmax(0, 1fr); }
     .unified-version-diff-context section[data-snapshot="target"] {
         border-left: 0;
-        border-top: 1px solid var(--mud-palette-lines-default);
+        border-top: 1px solid var(--mo-color-border);
     }
 }
 @container (max-width: 480px) {

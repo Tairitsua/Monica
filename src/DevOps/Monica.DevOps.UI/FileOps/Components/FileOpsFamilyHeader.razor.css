@@ -3,13 +3,13 @@
     align-content: center;
     gap: 3px;
     margin-inline-end: 4px;
-    color: var(--mud-palette-text-secondary);
+    color: var(--mo-color-text-muted);
     font-size: .72rem;
     line-height: 1.15;
 }
 
 .fo-observed time {
-    color: var(--mud-palette-text-primary);
+    color: var(--mo-color-text);
     font-family: var(--mo-font-family-mono);
     font-weight: 600;
 }
@@ -27,19 +27,19 @@
     flex: none;
     padding-inline: 6px;
     border-radius: 999px;
-    background: var(--mud-palette-background-gray);
-    color: var(--mud-palette-text-secondary);
+    background: var(--mo-color-surface-muted);
+    color: var(--mo-color-text-muted);
     font-size: 11px;
 }
 
 [aria-current="page"] .fo-nav-count {
-    background: color-mix(in srgb, var(--mud-palette-primary) 14%, var(--mud-palette-surface));
+    background: color-mix(in srgb, var(--mo-color-accent) 14%, var(--mo-color-surface));
     color: inherit;
 }
 
 .fo-nav-count.fo-nav-denied {
-    background: color-mix(in srgb, var(--mud-palette-error) 14%, var(--mud-palette-surface));
-    color: color-mix(in srgb, var(--mud-palette-error) 76%, var(--mud-palette-text-primary));
+    background: color-mix(in srgb, var(--mo-color-error) 14%, var(--mo-color-surface));
+    color: color-mix(in srgb, var(--mo-color-error) 76%, var(--mo-color-text));
 }
 
 .fo-draft-dot {
@@ -47,5 +47,5 @@
     width: 7px;
     height: 7px;
     border-radius: 50%;
-    background: var(--mud-palette-warning);
+    background: var(--mo-color-warning);
 }

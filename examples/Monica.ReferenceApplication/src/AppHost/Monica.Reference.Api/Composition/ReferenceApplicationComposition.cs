@@ -6,6 +6,7 @@ using Monica.Core.Modularity.Abstractions;
 using Monica.Modules;
 using Monica.Reference.Api.Configurations;
 using Monica.Reference.UI.Layout;
+using Monica.UI.Hosting;
 using Monica.Reference.UI.Localization;
 
 namespace Monica.Reference.Api.Composition;
@@ -61,6 +62,7 @@ public static class ReferenceApplicationComposition
         {
             options.DefaultLayout = typeof(OrderingLayout);
             options.AddPageAssembly(typeof(OrderingLayout).Assembly);
+            options.AddStyleSheet(UISurface.Product, "_content/Monica.Reference.UI/ordering-palette.css");
         });
         monica.AddLocalization(options => options.AddResource<OrderingUIResource>());
         if (diagnostics.EnableDiagnostics)

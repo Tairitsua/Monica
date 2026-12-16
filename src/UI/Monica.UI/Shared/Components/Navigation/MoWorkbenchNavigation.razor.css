@@ -5,7 +5,7 @@
     gap: 6px;
     min-width: 0;
     padding-bottom: 12px;
-    border-bottom: 1px solid var(--mud-palette-lines-default);
+    border-bottom: 1px solid var(--mo-color-border);
 }
 
 .mo-workbench-navigation ::deep a {
@@ -15,9 +15,9 @@
     min-height: 40px;
     min-width: 0;
     padding: 10px 14px;
-    border-radius: var(--mud-default-borderradius);
-    color: color-mix(in srgb, var(--mud-palette-text-secondary) 80%, var(--mud-palette-text-primary));
-    font-family: var(--mud-typography-default-family);
+    border-radius: var(--mo-radius-default);
+    color: color-mix(in srgb, var(--mo-color-text-muted) 80%, var(--mo-color-text));
+    font-family: var(--mo-font-family-body);
     font-size: 13px;
     font-weight: 500;
     line-height: 20px;
@@ -26,17 +26,17 @@
 }
 
 .mo-workbench-navigation ::deep a:hover {
-    color: var(--mud-palette-text-primary);
-    background: var(--mud-palette-action-default-hover);
+    color: var(--mo-color-text);
+    background: var(--mo-color-hover);
 }
 
 .mo-workbench-navigation ::deep a[aria-current="page"] {
-    color: color-mix(in srgb, var(--mud-palette-primary) 45%, var(--mud-palette-text-primary));
-    background: color-mix(in srgb, var(--mud-palette-primary) 9%, var(--mud-palette-surface));
+    color: color-mix(in srgb, var(--mo-color-accent) 45%, var(--mo-color-text));
+    background: color-mix(in srgb, var(--mo-color-accent) 9%, var(--mo-color-surface));
 }
 
 .mo-workbench-navigation ::deep a:focus-visible {
-    outline: 2px solid var(--mud-palette-primary);
+    outline: 2px solid var(--mo-color-accent);
     outline-offset: 2px;
 }
 
@@ -54,7 +54,7 @@
 
 .mo-workbench-navigation--compact { gap: 4px; padding-bottom: 10px; }
 .mo-workbench-navigation--compact ::deep a { min-height: 32px; padding: 0 12px; gap: 7px; }
-.mo-workbench-navigation--compact ::deep a[aria-current="page"] { color: color-mix(in srgb, var(--mud-palette-primary) 78%, var(--mud-palette-text-primary)); }
+.mo-workbench-navigation--compact ::deep a[aria-current="page"] { color: color-mix(in srgb, var(--mo-color-accent) 78%, var(--mo-color-text)); }
 .mo-workbench-navigation--compact ::deep :is(.mud-icon-root, .mo-icon) { width: 15px; height: 15px; }
 
 .mo-workbench-navigation--joined { padding-bottom: 0; border-bottom: 0; }
@@ -62,13 +62,13 @@
     gap: 6px;
     padding-inline: 10px;
     border-radius: var(--mo-radius-control, 6px);
-    color: var(--mud-palette-text-secondary);
+    color: var(--mo-color-text-muted);
     white-space: nowrap;
 }
 .mo-workbench-navigation--joined.mo-workbench-navigation--compact ::deep a:hover {
-    color: var(--mud-palette-text-primary);
+    color: var(--mo-color-text);
 }
 .mo-workbench-navigation--joined.mo-workbench-navigation--compact ::deep a[aria-current="page"] {
-    background: color-mix(in srgb, var(--mud-palette-primary) 11%, var(--mud-palette-surface));
-    color: color-mix(in srgb, var(--mud-palette-primary) 76%, var(--mud-palette-text-primary));
+    background: color-mix(in srgb, var(--mo-color-accent) 11%, var(--mo-color-surface));
+    color: color-mix(in srgb, var(--mo-color-accent) 76%, var(--mo-color-text));
 }

@@ -36,11 +36,11 @@
 
 .execution-pipeline-help-label__trigger:hover,
 .execution-pipeline-help-label__trigger:focus-visible {
-    color: var(--mud-palette-primary);
+    color: var(--mo-color-accent);
     opacity: 1;
 }
 
 .execution-pipeline-help-label__trigger:focus-visible {
-    outline: 2px solid var(--mud-palette-primary);
+    outline: 2px solid var(--mo-color-accent);
     outline-offset: 2px;
 }

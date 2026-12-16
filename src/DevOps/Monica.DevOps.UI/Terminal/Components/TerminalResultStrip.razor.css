@@ -6,8 +6,8 @@
     align-items: center;
     gap: 4px 14px;
     padding: 6px 16px;
-    border-top: 1px solid var(--mud-palette-divider);
-    background: var(--mud-palette-surface);
+    border-top: 1px solid var(--mo-color-divider);
+    background: var(--mo-color-surface);
 }
 .tm-result-id {
     display: flex;
@@ -23,12 +23,12 @@
     white-space: nowrap;
 }
 .tm-result-label {
-    color: var(--mud-palette-text-secondary);
+    color: var(--mo-color-text-muted);
     font-size: 11.5px;
 }
 .tm-result-empty,
 .tm-result-id code {
-    color: var(--mud-palette-text-primary);
+    color: var(--mo-color-text);
     font-size: 12.5px;
     font-weight: 500;
 }
@@ -49,9 +49,9 @@
 .tm-result-directory { font-size: 12px; }
 .tm-result-directory { max-inline-size: 14ch; }
 .tm-result-kv,
-.tm-result-directory { color: var(--mud-palette-text-secondary); }
-.tm-result-kv code { color: var(--mud-palette-text-primary); font-weight: 600; }
-.tm-result-actions ::deep .mud-button-outlined { border-color: var(--mud-palette-lines-inputs); }
+.tm-result-directory { color: var(--mo-color-text-muted); }
+.tm-result-kv code { color: var(--mo-color-text); font-weight: 600; }
+.tm-result-actions ::deep .mud-button-outlined { border-color: var(--mo-color-input-border); }
 
 @container terminal-stage (max-width: 690px) {
     .tm-result-strip {

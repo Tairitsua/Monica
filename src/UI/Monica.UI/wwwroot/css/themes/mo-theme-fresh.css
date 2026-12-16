@@ -9,9 +9,9 @@
 .mo-theme-fresh-light,
 .mo-theme-fresh-dark {
     --mo-scrollbar-radius: 8px;
-    --mo-color-scrollbar-thumb: color-mix(in srgb, var(--mud-palette-primary) 32%, transparent);
-    --mo-color-scrollbar-thumb-hover: color-mix(in srgb, var(--mud-palette-primary) 56%, transparent);
-    --mo-color-scrollbar-thumb-active: color-mix(in srgb, var(--mud-palette-primary) 80%, transparent);
+    --mo-color-scrollbar-thumb: color-mix(in srgb, var(--mo-color-accent) 32%, transparent);
+    --mo-color-scrollbar-thumb-hover: color-mix(in srgb, var(--mo-color-accent) 56%, transparent);
+    --mo-color-scrollbar-thumb-active: color-mix(in srgb, var(--mo-color-accent) 80%, transparent);
 }
 
 /* Global and Light Mode */
@@ -41,24 +41,24 @@
     --mo-tooltip-bg: rgba(75, 85, 99, 0.95);
     --mo-tooltip-text: #F9F8F6;
     --mo-tooltip-border: rgba(107, 114, 128, 0.2);
-    --mo-tooltip-shadow: var(--mud-elevation-4);
+    --mo-tooltip-shadow: var(--mo-shadow-4);
 
     --mo-appbar-background: rgba(255, 255, 255, 0.85);
     --mo-appbar-dark-background: var(--mo-appbar-background);
-    --mo-appbar-border-bottom: 1px solid var(--mud-palette-lines-default);
+    --mo-appbar-border-bottom: 1px solid var(--mo-color-border);
     --mo-appbar-box-shadow: none;
     --mo-appbar-backdrop-filter: blur(12px);
     --mo-appbar-menu-item-border-radius: 10px;
     --mo-appbar-menu-item-margin-block: 2px;
     --mo-appbar-menu-item-margin-inline: 8px;
     --mo-appbar-menu-item-active-background: rgba(102, 203, 163, 0.15);
-    --mo-appbar-menu-item-active-text: var(--mud-palette-primary-darken);
-    --mo-appbar-menu-item-active-icon: var(--mud-palette-primary-darken);
+    --mo-appbar-menu-item-active-text: var(--mo-color-accent-strong);
+    --mo-appbar-menu-item-active-icon: var(--mo-color-accent-strong);
     --mo-appbar-menu-item-active-font-weight: 600;
     --mo-appbar-menu-item-transition: background-color 200ms ease-out, color 200ms ease-out;
     
     /* Fresh hover effects */
-    --mo-clean-hover-shadow: var(--mud-elevation-2);
+    --mo-clean-hover-shadow: var(--mo-shadow-2);
 }
 
 /* Dark Mode */
@@ -88,24 +88,24 @@
     --mo-tooltip-bg: rgba(26, 29, 28, 0.98);
     --mo-tooltip-text: #F3F4F6;
     --mo-tooltip-border: rgba(55, 65, 81, 0.5);
-    --mo-tooltip-shadow: var(--mud-elevation-4);
+    --mo-tooltip-shadow: var(--mo-shadow-4);
 
     --mo-appbar-background: rgba(33, 37, 36, 0.85);
     --mo-appbar-dark-background: var(--mo-appbar-background);
-    --mo-appbar-border-bottom: 1px solid var(--mud-palette-lines-default);
+    --mo-appbar-border-bottom: 1px solid var(--mo-color-border);
     --mo-appbar-box-shadow: none;
     --mo-appbar-backdrop-filter: blur(12px);
     --mo-appbar-menu-item-border-radius: 10px;
     --mo-appbar-menu-item-margin-block: 2px;
     --mo-appbar-menu-item-margin-inline: 8px;
     --mo-appbar-menu-item-active-background: rgba(124, 227, 185, 0.15);
-    --mo-appbar-menu-item-active-text: var(--mud-palette-primary-lighten);
-    --mo-appbar-menu-item-active-icon: var(--mud-palette-primary-lighten);
+    --mo-appbar-menu-item-active-text: var(--mo-color-accent-light);
+    --mo-appbar-menu-item-active-icon: var(--mo-color-accent-light);
     --mo-appbar-menu-item-active-font-weight: 600;
     --mo-appbar-menu-item-transition: background-color 200ms ease-out, color 200ms ease-out;
     
     /* Dark mode hover effects */
-    --mo-clean-hover-shadow: var(--mud-elevation-2);
+    --mo-clean-hover-shadow: var(--mo-shadow-2);
 }
 
 /* Base resets */
@@ -128,11 +128,11 @@
 }
 
 .mo-theme-fresh-light .mud-button-filled-primary {
-    box-shadow: var(--mud-elevation-2) !important;
+    box-shadow: var(--mo-shadow-2) !important;
 }
 
 .mo-theme-fresh-dark .mud-button-filled-primary {
-    box-shadow: var(--mud-elevation-2) !important;
+    box-shadow: var(--mo-shadow-2) !important;
 }
 
 .mo-theme-fresh-light .mud-button:not(.mud-button-disabled):hover,
@@ -141,7 +141,7 @@
 }
 
 .mo-theme-fresh-light .mud-button-filled:not(.mud-button-disabled):hover {
-    box-shadow: var(--mud-elevation-2) !important;
+    box-shadow: var(--mo-shadow-2) !important;
 }
 
 /* Cards - Quiet and airy */
@@ -151,17 +151,17 @@
     transition: all var(--mo-transition-normal) cubic-bezier(0.4, 0, 0.2, 1) !important;
     overflow: hidden;
     border: 1px solid transparent !important;
-    box-shadow: var(--mud-elevation-2) !important;
+    box-shadow: var(--mo-shadow-2) !important;
 }
 
 .mo-theme-fresh-light .mud-card:not(.mo-self-painted) {
-    background-color: var(--mud-palette-surface) !important;
+    background-color: var(--mo-color-surface) !important;
     border-color: rgba(102, 203, 163, 0.08) !important;
 }
 
 .mo-theme-fresh-dark .mud-card:not(.mo-self-painted) {
     border-color: rgba(255, 255, 255, 0.04) !important;
-    box-shadow: var(--mud-elevation-2) !important;
+    box-shadow: var(--mo-shadow-2) !important;
 }
 
 @media (hover: hover) and (pointer: fine) {
@@ -180,21 +180,21 @@
 /* Tabs Container */
 .mo-theme-fresh-light :is(.mud-tabs.mud-tabs-rounded, .mud-tabs.mud-paper-outlined, .mud-tabs[class*="mud-elevation-"]),
 .mo-theme-fresh-dark :is(.mud-tabs.mud-tabs-rounded, .mud-tabs.mud-paper-outlined, .mud-tabs[class*="mud-elevation-"]) {
-    background: var(--mud-palette-surface);
-    border: 1px solid var(--mud-palette-lines-default);
+    background: var(--mo-color-surface);
+    border: 1px solid var(--mo-color-border);
     border-radius: var(--mo-card-border-radius);
     overflow: hidden;
 }
 
 .mo-theme-fresh-light :is(.mud-tabs.mud-tabs-rounded, .mud-tabs.mud-paper-outlined, .mud-tabs[class*="mud-elevation-"]) > .mud-tabs-tabbar,
 .mo-theme-fresh-dark :is(.mud-tabs.mud-tabs-rounded, .mud-tabs.mud-paper-outlined, .mud-tabs[class*="mud-elevation-"]) > .mud-tabs-tabbar {
-    background: var(--mud-palette-surface);
-    border-bottom: 1px solid var(--mud-palette-lines-default);
+    background: var(--mo-color-surface);
+    border-bottom: 1px solid var(--mo-color-border);
 }
 
 .mo-theme-fresh-light :is(.mud-tabs.mud-tabs-rounded, .mud-tabs.mud-paper-outlined, .mud-tabs[class*="mud-elevation-"]) > .mud-tabs-panels,
 .mo-theme-fresh-dark :is(.mud-tabs.mud-tabs-rounded, .mud-tabs.mud-paper-outlined, .mud-tabs[class*="mud-elevation-"]) > .mud-tabs-panels {
-    background: var(--mud-palette-surface);
+    background: var(--mo-color-surface);
 }
 
 /* Inputs - Soft focus */
@@ -207,13 +207,13 @@
 
 .mo-theme-fresh-light .mud-input-outlined:focus-within .mud-input-outlined-border {
     border-width: 1px !important;
-    border-color: var(--mud-palette-primary) !important;
+    border-color: var(--mo-color-accent) !important;
     box-shadow: 0 0 0 4px rgba(102, 203, 163, 0.15) !important;
 }
 
 .mo-theme-fresh-dark .mud-input-outlined:focus-within .mud-input-outlined-border {
     border-width: 1px !important;
-    border-color: var(--mud-palette-primary) !important;
+    border-color: var(--mo-color-accent) !important;
     box-shadow: 0 0 0 4px rgba(124, 227, 185, 0.15) !important;
 }
 
@@ -221,15 +221,15 @@
 .mo-theme-fresh-light .mud-dialog,
 .mo-theme-fresh-dark .mud-dialog {
     border-radius: var(--mo-dialog-border-radius) !important;
-    border: 1px solid var(--mud-palette-lines-default) !important;
+    border: 1px solid var(--mo-color-border) !important;
 }
 
 .mo-theme-fresh-light .mud-dialog {
-    box-shadow: var(--mud-elevation-24) !important;
+    box-shadow: var(--mo-shadow-24) !important;
 }
 
 .mo-theme-fresh-dark .mud-dialog {
-    box-shadow: var(--mud-elevation-24) !important;
+    box-shadow: var(--mo-shadow-24) !important;
 }
 
 /* Tooltips */
@@ -261,7 +261,7 @@
 /* App Bar & Drawer - Seamless integration */
 .mo-theme-fresh-light .mud-appbar,
 .mo-theme-fresh-dark .mud-appbar {
-    border-bottom: 1px solid var(--mud-palette-lines-default) !important;
+    border-bottom: 1px solid var(--mo-color-border) !important;
     box-shadow: none !important;
     backdrop-filter: blur(12px);
     background-color: rgba(255, 255, 255, 0.85) !important;
@@ -273,7 +273,7 @@
 
 .mo-theme-fresh-light .mud-drawer,
 .mo-theme-fresh-dark .mud-drawer {
-    border-right: 1px solid var(--mud-palette-lines-default) !important;
+    border-right: 1px solid var(--mo-color-border) !important;
     box-shadow: none !important;
 }
 
@@ -289,11 +289,11 @@
 .mo-theme-fresh-light .mud-nav-item .mud-nav-link.active,
 .mo-theme-fresh-dark .mud-nav-item .mud-nav-link.active {
     background-color: rgba(102, 203, 163, 0.15) !important;
-    color: var(--mud-palette-primary-darken) !important;
+    color: var(--mo-color-accent-strong) !important;
     font-weight: 600 !important;
 }
 
 .mo-theme-fresh-dark .mud-nav-item .mud-nav-link.active {
     background-color: rgba(124, 227, 185, 0.15) !important;
-    color: var(--mud-palette-primary-lighten) !important;
+    color: var(--mo-color-accent-light) !important;
 }

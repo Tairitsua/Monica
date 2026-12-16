@@ -12,11 +12,11 @@ public static class ObservableInstanceDisplayMapping
 {
     internal static string IconStyle(Color color) => color switch
     {
-        Color.Info => "color:var(--mud-palette-info)",
-        Color.Warning => "color:var(--mud-palette-warning)",
-        Color.Error => "color:var(--mud-palette-error)",
-        Color.Success => "color:var(--mud-palette-success)",
-        _ => "color:var(--mud-palette-text-secondary)"
+        Color.Info => "color:var(--mo-color-info)",
+        Color.Warning => "color:var(--mo-color-warning)",
+        Color.Error => "color:var(--mo-color-error)",
+        Color.Success => "color:var(--mo-color-success)",
+        _ => "color:var(--mo-color-text-muted)"
     };
 
     /// <summary>

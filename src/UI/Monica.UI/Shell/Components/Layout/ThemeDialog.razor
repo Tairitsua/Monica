@@ -26,10 +26,12 @@
                 <div class="theme-dialog__section-heading">
                     <MudText Typo="Typo.subtitle2" HtmlTag="h3" id="appearance-mode-heading">@L["Theme:ColorMode"]</MudText>
                     <div class="theme-dialog__modes" aria-labelledby="appearance-mode-heading">
+                        <MudButton Variant="Variant.Text" Class="@GetModeClass(null)" StartIcon="@MoIcons.Monitor"
+                                   Disabled="@SelectionDisabled" aria-pressed="@(_isDarkMode is null ? "true" : "false")" OnClick="() => SetMode(null)">@L["Theme:System"]</MudButton>
                         <MudButton Variant="Variant.Text" Class="@GetModeClass(false)" StartIcon="@MoIcons.Sun"
-                                   Disabled="@SelectionDisabled" aria-pressed="@(!_isDarkMode ? "true" : "false")" OnClick="() => SetMode(false)">@L["Theme:Light"]</MudButton>
+                                   Disabled="@SelectionDisabled" aria-pressed="@(_isDarkMode == false ? "true" : "false")" OnClick="() => SetMode(false)">@L["Theme:Light"]</MudButton>
                         <MudButton Variant="Variant.Text" Class="@GetModeClass(true)" StartIcon="@MoIcons.Moon"
-                                   Disabled="@SelectionDisabled" aria-pressed="@(_isDarkMode ? "true" : "false")" OnClick="() => SetMode(true)">@L["Theme:Dark"]</MudButton>
+                                   Disabled="@SelectionDisabled" aria-pressed="@(_isDarkMode == true ? "true" : "false")" OnClick="() => SetMode(true)">@L["Theme:Dark"]</MudButton>
                     </div>
                 </div>
             </section>
@@ -82,9 +84,9 @@
                         <div class="theme-dialog__theme-wrapper">
                             <MudButton Variant="Variant.Text" Class="@(selected ? "theme-dialog__theme is-selected" : "theme-dialog__theme")"
                                        Disabled="@SelectionDisabled" aria-pressed="@(selected ? "true" : "false")" OnClick="() => SetTheme(option.Kind)">
-                                <span class="theme-dialog__preview" style="@GetPreviewStyle(option.Kind)" aria-hidden="true">
+                                <span class="theme-dialog__preview" data-mo-palette-preview="" data-theme="@option.Kind.ToDataAttribute(PreviewDark)" aria-hidden="true">
                                     <span class="theme-dialog__preview-top">
-                                        <MonicaIcon ThemeKind="@option.Kind" IsDarkMode="@_isDarkMode" Size="18px" />
+                                        <MonicaIcon ThemeKind="@option.Kind" IsDarkMode="@PreviewDark" Size="18px" />
                                         <span class="theme-dialog__preview-line"></span><span class="theme-dialog__preview-dot"></span>
                                     </span>
                                     <span class="theme-dialog__preview-content">
@@ -117,11 +119,11 @@
 </MudDialog>
 
 @code {
-    private readonly Dictionary<MonicaThemeKind, MudTheme> _previewThemes = [];
     private IReadOnlyList<(MonicaThemeKind Kind, string DisplayName, string Description)> _themeOptions = [];
     private MonicaThemeKind _themeKind;
     private ShellNavigationLayout _layout;
-    private bool _isDarkMode;
+    private bool? _isDarkMode;
+    private bool PreviewDark => _isDarkMode ?? ThemeService.SystemDarkMode;
     private bool _applying;
     private bool _retired;
     private readonly object _lifetimeGate = new();
@@ -131,7 +133,7 @@
     [CascadingParameter]
     private IMudDialogInstance MudDialog { get; set; } = null!;
 
-    private bool HasChanges => _themeKind != ThemeService.CurrentThemeKind || _isDarkMode != ThemeService.IsDarkMode || _layout != Shell.Layout;
+    private bool HasChanges => _themeKind != ThemeService.CurrentThemeKind || _isDarkMode != ThemeService.Preference.IsDarkMode || _layout != Shell.Layout;
     private bool SelectionDisabled => _applying || _retired || _dialogResult?.IsCompleted == true;
 
     // Native Escape, X and backdrop dismissal can finish this task before renderer disposal.
@@ -140,28 +142,15 @@
     protected override void OnInitialized()
     {
         _themeKind = ThemeService.CurrentThemeKind;
-        _isDarkMode = ThemeService.IsDarkMode;
+        _isDarkMode = ThemeService.Preference.IsDarkMode;
         _layout = Shell.Layout;
-        _themeOptions = ThemeDisplayTextProvider.GetThemeOptions(L)
-            .OrderBy(option => option.Kind == MonicaThemeKind.Default ? -1 : (int)option.Kind)
-            .ToArray();
-        foreach (var option in _themeOptions)
-        {
-            _previewThemes[option.Kind] = ThemeCatalog.GetTheme(option.Kind).CreateTheme();
-        }
+        _themeOptions = ThemeDisplayTextProvider.GetThemeOptions(L);
     }
 
-    private string GetModeClass(bool dark) => _isDarkMode == dark ? "theme-dialog__mode is-selected" : "theme-dialog__mode";
+    private string GetModeClass(bool? dark) => _isDarkMode == dark ? "theme-dialog__mode is-selected" : "theme-dialog__mode";
     private string GetLayoutClass(ShellNavigationLayout layout) => _layout == layout ? "theme-dialog__layout is-selected" : "theme-dialog__layout";
 
-    private string GetPreviewStyle(MonicaThemeKind kind)
-    {
-        var theme = _previewThemes[kind];
-        Palette palette = _isDarkMode ? theme.PaletteDark : theme.PaletteLight;
-        return $"--mud-palette-primary:{palette.Primary};--mud-palette-info:{palette.Info};--mud-palette-background:{palette.Background};--mud-palette-surface:{palette.Surface};--mud-palette-text-primary:{palette.TextPrimary};--mud-palette-lines-default:{palette.LinesDefault};--mud-palette-drawer-background:{palette.DrawerBackground};";
-    }
-
-    private void SetMode(bool dark)
+    private void SetMode(bool? dark)
     {
         if (!SelectionDisabled)
             _isDarkMode = dark;
@@ -193,7 +182,7 @@
     private Task ApplyAsync()
     {
         TaskCompletionSource completion;
-        (MonicaThemeKind Theme, bool Dark, ShellNavigationLayout Layout) submitted;
+        (MonicaThemeKind Theme, bool? Dark, ShellNavigationLayout Layout) submitted;
         lock (_lifetimeGate)
         {
             if (SelectionDisabled || !HasChanges)
@@ -207,7 +196,7 @@
     }
 
     private async Task ApplyCoreAsync(
-        (MonicaThemeKind Theme, bool Dark, ShellNavigationLayout Layout) submitted,
+        (MonicaThemeKind Theme, bool? Dark, ShellNavigationLayout Layout) submitted,
         TaskCompletionSource completion)
     {
         try

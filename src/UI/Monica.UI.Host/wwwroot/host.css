@@ -18,7 +18,7 @@
     margin-inline: auto;
     border: 1px solid color-mix(in srgb, CanvasText 24%, transparent);
     border-radius: .7rem;
-    box-shadow: 0 .5rem 2rem #0002;
+    box-shadow: 0 .5rem 2rem color-mix(in srgb, CanvasText 14%, transparent);
     background: Canvas;
     color: CanvasText;
     font: 1rem/1.5 system-ui, sans-serif;

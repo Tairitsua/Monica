@@ -1,8 +1,8 @@
 .seeder-configuration {
     min-width: 0;
     border-radius: 12px;
-    background: var(--mud-palette-surface);
-    box-shadow: 0 0 0 1px var(--mud-palette-lines-default);
+    background: var(--mo-color-surface);
+    box-shadow: 0 0 0 1px var(--mo-color-border);
     container: seeder-defaults / inline-size;
 }
 
@@ -31,7 +31,7 @@
 
 .seeder-configuration-heading p {
     margin: 0;
-    color: var(--mud-palette-text-secondary);
+    color: var(--mo-color-text-muted);
     font-size: 12px;
     line-height: 1.5;
 }
@@ -44,8 +44,8 @@
     margin-inline-start: auto;
     padding: 2px 9px;
     border-radius: 999px;
-    background: color-mix(in srgb, var(--mud-palette-primary) 11%, var(--mud-palette-surface));
-    color: color-mix(in srgb, var(--mud-palette-primary) 74%, var(--mud-palette-text-primary));
+    background: color-mix(in srgb, var(--mo-color-accent) 11%, var(--mo-color-surface));
+    color: color-mix(in srgb, var(--mo-color-accent) 74%, var(--mo-color-text));
     font-size: 12px;
     font-weight: 500;
     line-height: 1.5;
@@ -53,9 +53,9 @@
 }
 
 .seeder-configuration-overrides[data-outline="true"] {
-    background: var(--mud-palette-surface);
-    box-shadow: inset 0 0 0 1px var(--mud-palette-lines-default);
-    color: var(--mud-palette-text-secondary);
+    background: var(--mo-color-surface);
+    box-shadow: inset 0 0 0 1px var(--mo-color-border);
+    color: var(--mo-color-text-muted);
 }
 
 .seeder-policy-groups {
@@ -86,8 +86,8 @@
     width: 24px;
     height: 24px;
     border-radius: 6px;
-    background: var(--mud-palette-background-gray);
-    color: var(--mud-palette-text-secondary);
+    background: var(--mo-color-surface-muted);
+    color: var(--mo-color-text-muted);
 }
 
 .seeder-configuration-heading > .seeder-policy-icon {
@@ -101,18 +101,18 @@
 }
 
 .seeder-policy-icon--readiness {
-    --seeder-policy-tone: var(--mud-palette-primary);
+    --seeder-policy-tone: var(--mo-color-accent);
 }
 
 .seeder-policy-icon--retry {
-    --seeder-policy-tone: var(--mud-palette-info);
+    --seeder-policy-tone: var(--mo-color-info);
 }
 
 .seeder-policy-icon--scheduling,
 .seeder-policy-icon--readiness,
 .seeder-policy-icon--retry {
-    background: color-mix(in srgb, var(--seeder-policy-tone) 12%, var(--mud-palette-surface));
-    color: color-mix(in srgb, var(--seeder-policy-tone) 78%, var(--mud-palette-text-primary));
+    background: color-mix(in srgb, var(--seeder-policy-tone) 12%, var(--mo-color-surface));
+    color: color-mix(in srgb, var(--seeder-policy-tone) 78%, var(--mo-color-text));
 }
 
 .seeder-policy-groups dl {
@@ -125,7 +125,7 @@
     align-items: baseline;
     gap: 12px;
     padding: 7px 0;
-    border-bottom: 1px dashed var(--mud-palette-divider);
+    border-bottom: 1px dashed var(--mo-color-divider);
     overflow-wrap: anywhere;
 }
 
@@ -134,14 +134,14 @@
 }
 
 .seeder-policy-groups dt {
-    color: var(--mud-palette-text-secondary);
+    color: var(--mo-color-text-muted);
     font-size: 12.5px;
     line-height: 1.5;
 }
 
 .seeder-policy-groups dd {
     margin: 0;
-    color: var(--mud-palette-text-primary);
+    color: var(--mo-color-text);
     font-size: 13px;
     line-height: 1.5;
     text-align: end;

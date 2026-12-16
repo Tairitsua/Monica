@@ -4,12 +4,36 @@ function normalizeDiagramText(definition) {
     return (definition ?? '').replace(/\r\n/g, '\n').trim();
 }
 
-function getFontFamily(theme) {
-    if (Array.isArray(theme?.fontFamily) && theme.fontFamily.length > 0) {
-        return theme.fontFamily.join(', ');
+// A theme notification can arrive before the document host finishes its storage write.
+// Resolve that exact local palette while keeping the visible document unchanged.
+function readTheme(surface, requestedTheme) {
+    let preview;
+    if (document.documentElement.dataset.theme !== requestedTheme) {
+        preview = document.createElement('span');
+        preview.hidden = true;
+        preview.dataset.moPalettePreview = '';
+        preview.dataset.theme = requestedTheme;
+        surface.append(preview);
     }
-
-    return getComputedStyle(document.body).fontFamily;
+    try {
+        const style = getComputedStyle(preview ?? surface);
+        const token = name => style.getPropertyValue(name).trim();
+        return {
+            primary: token('--mo-color-accent'),
+            secondary: token('--mo-color-secondary'),
+            surface: token('--mo-color-surface'),
+            background: token('--mo-color-surface-muted'),
+            textPrimary: token('--mo-color-text'),
+            textSecondary: token('--mo-color-text-muted'),
+            info: token('--mo-color-info'),
+            success: token('--mo-color-success'),
+            warning: token('--mo-color-warning'),
+            error: token('--mo-color-error'),
+            fontFamily: token('--mo-font-family-body')
+        };
+    } finally {
+        preview?.remove();
+    }
 }
 
 function createConfig(theme) {
@@ -18,7 +42,7 @@ function createConfig(theme) {
         securityLevel: 'strict',
         htmlLabels: false,
         theme: 'base',
-        fontFamily: getFontFamily(theme),
+        fontFamily: theme.fontFamily,
         themeVariables: {
             primaryColor: theme.primary,
             primaryTextColor: theme.textPrimary,
@@ -531,12 +555,12 @@ export function connectReader(root, surface, dialog, nodeTarget = null) {
         // Do not close/remove/clear DOM here: this can run after the Blazor renderer removed it.
     }
     return {
-        async render(definition, theme, nodes = null, interactive = false) {
+        async render(definition, requestedTheme, nodes = null, interactive = false) {
             if (!active()) return { rendered: false, roles: [] };
             const version = ++generation;
             const isCurrent = () => active() && version === generation;
             try {
-                const rendered = await renderMermaid(surface, definition, theme, isCurrent);
+                const rendered = await renderMermaid(surface, definition, readTheme(surface, requestedTheme), isCurrent);
                 if (!isCurrent()) return { rendered: false, roles: [] };
                 nodeLabels = interactive ? nodes ?? {} : {};
                 if (rendered) decorateNodes(surface, nodes ?? {}, interactive);

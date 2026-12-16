@@ -1,18 +1,18 @@
 .diff-lines {
-    --diff-paper: var(--mud-palette-surface);
-    --diff-gutter: var(--mud-palette-background-gray);
+    --diff-paper: var(--mo-color-surface);
+    --diff-gutter: var(--mo-color-surface-muted);
     --diff-code-size: 13px;
     --diff-row-height: 29px;
     min-width: 0;
     container: diff-lines / inline-size;
     font: 400 var(--diff-code-size)/1.58 var(--mo-font-family-mono, monospace);
-    color: var(--mud-palette-text-primary);
+    color: var(--mo-color-text);
     background: var(--diff-paper);
 }
 
 .diff-lines[data-embedded="true"] {
-    --diff-paper: color-mix(in srgb, var(--mud-palette-background) 62%, var(--mud-palette-surface));
-    --diff-gutter: color-mix(in srgb, var(--mud-palette-background-gray) 68%, var(--mud-palette-background));
+    --diff-paper: color-mix(in srgb, var(--mo-color-background) 62%, var(--mo-color-surface));
+    --diff-gutter: color-mix(in srgb, var(--mo-color-surface-muted) 68%, var(--mo-color-background));
     --diff-code-size: 12.5px;
     --diff-row-height: 28px;
 }
@@ -24,7 +24,7 @@
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     background: var(--diff-gutter);
-    border-bottom: 1px solid var(--mud-palette-divider);
+    border-bottom: 1px solid var(--mo-color-divider);
 }
 
 .diff-lines__headings > span {
@@ -32,24 +32,24 @@
     justify-content: space-between;
     gap: 8px;
     padding: 5px 12px;
-    font: 600 12px/1.5 var(--mud-typography-default-family);
+    font: 600 12px/1.5 var(--mo-font-family-body);
     overflow-wrap: anywhere;
 }
 
-.diff-lines__headings small { color: var(--mud-palette-text-secondary); font: 400 11.5px/1.5 var(--mo-font-family-mono); }
-.diff-lines__headings > span + span { border-inline-start: 1px solid var(--mud-palette-divider); }
-.diff-lines__stacked-hint { display: none; margin: 0; padding: 6px 12px; color: var(--mud-palette-text-secondary); font: 400 12px/1.5 var(--mud-typography-default-family); }
+.diff-lines__headings small { color: var(--mo-color-text-muted); font: 400 11.5px/1.5 var(--mo-font-family-mono); }
+.diff-lines__headings > span + span { border-inline-start: 1px solid var(--mo-color-divider); }
+.diff-lines__stacked-hint { display: none; margin: 0; padding: 6px 12px; color: var(--mo-color-text-muted); font: 400 12px/1.5 var(--mo-font-family-body); }
 
 .diff-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); min-width: 0; }
-.diff-pair > .diff-cell + .diff-cell { border-inline-start: 1px solid var(--mud-palette-divider); }
-.diff-line { border-bottom: 1px solid color-mix(in srgb, var(--mud-palette-divider) 72%, transparent); }
-.diff-line:focus-visible { outline: 2px solid var(--mud-palette-primary); outline-offset: -2px; }
-.diff-modified > .diff-cell + .diff-cell { border-top: 1px dashed var(--mud-palette-divider); }
+.diff-pair > .diff-cell + .diff-cell { border-inline-start: 1px solid var(--mo-color-divider); }
+.diff-line { border-bottom: 1px solid color-mix(in srgb, var(--mo-color-divider) 72%, transparent); }
+.diff-line:focus-visible { outline: 2px solid var(--mo-color-accent); outline-offset: -2px; }
+.diff-modified > .diff-cell + .diff-cell { border-top: 1px dashed var(--mo-color-divider); }
 
 .diff-cell {
     --diff-cell-paint: transparent;
     --diff-gutter-paint: var(--diff-gutter);
-    --diff-symbol: var(--mud-palette-text-secondary);
+    --diff-symbol: var(--mo-color-text-muted);
     display: flex;
     align-items: stretch;
     min-width: 0;
@@ -64,11 +64,11 @@
     align-content: start;
     gap: 3px;
     padding: 4px 6px 4px 8px;
-    color: var(--mud-palette-text-secondary);
+    color: var(--mo-color-text-muted);
     background: var(--diff-gutter-paint);
     font-size: 11.5px;
     font-variant-numeric: tabular-nums;
-    border-inline-end: 1px solid var(--mud-palette-divider);
+    border-inline-end: 1px solid var(--mo-color-divider);
 }
 
 .diff-pair .diff-cell__metadata,
@@ -79,41 +79,41 @@
 .diff-cell__side { display: none; }
 .diff-cell__number { text-align: end; }
 .diff-cell__marker { text-align: center; color: var(--diff-symbol); font-weight: 700; }
-.diff-line[data-type="Modified"] .diff-cell__marker { color: color-mix(in srgb, var(--mud-palette-warning) 78%, var(--mud-palette-text-primary)); }
+.diff-line[data-type="Modified"] .diff-cell__marker { color: color-mix(in srgb, var(--mo-color-warning) 78%, var(--mo-color-text)); }
 .diff-cell__content { flex: 1; min-width: 0; padding: 4px 12px; }
 .diff-source { display: block; min-height: 1.5em; margin: 0; padding: 0; color: inherit; font: inherit; white-space: pre-wrap; overflow-wrap: anywhere; tab-size: 4; }
 .diff-lines[data-wrap="false"] .diff-source { overflow-x: auto; white-space: pre; overflow-wrap: normal; }
-.diff-cell__absence { color: var(--mud-palette-text-secondary); font: 400 11.5px/1.58 var(--mud-typography-default-family); }
+.diff-cell__absence { color: var(--mo-color-text-muted); font: 400 11.5px/1.58 var(--mo-font-family-body); }
 
 .diff-cell--absent {
-    --diff-cell-paint: repeating-linear-gradient(135deg, transparent 0 4px, color-mix(in srgb, var(--mud-palette-text-secondary) 12%, transparent) 4px 6px);
+    --diff-cell-paint: repeating-linear-gradient(135deg, transparent 0 4px, color-mix(in srgb, var(--mo-color-text-muted) 12%, transparent) 4px 6px);
 }
 
 .diff-cell--added {
-    --diff-cell-paint: color-mix(in srgb, var(--mud-palette-success) 10%, var(--diff-paper));
-    --diff-gutter-paint: color-mix(in srgb, var(--mud-palette-success) 15%, var(--diff-paper));
-    --diff-symbol: color-mix(in srgb, var(--mud-palette-success) 72%, var(--mud-palette-text-primary));
+    --diff-cell-paint: color-mix(in srgb, var(--mo-color-success) 10%, var(--diff-paper));
+    --diff-gutter-paint: color-mix(in srgb, var(--mo-color-success) 15%, var(--diff-paper));
+    --diff-symbol: color-mix(in srgb, var(--mo-color-success) 72%, var(--mo-color-text));
 }
 
 .diff-cell--deleted {
-    --diff-cell-paint: color-mix(in srgb, var(--mud-palette-error) 10%, var(--diff-paper));
-    --diff-gutter-paint: color-mix(in srgb, var(--mud-palette-error) 15%, var(--diff-paper));
-    --diff-symbol: color-mix(in srgb, var(--mud-palette-error) 72%, var(--mud-palette-text-primary));
+    --diff-cell-paint: color-mix(in srgb, var(--mo-color-error) 10%, var(--diff-paper));
+    --diff-gutter-paint: color-mix(in srgb, var(--mo-color-error) 15%, var(--diff-paper));
+    --diff-symbol: color-mix(in srgb, var(--mo-color-error) 72%, var(--mo-color-text));
 }
 
-.diff-cell--unchanged:hover { --diff-cell-paint: color-mix(in srgb, var(--mud-palette-text-primary) 3%, transparent); }
+.diff-cell--unchanged:hover { --diff-cell-paint: color-mix(in srgb, var(--mo-color-text) 3%, transparent); }
 .diff-line[data-dimmed="true"] .diff-cell { --diff-cell-paint: transparent; --diff-gutter-paint: var(--diff-gutter); }
-.diff-line[data-focused="true"] { border-bottom-color: color-mix(in srgb, var(--mud-palette-primary) 34%, var(--mud-palette-divider)); }
-.diff-line[data-focused="true"] .diff-cell__metadata { background: color-mix(in srgb, var(--mud-palette-primary) 13%, var(--diff-gutter-paint)); }
+.diff-line[data-focused="true"] { border-bottom-color: color-mix(in srgb, var(--mo-color-accent) 34%, var(--mo-color-divider)); }
+.diff-line[data-focused="true"] .diff-cell__metadata { background: color-mix(in srgb, var(--mo-color-accent) 13%, var(--diff-gutter-paint)); }
 .diff-line:is([data-path-focus="true"], [data-search-focus="true"]) .diff-cell {
-    box-shadow: inset 0 1px var(--mud-palette-primary), inset 0 -1px var(--mud-palette-primary);
+    box-shadow: inset 0 1px var(--mo-color-accent), inset 0 -1px var(--mo-color-accent);
 }
 
-.diff-source ::deep .diff-range-added { background: color-mix(in srgb, var(--mud-palette-success) 25%, var(--diff-paper)); border-radius: 2px; }
-.diff-source ::deep .diff-range-deleted { background: color-mix(in srgb, var(--mud-palette-error) 23%, var(--diff-paper)); border-radius: 2px; text-decoration: line-through; }
-.diff-source ::deep mark { color: var(--mud-palette-text-primary); background: color-mix(in srgb, var(--mud-palette-info) 30%, var(--diff-paper)); border-bottom: 1px solid var(--mud-palette-info); }
+.diff-source ::deep .diff-range-added { background: color-mix(in srgb, var(--mo-color-success) 25%, var(--diff-paper)); border-radius: 2px; }
+.diff-source ::deep .diff-range-deleted { background: color-mix(in srgb, var(--mo-color-error) 23%, var(--diff-paper)); border-radius: 2px; text-decoration: line-through; }
+.diff-source ::deep mark { color: var(--mo-color-text); background: color-mix(in srgb, var(--mo-color-info) 30%, var(--diff-paper)); border-bottom: 1px solid var(--mo-color-info); }
 .diff-source ::deep [data-whitespace] { position: relative; }
-.diff-source ::deep [data-whitespace]::after { position: absolute; inset-inline-start: 0; color: var(--mud-palette-text-secondary); pointer-events: none; }
+.diff-source ::deep [data-whitespace]::after { position: absolute; inset-inline-start: 0; color: var(--mo-color-text-muted); pointer-events: none; }
 .diff-source ::deep [data-whitespace="space"]::after { content: "·" / ""; }
 .diff-source ::deep [data-whitespace="tab"]::after { content: "→" / ""; }
 
@@ -124,9 +124,9 @@
 .diff-lines[data-workbench="true"] .diff-pair .diff-cell__metadata { grid-template-columns: 2.625rem 1rem; }
 .diff-lines[data-workbench="true"] .diff-cell--absent {
     --diff-cell-paint: repeating-linear-gradient(135deg, transparent 0 2px,
-        color-mix(in srgb, var(--mud-palette-text-secondary) 48%, transparent) 2px 3px, transparent 3px 4px);
+        color-mix(in srgb, var(--mo-color-text-muted) 48%, transparent) 2px 3px, transparent 3px 4px);
 }
-.diff-lines[data-workbench="true"] .diff-cell__absence { padding: 0 4px; border-radius: 3px; background: var(--mud-palette-surface); }
+.diff-lines[data-workbench="true"] .diff-cell__absence { padding: 0 4px; border-radius: 3px; background: var(--mo-color-surface); }
 .diff-lines[data-workbench="true"] .diff-source ::deep :is(.diff-range-added, .diff-range-deleted) {
     box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--diff-symbol) 36%, transparent);
     text-decoration: none;
@@ -136,8 +136,8 @@
     padding: 1px 6px;
     border-radius: 3px;
     background: color-mix(in srgb, var(--mo-vl-role) 12%, var(--diff-paper));
-    color: color-mix(in srgb, var(--mo-vl-role) 62%, var(--mud-palette-text-primary));
-    font: 500 11px/1.45 var(--mud-typography-default-family);
+    color: color-mix(in srgb, var(--mo-vl-role) 62%, var(--mo-color-text));
+    font: 500 11px/1.45 var(--mo-font-family-body);
 }
 
 .diff-lines__fold {
@@ -148,20 +148,20 @@
     width: 100%;
     min-height: 28px;
     padding: 4px 8px;
-    background: color-mix(in srgb, var(--mud-palette-info) 9%, var(--diff-paper));
-    border-block: 1px solid var(--mud-palette-divider);
-    color: color-mix(in srgb, var(--mud-palette-info) 67%, var(--mud-palette-text-primary));
-    font: 500 12px/1.4 var(--mud-typography-default-family);
+    background: color-mix(in srgb, var(--mo-color-info) 9%, var(--diff-paper));
+    border-block: 1px solid var(--mo-color-divider);
+    color: color-mix(in srgb, var(--mo-color-info) 67%, var(--mo-color-text));
+    font: 500 12px/1.4 var(--mo-font-family-body);
     cursor: pointer;
 }
-.diff-lines__fold:hover { background: color-mix(in srgb, var(--mud-palette-info) 15%, var(--diff-paper)); }
-.diff-lines__fold:focus-visible { outline: 2px solid var(--mud-palette-primary); outline-offset: -2px; }
+.diff-lines__fold:hover { background: color-mix(in srgb, var(--mo-color-info) 15%, var(--diff-paper)); }
+.diff-lines__fold:focus-visible { outline: 2px solid var(--mo-color-accent); outline-offset: -2px; }
 
 @container diff-lines (width < 760px) {
     .diff-lines[data-embedded="false"] .diff-lines__headings { display: none; }
     .diff-lines[data-embedded="false"] .diff-lines__stacked-hint { display: block; }
     .diff-lines[data-embedded="false"] .diff-pair { grid-template-columns: minmax(0, 1fr); }
-    .diff-lines[data-embedded="false"] .diff-pair > .diff-cell + .diff-cell { border-inline-start: 0; border-top: 1px dashed var(--mud-palette-divider); }
+    .diff-lines[data-embedded="false"] .diff-pair > .diff-cell + .diff-cell { border-inline-start: 0; border-top: 1px dashed var(--mo-color-divider); }
     .diff-lines[data-embedded="false"] .diff-pair .diff-cell__metadata { grid-template-columns: 2.45rem 1.7rem 1rem; }
     .diff-lines[data-embedded="false"] .diff-cell__side { display: inline-block; text-align: center; }
     .diff-lines[data-workbench="true"][data-embedded="false"] .diff-cell--absent { display: none; }
@@ -171,7 +171,7 @@
 @container diff-lines (max-width: 620px) {
     .diff-lines[data-embedded="true"] .diff-lines__headings { display: none; }
     .diff-lines[data-embedded="true"] .diff-pair { grid-template-columns: minmax(0, 1fr); }
-    .diff-lines[data-embedded="true"] .diff-pair > .diff-cell + .diff-cell { border-inline-start: 0; border-top: 1px dashed var(--mud-palette-divider); }
+    .diff-lines[data-embedded="true"] .diff-pair > .diff-cell + .diff-cell { border-inline-start: 0; border-top: 1px dashed var(--mo-color-divider); }
     .diff-lines[data-embedded="true"] .diff-pair .diff-cell__metadata { grid-template-columns: 2.45rem 1.7rem 1rem; }
     .diff-lines[data-embedded="true"] .diff-cell__side {
         display: inline-block;
@@ -179,13 +179,13 @@
         min-width: 0;
         padding-inline: 3px;
         border-radius: 3px;
-        background: var(--mud-palette-surface);
-        color: var(--mud-palette-text-secondary);
-        font: 500 10.5px/1.4 var(--mud-typography-default-family);
+        background: var(--mo-color-surface);
+        color: var(--mo-color-text-muted);
+        font: 500 10.5px/1.4 var(--mo-font-family-body);
         text-align: center;
         white-space: nowrap;
     }
-    .diff-lines[data-embedded="true"] .diff-cell[data-side="new"] .diff-cell__side { color: var(--mud-palette-primary); }
+    .diff-lines[data-embedded="true"] .diff-cell[data-side="new"] .diff-cell__side { color: var(--mo-color-accent); }
     .diff-lines[data-embedded="true"] .diff-line[data-type="Unchanged"] .diff-pair .diff-cell[data-side="new"] { display: none; }
     .diff-lines[data-embedded="true"] .diff-line[data-type="Unchanged"] .diff-pair .diff-cell__side { visibility: hidden; }
     .diff-lines[data-embedded="true"] .diff-cell--absent { display: none; }

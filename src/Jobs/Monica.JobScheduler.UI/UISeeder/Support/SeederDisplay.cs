@@ -49,13 +49,13 @@ public static class SeederDisplay
 
     internal static string ToneColor(string tone) => tone switch
     {
-        "success" => "var(--mud-palette-success)",
-        "error" => "var(--mud-palette-error)",
-        "warning" => "var(--mud-palette-warning)",
-        "info" => "var(--mud-palette-info)",
-        "primary" => "var(--mud-palette-primary)",
+        "success" => "var(--mo-color-success)",
+        "error" => "var(--mo-color-error)",
+        "warning" => "var(--mo-color-warning)",
+        "info" => "var(--mo-color-info)",
+        "primary" => "var(--mo-color-accent)",
         "third" => "var(--mo-color-role-third)",
-        _ => "var(--mud-palette-text-secondary)"
+        _ => "var(--mo-color-text-muted)"
     };
 
     internal static MoVisualRole FilterRole(SeederStatus status) => status switch
