@@ -62,7 +62,7 @@
 .aiw-page ::deep .aiw-table td.aiw-col-act { text-align: end; }
 .aiw-page ::deep .aiw-status-text { display:inline-flex; align-items: center; gap: 6px; color: color-mix(in srgb, var(--mo-vl-role) 75%, var(--mo-color-text)); font-size: 12px; }
 .aiw-page ::deep .aiw-chip { display: inline-flex; align-items: center; gap: 5px; border: 1px solid var(--mo-color-divider); border-radius: 6px; background: var(--mo-color-surface); font: inherit; font-size: 12px; padding: 4px 8px; cursor: pointer; }
-.aiw-page ::deep .aiw-chip[aria-pressed=true] { color: color-mix(in srgb, var(--mo-vl-role) 78%, var(--mo-color-text)); border-color: color-mix(in srgb, var(--mo-vl-role) 34%, var(--mo-color-divider)); background: color-mix(in srgb, var(--mo-vl-role) 9%, var(--mo-color-surface)); }
+.aiw-page ::deep .aiw-chip[aria-current=true] { color: color-mix(in srgb, var(--mo-vl-role) 55%, var(--mo-color-text)); border-color: color-mix(in srgb, var(--mo-vl-role) 34%, var(--mo-color-divider)); background: color-mix(in srgb, var(--mo-vl-role) 9%, var(--mo-color-surface)); }
 .aiw-page ::deep .aiw-switch-inline .mo-check:has([role=switch]) { margin: 0; padding: 0; }
 .aiw-page ::deep .aiw-switch-inline .mo-check span { font-size: 12px; }
 .aiw-page ::deep .aiw-lede-inline { color: var(--mo-color-text-muted); font-size: 12px; }
@@ -427,7 +427,7 @@
     gap: 8px 14px;
     padding: 0 20px 14px;
 }
-.aiw-page ::deep .aiw-chip.is-zero { opacity: .68; }
+.aiw-page ::deep .aiw-chip.is-zero:not([aria-current]) { color: var(--mo-color-text-muted); }
 .aiw-page ::deep .aiw-err-list { margin: 4px 0 0 16px; padding: 0; font-size: 12.5px; }
 .aiw-page ::deep .aiw-table-wrap { padding: 0 0 4px; }
 .aiw-page ::deep .aiw-table th,

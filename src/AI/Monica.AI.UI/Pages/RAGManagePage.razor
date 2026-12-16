@@ -61,7 +61,7 @@
                         <header class="kr-infrastructure-head kr-two-copy">
                             <span class="kr-tile-icon @StoreRole.ToCssClass()"><MoIcon Icon="@MoIcons.Database" Size="16px" /></span>
                             <div class="kr-infrastructure-title">
-                                <h3>@K("vsCardTitle")@(snapshot.Store is { } store ? " · " + store.ProviderDisplayName : "")</h3>
+                                <h2>@K("vsCardTitle")@(snapshot.Store is { } store ? " · " + store.ProviderDisplayName : "")</h2>
                                 @if (snapshot.Store is { } details)
                                 {
                                     <p class="kr-mono">
@@ -89,7 +89,7 @@
                         <header class="kr-infrastructure-head kr-two-copy">
                             <span class="kr-tile-icon @(hasInvalid ? MoVisualRole.Warning.ToCssClass() : MoVisualRole.Primary.ToCssClass())"><MoIcon Icon="@MoIcons.Cpu" Size="16px" /></span>
                             <div class="kr-infrastructure-title">
-                                <h3>@K("emCardTitle")</h3>
+                                <h2>@K("emCardTitle")</h2>
                                 <p>@K("emReadySummary", providers.Count(group => group.Any(m => m.IsProviderValid)),
                                       providers.Length + missingProviders, snapshot.Models.Count + missingModels.Length)</p>
                             </div>

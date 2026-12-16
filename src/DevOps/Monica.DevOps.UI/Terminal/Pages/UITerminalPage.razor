@@ -262,7 +262,7 @@
                         <header class="tm-inline-rail-head">
                             <div class="tm-inline-rail-title">
                                 <MoIcon Icon="@MoIcons.History" Size="15px" />
-                                <h3>@L["Labels:History"]</h3><span class="tm-count mo-vl-mono">@session.History.Length.ToString("N0")</span>
+                                <h2>@L["Labels:History"]</h2><span class="tm-count mo-vl-mono">@session.History.Length.ToString("N0")</span>
                             </div>
                             <button type="button" class="mo-vl-search-clear" aria-label="@L["Actions:CloseContext"]"
                                     @onclick="@(() => _inlineHistory = false)">

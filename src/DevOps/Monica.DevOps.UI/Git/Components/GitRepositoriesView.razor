@@ -309,8 +309,10 @@ else
     private RenderFragment Fact(string key, MoVisualRole role, string value, string detail, string? unit = null) =>
         @<div class="git-fact">
             <dt><i class="mo-vl-swatch mo-vl-swatch--instrument @role.ToCssClass()" aria-hidden="true"></i>@Text.T(key)</dt>
-            <dd>@value @if (unit is not null) { <small>@unit</small> }</dd>
-            <span class="git-fact-detail">@detail</span>
+            <dd>
+                @value @if (unit is not null) { <small>@unit</small> }
+                <span class="git-fact-detail">@detail</span>
+            </dd>
         </div>;
 
     private RenderFragment ValueMark(int count, MoVisualRole role) => @<MoValueMark Role="role">@count</MoValueMark>;

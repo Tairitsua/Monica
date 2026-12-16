@@ -145,7 +145,7 @@
     box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--mo-color-accent) 34%, transparent);
     color: color-mix(in srgb, var(--mo-color-accent) 74%, var(--mo-color-text));
 }
-.ut-preset-kind { font-size: 10.5px; font-weight: 600; opacity: .82; }
+.ut-preset-kind { font-size: 10.5px; font-weight: 600; }
 
 .ut-sig { overflow: hidden; }
 .ut-sig.mo-vl-role--success { background: linear-gradient(180deg, color-mix(in srgb, var(--mo-color-success) 6%, var(--mo-color-surface)) 0%, var(--mo-color-surface) 140px); }
