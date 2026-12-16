@@ -128,7 +128,7 @@
                         <KnowledgeCountMark Label="@K("pipelineLegend.sampled")" Role="MoVisualRole.Neutral" Sample="true" />
                     </div>
                 </header>
-                <div class="kr-corpus-lanes" data-kr-roving aria-label="@K("pipelineTitle")">
+                <div class="kr-corpus-lanes" data-kr-roving role="group" aria-label="@K("pipelineTitle")">
                     @foreach (var kb in collections)
                     {
                         var current = focus == kb.Id;

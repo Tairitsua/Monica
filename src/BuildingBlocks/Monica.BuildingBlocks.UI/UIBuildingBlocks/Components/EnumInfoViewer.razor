@@ -170,7 +170,7 @@
                         <header class="er-pane-head">
                             @PaneTitle("01", L["EnumInfoViewer:Panels:Assemblies"], L.GetCountText(BuildingBlocksCountText.Assembly, desk.Assemblies.Count))
                         </header>
-                        <div class="er-pane-list" tabindex="0" aria-label="@L["EnumInfoViewer:Panels:Assemblies"]">
+                        <div class="er-pane-list" tabindex="0" role="group" aria-label="@L["EnumInfoViewer:Panels:Assemblies"]">
                             @for (var i = 0; i < desk.Assemblies.Count; i++)
                             {
                                 var index = i;
@@ -196,7 +196,7 @@
                             @PaneTitle("02", L["EnumInfoViewer:Panels:Enums"], L.GetCountText(BuildingBlocksCountText.Enum, selectedAssembly.Enums.Count))
                             <MoCopyButton Value="@selectedAssembly.Identity" Label="@L["EnumInfoViewer:Copy:Assembly"]" />
                         </header>
-                        <div class="er-pane-list" tabindex="0" aria-label="@L["EnumInfoViewer:Panels:Enums"]">
+                        <div class="er-pane-list" tabindex="0" role="group" aria-label="@L["EnumInfoViewer:Panels:Enums"]">
                             @for (var i = 0; i < selectedAssembly.Enums.Count; i++)
                             {
                                 var index = i;
@@ -237,7 +237,7 @@
                                 <MoIcon Icon="@MoIcons.Info" Size="13px" /> <span>@L["EnumInfoViewer:Desk:PositionHint"]</span>
                             </p>
                         }
-                        <div class="er-pane-list er-value-scroll" tabindex="0" aria-label="@L["EnumInfoViewer:Panels:Values"]">
+                        <div class="er-pane-list er-value-scroll" tabindex="0" role="group" aria-label="@L["EnumInfoViewer:Panels:Values"]">
                             @if (selectedEnum is null)
                             {
                                 <p class="er-placeholder">@L["EnumInfoViewer:States:SelectEnum"]</p>

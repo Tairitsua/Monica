@@ -16,8 +16,9 @@
             <div class="ma-generation-tags">
                 @if (model.Generations.Count > 0)
                 {
-                    <span class="mo-vl-badge mo-vl-badge--count mo-vl-role--neutral" aria-label="@L["Gc:Generations:RecordedCount", model.Generations.Count]">
-                        @Count(model.Generations.Count)
+                    <span class="mo-vl-badge mo-vl-badge--count mo-vl-role--neutral">
+                        <span aria-hidden="true">@Count(model.Generations.Count)</span>
+                        <span class="mo-visually-hidden">@L["Gc:Generations:RecordedCount", model.Generations.Count]</span>
                     </span>
                 }
                 <span class="mo-vl-capsule mo-vl-role--primary">@L["Signature:GcIndex", Count(gc.GCIndex), Name(gc.Generation)]</span>

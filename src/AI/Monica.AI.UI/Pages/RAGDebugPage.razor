@@ -150,7 +150,7 @@
                                 <div class="kr-score-axis kr-mono kr-muted" aria-hidden="true"><span>0.00</span><span>0.25</span><span>0.50</span><span>0.75</span><span>1.00</span></div>
                             }
                         </header>
-                        <div class="kr-spectrum" data-kr-roving aria-label="@K("retSpectrumTitle")">
+                        <div class="kr-spectrum" data-kr-roving role="group" aria-label="@K("retSpectrumTitle")">
                             @foreach (var (hit, index) in _results.Select((item, i) => (item, i)))
                             {
                                 var hybrid = hit.ScoreKind == TextSearchScoreKind.HybridRank;

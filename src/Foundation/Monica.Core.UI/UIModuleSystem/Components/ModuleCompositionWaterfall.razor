@@ -59,7 +59,7 @@
                 }
             </div><span class="ms-wf-axis-dur">@L["Workbench:Duration"]</span>
         </div>
-        <div class="ms-wf-body" aria-label="@L["Workbench:Waterfall:Title"]">
+        <div class="ms-wf-body" role="group" aria-label="@L["Workbench:Waterfall:Title"]">
             @foreach (var span in visible)
             {
                 var label = ModuleDiagnosticsDisplay.TraceSpan(span, snapshot, L);

@@ -504,7 +504,7 @@
                     </tbody>
                 </table>
             </div>
-            <div class="sv-mx-mobile-list" aria-label="@T("depMatrixTitle")">
+            <div class="sv-mx-mobile-list" role="group" aria-label="@T("depMatrixTitle")">
                 @foreach (var row in _nodes)
                 {
                     var calls = _canvasPairs.Where(pair => pair.Source == row.Id).ToArray();

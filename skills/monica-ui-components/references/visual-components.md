@@ -39,6 +39,8 @@ Shared workbench CSS helpers
 
 Related shared owners: `MoContentState` ([content states](content-states.md)), `MoTimeFormatter` ([page time display](time-display.md)), `MoJson` ([JSON](json.md)), `MoIcon` ([icons](icons.md)), and `MoDialogHeading` (localized accessible heading inside `MoDialog` or `MoSideSheet` `TitleContent`).
 
+Give related actions or values a named group when its purpose needs to be announced. For a compact count or an abbreviated value, supply the complete localized reading once with `<span class="mo-visually-hidden">…</span>` and mark only the duplicate visual text `aria-hidden="true"`. A generic span can lose its `aria-label` in the accessibility tree. In Razor, render ARIA boolean values as strings, for example `aria-pressed="@(selected ? "true" : "false")"`.
+
 ## Console dialogs and announcements
 
 Use `Monica.UI.Shared.Components.Dialogs`. The interactive Console root registers scoped `MoDialogs` and `MoNotifications` and renders one `MoDialogOutlet` and one `MoNotificationOutlet`. A root outside that host needs the same registrations and outlets. Content components render their own `MoDialog` or `MoSideSheet`.

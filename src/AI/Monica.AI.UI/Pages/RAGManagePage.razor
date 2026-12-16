@@ -130,7 +130,7 @@
                             @if (KbFilter is not null) { <button type="button" class="mo-button" data-variant="text"
                                     data-size="small" @onclick="@(() => SetQuery("kb", null))">@K("kbFilterAll")</button> }
                         </header>
-                        <div class="kr-q-grid" data-kr-roving aria-label="@K("queueLanesTitle")">
+                        <div class="kr-q-grid" data-kr-roving role="group" aria-label="@K("queueLanesTitle")">
                             @foreach (var kb in bound)
                             {
                                 var selected = string.Equals(KbFilter, kb.Id, StringComparison.OrdinalIgnoreCase);

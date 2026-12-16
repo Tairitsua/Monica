@@ -44,7 +44,7 @@
                     <a class="btn btn-outline btn-sm" href="@Workbench.Link(DiscoveryWorkbench.DEPENDENCIES, ("granularity", "role"))"><MoIcon Icon="@MoIcons.Workflow" Size="14px" />@T("atlasOpenDeps")</a>
                 </div>
             </div>
-            <div class="fchips sv-deploy-fchips" aria-label="@T("hostFields:roles")">
+            <div class="fchips sv-deploy-fchips" role="group" aria-label="@T("hostFields:roles")">
                 @foreach (var filter in Filters)
                 {
                     <MoFilterChip Role="@filter.Role" Pill ShowDot="@(filter.Key != "all")" Class="mo-vl-chip--instrument" Label="@T(filter.Label)" Count="@_roles.Count(role => Matches(role, filter.Key))"
@@ -118,7 +118,7 @@
                                             <div class="sv-deploy-card-actions"><a class="btn btn-outline btn-sm" href="@Workbench.Here(("inspect", app.Id), ("tab", null))">@T("inspect")</a></div>
                                         </header>
                                         <div class="sv-deploy-metrics">
-                                            <div class="sv-atlas-pips" aria-label="@T("colInstances")">
+                                            <div class="sv-atlas-pips" role="group" aria-label="@T("colInstances")">
                                                 @if (app.Offline) { <span class="sv-atlas-zero hatch">@T("expectedOnly")</span> }
                                                 @foreach (var instance in app.Instances)
                                                 {

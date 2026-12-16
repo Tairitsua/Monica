@@ -78,7 +78,7 @@
             <span class="pulse-timezone">@TimePresentation.FormatTimestamp(_acceptedAt)</span>
             <span class="pulse-projected"><i aria-hidden="true"></i>@L["Workspace:ProjectedAxis"]</span>
         </div>
-        <div class="scheduler-pulse__lanes" role="group" aria-label="@L["Workspace:JobTimeline"]" aria-busy="@_loading">
+        <div class="scheduler-pulse__lanes" role="group" aria-label="@L["Workspace:JobTimeline"]" aria-busy="@(_loading ? "true" : "false")">
             <div class="scheduler-pulse__axis">
                 <span title="@ClockFormatter.TimeZone.DisplayName">@AxisZone</span>
                 <div>

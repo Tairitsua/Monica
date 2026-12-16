@@ -13,7 +13,10 @@
         <header class="configuration-catalog-heading">
             <div class="cfg-cat-title-row">
                 <h2>@L["Workbench:Catalog"]</h2>
-                <span class="cfg-cat-total" aria-label="@L["Workbench:DefinitionCount", Definitions.Count]">@_filteredDefinitions.Count / @Definitions.Count</span>
+                <span class="cfg-cat-total">
+                    @_filteredDefinitions.Count / <span aria-hidden="true">@Definitions.Count</span>
+                    <span class="mo-visually-hidden">@L["Workbench:DefinitionCount", Definitions.Count]</span>
+                </span>
                 @Actions
             </div>
             <div class="cfg-catalog-search" title="@L["Workbench:CatalogHelp"]">
@@ -116,7 +119,10 @@
                                 {
                                     <span class="cfg-cat-group-pill is-primary" title="@L["State:Footer:PendingCount"]">+@groupDrafts</span>
                                 }
-                                <span class="cfg-cat-group-count" aria-label="@L["Workbench:DefinitionCount", group.Items.Count]">@group.Items.Count</span>
+                                <span class="cfg-cat-group-count">
+                                    <span aria-hidden="true">@group.Items.Count</span>
+                                    <span class="mo-visually-hidden">@L["Workbench:DefinitionCount", group.Items.Count]</span>
+                                </span>
                             </span>
                         </button>
                         @if (!collapsed)

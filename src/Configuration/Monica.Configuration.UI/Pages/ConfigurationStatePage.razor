@@ -164,7 +164,7 @@
                                             @foreach (var node in SectionNodes)
                                             {
                                                 var isSelected = _section?.RelativePath.Equals(node.RelativePath) == true;
-                                                <button type="button" class="mo-button @(isSelected ? "configuration-section-button is-selected" : "configuration-section-button")" data-tone="@(isSelected ? "primary" : null)" data-variant="text" @onclick="() => SelectPathAsync(node.RelativePath)" aria-pressed="@isSelected">
+                                                <button type="button" class="mo-button @(isSelected ? "configuration-section-button is-selected" : "configuration-section-button")" data-tone="@(isSelected ? "primary" : null)" data-variant="text" @onclick="() => SelectPathAsync(node.RelativePath)" aria-pressed="@(isSelected ? "true" : "false")">
                                                     <span class="configuration-section-title">@(node.RelativePath.Depth == 0 ? L["State:Tree:Root"].Value : node.DisplayName ?? node.Name)</span>
                                                 </button>
                                             }

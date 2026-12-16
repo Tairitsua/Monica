@@ -10,7 +10,7 @@
     <div class="tm-ribbon" role="group" aria-label="@L["Ribbon:Label"]">
         @if (Session.RemovedOutputLines > 0)
         {
-            <div class="tm-ribbon-pruned tm-hatch" tabindex="0" aria-label="@PrunedCaption"
+            <div class="tm-ribbon-pruned tm-hatch" tabindex="0" role="img" aria-label="@PrunedCaption"
                  @onfocus="@(() => _prunedFocused = true)" @onblur="@(() => _prunedFocused = false)"
                  @onmouseenter="@(() => _prunedHovered = true)" @onmouseleave="@(() => _prunedHovered = false)">
                 <span>@L["Ribbon:Pruned", Session.RemovedOutputLines]</span>

@@ -27,7 +27,7 @@
     </MoWorkbenchNavigation>
     @if (ShowReadiness)
     {
-        <div class="ai-readiness" aria-label="@L["Workspace:Readiness"]">
+        <div class="ai-readiness" role="group" aria-label="@L["Workspace:Readiness"]">
             @{ var ready = ReadyModels; }
             @if (_canManageProviders)
             {

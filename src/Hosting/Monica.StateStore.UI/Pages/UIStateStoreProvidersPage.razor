@@ -154,7 +154,7 @@
                                                 var supported = StateStoreInventory.Supports(provider, feature.Feature);
                                                 var blocked = supported && inventory.IsBlocked(feature.Feature);
                                                 var tip = L["Evidence:PipLabel", L[feature.Key], L[Availability(supported, blocked)]];
-                                                <span class="ss-cap-pip @(blocked ? "is-blocked" : supported ? "is-on" : "is-off")" title="@tip" aria-label="@tip">@L[feature.Abbreviation]</span>
+                                                <span class="ss-cap-pip @(blocked ? "is-blocked" : supported ? "is-on" : "is-off")" title="@tip" role="img" aria-label="@tip">@L[feature.Abbreviation]</span>
                                             }
                                         </div>
                                     </td>
