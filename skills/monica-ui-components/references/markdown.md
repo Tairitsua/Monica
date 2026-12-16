@@ -71,7 +71,7 @@ Pass `MermaidNodes` (`IReadOnlyDictionary<string, MoMermaidNode>`) and `MermaidN
 
 ## Viewer navigation and panes
 
-`/markdown-docs` uses `MarkdownViewerLocation(group, document, fragment, culture).ToRelativeUri()` for shareable URLs. Relative `.md` links rewrite automatically to the viewer route while keeping document language independent of shell UI culture.
+`/markdown-docs` uses `MarkdownViewerLocation(group, document, fragment, culture).ToRelativeUri()` for shareable URLs. Relative `.md` links rewrite automatically. Pass a logical path without a culture prefix and specify the language separately. The language selector changes the article independently of shell labels.
 
 ```csharp
 using Monica.Markdown.UI.UIMarkdown.Models;
@@ -82,6 +82,8 @@ var href = new MarkdownViewerLocation(
 
 - The bare route opens the first scanner-ordered document in the first library without a blocking fault. Use `view=atlas` for the library inventory, folders, recent documents, and translation parity across detected languages.
 - The URL stores the tree filter in `q`, the section in the fragment (including authored {#id} anchors), and the selected search match in `hit`. Changing document language keeps the logical path and offers translations that exist.
+- Open search with `Ctrl+K`, `Cmd+K` or `/`. Typing invalidates results immediately and waits `ModuleMarkdownUIOption.DocumentSearchDebounceMilliseconds` (250 by default). Scope changes search immediately. Arrow keys move locally. Enter opens the focused or first result. Escape restores focus.
+- Search and library dialogs register cleanup before work begins. Await session retirement before applying a selection. The tree reads typed `DocumentTreeItemBuilder.DocumentTreeItem.Children`.
 - Rescan failure retains the last accepted catalog. The snapshot time records the last successful catalog read in the current visit.
 - A tree read failure keeps articles available from the accepted catalog and puts Retry in the library rail. Path and language-layout faults show the affected paths and offer path copying and a rescan.
 - The shell scrolls the article. With at least 560px of viewport height, the library pins at 760px of workspace width and the outline at 1020px when headings exist. Smaller workspaces use temporary drawers.

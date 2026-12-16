@@ -51,7 +51,7 @@
     else if (IsLoading)
     {
         <MoContentState Loading="true" Class="doc-content-state">
-            <MudProgressCircular Color="Color.Primary" Indeterminate="true" />
+            <span class="mo-spinner" aria-hidden="true"></span>
             <h2>@L["MarkdownViewer:States:LoadingDocument"]</h2>
         </MoContentState>
     }
@@ -69,10 +69,11 @@
             <div class="state-actions">
                 @foreach (var language in Languages.Where(language => CurrentGroup?.FindDocument(missing.DocumentRelativePath, language.Culture) is not null))
                 {
-                    <MudButton Class="mo-vl-button" Color="Color.Primary" Variant="Variant.Filled" StartIcon="@MoIcons.Globe" Ripple="false"
-                               OnClick="@(() => OnLanguageChanged.InvokeAsync(language.Culture))">
+                    <button type="button" class="mo-button" data-tone="primary" data-variant="filled"
+                            @onclick="@(() => OnLanguageChanged.InvokeAsync(language.Culture))">
+                        <MoIcon Icon="@MoIcons.Globe" Size="16px" />
                         @L["MarkdownViewer:Workbench:SwitchTo", MarkdownLanguageLabels.GetLabel(language, L)]
-                    </MudButton>
+                    </button>
                 }
                 @BackToAtlas
             </div>
@@ -87,10 +88,11 @@
             <div class="state-actions">
                 @if (OnDocumentSelected.HasDelegate && Chapters.FirstOrDefault() is { } first)
                 {
-                    <MudButton Class="mo-vl-button" Color="Color.Primary" Variant="Variant.Filled" Ripple="false" StartIcon="@MoIcons.FileText"
-                               OnClick="@(() => OnDocumentSelected.InvokeAsync(first))">
+                    <button type="button" class="mo-button" data-tone="primary" data-variant="filled"
+                            @onclick="@(() => OnDocumentSelected.InvokeAsync(first))">
+                        <MoIcon Icon="@MoIcons.FileText" Size="16px" />
                         @L["MarkdownViewer:Workbench:OpenFirstDocument"]
-                    </MudButton>
+                    </button>
                 }
                 @BackToAtlas
             </div>
@@ -102,9 +104,11 @@
             <span class="mo-vl-tile mo-vl-role--error"><MoIcon Icon="@MoIcons.Error" Size="22px" /></span>
             <h2>@(ContentError is not null ? L["MarkdownViewer:States:ContentFailed"] : L["MarkdownViewer:States:TreeFailed"])</h2>
             <p>@L["MarkdownViewer:Workbench:RetryDocumentHelp"]</p>
-            <MudButton Class="mo-vl-button" Color="Color.Primary" Variant="Variant.Filled" StartIcon="@MoIcons.Refresh" Ripple="false" OnClick="OnRetry">
+            <button type="button" class="mo-button" data-tone="primary" data-variant="filled"
+                    @onclick="OnRetry">
+                <MoIcon Icon="@MoIcons.Refresh" Size="16px" />
                 @L["MarkdownViewer:Workbench:Retry"]
-            </MudButton>
+            </button>
         </MoContentState>
     }
     else if (Document is null)
@@ -123,7 +127,7 @@
                 {
                     <span class="content-breadcrumb-separator" aria-hidden="true">/</span>
                 }
-                @if (ShouldRenderBreadcrumbLink(item))
+                @if (!string.IsNullOrWhiteSpace(item.Href))
                 {
                     <a href="@item.Href">
                         @if (item.Icon is not null)
@@ -146,9 +150,11 @@
                     <MoIcon Icon="@MoIcons.Search" Size="14px" />
                     <span>@(SearchHitFound == false ? L["MarkdownViewer:Workbench:HitUnavailable", hit] : L["MarkdownViewer:Workbench:Hit", hit])</span>
                 </span>
-                <MudButton Class="mo-vl-button" Variant="Variant.Text" Size="Size.Small" StartIcon="@MoIcons.Close" Ripple="false" OnClick="OnClearSearchHit">
+                <button type="button" class="mo-button" data-variant="text" data-size="small"
+                        @onclick="OnClearSearchHit">
+                    <MoIcon Icon="@MoIcons.Close" Size="16px" />
                     @L["MarkdownViewer:Workbench:ClearHit"]
-                </MudButton>
+                </button>
             </div>
         }
         <article class="content-body" data-markdown-content-root="true"
@@ -256,10 +262,11 @@
     private RenderFragment BackToAtlas => @<text>
         @if (CurrentGroup is { } group)
         {
-            <MudButton Class="mo-vl-button" Variant="Variant.Outlined" StartIcon="@MoIcons.Grid" Ripple="false"
-                       Href="@(new MarkdownViewerLocation(group.Key, Culture: CurrentCulture) { IsAtlas = true, TreeFilter = TreeFilter }.ToRelativeUri())">
+            <a class="mo-button" data-variant="outlined"
+                    href="@(new MarkdownViewerLocation(group.Key, Culture: CurrentCulture) { IsAtlas = true, TreeFilter = TreeFilter }.ToRelativeUri())">
+                <MoIcon Icon="@MoIcons.Grid" Size="16px" />
                 @L["MarkdownViewer:Workbench:BackToAtlas"]
-            </MudButton>
+            </a>
         }
     </text>;
 
@@ -267,10 +274,11 @@
         @BackToAtlas
         @if (OnRescan.HasDelegate)
         {
-            <MudButton Class="mo-vl-button" Color="Color.Primary" Variant="Variant.Filled" StartIcon="@MoIcons.Refresh" Ripple="false"
-                       Disabled="IsRescanning" OnClick="OnRescan">
+            <button type="button" class="mo-button" data-tone="primary" data-variant="filled"
+                    disabled="@IsRescanning" @onclick="OnRescan">
+                <MoIcon Icon="@MoIcons.Refresh" Size="16px" />
                 @L[IsRescanning ? "MarkdownViewer:Workbench:Rescanning" : "MarkdownViewer:Workbench:Rescan"]
-            </MudButton>
+            </button>
         }
     </div>;
     [Parameter] public EventCallback OnClearSearchHit { get; set; }
@@ -280,7 +288,9 @@
     private MarkdownDocument? _previous;
     private MarkdownDocument? _next;
 
-    private List<BreadcrumbItem> _breadcrumbs = [];
+    private sealed record Breadcrumb(string Text, string? Href = null, string? Icon = null);
+
+    private List<Breadcrumb> _breadcrumbs = [];
     private IReadOnlyList<MoMarkdownHeading> _headings = [];
     private string? _strippedContent;
     private (string? Group, string? Path, string? Culture) _lastDocumentIdentity;
@@ -312,7 +322,7 @@
                 ? null
                 : new MarkdownViewerLocation(currentGroup.Key, Culture: CurrentCulture) { IsAtlas = true, TreeFilter = TreeFilter }.ToRelativeUri();
 
-            _breadcrumbs.Add(CreateBreadcrumbItem(currentGroup.Title, groupHref, icon: MoIcons.Book));
+            _breadcrumbs.Add(new Breadcrumb(currentGroup.Title, groupHref, MoIcons.Book));
         }
 
         if (Document is null)
@@ -327,21 +337,15 @@
             var segment = segments[i];
             folder = folder?.Children.FirstOrDefault(child =>
                 string.Equals(child.Data.Name, segment, StringComparison.OrdinalIgnoreCase));
-            _breadcrumbs.Add(CreateBreadcrumbItem(folder?.Data.ResolvedDisplayName ?? segment));
+            _breadcrumbs.Add(new Breadcrumb(folder?.Data.ResolvedDisplayName ?? segment));
         }
 
         var headingTrail = ResolveHeadingTrail();
-        _breadcrumbs.Add(CreateBreadcrumbItem(
-            Document.Title,
-            BuildDocumentHref(),
-            disabled: headingTrail.Count == 0));
-
+        _breadcrumbs.Add(new Breadcrumb(Document.Title, headingTrail.Count > 0 ? BuildDocumentHref() : null));
         foreach (var heading in headingTrail)
         {
-            _breadcrumbs.Add(CreateBreadcrumbItem(
-                heading.Title,
-                BuildDocumentHref(heading.LocationId),
-                disabled: string.Equals(heading.LocationId, CurrentAnchorId, StringComparison.Ordinal)));
+            var current = string.Equals(heading.LocationId, CurrentAnchorId, StringComparison.Ordinal);
+            _breadcrumbs.Add(new Breadcrumb(heading.Title, current ? null : BuildDocumentHref(heading.LocationId)));
         }
     }
 
@@ -567,16 +571,4 @@
             </span>
             <b>@document.Title</b>
         </a>;
-
-    private static BreadcrumbItem CreateBreadcrumbItem(
-        string text,
-        string? href = null,
-        bool disabled = false,
-        string? icon = null)
-    {
-        return new BreadcrumbItem(text, href, disabled || string.IsNullOrWhiteSpace(href), icon);
-    }
-
-    private static bool ShouldRenderBreadcrumbLink(BreadcrumbItem item) =>
-        !item.Disabled && !string.IsNullOrWhiteSpace(item.Href);
 }

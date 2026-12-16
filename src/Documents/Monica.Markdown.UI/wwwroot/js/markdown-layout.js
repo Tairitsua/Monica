@@ -61,11 +61,18 @@ class MarkdownViewerSession {
     }
 
     openSearchShortcut(event) {
+        if (event.defaultPrevented || event.isComposing || event.keyCode === 229) return;
+        const search = event.target?.closest?.("dialog.document-search-sheet[open]");
+        if (search) {
+            this.navigateSearchResults(event, search);
+            return;
+        }
+
         const isSearchKey = (event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k";
         const isSlash = event.key === "/" && !event.ctrlKey && !event.metaKey && !event.altKey;
-        const editing = event.target?.closest?.("input, textarea, [contenteditable='true']");
-        if ((!isSearchKey && (!isSlash || editing)) || event.defaultPrevented || event.repeat
-            || this.viewerRoot.ownerDocument.querySelector("dialog[open], .mud-dialog-container, .mud-popover-open [role='menu']"))
+        const editing = event.target?.closest?.("input, textarea, select, [contenteditable='true']");
+        if ((!isSearchKey && (!isSlash || editing)) || event.repeat
+            || this.viewerRoot.ownerDocument.querySelector("dialog[open], :popover-open"))
             return;
 
         const trigger = this.viewerRoot.querySelector("[data-markdown-search-trigger]");
@@ -75,6 +82,30 @@ class MarkdownViewerSession {
         event.stopImmediatePropagation();
         trigger.focus({ preventScroll: true });
         trigger.click();
+    }
+
+    // Travel between real buttons locally. Only activation reaches the interactive server.
+    navigateSearchResults(event, search) {
+        if (event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
+        if (!["ArrowDown", "ArrowUp", "Enter"].includes(event.key)) return;
+        const input = search.querySelector(".document-search-input input");
+        const results = search.querySelector("[data-markdown-result-query]");
+        if (!input || !results || input.value !== results.dataset.markdownResultQuery) return;
+
+        const row = event.target.closest("[data-markdown-result]");
+        if (!row && event.target !== input) return;
+        if (event.key === "Enter" && row) return;
+        const rows = Array.from(results.querySelectorAll("[data-markdown-result]"));
+        if (!rows.length) return;
+
+        event.preventDefault();
+        if (event.key === "Enter") {
+            if (!event.repeat) rows[0].click();
+            return;
+        }
+        const step = event.key === "ArrowDown" ? 1 : -1;
+        const index = row ? rows.indexOf(row) + step : step > 0 ? 0 : rows.length - 1;
+        rows[Math.max(0, Math.min(rows.length - 1, index))].focus();
     }
 
     async copySectionLink(event) {
@@ -109,10 +140,8 @@ class MarkdownViewerSession {
             if (this.disposed || this.activePane !== pane) return;
             const doc = this.viewerRoot.ownerDocument;
             if (pane) {
-                const target = pane.querySelector("input:not([disabled]), [data-markdown-close-pane]");
-                if (!pane.contains(doc.activeElement)) target?.focus({ preventScroll: true });
                 if (this.activeHeadingTracker) this.activeHeadingTracker.sync(false);
-            } else if (previous && !doc.querySelector(".mud-dialog-container, dialog[open]")
+            } else if (previous && !doc.querySelector("dialog[open]")
                        && (doc.activeElement === doc.body || previous.contains(doc.activeElement))) {
                 this.viewerRoot.querySelector(`[data-markdown-pane="${previous.dataset.markdownDrawer}"]`)?.focus({ preventScroll: true });
             }

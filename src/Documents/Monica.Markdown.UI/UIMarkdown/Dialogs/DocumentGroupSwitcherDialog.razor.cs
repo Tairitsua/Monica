@@ -1,14 +1,14 @@
 using Microsoft.AspNetCore.Components;
 using Monica.Markdown.Models;
 using Monica.Markdown.UI.UIMarkdown.State;
-using MudBlazor;
+using Monica.UI.Shared.Components.Dialogs;
 
 namespace Monica.Markdown.UI.UIMarkdown.Dialogs;
 
 /// <summary>A native group selector whose refresh work is owned by this dialog instance.</summary>
 public partial class DocumentGroupSwitcherDialog : IAsyncDisposable
 {
-    [CascadingParameter] private IMudDialogInstance MudDialog { get; set; } = null!;
+    [CascadingParameter] private MoDialogSession Session { get; set; } = null!;
 
     /// <summary>Gets or sets the catalog snapshot shown when the dialog opens.</summary>
     [Parameter, EditorRequired] public List<MarkdownDocumentGroup> Groups { get; set; } = [];
@@ -22,14 +22,20 @@ public partial class DocumentGroupSwitcherDialog : IAsyncDisposable
     private MarkdownGroupSwitcherState _refreshState = null!;
     private string? _searchText;
     private bool _refreshing => _refreshState.IsRefreshing;
-    private List<MarkdownDocumentGroup> FilteredGroups => Groups.Where(MatchesSearch).ToList();
+    private List<MarkdownDocumentGroup> FilteredGroups => _refreshState.Groups.Where(MatchesSearch).ToList();
     private string? RefreshError => _refreshState.ErrorMessage;
 
-    protected override void OnInitialized() => _refreshState = new(MarkdownFacade, Groups);
+    protected override Task OnInitializedAsync()
+    {
+        _refreshState = new(MarkdownFacade, Groups);
+        return Session.TryRegisterRetirement(RetireAsync) ? Task.CompletedTask : RetireAsync();
+    }
+
+    private Task RetireAsync() => _refreshState.DisposeAsync().AsTask();
 
     private Task SelectGroupAsync(string groupKey)
     {
-        if (!_refreshState.IsRetired && !_refreshing) MudDialog.Close(DialogResult.Ok(groupKey));
+        if (!_refreshState.IsRetired && !_refreshing) Session.Accept(groupKey);
         return Task.CompletedTask;
     }
 
@@ -38,7 +44,6 @@ public partial class DocumentGroupSwitcherDialog : IAsyncDisposable
         if (_refreshing || _refreshState.IsRetired) return;
         await _refreshState.RefreshAsync();
         if (_refreshState.IsRetired) return;
-        Groups = _refreshState.Groups;
         await RefreshCompleted.InvokeAsync(RefreshError is null);
     }
 
