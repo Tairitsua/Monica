@@ -344,6 +344,11 @@ function createDomainDependencyGraph(d3, container, callbacks = {}) {
     const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
     const minZoom = 0.32, maxZoom = 2.4;
     const zoom = d3.zoom()
+        // A pending transition can outlive the SVG's document-relative width and height.
+        .extent(() => {
+            const { width, height } = getBox();
+            return [[0, 0], [width, height]];
+        })
         .scaleExtent([minZoom, maxZoom])
         .on("zoom", event => {
             viewport.attr("transform", event.transform);
@@ -356,10 +361,10 @@ function createDomainDependencyGraph(d3, container, callbacks = {}) {
         callbacks.onClearSelection?.();
     });
 
-    const getBox = () => {
+    function getBox() {
         const rect = container.getBoundingClientRect();
         return { width: rect.width || 720, height: rect.height || 540 };
-    };
+    }
 
     const getActiveNeighborhood = () => {
         const hoverEdge = state.hoverPairKey;
@@ -745,8 +750,9 @@ function createDomainDependencyGraph(d3, container, callbacks = {}) {
         applyVisualEmphasis();
     };
 
-    const resizeObserver = new ResizeObserver(() => {
-        if (state.nodes.length) fitView(false);
+    const resizeObserver = new ResizeObserver(([entry]) => {
+        if (entry.contentRect.width && entry.contentRect.height) fitView(false);
+        else svg.interrupt();
     });
     resizeObserver.observe(container);
 
