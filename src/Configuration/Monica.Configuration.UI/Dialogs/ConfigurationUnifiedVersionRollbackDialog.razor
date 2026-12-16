@@ -2,9 +2,9 @@
 @inject IStringLocalizer<ConfigurationUIResource> L
 @implements IAsyncDisposable
 
-<MudDialog Class="configuration-unified-version-rollback-dialog" Style="width:min(1000px,95vw);max-height:90dvh">
+<MoDialog Class="configuration-unified-version-rollback-dialog" Width="1000px" Dismissible="@(!_saving)">
     <TitleContent><MoDialogHeading Text="@L["Versions:Rollback:Title", ConfigurationUnifiedVersionDisplayFormatter.VersionLabel(Version)]" /></TitleContent>
-    <DialogContent>
+    <ChildContent>
         <div class="mo-stack mo-gap-2">
             @if (_loading) { <progress class="mo-progress"></progress> }
             @if (_error is not null) { <div class="mo-alert" data-tone="error" role="alert"><MoIcon Icon="@MoIcons.Error" /><div>@_error</div></div> }
@@ -18,18 +18,18 @@
                 <textarea class="mo-input" rows="2" @bind="_reason" @bind:event="oninput" disabled="@_saving"></textarea>
             </label>
         </div>
-    </DialogContent>
-    <DialogActions>
-        <button type="button" class="mo-button" data-variant="text" disabled="@_saving" @onclick="() => MudDialog.Cancel()">@L["Common:Actions:Cancel"]</button>
+    </ChildContent>
+    <FooterContent>
+        <button type="button" class="mo-button" data-variant="text" disabled="@_saving" @onclick="() => Dialog.Cancel()">@L["Common:Actions:Cancel"]</button>
         @if (_conflict) { <button type="button" class="mo-button" data-variant="text" @onclick="PreviewAsync">@L["Common:Actions:Refresh"]</button> }
         <MoAuthorize Permission="@ConfigurationPermissions.Edit" Context="access">
             <button type="button" class="mo-button" data-tone="warning" data-variant="filled" disabled="@(!CanApply)" @onclick="ApplyAsync">@L["Rollback:Confirm"]</button>
         </MoAuthorize>
-    </DialogActions>
-</MudDialog>
+    </FooterContent>
+</MoDialog>
 
 @code {
-    [CascadingParameter] private IMudDialogInstance MudDialog { get; set; } = null!;
+    [CascadingParameter] private MoDialogSession Dialog { get; set; } = null!;
     [Parameter, EditorRequired] public long Version { get; set; }
     private readonly ConfigurationOperationLifetime _operations = new();
     private readonly Dictionary<string, ConfigurationDefinition> _definitions = new(StringComparer.OrdinalIgnoreCase);
@@ -40,7 +40,8 @@
     private bool CanApply => !_operations.IsRetired && !_loading && !_saving && !_conflict && !_rejected
         && _preview is { CanApply: true, Targets.Count: > 0 };
 
-    protected override Task OnInitializedAsync() => PreviewAsync();
+    protected override Task OnInitializedAsync() =>
+        Dialog.TryRegisterRetirement(() => RetireAsync().AsTask()) ? PreviewAsync() : Task.CompletedTask;
 
     private async Task PreviewAsync()
     {
@@ -80,7 +81,7 @@
             {
                 var result = await Facade.RollbackUnifiedVersionAsync(new() { Version = Version, Reason = _reason });
                 if (_operations.IsRetired) return;
-                if (result.IsSuccess() && result.Data is { } rollback) MudDialog.Close(DialogResult.Ok(rollback));
+                if (result.IsSuccess() && result.Data is { } rollback) Dialog.Accept(rollback);
                 else
                 {
                     _error = result.Message ?? L["Common:Errors:LoadFailed"];
@@ -94,5 +95,7 @@
         finally { if (!_operations.IsRetired) _saving = false; }
     }
 
-    public ValueTask DisposeAsync() => _operations.RetireAsync();
+    public ValueTask DisposeAsync() => RetireAsync();
+
+    private ValueTask RetireAsync() => _operations.RetireAsync();
 }

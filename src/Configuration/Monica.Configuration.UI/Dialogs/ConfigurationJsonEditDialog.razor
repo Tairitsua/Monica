@@ -3,9 +3,9 @@
 @inject ConfigurationJsonDraftService DraftService
 @inject IStringLocalizer<ConfigurationUIResource> L
 
-<MudDialog Class="configuration-json-modal" Style="width:min(760px,95vw);max-height:90dvh">
+<MoDialog Class="configuration-json-modal" Width="760px" DismissOnBackdrop="false">
     <TitleContent><MoDialogHeading Text="@L["ImportExport:JsonEditor:Title"]" /></TitleContent>
-    <DialogContent>
+    <ChildContent>
         <div class="configuration-json-edit-dialog">
             <div class="configuration-json-identity"><strong>@DefinitionState.Definition.DisplayName</strong> · <code>@Node.RelativePath</code></div>
             <p class="mo-text mo-body2">@L["ImportExport:JsonEditor:Subtitle"]</p>
@@ -39,19 +39,18 @@
                 }
             }
         </div>
-    </DialogContent>
-    <DialogActions>
-        <button type="button" class="mo-button" data-variant="text" @onclick="() => MudDialog.Cancel()">@L["Common:Actions:Cancel"]</button>
+    </ChildContent>
+    <FooterContent>
+        <button type="button" class="mo-button" data-variant="text" @onclick="() => Dialog.Cancel()">@L["Common:Actions:Cancel"]</button>
         <button type="button" class="mo-button" data-variant="outlined" disabled="@(!CanAnalyze)" @onclick="Analyze"><MoIcon Icon="@MoIcons.Search" />@L["ImportExport:JsonEditor:Analyze"]</button>
         <MoAuthorize Permission="@ConfigurationPermissions.Edit" Context="access">
             <button type="button" class="mo-button" data-tone="primary" data-variant="filled" disabled="@(!CanAnalyze || _draft is { ValidationIssues.Count: > 0 })" @onclick="Stage">@L["ImportExport:JsonEditor:Apply"]</button>
         </MoAuthorize>
-    </DialogActions>
-</MudDialog>
+    </FooterContent>
+</MoDialog>
 
 @code {
-    internal static DialogOptions Options => new() { MaxWidth = MaxWidth.False, CloseOnEscapeKey = true };
-    [CascadingParameter] private IMudDialogInstance MudDialog { get; set; } = null!;
+    [CascadingParameter] private MoDialogSession Dialog { get; set; } = null!;
     [Parameter, EditorRequired] public ConfigurationDefinitionState DefinitionState { get; set; } = null!;
     [Parameter, EditorRequired] public ConfigurationNodeDefinition Node { get; set; } = null!;
     [Parameter] public IReadOnlyList<PendingChange> PendingChanges { get; set; } = [];
@@ -76,6 +75,6 @@
     private void Stage()
     {
         _draft ??= DraftService.Analyze(DefinitionState, Node, _json);
-        if (_draft.ValidationIssues.Count == 0) MudDialog.Close(DialogResult.Ok(_draft));
+        if (_draft.ValidationIssues.Count == 0) Dialog.Accept(_draft);
     }
 }

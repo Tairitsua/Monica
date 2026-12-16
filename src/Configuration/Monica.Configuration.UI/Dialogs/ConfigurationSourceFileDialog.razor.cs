@@ -3,7 +3,7 @@ using Monica.Configuration.Models;
 using Monica.Configuration.UI.State;
 using Monica.Configuration.UI.Support;
 using Monica.Core.Results;
-using MudBlazor;
+using Monica.UI.Shared.Components.Dialogs;
 
 namespace Monica.Configuration.UI.Dialogs;
 
@@ -11,7 +11,7 @@ namespace Monica.Configuration.UI.Dialogs;
 /// <remarks>Retirement and changed parameters reject late adoption and drain actual tokenless reads.</remarks>
 public partial class ConfigurationSourceFileDialog
 {
-    [CascadingParameter] private IMudDialogInstance? MudDialog { get; set; }
+    [CascadingParameter] private MoDialogSession? Dialog { get; set; }
     /// <summary>Shows an inline sheet for a URL-selected source.</summary>
     [Parameter] public bool Open { get; set; }
     /// <summary>Clears the inline owner's file selection after dismissal.</summary>
@@ -36,12 +36,20 @@ public partial class ConfigurationSourceFileDialog
 
     private string EyeLabel => L[_revealSensitive ? "Sensitive:Actions:Hide" : "Sensitive:Actions:Reveal"].Value;
 
-    protected override void OnInitialized() => _state = new(Facade, L["Common:Errors:LoadFailed"], _operations);
+    protected override async Task OnInitializedAsync()
+    {
+        if (Dialog is not null && !Dialog.TryRegisterRetirement(() => RetireAsync().AsTask()))
+        {
+            await RetireAsync();
+            return;
+        }
+        _state = new(Facade, L["Common:Errors:LoadFailed"], _operations);
+    }
 
     protected override async Task OnParametersSetAsync()
     {
         if (_operations.IsRetired) return;
-        if (!Open && MudDialog is null)
+        if (!Open && Dialog is null)
         {
             ++_loadGeneration;
             _requestedSourceKey = null;
@@ -178,11 +186,13 @@ public partial class ConfigurationSourceFileDialog
             RebuildFormattedContent();
         }
 
-        if (MudDialog is null) return Closed.InvokeAsync();
-        MudDialog.Close();
+        if (Dialog is null) return Closed.InvokeAsync();
+        Dialog.Cancel();
         return Task.CompletedTask;
     }
 
     /// <summary>Joins actual file-read completion without disposing borrowed services.</summary>
-    public ValueTask DisposeAsync() => _operations.RetireAsync();
+    public ValueTask DisposeAsync() => RetireAsync();
+
+    private ValueTask RetireAsync() => _operations.RetireAsync();
 }

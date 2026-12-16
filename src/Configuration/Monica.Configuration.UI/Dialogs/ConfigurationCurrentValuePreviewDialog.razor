@@ -2,9 +2,9 @@
 @using Monica.UI.Shared.Components.Json
 @inject IStringLocalizer<ConfigurationUIResource> L
 
-<MudDialog Class="configuration-current-value-dialog" Style="width:min(900px,95vw)">
+<MoDialog Class="configuration-current-value-dialog" Width="900px">
     <TitleContent><MoDialogHeading Text="@L["State:Actions:PreviewValue"]" /></TitleContent>
-    <DialogContent>
+    <ChildContent>
         <div class="mo-stack mo-gap-2">
             <div><strong>@DefinitionState.Definition.DisplayName</strong> · <code>@Node.RelativePath</code></div>
             @if (ConfigurationNodes.ContainsSensitiveValue(Schema))
@@ -19,19 +19,18 @@
             <ConfigurationJsonDiff OriginText="@Pair.OriginText" NewText="@Pair.TargetText"
                                    OriginalLabel="@L["Console:Diff:Before"]" UpdatedLabel="@L["Console:Diff:After"]" MaxBodyHeight="300px" />
         </div>
-    </DialogContent>
-    <DialogActions>
-        <button type="button" class="mo-button" data-variant="text" @onclick="() => MudDialog.Close(DialogResult.Ok(ConfigurationCurrentValuePreviewResult.Closed))">@L["Common:Actions:Close"]</button>
+    </ChildContent>
+    <FooterContent>
+        <button type="button" class="mo-button" data-variant="text" @onclick="() => Dialog.Accept(ConfigurationCurrentValuePreviewResult.Closed)">@L["Common:Actions:Close"]</button>
         @if (AllowJsonEdit)
         {
-            <button type="button" class="mo-button" data-tone="primary" data-variant="filled" @onclick="() => MudDialog.Close(DialogResult.Ok(ConfigurationCurrentValuePreviewResult.EditJson))">@L["Common:Actions:EditJson"]</button>
+            <button type="button" class="mo-button" data-tone="primary" data-variant="filled" @onclick="() => Dialog.Accept(ConfigurationCurrentValuePreviewResult.EditJson)">@L["Common:Actions:EditJson"]</button>
         }
-    </DialogActions>
-</MudDialog>
+    </FooterContent>
+</MoDialog>
 
 @code {
-    internal static DialogOptions Options => new() { MaxWidth = MaxWidth.False, CloseOnEscapeKey = true };
-    [CascadingParameter] private IMudDialogInstance MudDialog { get; set; } = null!;
+    [CascadingParameter] private MoDialogSession Dialog { get; set; } = null!;
     [Parameter, EditorRequired] public ConfigurationDefinitionState DefinitionState { get; set; } = null!;
     [Parameter, EditorRequired] public ConfigurationNodeDefinition Node { get; set; } = null!;
     [Parameter] public ConfigurationEffectiveValue? EffectiveValue { get; set; }

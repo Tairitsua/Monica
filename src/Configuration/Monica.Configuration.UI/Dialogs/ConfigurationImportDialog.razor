@@ -7,9 +7,9 @@
 @inject ConfigurationParameterPackageService PackageService
 @inject IStringLocalizer<ConfigurationUIResource> L
 
-<MudDialog>
+<MoDialog Width="72rem">
     <TitleContent><MoDialogHeading Text="@L["ImportExport:Import:Title"]" /></TitleContent>
-    <DialogContent>
+    <ChildContent>
         <p class="configuration-import-intro">@L["Workbench:ImportHelp"]</p>
         <div class="mo-alert mb-3" data-tone="info" role="status"><MoIcon Icon="@MoIcons.Info" /><div>@L["Validation:FragmentNotice"]</div></div>
         <div class="configuration-import-dialog-content">
@@ -19,7 +19,7 @@
             <label class="mo-button configuration-import-upload" data-tone="primary" data-variant="outlined">
                 <MoIcon Icon="@MoIcons.FileUpload" />
                 <span>@L["ImportExport:Import:Upload"]<small>.json · 10 MB</small></span>
-                <InputFile @key="_fileVersion" OnChange="OnFileSelected" accept=".json,application/json"
+                <InputFile OnChange="OnFileSelected" accept=".json,application/json"
                            aria-label="@L["ImportExport:Import:Upload"]" disabled="@_loading" />
             </label>
 
@@ -81,14 +81,14 @@
             }
             </div>
         </div>
-    </DialogContent>
-    <DialogActions>
+    </ChildContent>
+    <FooterContent>
         <button type="button" class="mo-button" data-variant="text" @onclick="Cancel">@L["Common:Actions:Cancel"]</button>
         <button type="button" class="mo-button" data-tone="primary" data-variant="filled" disabled="@(_disposed || _loading || _review?.HasItems is not true)" @onclick="Apply"><MoIcon Icon="@MoIcons.ListChecks" />
             @L["Workbench:ImportStage"]
         </button>
-    </DialogActions>
-</MudDialog>
+    </FooterContent>
+</MoDialog>
 
 @code {
     private const long MAX_IMPORT_BYTES = 10 * 1024 * 1024;
@@ -100,7 +100,7 @@
         DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull
     };
 
-    [CascadingParameter] private IMudDialogInstance MudDialog { get; set; } = null!;
+    [CascadingParameter] private MoDialogSession Dialog { get; set; } = null!;
 
     private ConfigurationImportReport? _report;
     private ConfigurationPendingReviewState? _review;
@@ -114,23 +114,26 @@
     private readonly ConfigurationOperationLifetime _operations = new();
     private Task _pendingProgressRender = Task.CompletedTask;
     private string? _error;
+    private int _selection;
 
-    private int _fileVersion;
+    protected override void OnInitialized()
+    {
+        if (!Dialog.TryRegisterRetirement(() => RetireAsync().AsTask())) _disposed = true;
+    }
 
     private async Task OnFileSelected(InputFileChangeEventArgs args)
     {
-        if (_disposed || _loading || args.FileCount == 0) return;
-        try { await _operations.RunAsync(token => AnalyzeFileAsync(args.File, token)); }
+        if (_disposed || args.FileCount == 0) return;
+        // A second selection can arrive before the browser sees the disabled attribute.
+        var selection = ++_selection;
+        try { await _operations.RunAsync(token => AnalyzeFileAsync(args.File, selection, token)); }
         catch (OperationCanceledException) when (_operations.IsRetired) { }
-        finally { _fileVersion++; }
     }
 
-    private async Task AnalyzeFileAsync(IBrowserFile file, CancellationToken cancellationToken)
+    private async Task AnalyzeFileAsync(IBrowserFile file, int selection, CancellationToken cancellationToken)
     {
-        if (_disposed)
-        {
-            return;
-        }
+        bool Current() => !_disposed && selection == _selection;
+        if (!Current()) return;
 
         _loading = true;
         _error = null;
@@ -145,27 +148,27 @@
         {
             await using var stream = file.OpenReadStream(MAX_IMPORT_BYTES, cancellationToken);
             var document = await JsonSerializer.DeserializeAsync<ConfigurationExportDocument>(stream, PackageJsonOptions, cancellationToken);
-            if (_disposed) return;
+            if (!Current()) return;
             if (document is null)
             {
                 _error = L["ImportExport:Import:InvalidPackage"];
                 return;
             }
 
-            var progress = new ImportProgress(ReportProgress);
+            var progress = new ImportProgress(value => { if (Current()) ReportProgress(value); });
             var report = await PackageService.AnalyzeImportAsync(document, file.Name, progress);
-            if (_disposed) return;
+            if (!Current()) return;
             _report = report;
             _review = new ConfigurationPendingReviewState(_report.Changes, _report.ValidationIssues);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { }
         catch (Exception ex) when (!_disposed)
         {
-            _error = ex.Message;
+            if (Current()) _error = ex.Message;
         }
         finally
         {
-            if (!_disposed) _loading = false;
+            if (Current()) _loading = false;
         }
     }
 
@@ -188,7 +191,9 @@
     }
 
     /// <summary>Drains the actual import producer and its admitted progress render before releasing this dialog.</summary>
-    public ValueTask DisposeAsync()
+    public ValueTask DisposeAsync() => RetireAsync();
+
+    private ValueTask RetireAsync()
     {
         _disposed = true;
         return _operations.RetireAsync(async () => await _pendingProgressRender);
@@ -201,7 +206,7 @@
             return;
         }
 
-        MudDialog.Close(DialogResult.Ok(_review.Filter(_report)));
+        Dialog.Accept(_review.Filter(_report));
     }
 
     private void UndoReview(ConfigurationPendingReviewUndoRequest request)
@@ -211,7 +216,7 @@
 
     private void Cancel()
     {
-        MudDialog.Cancel();
+        Dialog.Cancel();
     }
 
     private static string DiagnosticTone(ConfigurationImportDiagnostic diagnostic)
