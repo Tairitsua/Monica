@@ -1,0 +1,37 @@
+@attribute [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
+@inject MoNotifications Notifications
+@inject IStringLocalizer<SharedResource> L
+@implements IDisposable
+
+<div class="mo-notice" data-tone="@Notice.Kind.ToString().ToLowerInvariant()">
+    <span role="@(Notice.Kind == MoNoticeKind.Error ? "alert" : "status")">@Notice.Message</span>
+    <button type="button" class="mo-icon-button" aria-label="@L["Common:Close"]" @onclick="Dismiss">
+        <MoIcon Icon="@MoIcons.Close" Size="16px" />
+    </button>
+</div>
+
+@code {
+    /// <summary>The announcement owned by this row.</summary>
+    [Parameter, EditorRequired] public MoNotice Notice { get; set; } = null!;
+
+    private readonly CancellationTokenSource _lifetime = new();
+
+    /// <inheritdoc />
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender || Notice.Kind is MoNoticeKind.Warning or MoNoticeKind.Error) return;
+        var token = _lifetime.Token;
+        try { await Task.Delay(TimeSpan.FromSeconds(6), token); }
+        catch (OperationCanceledException) when (token.IsCancellationRequested) { return; }
+        if (!token.IsCancellationRequested) Dismiss();
+    }
+
+    private void Dismiss() => Notifications.Dismiss(Notice);
+
+    /// <summary>Cancel a pending timeout on dismissal or transfer to another modal.</summary>
+    public void Dispose()
+    {
+        _lifetime.Cancel();
+        _lifetime.Dispose();
+    }
+}
