@@ -137,6 +137,61 @@ public sealed class SchedulerDialogSessionTests
         }
     }
 
+    [Fact]
+    public async Task OpenAsync_ShouldDrainRegisteredWorkBeforeReleasingAdmissionOrRefreshing()
+    {
+        using var dialogs = new MoDialogs();
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var callbacks = 0;
+        await using var session = new SchedulerDialogSession<int>(_ => Open(dialogs), (_, _) =>
+        {
+            callbacks++;
+            return Task.CompletedTask;
+        });
+        var operation = session.OpenAsync(1);
+        var dialog = Assert.Single(dialogs.Active);
+        Assert.True(dialog.TryRegisterRetirement(() => release.Task));
+
+        try
+        {
+            dialog.Accept();
+            await ObserveAsync(dialog.Completion);
+            Assert.False(operation.IsCompleted);
+            await ObserveAsync(session.OpenAsync(2));
+            Assert.Empty(dialogs.Active);
+            Assert.Equal(0, callbacks);
+        }
+        finally
+        {
+            release.SetResult();
+        }
+
+        await ObserveAsync(operation);
+        Assert.Equal(1, callbacks);
+    }
+
+    [Fact]
+    public async Task DisposeAsync_ShouldDrainDialogRetirementAndSurfaceItsFailureWithoutRefreshing()
+    {
+        using var dialogs = new MoDialogs();
+        var cleanup = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var session = new SchedulerDialogSession<int>(_ => Open(dialogs),
+            (_, _) => throw new InvalidOperationException("A retired route cannot refresh."));
+        var operation = session.OpenAsync(1);
+        var dialog = Assert.Single(dialogs.Active);
+        Assert.True(dialog.TryRegisterRetirement(() => cleanup.Task));
+
+        var retirement = session.DisposeAsync().AsTask();
+        Assert.False((await dialog.Completion).Accepted);
+        Assert.False(retirement.IsCompleted);
+        var error = new IOException("Cleanup failed.");
+        cleanup.SetException(error);
+
+        Assert.Same(error, await Assert.ThrowsAsync<IOException>(() => ObserveAsync(operation)));
+        var failure = await Assert.ThrowsAsync<AggregateException>(() => ObserveAsync(retirement));
+        Assert.Same(error, Assert.Single(failure.InnerExceptions));
+    }
+
     private sealed record PolicyRequest(JobId JobId, string Revision);
     private static MoDialogSession Open(MoDialogs dialogs) =>
         dialogs.OpenConfirmation("Title", "Message", "Accept", "Cancel");

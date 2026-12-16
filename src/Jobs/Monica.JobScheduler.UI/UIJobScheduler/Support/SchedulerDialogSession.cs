@@ -2,7 +2,7 @@ using Monica.UI.Shared.Components.Dialogs;
 
 namespace Monica.JobScheduler.UI.UIJobScheduler.Support;
 
-/// <summary>Owns a scheduler dialog producer, its actual native result, and the completion callback.</summary>
+/// <summary>Owns a scheduler dialog producer, its decision, registered cleanup, and the completion callback.</summary>
 /// <remarks>
 /// A request must contain the exact target captured before admission. Duplicate admission is ignored. Retirement
 /// cancels an active dialog or an opening that reenters its owner before returning.
@@ -47,8 +47,17 @@ internal sealed class SchedulerDialogSession<TRequest>(
                 if (!closeLate) _dialog = dialog;
             }
 
-            if (closeLate) dialog.Cancel();
-            var result = await dialog.Completion;
+            MoDialogOutcome result;
+            try
+            {
+                if (closeLate) dialog.Cancel();
+                result = await dialog.Completion;
+            }
+            finally
+            {
+                await dialog.Retirement;
+            }
+
             bool canComplete;
             lock (_gate) canComplete = !_retired;
             if (canComplete) await completed(request, result);

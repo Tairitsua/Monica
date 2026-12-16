@@ -52,6 +52,7 @@ public partial class ExecutionDetailDialog : IAsyncDisposable
 
     protected override async Task OnInitializedAsync()
     {
+        if (!Dialog.TryRegisterRetirement(() => RetireAsync().AsTask())) return;
         _confirmations = new(OpenConfirmation, CompleteCancellationAsync);
         var state = PageStateFactory.CreateDetailState(InstanceId);
         _state = state;
@@ -203,7 +204,9 @@ public partial class ExecutionDetailDialog : IAsyncDisposable
     }
 
     /// <inheritdoc />
-    public ValueTask DisposeAsync()
+    public ValueTask DisposeAsync() => RetireAsync();
+
+    private ValueTask RetireAsync()
     {
         TaskCompletionSource completion;
         lock (_retirementGate)

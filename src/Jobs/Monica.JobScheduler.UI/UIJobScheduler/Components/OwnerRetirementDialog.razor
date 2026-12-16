@@ -57,7 +57,13 @@
     private bool _busy, _stopped, _needsRebuild;
     private bool CanConfirm => !_busy && !_needsRebuild && _preview?.CanRetire == true && _stopped
         && string.Equals(_typedOwner, _owner, StringComparison.Ordinal);
-    protected override async Task OnInitializedAsync() { _owner = Owner; await RebuildAsync(); }
+    protected override async Task OnInitializedAsync()
+    {
+        if (!Dialog.TryRegisterRetirement(() => RetireAsync().AsTask())) return;
+        _owner = Owner;
+        await RebuildAsync();
+    }
+
     private Task RebuildAsync() => RunAsync(async () =>
     {
         var preview = await Preview(_owner);
@@ -97,5 +103,7 @@
     }
     private void Back() { if (!_busy) Dialog.Cancel(); }
     /// <summary>Drains preview and retirement work before releasing the dialog.</summary>
-    public ValueTask DisposeAsync() => _lifetime.RetireAsync(static () => { });
+    public ValueTask DisposeAsync() => RetireAsync();
+
+    private ValueTask RetireAsync() => _lifetime.RetireAsync(static () => { });
 }
