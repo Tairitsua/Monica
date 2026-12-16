@@ -25,6 +25,12 @@ public sealed class GitWorkspaceRoute(NavigationManager navigation, GitWorkspace
     internal string? Event => Value("event");
     internal string? Credential => Value("inspectCred");
     internal bool HasEvidence => Repository is not null || Event is not null || Credential is not null;
+    internal string FilterKeys => kind switch
+    {
+        GitWorkspacePageKind.History => "q repo trigger outcome hour",
+        GitWorkspacePageKind.Credentials => "q type",
+        _ => "q sort states dirty credential window"
+    };
     private string RepositoryKey => kind == GitWorkspacePageKind.History ? "inspectRepo" : "repo";
 
     internal static string PathFor(GitWorkspacePageKind page) => page switch

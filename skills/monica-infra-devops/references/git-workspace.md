@@ -6,6 +6,8 @@ The runtime registration ships in `Monica.DevOps`. A host that installs this wor
 
 Register `AddGit()` and `AddGitUI()` inside `builder.AddMonica(...)` to expose `/git-repositories`, `/git-repositories/history`, and `/git-credentials`. `AddGit()` brings EventBus and HostedService. `AddGitUI()` brings Localization and Console. Add `AddUIShell()` for the optional shell. The host controls access to each route (`$monica-infra-ui`, `references/shell-and-access.md`).
 
+Use `MoQuerySearch` for the Git search draft and `q` for the applied text. Opening repository evidence retains the current filters. For example, a host mounted at `/lab/` can open `/lab/git-repositories?sort=size&repo=alpha`. Closing the evidence sheet should retain `sort=size`. On the history page, `repo` filters the list and `inspectRepo` selects evidence independently.
+
 ## Register repositories and sync triggers
 
 ```csharp

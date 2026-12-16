@@ -6,7 +6,7 @@
             var role = Missing || reference.HasError ? MoVisualRole.Error
                 : reference.LocalChanges ? MoVisualRole.Warning : GitWorkspaceModel.Role(reference.State);
             var id = Text.Safe(reference.RepositoryId);
-            <a href="@Route.InspectRepository(id)" class="mo-vl-capsule mo-vl-mono @role.ToCssClass()"
+            <a data-mo-preserve-query="@Route.FilterKeys" href="@Route.InspectRepository(id)" class="mo-vl-capsule mo-vl-mono @role.ToCssClass()"
                title="@($"{id} · {Text.Status(reference.State)}")">
                 <span class="git-reference-dot" aria-hidden="true"></span>@id
             </a>

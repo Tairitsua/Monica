@@ -37,6 +37,29 @@ document.addEventListener("change", event => {
     applyQuery(field, value, field.hasAttribute("data-mo-replace"));
 });
 
+// A detail link can still describe old filters until the server renders the updated list.
+// Run on the body before Blazor's document handler while respecting the link owner's veto.
+document.body.addEventListener("click", event => {
+    if (event.defaultPrevented || event.button !== 0 || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+    const link = event.target.closest?.("a[data-mo-preserve-query][href]:not([download]):not([target])");
+    if (!link || link.closest('[data-enhance-nav="false"]')) return;
+    const target = new URL(link.href);
+    if (target.origin !== location.origin || target.pathname !== location.pathname) return;
+
+    const current = new URLSearchParams(location.search);
+    for (const key of link.dataset.moPreserveQuery.split(/\s+/)) {
+        if (!key) continue;
+        const values = current.getAll(key);
+        const rendered = target.searchParams.getAll(key);
+        if (values.length === rendered.length && values.every((value, i) => value === rendered[i])) continue;
+        target.searchParams.delete(key);
+        for (const value of values) target.searchParams.append(key, value);
+    }
+    if (target.href === link.href) return;
+    event.preventDefault();
+    Blazor.navigateTo(target.href);
+});
+
 // Applying a URL change must not replace a newer draft.
 class QuerySearch extends HTMLElement {
     static observedAttributes = ["data-query"];
@@ -75,14 +98,15 @@ class QuerySearch extends HTMLElement {
 
     #submit(input) {
         clearTimeout(this.#timer);
+        // Navigation may already have changed the address while the previous page is still visible.
+        if (this.#composing || !this.isConnected || this.dataset.moQueryPath !== location.pathname) return;
         const value = input.value.trim() ? input.value : "";
-        if (this.#composing) return;
         if (applyQuery(this, value, true)) this.#requested = value;
     }
 
     #schedule(input) {
         clearTimeout(this.#timer);
-        const path = location.pathname;
+        const path = this.dataset.moQueryPath;
         this.#timer = setTimeout(() => {
             if (path === location.pathname) this.#submit(input);
         }, 180);

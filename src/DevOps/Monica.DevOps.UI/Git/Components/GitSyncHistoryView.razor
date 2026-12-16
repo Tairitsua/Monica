@@ -85,11 +85,10 @@ else
             </div>
         </header>
         <div class="git-controls git-history-controls">
-            <GitWorkspaceSearch Value="@Route.Value("q")" Label="@Text.T("GitWorkbench:HistSearch")" ClearLabel="@Text.T("GitWorkbench:ClearSearch")"
-                                Changed='value => Route.Filter(("q", value))' />
+            <MoQuerySearch Query="@Route.Value("q")" Label="@Text.T("GitWorkbench:HistSearch")" ClearLabel="@Text.T("GitWorkbench:ClearSearch")" />
             <div class="git-selection">
                 <select class="mo-input" aria-label="@Text.T("GitWorkbench:HistAllRepos")" value="@repository"
-                        @onchange='e => Route.Filter(("repo", (string?)e.Value))'>
+                        data-mo-query-key="repo" data-mo-replace>
                     <option value="@string.Empty">@Text.T("GitWorkbench:HistAllRepos")</option>
                     @foreach (var option in RepositoryOptions(repository))
                     {
@@ -99,7 +98,7 @@ else
             </div>
             <div class="git-selection">
                 <select class="mo-input" aria-label="@Text.T("GitWorkbench:HistAllTriggers")" value="@trigger"
-                        @onchange='e => Route.Filter(("trigger", (string?)e.Value))'>
+                        data-mo-query-key="trigger" data-mo-replace>
                     <option value="@string.Empty">@Text.T("GitWorkbench:HistAllTriggers")</option>
                     @foreach (var item in Triggers)
                     {
@@ -145,7 +144,7 @@ else
                                     <time class="mo-vl-mono" datetime="@at.ToString("O")">@Clock.Format(at)</time>
                                 </td>
                                 <td data-label="@Text.T("GitWorkbench:HistCols:Repo")"><div class="git-cell-stack">
-                                    <a href="@Route.InspectRepository(id)" class="git-record-link mo-vl-mono">@id</a>
+                                    <a data-mo-preserve-query="@Route.FilterKeys" href="@Route.InspectRepository(id)" class="git-record-link mo-vl-mono">@id</a>
                                     <small class="mo-vl-mono">@Text.Display(entry.Branch)</small>
                                 </div></td>
                                 <td data-label="@Text.T("GitWorkbench:HistCols:Trigger")"><span class="mo-vl-capsule mo-vl-capsule--outline">@Text.Trigger(entry.Trigger)</span></td>
@@ -163,7 +162,7 @@ else
                                     <p class="git-ledger-message @(entry.Outcome == GitHistoryOutcome.Failed ? "git-inline-error" : null)" title="@message">@message</p>
                                 </td>
                                 <td data-label="@Text.T("GitWorkbench:HistCols:Action")">
-                                    <a class="git-icon-link" href="@url" title="@Text.T("GitWorkbench:InspectAction")" aria-label="@Text.T("GitWorkbench:InspectRecord", id)">
+                                    <a class="git-icon-link" data-mo-preserve-query="@Route.FilterKeys" href="@url" title="@Text.T("GitWorkbench:InspectAction")" aria-label="@Text.T("GitWorkbench:InspectRecord", id)">
                                         <MoIcon Icon="@MoIcons.ChevronRight" Size="17px" />
                                     </a>
                                 </td>

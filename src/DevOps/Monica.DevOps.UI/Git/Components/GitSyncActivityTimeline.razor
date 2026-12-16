@@ -84,7 +84,7 @@
                 var branch = repo.ResolvedBranch ?? repo.ConfiguredBranch;
                 <div @key="repo.Id" class="git-lane @(selected ? "git-lane-selected" : null)">
                     <div class="git-lane-label">
-                        <a href="@Route.InspectRepository(id)" class="git-record-link mo-vl-mono">@id</a>
+                        <a data-mo-preserve-query="@Route.FilterKeys" href="@Route.InspectRepository(id)" class="git-record-link mo-vl-mono">@id</a>
                         <div class="git-tags">
                             @{ var (flag, role) = Flag(row); }
                             <small class="git-lane-flag git-role-text @role.ToCssClass()">@flag</small>
@@ -108,7 +108,7 @@
                         }
                         @if (prior is not null)
                         {
-                            <a class="git-prior @GitWorkspaceModel.Role(prior.Outcome).ToCssClass()" href="@Route.InspectEvent(prior.Id, id)">
+                            <a class="git-prior @GitWorkspaceModel.Role(prior.Outcome).ToCssClass()" data-mo-preserve-query="@Route.FilterKeys" href="@Route.InspectEvent(prior.Id, id)">
                                 <MoIcon Icon="@MoIcons.ChevronLeft" Size="12px" />@Text.T("GitWorkbench:TlPrior")
                                 <time class="mo-vl-mono" datetime="@prior.ActivityAtUtc.ToString("O")">@Clock.Format(prior.ActivityAtUtc, "HH:mm")</time>
                             </a>
@@ -118,7 +118,7 @@
                             var x = Math.Clamp(Position(entry.ActivityAtUtc, start, end), 0.7, 99.3);
                             var detail = EventDetail(entry, repo);
                             var caption = Text.T("GitWorkbench:TlReadoutEvent", Clock.Format(entry.ActivityAtUtc, "HH:mm"), id, Text.Outcome(entry.Outcome), Text.Trigger(entry.Trigger), detail);
-                            <a class="git-plot-mark @Class(entry.Outcome)" href="@Route.InspectEvent(entry.Id, id)" tabindex="-1"
+                            <a class="git-plot-mark @Class(entry.Outcome)" data-mo-preserve-query="@Route.FilterKeys" href="@Route.InspectEvent(entry.Id, id)" tabindex="-1"
                                aria-label="@caption" data-caption="@caption" data-mark data-x="@x.ToString("0.###", CultureInfo.InvariantCulture)"
                                style="@($"--git-mark-x:{GitActivityTime.Percent(x)};--git-active-width:{GitActivityTime.Percent(100 - x)}")"><i aria-hidden="true"></i></a>
                         }
