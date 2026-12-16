@@ -197,9 +197,9 @@
 :is(.eb-page, .eb-overlay) ::deep .fact { display: flex; flex-direction: column; gap: 5px; min-width: 0; padding: 16px 22px 18px; }
 :is(.eb-page, .eb-overlay) ::deep .fact + .fact { box-shadow: inset 1px 0 0 var(--mo-color-divider); }
 :is(.eb-page, .eb-overlay) ::deep .fact dt { display: flex; align-items: center; gap: 8px; color: var(--mo-color-text-muted); font-size: 12px; }
-:is(.eb-page, .eb-overlay) ::deep .fact dd { margin: 0; color: var(--mo-color-text); font-size: 24px; font-weight: 350; line-height: 1.15; letter-spacing: -.025em; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+:is(.eb-page, .eb-overlay) ::deep .fact dd:first-of-type { margin: 0; color: var(--mo-color-text); font-size: 24px; font-weight: 350; line-height: 1.15; letter-spacing: -.025em; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 :is(.eb-page, .eb-overlay) ::deep .fact dd small { margin-left: 3px; color: var(--mo-color-text-muted); font-size: 13px; font-weight: 450; letter-spacing: 0; }
-:is(.eb-page, .eb-overlay) ::deep .fact-sub { overflow: hidden; color: var(--eb-tertiary); font: 11.5px var(--mo-font-family-mono); text-overflow: ellipsis; white-space: nowrap; }
+:is(.eb-page, .eb-overlay) ::deep .fact-sub { margin: 0; overflow: hidden; color: var(--eb-tertiary); font: 11.5px var(--mo-font-family-mono); text-overflow: ellipsis; white-space: nowrap; }
 @container page (max-width: 820px) {
     :is(.eb-page, .eb-overlay) ::deep .facts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     :is(.eb-page, .eb-overlay) ::deep .fact:nth-child(odd) { box-shadow: none; }
@@ -654,7 +654,7 @@
 :is(.eb-page, .eb-overlay) ::deep .eb-pv-groups { display: flex; flex-direction: column; box-shadow: inset 0 1px 0 var(--mo-color-divider); }
 :is(.eb-page, .eb-overlay) ::deep .eb-pv-group + .eb-pv-group { box-shadow: inset 0 1px 0 var(--mo-color-divider); }
 :is(.eb-page, .eb-overlay) ::deep .eb-pv-group-head { display: flex; align-items: center; gap: 8px; padding: 11px 20px; background: var(--mo-color-surface-muted); }
-:is(.eb-page, .eb-overlay) ::deep .eb-pv-group-head h3 { font-size: 12.5px; font-weight: 600; color: var(--mo-color-text-muted); }
+:is(.eb-page, .eb-overlay) ::deep .eb-pv-group-head h2 { font-size: 12.5px; font-weight: 600; color: var(--mo-color-text-muted); }
 :is(.eb-page, .eb-overlay) ::deep .eb-pv-rows { display: flex; flex-direction: column; }
 :is(.eb-page, .eb-overlay) ::deep .eb-pv-row {
     display: grid;

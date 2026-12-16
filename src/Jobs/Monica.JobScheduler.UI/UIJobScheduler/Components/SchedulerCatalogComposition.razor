@@ -31,7 +31,7 @@
                 <span>@L["Workspace:CadenceSpectrum"]</span>
                 @Legend
             </header>
-            <div class="catalog-composition__cadences" aria-label="@L["Workspace:CadenceSpectrum"]">
+            <div class="catalog-composition__cadences" role="group" aria-label="@L["Workspace:CadenceSpectrum"]">
                 @foreach (var bucket in SchedulerCadence.Buckets)
                 {
                     var definitions = Definitions.Where(d => _buckets.GetValueOrDefault(d.Id) == bucket).ToArray();
@@ -44,7 +44,7 @@
                                 <span data-tone="@role.Key" style="@($"flex-grow:{role.Count()}")"></span>
                             }
                         </div>
-                        <a href="@FilterUrl("cadence", active ? null : bucket)" aria-pressed="@active.ToString().ToLowerInvariant()"><span>@L[$"Workspace:Cadences:{bucket}"]</span><b>@definitions.Length.ToString("N0")</b></a>
+                        <a href="@FilterUrl("cadence", active ? null : bucket)" aria-current="@(active ? "true" : null)"><span>@L[$"Workspace:Cadences:{bucket}"]</span><b>@definitions.Length.ToString("N0")</b></a>
                         <div class="catalog-composition__marks">@foreach (var definition in definitions) { @Mark(definition) }</div>
                     </div>
                 }
@@ -56,7 +56,7 @@
     {
         <div class="catalog-composition__matrix">
             @Legend
-            <table><thead><tr><th>@L["Catalog:Columns:Owner"]</th>@foreach(var bucket in SchedulerCadence.Buckets) { <th><a href="@FilterUrl("cadence", Cadence == bucket ? null : bucket)" aria-pressed="@((Cadence == bucket).ToString().ToLowerInvariant())">@L[$"Workspace:Cadences:{bucket}"]</a></th> }<th></th></tr></thead><tbody>@foreach(var owner in _owners)
+            <table><thead><tr><th>@L["Catalog:Columns:Owner"]</th>@foreach(var bucket in SchedulerCadence.Buckets) { <th><a href="@FilterUrl("cadence", Cadence == bucket ? null : bucket)" aria-current="@(Cadence == bucket ? "true" : null)">@L[$"Workspace:Cadences:{bucket}"]</a></th> }<th></th></tr></thead><tbody>@foreach(var owner in _owners)
             {
                 <tr><th><a href="@FilterUrl("owner", owner)">@owner</a></th>@foreach(var bucket in SchedulerCadence.Buckets) { <td data-label="@L[$"Workspace:Cadences:{bucket}"]"><div class="catalog-composition__marks">@foreach(var definition in Definitions.Where(d => d.OwnerKey == owner && _buckets.GetValueOrDefault(d.Id) == bucket)) { @Mark(definition) }</div></td> }<td class="catalog-composition__total">@Definitions.Count(d => d.OwnerKey == owner)</td></tr>
             }</tbody></table>

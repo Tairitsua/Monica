@@ -35,8 +35,8 @@
 .scheduler-pulse__facts > div { display: flex; flex-direction: column; gap: 5px; min-width: 0; padding: 16px 22px 18px 28px; }
 .scheduler-pulse__facts > div + div { padding-left: 24px; box-shadow: inset 1px 0 0 var(--mo-color-divider); }
 .scheduler-pulse__facts dt { display: flex; align-items: center; gap: 8px; color: var(--mo-color-text-muted); font-size: 12px; }
-.scheduler-pulse__facts dd { margin: 0; color: var(--mo-color-text); font-size: 24px; font-weight: 350; line-height: 1.15; letter-spacing: -.025em; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
-.scheduler-pulse__facts small { font-variant-numeric: tabular-nums; line-height: normal; overflow: hidden; color: color-mix(in srgb, var(--mo-color-text-muted) 87%, var(--mo-color-surface)); font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
+.scheduler-pulse__facts dd:first-of-type { margin: 0; color: var(--mo-color-text); font-size: 24px; font-weight: 350; line-height: 1.15; letter-spacing: -.025em; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.scheduler-pulse__note { margin: 0; font-variant-numeric: tabular-nums; line-height: normal; overflow: hidden; color: var(--mo-color-text-muted); font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
 .scheduler-pulse__instrument { padding: 22px 28px 18px; box-shadow: inset 0 1px 0 var(--mo-color-divider); }
 .scheduler-pulse__instrument > header { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 12px 24px; }
 .scheduler-pulse__instrument > header > div:first-child { min-width: 0; max-width: 76ch; }
@@ -187,7 +187,7 @@
     .scheduler-pulse__row > .scheduler-pulse__tail { grid-area: meta; }
     .scheduler-pulse__axis { grid-template-columns: minmax(0, 1fr); }
     .scheduler-pulse__axis > span, .is-group > .scheduler-pulse__track, .is-group > .scheduler-pulse__tail { display: none; }
-    .scheduler-pulse__facts small { white-space: normal; overflow: visible; text-overflow: clip; }
+    .scheduler-pulse__note { white-space: normal; overflow: visible; text-overflow: clip; }
     .pulse-projected { margin-left: 0; }
     .pulse-arrivals li { grid-template-columns: 16px minmax(0, 1fr); padding-inline: 16px; }
     .pulse-arrivals__node { grid-row: 1 / 3; }

@@ -113,7 +113,7 @@
             @if (_selectedTab == 0)
             {
                     <div class="configuration-history-results" aria-busy="@(_loading ? "true" : "false")">
-                        <div class="configuration-history-result-heading"><div><h3>@L["History:Workbench:Changes"]</h3><p>@HistoryQuerySummary</p></div>@if (_hasLoadedHistory && !_loading) { <span>@L["History:Workbench:LoadedChanges", _history.Count, _displayHistory.Count]</span> }</div>
+                        <div class="configuration-history-result-heading"><div><h2>@L["History:Workbench:Changes"]</h2><p>@HistoryQuerySummary</p></div>@if (_hasLoadedHistory && !_loading) { <span>@L["History:Workbench:LoadedChanges", _history.Count, _displayHistory.Count]</span> }</div>
                         @if (_hasLoadedHistory && !string.IsNullOrWhiteSpace(_historyLoadError)) { <div class="configuration-history-query-error"><div class="mo-alert" data-tone="error" role="alert"><MoIcon Icon="@MoIcons.Error" /><div>@_historyLoadError</div></div></div> }
                         @if (_loading)
                         {
@@ -211,7 +211,7 @@
             else
             {
                     <div class="configuration-history-results" aria-busy="@(_loading ? "true" : "false")">
-                        <div class="configuration-history-result-heading"><div><h3>@L["History:Workbench:Groups"]</h3><p>@GroupQuerySummary</p></div>@if (_hasLoadedGroups && !_loading) { <span>@L["History:Workbench:LoadedGroups", _groups.Count]</span> }</div>
+                        <div class="configuration-history-result-heading"><div><h2>@L["History:Workbench:Groups"]</h2><p>@GroupQuerySummary</p></div>@if (_hasLoadedGroups && !_loading) { <span>@L["History:Workbench:LoadedGroups", _groups.Count]</span> }</div>
                         @if (_hasLoadedGroups && !string.IsNullOrWhiteSpace(_groupLoadError)) { <div class="configuration-history-query-error"><div class="mo-alert" data-tone="error" role="alert"><MoIcon Icon="@MoIcons.Error" /><div>@_groupLoadError</div></div></div> }
                         @if (_loading)
                         {

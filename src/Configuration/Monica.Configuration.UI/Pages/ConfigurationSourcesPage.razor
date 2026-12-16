@@ -106,7 +106,7 @@
                             <span class="cfg-prio-tag">P@(source.PriorityIndex)</span>
                             <div class="configuration-source-title-main">
                                 <div class="cfg-provider-identity">
-                                    <h3>@source.DisplayName</h3>
+                                    <h2>@source.DisplayName</h2>
                                     <div class="cfg-provider-badges">
                                         <span data-role="@(source.IsManagedByMonica ? "primary" : "neutral")">@(source.IsManagedByMonica ? L["Sources:Managed"] : L["Sources:Unmanaged"])</span>
                                         <span data-role="@(source.IsWritable ? "success" : "neutral")">@(source.IsWritable ? L["Sources:Writable"] : L["Sources:ReadOnly"])</span>
@@ -152,10 +152,10 @@
                                                     <header>
                                                         @if (group.Items[0].DefinitionKey is { } definition)
                                                         {
-                                                            <h4><a class="cfg-reference" href="@Navigation.Inspect(definition)">@group.Title <MoIcon Icon="@MoIcons.Eye" Size="12px" /></a></h4>
+                                                            <h3><a class="cfg-reference" href="@Navigation.Inspect(definition)">@group.Title <MoIcon Icon="@MoIcons.Eye" Size="12px" /></a></h3>
                                                             <code>· @group.Subtitle</code>
                                                         }
-                                                        else { <h4>@group.Title</h4> }
+                                                        else { <h3>@group.Title</h3> }
                                                         <span class="cfg-provider-group-count" aria-label="@L["Sources:Inventory:ItemCount", group.Items.Count]">@group.Items.Count</span>
                                                     </header>
                                                     <div class="configuration-source-table-owner">
