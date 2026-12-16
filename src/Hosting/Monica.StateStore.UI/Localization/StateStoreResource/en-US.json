@@ -194,6 +194,7 @@
       "KeyNotFound": "Key not found: {0}",
       "KeyLoad": "Failed to load key",
       "KeyCheck": "Failed to check key",
+      "MemoryUpdateRejected": "The memory store rejected the update. Reload the key and check its ETag. Values stored with a specific .NET type may need to be updated by the application.",
       "ETagMismatch": "The ETag no longer matches because another process modified this key.",
       "KeySave": "Failed to save key",
       "KeyExists": "This key already exists. Choose another name or edit the existing key.",

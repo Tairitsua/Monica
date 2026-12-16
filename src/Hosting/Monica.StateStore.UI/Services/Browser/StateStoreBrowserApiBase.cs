@@ -168,8 +168,11 @@ public abstract class StateStoreBrowserApiBase : IStateStoreBrowserApi
         }
 
         var value = await provider.GetStateAsync<object>(key, cancellationToken);
-        return value is null ? null : JsonSerializer.Serialize(value, JsonOptions);
+        return SerializeValue(value);
     }
+
+    private protected static string? SerializeValue(object? value)
+        => value is null ? null : JsonSerializer.Serialize(value, JsonOptions);
 
     protected virtual async Task<string?> LoadETagAsync(
         IStateStore provider,

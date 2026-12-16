@@ -338,7 +338,9 @@ public sealed class StateStoreFacade(
 
                 if (!success)
                 {
-                    return Result.Failure(localizer["Service:Errors:ETagMismatch"]);
+                    return Result.Failure(provider is IMemoryStateStore
+                        ? localizer["Service:Errors:MemoryUpdateRejected"]
+                        : localizer["Service:Errors:ETagMismatch"]);
                 }
             }
             else
