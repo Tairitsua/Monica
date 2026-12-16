@@ -54,6 +54,7 @@
         "Monica.Testing.UI",
         "Monica.Tool",
         "Monica.UI",
+        "Monica.UI.Content",
         "Monica.UI.Host",
         "Monica.UI.Primitives",
         "Monica.Utilities.UI",

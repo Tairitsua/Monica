@@ -11,7 +11,7 @@
 @using Microsoft.Extensions.Logging
 @using Microsoft.AspNetCore.Components.Routing
 @using System.Globalization
-@inject ISnackbar SnackBar
+@inject MoNotifications Notifications
 @inject NavigationManager NavigationManager
 @inject SignalRDebugPageStateFactory PageStateFactory
 @inject ILogger<UISignalRDebugPage> Logger
@@ -130,7 +130,7 @@
 
     private void NotifyFailure()
     {
-        if (!_disposed) SnackBar.Add(T("Pages:SignalRDebug:Notifications:OperationFailed"), Severity.Error);
+        if (!_disposed) Notifications.Publish(T("Pages:SignalRDebug:Notifications:OperationFailed"), MoNoticeKind.Error);
     }
 
     private void OnStateChanged() => _ = RunOperationAsync(() => InvokeAsync(() =>

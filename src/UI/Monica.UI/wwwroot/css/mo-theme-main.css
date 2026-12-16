@@ -49,10 +49,6 @@
 @import url('./components/mo-visual-language.css');
 @import url('./components/mo-side-sheet.css');
 
-@import url('./markdown/mo-markdown-default.css');
-@import url('./markdown/mo-markdown-code.css');
-@import url('./markdown/mo-markdown-hermes-teal.css');
-@import url('./markdown/mo-markdown-vibe-usage-matrix.css');
 /* 5. Custom theme style example */
 /* If you want to create a new theme, you can create a new CSS file and introduce it here */
 /* @import url('./themes/mo-theme-custom.css'); */

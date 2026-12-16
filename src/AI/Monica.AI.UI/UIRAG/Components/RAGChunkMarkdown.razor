@@ -1,8 +1,7 @@
-@using Markdig.Syntax.Inlines
+@using Microsoft.Extensions.DependencyInjection
 @using Monica.AI.RAG.Models
 @using Monica.UI.Shared.Components.Markdown
-@using MudBlazor.Utilities
-@inject IMoMarkdownAssetResolver AssetResolver
+@inject IServiceProvider Services
 
 <div class="@HostClass">
     <RAGChunkMarkdownRenderer Value="@Value"
@@ -45,32 +44,15 @@
     [Parameter]
     public MoMarkdownStyling? Styling { get; set; }
 
-    private MoMarkdownProps _resolvedProps = new();
+    private MoMarkdownProps? _resolvedProps;
+    private IMoMarkdownAssetResolver? _assetResolver;
 
-    private string HostClass => new CssBuilder("mo-markdown-host")
-        .AddClass("rag-chunk-markdown-host")
-        .AddClass($"mo-markdown-style-{NormalizeCssSegment(StyleKey)}")
-        .AddClass(Class)
-        .Build();
+    private string HostClass => $"mo-markdown-host rag-chunk-markdown-host mo-markdown-style-{NormalizeCssSegment(StyleKey)} {Class}".TrimEnd();
 
-    protected override void OnParametersSet()
-    {
-        var source = Props;
-        _resolvedProps = new MoMarkdownProps
-        {
-            Link =
-            {
-                DisableTargetBlank = source?.Link.DisableTargetBlank ?? false,
-                OverrideUrl = link => ResolveUrl(link, source?.Link.OverrideUrl is { } resolve
-                    ? resolve(link) : link.GetDynamicUrl?.Invoke() ?? link.Url)
-            },
-            Heading = { OverrideTypo = source?.Heading.OverrideTypo },
-            Body = { OverrideTypo = source?.Body.OverrideTypo }
-        };
-    }
+    protected override void OnInitialized() => _assetResolver = Services.GetService<IMoMarkdownAssetResolver>();
 
-    private string? ResolveUrl(LinkInline link, string? originalUrl)
-        => originalUrl is null ? null : AssetResolver.ResolveUrl(originalUrl, link.IsImage, ScopeKey, DocumentRelativePath, documentCulture: null);
+    protected override void OnParametersSet() =>
+        _resolvedProps = MoMarkdownProps.ForDocument(Props, _assetResolver, ScopeKey, DocumentRelativePath);
 
     private static string NormalizeCssSegment(string? value)
     {

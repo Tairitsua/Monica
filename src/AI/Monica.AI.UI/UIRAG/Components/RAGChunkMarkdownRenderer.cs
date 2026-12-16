@@ -5,7 +5,6 @@ using Microsoft.Extensions.Localization;
 using Monica.AI.RAG.Models;
 using Monica.AI.UI.Localization;
 using Monica.UI.Shared.Components.Markdown;
-using MudBlazor;
 using Block = Markdig.Syntax.Block;
 
 namespace Monica.AI.UI.UIRAG.Components;
@@ -37,7 +36,7 @@ public sealed class RAGChunkMarkdownRenderer : MoMarkdownRenderer
         base.RenderMarkdownRoot(builder, container);
     }
 
-    protected override void RenderChildBlocks(RenderTreeBuilder builder, ContainerBlock container, Typo bodyTypo)
+    protected override void RenderChildBlocks(RenderTreeBuilder builder, ContainerBlock container, MoMarkdownTypography bodyTypo)
     {
         var inheritedChunkKey = _activeChunkKey;
 

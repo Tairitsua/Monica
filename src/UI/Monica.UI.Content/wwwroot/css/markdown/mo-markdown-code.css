@@ -1,25 +1,23 @@
 /* Adaptive fallback for custom themes, whether light or dark. */
-:root,
-[data-theme] {
-    --mo-code-text: var(--mo-color-text);
-    --mo-code-background: var(--mo-color-surface-muted);
-    --mo-code-keyword: color-mix(in srgb, var(--mo-color-accent) 78%, var(--mo-code-text));
-    --mo-code-type: color-mix(in srgb, var(--mo-color-info) 72%, var(--mo-code-text));
-    --mo-code-function: color-mix(in srgb, var(--mo-color-secondary) 70%, var(--mo-code-text));
-    --mo-code-number: color-mix(in srgb, var(--mo-color-warning) 65%, var(--mo-code-text));
-    --mo-code-string: color-mix(in srgb, var(--mo-color-success) 72%, var(--mo-code-text));
-    --mo-code-comment: var(--mo-color-text-muted);
-    --mo-code-meta: color-mix(in srgb, var(--mo-color-accent) 45%, var(--mo-code-text));
+:where(.mo-markdown-code-block, .mo-markdown-copy) {
+    --mo-markdown-auto-text: var(--mo-markdown-base-text);
+    --mo-markdown-auto-background: var(--mo-markdown-base-surface-muted);
+    --mo-markdown-auto-keyword: color-mix(in srgb, var(--mo-markdown-base-accent) 78%, var(--mo-code-text, var(--mo-markdown-auto-text)));
+    --mo-markdown-auto-type: color-mix(in srgb, var(--mo-markdown-base-info) 72%, var(--mo-code-text, var(--mo-markdown-auto-text)));
+    --mo-markdown-auto-function: color-mix(in srgb, var(--mo-markdown-base-secondary) 70%, var(--mo-code-text, var(--mo-markdown-auto-text)));
+    --mo-markdown-auto-number: color-mix(in srgb, var(--mo-markdown-base-warning) 65%, var(--mo-code-text, var(--mo-markdown-auto-text)));
+    --mo-markdown-auto-string: color-mix(in srgb, var(--mo-markdown-base-success) 72%, var(--mo-code-text, var(--mo-markdown-auto-text)));
+    --mo-markdown-auto-comment: var(--mo-markdown-base-text-muted);
+    --mo-markdown-auto-meta: color-mix(in srgb, var(--mo-markdown-base-accent) 45%, var(--mo-code-text, var(--mo-markdown-auto-text)));
 }
 
-:root[data-theme$="-dark"],
-[data-theme$="-dark"] {
-    --mo-code-background: color-mix(in srgb, var(--mo-color-surface) 60%, var(--mo-color-background));
-    --mo-code-keyword: color-mix(in srgb, var(--mo-color-accent) 68%, var(--mo-code-text));
-    --mo-code-type: color-mix(in srgb, var(--mo-color-info) 62%, var(--mo-code-text));
-    --mo-code-function: color-mix(in srgb, var(--mo-color-secondary) 60%, var(--mo-code-text));
-    --mo-code-number: color-mix(in srgb, var(--mo-color-warning) 60%, var(--mo-code-text));
-    --mo-code-string: color-mix(in srgb, var(--mo-color-success) 62%, var(--mo-code-text));
+:where([data-theme$="-dark"]) :where(.mo-markdown-code-block, .mo-markdown-copy) {
+    --mo-markdown-auto-background: color-mix(in srgb, var(--mo-markdown-base-surface) 60%, var(--mo-color-background, var(--mo-markdown-base-surface-muted)));
+    --mo-markdown-auto-keyword: color-mix(in srgb, var(--mo-markdown-base-accent) 68%, var(--mo-code-text, var(--mo-markdown-auto-text)));
+    --mo-markdown-auto-type: color-mix(in srgb, var(--mo-markdown-base-info) 62%, var(--mo-code-text, var(--mo-markdown-auto-text)));
+    --mo-markdown-auto-function: color-mix(in srgb, var(--mo-markdown-base-secondary) 60%, var(--mo-code-text, var(--mo-markdown-auto-text)));
+    --mo-markdown-auto-number: color-mix(in srgb, var(--mo-markdown-base-warning) 60%, var(--mo-code-text, var(--mo-markdown-auto-text)));
+    --mo-markdown-auto-string: color-mix(in srgb, var(--mo-markdown-base-success) 62%, var(--mo-code-text, var(--mo-markdown-auto-text)));
 }
 
 /* Built-in syntax palettes. Match both the document root (portals) and the themed wrapper. */
@@ -55,8 +53,8 @@
 .mo-theme-fresh-light,
 :root[data-theme="hermes-teal-light"],
 .mo-theme-hermes-teal-light,
-:root[data-theme="mud-blazor-light"],
-.mo-theme-mud-blazor-light {
+:root[data-theme="classic-light"],
+.mo-theme-classic-light {
     --mo-code-text: #000000;
     --mo-code-background: #FFFFFF;
     --mo-code-keyword: #0000FF;
@@ -143,8 +141,8 @@
 }
 
 /* Dark+ */
-:root[data-theme="mud-blazor-dark"],
-.mo-theme-mud-blazor-dark {
+:root[data-theme="classic-dark"],
+.mo-theme-classic-dark {
     --mo-code-text: #D4D4D4;
     --mo-code-background: #1E1E1E;
     --mo-code-keyword: #569CD6;
@@ -161,37 +159,37 @@
     min-width: 0;
     margin-block: 0 1.25rem;
     overflow: hidden;
-    border: 1px solid var(--mo-color-border);
-    border-radius: var(--mo-radius-default);
-    background: var(--mo-code-background);
-    color: var(--mo-code-text);
+    border: 1px solid var(--mo-markdown-base-border);
+    border-radius: var(--mo-radius-default, 8px);
+    background: var(--mo-code-background, var(--mo-markdown-auto-background));
+    color: var(--mo-code-text, var(--mo-markdown-auto-text));
 }
 
 .mo-markdown-code-block pre {
     margin: 0;
     padding: 14px 16px;
     overflow-x: auto;
-    font: 12.75px/1.62 var(--mo-font-family-mono);
+    font: 12.75px/1.62 var(--mo-font-family-mono, ui-monospace, monospace);
 }
 
 .mo-markdown-code-block code.mo-code-block-code {
     display: block;
     padding: 0;
     background: transparent;
-    color: var(--mo-code-text);
+    color: var(--mo-code-text, var(--mo-markdown-auto-text));
     font: inherit;
     white-space: pre;
     overflow-wrap: normal;
     word-break: normal;
 }
 
-.mo-code-tok--keyword { color: var(--mo-code-keyword); }
-.mo-code-tok--type { color: var(--mo-code-type); }
-.mo-code-tok--function { color: var(--mo-code-function); }
-.mo-code-tok--number { color: var(--mo-code-number); }
-.mo-code-tok--string { color: var(--mo-code-string); }
-.mo-code-tok--comment { color: var(--mo-code-comment); }
-.mo-code-tok--meta { color: var(--mo-code-meta); }
+.mo-code-tok--keyword { color: var(--mo-code-keyword, var(--mo-markdown-auto-keyword)); }
+.mo-code-tok--type { color: var(--mo-code-type, var(--mo-markdown-auto-type)); }
+.mo-code-tok--function { color: var(--mo-code-function, var(--mo-markdown-auto-function)); }
+.mo-code-tok--number { color: var(--mo-code-number, var(--mo-markdown-auto-number)); }
+.mo-code-tok--string { color: var(--mo-code-string, var(--mo-markdown-auto-string)); }
+.mo-code-tok--comment { color: var(--mo-code-comment, var(--mo-markdown-auto-comment)); }
+.mo-code-tok--meta { color: var(--mo-code-meta, var(--mo-markdown-auto-meta)); }
 
 .mo-markdown-code-actions {
     position: absolute;
@@ -200,16 +198,16 @@
     opacity: 0;
 }
 
-.mo-markdown-code-actions .mo-copy-button {
-    background: var(--mo-code-background);
-    color: var(--mo-code-text);
-    border-color: color-mix(in srgb, var(--mo-code-text) 20%, transparent);
+.mo-markdown-code-actions .mo-markdown-copy {
+    background: var(--mo-code-background, var(--mo-markdown-auto-background));
+    color: var(--mo-code-text, var(--mo-markdown-auto-text));
+    border-color: color-mix(in srgb, var(--mo-code-text, var(--mo-markdown-auto-text)) 20%, transparent);
 }
 
-.mo-markdown-code-actions .mo-copy-button:hover:enabled,
-.mo-markdown-code-actions .mo-copy-button:focus-visible {
-    background: color-mix(in srgb, var(--mo-code-text) 12%, var(--mo-code-background));
-    color: var(--mo-code-text);
+.mo-markdown-code-actions .mo-markdown-copy:hover:enabled,
+.mo-markdown-code-actions .mo-markdown-copy:focus-visible {
+    background: color-mix(in srgb, var(--mo-code-text, var(--mo-markdown-auto-text)) 12%, var(--mo-code-background, var(--mo-markdown-auto-background)));
+    color: var(--mo-code-text, var(--mo-markdown-auto-text));
 }
 
 .mo-markdown-code-actions + pre { padding-inline-end: 3rem; }
@@ -226,8 +224,8 @@
     margin: 18px 0 22px;
     overflow: hidden;
     border-radius: 10px;
-    background: var(--mo-color-surface-muted);
-    box-shadow: inset 0 0 0 1px var(--mo-color-border);
+    background: var(--mo-markdown-base-surface-muted);
+    box-shadow: inset 0 0 0 1px var(--mo-markdown-base-border);
 }
 
 .mo-markdown-fence-heading {
@@ -235,11 +233,11 @@
     align-items: center;
     justify-content: space-between;
     padding: 6px 10px 6px 14px;
-    border-bottom: 1px solid var(--mo-color-divider);
-    background: color-mix(in srgb, var(--mo-color-surface) 45%, var(--mo-color-surface-muted));
-    color: var(--mo-color-text-muted);
-    font: 600 11.5px/1.5 var(--mo-font-family-mono);
+    border-bottom: 1px solid var(--mo-color-divider, color-mix(in srgb, currentColor 18%, transparent));
+    background: color-mix(in srgb, var(--mo-markdown-base-surface) 45%, var(--mo-markdown-base-surface-muted));
+    color: var(--mo-markdown-base-text-muted);
+    font: 600 11.5px/1.5 var(--mo-font-family-mono, ui-monospace, monospace);
 }
 
-.mo-markdown-fence-heading .mo-vl-button.mud-button { min-height: 24px; padding-inline: 8px; font-size: 11.5px; }
+.mo-markdown-fence-heading .mo-markdown-copy { min-height: 24px; padding-inline: 8px; font-size: 11.5px; }
 .mo-markdown-fence .mo-markdown-code-block { margin: 0; border: 0; border-radius: 0; }

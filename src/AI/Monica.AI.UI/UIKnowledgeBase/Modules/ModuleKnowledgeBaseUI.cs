@@ -1,4 +1,6 @@
 using Microsoft.Extensions.DependencyInjection;
+using Monica.UI.Hosting;
+using Monica.UI.Shared.Components.Markdown;
 using Monica.AI.UI.Localization;
 using Monica.AI.UI.Pages;
 using Monica.AI.UI.Shared.Support;
@@ -46,6 +48,11 @@ public sealed class ModuleKnowledgeBaseUI : MonicaModule<ModuleKnowledgeBaseUIOp
         module.Require<ModuleRAG>();
         module.Require<ModuleLocalization, ModuleLocalizationOption>(
             static option => option.AddResource<AIResource>());
+        module.Require<ModuleUIHost, ModuleUIHostOption>(static options =>
+        {
+            foreach (var path in MoContentAssets.StyleSheets)
+                options.AddStyleSheet(UISurface.Console, path);
+        });
         module.Require<ModuleUIConsole, ModuleUIConsoleOption>(static option =>
         {
             option.ConfigureNavigation(static registry =>

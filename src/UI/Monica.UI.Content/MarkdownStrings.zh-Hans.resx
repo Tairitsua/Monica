@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms</value></resheader>
+  <data name="CopyHint" xml:space="preserve"><value>点击复制</value></data>
+  <data name="CopyCode" xml:space="preserve"><value>复制 {0}</value></data>
+  <data name="Copied" xml:space="preserve"><value>已复制</value></data>
+  <data name="CopyFailed" xml:space="preserve"><value>复制失败，请选中代码手动复制。</value></data>
+  <data name="Mermaid:Rendering" xml:space="preserve"><value>正在绘制图表…</value></data>
+  <data name="Mermaid:Legend" xml:space="preserve"><value>图例</value></data>
+  <data name="Mermaid:Roles:persistent" xml:space="preserve"><value>持久状态</value></data>
+  <data name="Mermaid:Roles:process" xml:space="preserve"><value>处理与执行</value></data>
+  <data name="Mermaid:Roles:external" xml:space="preserve"><value>外部参与方</value></data>
+  <data name="Mermaid:Views:Label" xml:space="preserve"><value>图表视图</value></data>
+  <data name="Mermaid:Views:StructureError" xml:space="preserve"><value>每个视图以纯文本 ## 标题开始，随后放置 Mermaid 图表和可选的说明。</value></data>
+  <data name="Mermaid:Views:DiagramError" xml:space="preserve"><value>每个视图的标题后必须紧接一个非空 Mermaid 代码块，且只能包含一个图表。</value></data>
+  <data name="Mermaid:Views:DuplicateTitle" xml:space="preserve"><value>每个图表视图的标题必须唯一。</value></data>
+  <data name="Mermaid:Open" xml:space="preserve"><value>沉浸式阅读图表</value></data>
+  <data name="Mermaid:Expand" xml:space="preserve"><value>放大阅读</value></data>
+  <data name="Mermaid:Inspect" xml:space="preserve"><value>查看图表</value></data>
+  <data name="Mermaid:DiagramLabel" xml:space="preserve"><value>Mermaid 图表</value></data>
+  <data name="Mermaid:Title" xml:space="preserve"><value>图表阅读</value></data>
+  <data name="Mermaid:FramedTitle" xml:space="preserve"><value>图表沉浸阅读器</value></data>
+  <data name="Mermaid:Layout" xml:space="preserve"><value>严格模式 · 本地 ELK 流程图布局</value></data>
+  <data name="Mermaid:Controls" xml:space="preserve"><value>图表视图控制</value></data>
+  <data name="Mermaid:ZoomOut" xml:space="preserve"><value>缩小（−）</value></data>
+  <data name="Mermaid:SelectedNode" xml:space="preserve"><value>选中的图表节点</value></data>
+  <data name="Mermaid:ZoomLevel" xml:space="preserve"><value>缩放</value></data>
+  <data name="Mermaid:ZoomIn" xml:space="preserve"><value>放大（+）</value></data>
+  <data name="Mermaid:Reset" xml:space="preserve"><value>原始大小：100%（0）</value></data>
+  <data name="Mermaid:FitHint" xml:space="preserve"><value>适应窗口（F）</value></data>
+  <data name="Mermaid:Fit" xml:space="preserve"><value>适应窗口</value></data>
+  <data name="Mermaid:FitToView" xml:space="preserve"><value>适配画布（F）</value></data>
+  <data name="Mermaid:Close" xml:space="preserve"><value>关闭图表阅读（Esc）</value></data>
+  <data name="Mermaid:Canvas" xml:space="preserve"><value>图表画布，可拖动平移</value></data>
+  <data name="Mermaid:Hint" xml:space="preserve"><value>滚轮缩放 · 拖动平移 · 方向键移动 · F 适应窗口 · 0 原始大小 · Esc 关闭</value></data>
+  <data name="Mermaid:FramedHint" xml:space="preserve"><value>拖拽或方向键平移 · 滚轮或 +/− 缩放 · F 适配 · 0 重置 · Esc 关闭</value></data>
+</root>

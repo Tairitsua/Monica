@@ -10,157 +10,143 @@
 @inject PageAccessEvaluator PageAccess
 @inject ILocalizationCatalog LocalizationCatalog
 @inject IStringLocalizer<SwaggerUiResource> L
-@inject IJSRuntime JSRuntime
 @implements IAsyncDisposable
 
-<MudDialog Class="mo-command-search-dialog" ContentClass="mo-command-search-dialog-content" Gutters="false" DefaultFocus="DefaultFocus.FirstChild">
-    <DialogContent>
-        <div class="sw-qs" @ref="_root">
-            <div class="sw-qs-input-row @(!string.IsNullOrEmpty(_query) ? "has-query" : null)">
-                <MoIcon Icon="@MoIcons.Search" Class="sw-qs-input-icon" />
-                <MudTextField @ref="_inputField" T="string" Value="@_query" ValueChanged="SetQuery" Immediate="true"
-                              Variant="Variant.Text" Underline="false" Class="sw-qs-input"
-                              Placeholder="@L["Search:Placeholder"]" aria-label="@L["Top:QuickSearch"]"
-                              role="combobox" aria-autocomplete="list" aria-controls="@_listId"
-                              aria-expanded="true" aria-activedescendant="@ActiveResultId" />
-                @if (!string.IsNullOrEmpty(_query))
+<MoCommandPalette Revision="_revision">
+    <div class="sw-qs">
+        <div class="sw-qs-input-row @(!string.IsNullOrEmpty(_query) ? "has-query" : null)">
+            <MoIcon Icon="@MoIcons.Search" Class="sw-qs-input-icon" />
+            <input @ref="_inputField" type="text" class="sw-qs-input" autocomplete="off"
+                   @bind:get="_query" @bind:set="SetQuery" @bind:event="oninput" data-mo-query="@_query"
+                   placeholder="@L["Search:Placeholder"]" aria-label="@L["Top:QuickSearch"]" role="combobox"
+                   aria-autocomplete="list" aria-controls="@_listId" aria-expanded="true" />
+            @if (!string.IsNullOrEmpty(_query))
+            {
+                <button type="button" class="sw-qs-clear" @onclick="ClearQueryAsync"
+                        aria-label="@L["Rail:Clear"]" title="@L["Rail:Clear"]">
+                    <MoIcon Icon="@MoIcons.Close" Size="14px" />
+                </button>
+            }
+            <span class="sw-qs-input-divider" aria-hidden="true"></span>
+            <button type="button" class="sw-qs-close" @onclick="Dialog.Cancel"
+                    aria-label="@L["Common:Close"]" title="@L["Common:Close"]">
+                <kbd>Esc</kbd>
+            </button>
+        </div>
+
+        <div class="sw-qs-scope">
+            <div class="sw-qs-scope-pills" role="group" aria-label="@L["Top:QuickSearch"]">
+                @foreach (var tab in ScopeTabs)
                 {
-                    <button type="button" class="sw-qs-clear" @onclick="ClearQueryAsync"
-                            aria-label="@L["Rail:Clear"]" title="@L["Rail:Clear"]">
-                        <MoIcon Icon="@MoIcons.Close" Size="14px" />
+                    var isActive = _filter == tab.Filter;
+                    <button @key="tab.Filter"
+                            type="button"
+                            class="sw-qs-scope-pill @(isActive ? "is-active" : null)"
+                            aria-pressed="@(isActive ? "true" : "false")"
+                            @onclick="@(() => SelectFilterAsync(tab.Filter))">
+                        <span>@tab.Label</span>
+                        <span class="sw-qs-scope-count">@tab.Count</span>
                     </button>
                 }
-                <span class="sw-qs-input-divider" aria-hidden="true"></span>
-                <button type="button" class="sw-qs-close" @onclick="CloseAsync"
-                        aria-label="@L["Common:Close"]" title="@L["Common:Close"]">
-                    <kbd>Esc</kbd>
-                </button>
             </div>
+            <span class="sw-qs-result-count" aria-live="polite">@ResultCountText</span>
+        </div>
 
-            <div class="sw-qs-scope">
-                <div class="sw-qs-scope-pills" role="group" aria-label="@L["Top:QuickSearch"]">
-                    @foreach (var tab in ScopeTabs)
+        <div class="sw-qs-results" id="@_listId" role="listbox" aria-label="@L["Top:QuickSearch"]">
+            @if (_loading)
+            {
+                <div class="sw-qs-empty" role="status">
+                    <span class="mo-spinner" data-size="small" aria-hidden="true"></span>
+                    <p>@L["Page:Loading"]</p>
+                </div>
+            }
+            else if (_results.Count == 0)
+            {
+                <div class="sw-qs-empty">
+                    <span class="sw-qs-empty-icon" aria-hidden="true">
+                        <MoIcon Icon="@MoIcons.SearchOff" Size="20px" />
+                    </span>
+                    <h3>@L["Search:NoMatchesTitle"]</h3>
+                    <p>@L["Search:NoResults"]</p>
+                    @if (HasActiveFilters)
                     {
-                        var isActive = _filter == tab.Filter;
-                        <button @key="tab.Filter"
-                                type="button"
-                                class="sw-qs-scope-pill @(isActive ? "is-active" : null)"
-                                aria-pressed="@(isActive ? "true" : "false")"
-                                @onclick="@(() => SelectFilterAsync(tab.Filter))">
-                            <span>@tab.Label</span>
-                            <span class="sw-qs-scope-count">@tab.Count</span>
+                        <button type="button" class="sw-qs-reset-btn" @onclick="ResetFiltersAsync">
+                            @L["Rail:Reset"]
                         </button>
                     }
                 </div>
-                <span class="sw-qs-result-count" aria-live="polite">@ResultCountText</span>
-            </div>
-
-            <div class="sw-qs-results" id="@_listId" role="listbox" aria-label="@L["Top:QuickSearch"]">
-                @if (_loading)
+            }
+            else
+            {
+                @for (var index = 0; index < _results.Count; index++)
                 {
-                    <div class="sw-qs-empty" role="status">
-                        <MudProgressCircular Indeterminate="true" Size="Size.Small" />
-                        <p>@L["Page:Loading"]</p>
-                    </div>
-                }
-                else if (_results.Count == 0)
-                {
-                    <div class="sw-qs-empty">
-                        <span class="sw-qs-empty-icon" aria-hidden="true">
-                            <MoIcon Icon="@MoIcons.SearchOff" Size="20px" />
-                        </span>
-                        <h3>@L["Search:NoMatchesTitle"]</h3>
-                        <p>@L["Search:NoResults"]</p>
-                        @if (HasActiveFilters)
+                    var resultIndex = index;
+                    var entry = _results[resultIndex];
+                    <button @key="ResultKey(entry)"
+                            type="button"
+                            class="sw-qs-result m-role @(entry.Method is { } m ? MethodClass(m) : null)"
+                            id="@ResultId(resultIndex)"
+                            role="option"
+                            title="@(entry.Kind == SwaggerQuickSearchKind.Schema ? entry.Key : null)"
+                            tabindex="-1" aria-selected="false"
+                            @onclick="@(() => OpenResult(entry))">
+                        @if (entry.Method is { } method)
                         {
-                            <button type="button" class="sw-qs-reset-btn" @onclick="ResetFiltersAsync">
-                                @L["Rail:Reset"]
-                            </button>
+                            <span class="sw-qs-method">@method</span>
                         }
-                    </div>
-                }
-                else
-                {
-                    @for (var index = 0; index < _results.Count; index++)
-                    {
-                        var resultIndex = index;
-                        var entry = _results[resultIndex];
-                        var isSelected = resultIndex == _selectedIndex;
-                        <button @key="ResultKey(entry)"
-                                type="button"
-                                class="sw-qs-result m-role @(entry.Method is { } m ? MethodClass(m) : null) @(isSelected ? "is-selected" : null)"
-                                id="@ResultId(resultIndex)"
-                                data-search-result-index="@resultIndex"
-                                role="option"
-                                title="@(entry.Kind == SwaggerQuickSearchKind.Schema ? entry.Key : null)"
-                                aria-selected="@(isSelected ? "true" : "false")"
-                                @onmouseenter="@(() => SelectIndex(resultIndex))"
-                                @onclick="@(() => OpenResultAsync(entry))">
-                            @if (entry.Method is { } method)
-                            {
-                                <span class="sw-qs-method">@method</span>
-                            }
-                            else
-                            {
-                                <span class="sw-qs-result-icon" aria-hidden="true">
-                                    <MoIcon Icon="@(entry.Kind == SwaggerQuickSearchKind.Schema ? MoIcons.Braces : entry.Icon ?? MoIcons.Book)" Size="16px" />
-                                </span>
-                            }
-                            <span class="sw-qs-result-copy">
-                                <span class="sw-qs-result-title">@RenderHighlighted(entry.Title)</span>
-                                <span class="sw-qs-result-detail">@RenderHighlighted(entry.Detail)</span>
+                        else
+                        {
+                            <span class="sw-qs-result-icon" aria-hidden="true">
+                                <MoIcon Icon="@(entry.Kind == SwaggerQuickSearchKind.Schema ? MoIcons.Braces : entry.Icon ?? MoIcons.Book)" Size="16px" />
                             </span>
-                            <span class="sw-qs-result-meta">
-                                @if (!string.IsNullOrEmpty(entry.Document))
-                                {
-                                    <span class="sw-qs-result-doc">@RenderHighlighted(entry.Document)</span>
-                                }
-                                <span class="sw-qs-result-enter" aria-hidden="true">@L["Search:Open"] ↵</span>
-                            </span>
-                        </button>
-                    }
+                        }
+                        <span class="sw-qs-result-copy">
+                            <span class="sw-qs-result-title">@RenderHighlighted(entry.Title)</span>
+                            <span class="sw-qs-result-detail">@RenderHighlighted(entry.Detail)</span>
+                        </span>
+                        <span class="sw-qs-result-meta">
+                            @if (!string.IsNullOrEmpty(entry.Document))
+                            {
+                                <span class="sw-qs-result-doc">@RenderHighlighted(entry.Document)</span>
+                            }
+                            <span class="sw-qs-result-enter" aria-hidden="true">@L["Search:Open"] ↵</span>
+                        </span>
+                    </button>
                 }
-            </div>
-
-            <div class="sw-qs-footer">
-                <span><kbd>↑</kbd><kbd>↓</kbd> @L["Search:Navigate"]</span>
-                <span><kbd>↵</kbd> @L["Search:Open"]</span>
-                <span><kbd>Esc</kbd> @L["Common:Close"]</span>
-                <span class="sw-qs-shortcut"><kbd>Ctrl / ⌘ K</kbd> @L["Search:Shortcut"]</span>
-            </div>
+            }
         </div>
-    </DialogContent>
-</MudDialog>
+
+        <div class="sw-qs-footer">
+            <span><kbd>↑</kbd><kbd>↓</kbd> @L["Search:Navigate"]</span>
+            <span><kbd>↵</kbd> @L["Search:Open"]</span>
+            <span><kbd>Esc</kbd> @L["Common:Close"]</span>
+            <span class="sw-qs-shortcut"><kbd>Ctrl / ⌘ K</kbd> @L["Search:Shortcut"]</span>
+        </div>
+    </div>
+</MoCommandPalette>
 
 @code {
     private const int MAX_VISIBLE_RESULTS = 100;
-    private const string NAV_SEARCH_JS_PATH = "./_content/Monica.UI/js/navigation-search.js";
 
-    [CascadingParameter] private IMudDialogInstance Dialog { get; set; } = default!;
+    [CascadingParameter] private MoDialogSession Dialog { get; set; } = default!;
 
     private readonly string _listId = $"sw-qs-{Guid.NewGuid():N}";
     private readonly CancellationTokenSource _lifetime = new();
-    private ElementReference _root;
-    private MudTextField<string>? _inputField;
-    private IJSObjectReference? _module;
-    private IJSObjectReference? _observer;
-    private DotNetObjectReference<SwaggerQuickSearchDialog>? _selfRef;
+    private ElementReference _inputField;
+    private long _revision;
     private IReadOnlyList<SwaggerQuickSearchEntry> _allEntries = [];
     private IReadOnlyList<SwaggerQuickSearchEntry> _queryMatches = [];
     private IReadOnlyList<SwaggerQuickSearchEntry> _results = [];
     private IReadOnlyList<string> _queryWords = [];
     private SwaggerQuickSearchKind? _filter;
     private string _query = string.Empty;
-    private int _selectedIndex;
     private int _totalFilteredCount;
     private int _apiCount, _schemaCount, _pageCount;
     private bool _loading = true;
-    private bool _scrollSelection;
     private bool _disposed;
     private Task? _retirement;
 
     private bool HasActiveFilters => !string.IsNullOrWhiteSpace(_query) || _filter is not null;
-    private string? ActiveResultId => _results.Count > 0 ? ResultId(_selectedIndex) : null;
     private string ResultId(int index) => $"{_listId}-{index}";
     private static string ResultKey(SwaggerQuickSearchEntry entry) => $"{(int)entry.Kind}:{entry.Document}:{entry.Key}";
     private static string MethodClass(string method) => "m-" + method.ToLowerInvariant();
@@ -177,7 +163,15 @@
         ? L["Search:MatchesCapped", _results.Count, _totalFilteredCount].Value
         : L["Search:Matches", _totalFilteredCount].Value;
 
-    protected override async Task OnInitializedAsync()
+    private Task _load = Task.CompletedTask;
+
+    protected override Task OnInitializedAsync()
+    {
+        if (!Dialog.TryRegisterRetirement(() => DisposeAsync().AsTask())) return Task.CompletedTask;
+        return _load = LoadAsync();
+    }
+
+    private async Task LoadAsync()
     {
         try
         {
@@ -189,7 +183,7 @@
             foreach (var item in PageCatalog.GetNavItems())
             {
                 token.ThrowIfCancellationRequested();
-                if (item.Href.Contains('{') || (await PageAccess.EvaluateRouteAsync(item.Page.ComponentType)).Status != PageAccessStatus.Allowed)
+                if (item.Href.Contains('{') || (await PageAccess.EvaluateRouteAsync(item.Page.ComponentType, token)).Status != PageAccessStatus.Allowed)
                     continue;
                 entries.Add(new SwaggerQuickSearchEntry(
                     SwaggerQuickSearchKind.Page,
@@ -206,34 +200,6 @@
             ApplyFilters();
         }
         catch (OperationCanceledException) when (_disposed) { }
-    }
-
-    protected override async Task OnAfterRenderAsync(bool firstRender)
-    {
-        if (_disposed) return;
-        if (firstRender)
-        {
-            try
-            {
-                _selfRef = DotNetObjectReference.Create(this);
-                _module = await JSRuntime.InvokeAsync<IJSObjectReference>("import", NAV_SEARCH_JS_PATH);
-                if (_disposed) return;
-                _observer = await _module.InvokeAsync<IJSObjectReference>("observeDialogKeys", _root, _selfRef);
-            }
-            catch (JSDisconnectedException) { }
-            catch (ObjectDisposedException) when (_disposed) { }
-        }
-
-        if (!_disposed && _scrollSelection && _module is { } module)
-        {
-            _scrollSelection = false;
-            try
-            {
-                await module.InvokeVoidAsync("scrollSelection", _root, _selectedIndex);
-            }
-            catch (JSDisconnectedException) { }
-            catch (ObjectDisposedException) when (_disposed) { }
-        }
     }
 
     private void SetQuery(string? query)
@@ -283,8 +249,7 @@
                 : _queryMatches.Take(MAX_VISIBLE_RESULTS).ToArray();
         }
 
-        _selectedIndex = 0;
-        _scrollSelection = true;
+        _revision++;
     }
 
     private async Task SelectFilterAsync(SwaggerQuickSearchKind? filter)
@@ -301,12 +266,6 @@
     private async Task ClearQueryAsync()
     {
         if (_disposed) return;
-        if (_inputField is { } input)
-        {
-            try { await input.ClearAsync(); }
-            catch (JSDisconnectedException) { }
-        }
-        if (_disposed) return;
         SetQuery(string.Empty);
         await FocusInputAsync();
     }
@@ -320,48 +279,15 @@
 
     private async Task FocusInputAsync()
     {
-        if (_disposed || _inputField is not { } input) return;
-        try { await input.FocusAsync(); }
+        if (_disposed) return;
+        try { await _inputField.FocusAsync(); }
         catch (JSDisconnectedException) { }
     }
 
-    private void SelectIndex(int index)
+    private void OpenResult(SwaggerQuickSearchEntry entry)
     {
-        if (!_disposed && index >= 0 && index < _results.Count && _selectedIndex != index)
-            _selectedIndex = index;
-    }
-
-    /// <summary>Handles keyboard navigation forwarded from the dialog's search input.</summary>
-    [JSInvokable]
-    public Task HandleSearchKeyAsync(string key) => InvokeAsync(async () =>
-    {
-        if (_disposed || _results.Count == 0) return;
-        if (key == "Enter")
-        {
-            await OpenResultAsync(_results[_selectedIndex]);
-        }
-        else if (key is "ArrowDown" or "ArrowUp")
-        {
-            _selectedIndex = (_selectedIndex + (key == "ArrowDown" ? 1 : -1) + _results.Count) % _results.Count;
-            _scrollSelection = true;
-            StateHasChanged();
-        }
-    });
-
-    private async Task OpenResultAsync(SwaggerQuickSearchEntry entry)
-    {
-        if (_disposed) return;
-        var selection = new SwaggerQuickSearchSelection(entry.Kind, entry.Document, entry.Key);
-        var retirement = DisposeAsync().AsTask();
-        Dialog.Close(DialogResult.Ok(selection));
-        await retirement;
-    }
-
-    private async Task CloseAsync()
-    {
-        var retirement = DisposeAsync().AsTask();
-        Dialog.Cancel();
-        await retirement;
+        if (!_disposed)
+            Dialog.Accept(new SwaggerQuickSearchSelection(entry.Kind, entry.Document, entry.Key));
     }
 
     private RenderFragment RenderHighlighted(string? text) => builder =>
@@ -397,29 +323,11 @@
     private async Task RetireAsync()
     {
         _disposed = true;
-        _lifetime.Cancel();
         try
         {
-            if (_observer is { } observer)
-            {
-                try { await observer.InvokeVoidAsync("dispose"); }
-                catch (JSDisconnectedException) { }
-                finally
-                {
-                    try { await observer.DisposeAsync(); }
-                    catch (JSDisconnectedException) { }
-                }
-            }
-            if (_module is { } module)
-            {
-                try { await module.DisposeAsync(); }
-                catch (JSDisconnectedException) { }
-            }
+            await _lifetime.CancelAsync();
+            await _load;
         }
-        finally
-        {
-            _selfRef?.Dispose();
-            _lifetime.Dispose();
-        }
+        finally { _lifetime.Dispose(); }
     }
 }

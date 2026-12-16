@@ -1,7 +1,6 @@
 using System.Runtime.CompilerServices;
 using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.DependencyInjection.Extensions;
 using Monica.Core;
 using Monica.Core.Localization.Abstractions;
 using Monica.Core.Modularity;
@@ -11,7 +10,6 @@ using Monica.UI.Hosting;
 using Monica.UI.Icons;
 using Monica.UI.Localization;
 using Monica.UI.Shared.Components.Dialogs;
-using Monica.UI.Shared.Components.Markdown;
 using Monica.UI.Shared.Services;
 using Monica.UI.Shell.Models;
 using Monica.UI.Shell.State;
@@ -68,7 +66,6 @@ public class ModuleUIConsole : MonicaModule<ModuleUIConsoleOption>, IWebHostRequ
         services.AddScoped<IBrowserStorage, BrowserStorage>();
         services.AddScoped<ThemeState>();
         services.AddScoped<IThemeState>(provider => provider.GetRequiredService<ThemeState>());
-        services.TryAddScoped<IMoMarkdownAssetResolver, PassThroughMarkdownAssetResolver>();
     }
 
     /// <inheritdoc />

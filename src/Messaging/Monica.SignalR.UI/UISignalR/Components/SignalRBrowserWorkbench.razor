@@ -65,9 +65,13 @@ else
                 <div class="sr-node sr-node--hub">
                     <div class="sr-conduit-controls">
                         <div class="sr-field"><label>@T(S.ConnectionState.IsConnected ? "Workspace:WbDraftHub" : "Workspace:WbHubNode")</label>
-                            <MudSelect T="string" Value="@S.SelectedHubRoute" ValueChanged="ChangeHub" Variant="Variant.Outlined" Margin="Margin.Dense" Class="sr-native-select" aria-label="@T("Workspace:WbHubNode")" OpenIcon="@MoIcons.ChevronDown" CloseIcon="@MoIcons.ChevronUp">
-                                @foreach (var hub in S.AvailableHubs) { <MudSelectItem Value="@hub.Route">@hub.HubName (@hub.Route)</MudSelectItem> }
-                            </MudSelect>
+                            <select class="mo-input sr-native-select" @bind:get="S.SelectedHubRoute" @bind:set="ChangeHub"
+                                    aria-label="@T("Workspace:WbHubNode")">
+                                @foreach (var hub in S.AvailableHubs)
+                                {
+                                    <option value="@hub.Route">@hub.HubName (@hub.Route)</option>
+                                }
+                            </select>
                         </div>
                         <div class="sr-field"><div class="sr-field-head"><label for="sr-token-input">@T("Workspace:WbTokenLabel")</label><div class="sr-field-tools"><button class="sr-mini-btn" @onclick="() => _showToken = !_showToken"><MoIcon Icon="@(_showToken ? MoIcons.EyeOff : MoIcons.Eye)" Size="12px" />@T(_showToken ? "Workspace:WbTokenHide" : "Workspace:WbTokenShow")</button>@if (!string.IsNullOrEmpty(S.AccessToken)) { <MoCopyButton Value="@S.AccessToken" Label="@T("Workspace:Copy")" /> }</div></div><input id="sr-token-input" class="sr-input mono" type="@(_showToken ? "text" : "password")" autocomplete="off" placeholder="@T("Workspace:WbTokenPlaceholder")" @bind="S.AccessToken" @bind:event="oninput" /></div>
                     </div>
@@ -120,7 +124,11 @@ else
     private int Errors => S.Messages.Count(message => message.Type == MessageType.Error || message.IsError);
     private bool Busy => _connecting || S.ConnectionState.IsConnecting || S.ConnectionState.Status is "Connecting" or "Disconnecting" || string.IsNullOrEmpty(S.SelectedHubRoute);
     private string Tool => Context.Get("tool") is "callbacks" or "quick" ? Context.Get("tool") : "invoke";
-    private void ChangeHub(string route) { S.SelectHubRoute(route); Context.Set("hub", route); }
+    private void ChangeHub(string? route)
+    {
+        S.SelectHubRoute(route ?? string.Empty);
+        Context.Set("hub", route);
+    }
     private Task Connect(bool test) => Context.Run(async () =>
     {
         if (_connecting) return;

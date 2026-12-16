@@ -39,6 +39,8 @@ Use `Monica.UI.Shared.Components.Dialogs`. The interactive Console root register
 
 For an inline editor, bind `Open` and supply a localized `Title` or `TitleContent` containing a visible heading. `ChildContent` scrolls. `FooterContent` stays visible. The same owner decides all title-bar, Escape and backdrop requests. With `DismissRequested`, explicitly set `Open` to false or cancel the session after approval. Decline by leaving the surface open. Use `DismissOnBackdrop="false"` to ignore backdrop clicks or `Dismissible="false"` to block all user dismissal while working. The [headless modal contract](primitives.md) covers browser-local submission locks.
 
+Use `MoCommandPalette` for a service-opened search dialog. Pass its localized title to `MoDialogs.Open`, provide one `input[role=combobox]` with `data-mo-query` set to the rendered query, and keep a stable listbox with keyed option buttons. Each option needs a unique id, `tabindex="-1"` and its activation callback. Increment `Revision` when replacing results. The browser handles highlighting, scrolling and Enter on the acknowledged results. Recheck access before acting on a selected page.
+
 For service-owned editors, inject `MoDialogs`. Opening returns a session immediately. The editor receives it as a cascading parameter and completes it with `Session.Accept(value)` or `Session.Cancel()`. The owner can cancel its own pending session on retirement.
 
 ```csharp
