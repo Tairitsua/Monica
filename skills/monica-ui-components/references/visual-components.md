@@ -19,17 +19,18 @@ Visual instruments live in `Monica.UI.Shared.Components.Visual` (styled by `src/
 | State explanation with icon tile | `MoSemanticCallout` | Set `Severity`, optional `Title`, and `ChildContent`; `Compact="true"` fits inside drawers. |
 | State or category filter | `MoFilterChip` | Supply `Label`, `Selected`, `SelectedChanged`, optional `Count` (zero stays operable) and `ShowDot`; `Pill="true"` selects capsule shape. |
 | Copy an identifier or evidence | `MoCopyButton` | Supply `Value` (empty disables) and localized `Label`. `AsCommand="true"` renders a compact labelled command. Use `CommandVariant="filled"` and `CommandTone="primary"` when Copy is the surface's primary action. |
-| Page through filtered records | `MoCompactPager` | Supply 1-based `Page`, positive `PageSize`, filtered `Total`, and `PageChanged`. Hides on empty results. |
+| Page through filtered records | `MoCompactPager` | Supply 1-based `Page`, positive `PageSize`, filtered `Total`, and `PageChanged`. Hides on empty results. Set `ShowBoundaryButtons` to `true` to include first and last page controls alongside previous and next. The default is `false`. |
 | Two contributions on one scale | `MoTwoRoleMeter` | Supply both values, `ScaleMaximum`, roles, and `AccessibleDescription` on one shared scale. |
 | Ranked records with optional detail | `MoRankedLedger` / `MoLedgerRow` | Supply stable keys, provenance, and totals; set `OnRowSelected` only when clickable. |
 | Compact ordered evidence or dot counts | `MoSpine` / `MoDotDistribution` | Use `MoSpine` for ordered stages and `MoDotDistribution` for small item-per-square populations. |
 | Peer route rail inside a page family | `MoWorkbenchNavigation` | Pass localized `Label`, native anchors, and `aria-current="page"`; does not register routes or enforce auth. |
 
-Shared workbench CSS helpers (applied directly on native MudBlazor/HTML controls without page-local overrides):
-- `mo-workbench-container` around `mo-page-shell mo-page-shell--workbench` measures container-query breakpoints against available workspace width.
-- Use `mo-vl-button` and `Ripple="false"` on workbench `MudButton` actions. Set `Class="mo-vl-button"` on a `MudMenu` with a labeled activator to apply the same button treatment. `mo-vl-icon-button` and `mo-vl-icon-button--regular` style icon buttons and icon menu activators.
-- `mo-select-compact` + `PopoverClass="mo-select-compact-popover"` with `Dense="true"` and `MoIcons.ChevronDown` / `MoIcons.ChevronUp` style dense outlined `MudSelect` controls; `mo-vl-number-compact` styles compact numeric fields.
-- `mo-vl-soft-action`, `mo-vl-search-clearable` / `mo-vl-search-clear`, and `mo-vl-dialog` (`--compact` / `--wide`) cover inline actions, search clear controls, and decision dialogs.
+Shared workbench CSS helpers
+
+- Wrap `mo-page-shell mo-page-shell--workbench` in `mo-workbench-container` to measure the available width.
+- Add `mo-vl-button` to `mo-button` for a 34px action or use `data-size="small"` for 28px. Combine `mo-icon-button mo-vl-icon-button` for a 24px target or add `mo-vl-icon-button--regular` for 30px. The density class can also live on a `mo-menu` wrapper with a direct button trigger.
+- Apply `mo-select-compact` to `select.mo-input` or its enclosing field. The native popup keeps platform behavior. Use `mo-vl-number-compact` for a compact numeric input.
+- Use `mo-vl-soft-action` for inline actions, `mo-vl-search-clearable` and `mo-vl-search-clear` for clearing search. A `MoDialog` with `mo-vl-dialog` accepts `mo-vl-dialog--compact` or `mo-vl-dialog--wide`. An explicit `Width` takes precedence.
 
 Related shared owners: `MoContentState` ([content states](content-states.md)), `MoTimeFormatter` ([page time display](time-display.md)), `MoJson` ([JSON](json.md)), `MoIcon` ([icons](icons.md)), and `MoDialogHeading` (localized accessible heading inside `MoDialog` or `MoSideSheet` `TitleContent`).
 

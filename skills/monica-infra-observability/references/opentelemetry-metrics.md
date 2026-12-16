@@ -38,7 +38,7 @@ See [application model](../../monica-infra-hosting/references/application-model.
 
 Grant `OpenTelemetry.View` for the dashboard, scoped facade, snapshot route and Prometheus scrape endpoint. Instrument dimensions and raw tag values can expose host or application details. Configure the scraper identity for this sensitive permission. The exporter alone grants no access.
 
-`monica.AddOpenTelemetryUI()` enables the in-process collector and exposes `/opentelemetry-dashboard` and `/opentelemetry-dashboard/series`. The host owns page authorization through `$monica-infra-ui`. `UseInProcessCollector()` enables `OpenTelemetryFacade.GetSnapshotAsync()`. Its optional `GET /opentelemetry/snapshot` route follows the same Minimal API setting as the Prometheus route.
+`monica.AddOpenTelemetryUI()` enables the in-process collector and exposes `/opentelemetry-dashboard` and `/opentelemetry-dashboard/series`. The workbench runs with or without the optional Shell. The host owns page authorization through `$monica-infra-ui`. `UseInProcessCollector()` enables `OpenTelemetryFacade.GetSnapshotAsync()`. Its optional `GET /opentelemetry/snapshot` route follows the same Minimal API setting as the Prometheus route.
 
 ```csharp
 builder.AddMonica(monica =>
@@ -54,6 +54,8 @@ builder.AddMonica(monica =>
     monica.AddOpenTelemetryUI();
 });
 ```
+
+The series page opens searchable instrument and tag-set dialogs. Picking a result updates the exact series in the address. Closing a picker keeps the previous selection. Export reads a bounded snapshot on demand. The JSON and diagnostic Prometheus tabs share that snapshot until the next explicit read. Closing the dialog clears the preview and discards late results.
 
 | Option | Default | Local collector behavior |
 | --- | --- | --- |

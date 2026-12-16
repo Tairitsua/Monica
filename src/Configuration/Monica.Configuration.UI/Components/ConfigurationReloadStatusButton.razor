@@ -1,5 +1,5 @@
 @inject ConfigurationFacade Facade
-@inject ISnackbar Snackbar
+@inject MoNotifications Notifications
 @inject IStringLocalizer<ConfigurationUIResource> L
 
 @inject NavigationManager Navigation
@@ -177,7 +177,7 @@
             var report = result.Data;
             if (result.IsFailure() || report is null)
             {
-                Snackbar.Add($"{L["Common:Errors:LoadFailed"]}: {error.Message}", Severity.Error);
+                Notifications.Publish($"{L["Common:Errors:LoadFailed"]}: {error.Message}", MoNoticeKind.Error);
                 _report = null;
                 return;
             }
@@ -205,12 +205,12 @@
             var report = result.Data;
             if (result.IsFailure() || report is null)
             {
-                Snackbar.Add($"{L["State:ReloadStatus:ReloadFailed"]}: {error.Message}", Severity.Error);
+                Notifications.Publish($"{L["State:ReloadStatus:ReloadFailed"]}: {error.Message}", MoNoticeKind.Error);
                 return;
             }
 
             _report = report;
-            Snackbar.Add(L["State:ReloadStatus:ReloadSuccess"], Severity.Success);
+            Notifications.Publish(L["State:ReloadStatus:ReloadSuccess"], MoNoticeKind.Success);
             await Reloaded.InvokeAsync();
         }
         finally
@@ -233,7 +233,7 @@
             var broadcast = result.Data;
             if (result.IsFailure() || broadcast is null)
             {
-                Snackbar.Add($"{L["State:ReloadStatus:BroadcastFailed"]}: {error.Message}", Severity.Error);
+                Notifications.Publish($"{L["State:ReloadStatus:BroadcastFailed"]}: {error.Message}", MoNoticeKind.Error);
                 return;
             }
 
@@ -242,12 +242,12 @@
             await Reloaded.InvokeAsync();
             if (broadcast.PostCommitIssues.Count == 0)
             {
-                Snackbar.Add(L["State:ReloadStatus:BroadcastPublished"], Severity.Success);
+                Notifications.Publish(L["State:ReloadStatus:BroadcastPublished"], MoNoticeKind.Success);
                 return;
             }
 
-            Snackbar.Add(L["State:ReloadStatus:BroadcastWarning"], Severity.Warning);
-            foreach (var issue in broadcast.PostCommitIssues) Snackbar.Add(issue.Detail, Severity.Warning);
+            Notifications.Publish(L["State:ReloadStatus:BroadcastWarning"], MoNoticeKind.Warning);
+            foreach (var issue in broadcast.PostCommitIssues) Notifications.Publish(issue.Detail, MoNoticeKind.Warning);
         }
         finally
         {

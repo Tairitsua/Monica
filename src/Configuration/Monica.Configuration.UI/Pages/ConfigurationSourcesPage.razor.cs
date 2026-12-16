@@ -12,6 +12,7 @@ public partial class ConfigurationSourcesPage
 {
     /// <summary>Gets the runtime configuration sources route.</summary>
     public const string PAGE_URL = ConfigurationUiRoutes.SOURCES_ROUTE;
+    private static readonly int[] InventoryPageSizes = [10, 25, 50];
     private readonly ConfigurationOperationLifetime _operations = new();
     private ConfigurationSourcesPageState? _state;
     [SupplyParameterFromQuery(Name = "file")] private string? FileKey { get; set; }

@@ -4,6 +4,7 @@ using Monica.Configuration.Models;
 using Monica.Configuration.UI.Dialogs;
 using Monica.Configuration.UI.State;
 using Monica.Configuration.UI.Support;
+using Monica.UI.Shared.Components.Dialogs;
 using MudBlazor;
 
 namespace Monica.Configuration.UI.Pages;
@@ -68,7 +69,7 @@ public partial class ConfigurationVersionsPage
 
     protected override async Task OnInitializedAsync()
     {
-        State = new ConfigurationVersionsPageState(Facade, Snackbar, L);
+        State = new ConfigurationVersionsPageState(Facade, Notifications, L);
         await ReloadAsync();
     }
 
@@ -134,9 +135,9 @@ public partial class ConfigurationVersionsPage
                     L["Versions:Rollback:Title", ConfigurationUnifiedVersionDisplayFormatter.VersionLabel(version)], parameters,
                     new DialogOptions { MaxWidth = MaxWidth.ExtraLarge, FullWidth = true, CloseButton = true, CloseOnEscapeKey = true }));
                 if (_operations.IsRetired || result is not { Canceled: false, Data: ConfigurationUnifiedVersionRollbackResult rollback }) return;
-                ConfigurationMutationFeedback.Show(rollback.ApplyResult, Snackbar, L);
+                ConfigurationMutationFeedback.Show(rollback.ApplyResult, Notifications, L);
                 if (rollback.SkippedDefinitionKeys.Count > 0)
-                    Snackbar.Add(L["Versions:Rollback:Messages:Skipped", rollback.SkippedDefinitionKeys.Count], Severity.Warning);
+                    Notifications.Publish(L["Versions:Rollback:Messages:Skipped", rollback.SkippedDefinitionKeys.Count], MoNoticeKind.Warning);
                 if (!_operations.IsRetired) await ReloadAsync();
             });
         }

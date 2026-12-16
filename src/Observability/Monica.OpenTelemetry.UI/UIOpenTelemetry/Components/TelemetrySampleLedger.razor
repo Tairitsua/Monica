@@ -71,10 +71,9 @@
                                 <td class="is-numeric" data-label="@L["Ledger:StepDelta"]">@(index > 0 ? Display(point.Value - Series.Samples[index - 1].Value, true) : "—")</td>
                             }
                             <td class="is-end" data-label="@L["Registry:Action"]">
-                                <MudButton Class="mo-vl-button" Ripple="false" Size="Size.Small" Variant="Variant.Text" EndIcon="@MoIcons.ArrowRight"
-                                           OnClick="@(() => Inspect.InvokeAsync(evidence))" aria-label="@L["Ledger:InspectNamed", index]">
+                                <button type="button" class="mo-button mo-vl-button" data-variant="text" data-size="small" @onclick="@(() => Inspect.InvokeAsync(evidence))" aria-label="@L["Ledger:InspectNamed", index]">
                                     @L["Action:Inspect"]
-                                </MudButton>
+                                <MoIcon Icon="@MoIcons.ArrowRight" /></button>
                             </td>
                         </tr>
                     }

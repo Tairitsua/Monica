@@ -3,7 +3,7 @@
 @inject ConfigurationFacade Facade
 @inject ConfigurationStateStore StateStore
 @inject IDialogService DialogService
-@inject ISnackbar Snackbar
+@inject MoNotifications Notifications
 @inject IStringLocalizer<ConfigurationUIResource> L
 @implements IAsyncDisposable
 
@@ -260,7 +260,7 @@
         var request = new ConfigurationHistoryPageRequest { DefinitionKey = state.Definition.DefinitionKey, LogicalPath = node.RelativePath };
         var page = await Facade.QueryHistoryPageAsync(request);
         if (!Current(state, node)) return;
-        if (page.IsFailure() || page.Data is null) { Snackbar.Add(page.Message ?? L["Common:Errors:LoadFailed"], Severity.Error); return; }
+        if (page.IsFailure() || page.Data is null) { Notifications.Publish(page.Message ?? L["Common:Errors:LoadFailed"], MoNoticeKind.Error); return; }
         var parameters = new DialogParameters<ConfigurationHistoryDiffDialog>
         {
             { dialog => dialog.HistoryRequest, request }, { dialog => dialog.InitialPage, page.Data },
@@ -270,7 +270,7 @@
         var result = await _operations.ShowDialogAsync(() => DialogService.ShowAsync<ConfigurationHistoryDiffDialog>(L["History:Dialog:Title"], parameters, DialogOptions));
         if (Current(state, node) && result is { Canceled: false, Data: ConfigurationMutationGroupApplyResult applied })
         {
-            ConfigurationMutationFeedback.Show(applied, Snackbar, L);
+            ConfigurationMutationFeedback.Show(applied, Notifications, L);
             await CommittedChanged.InvokeAsync();
         }
     });

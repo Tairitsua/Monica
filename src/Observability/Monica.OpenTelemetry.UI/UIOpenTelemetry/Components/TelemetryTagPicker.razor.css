@@ -33,26 +33,7 @@
 .telemetry-facet-trigger:hover { box-shadow: inset 0 0 0 1px var(--mo-color-accent); }
 .telemetry-facet-trigger ::deep .mo-icon { color: var(--mo-color-text-muted); margin-inline-start: 3px; }
 .telemetry-facet-anchor { flex: none; max-width: 100%; }
-.telemetry-facet-panel {
-    width: min(520px, calc(100vw - 32px));
-    margin-block: 6px;
-    overflow: hidden;
-    border-radius: var(--mo-radius-panel, 12px);
-    background: var(--mo-color-surface);
-    color: var(--mo-color-text);
-    box-shadow: 0 0 0 1px var(--mo-color-input-border),
-        var(--mo-shadow-overlay, 0 10px 28px color-mix(in srgb, var(--mo-color-overlay) 58%, transparent));
-    font: 400 13.5px/1.5 var(--mo-font-family-body);
-    font-synthesis-weight: none;
-}
-.telemetry-facet-heading {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    padding: 10px 14px;
-    border-block-end: 1px solid var(--mo-color-divider);
-}
-.telemetry-facet-heading strong { margin-inline-end: auto; font-size: 13px; font-weight: 600; }
+.telemetry-facet-panel { font: 400 13.5px/1.5 var(--mo-font-family-body); }
 .telemetry-facet-panel ::deep .telemetry-search-field.is-flush { padding: 8px 14px; }
 .telemetry-facet-panel ::deep .telemetry-search-field input { font-size: 12.5px; }
 .telemetry-facet-keys, .telemetry-facet-values {
@@ -152,7 +133,4 @@
 .telemetry-facet-empty { padding: 8px; color: var(--mo-color-text-muted); font-size: 12.5px; }
 @container (max-width: 720px) {
     .telemetry-facet-strip { padding-inline: 16px; }
-}
-@media (max-width: 960px) {
-    .telemetry-facet-panel { width: min(358px, calc(100vw - 32px)); }
 }

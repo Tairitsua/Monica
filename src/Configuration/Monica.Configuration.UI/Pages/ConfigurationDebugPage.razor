@@ -2,7 +2,7 @@
 @attribute [Route(PAGE_URL)]
 @implements IAsyncDisposable
 @inject ConfigurationFacade Facade
-@inject ISnackbar Snackbar
+@inject MoNotifications Notifications
 @inject IStringLocalizer<ConfigurationUIResource> L
 
 <PageTitle>@L["Pages:ConfigurationDebug:Title"]</PageTitle>

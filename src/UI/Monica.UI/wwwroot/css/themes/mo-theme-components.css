@@ -1,63 +1,14 @@
-/* Shared working-surface contract. Theme identity comes from palette, type, and deliberate accents. */
-/* Closed native tooltips retain their last position; override MudBlazor's d-flex utility until reopened. */
-:root[data-theme] .mud-popover.mud-tooltip:not(.mud-popover-open) {
-    display: none !important;
+/* Shared shape only. Button and input states are owned by the native controls. */
+:where(.mo-chip) {
+    border-radius: var(--mo-chip-border-radius, 2rem);
 }
 
-/* Let the horizontal tabs set their own height, including compact themes and inspectors. */
-.mud-tabs-tabbar:not(.mud-tabs-vertical) > .mud-tabs-tabbar-inner {
-    min-height: 0;
-}
-
-:root[data-theme],
-[class*="mo-theme-"] {
-    --mo-appbar-background: var(--mo-color-topbar);
-    --mo-appbar-dark-background: var(--mo-appbar-background);
-    --mo-appbar-border-bottom: 1px solid var(--mo-color-divider);
-    --mo-appbar-box-shadow: none;
-    --mo-navbar-brand-logo-size: 32px;
-    --mo-navbar-brand-name-size: 0.9375rem;
-    --mo-navbar-brand-name-weight: 600;
-    --mo-appbar-menu-item-border: 1px solid transparent;
-    --mo-appbar-menu-item-border-radius: 6px;
-    --mo-appbar-menu-item-margin-block: 2px;
-    --mo-appbar-menu-item-margin-inline: 6px;
-    --mo-appbar-menu-item-padding-block: 8px;
-    --mo-appbar-menu-item-padding-inline: 12px;
-    --mo-appbar-menu-item-min-height: 36px;
-    --mo-appbar-menu-item-gap: 10px;
-    --mo-appbar-menu-item-text: var(--mo-color-text);
-    --mo-appbar-menu-item-icon: var(--mo-color-text-muted);
-    --mo-appbar-menu-item-font-family: var(--mo-font-family-body);
-    --mo-appbar-menu-item-font-size: 0.8125rem;
-    --mo-appbar-menu-item-font-weight: 400;
-    --mo-appbar-menu-item-letter-spacing: 0;
-    --mo-appbar-menu-item-text-transform: none;
-    --mo-appbar-menu-item-shadow: none;
-    --mo-appbar-menu-item-transform: none;
-    --mo-appbar-menu-item-hover-border: 1px solid transparent;
-    --mo-appbar-menu-item-hover-shadow: none;
-    --mo-appbar-menu-item-hover-transform: none;
-    --mo-appbar-menu-item-hover-background: var(--mo-color-hover);
-    --mo-appbar-menu-item-hover-text: var(--mo-color-text);
-    --mo-appbar-menu-item-hover-icon: var(--mo-color-text);
-    --mo-appbar-menu-item-active-border: 1px solid transparent;
-    --mo-appbar-menu-item-active-shadow: none;
-    --mo-appbar-menu-item-active-transform: none;
-    --mo-appbar-menu-item-active-background: var(--mo-color-accent-hover);
-    --mo-appbar-menu-item-active-text: var(--mo-color-accent);
-    --mo-appbar-menu-item-active-icon: var(--mo-color-accent);
-    --mo-appbar-menu-item-active-font-weight: 600;
-    --mo-appbar-menu-item-transition: background-color 140ms ease, color 140ms ease;
-
-    --mo-color-navigation-rail-background: var(--mo-color-surface-muted);
-    --mo-color-navigation-rail-text: var(--mo-color-text-muted);
-    --mo-color-navigation-context-background: var(--mo-color-sidebar);
+:where(.mo-menu-list) {
+    border-radius: var(--mo-nav-menu-border-radius, var(--mo-radius-default));
 }
 
 /* A preview resets only brand roles; it never becomes an application theme wrapper. */
-:root[data-theme],
-[class*="mo-theme-"],
+:root,
 .mo-brand-icon[data-theme] {
     --mo-color-brand-background: var(--mo-color-accent);
     --mo-color-brand-foreground: var(--mo-color-on-accent);
@@ -74,93 +25,8 @@
     --mo-brand-seal-opacity: 0;
 }
 
-/* Keep controls steady and data surfaces readable across expressive themes. */
-[class*="mo-theme-"] .mud-button,
-[class*="mo-theme-"] .mud-button:not(.mud-button-disabled):hover {
-    transform: none;
-    text-transform: none;
-    letter-spacing: 0;
-    transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease, box-shadow 140ms ease !important;
-}
-
-[class*="mo-theme-"] .mud-card:not(.mo-self-painted) {
-    box-shadow: none !important;
-    transform: none !important;
-    transition: border-color 140ms ease, box-shadow 140ms ease !important;
-}
-
-[class*="mo-theme-"] .mud-card:not(.mo-self-painted):hover {
-    box-shadow: var(--mo-card-hover-shadow) !important;
-    transform: none !important;
-}
-
-[class*="mo-theme-"] :is(.mud-table-container, .mud-data-grid) {
-    box-shadow: none !important;
-    background: var(--mo-color-surface) !important;
-}
-
-[class*="mo-theme-"] .mud-table-head .mud-table-cell {
-    background: var(--mo-color-surface-muted) !important;
-    color: color-mix(in srgb, var(--mo-color-text-muted) 80%, var(--mo-color-text)) !important;
-    font-size: 0.75rem;
-    font-weight: 600;
-    letter-spacing: 0;
-    text-transform: none;
-}
-
-[class*="mo-theme-"] :is(.mud-table, .mud-data-grid) .mud-table-cell {
-    border-bottom-color: var(--mo-color-divider);
-}
-
-/* Flush tables delegate their outer corners to the enclosing surface. */
-:root[data-theme] :is(.mud-table, .mud-data-grid).mud-table-square,
-:root[data-theme] :is(.mud-table, .mud-data-grid).mud-table-square > .mud-table-container {
-    border-radius: 0 !important;
-}
-
-[class*="mo-theme-"] .mud-dialog {
-    background: var(--mo-color-surface) !important;
-    border: 1px solid var(--mo-color-divider) !important;
-    box-shadow: var(--mo-shadow-24) !important;
-}
-
-/* Title actions need a containing block even when a theme removes dialog animation. */
-[class*="mo-theme-"] .mud-dialog-title {
-    position: relative;
-}
-
-/* Native title actions remain readable when ActionDefault is a low-contrast accent. */
-[class*="mo-theme-"] .mud-dialog-title .mud-button-close:not(:disabled) {
-    color: color-mix(in srgb, var(--mo-color-text-muted) 80%, var(--mo-color-text));
-}
-
-/* Focused captions use readable text; native borders and rings retain the theme accent. */
-:where(:root[data-theme], [class*="mo-theme-"])
-    .mud-input:focus-within
-    ~ label.mud-input-label.mud-input-label-inputcontrol:where(:not(.mud-disabled):not(.mud-input-error)) {
-    color: var(--mo-color-text);
-}
-
-/* Overlay depth is separate from panel paint; the shell owns its navigation popovers. */
-:root[data-theme] .mud-popover:not(.mo-navbar-menu-popover):not(.mo-shell-action-popover):not(.mud-tooltip) {
-    box-shadow: var(--mo-shadow-8) !important;
-}
-
-:root[data-theme] :is(.mud-tooltip, .mud-snackbar) {
-    box-shadow: var(--mo-shadow-4) !important;
-}
-
-[class*="mo-theme-"] :is(.mud-button-root, .mud-icon-button, .mud-nav-link, .mud-menu-item):focus-visible {
-    outline: 2px solid var(--mo-color-accent);
-    outline-offset: 2px;
-}
-
-:root[data-theme$="-light"] { color-scheme: light; }
-:root[data-theme$="-dark"] { color-scheme: dark; }
-
 /* Identity variants use one consistent Monica monogram and a theme-owned accent. */
 :root[data-theme^="grove-"],
-[class*="mo-theme-grove-"],
 .mo-brand-icon[data-theme^="grove-"] {
     --mo-color-brand-background: var(--mo-color-inverse);
     --mo-color-brand-foreground: var(--mo-color-on-inverse);
@@ -170,26 +36,11 @@
 }
 
 :root[data-theme="grove-light"],
-.mo-theme-grove-light {
-    --mo-color-navigation-rail-background: var(--mo-color-inverse);
-    --mo-color-navigation-rail-text: var(--mo-color-on-inverse);
-}
-
-:root[data-theme="grove-dark"],
-.mo-theme-grove-dark {
-    --mo-color-navigation-rail-background: color-mix(in srgb, var(--mo-color-background) 92%, var(--mo-color-inverse));
-    --mo-color-navigation-rail-text: var(--mo-color-on-inverse);
-}
-
-
-:root[data-theme="grove-light"],
-.mo-theme-grove-light,
 .mo-brand-icon[data-theme="grove-light"] {
     --mo-color-brand-accent: var(--mo-color-tertiary);
 }
 
 :root[data-theme^="material-design-3-"],
-[class*="mo-theme-material-design-3-"],
 .mo-brand-icon[data-theme^="material-design-3-"] {
     --mo-color-brand-background: var(--mo-color-tertiary);
     --mo-color-brand-foreground: var(--mo-color-on-tertiary);
@@ -199,7 +50,6 @@
 }
 
 :root[data-theme^="fluent-design-"],
-[class*="mo-theme-fluent-design-"],
 .mo-brand-icon[data-theme^="fluent-design-"] {
     --mo-brand-frame-radius: 5px;
     --mo-brand-mark-width: 2.5;
@@ -208,14 +58,12 @@
 }
 
 :root[data-theme^="fresh-"],
-[class*="mo-theme-fresh-"],
 .mo-brand-icon[data-theme^="fresh-"] {
     --mo-brand-frame-radius: 12px;
     --mo-brand-leaf-opacity: 1;
 }
 
 :root[data-theme^="macaron-sweetheart-"],
-[class*="mo-theme-macaron-sweetheart-"],
 .mo-brand-icon[data-theme^="macaron-sweetheart-"] {
     --mo-color-brand-background: color-mix(in srgb, var(--mo-color-accent) 12%, var(--mo-color-surface));
     --mo-color-brand-foreground: var(--mo-color-accent);
@@ -225,16 +73,7 @@
     --mo-brand-heart-opacity: 1;
 }
 
-:root[data-theme^="macaron-sweetheart-"],
-[class*="mo-theme-macaron-sweetheart-"] {
-    --mo-macaron-radius-xs: 8px;
-    --mo-macaron-radius-sm: 10px;
-    --mo-macaron-radius: 12px;
-    --mo-macaron-radius-lg: 16px;
-}
-
 :root[data-theme^="hermes-teal-"],
-[class*="mo-theme-hermes-teal-"],
 .mo-brand-icon[data-theme^="hermes-teal-"] {
     --mo-color-brand-accent: var(--mo-color-secondary);
     --mo-brand-frame-radius: 2px;
@@ -245,7 +84,6 @@
 }
 
 :root[data-theme^="vibe-usage-matrix-"],
-[class*="mo-theme-vibe-usage-matrix-"],
 .mo-brand-icon[data-theme^="vibe-usage-matrix-"] {
     --mo-color-brand-background: var(--mo-color-background);
     --mo-color-brand-foreground: var(--mo-color-accent);
@@ -258,17 +96,9 @@
     --mo-brand-grid-opacity: 0.2;
 }
 
-:root[data-theme^="vibe-usage-matrix-"],
-[class*="mo-theme-vibe-usage-matrix-"] {
-    --mo-vibe-surface-pattern: transparent;
-    --mo-vibe-sweep: transparent;
-}
-
 :root[data-theme^="ink-landscape-"],
-[class*="mo-theme-ink-landscape-"],
 .mo-brand-icon[data-theme^="ink-landscape-"],
 :root[data-theme^="zen-ink-"],
-[class*="mo-theme-zen-ink-"],
 .mo-brand-icon[data-theme^="zen-ink-"] {
     --mo-color-brand-background: var(--mo-color-surface);
     --mo-color-brand-foreground: var(--mo-color-accent);
@@ -281,7 +111,6 @@
 }
 
 :root[data-theme^="comic-burst-"],
-[class*="mo-theme-comic-burst-"],
 .mo-brand-icon[data-theme^="comic-burst-"] {
     --mo-color-brand-accent: var(--mo-color-text);
     --mo-brand-frame-radius: 0px;
@@ -290,12 +119,4 @@
     --mo-brand-stroke-cap: square;
     --mo-brand-stroke-join: miter;
     --mo-brand-spark-opacity: 1;
-}
-
-:root[data-theme^="comic-burst-"],
-[class*="mo-theme-comic-burst-"] {
-    --mo-comic-border-panel: 2px solid var(--mo-comic-ink);
-    --mo-comic-shadow-panel: 3px 3px 0 var(--mo-comic-shadow);
-    --mo-comic-shadow-control: 2px 2px 0 var(--mo-comic-shadow);
-    --mo-comic-shadow-subtle: 2px 2px 0 var(--mo-comic-shadow);
 }

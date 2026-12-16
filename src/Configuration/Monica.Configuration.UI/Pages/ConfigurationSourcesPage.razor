@@ -148,7 +148,7 @@
                                         <div class="configuration-source-groups">
                                             @foreach (var group in SourceInventoryGroups(inventory))
                                             {
-                                                <section class="configuration-source-group" data-effective="@(group.EffectiveCount == group.Items.Count ? "true" : "false")">
+                                                <section @key="(inventory.Source.SourceKey, SourceInventoryGroupKey(group.Items[0]))" class="configuration-source-group" data-effective="@(group.EffectiveCount == group.Items.Count ? "true" : "false")">
                                                     <header>
                                                         @if (group.Items[0].DefinitionKey is { } definition)
                                                         {
@@ -159,35 +159,48 @@
                                                         <span class="cfg-provider-group-count" aria-label="@L["Sources:Inventory:ItemCount", group.Items.Count]">@group.Items.Count</span>
                                                     </header>
                                                     <div class="configuration-source-table-owner">
-                                                        <MudTable T="ConfigurationSourceInventoryItem" Items="@group.Items" Dense="true" Hover="true" Elevation="0" Square="true" Breakpoint="Breakpoint.Sm" RowsPerPage="10" Class="configuration-source-table">
-                                                            <ColGroup><col style="width: 38%" /><col style="width: 40%" /><col style="width: 22%" /></ColGroup>
-                                                            <HeaderContent><MudTh>@L["Sources:Inventory:FieldColumn"]</MudTh><MudTh>@L["Sources:Inventory:ValueColumn"]</MudTh><MudTh>@L["Sources:Inventory:StateColumn"]</MudTh></HeaderContent>
-                                                            <RowTemplate>
-                                                                <MudTd DataLabel="@L["Sources:Inventory:FieldColumn"]"><div class="configuration-source-field">@if (context.DefinitionKey is { } key) { <a class="cfg-reference" href="@Navigation.Inspect(key, context.ConfigurationPath)">@FieldLabel(context)</a> } else { <strong>@FieldLabel(context)</strong> }<code>@context.ConfigurationPath</code>@if (context.BarrierPath is { } barrier) { <small>@L["Console:Sources:Barrier", barrier, context.OverridingSource?.DisplayName ?? "—"]</small> }</div></MudTd>
-                                                                <MudTd DataLabel="@L["Sources:Inventory:ValueColumn"]">
-                                                                    <ConfigurationSensitiveText Value="@context.DisplayValue"
-                                                                                                IsSensitive="@context.IsSensitive"
-                                                                                                ResetKey="@($"{inventory.Source.SourceKey}:{context.ConfigurationPath}")"
-                                                                                                Class="configuration-source-value" />
-                                                                </MudTd>
-                                                                <MudTd DataLabel="@L["Sources:Inventory:StateColumn"]">
-                                                                    <div class="configuration-source-state" data-tone="@(context.IsEffective ? "success" : "secondary")">
-                                                                        @if (context.IsEffective)
-                                                                        {
-                                                                            <span class="mo-vl-status mo-vl-status--pill mo-vl-role--success"><i class="mo-vl-status-dot" aria-hidden="true"></i>@L["Sources:Effective"]</span>
-                                                                        }
-                                                                        else
-                                                                        {
-                                                                            var overriddenExplanation = OverriddenTooltip(OverridingSourceFor(context, inventory.Source));
-                                                                            <span title="@overriddenExplanation" class="configuration-source-state-detail mo-vl-status mo-vl-status--pill mo-vl-role--neutral" tabindex="0" role="note" aria-label="@($"{L["Sources:Inventory:Overridden"]}. {overriddenExplanation}")">
-                                                                                @L["Sources:Inventory:Overridden"]<MoIcon Icon="@MoIcons.Info" Size="1.25rem" aria-hidden="true" />
-                                                                            </span>
-                                                                        }
-                                                                    </div>
-                                                                </MudTd>
-                                                            </RowTemplate>
-                                                            <PagerContent>@if (group.Items.Count > 10) { <MudTablePager FirstIcon="@MoIcons.FirstPage" BeforeIcon="@MoIcons.ChevronLeft" NextIcon="@MoIcons.ChevronRight" LastIcon="@MoIcons.LastPage" PageSizeOptions="@(new[] { 10, 25, 50 })" RowsPerPageString="@L["Storage:Workbench:RowsPerPage"]" InfoFormat="@L["Common:Pagination:InfoFormat"]" /> }</PagerContent>
-                                                        </MudTable>
+                                                        <ConfigurationPagedRows Items="@group.Items" PageSizes="@InventoryPageSizes" Context="visibleRows"
+                                                                                PageSizeLabel="@L["Storage:Workbench:RowsPerPage"]">
+                                                            <table class="mo-table configuration-source-table">
+                                                                <colgroup><col style="width: 38%" /><col style="width: 40%" /><col style="width: 22%" /></colgroup>
+                                                                <thead>
+                                                                    <tr>
+                                                                        <th scope="col">@L["Sources:Inventory:FieldColumn"]</th>
+                                                                        <th scope="col">@L["Sources:Inventory:ValueColumn"]</th>
+                                                                        <th scope="col">@L["Sources:Inventory:StateColumn"]</th>
+                                                                    </tr>
+                                                                </thead>
+                                                                <tbody>
+                                                                    @foreach (var context in visibleRows)
+                                                                    {
+                                                                        <tr @key="context.ConfigurationPath">
+                                                                            <td data-label="@L["Sources:Inventory:FieldColumn"]"><div class="configuration-source-field">@if (context.DefinitionKey is { } key) { <a class="cfg-reference" href="@Navigation.Inspect(key, context.ConfigurationPath)">@FieldLabel(context)</a> } else { <strong>@FieldLabel(context)</strong> }<code>@context.ConfigurationPath</code>@if (context.BarrierPath is { } barrier) { <small>@L["Console:Sources:Barrier", barrier, context.OverridingSource?.DisplayName ?? "—"]</small> }</div></td>
+                                                                            <td data-label="@L["Sources:Inventory:ValueColumn"]">
+                                                                                <ConfigurationSensitiveText Value="@context.DisplayValue"
+                                                                                                            IsSensitive="@context.IsSensitive"
+                                                                                                            ResetKey="@($"{inventory.Source.SourceKey}:{context.ConfigurationPath}")"
+                                                                                                            Class="configuration-source-value" />
+                                                                            </td>
+                                                                            <td data-label="@L["Sources:Inventory:StateColumn"]">
+                                                                                <div class="configuration-source-state" data-tone="@(context.IsEffective ? "success" : "secondary")">
+                                                                                    @if (context.IsEffective)
+                                                                                    {
+                                                                                        <span class="mo-vl-status mo-vl-status--pill mo-vl-role--success"><i class="mo-vl-status-dot" aria-hidden="true"></i>@L["Sources:Effective"]</span>
+                                                                                    }
+                                                                                    else
+                                                                                    {
+                                                                                        var overriddenExplanation = OverriddenTooltip(OverridingSourceFor(context, inventory.Source));
+                                                                                        <span title="@overriddenExplanation" class="configuration-source-state-detail mo-vl-status mo-vl-status--pill mo-vl-role--neutral" tabindex="0" role="note" aria-label="@($"{L["Sources:Inventory:Overridden"]}. {overriddenExplanation}")">
+                                                                                            @L["Sources:Inventory:Overridden"]<MoIcon Icon="@MoIcons.Info" Size="1.25rem" aria-hidden="true" />
+                                                                                        </span>
+                                                                                    }
+                                                                                </div>
+                                                                            </td>
+                                                                        </tr>
+                                                                    }
+                                                                </tbody>
+                                                            </table>
+                                                        </ConfigurationPagedRows>
                                                     </div>
                                                 </section>
                                             }

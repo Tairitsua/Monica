@@ -26,8 +26,7 @@
             scrollbar-color: auto;
         }
 
-        ::-webkit-scrollbar,
-        .mud-input > textarea.mud-input-root::-webkit-scrollbar {
+        ::-webkit-scrollbar {
             width: var(--mo-scrollbar-size);
             height: var(--mo-scrollbar-size);
             cursor: auto;
@@ -38,9 +37,7 @@
             background: transparent;
         }
 
-        /* Match the native textarea rule so editors share the same paint and geometry. */
-        ::-webkit-scrollbar-thumb,
-        .mud-input > textarea.mud-input-root::-webkit-scrollbar-thumb {
+        ::-webkit-scrollbar-thumb {
             min-height: 32px;
             min-width: 32px;
             border: var(--mo-scrollbar-inset) solid transparent;
@@ -49,13 +46,11 @@
             background-clip: padding-box;
         }
 
-        ::-webkit-scrollbar-thumb:hover,
-        .mud-input > textarea.mud-input-root::-webkit-scrollbar-thumb:hover {
+        ::-webkit-scrollbar-thumb:hover {
             background-color: var(--mo-color-scrollbar-thumb-hover);
         }
 
-        ::-webkit-scrollbar-thumb:active,
-        .mud-input > textarea.mud-input-root::-webkit-scrollbar-thumb:active {
+        ::-webkit-scrollbar-thumb:active {
             background-color: var(--mo-color-scrollbar-thumb-active);
         }
 

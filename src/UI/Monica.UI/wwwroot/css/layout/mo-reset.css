@@ -1,0 +1,53 @@
+/* The Console document opts in. Keep every reset at zero specificity so component rules win. */
+:where(html[data-mo-surface="console"]) {
+    text-size-adjust: 100%;
+
+    &, & *, & *::before, & *::after {
+        box-sizing: border-box;
+    }
+
+    & :where(body, h1, h2, h3, h4, h5, h6, p, pre, figure, blockquote, ul, ol, dl, dd) {
+        margin: 0;
+    }
+
+    & :where(body) {
+        min-height: 100dvh;
+    }
+
+    & :where(h1, h2, h3, h4, h5, h6) {
+        font-family: var(--mo-font-family-heading);
+        line-height: 1.25;
+    }
+
+    & :where(button, input, select, textarea, optgroup) {
+        margin: 0;
+        color: inherit;
+        font: inherit;
+        letter-spacing: inherit;
+    }
+
+    & :where(button) {
+        padding: 0;
+        border: 0;
+        background: transparent;
+    }
+
+    & :where(button:enabled, select:enabled, summary, input:enabled:is([type="checkbox"], [type="radio"])) {
+        cursor: pointer;
+    }
+
+    & :where(a[href]) {
+        color: var(--mo-color-accent-solid);
+        text-underline-offset: .15em;
+    }
+
+    & :where(:focus-visible) {
+        outline: 2px solid var(--mo-color-accent-solid);
+        outline-offset: 2px;
+    }
+
+    & :where([hidden]:not([hidden="until-found"])) {
+        /* Author display rules for buttons and flex containers otherwise defeat the native hidden state. */
+        display: none !important;
+    }
+}

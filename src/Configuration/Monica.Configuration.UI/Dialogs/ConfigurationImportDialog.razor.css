@@ -6,5 +6,5 @@
 .configuration-import-upload:has(:disabled) { opacity: .55; }
 .configuration-import-upload ::deep input:disabled { cursor: wait; }
 .configuration-import-upload small { display: block; margin-top: 6px; color: var(--mo-color-text-muted); font-size: 11px; }
-.configuration-import-dialog-content ::deep .mud-tabs, .configuration-import-dialog-content ::deep .mud-tabs-panels { min-width: 0; }
-.configuration-import-dialog-content ::deep .mud-table-cell { white-space: normal; overflow-wrap: anywhere; }
+.configuration-import-dialog-content ::deep .mo-tabs, .configuration-import-dialog-content ::deep .mo-tabs-panels { min-width: 0; }
+.configuration-import-dialog-content ::deep .mo-table-cell { white-space: normal; overflow-wrap: anywhere; }

@@ -8,7 +8,7 @@
         <MoContentState role="status">
             @if (Loading)
             {
-                <MudProgressCircular Color="Color.Primary" Indeterminate="true" />
+                <span class="mo-spinner" data-tone="primary" aria-hidden="true"></span>
                 <h2>@L["Workbench:Loading"]</h2>
             }
             else
@@ -93,14 +93,14 @@ else
             else
             {
                 <MoContentState role="status" Compact="true">
-                    @if (Loading) { <MudProgressCircular Color="Color.Primary" Indeterminate="true" Size="Size.Small" /> }
+                    @if (Loading) { <span class="mo-spinner" data-tone="primary" data-size="small" aria-hidden="true"></span> }
                     <p>@L[Loading ? "Workbench:Loading" : "Series:HistoryUnavailable"]</p>
                 </MoContentState>
             }
         }
         else if (Loading && instrument.TagSets.Count > 0)
         {
-            <MoContentState role="status" Compact="true"><MudProgressCircular Color="Color.Primary" Indeterminate="true" Size="Size.Small" />@L["Workbench:Loading"]</MoContentState>
+            <MoContentState role="status" Compact="true"><span class="mo-spinner" data-tone="primary" data-size="small" aria-hidden="true"></span>@L["Workbench:Loading"]</MoContentState>
         }
         else
         {
