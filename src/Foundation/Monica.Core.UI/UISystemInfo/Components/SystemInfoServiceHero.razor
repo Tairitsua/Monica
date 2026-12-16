@@ -10,7 +10,7 @@
     <div class="system-info-signature-top">
         <div>
             <p id="system-info-uptime-title" class="system-info-display-label">@L["Page:Pulse:ProcessUptime"]<span class="system-info-live"><i></i>@L["Page:Status:Live"]</span></p>
-            <div class="system-info-live-uptime" aria-label="@SystemInfoDisplayFormatter.FormatDuration(Uptime)">
+            <div class="system-info-live-uptime" role="timer">
                 @foreach (var part in DurationParts)
                 {
                     <span>@part.Value<small>@L[part.UnitKey]</small></span>
