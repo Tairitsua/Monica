@@ -3,9 +3,10 @@
 @inject IStringLocalizer<DataChannelResource> L
 @inject MoTimeFormatter UiTime
 @inject IJSRuntime JS
+@inject Monica.UI.Hosting.UIBrowserLifetime BrowserLifetime
 @implements IAsyncDisposable
 
-@if (!RendererInfo.IsInteractive)
+@if (!RendererInfo.IsInteractive && (Query.Compare || _window.Channels.Length > 0))
 {
     <script type="module" src="@DataChannelBindings.ModulePath"></script>
 }
@@ -190,10 +191,10 @@
     {
         try
         {
-            if (firstRender)
+            if (_module is null && !Query.Compare && _window.Channels.Length > 0)
             {
                 _reference = DotNetObjectReference.Create(this);
-                _module = new JsModuleSession(JS, DataChannelBindings.ModulePath);
+                _module = new JsModuleSession(JS, DataChannelBindings.ModulePath, BrowserLifetime);
                 await _module.InvokeVoidAsync("observeTimeline", _timelineId, _reference);
             }
             else if (_focusKey is not null && _focusKey == Query.Cursor && _module is not null)

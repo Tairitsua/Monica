@@ -2,6 +2,7 @@
 @inject IStringLocalizer<DataChannelResource> L
 @inject MoTimeFormatter UiTime
 @inject IJSRuntime JS
+@inject Monica.UI.Hosting.UIBrowserLifetime BrowserLifetime
 
 @{
     var lanes = View.ExceptionRows(Query).Where(c => Query.AllLanes || c.Lifetime > 0 || c.Retained > 0).ToArray();
@@ -99,7 +100,7 @@
     private string? _focusedId;
 
     protected override Task OnAfterRenderAsync(bool firstRender) =>
-        firstRender ? DataChannelBindings.AttachAsync(JS, _root, "bindHorizonKeys") : Task.CompletedTask;
+        firstRender ? DataChannelBindings.AttachAsync(JS, BrowserLifetime, _root, "bindHorizonKeys") : Task.CompletedTask;
 
     private Task UpdateLanes(bool all)
     {

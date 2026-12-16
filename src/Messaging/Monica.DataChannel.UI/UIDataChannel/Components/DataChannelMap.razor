@@ -3,6 +3,7 @@
 @using Monica.DataChannel.Abstractions.Communication
 @inject IStringLocalizer<DataChannelResource> L
 @inject IJSRuntime JS
+@inject Monica.UI.Hosting.UIBrowserLifetime BrowserLifetime
 
 @{
     var selected = Rows.FirstOrDefault(channel => channel.Id == Query.Path)
@@ -239,7 +240,7 @@
     }
 
     protected override Task OnAfterRenderAsync(bool firstRender) =>
-        firstRender ? DataChannelBindings.AttachAsync(JS, _root, "bindMap") : Task.CompletedTask;
+        firstRender ? DataChannelBindings.AttachAsync(JS, BrowserLifetime, _root, "bindMap") : Task.CompletedTask;
 
     private Task Change(DataChannelQuery query) => OnQuery.InvokeAsync(query);
 
