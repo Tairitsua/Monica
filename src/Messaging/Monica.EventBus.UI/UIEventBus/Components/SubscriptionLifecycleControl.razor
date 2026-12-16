@@ -4,26 +4,18 @@
 
 @if (Subscription is { State: not EventSubscriptionState.Disposed })
 {
-    <MudStack Row="true" Spacing="0">
-        <MudIconButton Icon="@MoIcons.Flask" Color="@(IsTestListening ? Color.Success : Color.Info)" Size="Size.Small"
-            aria-label="@L["SubscriptionLifecycle:Actions:Test"]" title="@L["SubscriptionLifecycle:Actions:Test"]" aria-disabled="@(IsBusy ? "true" : "false")"
-            OnClick="() => DispatchAsync(OnTest)" />
+    <div class="mo-stack mo-row mo-gap-0">
+        <button type="button" class="mo-icon-button" data-tone="@(IsTestListening ? "success" : "info")" data-size="small" @onclick="() => DispatchAsync(OnTest)" aria-label="@L["SubscriptionLifecycle:Actions:Test"]" title="@L["SubscriptionLifecycle:Actions:Test"]" aria-disabled="@(IsBusy ? "true" : "false")"><MoIcon Icon="@MoIcons.Flask" /></button>
         @if (Subscription.State == EventSubscriptionState.Active)
         {
-            <MudIconButton Icon="@MoIcons.PauseCircle" Color="Color.Warning" Size="Size.Small"
-                aria-label="@L["SubscriptionLifecycle:Actions:Deactivate"]" title="@L["SubscriptionLifecycle:Actions:Deactivate"]" aria-disabled="@(IsBusy ? "true" : "false")"
-                OnClick="() => DispatchAsync(OnDeactivate)" />
+            <button type="button" class="mo-icon-button" data-tone="warning" data-size="small" @onclick="() => DispatchAsync(OnDeactivate)" aria-label="@L["SubscriptionLifecycle:Actions:Deactivate"]" title="@L["SubscriptionLifecycle:Actions:Deactivate"]" aria-disabled="@(IsBusy ? "true" : "false")"><MoIcon Icon="@MoIcons.PauseCircle" /></button>
         }
         else if (Subscription.CanActivate)
         {
-            <MudIconButton Icon="@MoIcons.PlayCircle" Color="Color.Success" Size="Size.Small"
-                aria-label="@L["SubscriptionLifecycle:Actions:Activate"]" title="@L["SubscriptionLifecycle:Actions:Activate"]" aria-disabled="@(IsBusy ? "true" : "false")"
-                OnClick="() => DispatchAsync(OnActivate)" />
+            <button type="button" class="mo-icon-button" data-tone="success" data-size="small" @onclick="() => DispatchAsync(OnActivate)" aria-label="@L["SubscriptionLifecycle:Actions:Activate"]" title="@L["SubscriptionLifecycle:Actions:Activate"]" aria-disabled="@(IsBusy ? "true" : "false")"><MoIcon Icon="@MoIcons.PlayCircle" /></button>
         }
-        <MudIconButton Icon="@MoIcons.Delete" Color="Color.Error" Size="Size.Small"
-            aria-label="@L["SubscriptionLifecycle:Actions:Remove"]" title="@L["SubscriptionLifecycle:Actions:Remove"]" aria-disabled="@(IsBusy ? "true" : "false")"
-            OnClick="() => DispatchAsync(OnUnsubscribe)" />
-    </MudStack>
+        <button type="button" class="mo-icon-button" data-tone="error" data-size="small" @onclick="() => DispatchAsync(OnUnsubscribe)" aria-label="@L["SubscriptionLifecycle:Actions:Remove"]" title="@L["SubscriptionLifecycle:Actions:Remove"]" aria-disabled="@(IsBusy ? "true" : "false")"><MoIcon Icon="@MoIcons.Delete" /></button>
+    </div>
 }
 
 @code {

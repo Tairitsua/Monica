@@ -5,69 +5,74 @@
 
 <div class="subscription-filters">
     <div class="subscription-filter-search">
-        <MudTextField ClearIcon="@MoIcons.Close" T="string" Value="@Filter?.SearchText" ValueChanged="SearchChanged" Immediate="true"
-            Variant="Variant.Outlined" Margin="Margin.Dense" Placeholder="@L["Registry:SearchPlaceholder"]"
-            aria-label="@L["SubscriptionFilter:Search"]" Clearable="true" Adornment="Adornment.Start" AdornmentIcon="@MoIcons.Search" />
-        <MudSelect OpenIcon="@MoIcons.ChevronDown" CloseIcon="@MoIcons.ChevronUp" CheckedIcon="@MoIcons.SquareCheck" UncheckedIcon="@MoIcons.Square" IndeterminateIcon="@MoIcons.SquareMinus" T="string" Value="@(SelectedProviderId ?? Filter?.SelectedProvider?.UniqueId ?? All)" ValueChanged="ProviderChanged"
-            Variant="Variant.Outlined" Margin="Margin.Dense" Label="@L["SubscriptionFilter:Provider"]">
-            <MudSelectItem T="string" Value="@All">@L["SubscriptionFilter:Options:All"]</MudSelectItem>
-            @if (SelectedProviderId != null && !Providers.Any(provider => provider.UniqueId == SelectedProviderId)) { <MudSelectItem T="string" Value="@SelectedProviderId">@L["Registry:MissingProviderSelection"]</MudSelectItem> }
-            @foreach (var provider in Providers)
-            {
-                <MudSelectItem T="string" Value="@provider.UniqueId">@EventBusPresentation.KeyText(provider.ServiceKey, L) · @L.GetProviderKindText(provider.ProviderType) · @L.GetProviderModeText(provider.IsDistributed)</MudSelectItem>
-            }
-        </MudSelect>
+        <input class="mo-input" aria-label="@L["SubscriptionFilter:Search"]" type="search" @bind:get="@Filter?.SearchText" @bind:set="SearchChanged" @bind:event="oninput" placeholder="@L["Registry:SearchPlaceholder"]" />
+        <label class="mo-field">
+            <span>@L["SubscriptionFilter:Provider"]</span>
+            <select class="mo-input" @bind:get="@(SelectedProviderId ?? Filter?.SelectedProvider?.UniqueId ?? All)" @bind:set="ProviderChanged">
+                <option value="@All">@L["SubscriptionFilter:Options:All"]</option>
+                @if (SelectedProviderId != null && !Providers.Any(provider => provider.UniqueId == SelectedProviderId)) { <option value="@SelectedProviderId">@L["Registry:MissingProviderSelection"]</option> }
+                @foreach (var provider in Providers)
+                {
+                    <option value="@provider.UniqueId">@EventBusPresentation.KeyText(provider.ServiceKey, L) · @L.GetProviderKindText(provider.ProviderType) · @L.GetProviderModeText(provider.IsDistributed)</option>
+                }
+            </select>
+        </label>
     </div>
     <div class="subscription-filter-details">
-        <MudSelect OpenIcon="@MoIcons.ChevronDown" CloseIcon="@MoIcons.ChevronUp" CheckedIcon="@MoIcons.SquareCheck" UncheckedIcon="@MoIcons.Square" IndeterminateIcon="@MoIcons.SquareMinus" T="string" Value="@(Filter?.TopicRuntimeState?.ToString() ?? All)" ValueChanged="RuntimeChanged"
-            Variant="Variant.Outlined" Margin="Margin.Dense" Label="@L["Registry:ReportedRuntime"]">
-            <MudSelectItem T="string" Value="@All">@L["SubscriptionFilter:Options:All"]</MudSelectItem>
-            @foreach (var runtime in Enum.GetValues<TopicSubscriptionRuntimeState>())
-            {
-                <MudSelectItem T="string" Value="@runtime.ToString()">@L.GetTopicRuntimeStateText(runtime)</MudSelectItem>
-            }
-        </MudSelect>
-        <MudSelect OpenIcon="@MoIcons.ChevronDown" CloseIcon="@MoIcons.ChevronUp" CheckedIcon="@MoIcons.SquareCheck" UncheckedIcon="@MoIcons.Square" IndeterminateIcon="@MoIcons.SquareMinus" T="string" Value="@(Filter?.Scope?.ToString() ?? All)" ValueChanged="ScopeChanged"
-            Variant="Variant.Outlined" Margin="Margin.Dense" Label="@L["SubscriptionFilter:Scope"]">
-            <MudSelectItem T="string" Value="@All">@L["SubscriptionFilter:Options:All"]</MudSelectItem>
-            @foreach (var scope in Enum.GetValues<EventSubscriptionScope>())
-            {
-                <MudSelectItem T="string" Value="@scope.ToString()">@L.GetSubscriptionScopeText(scope)</MudSelectItem>
-            }
-        </MudSelect>
-        <MudSelect OpenIcon="@MoIcons.ChevronDown" CloseIcon="@MoIcons.ChevronUp" CheckedIcon="@MoIcons.SquareCheck" UncheckedIcon="@MoIcons.Square" IndeterminateIcon="@MoIcons.SquareMinus" T="string" Value="@(Filter?.IsAutoDiscovered?.ToString() ?? All)" ValueChanged="DiscoveryChanged"
-            Variant="Variant.Outlined" Margin="Margin.Dense" Label="@L["SubscriptionFilter:DiscoveryMode"]">
-            <MudSelectItem T="string" Value="@All">@L["SubscriptionFilter:Options:All"]</MudSelectItem>
-            <MudSelectItem T="string" Value="@bool.TrueString">@L.GetDiscoveryModeText(true)</MudSelectItem>
-            <MudSelectItem T="string" Value="@bool.FalseString">@L.GetDiscoveryModeText(false)</MudSelectItem>
-        </MudSelect>
+        <label class="mo-field">
+            <span>@L["Registry:ReportedRuntime"]</span>
+            <select class="mo-input" @bind:get="@(Filter?.TopicRuntimeState?.ToString() ?? All)" @bind:set="RuntimeChanged">
+                <option value="@All">@L["SubscriptionFilter:Options:All"]</option>
+                @foreach (var runtime in Enum.GetValues<TopicSubscriptionRuntimeState>())
+                {
+                    <option value="@runtime.ToString()">@L.GetTopicRuntimeStateText(runtime)</option>
+                }
+            </select>
+        </label>
+        <label class="mo-field">
+            <span>@L["SubscriptionFilter:Scope"]</span>
+            <select class="mo-input" @bind:get="@(Filter?.Scope?.ToString() ?? All)" @bind:set="ScopeChanged">
+                <option value="@All">@L["SubscriptionFilter:Options:All"]</option>
+                @foreach (var scope in Enum.GetValues<EventSubscriptionScope>())
+                {
+                    <option value="@scope.ToString()">@L.GetSubscriptionScopeText(scope)</option>
+                }
+            </select>
+        </label>
+        <label class="mo-field">
+            <span>@L["SubscriptionFilter:DiscoveryMode"]</span>
+            <select class="mo-input" @bind:get="@(Filter?.IsAutoDiscovered?.ToString() ?? All)" @bind:set="DiscoveryChanged">
+                <option value="@All">@L["SubscriptionFilter:Options:All"]</option>
+                <option value="@bool.TrueString">@L.GetDiscoveryModeText(true)</option>
+                <option value="@bool.FalseString">@L.GetDiscoveryModeText(false)</option>
+            </select>
+        </label>
         <div class="subscription-exact-key">
             <div class="subscription-exact-key-toggle">
-                <MudCheckBox CheckedIcon="@MoIcons.SquareCheck" UncheckedIcon="@MoIcons.Square" IndeterminateIcon="@MoIcons.SquareMinus" T="bool" Value="@(Filter?.ServiceKey != null)" ValueChanged="ExactKeyChanged" Dense="true" Label="@L["Registry:ExactKey"]" />
+                <label class="mo-check"><input type="checkbox" @bind:get="@(Filter?.ServiceKey != null)" @bind:set="ExactKeyChanged" /><span>@L["Registry:ExactKey"]</span></label>
             </div>
             @if (Filter?.ServiceKey != null)
             {
-                <MudTextField T="string" Value="@Filter.ServiceKey" ValueChanged="KeyChanged" Immediate="true" Margin="Margin.Dense" Variant="Variant.Outlined"
-                    aria-label="@L["Registry:ExactKey"]" Placeholder="@L["Registry:EmptyKeyPlaceholder"]" />
+                <input class="mo-input" aria-label="@L["Registry:ExactKey"]" type="text" @bind:get="@Filter.ServiceKey" @bind:set="KeyChanged" @bind:event="oninput" placeholder="@L["Registry:EmptyKeyPlaceholder"]" />
             }
         </div>
     </div>
     <div class="subscription-filter-footer">
         <div class="subscription-state-filters" role="group" aria-label="@L["Registry:Registration"]">
             <span class="subscription-state-filter" data-tone="Primary" data-selected="@(Filter?.State == null ? "true" : "false")">
-                <MudButton OnClick="() => StateChanged(null)" aria-pressed="@(Filter?.State == null ? "true" : "false")">@L["Registry:AllRegistrations"] <span class="state-count">@Subscriptions.Count</span></MudButton>
+                <button type="button" class="mo-button" data-variant="text" @onclick="() => StateChanged(null)" aria-pressed="@(Filter?.State == null ? "true" : "false")">@L["Registry:AllRegistrations"] <span class="state-count">@Subscriptions.Count</span></button>
             </span>
             @foreach (var state in Enum.GetValues<EventSubscriptionState>())
             {
-                var tone = state switch { EventSubscriptionState.Active => Color.Success, EventSubscriptionState.Pending => Color.Warning, EventSubscriptionState.Disposed => Color.Error, _ => Color.Default };
+                var tone = state switch { EventSubscriptionState.Active => MoVisualRole.Success, EventSubscriptionState.Pending => MoVisualRole.Warning, EventSubscriptionState.Disposed => MoVisualRole.Error, _ => MoVisualRole.Neutral };
                 <span class="subscription-state-filter" data-tone="@tone" data-selected="@(Filter?.State == state ? "true" : "false")">
-                    <MudButton OnClick="() => StateChanged(state)" aria-pressed="@(Filter?.State == state ? "true" : "false")">@L.GetSubscriptionStateText(state) <span class="state-count">@Subscriptions.Count(row => row.State == state)</span></MudButton>
+                    <button type="button" class="mo-button" data-variant="text" @onclick="() => StateChanged(state)" aria-pressed="@(Filter?.State == state ? "true" : "false")">@L.GetSubscriptionStateText(state) <span class="state-count">@Subscriptions.Count(row => row.State == state)</span></button>
                 </span>
             }
         </div>
         @if (Filter?.HasAnyFilter == true)
         {
-            <MudButton Size="Size.Small" OnClick="ClearFilter" StartIcon="@MoIcons.FilterOff">@L["SubscriptionFilter:Clear"]</MudButton>
+            <button type="button" class="mo-button" data-variant="text" data-size="small" @onclick="ClearFilter"><MoIcon Icon="@MoIcons.FilterOff" />@L["SubscriptionFilter:Clear"]</button>
         }
     </div>
 </div>
