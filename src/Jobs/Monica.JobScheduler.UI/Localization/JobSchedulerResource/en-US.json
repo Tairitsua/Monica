@@ -598,6 +598,7 @@
     "MaxRecordsHelp": "Leave empty to inherit 100. Set zero to disable count-based retention.",
     "MaxDaysHelp": "Leave empty to inherit no age limit.",
     "Saved": "Operational policy saved.",
+    "Unconfirmed": "The save outcome is unknown. Close and reopen this editor to verify the stored policy before retrying.",
     "UnsavedChanges": "Unsaved operator changes",
     "NoChanges": "No changes",
     "Provenance": {

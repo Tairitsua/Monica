@@ -369,7 +369,7 @@ public sealed class SchedulerOperationalPagesTests
         editor.Instance.Draft.AuthoritativeNextOccurrenceUtc.Should().BeNull();
         editor.Instance.Draft.Evaluation.Occurrences.Should().NotBeEmpty();
         await editor.Find("input[aria-label='Workspace:CronEditor:Expression']").InputAsync("0 */10 * * * *");
-        await FindAction(provider, "Workspace:SaveCron").ClickAsync();
+        await SubmitPolicyAsync(provider.FindComponent<JobPolicyDialog>(), ["0 */10 * * * *", "Inherit", "Inherit"], string.Empty);
         (await dialog.Result)!.Canceled.Should().BeFalse();
 
         var persisted = await context.Store.GetOperationalSummaryAsync(JobSchedulerUiTestContext.SCOPE,
@@ -398,9 +398,9 @@ public sealed class SchedulerOperationalPagesTests
 
         var save = FindAction(provider, "Common:Save");
         save.HasAttribute("disabled").Should().BeFalse();
-        await save.ClickAsync();
+        await SubmitPolicyAsync(provider.FindComponent<JobPolicyDialog>(), ["", "", "", "", ""], "disabled");
 
-        provider.FindComponents<MudAlert>().Should().Contain(alert => alert.Instance.Severity == Severity.Error);
+        provider.FindAll("[role=alert]:not([hidden])").Should().NotBeEmpty();
         dialog.Result.IsCompleted.Should().BeFalse();
         var definition = await context.Store.GetDefinitionAsync(
             JobSchedulerUiTestContext.SCOPE,
@@ -428,7 +428,7 @@ public sealed class SchedulerOperationalPagesTests
         save.HasAttribute("disabled").Should().BeFalse();
 
         context.Access.BlockAuthorization();
-        var saveTask = save.ClickAsync();
+        var saveTask = SubmitPolicyAsync(provider.FindComponent<JobPolicyDialog>(), ["", "", "", "", ""], "disabled");
         try
         {
             await context.Access.AuthorizationStarted.WaitAsync(TimeSpan.FromSeconds(10), Xunit.TestContext.Current.CancellationToken);
@@ -558,6 +558,17 @@ public sealed class SchedulerOperationalPagesTests
         await state.LoadTableAsync(new ExecutionPageRequest(1, 20), Xunit.TestContext.Current.CancellationToken);
         state.Executions.Should().ContainSingle(item =>
             item.InstanceId == execution.InstanceId && item.State == JobExecutionState.Cancelled);
+    }
+
+    // Simulate the local browser adapter's acknowledgement and complete submission, not a second button path.
+    private static Task SubmitPolicyAsync(IRenderedComponent<JobPolicyDialog> editor, string[] fields, string mode)
+    {
+        var id = editor.Find("form").Id!;
+        return editor.InvokeAsync(async () =>
+        {
+            editor.Instance.AcknowledgeEdit(id, 1);
+            await editor.Instance.SubmitAsync(id, 1, 1, fields, mode);
+        });
     }
 
     private static AngleSharp.Dom.IElement FindAction<T>(IRenderedComponent<T> surface, string label)

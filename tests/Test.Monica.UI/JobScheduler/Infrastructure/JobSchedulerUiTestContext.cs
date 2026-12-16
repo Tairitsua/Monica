@@ -38,6 +38,7 @@ public sealed class JobSchedulerUiTestContext : BunitContext
         IJobSchedulerWorkerInsightProvider? workerInsight = null)
     {
         JSInterop.Mode = JSRuntimeMode.Loose;
+        JSInterop.SetupModule("./_content/Monica.JobScheduler.UI/Components/JobPolicyDialog.razor.js").Mode = JSRuntimeMode.Loose;
         var schedulerClock = timeProvider ?? TimeProvider.System;
         var configuredTimeZone = schedulerTimeZone ?? TimeZoneInfo.Utc;
         Store = new InMemoryJobSchedulerStore(schedulerClock);

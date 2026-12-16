@@ -91,18 +91,18 @@ public sealed class OperationalPolicyScheduleEditorTests
         var draft = CreateDraft();
         var cut = context.Render<OperationalPolicyScheduleEditor>(parameters => parameters
             .Add(component => component.Draft, draft));
-        var seconds = cut.Find("input[aria-label='Policy:Schedule:Fields:Second']");
+        var seconds = cut.Find("select[aria-label='Policy:Schedule:Fields:Second']");
         seconds.Change("7");
 
         draft.SetMode(CronExpressionMode.FiveFields).IsSuccess.Should().BeTrue();
         cut.Render(parameters => parameters.Add(component => component.Draft, draft));
-        cut.FindAll("input[aria-label='Policy:Schedule:Fields:Second']").Should().BeEmpty();
+        cut.FindAll("select[aria-label='Policy:Schedule:Fields:Second']").Should().BeEmpty();
 
         draft.SetMode(CronExpressionMode.SixFieldsWithSeconds).IsSuccess.Should().BeTrue();
         cut.Render(parameters => parameters.Add(component => component.Draft, draft));
 
-        cut.Find("input[aria-label='Policy:Schedule:Fields:Second']")
-            .GetAttribute("value").Should().Be("7");
+        var selected = (AngleSharp.Html.Dom.IHtmlSelectElement)cut.Find("select[aria-label='Policy:Schedule:Fields:Second']");
+        selected.Value.Should().Be("7");
     }
 
     private static CronPolicyDraft CreateDraft() => CronPolicyDraft.Create(

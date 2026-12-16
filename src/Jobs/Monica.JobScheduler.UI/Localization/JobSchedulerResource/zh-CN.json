@@ -598,6 +598,7 @@
     "MaxRecordsHelp": "留空继承 100；设为 0 可禁用按数量保留。",
     "MaxDaysHelp": "留空继承不限制保留时长。",
     "Saved": "运维策略已保存。",
+    "Unconfirmed": "无法确认提交结果。请关闭并重新打开策略编辑器，核对已保存的配置后再决定是否重试。",
     "UnsavedChanges": "存在未保存的运维变更",
     "NoChanges": "尚未修改",
     "Provenance": {

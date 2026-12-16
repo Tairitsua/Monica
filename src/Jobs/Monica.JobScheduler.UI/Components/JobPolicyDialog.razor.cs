@@ -1,7 +1,7 @@
 using System.Globalization;
-using System.Numerics;
 using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.Localization;
+using Microsoft.JSInterop;
 using Monica.Core.Results;
 using Monica.JobScheduler.Facades;
 using Monica.JobScheduler.Models;
@@ -30,16 +30,17 @@ public partial class JobPolicyDialog : IAsyncDisposable
     private JobPolicyEditorState? _state;
     private bool _isSaving;
     private string? _error;
-    private MudForm? _policyForm;
-    private bool _policyInputsValid = true;
-    private bool _hasInvalidTimeoutDraft;
-    private decimal? _invalidTimeoutMinutes;
-    private IConverter<int?, string?> _concurrencyConverter = null!;
-    private IConverter<int?, string?> _retryConverter = null!;
-    private IConverter<int?, string?> _recordCountConverter = null!;
-    private IConverter<int?, string?> _retentionDaysConverter = null!;
-    private IConverter<decimal?, string?> _timeoutConverter = null!;
+    private readonly string _editorId = $"policy-{Guid.NewGuid():N}";
+    private PolicyNumberDraft[] _numbers = [];
+    private ElementReference _form;
+    private ElementReference _actions;
+    private DotNetObjectReference<JobPolicyDialog>? _receiver;
+    private long _edit;
+    private long _receipt;
+    private bool _committed;
+    private bool _reloadRequired;
 
+    [Inject] private IJSRuntime JS { get; set; } = null!;
     [CascadingParameter] private IMudDialogInstance MudDialog { get; set; } = null!;
     [Inject] private JobSchedulerFacade Facade { get; set; } = null!;
     [Inject] private PermissionViewState Access { get; set; } = null!;
@@ -67,53 +68,83 @@ public partial class JobPolicyDialog : IAsyncDisposable
             state.ConflictPreviousPolicyRevision ?? L["Common:NotAvailable"].Value,
             state.Definition.Policy.ConcurrencyStamp];
 
+    /// <inheritdoc />
     protected override void OnInitialized()
     {
-        _concurrencyConverter = CreateNumericConverter<int>(NumberStyles.Integer, "Policy:Validation:WholeNumber");
-        _retryConverter = CreateNumericConverter<int>(NumberStyles.Integer, "Policy:Validation:WholeNumber");
-        _recordCountConverter = CreateNumericConverter<int>(NumberStyles.Integer, "Policy:Validation:WholeNumber");
-        _retentionDaysConverter = CreateNumericConverter<int>(NumberStyles.Integer, "Policy:Validation:WholeNumber");
-        _timeoutConverter = CreateNumericConverter<decimal>(NumberStyles.Float, "Policy:Validation:Number");
+        _state = JobPolicyEditorState.Create(Definition, OperationalSummary, ObservedAtUtc ?? TimeProvider.GetUtcNow());
+        if (!ScheduleOnly)
+            _numbers = [.. Enum.GetValues<PolicyNumber>().Select(field => new PolicyNumberDraft(field, _state))];
     }
 
-    private IConverter<TNumber?, string?> CreateNumericConverter<TNumber>(NumberStyles styles, string errorKey)
-        where TNumber : struct, INumber<TNumber>
+    /// <inheritdoc />
+    protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        string? invalidText = null;
-        return Conversions.From<TNumber?, string?>(
-            // MudNumericField reformats on blur; keep failed text until the user corrects or clears it.
-            value => invalidText ?? value?.ToString(null, CultureInfo.InvariantCulture),
-            text =>
+        if (!firstRender || IsDisposed) return;
+        try
+        {
+            await _lifetime.RunAsync(async token =>
             {
-                if (string.IsNullOrWhiteSpace(text))
-                {
-                    invalidText = null;
-                    return null;
-                }
-
-                if (TNumber.TryParse(text, styles, CultureInfo.InvariantCulture, out var value))
-                {
-                    invalidText = null;
-                    return value;
-                }
-
-                invalidText = text;
-                throw new FormatException(L[errorKey]);
+                await using var module = await JS.InvokeAsync<IJSObjectReference>("import", token,
+                    "./_content/Monica.JobScheduler.UI/Components/JobPolicyDialog.razor.js");
+                token.ThrowIfCancellationRequested();
+                _receiver = DotNetObjectReference.Create(this);
+                await module.InvokeVoidAsync("attach", token, _form, _actions, _receiver);
             });
+        }
+        catch (OperationCanceledException) when (IsDisposed) { }
+        catch (JSDisconnectedException) { }
     }
 
-    protected override void OnParametersSet() => _lifetime.TryApply(() =>
-        _state ??= JobPolicyEditorState.Create(Definition, OperationalSummary, ObservedAtUtc ?? TimeProvider.GetUtcNow()));
+    /// <summary>Acknowledges the latest browser edit sequence for this live editor. Does not authorize a save.</summary>
+    [JSInvokable]
+    public void AcknowledgeEdit(string editorId, long revision)
+    {
+        if (editorId != _editorId || revision <= _edit || IsDisposed || _isSaving || _committed) return;
+        _edit = revision;
+        StateHasChanged();
+    }
+
+    /// <summary>Accepts a single form submission for the acknowledged draft, rejecting stale and duplicate deliveries.</summary>
+    /// <remarks>The sequence belongs to this dialog only. Persistence remains subject to authorization and optimistic concurrency.</remarks>
+    [JSInvokable]
+    public async Task SubmitAsync(string editorId, long requestId, long revision, string[] fields, string mode)
+    {
+        if (IsDisposed || _isSaving || _committed || editorId != _editorId || requestId != _receipt + 1) return;
+        if (revision == _edit && MatchesDraft(fields, mode))
+        {
+            var save = SaveAsync();
+            if (!save.IsCompleted) StateHasChanged();
+            await save;
+        }
+        if (IsDisposed || _committed) return;
+        // Every failure, including an identical repeated error, has a distinct receipt.
+        _receipt = requestId;
+        StateHasChanged();
+    }
+
+    private bool MatchesDraft(string[] fields, string mode)
+    {
+        if (_state is null) return false;
+        if (!ScheduleOnly)
+            return mode == (_state.DisabledOverride switch { true => "disabled", false => "enabled", null => "inherit" })
+                && fields.SequenceEqual(_numbers.Select(row => row.Text));
+        return _state.Schedule is { } schedule && fields.SequenceEqual(ScheduleFields(schedule));
+    }
+
+    private static IEnumerable<string> ScheduleFields(CronPolicyDraft schedule)
+    {
+        yield return schedule.EffectiveExpression;
+        foreach (var boundary in new[] { schedule.StartBoundary, schedule.EndBoundary })
+        {
+            yield return boundary.Mode.ToString();
+            if (boundary.Mode != CronBoundaryOverrideMode.Value) continue;
+            yield return boundary.LocalDate?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) ?? string.Empty;
+            yield return boundary.LocalTime?.ToString(@"hh\:mm\:ss", CultureInfo.InvariantCulture) ?? string.Empty;
+        }
+    }
 
     private async Task SaveAsync()
     {
-        if (IsDisposed || _isSaving) return;
-        if (!ScheduleOnly && _policyForm is { } form)
-        {
-            await form.ValidateAsync();
-            if (IsDisposed || !form.IsValid || !IsTimeoutInputValid) return;
-        }
-
         PolicySaveRequest? request = null;
         _lifetime.TryApply(() =>
         {
@@ -156,35 +187,65 @@ public partial class JobPolicyDialog : IAsyncDisposable
         var policy = result.Data;
         if (result.IsFailure())
         {
-            if (result.Status == ResultStatus.Conflict) await RebaseAfterConflictAsync(request, cancellationToken);
+            if (result.Status is ResultStatus.Conflict or ResultStatus.InternalError)
+                await ReconcileAsync(request, result.Status == ResultStatus.InternalError, cancellationToken);
             else ApplyError(request, error.DisplayMessage(L));
             return;
         }
-        if (!_lifetime.TryApply(() => request.State.ClearConflict())) return;
+        Accept(request, policy!);
+    }
+
+    private void Accept(PolicySaveRequest request, JobPolicy policy)
+    {
+        if (!_lifetime.TryApply(() =>
+            {
+                request.State.ClearConflict();
+                _committed = true;
+            })) return;
         if (!IsDisposed) MudDialog.Close(DialogResult.Ok(policy));
     }
 
-    private async Task RebaseAfterConflictAsync(PolicySaveRequest request, CancellationToken cancellationToken)
+    private async Task ReconcileAsync(PolicySaveRequest request, bool uncertain, CancellationToken cancellationToken)
     {
         if (!(await Access.EvaluateAsync(JobSchedulerPermissions.View, ct: cancellationToken)).IsAllowed)
         {
+            if (uncertain) _lifetime.TryApply(() => _reloadRequired = true);
             ApplyError(request, L["Access:DeniedDescription"]);
             return;
         }
         cancellationToken.ThrowIfCancellationRequested();
+        // A storage exception can occur after a commit. Read the exact target before permitting another write.
         var latestResult = await Facade.GetOperationalSummaryAsync(request.JobId, cancellationToken);
         if (IsDisposed || !ReferenceEquals(_state, request.State)) return;
-        var loadError = latestResult.WithoutData();
         var latest = latestResult.Data;
         if (latestResult.IsFailure() || latest is null)
         {
-            ApplyError(request, loadError.DisplayMessage(L) ?? L["Policy:Conflict:ReloadFailed"]);
+            _lifetime.TryApply(() =>
+            {
+                _reloadRequired = true;
+                _error = L[uncertain ? "Policy:Unconfirmed" : "Policy:Conflict:ReloadFailed"];
+            });
             return;
+        }
+        if (uncertain)
+        {
+            var policy = latest.Definition.Policy;
+            if (policy.ConcurrencyStamp == request.Change.ExpectedConcurrencyStamp)
+            {
+                ApplyError(request, L["Catalog:Messages:UpdateFailed"]);
+                return;
+            }
+            if (policy.Overrides == request.Change.Overrides)
+            {
+                Accept(request, policy);
+                return;
+            }
         }
         var observedAt = TimeProvider.GetUtcNow();
         _lifetime.TryApply(() =>
         {
             request.State.RebaseAfterConflict(latest.Definition, latest, observedAt, operationalPolicyOnly: !ScheduleOnly);
+            foreach (var row in _numbers) row.Rebase(request.State);
             _error = null;
         });
     }
@@ -198,42 +259,62 @@ public partial class JobPolicyDialog : IAsyncDisposable
     {
         if (_isSaving || _state is not { } state) return;
         update(state);
-        _error = null;
+        if (!_reloadRequired) _error = null;
     });
 
     private void SetDisabledOverride(bool? value) => UpdateDraft(state => state.DisabledOverride = value);
-    private void SetMaxConcurrency(int? value) => UpdateDraft(state => state.MaxConcurrencyOverride = value);
-    private void SetRetryCount(int? value) => UpdateDraft(state => state.RetryCountOverride = value);
-    private void SetMaxRecords(int? value) => UpdateDraft(state => state.MaxRetainedHistoryRecords = value);
-    private void SetMaxRetentionDays(int? value) => UpdateDraft(state => state.MaxRetentionDays = value);
+    private void EditNumber(PolicyNumberDraft row, string? text) =>
+        UpdateDraft(state => row.Edit(state, text ?? string.Empty));
+
     private void DraftChanged() => UpdateDraft(static _ => { });
     private void DiscardScheduleDraft() => UpdateDraft(static state => state.DiscardScheduleDraft());
 
-    private bool IsTimeoutInputValid => !_hasInvalidTimeoutDraft && (_state?.IsTimeoutValid ?? true);
-
-    private decimal? TimeoutOverrideMinutes => _hasInvalidTimeoutDraft
-        ? _invalidTimeoutMinutes
-        : _state is { HasTimeoutOverride: true } state
-            ? state.EffectiveTimeout.Ticks / (decimal)TimeSpan.TicksPerMinute
-            : null;
-
-    private void SetTimeoutOverrideMinutes(decimal? value) => UpdateDraft(state =>
+    private string NumberError(PolicyNumberDraft row, string label) => row.Error switch
     {
-        _hasInvalidTimeoutDraft = !state.TrySetTimeoutMinutes(value);
-        _invalidTimeoutMinutes = _hasInvalidTimeoutDraft ? value : null;
-    });
+        PolicyInputError.Number => L["Policy:Validation:Number"],
+        PolicyInputError.WholeNumber => L["Policy:Validation:WholeNumber"],
+        PolicyInputError.Minimum => L["Policy:Validation:NumericMinimum", label, row.Minimum],
+        PolicyInputError.Timeout => L["Policy:Validation:Timeout"],
+        _ => string.Empty
+    };
+
+    private string Declared(PolicyNumber field) => field switch
+    {
+        PolicyNumber.MaxConcurrency => _state!.Definition.Declaration.MaxConcurrency.ToString(),
+        PolicyNumber.RetryCount => _state!.Definition.Declaration.RetryCount.ToString(),
+        PolicyNumber.ExecutionTimeout => FormatDuration(_state!.Definition.Declaration.MaxExecutionTimeout),
+        PolicyNumber.MaxRecords => JobPolicy.DEFAULT_MAX_RETAINED_HISTORY_RECORDS.ToString(),
+        PolicyNumber.MaxDays => L["Policy:Values:NoLimit"],
+        _ => throw new ArgumentOutOfRangeException(nameof(field))
+    };
+
+    private string Effective(PolicyNumber field) => field switch
+    {
+        PolicyNumber.MaxConcurrency => _state!.EffectiveMaxConcurrency.ToString(),
+        PolicyNumber.RetryCount => _state!.EffectiveRetryCount.ToString(),
+        PolicyNumber.ExecutionTimeout => FormatDuration(_state!.EffectiveTimeout),
+        PolicyNumber.MaxRecords => _state!.EffectiveMaxRetainedHistoryRecords == 0
+            ? L["Policy:Values:NoLimit"] : _state.EffectiveMaxRetainedHistoryRecords.ToString(),
+        PolicyNumber.MaxDays => _state!.EffectiveMaxRetentionDays is { } days
+            ? L["Policy:Values:Days", days] : L["Policy:Values:NoLimit"],
+        _ => throw new ArgumentOutOfRangeException(nameof(field))
+    };
 
     private int PolicyChangeCount => _state?.OperationalPolicyChangeCount ?? 0;
 
-    private bool CanSaveDraft => _state is { } state
-        && (ScheduleOnly ? state.CanSave : state.CanSaveOperationalPolicy);
+    private bool CanSaveDraft => !_reloadRequired && !_committed && _state is { } state
+        && (ScheduleOnly ? state.CanSave : state.CanSaveOperationalPolicy && _numbers.All(row => row.IsValid));
 
     private string EnabledLabel(bool enabled) => enabled ? L["Policy:Values:Enabled"] : L["Policy:Values:Disabled"];
     private string FormatDuration(TimeSpan value) => TimePresentation.FormatDuration(value);
     private void Cancel() { if (!IsDisposed && !_isSaving) MudDialog.Cancel(); }
 
     /// <summary>Cancels and drains the admitted save, then releases its draft; concurrent calls share actual completion.</summary>
-    public ValueTask DisposeAsync() => _lifetime.RetireAsync(() => _state = null);
+    public ValueTask DisposeAsync() => _lifetime.RetireAsync(() =>
+    {
+        _receiver?.Dispose();
+        _state = null;
+    });
 
     private sealed record PolicySaveRequest(JobPolicyEditorState State, JobId JobId, JobPolicyChange Change);
 }
