@@ -65,4 +65,64 @@ public sealed class MoDialogsTests
         Assert.Empty(dialogs.Active);
         Assert.Throws<ObjectDisposedException>(() => dialogs.Open<MoDialog>("Late"));
     }
+
+    [Fact]
+    public async Task Retirement_WhenCancelledBeforeRender_ShouldCompleteAndRejectLateRegistration()
+    {
+        using var dialogs = new MoDialogs();
+        var session = dialogs.Open<MoDialog>("Before render");
+        var retirement = session.Retirement;
+        Assert.False(retirement.IsCompleted);
+
+        session.Cancel();
+
+        Assert.True(retirement.IsCompletedSuccessfully);
+        Assert.False(session.TryRegisterRetirement(() => throw new InvalidOperationException("Too late")));
+        Assert.False((await session.Completion).Accepted);
+    }
+
+    [Fact]
+    public async Task Retirement_WhenCleanupIsPending_ShouldPublishDecisionAndDrainEachOwnerOnce()
+    {
+        using var dialogs = new MoDialogs();
+        var session = dialogs.Open<MoDialog>("Editor");
+        var confirm = dialogs.Open<MoDialog>("Confirmation");
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var calls = 0;
+        Assert.True(session.TryRegisterRetirement(() =>
+        {
+            ++calls;
+            confirm.Cancel();
+            return release.Task;
+        }));
+        Assert.False(session.TryRegisterRetirement(() => throw new InvalidOperationException("Duplicate")));
+
+        session.Accept("saved");
+        session.Cancel();
+
+        Assert.Equal("saved", (await session.Completion).Value);
+        Assert.False((await confirm.Completion).Accepted);
+        Assert.False(session.Retirement.IsCompleted);
+        release.SetResult();
+        await session.Retirement;
+        Assert.Equal(1, calls);
+    }
+
+    [Fact]
+    public async Task Retirement_WhenOneCallbackFails_ShouldPreserveDecisionsAndRetireOtherSessions()
+    {
+        using var dialogs = new MoDialogs();
+        var first = dialogs.Open<MoDialog>("First");
+        var second = dialogs.Open<MoDialog>("Second");
+        var failure = new InvalidOperationException("Cleanup failed");
+        Assert.True(second.TryRegisterRetirement(() => throw failure));
+
+        dialogs.Retire(navigation: true);
+
+        Assert.Same(failure, await Assert.ThrowsAsync<InvalidOperationException>(() => second.Retirement));
+        Assert.False((await second.Completion).Accepted);
+        Assert.False((await first.Completion).Accepted);
+        Assert.True(first.Retirement.IsCompletedSuccessfully);
+        Assert.Empty(dialogs.Active);
+    }
 }

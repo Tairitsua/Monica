@@ -94,7 +94,8 @@ public sealed class ModuleSystemWorkbenchComponentTests
             .Instance.Session.IsModuleDrawerOpen.Should().BeTrue());
         var session = cut.FindComponent<ModuleWorkbenchModuleDrawer>().Instance.Session;
         cut.WaitForElement("button[aria-label='Aria:CloseModuleDrawer']");
-        await cut.InvokeAsync(cut.FindComponent<MoModal>().Instance.RequestDismissAsync);
+        var modal = cut.FindComponent<MoModal>();
+        await modal.InvokeAsync(() => modal.Instance.RequestDismissAsync(backdrop: false));
 
         cut.WaitForAssertion(() =>
         {
