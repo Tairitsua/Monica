@@ -54,11 +54,11 @@ else
             <header class="kf-region-heading"><div><h2>@L["Replica:TopicDistribution"]</h2><p>@L["Replica:TopicDistributionBody"]</p></div></header>
             <div class="kf-distributions">
                 <KafkaDistribution Title="@L["Replica:ReplicationHealth"]" Subtitle="@Number(topics.Count)" Items="@HealthItems(topics)" Selected="@scope"
-                                   SelectedChanged='value => Toggle("scope", value)' />
+                                   QueryKey="scope" />
                 <KafkaDistribution Title="@L["Replica:PartitionScale"]" Subtitle="@L["Replica:PartitionSkewRule"]" Items="@TopologyItems(topics)" Selected="@topology"
-                                   SelectedChanged='value => Toggle("topo", value)' />
+                                   QueryKey="topo" />
                 <KafkaDistribution Title="@L["Replica:RetentionMix"]" Subtitle="@Number(topics.Count)" Items="@RetentionItems(topics)" Selected="@ret"
-                                   SelectedChanged='value => Toggle("ret", value)' />
+                                   QueryKey="ret" />
             </div>
         </div>
     </section>
@@ -69,22 +69,23 @@ else
             <h2>@L["Replica:TopicInventory"]</h2><span class="mo-vl-badge mo-vl-badge--count mo-vl-role--neutral">@rows.Length / @topics.Count</span>
         </header>
         <div class="kf-toolbar">
-            <KafkaSearch Label="@L["Replica:SearchTopics"]" Value="@q" ValueChanged='value => Set("q", value)' />
+            <MoQuerySearch Label="@L["Replica:SearchTopics"]" Query="@q" ClearLabel="@L["Replica:ClearSearch"]" />
             <div class="mo-vl-chips" role="group" aria-label="@L["Replica:ScopeFilter"]">
                 @foreach (var choice in new[] { "", "application", "internal", "unavailable", "rf1" })
                 {
                     <MoFilterChip Class="mo-vl-chip--instrument" Pill="true" Label="@L[choice.Length == 0 ? "Replica:All" : $"Replica:TopicScope:{choice}"]"
                                   Count="@possible.Count(t => Scope(t, choice))" ShowDot="@(choice.Length != 0)" Role="@ScopeRole(choice)"
-                                  Selected="@(choice == scope)" SelectedChanged='() => Toggle("scope", choice)' />
+                                  Selected="@(choice == scope)" data-mo-query-key="scope" value="@choice" data-mo-toggle data-mo-replace />
                 }
                 @if (q.Length + scope.Length + topology.Length + ret.Length + sort.Length != 0)
                 {
-                    <button type="button" class="mo-button mo-vl-button" data-variant="outlined" data-size="small" @onclick='() => Clear("q", "scope", "topo", "ret", "sort")'>@L["Replica:ClearFilters"]</button>
+                    <button type="button" class="mo-button mo-vl-button" data-variant="outlined" data-size="small" data-mo-reset-keys="q scope topo ret sort" data-mo-replace>@L["Replica:ClearFilters"]</button>
                 }
             </div>
             <div class="kf-sort">
                 <span>@L["Replica:Sort"]</span>
-                <select class="mo-input mo-select-compact mo-select-compact--surface" aria-label="@L["Replica:Sort"]" @bind:get="@(sort.Length == 0 ? "retained" : sort)" @bind:set='value => Set("sort", value == "retained" ? null : value)'>
+                <select class="mo-input mo-select-compact mo-select-compact--surface" aria-label="@L["Replica:Sort"]" value="@(sort.Length == 0 ? "retained" : sort)"
+                        data-mo-query-key="sort" data-mo-default="retained" data-mo-replace>
                     @foreach (var item in new[] { "retained", "name", "partitions", "attention" })
                     {
                         <option value="@item">@L[$"Replica:SortBy:{item}"]</option>
@@ -95,9 +96,9 @@ else
         @if (topology.Length + ret.Length > 0 || scope is "healthy" or "skewed")
         {
             <div class="kf-active-filters mo-vl-chips">
-                @if (topology.Length > 0) { <MoFilterChip Label="@L[$"Replica:Topology:{topology}"]" Icon="@MoIcons.Close" Selected="true" SelectedChanged='() => Set("topo", null)' /> }
-                @if (ret.Length > 0) { <MoFilterChip Label="@L[$"Replica:RetentionBucket:{ret}"]" Icon="@MoIcons.Close" Selected="true" SelectedChanged='() => Set("ret", null)' /> }
-                @if (scope == "healthy") { <MoFilterChip Label="@L["Replica:TopicScope:healthy"]" Icon="@MoIcons.Close" Selected="true" SelectedChanged='() => Set("scope", null)' /> }
+                @if (topology.Length > 0) { <MoFilterChip Label="@L[$"Replica:Topology:{topology}"]" Icon="@MoIcons.Close" Selected="true" data-mo-query-key="topo" data-mo-replace /> }
+                @if (ret.Length > 0) { <MoFilterChip Label="@L[$"Replica:RetentionBucket:{ret}"]" Icon="@MoIcons.Close" Selected="true" data-mo-query-key="ret" data-mo-replace /> }
+                @if (scope == "healthy") { <MoFilterChip Label="@L["Replica:TopicScope:healthy"]" Icon="@MoIcons.Close" Selected="true" data-mo-query-key="scope" data-mo-replace /> }
             </div>
         }
         @if (rows.Length == 0)
