@@ -29,7 +29,7 @@
         }
         @if (resources is null && Session.ResourceActivationsState != ModuleSystemLazyLoadState.Failed)
         {
-            <MoContentState Loading="true" Compact="true"><MudProgressCircular Indeterminate="true" Size="Size.Small" />@L["Load:Loading"]</MoContentState>
+            <MoContentState Loading="true" Compact="true"><span class="mo-spinner" data-tone="primary" data-size="small" aria-hidden="true"></span>@L["Load:Loading"]</MoContentState>
         }
         else if (entries.Length == 0 && resources is not null)
         {

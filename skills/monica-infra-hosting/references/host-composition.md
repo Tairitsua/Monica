@@ -75,7 +75,7 @@ The selected file list comes entirely from its highest-priority contributing pro
 
 ## Module System workbench
 
-Register `monica.AddModuleSystemUI()` from `Monica.Core.UI` in a Shell host. Grant either permission independently or both for the complete workbench.
+Register `monica.AddModuleSystemUI()` from `Monica.Core.UI` in a Web host. This brings in the Console surface. Add `monica.AddUIShell()` only when the host wants shared navigation. Grant either permission independently or both for the complete workbench.
 
 | Grant | Pages and evidence |
 | --- | --- |
