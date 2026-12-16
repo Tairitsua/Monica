@@ -24,9 +24,7 @@
     font-size: 13px;
     overflow-wrap: anywhere;
 }
-.document-range { margin-inline-end: auto; color: var(--mo-color-text-muted); }
-.mo-pager { font-size: 12px; }
-.mo-pager select { width: auto; min-width: 4rem; }
+.document-table select { width: auto; min-width: 4rem; }
 @container documents (max-width: 820px) {
     /* Retain the table header in the accessibility tree. */
     thead {
@@ -52,8 +50,4 @@
         color: var(--mo-color-text-muted);
     }
     .document-table ::deep td > * { grid-column: 2; min-width: 0; justify-self: start; }
-    .mo-pager { gap: 4px; padding: 12px; }
-}
-@container documents (max-width: 400px) {
-    .document-range { flex-basis: 100%; text-align: end; }
 }

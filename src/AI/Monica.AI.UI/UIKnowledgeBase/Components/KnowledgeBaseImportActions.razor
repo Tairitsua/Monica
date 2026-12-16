@@ -16,11 +16,8 @@
         </div>
         <div class="file-import">
             <MoAuthorize Permission="@KnowledgeBasePermissions.Manage" Context="access">
-                <label class="mo-button ai-file-picker" data-variant="outlined">
-                    <MoIcon Icon="@MoIcons.FileUpload" />
-                    @L["RAG:Indexing:UploadFile"]
-                    <InputFile @key="_selection" accept=".txt,.md,.pdf" disabled="@_uploading" OnChange="UploadAsync" />
-                </label>
+                <KnowledgeFilePicker Label="@L["RAG:Indexing:UploadFile"]" Accept=".txt,.md,.pdf"
+                                     Disabled="@_uploading" OnChange="UploadAsync" />
             </MoAuthorize>
             <span>@L["KnowledgeWorkbench:UploadHint"]</span>
         </div>
@@ -33,17 +30,12 @@
     private string? SelectedMarkdownGroup { get => PageState.SelectedMarkdownGroup; set => PageState.SelectedMarkdownGroup = value; }
 
     private bool _uploading;
-    private int _selection;
 
     private async Task UploadAsync(InputFileChangeEventArgs args)
     {
         if (_uploading) return;
         _uploading = true;
         try { await PageState.UploadFileAsync(args.File); }
-        finally
-        {
-            _uploading = false;
-            _selection++;
-        }
+        finally { _uploading = false; }
     }
 }

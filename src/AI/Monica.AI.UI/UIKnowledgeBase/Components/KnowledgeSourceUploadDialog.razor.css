@@ -13,8 +13,8 @@
 .kr-upload-field :is(input,textarea):focus-visible { outline: 1.5px solid var(--mo-color-accent); outline-offset: -1px; }
 .kr-upload-actions { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 8px; width: 100%; padding: 18px 22px; }
 .kr-upload-actions .mo-button { min-height: 34px; padding-inline: 14px; font-size: 13px; line-height: 1.35; }
-.kr-upload-picker .mo-button { min-height: 28px; padding: 3px 9px; font-size: 12.5px; }
-.kr-upload-picker .mo-button[data-variant=outlined]:not([data-tone]):not(:disabled) {
+.kr-upload-picker ::deep .mo-button { min-height: 28px; padding: 3px 9px; font-size: 12.5px; }
+.kr-upload-picker ::deep .mo-button[data-variant=outlined]:not([data-tone]):not(:disabled) {
     border-color: var(--mo-color-input-border); background: var(--mo-color-surface); color: var(--mo-color-text);
 }
 

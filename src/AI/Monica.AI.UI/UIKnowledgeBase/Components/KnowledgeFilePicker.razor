@@ -1,0 +1,18 @@
+<label class="mo-button ai-file-picker" data-variant="outlined" data-size="@Size">
+    <MoIcon Icon="@MoIcons.Upload" />
+    @Label
+    <InputFile accept="@Accept" disabled="@Disabled" OnChange="@OnChange" />
+</label>
+
+@code {
+    /// <summary>Localized visible and accessible name for the native file input.</summary>
+    [Parameter, EditorRequired] public required string Label { get; set; }
+    /// <summary>Comma-separated file type hints for the native chooser.</summary>
+    [Parameter, EditorRequired] public required string Accept { get; set; }
+    /// <summary>Handles a file selection. Keep the input mounted while the owner reads the stream.</summary>
+    [Parameter, EditorRequired] public EventCallback<InputFileChangeEventArgs> OnChange { get; set; }
+    /// <summary>Prevents another selection while the owner is reading a file.</summary>
+    [Parameter] public bool Disabled { get; set; }
+    /// <summary>Optional Console button size.</summary>
+    [Parameter] public string? Size { get; set; }
+}
