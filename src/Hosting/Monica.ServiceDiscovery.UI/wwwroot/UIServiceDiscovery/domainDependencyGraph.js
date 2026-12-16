@@ -341,8 +341,10 @@ function createDomainDependencyGraph(d3, container, callbacks = {}) {
     let tierMeta = null;
     let lastLayoutKey = "";
 
+    const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const minZoom = 0.32, maxZoom = 2.4;
     const zoom = d3.zoom()
-        .scaleExtent([0.32, 2.4])
+        .scaleExtent([minZoom, maxZoom])
         .on("zoom", event => {
             viewport.attr("transform", event.transform);
             callbacks.onZoomChange?.(Math.round(event.transform.k * 100));
@@ -356,7 +358,7 @@ function createDomainDependencyGraph(d3, container, callbacks = {}) {
 
     const getBox = () => {
         const rect = container.getBoundingClientRect();
-        return { width: Math.max(480, rect.width || 720), height: Math.max(460, rect.height || 540) };
+        return { width: rect.width || 720, height: rect.height || 540 };
     };
 
     const getActiveNeighborhood = () => {
@@ -470,8 +472,7 @@ function createDomainDependencyGraph(d3, container, callbacks = {}) {
     };
 
     const redrawGeometry = (animate = false) => {
-        const reduced = window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
-        const dur = animate && !reduced ? 460 : 0;
+        const dur = animate && !reducedMotion.matches ? 460 : 0;
         const cardSize = getCardSize(state.layout, state.granularity);
         const portOffsets = computePortOffsets(state.links, posMap);
 
@@ -558,16 +559,22 @@ function createDomainDependencyGraph(d3, container, callbacks = {}) {
         const padX = 28, padY = 28;
         const spanX = Math.max(1, maxX - minX + padX * 2);
         const spanY = Math.max(1, maxY - minY + padY * 2);
-        const k = Math.max(0.36, Math.min(1.15, Math.min(width / spanX, height / spanY)));
+        const k = Math.min(1.15, width / spanX, height / spanY);
+        // Keep the fitted scale reachable with the wheel and zoom controls on narrow screens.
+        zoom.scaleExtent([Math.min(minZoom, k), maxZoom]);
         const tx = (width - (minX + maxX) * k) / 2;
         const ty = (height - (minY + maxY) * k) / 2;
         const target = d3.zoomIdentity.translate(tx, ty).scale(k);
-        const reduced = window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
-        if (animate && !reduced) {
+        if (animate && !reducedMotion.matches) {
             svg.transition().duration(380).ease(easeOutCubic).call(zoom.transform, target);
         } else {
-            svg.call(zoom.transform, target);
+            svg.interrupt().call(zoom.transform, target);
         }
+    };
+
+    const zoomBy = factor => {
+        const selection = reducedMotion.matches ? svg.interrupt() : svg.transition().duration(220);
+        selection.call(zoom.scaleBy, factor);
     };
 
     const drag = d3.drag()
@@ -749,8 +756,8 @@ function createDomainDependencyGraph(d3, container, callbacks = {}) {
             state.hoverPairKey = key;
             applyVisualEmphasis();
         },
-        zoomIn() { svg.transition().duration(220).call(zoom.scaleBy, 1.24); },
-        zoomOut() { svg.transition().duration(220).call(zoom.scaleBy, 0.8); },
+        zoomIn() { zoomBy(1.24); },
+        zoomOut() { zoomBy(0.8); },
         fitView() { fitView(true); },
         destroy() {
             resizeObserver.disconnect();

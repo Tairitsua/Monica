@@ -37,11 +37,11 @@
                         <div class="mo-side-sheet-body">@ChildContent</div>
                     }
                 </div>
+                <MoNotificationOutlet />
                 @if (FooterContent is not null)
                 {
                     <footer class="mo-side-sheet-footer">@FooterContent</footer>
                 }
-                <MoNotificationOutlet />
             </CascadingValue>
         </dialog>
     </MoModal>

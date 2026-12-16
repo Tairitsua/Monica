@@ -3,15 +3,13 @@
 <nav class="k8-pager" aria-label="@L["Workspace:PagerRows"]">
     <div class="k8-pager-size">
         <span>@L["Workspace:PagerRows"]</span>
-        <MudSelect T="int" Value="@Size" ValueChanged="SizeChanged" aria-label="@L["Workspace:PagerRows"]"
-                   Variant="Variant.Outlined" Margin="Margin.Dense" Dense="true"
-                   OuterClass="k8-page-size-select" Class="mo-select-compact" PopoverClass="mo-select-compact-popover"
-                   OpenIcon="@MoIcons.ChevronDown" CloseIcon="@MoIcons.ChevronUp">
+        <select class="mo-input mo-select-compact k8-page-size-select"
+                aria-label="@L["Workspace:PagerRows"]" @bind:get="Size" @bind:set="SizeChanged.InvokeAsync">
             @foreach (var choice in Sizes)
             {
-                <MudSelectItem T="int" Value="@choice">@choice</MudSelectItem>
+                <option value="@choice">@choice</option>
             }
-        </MudSelect>
+        </select>
     </div>
     <span class="k8-pager-info mono" role="status">@L["Workspace:PagerInfo", (Page - 1L) * Size + 1, Math.Min((long)Page * Size, Total), Total]</span>
     <div class="k8-pager-btns">

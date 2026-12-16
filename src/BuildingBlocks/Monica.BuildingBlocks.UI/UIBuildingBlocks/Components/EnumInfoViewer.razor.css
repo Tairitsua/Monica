@@ -416,7 +416,7 @@
 }
 .er-member-name { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px; }
 .er-no-description { color: var(--mo-color-text-muted); font-size: 12px; }
-.er-page ::deep .er-mark {
+.er-page ::deep .mo-search-hit {
     padding: 0 2px;
     border-radius: 3px;
     background: color-mix(in srgb, var(--mo-color-warning) 26%, var(--mo-color-surface));

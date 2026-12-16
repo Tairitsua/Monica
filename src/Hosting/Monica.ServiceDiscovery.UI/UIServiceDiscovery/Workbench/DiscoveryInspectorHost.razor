@@ -92,7 +92,7 @@ else if (_id is { } id)
                                             @Fact("hostFields:buildTime", UiTime.Format(KnownTime(value.BuildTime)))
                                             @Fact("hostFields:lastHb", UiTime.Format(KnownTime(value.LastHeartbeatTime)))
                                             @Fact("hostFields:regTime", UiTime.Format(KnownTime(value.RegistrationTime)))
-                                            @Fact("colEndpoints", Address(value))
+                                            @Fact("colEndpoints", AddressSummary(value))
                                         </dl>
                                     </article>
                                 }
@@ -119,10 +119,7 @@ else if (_id is { } id)
                                 }
                             </div>
                         }
-                        <section class="sv-sheet-danger">
-                            <div class="sv-sheet-danger-copy"><h4>@T("sheetForceDelete")</h4><p>@T("confirmForceBody", row.Id)</p></div>
-                            <div class="sv-sheet-danger-act"><DiscoveryLeaderAction AppId="@row.Id" Disabled="@(DeleteReason is not null)" DisabledReason="@DeleteReason" /></div>
-                        </section>
+                        <DiscoveryLeaderAction AppId="@row.Id" Disabled="@(DeleteReason is not null)" DisabledReason="@DeleteReason" />
                     </div>
                 </MoTab>
                 <MoTab Label="@T("sheetTabIdentity")">
@@ -217,6 +214,4 @@ else if (_id is { } id)
     private void Dismiss() => Workbench.SetQuery(false, ("inspect", null), ("tab", null));
 
     private RenderFragment Fact(string label, string? value) => @<div><dt>@T(label)</dt><dd class="mono">@(value ?? "—")</dd></div>;
-    private static string? Address(InstanceState state) =>
-        state.Metadata.GetValueOrDefault("K8S_LISTENING_ADDRESSES") ?? state.Metadata.GetValueOrDefault("LISTENING_ADDRESS");
 }

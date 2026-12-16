@@ -183,7 +183,7 @@
     .k8-rev-two { grid-template-columns: minmax(0, 1fr); }
 }
 
-.k8-review-action.is-restart ::deep .mud-button {
+.k8-review-action[data-tone="warning"] {
     border: 1px solid color-mix(in srgb, var(--mo-color-warning) 36%, transparent);
     background: color-mix(in srgb, var(--mo-color-warning) 12%, var(--mo-color-surface));
     color: color-mix(in srgb, var(--mo-color-warning) 78%, var(--mo-color-text));

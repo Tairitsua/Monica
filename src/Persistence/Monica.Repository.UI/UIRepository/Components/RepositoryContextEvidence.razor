@@ -176,7 +176,9 @@
                                 }
                             }
                             <div>
-                                <MudButton StartIcon="@MoIcons.Workflow" Variant="Variant.Filled" Color="Color.Primary" Size="Size.Small" Href="@RepositoryRoute.Migrations(id)">@L["Persistence:ReviewMigrations"]</MudButton>
+                                <a href="@RepositoryRoute.Migrations(id)" class="mo-button" data-tone="primary" data-variant="filled" data-size="small">
+                                    <MoIcon Icon="@MoIcons.Workflow" />@L["Persistence:ReviewMigrations"]
+                                </a>
                             </div>
                         </div>
                     }

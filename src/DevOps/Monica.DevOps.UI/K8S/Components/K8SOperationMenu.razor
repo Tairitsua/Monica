@@ -1,23 +1,35 @@
+@using Monica.UI.Primitives
 @inject IStringLocalizer<K8SUIResource> L
-<MudMenu Class="@(NamespaceMenu ? "k8-namespace-menu" : "k8-row-menu")" Dense="true"
-         AnchorOrigin="Origin.BottomRight" TransformOrigin="Origin.TopRight" ListClass="k8-operation-menu"
-         Label="@(NamespaceMenu ? L["Workspace:NsActions"].Value : null)"
-         AriaLabel="@L[NamespaceMenu ? "Workspace:NsActions" : "Workspace:ActMore"]"
-         title="@(NamespaceMenu ? null : L["Workspace:ActMore"].Value)"
-         Icon="@(NamespaceMenu ? null : MoIcons.MoreHorizontal)"
-         StartIcon="@(NamespaceMenu ? MoIcons.Zap : null)" EndIcon="@(NamespaceMenu ? MoIcons.ChevronDown : null)"
-         Variant="@(NamespaceMenu ? Variant.Outlined : Variant.Text)" Size="Size.Small" Disabled="@Disabled">
-    <ChildContent>
-        @MenuItem(L[NamespaceMenu ? "Workspace:NsRestart" : Service ? "Workspace:ActRestartBacking" : "Workspace:ActRestart"],
-            MoIcons.Restart, MoVisualRole.Warning, Unavailable, 0)
-        @MenuItem(L[NamespaceMenu ? "Workspace:NsScaleDown" : "Workspace:ActScaleDown"],
-            MoIcons.ArrowDown, MoVisualRole.Error, Unavailable || Daemon, 1)
-        @MenuItem(L[NamespaceMenu ? "Workspace:NsScaleUp" : "Workspace:ActScaleUp"],
-            MoIcons.ArrowUp, MoVisualRole.Primary, Unavailable || Daemon, 2)
-    </ChildContent>
-</MudMenu>
+
+<MoPopover Menu="true" Context="parts">
+    <div @attributes="parts.Root" class="mo-menu @(NamespaceMenu ? "k8-namespace-menu" : "k8-row-menu")">
+        <button type="button" @attributes="parts.Trigger" class="@(NamespaceMenu ? "mo-button" : "mo-icon-button")"
+                data-variant="@(NamespaceMenu ? "outlined" : "text")" data-size="small"
+                aria-label="@Label" title="@(NamespaceMenu ? null : Label)"
+                disabled="@(Disabled && !_submitting)" aria-disabled="@(_submitting ? "true" : null)">
+            @if (NamespaceMenu)
+            {
+                <MoIcon Icon="@MoIcons.Zap" Size="15px" />@Label<MoIcon Icon="@MoIcons.ChevronDown" Size="15px" />
+            }
+            else
+            {
+                <MoIcon Icon="@MoIcons.MoreHorizontal" Size="16px" />
+            }
+        </button>
+        <div @attributes="parts.Popup" popover="manual" tabindex="-1" class="mo-menu-list" aria-label="@Label">
+            @MenuItem(L[NamespaceMenu ? "Workspace:NsRestart" : Service ? "Workspace:ActRestartBacking" : "Workspace:ActRestart"],
+                MoIcons.Restart, MoVisualRole.Warning, Unavailable, K8SInventoryOperation.Restart)
+            @MenuItem(L[NamespaceMenu ? "Workspace:NsScaleDown" : "Workspace:ActScaleDown"],
+                MoIcons.ArrowDown, MoVisualRole.Error, Unavailable || Daemon, K8SInventoryOperation.ScaleDown)
+            @MenuItem(L[NamespaceMenu ? "Workspace:NsScaleUp" : "Workspace:ActScaleUp"],
+                MoIcons.ArrowUp, MoVisualRole.Primary, Unavailable || Daemon, K8SInventoryOperation.ScaleUp)
+        </div>
+    </div>
+</MoPopover>
 
 @code {
+    /// <summary>Resource identity used for row menu labels. Omit for namespace commands.</summary>
+    [Parameter] public string TargetName { get; set; } = string.Empty;
     [Parameter] public bool NamespaceMenu { get; set; }
     [Parameter] public bool Service { get; set; }
     [Parameter] public bool Daemon { get; set; }
@@ -25,11 +37,24 @@
     [Parameter] public bool Unavailable { get; set; }
     [Parameter, EditorRequired] public EventCallback<int> Requested { get; set; }
 
-    private RenderFragment MenuItem(string label, string icon, MoVisualRole role, bool disabled, int action) =>
-        @<MudMenuItem Label="@label" Disabled="@disabled" OnClick="() => Requested.InvokeAsync(action)">
+    private bool _submitting;
+    private string Label => NamespaceMenu ? L["Workspace:NsActions"] : L["Workspace:ActMore", TargetName];
+
+    private RenderFragment MenuItem(string label, string icon, MoVisualRole role, bool disabled, K8SInventoryOperation action) =>
+        @<button type="button" role="menuitem" tabindex="-1" disabled="@(disabled || Disabled || _submitting)"
+                 @onclick="() => RequestAsync(action)">
             <span class="k8-menu-label @role.ToCssClass()">
                 <MoIcon Icon="@icon" Size="15px" />
                 <span>@label</span>
             </span>
-        </MudMenuItem>;
+        </button>;
+
+    private async Task RequestAsync(K8SInventoryOperation action)
+    {
+        if (_submitting || Disabled || Unavailable || (Daemon && action != K8SInventoryOperation.Restart)) return;
+        // Keep the originating trigger focusable while the review owns keyboard input.
+        _submitting = true;
+        try { await Requested.InvokeAsync((int)action); }
+        finally { _submitting = false; }
+    }
 }

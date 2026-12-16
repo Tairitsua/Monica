@@ -178,7 +178,7 @@ public partial class EnumInfoViewer : IAsyncDisposable
 
     private void LocationChanged(object? sender, LocationChangedEventArgs args)
     {
-        var pagePath = Navigation.ToAbsoluteUri(UIBuildingBlocksEnumsPage.PAGE_URL).AbsolutePath;
+        var pagePath = Navigation.ToAbsoluteUri(UIBuildingBlocksEnumsPage.PAGE_URL.TrimStart('/')).AbsolutePath;
         if (!string.Equals(new Uri(args.Location).AbsolutePath.TrimEnd('/'), pagePath, StringComparison.OrdinalIgnoreCase))
         {
             return;

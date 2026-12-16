@@ -14,8 +14,7 @@
             <p>@L["Persistence:AssemblyNote", Status.MigrationAssembly ?? "—"]</p>
         </div>
         <div class="rp-toolbar">
-            <RepositorySearch Label="@L["Persistence:MigrationSearch"]" Value="@search"
-                              Changed="@((string? value) => Workbench.Replace(("q", value)))" />
+            <MoQuerySearch Label="@L["Persistence:MigrationSearch"]" Query="@search" />
             <div class="rp-chips" role="group" aria-label="@L["Persistence:State"]">
                 @foreach (var option in STATES)
                 {
@@ -31,7 +30,7 @@
         else if (filtered.Length == 0)
         {
             <MoContentState Compact="true"><p>@L["Persistence:MigrationNoMatch"]</p>
-                <MudButton Variant="Variant.Outlined" Size="Size.Small" OnClick="Clear">@L["Persistence:ClearFilters"]</MudButton>
+                <button type="button" class="mo-button" data-variant="outlined" data-size="small" @onclick="Clear">@L["Persistence:ClearFilters"]</button>
             </MoContentState>
         }
         else

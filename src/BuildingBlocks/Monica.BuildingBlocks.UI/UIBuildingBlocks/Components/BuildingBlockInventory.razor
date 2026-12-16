@@ -17,26 +17,20 @@
         </a>
     </header>
     <div class="bb-toolbar">
-        <label class="bb-search-box mo-vl-search-clearable">
-            <MoIcon Icon="@MoIcons.Search" Size="14px" />
-            <input type="search" value="@View.Query["q"]" @oninput="e => View.Search(e.Value?.ToString())" aria-label="@searchLabel" placeholder="@searchLabel" />
-            @if (View.Query["q"].Length > 0)
-            {
-                <button type="button" class="mo-vl-search-clear" aria-label="@T("clear")" @onclick="() => View.Search(null)">
-                    <MoIcon Icon="@MoIcons.Close" Size="13px" />
-                </button>
-            }
-        </label>
+        <div class="bb-query">
+            <MoQuerySearch Query="@View.Query["q"]" ResetKeys="page connected"
+                           Label="@searchLabel" ClearLabel="@T("clear")" />
+        </div>
         @if (Backlog)
         {
             <button type="button" class="btn btn-outline btn-sm" aria-expanded="@(_kindsOpen ? "true" : "false")" @onclick="() => _kindsOpen = !_kindsOpen">
                 <MoIcon Icon="@MoIcons.Shapes" Size="14px" />@(View.Query.AllKinds ? T("controls:allKinds", View.Kinds.Count) : T("controls:kindSummary", View.Kinds.Count(item => View.Query.Includes(item.Kind)), View.Kinds.Count))
             </button>
         }
-        <BuildingBlockPick Label="@GapOptions[0].Label" Value="@View.Query[gap]" Options="@GapOptions" OnChange="value => View.SetFilter(gap, value)" />
+        <BuildingBlockPick Label="@GapOptions[0].Label" Value="@View.Query[gap]" Options="@GapOptions" QueryKey="@gap" ResetKeys="page connected" />
         @if (!Backlog)
         {
-            <BuildingBlockPick Label="@T("cat:sortLabel")" Value="@View.Query["sort"]" Options="@SortOptions" OnChange='value => View.SetFilter("sort", value)' />
+            <BuildingBlockPick Label="@T("cat:sortLabel")" Value="@View.Query["sort"]" Options="@SortOptions" QueryKey="sort" ResetKeys="page connected" />
             <button type="button" class="fchip role-info" aria-pressed="@Pressed("deps")" @onclick='() => View.Toggle("deps")'>
                 @T("cat:onlyDeps") <span class="n">@View.Blocks.Count(block => Degree(block) != 0)</span>
             </button>
@@ -178,7 +172,7 @@
                         PageChanged='value => View.Change(("page", value.ToString(System.Globalization.CultureInfo.InvariantCulture)))'>
             <PageSizeContent>
                 <BuildingBlockPick Compact="true" Label="@T("ov:rowsPerPage")" Value="@size.ToString()" Options="@PageSizes"
-                                   OnChange='value => View.Change(("size", value), ("page", null))' />
+                                   QueryKey="size" ResetKeys="page" />
             </PageSizeContent>
         </MoCompactPager>
     }

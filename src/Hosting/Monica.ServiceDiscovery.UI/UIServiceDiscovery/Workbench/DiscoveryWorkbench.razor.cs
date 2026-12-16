@@ -8,9 +8,11 @@ using Microsoft.JSInterop;
 using Monica.Core;
 using Monica.Modules;
 using Monica.UI.Icons;
+using Monica.UI.Shell.Support;
 using Monica.ServiceDiscovery.Facades;
 using Monica.ServiceDiscovery.Models;
 using Monica.ServiceDiscovery.UI.UIServiceDiscovery.State;
+using Monica.UI.Shared.Services;
 
 namespace Monica.ServiceDiscovery.UI.UIServiceDiscovery.Workbench;
 
@@ -24,6 +26,7 @@ public partial class DiscoveryWorkbench : IAsyncDisposable
     internal const string DOMAINS = REGISTRY + "/subdomains";
     internal const string HOST = REGISTRY + "/current-host";
     internal const string ENDPOINTS = REGISTRY + "/endpoints";
+    internal const string ROLE_HEALTH = "health-checks/roles";
 
     private static readonly RouteEntry[] Routes =
     [
@@ -33,6 +36,7 @@ public partial class DiscoveryWorkbench : IAsyncDisposable
     ];
 
     private readonly CancellationTokenSource _lifetime = new();
+    private MoQueryNavigation _locations = null!;
     private ElementReference _root;
     private Task? _keyboard;
     private IJSObjectReference? _keys;
@@ -76,6 +80,7 @@ public partial class DiscoveryWorkbench : IAsyncDisposable
     internal ModuleServiceDiscoveryUIOption? UiSettings { get; private set; }
     internal bool Autonomous { get; private set; }
     internal bool CanRevoke { get; private set; }
+    internal bool CanOpenRoleHealth { get; private set; }
     internal string? Param(string name) => QueryHelpers.ParseQuery(Nav.ToAbsoluteUri(Nav.Uri).Query).GetValueOrDefault(name).FirstOrDefault();
     internal static string Bool(bool value) => value ? "true" : "false";
 
@@ -85,19 +90,21 @@ public partial class DiscoveryWorkbench : IAsyncDisposable
                 .Select(item => new KeyValuePair<string, string?>(item.Key, item.Value)));
 
     internal string Here(params (string Key, string? Value)[] parameters) =>
-        Nav.GetUriWithQueryParameters(parameters.ToDictionary(item => item.Key, item => (object?)item.Value));
+        Nav.GetUriWithQueryParameters(_locations.Target, parameters.ToDictionary(item => item.Key, item => (object?)item.Value));
 
     internal void Pick(string key, string? value, bool replace = false) => SetQuery(replace, (key, value));
 
     internal void SetQuery(bool replace, params (string Key, string? Value)[] parameters)
     {
-        if (!_disposed) Nav.NavigateTo(Here(parameters), new NavigationOptions { ReplaceHistoryEntry = replace });
+        if (_disposed) return;
+        _locations.NavigateTo(Here(parameters), replace);
     }
 
     internal void OpenService(string appId) => SetQuery(false, ("inspect", appId), ("tab", null));
 
     protected override async Task OnInitializedAsync()
     {
+        _locations = new(Nav);
         Membership = Services.GetService<ServiceDiscoveryPageState>();
         if (Membership is not null)
         {
@@ -105,6 +112,11 @@ public partial class DiscoveryWorkbench : IAsyncDisposable
             UiSettings = Services.GetRequiredService<IOptions<ModuleServiceDiscoveryUIOption>>().Value;
             CanRevoke = Services.GetKeyedService<Monica.Locker.Leases.IExclusiveLeaseStore>(nameof(ModuleServiceDiscovery))
                 is Monica.Locker.Leases.ILeaseAdministration;
+            if (View is "Registry" or "Host" or "Dependencies")
+            {
+                CanOpenRoleHealth = await Services.GetRequiredService<PageAccessEvaluator>().IsAuthorizedAsync(ROLE_HEALTH);
+                if (_disposed) return;
+            }
         }
         Autonomous = Services.GetRequiredService<MonicaApplication>().Application.AutonomousWork;
         _endpointFacade = Services.GetRequiredService<ServiceEndpointDiscoveryFacade>();
@@ -129,7 +141,8 @@ public partial class DiscoveryWorkbench : IAsyncDisposable
 
     private void OnLocationChanged(object? sender, LocationChangedEventArgs args)
     {
-        if (!_disposed && Nav.ToAbsoluteUri(args.Location).AbsolutePath == Nav.ToAbsoluteUri(Current.Path).AbsolutePath)
+        if (_disposed) return;
+        if (_locations.Observe(args.Location) && Nav.ToAbsoluteUri(args.Location).AbsolutePath == Nav.ToAbsoluteUri(Current.Path).AbsolutePath)
             _ = InvokeAsync(StateHasChanged);
     }
 

@@ -27,31 +27,41 @@ public sealed class MoNotice
 
 /// <summary>
 /// Scoped status announcements. Place a <see cref="MoNotificationOutlet"/> at the interactive document root.
-/// A modal temporarily owns display so its notifications remain inside the active, non-inert subtree.
+/// A new modal receives future notices and persistent alerts. Transient notices stay at their original
+/// outlet while it is open so a previous success never appears inside an unrelated dialog.
 /// </summary>
 public sealed class MoNotifications
 {
     private const int CAPACITY = 5;
     private readonly Lock _gate = new();
-    private readonly List<MoNotice> _notices = [];
+    private readonly List<(MoNotice Notice, Action? Owner)> _notices = [];
     private readonly List<Action> _targets = [];
 
     /// <summary>A snapshot of the five most recent notices that have not expired or been dismissed.</summary>
     public IReadOnlyList<MoNotice> Active
     {
-        get { lock (_gate) return _notices.ToArray(); }
+        get { lock (_gate) return _notices.Select(item => item.Notice).ToArray(); }
     }
 
     /// <summary>Publishes localized text. Information and success messages expire after six seconds on screen.</summary>
     public void Publish(string message, MoNoticeKind kind = MoNoticeKind.Info)
     {
         Action? refresh;
+        Action? evicted = null;
         lock (_gate)
         {
-            if (_notices.Count == CAPACITY) _notices.RemoveAt(0);
-            _notices.Add(new MoNotice(message, kind));
+            if (_notices.Count == CAPACITY)
+            {
+                evicted = _notices[0].Owner;
+                _notices.RemoveAt(0);
+            }
+
             refresh = _targets.LastOrDefault();
+            var owner = kind is MoNoticeKind.Warning or MoNoticeKind.Error ? null : refresh;
+            _notices.Add((new MoNotice(message, kind), owner));
         }
+
+        if (evicted != refresh) evicted?.Invoke();
         refresh?.Invoke();
     }
 
@@ -61,8 +71,10 @@ public sealed class MoNotifications
         Action? refresh;
         lock (_gate)
         {
-            if (!_notices.Remove(notice)) return;
-            refresh = _targets.LastOrDefault();
+            var index = _notices.FindIndex(item => item.Notice == notice);
+            if (index < 0) return;
+            refresh = _notices[index].Owner ?? _targets.LastOrDefault();
+            _notices.RemoveAt(index);
         }
         refresh?.Invoke();
     }
@@ -75,6 +87,7 @@ public sealed class MoNotifications
             previous = _targets.LastOrDefault();
             if (modal) _targets.Add(target);
             else _targets.Insert(0, target);
+            if (previous is null) TransferTransient(null, target);
         }
         previous?.Invoke();
     }
@@ -86,12 +99,27 @@ public sealed class MoNotifications
         {
             _targets.Remove(target);
             next = _targets.LastOrDefault();
+            TransferTransient(target, next);
         }
         next?.Invoke();
     }
 
     internal IReadOnlyList<MoNotice> For(Action target)
     {
-        lock (_gate) return _targets.LastOrDefault() == target ? _notices.ToArray() : [];
+        lock (_gate)
+        {
+            var active = _targets.LastOrDefault();
+            return _notices.Where(item => (item.Owner ?? active) == target).Select(item => item.Notice).ToArray();
+        }
+    }
+
+    private void TransferTransient(Action? previous, Action? next)
+    {
+        for (var i = 0; i < _notices.Count; i++)
+        {
+            var (notice, owner) = _notices[i];
+            if (owner == previous && notice.Kind is MoNoticeKind.Info or MoNoticeKind.Success)
+                _notices[i] = (notice, next);
+        }
     }
 }

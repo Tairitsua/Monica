@@ -7,8 +7,6 @@ using Monica.BuildingBlocks.UI.Localization;
 using Monica.BuildingBlocks.UI.UIBuildingBlocks.Services;
 using Monica.BuildingBlocks.Models;
 using Monica.Testing.Localization;
-using MudBlazor;
-using MudBlazor.Services;
 
 namespace Test.Monica.UI.BuildingBlocks;
 
@@ -17,7 +15,6 @@ internal sealed class BuildingBlocksUiTestContext : BunitContext
     internal BuildingBlocksUiTestContext(IBuildingBlocksUiDataSource dataSource)
     {
         JSInterop.Mode = JSRuntimeMode.Loose;
-        Services.AddMudServices();
         Services.AddScoped<MoNotifications>();
         Services.AddOptions<global::Monica.Modules.ModuleUIConsoleOption>();
         Services.AddOptions<global::Monica.Modules.ModuleClockOption>();
@@ -26,7 +23,6 @@ internal sealed class BuildingBlocksUiTestContext : BunitContext
         Services.AddSingleton(dataSource);
         Services.AddScoped<BuildingBlocksSession>();
         Services.AddSingleton<IStringLocalizer<global::Monica.UI.Localization.SharedResource>, EchoStringLocalizer<global::Monica.UI.Localization.SharedResource>>();
-        _ = Render<MudPopoverProvider>();
     }
 }
 

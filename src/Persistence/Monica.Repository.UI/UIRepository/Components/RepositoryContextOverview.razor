@@ -52,16 +52,20 @@
         <div class="rp-heading-copy"><h2>@L["Persistence:RegistryTitle"]</h2><p>@L["Persistence:RegistryDescription"]</p></div>
         <span class="rp-pill mo-vl-role--primary mono">@rows.Length / @registry.Count</span>
         <div class="rp-actions">
-            <MudButton Href="@Workbench.Url(("section", "options"))" Variant="Variant.Outlined" StartIcon="@MoIcons.Sliders" Size="Size.Small">@L["Persistence:JumpOptions"]</MudButton>
-            <MudButton Variant="Variant.Outlined" Size="Size.Small" StartIcon="@(Workbench.State.RevealConnectionStrings ? MoIcons.EyeOff : MoIcons.Eye)"
-                       Disabled="Workbench.Busy" OnClick="Workbench.ToggleRevealAsync" aria-pressed="@(Workbench.State.RevealConnectionStrings ? "true" : "false")">
+            <a href="@Workbench.Url(("section", "options"))" class="mo-button" data-variant="outlined" data-size="small">
+                <MoIcon Icon="@MoIcons.Sliders" />@L["Persistence:JumpOptions"]
+            </a>
+            <button type="button" class="mo-button" data-variant="outlined" data-size="small"
+                    disabled="@Workbench.Busy" @onclick="Workbench.ToggleRevealAsync"
+                    aria-pressed="@(Workbench.State.RevealConnectionStrings ? "true" : "false")">
+                <MoIcon Icon="@(Workbench.State.RevealConnectionStrings ? MoIcons.EyeOff : MoIcons.Eye)" />
                 @L[Workbench.State.RevealConnectionStrings ? "Persistence:Mask" : "Persistence:Reveal"]
-            </MudButton>
+            </button>
         </div>
     </header>
     <div class="mo-vl-surface-body">
         <div class="rp-toolbar">
-            <RepositorySearch Label="@L["Persistence:RegistrySearch"]" Value="@Workbench.Get("q")" Changed="SearchChanged" />
+            <MoQuerySearch Label="@L["Persistence:RegistrySearch"]" Query="@Workbench.Get("q")" />
             <div class="rp-chips" role="group" aria-label="@L["Persistence:Probe"]">
                 @foreach (var standing in Standings)
                 {
@@ -91,7 +95,7 @@
             <MoContentState Compact="true">
                 <MoIcon Icon="@MoIcons.SearchOff" Size="18px" />
                 <p>@L["Persistence:RegistryNoMatch"]</p>
-                <MudButton Variant="Variant.Outlined" Size="Size.Small" OnClick="Clear">@L["Persistence:ClearFilters"]</MudButton>
+                <button type="button" class="mo-button" data-variant="outlined" data-size="small" @onclick="Clear">@L["Persistence:ClearFilters"]</button>
             </MoContentState>
         }
         else
@@ -112,7 +116,7 @@
                             <tr class="@(id == Workbench.Get("inspectContext") ? "is-selected" : null)" @key="id">
                                 <td data-label="@L["Persistence:Context"]">
                                     <div class="rp-row-title">
-                                        <a class="rp-row-link" href="@Inspect(id)">@context.Registration.DbContextName</a>
+                                        <a data-rp-detail class="rp-row-link" href="@Inspect(id)">@context.Registration.DbContextName</a>
                                         <span class="rp-pill rp-pill-xs @(context.Registration.ProviderType == DbContextProviderType.UnitOfWork ? "mo-vl-role--primary" : "mo-vl-role--info")">@context.Registration.ProviderType</span>
                                     </div>
                                     <small class="mono" title="@context.Registration.FullName">@context.Registration.AssemblyName</small>
@@ -145,9 +149,18 @@
                                     <small class="mono">@context.MigrationAssembly</small>
                                 </td>
                                 <td data-label="@L["Persistence:Actions"]" class="rp-row-actions">
-                                    <MudIconButton Icon="@MoIcons.Search" Size="Size.Small" Href="@Inspect(id)" title="@L["Persistence:Inspect"]" aria-label="@L["Persistence:Inspect"]" />
-                                    <MudIconButton Icon="@MoIcons.ChartTrend" Size="Size.Small" Href="@RepositoryRoute.Activity(id)" title="@L["Workbench:Views:Activity:Label"]" aria-label="@L["Workbench:Views:Activity:Label"]" />
-                                    <MudIconButton Icon="@MoIcons.Workflow" Size="Size.Small" Href="@RepositoryRoute.Migrations(id)" title="@L["Workbench:Views:Migrations:Label"]" aria-label="@L["Workbench:Views:Migrations:Label"]" />
+                                    <a data-rp-detail href="@Inspect(id)" class="mo-icon-button" data-size="small"
+                                       title="@L["Persistence:Inspect"]" aria-label="@L["Persistence:Inspect"]">
+                                        <MoIcon Icon="@MoIcons.Search" />
+                                    </a>
+                                    <a href="@RepositoryRoute.Activity(id)" class="mo-icon-button" data-size="small"
+                                       title="@L["Workbench:Views:Activity:Label"]" aria-label="@L["Workbench:Views:Activity:Label"]">
+                                        <MoIcon Icon="@MoIcons.ChartTrend" />
+                                    </a>
+                                    <a href="@RepositoryRoute.Migrations(id)" class="mo-icon-button" data-size="small"
+                                       title="@L["Workbench:Views:Migrations:Label"]" aria-label="@L["Workbench:Views:Migrations:Label"]">
+                                        <MoIcon Icon="@MoIcons.Workflow" />
+                                    </a>
                                 </td>
                             </tr>
                         }
@@ -167,7 +180,6 @@
 
     private string Inspect(string id) => Workbench.Url(("inspectContext", id), ("tab", null));
     private string Available(string? value) => string.IsNullOrWhiteSpace(value) ? L["Persistence:Unavailable"] : value;
-    private void SearchChanged(string? value) => Workbench.Replace(("q", value));
     private void Clear() => Workbench.Replace(("q", null), ("standing", null), ("provider", null), ("target", null));
     private bool MatchesFilters(RepositoryDbContextSnapshot context, string? skip = null) =>
         (skip == "standing" || Workbench.Get("standing") is not { } standing || Standing(context) == standing) &&
@@ -194,7 +206,9 @@
         {
             var context = contexts[index];
             if (index > 0) { @L["Persistence:ListSeparator"] }
-            <MoValueMark Role="role" Href="@Inspect(context.Registration.ContextId)">@context.Registration.DbContextName</MoValueMark>
+            <a data-rp-detail href="@Inspect(context.Registration.ContextId)">
+                <MoValueMark Role="role">@context.Registration.DbContextName</MoValueMark>
+            </a>
         }
     </text>;
 

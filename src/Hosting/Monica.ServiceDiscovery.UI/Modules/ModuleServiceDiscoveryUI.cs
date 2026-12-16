@@ -7,7 +7,6 @@ using Monica.ServiceDiscovery.UI.Pages;
 using Monica.ServiceDiscovery.UI.UIServiceDiscovery.State;
 using Monica.ServiceDiscovery.UI.UIServiceDiscovery.Support;
 using Monica.UI.Icons;
-using MudBlazor;
 
 // ReSharper disable once CheckNamespace
 namespace Monica.Modules;
@@ -85,7 +84,8 @@ public class ModuleServiceDiscoveryUIOption : ModuleOptions<ModuleServiceDiscove
     public List<string> DisplayMetadataKeys { get; set; } = [];
 
     /// <summary>
-    /// Gets or sets whether listening addresses are hidden from the service list.
+    /// Hides registered listening addresses in the roster, atlas, inspectors and current host, including copy controls.
+    /// Defaults to <see langword="false"/>. This affects presentation only. Authorized readers still receive full metadata.
     /// </summary>
     public bool DisableListeningAddressDisplay { get; set; }
 

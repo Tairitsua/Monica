@@ -4,7 +4,6 @@
       "Title": "K8S Operations"
     }
   },
-  "Common:Cancel": "Cancel",
   "Common:Close": "Close",
   "Common:Loading": "Loading...",
   "DescribeDialog": {
@@ -56,31 +55,6 @@
     "ReportedOwner": "Reported owner",
     "Attention": "This Pod has evidence requiring attention. Phase and readiness are separate observations."
   },
-  "RestartDialog": {
-    "SummaryWithWorkloads": "Current preview: {0} workloads from {1} eligible targets.",
-    "SummaryWithoutWorkloads": "No eligible restart targets were resolved for this request.",
-    "ServiceExplanation": "Service resources are used only to locate backing workloads. The restart operation affects those workloads, not the Service object itself.",
-    "NoEligibleTargets": "No eligible targets.",
-    "NoIgnoredTargets": "No ignored targets.",
-    "WorkloadsToRestart": "Workloads to restart",
-    "NoWorkloads": "No workloads will be restarted.",
-    "Title": "Review restart · {0} · {1}",
-    "ConfirmWorkloads": "Restart {0} workloads"
-  },
-  "ScaleDialog": {
-    "SummaryScaleDownWithWorkloads": "Record the prior replica counts and scale {0} workloads to zero from {1} eligible targets.",
-    "SummaryScaleUpWithWorkloads": "Restore {0} workloads from {1} eligible targets using a positive recorded count or one. Workloads already above that target are not reduced.",
-    "SummaryWithoutWorkloads": "No eligible scale targets were resolved for this request.",
-    "ServiceExplanation": "Service resources are used only to locate backing workloads. Scale operations affect those workloads, not the Service object itself.",
-    "NoEligibleTargets": "No eligible targets.",
-    "NoIgnoredTargets": "No ignored targets.",
-    "WorkloadsToScale": "Workloads to scale",
-    "NoWorkloads": "No workloads will be scaled.",
-    "TitleScaleDown": "Review scale to zero · {0} · {1}",
-    "TitleScaleUp": "Review replica restoration · {0} · {1}",
-    "ConfirmScaleDown": "Scale {0} workloads to zero",
-    "ConfirmScaleUp": "Restore replicas for {0} workloads"
-  },
   "Common:Empty": "-",
   "Workbench": {
     "Inventory": {
@@ -100,29 +74,8 @@
     "RestartsStarted": "Restarts / started",
     "Placement": "Placement"
   },
-  "OperationReview": {
-    "TargetCounts": "Requested: {0} · Eligible: {1} · Ignored: {2}",
-    "AllowedKeywords": "Allowed operation name keywords: {0}",
-    "RequestedTargets": "Requested targets ({0})",
-    "NoRequestedTargets": "No targets were requested.",
-    "EligibleTargets": "Eligible targets ({0})",
-    "IgnoredTargets": "Ignored targets ({0})",
-    "CommandArguments": "Command arguments",
-    "CommandArgumentsHelp": "Exact preview arguments, without the configured executable prefix.",
-    "GeneratedAt": "Preview generated: {0}",
-    "ExecutionRechecks": "Execution uses the then-current runtime configuration and checks eligibility again. This preview does not guarantee unchanged configuration or cluster state. Command completion does not establish Pod readiness or rollout convergence.",
-    "ReplicaChange": "Current → target replicas",
-    "RecordedReplicas": "Recorded previous replicas"
-  },
   "Navigation": {
     "Category": "Kubernetes"
-  },
-  "ReviewDesign": {
-    "Requested": "Requested targets",
-    "Eligible": "Eligible targets",
-    "Ignored": "Ignored targets",
-    "ShowRemaining": "Show {0} more workloads",
-    "ShowFewer": "Show fewer workloads"
   },
   "Workspace": {
     "ActInspect": "Inspect",

@@ -1,20 +1,25 @@
-@inject IJSRuntime JS
-
-<mo-query-search data-query="@(Query ?? string.Empty)">
+<mo-query-search data-query="@(Query ?? string.Empty)" data-mo-query-key="@QueryKey" data-mo-reset-keys="@ResetKeys"
+                 class="@(ClearLabel is null ? null : "mo-vl-search-clearable")">
     <MoIcon Icon="@MoIcons.Search" Size="1rem" />
     <input type="search" class="mo-input" value="@_initialQuery" spellcheck="false"
-           aria-label="@Label" placeholder="@(Placeholder ?? Label)" @onchange="ApplyAsync" />
+           aria-label="@Label" placeholder="@(Placeholder ?? Label)" />
+    @if (ClearLabel is not null)
+    {
+        <button type="button" class="mo-vl-search-clear" aria-label="@ClearLabel">
+            <MoIcon Icon="@MoIcons.Close" Size="14px" />
+        </button>
+    }
 </mo-query-search>
 
 @code {
-    /// <summary>The applied query from the current route. Echo each committed value unchanged.</summary>
+    /// <summary>The applied search text from the current route, including Back and Forward navigation.</summary>
     [Parameter] public string? Query { get; set; }
 
-    /// <summary>
-    /// Receives a settled search after 180 ms of inactivity or a native change.
-    /// Blank searches produce null. The caller owns URL updates and pagination.
-    /// </summary>
-    [Parameter] public EventCallback<string?> QueryChanged { get; set; }
+    /// <summary>The URL query key to update in place. Defaults to <c>q</c>.</summary>
+    [Parameter] public string QueryKey { get; set; } = "q";
+
+    /// <summary>Space-separated query keys to remove on a search change, such as the current page. Defaults to none.</summary>
+    [Parameter] public string? ResetKeys { get; set; }
 
     /// <summary>Accessible name identifying the set of records being searched.</summary>
     [Parameter, EditorRequired] public string Label { get; set; } = default!;
@@ -22,28 +27,11 @@
     /// <summary>Optional search hint. Defaults to the accessible label.</summary>
     [Parameter] public string? Placeholder { get; set; }
 
+    /// <summary>Localized name of an explicit clear button. Null keeps the native search control.</summary>
+    [Parameter] public string? ClearLabel { get; set; }
+
     private string? _initialQuery;
 
     // Updating the input's value on each render would overwrite newer, unacknowledged edits.
     protected override void OnInitialized() => _initialQuery = Query;
-
-    protected override async Task OnAfterRenderAsync(bool firstRender)
-    {
-        if (!firstRender) return;
-
-        try
-        {
-            await JS.InvokeVoidAsync("import", "./_content/Monica.UI/Shared/Components/Navigation/MoQuerySearch.razor.js");
-        }
-        catch (JSDisconnectedException)
-        {
-            // The document left while the browser was loading the element.
-        }
-    }
-
-    private Task ApplyAsync(ChangeEventArgs args)
-    {
-        var value = args.Value?.ToString();
-        return QueryChanged.InvokeAsync(string.IsNullOrWhiteSpace(value) ? null : value);
-    }
 }

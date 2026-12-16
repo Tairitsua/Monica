@@ -75,7 +75,7 @@
                         var style = $"left:{CssPercent(position)};--rp-mark-offset:{(slot % 3 - 1) * 5}px";
                         if (row.BackendId is { } id)
                         {
-                            <a href="@Workbench.Url(("inspectSession", id), ("guide", null))"
+                            <a data-rp-detail href="@Workbench.Url(("inspectSession", id), ("guide", null))"
                                class="@MarkClass(role, hollow, diamond, id == Workbench.Get("inspectSession"))"
                                style="@style" data-rp-mark="@position.ToString(System.Globalization.CultureInfo.InvariantCulture)"
                                tabindex="@(slot == 0 ? 0 : -1)" aria-label="@rowLabel" title="@rowLabel" @onfocus="@(() => _focus = row)"></a>

@@ -30,8 +30,8 @@
                             <span class="mo-vl-capsule mo-vl-role--neutral">@T("isolatedUnit", Graph.Isolated)</span>
                             @if (View.Snapshot.Roles.Count > 0)
                             {
-                                <a class="mo-vl-capsule mo-vl-role--error" href="/health-checks/roles">@L["Workbench:structure:runtimeShort:Faulted"] @View.Faulted</a>
-                                <a class="mo-vl-capsule mo-vl-role--warning" href="/health-checks/roles">@L["Workbench:structure:runtimeShort:Degraded"] @View.Degraded</a>
+                                <a class="mo-vl-capsule mo-vl-role--error" href="health-checks/roles">@L["Workbench:structure:runtimeShort:Faulted"] @View.Faulted</a>
+                                <a class="mo-vl-capsule mo-vl-role--warning" href="health-checks/roles">@L["Workbench:structure:runtimeShort:Degraded"] @View.Degraded</a>
                             }
                         }
                     </div>
@@ -391,7 +391,7 @@
             @if (floating)
             {
                 <div class="bb-subbar-group"><span>@T("structureLayoutLabel")</span>
-                    <BuildingBlockPick Compact="true" Label="@T("structureLayoutLabel")" Value="@Graph.Structure" Options="@StructureChoices" OnChange='value => View.Change(("slayout", value))' />
+                    <BuildingBlockPick Compact="true" Label="@T("structureLayoutLabel")" Value="@Graph.Structure" Options="@StructureChoices" QueryKey="slayout" />
                 </div>
             }
             else
@@ -403,7 +403,7 @@
             {
                 <div class="bb-subbar-group">
                     <span>@T("groupByLabel")</span>
-                    <BuildingBlockPick Compact="true" Label="@T("groupByLabel")" Value="@Graph.Group" Options="@GroupChoices" OnChange="SetGroup" />
+                    <BuildingBlockPick Compact="true" Label="@T("groupByLabel")" Value="@Graph.Group" Options="@GroupChoices" QueryKey="group" ResetKeys="chord" />
                 </div>
             }
             else
@@ -453,17 +453,10 @@
     </div>;
 
     private RenderFragment FilterFields() => @<div class="bb-filter-drawer-row">
-        <label class="bb-search-box bb-graph-q mo-vl-search-clearable">
-            <MoIcon Icon="@MoIcons.Search" Size="14px" />
-            <input type="search" value="@View.Query["q"]" @oninput="e => View.Search(e.Value?.ToString())"
-                   aria-label="@L["Workbench:cat:searchPlaceholder"]" placeholder="@L["Workbench:cat:searchPlaceholder"]" />
-            @if (View.Query["q"].Length > 0)
-            {
-                <button type="button" class="mo-vl-search-clear" aria-label="@L["Workbench:clear"]" @onclick="() => View.Search(null)">
-                    <MoIcon Icon="@MoIcons.Close" Size="13px" />
-                </button>
-            }
-        </label>
+        <div class="bb-query bb-graph-q">
+            <MoQuerySearch Query="@View.Query["q"]" ResetKeys="page connected"
+                           Label="@L["Workbench:cat:searchPlaceholder"]" ClearLabel="@L["Workbench:clear"]" />
+        </div>
         <BuildingBlockFacetFilters IncludeTier="false" />
         @if (HasFilters)
         { <button type="button" class="btn btn-ghost btn-sm" @onclick="View.Reset">@L["Workbench:reset"]</button> }

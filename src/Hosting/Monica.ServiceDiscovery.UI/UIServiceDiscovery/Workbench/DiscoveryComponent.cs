@@ -86,16 +86,15 @@ public abstract class DiscoveryComponent : ComponentBase
         return resolutionPriority + (LatestHttpError(target) ? 60 : 0) + (target.Calls.Any(IsHttpError) ? 25 : 0);
     }
 
-    private protected static bool IsListeningAddress(string key) => key is "K8S_LISTENING_ADDRESSES" or "LISTENING_ADDRESS";
+    private protected bool HideListeningAddresses => Context?.Owner.UiSettings?.DisableListeningAddressDisplay == true;
+
+    private protected string? AddressSummary(InstanceState instance) =>
+        DiscoveryListeningAddresses.Summary(instance.Metadata, HideListeningAddresses);
 
     private protected Uri[] ListeningAddresses(ServiceRow service) =>
-        Workbench.UiSettings?.DisableListeningAddressDisplay == true ? [] : service.Instances
-            .SelectMany(instance => instance.State.Metadata
-                .Where(entry => IsListeningAddress(entry.Key))
-                .SelectMany(entry => entry.Value.Split([';', ','], StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)))
-            .Select(value => Uri.TryCreate(value, UriKind.Absolute, out var address) && address.Scheme is "http" or "https"
-                && address.Host.Length > 0 && address.Port > 0 && address.UserInfo.Length == 0 ? address : null)
-            .OfType<Uri>().DistinctBy(address => address.AbsoluteUri, StringComparer.Ordinal).ToArray();
+        HideListeningAddresses ? [] : service.Instances
+            .SelectMany(instance => DiscoveryListeningAddresses.Read(instance.State.Metadata))
+            .DistinctBy(address => address.AbsoluteUri, StringComparer.Ordinal).ToArray();
 
     private protected static string ListeningAddressLabel(Uri address)
     {

@@ -1,23 +1,18 @@
-@inject Monica.UI.Shared.Services.MoTimeFormatter UiTime
-@using Monica.DevOps.K8S.Facades
-@using Monica.DevOps.K8S.Models
-@using Monica.DevOps.UI.K8S.Support
 @using Monica.DevOps.Localization
-@using Monica.DevOps.UI.Localization
-@using Monica.UI.Shared.Components.Dialogs
+@inject MoTimeFormatter UiTime
 @implements IAsyncDisposable
 @inject IStringLocalizer<K8SUIResource> L
 @inject IStringLocalizer<K8SResource> RuntimeLocalizer
 @inject K8SFacade K8SFacade
-@inject IDialogService DialogService
-@inject ISnackbar Snackbar
+@inject MoDialogs Dialogs
+@inject MoNotifications Notifications
 
-<MudDialog DefaultFocus="DefaultFocus.Element">
+<MoDialog Width="@(Dialog.Options.Width ?? "68rem")">
     <TitleContent><MoDialogHeading Text="@L["DescribeDialog:Title", GetResourceDisplayName(Details.Summary.Kind, Details.Summary.Name), Details.Summary.Namespace]" /></TitleContent>
-    <DialogContent>
+    <ChildContent>
         <div class="k8s-inspector">
-            <MudTabs Elevation="0" Rounded="false" KeepPanelsAlive="true" PrevIcon="@MoIcons.ChevronLeft" NextIcon="@MoIcons.ChevronRight">
-                <MudTabPanel Text="@L["Inspector:Summary"]">
+            <MoTabs KeepAlive="true" Label="@Details.Summary.Name">
+                <MoTab Label="@L["Inspector:Summary"]">
                     <div class="tab-body">
                         <dl class="facts">
                             <dt>@L["DescribeDialog:Resource"]</dt><dd>@GetResourceDisplayName(Details.Summary.Kind, Details.Summary.Name)</dd>
@@ -39,13 +34,13 @@
                         </dl>
                         @if (Details.Summary.ResourceType == K8SResourceType.Service)
                         {
-                            <MudText Typo="Typo.body2" Class="explanation">@L["DescribeDialog:ServiceExplanation"]</MudText>
+                            <p class="explanation">@L["DescribeDialog:ServiceExplanation"]</p>
                         }
                         <section class="related-workloads">
-                            <MudText Typo="Typo.subtitle1">@L["DescribeDialog:RelatedWorkloads"]</MudText>
+                            <h3>@L["DescribeDialog:RelatedWorkloads"]</h3>
                             @if (Details.RelatedWorkloads.Count == 0)
                             {
-                                <MoContentState Compact="true"><MudText Typo="Typo.body2">@L["DescribeDialog:NoRelatedWorkloads"]</MudText></MoContentState>
+                                <MoContentState Compact="true"><p>@L["DescribeDialog:NoRelatedWorkloads"]</p></MoContentState>
                             }
                             else
                             {
@@ -58,55 +53,104 @@
                             }
                         </section>
                     </div>
-                </MudTabPanel>
-                <MudTabPanel Text="@GetPodsTabCaption()">
+                </MoTab>
+                <MoTab Label="@GetPodsTabCaption()">
                     <div class="tab-body">
-                        <MudStack Spacing="2">
-                            <MudText Typo="Typo.subtitle1">@L["DescribeDialog:PodStatusTitle"]</MudText>
-                            <MudText Typo="Typo.body2">@L["DescribeDialog:PodStatusDescription"]</MudText>
+                        <section class="related-pods">
+                            <h3>@L["DescribeDialog:PodStatusTitle"]</h3>
+                            <p>@L["DescribeDialog:PodStatusDescription"]</p>
                             @if (UnhealthyPodCount > 0)
                             {
-                                <MudAlert Severity="Severity.Warning" Variant="Variant.Outlined" Icon="@MoIcons.Warning">@L["DescribeDialog:PodsNeedAttention", UnhealthyPodCount]</MudAlert>
+                                <div class="mo-alert" data-tone="warning">
+                                    <MoIcon Icon="@MoIcons.Warning" Size="16px" />
+                                    @L["DescribeDialog:PodsNeedAttention", UnhealthyPodCount]
+                                </div>
                             }
                             @if (Details.RelatedPods.Count == 0)
                             {
-                                <MoContentState Compact="true"><MudText Typo="Typo.body2">@L["DescribeDialog:NoRelatedPods"]</MudText></MoContentState>
+                                <MoContentState Compact="true">@L["DescribeDialog:NoRelatedPods"]</MoContentState>
                             }
                             else
                             {
-                                <MudTable T="K8SPodSummary" Items="Details.RelatedPods" Dense="true" Hover="true" Breakpoint="Breakpoint.Sm">
-                                    <HeaderContent>
-                                        <MudTh>@L["DescribeDialog:Pod"]</MudTh><MudTh>@L["Inspector:State"]</MudTh>
-                                        <MudTh>@L["Inspector:RestartsStarted"]</MudTh><MudTh>@L["Inspector:Placement"]</MudTh>
-                                        <MudTh>@L["DescribeDialog:Issue"]</MudTh><MudTh>@L["DescribeDialog:Actions"]</MudTh>
-                                    </HeaderContent>
-                                    <RowTemplate>
-                                        <MudTd DataLabel="@L["DescribeDialog:Pod"]"><div class="pod-evidence"><span>@context.Name</span><span>@L["DescribeDialog:Workload"]: @GetPodWorkloadDisplayName(context)</span></div></MudTd>
-                                        <MudTd DataLabel="@L["Inspector:State"]"><div class="pod-evidence">
-                                            <span>@L["DescribeDialog:Phase"]:</span>
-                                            <MudChip T="string" Color="@GetPodPhaseColor(context)" Variant="Variant.Outlined" Size="Size.Small" CheckedIcon="@MoIcons.Check" CloseIcon="@MoIcons.Close">@context.PhaseDisplay</MudChip>
-                                            <span>@L["DescribeDialog:Ready"]: @context.ReadyDisplay</span>
-                                            <MudChip T="string" Color="@(context.IsReady ? Color.Success : Color.Warning)" Variant="Variant.Outlined" Size="Size.Small" CheckedIcon="@MoIcons.Check" CloseIcon="@MoIcons.Close">@(context.IsReady ? L["DescribeDialog:ReadyStateReady"] : L["DescribeDialog:ReadyStateNotReady"])</MudChip>
-                                        </div></MudTd>
-                                        <MudTd DataLabel="@L["Inspector:RestartsStarted"]"><div class="pod-evidence"><span>@L["DescribeDialog:Restarts"]: @context.RestartCount</span><span>@L["DescribeDialog:Started"]: @UiTime.Format(context.StartTimeUtc)</span></div></MudTd>
-                                        <MudTd DataLabel="@L["Inspector:Placement"]"><div class="pod-evidence"><span>@L["DescribeDialog:Node"]: @DisplayValue(context.NodeName)</span><span>@L["DescribeDialog:PodIp"]: @DisplayValue(context.PodIp)</span></div></MudTd>
-                                        <MudTd DataLabel="@L["DescribeDialog:Issue"]">@GetPodIssueText(context)</MudTd>
-                                        <MudTd DataLabel="@L["DescribeDialog:Actions"]"><MudButton Variant="Variant.Text" Disabled="@(_loadingPodName is not null && !IsLoadingPod(context))" aria-disabled="@(IsLoadingPod(context) ? "true" : "false")" OnClick="@(() => OpenPodDescribeDialogAsync(context))">@(IsLoadingPod(context) ? L["Common:Loading"] : L["DescribeDialog:DescribePod"])</MudButton></MudTd>
-                                    </RowTemplate>
-                                </MudTable>
+                                <div class="mo-table-scroll" role="region" tabindex="0" aria-label="@GetPodsTabCaption()">
+                                    <table class="mo-table">
+                                        <thead>
+                                            <tr>
+                                                <th scope="col">@L["DescribeDialog:Pod"]</th>
+                                                <th scope="col">@L["Inspector:State"]</th>
+                                                <th scope="col">@L["Inspector:RestartsStarted"]</th>
+                                                <th scope="col">@L["Inspector:Placement"]</th>
+                                                <th scope="col">@L["DescribeDialog:Issue"]</th>
+                                                <th scope="col">@L["DescribeDialog:Actions"]</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            @foreach (var pod in Details.RelatedPods)
+                                            {
+                                                <tr @key="pod.Name">
+                                                    <th scope="row">
+                                                        <div class="pod-evidence">
+                                                            <span>@pod.Name</span>
+                                                            <span>@L["DescribeDialog:Workload"]: @GetPodWorkloadDisplayName(pod)</span>
+                                                        </div>
+                                                    </th>
+                                                    <td>
+                                                        <div class="pod-evidence">
+                                                            <span>@L["DescribeDialog:Phase"]:</span>
+                                                            <span class="mo-vl-capsule mo-vl-capsule--outline @PhaseRole(pod).ToCssClass()">@pod.PhaseDisplay</span>
+                                                            <span>@L["DescribeDialog:Ready"]: @pod.ReadyDisplay</span>
+                                                            <span class="mo-chip" data-tone="@(pod.IsReady ? "success" : "warning")" data-size="small">
+                                                                @(pod.IsReady ? L["DescribeDialog:ReadyStateReady"] : L["DescribeDialog:ReadyStateNotReady"])
+                                                            </span>
+                                                        </div>
+                                                    </td>
+                                                    <td>
+                                                        <div class="pod-evidence">
+                                                            <span>@L["DescribeDialog:Restarts"]: @pod.RestartCount</span>
+                                                            <span>@L["DescribeDialog:Started"]: @UiTime.Format(pod.StartTimeUtc)</span>
+                                                        </div>
+                                                    </td>
+                                                    <td>
+                                                        <div class="pod-evidence">
+                                                            <span>@L["DescribeDialog:Node"]: @DisplayValue(pod.NodeName)</span>
+                                                            <span>@L["DescribeDialog:PodIp"]: @DisplayValue(pod.PodIp)</span>
+                                                        </div>
+                                                    </td>
+                                                    <td>@GetPodIssueText(pod)</td>
+                                                    <td>
+                                                        <button type="button" class="mo-button" data-variant="text"
+                                                                disabled="@(_loadingPodName is not null && !IsLoadingPod(pod))"
+                                                                aria-disabled="@(IsLoadingPod(pod) ? "true" : null)"
+                                                                @onclick="() => OpenPodDescribeDialogAsync(pod)">
+                                                            @(IsLoadingPod(pod) ? L["Common:Loading"] : L["DescribeDialog:DescribePod"])
+                                                        </button>
+                                                    </td>
+                                                </tr>
+                                            }
+                                        </tbody>
+                                    </table>
+                                </div>
                             }
-                        </MudStack>
+                        </section>
                     </div>
-                </MudTabPanel>
-                <MudTabPanel Text="@L["Inspector:Describe"]"><div class="tab-body"><div class="describe-output"><pre>@Details.DescriptionText</pre></div></div></MudTabPanel>
-            </MudTabs>
+                </MoTab>
+                <MoTab Label="@L["Inspector:Describe"]">
+                    <div class="tab-body">
+                        <div class="describe-output" tabindex="0" role="region" aria-label="@L["Inspector:Describe"]">
+                            <pre>@Details.DescriptionText</pre>
+                        </div>
+                    </div>
+                </MoTab>
+            </MoTabs>
         </div>
-    </DialogContent>
-    <DialogActions><MudButton Variant="Variant.Text" OnClick="CloseAsync">@L["Common:Close"]</MudButton></DialogActions>
-</MudDialog>
+    </ChildContent>
+    <FooterContent>
+        <button type="button" class="mo-button" data-variant="text" @onclick="Dialog.Cancel">@L["Common:Close"]</button>
+    </FooterContent>
+</MoDialog>
 
 @code {
-    [CascadingParameter] private IMudDialogInstance? MudDialog { get; set; }
+    [CascadingParameter] private MoDialogSession Dialog { get; set; } = null!;
     /// <summary>Gets or sets the captured resource evidence shown by this inspector.</summary>
     [Parameter] public K8SResourceDetails Details { get; set; } = new();
     /// <summary>Gets or sets the originating visit token. Actual reads are still drained after cancellation.</summary>
@@ -114,7 +158,7 @@
     private readonly object _sync = new();
     private CancellationTokenSource? _lifetime;
     private CancellationToken _token;
-    private K8SDialogOwner? _nested;
+    private DevOpsDialogOwner? _nested;
     private Task? _podTask;
     private Task? _retirement;
     private volatile bool _retired;
@@ -125,18 +169,13 @@
         ? L["Inspector:PodsWithAttention", Details.RelatedPods.Count, UnhealthyPodCount].Value
         : L["Inspector:PodsWithCount", Details.RelatedPods.Count].Value;
 
-    protected override void OnInitialized()
+    protected override async Task OnInitializedAsync()
     {
         _lifetime = CancellationTokenSource.CreateLinkedTokenSource(LifetimeToken);
         _token = _lifetime.Token;
-        _nested = new(DialogService, action => InvokeAsync(action));
-    }
-
-    private async Task CloseAsync()
-    {
-        var retiring = DisposeAsync().AsTask();
-        MudDialog?.Close();
-        await retiring;
+        _nested = new(Dialogs);
+        if (!Dialog.TryRegisterRetirement(() => DisposeAsync().AsTask()))
+            await DisposeAsync();
     }
 
     private Task OpenPodDescribeDialogAsync(K8SPodSummary pod)
@@ -168,18 +207,19 @@
                 var details = response.Data;
                 if (response.IsFailure() || details is null)
                 {
-                    Snackbar.Add(error?.Message ?? RuntimeLocalizer["ServiceMessages:DescribePodFailed", podName, namespaceName, string.Empty].Value, Severity.Error);
+                    var message = error?.Message ?? RuntimeLocalizer[
+                        "ServiceMessages:DescribePodFailed", podName, namespaceName, string.Empty].Value;
+                    Notifications.Publish(message, MoNoticeKind.Error);
                     return;
                 }
-                var parameters = new DialogParameters<K8SPodDescribeDialog>
+                await _nested!.ShowAsync<K8SPodDescribeDialog>(podName, new()
                 {
-                    { dialog => dialog.Details, details },
-                    { dialog => dialog.ResolvedWorkloadKind, workloadKind },
-                    { dialog => dialog.ResolvedWorkloadName, workloadName },
-                    { dialog => dialog.CapturedNamespace, namespaceName },
-                    { dialog => dialog.CapturedPodName, podName }
-                };
-                await _nested!.ShowAsync<K8SPodDescribeDialog>(podName, parameters, new DialogOptions { MaxWidth = MaxWidth.Medium, FullWidth = true, CloseButton = true, CloseOnEscapeKey = true });
+                    [nameof(K8SPodDescribeDialog.Details)] = details,
+                    [nameof(K8SPodDescribeDialog.ResolvedWorkloadKind)] = workloadKind,
+                    [nameof(K8SPodDescribeDialog.ResolvedWorkloadName)] = workloadName,
+                    [nameof(K8SPodDescribeDialog.CapturedNamespace)] = namespaceName,
+                    [nameof(K8SPodDescribeDialog.CapturedPodName)] = podName
+                });
             }
             catch (OperationCanceledException) when (_token.IsCancellationRequested) { }
             catch (Exception exception) { failure = exception; }
@@ -230,10 +270,6 @@
     private bool IsLoadingPod(K8SPodSummary pod) =>
         string.Equals(_loadingPodNamespace, Details.Summary.Namespace, StringComparison.Ordinal) &&
         string.Equals(_loadingPodName, pod.Name, StringComparison.Ordinal);
-    private static Color GetPodPhaseColor(K8SPodSummary pod) => pod.Phase.ToLowerInvariant() switch
-    {
-        "running" => Color.Info, "succeeded" => Color.Success, "pending" => Color.Warning, "failed" => Color.Error, _ => Color.Default
-    };
     private string GetPodIssueText(K8SPodSummary pod) => !string.IsNullOrWhiteSpace(pod.IssueSummary) ? pod.IssueSummary : L["Common:Empty"].Value;
     private string DisplayValue(string value) => string.IsNullOrWhiteSpace(value) ? L["Common:Empty"].Value : value;
     private string GetPodWorkloadDisplayName(K8SPodSummary pod) => !string.IsNullOrWhiteSpace(pod.WorkloadKind) && !string.IsNullOrWhiteSpace(pod.WorkloadName)

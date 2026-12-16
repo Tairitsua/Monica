@@ -7,7 +7,7 @@ mo-query-search {
     color: var(--mo-color-text-muted);
 }
 
-mo-query-search ::deep svg {
+mo-query-search ::deep > svg {
     position: absolute;
     inset-inline-start: .65rem;
     pointer-events: none;
@@ -19,4 +19,18 @@ input.mo-input {
     padding-block: 0;
     padding-inline-start: 2rem;
     font-size: 13px;
+}
+
+.mo-vl-search-clearable input {
+    padding-inline-end: 2.25rem;
+}
+
+.mo-vl-search-clear {
+    position: absolute;
+    inset-inline-end: .35rem;
+}
+
+mo-query-search:not(:defined) button,
+input:placeholder-shown + button {
+    display: none;
 }
