@@ -27,7 +27,7 @@ internal static class ExecutionDetailDialogLauncher
     }
 
     /// <summary>
-    /// Opens one execution-detail dialog and observes it until it closes.
+    /// Opens one execution-detail dialog and observes it until its business operations retire.
     /// </summary>
     internal static async Task ShowAsync(
         MoDialogs dialogService,
@@ -35,6 +35,6 @@ internal static class ExecutionDetailDialogLauncher
         string instanceId)
     {
         var dialog = Open(dialogService, localizer, instanceId);
-        await dialog.Completion;
+        await dialog.Retirement;
     }
 }

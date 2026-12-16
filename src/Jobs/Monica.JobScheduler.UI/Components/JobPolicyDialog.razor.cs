@@ -71,6 +71,7 @@ public partial class JobPolicyDialog : IAsyncDisposable
     /// <inheritdoc />
     protected override void OnInitialized()
     {
+        if (!Dialog.TryRegisterRetirement(() => RetireAsync().AsTask())) return;
         _state = JobPolicyEditorState.Create(Definition, OperationalSummary, ObservedAtUtc ?? TimeProvider.GetUtcNow());
         if (!ScheduleOnly)
             _numbers = [.. Enum.GetValues<PolicyNumber>().Select(field => new PolicyNumberDraft(field, _state))];
@@ -79,7 +80,7 @@ public partial class JobPolicyDialog : IAsyncDisposable
     /// <inheritdoc />
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        if (!firstRender || IsDisposed) return;
+        if (!firstRender || IsDisposed || _state is null) return;
         try
         {
             await _lifetime.RunAsync(async token =>
@@ -310,7 +311,9 @@ public partial class JobPolicyDialog : IAsyncDisposable
     private void Cancel() { if (!IsDisposed && !_isSaving) Dialog.Cancel(); }
 
     /// <summary>Cancels and drains the admitted save, then releases its draft; concurrent calls share actual completion.</summary>
-    public ValueTask DisposeAsync() => _lifetime.RetireAsync(() =>
+    public ValueTask DisposeAsync() => RetireAsync();
+
+    private ValueTask RetireAsync() => _lifetime.RetireAsync(() =>
     {
         _receiver?.Dispose();
         _state = null;

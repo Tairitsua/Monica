@@ -146,6 +146,7 @@
 
     protected override void OnInitialized()
     {
+        if (!Dialog.TryRegisterRetirement(() => RetireAsync().AsTask())) return;
         if (Definition.Declaration.JobType != JobType.Triggered)
         {
             throw new InvalidOperationException("Only triggered definitions can open the execution admission dialog.");
@@ -348,5 +349,7 @@
     }
 
     /// <summary>Cancels and drains the admitted submission; repeated disposal shares actual completion.</summary>
-    public ValueTask DisposeAsync() => _lifetime.RetireAsync(static () => { });
+    public ValueTask DisposeAsync() => RetireAsync();
+
+    private ValueTask RetireAsync() => _lifetime.RetireAsync(static () => { });
 }

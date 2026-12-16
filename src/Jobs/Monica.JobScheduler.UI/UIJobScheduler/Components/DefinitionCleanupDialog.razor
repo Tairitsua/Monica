@@ -69,7 +69,13 @@
     private bool CanConfirm => (!_cancelQueued || _canCancel) && !_busy && !_needsRebuild && _acknowledged && _plan is { WithinCancellationLimit: true } plan && plan.Eligible.Count > 0;
     private string RemovalLabel(int count) => count == 1 ? L["Cleanup:ConfirmRemovalSingle"] : L["Cleanup:ConfirmRemoval", count];
 
-    protected override async Task OnInitializedAsync() { _ids = Ids.ToArray(); await RebuildAsync(); }
+    protected override async Task OnInitializedAsync()
+    {
+        if (!Dialog.TryRegisterRetirement(() => RetireAsync().AsTask())) return;
+        _ids = Ids.ToArray();
+        await RebuildAsync();
+    }
+
     private Task QueueChoiceAsync(bool value) { _cancelQueued = value; return RebuildAsync(); }
     private Task RebuildAsync() => RunAsync(async token =>
     {
@@ -119,5 +125,7 @@
     }
     private void Back() { if (!_busy) Dialog.Cancel(); }
     /// <summary>Drains preview and apply producers before native dialog resources are released.</summary>
-    public ValueTask DisposeAsync() => _lifetime.RetireAsync(static () => { });
+    public ValueTask DisposeAsync() => RetireAsync();
+
+    private ValueTask RetireAsync() => _lifetime.RetireAsync(static () => { });
 }
