@@ -1,28 +1,35 @@
-using Monica.Testing.Authorization;
-using Xunit;
 using AwesomeAssertions;
 using Microsoft.AspNetCore.Components;
+using Microsoft.AspNetCore.Components.Server;
 using Microsoft.Extensions.Localization;
-using Microsoft.JSInterop;
 using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Options;
+using Microsoft.JSInterop;
 using Monica.Core.Localization.Models;
 using Monica.Markdown.Abstractions;
 using Monica.Markdown.Facades;
-using Monica.Markdown.UI.Localization;
 using Monica.Markdown.Models;
-using Monica.Markdown.UI.UIMarkdown.State;
+using Monica.Markdown.UI.Localization;
 using Monica.Markdown.UI.UIMarkdown.Dialogs;
-using Monica.UI.Shared.Components.Markdown;
+using Monica.Markdown.UI.UIMarkdown.State;
+using Monica.Testing.Authorization;
 using Monica.Testing.Localization;
 using Monica.Tool.Algorithms.Trees;
+using Monica.UI.Hosting;
 using Monica.UI.Shared.Components.Dialogs;
+using Monica.UI.Shared.Components.Markdown;
 using NSubstitute;
 using Test.Monica.Markdown.Support;
+using Xunit;
 
 namespace Test.Monica.Markdown.UIMarkdown.State;
 
-public sealed class MarkdownViewerPageStateTests
+public sealed class MarkdownViewerPageStateTests : IDisposable
 {
+    private readonly UIBrowserLifetime _browser = new(Options.Create(new CircuitOptions()));
+
+    public void Dispose() => _browser.Dispose();
+
     private const string MARKDOWN_LAYOUT_MODULE_PATH =
         "./_content/Monica.Markdown.UI/js/markdown-layout.js";
 
@@ -559,7 +566,7 @@ public sealed class MarkdownViewerPageStateTests
         state.CatalogError.Should().BeNull();
     }
 
-    private static ViewerStateFixture CreateFixture(
+    private ViewerStateFixture CreateFixture(
         IMarkdownDocumentCatalog catalog,
         string initialRelativeUri = "/markdown-docs",
         MoDialogs? dialogs = null,
@@ -594,7 +601,7 @@ public sealed class MarkdownViewerPageStateTests
                     ["en-US"] = "English"
                 },
                 ".AspNetCore.Culture"));
-        fixture.State.Attach(fixture.RequestRenderAsync);
+        fixture.State.Attach(fixture.RequestRenderAsync, _browser);
         return fixture;
     }
 
