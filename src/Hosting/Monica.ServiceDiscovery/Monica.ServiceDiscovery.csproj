@@ -1,4 +1,4 @@
-﻿<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
     <PackageDescription>Service registration, leader election, Microsoft endpoint discovery and operational diagnostics for Monica.</PackageDescription>
@@ -10,6 +10,7 @@
     <ProjectReference Include="..\..\Application\Monica.ApplicationModel\Monica.ApplicationModel.csproj" />
     <ProjectReference Include="..\Monica.StateStore\Monica.StateStore.csproj" />
     <ProjectReference Include="..\Monica.Locker\Monica.Locker.csproj" />
+    <ProjectReference Include="..\Monica.Resilience\Monica.Resilience.csproj" />
   </ItemGroup>
 
   <ItemGroup>
