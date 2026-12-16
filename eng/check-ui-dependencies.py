@@ -13,7 +13,7 @@ ROOT = Path(__file__).resolve().parents[1]
 UI_LAYERS = {
     "Monica.UI.Host": set(),
     "Monica.Application.UI": {"Monica.UI.Host"},
-    "Monica.Reference.UI": {"Monica.UI.Host", "Monica.Application.UI"},
+    "Monica.Reference.UI": {"Monica.UI.Host", "Monica.Application.UI", "Monica.UI.Primitives"},
     "Monica.UI.Primitives": set(),
     "Monica.UI.Content": set(),
     "Monica.UI.Console": {"Monica.UI.Host", "Monica.UI.Primitives"},

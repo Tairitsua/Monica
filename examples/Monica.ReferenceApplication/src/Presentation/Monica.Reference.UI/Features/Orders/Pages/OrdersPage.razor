@@ -1,6 +1,7 @@
 @page "/"
 @page "/orders"
 @using Monica.Core.Results
+@using Monica.Reference.UI.Features.Orders.Components
 @using Monica.Reference.UI.Features.Orders.Models
 @using Platform.Protocol.PublishedLanguages.DomainOrdering.Models
 @using Platform.Protocol.PublishedLanguages.DomainOrdering.Requests
@@ -32,7 +33,10 @@
 }
 <div class="list-heading">
     <h2>@L["Ordering:Orders"]</h2>
-    <button type="button" @onclick="RefreshAsync" disabled="@(_busy || !RendererInfo.IsInteractive)">@L["Ordering:Refresh"]</button>
+    <div class="actions">
+        <OrderReviewDrawer Orders="_orders" Busy="_busy" RefreshRequested="RefreshAsync" ApproveRequested="ApproveAsync" />
+        <button type="button" @onclick="RefreshAsync" disabled="@(_busy || !RendererInfo.IsInteractive)">@L["Ordering:Refresh"]</button>
+    </div>
 </div>
 @if (_busy)
 {
@@ -109,7 +113,8 @@ else
         var orders = await Queries.GetOrders(new QueryGetOrders(), _lifetime.Token);
         var summary = await Queries.GetOrderSummary(new QueryGetOrderSummary(), _lifetime.Token);
         if (_retired) return;
-        if (orders.IsSuccess()) _orders = orders.Data ?? []; else Present(orders.WithoutData());
+        _orders = orders.IsSuccess() ? orders.Data ?? [] : [];
+        if (!orders.IsSuccess()) Present(orders.WithoutData());
         if (summary.IsSuccess()) _summary = summary.Data; else Present(summary.WithoutData());
     }
 
