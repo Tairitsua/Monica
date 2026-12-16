@@ -1,18 +1,20 @@
+@using Monica.UI.Shared.Components.Dialogs
 @using Microsoft.Extensions.Logging
 @using Monica.UI.Shared.Support
 @implements IAsyncDisposable
 @inject IJSRuntime JS
 @inject ILogger<MoCopyButton> Logger
 @inject IStringLocalizer<SharedResource> L
-@inject ISnackbar Snackbar
+@inject MoNotifications Notifications
 
 @if (AsCommand)
 {
-    <MudButton Class="mo-vl-button" Ripple="false" Variant="@CommandVariant" Color="@CommandColor" Size="Size.Small" StartIcon="@MoIcons.Copy"
-               aria-label="@Label" title="@Label" aria-busy="@(_session.State.IsCopying ? "true" : null)"
-               Disabled="@string.IsNullOrEmpty(Value)" OnClick="CopyAsync">
+    <button type="button" class="mo-button mo-vl-button" data-variant="@CommandVariant" data-tone="@CommandTone" data-size="small"
+            aria-label="@Label" title="@Label" aria-busy="@(_session.State.IsCopying ? "true" : null)"
+            disabled="@string.IsNullOrEmpty(Value)" @onclick="CopyAsync">
+        <MoIcon Icon="@MoIcons.Copy" />
         @if (ChildContent is null) { @Label } else { @ChildContent }
-    </MudButton>
+    </button>
 }
 else
 {
@@ -34,11 +36,11 @@ else
     /// <summary>Displays a compact workbench command with a leading icon and the label or child content. Defaults to false.</summary>
     [Parameter] public bool AsCommand { get; set; }
 
-    /// <summary>Gets or sets the MudBlazor appearance used for the compact command. Defaults to outlined.</summary>
-    [Parameter] public Variant CommandVariant { get; set; } = Variant.Outlined;
+    /// <summary>Command style: outlined (default), filled, or text.</summary>
+    [Parameter] public string CommandVariant { get; set; } = "outlined";
 
-    /// <summary>Gets or sets the command's MudBlazor color when <see cref="AsCommand"/> is enabled. Defaults to the theme's default button color.</summary>
-    [Parameter] public Color CommandColor { get; set; } = Color.Default;
+    /// <summary>Optional Console tone, such as primary. Omit for the neutral command.</summary>
+    [Parameter] public string? CommandTone { get; set; }
 
     /// <summary>Optional visible content. With the default appearance, supplied content precedes the icon; omitting it gives an icon button.</summary>
     [Parameter] public RenderFragment? ChildContent { get; set; }
@@ -56,10 +58,10 @@ else
         switch (_session.State.Feedback)
         {
             case TextCopyFeedback.Copied:
-                Snackbar.Add(L["Clipboard:Copied"], Severity.Success);
+                Notifications.Publish(L["Clipboard:Copied"], MoNoticeKind.Success);
                 break;
             case TextCopyFeedback.Failed:
-                Snackbar.Add(L["Clipboard:Failed"], Severity.Warning);
+                Notifications.Publish(L["Clipboard:Failed"], MoNoticeKind.Warning);
                 break;
         }
     }

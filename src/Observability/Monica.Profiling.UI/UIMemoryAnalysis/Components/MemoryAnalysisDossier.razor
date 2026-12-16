@@ -93,7 +93,7 @@
                                OnClick="@(() => Navigation.NavigateTo(MemoryAnalysisEvidence.Route(Navigation, "raw")))">
                         @L["Dossier:InspectExact"]
                     </MudButton>
-                    <MoCopyButton AsCommand CommandVariant="Variant.Text" Value="@MemoryAnalysisEvidence.ToJson(Snapshot)" Label="@L["Evidence:CopyJson"]" />
+                    <MoCopyButton AsCommand CommandVariant="text" Value="@MemoryAnalysisEvidence.ToJson(Snapshot)" Label="@L["Evidence:CopyJson"]" />
                 </div>
                 @if (_visible.Count > 0)
                 {
