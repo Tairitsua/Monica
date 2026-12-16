@@ -454,7 +454,7 @@
 
     private RenderFragment FilterFields() => @<div class="bb-filter-drawer-row">
         <div class="bb-query bb-graph-q">
-            <MoQuerySearch Query="@View.Query["q"]" QueryChanged="View.Search"
+            <MoQuerySearch Query="@View.Query["q"]" ResetKeys="page connected"
                            Label="@L["Workbench:cat:searchPlaceholder"]" ClearLabel="@L["Workbench:clear"]" />
         </div>
         <BuildingBlockFacetFilters IncludeTier="false" />

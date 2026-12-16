@@ -18,7 +18,7 @@
     </header>
     <div class="bb-toolbar">
         <div class="bb-query">
-            <MoQuerySearch Query="@View.Query["q"]" QueryChanged="View.Search"
+            <MoQuerySearch Query="@View.Query["q"]" ResetKeys="page connected"
                            Label="@searchLabel" ClearLabel="@T("clear")" />
         </div>
         @if (Backlog)

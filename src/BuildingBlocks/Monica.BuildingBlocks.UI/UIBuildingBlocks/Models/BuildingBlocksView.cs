@@ -52,7 +52,6 @@ internal sealed class BuildingBlocksView(NavigationManager navigation, string pa
         else Change((key, value));
     }
     internal void ToggleFacet(string key, string value) => SetFilter(key, Query[key] == value ? null : value);
-    internal void Search(string? text) => Replace(("q", text), ("page", null), ("connected", null));
 
     internal void SelectKinds(string? value) => Change(("kinds", value), ("layer", null), ("page", null), ("connected", null));
 

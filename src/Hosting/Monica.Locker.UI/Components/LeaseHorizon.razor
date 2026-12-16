@@ -15,7 +15,7 @@
     </header>
     <div class="lh-controls">
         <div class="lh-search">
-            <MoQuerySearch Query="@Search" QueryChanged="@(value => Set("q", value))" Label="@L["Design:Search"]" ClearLabel="@L["Design:ClearSearch"]" />
+            <MoQuerySearch Query="@Search" Label="@L["Design:Search"]" ClearLabel="@L["Design:ClearSearch"]" />
         </div>
         <div class="lh-sort">
             <span>@L["Design:SortLabel"]</span>
@@ -257,6 +257,7 @@
     private bool HasFilters => Authority is not null || Holder is not null || NormalizedState is not null || !string.IsNullOrWhiteSpace(Search);
     private int PageCount => Math.Max(1, (_sorted.Count + PageSize - 1) / PageSize);
     private int _page;
+    private string? _appliedSearch;
     private bool _unavailable;
     private List<LeaseRow> _scope = [], _sorted = [];
     private double _left, _right;
@@ -285,6 +286,11 @@
 
     protected override void OnParametersSet()
     {
+        if (_appliedSearch != Search)
+        {
+            _appliedSearch = Search;
+            _page = 0;
+        }
         var terms = Search?.Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries) ?? [];
         _scope = Rows.Where(row => (Authority is null || Authority == row.Authority.Id) && (Holder is null || Holder == row.Record.HolderId)
             && (terms.Length == 0 || MatchesSearch(row, terms))).ToList();
