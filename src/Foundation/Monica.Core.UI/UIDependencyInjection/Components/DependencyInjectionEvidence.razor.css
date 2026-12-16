@@ -46,7 +46,6 @@ code { padding: 0 5px; border-radius: 4px; background: var(--mo-color-surface-mu
 .di-tip { cursor: help; text-decoration: underline dotted color-mix(in srgb, var(--mo-color-text-muted) 45%, transparent); text-underline-offset: 3px; }
 .di-chip.di-tip { text-decoration: none; }
 .di-dim { color: color-mix(in srgb, var(--mo-color-text-muted) 84%, var(--mo-color-surface)); }
-.di-wrap { overflow-wrap: anywhere; }
 
 /* Type names: namespace dim, a wrap point after every dot, leaf emphasized. */
 .di-type { min-width: 0; overflow-wrap: anywhere; }

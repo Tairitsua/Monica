@@ -119,7 +119,6 @@
     border-radius: 2px;
     background: var(--mo-color-info);
 }
-::deep .oi-hz-caption { justify-content: flex-start; }
 ::deep .oi-hz-readout { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 
 ::deep .oi-htable-wrap { margin-top: 12px; overflow-x: auto; border-radius: 8px; box-shadow: inset 0 0 0 1px var(--mo-color-border); }

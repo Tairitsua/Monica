@@ -6,7 +6,6 @@
 .di-page ::deep .di-tip { cursor: help; text-decoration: underline dotted color-mix(in srgb, var(--mo-color-text-muted) 45%, transparent); text-underline-offset: 3px; }
 .di-page ::deep .di-chip.di-tip { text-decoration: none; }
 .di-page ::deep .di-dim { color: var(--mo-color-text-muted); }
-.di-page ::deep .di-wrap { overflow-wrap: anywhere; }
 
 /* Type names: namespace dim, a wrap point after every dot, leaf emphasized. */
 .di-page ::deep .di-type { min-width: 0; overflow-wrap: anywhere; }
