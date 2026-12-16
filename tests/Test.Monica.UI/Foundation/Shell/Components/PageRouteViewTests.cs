@@ -236,6 +236,7 @@ public sealed class PageRouteViewTests
         context.Services.AddSingleton(TestPagePermissions.Create((_, ct) => control.IsAuthorizedAsync(ct)));
         context.Services.AddSingleton(tracker);
         context.Services.AddScoped<PageAccessEvaluator>();
+        context.Services.AddScoped<UIBrowserLifetime>();
         if (includeShellState)
         {
             context.Services.AddSingleton(new ShellState(Options.Create(new ModuleShellUIOption()), Substitute.For<IBrowserStorage>()));
