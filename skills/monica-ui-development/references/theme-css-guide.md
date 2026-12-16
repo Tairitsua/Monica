@@ -2,9 +2,11 @@
 
 ## Document ownership
 
-The Console document imports `_content/Monica.UI/css/mo-theme-main.css` once. Render `<ThemeStartup />` in its static head before the first stylesheet. The script receives host defaults and the numeric theme allowlist from the server, then sets `data-theme` and the corresponding class on `<html>` before paint. For example, `data-theme="grove-dark"` and `mo-theme-grove-dark` describe the same resolved selection. The document root lets overlays and the body inherit the same values.
+The Console document imports `_content/Monica.UI/css/mo-theme-main.css` once. Render `<ThemeStartup />` in its static head before the first stylesheet. The script receives host defaults and the numeric theme allowlist from the server, then sets `data-theme` and the corresponding class on `<html>` before paint. For example, `data-theme="grove-dark"` and `mo-theme-grove-dark` describe the same resolved selection. The body and overlays inherit their values from the document root.
 
 Inside the interactive root, use one `ThemeProviderHost`. Its circuit-scoped `IThemeState` exposes the selected `Preference` and resolved `IsDarkMode`. Select both values together with `SetTheme(MonicaThemeKind.Grove, null)` to follow system changes. Use explicit `true` for dark and `false` for light. Keep theme and navigation layout drafts private until Apply. See [preference storage](browser-storage-guide.md#theme-persistence-pattern).
+
+The layout reset in `layout/mo-reset.css` is scoped to `<html data-mo-surface="console">`. Native form controls inherit typography and retain browser semantics. Keep shared rules weak with `:where()`. Keep position and dismissal logic in the popover and dialog primitives. In reduced motion, disable transitions entirely so computed popup coordinates take effect on the first frame.
 
 Product documents own their styles independently. Keep Console fonts, stylesheets, providers and startup script out of a separate Product document.
 
