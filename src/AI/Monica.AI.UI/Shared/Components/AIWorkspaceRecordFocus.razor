@@ -1,21 +1,8 @@
-@inject IJSRuntime JS
+@using Monica.UI.Hosting
 
-@if (!RendererInfo.IsInteractive)
-{
-    <script type="module" src="@FocusModule"></script>
-}
+<MoPageModule Asset="_content/Monica.AI.UI/Shared/Components/AIWorkspaceRecordFocus.razor.js" />
 <mo-ai-record-focus hidden data-open="@(Record is null ? null : "true")"></mo-ai-record-focus>
 
 @code {
-    private const string FocusModule = "./_content/Monica.AI.UI/Shared/Components/AIWorkspaceRecordFocus.razor.js";
-
     [Parameter] public string? Record { get; set; }
-
-    protected override async Task OnAfterRenderAsync(bool firstRender)
-    {
-        if (!firstRender) return;
-        // Register the element on first entry through interactive navigation.
-        try { await JS.InvokeVoidAsync("import", FocusModule); }
-        catch (JSDisconnectedException) { }
-    }
 }

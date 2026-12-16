@@ -1,3 +1,4 @@
+@using Monica.UI.Hosting
 @attribute [Route(PAGE_URL)]
 @using Monica.Modules
 @using Monica.Profiling.UI.UIMemoryAnalysis.Components
@@ -32,7 +33,7 @@
         {
             var snapshot = _state.Snapshot;
             var (standing, role) = Standing();
-            <ProfilingLaneKeyboard />
+            <MoPageModule Asset="_content/Monica.Profiling.UI/js/profiling-lanes.js" />
             <MoPageMasthead Class="ma-masthead" Icon="@MoIcons.Cpu" SealAccent Title="@L["Page:Title"]"
                             Meta="@MastheadMeta(standing, role, snapshot?.CapturedAt)">
                 <Actions>

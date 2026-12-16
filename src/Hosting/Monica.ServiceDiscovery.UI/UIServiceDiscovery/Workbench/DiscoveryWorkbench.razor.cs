@@ -4,7 +4,6 @@ using Microsoft.AspNetCore.WebUtilities;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
-using Microsoft.JSInterop;
 using Monica.Core;
 using Monica.Modules;
 using Monica.UI.Icons;
@@ -35,7 +34,6 @@ public partial class DiscoveryWorkbench : IAsyncDisposable
         new("Endpoints", ENDPOINTS, MoIcons.Network)
     ];
 
-    private const string KeyboardModule = "./_content/Monica.ServiceDiscovery.UI/UIServiceDiscovery/workbenchKeys.js";
     private readonly CancellationTokenSource _lifetime = new();
     private MoQueryNavigation _locations = null!;
     private Task? _polling;
@@ -45,7 +43,6 @@ public partial class DiscoveryWorkbench : IAsyncDisposable
     private string? _endpointError;
     private ServiceEndpointDiscoveryFacade _endpointFacade = default!;
 
-    [Inject] private IJSRuntime JS { get; set; } = default!;
     [Inject] private IServiceProvider Services { get; set; } = default!;
     [Inject] private NavigationManager Nav { get; set; } = default!;
     [Inject] private ILogger<DiscoveryWorkbench> Logger { get; set; } = default!;
@@ -122,16 +119,6 @@ public partial class DiscoveryWorkbench : IAsyncDisposable
         await CaptureEndpointsAsync();
         if (Membership is not null && Evidence is null) await RefreshMembershipAsync();
         if (!_disposed && CanPoll) _polling = PollAsync();
-    }
-
-    protected override async Task OnAfterRenderAsync(bool firstRender)
-    {
-        if (!firstRender || _disposed) return;
-        // First entry through interactive navigation can skip the server-rendered module tag.
-        // The module registers its custom element once and owns no .NET callback or object handle.
-        try { await JS.InvokeVoidAsync("import", KeyboardModule); }
-        catch (JSDisconnectedException) { }
-        catch (OperationCanceledException) when (_disposed) { }
     }
 
     private void OnLocationChanged(object? sender, LocationChangedEventArgs args)

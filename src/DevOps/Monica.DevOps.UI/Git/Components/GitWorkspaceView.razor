@@ -1,9 +1,10 @@
+@using Monica.UI.Hosting
 @implements IAsyncDisposable
 
 <PageTitle>@Heading</PageTitle>
-@if (Kind != GitWorkspacePageKind.Credentials && !RendererInfo.IsInteractive)
+@if (Kind != GitWorkspacePageKind.Credentials)
 {
-    <script type="module" src="@ActivityModule"></script>
+    <MoPageModule Asset="@ACTIVITY_MODULE" />
 }
 <div class="mo-workbench-container git-workbench-container">
     <div class="mo-page-shell mo-page-shell--workbench git-workspace" role="group" aria-labelledby="git-workspace-heading" aria-busy="@(Workspace.IsLoading ? "true" : "false")">
