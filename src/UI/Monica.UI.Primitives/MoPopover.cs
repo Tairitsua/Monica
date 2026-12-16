@@ -84,7 +84,7 @@ public sealed class MoPopover : ComponentBase, IAsyncDisposable
     /// <summary>Opens at a document position on mount, without a trigger. Key the component by opening when using this mode.</summary>
     [Parameter] public MoPopoverPoint? At { get; set; }
 
-    /// <summary>Notifies the owner when Escape or an outside interaction closes the outer popup.</summary>
+    /// <summary>Notifies the owner after Escape, an outside interaction, the outer trigger or a data-mo-popover-close button closes the popup.</summary>
     [Parameter] public EventCallback Dismissed { get; set; }
 
     /// <summary>Renders the popup and, for anchored use, its trigger.</summary>

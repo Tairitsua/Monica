@@ -51,6 +51,8 @@ After a rejection or uncertain reply, review reads back the draft and requires a
 
 ## Popovers and keyboard navigation
 
-Use `MoPopover` with a stable ancestor bound to `parts.Root`, a type-button trigger bound to `parts.Trigger` and a descendant `popover="manual"` element bound to `parts.Popup`. For a command list enable `Menu` and use labeled menu popovers. Render native buttons with `role="menuitem" tabindex="-1"` and normal click callbacks. Bind each nested trigger and popup to the pair returned by `parts.Submenu(stableKey)`. Escape steps back one level and restores trigger focus. For a cursor menu, supply `At`, omit the outer trigger, and retire the keyed instance after dismissal or successful action.
+Use `MoPopover` with a stable ancestor bound to `parts.Root`, a type-button trigger bound to `parts.Trigger` and a descendant `popover="manual"` element bound to `parts.Popup`. A button with `type="button" data-mo-popover-close` dismisses an anchored popup locally and restores focus to its trigger. Use it for an explicit close or for actions that always close. Keep rejection-sensitive actions separate. `Dismissed` also runs on explicit close, so avoid changing command data from that callback.
+
+For a command list enable `Menu` and use labeled menu popovers. Render native buttons with `role="menuitem" tabindex="-1"` and normal click callbacks. Bind each nested trigger and popup to the pair returned by `parts.Submenu(stableKey)`. Escape steps back one level and restores trigger focus. For a cursor menu, supply `At`, omit the outer trigger, and retire the keyed instance after dismissal or successful action.
 
 For manual-activation tabs bind the attributes of `MoTabList` to the tablist. Supply button tabs, a single selected tab stop, the associated panels and activation handlers. Arrow keys, Home and End move focus locally. Enter and Space activate the focused button.
