@@ -75,4 +75,8 @@ When the URL owns an applied query, let the browser own the input draft. Use `Mo
 
 Choose `QueryKey` when the search key differs from `q`. Include only genuinely dependent keys in the reset set. The owner reads the applied URL on navigation, including history traversal. Put authorization, filtering and paging on the server. The Console document composes each change against the browser URL. Omit a competing `@onclick`, `@onchange`, `@bind` or `SelectedChanged` writer on the same URL control. Keep edits, writes and navigation vetoes in their own interaction flow. Use [the lifecycle guidance](blazor-best-practices.md) when a filter starts asynchronous reads.
 
+Keep detail links copyable with `<a href="@DetailUrl" data-mo-preserve-query="q sort">@RecordName</a>`. Listed keys follow the browser URL, including repeated values and removals. The link supplies the fragment and all other keys. Omit keys the link sets or clears. Only plain same-page activations qualify. Explicit targets, downloads, `data-enhance-nav="false"`, modified clicks and canceled clicks retain their usual behavior.
+
+After sorting, open a record immediately. Check its ID, fragment, retained sort and original href in another tab.
+
 Check a fast typing burst, composition, a clear during an in-flight change and both orders of a search combined with a toggle and a select. Verify the typed field, applied URL, results, focus, unrelated parameters, fragment and Back/Forward behavior. Include immediate navigation to another page. A stale acknowledgement must never return the user to the prior page.

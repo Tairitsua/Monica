@@ -170,7 +170,7 @@
         {
             var context = contexts[i];
             if (i > 0) { @L["Persistence:ListSeparator"] }
-            <a data-rp-detail href="@Workbench.Url(("context", context.Registration.ContextId))">
+            <a data-mo-preserve-query="q optQ" href="@Workbench.Url(("context", context.Registration.ContextId))">
                 <MoValueMark Role="role">@context.Registration.DbContextName</MoValueMark>
             </a>
         }

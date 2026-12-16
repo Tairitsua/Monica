@@ -116,7 +116,7 @@
                             <tr class="@(id == Workbench.Get("inspectContext") ? "is-selected" : null)" @key="id">
                                 <td data-label="@L["Persistence:Context"]">
                                     <div class="rp-row-title">
-                                        <a data-rp-detail class="rp-row-link" href="@Inspect(id)">@context.Registration.DbContextName</a>
+                                        <a data-mo-preserve-query="q optQ" class="rp-row-link" href="@Inspect(id)">@context.Registration.DbContextName</a>
                                         <span class="rp-pill rp-pill-xs @(context.Registration.ProviderType == DbContextProviderType.UnitOfWork ? "mo-vl-role--primary" : "mo-vl-role--info")">@context.Registration.ProviderType</span>
                                     </div>
                                     <small class="mono" title="@context.Registration.FullName">@context.Registration.AssemblyName</small>
@@ -149,7 +149,7 @@
                                     <small class="mono">@context.MigrationAssembly</small>
                                 </td>
                                 <td data-label="@L["Persistence:Actions"]" class="rp-row-actions">
-                                    <a data-rp-detail href="@Inspect(id)" class="mo-icon-button" data-size="small"
+                                    <a data-mo-preserve-query="q optQ" href="@Inspect(id)" class="mo-icon-button" data-size="small"
                                        title="@L["Persistence:Inspect"]" aria-label="@L["Persistence:Inspect"]">
                                         <MoIcon Icon="@MoIcons.Search" />
                                     </a>
@@ -206,7 +206,7 @@
         {
             var context = contexts[index];
             if (index > 0) { @L["Persistence:ListSeparator"] }
-            <a data-rp-detail href="@Inspect(context.Registration.ContextId)">
+            <a data-mo-preserve-query="q optQ" href="@Inspect(context.Registration.ContextId)">
                 <MoValueMark Role="role">@context.Registration.DbContextName</MoValueMark>
             </a>
         }
