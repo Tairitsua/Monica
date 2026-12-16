@@ -18,8 +18,7 @@ public partial class ObservableWorkspace
     private readonly CancellationTokenSource _lifetime = new();
     private Task? _operation;
     private Task? _retirement;
-    private Task<IJSObjectReference>? _browser;
-    private Task<IJSObjectReference>? _attachment;
+    private ElementModule? _browser;
     private DotNetObjectReference<ObservableWorkspace>? _receiver;
     private MoDialogSession? _confirmation;
     private ElementReference _root;
@@ -66,29 +65,18 @@ public partial class ObservableWorkspace
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
         if (_retired) return;
-        try
+        if (firstRender)
         {
-            if (firstRender)
-            {
-                _receiver = DotNetObjectReference.Create(this);
-                _attachment = AttachAsync();
-                await _attachment;
-            }
-            if (_retired || IsExceptions || _query["section"] != "registry" || _registryRevealed || Workspace.Evidence is null)
-                return;
-
-            _registryRevealed = true;
-            var browser = await BrowserAsync();
-            if (!_retired && _query["section"] == "registry")
-                await browser.InvokeVoidAsync("revealRegistry", _root);
+            _receiver = DotNetObjectReference.Create(this);
+            _browser = new ElementModule(JS, "./_content/Monica.Core.UI/js/observable-instance.js");
+            await _browser.InvokeVoidAsync("initialize", _root, _receiver);
         }
-        catch (JSDisconnectedException) { }
-    }
 
-    private async Task<IJSObjectReference> AttachAsync()
-    {
-        var browser = await BrowserAsync();
-        return await browser.InvokeAsync<IJSObjectReference>("initialize", _root, _receiver);
+        if (_retired || IsExceptions || _query["section"] != "registry" || _registryRevealed || Workspace.Evidence is null)
+            return;
+
+        _registryRevealed = true;
+        await _browser!.InvokeVoidAsync("revealRegistry", _root);
     }
 
     /// <summary>Opens the source and sequence selected by a retention horizon input.</summary>
@@ -107,9 +95,6 @@ public partial class ObservableWorkspace
         if (!_retired && IsExceptions)
             SetFilters(new Dictionary<string, string?> { ["from"] = from, ["to"] = to });
     });
-
-    private Task<IJSObjectReference> BrowserAsync() => _browser ??= JS.InvokeAsync<IJSObjectReference>(
-        "import", "./_content/Monica.Core.UI/js/observable-instance.js").AsTask();
 
     private string Link(string path) => ObservableViewQuery.Link(Navigation, path);
 
@@ -215,20 +200,9 @@ public partial class ObservableWorkspace
         await _lifetime.CancelAsync();
         try
         {
+            if (_browser is not null) await _browser.DisposeAsync();
             if (_operation is { } operation) await operation;
-            if (_attachment is { } attaching)
-            {
-                var connection = await attaching;
-                await connection.InvokeVoidAsync("stop");
-                await connection.DisposeAsync();
-            }
-            if (_browser is { } initialization)
-            {
-                var browser = await initialization;
-                await browser.DisposeAsync();
-            }
         }
-        catch (JSDisconnectedException) { }
         finally
         {
             _receiver?.Dispose();

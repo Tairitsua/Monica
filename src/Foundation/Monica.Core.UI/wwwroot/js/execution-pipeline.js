@@ -1,3 +1,5 @@
+import { onDetach } from "./element-lifetime.js";
+
 export function focusEvidence(headingId) {
     let timeout;
     const observer = new MutationObserver(focusWhenPresent);
@@ -26,6 +28,7 @@ export function focusEvidence(headingId) {
 }
 
 export function attachMatrix(matrix) {
+    if (!matrix?.isConnected) return;
     let menuObserver;
     let menuTimeout;
 
@@ -91,10 +94,8 @@ export function attachMatrix(matrix) {
         }
     }
     matrix.addEventListener("keydown", onKeyDown);
-    return {
-        dispose() {
-            stopMenuFocus();
-            matrix.removeEventListener("keydown", onKeyDown);
-        }
-    };
+    onDetach(matrix, () => {
+        stopMenuFocus();
+        matrix.removeEventListener("keydown", onKeyDown);
+    });
 }

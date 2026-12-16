@@ -1,7 +1,6 @@
 @using System.Globalization
 @using Microsoft.Extensions.Localization
 @using Monica.Core.UI.Localization
-@using Monica.UI.Shell.Support
 @using Monica.Core.UI.UISystemInfo.Models
 @using Monica.Core.UI.UISystemInfo.Support
 @inject Monica.UI.Shared.Services.MoTimeFormatter UiTime
@@ -88,9 +87,8 @@
     [Parameter] public DateTimeOffset NowUtc { get; set; }
 
     private ElementReference _root;
-    private JsModuleSession? _interop;
+    private ElementModule? _interop;
     private DotNetObjectReference<SystemInfoLifeline>? _callback;
-    private Task? _initialization;
     private bool _disposed;
     private string? _cursorLane;
     private double _cursorPercent = 50;
@@ -151,14 +149,12 @@
         _cursorLane = null;
     }
 
-    protected override Task OnAfterRenderAsync(bool firstRender) => firstRender ? _initialization = InitializeAsync() : Task.CompletedTask;
-
-    private async Task InitializeAsync()
+    protected override Task OnAfterRenderAsync(bool firstRender)
     {
-        _interop = new JsModuleSession(JS, "./_content/Monica.Core.UI/js/system-info-lifeline.js");
+        if (!firstRender) return Task.CompletedTask;
+        _interop = new ElementModule(JS, "./_content/Monica.Core.UI/js/system-info-lifeline.js");
         _callback = DotNetObjectReference.Create(this);
-        try { await _interop.InvokeVoidAsync("observe", _root, _callback); }
-        catch (JSDisconnectedException) { /* The circuit no longer owns browser interaction. */ }
+        return _interop.InvokeVoidAsync("observe", _root, _callback);
     }
 
     /// <summary>Receives a clamped pointer or keyboard inspection position from the owned browser observer.</summary>
@@ -171,15 +167,10 @@
         StateHasChanged();
     });
 
-    public async ValueTask DisposeAsync()
+    public ValueTask DisposeAsync()
     {
         _disposed = true;
-        if (_initialization is { } initialization) await initialization;
-        if (_interop is { } interop)
-        {
-            try { await interop.InvokeVoidAsync("dispose", _root); }
-            catch (JSDisconnectedException) { /* Browser callbacks ended with the circuit. */ }
-            finally { _callback?.Dispose(); await interop.DisposeAsync(); }
-        }
+        _callback?.Dispose();
+        return _interop?.DisposeAsync() ?? ValueTask.CompletedTask;
     }
 }
