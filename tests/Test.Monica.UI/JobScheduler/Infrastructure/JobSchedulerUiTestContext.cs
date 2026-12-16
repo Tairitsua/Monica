@@ -88,6 +88,7 @@ public sealed class JobSchedulerUiTestContext : BunitContext
         {
             Services.AddSingleton(workerInsight);
         }
+        SetRendererInfo(new Microsoft.AspNetCore.Components.RendererInfo("Server", true));
         DialogOutlet = Render<MoDialogOutlet>();
     }
 
