@@ -297,18 +297,28 @@
     color: color-mix(in srgb, var(--mo-vl-role, var(--mo-color-accent)) 74%, var(--mo-color-text));
 }
 .module-workbench-page ::deep .ms-mx-rowhead .ms-count { margin-left: auto; }
-.module-workbench-page ::deep .ms-mx-cell { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; min-height: 28px; padding: 3px 6px; border-radius: 6px; background: var(--mo-color-background); }
+.module-workbench-page ::deep .ms-mx-cell { display: flex; flex-wrap: wrap; align-items: center; min-height: 28px; padding: 2px; border-radius: 6px; background: var(--mo-color-background); }
 .module-workbench-page ::deep .ms-mx-empty { color: var(--mo-color-text-muted); font-size: 12px; padding-left: 4px; }
 .module-workbench-page ::deep .ms-mx-sq {
+    display: grid;
+    place-items: center;
+    flex: none;
+    width: 24px;
+    height: 24px;
+    border-radius: 7px;
+}
+.module-workbench-page ::deep .ms-mx-sq::before {
+    content: "";
+    pointer-events: none;
     width: 16px;
     height: 16px;
     border-radius: 4px;
     background: var(--mo-vl-role);
     transition: transform var(--mo-duration-fast, 140ms) var(--mo-ease, ease), box-shadow var(--mo-duration-fast, 140ms) var(--mo-ease, ease);
 }
-.module-workbench-page ::deep .ms-mx-sq:hover,
-.module-workbench-page ::deep .ms-mx-sq:focus-visible { transform: scale(1.22); box-shadow: 0 0 0 2px var(--mo-color-surface), 0 0 0 3.5px var(--mo-vl-role); z-index: 2; }
-.module-workbench-page ::deep .ms-mx-sq.is-selected { box-shadow: 0 0 0 2px var(--mo-color-surface), 0 0 0 4px var(--mo-color-accent); }
+.module-workbench-page ::deep .ms-mx-sq:hover::before,
+.module-workbench-page ::deep .ms-mx-sq:focus-visible::before { transform: scale(1.22); box-shadow: 0 0 0 2px var(--mo-color-surface), 0 0 0 3.5px var(--mo-vl-role); z-index: 2; }
+.module-workbench-page ::deep .ms-mx-sq.is-selected::before { box-shadow: 0 0 0 2px var(--mo-color-surface), 0 0 0 4px var(--mo-color-accent); }
 .module-workbench-page ::deep .ms-toolbar { display: flex; flex-direction: column; gap: 10px; padding: 0 20px 14px; }
 .module-workbench-page ::deep .fchip.is-zero .ms-swatch { background: transparent; box-shadow: inset 0 0 0 1.5px var(--mo-vl-role); }
 .module-workbench-page ::deep .ms-table-wrap { min-width: 0; overflow-x: auto; padding: 0 20px; }
@@ -693,8 +703,8 @@
 .module-workbench-page ::deep .ms-facts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1px; margin: 0; padding: 1px 0; background: var(--mo-color-divider); }
 .module-workbench-page ::deep .ms-facts > div { min-width: 0; padding: 13px 22px; background: var(--mo-color-surface); }
 .module-workbench-page ::deep .ms-facts dt { display: flex; gap: 7px; align-items: center; color: var(--mo-color-text-muted); font-size: 12px; }
-.module-workbench-page ::deep .ms-facts dd { margin: 3px 0 0; font-size: 24px; line-height: 1.15; font-variant-numeric: tabular-nums; letter-spacing: -.035em; }
-.module-workbench-page ::deep .ms-facts small { display: block; margin-top: 4px; color: var(--mo-color-text-muted); font-size: 11.5px; overflow-wrap: anywhere; }
+.module-workbench-page ::deep .ms-facts dd:first-of-type { margin: 3px 0 0; font-size: 24px; line-height: 1.15; font-variant-numeric: tabular-nums; letter-spacing: -.035em; }
+.module-workbench-page ::deep .ms-facts dd + dd { margin: 4px 0 0; color: var(--mo-color-text-muted); font-size: 11.5px; overflow-wrap: anywhere; }
 .module-workbench-page ::deep .ms-action { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 28px; max-width: 100%; padding: 4px 9px; border: 1px solid var(--mo-color-border); border-radius: var(--mo-radius-control, 7px); background: var(--mo-color-surface); color: var(--mo-color-text); font-size: 12px; font-weight: 550; text-align: center; }
 .module-workbench-page ::deep .ms-action:hover:not(:disabled) { background: var(--mo-color-hover); }
 .module-workbench-page ::deep .ms-action:disabled { color: var(--mo-color-text-disabled); cursor: default; }
@@ -733,7 +743,6 @@
 .module-workbench-page ::deep .ms-baseline-stats dd[class] { color: color-mix(in srgb, var(--mo-vl-role) 77%, var(--mo-color-text)); }
 .module-workbench-page ::deep .ms-delta-grid { margin-top: 14px; }
 .module-workbench-page ::deep .ms-diff-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 0; border-bottom: 1px dashed var(--mo-color-divider); }
-.module-workbench-page ::deep .ms-mx-sq { display: block; flex: 0 0 auto; }
 .module-workbench-page ::deep .ms-table { border-collapse: collapse; text-align: start; font-size: 12.5px; }
 .module-workbench-page ::deep .ms-table th { color: var(--mo-color-text-muted); font-size: 11.5px; font-weight: 650; text-align: start; }
 .module-workbench-page ::deep .ms-table :is(th, td) { border-bottom: 1px solid var(--mo-color-divider); }

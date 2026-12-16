@@ -64,13 +64,13 @@
 
     <dl class="ms-facts">
         <div><dt><i class="ms-swatch @MoVisualRole.Primary.ToCssClass()"></i>@L["Workbench:Overview:ActiveTitle"]</dt><dd>@summary.ActiveModuleCount</dd>
-            <small>@L["Workbench:Overview:ActiveMeta", summary.ModuleCount, summary.DisabledModuleCount]</small></div>
+            <dd>@L["Workbench:Overview:ActiveMeta", summary.ModuleCount, summary.DisabledModuleCount]</dd></div>
         <div><dt><i class="ms-swatch @MoVisualRole.Third.ToCssClass()"></i>@L["Workbench:Overview:Composition"]</dt><dd>@duration(summary.TotalCompositionDurationMs)</dd>
-            <small>@L["Workbench:Overview:CompositionMeta", duration(summary.ServiceRegistrationDurationMs), duration(summary.TypeDiscoveryDurationMs)]</small></div>
+            <dd>@L["Workbench:Overview:CompositionMeta", duration(summary.ServiceRegistrationDurationMs), duration(summary.TypeDiscoveryDurationMs)]</dd></div>
         <div><dt><i class="ms-swatch @MoVisualRole.Info.ToCssClass()"></i>@L["Workbench:Overview:Topology"]</dt><dd>@Snapshot.Topology.Edges.Length</dd>
-            <small>@L["Workbench:Overview:DepthMeta", Snapshot.Topology.MaximumDepth]</small></div>
+            <dd>@L["Workbench:Overview:DepthMeta", Snapshot.Topology.MaximumDepth]</dd></div>
         <div><dt><i class="ms-swatch @MoVisualRole.Success.ToCssClass()"></i>@L["Workbench:Overview:Types"]</dt><dd>@discovery.EnumeratedTypeCount.ToString("N0")</dd>
-            <small>@L["Workbench:Overview:TypeMeta", discovery.AssemblyCount, discovery.ServiceRegistrations.AddedCount]</small></div>
+            <dd>@L["Workbench:Overview:TypeMeta", discovery.AssemblyCount, discovery.ServiceRegistrations.AddedCount]</dd></div>
     </dl>
 
     <ModuleWorkbenchStartupTimeline Session="Session" Route="Route" />
