@@ -16,6 +16,7 @@ namespace Monica.Core.UI.UIObservableInstance.Components;
 
 public partial class ObservableWorkspace
 {
+    private const string ChartModule = "./_content/Monica.Core.UI/js/observable-instance.js";
     private readonly CancellationTokenSource _lifetime = new();
     private Task? _operation;
     private Task? _retirement;
@@ -32,6 +33,7 @@ public partial class ObservableWorkspace
     /// <summary>Gets or sets the shell-selected diagnostic view.</summary>
     [Parameter, EditorRequired] public string View { get; set; } = "Overview";
 
+    private bool HasTrackers => Workspace.Evidence?.Trackers.Length > 0;
     private bool IsExceptions => View == "Exceptions";
     private MoVisualRole StatusRole => Workspace.ReadError is not null
         ? Workspace.Evidence is null ? MoVisualRole.Error : MoVisualRole.Warning
@@ -65,11 +67,11 @@ public partial class ObservableWorkspace
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        if (_retired) return;
-        if (firstRender)
+        if (_retired || !HasTrackers) return;
+        if (_browser is null)
         {
             _receiver = DotNetObjectReference.Create(this);
-            _browser = new MoElementModule(JS, "./_content/Monica.Core.UI/js/observable-instance.js");
+            _browser = new MoElementModule(JS, ChartModule);
             await _browser.InvokeVoidAsync("initialize", _root, _receiver);
         }
 
@@ -77,7 +79,7 @@ public partial class ObservableWorkspace
             return;
 
         _registryRevealed = true;
-        await _browser!.InvokeVoidAsync("revealRegistry", _root);
+        await _browser.InvokeVoidAsync("revealRegistry", _root);
     }
 
     /// <summary>Opens the source and sequence selected by a retention horizon input.</summary>
