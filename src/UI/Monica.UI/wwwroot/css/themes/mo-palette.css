@@ -25,6 +25,20 @@
     --mo-color-error: rgb(var(--mo-color-error-rgb));
     --mo-color-error-hover: rgba(var(--mo-color-error-rgb), var(--mo-opacity-hover));
     --mo-color-inverse: rgb(var(--mo-color-inverse-rgb));
+
+    /* Use solid roles for control labels, fills and semantic text. */
+    --mo-color-accent-solid: var(--mo-color-accent);
+    --mo-color-on-accent-solid: var(--mo-color-on-accent);
+    --mo-color-secondary-solid: var(--mo-color-secondary);
+    --mo-color-on-secondary-solid: var(--mo-color-on-secondary);
+    --mo-color-success-solid: var(--mo-color-success);
+    --mo-color-on-success-solid: var(--mo-color-on-success);
+    --mo-color-warning-solid: var(--mo-color-warning);
+    --mo-color-on-warning-solid: var(--mo-color-on-warning);
+    --mo-color-info-solid: var(--mo-color-info);
+    --mo-color-on-info-solid: var(--mo-color-on-info);
+    --mo-color-error-solid: var(--mo-color-error);
+    --mo-color-on-error-solid: var(--mo-color-on-error);
 }
 
 /* Paint the document before the interactive shell connects. */
@@ -120,6 +134,11 @@ body {
     --mo-color-error-light: #e86b82;
     --mo-color-secondary-rgb: 63,119,156;
     --mo-opacity-hover: calc(14 / 255);
+    --mo-color-secondary-solid: var(--mo-color-secondary-strong);
+    --mo-color-success-solid: color-mix(in srgb, var(--mo-color-success-strong) 85%, var(--mo-color-text));
+    --mo-color-warning-solid: color-mix(in srgb, var(--mo-color-warning-strong) 85%, var(--mo-color-text));
+    --mo-color-info-solid: color-mix(in srgb, var(--mo-color-info-strong) 85%, var(--mo-color-text));
+    --mo-color-error-solid: var(--mo-color-error-strong);
 }
 
 :is(:root, .mo-brand-icon[data-theme], [data-mo-palette-preview])[data-theme="default-dark"] {
@@ -245,6 +264,11 @@ body {
     --mo-color-error-light: #d1425c;
     --mo-color-secondary-rgb: 255,64,129;
     --mo-opacity-hover: calc(15 / 255);
+    --mo-color-secondary-solid: color-mix(in srgb, var(--mo-color-secondary-strong) 55%, var(--mo-color-text));
+    --mo-color-success-solid: var(--mo-color-success-strong);
+    --mo-color-warning-solid: var(--mo-color-warning-strong);
+    --mo-color-info-solid: var(--mo-color-info-strong);
+    --mo-color-error-solid: var(--mo-color-error-strong);
 }
 
 :is(:root, .mo-brand-icon[data-theme], [data-mo-palette-preview])[data-theme="classic-dark"] {
@@ -298,6 +322,10 @@ body {
     --mo-color-error-light: #ff6680;
     --mo-color-secondary-rgb: 255,64,129;
     --mo-opacity-hover: calc(15 / 255);
+    --mo-color-secondary-solid: var(--mo-color-secondary-light);
+    --mo-color-on-secondary-solid: var(--mo-color-background);
+    --mo-color-info-solid: var(--mo-color-info-light);
+    --mo-color-error-solid: var(--mo-color-error-light);
 }
 
 /* Hermes Teal */
@@ -370,6 +398,11 @@ body {
     --mo-color-error-light: #e53e3e;
     --mo-color-secondary-rgb: 86,107,99;
     --mo-opacity-hover: calc(10 / 255);
+    --mo-color-secondary-solid: var(--mo-color-secondary-strong);
+    --mo-color-success-solid: var(--mo-color-success-strong);
+    --mo-color-warning-solid: var(--mo-color-warning-strong);
+    --mo-color-info-solid: var(--mo-color-info-strong);
+    --mo-color-error-solid: var(--mo-color-error-strong);
 }
 
 :is(:root, .mo-brand-icon[data-theme], [data-mo-palette-preview])[data-theme="hermes-teal-dark"] {
@@ -495,6 +528,11 @@ body {
     --mo-color-error-light: #eb6666;
     --mo-color-secondary-rgb: 13,99,49;
     --mo-opacity-hover: calc(10 / 255);
+    --mo-color-accent-solid: var(--mo-color-accent-strong);
+    --mo-color-success-solid: var(--mo-color-success-strong);
+    --mo-color-warning-solid: var(--mo-color-warning-strong);
+    --mo-color-info-solid: var(--mo-color-info-strong);
+    --mo-color-error-solid: var(--mo-color-error-strong);
 }
 
 :is(:root, .mo-brand-icon[data-theme], [data-mo-palette-preview])[data-theme="vibe-usage-matrix-dark"] {
@@ -745,6 +783,11 @@ body {
     --mo-color-error-light: #e05142;
     --mo-color-secondary-rgb: 93,90,100;
     --mo-opacity-hover: calc(10 / 255);
+    --mo-color-accent-solid: var(--mo-color-accent-strong);
+    --mo-color-success-solid: var(--mo-color-success-strong);
+    --mo-color-warning-solid: var(--mo-color-warning-strong);
+    --mo-color-info-solid: var(--mo-color-info-strong);
+    --mo-color-error-solid: var(--mo-color-error-strong);
 }
 
 :is(:root, .mo-brand-icon[data-theme], [data-mo-palette-preview])[data-theme="fluent-design-dark"] {
@@ -870,6 +913,12 @@ body {
     --mo-color-error-light: #ca6c61;
     --mo-color-secondary-rgb: 72,111,151;
     --mo-opacity-hover: calc(15 / 255);
+    --mo-color-accent-solid: var(--mo-color-accent-strong);
+    --mo-color-secondary-solid: var(--mo-color-secondary-strong);
+    --mo-color-success-solid: var(--mo-color-success-strong);
+    --mo-color-warning-solid: var(--mo-color-warning-strong);
+    --mo-color-info-solid: var(--mo-color-info-strong);
+    --mo-color-error-solid: var(--mo-color-error-strong);
 }
 
 :is(:root, .mo-brand-icon[data-theme], [data-mo-palette-preview])[data-theme="fresh-dark"] {
@@ -995,6 +1044,12 @@ body {
     --mo-color-error-light: #cb6574;
     --mo-color-secondary-rgb: 52,116,154;
     --mo-opacity-hover: calc(17 / 255);
+    --mo-color-accent-solid: var(--mo-color-accent-strong);
+    --mo-color-secondary-solid: var(--mo-color-secondary-strong);
+    --mo-color-success-solid: var(--mo-color-success-strong);
+    --mo-color-warning-solid: var(--mo-color-warning-strong);
+    --mo-color-info-solid: var(--mo-color-info-strong);
+    --mo-color-error-solid: var(--mo-color-error-strong);
 }
 
 :is(:root, .mo-brand-icon[data-theme], [data-mo-palette-preview])[data-theme="macaron-sweetheart-dark"] {
@@ -1120,6 +1175,10 @@ body {
     --mo-color-error-light: #bf5b52;
     --mo-color-secondary-rgb: 117,104,83;
     --mo-opacity-hover: calc(12 / 255);
+    --mo-color-secondary-solid: var(--mo-color-secondary-strong);
+    --mo-color-success-solid: var(--mo-color-success-strong);
+    --mo-color-warning-solid: var(--mo-color-warning-strong);
+    --mo-color-info-solid: var(--mo-color-info-strong);
 }
 
 :is(:root, .mo-brand-icon[data-theme], [data-mo-palette-preview])[data-theme="ink-landscape-dark"] {
@@ -1173,6 +1232,7 @@ body {
     --mo-color-error-light: #e49a94;
     --mo-color-secondary-rgb: 189,169,130;
     --mo-opacity-hover: calc(17 / 255);
+    --mo-color-error-solid: var(--mo-color-error-light);
 }
 
 /* Zen Ink */
@@ -1245,6 +1305,7 @@ body {
     --mo-color-error-light: #b34040;
     --mo-color-secondary-rgb: 139,69,19;
     --mo-opacity-hover: calc(10 / 255);
+    --mo-color-warning-solid: var(--mo-color-warning-strong);
 }
 
 :is(:root, .mo-brand-icon[data-theme], [data-mo-palette-preview])[data-theme="zen-ink-dark"] {
@@ -1298,6 +1359,7 @@ body {
     --mo-color-error-light: #e88282;
     --mo-color-secondary-rgb: 188,116,65;
     --mo-opacity-hover: calc(20 / 255);
+    --mo-color-secondary-solid: var(--mo-color-secondary-light);
 }
 
 /* Comic Burst */
@@ -1370,6 +1432,12 @@ body {
     --mo-color-error-light: #f04a54;
     --mo-color-secondary-rgb: 148,96,0;
     --mo-opacity-hover: calc(20 / 255);
+    --mo-color-accent-solid: var(--mo-color-accent-strong);
+    --mo-color-secondary-solid: var(--mo-color-secondary-strong);
+    --mo-color-success-solid: var(--mo-color-success-strong);
+    --mo-color-warning-solid: var(--mo-color-warning-strong);
+    --mo-color-info-solid: var(--mo-color-info-strong);
+    --mo-color-error-solid: var(--mo-color-error-strong);
 }
 
 :is(:root, .mo-brand-icon[data-theme], [data-mo-palette-preview])[data-theme="comic-burst-dark"] {
@@ -1495,6 +1563,9 @@ body {
     --mo-color-error-light: #bf6d5f;
     --mo-color-secondary-rgb: 112,99,69;
     --mo-opacity-hover: calc(14 / 255);
+    --mo-color-success-solid: var(--mo-color-success-strong);
+    --mo-color-warning-solid: var(--mo-color-warning-strong);
+    --mo-color-error-solid: var(--mo-color-error-strong);
 }
 
 :is(:root, .mo-brand-icon[data-theme], [data-mo-palette-preview])[data-theme="grove-dark"] {

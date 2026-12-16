@@ -111,19 +111,19 @@
     --mo-color-code-null: var(--mo-color-text-muted);
 
     --mo-color-state-info-soft-background: rgba(var(--mo-color-info-rgb), 0.12);
-    --mo-color-state-info-soft-text: var(--mo-color-info);
+    --mo-color-state-info-soft-text: var(--mo-color-info-solid);
     --mo-color-state-info-soft-border: rgba(var(--mo-color-info-rgb), 0.26);
 
     --mo-color-state-success-soft-background: rgba(var(--mo-color-success-rgb), 0.12);
-    --mo-color-state-success-soft-text: var(--mo-color-success);
+    --mo-color-state-success-soft-text: var(--mo-color-success-solid);
     --mo-color-state-success-soft-border: rgba(var(--mo-color-success-rgb), 0.26);
 
     --mo-color-state-warning-soft-background: rgba(var(--mo-color-warning-rgb), 0.16);
-    --mo-color-state-warning-soft-text: var(--mo-color-warning);
+    --mo-color-state-warning-soft-text: var(--mo-color-warning-solid);
     --mo-color-state-warning-soft-border: rgba(var(--mo-color-warning-rgb), 0.28);
 
     --mo-color-state-error-soft-background: rgba(var(--mo-color-error-rgb), 0.12);
-    --mo-color-state-error-soft-text: var(--mo-color-error);
+    --mo-color-state-error-soft-text: var(--mo-color-error-solid);
     --mo-color-state-error-soft-border: rgba(var(--mo-color-error-rgb), 0.26);
 
     --mo-appbar-menu-item-background: transparent;
