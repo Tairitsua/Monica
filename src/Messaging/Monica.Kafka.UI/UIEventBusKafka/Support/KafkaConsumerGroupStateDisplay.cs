@@ -1,6 +1,6 @@
 using Microsoft.Extensions.Localization;
 using Monica.Kafka.UI.Localization;
-using MudBlazor;
+using Monica.UI.Shared.Components.Visual;
 
 namespace Monica.Kafka.UI.UIEventBusKafka.Support;
 
@@ -10,17 +10,17 @@ namespace Monica.Kafka.UI.UIEventBusKafka.Support;
 internal static class KafkaConsumerGroupStateDisplay
 {
     /// <summary>
-    /// Gets the MudBlazor color that represents the supplied consumer group state.
+    /// Gets the visual role that represents the supplied consumer group state.
     /// </summary>
     /// <param name="state">The Kafka consumer group lifecycle state.</param>
     /// <returns>The semantic color used wherever the state is displayed.</returns>
-    public static Color GetColor(string state) => state.ToUpperInvariant() switch
+    public static MoVisualRole GetRole(string state) => state.ToUpperInvariant() switch
     {
-        "STABLE" => Color.Success,
-        "PREPARINGREBALANCE" or "COMPLETINGREBALANCE" => Color.Warning,
-        "DEAD" => Color.Error,
-        "EMPTY" => Color.Secondary,
-        _ => Color.Info
+        "STABLE" => MoVisualRole.Success,
+        "PREPARINGREBALANCE" or "COMPLETINGREBALANCE" => MoVisualRole.Warning,
+        "DEAD" => MoVisualRole.Error,
+        "EMPTY" => MoVisualRole.Secondary,
+        _ => MoVisualRole.Info
     };
 
     /// <summary>

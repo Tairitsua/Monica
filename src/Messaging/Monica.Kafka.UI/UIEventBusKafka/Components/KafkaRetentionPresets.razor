@@ -3,10 +3,9 @@
 <div class="mo-vl-chips" role="group" aria-label="@L["Replica:RetentionPresets"]">
     @foreach (var (amount, unit, duration) in Presets)
     {
-        <MudButton Class="mo-vl-button" Ripple="false" Variant="Variant.Outlined" Size="Size.Small"
-                   OnClick="() => ValueChanged.InvokeAsync((long)duration.TotalMilliseconds)">
+        <button type="button" class="mo-button mo-vl-button" data-variant="outlined" data-size="small" @onclick="() => ValueChanged.InvokeAsync((long)duration.TotalMilliseconds)">
             @L[unit, amount]
-        </MudButton>
+        </button>
     }
 </div>
 

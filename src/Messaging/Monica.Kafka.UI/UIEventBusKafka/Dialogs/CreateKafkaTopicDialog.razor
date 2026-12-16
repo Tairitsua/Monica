@@ -1,59 +1,69 @@
-@using Monica.UI.Shared.Components.Dialogs
 @inject IStringLocalizer<EventBusKafkaResource> L
 
-<MudDialog Gutters="false" Class="mo-vl-dialog mo-vl-dialog--compact">
+<MoDialog Class="mo-vl-dialog mo-vl-dialog--compact" FocusSelector="input:not([readonly])">
     <TitleContent><MoDialogHeading Text="@L["Topics:Dialog:CreateTitle"]" /></TitleContent>
-    <DialogContent>
-        <div class="kafka-dialog-body">
-            <MudStack Spacing="3">
+    <ChildContent>
+        <form id="@_formId" class="kafka-dialog-body" @onsubmit="Save" @onsubmit:preventDefault novalidate>
+            <div class="mo-stack mo-gap-3">
                 <KafkaDialogContext ClusterId="@ClusterId" />
-                <MudText Typo="Typo.body2">@L["Topics:Dialog:CreateHint"]</MudText>
+                <p class="mo-text mo-body2">@L["Topics:Dialog:CreateHint"]</p>
                 @if (!string.IsNullOrWhiteSpace(_errorMessage))
                 {
-                    <MudAlert Severity="Severity.Error" Variant="Variant.Outlined" Icon="@MoIcons.Error">
+                    <div class="mo-alert" data-tone="error" data-variant="outlined" role="alert"><MoIcon Icon="@MoIcons.Error" /><div>
                         @_errorMessage
-                    </MudAlert>
+                    </div></div>
                 }
 
                 <div class="kafka-topic-fields">
                     <div class="kafka-topic-wide">
-                        <MudTextField T="string" Variant="Variant.Outlined" Margin="Margin.Dense" @bind-Value="_topicName"
-                                      Label="@L["Topics:Fields:TopicName"]" Required="true" RequiredError="@L["Topics:Validation:NameRequired"]" />
+                        <label class="mo-field"><span>@L["Topics:Fields:TopicName"]</span><input class="mo-input" type="text" @bind="_topicName" @bind:event="oninput" required /></label>
                     </div>
-                    <MudNumericField T="int" Variant="Variant.Outlined" Margin="Margin.Dense" @bind-Value="_partitions" Label="@L["Topics:Fields:Partitions"]" Min="1" />
-                    <MudNumericField T="int" Variant="Variant.Outlined" Margin="Margin.Dense" @bind-Value="_replicationFactor" Label="@L["Topics:Fields:ReplicationFactor"]" Min="1" Max="@short.MaxValue" />
+                    <label class="mo-field">
+                        <span>@L["Topics:Fields:Partitions"]</span>
+                        <input class="mo-input" type="text" inputmode="numeric" @bind="_partitions" @bind:event="oninput" required />
+                    </label>
+                    <label class="mo-field">
+                        <span>@L["Topics:Fields:ReplicationFactor"]</span>
+                        <input class="mo-input" type="text" inputmode="numeric" @bind="_replicationFactor" @bind:event="oninput" required />
+                    </label>
                     <div class="kafka-topic-wide">
-                        <MudNumericField T="long?" Variant="Variant.Outlined" Margin="Margin.Dense" @bind-Value="_retentionMs" Label="@L["Topics:Fields:RetentionMs"]" Min="1" />
+                        <label class="mo-field">
+                            <span>@L["Topics:Fields:RetentionMs"]</span>
+                            <input class="mo-input" type="text" inputmode="numeric" @bind="_retentionMs" @bind:event="oninput" />
+                        </label>
                     </div>
                 </div>
                 <KafkaRetentionPresets ValueChanged="SelectRetention" />
-            </MudStack>
-        </div>
-    </DialogContent>
-    <DialogActions>
-        <MudButton Class="mo-vl-button" Ripple="false" Variant="Variant.Text" OnClick="Cancel">@L["Common:Actions:Cancel"]</MudButton>
-        <KafkaPrimaryButton StartIcon="@MoIcons.Add" OnClick="Save">@L["Topics:Actions:Create"]</KafkaPrimaryButton>
-    </DialogActions>
-</MudDialog>
+            </div>
+        </form>
+    </ChildContent>
+    <FooterContent>
+        <button type="button" class="mo-button mo-vl-button" data-variant="text" @onclick="Dialog.Cancel">@L["Common:Actions:Cancel"]</button>
+        <KafkaPrimaryButton StartIcon="@MoIcons.Add" Form="@_formId">@L["Topics:Actions:Create"]</KafkaPrimaryButton>
+    </FooterContent>
+</MoDialog>
 
 @code {
-    [CascadingParameter] private IMudDialogInstance? MudDialog { get; set; }
+    private readonly string _formId = $"kf-form-{Guid.NewGuid():N}";
 
+    [CascadingParameter] private MoDialogSession Dialog { get; set; } = null!;
+
+    /// <summary>Cluster targeted when this editor opened. Switching clusters must not retarget a pending action.</summary>
     [Parameter, EditorRequired] public string ClusterId { get; set; } = string.Empty;
 
     private string _topicName = string.Empty;
 
-    private int _partitions = 1;
+    private string _partitions = "1";
 
-    private int _replicationFactor = 1;
+    private string _replicationFactor = "1";
 
-    private long? _retentionMs;
+    private string _retentionMs = string.Empty;
 
     private string? _errorMessage;
 
     private void SelectRetention(long milliseconds)
     {
-        _retentionMs = milliseconds;
+        _retentionMs = milliseconds.ToString(CultureInfo.InvariantCulture);
         _errorMessage = null;
     }
 
@@ -66,20 +76,37 @@
             return;
         }
 
+        if (!KafkaTopicValues.TryPartitions(_partitions, 0, out var partitions))
+        {
+            _errorMessage = L["Topics:Validation:PartitionCount"];
+            return;
+        }
+        if (!KafkaTopicValues.TryReplicationFactor(_replicationFactor, out var replicationFactor))
+        {
+            _errorMessage = L["Topics:Validation:ReplicationFactor"];
+            return;
+        }
+
+        long? retention = null;
+        if (!string.IsNullOrEmpty(_retentionMs))
+        {
+            if (!KafkaTopicValues.TryRetention(_retentionMs, out var milliseconds))
+            {
+                _errorMessage = L["Topics:Validation:RetentionRequired"];
+                return;
+            }
+            retention = milliseconds;
+        }
+
         var request = new KafkaTopicCreateRequest
         {
             ClusterId = ClusterId,
             TopicName = _topicName.Trim(),
-            Partitions = Math.Max(1, _partitions),
-            ReplicationFactor = (short)Math.Max(1, _replicationFactor),
-            RetentionMs = _retentionMs
+            Partitions = partitions,
+            ReplicationFactor = replicationFactor,
+            RetentionMs = retention
         };
 
-        MudDialog?.Close(DialogResult.Ok(request));
-    }
-
-    private void Cancel()
-    {
-        MudDialog?.Cancel();
+        Dialog.Accept(request);
     }
 }

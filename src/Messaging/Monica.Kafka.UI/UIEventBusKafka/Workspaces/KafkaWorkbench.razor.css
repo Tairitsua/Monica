@@ -41,7 +41,7 @@
     --mo-compact-select-height: 32px;
 }
 .kf-cluster-picker ::deep .mo-select-compact { width: 221px; min-width: 0; }
-.kf-cluster-picker ::deep .mud-input-root { overflow: hidden; text-overflow: ellipsis; }
+.kf-cluster-picker ::deep .mo-input { overflow: hidden; text-overflow: ellipsis; }
 
 .kafka-workbench ::deep .kf-signature { overflow: clip; --mo-vl-display-size: clamp(48px, 6vw, 72px); }
 .kafka-workbench ::deep .kf-decision {

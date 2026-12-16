@@ -8,7 +8,6 @@ using Monica.Kafka.UI.Pages;
 using Monica.Kafka.UI.UIEventBusKafka.State;
 using Monica.UI.Shell.Models;
 using Monica.UI.Icons;
-using MudBlazor;
 
 // ReSharper disable once CheckNamespace
 namespace Monica.Modules;

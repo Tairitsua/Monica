@@ -1,19 +1,3 @@
-.kafka-dialog-body {
-    padding: 20px;
-    min-width: 0;
-}
-
-.kafka-dialog-body ::deep .mud-input-label.mud-input-error,
-.kafka-dialog-body ::deep .mud-input-helper-text.mud-input-error {
-    color: color-mix(in srgb, var(--mo-color-error) 45%, var(--mo-color-text)) !important;
-}
-
-@media (max-width: 600px) {
-    .kafka-dialog-body {
-        padding: 16px;
-    }
-}
-
 .kafka-topic-fields {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));

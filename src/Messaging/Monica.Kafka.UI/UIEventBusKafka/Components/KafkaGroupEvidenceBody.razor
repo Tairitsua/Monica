@@ -8,17 +8,19 @@
 
 <div class="kf-group-evidence">
     <div class="kf-group-live">
-        <MudSwitch T="bool" Size="Size.Small" Color="Color.Primary" Value="@_polling.IsAutomaticRefreshEnabled"
-                   ValueChanged="SetLiveAsync">@L["Replica:LiveRefresh"]</MudSwitch>
+        <label class="mo-check"><input type="checkbox" role="switch" @bind:get="@_polling.IsAutomaticRefreshEnabled" @bind:set="SetLiveAsync" />@L["Replica:LiveRefresh"]</label>
         <div class="kf-group-interval">
             <span>@L["Performance:Live:IntervalSeconds"]</span>
-            <MudNumericField T="int" Class="mo-vl-number-compact" Margin="Margin.Dense" Variant="Variant.Outlined"
-                             HideSpinButtons="true" Min="1" Max="3600" aria-label="@L["Performance:Live:IntervalSeconds"]"
-                             Value="@_polling.RefreshIntervalSeconds" ValueChanged="SetIntervalAsync"
-                             Disabled="@(!_polling.IsAutomaticRefreshEnabled)" />
+            <input class="mo-input mo-vl-number-compact" type="text" inputmode="numeric"
+                   aria-label="@L["Performance:Live:IntervalSeconds"]" aria-invalid="@(HasIntervalError ? "true" : "false")"
+                   @bind:get="@Interval" @bind:set="SetIntervalAsync"
+                   disabled="@(!_polling.IsAutomaticRefreshEnabled)" />
+            @if (HasIntervalError)
+            {
+                <small class="mo-text" data-tone="error" role="alert">@L["Performance:Live:IntervalRange"]</small>
+            }
         </div>
-        <MudButton Class="mo-vl-button" Ripple="false" Size="Size.Small" Variant="Variant.Outlined"
-                   StartIcon="@MoIcons.Refresh" OnClick="RefreshAsync" aria-disabled="@(_polling.IsSampling ? "true" : null)">@L["Common:Actions:Refresh"]</MudButton>
+        <button type="button" class="mo-button mo-vl-button" data-variant="outlined" data-size="small" @onclick="RefreshAsync" aria-disabled="@(_polling.IsSampling ? "true" : null)"><MoIcon Icon="@MoIcons.Refresh" />@L["Common:Actions:Refresh"]</button>
     </div>
 
     @HostOrigins
@@ -126,8 +128,8 @@
                                         }
                                     </td>
                                     <td class="mo-vl-mono">
-                                        <span class="mud-sr-only">@L["Replica:CommittedOffset"]</span>@Number(row.Partition.CurrentOffset)
-                                        <small><span class="mud-sr-only">@L["Replica:EndOffset"]</span>@Number(row.Partition.LogEndOffset)</small>
+                                        <span class="kf-offset-label">@L["Replica:CommittedOffset"]</span>@Number(row.Partition.CurrentOffset)
+                                        <small><span class="kf-offset-label">@L["Replica:EndOffset"]</span>@Number(row.Partition.LogEndOffset)</small>
                                     </td>
                                     <td class="mo-vl-mono kf-partition-lag @LagRole(row.Partition.Lag).ToCssClass()">@Number(row.Partition.Lag)</td>
                                     <td class="mo-vl-mono">@Rate(row.Partition.ConsumeRatePerSecond) / @Rate(row.Partition.WriteRatePerSecond)</td>
@@ -143,7 +145,7 @@
     else if (_polling.IsSampling)
     {
         <MoContentState Compact="true" Loading="true">
-            <MudProgressCircular Indeterminate="true" Size="Size.Small" />
+            <span class="mo-spinner" data-size="small" aria-hidden="true"></span>
             <span>@L["Page:States:Loading"]</span>
         </MoContentState>
     }
@@ -179,8 +181,27 @@
         });
     }
 
-    private Task SetLiveAsync(bool enabled) => _polling.SetAutomaticRefreshAsync(enabled, _lifetime.Token);
-    private Task SetIntervalAsync(int seconds) => _polling.SetRefreshIntervalAsync(seconds);
+    private Task SetLiveAsync(bool enabled)
+    {
+        _invalidInterval = null;
+        return _polling.SetAutomaticRefreshAsync(enabled, _lifetime.Token);
+    }
+
+    private string? _invalidInterval;
+    private bool HasIntervalError => _invalidInterval is not null;
+    private string Interval => _invalidInterval ?? _polling.RefreshIntervalSeconds.ToString(CultureInfo.InvariantCulture);
+
+    private Task SetIntervalAsync(string? text)
+    {
+        if (!int.TryParse(text, NumberStyles.None, CultureInfo.InvariantCulture, out var seconds) || seconds is < 1 or > 3600)
+        {
+            _invalidInterval = text ?? string.Empty;
+            return Task.CompletedTask;
+        }
+
+        _invalidInterval = null;
+        return _polling.SetRefreshIntervalAsync(seconds);
+    }
     private Task RefreshAsync() => _polling.IsSampling ? Task.CompletedTask : _polling.CaptureNowAsync(_lifetime.Token);
 
     public async ValueTask DisposeAsync()
