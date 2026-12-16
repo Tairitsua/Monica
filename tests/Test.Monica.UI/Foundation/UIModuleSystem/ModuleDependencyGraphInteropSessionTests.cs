@@ -9,7 +9,6 @@ using Monica.Core.UI.Localization;
 using Monica.Core.UI.UIModuleSystem.Components;
 using Monica.Core.UI.UIModuleSystem.State;
 using Monica.Core.UI.UIModuleSystem.Support;
-using MudBlazor.Services;
 using Xunit;
 using TestContext = Xunit.TestContext;
 
@@ -39,7 +38,6 @@ public sealed class ModuleDependencyGraphInteropSessionTests
         });
         await using var context = new BunitContext();
         context.JSInterop.Mode = JSRuntimeMode.Loose;
-        context.Services.AddMudServices();
         context.Services.AddSingleton<IStringLocalizer<ModuleSystemResource>, EchoStringLocalizer<ModuleSystemResource>>();
         context.Services.AddSingleton<IJSRuntime>(new TestJsModuleRuntime(context.JSInterop.JSRuntime,
             ModuleDependencyGraphInteropSession.GRAPH_MODULE_PATH, module));

@@ -1,16 +1,15 @@
-using Monica.UI.Shared.Components.Dialogs;
-using Monica.Core.Authorization;
 using Bunit;
+using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Localization;
+using Monica.Core.Authorization;
+using Monica.Core.UI.Localization;
+using Monica.Core.UI.Pages;
 using Monica.Modules;
 using Monica.Testing.Localization;
-using Monica.Core.UI.Localization;
 using Monica.UI.Localization;
-using Monica.Core.UI.Pages;
+using Monica.UI.Shared.Components.Dialogs;
 using Monica.UI.Shell.Support;
-using MudBlazor;
-using MudBlazor.Services;
 
 namespace Test.Monica.UI.UIModuleSystem;
 
@@ -21,7 +20,7 @@ internal sealed class ModuleSystemWorkbenchUiTestContext : BunitContext
         Action<IServiceCollection>? configureServices = null)
     {
         JSInterop.Mode = JSRuntimeMode.Loose;
-        Services.AddMudServices();
+        Services.AddScoped<MoDialogs>();
         Services.AddScoped<MoNotifications>();
         Services.AddOptions();
         Services.AddSingleton<global::Monica.UI.Shared.Services.MoTimeFormatter>();
@@ -39,7 +38,6 @@ internal sealed class ModuleSystemWorkbenchUiTestContext : BunitContext
         pages.Seal();
         Services.AddSingleton<IPageCatalog>(pages);
         Services.AddScoped<PageAccessEvaluator>();
-
-        _ = Render<MudPopoverProvider>();
+        SetRendererInfo(new RendererInfo("Server", true));
     }
 }

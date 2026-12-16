@@ -1,19 +1,15 @@
 <span class="execution-pipeline-help-label" data-testid="execution-pipeline-help-label">
     <span>@Text</span>
-    <MudTooltip Text="@HelpText"
-                Arrow="true"
-                Delay="150"
-                Placement="Placement.Top"
-                ShowOnClick="true">
-        <button class="execution-pipeline-help-label__trigger"
-                type="button"
-                aria-label="@HelpText">
-            <MoIcon Icon="@MoIcons.Info" Size="1.25rem" />
-        </button>
-    </MudTooltip>
+    <button class="execution-pipeline-help-label__trigger" type="button"
+            popovertarget="@_helpId" aria-label="@HelpText" title="@HelpText">
+        <MoIcon Icon="@MoIcons.Info" Size="1.25rem" />
+    </button>
+    <span class="execution-pipeline-help-label__content" id="@_helpId" popover="auto">@HelpText</span>
 </span>
 
 @code {
+    private readonly string _helpId = $"ep-help-{Guid.NewGuid():N}";
+
     [Parameter, EditorRequired]
     public string Text { get; set; } = string.Empty;
 

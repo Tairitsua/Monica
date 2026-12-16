@@ -86,8 +86,6 @@
       "Title": "开发者诊断",
       "Description": "用于支持与关联分析的精确标识。可一起复制计划与操作键、程序集限定类型及方法签名。",
       "Copy": "复制诊断信息",
-      "CopySucceeded": "执行诊断信息已复制。",
-      "CopyFailed": "无法复制执行诊断信息。",
       "PlanId": "计划 ID",
       "OperationId": "操作 ID",
       "PlanKey": "规范计划键",
