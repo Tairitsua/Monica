@@ -60,7 +60,7 @@
 @media (max-width: 600px) {
     .oi-sheet-frozen { padding-inline: 16px; }
     .oi-sheet-head { gap: 10px; }
-    .oi-sheet-actions ::deep .mud-button-root { white-space: normal; }
+    .oi-sheet-actions .mo-button { white-space: normal; }
 }
 
 
