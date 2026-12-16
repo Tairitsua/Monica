@@ -329,7 +329,6 @@
         "QueryTrackingBehavior": "查询跟踪"
       },
       "ModuleRepository": {
-        "UseDbFunction": "使用 DbFunction",
         "EnableSensitiveDataLogging": "敏感数据日志",
         "EnableEfCoreConnectionMetrics": "EF Core 连接指标",
         "DisableEntitySelfConfiguration": "禁用实体自配置",

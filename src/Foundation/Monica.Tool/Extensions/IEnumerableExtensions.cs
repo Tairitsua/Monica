@@ -1,172 +1,48 @@
 using System.Collections;
 using System.Diagnostics.CodeAnalysis;
-using System.Reflection;
 
 namespace Monica.Tool.Extensions;
 
 public static class IEnumerableExtensions
 {
-    /// <summary>
-    /// Removes all items from the collection.
-    /// </summary>
-    /// <typeparam name="T">Type of the items in the collection</typeparam>
-    /// <param name="source">The collection</param>
-    /// <param name="items">Items to be removed from the list</param>
-    public static void RemoveAll<T>(this ICollection<T> source, IEnumerable<T> items)
-    {
-        foreach (var item in items)
-        {
-            source.Remove(item);
-        }
-    }
+    /// <summary>Inserts an item at index zero.</summary>
+    public static void AddFirst<T>(this IList<T> source, T item) => source.Insert(0, item);
 
+    /// <summary>Appends an item to the list.</summary>
+    public static void AddLast<T>(this IList<T> source, T item) => source.Add(item);
 
-
-    #region List
-    public static void AddFirst<T>(this IList<T> source, T item)
-    {
-        source.Insert(0, item);
-    }
-
-    public static void AddLast<T>(this IList<T> source, T item)
-    {
-        source.Insert(source.Count, item);
-    }
+    /// <summary>Returns the first matching index, or -1 if nothing matches.</summary>
     public static int FindIndex<T>(this IList<T> source, Predicate<T> selector)
     {
-        for (var i = 0; i < source.Count; ++i)
+        for (var index = 0; index < source.Count; index++)
         {
-            if (selector(source[i]))
-            {
-                return i;
-            }
+            if (selector(source[index])) return index;
         }
 
         return -1;
     }
-    #endregion
 
-
-    /// <summary>Do action for each item in given collection</summary>
-    /// <typeparam name="T"></typeparam>
-    /// <param name="collection"></param>
-    /// <param name="action"></param>
+    /// <summary>Invokes the action once for each non-null element.</summary>
     public static void ForEach<T>(this IEnumerable<T> collection, Action<T> action)
     {
-        foreach (var obj in collection)
+        foreach (var item in collection)
         {
-            if (obj != null)
-                action(obj);
+            if (item is not null) action(item);
         }
     }
 
-   
-    /// <summary>
-     /// Adds an item to the collection if it's not already in the collection.
-     /// </summary>
-     /// <param name="source">The collection</param>
-     /// <param name="item">Item to check and add</param>
-     /// <typeparam name="T">Type of the items in the collection</typeparam>
-     /// <returns>Returns True if added, returns False if not.</returns>
+    /// <summary>Uses the collection's own equality rules and returns true only on insertion.</summary>
     public static bool AddIfNotContains<T>(this ICollection<T> source, T item)
     {
-        if (source.Contains(item))
-        {
-            return false;
-        }
-
+        if (source is ISet<T> set) return set.Add(item);
+        if (source.Contains(item)) return false;
         source.Add(item);
         return true;
     }
 
-    /// <summary>
-    /// Adds items to the collection which are not already in the collection.
-    /// </summary>
-    /// <param name="source">The collection</param>
-    /// <param name="items">Item to check and add</param>
-    /// <typeparam name="T">Type of the items in the collection</typeparam>
-    /// <returns>Returns the added items.</returns>
-    public static IEnumerable<T> AddIfNotContains<T>(this ICollection<T> source, IEnumerable<T> items)
-    {
-        var addedItems = new List<T>();
-
-        foreach (var item in items)
-        {
-            if (source.Contains(item))
-            {
-                continue;
-            }
-
-            source.Add(item);
-            addedItems.Add(item);
-        }
-
-        return addedItems;
-    }
-
-    /// <summary>
-    /// Adds an item to the collection if it's not already in the collection based on the given <paramref name="predicate"/>.
-    /// </summary>
-    /// <param name="source">The collection</param>
-    /// <param name="predicate">The condition to decide if the item is already in the collection</param>
-    /// <param name="itemFactory">A factory that returns the item</param>
-    /// <typeparam name="T">Type of the items in the collection</typeparam>
-    /// <returns>Returns True if added, returns False if not.</returns>
-    public static bool AddIfNotContains<T>(this ICollection<T> source, Func<T, bool> predicate, Func<T> itemFactory)
-    {
-        if (source.Any(predicate))
-        {
-            return false;
-        }
-
-        source.Add(itemFactory());
-        return true;
-    }
-
-    /// <summary>
-    /// Filters a <see cref="IEnumerable{T}"/> by given predicate if given condition is true.
-    /// </summary>
-    /// <param name="source">Enumerable to apply filtering</param>
-    /// <param name="condition">A boolean value</param>
-    /// <param name="predicate">Predicate to filter the enumerable</param>
-    /// <returns>Filtered or not filtered enumerable based on <paramref name="condition"/></returns>
-    public static IEnumerable<T> WhereIf<T>(this IEnumerable<T> source, bool condition, Func<T, bool> predicate)
-    {
-        return condition
-            ? source.Where(predicate)
-            : source;
-    }
-
-    /// <summary>
-    /// Filters a <see cref="IEnumerable{T}"/> by given predicate if given condition is true.
-    /// </summary>
-    /// <param name="source">Enumerable to apply filtering</param>
-    /// <param name="condition">A boolean value</param>
-    /// <param name="predicate">Predicate to filter the enumerable</param>
-    /// <returns>Filtered or not filtered enumerable based on <paramref name="condition"/></returns>
-    public static IEnumerable<T> WhereIf<T>(this IEnumerable<T> source, bool condition, Func<T, int, bool> predicate)
-    {
-        return condition
-            ? source.Where(predicate)
-            : source;
-    }
-    /// <summary>
-    /// Convert to a specific list type
-    /// </summary>
-    /// <param name="source"></param>
-    /// <param name="itemType"></param>
-    /// <returns></returns>
-    public static IList ConvertToSpecificItemType(this List<object> source, Type itemType)
-    {
-        var listType = typeof(List<>);
-        var genericListType = listType.MakeGenericType([itemType]);
-        var typedList = (IList) Activator.CreateInstance(genericListType)!;
-        foreach (var item in source)
-        {
-            typedList.Add(item);
-        }
-        return typedList;
-    }
+    /// <summary>Applies a deferred filter only when the condition holds.</summary>
+    public static IEnumerable<T> WhereIf<T>(this IEnumerable<T> source, bool condition, Func<T, bool> predicate) =>
+        condition ? source.Where(predicate) : source;
 
     /// <summary>
     /// Merge lists into a new list
@@ -176,33 +52,16 @@ public static class IEnumerableExtensions
     /// <param name="listToCombine"></param>
     /// <remarks>Concat can be used instead</remarks>
     /// <returns></returns>
-    public static List<T> CombineList<T>(this List<T> list, params List<T>?[]? listToCombine) =>
-        list.CombineForeach(listToCombine?.Where(p => p != null).SelectMany(p => p!)).ToList();
-
-    /// <summary>
-    /// Batch iterate over list
-    /// </summary>
-    /// <typeparam name="T"></typeparam>
-    /// <param name="list"></param>
-    /// <param name="listToIterate"></param>
-    /// <returns></returns>
-    public static IEnumerable<T> CombineForeach<T>(this IEnumerable<T> list, params IEnumerable<T>?[]? listToIterate)
+    public static List<T> CombineList<T>(this List<T> list, params List<T>?[]? listToCombine)
     {
-        foreach (var item in list)
+        var result = new List<T>(list);
+        if (listToCombine is null) return result;
+        foreach (var items in listToCombine)
         {
-            yield return item;
+            if (items is not null) result.AddRange(items);
         }
-        if (listToIterate != null)
-        {
-            foreach (var otherList in listToIterate)
-            {
-                if (otherList is null) continue;
-                foreach (var item in otherList)
-                {
-                    yield return item;
-                }
-            }
-        }
+
+        return result;
     }
 
     /// <summary>Modify item using given action in given collection</summary>
@@ -232,35 +91,6 @@ public static class IEnumerableExtensions
         return obj;
     }
 
-    /// <summary>
-    /// Take the intersection of the original set and the target state set, obtain the changes, and get three lists: to be deleted, to be updated, and to be added.
-    /// </summary>
-    /// <typeparam name="T"></typeparam>
-    /// <param name="originList"></param>
-    /// <param name="finalList"></param>
-    /// <returns></returns>
-    public static (IList<T> deleting, IList<T> updating, IList<T> adding) IntersectGetChange<T>(this IList<T> originList, IList<T> finalList)
-    {
-        var deleting = new List<T>();
-        var updating = new List<T>();
-        var adding = new List<T>();
-        var originHash = originList.ToHashSet();
-        var finalHash = finalList.ToHashSet();
-
-        foreach (var ori in originList)
-        {
-            if (finalHash.Contains(ori))
-            {
-                updating.Add(ori);
-            }
-            else
-            {
-                deleting.Add(ori);
-            }
-        }
-        adding = finalList.Where(p => !originHash.Contains(p)).ToList();
-        return (deleting, updating, adding);
-    }
     /// <summary>
     /// Concatenates the members of a collection, using the specified separator between each member.
     /// </summary>
@@ -366,34 +196,6 @@ public static class IEnumerableExtensions
         return list;
     }
     /// <summary>
-    /// Try to get the value associated with the specified key.
-    /// <br/>English: Attempts to get the value associated with the specified key.
-    /// </summary>
-    /// <param name="dict">Can be null</param>
-    /// <param name="value">When this method returns, if the specified key is found, the value associated with the key is returned; otherwise, the default value or the set value of the value parameter type is returned. This parameter is passed uninitialized.
-    ///<br/>English: When this method returns, the value associated with the specified key, if the key is found; otherwise, the default value for the type of the value parameter or the specified value. This parameter is passed uninitialized.</param>
-    /// <param name="key">The key to obtain the value, which can be empty. If it is empty, false will be returned.
-    ///  <br/>English: The key of the value to get. key can be null, if null, return false.
-    /// </param>
-    /// <param name="defaultValue">The default value or set value returned on failure.
-    /// <br/>English: The default value or the specified value to return if failed.
-    /// </param>
-    /// <typeparam name="TKey"></typeparam>
-    /// <typeparam name="TValue"></typeparam>
-    /// <returns></returns>
-    public static bool TryGetValueOrDefault<TKey, TValue>([NotNullWhen(true)] this IDictionary<TKey, TValue>? dict, [NotNullWhen(true)] TKey? key, out TValue? value, TValue? defaultValue = default)
-    {
-        if (dict is null || key is null)
-        {
-            value = defaultValue;
-            return false;
-        }
-        if (dict.TryGetValue(key, out value)) return true;
-        value = defaultValue;
-        return false;
-    }
-
-    /// <summary>
     /// Try to get the value of Key through Value (only one key is obtained when multiple values ​​are the same, so it is generally used for one-to-one value and key)
     /// </summary>
     /// <param name="dict"></param>
@@ -415,47 +217,6 @@ public static class IEnumerableExtensions
         return false;
     }
     /// <summary>
-    /// Try to get all Key values ​​corresponding to the specified Value
-    /// </summary>
-    /// <typeparam name="TKey"></typeparam>
-    /// <typeparam name="TValue"></typeparam>
-    /// <param name="dict"></param>
-    /// <param name="value">Predict the values ​​that will be in the set</param>
-    /// <param name="key">All keys corresponding to value</param>
-    /// <returns>Returns true if successful and returns a List of keys, false if unsuccessful.</returns>
-    public static bool TryGetAllKey<TKey, TValue>(this IEnumerable<KeyValuePair<TKey, TValue>>? dict, TValue value, out List<TKey> key)
-    {
-        key = new List<TKey>();
-        if (dict is null) return false;
-        foreach (var keyValuePair in dict)
-        {
-            if (EqualityComparer<TValue>.Default.Equals(keyValuePair.Value, value))
-            {
-                key.Add(keyValuePair.Key);
-            }
-        }
-        return key.Count != 0;
-    }
-    /// <summary>
-    /// Convert a collection of nullable types to non-nullable <seealso cref="IEnumerable{T}"/>
-    /// </summary>
-    /// <typeparam name="T"></typeparam>
-    /// <param name="list"></param>
-    /// <returns></returns>
-    public static IEnumerable<T> ConvertToNotNullable<T>(this IEnumerable<T?> list) where T : struct
-    {
-        return list.Where(i => i != null).Select(i => i!.Value).ToList();
-    }
-
-    /// <summary>
-    /// Usually use in foreach, when enumerable is null, this method will return count = 0 list.
-    /// </summary>
-    /// <typeparam name="T"></typeparam>
-    /// <param name="enumerable"></param>
-    /// <returns></returns>
-    public static IEnumerable<T> BeNotNull<T>(this IEnumerable<T>? enumerable) => enumerable ?? Enumerable.Empty<T>();
-
-    /// <summary>
     /// Foreach with index.
     /// </summary>
     /// <typeparam name="T"></typeparam>
@@ -463,14 +224,6 @@ public static class IEnumerableExtensions
     /// <returns></returns>
     public static IEnumerable<(int index, T item)> WithIndex<T>(this IEnumerable<T>? self) => self?.Select((item, index) => (index, item)) ?? [];
 
-    /// <summary>
-    /// Opposition of IEnumerable.Where.
-    /// </summary>
-    /// <typeparam name="T"></typeparam>
-    /// <param name="list"></param>
-    /// <param name="func"></param>
-    /// <returns></returns>
-    public static IEnumerable<T> WhereNot<T>(this IEnumerable<T> list, Func<T, bool> func) => list.Where(p => !func(p));
     /// <summary>
     /// Take specific item at given index to create a tuple.
     /// </summary>

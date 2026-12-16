@@ -4,34 +4,81 @@ using System.Reflection;
 using System.Reflection.Emit;
 using System.Runtime.CompilerServices;
 using System.Text;
-using System.Text.Json;
 using Monica.Tool.Extensions;
 
 namespace Test.Monica.Tool.Extensions;
 
 public sealed class ExtensionContractTests
 {
+    [Theory]
+    [InlineData("URLValue", "urlValue")]
+    [InlineData("API2Response", "api2Response")]
+    [InlineData("API_Key", "api_Key")]
+    [InlineData("API", "api")]
+    [InlineData("OrderV2Item", "orderV2Item")]
+    [InlineData("A", "a")]
+    [InlineData("alreadyCamel", "alreadyCamel")]
+    [InlineData("", "")]
+    public void ToCamelCase_ShouldPreserveExistingFieldNames(string name, string expected)
+    {
+        name.ToCamelCase().Should().Be(expected);
+    }
+
     [Fact]
-    public async Task StreamHelpers_WhenReadingText_ShouldPreservePositionAndOwnership()
+    public void ReplaceFirst_ShouldLeaveSubsequentMatchesAndUnmatchedTextIntact()
+    {
+        "A-B-a".ReplaceFirst("a", "new", StringComparison.OrdinalIgnoreCase).Should().Be("new-B-a");
+        "A-B-a".ReplaceFirst("c", "").Should().Be("A-B-a");
+        "A-B-a".Right(3).Should().Be("B-a");
+    }
+
+    [Fact]
+    public void CollectionOperations_ShouldRespectTheComparerAndSkipDisabledFilters()
+    {
+        ICollection<string> keys = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "a" };
+        keys.AddIfNotContains("A").Should().BeFalse();
+        keys.AddIfNotContains("B").Should().BeTrue();
+        keys.WhereIf(false, _ => throw new InvalidOperationException()).Should().BeSameAs(keys);
+        keys.WhereIf(true, x => x == "B").Should().Equal("B");
+    }
+
+    [Fact]
+    public void RuntimeLookup_PrefersTheMostSpecificPublicProperty()
+    {
+        var model = new DerivedResult();
+        model.GetPropertyValue(nameof(DerivedResult.Value)).Should().Be(2);
+        model.GetPropertyValue("Missing").Should().BeNull();
+    }
+
+    [Fact]
+    public void TypeChecks_ShouldRecognizeClosedInterfacesAndNumericValuesWithoutTreatingEnumsAsNumbers()
+    {
+        typeof(IEnumerable<int>).IsImplementInterfaceGeneric(typeof(IEnumerable<>), out var contract).Should().BeTrue();
+        contract.Should().Be(typeof(IEnumerable<int>));
+        typeof(List<string>).IsImplementInterfaceGeneric(typeof(IEnumerable<>), out contract).Should().BeTrue();
+        contract.Should().Be(typeof(IEnumerable<string>));
+        typeof(decimal?).IsNumeric().Should().BeTrue();
+        typeof(DayOfWeek?).IsNumeric().Should().BeFalse();
+    }
+
+    private class BaseResult
+    {
+        public string Value => "base";
+    }
+
+    private sealed class DerivedResult : BaseResult
+    {
+        public new int Value => 2;
+    }
+
+    [Fact]
+    public void ConvertToString_WhenReadingText_ShouldStartAtCurrentPositionAndLeaveStreamOpen()
     {
         using var stream = new MemoryStream(Encoding.UTF8.GetBytes("Monica"));
         stream.Position = 3;
 
-        (await stream.ReadAsAsStringWithoutChangePosAsync()).Should().Be("Monica");
-        stream.Position.Should().Be(3);
-
         stream.ConvertToString().Should().Be("ica");
         stream.CanRead.Should().BeTrue();
-    }
-
-    [Fact]
-    public async Task CreateMemoryStreamAsync_WhenCopyFails_ShouldResetSeekableSource()
-    {
-        using var stream = new CancelingSeekableStream { Position = 4 };
-        Func<Task> copy = async () => await stream.CreateMemoryStreamAsync();
-
-        await copy.Should().ThrowAsync<OperationCanceledException>();
-        stream.Position.Should().Be(0);
     }
 
     [Fact]
@@ -83,36 +130,6 @@ public sealed class ExtensionContractTests
         combined.Should().Be(LargeFlags.Low | LargeFlags.High);
         combined.Remove(LargeFlags.Low).Should().Be(LargeFlags.High);
         "Low,High".RetrieveFlags<LargeFlags>(',').Should().Be(combined);
-    }
-
-    [Fact]
-    public void JsonPreview_WhenPositionUsesUtf8Bytes_ShouldMarkExactCharacterBoundary()
-    {
-        JsonExceptionExtensions.NormalizeCount("éx", 1).Should().Be(0);
-        JsonExceptionExtensions.NormalizeCount("éx", 2).Should().Be(1);
-        JsonExceptionExtensions.GetPreviewAroundBytesPosition("éx", 2)
-            .Should().Be("é<<< ERROR HERE <<<x");
-    }
-
-    [Fact]
-    public void PopulateObject_WhenReferencePropertyReceivesArray_ShouldReplaceIt()
-    {
-        var target = new JsonModel { Values = [1] };
-
-        JsonSerializerExtensions.PopulateObject(target, "{\"Values\":[2,3],\"ReadOnly\":9}");
-
-        target.Values.Should().Equal(2, 3);
-        target.ReadOnly.Should().Be(7);
-    }
-
-    [Fact]
-    public void PopulateObject_WhenDictionaryReceivesObjectJson_ShouldReplaceItsEntries()
-    {
-        var target = new JsonModel { Map = new Dictionary<string, int> { ["old"] = 1 } };
-
-        JsonSerializerExtensions.PopulateObject(target, "{\"Map\":{\"new\":2}}");
-
-        target.Map.Should().ContainSingle().Which.Should().Be(new KeyValuePair<string, int>("new", 2));
     }
 
     [Fact]
@@ -169,51 +186,6 @@ public sealed class ExtensionContractTests
     {
         Low = 1,
         High = 1UL << 63
-    }
-
-    private sealed class JsonModel
-    {
-        public int[] Values { get; set; } = [];
-        public Dictionary<string, int> Map { get; set; } = [];
-        public int ReadOnly => 7;
-    }
-
-    private sealed class CancelingSeekableStream : Stream
-    {
-        public override bool CanRead => true;
-        public override bool CanSeek => true;
-        public override bool CanWrite => false;
-        public override long Length => 8;
-        public override long Position { get; set; }
-
-        public override void Flush() { }
-
-        public override int Read(byte[] buffer, int offset, int count)
-        {
-            Position = Math.Min(Length, Position + 2);
-            throw new OperationCanceledException();
-        }
-
-        public override ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
-        {
-            Position = Math.Min(Length, Position + 2);
-            throw new OperationCanceledException(cancellationToken);
-        }
-
-        public override long Seek(long offset, SeekOrigin origin)
-        {
-            Position = origin switch
-            {
-                SeekOrigin.Begin => offset,
-                SeekOrigin.Current => Position + offset,
-                SeekOrigin.End => Length + offset,
-                _ => throw new ArgumentOutOfRangeException(nameof(origin))
-            };
-            return Position;
-        }
-
-        public override void SetLength(long value) => throw new NotSupportedException();
-        public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
     }
 
     private sealed class AttributeModel

@@ -7,135 +7,61 @@ using Monica.Repository.Entity.Abstractions.Auditing;
 using Monica.Repository.Entity.Utils;
 
 namespace Monica.Repository.Entity.Services;
+
 /// <summary>
-/// Applies audit identity and timestamps from the current user and injected clock. Timestamps are UTC
-/// unless the Clock module configures a deployment timezone through <see cref="ModuleClockOption" />.
+/// Stamps entities from the scoped identity and configured clock. Imported creation and deletion
+/// values take precedence. Modification metadata always identifies the current save.
 /// </summary>
-public class AuditPropertySetter(
+public sealed class AuditPropertySetter(
     ICurrentUser currentUser,
     TimeProvider timeProvider,
     IOptions<ModuleClockOption> clockOptions) : IAuditPropertySetter
 {
-    protected ICurrentUser CurrentUser { get; } = currentUser;
-
-    /// <summary>
-    /// The audit stamp time: UTC converted to the configured deployment timezone, never the host's
-    /// operating-system timezone, so every host stamps identically.
-    /// </summary>
-    protected virtual DateTime AuditNow
+    private DateTime Now()
     {
-        get
-        {
-            var utc = timeProvider.GetUtcNow().UtcDateTime;
-            var zone = clockOptions.Value.LocalTimeZone?.GetTimeZoneInfo();
-            return zone is null ? utc : TimeZoneInfo.ConvertTimeFromUtc(utc, zone);
-        }
+        var utc = timeProvider.GetUtcNow().UtcDateTime;
+        return clockOptions.Value.LocalTimeZone?.GetTimeZoneInfo() is { } zone
+            ? TimeZoneInfo.ConvertTimeFromUtc(utc, zone)
+            : utc;
     }
 
-    public virtual void SetCreationProperties(object targetObject)
+    /// <inheritdoc />
+    public void SetCreationProperties(object targetObject)
     {
-        SetCreationTime(targetObject);
-        SetCreatorId(targetObject);
+        if (targetObject is IHasCreationTime { CreationTime: var created } && created == default)
+            ObjectHelper.Set(targetObject, nameof(IHasCreationTime.CreationTime), Now());
+
+        if (targetObject is not IHasCreator { CreatorId: null or "" }) return;
+        if (targetObject is IHasCreatorName named) named.Creator = currentUser.Username;
+        ObjectHelper.Set(targetObject, nameof(IHasCreator.CreatorId), currentUser.Id);
     }
 
-    public virtual void SetModificationProperties(object targetObject)
+    /// <inheritdoc />
+    public void SetModificationProperties(object targetObject)
     {
-        SetLastModificationTime(targetObject);
-        SetLastModifierId(targetObject);
+        if (targetObject is IHasModificationTime)
+            ObjectHelper.Set(targetObject, nameof(IHasModificationTime.LastModificationTime), Now());
+
+        if (targetObject is not IHasLastModifier) return;
+        if (targetObject is IHasLastModifierName named) named.LastModifier = currentUser.Username;
+        ObjectHelper.Set(targetObject, nameof(IHasLastModifier.LastModifierId), currentUser.Id);
     }
 
-    public virtual void SetDeletionProperties(object targetObject)
+    /// <inheritdoc />
+    public void SetDeletionProperties(object targetObject)
     {
-        SetDeletionTime(targetObject);
-        SetDeleterId(targetObject);
+        if (targetObject is IHasDeletionTime { DeletionTime: null })
+            ObjectHelper.Set(targetObject, nameof(IHasDeletionTime.DeletionTime), Now());
+
+        if (targetObject is not IHasDeleter { DeleterId: null or "" }) return;
+        if (targetObject is IHasDeleterName named) named.Deleter = currentUser.Username;
+        ObjectHelper.Set(targetObject, nameof(IHasDeleter.DeleterId), currentUser.Id);
     }
 
-    public virtual void IncrementEntityVersionProperty(object targetObject)
+    /// <inheritdoc />
+    public void IncrementEntityVersionProperty(object targetObject)
     {
-        if (targetObject is IHasEntityVersion objectWithEntityVersion)
-        {
-            ObjectHelper.TrySetProperty(objectWithEntityVersion, x => x.EntityVersion, x => x.EntityVersion + 1);
-        }
-    }
-
-    protected virtual void SetCreationTime(object targetObject)
-    {
-        if (targetObject is not IHasCreationTime objectWithCreationTime)
-        {
-            return;
-        }
-
-        if (objectWithCreationTime.CreationTime == default)
-        {
-            ObjectHelper.TrySetProperty(objectWithCreationTime, x => x.CreationTime, () => AuditNow);
-        }
-    }
-
-
-    protected virtual void SetLastModificationTime(object targetObject)
-    {
-        if (targetObject is IHasModificationTime objectWithModificationTime)
-        {
-            ObjectHelper.TrySetProperty(objectWithModificationTime, x => x.LastModificationTime, () => AuditNow);
-        }
-
-    }
-
-
-    protected virtual void SetDeletionTime(object targetObject)
-    {
-        if (targetObject is IHasDeletionTime { DeletionTime: null } objectWithDeletionTime)
-        {
-            ObjectHelper.TrySetProperty(objectWithDeletionTime, x => x.DeletionTime, () => AuditNow);
-        }
-    }
-    protected virtual void SetLastModifierId(object targetObject)
-    {
-        if (targetObject is not IHasLastModifier modificationAuditedObject)
-        {
-            return;
-        }
-
-        if (targetObject is IHasLastModifierName modifier)
-        {
-            ObjectHelper.TrySetProperty(modifier, x => x.LastModifier, () => CurrentUser.Username);
-        }
-
-        ObjectHelper.TrySetProperty(modificationAuditedObject, x => x.LastModifierId, () => CurrentUser.Id);
-    }
-
-    protected virtual void SetCreatorId(object targetObject)
-    {
-        if (targetObject is not IHasCreator creatorObject) return;
-
-        if (!string.IsNullOrEmpty(creatorObject.CreatorId))
-        {
-            return;
-        }
-
-        if (targetObject is IHasCreatorName objectWithCreatorName)
-        {
-            ObjectHelper.TrySetProperty(objectWithCreatorName, x => x.Creator, () => CurrentUser.Username);
-        }
-        ObjectHelper.TrySetProperty(creatorObject, x => x.CreatorId, () => CurrentUser.Id);
-    }
-    protected virtual void SetDeleterId(object targetObject)
-    {
-        if (targetObject is not IHasDeleter deletionAuditedObject)
-        {
-            return;
-        }
-
-        if (!string.IsNullOrEmpty(deletionAuditedObject.DeleterId))
-        {
-            return;
-        }
-        // Audit inputs come from scoped identity; stamping must not issue another query on the saving context.
-        if (targetObject is IHasDeleterName deleter)
-        {
-            ObjectHelper.TrySetProperty(deleter, x => x.Deleter, () => CurrentUser.Username);
-        }
-
-        ObjectHelper.TrySetProperty(deletionAuditedObject, x => x.DeleterId, () => CurrentUser.Id);
+        if (targetObject is IHasEntityVersion versioned)
+            ObjectHelper.Set(targetObject, nameof(IHasEntityVersion.EntityVersion), versioned.EntityVersion + 1);
     }
 }

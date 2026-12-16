@@ -50,6 +50,7 @@ public sealed class TestRepositoryDbContext(
 {
     public DbSet<SoftDeleteAuditRow> SoftDeleteRows => Set<SoftDeleteAuditRow>();
 
+    public DbSet<PropertyBagRow> PropertyBags => Set<PropertyBagRow>();
     public DbSet<HardDeleteRow> HardDeleteRows => Set<HardDeleteRow>();
     public DbSet<GeneratedKeyRow> GeneratedRows => Set<GeneratedKeyRow>();
     public DbSet<ApplicationUuidRow> UuidRows => Set<ApplicationUuidRow>();
@@ -81,4 +82,14 @@ public sealed class GeneratedKeyRow : Entity<int>
 public sealed class ApplicationUuidRow : Entity<Guid>
 {
     public string Title { get; set; } = string.Empty;
+}
+
+/// <summary>Composite-key row for repository registration and JSON persistence tests.</summary>
+[PrimaryKey(nameof(Area), nameof(Number))]
+public sealed class PropertyBagRow : Entity, IHasExtraProperties
+{
+    public int Area { get; set; }
+    public long Number { get; set; }
+    public ExtraPropertyDictionary ExtraProperties { get; set; } = [];
+    public override object?[] GetKeys() => [Area, Number];
 }

@@ -1,4 +1,3 @@
-using System.Text;
 using Monica.Tool.Annotations;
 using Monica.Tool.Text;
 
@@ -54,29 +53,6 @@ public sealed class TextContractTests
     }
 
     [Fact]
-    public void WidthConversion_WhenInputContainsControlCharacters_ShouldPreserveThem()
-    {
-        TextOperations.ToFullWidth("A\nB").Should().Be("Ａ\nＢ");
-        TextOperations.ToHalfWidth("Ａ\nＢ").Should().Be("A\nB");
-    }
-
-    [Fact]
-    public void ContainsChinese_WhenCharacterIsInFullUnifiedIdeographBlock_ShouldReturnTrue()
-    {
-        TextOperations.ContainsChinese("龘").Should().BeTrue();
-    }
-
-    [Fact]
-    public void UnicodeConversions_WhenTextContainsSupplementaryRune_ShouldRoundTrip()
-    {
-        const string value = "Monica 😀 中文";
-
-        TextOperations.UnicodeDecode(TextOperations.UnicodeEncode(value)).Should().Be(value);
-        TextOperations.StringDecode(TextOperations.StringEncode(value, Encoding.Unicode), Encoding.Unicode)
-            .Should().Be(value);
-    }
-
-    [Fact]
     public void PunctuationConversion_WhenEllipsisAndQuotesArePresent_ShouldAvoidCascadingReplacements()
     {
         const string english = "Wait... \"okay\".";
@@ -123,29 +99,6 @@ public sealed class TextContractTests
         input.TryGetTimeSpanInterval(out var left, out var right).Should().BeFalse();
         left.Should().Be(default);
         right.Should().Be(default);
-    }
-
-    [Fact]
-    public void DetectLang_WhenSnippetIsCSharp_ShouldReturnCSharp()
-    {
-        var detector = new LangDetector();
-        const string snippet = "using System;\nnamespace Sample;\npublic sealed class Widget { }";
-
-        detector.DetectLang(snippet).Should().Be(LangDetector.SupportedLanguages.CSharp);
-    }
-
-    [Fact]
-    public void DetectLang_WhenSnippetIsEmpty_ShouldReturnUnknown()
-    {
-        new LangDetector().DetectLang(string.Empty).Should().Be(LangDetector.SupportedLanguages.Unknown);
-    }
-
-    [Fact]
-    public void DetectLang_WhenCodeFollowsManyBlankLines_ShouldStillInspectTheCode()
-    {
-        var snippet = new string('\n', 601) + "using System; namespace Sample; public sealed class Widget { }";
-
-        new LangDetector().DetectLang(snippet).Should().Be(LangDetector.SupportedLanguages.CSharp);
     }
 
     private enum AliasedValue

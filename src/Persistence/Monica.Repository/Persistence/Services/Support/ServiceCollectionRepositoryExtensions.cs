@@ -1,64 +1,47 @@
+using System.Reflection;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Monica.Repository.Entity.Abstractions;
 using Monica.Repository.Persistence.Abstractions;
-using Monica.Repository.Persistence.Extensions;
 
 namespace Monica.Repository.Persistence.Services.Support;
 
-
-public static class ServiceCollectionRepositoryExtensions
+internal static class ServiceCollectionRepositoryExtensions
 {
-    public static IServiceCollection AddRepositoryServices(
-        this IServiceCollection services,
-        Type entityType,
-        Type repositoryImplementationType,
-        bool replaceExisting = false)
+    // Register only the sets exposed by this context. The EF model can also contain owned and infrastructure rows.
+    internal static void AddEntityRepositories<TContext>(this IServiceCollection services)
+        where TContext : RepositoryDbContext<TContext>
     {
-        var repositoryInterface = typeof(IRepository<>).MakeGenericType(entityType);
-        if (repositoryInterface.IsAssignableFrom(repositoryImplementationType))
+        foreach (var property in typeof(TContext).GetProperties(BindingFlags.Instance | BindingFlags.Public))
         {
-            RegisterService(services, repositoryInterface, repositoryImplementationType, replaceExisting);
+            var entity = FindSetElement(property.PropertyType);
+            if (entity is null || !typeof(IEntity).IsAssignableFrom(entity)) continue;
+
+            var keyed = entity.GetInterfaces().FirstOrDefault(contract =>
+                contract.IsGenericType && contract.GetGenericTypeDefinition() == typeof(IEntity<>));
+            var key = keyed?.GenericTypeArguments[0];
+            var implementation = key is null
+                ? typeof(EfRepository<,>).MakeGenericType(typeof(TContext), entity)
+                : typeof(EfRepository<,,>).MakeGenericType(typeof(TContext), entity, key);
+
+            services.TryAddTransient(typeof(IRepository<>).MakeGenericType(entity), implementation);
+            services.TryAddTransient(typeof(IEfEntityStore<>).MakeGenericType(entity), implementation);
+            if (key is null) continue;
+
+            services.TryAddTransient(typeof(IRepository<,>).MakeGenericType(entity, key), implementation);
+            services.TryAddTransient(typeof(IEfEntityStore<,>).MakeGenericType(entity, key), implementation);
         }
-
-        var storeInterface = typeof(IEfEntityStore<>).MakeGenericType(entityType);
-        if (storeInterface.IsAssignableFrom(repositoryImplementationType))
-            RegisterService(services, storeInterface, repositoryImplementationType, replaceExisting);
-
-        var primaryKeyType = EntityHelper.FindPrimaryKeyType(entityType);
-        if (primaryKeyType != null)
-        {
-            var repositoryInterfaceWithPk = typeof(IRepository<,>).MakeGenericType(entityType, primaryKeyType);
-            if (repositoryInterfaceWithPk.IsAssignableFrom(repositoryImplementationType))
-            {
-                RegisterService(services, repositoryInterfaceWithPk, repositoryImplementationType, replaceExisting);
-            }
-        }
-
-        if (primaryKeyType != null)
-        {
-            var keyedStoreInterface = typeof(IEfEntityStore<,>).MakeGenericType(entityType, primaryKeyType);
-            if (keyedStoreInterface.IsAssignableFrom(repositoryImplementationType))
-                RegisterService(services, keyedStoreInterface, repositoryImplementationType, replaceExisting);
-        }
-
-        return services;
     }
 
-    private static void RegisterService(
-        IServiceCollection services,
-        Type serviceType,
-        Type implementationType,
-        bool replaceExisting)
+    private static Type? FindSetElement(Type? type)
     {
-        var descriptor = ServiceDescriptor.Transient(serviceType, implementationType);
+        for (; type is not null; type = type.BaseType)
+        {
+            if (type.IsGenericType && type.GetGenericTypeDefinition() == typeof(DbSet<>))
+                return type.GenericTypeArguments[0];
+        }
 
-        if (replaceExisting)
-        {
-            services.Replace(descriptor);
-        }
-        else
-        {
-            services.TryAdd(descriptor);
-        }
+        return null;
     }
 }

@@ -1,47 +1,16 @@
-using System.Dynamic;
-
 namespace Monica.Tool.Extensions;
 
-/// <summary>
-/// Extension methods for Dictionary.
-/// </summary>
+/// <summary>Operations for mutable dictionaries.</summary>
 public static class DictionaryExtensions
 {
-    /// <summary>
-    /// Gets a value from the dictionary with given key. Returns default value if can not find.
-    /// </summary>
-    /// <param name="dictionary">Dictionary to check and get</param>
-    /// <param name="key">Key to find the value</param>
-    /// <param name="factory">A factory method used to create the value if not found in the dictionary</param>
-    /// <typeparam name="TKey">Type of the key</typeparam>
-    /// <typeparam name="TValue">Type of the value</typeparam>
-    /// <returns>Value if found, default if can not found.</returns>
-    public static TValue GetOrAdd<TKey, TValue>(this IDictionary<TKey, TValue> dictionary, TKey key, Func<TKey, TValue> factory)
+    /// <summary>Creates and stores a value only for a missing key. The caller owns synchronization.</summary>
+    public static TValue GetOrAdd<TKey, TValue>(this IDictionary<TKey, TValue> dictionary, TKey key,
+        Func<TKey, TValue> factory) where TKey : notnull
     {
-        if (dictionary.TryGetValue(key, out var obj))
-        {
-            return obj;
-        }
+        if (dictionary.TryGetValue(key, out var value)) return value;
 
-        return dictionary[key] = factory(key);
-    }
-
-  
-    /// <summary>
-    /// Converts a &lt;string,object&gt; dictionary to dynamic object so added and removed at run
-    /// </summary>
-    /// <param name="dictionary">The collection object</param>
-    /// <returns>If value is correct, return ExpandoObject that represents an object</returns>
-    public static dynamic ConvertToDynamicObject(this Dictionary<string, object> dictionary)
-    {
-        var expandoObject = new ExpandoObject();
-        var expendObjectCollection = (ICollection<KeyValuePair<string, object>>)expandoObject!;
-
-        foreach (var keyValuePair in dictionary)
-        {
-            expendObjectCollection.Add(keyValuePair);
-        }
-
-        return expandoObject;
+        value = factory(key);
+        dictionary.Add(key, value);
+        return value;
     }
 }

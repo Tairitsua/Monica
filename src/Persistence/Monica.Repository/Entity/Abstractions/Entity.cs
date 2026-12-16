@@ -1,36 +1,29 @@
 using System.Text.Json.Serialization;
-using Monica.Tool.Extensions;
 
 namespace Monica.Repository.Entity.Abstractions;
 
+/// <summary>Base entity with an ordered set of key components.</summary>
 [Serializable]
 public abstract class Entity : IEntity
 {
-    public override string ToString()
-    {
-        return $"[ENTITY: {GetType().Name}] Keys = {GetKeys().JoinAsString(", ")}";
-    }
+    /// <inheritdoc />
     public abstract object?[] GetKeys();
 
+    /// <inheritdoc />
+    public override string ToString() => $"[ENTITY: {GetType().Name}] Keys = {string.Join(", ", GetKeys())}";
 }
 
+/// <summary>Base entity with a single application-assigned key.</summary>
 [Serializable]
 public abstract class Entity<TKey> : Entity, IEntity<TKey>
 {
-    /// <summary>
-    /// Identity assigned by the creation boundary and preserved during loading, retries and replication.
-    /// </summary>
+    /// <summary>Identity preserved during loading, retries and replication.</summary>
     [JsonInclude]
-   // [Key]
     public TKey Id { get; set; } = default!;
 
-    public override string ToString()
-    {
-        return $"[ENTITY: {GetType().Name}] Id = {Id}";
-    }
+    /// <inheritdoc />
+    public override object?[] GetKeys() => [Id];
 
-    public override object?[] GetKeys()
-    {
-        return [Id];
-    }
+    /// <inheritdoc />
+    public override string ToString() => $"[ENTITY: {GetType().Name}] Id = {Id}";
 }

@@ -345,7 +345,6 @@ internal sealed class RepositoryDbContextDiagnosticsService(
             CreateOptionEntry("Registration.ProviderType", "Provider type", registration.ProviderType),
             CreateOptionEntry("Registration.AssemblyName", "Assembly", registration.AssemblyName),
             CreateOptionEntry("DbContext.QueryTrackingBehavior", "Query tracking", dbContext.ChangeTracker.QueryTrackingBehavior),
-            CreateOptionEntry("ModuleRepository.UseDbFunction", "Use DbFunction", moduleOption.UseDbFunction),
             CreateOptionEntry("ModuleRepository.EnableSensitiveDataLogging", "Sensitive data logging", moduleOption.EnableSensitiveDataLogging?.ToString() ?? "Environment default"),
             CreateOptionEntry("ModuleRepository.EnableEfCoreConnectionMetrics", "EF Core connection metrics", moduleOption.EnableEfCoreConnectionMetrics),
             CreateOptionEntry("ModuleRepository.DisableEntitySelfConfiguration", "Disable entity self configuration", moduleOption.DisableEntitySelfConfiguration),

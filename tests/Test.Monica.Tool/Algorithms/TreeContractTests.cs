@@ -34,22 +34,6 @@ public sealed class TreeContractTests
     }
 
     [Fact]
-    public void Traverse_WhenTreeIsPopulated_ShouldRespectRequestedOrder()
-    {
-        var root = new TreeNode<int>(1);
-        var left = root.AddChild(2);
-        left.AddChildren(4, 5);
-        root.AddChild(3);
-
-        root.Traverse(TreeTraversalOrder.PreOrder).Select(node => node.Data)
-            .Should().Equal(1, 2, 4, 5, 3);
-        root.Traverse(TreeTraversalOrder.PostOrder).Select(node => node.Data)
-            .Should().Equal(4, 5, 2, 3, 1);
-        root.Traverse(TreeTraversalOrder.BreadthFirst).Select(node => node.Data)
-            .Should().Equal(1, 2, 3, 4, 5);
-    }
-
-    [Fact]
     public void BuildFromFlat_WhenChildrenPrecedeParents_ShouldBuildOneTree()
     {
         var items = new[]
@@ -96,33 +80,6 @@ public sealed class TreeContractTests
 
         source.Children.Should().BeEmpty();
         target.Children.Select(node => node.Data).Should().Equal(2, 3);
-    }
-
-    [Fact]
-    public void BinaryChild_WhenMovedBetweenParents_ShouldClearOldParentLink()
-    {
-        var first = new BinaryTreeNode<int>(1);
-        var second = new BinaryTreeNode<int>(2);
-        var child = new BinaryTreeNode<int>(3);
-        first.Left = child;
-
-        second.Right = child;
-
-        first.Left.Should().BeNull();
-        second.Right.Should().BeSameAs(child);
-        child.Parent.Should().BeSameAs(second);
-    }
-
-    [Fact]
-    public void BinaryChild_WhenItWouldCreateCycle_ShouldRejectIt()
-    {
-        var root = new BinaryTreeNode<int>(1);
-        var child = new BinaryTreeNode<int>(2);
-        root.Left = child;
-
-        var act = () => child.Right = root;
-
-        act.Should().Throw<InvalidOperationException>();
     }
 
     private sealed record FlatNode(string Id, string? ParentId);

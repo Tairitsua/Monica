@@ -6,10 +6,10 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Monica.ApplicationModel.Abstractions;
 using Monica.Tool.Extensions;
-using Monica.Tool.Helpers;
 using Monica.WebApi.Annotations;
 using Monica.WebApi.Crud.Abstractions;
 using Monica.WebApi.Crud.Models;
+using static Monica.WebApi.Crud.Services.Support.ConventionalRouteBuilder;
 using MvcApplicationModel = Microsoft.AspNetCore.Mvc.ApplicationModels.ApplicationModel;
 
 namespace Monica.WebApi.Crud.Services.Support;
@@ -50,7 +50,12 @@ public class CrudControllerServiceConvention(
             {
                 continue;
             }
-            controller.ControllerName = controller.ControllerName.RemovePreFix(CrudControllerOption.ServiceNamePrefix);
+
+            var prefix = CrudControllerOption.ServiceNamePrefix;
+            if (controller.ControllerName.StartsWith(prefix, StringComparison.Ordinal))
+            {
+                controller.ControllerName = controller.ControllerName[prefix.Length..];
+            }
 
             ConfigureCrudController(controller);
         }
@@ -135,7 +140,7 @@ public class CrudControllerServiceConvention(
                 {
                     continue;
                 }
-                if (!TypeHelper.IsPrimitiveExtended(prm.ParameterInfo.ParameterType, includeEnums: true))
+                if (!IsScalarParameter(prm.ParameterInfo.ParameterType))
                 {
                     if (CanUseFormBodyBinding(action, prm))
                     {
@@ -164,7 +169,7 @@ public class CrudControllerServiceConvention(
                     continue;
                 }
 
-                if (httpMethodActionConstraint.HttpMethods.All(hm => hm.IsIn("GET", "DELETE", "TRACE", "HEAD")))
+                if (httpMethodActionConstraint.HttpMethods.All(hm => hm is "GET" or "DELETE" or "TRACE" or "HEAD"))
                 {
                     return false;
                 }

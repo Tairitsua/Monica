@@ -36,6 +36,8 @@ public sealed class CrudServiceStockItem(
 
 ## Read actions
 
+Conventional routes strip the configured service prefix and a trailing `Async` from action names. A scalar `id`, including a nullable GUID or enum, occupies one route segment. A composite `id` expands into its public instance properties. Check acronym and digit boundaries before publishing a route. For example, `URLValue` becomes `url-value` and `OrderV2Item` becomes `order-v2Item`. See `tests/Test.Monica.Web/AutoController/ConventionalRouteTests.cs`.
+
 | Action | Default HTTP mapping | Response |
 | --- | --- | --- |
 | `GetAsync(id)` | `GET {resource}/{id}` | Detail DTO in a result envelope |

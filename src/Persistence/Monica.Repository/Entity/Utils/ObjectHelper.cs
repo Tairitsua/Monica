@@ -1,84 +1,44 @@
 using System.Collections.Concurrent;
 using System.Linq.Expressions;
 using System.Reflection;
-using Monica.Tool.Extensions;
+using System.Runtime.CompilerServices;
 
 namespace Monica.Repository.Entity.Utils;
 
+/// <summary>Writes public entity properties, including those with non-public setters.</summary>
 public static class ObjectHelper
 {
-    private static readonly ConcurrentDictionary<string, PropertyInfo?> _cachedObjectProperties = new();
+    private static readonly ConditionalWeakTable<Type, ConcurrentDictionary<string, PropertyInfo?>> Setters = new();
 
-    public static void TrySetProperty<TObject, TValue>(
-        TObject obj,
-        Expression<Func<TObject, TValue>> propertySelector,
-        Func<TValue> valueFactory,
-        params Type[] ignoreAttributeTypes)
+    /// <summary>Evaluates the factory only when the selected property has a setter on the runtime type.</summary>
+    public static void TrySetProperty<TObject, TValue>(TObject obj, Expression<Func<TObject, TValue>> propertySelector,
+        Func<TValue> valueFactory) where TObject : class =>
+        Resolve(obj, propertySelector)?.SetValue(obj, valueFactory());
+
+    /// <summary>Evaluates the factory against the entity only for a writable, directly selected property.</summary>
+    public static void TrySetProperty<TObject, TValue>(TObject obj, Expression<Func<TObject, TValue>> propertySelector,
+        Func<TObject, TValue> valueFactory) where TObject : class =>
+        Resolve(obj, propertySelector)?.SetValue(obj, valueFactory(obj));
+
+    internal static void Set(object entity, string name, object? value) =>
+        Setter(entity.GetType(), name)?.SetValue(entity, value);
+
+    private static PropertyInfo? Resolve(object entity, LambdaExpression selector)
     {
-        TrySetProperty(obj, propertySelector, x => valueFactory(), ignoreAttributeTypes);
+        var body = selector.Body is UnaryExpression { NodeType: ExpressionType.Convert } cast
+            ? cast.Operand : selector.Body;
+        return body is MemberExpression { Member: PropertyInfo property } member && member.Expression == selector.Parameters[0]
+            ? Setter(entity.GetType(), property.Name)
+            : null;
     }
 
-    public static void TrySetProperty<TObject, TValue>(
-        TObject obj,
-        Expression<Func<TObject, TValue>> propertySelector,
-        Func<TObject, TValue> valueFactory,
-        params Type[]? ignoreAttributeTypes)
-    {
-        var cacheKey =
-            $"{obj?.GetType().FullName}-{propertySelector}-{(ignoreAttributeTypes != null ? "-" + string.Join("-", ignoreAttributeTypes.Select(x => x.FullName)) : "")}";
-
-        var property = _cachedObjectProperties.GetOrAdd(cacheKey, PropertyFactory);
-
-        property?.SetValue(obj, valueFactory(obj));
-        return;
-
-        PropertyInfo? PropertyFactory(string _)
+    private static PropertyInfo? Setter(Type type, string name) =>
+        Setters.GetOrCreateValue(type).GetOrAdd(name, static (key, runtimeType) =>
         {
-            MemberExpression? memberExpression;
-            switch (propertySelector.Body.NodeType)
-            {
-                case ExpressionType.Convert:
-                    {
-                        memberExpression = propertySelector.Body.As<UnaryExpression>().Operand as MemberExpression;
-                        break;
-                    }
-                case ExpressionType.MemberAccess:
-                    {
-                        memberExpression = propertySelector.Body.As<MemberExpression>();
-                        break;
-                    }
-                default:
-                    {
-                        return null;
-                    }
-            }
-
-            if (memberExpression == null)
-            {
-                return null;
-            }
-
-            var propertyInfo = obj?.GetType()
-                .GetProperties()
-                .FirstOrDefault(x => x.Name == memberExpression.Member.Name);
-
-            if (propertyInfo == null)
-            {
-                return null;
-            }
-
-            var propPrivateSetMethod = propertyInfo.GetSetMethod(true);
-            if (propPrivateSetMethod == null)
-            {
-                return null;
-            }
-
-            if (ignoreAttributeTypes != null && ignoreAttributeTypes.Any(ignoreAttribute => propertyInfo.IsDefined(ignoreAttribute, true)))
-            {
-                return null;
-            }
-
-            return propertyInfo;
-        }
-    }
+            var property = runtimeType.GetProperty(key, BindingFlags.Public | BindingFlags.Instance);
+            // An inherited private setter is visible only from the declaring type.
+            if (property is { CanWrite: false, DeclaringType: { } owner } && owner != runtimeType)
+                property = owner.GetProperty(key);
+            return property is { CanWrite: true } ? property : null;
+        }, type);
 }

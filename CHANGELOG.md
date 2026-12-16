@@ -13,6 +13,9 @@ This project follows semantic versioning for public NuGet packages. Release cand
 
 ### Breaking Changes
 
+- `Monica.Tool` drops the general-purpose reflection, async, randomization, signature, unit conversion, comparison, parallelism, language detection, edit-distance and binary-tree helpers. The file helper retains embedded text resources. Use the .NET string, collection, stream and JSON APIs for the removed convenience overloads. CRUD routing and claim parsing now own their conversion rules.
+- `Monica.Repository` discovers public entity sets directly. Register custom repositories through DI and implement `IAuditPropertySetter` for custom audit behavior. The registrar hierarchy, `UseDbFunction`, generic filter hooks and unused entity helpers have been removed. See [entity conventions](skills/monica-infra-persistence/references/repositories.md#apply-entity-conventions) for named soft-delete filtering and JSON properties.
+
 - Applications use a unified domain and role model. Host placement is a deployment decision. Use [application architecture](skills/monica-application/SKILL.md), [deployment](skills/monica-application-deployment/SKILL.md) and [execution](skills/monica-infra-execution/SKILL.md) together when moving an operation.
 - The Framework distribution contains Skills and their release metadata. The independently versioned [Guide client](https://monica.dpdns.org/downloads) can install the bundle for a project. The Framework archive contains no Guide executable.
 

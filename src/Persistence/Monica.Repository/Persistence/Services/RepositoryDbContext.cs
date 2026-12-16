@@ -2,7 +2,6 @@ using Monica.Locker.EfCore;
 using Monica.Core.Execution;
 using Monica.EntityFrameworkCore.Extensions;
 using System.Linq.Expressions;
-using System.Reflection;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.ChangeTracking;
 using Microsoft.EntityFrameworkCore.Metadata;
@@ -15,7 +14,6 @@ using Microsoft.Extensions.Options;
 using Monica.Core.DependencyInjection.Abstractions;
 using Monica.Modules;
 using Monica.Repository.Entity.Abstractions;
-using Monica.Repository.Entity.Extensions;
 using Monica.Repository.Persistence.Abstractions;
 using Monica.Repository.Persistence.Models;
 using Monica.Repository.Persistence.Extensions;
@@ -30,7 +28,6 @@ using Monica.Repository.Inbox.Models;
 using Monica.Repository.Inbox.Services;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Storage;
-using Monica.Tool.Extensions;
 using Monica.Repository.Snapshots.Models;
 using Monica.Repository.Snapshots.Services;
 using Monica.Repository.Bulk.Services;
@@ -179,8 +176,6 @@ public abstract class RepositoryDbContext<TDbContext>(DbContextOptions<TDbContex
     /// <param name="builder"></param>
     protected virtual void OnModelCreatingExtend(ModelBuilder builder)
     {
-        base.OnModelCreating(builder);
-        //set all string property default value to ""
         foreach (var entityType in builder.Model.GetEntityTypes())
         {
             foreach (var property in entityType.GetProperties())
@@ -230,13 +225,17 @@ public abstract class RepositoryDbContext<TDbContext>(DbContextOptions<TDbContex
 
         foreach (var entityType in builder.Model.GetEntityTypes())
         {
-            _configureBasePropertiesMethodInfo
-                .MakeGenericMethod(entityType.ClrType)
-                .Invoke(this, [builder, entityType]);
+            var type = entityType.ClrType;
+            if (entityType.IsOwned() || !typeof(IEntity).IsAssignableFrom(type)) continue;
 
-            _configureValueConverterMethodInfo
-                .MakeGenericMethod(entityType.ClrType)
-                .Invoke(this, [builder, entityType]);
+            var entity = builder.Entity(type);
+            entity.UnifiedConfigEntity();
+            if (entityType.BaseType is not null || !typeof(IHasSoftDelete).IsAssignableFrom(type)) continue;
+
+            var row = Expression.Parameter(type, "row");
+            var deleted = Expression.Call(typeof(EF), nameof(EF.Property), [typeof(bool)],
+                row, Expression.Constant(nameof(IHasSoftDelete.IsDeleted)));
+            entity.HasQueryFilter(RepositoryQueryFilters.SoftDelete, Expression.Lambda(Expression.Not(deleted), row));
         }
 
         builder.ApplyEntitySelfConfigurations(Options, Logger);
@@ -538,113 +537,4 @@ public abstract class RepositoryDbContext<TDbContext>(DbContextOptions<TDbContex
         var message = factory.Prepare(payload.GetType(), payload, EventSubscriptionScope.Distributed);
         owner.StagePreparedMessage(message);
     }
-
-    #region Entity conventions
-
-    private static readonly MethodInfo _configureBasePropertiesMethodInfo
-        = typeof(RepositoryDbContext<TDbContext>)
-            .GetMethod(
-                nameof(ConfigureBaseProperties),
-                BindingFlags.Instance | BindingFlags.NonPublic
-            )!;
-
-    private static readonly MethodInfo _configureValueConverterMethodInfo
-        = typeof(RepositoryDbContext<TDbContext>)
-            .GetMethod(
-                nameof(ConfigureValueConverter),
-                BindingFlags.Instance | BindingFlags.NonPublic
-            )!;
-
-    protected virtual void ConfigureBaseProperties<TEntity>(ModelBuilder modelBuilder, IMutableEntityType mutableEntityType)
-       where TEntity : class
-    {
-        if (mutableEntityType.IsOwned())
-        {
-            return;
-        }
-
-        if (!typeof(IEntity).IsAssignableFrom(typeof(TEntity)))
-        {
-            return;
-        }
-
-        modelBuilder.Entity<TEntity>().ConfigureByConvention();
-
-        ConfigureGlobalFilters<TEntity>(modelBuilder, mutableEntityType);
-    }
-
-    /// <summary>
-    /// Configures global filters for given entity.
-    /// </summary>
-    /// <typeparam name="TEntity"></typeparam>
-    /// <param name="modelBuilder"></param>
-    /// <param name="mutableEntityType"></param>
-    protected virtual void ConfigureGlobalFilters<TEntity>(ModelBuilder modelBuilder, IMutableEntityType mutableEntityType)
-        where TEntity : class
-    {
-        if (mutableEntityType.BaseType == null && ShouldFilterEntity<TEntity>(mutableEntityType))
-        {
-            var filterExpression = CreateFilterExpression<TEntity>(modelBuilder);
-            if (filterExpression != null)
-            {
-                modelBuilder.Entity<TEntity>().HasQueryFilter(RepositoryQueryFilters.SoftDelete, filterExpression);
-            }
-        }
-    }
-
-    protected virtual void ConfigureValueConverter<TEntity>(ModelBuilder modelBuilder, IMutableEntityType mutableEntityType)
-        where TEntity : class
-    {
-        //TODO Automatic conversion between UTC DateTime type and local time
-    }
-
-    /// <summary>
-    /// Checks if given entity should be filtered.
-    /// </summary>
-    /// <typeparam name="TEntity"></typeparam>
-    /// <param name="entityType"></param>
-    /// <returns></returns>
-    protected virtual bool ShouldFilterEntity<TEntity>(IMutableEntityType entityType) where TEntity : class
-    {
-        if (typeof(IHasSoftDelete).IsAssignableFrom(typeof(TEntity)))
-        {
-            return true;
-        }
-
-        return false;
-    }
-
-    /// <summary>
-    /// Creates a filter expression for given entity.
-    /// </summary>
-    /// <typeparam name="TEntity"></typeparam>
-    /// <param name="modelBuilder"></param>
-    /// <returns></returns>
-    protected virtual Expression<Func<TEntity, bool>>? CreateFilterExpression<TEntity>(ModelBuilder modelBuilder)
-        where TEntity : class
-    {
-        Expression<Func<TEntity, bool>>? expression = null;
-
-        if (typeof(IHasSoftDelete).IsAssignableFrom(typeof(TEntity)))
-        {
-            const string softDeletePropertyName = nameof(IHasSoftDelete.IsDeleted);
-
-            if (Options.UseDbFunction)
-            {
-                expression = e => EfCoreDataFilterDbFunctions.SoftDeleteFilter(((IHasSoftDelete)e).IsDeleted, true);
-                modelBuilder.ConfigureSoftDeleteDbFunction(EfCoreDataFilterDbFunctions.SoftDeleteFilterMethodInfo, true);
-            }
-            else
-            {
-                expression = e => !EF.Property<bool>(e, softDeletePropertyName);
-            }
-        }
-
-        return expression;
-    }
-
-
-    #endregion
-
-
 }

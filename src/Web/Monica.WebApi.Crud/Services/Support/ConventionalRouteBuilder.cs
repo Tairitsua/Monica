@@ -1,7 +1,7 @@
 using System.Reflection;
+using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.Mvc.ApplicationModels;
 using Monica.Tool.Extensions;
-using Monica.Tool.Helpers;
 using Monica.WebApi.Crud.Abstractions;
 
 namespace Monica.WebApi.Crud.Services.Support;
@@ -28,7 +28,7 @@ public class ConventionalRouteBuilder(IConventionalHttpMethodResolver httpMethod
         var idParameterModel = action.Parameters.FirstOrDefault(p => p.ParameterName == "id");
         if (idParameterModel != null)
         {
-            if (TypeHelper.IsPrimitiveExtended(idParameterModel.ParameterType, includeEnums: true))
+            if (IsScalarParameter(idParameterModel.ParameterType))
             {
                 url += "/{id}";
             }
@@ -66,22 +66,30 @@ public class ConventionalRouteBuilder(IConventionalHttpMethodResolver httpMethod
     protected virtual string NormalizeUrlActionName(string rootPath, string controllerName, ActionModel action,
         string httpMethod)
     {
-        var actionNameInUrl = httpMethodResolver
-            .RemovePrefix(action.ActionName, httpMethod)
-            .RemovePostFix("Async");
-
-        return actionNameInUrl;
+        var name = httpMethodResolver.RemovePrefix(action.ActionName, httpMethod);
+        return name.EndsWith("Async", StringComparison.Ordinal) ? name[..^5] : name;
     }
 
+    internal static bool IsScalarParameter(Type parameterType)
+    {
+        var type = Nullable.GetUnderlyingType(parameterType) ?? parameterType;
+        return type.IsPrimitive || type.IsEnum || type == typeof(string) || type == typeof(decimal)
+               || type == typeof(DateTime) || type == typeof(DateTimeOffset) || type == typeof(TimeSpan)
+               || type == typeof(Guid);
+    }
+
+    // Existing routes split only ASCII lowercase-to-uppercase transitions, including after an initial acronym.
+    private static string RouteSegment(string name) =>
+        Regex.Replace(name.ToCamelCase(), "(?<=[a-z])[A-Z]", static match => "-" + char.ToLowerInvariant(match.Value[0]));
 
     protected virtual string NormalizeControllerNameCase(string controllerName)
     {
-        return controllerName.ToKebabCase();
+        return RouteSegment(controllerName);
     }
 
     protected virtual string NormalizeActionNameCase(string actionName)
     {
-        return actionName.ToKebabCase();
+        return RouteSegment(actionName);
     }
 
     protected virtual string NormalizeIdPropertyNameCase(PropertyInfo property)

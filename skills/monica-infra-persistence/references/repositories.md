@@ -21,6 +21,8 @@ builder.AddMonica(monica =>
 
 `OrdersDbContext` derives from `RepositoryDbContext<OrdersDbContext>`. `AddRepositoryDbContext` defaults to `DbContextProviderType.UnitOfWork` and requires `ModuleUnitOfWork` automatically. Use this mode for ordinary write operations. The registered context is scoped, while its `IDbContextFactory<T>` creates independently owned scopes for long-lived workers; dispose factory-created contexts. Use `DbContextProviderType.Default` for a store that owns its saves or is selected explicitly in a separate operation. Apply the application's migrations before the first write.
 
+Expose each aggregate as a public instance `DbSet<TEntity>`. For `IEntity` sets Monica registers transient `IRepository<TEntity>` and `IEfEntityStore<TEntity>` services against the scoped context. `IEntity<TKey>` also supplies both keyed contracts. Existing registrations take priority. Navigation-only entities receive no automatic repository.
+
 The core `IRepository<TEntity>` stages `Add`/`AddRange` and `Remove`/`RemoveRange`; `IRepository<TEntity,TKey>` additionally loads a tracked aggregate by key. Range staging retains normal graph tracking, audit, deletion policies, and enabled entity projections; it does not select a native database bulk API. Domain-specific repositories add purposeful tracked queries. The repository interface deliberately has no `Save` method; [transactions](transactions.md) owns the commit. Registration supplies a local database boundary, not a distributed transaction or an EventBus transport. Add [transactional events](transactional-events.md) when outbox, inbox, or entity projections must join the commit.
 
 `EfRepository` staging and tracked mutations do not check writability; callers must keep read-only work free of these changes. See the [root capability contract](transactions.md#query-contracts-and-failure-propagation).
@@ -28,6 +30,14 @@ The core `IRepository<TEntity>` stages `Add`/`AddRange` and `Remove`/`RemoveRang
 Repository contexts use EF's standard options composition, including `ConfigureDbContext<TContext>` contributions. Contexts remain scoped and options are transient; options callbacks resolve scoped dependencies from the requesting scope. The owned factory creates a fresh scope and consumes the same options pipeline instead of constructing a separate options builder. Disposing a factory-created context also disposes that scope. Registration, configuration contribution, scoped connection identity, and factory disposal are covered by `tests/Test.Monica.Persistence/Repository/Hosting/RepositoryOptionsCompositionTests.cs`.
 
 The read adapter owns DTO conversion. For a provider-translated read, apply a typed projection to the repository query. A [typed CRUD service](../../monica-infra-web/references/typed-crud.md) can also convert rows after the filtered, ordered entity window is materialized.
+
+## Apply entity conventions
+
+Implement `IHasSoftDelete` on the hierarchy root. `db.Orders.IncludeSoftDeleted()` from `Monica.Repository.Persistence.Extensions` disables only `Monica.SoftDelete`. Name tenant and access filters separately. Calling `IgnoreQueryFilters()` without names disables all filters.
+
+The default audit setter requires a scoped `ICurrentUser`. Monica authentication supplies it. Other hosts must register their own identity or an `IAuditPropertySetter`. Audit properties need public getters and may have private setters. Saves fill missing creation and deletion times, preserve supplied identities and refresh modification metadata from the scoped user. The clock defaults to UTC. `IHasConcurrencyStamp` supplies the optimistic concurrency token.
+
+Implement `IHasExtraProperties` with `public ExtraPropertyDictionary ExtraProperties { get; set; } = [];`. Use `order.SetProperty("source", "import")` and `order.GetProperty<string>("source")`. Missing and null fields return the fallback. Check `ExtraProperties.ContainsKey` to distinguish them. Reloaded JSON uses Int64 for integers, Double for fractions, DateTime for ISO timestamps and JsonElement for objects and arrays. See `RepositoryConventionTests.cs` and `PersistencePolicyTests.cs` in `tests/Test.Monica.Persistence/Repository/Persistence/`.
 
 ## Assign application UUID keys
 

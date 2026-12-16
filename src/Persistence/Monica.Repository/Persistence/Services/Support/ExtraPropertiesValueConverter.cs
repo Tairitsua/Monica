@@ -1,76 +1,35 @@
 using System.Text.Json;
-using System.Text.Json.Serialization;
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 using Monica.Repository.Entity.Abstractions;
-using Monica.Tool.Extensions;
 
 namespace Monica.Repository.Persistence.Services.Support;
 
-internal sealed class ExtraPropertiesValueConverter(Type entityType) : ValueConverter<ExtraPropertyDictionary, string>(
-    d => SerializeObject(d, entityType),
-    s => DeserializeObject(s, entityType))
+internal sealed class ExtraPropertiesValueConverter() : ValueConverter<ExtraPropertyDictionary, string>(
+    fields => JsonSerializer.Serialize(fields, JsonSerializerOptions.Default),
+    payload => Read(payload))
 {
-    private static readonly JsonSerializerOptions SERIALIZE_OPTIONS = CreateReadOnlyOptions(new JsonSerializerOptions());
-
-    private static string SerializeObject(ExtraPropertyDictionary extraProperties, Type? entityType)
+    private static ExtraPropertyDictionary Read(string payload)
     {
-        var copyDictionary = new Dictionary<string, object?>(extraProperties);
-        return JsonSerializer.Serialize(copyDictionary, SERIALIZE_OPTIONS);
-    }
+        var fields = new ExtraPropertyDictionary();
+        if (payload.Length == 0 || payload == "{}") return fields;
 
-    private static readonly JsonSerializerOptions DESERIALIZE_OPTIONS = CreateReadOnlyOptions(
-        new JsonSerializerOptions
+        using var document = JsonDocument.Parse(payload);
+        if (document.RootElement.ValueKind == JsonValueKind.Null) return fields;
+        foreach (var field in document.RootElement.EnumerateObject())
         {
-            Converters =
+            var value = field.Value;
+            fields[field.Name] = value.ValueKind switch
             {
-                new ObjectToInferredTypesConverter()
-            }
-        });
-
-    private static ExtraPropertyDictionary DeserializeObject(string extraPropertiesAsJson, Type? entityType)
-    {
-        if (extraPropertiesAsJson.IsNullOrEmpty() || extraPropertiesAsJson == "{}")
-        {
-            return new ExtraPropertyDictionary();
+                JsonValueKind.Null => null,
+                JsonValueKind.True or JsonValueKind.False => value.GetBoolean(),
+                JsonValueKind.Number when value.TryGetInt64(out var integer) => integer,
+                JsonValueKind.Number => value.GetDouble(),
+                JsonValueKind.String when value.TryGetDateTime(out var timestamp) => timestamp,
+                JsonValueKind.String => value.GetString(),
+                _ => value.Clone()
+            };
         }
 
-        var dictionary = JsonSerializer.Deserialize<ExtraPropertyDictionary>(extraPropertiesAsJson, DESERIALIZE_OPTIONS) ??
-                            new ExtraPropertyDictionary();
-
-        return dictionary;
+        return fields;
     }
-
-    private static JsonSerializerOptions CreateReadOnlyOptions(JsonSerializerOptions options)
-    {
-        options.MakeReadOnly(populateMissingResolver: true);
-        return options;
-    }
-}
-
-
-
-/// <summary>
-/// https://docs.microsoft.com/en-us/dotnet/standard/serialization/system-text-json-converters-how-to#deserialize-inferred-types-to-object-properties
-/// </summary>
-internal sealed class ObjectToInferredTypesConverter : JsonConverter<object>
-{
-    public override object Read(
-        ref Utf8JsonReader reader,
-        Type typeToConvert,
-        JsonSerializerOptions options) => (reader.TokenType switch
-        {
-            JsonTokenType.True => true,
-            JsonTokenType.False => false,
-            JsonTokenType.Number when reader.TryGetInt64(out long l) => l,
-            JsonTokenType.Number => reader.GetDouble(),
-            JsonTokenType.String when reader.TryGetDateTime(out DateTime datetime) => datetime,
-            JsonTokenType.String => reader.GetString(),
-            _ => JsonDocument.ParseValue(ref reader).RootElement.Clone()
-        })!;
-
-    public override void Write(
-        Utf8JsonWriter writer,
-        object objectToWrite,
-        JsonSerializerOptions options) =>
-        JsonSerializer.Serialize(writer, objectToWrite, objectToWrite.GetType(), options);
 }

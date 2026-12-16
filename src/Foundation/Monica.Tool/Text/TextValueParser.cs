@@ -90,9 +90,12 @@ public static class TextValueParser
             return str;
         }
 
-        return str.ContainsAny(TextMappings.ZhToEnPunctuationDict.Keys)
-            ? str.ReplaceBasedOnDict(TextMappings.ZhToEnPunctuationDict)
-            : str;
+        var punctuation = TextMappings.ZhToEnPunctuationDict;
+        if (!str.ContainsAny(punctuation.Keys)) return str;
+
+        var result = new System.Text.StringBuilder(str);
+        foreach (var (source, replacement) in punctuation) result.Replace(source, replacement);
+        return result.ToString();
     }
 
     /// <summary>

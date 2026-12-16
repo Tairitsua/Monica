@@ -126,7 +126,6 @@ internal static class RepositoryPresentation
         "Registration.ProviderType" => localizer["Persistence:OptionNames:Registration:ProviderType"],
         "Registration.AssemblyName" => localizer["Persistence:OptionNames:Registration:AssemblyName"],
         "DbContext.QueryTrackingBehavior" => localizer["Persistence:OptionNames:DbContext:QueryTrackingBehavior"],
-        "ModuleRepository.UseDbFunction" => localizer["Persistence:OptionNames:ModuleRepository:UseDbFunction"],
         "ModuleRepository.EnableSensitiveDataLogging" => localizer["Persistence:OptionNames:ModuleRepository:EnableSensitiveDataLogging"],
         "ModuleRepository.EnableEfCoreConnectionMetrics" => localizer["Persistence:OptionNames:ModuleRepository:EnableEfCoreConnectionMetrics"],
         "ModuleRepository.DisableEntitySelfConfiguration" => localizer["Persistence:OptionNames:ModuleRepository:DisableEntitySelfConfiguration"],

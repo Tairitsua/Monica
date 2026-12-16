@@ -145,9 +145,7 @@ public static class ModuleRepositoryRegistrationExtensions
             context.Services.RemoveAll<IDbContextFactory<TDbContext>>();
             context.Services.AddSingleton<IDbContextFactory<TDbContext>, OwnedScopeDbContextFactory<TDbContext>>();
 
-            var options = new EfRepositoryRegistrationOptions(typeof(TDbContext), context.Services);
-
-            new EfCoreRepositoryRegistrar(options).AddRepositories();
+            context.Services.AddEntityRepositories<TDbContext>();
 
             context.Services
                 .AddTransient<IDbContextDatabaseManager<TDbContext>, DbContextDatabaseManager<TDbContext>>();
@@ -374,12 +372,6 @@ public static class ModuleRepositoryRegistrationExtensions
 
 public class ModuleRepositoryOption : ModuleOptions<ModuleRepository>
 {
-    /// <summary>
-    /// Use User-defined function mapping to filter data.
-    /// https://learn.microsoft.com/en-us/ef/core/querying/user-defined-function-mapping
-    /// </summary>
-    public bool UseDbFunction { get; set; }
-
     /// <summary>
     /// Gets or sets whether EF Core includes parameter values in diagnostic output.
     /// </summary>

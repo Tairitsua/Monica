@@ -329,7 +329,6 @@
         "QueryTrackingBehavior": "Query tracking"
       },
       "ModuleRepository": {
-        "UseDbFunction": "Use DbFunction",
         "EnableSensitiveDataLogging": "Sensitive data logging",
         "EnableEfCoreConnectionMetrics": "EF Core connection metrics",
         "DisableEntitySelfConfiguration": "Disable entity self configuration",

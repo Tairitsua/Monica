@@ -5,7 +5,6 @@ using Microsoft.AspNetCore.Mvc.Abstractions;
 using Microsoft.AspNetCore.Mvc.Controllers;
 using Microsoft.AspNetCore.Mvc.RazorPages;
 using Monica.Tool.Extensions;
-using Monica.Tool.Helpers;
 
 namespace Monica.WebApi.AutoControllers.Extensions;
 
@@ -76,7 +75,14 @@ public static class ActionResultHelper
     /// <returns><see langword="true" /> when the type carries an object response; otherwise, <see langword="false" />.</returns>
     public static bool IsObjectResult(Type returnType, params Type[] excludeTypes)
     {
-        returnType = AsyncHelper.UnwrapTask(returnType);
+        if (returnType == typeof(Task))
+        {
+            returnType = typeof(void);
+        }
+        else if (returnType.IsGenericType && returnType.GetGenericTypeDefinition() == typeof(Task<>))
+        {
+            returnType = returnType.GenericTypeArguments[0];
+        }
 
         if (!excludeTypes.IsNullOrEmptySet() && excludeTypes.Any(t => t.IsAssignableFrom(returnType)))
         {

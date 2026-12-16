@@ -1,6 +1,6 @@
+using System.Globalization;
 using System.Security.Claims;
 using Monica.Authority.Identity.Abstractions;
-using Monica.Tool.Extensions;
 
 namespace Monica.Authority.Identity.Services;
 
@@ -34,6 +34,8 @@ public abstract class CurrentUserBase : ICurrentUserBase
         var claimValue = FindClaimValue(claimType);
         if (claimValue == null) return default;
 
-        return claimValue.To<T>();
+        return typeof(T) == typeof(Guid)
+            ? (T)(object)Guid.Parse(claimValue)
+            : (T)Convert.ChangeType(claimValue, typeof(T), CultureInfo.InvariantCulture);
     }
 }

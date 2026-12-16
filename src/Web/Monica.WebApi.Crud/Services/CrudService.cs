@@ -20,7 +20,6 @@ using Monica.Repository.Persistence.Abstractions;
 using Monica.Repository.Persistence.Exceptions;
 using Monica.Repository.Persistence.Extensions;
 using Monica.Repository.UnitOfWork.Abstractions;
-using Monica.Tool.Extensions;
 using Monica.WebApi.AutoControllers.Abstractions;
 using Monica.WebApi.Crud.Abstractions;
 using Monica.WebApi.Crud.Models;
@@ -457,12 +456,12 @@ public abstract class CrudService<TEntity, TKey, TDetail, TRow, TQuery>(
     {
         if (query.HasBeenOrdered(out var ordered))
         {
-            return typeof(TEntity).IsAssignableTo<IHasCreationTime>()
+            return typeof(IHasCreationTime).IsAssignableFrom(typeof(TEntity))
                 ? ordered.ThenByDescending(entity => ((IHasCreationTime)entity).CreationTime).ThenByDescending(entity => entity.Id)
                 : ordered.ThenByDescending(entity => entity.Id);
         }
 
-        return typeof(TEntity).IsAssignableTo<IHasCreationTime>()
+        return typeof(IHasCreationTime).IsAssignableFrom(typeof(TEntity))
             ? query.OrderByDescending(entity => ((IHasCreationTime)entity).CreationTime).ThenByDescending(entity => entity.Id)
             : query.OrderByDescending(entity => entity.Id);
     }

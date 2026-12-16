@@ -1,57 +1,41 @@
 using System.Diagnostics.CodeAnalysis;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
-using Microsoft.EntityFrameworkCore.Query.Internal;
-using Monica.Repository.Entity.Extensions;
+using Monica.Modules;
+using Monica.Repository.Entity.Abstractions;
+using Monica.Repository.Persistence.Services.Support;
 
 namespace Monica.Repository.Persistence.Extensions;
 
+/// <summary>EF model and query conventions used by Monica repositories.</summary>
 public static class DbContextExtensions
 {
-    /// <summary>
-    /// Unified configuration entities
-    /// </summary>
-    /// <param name="builder"></param>
+    /// <summary>Maps the concurrency token and JSON property bag for entities that declare those contracts.</summary>
     public static void UnifiedConfigEntity(this EntityTypeBuilder builder)
     {
-        builder.ConfigureByConvention();
-    }
-    /// <summary>
-    /// Determine whether IQueryable has been OrderBy or OrderByDescending
-    /// </summary>
-    /// <param name="query"></param>
-    /// <param name="orderedQueryable"></param>
-    /// <returns></returns>
-    public static bool HasBeenOrdered<TEntity>(this IQueryable<TEntity> query, [NotNullWhen(true)] out IOrderedQueryable<TEntity>? orderedQueryable)
-    {
-        orderedQueryable = null;
-        if (query.Expression.Type == typeof(IOrderedQueryable<TEntity>) && query is IOrderedQueryable<TEntity> ordered)
+        var type = builder.Metadata.ClrType;
+        if (typeof(IHasConcurrencyStamp).IsAssignableFrom(type))
         {
-            orderedQueryable = ordered;
-            return true;
+            const string stamp = nameof(IHasConcurrencyStamp.ConcurrencyStamp);
+            builder.Property<string>(stamp).HasColumnName(stamp)
+                .HasMaxLength(ModuleRepositoryOption.ConcurrencyStampMaxLength).IsConcurrencyToken();
         }
 
-        return false;
-    }
-
-    public static bool HasBeenEnumerable<TEntity>(this IQueryable<TEntity> query,
-        [NotNullWhen(true)] out IEnumerable<TEntity>? enumerable)
-    {
-        enumerable = null;
-        if (query.Provider is not EntityQueryProvider && query is IEnumerable<TEntity> entities)
+        if (typeof(IHasExtraProperties).IsAssignableFrom(type))
         {
-            enumerable = entities;
-            return true;
+            const string bag = nameof(IHasExtraProperties.ExtraProperties);
+            builder.Property<ExtraPropertyDictionary>(bag).HasColumnName(bag)
+                .HasConversion(new ExtraPropertiesValueConverter(), new ExtraPropertyDictionaryValueComparer());
         }
-
-        return false;
-
-        //if (query.Expression.Type == typeof(EnumerableQuery<TEntity>) && query is IEnumerable<TEntity> entities)
-        //{
-        //    enumerable = entities;
-        //    return true;
-        //}
-        //return false;
     }
 
-
+    /// <summary>Recognizes explicit query ordering before a caller appends secondary ordering.</summary>
+    public static bool HasBeenOrdered<TEntity>(this IQueryable<TEntity> query,
+        [NotNullWhen(true)] out IOrderedQueryable<TEntity>? orderedQueryable)
+    {
+        orderedQueryable = query.Expression.Type == typeof(IOrderedQueryable<TEntity>)
+            ? query as IOrderedQueryable<TEntity>
+            : null;
+        return orderedQueryable is not null;
+    }
 }
