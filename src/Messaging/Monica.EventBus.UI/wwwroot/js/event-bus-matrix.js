@@ -1,8 +1,5 @@
-const grids = new WeakMap();
-
 export function attach(grid, wrap) {
-    if (!grid || grids.has(grid)) return;
-    const controller = new AbortController();
+    if (!grid?.isConnected) return;
     grid.addEventListener("keydown", event => {
         const current = event.target.closest("button[data-row][data-column]");
         if (!current || !grid.contains(current)) return;
@@ -24,14 +21,7 @@ export function attach(grid, wrap) {
 
         event.preventDefault();
         next?.focus();
-    }, { signal: controller.signal });
-    grids.set(grid, controller);
-}
-
-export function detach(grid) {
-    if (!grid) return;
-    grids.get(grid)?.abort();
-    grids.delete(grid);
+    });
 }
 
 function step(buttons, current, offset, wrap) {

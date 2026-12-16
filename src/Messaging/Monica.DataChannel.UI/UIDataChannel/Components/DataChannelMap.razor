@@ -234,12 +234,8 @@
         _transport = Query.Transport;
     }
 
-    protected override async Task OnAfterRenderAsync(bool firstRender)
-    {
-        if (!firstRender) return;
-        await using var module = await JS.InvokeAsync<IJSObjectReference>("import", "./_content/Monica.DataChannel.UI/js/data-channel-horizon.js");
-        await module.InvokeVoidAsync("bindMap", _root);
-    }
+    protected override Task OnAfterRenderAsync(bool firstRender) =>
+        firstRender ? DataChannelBindings.AttachAsync(JS, _root, "bindMap") : Task.CompletedTask;
 
     private Task Change(DataChannelQuery query) => OnQuery.InvokeAsync(query);
 

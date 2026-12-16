@@ -1,7 +1,6 @@
 @using Monica.EventBus.Models
 @using Monica.EventBus.UI.UIEventBus.Models
 @using Monica.EventBus.UI.UIEventBus.Support
-@implements IAsyncDisposable
 @inject Monica.UI.Shared.Services.MoTimeFormatter UiTime
 @inject IStringLocalizer<EventBusResource> L
 @inject IJSRuntime JS
@@ -52,7 +51,6 @@
 
     private const int TapeLimit = 40;
     private ElementReference _grid;
-    private EventBusGridKeyboard? _keyboard;
     private string? _focus, _hover;
 
     private void Focus(string id)
@@ -61,13 +59,6 @@
         _hover = null;
     }
 
-    protected override Task OnAfterRenderAsync(bool firstRender)
-    {
-        if (!firstRender) return Task.CompletedTask;
-        _keyboard = new EventBusGridKeyboard(JS, _grid, wrap: false);
-        return _keyboard.Ready;
-    }
-
-    /// <summary>Retires the tape's DOM keyboard handler.</summary>
-    public ValueTask DisposeAsync() => _keyboard?.DisposeAsync() ?? ValueTask.CompletedTask;
+    protected override Task OnAfterRenderAsync(bool firstRender) =>
+        firstRender ? EventBusGridKeyboard.AttachAsync(JS, _grid, wrap: false) : Task.CompletedTask;
 }

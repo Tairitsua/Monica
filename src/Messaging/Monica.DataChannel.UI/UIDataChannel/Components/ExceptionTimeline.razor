@@ -1,10 +1,11 @@
 @using Monica.UI.Shared.Services
+@using Monica.UI.Shell.Support
 @inject IStringLocalizer<DataChannelResource> L
 @inject MoTimeFormatter UiTime
 @inject IJSRuntime JS
 @implements IAsyncDisposable
 
-<section class="mo-vl-surface dk-time" aria-label="@L["Timeline:Title"]" @ref="_root">
+<section class="mo-vl-surface dk-time" aria-label="@L["Timeline:Title"]" id="@_timelineId">
     <header class="dk-head">
         <div class="mo-vl-segment" role="group" aria-label="@L["Design:ExLedgerTitle"]">
             <button type="button" aria-pressed="@Pressed(!Query.Compare)" data-mo-query-key="panel" data-mo-replace>
@@ -166,10 +167,10 @@
     [Parameter] public EventCallback<DataChannelQuery> OnQuery { get; set; }
 
     private static readonly int[] Windows = [0, 30, 5];
-    private ElementReference _root;
+    private readonly string _timelineId = $"dc-timeline-{Guid.NewGuid():N}";
     private DotNetObjectReference<ExceptionTimeline>? _reference;
-    private IJSObjectReference? _observer;
-    private Task? _binding;
+    private JsModuleSession? _module;
+    private bool _retired;
     private int _bins = 30;
     private string? _focusKey;
     private ExceptionWindow _window = null!;
@@ -181,26 +182,32 @@
         if (!Query.Compare) _window = new ExceptionWindow(Rows, View.CapturedAt, Query, _bins);
     }
 
-    protected override Task OnAfterRenderAsync(bool firstRender)
+    protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        if (firstRender) return _binding = ObserveAsync();
-        if (_focusKey is null || _focusKey != Query.Cursor || _observer is null) return Task.CompletedTask;
-        _focusKey = null;
-        return _observer.InvokeVoidAsync("focusSelection").AsTask();
-    }
-
-    private async Task ObserveAsync()
-    {
-        await using var module = await JS.InvokeAsync<IJSObjectReference>("import", "./_content/Monica.DataChannel.UI/js/data-channel-horizon.js");
-        _reference = DotNetObjectReference.Create(this);
-        _observer = await module.InvokeAsync<IJSObjectReference>("observeTimeline", _root, _reference);
+        try
+        {
+            if (firstRender)
+            {
+                _reference = DotNetObjectReference.Create(this);
+                _module = new JsModuleSession(JS, DataChannelBindings.ModulePath);
+                await _module.InvokeVoidAsync("observeTimeline", _timelineId, _reference);
+            }
+            else if (_focusKey is not null && _focusKey == Query.Cursor && _module is not null)
+            {
+                _focusKey = null;
+                await _module.InvokeVoidAsync("focusSelection", _timelineId);
+            }
+        }
+        catch (JSDisconnectedException) { }
+        catch (ObjectDisposedException) when (_retired) { }
+        catch (OperationCanceledException) when (_retired) { }
     }
 
     /// <summary>Regroups retained events when the timeline crosses a width threshold.</summary>
     [JSInvokable]
     public void Resize(int bins)
     {
-        if (_bins == bins) return;
+        if (_retired || _bins == bins) return;
         _bins = bins;
         Rebuild();
         StateHasChanged();
@@ -208,16 +215,11 @@
 
     public async ValueTask DisposeAsync()
     {
+        _retired = true;
         try
         {
-            if (_binding is not null) await _binding;
-            if (_observer is not null)
-            {
-                await _observer.InvokeVoidAsync("disconnect");
-                await _observer.DisposeAsync();
-            }
+            if (_module is not null) await _module.DisposeAsync();
         }
-        catch (JSDisconnectedException) { }
         finally { _reference?.Dispose(); }
     }
 
