@@ -7,13 +7,13 @@
 <section class="job-health" aria-labelledby="job-health-heading">
     <header class="job-health__heading">
         <div>
-            <MudText Typo="Typo.overline">@L["JobDetail:Health:Eyebrow"]</MudText>
-            <MudText Typo="Typo.h6" HtmlTag="h2" id="job-health-heading">@L["JobDetail:Health:Title"]</MudText>
-            <MudText Typo="Typo.body2">@L["JobDetail:Health:Description"]</MudText>
+            <small class="scheduler-eyebrow">@L["JobDetail:Health:Eyebrow"]</small>
+            <h2 id="job-health-heading">@L["JobDetail:Health:Title"]</h2>
+            <p>@L["JobDetail:Health:Description"]</p>
         </div>
-        <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Color="Color.Primary" CheckedIcon="@MoIcons.Check" CloseIcon="@MoIcons.Close">
+        <span class="mo-chip" data-size="small" data-tone="primary" data-variant="outlined">
             @L["JobDetail:Health:Window"]
-        </MudChip>
+        </span>
     </header>
 
     <div class="job-health__score-grid">
@@ -21,36 +21,22 @@
             <span class="job-health__score-label">
                 <MoIcon Icon="@MoIcons.ClipboardCheck" Size="1.25rem" />
                 @L["Analytics:Metrics:Reliability"]
-                <MudTooltip Text="@L["JobDetail:Health:ReliabilityFormulaHelp"]" Placement="Placement.Top" Arrow="true">
-                    <MudIconButton Icon="@MoIcons.Info"
-                                   Size="Size.Small"
-                                   aria-label="@L["JobDetail:Health:ReliabilityFormulaHelp"]" />
-                </MudTooltip>
+                <SchedulerInfo Text="@L["JobDetail:Health:ReliabilityFormulaHelp"]" />
             </span>
             <strong>@FormatRatio(Snapshot.Reliability, HasReliabilitySample)</strong>
-            <MudProgressLinear Value="@(Snapshot.Reliability * 100D)"
-                               Color="Color.Success"
-                               Rounded="true"
-                               Size="Size.Small" />
+            <progress class="mo-progress" max="100" value="@((Snapshot.Reliability * 100D).ToString(CultureInfo.InvariantCulture))" aria-label="@L["Analytics:Metrics:Reliability"]"></progress>
             <small>@L["JobDetail:Health:ReliabilityHelp", DecidedExecutionCount]</small>
         </article>
         <article class="job-health__score" data-tone="info">
             <span class="job-health__score-label">
                 <MoIcon Icon="@MoIcons.CalendarCheck" Size="1.25rem" />
                 @L["Analytics:Metrics:ScheduleFulfillment"]
-                <MudTooltip Text="@L["JobDetail:Health:FulfillmentFormulaHelp"]" Placement="Placement.Top" Arrow="true">
-                    <MudIconButton Icon="@MoIcons.Info"
-                                   Size="Size.Small"
-                                   aria-label="@L["JobDetail:Health:FulfillmentFormulaHelp"]" />
-                </MudTooltip>
+                <SchedulerInfo Text="@L["JobDetail:Health:FulfillmentFormulaHelp"]" />
             </span>
             <strong>@FormatScheduleFulfillment()</strong>
             @if (IsRecurring)
             {
-                <MudProgressLinear Value="@(Snapshot.RecurringScheduleFulfillment * 100D)"
-                                   Color="Color.Info"
-                                   Rounded="true"
-                                   Size="Size.Small" />
+                <progress class="mo-progress" max="100" value="@((Snapshot.RecurringScheduleFulfillment * 100D).ToString(CultureInfo.InvariantCulture))" aria-label="@L["Analytics:Metrics:ScheduleFulfillment"]"></progress>
                 <small>@L["JobDetail:Health:FulfillmentHelp", Snapshot.RecurringScheduleDispositionCount]</small>
             }
             else

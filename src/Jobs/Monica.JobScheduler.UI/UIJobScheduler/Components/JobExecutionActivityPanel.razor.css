@@ -2,15 +2,15 @@
 .job-activity__heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; min-width: 0; }
 .job-activity__heading > div { min-width: 0; }
 .job-activity__heading ::deep h2 { font-size: 1.1rem; font-weight: 500; }
-.job-activity__heading ::deep .mud-typography-overline { color: var(--activity-primary-ink); }
-.job-activity__heading ::deep .mud-typography-body2 { color: var(--activity-muted); line-height: 1.55; }
-.job-activity__heading ::deep .mud-chip-outlined.mud-chip-color-primary { color: var(--activity-primary-ink) !important; border-color: var(--activity-primary-ink); }
+.job-activity__heading ::deep .scheduler-eyebrow { color: var(--activity-primary-ink); }
+.job-activity__heading ::deep p { color: var(--activity-muted); line-height: 1.55; }
+.job-activity__heading ::deep .mo-chip[data-tone="primary"] { color: var(--activity-primary-ink) !important; border-color: var(--activity-primary-ink); }
 .job-activity__streams { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1px; min-width: 0; overflow: hidden; border: 1px solid var(--mo-color-border); border-radius: var(--mo-radius-default); background: var(--mo-color-border); }
 .job-activity__stream { --stream-tone: var(--mo-color-accent); --stream-ink: color-mix(in srgb, var(--stream-tone) 25%, var(--mo-color-text)); container: job-activity-stream / inline-size; display: grid; align-content: start; gap: 16px; min-width: 0; padding: 20px; background: var(--mo-color-surface); }
 .job-activity__stream--failed { --stream-tone: var(--mo-color-error); }
 .job-activity__stream > header { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 10px; min-width: 0; }
 .job-activity__stream > header > div { min-width: 0; }
-.job-activity__stream > header ::deep .mud-typography-caption { color: var(--activity-muted); font-size: .78rem; line-height: 1.45; }
+.job-activity__stream > header ::deep small { color: var(--activity-muted); font-size: .78rem; line-height: 1.45; }
 .job-activity__stream > header > strong { color: var(--stream-ink); font-family: var(--mo-font-family-display); font-size: 1.25rem; font-weight: 500; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .job-activity__stream-icon { display: grid; flex: 0 0 34px; width: 34px; height: 34px; place-items: center; color: var(--stream-ink); border-radius: var(--mo-radius-default); background: color-mix(in srgb, var(--stream-tone) 6%, var(--mo-color-surface)); }
 .job-activity__items { display: grid; min-width: 0; }
@@ -24,8 +24,8 @@
 .job-activity__duration { color: var(--stream-ink); font-family: var(--mo-font-family-mono); font-size: .79rem; font-weight: 500; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .job-activity__item ::deep .job-activity__chevron { color: var(--stream-ink); }
 .job-activity__empty { min-width: 0; color: var(--activity-muted); background: color-mix(in srgb, var(--stream-tone) 4%, var(--mo-color-surface)); font-size: .8rem; line-height: 1.5; }
-.job-activity__empty ::deep :is(.mud-icon-root, .mo-icon) { color: var(--stream-ink); flex-shrink: 0; }
-.job-activity__stream ::deep .mud-alert-outlined-warning { color: color-mix(in srgb, var(--mo-color-warning) 25%, var(--mo-color-text)); }
+.job-activity__empty ::deep .mo-icon { color: var(--stream-ink); flex-shrink: 0; }
+.job-activity__stream ::deep .mo-alert[data-tone="warning"] { color: color-mix(in srgb, var(--mo-color-warning) 25%, var(--mo-color-text)); }
 @container job-activity (max-width: 900px) { .job-activity__streams { grid-template-columns: minmax(0, 1fr); } }
 @container job-activity-stream (max-width: 520px) { .job-activity__item { grid-template-columns: minmax(0, 1fr) auto; } .job-activity__timing, .job-activity__duration { grid-column: 1; } .job-activity__item ::deep .job-activity__chevron { grid-column: 2; grid-row: 1 / span 3; } }
 @container job-activity (max-width: 500px) { .job-activity__heading { display: grid; } }

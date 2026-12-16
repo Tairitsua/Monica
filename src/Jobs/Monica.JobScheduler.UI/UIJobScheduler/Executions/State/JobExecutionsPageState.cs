@@ -1,11 +1,11 @@
 using Monica.Core.Results;
 using Monica.JobScheduler.Facades;
+using Monica.JobScheduler.Models;
 using Monica.JobScheduler.Models.Execution;
 using Monica.JobScheduler.UI.UIJobScheduler.Shared;
 using Monica.JobScheduler.UI.UIJobScheduler.Support;
 using Monica.Modules;
 using Monica.UI.Authorization;
-using MudBlazor;
 
 namespace Monica.JobScheduler.UI.UIJobScheduler.Executions.State;
 
@@ -182,13 +182,12 @@ internal sealed class JobExecutionsPageState : IAsyncDisposable
     /// Authorization denial or provider faults clear evidence, and an older authorized read cannot restore it.
     /// </remarks>
     /// <exception cref="OperationCanceledException">The caller canceled or the owning state retired.</exception>
-    public Task<TableData<JobExecutionSummary>> LoadTableAsync(TableState tableState, CancellationToken requestCancellation)
+    public Task<QueryResult<JobExecutionSummary>> LoadTableAsync(ExecutionPageRequest page, CancellationToken requestCancellation)
     {
-        ArgumentNullException.ThrowIfNull(tableState);
         var intent = new QueryIntent(SearchText, Array.AsReadOnly(_selectedStates.Order().ToArray()), TimeRange,
-            CustomStartDate?.Date, CustomEndDate?.Date, Math.Max(1, tableState.Page + 1),
-            Math.Clamp(tableState.PageSize, 1, 200), ResolveSortField(tableState.SortLabel),
-            tableState.SortDirection != SortDirection.Ascending, _routeOwner, _routeJob, _routeStart, _routeEnd, _completedTime);
+            CustomStartDate?.Date, CustomEndDate?.Date, Math.Max(1, page.Number),
+            Math.Clamp(page.Size, 1, 200), Enum.IsDefined(page.SortField) ? page.SortField : JobExecutionSortField.CreatedAtUtc,
+            page.SortDescending, _routeOwner, _routeJob, _routeStart, _routeEnd, _completedTime);
         return _lifetime.RunAsync(async token =>
         {
             using var linked = CancellationTokenSource.CreateLinkedTokenSource(token, requestCancellation);
@@ -326,7 +325,7 @@ internal sealed class JobExecutionsPageState : IAsyncDisposable
         });
     }
 
-    private async Task<TableData<JobExecutionSummary>> LoadAsync(
+    private async Task<QueryResult<JobExecutionSummary>> LoadAsync(
         QueryIntent intent, JobExecutionQuery query, int version, CancellationToken token)
     {
         var entered = false;
@@ -380,7 +379,7 @@ internal sealed class JobExecutionsPageState : IAsyncDisposable
                     Error = null;
                     ObservedAtUtc = observedAtUtc;
                 })) throw RetiredCancellation();
-            return acceptedAccess ? new() { Items = page.Items, TotalItems = page.TotalCount } : EmptyPage();
+            return acceptedAccess ? page : EmptyPage();
         }
         catch (OperationCanceledException) { throw; }
         catch (Exception exception)
@@ -485,13 +484,13 @@ internal sealed class JobExecutionsPageState : IAsyncDisposable
         Error = error;
     });
 
-    private TableData<JobExecutionSummary> RetainedPage(QueryIntent intent, int accessVersion)
+    private QueryResult<JobExecutionSummary> RetainedPage(QueryIntent intent, int accessVersion)
     {
         var result = EmptyPage();
         if (!_lifetime.TryApply(() =>
             {
                 if (CanAcceptAccess(accessVersion) && HasLoadedSnapshot && _loadedIntent?.Matches(intent) == true)
-                    result = new() { Items = Executions, TotalItems = TotalCount };
+                    result = new([.. Executions], TotalCount);
             })) throw RetiredCancellation();
         return result;
     }
@@ -521,11 +520,7 @@ internal sealed class JobExecutionsPageState : IAsyncDisposable
     private static IReadOnlyCollection<JobExecutionState> CopyStates(IEnumerable<JobExecutionState> states) =>
         Array.AsReadOnly(states.Where(state => Enum.IsDefined(state)).Distinct().Order().ToArray());
 
-    private static JobExecutionSortField ResolveSortField(string? label) =>
-        Enum.TryParse<JobExecutionSortField>(label, false, out var field) && Enum.IsDefined(field)
-            ? field : JobExecutionSortField.CreatedAtUtc;
-
-    private static TableData<JobExecutionSummary> EmptyPage() => new() { Items = [], TotalItems = 0 };
+    private static QueryResult<JobExecutionSummary> EmptyPage() => new([], 0);
     private static OperationCanceledException RetiredCancellation() => new(new CancellationToken(canceled: true));
 
     private sealed record QueryIntent(string? SearchText, IReadOnlyCollection<JobExecutionState> States,

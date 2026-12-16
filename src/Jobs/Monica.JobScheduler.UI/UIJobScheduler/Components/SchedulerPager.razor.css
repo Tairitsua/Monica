@@ -1,0 +1,20 @@
+.scheduler-pager, .scheduler-pager label, .scheduler-pager [role="group"] {
+    display: flex;
+    align-items: center;
+    gap: .5rem;
+}
+
+.scheduler-pager {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    padding: .625rem 1rem;
+    border-top: 1px solid var(--mo-color-divider);
+    font-variant-numeric: tabular-nums;
+    color: var(--mo-color-text-muted);
+}
+
+.scheduler-pager select { width: auto; }
+.scheduler-pager > span { margin-inline-end: auto; }
+
+.scheduler-pager [role="group"] { flex-wrap: wrap; justify-content: flex-end; gap: .25rem; }
+.scheduler-pager [aria-current="page"] { color: var(--mo-color-on-accent); background: var(--mo-color-accent); }

@@ -131,7 +131,12 @@
         width: 100%;
     }
 
-    .trigger-dialog__actions ::deep .mud-button-root {
+    .trigger-dialog__actions ::deep .mo-button {
         min-width: 0;
     }
 }
+
+.trigger-dialog__delay { display: flex; align-items: center; gap: .5rem; }
+.trigger-dialog__title h3, .trigger-dialog__title p { margin: 0; }
+.trigger-dialog { padding: 1rem 1.25rem; box-sizing: border-box; }
+.trigger-dialog__actions { padding: .75rem 1.25rem; }

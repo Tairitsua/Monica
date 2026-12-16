@@ -1,13 +1,14 @@
 @using Monica.UI.Shared.Components.Visual
 @inject IStringLocalizer<JobSchedulerResource> L
-@inject IStringLocalizer<Monica.UI.Localization.SharedResource> SharedL
 @inject SchedulerTimePresentation Clock
 @inject IOptions<ModuleJobSchedulerOption> Options
 @implements IAsyncDisposable
 
-<MudDialog DefaultFocus="DefaultFocus.None" Class="cleanup-decision-surface" TitleClass="cleanup-decision-title" ContentClass="cleanup-decision-content" ActionsClass="cleanup-decision-actions">
-    <TitleContent><div class="cleanup-decision-heading mo-vl-role--warning"><span class="cleanup-role-tile"><MoIcon Icon="@MoIcons.ShieldCheck" Size="16px" /></span><div><h2 class="cleanup-dialog-title">@L["Cleanup:RetireTitle"]</h2><p>@L["Cleanup:RetireDescription"]</p></div><MudIconButton Class="cleanup-decision-close" Icon="@MoIcons.Close" Disabled="@_busy" aria-label="@SharedL["Common:Close"]" OnClick="Back" /></div></TitleContent>
-    <DialogContent>
+<MoDialog Class="cleanup-decision-surface" DismissOnBackdrop="false" Width="47.5rem" Dismissible="@(!_busy)" DismissRequested="Back" FocusSelector="[data-scheduler-back]">
+    <TitleContent>
+        <div class="cleanup-decision-heading mo-vl-role--warning"><span class="cleanup-role-tile"><MoIcon Icon="@MoIcons.ShieldCheck" Size="16px" /></span><div><h2 class="cleanup-dialog-title">@L["Cleanup:RetireTitle"]</h2><p>@L["Cleanup:RetireDescription"]</p></div></div>
+    </TitleContent>
+    <ChildContent>
         <div class="cleanup-dialog">
             @if (_preview is { } preview)
             {
@@ -17,23 +18,27 @@
                 <p class="cleanup-choice-help">@L["Cleanup:LastObserved"] · @Clock.FormatTimestamp(preview.LastObservedAtUtc)</p>
                 @if (!preview.CanRetire)
                 {
-                    <MudAlert Severity="Severity.Warning" Icon="@MoIcons.Warning">@L[preview.HasActivePublisher ? "Cleanup:PublisherActive" : "Cleanup:RetirementBlocked"]</MudAlert>
+                    <div class="mo-alert" role="status" data-tone="warning"><MoIcon Icon="@MoIcons.Warning" />@L[preview.HasActivePublisher ? "Cleanup:PublisherActive" : "Cleanup:RetirementBlocked"]</div>
                 }
-                <MudCheckBox T="bool" @bind-Value="_stopped" Label="@L["Cleanup:PublishersStopped"]" Color="Color.Primary" Size="Size.Small" Disabled="@_busy" />
-                <MudTextField T="string" @bind-Value="_typedOwner" Immediate="true" Label="@L["Cleanup:TypeOwner"]" Variant="Variant.Outlined" Margin="Margin.Dense" Disabled="@_busy" autocomplete="off" spellcheck="false" />
+                <label class="cleanup-check"><input type="checkbox" class="mo-check" @bind="_stopped" disabled="@_busy" />@L["Cleanup:PublishersStopped"]</label>
+                <label class="mo-field">
+                    @L["Cleanup:TypeOwner"]
+                    <input type="text" class="mo-input" @bind="_typedOwner" @bind:event="oninput" disabled="@_busy"
+                           autocomplete="off" spellcheck="false" />
+                </label>
             }
-            @if (_busy) { <MudProgressLinear Indeterminate="true" aria-label="@L["Cleanup:Loading"]" /> }
-            @if (_error is not null) { <MudAlert Severity="Severity.Error" Icon="@MoIcons.Error">@_error</MudAlert> }
+            @if (_busy) { <progress class="mo-progress" aria-label="@L["Cleanup:Loading"]"></progress> }
+            @if (_error is not null) { <div class="mo-alert" role="alert" data-tone="error"><MoIcon Icon="@MoIcons.Error" />@_error</div> }
         </div>
-    </DialogContent>
-    <DialogActions>
+    </ChildContent>
+    <FooterContent>
         <SchedulerDecisionBackButton Disabled="@_busy" OnClick="Back" />
-        @if (_needsRebuild || _preview?.CanRetire == false) { <MudButton Disabled="@_busy" OnClick="RebuildAsync">@L["Cleanup:Rebuild"]</MudButton> }
+        @if (_needsRebuild || _preview?.CanRetire == false) { <button type="button" class="mo-button" data-variant="text" disabled="@_busy" @onclick="RebuildAsync">@L["Cleanup:Rebuild"]</button> }
         <SchedulerAction Permission="@JobSchedulerPermissions.RetireOwner" Resource="@(new JobAuthorizationResource(Options.Value.SchedulerScopeKey, _owner))">
-            <MudButton Class="cleanup-confirm-remove" Color="Color.Error" Variant="Variant.Filled" Disabled="@(!CanConfirm)" OnClick="ConfirmAsync">@L["Cleanup:ConfirmRetirement"]</MudButton>
+            <button type="button" class="mo-button cleanup-confirm-remove" data-variant="filled" data-tone="error" disabled="@(!CanConfirm)" @onclick="ConfirmAsync">@L["Cleanup:ConfirmRetirement"]</button>
         </SchedulerAction>
-    </DialogActions>
-</MudDialog>
+    </FooterContent>
+</MoDialog>
 
 @code {
     /// <summary>Gets the exact owner captured before dialog admission.</summary>
@@ -44,7 +49,7 @@
     [Parameter, EditorRequired] public Func<JobOwnerRetirementPreview, Task<JobDefinitionMaintenanceResult?>> Apply { get; set; } = null!;
     /// <summary>Gets the localized failure for the most recent preview or mutation.</summary>
     [Parameter] public Func<string?>? OperationError { get; set; }
-    [CascadingParameter] private IMudDialogInstance Dialog { get; set; } = null!;
+    [CascadingParameter] private MoDialogSession Dialog { get; set; } = null!;
     private readonly SchedulerOperationLifetime _lifetime = new();
     private JobOwnerRetirementPreview? _preview;
     private string _owner = string.Empty, _typedOwner = string.Empty;
@@ -69,7 +74,7 @@
         {
             var result = await Apply(exact);
             if (_lifetime.IsRetired) return;
-            if (result?.Status == JobDefinitionMaintenanceStatus.Applied) Dialog.Close(DialogResult.Ok(result));
+            if (result?.Status == JobDefinitionMaintenanceStatus.Applied) Dialog.Accept(result);
             else _lifetime.TryApply(() =>
             {
                 _stopped = false; _needsRebuild = true;
@@ -85,12 +90,7 @@
         _busy = true;
         try
         {
-            await _lifetime.RunAsync(async _ =>
-            {
-                await Dialog.SetOptionsAsync(Dialog.Options with { CloseOnEscapeKey = false });
-                await operation();
-                if (!_lifetime.IsRetired) await Dialog.SetOptionsAsync(Dialog.Options with { CloseOnEscapeKey = true });
-            });
+            await _lifetime.RunAsync(_ => operation());
         }
         catch (OperationCanceledException) when (_lifetime.IsRetired) { }
         finally { _lifetime.TryApply(() => _busy = false); }

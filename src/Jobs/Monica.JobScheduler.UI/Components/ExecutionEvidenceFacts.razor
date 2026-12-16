@@ -10,9 +10,9 @@
         <section class="execution-evidence__panel" aria-labelledby="execution-timing-heading">
             <header class="execution-evidence__heading">
                 <span><MoIcon Icon="@MoIcons.Clock" Size="1.25rem" /></span>
-                <MudText Typo="Typo.subtitle1" HtmlTag="h3" id="execution-timing-heading">
+                <h3 id="execution-timing-heading">
                     @L["ExecutionDetail:Timing"]
-                </MudText>
+                </h3>
             </header>
             <dl class="execution-evidence__facts">
                 @if (Execution.RecurringOccurrenceUtc is { } recurringOccurrenceUtc)
@@ -50,9 +50,9 @@
         <section class="execution-evidence__panel" aria-labelledby="execution-runtime-heading">
             <header class="execution-evidence__heading">
                 <span><MoIcon Icon="@MoIcons.Cpu" Size="1.25rem" /></span>
-                <MudText Typo="Typo.subtitle1" HtmlTag="h3" id="execution-runtime-heading">
+                <h3 id="execution-runtime-heading">
                     @L["ExecutionDetail:Runtime"]
-                </MudText>
+                </h3>
             </header>
             <dl class="execution-evidence__facts">
                 <div>
@@ -84,9 +84,9 @@
         <section class="execution-evidence__panel" aria-labelledby="execution-policy-heading">
             <header class="execution-evidence__heading">
                 <span><MoIcon Icon="@MoIcons.ShieldCheck" Size="1.25rem" /></span>
-                <MudText Typo="Typo.subtitle1" HtmlTag="h3" id="execution-policy-heading">
+                <h3 id="execution-policy-heading">
                     @L["ExecutionDetail:PolicySnapshot"]
-                </MudText>
+                </h3>
             </header>
             <dl class="execution-evidence__policy-strip">
                 <div>

@@ -18,8 +18,8 @@
     </div>
     <details class="rt-host-details"><summary><MoIcon Icon="@MoIcons.ChevronRight" Size="14px"/>@L["Runtime:Identity:Title"]<span>@Overview.Configuration.WorkerInstanceId</span></summary><div class="rt-identity"><dl>
         <div><dt>@L["Runtime:Coordination:FallbackOwner"]</dt><dd>@Overview.Configuration.OwnerKey</dd></div><div><dt>@L["Runtime:Coordination:OwnerKeys"]</dt><dd>@string.Join(", ",Overview.Configuration.OwnerKeys)</dd></div><div><dt>@L["Runtime:Identity:Scope"]</dt><dd>@Overview.Configuration.SchedulerScopeKey</dd></div><div><dt>@L["Runtime:Identity:WorkerInstanceId"]</dt><dd>@Overview.Configuration.WorkerInstanceId <MoCopyButton Value="@Overview.Configuration.WorkerInstanceId" Label="@L["Workspace:CopyId"]" /></dd></div><div><dt>@L["Runtime:Store:Provider"]</dt><dd>@(Overview.Store.Provider ?? L["Runtime:Store:NoProvider"])</dd></div><div><dt>@L["Runtime:Identity:CronTimeZone"]</dt><dd>@Overview.Configuration.CronTimeZoneId</dd></div>
-    </dl><p>@L["Runtime:Coordination:NotOwnerProcess"]</p>@if(!Overview.Configuration.AutonomousWork) { <MudAlert Severity="Severity.Info" Dense="true">@L["Runtime:Identity:ManualModeHelp"]</MudAlert> }</div></details>
-    @if(!Ready) { <div class="rt-diagnostic"><MudAlert Severity="Severity.Warning" Dense="true">@L["Runtime:Plane:CheckLogs"]</MudAlert></div> }
+    </dl><p>@L["Runtime:Coordination:NotOwnerProcess"]</p>@if(!Overview.Configuration.AutonomousWork) { <div class="mo-alert" role="status" data-tone="info">@L["Runtime:Identity:ManualModeHelp"]</div> }</div></details>
+    @if(!Ready) { <div class="rt-diagnostic"><div class="mo-alert" role="status" data-tone="warning">@L["Runtime:Plane:CheckLogs"]</div></div> }
 </section>
 @code {
     /// <summary>Gets accepted serving-host evidence; no readiness is inferred for other replicas.</summary>

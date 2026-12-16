@@ -1,6 +1,5 @@
 using Monica.JobScheduler.Models.Execution;
 using Monica.JobScheduler.Models.Operations;
-using MudBlazor;
 
 namespace Monica.JobScheduler.UI.UIJobScheduler.Shared;
 
@@ -9,24 +8,15 @@ namespace Monica.JobScheduler.UI.UIJobScheduler.Shared;
 /// </summary>
 internal static class JobSchedulerUiPresentation
 {
-    internal static Color GetStateColor(JobExecutionState state) => state switch
+    internal static string GetStateTone(JobExecutionState state) => state switch
     {
-        JobExecutionState.Queued => Color.Default,
-        JobExecutionState.Running => Color.Info,
-        JobExecutionState.Succeeded => Color.Success,
-        JobExecutionState.Failed => Color.Error,
-        JobExecutionState.Cancelled => Color.Secondary,
-        JobExecutionState.Skipped => Color.Warning,
-        _ => Color.Default
-    };
-
-    internal static Color GetRecurringScheduleStatusColor(JobRecurringScheduleStatus status) => status switch
-    {
-        JobRecurringScheduleStatus.Scheduled => Color.Success,
-        JobRecurringScheduleStatus.AwaitingSynchronization => Color.Info,
-        JobRecurringScheduleStatus.Suspended => Color.Warning,
-        JobRecurringScheduleStatus.Exhausted => Color.Secondary,
-        _ => Color.Default
+        JobExecutionState.Queued => "default",
+        JobExecutionState.Running => "info",
+        JobExecutionState.Succeeded => "success",
+        JobExecutionState.Failed => "error",
+        JobExecutionState.Cancelled => "secondary",
+        JobExecutionState.Skipped => "warning",
+        _ => "default"
     };
 
     internal static bool HasSuspensionReason(

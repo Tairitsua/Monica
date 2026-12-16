@@ -6,7 +6,7 @@
 @inject IStringLocalizer<JobSchedulerResource> L
 @inject TimeProvider TimeProvider
 @inject SchedulerTimePresentation TimePresentation
-@inject IDialogService DialogService
+@inject MoDialogs Dialogs
 
 @implements IAsyncDisposable
 
@@ -15,13 +15,12 @@
 <section class="recent-panel" aria-labelledby="recent-panel-title" aria-busy="@IsRefreshing.ToString().ToLowerInvariant()">
     <header class="recent-panel__heading">
         <div>
-            <MudText id="recent-panel-title" Typo="Typo.h6" HtmlTag="h2">@L["Overview:Recent:Title"]</MudText>
+            <h2 id="recent-panel-title">@L["Overview:Recent:Title"]</h2>
             <p>@L["Overview:Recent:Description"]</p>
         </div>
-        <MudButton Href="@JobExecutionsPage.PAGE_URL" Variant="Variant.Text"
-                   EndIcon="@MoIcons.ArrowRight">
+        <a href="@JobExecutionsPage.PAGE_URL" class="mo-button" data-variant="text">
             @L["Overview:Recent:AllRecords"]
-        </MudButton>
+        <MoIcon Icon="@MoIcons.ArrowRight" /></a>
     </header>
 
     @if (Executions.Count == 0)
@@ -38,9 +37,7 @@
             {
                 var jobTitle = JobSchedulerUiPresentation.GetJobDisplayName(execution.Template);
                 <li @key="execution.InstanceId" class="recent-panel__event" data-state="@execution.State.ToString().ToLowerInvariant()">
-                    <MudButton Variant="Variant.Text" Class="recent-panel__open"
-                               aria-label="@L["Executions:Actions:OpenDetailsFor", jobTitle, execution.InstanceId]"
-                               OnClick="@(() => _dialogs.OpenAsync(execution.InstanceId))">
+                    <button type="button" class="mo-button recent-panel__open" data-variant="text" @onclick="@(() => _dialogs.OpenAsync(execution.InstanceId))" aria-label="@L["Executions:Actions:OpenDetailsFor", jobTitle, execution.InstanceId]">
                       <span class="recent-panel__record">
                         <span class="recent-panel__marker" aria-hidden="true">
                             <MoIcon Icon="@ExecutionUiPresentation.GetStateIcon(execution.State)" Size="1.25rem" />
@@ -66,7 +63,7 @@
                                  Size="1.25rem"
                                  Class="recent-panel__chevron" />
                       </span>
-                    </MudButton>
+                    </button>
                 </li>
             }
         </ol>
@@ -95,7 +92,7 @@
     private ExecutionDialogSession _dialogs = null!;
 
     protected override void OnInitialized() => _dialogs = new ExecutionDialogSession(
-        instanceId => ExecutionDetailDialogLauncher.OpenAsync(DialogService, L, instanceId),
+        instanceId => ExecutionDetailDialogLauncher.Open(Dialogs, L, instanceId),
         () => OnRefresh.InvokeAsync());
 
     public ValueTask DisposeAsync() => _dialogs.DisposeAsync();

@@ -1,6 +1,7 @@
+using Monica.JobScheduler.UI.UIJobScheduler.Support;
+using Monica.JobScheduler.Models;
 using Monica.JobScheduler.Models.Execution;
 using Monica.JobScheduler.UI.UIJobScheduler.Executions.State;
-using MudBlazor;
 using Test.Monica.JobScheduler.UI.Infrastructure;
 using Test.Monica.JobScheduler.UI.Support;
 using Xunit;
@@ -12,7 +13,7 @@ public sealed class JobExecutionsPageStateTests
     private static readonly TimeSpan ObservationTimeout = TimeSpan.FromSeconds(10);
 
     [Fact]
-    public async Task LoadTableAsync_WhenDraftAndNativeStateChangeDuringAuthorization_ShouldUseEachCopiedQueryAndNewestEvidence()
+    public async Task LoadTableAsync_WhenDraftAndOrderChangeDuringAuthorization_ShouldUseEachCopiedQueryAndNewestEvidence()
     {
         var boundary = new ExecutionStateTestBoundary();
         await boundary.SeedAsync(TestContext.Current.CancellationToken);
@@ -39,12 +40,8 @@ public sealed class JobExecutionsPageStateTests
             JobExecutionState[] selected = [JobExecutionState.Queued];
             state.SetSelectedStates(selected);
             state.TimeRange = ExecutionTimeRange.LastHour;
-            var native = Table();
-            var first = state.LoadTableAsync(native, TestContext.Current.CancellationToken);
+            var first = state.LoadTableAsync(Table(), TestContext.Current.CancellationToken);
             selected[0] = JobExecutionState.Failed;
-            native.Page = 3;
-            native.PageSize = 200;
-            native.SortLabel = nameof(JobExecutionSortField.CompletedAtUtc);
             state.SearchText = "another-execution";
             state.TimeRange = ExecutionTimeRange.All;
             var second = state.LoadTableAsync(Table(sort: JobExecutionSortField.AvailableAtUtc, descending: false),
@@ -109,7 +106,7 @@ public sealed class JobExecutionsPageStateTests
         boundary.LoadExecutions = null;
         var empty = await state.LoadTableAsync(Table(), TestContext.Current.CancellationToken);
         Assert.Empty(Items(empty));
-        Assert.Equal(0, empty.TotalItems);
+        Assert.Equal(0, empty.TotalCount);
         Assert.True(state.HasLoadedSnapshot);
         Assert.False(state.IsQueryFailed);
         Assert.NotNull(state.LoadedQuery);
@@ -464,12 +461,10 @@ public sealed class JobExecutionsPageStateTests
         Assert.True(state.HasLoadedSnapshot);
     }
 
-    private static TableState Table(JobExecutionSortField sort = JobExecutionSortField.CreatedAtUtc, bool descending = true) => new()
-    {
-        PageSize = 10, SortLabel = sort.ToString(), SortDirection = descending ? SortDirection.Descending : SortDirection.Ascending
-    };
+    private static ExecutionPageRequest Table(JobExecutionSortField sort = JobExecutionSortField.CreatedAtUtc, bool descending = true) =>
+        new(1, 10, sort, descending);
 
-    private static IEnumerable<JobExecutionSummary> Items(TableData<JobExecutionSummary> page)
+    private static IEnumerable<JobExecutionSummary> Items(QueryResult<JobExecutionSummary> page)
     {
         var items = page.Items;
         Assert.NotNull(items);

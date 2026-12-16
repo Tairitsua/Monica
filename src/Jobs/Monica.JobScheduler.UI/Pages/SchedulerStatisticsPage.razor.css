@@ -86,7 +86,7 @@
 .statistics-window__presets { display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); gap:0; border:1px solid var(--mo-color-border); border-radius:8px; padding:2px; background:var(--mo-color-surface-muted); }
 .statistics-window__presets>button { border:0; padding:0 12px; height:28px; min-height:28px; border-radius:6px; background:transparent; font-size:12.5px; }
 .statistics-window__presets>button[aria-pressed="true"] { background:var(--mo-color-surface); box-shadow:0 0 0 1px var(--mo-color-border); }
-.statistics-window__presets ::deep .mud-tooltip-root { display:none; }
+.statistics-window__presets ::deep .scheduler-info { display:none; }
 @container scheduler (max-width:460px) {
     .statistics-window__presets { width:100%; }
     .statistics-window__presets>button { padding-inline:1px; font-size:clamp(11px, 4cqi, 12.5px); white-space:nowrap; }

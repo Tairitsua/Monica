@@ -1,3 +1,4 @@
+using Monica.JobScheduler.UI.UIJobScheduler.Support;
 using AwesomeAssertions;
 using Bunit;
 using Microsoft.AspNetCore.Components;
@@ -14,7 +15,7 @@ using Monica.JobScheduler.UI.Pages;
 using Monica.JobScheduler.UI.UIJobScheduler.Executions.State;
 using Monica.JobScheduler.UI.UIJobScheduler.Components;
 using Monica.JobScheduler.UI.UIJobScheduler.State;
-using MudBlazor;
+using Monica.UI.Shared.Components.Dialogs;
 using Test.Monica.JobScheduler.UI.Infrastructure;
 using Xunit;
 
@@ -39,12 +40,7 @@ public sealed class SchedulerOperationalPagesTests
         await using var context = new JobSchedulerUiTestContext();
         await using var state = context.Services.GetRequiredService<JobCatalogPageStateFactory>().Create(20);
         await state.InitializeAsync();
-        await state.LoadTableAsync(new TableState
-        {
-            PageSize = 20,
-            SortLabel = nameof(JobDefinitionSortField.JobName),
-            SortDirection = SortDirection.Ascending
-        }, Xunit.TestContext.Current.CancellationToken);
+        await state.LoadTableAsync(new SchedulerPage(1, 20), Xunit.TestContext.Current.CancellationToken);
         var recurring = state.Summaries.Single(summary =>
             summary.Definition.Declaration.JobType == JobType.Recurring);
 
@@ -68,12 +64,7 @@ public sealed class SchedulerOperationalPagesTests
         await using var context = new JobSchedulerUiTestContext();
         await using var state = context.Services.GetRequiredService<JobCatalogPageStateFactory>().Create(20);
         await state.InitializeAsync();
-        await state.LoadTableAsync(new TableState
-        {
-            PageSize = 20,
-            SortLabel = nameof(JobDefinitionSortField.JobName),
-            SortDirection = SortDirection.Ascending
-        }, Xunit.TestContext.Current.CancellationToken);
+        await state.LoadTableAsync(new SchedulerPage(1, 20), Xunit.TestContext.Current.CancellationToken);
         var recurring = state.Summaries.Single(row => row.Definition.Id == context.RecurringDefinition.Id);
         (await state.SetDisabledAsync(recurring, true)).Status.Should().Be(ResultStatus.Ok);
         recurring = state.Summaries.Single(row => row.Definition.Id == context.RecurringDefinition.Id);
@@ -93,12 +84,7 @@ public sealed class SchedulerOperationalPagesTests
         await SetManualSuppressionAsync(context);
         await using var state = context.Services.GetRequiredService<JobCatalogPageStateFactory>().Create(20);
         await state.InitializeAsync();
-        await state.LoadTableAsync(new TableState
-        {
-            PageSize = 20,
-            SortLabel = nameof(JobDefinitionSortField.JobName),
-            SortDirection = SortDirection.Ascending
-        }, Xunit.TestContext.Current.CancellationToken);
+        await state.LoadTableAsync(new SchedulerPage(1, 20), Xunit.TestContext.Current.CancellationToken);
         var recurring = state.Summaries.Single(row => row.Definition.Id == context.RecurringDefinition.Id);
         recurring.SuspensionReasons.Should().Be(JobRecurringScheduleSuspensionReason.Manual);
 
@@ -152,21 +138,11 @@ public sealed class SchedulerOperationalPagesTests
         await using var context = new JobSchedulerUiTestContext();
         await using var state = context.Services.GetRequiredService<JobCatalogPageStateFactory>().Create(20);
         await state.InitializeAsync();
-        await state.LoadTableAsync(new TableState
-        {
-            PageSize = 20,
-            SortLabel = nameof(JobDefinitionSortField.JobName),
-            SortDirection = SortDirection.Ascending
-        }, Xunit.TestContext.Current.CancellationToken);
+        await state.LoadTableAsync(new SchedulerPage(1, 20), Xunit.TestContext.Current.CancellationToken);
         var recurring = state.Summaries.Single(row => row.Definition.Id == context.RecurringDefinition.Id);
         (await state.SetDisabledAsync(recurring, true)).Status.Should().Be(ResultStatus.Ok);
         await SetManualSuppressionAsync(context);
-        await state.LoadTableAsync(new TableState
-        {
-            PageSize = 20,
-            SortLabel = nameof(JobDefinitionSortField.JobName),
-            SortDirection = SortDirection.Ascending
-        }, Xunit.TestContext.Current.CancellationToken);
+        await state.LoadTableAsync(new SchedulerPage(1, 20), Xunit.TestContext.Current.CancellationToken);
         recurring = state.Summaries.Single(row => row.Definition.Id == context.RecurringDefinition.Id);
         recurring.SuspensionReasons.Should().Be(
             JobRecurringScheduleSuspensionReason.OperatorPolicy | JobRecurringScheduleSuspensionReason.Manual);
@@ -251,13 +227,13 @@ public sealed class SchedulerOperationalPagesTests
         var openTask = cut.Find($"button[aria-label*='{execution.InstanceId}']").ClickAsync();
         try
         {
-            context.DialogProvider.WaitForAssertion(() =>
+            context.DialogOutlet.WaitForAssertion(() =>
             {
-                context.DialogProvider.FindComponent<ExecutionEvidenceFacts>().Instance.Execution.InstanceId.Should().Be(execution.InstanceId);
+                context.DialogOutlet.FindComponent<ExecutionEvidenceFacts>().Instance.Execution.InstanceId.Should().Be(execution.InstanceId);
                 refreshCount.Should().Be(0);
             });
 
-            await context.DialogProvider.Find("button[aria-label='Common:Close']").ClickAsync();
+            await context.DialogOutlet.InvokeAsync(context.Services.GetRequiredService<MoDialogs>().Active.Single().Cancel);
             await openTask.WaitAsync(TimeSpan.FromSeconds(10), Xunit.TestContext.Current.CancellationToken);
             refreshCount.Should().Be(1);
         }
@@ -265,7 +241,7 @@ public sealed class SchedulerOperationalPagesTests
         {
             // Release an opened dialog even when an assertion fails, so the test host can retire the inspector.
             if (!openTask.IsCompleted)
-                await context.DialogProvider.InvokeAsync(context.DialogProvider.Instance.DismissAll);
+                await context.DialogOutlet.InvokeAsync(() => context.Services.GetRequiredService<MoDialogs>().Retire(navigation: true));
         }
     }
 
@@ -329,18 +305,17 @@ public sealed class SchedulerOperationalPagesTests
             JobSchedulerUiTestContext.SCOPE,
             new JobId(JobSchedulerUiTestContext.OWNER, context.RecurringDefinition.Declaration.JobKey),
             Xunit.TestContext.Current.CancellationToken))!;
-        var dialogService = context.Services.GetRequiredService<IDialogService>();
-        await dialogService.ShowAsync<JobPolicyDialog>(
+        var dialogService = context.Services.GetRequiredService<MoDialogs>();
+        dialogService.Open<JobPolicyDialog>(
             "Policy",
-            new DialogParameters<JobPolicyDialog>
-            {
-                { dialog => dialog.Definition, context.RecurringDefinition },
-                { dialog => dialog.OperationalSummary, summary },
-                { dialog => dialog.ObservedAtUtc, DateTimeOffset.UtcNow },
-                { dialog => dialog.ScheduleOnly, true }
+            new Dictionary<string, object?> {
+                [nameof(JobPolicyDialog.Definition)] = context.RecurringDefinition,
+                [nameof(JobPolicyDialog.OperationalSummary)] = summary,
+                [nameof(JobPolicyDialog.ObservedAtUtc)] = DateTimeOffset.UtcNow,
+                [nameof(JobPolicyDialog.ScheduleOnly)] = true
             });
 
-        var provider = context.DialogProvider;
+        var provider = context.DialogOutlet;
         var editor = provider.FindComponent<OperationalPolicyScheduleEditor>();
         editor.Instance.Draft.EffectiveExpression.Should().Be(context.RecurringDefinition.Declaration.CronExpression);
         await editor.Find("input[aria-label='Workspace:CronEditor:Expression']").InputAsync("not-a-cron");
@@ -376,25 +351,24 @@ public sealed class SchedulerOperationalPagesTests
             JobSchedulerUiTestContext.SCOPE,
             new JobId(JobSchedulerUiTestContext.OWNER, context.RecurringDefinition.Declaration.JobKey),
             Xunit.TestContext.Current.CancellationToken))!;
-        var dialogService = context.Services.GetRequiredService<IDialogService>();
+        var dialogService = context.Services.GetRequiredService<MoDialogs>();
 
-        var dialog = await dialogService.ShowAsync<JobPolicyDialog>(
+        var dialog = dialogService.Open<JobPolicyDialog>(
             "Policy",
-            new DialogParameters<JobPolicyDialog>
-            {
-                { dialog => dialog.Definition, summary.Definition },
-                { dialog => dialog.OperationalSummary, summary },
-                { dialog => dialog.ScheduleOnly, true }
+            new Dictionary<string, object?> {
+                [nameof(JobPolicyDialog.Definition)] = summary.Definition,
+                [nameof(JobPolicyDialog.OperationalSummary)] = summary,
+                [nameof(JobPolicyDialog.ScheduleOnly)] = true
             });
 
-        var provider = context.DialogProvider;
+        var provider = context.DialogOutlet;
         var editor = provider.FindComponent<OperationalPolicyScheduleEditor>();
         editor.Instance.IsPaused.Should().BeTrue();
         editor.Instance.Draft.AuthoritativeNextOccurrenceUtc.Should().BeNull();
         editor.Instance.Draft.Evaluation.Occurrences.Should().NotBeEmpty();
         await editor.Find("input[aria-label='Workspace:CronEditor:Expression']").InputAsync("0 */10 * * * *");
-        await FindAction(provider, "Workspace:SaveCron").ClickAsync();
-        (await dialog.Result)!.Canceled.Should().BeFalse();
+        await SubmitPolicyAsync(provider.FindComponent<JobPolicyDialog>(), ["0 */10 * * * *", "Inherit", "Inherit"], string.Empty);
+        (await dialog.Completion).Accepted.Should().BeTrue();
 
         var persisted = await context.Store.GetOperationalSummaryAsync(JobSchedulerUiTestContext.SCOPE,
             context.RecurringDefinition.Id, Xunit.TestContext.Current.CancellationToken);
@@ -409,23 +383,22 @@ public sealed class SchedulerOperationalPagesTests
     public async Task PolicyDialog_WhenAccessIsRevokedBeforeSave_ShouldRejectTheMutation()
     {
         await using var context = new JobSchedulerUiTestContext();
-        var dialogService = context.Services.GetRequiredService<IDialogService>();
-        var dialog = await dialogService.ShowAsync<JobPolicyDialog>(
+        var dialogService = context.Services.GetRequiredService<MoDialogs>();
+        var dialog = dialogService.Open<JobPolicyDialog>(
             "Policy",
-            new DialogParameters<JobPolicyDialog>
-            {
-                { dialog => dialog.Definition, context.TriggeredDefinition }
+            new Dictionary<string, object?> {
+                [nameof(JobPolicyDialog.Definition)] = context.TriggeredDefinition
             });
-        var provider = context.DialogProvider;
+        var provider = context.DialogOutlet;
         await FindAction(provider, "Policy:ForceDisabled").ClickAsync();
         context.Access.IsAuthorized = false;
 
         var save = FindAction(provider, "Common:Save");
         save.HasAttribute("disabled").Should().BeFalse();
-        await save.ClickAsync();
+        await SubmitPolicyAsync(provider.FindComponent<JobPolicyDialog>(), ["", "", "", "", ""], "disabled");
 
-        provider.FindComponents<MudAlert>().Should().Contain(alert => alert.Instance.Severity == Severity.Error);
-        dialog.Result.IsCompleted.Should().BeFalse();
+        provider.FindAll("[role=alert]:not([hidden])").Should().NotBeEmpty();
+        dialog.Completion.IsCompleted.Should().BeFalse();
         var definition = await context.Store.GetDefinitionAsync(
             JobSchedulerUiTestContext.SCOPE,
             JobSchedulerUiTestContext.OWNER,
@@ -439,20 +412,19 @@ public sealed class SchedulerOperationalPagesTests
     public async Task PolicyDialog_WhenClosedDuringAuthorization_ShouldCancelAndJoinSaveWithoutMutation()
     {
         await using var context = new JobSchedulerUiTestContext();
-        var dialogService = context.Services.GetRequiredService<IDialogService>();
-        var dialog = await dialogService.ShowAsync<JobPolicyDialog>(
+        var dialogService = context.Services.GetRequiredService<MoDialogs>();
+        var dialog = dialogService.Open<JobPolicyDialog>(
             "Policy",
-            new DialogParameters<JobPolicyDialog>
-            {
-                { policyDialog => policyDialog.Definition, context.TriggeredDefinition }
+            new Dictionary<string, object?> {
+                [nameof(JobPolicyDialog.Definition)] = context.TriggeredDefinition
             });
-        var provider = context.DialogProvider;
+        var provider = context.DialogOutlet;
         await FindAction(provider, "Policy:ForceDisabled").ClickAsync();
         var save = FindAction(provider, "Common:Save");
         save.HasAttribute("disabled").Should().BeFalse();
 
         context.Access.BlockAuthorization();
-        var saveTask = save.ClickAsync();
+        var saveTask = SubmitPolicyAsync(provider.FindComponent<JobPolicyDialog>(), ["", "", "", "", ""], "disabled");
         try
         {
             await context.Access.AuthorizationStarted.WaitAsync(TimeSpan.FromSeconds(10), Xunit.TestContext.Current.CancellationToken);
@@ -460,7 +432,7 @@ public sealed class SchedulerOperationalPagesTests
         }
         finally
         {
-            await provider.InvokeAsync(() => dialog.Close());
+            await provider.InvokeAsync(() => dialog.Cancel());
         }
         await saveTask.WaitAsync(TimeSpan.FromSeconds(10), Xunit.TestContext.Current.CancellationToken);
         provider.WaitForAssertion(() => provider.FindComponents<JobPolicyDialog>().Should().BeEmpty());
@@ -487,16 +459,15 @@ public sealed class SchedulerOperationalPagesTests
             JobArgs = "{\"report\":\"daily\"}",
             AvailableAtUtc = DateTimeOffset.UtcNow
         }, Xunit.TestContext.Current.CancellationToken);
-        var dialogService = context.Services.GetRequiredService<IDialogService>();
+        var dialogService = context.Services.GetRequiredService<MoDialogs>();
         var navigation = context.Services.GetRequiredService<NavigationManager>();
-        await dialogService.ShowAsync<ExecutionDetailDialog>(
+        dialogService.Open<ExecutionDetailDialog>(
             "Execution",
-            new DialogParameters<ExecutionDetailDialog>
-            {
-                { dialog => dialog.InstanceId, execution.InstanceId }
+            new Dictionary<string, object?> {
+                [nameof(ExecutionDetailDialog.InstanceId)] = execution.InstanceId
             });
 
-        var provider = context.DialogProvider;
+        var provider = context.DialogOutlet;
         provider.WaitForAssertion(() =>
         {
             provider.FindComponent<ExecutionEvidenceFacts>().Instance.Execution.InstanceId.Should().Be(execution.InstanceId);
@@ -543,12 +514,7 @@ public sealed class SchedulerOperationalPagesTests
         await using var state = context.Services.GetRequiredService<JobExecutionsStateFactory>().CreatePageState();
         state.ApplyInitialQuery("queued,Running,invalid", execution.InstanceId);
         await state.InitializeAsync();
-        await state.LoadTableAsync(new TableState
-        {
-            PageSize = 20,
-            SortLabel = nameof(JobExecutionSortField.CreatedAtUtc),
-            SortDirection = SortDirection.Descending
-        }, Xunit.TestContext.Current.CancellationToken);
+        await state.LoadTableAsync(new ExecutionPageRequest(1, 20), Xunit.TestContext.Current.CancellationToken);
 
         state.SelectedStates.Should().BeEquivalentTo(
             [JobExecutionState.Queued, JobExecutionState.Running]);
@@ -584,14 +550,20 @@ public sealed class SchedulerOperationalPagesTests
         context.Access.IsAuthorized = true;
         var applied = await state.RequestCancellationAsync(execution.InstanceId);
         applied.Status.Should().Be(JobCancellationStatus.Cancelled);
-        await state.LoadTableAsync(new TableState
-        {
-            PageSize = 20,
-            SortLabel = nameof(JobExecutionSortField.CreatedAtUtc),
-            SortDirection = SortDirection.Descending
-        }, Xunit.TestContext.Current.CancellationToken);
+        await state.LoadTableAsync(new ExecutionPageRequest(1, 20), Xunit.TestContext.Current.CancellationToken);
         state.Executions.Should().ContainSingle(item =>
             item.InstanceId == execution.InstanceId && item.State == JobExecutionState.Cancelled);
+    }
+
+    // Simulate the local browser adapter's acknowledgement and complete submission, not a second button path.
+    private static Task SubmitPolicyAsync(IRenderedComponent<JobPolicyDialog> editor, string[] fields, string mode)
+    {
+        var id = editor.Find("form").Id!;
+        return editor.InvokeAsync(async () =>
+        {
+            editor.Instance.AcknowledgeEdit(id, 1);
+            await editor.Instance.SubmitAsync(id, 1, 1, fields, mode);
+        });
     }
 
     private static AngleSharp.Dom.IElement FindAction<T>(IRenderedComponent<T> surface, string label)

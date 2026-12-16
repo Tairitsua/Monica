@@ -3,72 +3,38 @@
 
 <section class="execution-filter" aria-label="@L["Executions:Filters:AriaLabel"]">
     <div class="execution-filter__query">
-        <div class="execution-filter__field">
-            <MudTextField T="string"
-                          Value="@SearchText"
-                          ValueChanged="ChangeSearchTextAsync"
-                          Label="@L["Executions:Filters:Search"]"
-                          Placeholder="@L["Executions:Filters:SearchPlaceholder"]"
-                          Immediate="true"
-                          Clearable="true"
-                          Disabled="@IsLoading"
-                          Variant="Variant.Outlined"
-                          Margin="Margin.Dense"
-                          Adornment="Adornment.Start"
-                          AdornmentIcon="@MoIcons.Search"
-                          OnKeyDown="HandleSearchKeyDownAsync" ClearIcon="@MoIcons.Close" />
-        </div>
-        <div class="execution-filter__field">
-            <MudSelect T="TRange"
-                       Value="@TimeRange"
-                       ValueChanged="ChangeTimeRangeAsync"
-                       ToStringFunc="TimeRangeLabel"
-                       Label="@L["Executions:Filters:TimeRange"]"
-                       Disabled="@IsLoading"
-                       Variant="Variant.Outlined"
-                       Margin="Margin.Dense" OpenIcon="@MoIcons.ChevronDown" CloseIcon="@MoIcons.ChevronUp">
+        <label class="execution-filter__field">
+            @L["Executions:Filters:Search"]
+            <input type="search" class="mo-input" @bind:get="SearchText" @bind:set="ChangeSearchTextAsync"
+                   @bind:event="oninput" @onkeydown="HandleSearchKeyDownAsync" disabled="@IsLoading"
+                   placeholder="@L["Executions:Filters:SearchPlaceholder"]" />
+        </label>
+        <label class="execution-filter__field">
+            @L["Executions:Filters:TimeRange"]
+            <select class="mo-input" @bind:get="TimeRange" @bind:set="ChangeTimeRangeAsync" disabled="@IsLoading">
                 @foreach (var range in TimeRanges)
                 {
-                    <MudSelectItem T="TRange" Value="@range">@TimeRangeLabel(range)</MudSelectItem>
+                    <option value="@range">@TimeRangeLabel(range)</option>
                 }
-            </MudSelect>
-        </div>
+            </select>
+        </label>
         <div class="execution-filter__actions">
-            <MudButton Variant="Variant.Outlined"
-                       StartIcon="@MoIcons.FilterOff"
-                       Disabled="@IsLoading"
-                       OnClick="ResetAsync">@L["Executions:Actions:Reset"]</MudButton>
-            <MudButton Variant="Variant.Filled"
-                       Color="Color.Primary"
-                       StartIcon="@MoIcons.Search"
-                       Disabled="@(IsLoading || HasInvalidCustomRange)"
-                       OnClick="ApplyAsync">@L["Executions:Actions:Apply"]</MudButton>
+            <button type="button" class="mo-button" data-variant="outlined" disabled="@IsLoading" @onclick="ResetAsync"><MoIcon Icon="@MoIcons.FilterOff" />@L["Executions:Actions:Reset"]</button>
+            <button type="button" class="mo-button" data-variant="filled" data-tone="primary" disabled="@(IsLoading || HasInvalidCustomRange)" @onclick="ApplyAsync"><MoIcon Icon="@MoIcons.Search" />@L["Executions:Actions:Apply"]</button>
         </div>
     </div>
 
     @if (ShowCustomDates)
     {
         <div class="execution-filter__dates">
-            <div class="execution-filter__field">
-                <MudDatePicker Date="@CustomStartDate"
-                               DateChanged="ChangeStartDateAsync"
-                               Label="@L["Executions:Filters:StartDate"]"
-                               Editable="true"
-                               Clearable="true"
-                               Disabled="@IsLoading"
-                               Variant="Variant.Outlined"
-                               Margin="Margin.Dense" AdornmentIcon="@MoIcons.Calendar" PreviousIcon="@MoIcons.ChevronLeft" NextIcon="@MoIcons.ChevronRight" ClearIcon="@MoIcons.Close" />
-            </div>
-            <div class="execution-filter__field">
-                <MudDatePicker Date="@CustomEndDate"
-                               DateChanged="ChangeEndDateAsync"
-                               Label="@L["Executions:Filters:EndDate"]"
-                               Editable="true"
-                               Clearable="true"
-                               Disabled="@IsLoading"
-                               Variant="Variant.Outlined"
-                               Margin="Margin.Dense" AdornmentIcon="@MoIcons.Calendar" PreviousIcon="@MoIcons.ChevronLeft" NextIcon="@MoIcons.ChevronRight" ClearIcon="@MoIcons.Close" />
-            </div>
+            <label class="execution-filter__field">
+                @L["Executions:Filters:StartDate"]
+                <input type="date" class="mo-input" @bind:get="CustomStartDate" @bind:set="ChangeStartDateAsync" disabled="@IsLoading" />
+            </label>
+            <label class="execution-filter__field">
+                @L["Executions:Filters:EndDate"]
+                <input type="date" class="mo-input" @bind:get="CustomEndDate" @bind:set="ChangeEndDateAsync" disabled="@IsLoading" />
+            </label>
         </div>
     }
 

@@ -1,7 +1,6 @@
 using AwesomeAssertions;
 using Monica.JobScheduler.Models.Execution;
 using Monica.JobScheduler.UI.UIJobScheduler.Shared;
-using MudBlazor;
 using Xunit;
 
 namespace Test.Monica.JobScheduler.UI.UIJobScheduler.Shared;
@@ -9,13 +8,13 @@ namespace Test.Monica.JobScheduler.UI.UIJobScheduler.Shared;
 public sealed class JobSchedulerUiPresentationTests
 {
     [Theory]
-    [InlineData(JobExecutionState.Succeeded, Color.Success)]
-    [InlineData(JobExecutionState.Failed, Color.Error)]
-    [InlineData(JobExecutionState.Cancelled, Color.Secondary)]
-    [InlineData(JobExecutionState.Skipped, Color.Warning)]
-    public void GetStateColor_ShouldUseSemanticMudColor(JobExecutionState state, Color expected)
+    [InlineData(JobExecutionState.Succeeded, "success")]
+    [InlineData(JobExecutionState.Failed, "error")]
+    [InlineData(JobExecutionState.Cancelled, "secondary")]
+    [InlineData(JobExecutionState.Skipped, "warning")]
+    public void GetStateTone_ShouldDescribeExecutionOutcome(JobExecutionState state, string expected)
     {
-        JobSchedulerUiPresentation.GetStateColor(state).Should().Be(expected);
+        JobSchedulerUiPresentation.GetStateTone(state).Should().Be(expected);
     }
 
     [Fact]

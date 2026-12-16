@@ -27,12 +27,12 @@ else
 {
 <article class="boundary-editor">
     <div class="boundary-editor__heading">
-        <MudText Typo="Typo.subtitle2" HtmlTag="h5">@Label</MudText>
-        <MudIconButton Icon="@MoIcons.Restore"
-                       Size="Size.Small"
-                       Disabled="@(Disabled || !Draft.HasOverride)"
-                       OnClick="ResetAsync"
-                       aria-label="@L["Policy:Actions:ResetField"]" />
+        <h5>@Label</h5>
+        <button type="button" class="mo-icon-button" data-size="small"
+                disabled="@(Disabled || !Draft.HasOverride)" @onclick="ResetAsync"
+                aria-label="@L["Policy:Actions:ResetField"]">
+            <MoIcon Icon="@MoIcons.Restore" />
+        </button>
     </div>
     <div class="boundary-editor__provenance">
         <div>
@@ -56,10 +56,6 @@ else
 }
 
 @code {
-    private TimeSpan? _clockRemainder;
-    private IConverter<DateTime?, string?> _dateConverter = null!;
-    private IConverter<TimeSpan?, string?> _timeConverter = null!;
-
     /// <summary>Gets whether to show the compact three-state control used by the schedule dialog.</summary>
     [Parameter] public bool Compact { get; set; }
 
@@ -89,51 +85,32 @@ else
 
     private DateTimeOffset? EffectiveUtc => Draft.HasOverride ? Draft.OverrideUtc : DeclaredUtc;
 
-    private RenderFragment ModeSelector => @<MudSelect T="CronBoundaryOverrideMode"
-                                                       Value="@Draft.Mode"
-                                                       ValueChanged="SetModeAsync"
-                                                       Variant="Variant.Outlined"
-                                                       Margin="Margin.Dense"
-                                                       Disabled="@Disabled"
-                                                       aria-label="@($"{Label} · {L["Policy:Schedule:BoundaryMode"]}")"
-                                                       OpenIcon="@MoIcons.ChevronDown"
-                                                       CloseIcon="@MoIcons.ChevronUp">
-        <MudSelectItem T="CronBoundaryOverrideMode" Value="CronBoundaryOverrideMode.Inherit">@L["Policy:BoundaryModes:Inherit"]</MudSelectItem>
-        <MudSelectItem T="CronBoundaryOverrideMode" Value="CronBoundaryOverrideMode.None">@L["Policy:BoundaryModes:None"]</MudSelectItem>
-        <MudSelectItem T="CronBoundaryOverrideMode" Value="CronBoundaryOverrideMode.Value">@L["Policy:BoundaryModes:Value"]</MudSelectItem>
-    </MudSelect>;
+    private RenderFragment ModeSelector => @<select class="mo-input mo-select"
+        data-policy-edit="change" data-policy-field="boundary-mode" disabled="@Disabled"
+        @bind:get="Draft.Mode" @bind:set="SetModeAsync" aria-label="@($"{Label} · {L["Policy:Schedule:BoundaryMode"]}")">
+        <option value="@CronBoundaryOverrideMode.Inherit">@L["Policy:BoundaryModes:Inherit"]</option>
+        <option value="@CronBoundaryOverrideMode.None">@L["Policy:BoundaryModes:None"]</option>
+        <option value="@CronBoundaryOverrideMode.Value">@L["Policy:BoundaryModes:Value"]</option>
+    </select>;
 
     private RenderFragment BoundaryInputs => @<div class="boundary-editor__date-time">
         <div class="boundary-editor__inputs">
-            <MudDatePicker Date="@Draft.LocalDate"
-                           DateChanged="SetDateAsync"
-                           Converter="@_dateConverter"
-                           Label="@L["Policy:Schedule:BoundaryDate"]"
-                           DateFormat="yyyy-MM-dd"
-                           Editable="true"
-                           Variant="Variant.Outlined"
-                           Margin="Margin.Dense"
-                           Disabled="@Disabled"
-                           AdornmentIcon="@MoIcons.Calendar"
-                           AdornmentAriaLabel="@L["Policy:Schedule:BoundaryDate"]"
-                           PreviousIcon="@MoIcons.ChevronLeft"
-                           NextIcon="@MoIcons.ChevronRight"
-                           ClearIcon="@MoIcons.Close" />
-            <MudTimePicker Time="@Draft.LocalTime"
-                           TimeChanged="SetTimeAsync"
-                           Converter="@_timeConverter"
-                           PickerOpened="RememberClockSeconds"
-                           PickerClosed="ClearClockSeconds"
-                           Label="@L["Policy:Schedule:BoundaryTime"]"
-                           TimeFormat="HH:mm:ss"
-                           AmPm="false"
-                           Editable="true"
-                           Variant="Variant.Outlined"
-                           Margin="Margin.Dense"
-                           Disabled="@Disabled"
-                           AdornmentIcon="@MoIcons.Clock"
-                           AdornmentAriaLabel="@L["Policy:Schedule:BoundaryTime"]"
-                           ClearIcon="@MoIcons.Close" />
+            <label class="mo-field">
+                @L["Policy:Schedule:BoundaryDate"]
+                <input type="date" required class="mo-input" disabled="@Disabled"
+                       data-policy-edit="input" data-policy-field="boundary-date"
+                       aria-label="@($"{Label} · {L["Policy:Schedule:BoundaryDate"]}")"
+                       value="@Draft.LocalDate?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)"
+                       @oninput="SetDateAsync" />
+            </label>
+            <label class="mo-field">
+                @L["Policy:Schedule:BoundaryTime"]
+                <input type="time" required step="1" class="mo-input" disabled="@Disabled"
+                       data-policy-edit="input" data-policy-field="boundary-time"
+                       aria-label="@($"{Label} · {L["Policy:Schedule:BoundaryTime"]}")"
+                       value="@Draft.LocalTime?.ToString(@"hh\:mm\:ss", CultureInfo.InvariantCulture)"
+                       @oninput="SetTimeAsync" />
+            </label>
         </div>
         <p class="boundary-editor__time-hint">@L["Policy:Schedule:BoundaryTimeHint"]</p>
         @if (Draft.ValidationFailure != CronBoundaryValidationFailure.None)
@@ -146,65 +123,25 @@ else
         }
     </div>;
 
-    protected override void OnInitialized()
-    {
-        _dateConverter = Conversions.From<DateTime?, string?>(
-            value => value?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), ParseDate);
-        _timeConverter = Conversions.From<TimeSpan?, string?>(
-            value => value?.ToString(@"hh\:mm\:ss", CultureInfo.InvariantCulture), ParseTime);
-    }
-
-    private DateTime? ParseDate(string? text)
-    {
-        if (string.IsNullOrWhiteSpace(text))
-        {
-            return null;
-        }
-
-        return DateTime.TryParseExact(text.Trim(), "yyyy-MM-dd", CultureInfo.InvariantCulture,
-            DateTimeStyles.None, out var date)
-            ? date
-            : throw new FormatException(L["Policy:Schedule:BoundaryValidationError"]);
-    }
-
-    private TimeSpan? ParseTime(string? text)
-    {
-        if (string.IsNullOrWhiteSpace(text))
-        {
-            return null;
-        }
-
-        return DateTime.TryParseExact(text.Trim(), ["HH:mm:ss", "HH:mm"], CultureInfo.InvariantCulture,
-            DateTimeStyles.None, out var time)
-            ? time.TimeOfDay
-            : throw new FormatException(L["Policy:Schedule:BoundaryValidationError"]);
-    }
-
     private async Task SetModeAsync(CronBoundaryOverrideMode mode)
     {
         Draft.SetMode(mode, DeclaredUtc, TimeProvider.GetUtcNow());
         await Changed.InvokeAsync();
     }
 
-    private async Task SetDateAsync(DateTime? value)
+    private Task SetDateAsync(ChangeEventArgs e)
     {
-        Draft.LocalDate = value;
-        await Changed.InvokeAsync();
+        Draft.LocalDate = DateTime.TryParseExact(e.Value as string, "yyyy-MM-dd",
+            CultureInfo.InvariantCulture, DateTimeStyles.None, out var date) ? date : null;
+        return Changed.InvokeAsync();
     }
 
-    private async Task SetTimeAsync(TimeSpan? value)
+    private Task SetTimeAsync(ChangeEventArgs e)
     {
-        // MudBlazor's clock edits hours and minutes; the text input still accepts exact seconds.
-        Draft.LocalTime = _clockRemainder is { } remainder && value is { } selected
-            ? new TimeSpan(selected.Hours, selected.Minutes, 0) + remainder
-            : value;
-        await Changed.InvokeAsync();
+        Draft.LocalTime = DateTime.TryParseExact(e.Value as string, ["HH:mm:ss", "HH:mm"],
+            CultureInfo.InvariantCulture, DateTimeStyles.None, out var time) ? time.TimeOfDay : null;
+        return Changed.InvokeAsync();
     }
-
-    private void RememberClockSeconds() => _clockRemainder = TimeSpan.FromTicks(
-        (Draft.LocalTime?.Ticks ?? 0) % TimeSpan.TicksPerMinute);
-
-    private void ClearClockSeconds() => _clockRemainder = null;
 
     private async Task ResetAsync()
     {

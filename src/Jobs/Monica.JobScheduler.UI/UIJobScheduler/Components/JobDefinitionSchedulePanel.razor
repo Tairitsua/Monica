@@ -9,7 +9,7 @@
         @if (Declaration.JobType == JobType.Recurring)
         {
             <SchedulerAction Permission="@JobSchedulerPermissions.UpdatePolicy" Resource="@Summary.Definition.Resource()">
-                <MudButton Variant="Variant.Outlined" StartIcon="@MoIcons.CalendarDays" OnClick="OnInspectSchedule">@L["Workspace:EditCron"]</MudButton>
+                <button type="button" class="mo-button" data-variant="outlined" @onclick="OnInspectSchedule"><MoIcon Icon="@MoIcons.CalendarDays" />@L["Workspace:EditCron"]</button>
             </SchedulerAction>
         }
     </header>
@@ -57,18 +57,4 @@
         (false, true) => L["JobDetail:Schedule:SuspensionDescriptions:ManualMode"],
         _ => L[$"JobDetail:Schedule:StatusDescriptions:{Summary.RecurringScheduleStatus}"]
     };
-
-    private Color ScheduleStatusColor => IsOperatorPaused
-        ? Color.Warning
-        : IsManualSuppressed
-            ? Color.Info
-            : JobSchedulerUiPresentation.GetRecurringScheduleStatusColor(Summary.RecurringScheduleStatus);
-
-    private string ScheduleStatusIcon => IsOperatorPaused
-        ? MoIcons.PauseCircle
-        : IsManualSuppressed
-            ? MoIcons.Bug
-            : Summary.RecurringScheduleStatus == JobRecurringScheduleStatus.Scheduled
-                ? MoIcons.Clock
-                : MoIcons.Info;
 }

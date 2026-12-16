@@ -74,9 +74,7 @@
 
     private JobSchedulerRuntimeConfiguration c => Overview.Configuration;
 
-    private RenderFragment Interval(TimeSpan value) => @<MudTooltip Text="@($"{L["Runtime:Config:ExactInterval"]}: {SchedulerRuntimePresentation.FormatExactInterval(value)}")">
-        <span class="runtime-config__interval" tabindex="0">@SchedulerRuntimePresentation.FormatInterval(value, L)</span>
-    </MudTooltip>;
+    private RenderFragment Interval(TimeSpan value) => @<span title="@($"{L["Runtime:Config:ExactInterval"]}: {SchedulerRuntimePresentation.FormatExactInterval(value)}")" aria-description="@($"{L["Runtime:Config:ExactInterval"]}: {SchedulerRuntimePresentation.FormatExactInterval(value)}")" class="runtime-config__interval" tabindex="0">@SchedulerRuntimePresentation.FormatInterval(value, L)</span>;
 
     private string FormatFlag(bool value) => value ? L["Runtime:Config:Enabled"] : L["Runtime:Config:Disabled"];
 }

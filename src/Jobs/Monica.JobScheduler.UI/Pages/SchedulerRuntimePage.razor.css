@@ -12,7 +12,7 @@
 .runtime-observation dl > div { display: grid; gap: 5px; min-width: 0; }
 .runtime-observation dt { font-size: .75rem; color: color-mix(in srgb, var(--mo-color-text-muted) 25%, var(--mo-color-text)); }
 .runtime-observation dd { margin: 0; font-family: var(--mo-font-family-mono); font-size: .8125rem; line-height: 1.5; overflow-wrap: anywhere; }
-.runtime-observation ::deep .mud-button { min-height: 36px; }
+.runtime-observation ::deep .mo-button { min-height: 36px; }
 
 .runtime-page__host-grid {
     display: grid;

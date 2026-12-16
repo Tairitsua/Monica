@@ -2,73 +2,87 @@
 @using Monica.JobScheduler.UI.Localization
 
 <section class="execution-ledger @(HasLoadedSnapshot ? null : "execution-ledger--unavailable")" aria-labelledby="execution-ledger-title">
-    <header class="execution-ledger__heading"><h2 id="execution-ledger-title">@L["Executions:Title"] @if(HasLoadedSnapshot) { <small>@TotalCount.ToString("N0")</small> }</h2><div class="execution-ledger__ordering"><div role="group" aria-label="@L["Executions:Sort:Field"]">@foreach(var field in Enum.GetValues<JobExecutionSortField>()) { <button type="button" aria-pressed="@((_sortField==field).ToString().ToLowerInvariant())" disabled="@(IsLoading || CommandsDisabled)" @onclick="@(() => ChangeSortFieldAsync(field))">@FormatSortField(field)</button> }</div><button type="button" disabled="@(IsLoading || CommandsDisabled)" @onclick="@(() => ChangeSortDirectionAsync(_sortDirection==SortDirection.Descending ? SortDirection.Ascending : SortDirection.Descending))"><MoIcon Icon="@(_sortDirection==SortDirection.Descending ? MoIcons.ArrowDown : MoIcons.ArrowUp)" Size="13px"/>@FormatSortDirection(_sortDirection)</button></div></header>
+    <header class="execution-ledger__heading">
+        <h2 id="execution-ledger-title">@L["Executions:Title"] @if (HasLoadedSnapshot) { <small>@TotalCount.ToString("N0")</small> }</h2>
+        <div class="execution-ledger__ordering">
+            <div role="group" aria-label="@L["Executions:Sort:Field"]">
+                @foreach (var field in Enum.GetValues<JobExecutionSortField>())
+                {
+                    <button type="button" aria-pressed="@(_sortField == field ? "true" : "false")"
+                            disabled="@(IsLoading || _paging.Loading || CommandsDisabled)"
+                            @onclick="() => ChangeSortFieldAsync(field)">@FormatSortField(field)</button>
+                }
+            </div>
+            <button type="button" disabled="@(IsLoading || _paging.Loading || CommandsDisabled)" @onclick="ToggleSortDirectionAsync">
+                <MoIcon Icon="@(_sortDescending ? MoIcons.ArrowDown : MoIcons.ArrowUp)" Size="13px" />
+                @L[_sortDescending ? "Executions:Sort:Descending" : "Executions:Sort:Ascending"]
+            </button>
+        </div>
+    </header>
     @if(FilterContent is not null) { <div class="execution-ledger__filters">@FilterContent</div> }
 
     <div class="execution-ledger__data">
-        <MudTable @ref="_table"
-                  T="ExecutionPresentationRow"
-                  ServerData="LoadServerDataAsync"
-                  RowsPerPage="@PageSize"
-                  Dense="true"
-                  Hover="true"
-                  Breakpoint="Breakpoint.None"
-                  TableAttributes="@(new Dictionary<string, object?> { ["aria-label"] = L["Executions:Title"].Value })"
-                  HorizontalScrollbar="false"
-                  Elevation="0"
-                  Square="true" RowClassFunc="RowClass">
-            <ColGroup>
-                <col class="execution-ledger__state-column" /><col class="execution-ledger__job-column" />
-                <col class="execution-ledger__time-column" /><col class="execution-ledger__duration-column" />
-                <col class="execution-ledger__claims-column" /><col class="execution-ledger__actions-column" />
-            </ColGroup>
-            <HeaderContent>
-                <MudTh>@L["Executions:Columns:State"]</MudTh><MudTh>@L["Executions:Columns:Definition"]</MudTh><MudTh>@TimeColumn</MudTh><MudTh>@L["Executions:Columns:Duration"]</MudTh><MudTh>@L["Workspace:ClaimsAndFailures"]</MudTh><MudTh>@L["ExecutionDetail:Instance"]</MudTh>
-            </HeaderContent>
-            <RowTemplate>
+        <div class="mo-table-scroll">
+            <table class="mo-table" aria-labelledby="execution-ledger-title" aria-busy="@(IsLoading || _paging.Loading ? "true" : "false")">
+                <colgroup>
+                    <col class="execution-ledger__state-column" /><col class="execution-ledger__job-column" />
+                    <col class="execution-ledger__time-column" /><col class="execution-ledger__duration-column" />
+                    <col class="execution-ledger__claims-column" /><col class="execution-ledger__actions-column" />
+                </colgroup>
+                <thead><tr>
+                    <th scope="col">@L["Executions:Columns:State"]</th>
+                    <th scope="col">@L["Executions:Columns:Definition"]</th>
+                    <th scope="col">@TimeColumn</th>
+                    <th scope="col">@L["Executions:Columns:Duration"]</th>
+                    <th scope="col">@L["Workspace:ClaimsAndFailures"]</th>
+                    <th scope="col">@L["ExecutionDetail:Instance"]</th>
+                </tr></thead>
+                <tbody>
                 @if (HasLoadedSnapshot)
                 {
-                    var execution = context.Capture;
-                    <MudTd DataLabel="@L["Executions:Columns:State"]"><button type="button" class="execution-ledger__state" data-state="@execution.State.ToString().ToLowerInvariant()" disabled="@CommandsDisabled" aria-label="@L["Executions:Actions:OpenDetailsFor", JobSchedulerUiPresentation.GetJobDisplayName(execution.Template), execution.InstanceId]" @onclick="@(() => InspectAsync(execution))"><i></i>@L[$"ExecutionStates:{execution.State}"]</button></MudTd>
-                    <MudTd Class="execution-ledger__job-cell"><div class="execution-ledger__identity"><a class="execution-ledger__name" title="@JobSchedulerUiPresentation.GetJobDisplayName(execution.Template)" href="@JobSchedulerUiUrls.JobDefinition(new JobId(execution.Template.OwnerKey, execution.Template.JobKey), Navigation.ToAbsoluteUri(Navigation.Uri).PathAndQuery)">@JobSchedulerUiPresentation.GetJobDisplayName(execution.Template)</a><small class="execution-ledger__owner" title="@execution.Template.OwnerKey">@execution.Template.OwnerKey</small></div></MudTd>
-                    <MudTd DataLabel="@TimeColumn"><div class="execution-ledger__recorded"><time datetime="@RowTimestamp(execution)?.ToString("O")">@TimePresentation.FormatTimestamp(RowTimestamp(execution))</time><small>@L[$"ExecutionOrigins:{execution.Origin}"]</small></div></MudTd>
-                    <MudTd Class="execution-ledger__number" DataLabel="@L["Executions:Columns:Duration"]">
-                        <div class="execution-ledger__duration" data-state="@execution.State.ToString().ToLowerInvariant()">
-                            <span>@FormatDuration(execution)</span>
-                            @if (DurationWidth(execution) is { } width)
-                            {
-                                <span class="execution-ledger__duration-bar" aria-hidden="true"><i style="@($"width:{width}%")"></i></span>
-                            }
+                    @foreach (var execution in _paging.Rows)
+                    {
+                        <tr @key="execution.InstanceId" class="@(execution.InstanceId == SelectedInstanceId ? "is-selected" : null)">
+                            <td data-label="@L["Executions:Columns:State"]"><button type="button" class="execution-ledger__state" data-state="@execution.State.ToString().ToLowerInvariant()" disabled="@CommandsDisabled" aria-label="@L["Executions:Actions:OpenDetailsFor", JobSchedulerUiPresentation.GetJobDisplayName(execution.Template), execution.InstanceId]" @onclick="@(() => InspectAsync(execution))"><i></i>@L[$"ExecutionStates:{execution.State}"]</button></td>
+                            <td class="execution-ledger__job-cell"><div class="execution-ledger__identity"><a class="execution-ledger__name" title="@JobSchedulerUiPresentation.GetJobDisplayName(execution.Template)" href="@JobSchedulerUiUrls.JobDefinition(new JobId(execution.Template.OwnerKey, execution.Template.JobKey), Navigation.ToAbsoluteUri(Navigation.Uri).PathAndQuery)">@JobSchedulerUiPresentation.GetJobDisplayName(execution.Template)</a><small class="execution-ledger__owner" title="@execution.Template.OwnerKey">@execution.Template.OwnerKey</small></div></td>
+                            <td data-label="@TimeColumn"><div class="execution-ledger__recorded"><time datetime="@RowTimestamp(execution)?.ToString("O")">@TimePresentation.FormatTimestamp(RowTimestamp(execution))</time><small>@L[$"ExecutionOrigins:{execution.Origin}"]</small></div></td>
+                            <td class="execution-ledger__number" data-label="@L["Executions:Columns:Duration"]">
+                                <div class="execution-ledger__duration" data-state="@execution.State.ToString().ToLowerInvariant()">
+                                    <span>@FormatDuration(execution)</span>
+                                    @if (DurationWidth(execution) is { } width)
+                                    {
+                                        <span class="execution-ledger__duration-bar" aria-hidden="true"><i style="@($"width:{width}%")"></i></span>
+                                    }
+                                </div>
+                            </td>
+                            <td class="execution-ledger__number" data-label="@L["Workspace:ClaimsAndFailures"]"><span title="@($"{L["Executions:Evidence:Claims"]}: {execution.ExecutionAttempt} · {L["Executions:Evidence:ConsumedFailures"]}: {execution.RetryAttempt}")">@execution.ExecutionAttempt / @execution.RetryAttempt</span></td>
+                            <td data-label="@L["ExecutionDetail:Instance"]"><div class="execution-ledger__actions"><button type="button" class="execution-ledger__instance" title="@execution.InstanceId" disabled="@CommandsDisabled" aria-label="@L["Executions:Actions:OpenDetailsFor", JobSchedulerUiPresentation.GetJobDisplayName(execution.Template), execution.InstanceId]" @onclick="@(() => InspectAsync(execution))">@JobSchedulerUiPresentation.ShortIdentity(execution.InstanceId)</button>
+                                @if (execution.State == JobExecutionState.Running || _retainedOpeners.Contains(execution.InstanceId))
+                                {
+                                    <SchedulerAction Permission="@JobSchedulerPermissions.Cancel" Resource="@execution.Resource()">
+                                        <button type="button" class="execution-ledger__cancel" disabled="@CommandsDisabled" aria-disabled="@((CommandsDisabled || execution.IsTerminal || execution.CancellationRequestedAtUtc is not null) ? "true" : "false")" @onclick="@(() => execution.CancellationRequestedAtUtc is null ? RequestCancellationAsync(execution) : Task.CompletedTask)" aria-label="@L["Executions:Actions:CancelFor", execution.InstanceId]"><MoIcon Icon="@MoIcons.StopCircle" Size="13px" />@L[execution.CancellationRequestedAtUtc is null ? "Executions:Actions:Cancel" : "Executions:Cancel:Pending"]</button>
+                                    </SchedulerAction>
+                                }
+                            </div></td>
+                        </tr>
+                    }
+                }
+                @if (!HasLoadedSnapshot || _paging.Rows.Count == 0)
+                {
+                    <tr><td colspan="6">
+                        <div class="execution-ledger__empty" role="status">
+                            <MoIcon Icon="@(IsQueryFailed ? MoIcons.CloudOff : MoIcons.Receipt)" Size="2.25rem" />
+                            <p>@(IsLoading || _paging.Loading ? L["Executions:SnapshotPending"] : IsQueryFailed ? L["Executions:SnapshotUnavailable"] : HasLoadedSnapshot ? EmptyText ?? L["Executions:Empty"] : L["Executions:SnapshotPending"])</p>
                         </div>
-                    </MudTd>
-                    <MudTd Class="execution-ledger__number" DataLabel="@L["Workspace:ClaimsAndFailures"]"><span title="@($"{L["Executions:Evidence:Claims"]}: {execution.ExecutionAttempt} · {L["Executions:Evidence:ConsumedFailures"]}: {execution.RetryAttempt}")">@execution.ExecutionAttempt / @execution.RetryAttempt</span></MudTd>
-                    <MudTd DataLabel="@L["ExecutionDetail:Instance"]"><div class="execution-ledger__actions"><button type="button" class="execution-ledger__instance" title="@execution.InstanceId" disabled="@CommandsDisabled" aria-label="@L["Executions:Actions:OpenDetailsFor", JobSchedulerUiPresentation.GetJobDisplayName(execution.Template), execution.InstanceId]" @onclick="@(() => InspectAsync(execution))">@JobSchedulerUiPresentation.ShortIdentity(execution.InstanceId)</button>
-                        @if (execution.State == JobExecutionState.Running || context.RetainCancellationOpener)
-                        {
-                            <SchedulerAction Permission="@JobSchedulerPermissions.Cancel" Resource="@execution.Resource()">
-                                <button type="button" class="execution-ledger__cancel" disabled="@CommandsDisabled" aria-disabled="@((CommandsDisabled || execution.IsTerminal || execution.CancellationRequestedAtUtc is not null) ? "true" : "false")" @onclick="@(() => execution.CancellationRequestedAtUtc is null ? RequestCancellationAsync(context, execution) : Task.CompletedTask)" aria-label="@L["Executions:Actions:CancelFor", execution.InstanceId]"><MoIcon Icon="@MoIcons.StopCircle" Size="13px" />@L[execution.CancellationRequestedAtUtc is null ? "Executions:Actions:Cancel" : "Executions:Cancel:Pending"]</button>
-                            </SchedulerAction>
-                        }
-                    </div></MudTd>
+                    </td></tr>
                 }
-            </RowTemplate>
-            <LoadingContent>
-                <div class="execution-ledger__empty"><p>@L["Executions:SnapshotPending"]</p></div>
-            </LoadingContent>
-            <NoRecordsContent>
-                <div class="execution-ledger__empty">
-                    <MoIcon Icon="@(IsQueryFailed ? MoIcons.CloudOff : MoIcons.Receipt)" Size="2.25rem" />
-                    <p>@(IsQueryFailed ? L["Executions:SnapshotUnavailable"] : HasLoadedSnapshot ? EmptyText ?? L["Executions:Empty"] : L["Executions:SnapshotPending"])</p>
-                </div>
-            </NoRecordsContent>
-            <PagerContent>
-                @if (HasLoadedSnapshot)
-                {
-                    <MudTablePager PageSizeOptions="@PageSizeOptions"
-                                   RowsPerPageString="@L["Executions:Filters:PageSize"]"
-                                   InfoFormat="@L["Catalog:Pagination:Range"]" FirstIcon="@MoIcons.FirstPage" BeforeIcon="@MoIcons.ChevronLeft" NextIcon="@MoIcons.ChevronRight" LastIcon="@MoIcons.LastPage" />
-                }
-            </PagerContent>
-        </MudTable>
+                </tbody>
+            </table>
+        </div>
+        @if (HasLoadedSnapshot && _paging.Total > 0)
+        {
+            <SchedulerPager Page="_paging.Current" Sizes="PageSizeOptions" SizeLabel="@L["Executions:Filters:PageSize"]"
+                            Total="_paging.Total" Disabled="@(IsLoading || _paging.Loading || CommandsDisabled)" PageChanged="NavigateAsync" />
+        }
     </div>
 </section>
