@@ -4,6 +4,7 @@
 /* Offline typography defaults are available to every theme. */
 @import url('./mo-fonts.css');
 @import url('./themes/mo-palette.css');
+@import url('./themes/mo-legacy-controls.css');
 
 /* Shared shell layout primitives */
 @import url('./layout/mo-navbar.css');
@@ -15,8 +16,8 @@
 @import url('./components/mo-navigation-search.css');
 @import url('./components/mo-scrollbar.css');
 
-/* 0. Introduce the baseline MudBlazor-compatible theme hook */
-@import url('./themes/mo-theme-mud-blazor.css');
+/* Classic Material surfaces */
+@import url('./themes/mo-theme-classic.css');
 
 /* 1. Introduce Material Design theme styles */
 @import url('./themes/mo-theme-material-design-3.css');
@@ -40,7 +41,7 @@
 /* Shared component density and adaptive identity, after individual theme treatments. */
 @import url('./themes/mo-theme-components.css');
 
-/* Shared component contracts that respect explicit MudBlazor parameters. */
+/* Shared component density and table presentation. */
 @import url('./components/mo-table.css');
 
 /* Shared visual-language roles for operational pages. */

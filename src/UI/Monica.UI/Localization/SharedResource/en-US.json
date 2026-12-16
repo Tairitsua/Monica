@@ -33,9 +33,10 @@
     "Cancel": "Cancel",
     "Dark": "Dark",
     "Light": "Light",
+    "System": "System",
     "Options": {
-      "MudBlazor": {
-        "Name": "MudBlazor",
+      "Classic": {
+        "Name": "Classic",
         "Description": "Familiar Material surfaces with a clean rhythm"
       },
       "Default": {

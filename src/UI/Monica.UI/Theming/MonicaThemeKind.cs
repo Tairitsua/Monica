@@ -11,9 +11,9 @@ public enum MonicaThemeKind
     Default = 0,
 
     /// <summary>
-    /// The baseline MudBlazor palette and component geometry with Monica's shared density and identity.
+    /// The classic Material-inspired palette and geometry. Numeric identity 1 retains the original colors.
     /// </summary>
-    MudBlazor = 1,
+    Classic = 1,
 
     /// <summary>
     /// A dark-teal editorial dashboard theme.

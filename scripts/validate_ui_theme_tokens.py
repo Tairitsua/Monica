@@ -32,9 +32,11 @@ THEME_DEFINITION_DIRS = {
 THEME_DEFINITION_FILES = {
     REPO_ROOT / "src" / "UI" / "Monica.UI" / "wwwroot" / "css" / "mo-theme-main.css",
 }
-PALETTE_FILE = REPO_ROOT / "src" / "UI" / "Monica.UI" / "wwwroot" / "css" / "themes" / "mo-palette.css"
+PALETTE_FILE = REPO_ROOT / "src/UI/Monica.UI/wwwroot/css/themes/mo-palette.css"
+PALETTE_SOURCE = PALETTE_FILE.read_text(encoding="utf-8")
+CONTROL_ADAPTER = PALETTE_FILE.with_name("mo-legacy-controls.css")
 # The palette owns its public roles. Other files may only use these or approved component roles.
-ALLOWED_SEMANTIC_TOKENS = set(re.findall(r"^\s*(--mo-color-[\w-]+):", PALETTE_FILE.read_text(encoding="utf-8"), re.M)) | {
+ALLOWED_SEMANTIC_TOKENS = set(re.findall(r"^\s*(--mo-color-[\w-]+):", PALETTE_SOURCE, re.M)) | {
     "--mo-color-scrollbar-thumb",
     "--mo-color-scrollbar-thumb-hover",
     "--mo-color-scrollbar-thumb-active",
@@ -88,6 +90,60 @@ COMMENT_ONLY_PATTERN = re.compile(r"^\s*(?://|/\*|\*|\*/|<!--)")
 SHADOW_LINE_PATTERN = re.compile(r"\b(?:box-shadow|text-shadow|drop-shadow|filter)\b", re.IGNORECASE)
 
 
+def builtin_themes() -> list[str]:
+    """Match MonicaThemeKind.ToCssToken for the built-in numeric theme identities."""
+    enum = (REPO_ROOT / "src/UI/Monica.UI/Theming/MonicaThemeKind.cs").read_text(encoding="utf-8")
+    names = re.findall(r"^\s*(\w+)\s*=\s*\d+", enum, re.M)
+    return [re.sub(r"(?<=[a-z])(?=[A-Z])|(?<=[A-Za-z])(?=\d)|(?<=[A-Z])(?=[A-Z][a-z])", "-", name).lower()
+            for name in names]
+
+
+def read_palette(source: str) -> dict[str, dict[str, str]]:
+    """Read the flat common, family and mode blocks owned by mo-palette.css."""
+    groups: dict[str, dict[str, str]] = {}
+    for selector, body in re.findall(r"([^{}]+)\{([^{}]*)}", re.sub(r"/\*.*?\*/", "", source, flags=re.S)):
+        values = dict(re.findall(r"(--mo-[\w-]+):\s*([^;]+);", body))
+        if not values:
+            continue
+        theme = re.search(r'\[data-theme\^?="([\w-]+)"\]', selector)
+        key = theme.group(1).rstrip("-") if theme else ""
+        groups.setdefault(key, {}).update(values)
+    return groups
+
+
+def validate_palette(source: str, themes: list[str]) -> list[str]:
+    """Require complete, acyclic palette roles for every document and local preview."""
+    groups = read_palette(source)
+    required = {name for group in groups.values() for name in group}
+    issues = []
+    for theme in themes:
+        for mode in ("light", "dark"):
+            key = f"{theme}-{mode}"
+            if key not in groups:
+                issues.append(f"{key}: missing palette")
+                continue
+            roles = groups.get("", {}) | groups.get(theme, {}) | groups[key]
+            for missing in required - roles.keys():
+                issues.append(f"{key}: missing {missing}")
+
+            pending = {name: set(re.findall(r"var\((--[\w-]+)", value)) for name, value in roles.items()}
+            for name, value in roles.items():
+                if name.endswith("-rgb"):
+                    channels = value.split(",")
+                    if len(channels) != 3 or not all(x.strip().isdigit() and 0 <= int(x) <= 255 for x in channels):
+                        issues.append(f"{key}: invalid RGB channels for {name}")
+            resolved: set[str] = set()
+            while pending:
+                ready = {name for name, dependencies in pending.items() if dependencies <= resolved}
+                if not ready:
+                    issues.append(f"{key}: undefined or cyclic palette roles {', '.join(sorted(pending))}")
+                    break
+                resolved.update(ready)
+                for name in ready:
+                    del pending[name]
+    return issues
+
+
 def is_excluded(path: Path) -> bool:
     return any(part in EXCLUDED_DIR_NAMES for part in path.parts)
 
@@ -139,8 +195,8 @@ def scan_file(path: Path) -> list[str]:
     lines = text.splitlines()
 
     for line_number, line in enumerate(lines, start=1):
-        if "--mud-" in line and path != PALETTE_FILE and path.is_relative_to(REPO_ROOT / "src"):
-            issues.append(f"{path.relative_to(REPO_ROOT)}:{line_number}: legacy theme variable outside the Console palette")
+        if "--mud-" in line and path != CONTROL_ADAPTER and path.is_relative_to(REPO_ROOT / "src"):
+            issues.append(f"{path.relative_to(REPO_ROOT)}:{line_number}: legacy theme variable outside the control adapter")
 
         has_raw_color = (
             HEX_COLOR_PATTERN.search(line)
@@ -165,7 +221,7 @@ def scan_file(path: Path) -> list[str]:
 
 
 def main() -> int:
-    issues: list[str] = []
+    issues = validate_palette(PALETTE_SOURCE, builtin_themes())
 
     for path in iter_scan_files(REPO_ROOT):
         issues.extend(scan_file(path))

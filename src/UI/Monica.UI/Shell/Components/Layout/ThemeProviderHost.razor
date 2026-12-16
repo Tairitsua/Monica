@@ -5,13 +5,10 @@
 @using Monica.UI.Shell.Support
 @implements IAsyncDisposable
 
-<MudThemeProvider Theme="@ThemeService.CurrentTheme" IsDarkMode="@ThemeService.IsDarkMode" DefaultScrollbar="true" />
-
-<div class="@ThemeService.GetThemeCssClass()" data-theme="@ThemeService.GetThemeDataAttribute()">
-    @ChildContent
-</div>
+@ChildContent
 
 @code {
+    /// <summary>Content sharing the document theme. Register only one host per Console document.</summary>
     [Parameter] public RenderFragment? ChildContent { get; set; }
 
     private ThemeProviderHostSession? _themeSession;

@@ -1,9 +1,9 @@
-/* MudBlazor baseline keeps its component geometry and uses the shared density and identity contract. */
+/* Classic Material surfaces with shared Console density and identity. */
 
-:root[data-theme="mud-blazor-light"],
-:root[data-theme="mud-blazor-dark"],
-.mo-theme-mud-blazor-light,
-.mo-theme-mud-blazor-dark {
+:root[data-theme="classic-light"],
+:root[data-theme="classic-dark"],
+.mo-theme-classic-light,
+.mo-theme-classic-dark {
     --mo-scrollbar-radius: 4px;
     --mo-color-scrollbar-thumb: color-mix(in srgb, var(--mo-color-text-muted) 38%, transparent);
     --mo-color-scrollbar-thumb-hover: color-mix(in srgb, var(--mo-color-text-muted) 62%, transparent);
@@ -12,7 +12,7 @@
 }
 
 /* Additional shared working-surface rules are composed by mo-theme-main.css. */
-.mo-theme-mud-blazor-light,
-.mo-theme-mud-blazor-dark {
+.mo-theme-classic-light,
+.mo-theme-classic-dark {
     font-family: var(--mo-font-family-body);
 }

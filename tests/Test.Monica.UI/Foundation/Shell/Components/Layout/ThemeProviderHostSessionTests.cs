@@ -42,6 +42,34 @@ public sealed class ThemeProviderHostSessionTests
     }
 
     [Fact]
+    public async Task SystemPreference_ShouldFollowMediaChangesWithoutPersistingTheEffectiveMode()
+    {
+        var state = CreateState();
+        var storage = new ControlledStorage(new ThemePreference(MonicaThemeKind.Classic, null));
+        var module = new ControlledModule { SystemDark = true };
+        var notifications = new NotificationRecorder();
+        var session = new ThemeProviderHostSession(state, storage, new ControlledRuntime(module), notifications.NotifyAsync);
+
+        await session.InitializeAsync();
+        state.Preference.IsDarkMode.Should().BeNull();
+        state.IsDarkMode.Should().BeTrue();
+        module.SystemTheme.Should().Be("classic");
+
+        session.OnSystemModeChanged(false);
+        state.IsDarkMode.Should().BeFalse();
+        storage.Writes.Should().BeEmpty();
+
+        state.IsDarkMode = false;
+        session.OnSystemModeChanged(true);
+        state.IsDarkMode.Should().BeFalse();
+        storage.Writes.Should().ContainSingle().Which.Should().Be(new ThemePreference(MonicaThemeKind.Classic, false));
+        module.DocumentThemes.Should().Equal("classic-light");
+
+        await session.DisposeAsync();
+        module.Stopped.Should().BeTrue();
+    }
+
+    [Fact]
     public async Task InitializeAsync_WhenThemeChangesBeforeInteractiveAdmission_ShouldKeepChoiceWithoutEarlyInterop()
     {
         var state = CreateState();
@@ -579,6 +607,9 @@ public sealed class ThemeProviderHostSessionTests
         internal Func<ValueTask>? ReleaseAsync { get; set; }
         internal Task InvocationStarted => _invocationStarted.Task;
         internal List<string> DocumentThemes { get; } = [];
+        internal bool SystemDark { get; init; }
+        internal string? SystemTheme { get; private set; }
+        internal bool Stopped { get; private set; }
         internal int MaximumActiveCalls { get; private set; }
         internal int DisposeCount { get; private set; }
 
@@ -587,6 +618,17 @@ public sealed class ThemeProviderHostSessionTests
 
         public async ValueTask<TValue> InvokeAsync<TValue>(string identifier, CancellationToken cancellationToken, object?[]? args)
         {
+            if (identifier == "followSystemTheme")
+            {
+                SystemTheme = Assert.IsType<string>(args![0]);
+                Assert.IsType<DotNetObjectReference<ThemeProviderHostSession>>(args[1]);
+                return (TValue)(object)SystemDark;
+            }
+            if (identifier == "stopSystemTheme")
+            {
+                Stopped = true;
+                return default!;
+            }
             identifier.Should().Be("setDocumentTheme");
             var theme = Assert.IsType<string>(Assert.Single(args ?? []));
             DocumentThemes.Add(theme);

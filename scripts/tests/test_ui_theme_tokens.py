@@ -44,5 +44,38 @@ class ThemeRoleValidationTests(unittest.TestCase):
 
 
 
+class NativePaletteTests(unittest.TestCase):
+    def test_each_theme_explicitly_covers_both_modes(self):
+        themes = VALIDATOR.builtin_themes()
+        self.assertIn("material-design-3", themes)
+        self.assertEqual([], VALIDATOR.validate_palette(VALIDATOR.PALETTE_SOURCE, themes))
+
+    def test_missing_roles_cycles_and_invalid_rgb_are_reported(self):
+        source = """
+            :root { --mo-color-text: var(--mo-color-tone); }
+            :root[data-theme="x-light"] { --mo-color-tone: var(--mo-color-text); --mo-color-tone-rgb: 256,0,1; }
+            :root[data-theme="x-dark"] { --mo-color-tone: var(--mo-unknown); }
+        """
+        issues = VALIDATOR.validate_palette(source, ["x", "y"])
+        self.assertIn("x-dark: missing --mo-color-tone-rgb", issues)
+        self.assertIn("x-light: invalid RGB channels for --mo-color-tone-rgb", issues)
+        self.assertIn("y-dark: missing palette", issues)
+        self.assertEqual(2, sum("undefined or cyclic" in issue for issue in issues))
+
+    def test_type_roles_use_the_packaged_font_stacks(self):
+        groups = VALIDATOR.read_palette(VALIDATOR.PALETTE_SOURCE)
+        precision = groups["default"]
+        self.assertEqual("2.5rem", precision["--mo-font-size-display"])
+        self.assertEqual("0.95rem", precision["--mo-font-size-text"])
+        for role in ("body", "display"):
+            self.assertTrue(precision[f"--mo-font-family-{role}"].startswith("MoPrecision"))
+        for theme in ("classic", "fresh"):
+            self.assertTrue(groups[theme]["--mo-font-family-body"].startswith("MoDefaultBody"))
+            self.assertTrue(groups[theme]["--mo-font-family-display"].startswith("MoDefaultDisplay"))
+        for theme in VALIDATOR.builtin_themes():
+            self.assertTrue(groups[theme]["--mo-font-family-body"])
+            self.assertTrue(groups[theme]["--mo-font-family-display"])
+
+
 if __name__ == "__main__":
     unittest.main()

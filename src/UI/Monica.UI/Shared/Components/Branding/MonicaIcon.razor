@@ -33,31 +33,7 @@
     /// </summary>
     [Parameter] public string? Class { get; set; }
 
-    private string? PreviewTheme => ThemeKind is { } kind
-        ? $"{kind.ToCssToken()}-{(IsDarkMode == true ? "dark" : "light")}" : null;
-
+    private string? PreviewTheme => ThemeKind?.ToDataAttribute(IsDarkMode == true);
     private string IconClass => $"mo-brand-icon {Class}";
-
-    private string PreviewStyle
-    {
-        get
-        {
-            var size = $"--mo-brand-icon-size:{Size};";
-            if (ThemeKind is not { } kind)
-            {
-                return size;
-            }
-
-            var theme = ThemeCatalog.GetTheme(kind).CreateTheme();
-            Palette palette = IsDarkMode == true ? theme.PaletteDark : theme.PaletteLight;
-            return size +
-                $"--mo-color-accent:{palette.Primary};--mo-color-on-accent:{palette.PrimaryContrastText};" +
-                $"--mo-color-secondary:{palette.Secondary};--mo-color-on-secondary:{palette.SecondaryContrastText};" +
-                $"--mo-color-tertiary:{palette.Tertiary};--mo-color-on-tertiary:{palette.TertiaryContrastText};" +
-                $"--mo-color-error:{palette.Error};--mo-color-on-error:{palette.ErrorContrastText};" +
-                $"--mo-color-surface:{palette.Surface};--mo-color-background:{palette.Background};" +
-                $"--mo-color-text:{palette.TextPrimary};--mo-color-divider:{palette.Divider};" +
-                $"--mo-color-inverse:{palette.Dark};--mo-color-on-inverse:{palette.DarkContrastText};";
-        }
-    }
+    private string PreviewStyle => $"--mo-brand-icon-size:{Size};";
 }
