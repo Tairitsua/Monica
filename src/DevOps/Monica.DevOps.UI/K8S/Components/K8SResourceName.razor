@@ -1,7 +1,8 @@
 @{ var name = SplitName(Name, Namespace); }
-<span class="k8-rname" title="@Name" aria-label="@Name">
-    @if (!Compact && name.Prefix.Length > 0) { <span class="k8-rname-pre">@name.Prefix</span> }
-    <span class="k8-rname-stem">@name.Stem</span>
+<span class="k8-rname" title="@Name">
+    <span class="mo-visually-hidden">@Name</span>
+    @if (!Compact && name.Prefix.Length > 0) { <span class="k8-rname-pre" aria-hidden="true">@name.Prefix</span> }
+    <span class="k8-rname-stem" aria-hidden="true">@name.Stem</span>
 </span>
 
 @code {

@@ -191,7 +191,10 @@
                         <span>@L["ModuleDrawer:Tabs:Errors"]</span>
                         @if (findings.Length > 0)
                         {
-                            <span class="ms-tab-badge @MoVisualRole.Error.ToCssClass()" aria-label="@L["Workbench:Drawer:FindingCount", findings.Length]">@findings.Length</span>
+                            <span class="ms-tab-badge @MoVisualRole.Error.ToCssClass()">
+                                <span aria-hidden="true">@findings.Length</span>
+                                <span class="mo-visually-hidden">@L["Workbench:Drawer:FindingCount", findings.Length]</span>
+                            </span>
                         }
                     </LabelContent>
                     <ChildContent><div class="ms-sheet-stack" @key="module.ModuleKey">

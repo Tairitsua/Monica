@@ -1,3 +1,16 @@
+// A browser back action can change the address while the previous document still has a live circuit.
+// Only complete the address of the visit that actually selected the initial conversation.
+customElements.define("mo-chat-session-link", class extends HTMLElement {
+    connectedCallback() {
+        queueMicrotask(() => {
+            if (!this.isConnected || location.href !== new URL(this.dataset.entry).href) return;
+            const url = new URL(location.href);
+            url.searchParams.set("session", this.dataset.session);
+            Blazor.navigateTo(url.href, { replaceHistoryEntry: true });
+        });
+    }
+});
+
 export function createLayoutObserver(root, main, callback) {
     let stopped = false;
     let frame = 0;

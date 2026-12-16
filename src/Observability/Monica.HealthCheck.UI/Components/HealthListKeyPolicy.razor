@@ -2,6 +2,7 @@
 @using Monica.UI.Primitives
 @implements IAsyncDisposable
 @inject IJSRuntime JS
+@inject Monica.UI.Hosting.UIBrowserLifetime BrowserLifetime
 
 @if (!RendererInfo.IsInteractive)
 {
@@ -21,7 +22,7 @@
     protected override Task OnAfterRenderAsync(bool firstRender)
     {
         if (!firstRender) return Task.CompletedTask;
-        _module = new MoElementModule(JS, $"./{Script}");
+        _module = new MoElementModule(JS, $"./{Script}", BrowserLifetime.Closed);
         return _module.InvokeVoidAsync("attach", ElementId, Horizontal);
     }
 

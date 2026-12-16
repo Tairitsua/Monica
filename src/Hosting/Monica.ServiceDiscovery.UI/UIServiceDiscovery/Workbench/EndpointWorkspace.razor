@@ -33,7 +33,7 @@
     </ChildContent>
 </DiscoverySignature>
 
-<div class="sv-ep-providers mo-vl-surface" aria-label="@T("epProvidersLabel")">
+<div class="sv-ep-providers mo-vl-surface" role="group" aria-label="@T("epProvidersLabel")">
     <div class="sv-ep-prov-head">
         <span class="sv-ep-prov-label"><MoIcon Icon="@MoIcons.Route" Size="15px" /><b>@T("epProvidersLabel")</b></span>
         <span class="chip @(Snapshot.EnablePassThrough ? "role-info" : "is-outline")">@T(Snapshot.EnablePassThrough ? "epPassThroughOn" : "epPassThroughOff")</span>

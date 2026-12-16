@@ -34,7 +34,7 @@
             </tbody></table>
         }
         else { <p class="rt-empty">@L[_owner is not null || _filter != "all" ? "Runtime:Coordination:NoMatch" : "Runtime:Coordinators:Empty"]</p> }
-        @if (Rows.Count() > 5) { <button type="button" class="rt-show-coordinators" aria-expanded="@_expanded" @onclick="@(() => _expanded = !_expanded)">@L[_expanded ? "Runtime:Coordination:Collapse" : "Runtime:Coordination:ShowAll", Rows.Count()] <MoIcon Icon="@(_expanded ? MoIcons.ChevronUp : MoIcons.ChevronDown)" Size="14px" /></button> }
+        @if (Rows.Count() > 5) { <button type="button" class="rt-show-coordinators" aria-expanded="@(_expanded ? "true" : "false")" @onclick="@(() => _expanded = !_expanded)">@L[_expanded ? "Runtime:Coordination:Collapse" : "Runtime:Coordination:ShowAll", Rows.Count()] <MoIcon Icon="@(_expanded ? MoIcons.ChevronUp : MoIcons.ChevronDown)" Size="14px" /></button> }
         <footer class="rt-coordination-foot"><span>@L["Runtime:Coordinators:Observed"]<time class="mono">@TimePresentation.FormatTimestamp(Overview.Coordination.ObservedAtUtc)</time></span><p>@L["Runtime:Coordination:ObservationNote"]</p></footer>
     }
     <details class="rt-work"><summary>@L["Runtime:Coordination:LastWork"]<MoIcon Icon="@MoIcons.ChevronDown" Size="14px" /></summary><div>

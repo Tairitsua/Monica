@@ -20,7 +20,7 @@
                     @onclick="ToggleCalls">
                 <MoIcon Icon="@MoIcons.Wrench" Size="13px" />@L["Workspace:ToggleCalls"]
             </button>
-            <div class="trajectory-summary" aria-label="@L["Workbench:TrajectorySummary"]" title="@L["Workbench:RecordedDurationHelp"]">
+            <div class="trajectory-summary" role="group" aria-label="@L["Workbench:TrajectorySummary"]" title="@L["Workbench:RecordedDurationHelp"]">
                 <span>@ChatExecutionPresentation.Duration(_projection.RecordedDuration)</span>
                 <span>@_projection.TurnCount @L["Workbench:TrajectoryTurns"]</span>
                 <span title="@L["Workbench:ModelCallsHelp"]">@_projection.ModelCalls @L["Workbench:TrajectoryCalls"]</span>
@@ -98,7 +98,7 @@
         <p class="timeline-caption" aria-live="polite"><i aria-hidden="true"></i><span>@(_stripReadout ?? L[IsDuration ? "Workspace:DurationCaption" : "Workspace:SequenceCaption"].Value)</span></p>
     </section>
     <div class="trajectory-body @(Docked && Selected is not null ? "has-selection" : null)">
-        <div class="trajectory-ledger" tabindex="-1" @ref="_ledgerRoot" aria-label="@L["Workbench:Trajectory"]">
+        <div class="trajectory-ledger" tabindex="-1" @ref="_ledgerRoot" role="group" aria-label="@L["Workbench:Trajectory"]">
             @if (_rows.Count == 0)
             {
                 <div class="trajectory-empty">@L[string.IsNullOrWhiteSpace(_query) ? "Workbench:EmptyTrajectory" : "Workbench:NoTrajectoryMatches"]</div>

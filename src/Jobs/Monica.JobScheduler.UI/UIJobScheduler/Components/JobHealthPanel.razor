@@ -54,7 +54,7 @@
         </article>
     </div>
 
-    <div class="job-health__outcomes" aria-label="@L["JobDetail:Health:OutcomeAriaLabel"]">
+    <div class="job-health__outcomes" role="group" aria-label="@L["JobDetail:Health:OutcomeAriaLabel"]">
         @foreach (var state in OutcomeStates)
         {
             <article data-state="@state.ToString().ToLowerInvariant()">

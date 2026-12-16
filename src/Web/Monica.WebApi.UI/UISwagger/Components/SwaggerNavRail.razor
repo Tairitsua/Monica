@@ -72,7 +72,10 @@
             </MoPopover>
             @if (extraFilterCount > 0)
             {
-                <span class="sw-rail-filter-badge" aria-label="@L["Rail:MoreFilters"]">@extraFilterCount</span>
+                <span class="sw-rail-filter-badge">
+                    <span aria-hidden="true">@extraFilterCount</span>
+                    <span class="mo-visually-hidden">@L["Rail:MoreFilters"] @extraFilterCount</span>
+                </span>
             }
         </div>
         <div class="sw-segmented">

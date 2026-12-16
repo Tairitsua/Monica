@@ -55,7 +55,7 @@
                             </td>
                             <td data-label="@L["Console:Versions:ScopeAndTrigger"]">
                                 <ConfigurationDefinitionScope @key="context.Version" DefinitionKeys="context.DefinitionKeys" DefinitionCount="context.DefinitionCount" Compact="true" />
-                                <div class="cfg-snapshot-triggers" aria-label="@L["Versions:Workbench:TriggeredBy"]">
+                                <div class="cfg-snapshot-triggers" role="group" aria-label="@L["Versions:Workbench:TriggeredBy"]">
                                     @foreach (var trigger in context.TriggerDefinitionKeys)
                                     {
                                         <a href="@Navigation.Inspect(trigger)">@trigger</a>

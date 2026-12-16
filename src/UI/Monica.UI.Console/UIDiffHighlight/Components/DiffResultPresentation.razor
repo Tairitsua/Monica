@@ -60,7 +60,7 @@
                     }
                     @if (Result.HasChanges || !Embedded)
                     {
-                        <div class="diff-reader-counts mo-vl-mono" aria-label="@L["DiffViewer:Scope"]">
+                        <div class="diff-reader-counts mo-vl-mono" role="group" aria-label="@L["DiffViewer:Scope"]">
                             @foreach (var (kind, count) in kinds)
                             {
                                 var label = L[$"DiffViewer:{kind}"];

@@ -193,7 +193,10 @@ else
                                 }
                                 else
                                 {
-                                    <span class="kf-rate-missing" aria-label="@L["Replica:Unavailable"]">—</span>
+                                    <span class="kf-rate-missing">
+                                        <span aria-hidden="true">—</span>
+                                        <span class="mo-visually-hidden">@L["Replica:Unavailable"]</span>
+                                    </span>
                                 }
                             </td>
                             <td data-label="@L["Replica:Commands"]"><div class="kf-row-actions">

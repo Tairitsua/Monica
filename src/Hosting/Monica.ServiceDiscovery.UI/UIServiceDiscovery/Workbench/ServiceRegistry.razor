@@ -82,7 +82,7 @@ else
                             <button type="button" class="btn btn-ghost btn-sm" data-mo-reset-keys="q status domain registered">@T("resetFilters")</button>
                         }
                     </div>
-                    <div class="fchips" aria-label="@T("allStatuses")">
+                    <div class="fchips" role="group" aria-label="@T("allStatuses")">
                         <MoFilterChip Role="MoVisualRole.Primary" Label="@T("allStatuses")" Pill Class="mo-vl-chip--instrument" Count="@SearchPool.Count" Selected="@(Status == "all")"
                                       data-mo-query-key="status" />
                         @foreach (var status in StatusOrder)

@@ -3,6 +3,7 @@
 @implements IAsyncDisposable
 @inject IStringLocalizer<UtilitiesResource> L
 @inject IJSRuntime JS
+@inject Monica.UI.Hosting.UIBrowserLifetime BrowserLifetime
 @inject ConnectivityProbeState State
 
 @{
@@ -82,7 +83,7 @@
         var limitPosition = $"left:{ConnectivityProbeView.Percent(trace.BudgetPercent)}";
         var dns = trace.Stages[0];
         var reading = trace.Stages.Find(stage => stage.Id == (_pointerId ?? _focusId ?? SelectedStage)) ?? trace.DefaultStage;
-        <div class="ut-ruler" aria-label="@budgetLabel">
+        <div class="ut-ruler" role="group" aria-label="@budgetLabel">
             <div class="ut-ruler-axis">
                 <span class="ut-ruler-col-label">@ConnectivityProbeView.Milliseconds(L, 0)</span>
                 <div class="ut-ruler-axis-track"><span class="ut-ruler-limit-flag mo-vl-mono" style="@limitPosition">@budgetLabel</span></div>
@@ -284,7 +285,7 @@
     protected override Task OnAfterRenderAsync(bool firstRender)
     {
         if (Run is null || _keyboard is not null) return Task.CompletedTask;
-        _keyboard = new(JS, "./_content/Monica.Utilities.UI/UIUtilities/Components/ConnectivityPipelineTrace.razor.js");
+        _keyboard = new(JS, "./_content/Monica.Utilities.UI/UIUtilities/Components/ConnectivityPipelineTrace.razor.js", BrowserLifetime.Closed);
         return _keyboard.InvokeVoidAsync("enableKeyboard", _root);
     }
 

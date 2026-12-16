@@ -27,7 +27,7 @@
             <MoIcon Icon="@MoIcons.History" Size="15px" /> @Text.T("GitWorkbench:TlOpenHistory") <MoIcon Icon="@MoIcons.ArrowRight" Size="14px" />
         </a>
     </header>
-    <div class="git-timeline-legend" aria-label="@Text.T("GitWorkbench:TimelineLegend")">
+    <div class="git-timeline-legend" role="group" aria-label="@Text.T("GitWorkbench:TimelineLegend")">
         @foreach (var (key, label) in Legend)
         {
             <span><i class="git-glyph @key" aria-hidden="true"></i>@Text.T($"GitWorkbench:TlLegend:{GitWorkspaceText.KeyPart(label)}")</span>

@@ -52,6 +52,7 @@ public partial class ChatPage : IAsyncDisposable
     private bool _settingsPending;
     private AIConfigurationSnapshot? _providerSnapshot;
     private string? _inspectionError;
+    private (string Location, string Id)? _initialSession;
     private string? _lastSessionUrl;
     private string? _lastInspectUrl;
     private bool _loadingEvidence;
@@ -87,10 +88,13 @@ public partial class ChatPage : IAsyncDisposable
 
     protected override async Task OnInitializedAsync()
     {
+        var entry = Navigation.Uri;
         _capabilityState = new(Capabilities, Mcp, L, Observations, AgentCapabilityKind.Skill);
         PageState = StateFactory.Create();
         PageState.StateChanged += OnStateChanged;
         await PageState.InitializeAsync();
+        if (!_disposed && SessionInUrl is null && Navigation.Uri == entry && PageState.CurrentSessionId is { } current)
+            _initialSession = (entry, current);
         if (!_disposed) _canManageProviders = await PageAccess.IsAuthorizedAsync(ProviderManagePage.PAGE_URL, _inspectionLifetime.Token);
     }
     private void OnStateChanged()
@@ -103,7 +107,6 @@ public partial class ChatPage : IAsyncDisposable
         {
             _layoutSession = new ChatLayoutInteropSession(JS, OnLayoutChangedAsync);
             await _layoutSession.InitializeAsync(_shellElement, _mainElement);
-            if (!_disposed && SessionInUrl is null && PageState.CurrentSessionId is { } current) Replace(("session", current));
         }
     }
 
@@ -149,6 +152,7 @@ public partial class ChatPage : IAsyncDisposable
     protected override async Task OnParametersSetAsync()
     {
         if (_disposed) return;
+        if (_initialSession is { } entry && Navigation.Uri != entry.Location) _initialSession = null;
         if (_lastSessionUrl != SessionInUrl)
         {
             _lastSessionUrl = SessionInUrl;

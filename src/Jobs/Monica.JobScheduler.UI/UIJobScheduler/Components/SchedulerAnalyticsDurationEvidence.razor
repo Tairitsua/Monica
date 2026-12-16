@@ -13,7 +13,7 @@
     {
         var topRows = pins.Where(pin => pin.Lane % 2 == 1).Select(pin => pin.Lane / 2 + 1).DefaultIfEmpty(1).Max();
         var bottomRows = pins.Where(pin => pin.Lane % 2 == 0).Select(pin => pin.Lane / 2 + 1).DefaultIfEmpty(1).Max();
-        <div class="analytics-duration__range" aria-label="@L["Analytics:Duration:PercentilesAriaLabel"]">
+        <div class="analytics-duration__range" role="group" aria-label="@L["Analytics:Duration:PercentilesAriaLabel"]">
             <header class="analytics-duration__ends">
                 <span>@L["Analytics:Duration:Minimum"] <b>@FormatDuration(Snapshot.Duration.Minimum)</b></span>
                 <span class="analytics-duration__scale">@L["Workspace:LogScale"]</span>

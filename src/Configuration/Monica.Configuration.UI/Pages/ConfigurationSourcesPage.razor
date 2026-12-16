@@ -156,7 +156,10 @@
                                                             <code>· @group.Subtitle</code>
                                                         }
                                                         else { <h3>@group.Title</h3> }
-                                                        <span class="cfg-provider-group-count" aria-label="@L["Sources:Inventory:ItemCount", group.Items.Count]">@group.Items.Count</span>
+                                                        <span class="cfg-provider-group-count">
+                                                            <span aria-hidden="true">@group.Items.Count</span>
+                                                            <span class="mo-visually-hidden">@L["Sources:Inventory:ItemCount", group.Items.Count]</span>
+                                                        </span>
                                                     </header>
                                                     <div class="configuration-source-table-owner">
                                                         <ConfigurationPagedRows Items="@group.Items" PageSizes="@InventoryPageSizes" Context="visibleRows"

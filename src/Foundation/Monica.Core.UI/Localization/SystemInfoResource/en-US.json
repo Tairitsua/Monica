@@ -127,7 +127,7 @@
         "Title": "Listening addresses",
         "Description": "Addresses currently bound by the host.",
         "InspectAria": "Inspect endpoint {0}",
-        "ListeningCount": "{0} listening addresses",
+        "ListeningCount": "Listening addresses ({0})",
         "EmptyTitle": "No listening endpoints captured",
         "EmptyDescription": "The current host snapshot did not report any bound addresses."
       },

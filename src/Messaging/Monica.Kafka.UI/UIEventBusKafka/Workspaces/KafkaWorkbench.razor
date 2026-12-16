@@ -68,7 +68,10 @@
                     <span>@L[$"Workbench:Titles:{item.Workspace}"]</span>
                     @if (count > 0)
                     {
-                        <span class="mo-vl-badge mo-vl-badge--count @role.ToCssClass()" aria-label="@L["Replica:AttentionCount", count]">@count</span>
+                        <span class="mo-vl-badge mo-vl-badge--count @role.ToCssClass()">
+                            <span aria-hidden="true">@count</span>
+                            <span class="mo-visually-hidden">@L["Replica:AttentionCount", count]</span>
+                        </span>
                     }
                 </a>
             }

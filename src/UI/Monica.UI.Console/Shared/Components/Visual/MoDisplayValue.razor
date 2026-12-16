@@ -2,7 +2,7 @@
 <p class="mo-vl-display @(Compact ? "mo-vl-display--compact" : null) @Class">
     @if (AccessibleLabel is not null)
     {
-        <span class="mo-vl-display__reading">@AccessibleLabel</span>
+        <span class="mo-visually-hidden">@AccessibleLabel</span>
     }
     <span class="mo-vl-display__value" aria-hidden="@(AccessibleLabel is null ? null : "true")">@Value</span>
     @if (!string.IsNullOrWhiteSpace(Unit))

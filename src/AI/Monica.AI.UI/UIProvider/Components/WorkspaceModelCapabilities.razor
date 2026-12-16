@@ -6,7 +6,7 @@
 
 @if (Display == Presentation.Scale)
 {
-    <span class="aiw-cap-pips" aria-label="@L["Workspace:CapabilitiesColumn"]">
+    <span class="aiw-cap-pips" role="group" aria-label="@L["Workspace:CapabilitiesColumn"]">
         @if (Model.Kind == AIModelKind.Embedding)
         {
             <span class="mo-vl-badge mo-vl-role--third" title="@L["Settings:Embedding"]">@L["Workspace:EmbeddingCode"]</span>
@@ -16,7 +16,7 @@
             @foreach (var flag in Flags)
             {
                 var text = L["Workspace:PipLabel", L[flag.LabelKey], L[flag.StatusKey]];
-                <span class="aiw-pip @flag.StateClass @flag.Role.ToCssClass()" aria-label="@text" title="@text">@L[flag.CodeKey]</span>
+                <span class="aiw-pip @flag.StateClass @flag.Role.ToCssClass()" role="img" aria-label="@text" title="@text">@L[flag.CodeKey]</span>
             }
         }
     </span>

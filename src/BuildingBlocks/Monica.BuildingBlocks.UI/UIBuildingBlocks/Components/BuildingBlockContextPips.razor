@@ -1,4 +1,4 @@
-<span class="bb-pips" aria-label="@L["Workbench:coveredContext", Coverage.Count(kind => Covered(Block, kind))]">
+<span class="bb-pips" role="group" aria-label="@L["Workbench:coveredContext", Coverage.Count(kind => Covered(Block, kind))]">
     @foreach (var kind in Coverage)
     {
         <span class="bb-pip role-@CoverageRole(kind) @(Covered(Block, kind) ? "is-covered" : "is-missing")"

@@ -18,7 +18,7 @@
             @if (Total > 0) { <span><i></i>@L[$"ExecutionStates:{Active}"]</span><strong>@Count(Active).ToString("N0")</strong><small>@Share(Count(Active))</small> }
             else { <strong>—</strong><small>@L["Overview:Queue:Total"]</small> }
         </div></div><figcaption>@L["Overview:Queue:HoverHint"]</figcaption></figure>
-        <div class="state-share__legend" aria-label="@L["Overview:Queue:AriaLabel"]">@foreach (var state in States)
+        <div class="state-share__legend" role="group" aria-label="@L["Overview:Queue:AriaLabel"]">@foreach (var state in States)
         {
             <a class="state-share__state @(Total > 0 && Active == state ? "is-selected" : null) @(Count(state) == 0 ? "is-zero" : null)" data-state="@StateName(state)" href="@Destination(state)" aria-label="@Label(state)"
                @onmouseenter="@(() => _hovered = state)" @onmouseleave="@(() => _hovered = null)" @onfocus="@(() => _focused = state)" @onblur="@(() => _focused = null)">

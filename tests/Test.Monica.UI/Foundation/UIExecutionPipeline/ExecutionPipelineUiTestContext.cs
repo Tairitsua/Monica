@@ -14,6 +14,7 @@ using Monica.Core.UI.UIExecutionPipeline.State;
 using Monica.Modules;
 using Monica.Testing.Authorization;
 using Monica.Testing.Localization;
+using Monica.UI.Hosting;
 using Monica.UI.Localization;
 using Monica.UI.Shared.Components.Dialogs;
 
@@ -24,6 +25,7 @@ internal sealed class ExecutionPipelineUiTestContext : BunitContext
     internal ExecutionPipelineUiTestContext(ExecutionPipelineCatalogSnapshot snapshot)
     {
         JSInterop.Mode = JSRuntimeMode.Loose;
+        Services.AddScoped<UIBrowserLifetime>();
         Services.AddScoped<MoNotifications>();
         Services.AddSingleton<IStringLocalizer<SharedResource>, EchoStringLocalizer<SharedResource>>();
         Services.AddOptions<global::Monica.Modules.ModuleUIConsoleOption>();

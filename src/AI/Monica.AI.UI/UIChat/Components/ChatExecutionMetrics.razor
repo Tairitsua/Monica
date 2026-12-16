@@ -3,7 +3,7 @@
 @using Monica.AI.UI.UIChat.Support
 @inject IStringLocalizer<AIResource> L
 
-<div class="execution-metrics" aria-label="@L["Workbench:Metrics"]">
+<div class="execution-metrics" role="group" aria-label="@L["Workbench:Metrics"]">
     @if (Requests.LastOrDefault(request => !request.IsCompaction) is { ModelName: { } model } recent)
     {
         <button type="button" data-aiw-opener class="mo-vl-badge mo-vl-role--neutral model-evidence"

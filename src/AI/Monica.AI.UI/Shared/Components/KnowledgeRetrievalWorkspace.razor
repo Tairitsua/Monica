@@ -9,6 +9,7 @@
 @inject KnowledgeRetrievalState Workbench
 @inject MoTimeFormatter Time
 @inject IJSRuntime JS
+@inject Monica.UI.Hosting.UIBrowserLifetime BrowserLifetime
 @implements IAsyncDisposable
 
 @if ((HasRovingItems || !string.IsNullOrEmpty(Inspection)) && !RendererInfo.IsInteractive)
@@ -90,7 +91,7 @@
         if (!evidenceChanged && (!HasRovingItems || _binding is not null)) return;
 
         _evidenceOpen = open;
-        var effects = _effects ??= new(JS, KeyboardModule);
+        var effects = _effects ??= new(JS, KeyboardModule, BrowserLifetime.Closed);
         await (_binding ??= effects.InvokeVoidAsync("bindRoving", _root));
         if (evidenceChanged && open == _evidenceOpen)
             await effects.InvokeVoidAsync("trackEvidenceFocus", _root, open);
