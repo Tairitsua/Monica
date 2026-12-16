@@ -23,7 +23,6 @@ public partial class GitWorkspaceView
     [Inject] private GitWorkspaceController Workspace { get; set; } = default!;
     [Inject] private GitFacade Facade { get; set; } = default!;
     [Inject] private NavigationManager Navigation { get; set; } = default!;
-    [Inject] private IJSRuntime JS { get; set; } = default!;
     [Inject] private IStringLocalizer<GitResource> L { get; set; } = default!;
     [Inject] private MoTimeFormatter Clock { get; set; } = default!;
     [Inject] private MoDialogs Dialogs { get; set; } = default!;
@@ -95,12 +94,7 @@ public partial class GitWorkspaceView
             await UpdateDetailAsync();
     }
 
-    internal const string ActivityModule = "./_content/Monica.DevOps.UI/Git/git-activity.js";
-
-    protected override Task OnAfterRenderAsync(bool firstRender) =>
-        firstRender && Kind != GitWorkspacePageKind.Credentials
-            ? TrackDetailAsync(() => JS.InvokeVoidAsync("import", ActivityModule).AsTask())
-            : Task.CompletedTask;
+    internal const string ACTIVITY_MODULE = "_content/Monica.DevOps.UI/Git/git-activity.js";
 
     private async Task RefreshAsync()
     {

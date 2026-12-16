@@ -1,10 +1,8 @@
+@using Monica.UI.Hosting
 @inherits DiscoveryComponent
 
 <PageTitle>@Title</PageTitle>
-@if (!RendererInfo.IsInteractive)
-{
-    <script type="module" src="@KeyboardModule"></script>
-}
+<MoPageModule Asset="_content/Monica.ServiceDiscovery.UI/UIServiceDiscovery/workbenchKeys.js" />
 <mo-discovery-workbench class="mo-workbench-container sv-frame">
     <div class="mo-page-shell mo-page-shell--workbench mo-page-shell--full-width sv-page" data-view="@View">
         <MoPageMasthead Title="@Title" Crumb="@T("eyebrow")" Icon="@Current.Icon">

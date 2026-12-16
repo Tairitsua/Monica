@@ -1,3 +1,4 @@
+@using Monica.UI.Hosting
 @using Monica.UI.Shared.Components.States
 @inject Monica.UI.Shared.Services.MoTimeFormatter UiTime
 @attribute [Route(PAGE_URL)]
@@ -59,7 +60,7 @@
         { <MoContentState><h2>@L["Design:EmptyTitle"]</h2><p>@L["Design:EmptyBody"]</p></MoContentState> }
         else
         {
-            <ProfilingLaneKeyboard />
+            <MoPageModule Asset="_content/Monica.Profiling.UI/js/profiling-lanes.js" />
             <TimingLatencyBench Statistics="@PageState.Statistics" Running="@PageState.RunningOperations" CapturedAt="@snapshotAt" />
             <TimingStatisticsPanel Statistics="@PageState.Statistics" Running="@PageState.RunningOperations" CapturedAt="@snapshotAt" OnInspect="InspectCompletedAsync" Search="@Search" Point="@Point" Signal="@Signal" Sort="@Sort" PageNumber="@LedgerPage" />
             <TimingRunningPanel Operations="@PageState.RunningOperations" Statistics="@PageState.Statistics" CapturedAt="@snapshotAt" OnInspect="InspectRunningAsync" Search="@RunningSearch" PageNumber="@RunningPage" />
