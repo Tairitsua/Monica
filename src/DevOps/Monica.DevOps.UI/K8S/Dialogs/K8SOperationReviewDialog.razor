@@ -1,19 +1,17 @@
-@inject IJSRuntime JS
 @inject IStringLocalizer<K8SUIResource> L
 @inject MoTimeFormatter Time
 
-<MudDialog Class="k8-operation-review" DefaultFocus="DefaultFocus.Element"
-           Style="width: min(760px, calc(100vw - 32px)); max-height: calc(100dvh - 32px); border-radius: var(--mo-radius-panel);">
+<MoDialog Class="k8-operation-review" FocusSelector="[data-cancel]" Width="@(Dialog.Options.Width ?? "47.5rem")">
     <TitleContent>
         <div class="k8-review-heading @Role.ToCssClass()">
             <span><MoIcon Icon="@Icon" Size="20px" /></span>
             <div>
-                <h2>@L[TitleKey, ScopeName, Restart?.Namespace ?? Scale?.Namespace ?? ""]</h2>
+                <h2>@L[TitleKey, ScopeName ?? Restart?.ScopeName ?? Scale?.ScopeName ?? string.Empty, Restart?.Namespace ?? Scale?.Namespace ?? ""]</h2>
                 <p>@L["Workspace:RevGeneratedAt", Time.Format(Restart?.GeneratedAtUtc ?? Scale?.GeneratedAtUtc)]</p>
             </div>
         </div>
     </TitleContent>
-    <DialogContent>
+    <ChildContent>
         <div class="k8-rev">
             <div class="k8-rev-facts"><K8SFactGrid Items="@Facts" /></div>
             <p class="k8-rev-summary">@(CanConfirm ? L[SummaryKey, WorkloadQuantity, EligibleQuantity] : L["Workspace:RevEmptySummary"])</p>
@@ -30,7 +28,7 @@
                 @if (WorkloadCount == 0) { <p class="k8-rev-empty"><MoIcon Icon="@MoIcons.Info" Size="16px" />@L["Workspace:RevNoWorkloads"]</p> }
                 else
                 {
-                    <div class="k8-rev-table-wrap">
+                    <div class="k8-rev-table-wrap" tabindex="0" role="region" aria-label="@L["Workspace:RevWorkloadsTitle"]">
                         <table class="k8-rev-table">
                             <thead><tr>
                                 <th scope="col">@L["Workspace:RevColWorkload"]</th>
@@ -54,7 +52,8 @@
                     </div>
                     @if (WorkloadCount > 8)
                     {
-                        <button type="button" class="k8-review-disclosure-link" @onclick="() => _expanded = !_expanded">
+                        <button type="button" class="k8-review-disclosure-link" aria-expanded="@(_expanded ? "true" : "false")"
+                                @onclick="() => _expanded = !_expanded">
                             @(_expanded ? L["Workspace:RevShowLess"] : L["Workspace:ReviewMore", WorkloadCount - 8])
                         </button>
                     }
@@ -93,44 +92,41 @@
             </div>
             <MoSemanticCallout Title="@L["Workspace:AdvisoryReview"]" Severity="MoVisualRole.Warning">@L["Workspace:RevRecheckNote"]</MoSemanticCallout>
         </div>
-    </DialogContent>
-    <DialogActions>
-        <span @ref="_cancelAction">
-            <MudButton Variant="Variant.Outlined" OnClick="Dialog.Cancel">@L["Workspace:RevCancel"]</MudButton>
-        </span>
+    </ChildContent>
+    <FooterContent>
+        <button type="button" class="mo-button" data-variant="outlined" data-cancel @onclick="Dialog.Cancel">
+            @L["Workspace:RevCancel"]
+        </button>
         @if (CanConfirm)
         {
-            <span class="k8-review-action @(Restart is not null ? "is-restart" : null)">
-                <MudButton StartIcon="@Icon" Color="@ConfirmColor" Variant="@(Restart is not null ? Variant.Text : Variant.Filled)"
-                           OnClick="() => Dialog.Close(DialogResult.Ok(true))">
-                    @L[ConfirmKey, WorkloadQuantity]
-                </MudButton>
-            </span>
+            <button type="button" class="mo-button k8-review-action" data-tone="@ConfirmTone"
+                    data-variant="@(Restart is not null ? "text" : "filled")" @onclick="Confirm">
+                <MoIcon Icon="@Icon" Size="16px" />@L[ConfirmKey, WorkloadQuantity]
+            </button>
         }
-    </DialogActions>
-</MudDialog>
+    </FooterContent>
+</MoDialog>
 
 @code {
-    [CascadingParameter] private IMudDialogInstance Dialog { get; set; } = default!;
+    [CascadingParameter] private MoDialogSession Dialog { get; set; } = default!;
+    /// <summary>Restart preview returned by the facade. Supply exactly one of Restart or Scale.</summary>
     [Parameter] public K8SRestartPreview? Restart { get; set; }
+
+    /// <summary>Scale preview returned by the facade. Its operation determines the action label.</summary>
     [Parameter] public K8SScalePreview? Scale { get; set; }
-    [Parameter] public string ScopeName { get; set; } = string.Empty;
-    private ElementReference _cancelAction;
+
+    /// <summary>Localized scope for this review. Omission uses the scope captured by the preview.</summary>
+    [Parameter] public string? ScopeName { get; set; }
+
     private bool _expanded;
 
-    protected override async Task OnAfterRenderAsync(bool firstRender)
+    private void Confirm()
     {
-        if (!firstRender) return;
-        try
-        {
-            await using var module = await JS.InvokeAsync<IJSObjectReference>("import", "./_content/Monica.DevOps.UI/k8s-workspace.js");
-            await module.InvokeVoidAsync("focusReviewCancel", _cancelAction);
-        }
-        catch (JSDisconnectedException) { }
+        if (CanConfirm) Dialog.Accept(true);
     }
 
     private bool IsDown => Scale?.Operation == K8SScaleOperation.ScaleDown;
-    private bool CanConfirm => Restart?.HasRestartableTargets ?? Scale?.HasScalableTargets ?? false;
+    private bool CanConfirm => (Restart, Scale) is ({ HasRestartableTargets: true }, null) or (null, { HasScalableTargets: true });
     private int WorkloadCount => Restart?.Workloads.Count ?? Scale?.Workloads.Count ?? 0;
     private string WorkloadQuantity => L[WorkloadCount == 1 ? "Workspace:ReviewOneWorkload" : "Workspace:ReviewWorkloadCount", WorkloadCount];
     private string EligibleQuantity => L[Eligible.Count == 1 ? "Workspace:ReviewOneTarget" : "Workspace:ReviewTargetCount", Eligible.Count];
@@ -147,7 +143,7 @@
     private string SummaryKey => Restart is not null ? "Workspace:ReviewRestartSummary" : IsDown ? "Workspace:ReviewDownSummary" : "Workspace:ReviewUpSummary";
     private string ConfirmKey => Restart is not null ? "Workspace:ReviewConfirmRestart" : IsDown ? "Workspace:ReviewConfirmDown" : "Workspace:ReviewConfirmUp";
     private string Icon => Restart is not null ? MoIcons.Restart : IsDown ? MoIcons.ArrowDown : MoIcons.ArrowUp;
-    private Color ConfirmColor => Restart is not null ? Color.Warning : IsDown ? Color.Error : Color.Primary;
+    private string ConfirmTone => Restart is not null ? "warning" : IsDown ? "error" : "primary";
     private MoVisualRole Role => Restart is not null ? MoVisualRole.Warning : IsDown ? MoVisualRole.Error : MoVisualRole.Primary;
     private IReadOnlyList<(string Label, string Value, MoVisualRole Role, string? Note)> Facts =>
     [

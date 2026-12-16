@@ -1,214 +1,134 @@
+using Monica.DevOps.UI;
 using Monica.DevOps.UI.K8S.Dialogs;
-using Monica.DevOps.UI.K8S.Support;
-using MudBlazor;
-using NSubstitute;
+using Monica.UI.Shared.Components.Dialogs;
 using Xunit;
 
 namespace Test.Monica.DevOps.K8S.Support;
 
 public sealed class K8SDialogOwnerTests
 {
-    private static readonly TimeSpan ObservationTimeout = TimeSpan.FromSeconds(10);
+    private static readonly TimeSpan Deadline = TimeSpan.FromSeconds(10);
 
     [Fact]
-    public async Task DisposeAsync_WhenShowIsPending_ShouldCloseLateReferenceDrainResultAndRejectFurtherAdmission()
+    public async Task ShowAsync_WhenOpeningReentersRetirement_ShouldCancelTheUnpublishedSession()
     {
-        var opening = Signal<IDialogReference>();
-        var nativeResult = new TaskCompletionSource<DialogResult?>();
-        var reference = Substitute.For<IDialogReference>();
-        reference.Result.Returns(nativeResult.Task);
-        reference.When(dialog => dialog.Close(Arg.Any<DialogResult>())).Do(call => nativeResult.SetResult(call.Arg<DialogResult>()));
-        var dialogs = Substitute.For<IDialogService>();
-        dialogs.ShowAsync<K8SDescribeDialog>(Arg.Any<string>(), Arg.Any<DialogParameters>(), Arg.Any<DialogOptions>())
-            .Returns(opening.Task);
-        var owner = new K8SDialogOwner(dialogs, action => { action(); return Task.CompletedTask; });
-        var showing = owner.ShowAsync<K8SDescribeDialog>("Create", new DialogParameters());
-        var retirement = owner.DisposeAsync().AsTask();
-        try
-        {
-            Assert.False(retirement.IsCompleted);
-            Assert.Same(retirement, owner.DisposeAsync().AsTask());
-            Assert.Null(await owner.ShowAsync<K8SDescribeDialog>("Rejected", new DialogParameters()));
-            opening.SetResult(reference);
-            await ObserveAsync(retirement);
-            Assert.Null(await ObserveAsync(showing));
-            Assert.True((await nativeResult.Task)!.Canceled);
-            reference.Received(1).Close(Arg.Any<DialogResult>());
-            _ = dialogs.Received(1).ShowAsync<K8SDescribeDialog>(Arg.Any<string>(), Arg.Any<DialogParameters>(), Arg.Any<DialogOptions>());
-        }
-        finally
-        {
-            opening.TrySetResult(reference);
-            await ObserveAsync(owner.DisposeAsync().AsTask());
-        }
-    }
+        using var dialogs = new MoDialogs();
+        var owner = new DevOpsDialogOwner(dialogs);
+        MoDialogSession? opening = null;
+        Task? retirement = null;
+        dialogs.Changed += RetireOnOpen;
 
-    [Fact]
-    public async Task DisposeAsync_WhenCloseCompletesNativeResultInlineButDispatchIsPending_ShouldJoinReservedCloseDispatch()
-    {
-        // Native Result permits synchronous continuations; using RunContinuationsAsynchronously would hide this race.
-        var nativeResult = new TaskCompletionSource<DialogResult?>();
-        var dispatched = Signal<bool>();
-        var reference = Substitute.For<IDialogReference>();
-        reference.Result.Returns(nativeResult.Task);
-        reference.When(dialog => dialog.Close(Arg.Any<DialogResult>())).Do(call => nativeResult.SetResult(call.Arg<DialogResult>()));
-        var dialogs = Substitute.For<IDialogService>();
-        dialogs.ShowAsync<K8SRestartConfirmDialog>(Arg.Any<string>(), Arg.Any<DialogParameters>(), Arg.Any<DialogOptions>())
-            .Returns(Task.FromResult(reference));
-        var owner = new K8SDialogOwner(dialogs, action => { action(); return dispatched.Task; });
-        var showing = owner.ShowAsync<K8SRestartConfirmDialog>("Delete", new DialogParameters());
-        var retirement = owner.DisposeAsync().AsTask();
-        try
-        {
-            Assert.True(nativeResult.Task.IsCompleted);
-            Assert.False(showing.IsCompleted);
-            Assert.False(retirement.IsCompleted);
-            dispatched.SetResult(true);
-            await ObserveAsync(retirement);
-            Assert.Null(await ObserveAsync(showing));
-            reference.Received(1).Close(Arg.Any<DialogResult>());
-        }
-        finally
-        {
-            dispatched.TrySetResult(true);
-            await ObserveAsync(owner.DisposeAsync().AsTask());
-        }
-    }
+        var showing = owner.ShowAsync<K8SDescribeDialog>("Detail", new());
+        dialogs.Changed -= RetireOnOpen;
 
-    [Fact]
-    public async Task DisposeAsync_WhenCloseCompletesNativeResultInlineThenDispatchFails_ShouldObserveFailureWithoutSecondClose()
-    {
-        var nativeResult = new TaskCompletionSource<DialogResult?>();
-        var dispatched = Signal<bool>();
-        var reference = Substitute.For<IDialogReference>();
-        reference.Result.Returns(nativeResult.Task);
-        reference.When(dialog => dialog.Close(Arg.Any<DialogResult>())).Do(call => nativeResult.SetResult(call.Arg<DialogResult>()));
-        reference.Dismiss(Arg.Any<DialogResult>()).Returns(call => nativeResult.TrySetResult(call.Arg<DialogResult>()));
-        var dialogs = Substitute.For<IDialogService>();
-        dialogs.ShowAsync<K8SRestartConfirmDialog>(Arg.Any<string>(), Arg.Any<DialogParameters>(), Arg.Any<DialogOptions>())
-            .Returns(Task.FromResult(reference));
-        var owner = new K8SDialogOwner(dialogs, action => { action(); return dispatched.Task; });
-        var showing = owner.ShowAsync<K8SRestartConfirmDialog>("Delete", new DialogParameters());
-        var retirement = owner.DisposeAsync().AsTask();
-        Assert.True(nativeResult.Task.IsCompleted);
-        Assert.False(showing.IsCompleted);
-        Assert.False(retirement.IsCompleted);
-        dispatched.SetException(new InvalidOperationException("Close dispatch failed"));
-
-        var showFailure = await Assert.ThrowsAnyAsync<Exception>(() => ObserveAsync(showing));
-        var retireFailure = await Assert.ThrowsAnyAsync<Exception>(() => ObserveAsync(retirement));
-        Assert.Contains("Close dispatch failed", showFailure.ToString());
-        Assert.Contains("Close dispatch failed", retireFailure.ToString());
+        Assert.NotNull(opening);
+        Assert.NotNull(retirement);
+        await retirement.WaitAsync(Deadline, TestContext.Current.CancellationToken);
         Assert.Same(retirement, owner.DisposeAsync().AsTask());
-        reference.Received(1).Close(Arg.Any<DialogResult>());
-        reference.Received(1).Dismiss(Arg.Any<DialogResult>());
-    }
+        Assert.Null(await showing);
+        Assert.False((await opening.Completion).Accepted);
+        Assert.False(opening.TryRegisterRetirement(() => Task.CompletedTask));
+        Assert.Null(await owner.ShowAsync<K8SDescribeDialog>("Retired", new()));
+        Assert.Empty(dialogs.Active);
 
-    [Fact]
-    public async Task ShowAsync_WhenNativeCancelCompletes_ShouldReturnCanceledResultWithoutOwnerClosingAgain()
-    {
-        var nativeResult = new TaskCompletionSource<DialogResult?>();
-        var reference = Substitute.For<IDialogReference>();
-        reference.Result.Returns(nativeResult.Task);
-        var dialogs = Substitute.For<IDialogService>();
-        dialogs.ShowAsync<K8SDescribeDialog>(Arg.Any<string>(), Arg.Any<DialogParameters>(), Arg.Any<DialogOptions>())
-            .Returns(Task.FromResult(reference));
-        await using var owner = new K8SDialogOwner(dialogs, action => { action(); return Task.CompletedTask; });
-        var showing = owner.ShowAsync<K8SDescribeDialog>("Create", new DialogParameters());
-        Assert.Null(await owner.ShowAsync<K8SDescribeDialog>("Overlap", new DialogParameters()));
-        nativeResult.SetResult(DialogResult.Cancel());
-
-        Assert.True((await ObserveAsync(showing))!.Canceled);
-        reference.DidNotReceive().Close(Arg.Any<DialogResult>());
-    }
-
-    [Fact]
-    public async Task ShowAsync_WhenNativeResultCompletes_ShouldDrainAcquiredInspectorBeforeReturning()
-    {
-        var nativeResult = new TaskCompletionSource<DialogResult?>();
-        var component = new PendingInspector();
-        var reference = Substitute.For<IDialogReference>();
-        reference.Result.Returns(nativeResult.Task);
-        reference.Dialog.Returns(component);
-        var dialogs = Substitute.For<IDialogService>();
-        dialogs.ShowAsync<K8SDescribeDialog>(Arg.Any<string>(), Arg.Any<DialogParameters>(), Arg.Any<DialogOptions>())
-            .Returns(Task.FromResult(reference));
-        await using var owner = new K8SDialogOwner(dialogs, action => { action(); return Task.CompletedTask; });
-        var showing = owner.ShowAsync<K8SDescribeDialog>("Inspect", new DialogParameters());
-        try
+        void RetireOnOpen()
         {
-            nativeResult.SetResult(DialogResult.Cancel());
-            await ObserveAsync(component.RetirementStarted.Task);
-            Assert.False(showing.IsCompleted);
-            Assert.Null(await owner.ShowAsync<K8SPodDescribeDialog>("Overlapping", new DialogParameters()));
-            component.Drained.SetResult(true);
-            Assert.True((await ObserveAsync(showing))!.Canceled);
-            reference.DidNotReceive().Close(Arg.Any<DialogResult>());
+            if (opening is not null) return;
+            opening = Assert.Single(dialogs.Active);
+            retirement = owner.DisposeAsync().AsTask();
         }
-        finally { component.Drained.TrySetResult(true); }
     }
 
-    [Fact]
-    public async Task DisposeAsync_WhenInspectorRetirementIsPending_ShouldAwaitActualChildDrainage()
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task ShowAsync_WhenDecisionIsFinal_ShouldWaitForCleanupAndIgnoreSubsequentDecisions(bool accept)
     {
-        var nativeResult = new TaskCompletionSource<DialogResult?>();
-        var component = new PendingInspector();
-        var reference = Substitute.For<IDialogReference>();
-        reference.Result.Returns(nativeResult.Task);
-        reference.Dialog.Returns(component);
-        reference.When(dialog => dialog.Close(Arg.Any<DialogResult>())).Do(call => nativeResult.TrySetResult(call.Arg<DialogResult>()));
-        var dialogs = Substitute.For<IDialogService>();
-        dialogs.ShowAsync<K8SDescribeDialog>(Arg.Any<string>(), Arg.Any<DialogParameters>(), Arg.Any<DialogOptions>())
-            .Returns(Task.FromResult(reference));
-        var owner = new K8SDialogOwner(dialogs, action => { action(); return Task.CompletedTask; });
-        var showing = owner.ShowAsync<K8SDescribeDialog>("Inspect", new DialogParameters());
-        var retirement = owner.DisposeAsync().AsTask();
+        using var dialogs = new MoDialogs();
+        await using var owner = new DevOpsDialogOwner(dialogs);
+        var showing = owner.ShowAsync<K8SOperationReviewDialog>("Review", new());
+        var decision = Assert.Single(dialogs.Active);
+        var cleanup = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        Assert.True(decision.TryRegisterRetirement(() => cleanup.Task));
         try
         {
-            await ObserveAsync(component.RetirementStarted.Task);
+            if (accept) decision.Accept(true);
+            else decision.Cancel();
+            decision.Accept(true);
+            decision.Cancel();
+            Assert.Equal(accept, (await decision.Completion).Accepted);
             Assert.False(showing.IsCompleted);
+            Assert.Null(await owner.ShowAsync<K8SDescribeDialog>("Overlap", new()));
+            Assert.Empty(dialogs.Active);
+        }
+        finally { cleanup.TrySetResult(); }
+
+        var result = await showing.WaitAsync(Deadline, TestContext.Current.CancellationToken);
+        Assert.NotNull(result);
+        Assert.Equal(accept, result.Accepted);
+        Assert.Equal(accept, result.Value is true);
+    }
+
+    [Theory]
+    [InlineData("owner")]
+    [InlineData("navigation")]
+    [InlineData("scope")]
+    public async Task DisposeAsync_WhenInspectorOpensPod_ShouldJoinTheNestedProducer(string reason)
+    {
+        using var dialogs = new MoDialogs();
+        var owner = new DevOpsDialogOwner(dialogs);
+        var nested = new DevOpsDialogOwner(dialogs);
+        var inspecting = owner.ShowAsync<K8SDescribeDialog>("Detail", new());
+        var parent = Assert.Single(dialogs.Active);
+        Assert.True(parent.TryRegisterRetirement(() => nested.DisposeAsync().AsTask()));
+        var reading = nested.ShowAsync<K8SPodDescribeDialog>("Pod", new());
+        var pod = dialogs.Active.Last();
+        var cleanup = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        Assert.True(pod.TryRegisterRetirement(() => cleanup.Task));
+
+        Task retirement;
+        try
+        {
+            if (reason == "scope") dialogs.Dispose();
+            if (reason == "navigation") dialogs.Retire(navigation: true);
+            retirement = owner.DisposeAsync().AsTask();
+            Assert.Empty(dialogs.Active);
+            Assert.False((await parent.Completion).Accepted);
+            Assert.False((await pod.Completion).Accepted);
+            Assert.False(inspecting.IsCompleted);
+            Assert.False(reading.IsCompleted);
             Assert.False(retirement.IsCompleted);
             Assert.Same(retirement, owner.DisposeAsync().AsTask());
-            component.Drained.SetResult(true);
-            await ObserveAsync(retirement);
-            Assert.Null(await ObserveAsync(showing));
+            Assert.Null(await nested.ShowAsync<K8SPodDescribeDialog>("Late", new()));
         }
-        finally
-        {
-            component.Drained.TrySetResult(true);
-            await ObserveAsync(owner.DisposeAsync().AsTask());
-        }
+        finally { cleanup.TrySetResult(); }
+
+        await retirement.WaitAsync(Deadline, TestContext.Current.CancellationToken);
+        Assert.Null(await reading);
+        Assert.Null(await inspecting);
     }
 
     [Fact]
-    public async Task DisposeAsync_WhenNativeProviderHasUnsubscribed_ShouldDismissAfterCloseDispatch()
+    public async Task DisposeAsync_WhenPodCleanupFails_ShouldObserveFailureOnceEvenWithoutAnOutlet()
     {
-        var nativeService = new DialogService();
-        var reference = new DialogReference(Guid.NewGuid(), nativeService);
-        var dialogs = Substitute.For<IDialogService>();
-        dialogs.ShowAsync<K8SRestartConfirmDialog>(Arg.Any<string>(), Arg.Any<DialogParameters>(), Arg.Any<DialogOptions>())
-            .Returns(Task.FromResult<IDialogReference>(reference));
-        var owner = new K8SDialogOwner(dialogs, action => { action(); return Task.CompletedTask; });
-        var showing = owner.ShowAsync<K8SRestartConfirmDialog>("Restart", new DialogParameters());
-
-        await ObserveAsync(owner.DisposeAsync().AsTask());
-
-        Assert.True((await reference.Result)!.Canceled);
-        Assert.Null(await ObserveAsync(showing));
-    }
-
-    private sealed class PendingInspector : IAsyncDisposable
-    {
-        public TaskCompletionSource<bool> RetirementStarted { get; } = Signal<bool>();
-        public TaskCompletionSource<bool> Drained { get; } = Signal<bool>();
-        public ValueTask DisposeAsync()
+        using var dialogs = new MoDialogs();
+        var owner = new DevOpsDialogOwner(dialogs);
+        var inspecting = owner.ShowAsync<K8SPodDescribeDialog>("Pod", new());
+        var pod = Assert.Single(dialogs.Active);
+        var calls = 0;
+        var failure = new InvalidOperationException("Pod cleanup failed");
+        Assert.True(pod.TryRegisterRetirement(() =>
         {
-            RetirementStarted.TrySetResult(true);
-            return new(Drained.Task);
-        }
-    }
+            calls++;
+            throw failure;
+        }));
 
-    private static TaskCompletionSource<T> Signal<T>() => new(TaskCreationOptions.RunContinuationsAsynchronously);
-    private static Task ObserveAsync(Task task) => task.WaitAsync(ObservationTimeout, TestContext.Current.CancellationToken);
-    private static Task<T> ObserveAsync<T>(Task<T> task) => task.WaitAsync(ObservationTimeout, TestContext.Current.CancellationToken);
+        var retirement = owner.DisposeAsync().AsTask();
+        pod.Cancel();
+        Assert.Same(failure, await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            retirement.WaitAsync(Deadline, TestContext.Current.CancellationToken)));
+        Assert.Same(failure, await Assert.ThrowsAsync<InvalidOperationException>(() => inspecting));
+        Assert.Equal(1, calls);
+        Assert.Empty(dialogs.Active);
+    }
 }

@@ -220,8 +220,10 @@
                         <span>@(dirty.Count == 0 ? L["Workspace:CfgDiffClean"] : L["Workspace:CfgDiff", dirty.Count, string.Join(", ", dirty.Select(FieldName))])</span>
                     </div>
                     <div class="k8-cfg-foot-acts">
-                        <MudButton StartIcon="@MoIcons.Undo" Class="k8-button" Variant="Variant.Outlined" Size="Size.Small"
-                                   Disabled="@_visit.IsBusy" OnClick="LoadAsync">@L["Workspace:CfgDiscard"]</MudButton>
+                        <button type="button" class="mo-button k8-button" data-variant="outlined" data-size="small"
+                                disabled="@_visit.IsBusy" @onclick="LoadAsync">
+                            <MoIcon Icon="@MoIcons.Undo" />@L["Workspace:CfgDiscard"]
+                        </button>
                         @SaveButton()
                     </div>
                 </footer>
@@ -311,8 +313,13 @@
 
     private string FieldName(K8SRuntimeConfigField field) => L[$"Workspace:ChangedField:{field}"];
     private static RenderFragment Mark(MoVisualRole role, string text) => @<MoValueMark Role="@role">@text</MoValueMark>;
-    private RenderFragment SaveButton() => @<MoAuthorize Permission="@K8SPermissions.ManageConfig" Context="access"><MudButton Class="k8-button" Color="Color.Primary" Variant="Variant.Filled"
-        StartIcon="@MoIcons.Save" Size="Size.Small" Disabled="@(!CanSave)" OnClick="SaveAsync">@L["Workspace:CfgSave"]</MudButton></MoAuthorize>;
+
+    private RenderFragment SaveButton() => @<MoAuthorize Permission="@K8SPermissions.ManageConfig" Context="access">
+        <button type="button" class="mo-button k8-button" data-tone="primary" data-variant="filled" data-size="small"
+                disabled="@(!CanSave)" @onclick="SaveAsync">
+            <MoIcon Icon="@MoIcons.Save" />@L["Workspace:CfgSave"]
+        </button>
+    </MoAuthorize>;
 
     private static RenderFragment GroupHeading(string icon, MoVisualRole role, string title, string description) => @<div class="k8-cfg-ghead">
         <span class="k8-empty-icon @role.ToCssClass()"><MoIcon Icon="@icon" Size="18px" /></span>
