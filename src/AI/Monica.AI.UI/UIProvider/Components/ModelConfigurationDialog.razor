@@ -7,12 +7,12 @@
 @inject IStringLocalizer<AIResource> L
 @implements IAsyncDisposable
 
-<MudDialog Class="aiw-compact-dialog aiw-editor aiw-model-editor" Gutters="false" TitleClass="pa-0" ContentClass="pa-0" ActionsClass="pa-0">
+<MoDialog Class="aiw-compact-dialog aiw-editor" Dismissible="@(!_saving)">
     <TitleContent>
         <AIWorkspaceEditorHeading Title="@(Model is null ? L["Settings:AddModel"] : L["Settings:EditModel"])"
                                   Caption="@ProviderCaption" Icon="@(_kind == AIModelKind.Chat ? MoIcons.Bot : MoIcons.Braces)" Tone="MoVisualRole.Info" />
     </TitleContent>
-    <DialogContent>
+    <ChildContent>
         <div class="aiw-editor-fields model-form">
             @if (IsProviderDraft) { <p class="form-help">@L["Settings:Dialog:NestedModelScope"]</p> }
             <fieldset class="model-fields" aria-busy="@Busy.ToString().ToLowerInvariant()">
@@ -144,8 +144,8 @@
             </fieldset>
             @if (_error is not null) { <MudAlert Icon="@MoIcons.Error" Severity="Severity.Error" Dense="true">@_error</MudAlert> }
         </div>
-    </DialogContent>
-    <DialogActions>
+    </ChildContent>
+    <FooterContent>
         <div class="aiw-editor-actions model-dialog-actions">
             <MudButton Class="mo-vl-button" Ripple="false" StartIcon="@MoIcons.Refresh" Disabled="@Busy" OnClick="Reset">@L["Settings:ResetForm"]</MudButton>
             <div>
@@ -154,5 +154,5 @@
                            aria-disabled="@Busy.ToString().ToLowerInvariant()">@L["Settings:Dialog:SaveModel"]</MudButton>
             </div>
         </div>
-    </DialogActions>
-</MudDialog>
+    </FooterContent>
+</MoDialog>

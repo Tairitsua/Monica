@@ -6,6 +6,7 @@ using Monica.AI.Providers;
 using Monica.Core.Results;
 using Monica.AI.UI.Shared.Support;
 using MudBlazor;
+using Monica.UI.Shared.Components.Dialogs;
 
 namespace Monica.AI.UI.UIProvider.Components;
 
@@ -13,7 +14,7 @@ namespace Monica.AI.UI.UIProvider.Components;
 public partial class ModelConfigurationDialog
 {
     /// <summary>The containing dialog; a successful save closes it.</summary>
-    [CascadingParameter] public IMudDialogInstance Dialog { get; set; } = null!;
+    [CascadingParameter] public MoDialogSession Dialog { get; set; } = null!;
     /// <summary>Initial saved or discovered values; null creates an empty draft.</summary>
     [Parameter] public AIModelConfiguration? Model { get; set; }
     /// <summary>Indicates that save changes only the containing unsaved provider draft.</summary>
@@ -54,6 +55,7 @@ public partial class ModelConfigurationDialog
 
     protected override void OnInitialized()
     {
+        if (!Dialog.TryRegisterRetirement(() => _lifetime.RetireAsync().AsTask())) return;
         if (Model is { } model) _initialModel = model with { ReasoningLevels = model.ReasoningLevels.ToArray() };
         Reset();
     }
@@ -199,7 +201,7 @@ public partial class ModelConfigurationDialog
                 : await OnSave(draft);
             if (_lifetime.IsRetired) return;
             _error = error;
-            if (error is null) Dialog.Close(DialogResult.Ok(true));
+            if (error is null) Dialog.Accept(true);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { }
         catch (Exception) { if (!_lifetime.IsRetired) _error = L["Error:Generic"]; }
@@ -213,12 +215,7 @@ public partial class ModelConfigurationDialog
         catch (JSDisconnectedException) { }
     }
 
-    private async Task Cancel()
-    {
-        var retirement = DisposeAsync();
-        Dialog.Cancel();
-        await retirement;
-    }
+    private void Cancel() => Dialog.Cancel();
 
     /// <summary>Cancels and drains discovery and save callbacks after the dialog closes.</summary>
     public ValueTask DisposeAsync() => _lifetime.RetireAsync();

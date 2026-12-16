@@ -4,11 +4,11 @@
 @implements IAsyncDisposable
 @inject IStringLocalizer<AIResource> L
 
-<MudDialog Class="aiw-compact-dialog" Visible="@Open" VisibleChanged="@OpenChanged" Options="@DialogOptions" ContentClass="pa-0" Style="max-height:calc(100dvh - 24px);margin:12px">
+<MoDialog Class="aiw-compact-dialog" Width="36rem" Open="@Open" OpenChanged="@OpenChanged" Dismissible="@(!_working)">
     <TitleContent>
         <div class="archive-title"><MoIcon Icon="@MoIcons.Archive" Size="16px" /><span>@L["Session:Archive:Title"]</span></div>
     </TitleContent>
-    <DialogContent>
+    <ChildContent>
         <div class="archive-manager" aria-busy="@_working.ToString().ToLowerInvariant()">
             <p class="archive-description">@L["Session:Archive:Description"]</p>
             @if (HasConflict)
@@ -70,11 +70,11 @@
                 }
             }
         </div>
-    </DialogContent>
-    <DialogActions>
+    </ChildContent>
+    <FooterContent>
         <ChatArchiveCloseButton Disabled="@_working" FocusRequest="@_focusCloseRequest" OnClick="@CloseAsync" />
-    </DialogActions>
-</MudDialog>
+    </FooterContent>
+</MoDialog>
 
 @code {
     [Parameter] public bool Open { get; set; }
@@ -93,7 +93,6 @@
     private Task? _retirement;
     private int _focusCloseRequest;
     private bool ActionsDisabled => Disabled || HasConflict || _working || _disposed;
-    private DialogOptions DialogOptions => new() { MaxWidth = MaxWidth.Small, FullWidth = true, CloseButton = !_working, CloseOnEscapeKey = !_working, BackdropClick = !_working };
     private IReadOnlyList<ChatSessionSummary> VisibleSessions => Sessions.Where(item => item.Title.Contains(_search.Trim(), StringComparison.CurrentCultureIgnoreCase)).ToArray();
     private bool AllVisibleSelected => VisibleSessions.Count > 0 && VisibleSessions.All(item => _selected.Contains(item.SessionId));
 

@@ -5,16 +5,15 @@
 @using Monica.AI.UI.Localization
 @implements IAsyncDisposable
 @inject McpFacade McpFacade
-@using Monica.UI.Shared.Components.Dialogs
 @inject IStringLocalizer<AIResource> L
 
-<MudDialog Class="aiw-compact-dialog" Style="width:calc(100vw - 24px);max-height:calc(100dvh - 24px);margin:12px" Gutters="false" TitleClass="pa-0" ContentClass="pa-0" ActionsClass="pa-0">
+<MoDialog Class="aiw-compact-dialog" Dismissible="@(!_isSaving)">
     <TitleContent>
         <div class="external-mcp-heading">
             <MoDialogHeading Text="@(IsEdit ? L["Capabilities:Mcp:Dialog:EditTitle"] : L["Capabilities:Mcp:Dialog:AddTitle"])" />
         </div>
     </TitleContent>
-    <DialogContent>
+    <ChildContent>
         <div class="external-mcp-form">
         <MudForm>
             <fieldset class="profile-fields" disabled="@_isSaving">
@@ -182,8 +181,8 @@
             </fieldset>
         </MudForm>
         </div>
-    </DialogContent>
-    <DialogActions>
+    </ChildContent>
+    <FooterContent>
         <div class="external-mcp-actions">
         <MudButton Class="mo-vl-button" Ripple="false" Variant="Variant.Outlined"
                    StartIcon="@MoIcons.Pulse"
@@ -207,5 +206,5 @@
         </MudButton>
         </div>
         </div>
-    </DialogActions>
-</MudDialog>
+    </FooterContent>
+</MoDialog>

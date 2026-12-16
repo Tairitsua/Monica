@@ -6,7 +6,7 @@ using Monica.AI.UI.UIChat.Components;
 using Monica.AI.UI.UIChat.Models;
 using Monica.AI.UI.UIChat.Support;
 using Monica.Core.Results;
-using MudBlazor;
+using Monica.UI.Shared.Components.Dialogs;
 
 namespace Monica.AI.UI.UIChat.State;
 
@@ -71,9 +71,9 @@ public sealed partial class ChatPageState
         var error = result.WithoutData();
         var compacted = result.Data;
         if (result.IsFailure() || compacted is null) SetError(error.Message);
-        else if (!_disposed) snackbar.Add(compacted.Applied
+        else if (!_disposed) notices.Publish(compacted.Applied
             ? localizer["Workbench:CompactionSummary", compacted.BeforeTokens, compacted.AfterTokens]
-            : compacted.Reason ?? localizer["Workbench:NothingToCompact"], Severity.Info);
+            : compacted.Reason ?? localizer["Workbench:NothingToCompact"], MoNoticeKind.Info);
     }
 
     /// <summary>Requests cancellation; the recorded interrupted work remains inspectable.</summary>
@@ -200,9 +200,9 @@ public sealed partial class ChatPageState
             try
             {
                 var result = await ShowDialogAsync<ExternalScriptApprovalDialog>(localizer["Chat:Approval:Title"],
-                    new DialogParameters { [nameof(ExternalScriptApprovalDialog.Request)] = approval },
-                    new DialogOptions { FullWidth = true, MaxWidth = MaxWidth.Medium, CloseButton = true, CloseOnEscapeKey = true }, token);
-                if (result is { Canceled: false, Data: bool approved })
+                    new Dictionary<string, object?> { [nameof(ExternalScriptApprovalDialog.Request)] = approval },
+                    new MoDialogOptions { Width = "58rem" }, token);
+                if (result is { Accepted: true, Value: bool approved })
                     DecideExternalApproval(approval, approved);
             }
             catch (OperationCanceledException) when (token.IsCancellationRequested) { }

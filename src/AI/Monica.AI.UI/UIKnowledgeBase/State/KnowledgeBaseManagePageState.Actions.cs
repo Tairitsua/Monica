@@ -2,7 +2,7 @@ using Microsoft.AspNetCore.Components.Forms;
 using Monica.AI.KnowledgeBase.Models;
 using Monica.AI.UI.UIKnowledgeBase.Components;
 using Monica.Core.Results;
-using MudBlazor;
+using Monica.UI.Shared.Components.Dialogs;
 
 namespace Monica.AI.UI.UIKnowledgeBase.State;
 
@@ -37,14 +37,13 @@ public sealed partial class KnowledgeBaseManagePageState
     {
         _session.CheckCurrent();
         var originKnowledgeBase = SelectedKnowledgeBase;
-        var confirmed = await _session.ShowMessageBoxAsync(
+        var confirmed = await _session.ConfirmAsync(
             _localizer["Common:Confirm"],
             _localizer["KnowledgeBase:Manage:DeleteConfirm", knowledgeBase.Name],
-            yesText: _localizer["Common:Delete"],
-            cancelText: _localizer["Common:Cancel"]);
+            confirmLabel: _localizer["Common:Delete"]);
         _session.CheckCurrent();
 
-        if (confirmed != true)
+        if (!confirmed)
         {
             return;
         }
@@ -55,11 +54,11 @@ public sealed partial class KnowledgeBaseManagePageState
         var error = deleteResult;
         if (deleteResult.IsFailure())
         {
-            _snackbar.Add($"{_localizer["Common:Error"]}: {error.Message}", Severity.Error);
+            _notices.Publish($"{_localizer["Common:Error"]}: {error.Message}", MoNoticeKind.Error);
             return;
         }
 
-        _snackbar.Add(_localizer["Common:Success"], Severity.Success);
+        _notices.Publish(_localizer["Common:Success"], MoNoticeKind.Success);
         if (string.Equals(originKnowledgeBase?.Id, knowledgeBase.Id, StringComparison.OrdinalIgnoreCase))
         {
             SelectedKnowledgeBase = null;
@@ -83,11 +82,11 @@ public sealed partial class KnowledgeBaseManagePageState
         _session.CheckCurrent();
         var result = await _session.ShowAsync<CreateKnowledgeBaseDialog>(
             _localizer["RAG:Manage:CreateDialog:Title"],
-            new DialogParameters(),
-            new DialogOptions { MaxWidth = MaxWidth.Small, FullWidth = true });
+            new Dictionary<string, object?>(),
+            new MoDialogOptions { Width = "36rem" });
         _session.CheckCurrent();
 
-        if (result is not { Canceled: false, Data: KnowledgeBaseDialogResult data })
+        if (result is not { Accepted: true, Value: KnowledgeBaseDialogResult data })
         {
             return;
         }
@@ -98,11 +97,11 @@ public sealed partial class KnowledgeBaseManagePageState
         var error = createResult;
         if (createResult.IsFailure())
         {
-            _snackbar.Add($"{_localizer["Common:Error"]}: {error.Message}", Severity.Error);
+            _notices.Publish($"{_localizer["Common:Error"]}: {error.Message}", MoNoticeKind.Error);
             return;
         }
 
-        _snackbar.Add(_localizer["Common:Success"], Severity.Success);
+        _notices.Publish(_localizer["Common:Success"], MoNoticeKind.Success);
         await LoadKnowledgeBasesAsync();
         _session.CheckCurrent();
     }
@@ -122,7 +121,7 @@ public sealed partial class KnowledgeBaseManagePageState
             return;
         }
 
-        var parameters = new DialogParameters
+        var parameters = new Dictionary<string, object?>
         {
             { nameof(CreateKnowledgeBaseDialog.InitialId), originKnowledgeBase.Id },
             { nameof(CreateKnowledgeBaseDialog.InitialName), originKnowledgeBase.Name },
@@ -134,10 +133,10 @@ public sealed partial class KnowledgeBaseManagePageState
         var result = await _session.ShowAsync<CreateKnowledgeBaseDialog>(
             _localizer["RAG:Manage:EditDialog:Title"],
             parameters,
-            new DialogOptions { MaxWidth = MaxWidth.Small, FullWidth = true });
+            new MoDialogOptions { Width = "36rem" });
         _session.CheckCurrent();
 
-        if (result is not { Canceled: false, Data: KnowledgeBaseDialogResult data })
+        if (result is not { Accepted: true, Value: KnowledgeBaseDialogResult data })
         {
             return;
         }
@@ -151,11 +150,11 @@ public sealed partial class KnowledgeBaseManagePageState
         var error = updateResult;
         if (updateResult.IsFailure())
         {
-            _snackbar.Add($"{_localizer["Common:Error"]}: {error.Message}", Severity.Error);
+            _notices.Publish($"{_localizer["Common:Error"]}: {error.Message}", MoNoticeKind.Error);
             return;
         }
 
-        _snackbar.Add(_localizer["Common:Success"], Severity.Success);
+        _notices.Publish(_localizer["Common:Success"], MoNoticeKind.Success);
         await RefreshSelectedKnowledgeBaseAsync();
         _session.CheckCurrent();
     }
@@ -183,7 +182,7 @@ public sealed partial class KnowledgeBaseManagePageState
         var documents = documentsResult.Data;
         if (documentsResult.IsFailure() || documents is null)
         {
-            _snackbar.Add($"{_localizer["Common:Error"]}: {error.Message}", Severity.Error);
+            _notices.Publish($"{_localizer["Common:Error"]}: {error.Message}", MoNoticeKind.Error);
             return;
         }
 
@@ -191,7 +190,7 @@ public sealed partial class KnowledgeBaseManagePageState
             .Select(document => document.Id)
             .ToHashSet(StringComparer.OrdinalIgnoreCase);
 
-        var parameters = new DialogParameters
+        var parameters = new Dictionary<string, object?>
         {
             { nameof(DocumentSelectionDialog.AvailableDocuments), documents.ToList() },
             { nameof(DocumentSelectionDialog.ExistingDocumentIds), existingDocumentIds }
@@ -200,10 +199,10 @@ public sealed partial class KnowledgeBaseManagePageState
         var result = await _session.ShowAsync<DocumentSelectionDialog>(
             _localizer["KnowledgeBase:DocumentImport:Title"],
             parameters,
-            new DialogOptions { MaxWidth = MaxWidth.Medium, FullWidth = true });
+            new MoDialogOptions { Width = "58rem" });
         _session.CheckCurrent();
 
-        if (result is not { Canceled: false, Data: List<string> selectedDocumentIds })
+        if (result is not { Accepted: true, Value: List<string> selectedDocumentIds })
         {
             return;
         }
@@ -218,13 +217,13 @@ public sealed partial class KnowledgeBaseManagePageState
         var importResult = importResultEnvelope.Data;
         if (importResultEnvelope.IsFailure() || importResult is null)
         {
-            _snackbar.Add($"{_localizer["Common:Error"]}: {addError.Message}", Severity.Error);
+            _notices.Publish($"{_localizer["Common:Error"]}: {addError.Message}", MoNoticeKind.Error);
             return;
         }
 
-        _snackbar.Add(
+        _notices.Publish(
             _localizer["KnowledgeBase:DocumentImport:Imported", importResult.AddedCount, importResult.SkippedCount],
-            Severity.Success);
+            MoNoticeKind.Success);
         await LoadDocumentInventoryAsync();
         _session.CheckCurrent();
     }
@@ -249,7 +248,7 @@ public sealed partial class KnowledgeBaseManagePageState
             const long maxFileSize = 10 * 1024 * 1024;
             if (file.Size > maxFileSize)
             {
-                _snackbar.Add(_localizer["RAG:Indexing:FileTooLarge"], Severity.Error);
+                _notices.Publish(_localizer["RAG:Indexing:FileTooLarge"], MoNoticeKind.Error);
                 return;
             }
 
@@ -267,18 +266,18 @@ public sealed partial class KnowledgeBaseManagePageState
             var error = uploadResult;
             if (uploadResult.IsFailure())
             {
-                _snackbar.Add($"{_localizer["Common:Error"]}: {error.Message}", Severity.Error);
+                _notices.Publish($"{_localizer["Common:Error"]}: {error.Message}", MoNoticeKind.Error);
                 return;
             }
 
-            _snackbar.Add(_localizer["Common:Success"], Severity.Success);
+            _notices.Publish(_localizer["Common:Success"], MoNoticeKind.Success);
             await LoadDocumentInventoryAsync();
             _session.CheckCurrent();
         }
         catch (OperationCanceledException) { throw; }
         catch (Exception ex)
         {
-            _snackbar.Add($"{_localizer["Common:Error"]}: {ex.Message}", Severity.Error);
+            _notices.Publish($"{_localizer["Common:Error"]}: {ex.Message}", MoNoticeKind.Error);
         }
     }
 
@@ -294,14 +293,13 @@ public sealed partial class KnowledgeBaseManagePageState
         var originKnowledgeBase = SelectedKnowledgeBase;
         if (originKnowledgeBase is null || !string.Equals(originKnowledgeBase.Id, document.KnowledgeBaseId, StringComparison.OrdinalIgnoreCase)) return;
 
-        var confirmed = await _session.ShowMessageBoxAsync(
+        var confirmed = await _session.ConfirmAsync(
             _localizer["Common:Confirm"],
             _localizer["RAG:DocumentQueue:DeleteConfirm", document.Name],
-            yesText: _localizer["Common:Delete"],
-            cancelText: _localizer["Common:Cancel"]);
+            confirmLabel: _localizer["Common:Delete"]);
         _session.CheckCurrent();
 
-        if (confirmed != true)
+        if (!confirmed)
         {
             return;
         }
@@ -312,11 +310,11 @@ public sealed partial class KnowledgeBaseManagePageState
         var error = removeResult;
         if (removeResult.IsFailure())
         {
-            _snackbar.Add($"{_localizer["Common:Error"]}: {error.Message}", Severity.Error);
+            _notices.Publish($"{_localizer["Common:Error"]}: {error.Message}", MoNoticeKind.Error);
             return;
         }
 
-        _snackbar.Add(_localizer["Common:Success"], Severity.Success);
+        _notices.Publish(_localizer["Common:Success"], MoNoticeKind.Success);
         await RefreshSelectedKnowledgeBaseAsync();
         _session.CheckCurrent();
         await LoadDocumentInventoryAsync();
@@ -341,11 +339,11 @@ public sealed partial class KnowledgeBaseManagePageState
         var preview = result.Data;
         if (result.IsFailure() || preview is null)
         {
-            _snackbar.Add($"{_localizer["Common:Error"]}: {error.Message}", Severity.Error);
+            _notices.Publish($"{_localizer["Common:Error"]}: {error.Message}", MoNoticeKind.Error);
             return;
         }
 
-        var parameters = new DialogParameters
+        var parameters = new Dictionary<string, object?>
         {
             { nameof(KnowledgeBaseDocumentPreviewDialog.DocumentName), preview.DocumentName },
             { nameof(KnowledgeBaseDocumentPreviewDialog.DocumentPath), preview.DocumentId },
@@ -357,7 +355,7 @@ public sealed partial class KnowledgeBaseManagePageState
         await _session.ShowAsync<KnowledgeBaseDocumentPreviewDialog>(
             _localizer["KnowledgeBase:Documents:Preview:Title"],
             parameters,
-            new DialogOptions { MaxWidth = MaxWidth.Large, FullWidth = true });
+            new MoDialogOptions { Width = "76rem" });
         _session.CheckCurrent();
     }
 
@@ -376,14 +374,13 @@ public sealed partial class KnowledgeBaseManagePageState
             return;
         }
 
-        var confirmed = await _session.ShowMessageBoxAsync(
+        var confirmed = await _session.ConfirmAsync(
             _localizer["Common:Confirm"],
             _localizer["RAG:DocumentQueue:ClearDocumentsConfirm", originKnowledgeBase.Name],
-            yesText: _localizer["RAG:DocumentQueue:Actions:ClearDocuments"],
-            cancelText: _localizer["Common:Cancel"]);
+            confirmLabel: _localizer["RAG:DocumentQueue:Actions:ClearDocuments"]);
         _session.CheckCurrent();
 
-        if (confirmed != true)
+        if (!confirmed)
         {
             return;
         }
@@ -394,11 +391,11 @@ public sealed partial class KnowledgeBaseManagePageState
         var removedCount = result.Data;
         if (result.IsFailure())
         {
-            _snackbar.Add($"{_localizer["Common:Error"]}: {error.Message}", Severity.Error);
+            _notices.Publish($"{_localizer["Common:Error"]}: {error.Message}", MoNoticeKind.Error);
             return;
         }
 
-        _snackbar.Add(_localizer["RAG:DocumentQueue:Messages:DocumentsCleared", removedCount], Severity.Success);
+        _notices.Publish(_localizer["RAG:DocumentQueue:Messages:DocumentsCleared", removedCount], MoNoticeKind.Success);
         await RefreshSelectedKnowledgeBaseAsync();
         _session.CheckCurrent();
         await LoadDocumentInventoryAsync();
@@ -418,10 +415,9 @@ public sealed partial class KnowledgeBaseManagePageState
             ? _localizer["Common:Error"].Value
             : document.ErrorMessage;
 
-        await _session.ShowMessageBoxAsync(
+        await _session.ShowErrorAsync(
             _localizer["Common:Error"],
-            $"{document.Name}\n\n{message}",
-            yesText: _localizer["Common:Close"]);
+            $"{document.Name}\n\n{message}");
         _session.CheckCurrent();
     }
 

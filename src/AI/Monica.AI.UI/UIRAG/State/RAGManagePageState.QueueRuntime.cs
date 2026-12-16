@@ -1,6 +1,6 @@
 using Monica.AI.KnowledgeBase.Models;
 using Monica.AI.RAG.Models;
-using MudBlazor;
+using Monica.UI.Shared.Components.Dialogs;
 
 namespace Monica.AI.UI.UIRAG.State;
 
@@ -111,7 +111,7 @@ public sealed partial class RAGManagePageState
             return true;
         }
 
-        _snackbar.Add(_localizer["RAG:EmbeddingModel:BindingRequired"], Severity.Warning);
+        _notices.Publish(_localizer["RAG:EmbeddingModel:BindingRequired"], MoNoticeKind.Warning);
         return false;
     }
 

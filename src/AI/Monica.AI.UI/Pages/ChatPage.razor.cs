@@ -16,7 +16,7 @@ using Monica.UI.Shell.Support;
 using Monica.AI.UI.Localization;
 using Monica.AI.UI.UIChat.State;
 using Monica.AI.UI.UIChat.Support;
-using MudBlazor;
+using Monica.UI.Shared.Components.Dialogs;
 
 namespace Monica.AI.UI.Pages;
 
@@ -33,7 +33,7 @@ public partial class ChatPage : IAsyncDisposable
     [Inject] private AIConfigurationFacade Configuration { get; set; } = null!;
     [Inject] private AgentCapabilityFacade Capabilities { get; set; } = null!;
     [Inject] private McpFacade Mcp { get; set; } = null!;
-    [Inject] private ISnackbar Snackbar { get; set; } = null!;
+    [Inject] private MoNotifications Notices { get; set; } = null!;
     [Inject] private AIWorkspaceProbeJournal Observations { get; set; } = null!;
     [SupplyParameterFromQuery(Name = "q")] private string? SessionFilter { get; set; }
     [SupplyParameterFromQuery(Name = "session")] private string? SessionInUrl { get; set; }
@@ -88,7 +88,6 @@ public partial class ChatPage : IAsyncDisposable
     {
         _capabilityState = new(Capabilities, Mcp, L, Observations, AgentCapabilityKind.Skill);
         PageState = StateFactory.Create();
-        PageState.SetDialogDispatcher(action => InvokeAsync(action));
         PageState.StateChanged += OnStateChanged;
         await PageState.InitializeAsync();
         if (!_disposed) _canManageProviders = await PageAccess.IsAuthorizedAsync(ProviderManagePage.PAGE_URL, _inspectionLifetime.Token);
@@ -234,12 +233,12 @@ public partial class ChatPage : IAsyncDisposable
         if (_disposed) return;
         if (!outcome.Persisted)
         {
-            Snackbar.Add(outcome.Error ?? L["Error:Generic"].Value, Severity.Error);
+            Notices.Publish(outcome.Error ?? L["Error:Generic"].Value, MoNoticeKind.Error);
             return;
         }
 
-        Snackbar.Add(outcome.Warning ?? L["Common:Success"].Value,
-            outcome.Warning is null ? Severity.Success : Severity.Warning);
+        Notices.Publish(outcome.Warning ?? L["Common:Success"].Value,
+            outcome.Warning is null ? MoNoticeKind.Success : MoNoticeKind.Warning);
         if (outcome.Status != CapabilityMutationStatus.PersistedButRefreshFailed)
             await UpdateCapabilityCandidatesAsync();
     }
