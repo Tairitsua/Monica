@@ -44,7 +44,8 @@ builder.AddMonica(monica =>
 Expose `POST /git/webhooks/{provider}` via `EnableMinimalApi` or the host's `EnableMinimalApiByDefault`. Register singleton providers inside `AddMonica`:
 
 - **Built-in push handlers:** `UseGitHubWebhookProvider(options => options.Secret = ...)`, `UseGitLabWebhookProvider(options => options.Token = ...)`. Routes use the finalized option `RouteSegment` (defaults: `github`, `gitlab`).
-- **Derived handlers:** `UseGitHubWebhookProvider<TProvider>(configure)`, `UseGitLabWebhookProvider<TProvider>(configure)`; the bases enforce authentication.
+- Register derived handlers with `UseGitHubWebhookProvider<TProvider>(configure)` or `UseGitLabWebhookProvider<TProvider>(configure)`. Pass `IOptions<ModuleGitOption>` and `ILogger<TProvider>` to the corresponding GitHub or GitLab base. It authenticates requests and logs malformed JSON.
+- The general `GitWebhookProviderBase` has a parameterless constructor. Inject `ILogger<TProvider>` only if your custom provider logs.
 - **Explicit routes:** `AddWebhookProvider<TProvider>("route")` for any `IGitWebhookProvider`. Routes are case-insensitive, nonempty, ASCII letters/digits/`.`/`_`/`-` only, excluding `.` and `..`. Same-type repeats are idempotent; different types conflict.
 
 Registering any GitHub/GitLab base-family provider requires its non-blank credential, even via an explicit route. GitLab tokens allow printable US-ASCII (0x20–0x7E), including internal spaces but no leading/trailing whitespace. These shared credentials protect the provider, not individual repositories; sync targets only host-registered repositories. Option diagnostics redact both. Other providers own authentication without built-in credentials.

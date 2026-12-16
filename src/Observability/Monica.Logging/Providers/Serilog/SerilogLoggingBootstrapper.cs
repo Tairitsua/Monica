@@ -1,31 +1,19 @@
 using Microsoft.Extensions.Configuration;
-using Serilog;
-using Serilog.Core;
-using Serilog.Extensions.Logging;
 using Monica.Logging.Extensions;
 using Monica.Logging.Services.Support;
 using Monica.Modules;
+using Serilog;
+using Serilog.Core;
 
 namespace Monica.Logging.Providers.Serilog;
 
 internal static class SerilogLoggingBootstrapper
 {
-    public static Logger CreateLogger(IConfiguration configuration, ModuleLoggingOption option,
-        LoggerProviderCollection? providers = null)
+    public static Logger CreateLogger(IConfiguration configuration, ModuleLoggingOption option)
     {
         var loggerConfiguration = new LoggerConfiguration()
+            .MinimumLevel.Verbose()
             .ReadFrom.Configuration(configuration);
-
-        var sensitivePaths = option.SensitiveQueryStringPathPrefixes
-            .Where(static path => !string.IsNullOrWhiteSpace(path))
-            .Select(static path => path.Trim().TrimEnd('/'))
-            .Where(static path => path.Length > 0)
-            .Distinct(StringComparer.OrdinalIgnoreCase)
-            .ToArray();
-        if (sensitivePaths.Length > 0)
-            loggerConfiguration.Filter.ByExcluding(logEvent => HostingRequestQueryFilter.Excludes(logEvent, sensitivePaths));
-        if (providers is not null)
-            loggerConfiguration.WriteTo.Providers(providers);
 
         if (option.CustomLoggerFactory is { } customLoggerFactory)
         {
@@ -49,11 +37,6 @@ internal static class SerilogLoggingBootstrapper
         if (option.EnableThreadNameEnricher)
         {
             configuration = configuration.Enrich.WithThreadName();
-        }
-
-        if (option.EnableTraceIdEnricher)
-        {
-            configuration = configuration.Enrich.WithTraceId();
         }
 
         return configuration;
@@ -80,5 +63,4 @@ internal static class SerilogLoggingBootstrapper
 
         return configuration;
     }
-
 }

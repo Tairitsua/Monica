@@ -12,12 +12,12 @@ namespace Monica.EventBus.Providers.Local;
 /// <param name="serviceScopeFactory">Creates scopes for event handlers.</param>
 /// <param name="eventHandlerInvoker">Invokes resolved event handlers.</param>
 /// <param name="subscriptionManager">Owns this host's subscription catalog.</param>
-/// <param name="loggerFactory">Creates the event bus logger.</param>
+/// <param name="logger">The host-owned logger for this event bus.</param>
 /// <param name="serviceKey">An optional keyed-provider identifier.</param>
 public class LocalEventBus(
     IServiceScopeFactory serviceScopeFactory,
     IEventHandlerInvoker eventHandlerInvoker,
     IEventSubscriptionRegistry subscriptionManager,
-    ILoggerFactory loggerFactory,
+    ILogger<LocalEventBus> logger,
     string? serviceKey = null)
-    : LocalEventBusBase(serviceScopeFactory, eventHandlerInvoker, subscriptionManager, loggerFactory, serviceKey);
+    : LocalEventBusBase(serviceScopeFactory, eventHandlerInvoker, subscriptionManager, logger, serviceKey);

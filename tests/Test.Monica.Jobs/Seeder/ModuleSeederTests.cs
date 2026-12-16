@@ -167,7 +167,7 @@ public sealed class ModuleSeederTests
         snapshot.Seeders.Should().ContainSingle().Which.Status.Should().Be(SeederStatus.Cancelled);
     }
 
-    private sealed class SeederTestApplicationFactory : MonicaTestApplicationFactory<SeederBase>
+    private sealed class SeederTestApplicationFactory : MonicaTestApplicationFactory<ISeeder>
     {
         protected override void ConfigureMonica(IMonicaBuilder builder)
         {
@@ -177,7 +177,7 @@ public sealed class ModuleSeederTests
     }
 
     private sealed class OptionalFailFastSeederTestApplicationFactory
-        : MonicaTestApplicationFactory<SeederBase>
+        : MonicaTestApplicationFactory<ISeeder>
     {
         protected override IEnumerable<Assembly> TypeDiscoveryAssemblies => [OptionalFailFastSeederAssembly];
 

@@ -18,7 +18,6 @@ namespace Monica.Core.HostedService.Abstractions;
 /// </summary>
 public abstract class MoHostedService : IHostedService, IMoHostedService, IHostedServiceRuntimeOwner
 {
-    private readonly ILogger _logger;
     private readonly IServiceScopeFactory _serviceScopeFactory;
     private readonly ModuleHostedServiceOption _options;
     private readonly IObservableInstanceRegistry _observableManager;
@@ -40,10 +39,11 @@ public abstract class MoHostedService : IHostedService, IMoHostedService, IHoste
         _observableManager = observableManager;
         _options = options.Value;
         _serviceScopeFactory = serviceScopeFactory;
-        _logger = logger ?? throw new ArgumentNullException(nameof(logger));
+        Logger = logger ?? throw new ArgumentNullException(nameof(logger));
     }
 
-    protected ILogger Logger => _logger;
+    /// <summary>Gets the host-owned logger shared by the service and its lifecycle diagnostics.</summary>
+    protected ILogger Logger { get; }
 
     /// <summary>
     /// Gets the name of the service for identification purposes

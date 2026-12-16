@@ -273,8 +273,6 @@
         var link = IdentityLink(id, id.Display);
         var (template, next, values) = exposure.State switch
         {
-            ExposureState.Bypass => (L["Workbench:Advice:Bypass"], L["Workbench:Advice:BypassNext", winner.Index],
-                new[] { link, Plain(winner.Index), Plain(own.Index) }),
             ExposureState.Elsewhere => (L["Workbench:Advice:Elsewhere"], L["Workbench:Advice:ElsewhereNext"],
                 new[] { link, Strong(Implementation(L, winner)), Plain(Lifetime(L, winner.Lifetime)),
                     Plain(winner.Index), Strong(implementation.Display), Plain(Lifetime(L, own.Lifetime)) }),
@@ -313,7 +311,6 @@
 
     private string ActivationTip(DependencyInjectionActivation activation) => activation switch
     {
-        DependencyInjectionActivation.MonicaActivated => L["Workbench:ActivationTips:Monica"],
         DependencyInjectionActivation.Forward => L["Workbench:ActivationTips:Forward"],
         DependencyInjectionActivation.Factory => L["Workbench:ActivationTips:Factory"],
         _ => L["Workbench:ActivationTips:Direct"]
@@ -321,7 +318,6 @@
 
     private string State(ExposureState state) => state switch
     {
-        ExposureState.Bypass => L["Workbench:States:Bypass"],
         ExposureState.Elsewhere => L["Workbench:States:Elsewhere"],
         ExposureState.Twice => L["Workbench:States:Twice"],
         ExposureState.Kept => L["Workbench:States:Kept"],
@@ -331,7 +327,7 @@
 
     private static string StateRole(ExposureState state) => state switch
     {
-        ExposureState.Bypass or ExposureState.Absent => "role-error",
+        ExposureState.Absent => "role-error",
         ExposureState.Elsewhere or ExposureState.Twice => "role-warning",
         ExposureState.Resolves => "role-success",
         _ => "role-neutral"

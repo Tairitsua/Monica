@@ -11,7 +11,8 @@ namespace Monica.Logging.Extensions;
 public static class SerilogLoggerFilterExtensions
 {
     /// <summary>
-    /// Filters out duplicate rendered log messages in a fixed window from their first emission.
+    /// Filters duplicate rendered messages for Serilog sinks only, in a fixed window from their first emission.
+    /// Other host providers, including OpenTelemetry, receive their events independently.
     /// </summary>
     /// <remarks>
     /// Only events matching <paramref name="inclusionPredicate"/> are tracked. At the 16,384 active-message

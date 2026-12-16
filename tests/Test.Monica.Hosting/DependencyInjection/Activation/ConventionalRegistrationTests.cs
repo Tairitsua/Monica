@@ -2,6 +2,8 @@ using Monica.Testing.Hosting;
 using AwesomeAssertions;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
+using Monica.Application.Abstractions;
 using Monica.Core.Modularity.Extensions;
 using Monica.Core.Results;
 using Monica.Core.DependencyInjection.Abstractions;
@@ -30,6 +32,7 @@ public sealed class ConventionalRegistrationTests
 
         first.Should().BeOfType<InheritedService>();
         first.Should().BeSameAs(repeated);
+        first.Should().BeSameAs(firstScope.ServiceProvider.GetRequiredService<InheritedService>());
         first.Should().NotBeSameAs(second);
     }
 
@@ -42,6 +45,25 @@ public sealed class ConventionalRegistrationTests
         var implementation = host.Services.GetRequiredService<ConventionNamedService>();
 
         exposed.Should().BeSameAs(implementation);
+    }
+
+    [Fact]
+    public async Task Composition_WhenDomainServiceOverridesLifetime_ShouldUseDirectActivationAndHostLogger()
+    {
+        using var first = BuildHost(enableDiagnostics: true);
+        using var second = BuildHost(enableDiagnostics: false);
+
+        var service = first.Services.GetRequiredService<SingletonDomainService>();
+        service.Should().BeSameAs(first.Services.GetRequiredService<SingletonDomainService>());
+        service.HostLogger.Should().BeSameAs(first.Services.GetRequiredService<ILogger<SingletonDomainService>>());
+        service.HostLogger.Should().NotBeSameAs(second.Services.GetRequiredService<SingletonDomainService>().HostLogger);
+
+        var snapshot = await first.Services.GetRequiredService<DependencyInjectionDiagnosticsFacade>().GetSnapshotAsync();
+        snapshot.Data!.Descriptors.Should().ContainSingle(d =>
+            d.ServiceType.EndsWith($".{nameof(SingletonDomainService)}", StringComparison.Ordinal)
+            && d.IsAutoRegistered && d.Lifetime == ServiceLifetime.Singleton
+            && d.Activation == DependencyInjectionActivation.Direct
+            && d.ImplementationKind == DependencyInjectionDescriptorImplementationKind.Type);
     }
 
     [Fact]
@@ -123,7 +145,7 @@ public sealed class ConventionalRegistrationTests
     public interface IInheritedService;
 
     [Dependency(ServiceLifetime.Scoped)]
-    [ExposeServices(typeof(IInheritedService))]
+    [ExposeServices(typeof(IInheritedService), IncludeSelf = true)]
     public abstract class InheritedServiceBase : IInheritedService;
 
     public sealed class InheritedService : InheritedServiceBase;
@@ -131,6 +153,12 @@ public sealed class ConventionalRegistrationTests
     public interface IConventionNamedService;
 
     public sealed class ConventionNamedService : IConventionNamedService, ISingletonDependency;
+
+    [Dependency(ServiceLifetime.Singleton)]
+    public sealed class SingletonDomainService(ILogger<SingletonDomainService> logger) : DomainService
+    {
+        public ILogger<SingletonDomainService> HostLogger { get; } = logger;
+    }
 
     public interface IKeyedOnlyService;
 

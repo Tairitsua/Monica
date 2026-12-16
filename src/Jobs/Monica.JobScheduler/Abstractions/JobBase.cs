@@ -6,34 +6,13 @@ namespace Monica.JobScheduler.Abstractions;
 /// Provides common scheduler job capabilities shared by recurring and triggered jobs.
 /// </summary>
 /// <remarks>
-/// <para>
-/// This base class supplies a type-specific <see cref="Logger"/> and the protected
-/// <see cref="RecordExecutionLogAsync"/> helper that appends curated entries to the current
-/// durable execution history.
-/// </para>
-/// <para>
-/// Execution history logging is only available while the scheduler is actively invoking the
-/// current execution. Derived jobs should use it for milestone and summary messages that
-/// are meaningful in the execution detail view, not as a replacement for normal application logs.
-/// </para>
+/// <see cref="RecordExecutionLogAsync"/> appends milestones and summaries to durable execution
+/// history only while the scheduler is invoking the job. Inject a typed logger into the concrete
+/// job when it also needs application logging.
 /// </remarks>
 public abstract class JobBase : IJobExecutionLogBindingTarget
 {
     private JobExecutionLogWriter? _executionLogWriter;
-
-    /// <summary>
-    /// Initializes the job with a logger owned by the current host.
-    /// </summary>
-    /// <param name="logger">The logger for the concrete job type.</param>
-    protected JobBase(ILogger logger)
-    {
-        Logger = logger ?? throw new ArgumentNullException(nameof(logger));
-    }
-
-    /// <summary>
-    /// Gets the type-specific logger for the current job instance.
-    /// </summary>
-    protected ILogger Logger { get; }
 
     /// <summary>
     /// Writes a curated execution log entry into the current execution history.

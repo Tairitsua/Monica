@@ -2,7 +2,6 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Monica.Authority.Identity.Abstractions;
 using Monica.Core.Mediator;
-using Monica.Core.DependencyInjection.Abstractions;
 using Monica.Testing.Doubles;
 using Monica.Testing.Hosting;
 using NSubstitute;
@@ -73,7 +72,7 @@ public sealed class BuildingBlockFixtureBuilder<TBuildingBlock>
     }
 
     /// <summary>
-    /// Registers a scoped Building Block and initializes its Monica cached service provider when resolved.
+    /// Registers one scoped Building Block shared by its concrete type and service interface.
     /// </summary>
     public BuildingBlockFixtureBuilder<TBuildingBlock> WithBuildingBlock<TService, TImplementation>()
         where TService : class
@@ -81,19 +80,19 @@ public sealed class BuildingBlockFixtureBuilder<TBuildingBlock>
     {
         _services.RemoveAll<TService>();
         _services.RemoveAll<TImplementation>();
-        _services.AddScoped<TImplementation>(CreateCachedServiceProviderAwareInstance<TImplementation>);
+        _services.AddScoped<TImplementation>();
         _services.AddScoped<TService>(provider => provider.GetRequiredService<TImplementation>());
         return this;
     }
 
     /// <summary>
-    /// Registers a scoped Building Block by its concrete type and initializes its Monica cached service provider when resolved.
+    /// Registers a scoped Building Block by its concrete type.
     /// </summary>
     public BuildingBlockFixtureBuilder<TBuildingBlock> WithBuildingBlock<TService>()
         where TService : class
     {
         _services.RemoveAll<TService>();
-        _services.AddScoped(CreateCachedServiceProviderAwareInstance<TService>);
+        _services.AddScoped<TService>();
         return this;
     }
 
@@ -111,9 +110,8 @@ public sealed class BuildingBlockFixtureBuilder<TBuildingBlock>
         var scope = rootProvider.CreateAsyncScope();
         try
         {
-            var unit = CreateCachedServiceProviderAwareInstance<TBuildingBlock>(scope.ServiceProvider);
-            var cachedServiceProvider = scope.ServiceProvider.GetRequiredService<ICachedServiceProvider>();
-            return new BuildingBlockFixture<TBuildingBlock>(rootProvider, scope, unit, cachedServiceProvider);
+            var unit = ActivatorUtilities.CreateInstance<TBuildingBlock>(scope.ServiceProvider);
+            return new BuildingBlockFixture<TBuildingBlock>(rootProvider, scope, unit);
         }
         catch
         {
@@ -121,18 +119,5 @@ public sealed class BuildingBlockFixtureBuilder<TBuildingBlock>
             rootProvider.DisposeAsync().AsTask().GetAwaiter().GetResult();
             throw;
         }
-    }
-
-    private static TService CreateCachedServiceProviderAwareInstance<TService>(IServiceProvider provider)
-        where TService : class
-    {
-        var instance = ActivatorUtilities.CreateInstance<TService>(provider);
-
-        if (instance is ICachedServiceProviderAccessor accessor)
-        {
-            accessor.CachedServiceProvider = provider.GetRequiredService<ICachedServiceProvider>();
-        }
-
-        return instance;
     }
 }

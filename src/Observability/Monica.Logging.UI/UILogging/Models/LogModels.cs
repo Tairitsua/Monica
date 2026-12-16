@@ -336,7 +336,11 @@ public readonly record struct ContextLogResult(
 }
 
 /// <summary>Identifies an observed file generation. It is not an operating-system file identity or archive guarantee.</summary>
-public sealed record LogSourceIdentity(string FilePath, string RelativePath, string Generation);
+public sealed record LogSourceIdentity(string FilePath, string RelativePath, string Generation)
+{
+    /// <summary>True when the reader explicitly selected this path and will not switch to a rolled successor.</summary>
+    public bool IsPinned { get; init; }
+}
 
 /// <summary>A frozen physical-line request bound to an observed source generation and verbatim target text.</summary>
 public sealed record LogLineRequest(LogSourceIdentity Source, long AbsoluteLineNumber, string Raw);

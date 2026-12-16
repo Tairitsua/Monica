@@ -7,8 +7,6 @@ public enum DependencyInjectionActivation
     Direct,
     /// <summary>A conventional factory forwards to another exposure of the implementation.</summary>
     Forward,
-    /// <summary>A conventional factory assigns the cached service provider after constructing the service.</summary>
-    MonicaActivated,
-    /// <summary>The descriptor uses a factory delegate with no recorded Monica activation contract.</summary>
+    /// <summary>The descriptor uses a factory delegate other than conventional forwarding.</summary>
     Factory
 }

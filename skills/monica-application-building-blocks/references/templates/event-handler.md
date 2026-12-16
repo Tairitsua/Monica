@@ -10,7 +10,7 @@ Put `DistributedEventHandler{Purpose}` or `LocalEventHandler{Purpose}` in the ow
 
 ## Minimal implementation
 
-Choose one branch for each consumer. The first and third examples use the same approval fact and delegate different business operations to domain services.
+Choose one branch for each consumer. Declare collaborators on the concrete handler, including `ILogger<THandler>` only when the handler logs. The first and third examples use the same approval fact and delegate different business operations to domain services.
 
 ## Distributed Handler Example
 

@@ -7,6 +7,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using Monica.Application.Abstractions;
+using Monica.Core.DependencyInjection.Abstractions;
 using Monica.Core.Execution;
 using Monica.Core.Results;
 using Monica.ApplicationModel.ModelQuery.Abstractions;
@@ -38,17 +39,23 @@ namespace Monica.WebApi.Crud.Services;
 /// <typeparam name="TRow">The full list row, which exposes the entity key for cursor continuation.</typeparam>
 /// <typeparam name="TQuery">The query input. Its implemented request interfaces enable the corresponding query features.</typeparam>
 /// <param name="repository">The scoped EF store that owns entity visibility and persistence.</param>
+/// <param name="serviceProvider">The scoped cache for infrastructure used by CRUD operations.</param>
 /// <remarks>
 /// Register AddWebApiCrud, the scoped repository, and the execution transaction pipeline for write actions.
 /// The configured <see cref="CrudControllerOption.ServiceNamePrefix"/> is stripped from the conventional route name.
 /// </remarks>
-public abstract class CrudService<TEntity, TKey, TDetail, TRow, TQuery>(IEfEntityStore<TEntity, TKey> repository)
+public abstract class CrudService<TEntity, TKey, TDetail, TRow, TQuery>(
+    IEfEntityStore<TEntity, TKey> repository,
+    ICachedServiceProvider serviceProvider)
     : ApplicationService, ICrudApplicationService
     where TEntity : class, IEntity<TKey>
     where TRow : IEntityDto<TKey>
 {
     private static readonly MethodInfo _readFieldRowsMethod = typeof(CrudService<TEntity, TKey, TDetail, TRow, TQuery>)
         .GetMethod(nameof(ReadFieldRowsAsync), BindingFlags.NonPublic | BindingFlags.Static)!;
+
+    /// <summary>Gets the scoped provider for on-demand infrastructure dependencies of this service and its extensions.</summary>
+    protected ICachedServiceProvider CachedServiceProvider { get; } = serviceProvider;
 
     /// <summary>Gets the model query operator for entity filtering and field projection.</summary>
     protected IModelQuery<TEntity> ModelQuery => CachedServiceProvider.GetRequiredService<IModelQuery<TEntity>>();

@@ -46,7 +46,7 @@ public sealed class Domain$FeatureName$(
 ## Common mistakes
 
 - Keep individual transitions on the [entity](entity.md). A service that only forwards a repository projection or loads one object and invokes one method usually adds no boundary.
-- Inject the narrow repositories actually needed. Use the inherited `Logger` only after activation, not from a constructor. Do not resolve collaborators from a service locator.
+- Inject the narrow repositories the service uses. Add `ILogger<TService>` to the primary constructor only when the service logs. Do not resolve collaborators from a service locator.
 - Use ordinary returns and exceptions. Leave public result translation to the [handler](request-handler.md), and keep transport, UI and retry orchestration out of the service.
 
 ## Related infrastructure

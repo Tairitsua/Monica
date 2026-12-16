@@ -20,7 +20,7 @@ Runtime and source catalogs assign one primary kind to each eligible type. These
 | `RecurringJob` | `RecurringJob` | Run on a schedule |
 | `TriggeredJob` | `TriggeredJob<TArgs>` | Run independently with typed arguments |
 | `CrudApplicationService` | `ApplicationService` plus `ICrudApplicationService`, normally through `CrudService<…>` | Adapt bounded resource operations |
-| `Seeder` | `ISeeder`, normally `SeederBase` | Complete finite startup preparation |
+| `Seeder` | `ISeeder` | Complete finite startup preparation |
 | `HostedService` | `IHostedService`, including `MoHostedService` and `MoBackgroundService` | Own resource lifetime or a continuous loop |
 | `HttpApi` | Non-CRUD `ControllerBase`, including generated mediated controllers | Adapt HTTP transport |
 

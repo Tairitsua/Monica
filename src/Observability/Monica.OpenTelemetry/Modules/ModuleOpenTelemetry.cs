@@ -280,8 +280,8 @@ public static class ModuleOpenTelemetryRegistrationExtensions
 
     /// <summary>
     /// Adds the host-owned OpenTelemetry logging provider with formatted messages and scopes by default.
-    /// Does not clear other providers or enable an exporter. When Monica.Logging owns the logger factory,
-    /// enable its ForwardToProviders option so filtered Serilog events reach this provider.
+    /// Receives events and scopes directly from the host logger factory alongside any Serilog provider.
+    /// Does not clear other providers or enable an exporter. Registration order is immaterial.
     /// </summary>
     /// <param name="module">The OpenTelemetry registration being configured.</param>
     /// <param name="includeFormattedMessages">Whether to retain formatted log messages.</param>

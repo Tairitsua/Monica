@@ -64,7 +64,7 @@ public partial class UILoggingMonitorPage
     private LogSourceIdentity? Source => _initializing ? null : _snapshot?.Source;
     private string ReaderUrl => NavigationManager.ToAbsoluteUri(PAGE_URL.TrimStart('/') + Query).ToString();
     private string FilesUrl => NavigationManager.ToAbsoluteUri(UILoggingFilesPage.PAGE_URL.TrimStart('/') + Query).ToString();
-    private string Query => (Source?.RelativePath ?? File) is { Length: > 0 } path ? "?file=" + Uri.EscapeDataString(path) : string.Empty;
+    private string Query => File is { Length: > 0 } path ? "?file=" + Uri.EscapeDataString(path) : string.Empty;
     private IReadOnlyList<LogLineViewModel> ViewLines
     {
         get
@@ -155,15 +155,17 @@ public partial class UILoggingMonitorPage
                     return;
                 }
                 _snapshot = current;
-                if (!Workspace.IsInitialized || !string.IsNullOrEmpty(requested) &&
-                    !string.Equals(requested, current.Source?.RelativePath, OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal))
+                var explicitFile = !string.IsNullOrEmpty(requested);
+                var sameSelection = explicitFile
+                    ? string.Equals(requested, current.Source?.RelativePath, OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal)
+                      && (current.Source!.IsPinned || generation == current.Source.Generation)
+                    : current.Source is { IsPinned: false };
+                if (!Workspace.IsInitialized || !sameSelection)
                 {
                     _context = null;
                     _position = _livePosition = _pendingPosition = null;
                     _initializing = true;
-                    var read = string.IsNullOrEmpty(requested)
-                        ? await _session.InitializeAsync(_lineLimit, _retirement.Token)
-                        : await _session.SwitchToFileAsync(requested, _lineLimit, _retirement.Token);
+                    var read = await _session.SwitchToFileAsync(explicitFile ? requested : null, _lineLimit, _retirement.Token);
                     Adopt(read, sourceAdopted: true);
                     if (read.IsFailure()) return;
                 }

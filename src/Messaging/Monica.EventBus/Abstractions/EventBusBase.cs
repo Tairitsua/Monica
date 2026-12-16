@@ -20,25 +20,26 @@ public abstract class EventBusBase : IEventBus
     /// <param name="serviceScopeFactory">Creates scopes for event handlers.</param>
     /// <param name="eventHandlerInvoker">Invokes resolved event handlers.</param>
     /// <param name="subscriptionManager">Owns this host's subscription catalog.</param>
-    /// <param name="loggerFactory">Creates the logger for the concrete event bus.</param>
+    /// <param name="logger">The host-owned logger for the concrete event bus.</param>
     /// <param name="serviceKey">An optional keyed-provider identifier.</param>
     protected EventBusBase(
         IServiceScopeFactory serviceScopeFactory,
         IEventHandlerInvoker eventHandlerInvoker,
         IEventSubscriptionRegistry subscriptionManager,
-        ILoggerFactory loggerFactory,
+        ILogger logger,
         string? serviceKey = null)
     {
         ServiceScopeFactory = serviceScopeFactory;
         EventHandlerInvoker = eventHandlerInvoker;
         SubscriptionManager = subscriptionManager;
         ServiceKey = serviceKey;
-        Logger = loggerFactory.CreateLogger(GetType());
+        Logger = logger;
     }
 
     protected IServiceScopeFactory ServiceScopeFactory { get; }
     protected IEventHandlerInvoker EventHandlerInvoker { get; }
     protected IEventSubscriptionRegistry SubscriptionManager { get; }
+    /// <summary>Gets the logger used for handler invocation and transport diagnostics.</summary>
     protected ILogger Logger { get; }
     protected string? ServiceKey { get; }
 

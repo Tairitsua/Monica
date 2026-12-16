@@ -25,7 +25,7 @@ public sealed class LoggingDownloadStreamingTests
         var responseStarted = false;
         long? contentLengthAtStart = null;
         var logPath = string.Empty;
-        using var factory = new LoggingUITestApplicationFactory(configureRequest: context =>
+        using var factory = new LoggingUITestApplicationFactory(enableHttpLogging: true, configureRequest: context =>
         {
             // The endpoint has opened the log and selected its response before headers start.
             // Mutating here reproduces live appends and rotation without scheduler timing or sleeps.

@@ -23,14 +23,14 @@ public sealed class RecordingEventBus : ILocalEventBus, IDistributedEventBus, IE
     /// <param name="serviceScopeFactory">The scope factory used to resolve subscribed handlers.</param>
     /// <param name="eventHandlerInvoker">The event handler invoker used by Monica's local event bus.</param>
     /// <param name="subscriptionRegistry">The shared event subscription registry.</param>
-    /// <param name="loggerFactory">The host-owned logger factory.</param>
+    /// <param name="logger">The logger for recorded local deliveries.</param>
     public RecordingEventBus(
         IServiceScopeFactory serviceScopeFactory,
         IEventHandlerInvoker eventHandlerInvoker,
         IEventSubscriptionRegistry subscriptionRegistry,
-        ILoggerFactory loggerFactory)
+        ILogger<RecordingEventBus> logger)
     {
-        _local = new LocalRecordingEventBus(serviceScopeFactory, eventHandlerInvoker, subscriptionRegistry, loggerFactory);
+        _local = new LocalRecordingEventBus(serviceScopeFactory, eventHandlerInvoker, subscriptionRegistry, logger);
     }
 
     /// <summary>
@@ -115,8 +115,8 @@ public sealed class RecordingEventBus : ILocalEventBus, IDistributedEventBus, IE
         IServiceScopeFactory serviceScopeFactory,
         IEventHandlerInvoker eventHandlerInvoker,
         IEventSubscriptionRegistry subscriptionManager,
-        ILoggerFactory loggerFactory)
-        : LocalEventBusBase(serviceScopeFactory, eventHandlerInvoker, subscriptionManager, loggerFactory)
+        ILogger logger)
+        : LocalEventBusBase(serviceScopeFactory, eventHandlerInvoker, subscriptionManager, logger)
     {
         private readonly List<RecordedEvent> _events = [];
 

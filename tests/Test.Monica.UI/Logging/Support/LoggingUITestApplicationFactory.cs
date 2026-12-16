@@ -17,7 +17,8 @@ internal sealed class LoggingUITestApplicationFactory(
     Action<HttpContext>? configureRequest = null,
     Action<ModuleLoggingOption>? configureLogging = null,
     Action<ModuleLoggingUIOption>? configureLoggingUi = null,
-    Action<ModuleAuthorizationOption>? authorize = null)
+    Action<ModuleAuthorizationOption>? authorize = null,
+    bool enableHttpLogging = false)
     : MonicaTestApplicationFactory<ModuleLoggingUI>, IDisposable
 {
     private readonly DirectoryInfo _logDirectory = Directory.CreateTempSubdirectory("monica-logging-ui-");
@@ -40,13 +41,14 @@ internal sealed class LoggingUITestApplicationFactory(
         });
         builder.ConfigureTypeDiscovery(discovery => discovery.ExcludeDefault());
         builder.AddAuthorization(authorize ?? (auth => auth.ForGroup(LoggingPermissions.Group).AllowAnonymous()));
-        builder.AddLogging(options =>
+        var logging = builder.AddLogging(options =>
         {
             options.EnableConsoleSink = false;
             options.EnableFileSink = false;
             options.LogDirectory = LogDirectory;
             configureLogging?.Invoke(options);
         });
+        if (enableHttpLogging) logging.AddHttpLogging();
         builder.AddLoggingUI(options =>
         {
             options.EnableMinimalApi = enableMinimalApi;

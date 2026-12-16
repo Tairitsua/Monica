@@ -6,7 +6,7 @@
 
 `CrudService<TEntity, TKey, TDetail, TRow, TQuery>` implements `ICrudApplicationService` and is classified as `CrudApplicationService`. Use it for bounded persistence-facing CRUD. The feature owns the detail conversion, row projection, entity construction, and tracked updates. Declare the write actions that the resource supports. Use request handlers and entity methods to enforce the invariants of commands with meaningful state transitions.
 
-This adapter may consume the same concrete repository's `IEfEntityStore` view because the native CRUD contract requires EF access. The [repository rules](../templates/repository.md) bound this exception: ordinary handlers, jobs, and domain services still inject `IRepository{Aggregate}`. Do not widen the business interface or add a forwarding repository layer.
+Pass the concrete repository's `IEfEntityStore` view and the scoped `ICachedServiceProvider` to the CRUD base constructor. Inject `ILogger<TConcreteService>` separately if the resource logs. The [repository rules](../templates/repository.md) bound this exception: ordinary handlers, jobs, and domain services still inject `IRepository{Aggregate}`. Do not widen the business interface or add a forwarding repository layer.
 
 Name the concrete service `CrudService{Resource}` and place its same-named file in the owning role's `CrudServices/` directory.
 
@@ -19,7 +19,7 @@ See [typed CRUD services](../../../monica-infra-web/references/typed-crud.md) fo
 
 ## Startup seeder
 
-Use `ISeeder`, normally `SeederBase`, for finite, idempotent preparation with readiness dependencies. Name the type and file for the outcome, for example `SeederDefaultOrders.cs`. Put it with the responsible domain or role. Autonomous core work needs its declared same-domain BackgroundRole. Use the existing execution scope and owning repositories for domain writes.
+Implement `ISeeder.SeedAsync` directly for finite, idempotent preparation with readiness dependencies. Inject `ILogger<TSeeder>` only if the seeder logs. Name the type and file for the outcome, for example `SeederDefaultOrders.cs`. Put it with the responsible domain or role. Autonomous core work needs its declared same-domain BackgroundRole. Use the existing execution scope and owning repositories for domain writes.
 
 For registration, dependency ordering, Manual admission and readiness use `$monica-infra-jobs` → `references/startup-seeding.md`. A repeating task belongs to a [recurring job](../templates/job.md); never launch a permanent connection or timer from a seeder.
 

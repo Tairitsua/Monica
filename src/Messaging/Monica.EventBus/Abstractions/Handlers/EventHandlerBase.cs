@@ -3,10 +3,10 @@ using Monica.Core.DependencyInjection.Abstractions;
 namespace Monica.EventBus.Abstractions.Handlers;
 
 /// <summary>
-/// Provides host-bound logging to Monica event handlers.
+/// Identifies a Monica event handler for conventional transient registration.
 /// </summary>
 /// <remarks>
 /// Include the concrete handler in type discovery and enable Monica conventional dependency injection
-/// to register it as a transient service and initialize its host service provider.
+/// to activate it with its declared constructor dependencies.
 /// </remarks>
-public abstract class EventHandlerBase : ServiceBase, ITransientDependency;
+public abstract class EventHandlerBase : ITransientDependency;

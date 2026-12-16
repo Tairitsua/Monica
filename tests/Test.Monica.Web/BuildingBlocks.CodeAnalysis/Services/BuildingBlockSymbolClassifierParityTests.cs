@@ -246,7 +246,6 @@ public sealed class BuildingBlockSymbolClassifierParityTests
         using Microsoft.Extensions.DependencyInjection;
         using Microsoft.Extensions.Hosting;
         using Microsoft.Extensions.Logging;
-        using Microsoft.Extensions.Logging.Abstractions;
         using Microsoft.Extensions.Options;
         using Monica.Configuration.Annotations;
         using Monica.Core.Execution.Mvc;
@@ -341,12 +340,10 @@ public sealed class BuildingBlockSymbolClassifierParityTests
         public sealed class GenericDomainService<T> : DomainService { }
         public sealed class SampleRecurringJob : RecurringJob
         {
-            public SampleRecurringJob() : base(NullLogger.Instance) { }
             public override Task ExecuteAsync(CancellationToken cancellationToken) => Task.CompletedTask;
         }
         public sealed class SampleTriggeredJob : TriggeredJob<SampleRequest>
         {
-            public SampleTriggeredJob() : base(NullLogger.Instance) { }
             public override Task ExecuteAsync(SampleRequest parameters, CancellationToken cancellationToken)
                 => Task.CompletedTask;
         }

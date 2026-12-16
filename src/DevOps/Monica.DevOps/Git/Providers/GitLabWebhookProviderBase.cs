@@ -19,7 +19,7 @@ namespace Monica.DevOps.Git.Providers;
 /// </remarks>
 public abstract class GitLabWebhookProviderBase(
     IOptions<ModuleGitOption> options,
-    ILogger logger) : GitWebhookProviderBase(logger)
+    ILogger logger) : GitWebhookProviderBase
 {
     private readonly ReadOnlyMemory<byte> _expectedTokenHash = options.Value.GitLabWebhook?.GetTokenHash() ?? default;
 
@@ -67,7 +67,7 @@ public abstract class GitLabWebhookProviderBase(
         }
         catch (JsonException ex)
         {
-            Logger.LogWarning(ex, "Invalid GitLab webhook JSON payload.");
+            logger.LogWarning(ex, "Invalid GitLab webhook JSON payload.");
             return GitWebhookProcessResult.Rejected(
                 "GitLab webhook payload is not valid JSON.",
                 StatusCodes.Status400BadRequest, eventName);

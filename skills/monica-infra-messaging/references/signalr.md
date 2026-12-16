@@ -20,7 +20,7 @@ monica.AddSignalR()
     .MapSignalRHub<UpdatesHub>("/hubs/updates");
 ```
 
-The application supplies the hub and operator constructors required by those base classes. After `builder.Build()`, the Web host calls `app.UseMonica()` then `app.MapMonica()` before starting; Monica maps the registered hub during that endpoint lifecycle. See [host composition](../../monica-infra-hosting/references/host-composition.md). Resolve `ISignalRHubOperator<IUpdatesClient, ICurrentUser>` through DI, then use its `Clients`, `User(...)`, `Users(...)`, or `Groups` surface to target a current connection. User targeting requires a stable `ICurrentUser.Id`; a user who disconnects is no longer a delivery target.
+Pass the host's `ISignalRConnectionRegistry` and `ILogger<UpdatesHub>` to `SignalRHub<IUpdatesClient>`. The protected read-only `Logger` shares the connection log category with hub methods. After `builder.Build()`, the Web host calls `app.UseMonica()` then `app.MapMonica()` before starting; Monica maps the registered hub during that endpoint lifecycle. See [host composition](../../monica-infra-hosting/references/host-composition.md). Resolve `ISignalRHubOperator<IUpdatesClient, ICurrentUser>` through DI, then use its `Clients`, `User(...)`, `Users(...)`, or `Groups` surface to target a current connection. User targeting requires a stable `ICurrentUser.Id`; a user who disconnects is no longer a delivery target.
 
 ## Swagger descriptions
 

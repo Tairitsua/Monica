@@ -20,6 +20,8 @@ Put `HostedService{Purpose}.cs` or `BackgroundService{Purpose}.cs` under the own
 
 ## Minimal implementation
 
+Pass `ILogger<TWorker>` to `MoHostedService` or `MoBackgroundService` for lifecycle diagnostics. Use the inherited read-only `Logger` for additional worker logs. Keep scoped dependencies, including `ICachedServiceProvider`, out of the singleton.
+
 This serial consumer uses the [connected example's](../scenarios/connected-use-case.md) `Order` and `IRepositoryOrder`. Its singleton buffer admits at most 128 waiting items and rejects before startup, when full or after closure. Admission acknowledges memory storage, not approval. Restart loss is acceptable here. Each accepted item gets a finite scope; missing or approved orders are skipped. Unexpected failure closes admission and faults the service.
 
 ```csharp

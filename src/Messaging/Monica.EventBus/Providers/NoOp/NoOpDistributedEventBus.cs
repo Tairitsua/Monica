@@ -12,16 +12,16 @@ namespace Monica.EventBus.Providers.NoOp;
 /// <param name="serviceScopeFactory">Creates scopes for event handlers.</param>
 /// <param name="eventHandlerInvoker">Invokes resolved event handlers.</param>
 /// <param name="subscriptionManager">Owns this host's subscription catalog.</param>
-/// <param name="loggerFactory">Creates the event bus logger.</param>
+/// <param name="logger">The host-owned logger for this event bus.</param>
 public sealed class NoOpDistributedEventBus(
     IServiceScopeFactory serviceScopeFactory,
     IEventHandlerInvoker eventHandlerInvoker,
     IEventSubscriptionRegistry subscriptionManager,
-    ILoggerFactory loggerFactory)
+    ILogger<NoOpDistributedEventBus> logger)
     : DistributedEventBusBase(serviceScopeFactory,
         eventHandlerInvoker,
         subscriptionManager,
-        loggerFactory,
+        logger,
         serviceKey: null)
 {
     /// <summary>

@@ -58,7 +58,6 @@
             @Fact(L["Workbench:Facts:Impls"], implementations.Length, conventional.Length > 0 ?
                 L["Workbench:Facts:ImplsSub", conventional.Length, conventional[0].Index, conventional[^1].Index] : L["Workbench:Facts:NoDescriptors"], "role-info")
             @Fact(L["Workbench:Facts:Forward"], conventional.Count(d => d.Activation == DependencyInjectionActivation.Forward), L["Workbench:Facts:ForwardSub"], "role-third")
-            @Fact(L["Workbench:Facts:Monica"], conventional.Count(d => d.Activation == DependencyInjectionActivation.MonicaActivated), L["Workbench:Facts:MonicaSub"], "role-third")
             @Fact(L["Workbench:Facts:Attribute"], implementations.Count(i => i.LifetimeSource == DependencyInjectionLifetimeSource.DependencyAttribute),
                 L["Workbench:Facts:AttributeSub", implementations.Count(i => i.Replaced), implementations.Count(i => i.Mode == DependencyInjectionAutoRegistrationMode.TryAdd)], "role-primary")
         </dl>
@@ -97,13 +96,6 @@
         {
             clauses.Add((missing.Length == 1 ? L["Workbench:FindingParts:NotRegisteredOne"] : L["Workbench:FindingParts:NotRegistered"],
                 [Join(missing.Select(i => ImplementationLink(i, "role-error")))]));
-        }
-
-        foreach (var implementation in attention.Where(i => i.Matches(ConventionFinding.BypassesActivation)))
-        {
-            var exposure = implementation.Exposures.First(e => e.State == ExposureState.Bypass);
-            clauses.Add((L["Workbench:FindingParts:Bypass"], [ImplementationLink(implementation, "role-error"),
-                Mark($"#{exposure.Winner!.Index}", MoVisualRole.Error)]));
         }
 
         var elsewhere = attention.SelectMany(i => i.Exposures).Where(e => e.State == ExposureState.Elsewhere)

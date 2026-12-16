@@ -4,6 +4,8 @@ Grant `BuildingBlocks.View` for the catalog pages, enum references, scoped `Buil
 
 Register `monica.AddBuildingBlocks()` inside `builder.AddMonica(...)` and include the application's assemblies in type discovery. Event and handler inspection works without a bus transport. In a shell host, `AddBuildingBlocksUI()` (package `Monica.BuildingBlocks.UI`) composes Building Blocks, localization and the shell. The UI reads the facade directly. Set the module's `EnableMinimalApi` or the host's `EnableMinimalApiByDefault` when exposing the optional `/framework/building-blocks` HTTP routes.
 
+For Serilog enrichment, pass the current host's `IBuildingBlockCatalog` to `WithDynamicSourceContext(catalog)` from `Monica.BuildingBlocks.Providers.Serilog`. The enricher looks up the original `SourceContext` and supplies the metadata title as `BuildingBlockName` unless the event already has one. Use the unchanged category for cross-provider filtering.
+
 | Question | Where to look |
 | --- | --- |
 | Which units lack context or need attention? | `/building-blocks` shows catalog coverage. An empty catalog has no coverage percentage. |

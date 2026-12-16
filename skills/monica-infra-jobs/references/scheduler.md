@@ -23,21 +23,23 @@ For relational schema placement, `JobSchedulerDbContext` maps all scheduler tabl
 
 ## Declare recurring and triggered jobs
 
-Derive recurring jobs from `RecurringJob` with a six-field (second-precision) cron expression in `ModuleJobSchedulerOption.CronTimeZone` (local time zone by default; occurrences persist in UTC):
+`RecurringJob` and `TriggeredJob<TArgs>` have parameterless base constructors. Inject `ILogger<TConcreteJob>` only for application logs. During a scheduler attempt, `RecordExecutionLogAsync` appends selected milestones to that execution's stored history even when the job has no logger.
+
+Use a six-field cron expression with seconds. The scheduler interprets it in `ModuleJobSchedulerOption.CronTimeZone` (local time by default) and persists occurrences in UTC.
 
 ```csharp
+using Monica.JobScheduler.Abstractions;
+using Monica.JobScheduler.Annotations;
+
 [JobConfig(CronSchedule = "0 */5 * * * *", MaxConcurrency = 1)]
-public sealed class WorkerRefreshOrders(ILogger<WorkerRefreshOrders> logger) : RecurringJob(logger)
+public sealed class WorkerRefreshOrders : RecurringJob
 {
     public override Task ExecuteAsync(CancellationToken cancellationToken)
-    {
-        logger.LogInformation("Refreshing orders");
-        return Task.CompletedTask;
-    }
+        => RecordExecutionLogAsync("Order refresh started", cancellationToken: cancellationToken);
 }
 ```
 
-Derive on-demand jobs from `TriggeredJob<TArgs>` with JSON-serializable reference-type args, and enqueue through `ITriggeredJobManager`:
+Use JSON-serializable reference-type arguments for on-demand jobs. Enqueue them through `ITriggeredJobManager`.
 
 ```csharp
 using Microsoft.Extensions.Logging;
@@ -49,7 +51,7 @@ public sealed class RefreshOrderArgs
 }
 
 public sealed class JobRefreshOrder(ILogger<JobRefreshOrder> logger)
-    : TriggeredJob<RefreshOrderArgs>(logger)
+    : TriggeredJob<RefreshOrderArgs>
 {
     public override Task ExecuteAsync(RefreshOrderArgs args, CancellationToken cancellationToken)
     {

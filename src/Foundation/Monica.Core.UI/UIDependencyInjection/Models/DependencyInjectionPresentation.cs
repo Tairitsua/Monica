@@ -13,13 +13,12 @@ internal static class DependencyInjectionPresentation
         [DependencyInjectionDescriptorImplementationKind.Type, DependencyInjectionDescriptorImplementationKind.Factory, DependencyInjectionDescriptorImplementationKind.Instance];
 
     public static readonly ConventionFinding[] Reasons =
-        [ConventionFinding.NotRegistered, ConventionFinding.BypassesActivation, ConventionFinding.ResolvesElsewhere, ConventionFinding.RegisteredTwice];
+        [ConventionFinding.NotRegistered, ConventionFinding.ResolvesElsewhere, ConventionFinding.RegisteredTwice];
 
     public static readonly (ConventionFinding Value, string Url)[] FindingFilters =
     [
         (ConventionFinding.Attention, ""),
         (ConventionFinding.NotRegistered, "notRegistered"),
-        (ConventionFinding.BypassesActivation, "bypassesActivation"),
         (ConventionFinding.ResolvesElsewhere, "resolvesElsewhere"),
         (ConventionFinding.RegisteredTwice, "registeredTwice"),
         (ConventionFinding.ConcreteOnly, "concreteOnly")
@@ -36,7 +35,7 @@ internal static class DependencyInjectionPresentation
 
     public static MoVisualRole FindingRole(ConventionFinding finding) => finding switch
     {
-        ConventionFinding.NotRegistered or ConventionFinding.BypassesActivation => MoVisualRole.Error,
+        ConventionFinding.NotRegistered => MoVisualRole.Error,
         ConventionFinding.ResolvesElsewhere or ConventionFinding.RegisteredTwice => MoVisualRole.Warning,
         ConventionFinding.ConcreteOnly => MoVisualRole.Neutral,
         _ => MoVisualRole.Primary
@@ -79,7 +78,6 @@ internal static class DependencyInjectionPresentation
     public static string Reason(IStringLocalizer<DependencyInjectionResource> l, ConventionFinding finding) => finding switch
     {
         ConventionFinding.NotRegistered => l["Workbench:Reasons:NotRegistered"],
-        ConventionFinding.BypassesActivation => l["Workbench:Reasons:BypassesActivation"],
         ConventionFinding.ResolvesElsewhere => l["Workbench:Reasons:ResolvesElsewhere"],
         ConventionFinding.RegisteredTwice => l["Workbench:Reasons:RegisteredTwice"],
         _ => l["Workbench:Reasons:ConcreteOnly"]
@@ -88,7 +86,6 @@ internal static class DependencyInjectionPresentation
     public static string ReasonTip(IStringLocalizer<DependencyInjectionResource> l, ConventionFinding reason) => reason switch
     {
         ConventionFinding.NotRegistered => l["Workbench:ReasonTips:NotRegistered"],
-        ConventionFinding.BypassesActivation => l["Workbench:ReasonTips:BypassesActivation"],
         ConventionFinding.ResolvesElsewhere => l["Workbench:ReasonTips:ResolvesElsewhere"],
         ConventionFinding.RegisteredTwice => l["Workbench:ReasonTips:RegisteredTwice"],
         _ => l["Workbench:ReasonTips:ConcreteOnly"]
@@ -98,7 +95,6 @@ internal static class DependencyInjectionPresentation
     {
         DependencyInjectionActivation.Direct => l["Workbench:Activations:Direct"],
         DependencyInjectionActivation.Forward => l["Workbench:Activations:Forward"],
-        DependencyInjectionActivation.MonicaActivated => l["Workbench:Activations:Monica"],
         _ => l["Workbench:Activations:Factory"]
     };
 

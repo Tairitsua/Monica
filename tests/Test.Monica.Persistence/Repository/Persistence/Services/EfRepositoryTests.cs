@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Monica.Core.DependencyInjection.Abstractions;
 using Monica.Repository.Entity.Abstractions;
 using Monica.Repository.Persistence.Abstractions;
 using Monica.Repository.Persistence.Services;
@@ -121,8 +122,10 @@ public sealed class EfRepositoryTests
 
     private sealed class DetailsRowDto : EntityDto<Guid>;
 
-    private sealed class DetailsCrudService(DetailsRepository repository)
-        : CrudService<HardDeleteRow, Guid, HardDeleteRow, DetailsRowDto, object>(repository)
+    private sealed class DetailsCrudService(
+        DetailsRepository repository,
+        ICachedServiceProvider serviceProvider)
+        : CrudService<HardDeleteRow, Guid, HardDeleteRow, DetailsRowDto, object>(repository, serviceProvider)
     {
         protected override bool WithDetail() => true;
 

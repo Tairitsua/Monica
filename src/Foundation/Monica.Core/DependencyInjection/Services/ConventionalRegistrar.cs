@@ -98,7 +98,7 @@ internal sealed class ConventionalRegistrar(
                 exposedServiceType.ServiceKey,
                 isKeyedService: exposedServiceType.ServiceKey is not null);
             var (serviceDescriptor, activation) = CreateServiceDescriptor(
-                shape,
+                type,
                 exposedServiceType.ServiceKey,
                 exposedServiceType.ServiceType,
                 allExposingServiceTypes,
@@ -257,29 +257,20 @@ internal sealed class ConventionalRegistrar(
     /// <summary>
     /// Creates a <see cref="ServiceDescriptor"/> for the specified implementation and service type.
     /// </summary>
-    /// <param name="implementationShape">The cached structural facts for the implementation type.</param>
+    /// <param name="implementationType">The discovered implementation type.</param>
     /// <param name="serviceKey">The key associated with the service, if any.</param>
     /// <param name="exposingServiceType">The type of the service being exposed.</param>
     /// <param name="allExposingServiceTypes">All service types being exposed.</param>
     /// <param name="lifetime">The lifetime of the service.</param>
     /// <returns>A <see cref="ServiceDescriptor"/> for the service.</returns>
     private static (ServiceDescriptor Descriptor, DependencyInjectionActivation Activation) CreateServiceDescriptor(
-        BusinessTypeShape implementationShape,
+        Type implementationType,
         object? serviceKey,
         Type exposingServiceType,
         List<ServiceIdentifier> allExposingServiceTypes,
         ServiceLifetime lifetime)
     {
-        var implementationType = implementationShape.Type;
-        var requiresCachedServiceProviderAccess = RequiresCachedServiceProviderAccess(implementationShape);
-
-        if (requiresCachedServiceProviderAccess && lifetime == ServiceLifetime.Singleton)
-        {
-            throw new InvalidOperationException(
-                $"{implementationType.FullName} can not be registered as Singleton because it requires {nameof(ICachedServiceProvider)}.");
-        }
-
-        // TODO: Revisit whether this redirection block is still necessary.
+        // Forward aliases to a shared registration so scoped and singleton exposures reuse one instance.
         if (lifetime.EqualsAny(ServiceLifetime.Singleton, ServiceLifetime.Scoped))
         {
             var redirectedType = GetRedirectedTypeOrNull(
@@ -312,70 +303,13 @@ internal sealed class ConventionalRegistrar(
                 return (descriptor, DependencyInjectionActivation.Forward);
             }
         }
-        var direct = CreateDirectServiceDescriptor(
-            implementationType,
-            serviceKey,
-            exposingServiceType,
-            lifetime,
-            requiresCachedServiceProviderAccess);
-        return (direct, requiresCachedServiceProviderAccess
-            ? DependencyInjectionActivation.MonicaActivated
-            : DependencyInjectionActivation.Direct);
+
+        var direct = serviceKey == null
+            ? ServiceDescriptor.Describe(exposingServiceType, implementationType, lifetime)
+            : ServiceDescriptor.DescribeKeyed(exposingServiceType, serviceKey, implementationType, lifetime);
+        return (direct, DependencyInjectionActivation.Direct);
     }
 
-    private static bool RequiresCachedServiceProviderAccess(BusinessTypeShape implementationShape)
-    {
-        return implementationShape.IsAssignableTo(typeof(ICachedServiceProviderAccessor));
-    }
-
-    private static ServiceDescriptor CreateDirectServiceDescriptor(
-        Type implementationType,
-        object? serviceKey,
-        Type exposingServiceType,
-        ServiceLifetime lifetime,
-        bool requiresCachedServiceProviderAccess)
-    {
-        if (!requiresCachedServiceProviderAccess)
-        {
-            return serviceKey == null
-                ? ServiceDescriptor.Describe(
-                    exposingServiceType,
-                    implementationType,
-                    lifetime
-                )
-                : ServiceDescriptor.DescribeKeyed(
-                    exposingServiceType,
-                    serviceKey,
-                    implementationType,
-                    lifetime
-                );
-        }
-
-        return serviceKey == null
-            ? ServiceDescriptor.Describe(
-                exposingServiceType,
-                provider => CreateImplementationInstance(provider, implementationType),
-                lifetime
-            )
-            : ServiceDescriptor.DescribeKeyed(
-                exposingServiceType,
-                serviceKey,
-                (provider, _) => CreateImplementationInstance(provider, implementationType),
-                lifetime
-            );
-    }
-
-    private static object CreateImplementationInstance(IServiceProvider provider, Type implementationType)
-    {
-        var instance = ActivatorUtilities.CreateInstance(provider, implementationType);
-
-        if (instance is ICachedServiceProviderAccessor accessor)
-        {
-            accessor.CachedServiceProvider = provider.GetRequiredService<ICachedServiceProvider>();
-        }
-
-        return instance;
-    }
     /// <summary>
     /// Determines the redirected type for a service, if applicable.
     /// </summary>

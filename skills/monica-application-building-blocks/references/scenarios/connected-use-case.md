@@ -6,6 +6,8 @@ This illustrative domain-owned role use case connects local HTTP requests, handl
 
 ## Local Requests and Handlers
 
+Both handlers inject only `IRepositoryOrder`. Neither writes application logs. A handler that logs adds `ILogger<THandler>` to its own primary constructor.
+
 These role-local `[HttpEndpoint]` requests sit outside `PublishedLanguages`. They do not generate domain client methods. For published operations see the [request template](../templates/request.md). Put the wire declaration in the role assembly's HttpApiContract.cs, reference the declared role assembly from the complete ApplicationHost, the command in `Roles.Ordering/HandlersCommand/CommandHandlerApproveOrder.cs`, and the query in `Roles.Ordering/HandlersQuery/QueryHandlerGetOrder.cs`.
 
 ```csharp
@@ -156,7 +158,7 @@ namespace Domains.Ordering.Repository
 
 ## Context
 
-Place the context in `Repository/OrderingDbContext.cs`. The example uses caller-assigned keys. Apply the project's adopted ID policy when creating orders; the command above mutates an existing order.
+Place the context in `Repository/OrderingDbContext.cs`. Pass `ICachedServiceProvider` directly to the context base for scoped infrastructure. Keep the handlers independent of that cache. The example uses caller-assigned keys. Apply the project's adopted ID policy when creating orders; the command above mutates an existing order.
 
 ```csharp
 using Microsoft.EntityFrameworkCore;

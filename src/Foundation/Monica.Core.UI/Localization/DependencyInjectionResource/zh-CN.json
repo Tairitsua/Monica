@@ -27,15 +27,12 @@
       "NoDescriptors": "没有描述符",
       "Forward": "转发共享",
       "ForwardSub": "多暴露的单例与作用域",
-      "Monica": "Monica 激活",
-      "MonicaSub": "赋值 CachedServiceProvider",
       "Attribute": "[Dependency] 声明",
       "AttributeSub": "{0} 个 Replace · {1} 个 TryAdd"
     },
     "FindingParts": {
       "NotRegisteredOne": "{0} 声明了生命周期却没有暴露任何服务，因此从未进入集合，注入它会在运行时失败",
       "NotRegistered": "{0} 声明了生命周期却没有暴露任何服务，因此从未进入集合，注入它们会在运行时失败",
-      "Bypass": "{0} 在 {1} 又被手动注册为普通类型，解析时绕过 Monica 激活，CachedServiceProvider 不会被赋值",
       "ElsewhereFirstOne": "更晚的注册（{1}）接管了 {0}，约定实现只能通过 IEnumerable<T> 取到",
       "ElsewhereFirst": "更晚的注册（{1}）接管了 {0}，约定实现只能通过 IEnumerable<T> 取到",
       "ElsewhereOne": "更晚的注册（{1}）接管了 {0}，约定实现只能通过 IEnumerable<T> 取到",
@@ -92,8 +89,6 @@
       "NotRegistered": "Monica 将 {0} 识别为{1}（{2}），但没有找到任何暴露服务类型，因此不会注册描述符。注入它或它的接口会抛出“Unable to resolve service”。",
       "NotRegisteredNext": "实现一个名称能与类名匹配的接口（例如 {0}），或用 {1} 显式暴露。",
       "ConcreteOnly": "Monica 只为 {0} 注册了具体类型。如果其他组件应依赖该服务，请考虑暴露抽象类型。",
-      "Bypass": "#{1} 的普通类型描述符在约定注册的 Monica 激活工厂（#{2}）之后注册。GetService<{0}>() 返回它创建的实例，CachedServiceProvider 不会被赋值，访问 Logger 会抛出“Cached service provider is not initialized”。",
-      "BypassNext": "删除 #{0} 的手动注册，让约定注册生效。",
       "Elsewhere": "{0} 解析为 {1}（{2}，#{3}），而不是约定的 {4}（{5}）。约定实现只出现在 IEnumerable<{0}> 中。",
       "ElsewhereNext": "如果这是有意的替换（装饰器或过渡期实现），无需处理；否则删除更晚的注册，或改用 [Dependency(ReplaceServices = true)] 表达意图。",
       "Twice": "{0} 有 {1} 指向同一实现。GetService 返回 #{2}；解析 IEnumerable<{0}> 时每个描述符都会创建自己的实例。",
@@ -109,13 +104,11 @@
       "Added": "已添加"
     },
     "ActivationTips": {
-      "Monica": "类型实现了 ICachedServiceProviderAccessor（ServiceBase、DomainService、EventHandlerBase），由 Monica 工厂创建并赋值 CachedServiceProvider。",
       "Forward": "单例或作用域类型暴露了多个服务：这个暴露转发到具体类型的注册，所有暴露共享同一个实例。",
       "Factory": "由注册时提供的委托创建；不调用工厂就无法确定实际类型。",
       "Direct": "按类型或实例直接创建。"
     },
     "States": {
-      "Bypass": "绕过 Monica 激活",
       "Elsewhere": "解析到其他实现",
       "Twice": "重复注册",
       "Kept": "TryAdd 保留了已有注册",
@@ -134,12 +127,10 @@
     "NoFindings": "此组证据中没有约定注册问题。",
     "FindingFilters": {
       "Attention": "需要处理",
-      "BypassesActivation": "绕过激活",
       "ConcreteOnly": "仅具体类型"
     },
     "Consequence": {
       "NotRegistered": "没有描述符，注入会失败",
-      "BypassesActivation": "#{0} 绕过 Monica 激活",
       "ResolvesElsewhere": "{0} → {1}",
       "RegisteredTwice": "{0} 有 {1} 个描述符",
       "ConcreteOnly": "只注册了具体类型"
@@ -281,14 +272,12 @@
     },
     "Reasons": {
       "NotRegistered": "未注册",
-      "BypassesActivation": "绕过 Monica 激活",
       "ResolvesElsewhere": "解析到其他实现",
       "RegisteredTwice": "重复注册",
       "ConcreteOnly": "仅暴露具体类型"
     },
     "ReasonTips": {
       "NotRegistered": "Monica 识别出生命周期，但没有可暴露的服务类型，所以没有生成描述符。",
-      "BypassesActivation": "更晚的普通类型注册胜出，解析时不经过 Monica 激活，CachedServiceProvider 不会被赋值。",
       "ResolvesElsewhere": "某个暴露服务的最后一个描述符指向其他实现，GetService 返回那个实现。",
       "RegisteredTwice": "同一服务标识下有多个描述符指向这个实现。",
       "ConcreteOnly": "只注册了具体类型；控制器和事件处理器通常按类型解析，属于预期。"
@@ -296,7 +285,6 @@
     "Activations": {
       "Direct": "直接创建",
       "Forward": "转发到具体类型",
-      "Monica": "Monica 激活",
       "Factory": "工厂委托"
     },
     "UnknownImpl": "未知类型"

@@ -44,7 +44,7 @@ public partial class UILoggingFilesPage
     private string DirectoryLabel => Path.GetFileName(Path.TrimEndingDirectorySeparator(FileQuery.LogDirectory));
     private bool DefaultWriter => LoggingOptions.Value.EnableFileSink && LoggingOptions.Value.CustomLoggerFactory is null;
     private long? SizeLimit => DefaultWriter ? LoggingOptions.Value.FileSizeLimitBytes : null;
-    private string? DefaultSinkPath => DefaultWriter ? LogFileLocation.Resolve(LoggingOptions.Value) : null;
+    private string? DefaultSinkPath { get; set; }
     private string? DefaultSink => DefaultSinkPath is { } path ? Path.GetFileName(path) : null;
     private string? DefaultSinkRelative => DefaultSinkPath is { } path
         ? Path.GetRelativePath(FileQuery.LogDirectory, path).Replace(Path.DirectorySeparatorChar, '/')
@@ -129,7 +129,22 @@ public partial class UILoggingFilesPage
         var error = result.WithoutData();
         var files = result.Data;
         if (result.IsFailure() || files is null) _error = error.Message ?? "The log file catalog was unavailable.";
-        else { _files = files; _total=files.Sum(f=>f.Size); _readAt = DateTimeOffset.UtcNow; _page = Math.Clamp(RequestedPage, 0, PageCount - 1); }
+        else
+        {
+            _files = files;
+            _total = files.Sum(file => file.Size);
+            _readAt = DateTimeOffset.UtcNow;
+            _page = Math.Clamp(RequestedPage, 0, PageCount - 1);
+            if (DefaultWriter)
+            {
+                var path = LogFileLocation.Resolve(LoggingOptions.Value);
+                var directory = Path.GetDirectoryName(path);
+                var comparison = OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
+                var candidates = files.Select(file => Path.GetFullPath(file.RelativePath, FileQuery.LogDirectory))
+                    .Where(file => string.Equals(Path.GetDirectoryName(file), directory, comparison));
+                DefaultSinkPath = RollingLogFiles.SelectLatest(path, LoggingOptions.Value, candidates);
+            }
+        }
     });
 
     private Task DownloadAsync(string path) => Admit(() => _transfer!.DownloadAsync(NavigationManager.ToAbsoluteUri(LogBrowserTransfer.FileUrl(path)).ToString()));

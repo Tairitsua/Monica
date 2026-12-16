@@ -1,18 +1,22 @@
 # Startup seeders
 
-The Seeder workbench and `SeederFacade.GetSnapshotAsync()` require `Seeder.View`. Grant `Seeder.Execute` separately for manual runs and their eligible prerequisites. Resolve the facade inside the caller scope. Startup admission and the internal executor retain their own lifecycle rules.
+`monica.AddSeeder()` (package `Monica.JobScheduler`, namespace `Monica.JobScheduler.Seeder.Abstractions` for `ISeeder`) discovers concrete `ISeeder` implementations, validates their dependency graph, registers eligible seeders as transient services, and starts scheduling **after** the Generic Host publishes `ApplicationStarted`. HostedService and HealthCheck dependencies are registered automatically.
 
-`monica.AddSeeder()` (package `Monica.JobScheduler`, namespace `Monica.JobScheduler.Seeder`) discovers concrete `ISeeder` implementations, validates their dependency graph, registers eligible seeders as transient services, and starts scheduling **after** the Generic Host publishes `ApplicationStarted`. HostedService and HealthCheck dependencies are registered automatically.
+The Seeder workbench and `SeederFacade.GetSnapshotAsync()` require `Seeder.View`. Grant `Seeder.Execute` separately for manual runs and their eligible prerequisites. Resolve the facade inside the caller scope. Startup admission and the internal executor retain their own lifecycle rules.
 
 ## Declare and order seeders
 
-Derive from `SeederBase` and override `SeedingAsync`:
+Implement `ISeeder.SeedAsync` directly. Inject `ILogger<TSeeder>` only if the seeder logs.
 
 ```csharp
+using Microsoft.Extensions.Logging;
+using Monica.JobScheduler.Seeder.Abstractions;
+using Monica.JobScheduler.Seeder.Annotations;
+
 [SeederPolicy(MaxAttempts = 3)]
-public sealed class SeederDefaultOrders(ILogger<SeederDefaultOrders> logger) : SeederBase(logger)
+public sealed class SeederDefaultOrders(ILogger<SeederDefaultOrders> logger) : ISeeder
 {
-    public override Task SeedingAsync(CancellationToken cancellationToken)
+    public Task SeedAsync(CancellationToken cancellationToken)
     {
         logger.LogInformation("Seeding default orders");
         return Task.CompletedTask;
@@ -23,7 +27,7 @@ public sealed class SeederDefaultOrders(ILogger<SeederDefaultOrders> logger) : S
 - Declare prerequisites with `[SeederDependsOn<SeederPrerequisite>]`. Missing dependencies and cycles fail graph validation even when a branch is not scheduled.
 - `[SeederPolicy]` overrides `ExecutionMode`, `Criticality`, `FailureBehavior`, and `MaxAttempts`. Defaults are concurrent execution, required criticality, continue-and-record after exhausted attempts, and `1` attempt. Retry only idempotent work.
 - `ModuleSeederOption.MaxConcurrency` defaults to `Environment.ProcessorCount`; an exclusive seeder always runs alone.
-- **Transaction boundary:** seeders default to an automatic UnitOfWork when registered. Place any `ExecutionTransactionAttribute` override on an overridden `SeedAsync` entry method, **not** `SeedingAsync`.
+- Seeders default to an automatic UnitOfWork when registered. Place any `ExecutionTransactionAttribute` override on the concrete `SeedAsync` method.
 
 ## Activation, role faults, and explicit runs
 

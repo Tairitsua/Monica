@@ -47,7 +47,9 @@ When a handler host has multiple write contexts, put `[ExecutionTransaction(Exec
 
 ## Raw Building Block Fast Path
 
-`BuildingBlockFixture<TBuildingBlock>` is an explicitly raw fast-path harness. It creates a small Microsoft DI container, activates the target, and initializes Monica's cached-service-provider accessor where applicable.
+`BuildingBlockFixture<TBuildingBlock>` activates the target through constructor injection in a small Microsoft DI scope. `WithBuildingBlock<TService, TImplementation>()` shares the scoped implementation across both service types. Use `WithInstance` for explicit doubles. Default services include typed logging and a scoped `ICachedServiceProvider` for infrastructure constructors.
+
+For log assertions, inject Microsoft's `FakeLogger<T>` from `Microsoft.Extensions.Diagnostics.Testing` and inspect the captured records. For direct construction when logging is irrelevant, pass `NullLogger<T>.Instance`. The default `XunitTestOutputLogger` sends diagnostic output to the active xUnit test. Keep assertions independent of that output.
 
 Use it only when all collaborators are deliberately supplied and the assertion does not depend on:
 

@@ -5,7 +5,8 @@ Use `monica.AddHostedService()` inside `builder.AddMonica(...)` when background 
 ## Registration and activation ownership
 
 - Derive workers from `MoHostedService` or `MoBackgroundService` and register the concrete type in DI, forwarding the same singleton to `services.AddHostedService(sp => sp.GetRequiredService<BackgroundServiceMonitor>())` whenever other services also inject it (separate registrations cause observed state and runtime behavior to diverge).
-- **Activation gate:** the [application model](application-model.md) (or Core's standalone policy) governs activation. With `Application:AutonomousWork = false`, product background services stay `Held` before construction; ineligible owners stay `Disabled`. Register product services before or during Monica composition so they pass the gate; inspect `ModuleDiagnosticsFacade.GetResourceActivationsAsync()` for held/disabled reasons.
+- Pass `ILogger<TWorker>` to the base constructor for lifecycle diagnostics. Use the protected read-only `Logger` in worker methods to share that category.
+- **Activation gate:** the [application model](application-model.md) (or Core's standalone policy) governs activation. With `Application:AutonomousWork = false`, product background services stay `Held` before construction; ineligible owners stay `Disabled`. Register product services before or during Monica composition so they pass the gate. Call `ModuleDiagnosticsFacade.GetResourceActivationsAsync()` with `ModuleSystem.View` to inspect why a resource is held or disabled.
 - `[ProcessLocal]` is restricted to finite in-memory initialization and cannot authorize continuous loops or external mutations.
 
 ## Fault handling, transactions, and shutdown diagnostics

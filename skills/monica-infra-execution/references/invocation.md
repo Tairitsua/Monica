@@ -10,7 +10,7 @@ Use `I{Domain}CommandApi` / `I{Domain}QueryApi` for business calls, even within 
 
 ## Contract and generation ownership
 
-For handler placement see `$monica-application-building-blocks` → `references/templates/request-handler.md`.
+Handlers derived from `ApplicationService` and collaborators derived from `DomainService` declare dependencies on their concrete constructors. Inject `ILogger<TConcrete>` only when logging. Call other operations through the generated domain API. Resolving `IMediator` through `CachedServiceProvider` also triggers `AC1030`. For placement see `$monica-application-building-blocks` → `references/templates/request-handler.md`.
 
 In `*.PublishedLanguages.Domain{Domain}.Requests` or descendants, declare each request once: `[ApplicationOperation]` for internal calls or `[HttpEndpoint]` to also publish HTTP. Both generate the same domain interface shape.
 
@@ -74,7 +74,7 @@ Generated clients default to `ApiTransaction.Shared` (`Monica.ApplicationModel.M
 
 ## Standalone adapters, discovery, and telemetry
 
-Standalone `Http` and `Local` clients implement both published forms. HTTP needs service credentials for internal calls. `[assembly: WebApiGenerationConfig]` alone never publishes internal receivers.
+Standalone `Http` and `Local` clients implement both published forms. Their `ApiClient` bases receive the [scoped infrastructure cache](../../monica-infra-hosting/references/dependency-injection.md#scoped-infrastructure-cache) by constructor. HTTP needs service credentials for internal calls. `[assembly: WebApiGenerationConfig]` alone never publishes internal receivers.
 
 Hosts without `AddApplicationModel` configure `[assembly: ApplicationApiGenerationConfig(ApiClientTransportKind.Local, ...)]` (plus `[assembly: WebApiGenerationConfig]` when publishing HTTP receivers) and register `AddApiClient().ConfigDomainInfoProvider(provider).UseLocalTransport()` (or `UseHttpTransport()` + `ConfigHttpClientRegisterProvider<TProvider>()`).
 

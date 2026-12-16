@@ -23,7 +23,8 @@ public readonly record struct LogReadResult(IReadOnlyList<string> Lines, long St
 /// is removed. Incomplete bytes and text remain pending until the writer completes that line.
 /// </summary>
 /// <remarks>
-/// Reads are serialized. Cancellation throws and does not adopt an incomplete read. Truncation and
+/// Default reads follow the latest Serilog period and size sequence on every poll. Explicit selections
+/// remain pinned to their path across reads and cursor copies. Reads are serialized. Cancellation throws and does not adopt an incomplete read. Truncation and
 /// observable replacement invalidate the generation. Detection uses length, prior prefix/end bytes,
 /// and Windows creation time; Unix creation timestamps can change on append when birth time is unavailable.
 /// It is not an operating-system file identity and cannot prove every in-place rewrite.
@@ -39,8 +40,10 @@ public sealed class LogTailService(
     private readonly TimeSpan _pollingInterval = GetPollingInterval(uiOptions.Value);
     private readonly int _retainedTailLimit = (int)Math.Min(int.MaxValue, Math.Max(2L, (long)uiOptions.Value.MaxDisplayLines * 2));
     private string _logFilePath = ResolveLogFilePath(loggingOptions.Value, uiOptions.Value);
+    private bool _isPinned;
     private Cursor _cursor = Cursor.Empty(Guid.NewGuid().ToString("N"));
 
+    internal bool IsPinned { get { lock (_sync) return _isPinned; } }
     public string LogFilePath { get { lock (_sync) return _logFilePath; } }
     public string LogDirectory => Path.GetDirectoryName(LogFilePath) ?? AppContext.BaseDirectory;
     public bool LogFileExists => File.Exists(LogFilePath);
@@ -56,17 +59,30 @@ public sealed class LogTailService(
     internal LogTailService CreateCursorCopy()
     {
         var reader = CreateReader();
-        lock (_sync) { reader._logFilePath = _logFilePath; reader._cursor = _cursor; }
+        lock (_sync)
+        {
+            reader._logFilePath = _logFilePath;
+            reader._isPinned = _isPinned;
+            reader._cursor = _cursor;
+        }
         return reader;
     }
 
-    /// <summary>Switches this cursor only; callers must stop their own following loop before switching.</summary>
+    /// <summary>Pins this cursor to one file, including after rotation. Stop the following loop before switching.</summary>
     public void SwitchToFile(string newFilePath)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(newFilePath);
         var path = Path.GetFullPath(newFilePath);
         _readGate.Wait();
-        try { lock (_sync) { _logFilePath = path; _cursor = Cursor.Empty(Guid.NewGuid().ToString("N")); } }
+        try
+        {
+            lock (_sync)
+            {
+                _isPinned = true;
+                _logFilePath = path;
+                _cursor = Cursor.Empty(Guid.NewGuid().ToString("N"));
+            }
+        }
         finally { _readGate.Release(); }
     }
 
@@ -87,21 +103,26 @@ public sealed class LogTailService(
         try
         {
             token.ThrowIfCancellationRequested();
-            string path;
+            string previousPath;
             Cursor before;
-            lock (_sync) { path = _logFilePath; before = _cursor; }
+            lock (_sync) { previousPath = _logFilePath; before = _cursor; }
+            var path = _isPinned ? previousPath : RollingLogFiles.ResolveLatest(
+                ResolveLogFilePath(loggingOptions.Value, uiOptions.Value), loggingOptions.Value);
+            var rotated = path != previousPath;
             if (!File.Exists(path))
             {
                 var absent = Cursor.Empty(before.Exists ? Guid.NewGuid().ToString("N") : before.Generation) with { Initialized = true };
                 token.ThrowIfCancellationRequested();
-                lock (_sync) _cursor = absent;
+                lock (_sync) { _logFilePath = path; _cursor = absent; }
                 return Result.Success(CreateReadResult([], 1, absent, before.Exists));
             }
 
+            if ((File.GetAttributes(path) & FileAttributes.ReparsePoint) != 0)
+                throw new IOException("Symbolic links are outside the log inspection boundary.");
             await using var stream = OpenRead(path);
             var length = stream.Length;
             var creation = ReadCreationTime(path);
-            var changed = before.Initialized && (!before.Exists || length < before.Position
+            var changed = before.Initialized && (rotated || !before.Exists || length < before.Position
                 || creation != before.CreationTime
                 || !await BytesMatchAsync(stream, 0, before.Prefix, length, token).ConfigureAwait(false)
                 || !await BytesMatchAsync(stream, Math.Max(0, before.Position - before.Anchor.Length), before.Anchor, length, token).ConfigureAwait(false));
@@ -136,7 +157,7 @@ public sealed class LogTailService(
             var anchor = await ReadBytesAsync(stream, Math.Max(0, length - 256), (int)Math.Min(256, length), token).ConfigureAwait(false);
             var after = new Cursor(generation, true, true, length, lineCount, pending.ToArray(), creation, prefix, anchor);
             token.ThrowIfCancellationRequested();
-            lock (_sync) _cursor = after;
+            lock (_sync) { _logFilePath = path; _cursor = after; }
             return Result.Success(CreateReadResult(Array.AsReadOnly(queue.ToArray()), Math.Max(1, lineCount - queue.Count + 1), after, changed || !before.Initialized));
         }
         catch (OperationCanceledException) { throw; }

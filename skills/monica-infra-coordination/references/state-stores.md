@@ -19,6 +19,7 @@ builder.AddMonica(monica =>
 ```
 
 - `SetCommonDistributedStateStoreProvider<TProvider>()` plugs in a custom `IDistributedStateStore`. Requesting distributed storage without registering a provider fails composition rather than falling back to memory.
+- Custom providers can derive from `StateStoreBase` or `DistributedStateStoreBase`. Both have parameterless constructors. Only providers that log need to inject `ILogger<TProvider>`.
 - **Keyed stores:** use `AddKeyedCommonStateStore(key, useDistributed: true)`, `AddKeyedStateStore<TProvider>(key)`, or `AddKeyedRedisStateStore(key, configureOptions)`, and resolve via `GetRequiredKeyedService<IStateStore>(key)`. Keyed stores never replace the unkeyed default.
 - **Shared Redis connections:** other Redis infrastructure can reuse `IRedisConnectionFactory.CreateConnection(RedisConnectionConfiguration, ERedisConnectionType)` directly (register multiplexers as host-owned singletons; Cluster mode requires database `0`; Sentinel control credentials are separate via `SentinelUser`/`SentinelPassword` unless using the single-password `UseSentinelConnection` helper).
 
@@ -36,11 +37,15 @@ To diagnose a slow first connection, group factory logs by process and `Connecti
 - Typed distributed values use the host's canonical JSON contract (emitting `required` nullable members explicitly as `null`). All participants sharing state must share connection, DB, prefix, and JSON contract.
 - `ICancellationManager.ResetTokenAsync(key)` resets a cancelled key for reuse; previously returned tokens stay cancelled—call `GetOrCreateTokenAsync(key)` for the replacement.
 
+When a Redis operation wraps a storage failure in `InvalidOperationException`, inspect its `InnerException` for the original driver or serialization error. Redis cancellation still propagates separately. Correlate failures by the structured key, pattern or bulk count.
+
 ## Persist task progress
 
 `monica.AddTaskProgress()` uses local memory. For shared storage, configure a distributed provider and select `monica.AddTaskProgress().UseDistributedStorage()`. Enable `UseDistributedTaskProgress` for resumption.
 
 Use one writer per ID. `AutoUpdateDuration` defaults to `null` for immediate saves. Periodic saves require at least one millisecond. `CreateOrResumeTaskProgressAsync` awaits the current local automatic save before reading. Continue with the returned instance. Await `CompleteTaskAsync` or `CancelTaskAsync` before shutdown. Disposal only stops future ticks.
+
+A failed cancellation reset during fresh creation is logged and creation continues. A failed periodic save is logged and the next tick can retry. Search by `TaskId`. Explicit save, finish and cancel failures propagate as `InvalidOperationException` with the original cause.
 
 ## State store browser UI
 

@@ -15,7 +15,7 @@ public sealed class MediatorHandlerActivationTests
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public async Task Send_WhenApplicationRequestHandlerUsesCachedServices_ShouldResolveDependencyFromCurrentScope(
+    public async Task Send_WhenRegistrationOrderVaries_ShouldInjectTheCurrentScopedDependency(
         bool registerMediatorFirst)
     {
         var builder = Host.CreateApplicationBuilder();
@@ -49,13 +49,14 @@ public sealed class MediatorHandlerActivationTests
 
     private sealed record ScopedDependencyRequest : IRequest<ScopedDependency>;
 
-    private sealed class ScopedDependencyHandler : ApplicationRequestHandler<ScopedDependencyRequest, ScopedDependency>
+    private sealed class ScopedDependencyHandler(ScopedDependency dependency)
+        : ApplicationRequestHandler<ScopedDependencyRequest, ScopedDependency>
     {
         public override Task<ScopedDependency> Handle(
             ScopedDependencyRequest request,
             CancellationToken cancellationToken)
         {
-            return Task.FromResult(CachedServiceProvider.GetRequiredService<ScopedDependency>());
+            return Task.FromResult(dependency);
         }
     }
 

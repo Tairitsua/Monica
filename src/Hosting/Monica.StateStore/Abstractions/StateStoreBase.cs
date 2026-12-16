@@ -1,14 +1,10 @@
-using Microsoft.Extensions.Logging;
-
 namespace Monica.StateStore.Abstractions;
 
 /// <summary>
 /// Abstract base class for state store implementations
 /// </summary>
-public abstract class StateStoreBase(ILogger logger) : IStateStore
+public abstract class StateStoreBase : IStateStore
 {
-    protected readonly ILogger Logger = logger;
-
     public virtual async Task<bool> ExistAsync(string key, CancellationToken cancellationToken = default)
     {
         return await GetStateAsync<object>(key, cancellationToken) != null;

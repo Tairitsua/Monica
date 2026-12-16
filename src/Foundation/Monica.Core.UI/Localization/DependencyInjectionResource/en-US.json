@@ -27,15 +27,12 @@
       "NoDescriptors": "No descriptors",
       "Forward": "Shared by forwarding",
       "ForwardSub": "multi-exposure singleton, scoped",
-      "Monica": "Monica activation",
-      "MonicaSub": "assigns CachedServiceProvider",
       "Attribute": "Declared by [Dependency]",
       "AttributeSub": "{0} Replace · {1} TryAdd"
     },
     "FindingParts": {
       "NotRegisteredOne": "{0} declares a lifetime but exposes no service, so it never entered the collection and injecting it fails at runtime",
       "NotRegistered": "{0} declare a lifetime but expose no service, so they never entered the collection and injecting them fails at runtime",
-      "Bypass": "{0} is registered again as a plain type at {1}, so resolving it bypasses Monica activation and leaves CachedServiceProvider unset",
       "ElsewhereFirstOne": "A later registration ({1}) takes over {0}, leaving the conventional implementation reachable only through IEnumerable<T>",
       "ElsewhereFirst": "Later registrations ({1}) take over {0}, leaving the conventional implementations reachable only through IEnumerable<T>",
       "ElsewhereOne": "later registrations ({1}) take over {0}, leaving the conventional implementation reachable only through IEnumerable<T>",
@@ -92,8 +89,6 @@
       "NotRegistered": "Monica resolved {0} as {1} ({2}), but it doesn't expose any service type, so nothing was registered. Injecting it or its interface throws \"Unable to resolve service\".",
       "NotRegisteredNext": "Implement an interface whose name matches the class name (for example {0}), or expose services explicitly with {1}.",
       "ConcreteOnly": "Monica registered only the concrete type for {0}. Consider exposing an abstraction when other components should depend on it.",
-      "Bypass": "The plain type descriptor at #{1} is registered after the convention's Monica activation factory (#{2}). GetService<{0}>() returns its instance, CachedServiceProvider is never assigned, and Logger access throws \"Cached service provider is not initialized\".",
-      "BypassNext": "Remove the manual registration at #{0} so the conventional one applies.",
       "Elsewhere": "{0} resolves to {1} ({2}, #{3}), not to the conventional {4} ({5}). The conventional implementation appears only in IEnumerable<{0}>.",
       "ElsewhereNext": "If the replacement is intended (a decorator or a transitional implementation), nothing to do; otherwise remove the later registration, or state the intent with [Dependency(ReplaceServices = true)].",
       "Twice": "{0} has {1} naming the same implementation. GetService returns #{2}; resolving IEnumerable<{0}> creates one instance per descriptor.",
@@ -109,13 +104,11 @@
       "Added": "Added"
     },
     "ActivationTips": {
-      "Monica": "The type implements ICachedServiceProviderAccessor (ServiceBase, DomainService, EventHandlerBase); a Monica factory creates it and assigns CachedServiceProvider.",
       "Forward": "A singleton or scoped type exposed as several services: this exposure forwards to the concrete registration, so every exposure shares one instance.",
       "Factory": "Created by the delegate given at registration; the actual type isn't known without invoking it.",
       "Direct": "Created from its type or instance."
     },
     "States": {
-      "Bypass": "Bypasses Monica activation",
       "Elsewhere": "Resolves elsewhere",
       "Twice": "Registered twice",
       "Kept": "TryAdd kept the existing registration",
@@ -134,12 +127,10 @@
     "NoFindings": "No convention issues in this evidence set.",
     "FindingFilters": {
       "Attention": "Needs attention",
-      "BypassesActivation": "Bypasses activation",
       "ConcreteOnly": "Concrete only"
     },
     "Consequence": {
       "NotRegistered": "No descriptor; injection fails",
-      "BypassesActivation": "#{0} bypasses Monica activation",
       "ResolvesElsewhere": "{0} → {1}",
       "RegisteredTwice": "{0} has {1} descriptors",
       "ConcreteOnly": "Only the concrete type is registered"
@@ -281,14 +272,12 @@
     },
     "Reasons": {
       "NotRegistered": "Not registered",
-      "BypassesActivation": "Bypasses Monica activation",
       "ResolvesElsewhere": "Resolves elsewhere",
       "RegisteredTwice": "Registered twice",
       "ConcreteOnly": "Concrete type only"
     },
     "ReasonTips": {
       "NotRegistered": "Monica found a lifetime but no service type to expose, so no descriptor was created.",
-      "BypassesActivation": "A later plain type registration wins; resolving it skips Monica activation, so CachedServiceProvider stays unset.",
       "ResolvesElsewhere": "The last descriptor of an exposed service names another implementation, which GetService returns.",
       "RegisteredTwice": "Several descriptors of one service identity name this implementation.",
       "ConcreteOnly": "Only the concrete type is registered; expected for controllers and event handlers that are resolved by type."
@@ -296,7 +285,6 @@
     "Activations": {
       "Direct": "Created directly",
       "Forward": "Forwards to concrete type",
-      "Monica": "Monica activation",
       "Factory": "Factory delegate"
     },
     "UnknownImpl": "Unknown type"

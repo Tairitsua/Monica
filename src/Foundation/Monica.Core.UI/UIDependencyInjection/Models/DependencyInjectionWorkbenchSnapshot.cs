@@ -9,14 +9,13 @@ public enum ConventionFinding
 {
     Attention = 0,
     NotRegistered = 1,
-    BypassesActivation = 2,
-    ResolvesElsewhere = 4,
-    RegisteredTwice = 8,
-    ConcreteOnly = 16
+    ResolvesElsewhere = 2,
+    RegisteredTwice = 4,
+    ConcreteOnly = 8
 }
 
 /// <summary>How a declared exposure compares with the final identity registrations.</summary>
-public enum ExposureState { Resolves, Elsewhere, Twice, Bypass, Kept, Absent }
+public enum ExposureState { Resolves, Elsewhere, Twice, Kept, Absent }
 
 /// <summary>Registry marker filters. Any selected marker matches a row.</summary>
 [Flags]
@@ -60,7 +59,6 @@ public sealed record Exposure(DependencyInjectionExposedServiceInfo Declared, Se
     {
         ExposureState.Elsewhere => ConventionFinding.ResolvesElsewhere,
         ExposureState.Twice => ConventionFinding.RegisteredTwice,
-        ExposureState.Bypass => ConventionFinding.BypassesActivation,
         _ => ConventionFinding.Attention
     };
 }
@@ -102,9 +100,8 @@ public sealed class DependencyInjectionWorkbenchSnapshot
             var descriptors = byType[type].ToArray();
             var registration = descriptors.FirstOrDefault()?.AutoRegistration;
             var issue = issues[type].FirstOrDefault();
-            var monicaActivated = descriptors.Any(d => d.Activation == DependencyInjectionActivation.MonicaActivated);
             var exposures = (registration?.ExposedServices ?? issue!.ExposedServices)
-                .Select(e => Resolve(type, registration?.RegistrationMode, monicaActivated, e)).ToArray();
+                .Select(e => Resolve(type, registration?.RegistrationMode, e)).ToArray();
             var findings = exposures.Aggregate(ConventionFinding.Attention, (value, exposure) => value | exposure.Finding);
             foreach (var diagnostic in issues[type])
             {
@@ -129,7 +126,7 @@ public sealed class DependencyInjectionWorkbenchSnapshot
     public IReadOnlyDictionary<int, ServiceIdentity> Identities { get; }
     public ConventionImplementation[] Implementations { get; }
 
-    private Exposure Resolve(string type, DependencyInjectionAutoRegistrationMode? mode, bool monicaActivated,
+    private Exposure Resolve(string type, DependencyInjectionAutoRegistrationMode? mode,
         DependencyInjectionExposedServiceInfo declared)
     {
         var identity = declared.ServiceIdentityIndex is { } index ? Identities.GetValueOrDefault(index) : null;
@@ -147,15 +144,8 @@ public sealed class DependencyInjectionWorkbenchSnapshot
             return new(declared, identity, own, duplicate ? ExposureState.Twice : ExposureState.Resolves);
         }
 
-        if (!NamesImplementation(winner, type))
-        {
-            return new(declared, identity, own, ExposureState.Elsewhere);
-        }
-
-        var bypass = winner.ImplementationKind == DependencyInjectionDescriptorImplementationKind.Type
-            && (own.Activation == DependencyInjectionActivation.MonicaActivated ||
-                own.Activation == DependencyInjectionActivation.Forward && monicaActivated);
-        return new(declared, identity, own, bypass ? ExposureState.Bypass : ExposureState.Twice);
+        return new(declared, identity, own,
+            NamesImplementation(winner, type) ? ExposureState.Twice : ExposureState.Elsewhere);
     }
 
     public static bool NamesImplementation(DependencyInjectionDescriptorInfo descriptor, string type)
