@@ -7,16 +7,8 @@
 
 <div class="tree-container">
     <div class="tree-header">
-        <MudTextField T="string"
-                      Value="@FilterText" ValueChanged="ChangeFilterAsync" Clearable="true"
-                      aria-label="@L["MarkdownViewer:Placeholders:SearchFiles"]"
-                      Placeholder="@L["MarkdownViewer:Placeholders:SearchFiles"]"
-                      Adornment="Adornment.Start"
-                      AdornmentIcon="@MoIcons.Search"
-                      Variant="Variant.Outlined"
-                      Margin="Margin.Dense"
-                      Immediate="true"
-                      Class="tree-search mo-vl-search-clearable" />
+        <DocumentQueryField Label="@L["MarkdownViewer:Placeholders:SearchFiles"]"
+                            Value="@FilterText" ValueChanged="ChangeFilterAsync" />
     </div>
 
     <div class="tree-content @(IsTreeEmpty ? "tree-content--empty" : null)">
@@ -26,11 +18,11 @@
                 <MoIcon Icon="@MoIcons.SearchOff"
                          Size="2.25rem"
                          Class="tree-empty-icon" />
-                <MudText Typo="Typo.body2" Color="Color.Default" Class="tree-empty-text">
+                <span class="tree-empty-text">
                     @(HasSearchText
                         ? L["MarkdownViewer:States:NoMatchingDocuments"]
                         : L["MarkdownViewer:States:NoDocumentsFound"])
-                </MudText>
+                </span>
             </MoContentState>
         }
         else
@@ -116,7 +108,7 @@
                         </button>
                         @if (item.Expanded && item.Children is { } children)
                         {
-                            @TreeItems(children.OfType<DocumentTreeItemBuilder.DocumentTreeItem>(), nested: true)
+                            @TreeItems(children, nested: true)
                         }
                     }
                 </li>

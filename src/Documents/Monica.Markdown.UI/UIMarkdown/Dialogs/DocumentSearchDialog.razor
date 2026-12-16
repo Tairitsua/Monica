@@ -1,6 +1,7 @@
 @using Microsoft.Extensions.Localization
 @using Monica.Markdown.UI.Localization
 @using Monica.Markdown.Models
+@using Monica.Markdown.UI.UIMarkdown.Components
 @using Monica.Markdown.UI.UIMarkdown.Models
 @using Monica.Markdown.UI.UIMarkdown.State
 @using Monica.Markdown.UI.UIMarkdown.Support
@@ -10,31 +11,29 @@
 @inject MarkdownDocumentSearchStateFactory SearchStateFactory
 @inject IStringLocalizer<MarkdownResource> L
 
-<MoSideSheet Width="760px" Compact="true" InsetHeader="true" FocusSelector=".document-search-input input">
+<MoSideSheet Class="document-search-sheet" Width="760px" Compact="true" InsetHeader="true" FocusSelector=".document-search-input input">
     <TitleContent>
         <MarkdownDrawerHeading Title="@L["MarkdownViewer:Dialogs:Search:Title"]" Icon="@MoIcons.Search" Subtitle="@ScopeDescription" />
     </TitleContent>
     <HeaderContent>
         <div class="document-search-dialog">
             <div class="document-search-controls">
-                <MudTextField T="string" Value="SearchState.Query" ValueChanged="OnQueryChanged"
-                              Placeholder="@L["MarkdownViewer:Dialogs:Search:InputPlaceholder"]"
-                              aria-label="@L["MarkdownViewer:Dialogs:Search:InputPlaceholder"]"
-                              Adornment="Adornment.Start" AdornmentIcon="@MoIcons.Search"
-                              Variant="Variant.Outlined" Margin="Margin.Dense" Immediate="true" Clearable="true"
-                              DebounceInterval="@SearchState.SearchDebounceMilliseconds"
-                              OnDebounceIntervalElapsed="OnQueryDebouncedAsync" OnKeyDown="OnInputKeyDownAsync"
-                              Class="document-search-input mo-vl-search-clearable" />
-                <MudCheckBox T="bool" Value="SearchState.IncludeAllKnowledgeBases" ValueChanged="OnScopeChangedAsync"
-                             Dense="true" Size="Size.Small" Color="Color.Primary" Class="document-search-scope"
-                             Label="@L["MarkdownViewer:Dialogs:Search:IncludeAllKnowledgeBases"]" />
+                <div class="document-search-input">
+                    <DocumentQueryField Label="@L["MarkdownViewer:Dialogs:Search:InputPlaceholder"]"
+                                        Value="@SearchState.Query" ValueChanged="SearchState.OnQueryChangedAsync" />
+                </div>
+                <label class="mo-check document-search-scope">
+                    <input type="checkbox" @bind:get="SearchState.IncludeAllKnowledgeBases"
+                           @bind:set="SearchState.OnIncludeAllKnowledgeBasesChangedAsync" />
+                    @L["MarkdownViewer:Dialogs:Search:IncludeAllKnowledgeBases"]
+                </label>
             </div>
 
             <div class="document-search-status-row" role="status" aria-live="polite">
                 @if (SearchState.IsSearching)
                 {
                     <span class="document-search-status-inline">
-                        <MudProgressCircular Color="Color.Primary" Indeterminate="true" Size="Size.Small" />
+                        <span class="mo-spinner" aria-hidden="true"></span>
                         <span>@L["MarkdownViewer:Dialogs:Search:Searching"]</span>
                     </span>
                 }
@@ -55,82 +54,77 @@
         </div>
     </HeaderContent>
     <ChildContent>
-        <div class="document-search-results">
-                @if (!string.IsNullOrWhiteSpace(SearchState.ErrorMessage))
+        <div class="document-search-results" data-markdown-result-query="@SearchState.Query">
+            @if (!string.IsNullOrWhiteSpace(SearchState.ErrorMessage))
+            {
+                <div class="mo-alert" role="alert" data-tone="error">
+                    @L["MarkdownViewer:Dialogs:Search:SearchFailed"]
+                </div>
+            }
+            else if (SearchState.IsSearching && SearchState.Results.Count == 0)
+            {
+                <MoContentState Loading="true" Compact="true" Class="document-search-state">
+                    <span class="mo-spinner" aria-hidden="true"></span>
+                </MoContentState>
+            }
+            else if (!SearchState.HasSearchQuery)
+            {
+                <MoContentState Compact="true" Class="document-search-state">
+                    <MoIcon Icon="@MoIcons.BookSearch" Size="24px" />
+                    <p>@L["MarkdownViewer:Dialogs:Search:Hint", SearchState.MinimumQueryLength]</p>
+                </MoContentState>
+            }
+            else if (SearchState.HasEnoughQueryLength && SearchState.Results.Count == 0)
+            {
+                <MoContentState Compact="true" Class="document-search-state">
+                    <MoIcon Icon="@MoIcons.SearchOff" Size="24px" />
+                    <p>@L["MarkdownViewer:Dialogs:Search:NoResults"]</p>
+                </MoContentState>
+            }
+            else if (SearchState.HasEnoughQueryLength)
+            {
+                @foreach (var result in SearchState.Results)
                 {
-                    <MudAlert Severity="Severity.Error" Variant="Variant.Outlined" Icon="@MoIcons.Error">
-                        @L["MarkdownViewer:Dialogs:Search:SearchFailed"]
-                    </MudAlert>
-                }
-                else if (SearchState.IsSearching && SearchState.Results.Count == 0)
-                {
-                    <MoContentState Loading="true" Compact="true" Class="document-search-state">
-                        <MudProgressCircular Size="Size.Small" Indeterminate="true" />
-                    </MoContentState>
-                }
-                else if (!SearchState.HasSearchQuery)
-                {
-                    <MoContentState Compact="true" Class="document-search-state">
-                        <MoIcon Icon="@MoIcons.BookSearch" Size="24px" />
-                        <p>@L["MarkdownViewer:Dialogs:Search:Hint", SearchState.MinimumQueryLength]</p>
-                    </MoContentState>
-                }
-                else if (SearchState.HasEnoughQueryLength && SearchState.Results.Count == 0)
-                {
-                    <MoContentState Compact="true" Class="document-search-state">
-                        <MoIcon Icon="@MoIcons.SearchOff" Size="24px" />
-                        <p>@L["MarkdownViewer:Dialogs:Search:NoResults"]</p>
-                    </MoContentState>
-                }
-                else if (SearchState.HasEnoughQueryLength)
-                {
-                    @for (var i = 0; i < SearchState.Results.Count; i++)
-                    {
-                        var index = i;
-                        var result = SearchState.Results[i];
-                        var locationText = GetResultLocationText(result);
-
-                        <button type="button" @key="(result.GroupKey, result.DocumentRelativePath)"
-                                @ref="_results[index]"
-                                class="@(index == _activeIndex ? "document-search-result is-active" : "document-search-result")"
-                                @onfocus="@(() => _activeIndex = index)"
-                                @onkeydown="@((KeyboardEventArgs args) => OnResultKeyDown(args, index))"
-                                @onclick="@(() => SelectResult(result))">
-                            <div class="document-search-result-header">
-                                <strong>@result.DocumentTitle</strong>
-                                <span class="mo-vl-status mo-vl-status--pill mo-vl-role--primary">@result.GroupTitle</span>
-                            </div>
-                            @if (!string.IsNullOrWhiteSpace(locationText))
+                    var locationText = GetResultLocationText(result);
+                    <button type="button" @key="result" class="document-search-result"
+                            data-markdown-result @onclick="() => SelectResult(result)">
+                        <div class="document-search-result-header">
+                            <strong>@result.DocumentTitle</strong>
+                            <span class="mo-vl-status mo-vl-status--pill mo-vl-role--primary">@result.GroupTitle</span>
+                        </div>
+                        @if (!string.IsNullOrWhiteSpace(locationText))
+                        {
+                            <span class="document-search-result-location">@locationText</span>
+                        }
+                        <p class="document-search-result-preview">
+                            @foreach (var part in MarkdownSearchPreviewFormatter.BuildParts(result))
                             {
-                                <span class="document-search-result-location">@locationText</span>
-                            }
-                            <p class="document-search-result-preview">
-                                @foreach (var part in MarkdownSearchPreviewFormatter.BuildParts(result))
+                                if (part.IsMatch)
                                 {
-                                    if (part.IsMatch)
-                                    {
-                                        <mark class="document-search-hit">@part.Text</mark>
-                                    }
-                                    else
-                                    {
-                                        <span>@part.Text</span>
-                                    }
+                                    <mark class="document-search-hit">@part.Text</mark>
                                 }
-                            </p>
-                        </button>
-                    }
+                                else
+                                {
+                                    <span>@part.Text</span>
+                                }
+                            }
+                        </p>
+                    </button>
                 }
+            }
         </div>
     </ChildContent>
 </MoSideSheet>
 
 @code {
     [CascadingParameter]
-    private IMudDialogInstance MudDialog { get; set; } = null!;
+    private MoDialogSession Session { get; set; } = null!;
 
+    /// <summary>The accepted catalog snapshot for the initial search scope.</summary>
     [Parameter]
     public MarkdownDocumentGroup? CurrentGroup { get; set; }
 
+    /// <summary>Document culture to search, independent of the interface language.</summary>
     [Parameter]
     public string? CurrentCulture { get; set; }
 
@@ -139,58 +133,14 @@
     public int SearchableLibraryCount { get; set; }
 
     private MarkdownDocumentSearchState SearchState { get; set; } = null!;
-    private readonly Dictionary<int, ElementReference> _results = [];
-    private int _activeIndex;
 
-    private void OnQueryChanged(string? value)
-    {
-        _activeIndex = 0;
-        SearchState.OnQueryChanged(value);
-    }
-
-    private Task OnQueryDebouncedAsync(string value)
-    {
-        _activeIndex = 0;
-        return SearchState.OnQueryDebouncedAsync(value);
-    }
-
-    private Task OnScopeChangedAsync(bool value)
-    {
-        _activeIndex = 0;
-        return SearchState.OnIncludeAllKnowledgeBasesChangedAsync(value);
-    }
-
-    private async Task OnInputKeyDownAsync(KeyboardEventArgs args)
-    {
-        if (SearchState.Results.Count == 0 || SearchState.IsSearching || !SearchState.HasEnoughQueryLength) return;
-        if (args.Key == "ArrowDown") await FocusResultAsync(0);
-        else if (args.Key == "ArrowUp") await FocusResultAsync(SearchState.Results.Count - 1);
-        else if (args.Key == "Enter") SelectResult(SearchState.Results[Math.Clamp(_activeIndex, 0, SearchState.Results.Count - 1)]);
-    }
-
-    private Task OnResultKeyDown(KeyboardEventArgs args, int index) => args.Key switch
-    {
-        "ArrowDown" => FocusResultAsync(Math.Min(index + 1, SearchState.Results.Count - 1)),
-        "ArrowUp" => FocusResultAsync(Math.Max(index - 1, 0)),
-        _ => Task.CompletedTask
-    };
-
-    private async Task FocusResultAsync(int index)
-    {
-        if (!_results.TryGetValue(index, out var result)) return;
-        try
-        {
-            await result.FocusAsync();
-        }
-        catch (JSDisconnectedException)
-        {
-        }
-    }
-
-    protected override void OnInitialized()
+    protected override Task OnInitializedAsync()
     {
         SearchState = SearchStateFactory.Create(CurrentGroup, CurrentCulture);
+        return Session.TryRegisterRetirement(RetireAsync) ? Task.CompletedTask : RetireAsync();
     }
+
+    private Task RetireAsync() => SearchState.DisposeAsync().AsTask();
 
     protected override void OnParametersSet()
     {
@@ -199,7 +149,9 @@
 
     private void SelectResult(MarkdownDocumentSearchResult result)
     {
-        MudDialog.Close(DialogResult.Ok(new MarkdownSearchSelection(result, SearchState.Query.Trim())));
+        // A click can arrive after a newer input invalidated the displayed snapshot.
+        if (!SearchState.IsSearching && SearchState.Results.Contains(result))
+            Session.Accept(new MarkdownSearchSelection(result, SearchState.Query.Trim()));
     }
 
     private string ScopeDescription => SearchState.IncludeAllKnowledgeBases
@@ -223,8 +175,6 @@
         return parts.Count == 0 ? null : string.Join(" / ", parts);
     }
 
-    public async ValueTask DisposeAsync()
-    {
-        await SearchState.DisposeAsync();
-    }
+    /// <inheritdoc />
+    public ValueTask DisposeAsync() => SearchState is null ? ValueTask.CompletedTask : SearchState.DisposeAsync();
 }

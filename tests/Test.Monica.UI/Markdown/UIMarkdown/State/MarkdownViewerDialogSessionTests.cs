@@ -1,126 +1,125 @@
-using Xunit;
 using AwesomeAssertions;
 using Microsoft.AspNetCore.Components;
 using Monica.Markdown.UI.UIMarkdown.State;
-using MudBlazor;
-using NSubstitute;
+using Monica.UI.Shared.Components.Dialogs;
+using Xunit;
 
 namespace Test.Monica.Markdown.UIMarkdown.State;
 
 public sealed class MarkdownViewerDialogSessionTests
 {
     [Fact]
-    public async Task DisposeAsync_WhenAcquisitionFinishesLate_ShouldCloseAndDrainRendererAndOwnedComponent()
+    public async Task ShowAsync_DuringPreparation_ShouldIgnoreRepeatAndPreventOpeningAfterRetirement()
     {
-        var dialogs = Substitute.For<IDialogService>();
-        var acquisitionStarted = Signal();
-        var acquired = new TaskCompletionSource<IDialogReference>(TaskCreationOptions.RunContinuationsAsynchronously);
-        dialogs.ShowAsync<TestDialog>(Arg.Any<string>(), Arg.Any<DialogParameters>(), Arg.Any<DialogOptions>())
-            .Returns(_ => { acquisitionStarted.TrySetResult(); return acquired.Task; });
-        var result = new TaskCompletionSource<DialogResult?>();
-        var reference = Substitute.For<IDialogReference>();
-        reference.Result.Returns(result.Task);
-        var component = new ControlledDialogOwner();
-        reference.Dialog.Returns(component);
-        reference.When(dialog => dialog.Close(Arg.Any<DialogResult>()))
-            .Do(call => result.TrySetResult(call.Arg<DialogResult>()));
-        var dispatchStarted = Signal();
-        var dispatchCompletion = Signal();
-        var closeCount = 0;
-        var session = new MarkdownViewerDialogSession(dialogs, async action =>
+        using var dialogs = new MoDialogs();
+        var start = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var resume = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var preparations = 0;
+        var owner = new MarkdownViewerDialogSession(dialogs, () =>
         {
-            dispatchStarted.TrySetResult();
-            await dispatchCompletion.Task;
-            Interlocked.Increment(ref closeCount);
-            action();
+            Interlocked.Increment(ref preparations);
+            start.TrySetResult();
+            return resume.Task;
         });
+        var openings = 0;
+        dialogs.Changed += () => Interlocked.Increment(ref openings);
 
-        var show = session.ShowAsync<TestDialog>("Search", new(), new());
-        await acquisitionStarted.Task.WaitAsync(TestContext.Current.CancellationToken);
-        var firstDisposal = session.DisposeAsync().AsTask();
-        var secondDisposal = session.DisposeAsync().AsTask();
-        acquired.TrySetResult(reference);
-        await dispatchStarted.Task.WaitAsync(TestContext.Current.CancellationToken);
-        firstDisposal.IsCompleted.Should().BeFalse();
-        secondDisposal.IsCompleted.Should().BeFalse();
-        show.IsCompleted.Should().BeFalse();
-        dispatchCompletion.TrySetResult();
-        await component.Started.Task.WaitAsync(TestContext.Current.CancellationToken);
-        firstDisposal.IsCompleted.Should().BeFalse();
-        component.Completion.TrySetResult();
-        await Task.WhenAll(show, firstDisposal, secondDisposal);
-
-        (await show).Should().NotBeNull();
-        (await show)!.Canceled.Should().BeTrue();
-        closeCount.Should().Be(1);
-        component.DisposalCount.Should().Be(1);
-        await session.ShowAsync<TestDialog>("Late", new(), new());
-        _ = dialogs.Received(1).ShowAsync<TestDialog>(Arg.Any<string>(), Arg.Any<DialogParameters>(), Arg.Any<DialogOptions>());
-    }
-
-    [Fact]
-    public async Task ShowAsync_WhenNativeResultArrivesBeforeComponentRetirement_ShouldDrainTokenlessWork()
-    {
-        var dialogs = Substitute.For<IDialogService>();
-        var result = new TaskCompletionSource<DialogResult?>(TaskCreationOptions.RunContinuationsAsynchronously);
-        var reference = Substitute.For<IDialogReference>();
-        reference.Result.Returns(result.Task);
-        var component = new ControlledDialogOwner();
-        reference.Dialog.Returns(component);
-        dialogs.ShowAsync<TestDialog>(Arg.Any<string>(), Arg.Any<DialogParameters>(), Arg.Any<DialogOptions>())
-            .Returns(Task.FromResult(reference));
-        var session = new MarkdownViewerDialogSession(dialogs, action => { action(); return Task.CompletedTask; });
-
-        var show = session.ShowAsync<TestDialog>("Groups", new(), new());
-        result.TrySetResult(DialogResult.Ok("docs"));
-        await component.Started.Task.WaitAsync(TestContext.Current.CancellationToken);
-        show.IsCompleted.Should().BeFalse();
-        var retirement = session.DisposeAsync().AsTask();
+        var first = owner.ShowAsync<TestDialog>("Search", new Dictionary<string, object?>());
+        await start.Task.WaitAsync(TestContext.Current.CancellationToken);
+        (await owner.ShowAsync<TestDialog>("Repeat", new Dictionary<string, object?>())).Should().BeNull();
+        var retirement = owner.DisposeAsync().AsTask();
         retirement.IsCompleted.Should().BeFalse();
-        component.Completion.TrySetResult();
-        await Task.WhenAll(show, retirement);
-        (await show)!.Data.Should().Be("docs");
+        resume.SetResult();
+        await retirement;
+
+        (await first).Should().BeNull();
+        preparations.Should().Be(1);
+        openings.Should().Be(0);
     }
 
     [Fact]
-    public async Task DisposeAsync_WhenRendererFails_ShouldDismissResultAndPropagateSameRetirementFailure()
+    public async Task DisposeAsync_ShouldCancelOnlyTheOwnedDialogAndDrainRegisteredWorkOnce()
     {
-        var dialogs = Substitute.For<IDialogService>();
-        var acquisition = new TaskCompletionSource<IDialogReference>(TaskCreationOptions.RunContinuationsAsynchronously);
-        var started = Signal();
-        dialogs.ShowAsync<TestDialog>(Arg.Any<string>(), Arg.Any<DialogParameters>(), Arg.Any<DialogOptions>())
-            .Returns(_ => { started.TrySetResult(); return acquisition.Task; });
-        var reference = Substitute.For<IDialogReference>();
-        var result = new TaskCompletionSource<DialogResult?>(TaskCreationOptions.RunContinuationsAsynchronously);
-        reference.Result.Returns(result.Task);
-        reference.Dismiss(Arg.Any<DialogResult>()).Returns(call => result.TrySetResult(call.Arg<DialogResult>()));
-        var session = new MarkdownViewerDialogSession(dialogs,
-            _ => Task.FromException(new InvalidOperationException("Renderer retired.")));
-        var show = session.ShowAsync<TestDialog>("Search", new(), new());
-        await started.Task.WaitAsync(TestContext.Current.CancellationToken);
-        var first = session.DisposeAsync().AsTask();
-        var second = session.DisposeAsync().AsTask();
-        acquisition.TrySetResult(reference);
+        using var dialogs = new MoDialogs();
+        var unrelated = dialogs.Open<TestDialog>("Other");
+        var owner = new MarkdownViewerDialogSession(dialogs, static () => Task.CompletedTask);
+        var (show, session) = await OpenAsync(dialogs, owner);
+        var cleanup = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var calls = 0;
+        session.TryRegisterRetirement(() =>
+        {
+            Interlocked.Increment(ref calls);
+            return cleanup.Task;
+        }).Should().BeTrue();
+
+        var first = owner.DisposeAsync().AsTask();
+        var second = owner.DisposeAsync().AsTask();
+        var decision = await session.Completion.WaitAsync(TestContext.Current.CancellationToken);
+
+        decision.Accepted.Should().BeFalse();
+        first.IsCompleted.Should().BeFalse();
+        second.IsCompleted.Should().BeFalse();
+        show.IsCompleted.Should().BeFalse();
+        cleanup.SetResult();
+        await Task.WhenAll(first, second, show);
+        (await show).Should().BeSameAs(decision);
+        calls.Should().Be(1);
+        (await owner.ShowAsync<TestDialog>("Late", new Dictionary<string, object?>())).Should().BeNull();
+        dialogs.Active.Should().Equal(unrelated);
+    }
+
+    [Fact]
+    public async Task ShowAsync_WhenDecisionPrecedesCleanup_ShouldBlockReopeningAndDrainTokenlessWork()
+    {
+        using var dialogs = new MoDialogs();
+        var owner = new MarkdownViewerDialogSession(dialogs, static () => Task.CompletedTask);
+        var (show, session) = await OpenAsync(dialogs, owner);
+        var cleanup = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        session.TryRegisterRetirement(() => cleanup.Task).Should().BeTrue();
+
+        session.Accept("docs");
+        show.IsCompleted.Should().BeFalse();
+        (await owner.ShowAsync<TestDialog>("Duplicate", new Dictionary<string, object?>())).Should().BeNull();
+        var retirement = owner.DisposeAsync().AsTask();
+        retirement.IsCompleted.Should().BeFalse();
+        cleanup.SetResult();
+        await Task.WhenAll(show, retirement);
+        (await show)!.Value.Should().Be("docs");
+    }
+
+    [Fact]
+    public async Task DisposeAsync_WhenRegisteredCleanupFails_ShouldReleaseDecisionAndPropagateRetirementFailure()
+    {
+        using var dialogs = new MoDialogs();
+        var owner = new MarkdownViewerDialogSession(dialogs, static () => Task.CompletedTask);
+        var (show, session) = await OpenAsync(dialogs, owner);
+        var cleanup = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        session.TryRegisterRetirement(() => cleanup.Task).Should().BeTrue();
+
+        var first = owner.DisposeAsync().AsTask();
+        var second = owner.DisposeAsync().AsTask();
+        (await session.Completion.WaitAsync(TestContext.Current.CancellationToken)).Accepted.Should().BeFalse();
+        cleanup.SetException(new InvalidOperationException("Cleanup failed."));
 
         await ((Func<Task>)(() => show)).Should().ThrowAsync<InvalidOperationException>();
         await ((Func<Task>)(() => first)).Should().ThrowAsync<AggregateException>();
         await ((Func<Task>)(() => second)).Should().ThrowAsync<AggregateException>();
-        result.Task.IsCompletedSuccessfully.Should().BeTrue();
+        dialogs.Active.Should().BeEmpty();
     }
 
-    private static TaskCompletionSource Signal() => new(TaskCreationOptions.RunContinuationsAsynchronously);
-    private sealed class TestDialog : ComponentBase { }
-
-    private sealed class ControlledDialogOwner : IAsyncDisposable
+    private static async Task<(Task<MoDialogOutcome?> Show, MoDialogSession Session)> OpenAsync(
+        MoDialogs dialogs, MarkdownViewerDialogSession owner)
     {
-        internal TaskCompletionSource Started { get; } = Signal();
-        internal TaskCompletionSource Completion { get; } = Signal();
-        internal int DisposalCount { get; private set; }
-        public ValueTask DisposeAsync()
+        var opened = new TaskCompletionSource<MoDialogSession>(TaskCreationOptions.RunContinuationsAsynchronously);
+        void OnOpen() => opened.TrySetResult(dialogs.Active[^1]);
+        dialogs.Changed += OnOpen;
+        try
         {
-            DisposalCount++;
-            Started.TrySetResult();
-            return new(Completion.Task);
+            var show = owner.ShowAsync<TestDialog>("Search", new Dictionary<string, object?>());
+            return (show, await opened.Task.WaitAsync(TestContext.Current.CancellationToken));
         }
+        finally { dialogs.Changed -= OnOpen; }
     }
+
+    private sealed class TestDialog : ComponentBase;
 }
