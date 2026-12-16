@@ -6,6 +6,18 @@
     --mo-page-section-gap: clamp(16px, 1.5vw, 24px);
 }
 
+.mo-standalone {
+    position: relative;
+    height: 100vh;
+    height: 100dvh;
+    min-width: 0;
+    background: var(--mo-color-background);
+    color: var(--mo-color-text);
+    overflow: auto;
+    overscroll-behavior: contain;
+    container: page / inline-size;
+}
+
 .mo-page-shell {
     box-sizing: border-box;
     width: 100%;

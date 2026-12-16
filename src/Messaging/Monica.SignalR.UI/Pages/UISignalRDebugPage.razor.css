@@ -873,19 +873,11 @@
 .signalr-family ::deep .sr-sends-table :is(th,td) { padding:10px; }
 .signalr-family ::deep .sr-sends-table :is(th,td):first-child { padding-left:18px; }
 .signalr-family ::deep .sr-sends-table :is(th,td):last-child { padding-right:18px; }
-.signalr-family ::deep .sr-field .mud-input-control { margin:0; }
-.signalr-family ::deep .sr-field .mud-input-control-input-container { min-width:0; }
-.signalr-family ::deep .sr-native-select .mud-input { font-size:13px; min-height:36px; margin:0; }
-.signalr-family ::deep .sr-native-select .mud-input-outlined-border { border-radius:6px; }
-.signalr-family ::deep .sr-native-select .mud-input-slot { padding:7px 11px; font-weight:400; }
+.signalr-family ::deep .sr-native-select { font-size:13px; min-height:36px; padding:7px 11px; border-radius:6px; }
 .signalr-family ::deep .sr-hub-filter { flex:0 1 150px; min-width:110px; }
-.signalr-family ::deep .sr-hub-filter .mud-input-control { margin:0; }
-.signalr-family ::deep .sr-hub-filter .mud-input { font-size:12px; min-height:34px; }
-.signalr-family ::deep .sr-hub-filter .mud-input-slot { padding:7px 10px; }
+.signalr-family ::deep .sr-hub-filter select { font-size:12px; min-height:34px; padding:7px 10px; }
 .signalr-family ::deep .sr-size-pick { display:flex; align-items:center; gap:8px; }
-.signalr-family ::deep .sr-size-pick .mud-input-control { width:70px; margin:0; }
-.signalr-family ::deep .sr-size-pick .mud-input { font-size:12px; min-height:30px; }
-.signalr-family ::deep .sr-size-pick .mud-input-slot { padding:5px 9px; }
+.signalr-family ::deep .sr-size-pick select { width:70px; font-size:12px; min-height:30px; padding:5px 9px; }
 .signalr-family ::deep .sr-search input { font-family:var(--mo-font-family-body); }
 .signalr-family ::deep .sr-gate h2 {font-size:18px;font-weight:600;}
 @container page (max-width:820px) {
