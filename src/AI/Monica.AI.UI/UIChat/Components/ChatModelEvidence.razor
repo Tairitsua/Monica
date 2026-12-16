@@ -2,6 +2,7 @@
 @using Monica.AI.Configuration.Facades
 @using Monica.AI.Configuration.Models
 @using Monica.AI.UI.Localization
+@using Monica.AI.UI.Pages
 @using Monica.AI.UI.Shared.Components
 @using Monica.AI.UI.Shared.Support
 @using Monica.AI.UI.UIProvider.State
@@ -28,7 +29,7 @@
                                 @onclick="@(() => TestAsync(match))"><MoIcon Icon="@MoIcons.Pulse" />@L["Workspace:TestUsesTokens"]</button>
                     </MoAuthorize>
                 }
-                <a href="@($"/ai-providers?inspect={Uri.EscapeDataString(InspectKey)}")" class="mo-button" data-variant="text" data-size="small">@L["Workspace:ChatOpenProviders"]<MoIcon Icon="@MoIcons.ArrowUpRight" /></a>
+                <a href="@($"{ProviderManagePage.PAGE_URL.TrimStart('/')}?inspect={Uri.EscapeDataString(InspectKey)}")" class="mo-button" data-variant="text" data-size="small">@L["Workspace:ChatOpenProviders"]<MoIcon Icon="@MoIcons.ArrowUpRight" /></a>
             </div>
             <WorkspaceModelMetadata Model="@match.Model" Provider="@match.Provider.Configuration" />
             @if (Probe(match) is { } probe)

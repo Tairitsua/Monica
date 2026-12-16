@@ -213,6 +213,9 @@ internal sealed class ChatComposerInteropSession(
                 catch (JSDisconnectedException)
                 {
                 }
+                catch (OperationCanceledException)
+                {
+                }
                 catch (JSException)
                 {
                 }
@@ -239,6 +242,9 @@ internal sealed class ChatComposerInteropSession(
             await reference.DisposeAsync();
         }
         catch (JSDisconnectedException)
+        {
+        }
+        catch (OperationCanceledException)
         {
         }
         catch (JSException)

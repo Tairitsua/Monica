@@ -28,6 +28,7 @@
             _restore = false;
             try { await _focus.InvokeVoidAsync("restore"); }
             catch (JSDisconnectedException) { }
+            catch (OperationCanceledException) when (_disposed) { }
         }
     }
 
@@ -39,6 +40,7 @@
             if (!_disposed) _focus = await _module.InvokeAsync<IJSObjectReference>("track", _marker);
         }
         catch (JSDisconnectedException) { }
+        catch (OperationCanceledException) when (_disposed) { }
     }
 
     public async ValueTask DisposeAsync()
@@ -55,5 +57,6 @@
             if (_module is not null) await _module.DisposeAsync();
         }
         catch (JSDisconnectedException) { }
+        catch (OperationCanceledException) { }
     }
 }

@@ -58,6 +58,7 @@
             _controller = await _module.InvokeAsync<IJSObjectReference>("observeThumbnail", _root, _callback);
         }
         catch (JSDisconnectedException) { }
+        catch (OperationCanceledException) when (_disposed) { }
     }
 
     /// <summary>Reads the authorized image once when its thumbnail approaches the visible scroll region.</summary>
@@ -102,6 +103,7 @@
             if (_controller is not null) await _controller.InvokeVoidAsync("shutdown");
         }
         catch (JSDisconnectedException) { }
+        catch (OperationCanceledException) { }
         finally
         {
             if (_load is not null) await _load;
@@ -119,5 +121,6 @@
         if (reference is null) return;
         try { await reference.DisposeAsync(); }
         catch (JSDisconnectedException) { }
+        catch (OperationCanceledException) { }
     }
 }

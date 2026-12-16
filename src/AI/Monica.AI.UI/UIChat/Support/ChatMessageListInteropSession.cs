@@ -167,6 +167,9 @@ internal sealed class ChatMessageListInteropSession(IJSRuntime jsRuntime) : IAsy
         catch (JSDisconnectedException)
         {
         }
+        catch (OperationCanceledException)
+        {
+        }
         catch (JSException)
         {
         }
@@ -186,6 +189,9 @@ internal sealed class ChatMessageListInteropSession(IJSRuntime jsRuntime) : IAsy
             await reference.DisposeAsync();
         }
         catch (JSDisconnectedException)
+        {
+        }
+        catch (OperationCanceledException)
         {
         }
         catch (JSException)

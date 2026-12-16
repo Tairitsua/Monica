@@ -26,6 +26,7 @@ internal sealed class ChatLayoutInteropSession(IJSRuntime jsRuntime, Func<ChatWo
             _controller = await _module.InvokeAsync<IJSObjectReference>("createLayoutObserver", root, main, _callback);
         }
         catch (JSDisconnectedException) { }
+        catch (OperationCanceledException) when (_disposed) { }
     }
 
     [JSInvokable]
@@ -44,6 +45,7 @@ internal sealed class ChatLayoutInteropSession(IJSRuntime jsRuntime, Func<ChatWo
             if (_controller is not null) await _controller.InvokeVoidAsync("shutdown");
         }
         catch (JSDisconnectedException) { }
+        catch (OperationCanceledException) { }
         finally
         {
             _callback?.Dispose();
@@ -62,5 +64,6 @@ internal sealed class ChatLayoutInteropSession(IJSRuntime jsRuntime, Func<ChatWo
         if (reference is null) return;
         try { await reference.DisposeAsync(); }
         catch (JSDisconnectedException) { }
+        catch (OperationCanceledException) { }
     }
 }

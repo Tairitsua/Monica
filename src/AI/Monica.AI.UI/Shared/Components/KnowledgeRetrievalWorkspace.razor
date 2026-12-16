@@ -107,5 +107,6 @@
         if (_module is null) return;
         try { await _module.DisposeAsync(); }
         catch (JSDisconnectedException) { }
+        catch (OperationCanceledException) { }
     });
 }

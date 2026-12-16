@@ -47,7 +47,7 @@
                         else { <p>@K(bound.Length > 0 ? "calmIndexFinding" : "unboundIndexFinding")</p> }
                         @if (snapshot.Unrouted.Sum(e => e.DocumentCount) is > 0 and var unrouted)
                         {
-                            <p><MoValueMark Role="MoVisualRole.Warning" Href="@CHUNKERS">@K("unroutedDocumentFinding", unrouted)</MoValueMark></p>
+                            <p><MoValueMark Role="MoVisualRole.Warning" Href="@CHUNKERS.TrimStart('/')">@K("unroutedDocumentFinding", unrouted)</MoValueMark></p>
                         }
                         @if (bound.FirstOrDefault(c => !c.IsProviderValid) is { } bad)
                         {
@@ -154,7 +154,7 @@
                 <section class="kr-panel"><MoContentState>
                     <MoIcon Icon="@MoIcons.ListVideo" Size="24px" />
                     <h2>@K("idxEmptyKbsTitle")</h2><p>@K("idxEmptyKbsDesc")</p>
-                    <a href="@CORPUS" class="mo-button" data-tone="primary" data-variant="filled"><MoIcon Icon="@MoIcons.Library" />@K("goManageSources")</a>
+                    <a href="@CORPUS.TrimStart('/')" class="mo-button" data-tone="primary" data-variant="filled"><MoIcon Icon="@MoIcons.Library" />@K("goManageSources")</a>
                 </MoContentState></section>
             }
             else
@@ -167,7 +167,7 @@
                     <Actions>
                         @if (snapshot.Find(KbFilter) is { } selected)
                         {
-                            <a href="@Collection(selected.Id, new Uri(Nav.Uri).PathAndQuery)" class="mo-button" data-variant="text" data-size="small"><MoIcon Icon="@MoIcons.FolderOpen" />@K("openWorkspace")</a>
+                            <a href="@Collection(selected.Id, "/" + Nav.ToBaseRelativePath(Nav.Uri))" class="mo-button" data-variant="text" data-size="small"><MoIcon Icon="@MoIcons.FolderOpen" />@K("openWorkspace")</a>
                         }
                     </Actions>
                 </KnowledgeQueueLedger>

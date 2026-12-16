@@ -22,7 +22,7 @@
                 @L[HasReadyModel ? "Workspace:ChatSelectAlternative" : "Workspace:ChatNoReadyHelp"]
                 @if (CanManageProviders)
                 {
-                    @(" ")<a class="mo-vl-link chat-stage-action" href="@Monica.AI.UI.Pages.ProviderManagePage.PAGE_URL">@(L[HasReadyModel ? "Workspace:ChatOpenProviders" : "Workspace:ChatFixProviders"].Value) <span aria-hidden="true">→</span></a>
+                    @(" ")<a class="mo-vl-link chat-stage-action" href="@Monica.AI.UI.Pages.ProviderManagePage.PAGE_URL.TrimStart('/')">@(L[HasReadyModel ? "Workspace:ChatOpenProviders" : "Workspace:ChatFixProviders"].Value) <span aria-hidden="true">→</span></a>
                 }
             </MoSemanticCallout>
         </div>
