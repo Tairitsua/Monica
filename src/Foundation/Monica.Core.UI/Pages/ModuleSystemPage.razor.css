@@ -321,8 +321,6 @@
 .module-workbench-page ::deep .ms-res-table .ms-kind-tag { white-space: normal; }
 .module-workbench-page ::deep .ms-table-wrap .ms-table tbody tr.is-selected { background: color-mix(in srgb, var(--mo-color-accent) 6%, var(--mo-color-surface)); }
 .module-workbench-page ::deep .ms-table-wrap .ms-table tbody tr.is-disabled-row td { opacity: .8; }
-.module-workbench-page ::deep .ms-table-wrap .ms-table tbody tr.is-error-row td { background: color-mix(in srgb, var(--mo-color-error) 3%, transparent); }
-.module-workbench-page ::deep .ms-table-wrap .ms-table tbody tr.is-warn-row td { background: color-mix(in srgb, var(--mo-color-warning) 3.5%, transparent); }
 .module-workbench-page ::deep .ms-mod-cell { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
 .module-workbench-page ::deep .ms-mod-top { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .module-workbench-page ::deep .ms-mod-sub { color: var(--mo-color-text-muted); font-size: 11.5px; }

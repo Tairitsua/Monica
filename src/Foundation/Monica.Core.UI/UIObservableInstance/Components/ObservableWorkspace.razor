@@ -11,6 +11,10 @@
 @inject MoDialogs Dialogs
 @inject MoNotifications Notifications
 
+@if (HasTrackers && !RendererInfo.IsInteractive)
+{
+    <script type="module" src="@ChartModule"></script>
+}
 <div class="mo-page-shell mo-page-shell--workbench mo-page-shell--full-width oi-page" @ref="_root">
     <MoPageMasthead Icon="@(IsExceptions ? MoIcons.Error : MoIcons.Pulse)" Title="@L[IsExceptions ? "Design:ExceptionsTitle" : "Design:MonitorTitle"]" Crumb="@L["Design:Eyebrow"]">
         <Meta>

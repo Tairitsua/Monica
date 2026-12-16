@@ -12,7 +12,7 @@
 .json-actions button:hover:not(:disabled):not([aria-disabled="true"]) {color:var(--mo-color-text);background:color-mix(in srgb,var(--mo-color-text) 8%,transparent);}
 .json-actions button[aria-pressed="true"] {color:var(--mo-color-accent);background:color-mix(in srgb,var(--mo-color-accent) 10%,transparent);}
 .json-actions button:disabled,.json-actions button[aria-disabled="true"] {opacity:.45;cursor:default;}
-.json-actions button:focus-visible,.json-readout:focus-visible {outline:2px solid var(--mo-color-accent);outline-offset:-2px;}
+.json-actions button:focus-visible,.json-readout:focus-visible,.json-input:focus-visible {outline:2px solid var(--mo-color-accent-solid);outline-offset:-2px;}
 .json-code-region {position:relative;min-width:0;}
 .json-gutter {position:absolute;inset:0 auto 0 0;width:var(--json-gutter-width);padding:12px 10px 12px 0;overflow:hidden;text-align:right;color:var(--mo-color-text-muted);background:color-mix(in srgb,var(--mo-color-surface) 70%,var(--mo-color-background));border-right:1px solid var(--mo-color-border);user-select:none;}
 .json-gutter span {display:block;}

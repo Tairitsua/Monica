@@ -1,5 +1,7 @@
 import "./drafts.js";
-import "./document-navigation.js";
+import { findMissedLocation } from "./document-navigation.js";
+
+globalThis.MoHost = { findMissedLocation };
 
 const panel = document.getElementById("components-reconnect-modal");
 const retry = panel.querySelector("[data-retry]");

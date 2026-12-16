@@ -9,7 +9,8 @@ function isVisible(element) {
 
 // The server renders an authorized branch on demand. Keep placement, transient pointer motion
 // and keyboard focus local while that render is pending.
-export function createNavigationPopoverObserver(trigger, popupId, dotNetRef) {
+export function createNavigationPopoverObserver(
+    trigger, popupId, enabled, renderedOpen, hoverOpening, focusFirst, restoreFocus, version, dotNetRef) {
     const listeners = new AbortController();
     const { signal } = listeners;
     const navigationRow = trigger.closest(".navbar-nav") ?? trigger.parentElement;
@@ -167,5 +168,6 @@ export function createNavigationPopoverObserver(trigger, popupId, dotNetRef) {
         }
     };
     navigationMenus.add(controller);
+    controller.synchronize(enabled, renderedOpen, hoverOpening, focusFirst, restoreFocus, version);
     return controller;
 }

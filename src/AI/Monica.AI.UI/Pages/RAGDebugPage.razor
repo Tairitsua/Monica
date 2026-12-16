@@ -8,6 +8,7 @@
 
 <PageTitle>@K("titles.2")</PageTitle>
 <KnowledgeRetrievalWorkspace Route="@PAGE_URL" Title="@K("titles.2")" Busy="@Refreshing" Refresh="RefreshAsync"
+                             HasRovingItems="@(_results.Count > 0)"
                              Inspection="@Inspection" InspectionChunk="@InspectionChunk" InspectionRaw="@InspectionRaw"
                              OpenEvidence="@(key => OpenEvidence(key))" CloseEvidence="CloseEvidence"
                              SetRaw="SetEvidenceReadingMode">

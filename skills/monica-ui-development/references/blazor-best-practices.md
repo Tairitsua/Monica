@@ -45,7 +45,7 @@ Every incomplete `await` is a re-entry and disposal point. Stop admitting new wo
 
 Fingerprint collocated JS modules in their owning RCL using `StaticWebAssetFingerprintPattern` (`Expression="#[.{fingerprint}]"`) and resolve URLs via `Assets["_content/YourLibrary/..."]` so exports stay matched across deployments.
 
-For a serialized module session in a Monica Interactive Server document, pass the scoped `Monica.UI.Hosting.UIBrowserLifetime` to `new JsModuleSession(js, path, lifetime)`. A closed circuit cannot acknowledge a browser call. A temporary disconnect keeps the session available for reconnect and the host’s configured JS timeout still applies. Never use the circuit token as a substitute for an individual component’s earlier retirement.
+For a serialized module session in a Monica Interactive Server document, pass the scoped `Monica.UI.Hosting.UIBrowserLifetime` to `new JsModuleSession(js, path, lifetime)`. A closed circuit cannot acknowledge a browser call. A temporary disconnect keeps the session available for reconnect and the host’s configured JS timeout still applies. For direct interop that must drain before component disposal, wrap each call in `using var call = lifetime.StartCall();` and pass `call.Token` to the JS runtime. Dispose the source after the call. Never use the circuit token as a substitute for an individual component’s earlier retirement.
 
 A component that only loads a module can retain the import itself. The task below completes only after the reference is adopted or a late result is released.
 

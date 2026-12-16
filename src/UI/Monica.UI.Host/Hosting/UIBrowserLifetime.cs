@@ -23,7 +23,10 @@ public sealed class UIBrowserLifetime : CircuitHandler, IDisposable
     /// <summary>Cancelled on circuit closure, before component and scoped service disposal.</summary>
     public CancellationToken Closed { get; }
 
-    internal CancellationTokenSource StartCall()
+    /// <summary>Starts one JS invocation bounded by permanent circuit closure and the configured interop timeout.</summary>
+    /// <returns>A source owned by the caller. Pass its token to the invocation and dispose it when that call finishes.</returns>
+    /// <remarks>Leave the source active across a temporary transport interruption. Each call needs a fresh timeout.</remarks>
+    public CancellationTokenSource StartCall()
     {
         // Supplying a token to IJSRuntime replaces its default timeout.
         var call = CancellationTokenSource.CreateLinkedTokenSource(Closed);
