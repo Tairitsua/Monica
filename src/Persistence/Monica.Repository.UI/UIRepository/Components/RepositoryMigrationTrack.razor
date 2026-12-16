@@ -24,7 +24,7 @@
             var status = context.MigrationStatus;
             var failed = status is null || status.HasError;
             var slot = index++;
-            <a class="rp-mtrack-row @(active ? "is-selected" : null)" href="@Workbench.Url(("context", id))"
+            <a data-rp-detail class="rp-mtrack-row @(active ? "is-selected" : null)" href="@Workbench.Url(("context", id))"
                aria-current="@(active ? "true" : null)" tabindex="@(_focused is null ? slot == 0 ? 0 : -1 : _focused == id ? 0 : -1)"
                data-rp-mark="@slot" @onfocus="@(() => _focused = id)" @key="id">
                 <span class="rp-mtrack-id"><b>@context.Registration.DbContextName</b><small class="mono">@context.Connection?.Database · @context.MigrationAssembly</small></span>

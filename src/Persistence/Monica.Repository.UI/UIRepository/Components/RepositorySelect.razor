@@ -1,13 +1,14 @@
-<div class="rp-fit-select @(Compact ? "is-compact" : null)">
-    <MudSelect T="string" Value="@Value" ValueChanged="ValueChanged" ToStringFunc="Display"
-               aria-label="@Label" aria-labelledby="@LabelId" Variant="Variant.Outlined" FitContent="true" Dense="true"
-               Margin="Margin.Dense" Typo="Typo.body2" OpenIcon="@MoIcons.ChevronDown" CloseIcon="@MoIcons.ChevronUp" IconSize="Size.Small">
-        @foreach (var (key, text) in Options)
-        {
-            <MudSelectItem T="string" @key="key" Value="@key">@text</MudSelectItem>
-        }
-    </MudSelect>
-</div>
+<select class="mo-input rp-fit-select @(Compact ? "is-compact" : null)" aria-label="@Label" aria-labelledby="@LabelId"
+        value="@Value" @onchange="e => ValueChanged.InvokeAsync((string?)e.Value)">
+    @if (!Options.ContainsKey(Value))
+    {
+        <option value="@Value">@Value</option>
+    }
+    @foreach (var (key, text) in Options)
+    {
+        <option @key="key" value="@key">@text</option>
+    }
+</select>
 
 @code {
     [Parameter, EditorRequired] public string Value { get; set; } = "";
@@ -16,6 +17,4 @@
     [Parameter, EditorRequired] public IReadOnlyDictionary<string, string> Options { get; set; } = null!;
     [Parameter] public string? LabelId { get; set; }
     [Parameter] public bool Compact { get; set; }
-
-    private string Display(string? key) => key is null ? "" : Options.GetValueOrDefault(key, key);
 }
