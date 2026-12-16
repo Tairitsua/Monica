@@ -42,15 +42,15 @@
 .pending-approval { flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--mo-color-warning); }
 .session-actions { display: inline-flex; flex: none; margin-inline-end: 3px; opacity: .72; }
 .session-row:is(:hover, :focus-within, .selected) .session-actions { opacity: 1; }
-.session-actions ::deep .mud-icon-button { width: 24px; height: 24px; padding: 4px; color: var(--mo-color-text-muted); }
-.session-actions ::deep .mud-icon-button:not(:disabled):is(:hover, :active) {
+.session-actions ::deep .mo-icon-button { width: 24px; height: 24px; padding: 4px; color: var(--mo-color-text-muted); }
+.session-actions ::deep .mo-icon-button:not(:disabled):is(:hover, :active) {
     background-color: transparent;
     color: var(--mo-color-text);
 }
-.session-actions ::deep .mud-icon-button:focus-visible {
+.session-actions ::deep .mo-icon-button:focus-visible {
     background-color: transparent;
     outline: 2px solid var(--mo-color-accent);
     outline-offset: -2px;
 }
-.session-actions ::deep .mud-icon-button[aria-pressed="true"]:not(:disabled) { color: var(--mo-color-accent); }
-.session-actions ::deep .mud-icon-button .mud-icon-root { width: 14px; height: 14px; font-size: 14px; }
+.session-actions ::deep .mo-icon-button[aria-pressed="true"]:not(:disabled) { color: var(--mo-color-accent); }
+.session-actions ::deep .mo-icon-button .mo-icon { width: 14px; height: 14px; font-size: 14px; }

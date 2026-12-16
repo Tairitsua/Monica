@@ -31,12 +31,12 @@
     padding-left: 28px;
 }
 
-.warning-details ::deep .mud-typography {
+.warning-details .mo-text {
     color: var(--mo-color-text);
 }
 
-.warning-details ::deep .mud-typography code,
-.warning-details ::deep .mud-typography strong {
+.warning-details .mo-text code,
+.warning-details .mo-text strong {
     font-family: 'Consolas', 'Monaco', 'Courier New', monospace;
     font-weight: 600;
     background-color: var(--mo-color-hover);

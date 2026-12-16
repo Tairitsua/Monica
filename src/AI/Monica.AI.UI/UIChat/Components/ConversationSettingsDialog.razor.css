@@ -34,14 +34,12 @@
     font-weight: 650;
 }
 
-.settings-heading ::deep .mud-button-root {
+.settings-heading .mo-button {
     min-height: 28px;
     padding: 3px 9px;
     font-size: 12px;
     border-radius: 6px;
 }
-
-.settings-heading ::deep .mud-button-icon-start { margin-inline: 0 5px; }
 
 .settings-code { font-family: var(--mo-font-family-mono, monospace); }
 .settings-heading .mo-vl-badge { font-size: 11px; font-weight: 600; }

@@ -53,7 +53,7 @@
                     <button type="button" class="mo-button" data-variant="text" data-size="small" @onclick="@(() => UpdateView(true))" aria-pressed="@(IsTrajectory ? "true" : "false")"><MoIcon Icon="@MoIcons.History" />@L["Workbench:Trajectory"]</button>
                   </div>
                   <div class="settings-trigger">
-                    <button type="button" class="mo-icon-button" data-size="small" disabled="@PageState.IsInputBlocked" @onclick="OpenSettingsAsync" aria-label="@L["Workbench:ConversationSettings"]" title="@L["Workbench:ConversationSettings"]"><MoIcon Icon="@MoIcons.Settings" /></button>
+                    <button type="button" class="mo-icon-button" data-size="small" aria-disabled="@(_settingsPending || PageState.IsInputBlocked ? "true" : null)" @onclick="OpenSettingsAsync" aria-label="@L["Workbench:ConversationSettings"]" title="@L["Workbench:ConversationSettings"]"><MoIcon Icon="@MoIcons.Settings" /></button>
                     @if (!string.IsNullOrWhiteSpace(PageState.CurrentSession?.Settings.SystemPrompt))
                     {
                         <span class="settings-dot" aria-hidden="true"></span>

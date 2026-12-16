@@ -21,7 +21,6 @@ export function initComposerKeyboard(root, dotNetRef, initialValue, placeholder,
     let currentValue = initialValue ?? "";
     let sessionId = initialSessionId ?? null;
     let sessionGeneration = initialSessionGeneration;
-    let disabled = true;
     let restoredVersion = -1;
     let disposed = false;
     let compositionTimeout = null;
@@ -68,7 +67,9 @@ export function initComposerKeyboard(root, dotNetRef, initialValue, placeholder,
     const matchesRenderedOrigin = (id, generation) => root.isConnected
         && editor.dataset.sessionId === (id ?? "")
         && editor.dataset.sessionGeneration === String(generation);
-    const canEdit = () => !disposed && !disabled
+    // Blazor owns contenteditable. A delayed synchronization must not re-enable a busy
+    // editor or discard the first input after the rendered editor becomes editable.
+    const canEdit = () => !disposed
         && editor.getAttribute("contenteditable") === "true"
         && matchesRenderedOrigin(sessionId, sessionGeneration);
 
@@ -226,7 +227,6 @@ export function initComposerKeyboard(root, dotNetRef, initialValue, placeholder,
             // Restore the origin and its value together before allowing another native edit.
             const originChanged = nextSession !== sessionId || nextGeneration !== sessionGeneration;
             const restore = originChanged || (force === true && version !== restoredVersion);
-            if (restore) editor.setAttribute("contenteditable", "false");
             sessionId = nextSession;
             sessionGeneration = nextGeneration;
             if (originChanged) {
@@ -249,10 +249,8 @@ export function initComposerKeyboard(root, dotNetRef, initialValue, placeholder,
                 hasPendingLocalInput = false;
                 if (restore) restoredVersion = version;
             }
-            picker.synchronize(pickerOpen && !nextDisabled && !preserveLocalInput);
-            disabled = nextDisabled === true;
-            editor.setAttribute("contenteditable", disabled ? "false" : "true");
-            if (focus === true && !disabled) editor.focus();
+            picker.synchronize(pickerOpen && !nextDisabled && !preserveLocalInput && canEdit());
+            if (focus === true && !nextDisabled && canEdit()) editor.focus();
             return true;
         },
         dispose: shutdown,

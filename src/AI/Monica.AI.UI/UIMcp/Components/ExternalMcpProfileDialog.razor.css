@@ -15,17 +15,15 @@
 .connection-grid, .header-fields { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 18px; min-width: 0; }
 .test-result { display: grid; gap: 8px; min-width: 0; overflow-wrap: anywhere; }
 .test-tool-list { display: flex; flex-wrap: wrap; gap: 6px; min-width: 0; }
-.test-tool-list ::deep .mud-chip { max-width: 100%; height: auto; min-height: 24px; }
-.test-tool-list ::deep .mud-chip-content { white-space: normal; overflow-wrap: anywhere; }
-.external-mcp-form ::deep .mud-input-control { min-width: 0; }
-.external-mcp-form ::deep .mud-input { font-size: .875rem; }
-.external-mcp-form ::deep .mud-input-helper-text { font-size: .75rem; line-height: 1.5; overflow-wrap: anywhere; }
-.external-mcp-form ::deep .mud-button-label, .external-mcp-actions ::deep .mud-button-label { white-space: normal; }
+.test-tool-list .mo-chip { max-width: 100%; height: auto; min-height: 24px; }
+.test-tool-list .mo-chip { white-space: normal; overflow-wrap: anywhere; }
+.external-mcp-form .mo-field { min-width: 0; }
+.external-mcp-form .mo-input { font-size: .875rem; }
+.external-mcp-form .mo-field > small { font-size: .75rem; line-height: 1.5; overflow-wrap: anywhere; }
+
 .external-mcp-actions { display: flex; justify-content: flex-end; flex-wrap: wrap; align-items: center; gap: 8px; padding: 24px; width: 100%; border-top: 1px solid var(--mo-color-border); }
-.external-mcp-actions ::deep .mud-button-root[aria-disabled="true"] { color: var(--mo-color-disabled); }
-.external-mcp-actions ::deep .mud-button-filled[aria-disabled="true"] { background: var(--mo-color-disabled-background); }
+.external-mcp-actions .mo-button[aria-disabled="true"] { color: var(--mo-color-disabled); }
+
 .profile-final-actions { display:flex; align-items:center; gap:8px; }
 @container mcp-editor (max-width: 520px) { .connection-grid, .header-fields { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 600px) { .external-mcp-heading { padding: 16px 56px 16px 16px; } .external-mcp-form, .external-mcp-actions { padding: 16px; } .external-mcp-actions { justify-content:space-between; } .profile-final-actions { margin-inline-start:auto; } }
-
-.external-mcp-actions ::deep .mud-button-filled-primary:not(.mud-disabled):not(:disabled):not([aria-disabled="true"]) { color: var(--mo-color-text); background: color-mix(in srgb, var(--mo-color-accent) 8%, var(--mo-color-surface)); border: 1px solid var(--mo-color-accent); }
