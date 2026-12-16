@@ -2,7 +2,7 @@ using System.Text.Json;
 using Microsoft.Extensions.Logging;
 using Monica.Core.UI.UIObservableInstance.Support;
 using Monica.Tool.Extensions;
-using MudBlazor;
+using Monica.UI.Shared.Components.Visual;
 
 namespace Monica.Core.UI.UIObservableInstance.Models;
 
@@ -133,12 +133,9 @@ public class ObservableInstanceViewModel
     public string InstanceTypeFullName => InstanceType?.GetCleanFullName() ?? "-";
 
     /// <summary>
-    /// MudBlazor color for log level
+    /// Console role for log level
     /// </summary>
-    public Color LogLevelColor => ObservableInstanceDisplayMapping.GetLogLevelColor(CurrentLogLevel);
-
-    /// <summary>Gets theme-inheriting CSS for the current log level's native icon.</summary>
-    public string LogLevelIconStyle => ObservableInstanceDisplayMapping.IconStyle(LogLevelColor);
+    public MoVisualRole LogLevelRole => ObservableInstanceDisplayMapping.GetLogLevelRole(CurrentLogLevel);
 
     /// <summary>
     /// Icon for log level
@@ -146,12 +143,9 @@ public class ObservableInstanceViewModel
     public string LogLevelIcon => ObservableInstanceDisplayMapping.GetLogLevelIcon(CurrentLogLevel);
 
     /// <summary>
-    /// MudBlazor color for health state
+    /// Console role for health state
     /// </summary>
-    public Color HealthStateColor => ObservableInstanceDisplayMapping.GetHealthStateColor(HealthState);
-
-    /// <summary>Gets theme-inheriting CSS for the current health state's native icon.</summary>
-    public string HealthStateIconStyle => ObservableInstanceDisplayMapping.IconStyle(HealthStateColor);
+    public MoVisualRole HealthStateRole => ObservableInstanceDisplayMapping.GetHealthStateRole(HealthState);
 
     /// <summary>
     /// Icon for health state
@@ -160,12 +154,12 @@ public class ObservableInstanceViewModel
 
     #endregion
 
-    #region Color Properties
+    #region Visual Roles
 
     /// <summary>
-    /// Color based on exception status
+    /// Console role based on exception status
     /// </summary>
-    public Color ExceptionStatusColor => HasExceptions ? Color.Error : Color.Success;
+    public MoVisualRole ExceptionStatusRole => HasExceptions ? MoVisualRole.Error : MoVisualRole.Success;
 
     #endregion
 

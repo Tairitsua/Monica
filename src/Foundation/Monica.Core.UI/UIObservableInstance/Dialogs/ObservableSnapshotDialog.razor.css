@@ -7,5 +7,5 @@ pre { white-space: pre-wrap; overflow-wrap: anywhere; font: .75rem/1.8 var(--mo-
 summary { cursor: pointer; font-size: .76rem; padding: 9px 0; color: var(--mo-color-text); }.entry-values { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }.entry-values section { min-width: 0; }
 .inspector-empty { padding: 40px 20px; text-align: center; color: var(--mo-color-text-muted); }.inspector-pager { display: flex; justify-content: space-between; align-items: center; gap: 12px; font-size: .72rem; padding: 12px 0; color: var(--mo-color-text-muted); }.inspector-pager div { display: flex; gap: 12px; }.inspector-pager button { border: 1px solid var(--mo-color-border); border-radius: 4px; }.inspector-pager button:disabled { opacity: .5; }button:focus-visible,summary:focus-visible,pre:focus-visible { outline: 2px solid var(--mo-color-accent); outline-offset: 3px; }
 @media (max-width: 600px) { .inspector-metadata,.entry-values { grid-template-columns: 1fr; }.inspector-entry,.inspector-value { padding: 16px; }.inspector-identity h3 { font-size: 1.15rem; } }
-.inspector-pager button[aria-disabled=true] { opacity: .5; cursor: default; }
+.inspector-pager button:disabled { opacity: .5; cursor: default; }
 .inspector-exception,.formatted-evidence { min-width: 0; max-width: 100%; }
