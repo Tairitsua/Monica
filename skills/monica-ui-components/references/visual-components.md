@@ -81,7 +81,7 @@ Use `MoSideSheet` for a modal inspector. `HeaderContent` places a stationary too
 
 ## Tabs
 
-Declare `MoTab` directly in `MoTabs` or a side sheet's `TabPanels`. Use `Label` for the localized name, `LabelContent` for a custom label, and `Accessory` on `MoTabs` or `TabAccessory` on the sheet for adjacent controls. Give each dynamic panel a stable, unique `PanelKey` to preserve its component identity across insertions and reordering.
+Declare `MoTab` directly in `MoTabs` or a side sheet's `TabPanels`. Use `Label` for the localized name, `LabelContent` for a custom label, and `Accessory` on `MoTabs` or `TabAccessory` on the sheet for adjacent controls. Give each dynamic panel a stable, unique `PanelKey` to preserve its component identity across insertions and reordering. An in-flight click follows the key to its current position. Without a key, activation requires the same position and label. Disabled and removed tabs ignore pending clicks.
 
 Bind `ActiveIndex` on `MoTabs` or `ActiveTabIndex` on a sheet for a controlled zero-based selection. Without a change callback the index initializes local state. Disabled or missing selections fall back to the first enabled tab. Arrow keys, Home and End move focus locally. Enter or Space activates the focused tab. Inactive content unmounts by default. Use `KeepAlive` on `MoTabs` to retain all panel drafts.
 
