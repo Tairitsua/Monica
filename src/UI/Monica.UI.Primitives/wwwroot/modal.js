@@ -47,11 +47,12 @@ function connect(node, signal, receiver) {
 
     let requesting = false;
     let inComposition = false;
-    async function dismiss() {
+    async function dismiss(fromBackdrop = false) {
+        if (fromBackdrop && node.dataset.moDismissBackdrop !== 'true') return;
         if (inComposition || requesting || node.hasAttribute('data-mo-busy') || stack.at(-1) !== entry || node.dataset.moDismissible !== 'true') return;
         if (node.querySelector('[data-mo-combo][data-mo-pending], [data-mo-combo][data-mo-blocked]')) return;
         requesting = true;
-        try { await receiver.invokeMethodAsync('RequestDismissAsync'); }
+        try { await receiver.invokeMethodAsync('RequestDismissAsync', fromBackdrop); }
         catch (error) { if (node.isConnected) throw error; }
         finally { requesting = false; }
     }
@@ -84,7 +85,8 @@ function connect(node, signal, receiver) {
     }, { signal });
     node.addEventListener('click', event => {
         const close = event.target.closest('[data-mo-close]');
-        if ((close && close.closest('dialog') === node) || (backdrop && outside(event))) dismiss();
+        if (close && close.closest('dialog') === node) dismiss();
+        else if (backdrop && outside(event)) dismiss(true);
         backdrop = false;
     }, { signal });
 

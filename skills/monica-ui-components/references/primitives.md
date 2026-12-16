@@ -18,7 +18,7 @@ Bind each supplied attribute set once to a stable element. These sets contain id
 }
 ```
 
-Remove the component when the owner accepts a close request. Leave it mounted while deciding or to refuse dismissal. Before a server round trip, local form code can temporarily set the presence attribute `data-mo-busy` on the dialog to block Escape, backdrop and title requests. Remove the attribute after acknowledgement and continue to check permission and busy state in the owner.
+Remove the component when the owner accepts a close request. Leave it mounted while deciding or to refuse dismissal. Set `DismissOnBackdrop="false"` to ignore backdrop clicks while retaining Escape and explicit close requests. Before a server round trip, local form code can temporarily set the presence attribute `data-mo-busy` on the dialog to block Escape, backdrop and title requests. Remove the attribute after acknowledgement and continue to check permission and busy state in the owner.
 
 ## Commit only an acknowledged selection
 
