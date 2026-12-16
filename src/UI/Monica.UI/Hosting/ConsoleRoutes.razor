@@ -1,0 +1,16 @@
+@using Monica.UI.Shell.State
+@using Monica.UI.Shell.Support
+@inject ShellState Shell
+@inject ShellHomeResolver Home
+
+<UIProviders>
+    <CascadingValue Value="_presentation" IsFixed="true">
+        <AppRouter Surface="UISurface.Console" DefaultLayout="@typeof(MainLayout)" />
+    </CascadingValue>
+</UIProviders>
+
+@code {
+    private PagePresentation _presentation = null!;
+
+    protected override void OnInitialized() => _presentation = new(Shell.SyncRoute, Home.ResolveHrefAsync);
+}

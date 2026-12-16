@@ -14,7 +14,6 @@
   "Common": {
     "Close": "关闭",
     "Initializing": "初始化中",
-    "GoHome": "返回首页",
     "NotAvailable": "不适用",
     "Null": "空值",
     "Unavailable": "不可用"
@@ -93,11 +92,7 @@
       "Profile": "个人资料",
       "Settings": "设置",
       "Logout": "退出登录"
-    },
-    "Error": "此页面发生了错误。",
-    "Reload": "重新加载页面",
-    "DismissError": "关闭错误提示",
-    "ErrorRecovery": "请重新加载页面以继续。"
+    }
   },
   "NavBar": {
     "More": "更多",
@@ -292,32 +287,6 @@
     "NotProvided": "未提供诊断文本。",
     "WhitespaceOnly": "仅提供了空白字符。",
     "SourceLabel": "完整诊断文本"
-  },
-  "Error": {
-    "PageTitle": "请求处理失败",
-    "Title": "请求处理失败",
-    "Message": "应用未能完成此请求。",
-    "RequestId": "请求 ID",
-    "DevelopmentHeading": "本地诊断",
-    "DevelopmentGuidance": "复现问题时请查看宿主日志。宿主当前运行于 Development 环境，因此显示此提示。"
-  },
-  "PageNotFound": {
-    "PageTitle": "页面未找到",
-    "Title": "页面未找到",
-    "Message": "此地址没有可用页面。",
-    "Recovery": "请检查地址，或选择其他页面。"
-  },
-  "RouteAccess": {
-    "LoginTitle": "请登录",
-    "LoginDescription": "请登录后再访问此页面。",
-    "Unconfigured": "此权限尚未配置，默认拒绝访问。请在主机中添加授权规则。",
-    "ReturnToWorkspace": "返回工作区",
-    "CheckingPageTitle": "正在检查访问权限",
-    "Checking": "正在检查你是否可以访问此页面。",
-    "DeniedPageTitle": "访问被拒绝",
-    "DeniedTitle": "访问被拒绝",
-    "DeniedDescription": "未获准访问此页面。",
-    "DeniedRecovery": "请通过应用导航选择其他页面。"
   },
   "Json": {
     "Caption": "JSON",

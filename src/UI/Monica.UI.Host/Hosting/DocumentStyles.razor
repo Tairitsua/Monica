@@ -1,0 +1,13 @@
+@inject DocumentStyleSheets Sheets
+
+<link rel="stylesheet" href="@Assets["_content/Monica.UI.Host/host.css"]" />
+<link rel="stylesheet" href="@Assets["_content/Monica.UI.Host/Monica.UI.Host.bundle.scp.css"]" />
+@foreach (var style in Sheets.For(Surface))
+{
+    <link rel="stylesheet" href="@Assets[style]" />
+}
+
+@code {
+    /// <summary>Document receiving these styles. Product and Console do not import each other's bundles.</summary>
+    [Parameter, EditorRequired] public UISurface Surface { get; set; }
+}

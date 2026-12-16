@@ -3,7 +3,7 @@
 | Registration | Responsibility |
 | --- | --- |
 | `AddUI()` | Themes, browser preferences, MudBlazor services, native Markdown; no document, router, or navigation |
-| `AddUIHost()` | Requires UI foundation; hosts the shared document/router, Interactive Server, static assets and route discovery |
+| `AddUIHost()` | Neutral Interactive Server hosting, documents, static assets and page discovery from `Monica.UI.Host` |
 | `AddUIShell()` | Requires UI host; adds default navigation, operational access and Shell state |
 | `AddApplicationUI()` from Monica.Application.UI | Requires UI host and application execution; adds trusted circuit identity for generated Local API invocation |
 
@@ -27,7 +27,6 @@ Here `Product.UI` is the referenced Razor presentation library containing the pr
 builder.AddMonica(monica =>
 {
     monica.AddApplicationUI();
-    monica.AddUI(options => options.DefaultTheme = MonicaThemeKind.Grove);
     monica.AddUIHost(options =>
     {
         options.DefaultLayout = typeof(ProductLayout);
@@ -37,16 +36,18 @@ builder.AddMonica(monica =>
 });
 ```
 
-Import `Monica.Modules`, the modularity extensions, `Monica.UI.Theming`, and the product types. Keep the existing `UseMonica()` / `MapMonica()` lifecycle. Configure the actual authentication, policies, persistence and application type discovery in that host. `AddApplicationUI` is an Interactive Server profile, not a WASM registration.
+Import `Monica.Modules`, the modularity extensions and the product types. Keep the existing `UseMonica()` / `MapMonica()` lifecycle. Configure the actual authentication, policies, persistence and application type discovery in that host. `AddApplicationUI` is an Interactive Server profile, not a WASM registration.
 
-Verify the published host includes its `_framework/blazor.web*.js` assets and corresponding entries in `<HostAssembly>.staticwebassets.endpoints.json`. In a deployed browser, check that the script URL rendered by `Assets["_framework/blazor.web.js"]` loads successfully, including its fingerprinted URL when present, and that a UI action works after the Interactive Server circuit connects. Server prerendering can display populated pages while a missing boot script leaves their controls inactive.
+Verify a real interactive action from the published host. A missing boot script leaves prerendered controls inactive. For script or CSS failures follow [static assets](troubleshooting/static-assets.md). For direct access or refresh failures follow [route diagnosis](troubleshooting/routing-and-refresh.md).
 
-For a script 404, empty CSS, or inactive controls, follow [static-asset diagnosis](troubleshooting/static-assets.md). For a page that fails only on direct access or refresh, follow [route diagnosis](troubleshooting/routing-and-refresh.md).
+## Product and workbench documents
 
-`AddPageAssembly` contributes routes to both the Blazor router and server endpoint mapping; direct refresh works without menu registration. Add `AddUIShell()` or a diagnostic UI module only when operational navigation is wanted. Host-configured `DefaultLayout` applies to product pages; Shell catalog destinations use its layout. Native `@layout` always wins. Catalog page policies are separate from handler authorization.
+Use `Monica.UI.Host` on its own for page hosting, or `Monica.Application.UI` for generated Local API calls. `AddPageAssembly` enables every routable component in that product assembly for both HTTP and interactive routing. Keep operational pages in separate libraries. Register them individually through the workbench module, even for hidden routes. All aliases of a component require every permission contributed for that type. Authorize handlers and data operations independently.
 
-The default `AppRouter` renders `UIProviders` once above every layout. Product layouts share these theme, dialog, popover, and snackbar providers. `AddUIHost<TRoot>()` supports a host-owned document root; that root owns assets, interactive rendering and its router. If it uses `AppRouter`, providers are already included; otherwise render `UIProviders` once inside the interactive root. Add its page assemblies to the host options. Foundation-only hosts integrate Razor hosting themselves.
+`DefaultLayout` defaults to a body-only layout. A page's `@layout` takes precedence. Enabling the Shell does not change the product layout. Product documents own their own styles, themes and overlays. A visit to a workbench changes documents and creates a new circuit. Changing focus mode inside a workbench preserves the page instance. A custom `AddUIHost<TRoot>()` includes the root assembly as product pages. In that document use a base URL from `NavigationManager.BaseUri`, `<DocumentStyles Surface="UISurface.Product" />`, interactive `HeadOutlet` and `AppRouter`, `<DocumentRecovery />` and the Blazor boot script. The document components are in `Monica.UI.Hosting` and the router is in `Monica.UI.Shell.Components`.
 
-`ModuleUIOption` owns `DefaultTheme` (Default) and `DefaultDarkMode` (false). Stored browser preferences take precedence. Native Markdown and the default `IMoMarkdownAssetResolver` are always available with the UI foundation. `ModuleUIHostOption` owns page assemblies and `DefaultLayout` (body-only without the Shell). Shell options retain navigation and operational-access configuration. Detailed-error configuration belongs to the Core-owned [application debug policy](../../monica-infra-hosting/references/debug-mode.md). Route redirects can be configured on `AddUIHost()`; the Shell redirect convenience delegates to the same owner.
+Package the isolated styles of each document with its Razor libraries. The Host build target records the logical bundle path of each participating page library, including a custom package ID or static asset base path. For other styles or a prebuilt library without this metadata, call `options.AddStyleSheet(UISurface.Product, "_content/Acme.Pages/site.css")` with the actual static asset path. Do not use an executable's aggregate `*.styles.css` in a mixed host. It can import both sets of styles. See [static assets](troubleshooting/static-assets.md).
 
-Foundation and hosting reuse the existing packaged theme/assets. They do not impose Shell dimensions. Product CSS owns its own geometry. See application invocation in `$monica-application-ui` (`references/application-invocation.md`) for scope, caller, validation, transactions and cancellation.
+Render `<DraftNavigation />` once in an interactive layout to confirm departure from edited form regions. Set `data-mo-draft` on each region to its localized confirmation question. Replace the keyed region on save or discard. Keep valuable drafts in application-owned state. A browser prompt, a reconnect and a new circuit each offer different guarantees. After an expired session the document leaves the fields available to copy before reloading and never replays a command.
+
+Use `ExcludeFromNotFoundPage("/custom-api")` for a custom API prefix. The host only serves missing-page content for unmatched HTML document visits. Configure local redirects through `AddUIHost().AddRouteRedirect(...)`. For diagnostics follow [application debug policy](../../monica-infra-hosting/references/debug-mode.md), and for operation lifetime and validation see `$monica-application-ui` → `references/application-invocation.md`.

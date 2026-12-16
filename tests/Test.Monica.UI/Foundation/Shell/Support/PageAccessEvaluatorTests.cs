@@ -18,6 +18,7 @@ public sealed class PageAccessEvaluatorTests
         PermissionFailureKind kind, string reason, PageAccessStatus status, bool unconfigured)
     {
         var registry = new PageRegistry();
+        ConsoleCategories.Register(registry);
         registry.RegisterPage<TestPage>("protected", "Protected", addToNav: true, requiredPermission: "Test.View");
         registry.Seal();
         var authorizer = Substitute.For<IPermissionAuthorizer>();
@@ -36,6 +37,7 @@ public sealed class PageAccessEvaluatorTests
     public async Task EvaluateRouteAsync_WhenMultipleAliasesExist_ShouldCheckEveryDistinctPermission()
     {
         var registry = new PageRegistry();
+        ConsoleCategories.Register(registry);
         registry.RegisterPage<TestPage>("open", "Open", addToNav: true);
         registry.RegisterPage<TestPage>("a", "A", requiredPermission: "Allowed");
         registry.RegisterPage<TestPage>("b", "B", requiredPermission: "allowed");
@@ -61,6 +63,7 @@ public sealed class PageAccessEvaluatorTests
     public async Task EvaluateRouteAsync_WhenCheckFails_ShouldDenyAndPropagateCallerCancellation()
     {
         var registry = new PageRegistry();
+        ConsoleCategories.Register(registry);
         registry.RegisterPage<TestPage>("protected", "Protected", requiredPermission: "Missing");
         registry.Seal();
         var evaluator = new PageAccessEvaluator(registry, TestPagePermissions.Create((_, _) => throw new InvalidOperationException()));
@@ -72,6 +75,7 @@ public sealed class PageAccessEvaluatorTests
     public async Task EvaluateRouteAsync_WhenNotRegistered_ShouldAdmitOnlySystemAndSelectedProductPages()
     {
         var registry = new PageRegistry();
+        ConsoleCategories.Register(registry);
         registry.AddHostPageAssembly(typeof(TestPage).Assembly);
         registry.Seal();
         var evaluator = new PageAccessEvaluator(registry, TestPagePermissions.Create(false));

@@ -14,7 +14,6 @@
   "Common": {
     "Close": "Close",
     "Initializing": "Initializing",
-    "GoHome": "Go to home",
     "NotAvailable": "N/A",
     "Null": "null",
     "Unavailable": "Unavailable"
@@ -93,11 +92,7 @@
       "Profile": "Profile",
       "Settings": "Settings",
       "Logout": "Logout"
-    },
-    "Error": "This page encountered an error.",
-    "Reload": "Reload page",
-    "DismissError": "Dismiss error message",
-    "ErrorRecovery": "Reload the page to continue."
+    }
   },
   "NavBar": {
     "More": "More",
@@ -292,32 +287,6 @@
     "NotProvided": "No diagnostic text was provided.",
     "WhitespaceOnly": "Only whitespace was provided.",
     "SourceLabel": "Complete diagnostic text"
-  },
-  "Error": {
-    "PageTitle": "Request failed",
-    "Title": "Request failed",
-    "Message": "The application could not complete this request.",
-    "RequestId": "Request ID",
-    "DevelopmentHeading": "Local diagnostics",
-    "DevelopmentGuidance": "Review the host logs while reproducing the problem. This guidance is shown because the host is running in Development."
-  },
-  "PageNotFound": {
-    "PageTitle": "Page not found",
-    "Title": "Page not found",
-    "Message": "No page is available at this address.",
-    "Recovery": "Check the address or choose another destination."
-  },
-  "RouteAccess": {
-    "LoginTitle": "Sign in required",
-    "LoginDescription": "Sign in to access this page.",
-    "Unconfigured": "This permission is denied by default. Configure a rule in the host.",
-    "ReturnToWorkspace": "Back to workspace",
-    "CheckingPageTitle": "Checking access",
-    "Checking": "Checking whether this page is available to you.",
-    "DeniedPageTitle": "Access denied",
-    "DeniedTitle": "Access denied",
-    "DeniedDescription": "Access to this page was not granted.",
-    "DeniedRecovery": "Use the application navigation to choose another page."
   },
   "Json": {
     "Caption": "JSON",

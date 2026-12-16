@@ -45,8 +45,10 @@ public static class ReferenceApplicationComposition
         {
             auth.AddPermissions("Ordering", PermissionScope.Application, p => p.Read("Ordering.ReadBacklog"));
             auth.For("Ordering.ReadBacklog").RequirePolicy("ReadOrderBacklog");
+#if REFERENCE_DIAGNOSTICS
             if (diagnostics.EnableDiagnostics)
                 auth.For(ModuleSystemPermissions.View, ModuleSystemPermissions.ViewCatalog, SwaggerPermissions.View).AllowAnonymous();
+#endif
         }).ConfigureServices(context => context.Services.AddAuthorization(options =>
             options.AddPolicy("ReadOrderBacklog", policy => policy.RequireAuthenticatedUser().RequireUserName("System"))));
         monica.AddHealthCheck();
@@ -63,9 +65,15 @@ public static class ReferenceApplicationComposition
         monica.AddLocalization(options => options.AddResource<OrderingUIResource>());
         if (diagnostics.EnableDiagnostics)
         {
+#if REFERENCE_DIAGNOSTICS
+            monica.AddUIShell();
             monica.AddModuleSystemUI();
             monica.AddConfigurationUI();
             monica.AddSwagger(options => options.ApiVersion = "v1");
+            monica.AddSwaggerUI();
+#else
+            throw new InvalidOperationException("EnableDiagnostics requires a build with IncludeDiagnostics=true.");
+#endif
         }
         monica.AddUnitOfWork();
         monica.AddBuildingBlocks(options =>

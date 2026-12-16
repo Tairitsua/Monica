@@ -17,6 +17,7 @@ using Monica.Core.Modularity.Abstractions;
 using Monica.Core.Modularity.Extensions;
 using Monica.Core.Modularity.Models;
 using Monica.UI.Hosting;
+using Monica.UI.Localization;
 using Monica.UI.Shell.Components;
 using Monica.UI.Shell.Support;
 
@@ -32,12 +33,12 @@ public static class ModuleUIHostBuilderExtensions
             => builder.AddModule<ModuleUIHost, ModuleUIHostOption>(configure);
 
         /// <summary>Uses a host-owned document root and includes its assembly as a host product page assembly.</summary>
-        /// <remarks>Use AppRouter or PageRouteView for module page admission and access checks. Render UIProviders once around the interactive router.</remarks>
+        /// <remarks>Render AppRouter once in the product document. Console pages always use their own document.</remarks>
         public ModuleRegistration<ModuleUIHost, ModuleUIHostOption> AddUIHost<TRoot>(Action<ModuleUIHostOption>? configure = null)
             where TRoot : IComponent
             => builder.AddUIHost(options =>
             {
-                options.MapRoot = ModuleUIHost.MapRoot<TRoot>;
+                options.ProductDocument = typeof(TRoot);
                 options.AddPageAssembly(typeof(TRoot).Assembly);
                 configure?.Invoke(options);
             });
@@ -57,7 +58,7 @@ public class ModuleUIHost : MonicaModule<ModuleUIHostOption>, IWebHostRequiredMo
     /// <inheritdoc />
     public override void Describe(ModuleDescriptor module)
     {
-        module.Require<ModuleUI>();
+        module.Require<ModuleLocalization, ModuleLocalizationOption>(options => options.AddResource<HostResource>());
         module.Require<ModuleAuthorization>();
     }
 
@@ -93,6 +94,9 @@ public class ModuleUIHost : MonicaModule<ModuleUIHostOption>, IWebHostRequiredMo
                 "Circuit DetailedErrors must match the frozen Application:DebugMode policy.")
             .ValidateOnStart();
         context.Services.AddSingleton<PageRegistry>();
+        context.Services.AddSingleton<DocumentStyleSheets>();
+        context.Services.AddSingleton<DocumentEndpoints>();
+        context.Services.AddHostedService(provider => provider.GetRequiredService<DocumentEndpoints>());
         context.Services.AddSingleton<INavigationRegistryBuilder>(provider => provider.GetRequiredService<PageRegistry>());
         context.Services.AddSingleton<IPageCatalog>(provider => provider.GetRequiredService<PageRegistry>());
         context.Services.AddCascadingAuthenticationState();
@@ -113,6 +117,25 @@ public class ModuleUIHost : MonicaModule<ModuleUIHostOption>, IWebHostRequiredMo
         }
 
         context.RequireWebApplication().MapStaticAssets().WithMonicaEndpoint(MonicaEndpointKind.StaticAsset);
+        var endpointPort = context.Application.ModuleSystem.MonicaEndpointPort;
+        var endpoints = context.ApplicationBuilder.ApplicationServices.GetRequiredService<DocumentEndpoints>();
+        context.ApplicationBuilder.Use((http, next) =>
+        {
+            if (DocumentNotFound.IsNavigation(http, endpointPort, Option.NotFoundExclusions))
+            {
+                // Razor expects an ordinary page response while rendering. Keep the original URL and set
+                // the missing status when the response starts, without hiding an error or redirect.
+                http.Response.OnStarting(static state =>
+                {
+                    var response = (HttpResponse)state;
+                    if (response.StatusCode == StatusCodes.Status200OK)
+                        response.StatusCode = StatusCodes.Status404NotFound;
+                    return Task.CompletedTask;
+                }, http.Response);
+                http.SetEndpoint(endpoints.NotFound);
+            }
+            return next(http);
+        });
         context.ApplicationBuilder.UseAntiforgery();
     }
 
@@ -122,25 +145,23 @@ public class ModuleUIHost : MonicaModule<ModuleUIHostOption>, IWebHostRequiredMo
         var app = context.RequireWebApplication();
         var registry = app.Services.GetRequiredService<PageRegistry>();
         registry.Seal();
+        _ = app.Services.GetRequiredService<DocumentStyleSheets>();
         foreach (var (from, to) in Option.RouteRedirects)
         {
             app.MapGet(from, () => Results.LocalRedirect(to.StartsWith("/", StringComparison.Ordinal) && !to.StartsWith("//", StringComparison.Ordinal) ? "~" + to : to))
                 .WithMetadata(new ShellRouteRedirect(to)).WithMonicaEndpoint(MonicaEndpointKind.Ui);
         }
 
-        Option.MapRoot(app, registry);
+        if (Option.ConsoleDocument is null && registry.GetRegisteredPages().Count != 0)
+            throw new InvalidOperationException("Registered workbenches require a Console document.");
+        MapRoot(app, registry);
     }
 
-    internal static void MapRoot<TRoot>(WebApplication app, PageRegistry registry) where TRoot : IComponent
+    private static void MapRoot(WebApplication app, PageRegistry registry)
     {
-        var assemblies = registry.GetAdditionalAssemblies()
-            .Append(typeof(AppShell).Assembly)
-            .Where(static assembly => assembly != typeof(TRoot).Assembly)
-            .ToArray();
-
-        var endpoints = app.MapRazorComponents<TRoot>()
+        var endpoints = app.MapRazorComponents<AppShell>()
             .AddInteractiveServerRenderMode()
-            .AddAdditionalAssemblies(assemblies)
+            .AddAdditionalAssemblies(registry.GetAdditionalAssemblies())
             .WithMonicaEndpoint(MonicaEndpointKind.Ui);
 
         endpoints.Add(endpoint =>
@@ -160,17 +181,46 @@ public class ModuleUIHost : MonicaModule<ModuleUIHostOption>, IWebHostRequiredMo
 /// <summary>Configures page discovery and Interactive Server hosting independently of navigation.</summary>
 public class ModuleUIHostOption : ModuleOptions<ModuleUIHost>
 {
+    internal List<PathString> NotFoundExclusions { get; } = ["/api", "/_blazor", "/_content", "/_framework"];
+
+    /// <summary>Leaves missing paths under a custom API or asset prefix to the application's HTTP error handling.</summary>
+    /// <remarks>Supply an application-local path beginning with a slash. The default exclusions are /api, /_blazor, /_content and /_framework.</remarks>
+    public void ExcludeFromNotFoundPage(PathString prefix) => NotFoundExclusions.Add(prefix);
+
     internal HashSet<Assembly> PageAssemblies { get; } = [];
     internal Dictionary<string, string> RouteRedirects { get; } = new(StringComparer.OrdinalIgnoreCase);
-    internal Type? CatalogPageLayout { get; set; }
-    internal Action<WebApplication, PageRegistry> MapRoot { get; set; } = ModuleUIHost.MapRoot<AppShell>;
+    internal Type ProductDocument { get; set; } = typeof(ProductDocument);
+    internal Type? ConsoleDocument { get; private set; }
+    internal bool IsConsoleOnly => ConsoleDocument is not null && PageAssemblies.Count == 0;
+    internal Dictionary<UISurface, List<string>> StyleSheets { get; } = new()
+    {
+        [UISurface.Product] = [],
+        [UISurface.Console] = []
+    };
+
+    /// <summary>Sets the static document for registered workbenches. Called by the Console module.</summary>
+    /// <remarks>Render AppRouter with the Console surface inside its interactive root.</remarks>
+    public void UseConsoleDocument<TDocument>() where TDocument : IComponent
+        => ConsoleDocument = typeof(TDocument);
+
+    /// <summary>Adds a logical static asset to the selected document, once and in registration order.</summary>
+    /// <remarks>
+    /// Use an RCL bundle's actual static web asset path, including its package ID and any custom base path.
+    /// Do not use the entry application's aggregate styles bundle in a host with both documents.
+    /// </remarks>
+    public void AddStyleSheet(UISurface surface, string path)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(path);
+        if (!StyleSheets[surface].Contains(path, StringComparer.Ordinal))
+            StyleSheets[surface].Add(path);
+    }
 
     /// <summary>Default layout for product pages. Defaults to a layout that renders only its body.</summary>
-    /// <remarks>Native @layout declarations take precedence. Shell-registered destinations use the Shell layout.</remarks>
+    /// <remarks>Native @layout declarations take precedence. Console pages select their own layout.</remarks>
     public Type DefaultLayout { get; set; } = typeof(BodyLayout);
 
     /// <summary>Enables routes from a host product page assembly for navigation and HTTP refresh, without requiring menu registration.</summary>
-    /// <remarks>Use only for host product assemblies. Module pages must be registered individually; Monica.UI is discovered automatically.</remarks>
+    /// <remarks>Use only for host product assemblies. Module pages must be registered individually; the host system pages are discovered automatically.</remarks>
     public void AddPageAssembly(Assembly assembly)
     {
         ArgumentNullException.ThrowIfNull(assembly);

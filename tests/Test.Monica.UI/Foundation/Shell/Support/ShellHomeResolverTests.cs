@@ -18,6 +18,7 @@ public sealed class ShellHomeResolverTests
     public async Task ResolveHomeHrefAsync_ShouldSkipDeniedAndParameterizedRoutesAndPreferLowerPriority()
     {
         var registry = new PageRegistry();
+        ConsoleCategories.Register(registry);
         registry.RegisterPage<OtherPage>("/late", "Late", homePriority: 20);
         registry.RegisterPage<DeniedPage>("/denied", "Denied", requiredPermission: "Denied", homePriority: -2);
         registry.RegisterPage<OtherPage>("/item/{id}", "Detail", homePriority: -1);
@@ -86,6 +87,7 @@ public sealed class ShellHomeResolverTests
     public async Task ResolveHrefAsync_WhenOnlyCurrentComponentHasAliases_ShouldReturnNull()
     {
         var registry = new PageRegistry();
+        ConsoleCategories.Register(registry);
         registry.RegisterPage<OtherPage>("/swagger", "Swagger", categoryId: BuiltInNavigationCategoryIds.Documentation, addToNav: true);
         registry.RegisterPage<OtherPage>("/swagger/{DocumentName}", "Swagger");
         registry.Seal();
@@ -97,6 +99,7 @@ public sealed class ShellHomeResolverTests
     private static PageRegistry Registry(bool systemInfo, bool protect = false)
     {
         var registry = new PageRegistry();
+        ConsoleCategories.Register(registry);
         if (systemInfo) registry.RegisterPage<UISystemInfoPage>("/system-info", "System",
             requiredPermission: protect ? "Denied" : null, homePriority: 0);
         registry.RegisterPage<OtherPage>("/other", "Other", categoryId: BuiltInNavigationCategoryIds.Documentation, addToNav: true);

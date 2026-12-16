@@ -19,20 +19,20 @@
 }
 <section aria-labelledby="create-order-title">
     <h2 id="create-order-title">@L["Ordering:Create"]</h2>
-    <form @onsubmit="SubmitAsync" @onsubmit:preventDefault>
-        <label>@L["Ordering:Number"]<input required @bind="_form.Number" @bind:event="oninput" disabled="@_busy" /></label>
-        <label>@L["Ordering:Customer"]<input required @bind="_form.Customer" @bind:event="oninput" disabled="@_busy" /></label>
-        <label>@L["Ordering:Total"]<input type="number" min="0.01" step="0.01" required @bind="_form.Total" @bind:event="oninput" disabled="@_busy" /></label>
-        <MudButton ButtonType="ButtonType.Submit" Variant="Variant.Filled" Color="Color.Primary" Disabled="@_busy">@L["Ordering:Create"]</MudButton>
+    <form @key="_form" data-mo-draft="@L["Ordering:Unsaved"]" @onsubmit="SubmitAsync" @onsubmit:preventDefault>
+        <label>@L["Ordering:Number"]<input required @bind="_form.Number" @bind:event="oninput" disabled="@(_busy || !RendererInfo.IsInteractive)" /></label>
+        <label>@L["Ordering:Customer"]<input required @bind="_form.Customer" @bind:event="oninput" disabled="@(_busy || !RendererInfo.IsInteractive)" /></label>
+        <label>@L["Ordering:Total"]<input type="number" min="0.01" step="0.01" required @bind="_form.Total" @bind:event="oninput" disabled="@(_busy || !RendererInfo.IsInteractive)" /></label>
+        <button type="submit" disabled="@(_busy || !RendererInfo.IsInteractive)">@L["Ordering:Create"]</button>
     </form>
 </section>
 @if (_message is not null)
 {
-    <MudAlert Severity="@(_failed ? Severity.Error : Severity.Success)" role="status">@_message</MudAlert>
+    <p role="status" data-error="@_failed">@_message</p>
 }
 <div class="list-heading">
     <h2>@L["Ordering:Orders"]</h2>
-    <MudButton OnClick="RefreshAsync" Disabled="@_busy">@L["Ordering:Refresh"]</MudButton>
+    <button type="button" @onclick="RefreshAsync" disabled="@(_busy || !RendererInfo.IsInteractive)">@L["Ordering:Refresh"]</button>
 </div>
 @if (_busy)
 {
@@ -53,7 +53,7 @@ else
                     <tr @key="order.Id">
                         <td>@order.OrderNumber</td><td>@order.CustomerName</td><td>@order.Total.ToString("N2")</td>
                         <td>@L[order.Status == OrderStatus.Draft ? "Ordering:Draft" : "Ordering:Approved"]</td>
-                        <td><MudButton Disabled="@(_busy || order.Status != OrderStatus.Draft)" OnClick="() => ApproveAsync(order.Id)">@L["Ordering:Approve"]</MudButton></td>
+                        <td><button type="button" disabled="@(_busy || !RendererInfo.IsInteractive || order.Status != OrderStatus.Draft)" @onclick="() => ApproveAsync(order.Id)">@L["Ordering:Approve"]</button></td>
                     </tr>
                 }
             </tbody>

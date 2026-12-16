@@ -66,6 +66,13 @@ public sealed class ShellState(IOptions<ModuleShellUIOption> options, IBrowserSt
         return token;
     }
 
+    internal void SyncRoute(Type page, PageDefinition? registration, PageAccessStatus status)
+    {
+        SyncRouteDefault(registration?.FocusScope ?? page.FullName ?? page.Name, registration?.DefaultFocusMode ?? false);
+        if (status != PageAccessStatus.Allowed)
+            SuppressRouteFocus();
+    }
+
     internal void SuppressRouteFocus()
     {
         _focusSuppressed = true;

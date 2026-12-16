@@ -10,6 +10,8 @@ ROOT = Path(__file__).resolve().parents[1]
 # Allowed UI dependencies in the restored graph, including transitive dependencies.
 UI_LAYERS = {
     "Monica.UI.Host": set(),
+    "Monica.Application.UI": {"Monica.UI.Host"},
+    "Monica.Reference.UI": {"Monica.UI.Host", "Monica.Application.UI"},
     "Monica.UI.Primitives": set(),
     "Monica.UI.Content": set(),
     "Monica.UI.Console": {"Monica.UI.Host", "Monica.UI.Primitives"},
@@ -63,7 +65,7 @@ def main() -> int:
     checked = 0
     for item in ElementTree.parse(ROOT / "Monica.slnx").iter("Project"):
         project = Path(item.attrib["Path"].replace("\\", "/"))
-        is_src_project = project.parts[0] == "src"
+        is_src_project = project.parts[0] == "src" or project.stem == "Monica.Reference.UI"
         is_root_library = project.parts[0].startswith("Monica.") and project.stem.startswith("Monica.")
         is_test = project.parts[0] == "tests"
         if project.suffix != ".csproj" or not (is_src_project or is_root_library or is_test):

@@ -1,0 +1,26 @@
+.shell-page-state {
+    --status-color: #24758a;
+    margin: clamp(1rem, 6vw, 5rem) auto;
+    padding-inline: 1rem;
+    max-inline-size: 66ch;
+    font: 1rem/1.55 system-ui, sans-serif;
+    overflow-wrap: anywhere;
+}
+
+.shell-page-state[data-tone="warning"] { --status-color: #ba7317; }
+.shell-page-state[data-tone="error"] { --status-color: #be4949; }
+
+.shell-page-state__surface {
+    background: color-mix(in srgb, var(--status-color) 6%, transparent);
+    border-inline-start: .25rem solid var(--status-color);
+    padding: clamp(1rem, 4vw, 2rem);
+    border-radius: .3rem;
+}
+
+.shell-page-state h1 { margin: 0; font-size: 1.4rem; line-height: 1.3; }
+.shell-page-state p { margin: .6rem 0 0; }
+.shell-page-state__action, .shell-page-state__evidence { margin-block-start: 1.25rem; }
+.shell-page-state__action a { color: inherit; text-decoration: underline; text-underline-offset: .2em; }
+.shell-page-state__evidence code { display: block; user-select: all; }
+.shell-page-state__progress { display: inline-block; margin-inline-end: .6em; }
+.shell-page-state__progress::before { content: "…"; }

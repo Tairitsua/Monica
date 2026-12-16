@@ -7,6 +7,24 @@ namespace Monica.UI.Shell.Models;
 /// </summary>
 public sealed class PageDefinition
 {
+    /// <summary>Normalizes a module's focus scope using the same rules as an individual page.</summary>
+    public static string? NormalizeFocusScope(string? focusScope)
+    {
+        if (focusScope is null)
+        {
+            return null;
+        }
+
+        ArgumentException.ThrowIfNullOrWhiteSpace(focusScope);
+        var normalized = focusScope.Trim().Trim('/');
+        if (normalized.Length == 0)
+        {
+            throw new ArgumentException("Focus scope cannot consist only of slashes.", nameof(focusScope));
+        }
+
+        return normalized;
+    }
+
     internal PageDefinition(
         string route,
         Type componentType,

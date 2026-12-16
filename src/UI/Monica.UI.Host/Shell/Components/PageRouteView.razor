@@ -4,11 +4,10 @@
 @using Microsoft.AspNetCore.Components.Authorization
 @using System.Reflection
 @using Microsoft.Extensions.DependencyInjection
-@using Monica.UI.Shell.State
 @using Monica.UI.Localization
 @using Monica.UI.Shell.Support
 
-@inject IStringLocalizer<SharedResource> L
+@inject IStringLocalizer<HostResource> L
 @inject IPageCatalog PageCatalog
 @inject PageAccessEvaluator PageAccess
 @inject IJSRuntime JSRuntime
@@ -35,8 +34,7 @@ else
                             HeadingId="route-access-checking-title"
                             Title="@L["RouteAccess:CheckingPageTitle"]"
                             Description="@L["RouteAccess:Checking"]"
-                            Icon="@MoIcons.Lock"
-                            Severity="Severity.Info" IsChecking="true" />
+                            Tone="info" IsChecking="true" />
         }
         else
         {
@@ -46,25 +44,25 @@ else
                             Title="@L[LoginRequired ? "RouteAccess:LoginTitle" : "RouteAccess:DeniedTitle"]"
                             Description="@L[LoginRequired ? "RouteAccess:LoginDescription" : "RouteAccess:DeniedDescription"]"
                             RecoveryHint="@L["RouteAccess:DeniedRecovery"]"
-                            Icon="@MoIcons.Lock"
-                            Severity="Severity.Warning"
+                            Tone="warning"
                             IsChecking="false"
                             HomeHref="@_homeHref"
-                            HomeIcon="@(_returnHref is null ? MoIcons.Home : MoIcons.ArrowLeft)"
                             HomeLabel="@L[_returnHref is null ? "Common:GoHome" : "RouteAccess:ReturnToWorkspace"]" />
         }
         @if (_setupPermission is not null)
         {
-            <MudAlert Severity="Severity.Info">
+            <aside class="mo-host-setup">
                 @L["RouteAccess:Unconfigured"]
                 <pre class="permission-setup"><code>@($"monica.AddAuthorization(a => a.For(\"{_setupPermission}\").RequireAuthenticated());")</code></pre>
-            </MudAlert>
+            </aside>
         }
-        <span class="mud-sr-only" role="status">@_denialAnnouncement</span>
+        <span class="mo-host-status" role="status">@_denialAnnouncement</span>
     </LayoutView>
 }
 
 @code {
+    [CascadingParameter] private PagePresentation? Presentation { get; set; }
+
     private static readonly RouteData NOT_FOUND_ROUTE = new(typeof(NotFoundPage), new Dictionary<string, object?>());
     private CancellationTokenSource? _evaluationCancellation;
     private long _evaluationVersion;
@@ -116,7 +114,6 @@ else
     {
         var evaluationVersion = Interlocked.Increment(ref _evaluationVersion);
         var pageType = RouteData.PageType;
-        var shell = Services.GetService<ShellState>();
         var currentRoute = Navigation.ToBaseRelativePath(Navigation.Uri).Split('?', '#')[0].Trim('/');
         var registration = PageCatalog.GetRegisteredPages()
             .Where(page => page.ComponentType == pageType)
@@ -139,7 +136,9 @@ else
             var access = await PageAccess.EvaluateRouteAsync(pageType, evaluationCancellation.Token);
             if (access.Status == PageAccessStatus.NotFound)
             {
-                shell?.SyncRouteDefault(NotFoundPage.PAGE_URL, false);
+                if (_disposed != 0 || evaluationCancellation.IsCancellationRequested || evaluationVersion != _evaluationVersion)
+                    return;
+                Presentation?.RouteChanged(typeof(NotFoundPage), null, access.Status);
                 _accessState = PageAccessStatus.NotFound;
                 return;
             }
@@ -152,8 +151,8 @@ else
             }
 
             var homeHref = !isAuthorized
-                ? returnHref ?? (Services.GetService<ShellHomeResolver>() is { } home
-                    ? await home.ResolveHrefAsync(currentRoute.Length == 0 ? "/" : currentRoute, evaluationCancellation.Token)
+                ? returnHref ?? (Presentation?.ResolveHomeAsync is { } resolveHome
+                    ? await resolveHome(currentRoute.Length == 0 ? "/" : currentRoute, evaluationCancellation.Token)
                     : null)
                 : null;
 
@@ -163,11 +162,7 @@ else
             {
                 _returnHref = returnHref;
                 _homeHref = homeHref is null ? null : new Uri(new Uri(Navigation.BaseUri), homeHref.TrimStart('/')).PathAndQuery;
-                shell?.SyncRouteDefault(
-                    registration?.FocusScope ?? pageType.FullName ?? currentRoute,
-                    registration?.DefaultFocusMode ?? false);
-                if (!isAuthorized)
-                    shell?.SuppressRouteFocus();
+                Presentation?.RouteChanged(pageType, registration, access.Status);
                 _accessState = access.Status;
                 if (access is { IsUnconfigured: true, Permission: { } permission } &&
                     Services.GetService<IHostEnvironment>()?.IsDevelopment() == true &&
@@ -198,7 +193,7 @@ else
 
         try
         {
-            _focusInterop ??= new JsModuleSession(JSRuntime, "./_content/Monica.UI/js/shell-page-focus.js");
+            _focusInterop ??= new JsModuleSession(JSRuntime, "./_content/Monica.UI.Host/js/shell-page-focus.js");
             var focused = await _focusInterop.InvokeAsync<bool>("focusDeniedHeading", heading);
             if (!focused && Volatile.Read(ref _disposed) == 0 &&
                 evaluationVersion == Volatile.Read(ref _evaluationVersion) &&

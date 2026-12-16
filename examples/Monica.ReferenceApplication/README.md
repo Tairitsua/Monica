@@ -14,7 +14,13 @@ dotnet run --project examples/Monica.ReferenceApplication/src/AppHost/Monica.Ref
 dotnet run --project examples/Monica.ReferenceApplication/src/AppHost/Monica.Reference.Api --launch-profile Automatic
 ```
 
-The UI uses generated `IOrderingCommandApi` and `IOrderingQueryApi` contracts, operation scopes, its Ordering layout, Monica themes and localization. The overview is at `/overview`. This demo has public use cases without authorization attributes; production hosts configure identity and policies.
+The default build includes the diagnostic packages. `ReferenceUI:EnableDiagnostics` selects their routes at startup. To publish only the product and omit the Console assemblies and assets, leave that setting off and run
+
+```bash
+dotnet publish examples/Monica.ReferenceApplication/src/AppHost/Monica.Reference.Api -c Release -p:IncludeDiagnostics=false
+```
+
+The UI uses generated `IOrderingCommandApi` and `IOrderingQueryApi` contracts, operation scopes, its own Ordering layout, native forms, a product color scheme and Monica localization. The overview is at `/overview`. This demo has public use cases without authorization attributes; production hosts configure identity and policies.
 
 ## Ownership and composition
 

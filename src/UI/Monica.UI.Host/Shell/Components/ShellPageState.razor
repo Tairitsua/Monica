@@ -1,9 +1,5 @@
 <div class="shell-page-state" data-tone="@Tone">
     <section class="shell-page-state__surface" aria-labelledby="@HeadingId" aria-busy="@(IsChecking ? "true" : "false")">
-        <span class="shell-page-state__icon" aria-hidden="true">
-            <MoIcon Icon="@Icon" />
-        </span>
-
         <div class="shell-page-state__copy">
             <h1 id="@HeadingId" @ref="_heading" tabindex="-1">@Title</h1>
             <p class="shell-page-state__description" role="@(IsChecking ? "status" : null)">
@@ -22,9 +18,7 @@
         @if (!string.IsNullOrWhiteSpace(HomeLabel) && !string.IsNullOrWhiteSpace(HomeHref))
         {
             <div class="shell-page-state__action">
-                <MudButton Href="@HomeHref" Variant="Variant.Filled" Color="Color.Primary" StartIcon="@HomeIcon">
-                    @HomeLabel
-                </MudButton>
+                <a href="@HomeHref">@HomeLabel</a>
             </div>
         }
 
@@ -44,13 +38,6 @@
     private ElementReference _heading;
 
     internal ElementReference HeadingReference => _heading;
-    private string Tone => Severity switch
-    {
-        Severity.Warning => "warning",
-        Severity.Error => "error",
-        _ => "info"
-    };
-
     /// <summary>Gets or sets the stable local ID naming this state section.</summary>
     [Parameter, EditorRequired] public string HeadingId { get; set; } = string.Empty;
 
@@ -60,11 +47,8 @@
     /// <summary>Gets or sets the already localized explanation.</summary>
     [Parameter, EditorRequired] public string Description { get; set; } = string.Empty;
 
-    /// <summary>Gets or sets the decorative state glyph.</summary>
-    [Parameter, EditorRequired] public string Icon { get; set; } = string.Empty;
-
-    /// <summary>Gets or sets the semantic tone. Info is the default; Warning and Error have distinct treatments.</summary>
-    [Parameter] public Severity Severity { get; set; } = Severity.Info;
+    /// <summary>Gets or sets the status tone. Defaults to info.</summary>
+    [Parameter] public string Tone { get; set; } = "info";
 
     /// <summary>Gets or sets whether access is pending. Pending copy is a polite status and the section is busy.</summary>
     [Parameter] public bool IsChecking { get; set; }
@@ -77,9 +61,6 @@
 
     /// <summary>Gets or sets the local recovery destination. A null or blank value omits the action.</summary>
     [Parameter] public string? HomeHref { get; set; }
-
-    /// <summary>Gets or sets the recovery action icon. The default is the home icon.</summary>
-    [Parameter] public string HomeIcon { get; set; } = MoIcons.Home;
 
     /// <summary>Gets or sets the localized label for optional request evidence.</summary>
     [Parameter] public string? EvidenceLabel { get; set; }

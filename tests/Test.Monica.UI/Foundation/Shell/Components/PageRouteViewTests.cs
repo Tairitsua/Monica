@@ -13,7 +13,7 @@ using Monica.UI.Pages;
 using Monica.UI.Shell.Components;
 using Monica.UI.Shell.State;
 using Monica.UI.Shell.Support;
-using MudBlazor.Services;
+using Monica.UI.Hosting;
 using NSubstitute;
 using Test.Monica.UI.Shell.Components.Support;
 using Xunit;
@@ -26,7 +26,7 @@ public sealed class PageRouteViewTests
     public void ProtectedRoute_WhenAuthorizationIsPendingOrDenied_ShouldNotInstantiatePage()
     {
         using var context = CreateContext(out var policy, out var tracker);
-        var focus = context.JSInterop.SetupModule("./_content/Monica.UI/js/shell-page-focus.js")
+        var focus = context.JSInterop.SetupModule("./_content/Monica.UI.Host/js/shell-page-focus.js")
             .Setup<bool>("focusDeniedHeading", _ => true).SetResult(false);
         var cut = RenderRoute<ProtectedTestPage>(context);
 
@@ -131,7 +131,7 @@ public sealed class PageRouteViewTests
         using var context = CreateContext(out var policy, out _, addProductAssembly: false, includeShellState: true);
         var shell = context.Services.GetRequiredService<ShellState>();
         var navigation = context.Services.GetRequiredService<NavigationManager>();
-        context.JSInterop.SetupModule("./_content/Monica.UI/js/shell-page-focus.js")
+        context.JSInterop.SetupModule("./_content/Monica.UI.Host/js/shell-page-focus.js")
             .Setup<bool>("focusDeniedHeading", _ => true).SetResult(false);
 
         navigation.NavigateTo("/mod-a/primary");
@@ -215,16 +215,16 @@ public sealed class PageRouteViewTests
     {
         var context = new BunitContext();
         context.JSInterop.Mode = JSRuntimeMode.Loose;
-        context.Services.AddMudServices();
-        context.Services.AddSingleton<IStringLocalizer<SharedResource>>(new EchoStringLocalizer<SharedResource>());
+        context.Services.AddSingleton<IStringLocalizer<HostResource>>(new EchoStringLocalizer<HostResource>());
 
         policy = new ControllablePolicy();
         tracker = new RouteInstantiationTracker();
         var registry = new PageRegistry();
+        ConsoleCategories.Register(registry);
         var shellOptions = new ModuleShellUIOption();
         ModuleAContributor.Register(shellOptions, addToNav);
         ModuleBContributor.Register(shellOptions);
-        shellOptions.ApplyNavigation(registry);
+        if (!addProductAssembly) shellOptions.ApplyNavigation(registry);
         if (addProductAssembly)
         {
             registry.AddHostPageAssembly(typeof(UnregisteredTestPage).Assembly);
@@ -239,6 +239,7 @@ public sealed class PageRouteViewTests
         if (includeShellState)
         {
             context.Services.AddSingleton(new ShellState(Options.Create(shellOptions), Substitute.For<IBrowserStorage>()));
+            context.Services.AddCascadingValue(provider => new PagePresentation(provider.GetRequiredService<ShellState>().SyncRoute));
         }
         return context;
     }

@@ -11,6 +11,7 @@ public sealed class NavigationRouteMatcherTests
     public void FindActiveItem_WhenRoutesOverlap_ShouldSelectMostSpecificRegisteredDestination()
     {
         var registry = new PageRegistry();
+        ConsoleCategories.Register(registry);
         registry.RegisterPage<TestPage>("workbench", "Overview", addToNav: true);
         registry.RegisterPage<TestPage>("workbench/modules", "Modules", addToNav: true);
         registry.RegisterPage<TestPage>("workbench-preview", "Preview", addToNav: true);

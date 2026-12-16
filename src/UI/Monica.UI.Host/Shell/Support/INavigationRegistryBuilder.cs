@@ -8,9 +8,9 @@ namespace Monica.UI.Shell.Support;
 /// Collects startup-only Blazor page and navigation contributions from Monica UI modules.
 /// </summary>
 /// <remarks>
-/// The shell passes this write-only contract to module-owned UI registration callbacks during application startup before
+/// The host passes this write-only contract to module-owned UI registration callbacks during application startup before
 /// routing. Contributors cannot inspect or seal the catalog, so one module cannot accidentally prevent later modules
-/// from registering their contributions. The shell seals the registry when endpoint configuration begins; callers
+/// from registering their contributions. The host seals the registry when endpoint configuration begins; callers
 /// must not retain this writer or attempt to mutate it after their callback returns.
 /// </remarks>
 public interface INavigationRegistryBuilder
@@ -96,7 +96,7 @@ public interface INavigationRegistryBuilder
     /// <param name="homePriority">Optional default home priority for an authorized concrete route. Lower values win; null opts out.</param>
     /// <param name="focusScope">
     /// Optional nonblank focus-mode scope key shared by related pages. When omitted inside
-    /// <see cref="Monica.Modules.ModuleShellUIOption.ConfigureNavigation"/>, pages inherit their contributing module's
+    /// <c>ConfigureNavigation</c>, pages inherit their contributing module's
     /// scope so toggling focus mode applies across routes in the same module.
     /// </param>
     /// <remarks>
@@ -146,7 +146,7 @@ public interface INavigationRegistryBuilder
     /// <param name="homePriority">Optional default home priority for an authorized concrete route. Lower values win; null opts out.</param>
     /// <param name="focusScope">
     /// Optional nonblank focus-mode scope key shared by related pages. When omitted inside
-    /// <see cref="Monica.Modules.ModuleShellUIOption.ConfigureNavigation"/>, pages inherit their contributing module's
+    /// <c>ConfigureNavigation</c>, pages inherit their contributing module's
     /// scope so toggling focus mode applies across routes in the same module.
     /// </param>
     /// <remarks>

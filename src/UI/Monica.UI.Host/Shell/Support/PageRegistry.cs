@@ -1,8 +1,7 @@
 using System.Reflection;
 using Microsoft.AspNetCore.Components;
 using Monica.Core.Localization.Abstractions;
-using Monica.UI.Icons;
-using Monica.UI.Localization;
+using Monica.UI.Hosting;
 using Monica.UI.Pages;
 using Monica.UI.Shell.Components;
 using Monica.UI.Shell.Models;
@@ -32,37 +31,6 @@ internal sealed class PageRegistry : INavigationRegistryBuilder, IPageCatalog
                 _hostPageAssemblies.Add(assembly);
             }
         }
-    }
-
-    /// <summary>
-    /// Initializes a registry with the shared category taxonomy owned by the Monica UI shell.
-    /// </summary>
-    public PageRegistry()
-    {
-        AddBuiltInCategory(BuiltInNavigationCategoryIds.Intelligence, "NavBar:Categories:Intelligence", 100, MoIcons.Sparkle,
-            "NavBar:CategoryDescriptions:Intelligence");
-        AddBuiltInCategory(BuiltInNavigationCategoryIds.Platform, "NavBar:Categories:Platform", 200, MoIcons.Cube,
-            "NavBar:CategoryDescriptions:Platform");
-        AddBuiltInCategory(BuiltInNavigationCategoryIds.AI, "NavBar:Categories:AI", 10, MoIcons.Sparkle,
-            "NavBar:CategoryDescriptions:AI", BuiltInNavigationCategoryIds.Intelligence);
-        AddBuiltInCategory(BuiltInNavigationCategoryIds.KnowledgeRetrieval, "NavBar:Categories:KnowledgeRetrieval", 20, MoIcons.BookSearch,
-            "NavBar:CategoryDescriptions:KnowledgeRetrieval", BuiltInNavigationCategoryIds.Intelligence);
-        AddBuiltInCategory(BuiltInNavigationCategoryIds.Documentation, "NavBar:Categories:Documentation", 500, MoIcons.Book,
-            "NavBar:CategoryDescriptions:Documentation");
-        AddBuiltInCategory(BuiltInNavigationCategoryIds.Configuration, "NavBar:Categories:Configuration", 20, MoIcons.Sliders,
-            "NavBar:CategoryDescriptions:Configuration", BuiltInNavigationCategoryIds.Platform);
-        AddBuiltInCategory(BuiltInNavigationCategoryIds.Infrastructure, "NavBar:Categories:Infrastructure", 400, MoIcons.Server,
-            "NavBar:CategoryDescriptions:Infrastructure");
-        AddBuiltInCategory(BuiltInNavigationCategoryIds.Module, "NavBar:Categories:Module", 10, MoIcons.Cube,
-            "NavBar:CategoryDescriptions:Module", BuiltInNavigationCategoryIds.Platform);
-        AddBuiltInCategory(BuiltInNavigationCategoryIds.TaskScheduling, "NavBar:Categories:TaskScheduling", 20, MoIcons.CalendarCheck,
-            "NavBar:CategoryDescriptions:TaskScheduling", BuiltInNavigationCategoryIds.Monitor);
-        AddBuiltInCategory(BuiltInNavigationCategoryIds.Monitor, "NavBar:Categories:Monitor", 300, MoIcons.Pulse,
-            "NavBar:CategoryDescriptions:Monitor");
-        AddBuiltInCategory(BuiltInNavigationCategoryIds.Debug, "NavBar:Categories:Debug", 600, MoIcons.Bug,
-            "NavBar:CategoryDescriptions:Debug");
-        AddBuiltInCategory(BuiltInNavigationCategoryIds.Uncategorized, "NavBar:Categories:Uncategorized", 1_000, MoIcons.Folder,
-            "NavBar:CategoryDescriptions:Uncategorized");
     }
 
     /// <inheritdoc />
@@ -143,7 +111,7 @@ internal sealed class PageRegistry : INavigationRegistryBuilder, IPageCatalog
                 ValidatePermission(requiredPermission),
                 description is null ? null : UIRegistryText.Literal(description),
                 defaultFocusMode,
-                NormalizeFocusScope(focusScope),
+                PageDefinition.NormalizeFocusScope(focusScope),
                 homePriority),
             icon,
             categoryId,
@@ -181,7 +149,7 @@ internal sealed class PageRegistry : INavigationRegistryBuilder, IPageCatalog
                 ValidatePermission(requiredPermission),
                 descriptionKey is null ? null : UIRegistryText.Localized<TResource>(descriptionKey),
                 defaultFocusMode,
-                NormalizeFocusScope(focusScope),
+                PageDefinition.NormalizeFocusScope(focusScope),
                 homePriority),
             icon,
             categoryId,
@@ -218,6 +186,15 @@ internal sealed class PageRegistry : INavigationRegistryBuilder, IPageCatalog
     public IReadOnlyList<string> GetRequiredPermissions(Type pageComponentType) =>
         GetSnapshot().ComponentPermissions.GetValueOrDefault(pageComponentType) ?? [];
 
+    /// <inheritdoc />
+    public UISurface? GetSurface(Type componentType)
+    {
+        var snapshot = GetSnapshot();
+        if (snapshot.ComponentPermissions.ContainsKey(componentType))
+            return UISurface.Console;
+        return snapshot.HostPageAssemblies.Contains(componentType.Assembly) ? UISurface.Product : null;
+    }
+
     internal void Seal()
     {
         lock (_sync)
@@ -225,6 +202,13 @@ internal sealed class PageRegistry : INavigationRegistryBuilder, IPageCatalog
             if (_snapshot is not null)
             {
                 return;
+            }
+
+            foreach (var component in _components.Values)
+            {
+                if (_hostPageAssemblies.Contains(component.Assembly))
+                    throw new InvalidOperationException(
+                        $"Console page '{component.FullName}' belongs to a product assembly. Register each assembly on only one surface.");
             }
 
             var missingCategoryIds = _navItems
@@ -279,46 +263,10 @@ internal sealed class PageRegistry : INavigationRegistryBuilder, IPageCatalog
         return route.Trim().Trim('/');
     }
 
-    internal static string? NormalizeFocusScope(string? focusScope, string paramName = "focusScope")
-    {
-        if (focusScope is null)
-        {
-            return null;
-        }
-
-        ArgumentException.ThrowIfNullOrWhiteSpace(focusScope, paramName);
-        var normalized = focusScope.Trim().Trim('/');
-        if (normalized.Length == 0)
-        {
-            throw new ArgumentException("Focus scope cannot consist only of slashes.", paramName);
-        }
-
-        return normalized;
-    }
-
     private static string? ValidatePermission(string? permission)
     {
         if (permission is not null) ArgumentException.ThrowIfNullOrWhiteSpace(permission, "requiredPermission");
         return permission;
-    }
-
-    private void AddBuiltInCategory(
-        NavigationCategoryId id,
-        string displayNameKey,
-        int order,
-        string icon,
-        string descriptionKey,
-        NavigationCategoryId? parentId = null)
-    {
-        _categories.Add(
-            id,
-            new NavigationCategoryDefinition(
-                id,
-                UIRegistryText.Localized<SharedResource>(displayNameKey),
-                order,
-                parentId,
-                icon: icon,
-                description: UIRegistryText.Localized<SharedResource>(descriptionKey)));
     }
 
     private NavigationCategoryId RegisterCategoryCore(NavigationCategoryDefinition category)
@@ -422,7 +370,7 @@ internal sealed class PageRegistry : INavigationRegistryBuilder, IPageCatalog
         lock (_sync)
         {
             return _snapshot ?? throw new InvalidOperationException(
-                "The page catalog is not available until the UI shell completes startup registration.");
+                "The page catalog is not available until the UI host completes startup registration.");
         }
     }
 

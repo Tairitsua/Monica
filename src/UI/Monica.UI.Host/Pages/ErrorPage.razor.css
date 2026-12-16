@@ -1,0 +1,8 @@
+.error-page__guidance {
+    margin: 1.25rem auto;
+    max-inline-size: 66ch;
+    font: 1rem/1.5 system-ui, sans-serif;
+}
+
+.error-page__guidance h2 { font-size: 1rem; }
+.error-page__guidance p { overflow-wrap: anywhere; }
