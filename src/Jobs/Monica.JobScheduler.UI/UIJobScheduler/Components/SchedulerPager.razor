@@ -2,15 +2,18 @@
 
 <div class="mo-pager scheduler-pager">
     <span aria-live="polite">@L["Catalog:Pagination:Range", First, Last, Total]</span>
-    <label>
-        @SizeLabel
-        <select class="mo-input mo-select" value="@Page.Size" disabled="@Disabled" @onchange="ResizeAsync">
-            @foreach (var size in Sizes)
-            {
-                <option value="@size">@size</option>
-            }
-        </select>
-    </label>
+    @if (Sizes.Length > 1)
+    {
+        <label>
+            @SizeLabel
+            <select class="mo-input mo-select" value="@Page.Size" disabled="@Disabled" @onchange="ResizeAsync">
+                @foreach (var size in Sizes)
+                {
+                    <option value="@size">@size</option>
+                }
+            </select>
+        </label>
+    }
     <div role="group" aria-label="@L["Catalog:Pagination:Pages"]">
         <button type="button" class="mo-icon-button" aria-label="@L["Catalog:Pagination:First"]"
                 disabled="@(Disabled || Page.Number == 1)" @onclick="() => NavigateAsync(1)">
@@ -20,7 +23,20 @@
                 disabled="@(Disabled || Page.Number == 1)" @onclick="() => NavigateAsync(Page.Number - 1)">
             <MoIcon Icon="@MoIcons.ChevronLeft" />
         </button>
-        <span>@Page.Number / @PageCount</span>
+        @if (Numbered)
+        {
+            @for (var number = Math.Max(1, Page.Number - 2); number <= Math.Min(PageCount, Page.Number + 2); number++)
+            {
+                var target = number;
+                <button type="button" class="mo-button" data-size="small" disabled="@Disabled"
+                        aria-current="@(target == Page.Number ? "page" : null)"
+                        @onclick="() => NavigateAsync(target)">@target</button>
+            }
+        }
+        else
+        {
+            <span>@Page.Number / @PageCount</span>
+        }
         <button type="button" class="mo-icon-button" aria-label="@L["Catalog:Pagination:Next"]"
                 disabled="@(Disabled || Page.Number >= PageCount)" @onclick="() => NavigateAsync(Page.Number + 1)">
             <MoIcon Icon="@MoIcons.ChevronRight" />
@@ -41,6 +57,8 @@
     [Parameter, EditorRequired] public string SizeLabel { get; set; } = string.Empty;
     /// <summary>The total number of records in the accepted query.</summary>
     [Parameter] public int Total { get; set; }
+    /// <summary>Whether to show nearby page buttons instead of a page counter.</summary>
+    [Parameter] public bool Numbered { get; set; }
     /// <summary>Whether to suspend page navigation and resizing.</summary>
     [Parameter] public bool Disabled { get; set; }
     /// <summary>Requests the selected page, or the first page on resize.</summary>

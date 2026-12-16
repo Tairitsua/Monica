@@ -15,3 +15,6 @@
 
 .scheduler-pager select { width: auto; }
 .scheduler-pager > span { margin-inline-end: auto; }
+
+.scheduler-pager [role="group"] { flex-wrap: wrap; justify-content: flex-end; gap: .25rem; }
+.scheduler-pager [aria-current="page"] { color: var(--mo-color-on-accent); background: var(--mo-color-accent); }

@@ -1,6 +1,5 @@
 using Monica.JobScheduler.UI.Components;
 using Microsoft.AspNetCore.Components;
-using Microsoft.AspNetCore.Components.Web;
 using Monica.JobScheduler.Models;
 using Monica.JobScheduler.Models.Definitions;
 using Monica.JobScheduler.UI.UIJobScheduler.State;
@@ -29,14 +28,14 @@ public partial class JobDefinitionCleanupContent
     private JobDefinitionCleanupPageState? _state;
     private JobDefinitionCleanupQuery? _loadedQuery;
     private JobId? _inspectedId;
-    private string? _search;
+    private const int PAGE_SIZE = 20;
     private bool _disposed;
     private Task? _retirement;
     private SchedulerDialogSession<JobId[]>? _cleanupDialog;
     private SchedulerDialogSession<string>? _ownerDialog;
     private JobDefinitionCleanupQuery Query => new()
     {
-        OwnerKey = Owner, SearchText = Search, PageNumber = Math.Max(1, Page ?? 1), PageSize = 20,
+        OwnerKey = Owner, SearchText = Search, PageNumber = Page is > 0 and <= (1 + int.MaxValue / PAGE_SIZE) ? Page.Value : 1, PageSize = PAGE_SIZE,
         State = Enum.TryParse<JobDefinitionCleanupState>(State, true, out var state)
             && DefinitionCleanupPresentation.States.Contains(state) ? state : null
     };
@@ -59,8 +58,7 @@ public partial class JobDefinitionCleanupContent
         if (_loadedQuery != query)
         {
             _loadedQuery = query;
-            _search = Search;
-            await _state.RefreshAsync(query);
+            if (!await RefreshPageAsync(query)) return;
         }
         JobId? id = InspectOwner is not null && InspectJob is not null ? new(InspectOwner, InspectJob) : null;
         if (id == _inspectedId) return;
@@ -85,16 +83,30 @@ public partial class JobDefinitionCleanupContent
     private async Task RefreshAsync()
     {
         if (_state is null || _disposed) return;
-        await _state.RefreshAsync(Query);
+        if (!await RefreshPageAsync(Query)) return;
         if (_inspectedId is { } id) await _state.InspectAsync(id);
     }
+    private async Task<bool> RefreshPageAsync(JobDefinitionCleanupQuery query)
+    {
+        await _state!.RefreshAsync(query);
+        if (_disposed || _loadedQuery != query) return false;
+        if (_state is { IsStale: false, Snapshot: { } snapshot })
+        {
+            var last = 1 + Math.Max(0, snapshot.TotalCount - 1) / PAGE_SIZE;
+            if (query.PageNumber > last)
+            {
+                Navigation.NavigateTo(Navigation.GetUriWithQueryParameter("page", last), replace: true);
+                return false;
+            }
+        }
+        return true;
+    }
+
     private void ChangeOwner(string? value) => Navigate(new() { ["owner"] = value == string.Empty ? null : value, ["page"] = null });
     private void FilterState(JobDefinitionCleanupState? value) => Navigate(new() { ["state"] = value?.ToString(), ["page"] = null });
     private void ChangePage(int page) => Navigate(new() { ["page"] = page });
     private void ResetFilters() => Navigate(new() { ["owner"] = null, ["q"] = null, ["state"] = null, ["page"] = null });
-    private void SearchChanged(string value) { _search = value; SearchAsync(); }
-    private void SearchAsync() => Navigate(new() { ["q"] = string.IsNullOrWhiteSpace(_search) ? null : _search, ["page"] = null });
-    private void SearchKey(KeyboardEventArgs args) { if (args.Key == "Enter") SearchAsync(); }
+    private void SearchChanged(string value) => Navigate(new() { ["q"] = string.IsNullOrWhiteSpace(value) ? null : value, ["page"] = null });
     private void Inspect(JobId id) => Navigate(new() { ["inspectOwner"] = id.OwnerKey, ["inspectJob"] = id.JobKey });
     private void InspectorVisibilityChanged(bool open)
     {
@@ -107,13 +119,13 @@ public partial class JobDefinitionCleanupContent
     private bool? PageSelection => _state?.Snapshot is { Items.Count: > 0 } snapshot
         ? snapshot.Items.Any(item => _state.CanRemove(item.Id)) && snapshot.Items.All(item => !_state.CanRemove(item.Id) || _state.Selected.Contains(item.Id)) ? true
         : snapshot.Items.Any(item => _state.Selected.Contains(item.Id)) ? null : false : false;
-    private void TogglePage(bool? value)
+    private void TogglePage()
     {
         if (_state is not { CanWrite: true, Busy: false, Snapshot: { } snapshot } state) return;
         var select = PageSelection != true;
         foreach (var item in snapshot.Items) state.Toggle(item.Id, select);
     }
-    private string RowClass(JobDefinitionCleanupItem item, int index) => _state?.Selected.Contains(item.Id) == true ? "cleanup-row is-selected" : "cleanup-row";
+    private string RowClass(JobDefinitionCleanupItem item) => _state?.Selected.Contains(item.Id) == true ? "cleanup-row is-selected" : "cleanup-row";
     private string Label(JobDefinitionCleanupState state) => DefinitionCleanupPresentation.Label(L, state);
     private string Reason(JobDefinitionCleanupState state) => DefinitionCleanupPresentation.Reason(L, state);
     private static string Ledger(JobId id) => SchedulerRouteBuilder.Ledger(new()
