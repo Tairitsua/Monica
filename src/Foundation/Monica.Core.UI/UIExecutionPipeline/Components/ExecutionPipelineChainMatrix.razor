@@ -176,11 +176,9 @@
     [Parameter] public EventCallback<string> InspectBehavior { get; set; }
 
     private ElementReference _matrix;
-    private Task? _attach;
-    private IJSObjectReference? _controller;
+    private ElementModule? _module;
     private string? _focusKey, _tabKey, _reading;
     private int? _hotColumn;
-    private bool _retired;
     private PipelineRow[] _menuRows = [];
     private HashSet<string> _repeatedNames = [];
     private bool AllOpen => Groups.Length > 0 && Groups.All(group => Expanded.Contains(group.Point));
@@ -195,16 +193,11 @@
         _repeatedNames = View.Plans.GroupBy(row => row.Name).Where(group => group.Count() > 1).Select(group => group.Key).ToHashSet();
     }
 
-    protected override Task OnAfterRenderAsync(bool firstRender) => firstRender ? _attach = AttachAsync() : Task.CompletedTask;
-
-    private async Task AttachAsync()
+    protected override Task OnAfterRenderAsync(bool firstRender)
     {
-        try
-        {
-            await using var script = await JS.InvokeAsync<IJSObjectReference>("import", "./_content/Monica.Core.UI/js/execution-pipeline.js");
-            if (!_retired) _controller = await script.InvokeAsync<IJSObjectReference>("attachMatrix", _matrix);
-        }
-        catch (JSDisconnectedException) { }
+        if (!firstRender) return Task.CompletedTask;
+        _module = new ElementModule(JS, "./_content/Monica.Core.UI/js/execution-pipeline.js");
+        return _module.InvokeVoidAsync("attachMatrix", _matrix);
     }
 
     private int TabIndex(string key) => _tabKey == key ? 0 : -1;
@@ -293,13 +286,6 @@
         </MoPopover>
     </text>;
 
-    /// <summary>Removes the browser-side keyboard listener after any admitted attachment.</summary>
-    public async ValueTask DisposeAsync()
-    {
-        _retired = true;
-        if (_attach is not null) await _attach;
-        if (_controller is null) return;
-        try { await _controller.InvokeVoidAsync("dispose"); await _controller.DisposeAsync(); }
-        catch (JSDisconnectedException) { }
-    }
+    /// <summary>Releases the module. The matrix owns its keyboard listener until detachment.</summary>
+    public ValueTask DisposeAsync() => _module?.DisposeAsync() ?? ValueTask.CompletedTask;
 }

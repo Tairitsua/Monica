@@ -1,10 +1,13 @@
+import { onDetach } from "./element-lifetime.js";
+
 const observers = new WeakMap();
 
 export function observe(root, target) {
-    if (observers.has(root)) return;
+    if (!root?.isConnected || observers.has(root)) return;
     const abort = new AbortController();
     const state = { abort, retired: false, frame: 0, labelFrame: 0, pending: null, active: null, lane: null, percent: 50 };
     observers.set(root, state);
+    onDetach(root, () => dispose(root));
     const fitLabels = () => {
         state.labelFrame = 0;
         if (state.retired) return;
@@ -73,7 +76,7 @@ export function observe(root, target) {
     }, { signal: abort.signal });
 }
 
-export async function dispose(root) {
+async function dispose(root) {
     const state = observers.get(root);
     if (!state) return;
     state.retired = true;

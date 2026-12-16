@@ -1,3 +1,5 @@
+import { onDetach } from "./element-lifetime.js";
+
 export function reveal(root, selector, block, focus = false) {
     const item = root?.querySelector(selector);
     item?.scrollIntoView({ behavior: "instant", block, inline: "nearest" });
@@ -11,6 +13,7 @@ export async function revealRegistry(root) {
 }
 
 export function initialize(root, receiver) {
+    if (!root?.isConnected) return;
     const scope = new AbortController();
     const signal = scope.signal;
     const interaction = { track: null, point: null, keyboardTrack: null, cursor: -1, plot: null, bucket: 0, drag: null };
@@ -276,5 +279,5 @@ export function initialize(root, receiver) {
         if (plot) clearPlot(plot);
     }, { signal });
 
-    return { stop: () => scope.abort() };
+    onDetach(root, () => scope.abort());
 }
