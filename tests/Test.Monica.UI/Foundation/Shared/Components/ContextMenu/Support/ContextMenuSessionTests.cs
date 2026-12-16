@@ -1,3 +1,4 @@
+using Monica.UI.Primitives;
 using Monica.UI.Shared.Components.ContextMenu;
 using Monica.UI.Shared.Components.ContextMenu.Support;
 using Xunit;
@@ -13,12 +14,10 @@ public sealed class ContextMenuSessionTests
         var trace = new List<string>();
         var fixture = new Fixture(context => { trace.Add("leaf:" + context); return gate.Task; });
         fixture.Set("A", 1, selected: _ => { trace.Add("selected:A"); return Task.CompletedTask; });
-        await fixture.Session.ReconcileAsync();
         var admitted = fixture.Session.SelectAsync(fixture.Session.RenderedOpening!, fixture.Item);
         fixture.Set("B", 2);
         gate.SetResult();
         await admitted;
-        await fixture.Session.ReconcileAsync();
 
         Assert.Equal(["leaf:A"], trace);
         Assert.Equal("B", fixture.Session.RenderedOpening!.Context);
@@ -31,14 +30,12 @@ public sealed class ContextMenuSessionTests
         var gate = NewGate();
         var fixture = new Fixture(_ => gate.Task);
         fixture.Set("A", 1);
-        await fixture.Session.ReconcileAsync();
         var original = fixture.Session.RenderedOpening!;
         var admitted = fixture.Session.SelectAsync(original, fixture.Item);
         fixture.Set("B", 2);
         fixture.Set("A", 3);
         gate.SetResult();
         await admitted;
-        await fixture.Session.ReconcileAsync();
 
         Assert.NotEqual(original.Id, fixture.Session.RenderedOpening!.Id);
         Assert.Equal(0, fixture.CloseRequests);
@@ -52,7 +49,6 @@ public sealed class ContextMenuSessionTests
         var fixture = new Fixture(_ => gate.Task);
         fixture.Set("A", 1, selected: _ => { trace.Add("selected"); return Task.CompletedTask; },
             close: () => { trace.Add("close"); return Task.CompletedTask; });
-        await fixture.Session.ReconcileAsync();
         var admitted = fixture.Session.SelectAsync(fixture.Session.RenderedOpening!, fixture.Item);
         fixture.Set("A", 1, visible: false, selected: _ => throw new InvalidOperationException("Replacement callback"));
         trace.Add("leaf");
@@ -68,7 +64,6 @@ public sealed class ContextMenuSessionTests
         var gate = NewGate();
         var fixture = new Fixture();
         fixture.Set("A", 1, selected: _ => gate.Task);
-        await fixture.Session.ReconcileAsync();
         var admitted = fixture.Session.SelectAsync(fixture.Session.RenderedOpening!, fixture.Item);
         fixture.Set("B", 2);
         gate.SetResult();
@@ -86,7 +81,6 @@ public sealed class ContextMenuSessionTests
         var expected = new InvalidOperationException("Action failed");
         var fixture = new Fixture(_ => gate.Task);
         fixture.Set("A", 1);
-        await fixture.Session.ReconcileAsync();
         var admitted = fixture.Session.SelectAsync(fixture.Session.RenderedOpening!, fixture.Item);
         if (superseded) fixture.Set("B", 2);
         gate.SetException(expected);
@@ -101,7 +95,6 @@ public sealed class ContextMenuSessionTests
         var expected = new InvalidOperationException("Notification failed");
         var fixture = new Fixture();
         fixture.Set("A", 1, selected: _ => Task.FromException(expected));
-        await fixture.Session.ReconcileAsync();
 
         Assert.Same(expected, await Assert.ThrowsAsync<InvalidOperationException>(
             () => fixture.Session.SelectAsync(fixture.Session.RenderedOpening!, fixture.Item)));
@@ -109,104 +102,110 @@ public sealed class ContextMenuSessionTests
     }
 
     [Fact]
-    public async Task Reconciliation_WhenHiddenDuringOpen_ShouldWaitForOpenThenCloseWithoutReopening()
+    public async Task Dismissal_WhenHiddenBeforeBrowserCallback_ShouldIgnoreTheOldPresentation()
     {
-        var gate = NewGate();
-        var fixture = new Fixture { DuringOpen = _ => gate.Task };
+        var fixture = new Fixture();
         fixture.Set("A", 1);
-        var first = fixture.Session.ReconcileAsync();
+        var old = fixture.Session.RenderedOpening!;
         fixture.Set("A", 1, visible: false);
-        Assert.Same(first, fixture.Session.ReconcileAsync());
-        Assert.Equal(["open:10,20"], fixture.NativeTrace);
-        gate.SetResult();
-        await first;
 
-        Assert.Equal(["open:10,20", "close"], fixture.NativeTrace);
+        await fixture.Session.DismissAsync(old);
         Assert.Null(fixture.Session.RenderedOpening);
         Assert.Equal(0, fixture.CloseRequests);
     }
 
     [Fact]
-    public async Task Reconciliation_WhenTargetsChangeDuringClose_ShouldOpenOnlyTheLatestCoordinates()
+    public async Task Dismissal_WhenTargetsChangeDuringCallback_ShouldKeepTheLatestCoordinates()
     {
         var fixture = new Fixture();
-        fixture.Set("A", 1);
-        await fixture.Session.ReconcileAsync();
         var gate = NewGate();
-        fixture.DuringClose = () => gate.Task;
+        fixture.Set("A", 1, close: () => gate.Task);
+        var opening = fixture.Session.RenderedOpening!;
+        var admitted = fixture.Session.DismissAsync(opening);
         fixture.Set("B", 2, position: new(30, 40));
-        var admitted = fixture.Session.ReconcileAsync();
         fixture.Set("C", 3, position: new(50, 60));
-        Assert.Same(admitted, fixture.Session.ReconcileAsync());
         gate.SetResult();
         await admitted;
+        await fixture.Session.DismissAsync(opening);
 
-        Assert.Equal(["open:10,20", "close", "open:50,60"], fixture.NativeTrace);
-        Assert.Equal("C", fixture.Session.RenderedOpening!.Context);
+        Assert.Equal(new MoPopoverPoint(50, 60), fixture.Session.RenderedOpening!.Position);
+        Assert.Equal("C", fixture.Session.RenderedOpening.Context);
+        Assert.Equal(0, fixture.CloseRequests);
     }
 
     [Fact]
-    public async Task Reconciliation_WhenSameCoordinatesHaveNewAdmission_ShouldResetNativeTree()
+    public void Reconciliation_WhenSameCoordinatesHaveNewAdmission_ShouldResetNativeTree()
     {
         var fixture = new Fixture();
         fixture.Set("A", 1);
-        await fixture.Session.ReconcileAsync();
         var first = fixture.Session.RenderedOpening!;
         fixture.Set("A", 2);
-        await fixture.Session.ReconcileAsync();
 
         Assert.NotEqual(first.Id, fixture.Session.RenderedOpening!.Id);
         Assert.NotEqual(first.PresentationRevision, fixture.Session.RenderedOpening.PresentationRevision);
-        Assert.Equal(["open:10,20", "close", "open:10,20"], fixture.NativeTrace);
     }
 
     [Fact]
-    public async Task Reconciliation_WhenOnlyPositionChanges_ShouldRemountPresentationWithoutRetargetingActionIdentity()
+    public void Reconciliation_WhenOnlyPositionChanges_ShouldRemountPresentationWithoutRetargetingActionIdentity()
     {
         var fixture = new Fixture();
         fixture.Set("A", 1);
-        await fixture.Session.ReconcileAsync();
         var first = fixture.Session.RenderedOpening!;
         fixture.Set("A", 1, position: new(30, 40));
-        await fixture.Session.ReconcileAsync();
 
         Assert.Equal(first.Id, fixture.Session.RenderedOpening!.Id);
         Assert.NotEqual(first.PresentationRevision, fixture.Session.RenderedOpening.PresentationRevision);
-        Assert.Equal(["open:10,20", "close", "open:30,40"], fixture.NativeTrace);
     }
 
     [Fact]
-    public async Task Reconciliation_WhenNativeCloseFaults_ShouldReleaseSuppressionAndObserveFailure()
+    public async Task Dismissal_WhenPositionChanges_ShouldIgnoreStaleEventsAndCloseTheLatestMenuOnce()
     {
-        var expected = new InvalidOperationException("Native close failed");
         var fixture = new Fixture();
         fixture.Set("A", 1);
-        await fixture.Session.ReconcileAsync();
-        fixture.DuringClose = () => Task.FromException(expected);
+        var original = fixture.Session.RenderedOpening!;
         fixture.Set("A", 1, position: new(30, 40));
+        var moved = fixture.Session.RenderedOpening!;
+        await fixture.Session.DismissAsync(original);
+        await fixture.Session.SelectAsync(original, fixture.Item);
+        Assert.Equal(0, fixture.CloseRequests);
 
-        Assert.Same(expected, await Assert.ThrowsAsync<InvalidOperationException>(fixture.Session.ReconcileAsync));
-        await fixture.Session.NativeOpenChangedAsync(false);
+        await fixture.Session.DismissAsync(moved);
+        await fixture.Session.DismissAsync(moved);
+        Assert.Equal(1, fixture.CloseRequests);
+        Assert.Null(fixture.Session.RenderedOpening);
+    }
+
+    [Fact]
+    public async Task Selection_WhenDismissedDuringAnAction_ShouldIgnoreRepeatedActivationAndSkipDuplicateClose()
+    {
+        var gate = NewGate();
+        var calls = 0;
+        var fixture = new Fixture(_ => { ++calls; return gate.Task; });
+        fixture.Set("A", 1);
+        var opening = fixture.Session.RenderedOpening!;
+        var admitted = fixture.Session.SelectAsync(opening, fixture.Item);
+        await fixture.Session.SelectAsync(opening, fixture.Item);
+        await fixture.Session.DismissAsync(opening);
+        gate.SetResult();
+        await admitted;
+
+        Assert.Equal(1, calls);
         Assert.Equal(1, fixture.CloseRequests);
     }
 
     [Fact]
-    public async Task Retirement_WhenOpenIsPending_ShouldDrainItWithoutStartingAnotherNativeOperation()
+    public async Task Retirement_WhenPresentationIsReplaced_ShouldRejectLateBrowserEvents()
     {
-        var gate = NewGate();
-        var fixture = new Fixture { DuringOpen = _ => gate.Task };
+        var fixture = new Fixture();
         fixture.Set("A", 1);
-        var admitted = fixture.Session.ReconcileAsync();
-        var retirement = fixture.Session.DisposeAsync().AsTask();
-        Assert.False(retirement.IsCompleted);
+        var original = fixture.Session.RenderedOpening!;
+        fixture.Session.Dispose();
         fixture.Set("B", 2);
-        gate.SetResult();
-        await Task.WhenAll(admitted, retirement);
-        await fixture.Session.DisposeAsync();
+        await fixture.Session.DismissAsync(original);
+        await fixture.Session.SelectAsync(original, fixture.Item);
 
-        Assert.True(fixture.Session.IsRetired);
         Assert.Null(fixture.Session.RenderedOpening);
-        Assert.Equal(["open:10,20"], fixture.NativeTrace);
+        Assert.Equal(0, fixture.CloseRequests);
     }
 
     [Fact]
@@ -215,9 +214,8 @@ public sealed class ContextMenuSessionTests
         var gate = NewGate();
         var fixture = new Fixture(_ => gate.Task);
         fixture.Set("A", 1);
-        await fixture.Session.ReconcileAsync();
         var admitted = fixture.Session.SelectAsync(fixture.Session.RenderedOpening!, fixture.Item);
-        await fixture.Session.DisposeAsync();
+        fixture.Session.Dispose();
         Assert.False(admitted.IsCompleted);
         gate.SetResult();
         await admitted;
@@ -230,7 +228,7 @@ public sealed class ContextMenuSessionTests
     [InlineData("remove")]
     [InlineData("reorder")]
     [InlineData("replace")]
-    public async Task Reconciliation_WhenExistingListMembershipChanges_ShouldRefreshTheNativePresentation(string change)
+    public void Reconciliation_WhenExistingListMembershipChanges_ShouldRefreshTheNativePresentation(string change)
     {
         var fixture = new Fixture();
         var first = new EqualContextMenuItem { Text = "First" };
@@ -238,7 +236,6 @@ public sealed class ContextMenuSessionTests
         fixture.Items.Clear();
         fixture.Items.AddRange([first, second]);
         fixture.Set("A", 1);
-        await fixture.Session.ReconcileAsync();
         var original = fixture.Session.RenderedOpening!;
 
         switch (change)
@@ -252,7 +249,6 @@ public sealed class ContextMenuSessionTests
 
         var expected = fixture.Items.ToArray();
         fixture.Set("A", 1);
-        await fixture.Session.ReconcileAsync();
         var refreshed = fixture.Session.RenderedOpening!;
 
         Assert.Equal(original.Id, refreshed.Id);
@@ -260,7 +256,6 @@ public sealed class ContextMenuSessionTests
         Assert.Equal(expected.Length, refreshed.Items.Count);
         for (var index = 0; index < expected.Length; index++)
             Assert.Same(expected[index], refreshed.Items[index]);
-        Assert.Equal(["open:10,20", "close", "open:10,20"], fixture.NativeTrace);
     }
 
     [Fact]
@@ -272,14 +267,12 @@ public sealed class ContextMenuSessionTests
         fixture.Set("A", 1,
             selected: _ => { trace.Add("selected:A"); return Task.CompletedTask; },
             close: () => { trace.Add("close:A"); return Task.CompletedTask; });
-        await fixture.Session.ReconcileAsync();
         var admitted = fixture.Session.SelectAsync(fixture.Session.RenderedOpening!, fixture.Item);
 
         fixture.Items.Add(new ContextMenuItem<string> { Text = "Added" });
         fixture.Set("A", 1,
             selected: _ => throw new InvalidOperationException("Replacement item callback"),
             close: () => throw new InvalidOperationException("Replacement close callback"));
-        await fixture.Session.ReconcileAsync();
         gate.SetResult();
         await admitted;
 
@@ -300,35 +293,18 @@ public sealed class ContextMenuSessionTests
         {
             Item = new ContextMenuItem<string> { Text = "Action", OnClick = action };
             Items = [Item];
-            Session = new ContextMenuSession<string>(OpenAsync, CloseAsync);
+            Session = new ContextMenuSession<string>();
         }
 
         public ContextMenuSession<string> Session { get; }
         public ContextMenuItem<string> Item { get; }
         public List<ContextMenuItem<string>> Items { get; }
-        public List<string> NativeTrace { get; } = [];
         public int CloseRequests { get; private set; }
-        public Func<ContextMenuPosition, Task>? DuringOpen { get; init; }
-        public Func<Task>? DuringClose { get; set; }
 
         public void Set(string context, long revision, bool visible = true,
-            ContextMenuPosition? position = null,
+            MoPopoverPoint? position = null,
             Func<ContextMenuItem<string>, Task>? selected = null, Func<Task>? close = null)
             => Session.SetParameters(visible, revision, position ?? new(10, 20), Items, context,
                 selected ?? (_ => Task.CompletedTask), close ?? (() => { CloseRequests++; return Task.CompletedTask; }));
-
-        private async Task OpenAsync(ContextMenuPosition position)
-        {
-            NativeTrace.Add($"open:{position.PageX},{position.PageY}");
-            await Session.NativeOpenChangedAsync(true);
-            if (DuringOpen is not null) await DuringOpen(position);
-        }
-
-        private async Task CloseAsync()
-        {
-            NativeTrace.Add("close");
-            if (DuringClose is not null) await DuringClose();
-            await Session.NativeOpenChangedAsync(false);
-        }
     }
 }

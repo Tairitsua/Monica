@@ -1,11 +1,16 @@
+@using Monica.UI.Primitives
 @{
-    var tabs = new List<MoTab>();
+    // Key only the declarations. Blazor updates retained keyed children in their previous order,
+    // which cannot tell the panels where a tab was inserted or moved in the current render.
+    var declarations = new List<MoTab>();
 }
-<CascadingValue Value="tabs" Name="MoTabDeclarations">
+<CascadingValue @key="declarations" Value="declarations" IsFixed="true" Name="MoTabDeclarations">
     @ChildContent
-    <MoTabPanels Tabs="tabs" Class="@Class" Label="@Label" KeepAlive="KeepAlive"
-                 ActiveIndex="@Selected" ActiveIndexChanged="SelectAsync" Accessory="@Accessory" />
 </CascadingValue>
+<MoTabList Context="tablist">
+    <MoTabPanels TabList="tablist" Tabs="declarations" Class="@Class" Label="@Label" KeepAlive="KeepAlive"
+                 ActiveIndex="@Selected" ActiveIndexChanged="SelectAsync" Accessory="@Accessory" />
+</MoTabList>
 
 @code {
     /// <summary>Ordered MoTab declarations.</summary>

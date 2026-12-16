@@ -12,6 +12,7 @@
     "Position": "{0} / {1}"
   },
   "Common": {
+    "Actions": "Actions",
     "Close": "Close",
     "Initializing": "Initializing",
     "NotAvailable": "N/A",

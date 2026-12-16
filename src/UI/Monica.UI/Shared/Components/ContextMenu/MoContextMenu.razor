@@ -1,32 +1,28 @@
 @typeparam TItem
+@using Monica.UI.Primitives
 @using Monica.UI.Shared.Components.ContextMenu.Support
-@implements IAsyncDisposable
+@inject IStringLocalizer<SharedResource> L
+@implements IDisposable
 
-@{
-    var opening = _session?.RenderedOpening;
+@if (_session.RenderedOpening is { } opening)
+{
+    <MoPopover @key="opening.PresentationRevision" Menu="true" Context="menu"
+               At="@opening.Position" Dismissed="() => _session.DismissAsync(opening)">
+        <div @attributes="menu.Root" class="mo-context-menu-root">
+            <div @attributes="menu.Popup" popover="manual" tabindex="-1"
+                 class="mo-context-menu-popover mo-context-menu-root-popover"
+                 aria-label="@(Label ?? L["Common:Actions"].Value)">
+                <MoContextMenuItems TItem="TItem" Menu="menu" Items="opening.Items"
+                                    OnItemRequested="item => _session.SelectAsync(opening, item)" />
+            </div>
+        </div>
+    </MoPopover>
 }
-<MudMenu @ref="_menu"
-         Class="mo-context-menu-root"
-         PopoverClass="mo-context-menu-popover mo-context-menu-root-popover"
-         ListClass="mo-context-menu-list"
-         PositionAtCursor="true"
-         PopoverFixed="true"
-         Dense="true"
-         DropShadow="false"
-         Modal="true"
-         OpenChanged="HandleOpenChangedAsync">
-    @if (opening is not null)
-    {
-        <MudFocusTrap @key="opening.PresentationRevision" DefaultFocus="DefaultFocus.Element">
-            <MoContextMenuItems TItem="TItem"
-                                Items="opening.Items"
-                                ContextItem="opening.Context"
-                                OnItemRequested="@(item => HandleItemSelectedAsync(opening, item))" />
-        </MudFocusTrap>
-    }
-</MudMenu>
 
 @code {
+    /// <summary>Localized accessible menu name. Defaults to the shared actions label.</summary>
+    [Parameter] public string? Label { get; set; }
+
     /// <summary>Actions displayed for the retained context. Nested items use native menus.</summary>
     [Parameter] public List<ContextMenuItem<TItem>> Items { get; set; } = [];
 
@@ -44,7 +40,7 @@
 
     /// <summary>Increment for every admitted opening, including the same context at the same coordinates.</summary>
     /// <remarks>
-    /// Defaults to 0 for existing consumers: rendered hidden-to-visible transitions and changed
+    /// Defaults to 0: rendered hidden-to-visible transitions and changed
     /// item-list/context inputs establish an opening automatically. That fallback cannot distinguish
     /// an identical admission coalesced into one visible render. Supply a monotonically increasing
     /// revision for precise reopening; ordinary rendering and dismissal do not increment it.
@@ -58,44 +54,17 @@
     /// <remarks>Actions and item callbacks propagate faults; failure does not imply successful close.</remarks>
     [Parameter] public EventCallback OnClose { get; set; }
 
-    private MudMenu? _menu;
-    private ContextMenuSession<TItem>? _session;
+    private readonly ContextMenuSession<TItem> _session = new();
 
-    protected override void OnInitialized()
-        => _session = new ContextMenuSession<TItem>(OpenNativeAsync, CloseNativeAsync);
-
+    /// <inheritdoc />
     protected override void OnParametersSet()
     {
         var itemCallback = OnItemClick;
         var closeCallback = OnClose;
-        _session?.SetParameters(Visible, OpeningRevision, new ContextMenuPosition(InitialX, InitialY),
+        _session.SetParameters(Visible, OpeningRevision, new(InitialX, InitialY),
             Items, ContextItem, item => itemCallback.InvokeAsync(item), () => closeCallback.InvokeAsync());
     }
 
-    protected override Task OnAfterRenderAsync(bool firstRender)
-        => _menu is null ? Task.CompletedTask : _session?.ReconcileAsync() ?? Task.CompletedTask;
-
-    private Task OpenNativeAsync(ContextMenuPosition position)
-        => _menu?.OpenMenuAsync(new MouseEventArgs
-        {
-            PageX = position.PageX,
-            PageY = position.PageY,
-            Button = 2
-        }) ?? Task.CompletedTask;
-
-    private Task CloseNativeAsync() => _menu?.CloseMenuAsync() ?? Task.CompletedTask;
-
-    private async Task HandleOpenChangedAsync(bool isOpen)
-    {
-        if (_session is not { } session) return;
-        await session.NativeOpenChangedAsync(isOpen);
-        if (!session.IsRetired) StateHasChanged();
-    }
-
-    private Task HandleItemSelectedAsync(ContextMenuOpening<TItem> opening, ContextMenuItem<TItem> item)
-        => _session?.SelectAsync(opening, item) ?? Task.CompletedTask;
-
-    /// <summary>Seals admission and observes native transitions already started by this wrapper.</summary>
-    /// <remarks>Caller actions retain their owning caller's lifetime; the renderer owns MudMenu disposal.</remarks>
-    public ValueTask DisposeAsync() => _session?.DisposeAsync() ?? ValueTask.CompletedTask;
+    /// <summary>Retire this menu. The caller still owns any pending action.</summary>
+    public void Dispose() => _session.Dispose();
 }

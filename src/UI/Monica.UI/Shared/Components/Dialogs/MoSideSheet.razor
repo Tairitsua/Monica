@@ -4,7 +4,8 @@
 
 @if (Visible)
 {
-    <MoModal Dismissible="CanDismiss" DismissRequested="RequestCloseAsync" FocusSelector="@InitialFocusSelector" Context="modal">
+    <MoModal Dismissible="CanDismiss" DismissOnBackdrop="DismissOnBackdrop"
+             DismissRequested="RequestCloseAsync" FocusSelector="@InitialFocusSelector" Context="modal">
         <dialog @attributes="modal.Dialog" aria-labelledby="@HeadingId" closedby="none"
                 class="@SheetClass" style="@($"--mo-side-sheet-width:{SheetWidth}")">
             <CascadingValue Name="MoInsideDialog" Value="true" IsFixed="true">

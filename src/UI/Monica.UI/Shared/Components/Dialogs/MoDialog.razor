@@ -4,7 +4,8 @@
 
 @if (Visible)
 {
-    <MoModal Dismissible="CanDismiss" DismissRequested="RequestCloseAsync" FocusSelector="@FocusSelector" Context="modal">
+    <MoModal Dismissible="CanDismiss" DismissOnBackdrop="DismissOnBackdrop"
+             DismissRequested="RequestCloseAsync" FocusSelector="@FocusSelector" Context="modal">
         <dialog @attributes="modal.Dialog" aria-labelledby="@HeadingId" closedby="none"
                 class="mo-dialog @Class" style="@($"--mo-dialog-width:{RequestedWidth ?? "34rem"}")">
             <CascadingValue Name="MoInsideDialog" Value="true" IsFixed="true">
