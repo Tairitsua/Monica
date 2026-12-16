@@ -12,8 +12,7 @@
         @if (RestoreRequested.HasDelegate)
         {
             <MoAuthorize Permission="@ConfigurationPermissions.Edit" Context="access">
-                <MudButton Class="mo-vl-button" Variant="Variant.Outlined" Size="Size.Small" StartIcon="@MoIcons.Restore"
-                           Ripple="false" OnClick="() => RestoreRequested.InvokeAsync(Version)">@L["Console:Versions:RestorePreview"]</MudButton>
+                <button type="button" class="mo-button mo-vl-button" data-variant="outlined" data-size="small" @onclick="() => RestoreRequested.InvokeAsync(Version)"><MoIcon Icon="@MoIcons.Restore" />@L["Console:Versions:RestorePreview"]</button>
             </MoAuthorize>
         }
     </header>
@@ -44,13 +43,11 @@
             <dd class="configuration-snapshot-scope-receipt">
                 @if (Version.DefinitionCount > 0)
                 {
-                    <MudButton Variant="Variant.Text" Size="Size.Small" Class="configuration-snapshot-scope-toggle"
-                               EndIcon="@(_scopeOpen ? MoIcons.ChevronUp : MoIcons.ChevronDown)"
-                               aria-expanded="@(_scopeOpen ? "true" : "false")" aria-controls="@_scopeId" OnClick="ToggleScopeAsync">
+                    <button type="button" class="mo-button configuration-snapshot-scope-toggle" data-variant="text" data-size="small" @onclick="ToggleScopeAsync" aria-expanded="@(_scopeOpen ? "true" : "false")" aria-controls="@_scopeId">
                         <span title="@L[_scopeOpen ? "Versions:Definitions:CollapseScope" : "Versions:Definitions:ViewAll"]">
                             @L["Versions:Current:DefinitionCount", Version.DefinitionCount]
                         </span>
-                    </MudButton>
+                    <MoIcon Icon="@(_scopeOpen ? MoIcons.ChevronUp : MoIcons.ChevronDown)" /></button>
                 }
                 else { <span>@L["Versions:Current:DefinitionCount", Version.DefinitionCount]</span> }
             </dd>
@@ -62,14 +59,13 @@
             <ConfigurationSearchBox Value="@_scopeSearch" ValueChanged="value => _scopeSearch = value" Label="@L["Versions:Definitions:Search"]" />
             @if (_scopeLoading)
             {
-                <div role="status"><MudProgressLinear Indeterminate="true" /><p>@L["Common:States:Loading"]</p></div>
+                <div role="status"><progress class="mo-progress"></progress><p>@L["Common:States:Loading"]</p></div>
             }
             else if (_scopeError)
             {
                 <MoSemanticCallout Compact="true" Severity="MoVisualRole.Warning">
                     @L["Versions:Definitions:ScopeUnavailable"]
-                    <MudButton Class="mo-vl-button" Size="Size.Small" Variant="Variant.Outlined" Ripple="false"
-                               OnClick="LoadScopeAsync">@L["Common:Actions:Refresh"]</MudButton>
+                    <button type="button" class="mo-button mo-vl-button" data-variant="outlined" data-size="small" @onclick="LoadScopeAsync">@L["Common:Actions:Refresh"]</button>
                 </MoSemanticCallout>
             }
             else if (VisibleDefinitions.Length == 0)

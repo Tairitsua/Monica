@@ -1,4 +1,5 @@
 @using System.Globalization
+@using Monica.UI.Primitives
 @using Monica.Configuration.UI.Localization
 @inject IStringLocalizer<ConfigurationUIResource> L
 
@@ -19,115 +20,64 @@
         }
         else if (IsNumeric)
         {
-            <MudNumericField @key="EditorInstanceKey"
-                             T="decimal?"
-                             HideSpinButtons="true"
-                             Value="@_decimalValue"
-                             ValueChanged="OnDecimalChanged"
-                             aria-label="@EditorLabel"
-                             Variant="Variant.Outlined"
-                             Margin="Margin.Dense"
-                             Immediate="true"
-                             Error="@HasError"
-                             Disabled="@Disabled" />
+            <input @key="EditorInstanceKey" class="mo-input" type="text"
+                   inputmode="@(Node.ValueKind == ConfigurationValueKind.Integer ? "numeric" : "decimal")"
+                   aria-label="@EditorLabel" aria-invalid="@(HasError ? "true" : "false")"
+                   @bind:get="_textValue" @bind:set="OnTextChanged" @bind:event="oninput" disabled="@Disabled" />
         }
         else if (Node.ValueKind == ConfigurationValueKind.DateTime)
         {
-            <MudDatePicker AdornmentIcon="@MoIcons.Calendar" PreviousIcon="@MoIcons.ChevronLeft" NextIcon="@MoIcons.ChevronRight" @key="EditorInstanceKey"
-                           Date="@_dateValue"
-                           DateChanged="OnDateChanged"
-                           aria-label="@EditorLabel"
-                           Variant="Variant.Outlined"
-                           Margin="Margin.Dense"
-                           Editable="true"
-                           Error="@HasError"
-                           Disabled="@Disabled" />
+            <input @key="EditorInstanceKey" class="mo-input" type="date"
+                   aria-label="@EditorLabel" aria-invalid="@(HasError ? "true" : "false")"
+                   @bind:get="_dateValue" @bind:set="OnDateChanged" disabled="@Disabled" />
         }
         else if (Node.ValueKind == ConfigurationValueKind.TimeSpan)
         {
-            <div class="configuration-time-span-editor">
-                <div class="configuration-time-span-input">
-                    <MudTextField @key="EditorInstanceKey"
-                                  T="string"
-                                  aria-label="@EditorLabel"
-                                  @bind-Value:get="@_textValue"
-                                  @bind-Value:set="OnTimeTextChanged"
-                                  OnBlur="OnTimeTextBlurred"
-                                  Variant="Variant.Outlined"
-                                  Margin="Margin.Dense"
-                                  Immediate="true"
-                                  Placeholder="@L["State:Editor:TimeSpanPlaceholder"]"
-                                  Error="@HasError"
-                                  Adornment="Adornment.End"
-                                  AdornmentIcon="@MoIcons.Clock"
-                                  OnAdornmentClick="OpenTimePicker"
-                                  Disabled="@Disabled" />
-                    <MudPopover Open="@_timePickerOpen"
-                                AnchorOrigin="Origin.BottomRight"
-                                TransformOrigin="Origin.TopRight"
-                                Class="configuration-time-picker-popover">
-                        <MudStack Spacing="2" Class="configuration-time-picker-menu">
-                            <MudTimePicker AdornmentIcon="@MoIcons.Clock" PickerVariant="PickerVariant.Static"
-                                           Time="@_pickerDraftTime"
-                                           TimeChanged="OnTimePickerDraftChanged"
-                                           TimeFormat="HH:mm"
-                                           AmPm="false" />
-                            <MudStack Row="true" Justify="Justify.FlexEnd">
-                                <MudButton Size="Size.Small"
-                                           Color="Color.Primary"
-                                           Variant="Variant.Filled"
-                                           OnClick="ApplyTimePickerDraft">
-                                    @L["Common:Actions:Apply"]
-                                </MudButton>
-                            </MudStack>
-                        </MudStack>
-                    </MudPopover>
-                    <MudOverlay Visible="@_timePickerOpen"
-                                AutoClose="true"
-                                OnClosed="CloseTimePicker"
-                                LockScroll="false"
-                                Modal="false" />
-                    @if (HasError)
-                    {
-                        <MudText Typo="Typo.caption" Color="Color.Error" Class="configuration-time-span-error">
-                            @ActiveError
-                        </MudText>
-                    }
-                </div>
+            <div class="configuration-time-span-input">
+                <input @key="EditorInstanceKey" class="mo-input" type="text"
+                       aria-label="@EditorLabel" aria-invalid="@(HasError ? "true" : "false")"
+                       @bind:get="_textValue" @bind:set="OnTextChanged" @bind:event="oninput"
+                       placeholder="@L["State:Editor:TimeSpanPlaceholder"]" disabled="@Disabled" />
+                <MoPopover Context="picker">
+                    <div @attributes="picker.Root">
+                        <button @attributes="picker.Trigger" type="button" class="mo-icon-button"
+                                aria-label="@EditorLabel" disabled="@Disabled" @onclick="OpenTimePicker">
+                            <MoIcon Icon="@MoIcons.Clock" />
+                        </button>
+                        <div @attributes="picker.Popup" popover="manual" class="configuration-time-picker-menu">
+                            <input class="mo-input" type="time" value="@_pickerDraftTime" aria-label="@EditorLabel"
+                                   @onchange="e => _pickerDraftTime = e.Value as string" disabled="@Disabled" />
+                            <button type="button" data-mo-popover-close class="mo-button" data-tone="primary"
+                                    data-variant="filled" data-size="small" @onclick="ApplyTimePickerDraft" disabled="@Disabled">
+                                @L["Common:Actions:Apply"]
+                            </button>
+                        </div>
+                    </div>
+                </MoPopover>
             </div>
         }
         else if (EnumValues.Count > 0)
         {
-            <MudSelect OpenIcon="@MoIcons.ChevronDown" CloseIcon="@MoIcons.ChevronUp" CheckedIcon="@MoIcons.SquareCheck" UncheckedIcon="@MoIcons.Square" IndeterminateIcon="@MoIcons.SquareMinus" @key="EditorInstanceKey"
-                       T="string"
-                       aria-label="@EditorLabel"
-                       Value="@_textValue"
-                       ValueChanged="OnTextChanged"
-                       Variant="Variant.Outlined"
-                       Margin="Margin.Dense"
-                       Error="@HasError"
-                       Disabled="@Disabled">
+            <select @key="EditorInstanceKey" class="mo-input" aria-label="@EditorLabel"
+                    aria-invalid="@(HasError ? "true" : "false")" @bind:get="_textValue"
+                    @bind:set="OnTextChanged" disabled="@Disabled">
+                @if (!EnumValues.Contains(_textValue))
+                {
+                    <option value="@_textValue" disabled>@_textValue</option>
+                }
                 @foreach (var value in EnumValues)
                 {
-                    <MudSelectItem T="string" Value="@value">@value</MudSelectItem>
+                    <option value="@value">@value</option>
                 }
-            </MudSelect>
+            </select>
         }
         else
         {
-            <MudTextField @key="EditorInstanceKey"
-                          T="string"
-                          aria-label="@EditorLabel"
-                          Value="@_textValue"
-                          ValueChanged="OnTextChanged"
-                          Variant="Variant.Outlined"
-                          Margin="Margin.Dense"
-                          Immediate="true"
-                          InputType="@TextInputType"
-                          Error="@HasError"
-                          oncopy="@(IsMasked ? "return false" : null)"
-                          oncut="@(IsMasked ? "return false" : null)"
-                          Disabled="@Disabled" />
+            <input @key="EditorInstanceKey" class="mo-input" type="@(IsMasked ? "password" : "text")"
+                   aria-label="@EditorLabel" aria-invalid="@(HasError ? "true" : "false")"
+                   @bind:get="_textValue" @bind:set="OnTextChanged" @bind:event="oninput"
+                   oncopy="@(IsMasked ? "return false" : null)" oncut="@(IsMasked ? "return false" : null)"
+                   disabled="@Disabled" />
         }
 
         @if (ShowEyeToggle)
@@ -152,12 +102,10 @@
     @if (IsStringLike && !string.IsNullOrWhiteSpace(Node.EditorHint))
     {
         <div class="configuration-editor-hint">
-            <MudTooltip Text="@L["State:Editor:EditorHintTooltip", Node.EditorHint]">
-                <span class="configuration-editor-hint-badge">
-                    <MoIcon Icon="@MoIcons.ToggleLeft" Size="1.25rem" />
-                    <span>@Node.EditorHint</span>
-                </span>
-            </MudTooltip>
+            <span title="@L["State:Editor:EditorHintTooltip", Node.EditorHint]" class="configuration-editor-hint-badge">
+                <MoIcon Icon="@MoIcons.ToggleLeft" Size="1.25rem" />
+                <span>@Node.EditorHint</span>
+            </span>
         </div>
     }
     @if (IsModified && Original is { } original)
@@ -191,11 +139,8 @@
 
     private string _textValue = string.Empty;
     private bool _boolValue;
-    private decimal? _decimalValue;
     private DateTime? _dateValue;
-    private TimeSpan? _timeValue;
-    private TimeSpan? _pickerDraftTime;
-    private bool _timePickerOpen;
+    private string? _pickerDraftTime;
     private bool _showSensitive;
     private string? _error;
     private string? _lastValue;
@@ -206,15 +151,18 @@
     private bool IsMasked => EffectiveIsSensitive && !_showSensitive;
     private bool IsNumeric => Node.ValueKind is ConfigurationValueKind.Integer or ConfigurationValueKind.Decimal or ConfigurationValueKind.Floating;
     private bool IsStringLike => !IsNumeric && Node.ValueKind is not (ConfigurationValueKind.Boolean or ConfigurationValueKind.DateTime or ConfigurationValueKind.TimeSpan) && EnumValues.Count == 0;
-    private bool HasCurrentValue => Node.ValueKind == ConfigurationValueKind.Boolean ? HasBooleanValue
-        : _textValue.Length > 0 || _decimalValue is not null || _dateValue is not null || _timeValue is not null;
+    private bool HasCurrentValue => Node.ValueKind switch
+    {
+        ConfigurationValueKind.Boolean => HasBooleanValue,
+        ConfigurationValueKind.DateTime => _dateValue is not null,
+        _ => _textValue.Length > 0
+    };
     private bool IsNonStringMasked => IsMasked && !IsStringLike && HasCurrentValue;
     private bool ShowEyeToggle => EffectiveIsSensitive && (HasCurrentValue || _showSensitive || !Disabled);
     private string EyeLabel => L[_showSensitive ? "Sensitive:Actions:Hide" : "Sensitive:Actions:Reveal"];
     private string EditorLabel => Node.DisplayName ?? Node.Name;
     private IReadOnlyList<string> EnumValues => Node.EnumValues.Count > 0
         ? Node.EnumValues.Select(value => value.Name).ToArray() : ConfigurationScalarValueCodec.GetAllowedValues(Node);
-    private InputType TextInputType => IsMasked ? InputType.Password : InputType.Text;
     private string? ActiveError => _error ?? ValidationIssue?.Message;
     private bool HasError => ActiveError is not null;
     private bool CanShowRegexPreview => !IsMasked;
@@ -237,47 +185,42 @@
         var display = ConfigurationScalarValueCodec.NormalizeDisplayValue(Node, ConfigurationDisplayValue.Scalar(value) ?? string.Empty);
         _textValue = display;
         _boolValue = bool.TryParse(display, out var boolean) && boolean;
-        _decimalValue = decimal.TryParse(display, NumberStyles.Any, CultureInfo.InvariantCulture, out var number) ? number : null;
-        _dateValue = DateTime.TryParse(display, CultureInfo.InvariantCulture, DateTimeStyles.AssumeLocal, out var date) ? date : null;
-        _timeValue = ConfigurationScalarTextCodec.TryParseTimeSpan(display, out var time) ? time : null;
+        _dateValue = Node.ValueKind == ConfigurationValueKind.DateTime && DateTime.TryParse(display, CultureInfo.InvariantCulture, DateTimeStyles.AssumeLocal, out var date) ? date : null;
         _editorVersion++;
     }
 
-    private Task OnTextChanged(string value) { _textValue = value; return EmitAsync(value); }
+    private Task OnTextChanged(string? value)
+    {
+        _textValue = value ?? string.Empty;
+        return EmitAsync(_textValue);
+    }
+
     private Task OnBoolChanged(bool value)
     {
         _boolValue = value;
         return EmitAsync(value ? "true" : "false", value ? "true" : "false");
     }
-    private Task OnDecimalChanged(decimal? value)
-    {
-        _decimalValue = value;
-        return EmitAsync(value?.ToString(CultureInfo.InvariantCulture) ?? string.Empty, value?.ToString(CultureInfo.InvariantCulture) ?? "null");
-    }
+
     private Task OnDateChanged(DateTime? value)
     {
         _dateValue = value;
         return EmitAsync(value?.ToString("O", CultureInfo.InvariantCulture) ?? string.Empty, value is null ? "null" : null);
     }
 
-    private void OpenTimePicker() { _pickerDraftTime = _timeValue; _timePickerOpen = true; }
-    private void CloseTimePicker() => _timePickerOpen = false;
-    private Task OnTimePickerDraftChanged(TimeSpan? value) { _pickerDraftTime = value; return Task.CompletedTask; }
+    private void OpenTimePicker()
+    {
+        _pickerDraftTime = ConfigurationScalarTextCodec.TryParseTimeSpan(_textValue, out var time)
+            && time >= TimeSpan.Zero && time.TotalDays < 1
+            ? time.ToString(@"hh\:mm", CultureInfo.InvariantCulture)
+            : null;
+    }
+
     private Task ApplyTimePickerDraft()
     {
-        _timeValue = _pickerDraftTime;
-        _textValue = _timeValue is { } time ? ConfigurationScalarTextCodec.FormatTimeSpan(time) : string.Empty;
-        _timePickerOpen = false;
-        return EmitAsync(_textValue, _timeValue is { } selected ? ConfigurationScalarTextCodec.ToTimeSpanJson(selected) : "null");
+        if (!TimeOnly.TryParseExact(_pickerDraftTime, "HH:mm", CultureInfo.InvariantCulture, DateTimeStyles.None, out var value))
+            return Task.CompletedTask;
+        return OnTextChanged(ConfigurationScalarTextCodec.FormatTimeSpan(value.ToTimeSpan()));
     }
-
-    private Task OnTimeTextChanged(string? value)
-    {
-        _textValue = value ?? string.Empty;
-        return EmitAsync(_textValue);
-    }
-
-    private Task OnTimeTextBlurred(FocusEventArgs _) => Task.CompletedTask;
 
     private Task EmitAsync(string displayValue, string? rawJson = null)
     {

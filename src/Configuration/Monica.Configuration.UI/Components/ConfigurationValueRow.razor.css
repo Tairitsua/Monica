@@ -80,7 +80,7 @@
     min-width: 0;
 }
 .configuration-value-control { flex: 1 1 auto; min-width: 0; }
-.configuration-value-control ::deep .mud-input-control { min-width: 0; max-width: 100%; margin-top: 0; }
+.configuration-value-control ::deep .mo-input { min-width: 0; max-width: 100%; margin-top: 0; }
 .configuration-value-actions {
     display: flex;
     flex: none;
@@ -90,7 +90,7 @@
     padding-top: 2px;
 }
 .configuration-value-actions:empty { display: none; }
-.configuration-value-actions ::deep .mud-icon-button {
+.configuration-value-actions ::deep .mo-icon-button {
     width: 30px;
     height: 30px;
     padding: 0;
@@ -98,7 +98,7 @@
     border-radius: var(--mo-button-border-radius, 6px);
 }
 .configuration-value-actions ::deep svg { width: 14px; height: 14px; }
-.configuration-value-actions ::deep .mud-icon-button:focus-visible {
+.configuration-value-actions ::deep .mo-icon-button:focus-visible {
     background: var(--mo-color-hover);
     outline: 2px solid var(--mo-color-accent);
     outline-offset: -2px;
@@ -136,8 +136,8 @@
     font: 400 11.5px/1.45 var(--mo-font-family-mono);
     overflow-wrap: anywhere;
 }
-.configuration-value-complex-actions ::deep .mud-button-outlined { background: var(--mo-color-surface); }
-.configuration-value-complex-actions ::deep .mud-button {
+.configuration-value-complex-actions ::deep .mo-button[data-variant="outlined"] { background: var(--mo-color-surface); }
+.configuration-value-complex-actions ::deep .mo-button {
     min-width: 0;
     min-height: 28px;
     padding: 2px 8px;

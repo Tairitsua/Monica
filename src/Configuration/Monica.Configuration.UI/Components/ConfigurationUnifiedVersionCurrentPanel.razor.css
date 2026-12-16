@@ -3,7 +3,7 @@
 .cfg-latest-head h2 { margin:0; font-size:15px; font-weight:600; }
 .cfg-latest-head code, dd time, dd a { font-family:var(--mo-font-family-mono); font-size:12px; }
 .cfg-latest-head code, dt { color:var(--mo-color-text-muted); }
-.cfg-latest-head ::deep .mud-button { margin-inline-start: auto; min-height: 28px; padding: 2px 8px; white-space: nowrap; border-color: var(--mo-color-divider); font-size: 12px; }
+.cfg-latest-head ::deep .mo-button { margin-inline-start: auto; min-height: 28px; padding: 2px 8px; white-space: nowrap; border-color: var(--mo-color-divider); font-size: 12px; }
 .cfg-latest-icon { width:32px; height:32px; display:grid; place-items:center; border-radius:8px; color:var(--mo-color-accent); background:color-mix(in srgb,var(--mo-color-accent) 10%,transparent); }
 dl { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:0 20px; margin:14px 0 0; font-size:13px; }
 dl > div { display:grid; grid-template-columns:minmax(88px,34%) minmax(0,1fr); border-top:1px solid var(--mo-color-divider); align-items:start; padding:8px 0; gap:10px; }
@@ -13,7 +13,7 @@ dd a { color:var(--mo-color-accent); text-decoration:underline; }
 @container page (max-width: 720px) { dl {grid-template-columns: minmax(0,1fr);} .cfg-latest-head {flex-wrap:wrap;} }
 
 .configuration-snapshot-scope-receipt { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-.configuration-snapshot-scope-receipt ::deep .mud-button { min-height: 26px; padding: 2px 7px; font-size: 12px; }
+.configuration-snapshot-scope-receipt ::deep .mo-button { min-height: 26px; padding: 2px 7px; font-size: 12px; }
 .configuration-snapshot-scope-panel { display: grid; gap: 10px; min-width: 0; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--mo-color-divider); }
 .configuration-snapshot-scope-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 220px), 1fr)); gap: 8px; }
 .configuration-snapshot-scope-item { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; min-width: 0; padding: 9px 11px; border-radius: 6px; background: var(--mo-color-surface-muted); color: var(--mo-color-text); text-decoration: none; }

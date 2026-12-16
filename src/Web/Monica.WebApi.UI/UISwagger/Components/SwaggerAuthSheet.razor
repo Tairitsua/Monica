@@ -30,7 +30,7 @@
 
             @if (_loadingAll)
             {
-                <MoContentState Compact="true" Loading="true"><MudProgressCircular Indeterminate="true" Size="Size.Small" /><p>@L["Page:Loading"]</p></MoContentState>
+                <MoContentState Compact="true" Loading="true"><span class="mo-spinner" data-size="small" aria-hidden="true"></span><p>@L["Page:Loading"]</p></MoContentState>
             }
             else
             {
@@ -158,11 +158,9 @@
             <button type="button" class="sw-auth-footer__clear" disabled="@(TargetDocuments.Length == 0 || _loadingAll)" @onclick="ClearScopeAsync">
                 @(_scope == AuthTargetScope.Current ? L["Auth:Clear"] : L["Auth:ClearTarget", TargetDocuments.Length])
             </button>
-            <MudButton Class="mo-vl-button sw-auth-footer__apply" Variant="Variant.Filled" Color="Color.Primary"
-                       Disabled="@(TargetDocuments.Length == 0 || ScopeSchemes.Length == 0 || _loadingAll)"
-                       OnClick="ApplyScopeAsync">
+            <button type="button" class="mo-button mo-vl-button sw-auth-footer__apply" data-tone="primary" data-variant="filled" disabled="@(TargetDocuments.Length == 0 || ScopeSchemes.Length == 0 || _loadingAll)" @onclick="ApplyScopeAsync">
                 @(_scope == AuthTargetScope.Current ? L["Auth:ApplyClose"] : L["Auth:BatchApply", TargetDocuments.Length])
-            </MudButton>
+            </button>
         </div>
     </FooterContent>
 </MoSideSheet>

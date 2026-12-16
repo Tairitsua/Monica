@@ -1,3 +1,4 @@
+@using Monica.UI.Primitives
 @using System.Globalization
 @using Microsoft.Extensions.Localization
 @using Monica.Core.Localization.Models
@@ -10,65 +11,35 @@
 @inject IStringLocalizer<SharedResource> L
 @implements IAsyncDisposable
 
-<div class="culture-selector @(_menuOpen ? "is-open" : null)" @onkeydown="HandleMenuKeyDownAsync">
-    <MudMenu @ref="_menu"
-             @bind-Open="_menuOpen"
-             Icon="@MoIcons.Globe"
-             Color="Color.Inherit"
-             Size="Size.Medium"
-             AnchorOrigin="Origin.BottomRight"
-             TransformOrigin="Origin.TopRight"
-             PopoverClass="mo-shell-action-popover"
-             ListClass="mo-appbar-menu-list mo-shell-action-list"
-             Class="culture-selector__menu"
-             AriaLabel="@L["Layout:LanguageTooltip"]"
-             title="@L["Layout:LanguageTooltip"]">
-        <div class="mo-shell-menu-header" role="presentation">
-            <span>@L["Layout:LanguageTooltip"]</span>
+<MoPopover Menu Context="menu">
+    <div @attributes="menu.Root" class="mo-menu culture-selector">
+        <button @attributes="menu.Trigger" type="button" class="mo-icon-button culture-selector__menu"
+                aria-label="@L["Layout:LanguageTooltip"]" title="@L["Layout:LanguageTooltip"]">
+            <MoIcon Icon="@MoIcons.Globe" />
+        </button>
+        <div @attributes="menu.Popup" popover="manual" aria-label="@L["Layout:LanguageTooltip"]"
+             class="mo-menu-list mo-shell-action-popover mo-appbar-menu-list mo-shell-action-list">
+            <div class="mo-shell-menu-header" role="presentation">@L["Layout:LanguageTooltip"]</div>
+            @foreach (var culture in LocalizationProfile.SupportedCultures)
+            {
+                var selected = string.Equals(CultureInfo.CurrentUICulture.Name, culture, StringComparison.OrdinalIgnoreCase);
+                <button type="button" role="menuitemradio" tabindex="-1" aria-checked="@(selected ? "true" : "false")"
+                        @onclick="@(() => ChangeCultureAsync(culture))">
+                    <span class="mo-culture-option">
+                        <span class="mo-culture-option__code">@culture</span>
+                        <span class="mo-culture-option__name" lang="@culture">@LocalizationProfile.GetDisplayName(culture)</span>
+                    </span>
+                </button>
+            }
         </div>
-        @foreach (var culture in LocalizationProfile.SupportedCultures)
-        {
-            var displayName = LocalizationProfile.GetDisplayName(culture);
-            var isCurrentCulture = string.Equals(
-                CultureInfo.CurrentUICulture.Name,
-                culture,
-                StringComparison.OrdinalIgnoreCase);
-
-            <MudMenuItem OnClick="@(() => ChangeCultureAsync(culture))"
-                         Class="@(isCurrentCulture ? "active" : null)">
-                <span class="mo-culture-option">
-                    <span class="mo-culture-option__code">@culture</span>
-                    <span class="mo-culture-option__name">@displayName</span>
-                    @if (isCurrentCulture)
-                    {
-                        <span class="mo-culture-option__check" aria-hidden="true">
-                            <MoIcon Icon="@MoIcons.Check" Size="15px" />
-                        </span>
-                    }
-                </span>
-            </MudMenuItem>
-        }
-    </MudMenu>
-</div>
+    </div>
+</MoPopover>
 
 @code {
     private const string STORAGE_KEY = "culture:preference";
     private const string CULTURE_MODULE_PATH = "./_content/Monica.UI/js/culture-helper.js";
-    private MudMenu? _menu;
-    private bool _menuOpen;
     private JsModuleSession? _cultureInterop;
     private bool _disposed;
-
-    private Task HandleMenuKeyDownAsync(KeyboardEventArgs args)
-    {
-        if (!_disposed && args.Key == "Escape" && _menuOpen && _menu is { } menu)
-        {
-            // Mouse-opened menus can keep focus on the activator outside the popover's key handler.
-            return menu.CloseAllMenusAsync();
-        }
-
-        return Task.CompletedTask;
-    }
 
     protected override void OnInitialized()
     {
@@ -154,7 +125,7 @@
 
         if (!_disposed)
         {
-            NavigationManager.NavigateTo(NavigationManager.Uri, forceLoad: true);
+            NavigationManager.Refresh(forceReload: true);
         }
     }
 

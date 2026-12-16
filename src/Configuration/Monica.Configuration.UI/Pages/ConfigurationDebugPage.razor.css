@@ -63,5 +63,5 @@
     .cfg-policy-pair { grid-template-columns: minmax(0,1fr); }
     .debug-line { grid-template-columns: 26px minmax(0,1fr) auto; gap: 3px 6px; padding-inline: 7px; }
     .cfg-debug-provider { grid-column: 2; text-align: start; }
-    .debug-line ::deep .mud-tooltip-root { grid-column: 3; grid-row: 1; }
+    .debug-line ::deep .mo-icon-button { grid-column: 3; grid-row: 1; }
 }

@@ -14,7 +14,7 @@
     gap: 6px 10px;
 }
 .cfg-diff-card-heading { justify-content: space-between; padding: 10px 16px; background: color-mix(in srgb, var(--mo-color-text) 3%, var(--mo-color-surface)); }
-.cfg-diff-card-heading ::deep .mud-chip { margin: 0; height: 20px; padding-inline: 6px; font-weight: 500; }
+.cfg-diff-card-heading ::deep .mo-chip { margin: 0; height: 20px; padding-inline: 6px; font-weight: 500; }
 .cfg-diff-card-title { font-size: 13px; overflow-wrap: anywhere; }
 .cfg-diff-card-title a { display: inline-flex; align-items: center; gap: 5px; color: var(--mo-color-text); font-weight: 600; }
 .cfg-diff-card-title a:hover { color: var(--mo-color-accent); text-decoration: underline; }

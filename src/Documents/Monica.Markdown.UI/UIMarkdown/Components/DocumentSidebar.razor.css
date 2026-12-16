@@ -3,7 +3,7 @@
 .sidebar-pane-header, .sidebar-footer { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-width: 0; }
 .sidebar-pane-header { padding: 2px 2px 0; }
 .sidebar-pane-label { font-size: 13px; font-weight: 600; }
-.sidebar-pane-header ::deep .sidebar-atlas.mud-button { min-height: 24px; padding-inline: 7px; font-size: 11.5px; font-weight: 500; }
+.sidebar-pane-header .sidebar-atlas { min-height: 24px; padding-inline: 7px; font-size: 11.5px; font-weight: 500; }
 .sidebar-tree { display: flex; flex-direction: column; min-height: 0; min-width: 0; overflow: hidden; }
 .sidebar-tree-error {
     display: grid;

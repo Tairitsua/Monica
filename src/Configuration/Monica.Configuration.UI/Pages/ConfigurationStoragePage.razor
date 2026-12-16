@@ -8,8 +8,8 @@
     <ConfigurationPageHeader Icon="@MoIcons.Database" ObservedAt="@_overviewObservedAtUtc" Title="@L["Pages:ConfigurationStorage:Title"]" Subtitle="@L["Storage:Subtitle"]"
                              RefreshRequested="LoadAsync" Refreshing="@_loading" />
     <ConfigurationWorkbenchNavigation ActiveRoute="@PAGE_URL" ObservedAt="@_overviewObservedAtUtc" />
-    @if ((_state?.Overview.StaleAt ?? _state?.StoreStates.StaleAt) is { } staleAt) { <MudAlert Severity="Severity.Warning" Variant="Variant.Outlined">@L["Console:Stale", TimeDisplay.Format(staleAt)]</MudAlert> }
-    @if (_loading) { <MudProgressLinear Indeterminate="true" Color="Color.Primary" /> }
+    @if ((_state?.Overview.StaleAt ?? _state?.StoreStates.StaleAt) is { } staleAt) { <div class="mo-alert" data-tone="warning" data-variant="outlined" role="status"><MoIcon Icon="@MoIcons.Warning" /><div>@L["Console:Stale", TimeDisplay.Format(staleAt)]</div></div> }
+    @if (_loading) { <progress class="mo-progress" data-tone="primary"></progress> }
     <ConfigurationSignature Label="@L["Console:Storage:ScopeLabel"]" Value="@(Store is not null ? "1" : Facade.HasManagedStore ? "—" : "0")" Unit="@L["Console:Storage:PostureUnit"]">
         <Finding>
             @if (_overview is { } overview)
@@ -29,8 +29,8 @@
         </ChildContent>
     </ConfigurationSignature>
     <section class="configuration-store-workspace">
-        @if (_overviewLoadError is not null) { <MudAlert Severity="Severity.Error">@_overviewLoadError</MudAlert> }
-        @if (_storeStateLoadError is not null) { <MudAlert Severity="Severity.Error">@_storeStateLoadError</MudAlert> }
+        @if (_overviewLoadError is not null) { <div class="mo-alert" data-tone="error" role="alert"><MoIcon Icon="@MoIcons.Error" /><div>@_overviewLoadError</div></div> }
+        @if (_storeStateLoadError is not null) { <div class="mo-alert" data-tone="error" role="alert"><MoIcon Icon="@MoIcons.Error" /><div>@_storeStateLoadError</div></div> }
         @if (Store is not null || LatestOperation is not null)
         {
             <div class="configuration-store-dossiers">
@@ -104,6 +104,6 @@
         {
             <ConfigurationValidationReportView Title="@L["Validation:SourceTitle"]" Report="validation" />
         }
-        else if (_validationError is not null) { <MudAlert Severity="Severity.Warning">@_validationError</MudAlert> }
+        else if (_validationError is not null) { <div class="mo-alert" data-tone="warning" role="status"><MoIcon Icon="@MoIcons.Warning" /><div>@_validationError</div></div> }
     </section>
 </ConfigurationEvidenceLayout>

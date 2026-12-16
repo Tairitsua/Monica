@@ -188,17 +188,17 @@ public class ModuleShellUIOption : ModuleOptions<ModuleShellUI>
     public Func<Task>? NavBarNotificationsAction { get; set; }
 
     /// <summary>
-    /// Gets or sets the host-owned action invoked by the profile menu item.
+    /// Gets or sets the host-owned action invoked by the profile menu item. The item is hidden by default.
     /// </summary>
     public Func<Task>? UserProfileAction { get; set; }
 
     /// <summary>
-    /// Gets or sets the host-owned action invoked by the user settings menu item.
+    /// Gets or sets the host-owned action invoked by the user settings menu item. The item is hidden by default.
     /// </summary>
     public Func<Task>? UserSettingsAction { get; set; }
 
     /// <summary>
-    /// Gets or sets the host-owned action invoked by the sign-out menu item.
+    /// Gets or sets the host-owned action invoked by the sign-out menu item. The item is hidden by default.
     /// </summary>
     public Func<Task>? UserLogoutAction { get; set; }
 

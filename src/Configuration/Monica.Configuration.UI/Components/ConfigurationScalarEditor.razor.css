@@ -5,37 +5,28 @@
 }
 
 
-.configuration-scalar-editor.is-invalid ::deep .mud-input .mud-input-outlined-border,
-.configuration-scalar-editor.is-invalid ::deep .mud-input.mud-input-focused .mud-input-outlined-border {
-    border-color: var(--mo-color-error-strong) !important;
+.configuration-scalar-editor.is-invalid .mo-input {
+    border-color: var(--mo-color-error-strong);
     box-shadow: 0 0 0 1px var(--mo-color-error-strong);
 }
 
-.configuration-time-span-editor {
-    width: 100%;
-}
-
 .configuration-time-span-input {
-    flex: 1 1 auto;
     display: grid;
-    grid-template-columns: minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
     gap: 5px;
     min-width: 0;
 }
 
-.configuration-time-span-input ::deep .mud-input-control {
-    margin-bottom: 0;
-}
-
-.configuration-time-span-error {
-    display: block;
-    margin-top: 0.25rem;
-    padding-inline-start: 0.75rem;
-}
-
 .configuration-time-picker-menu {
-    padding: 0.75rem;
+    padding: .75rem;
+    color: var(--mo-color-text);
+    background: var(--mo-color-surface);
+    border: 1px solid var(--mo-color-border);
+    border-radius: var(--mo-radius-default);
+    box-shadow: var(--mo-shadow-4);
 }
+.configuration-time-picker-menu:popover-open { display: flex; gap: .5rem; }
 
 .configuration-editor-hint {
     margin-top: 0.25rem;
@@ -52,7 +43,7 @@
     white-space: nowrap;
 }
 
-.configuration-editor-hint-badge ::deep :is(.mud-icon-root, .mo-icon) {
+.configuration-editor-hint-badge ::deep .mo-icon {
     display: block;
 }
 
@@ -71,19 +62,14 @@
     font: 400 11.5px/1.5 var(--mo-font-family-mono);
     text-decoration-thickness: 1px;
 }
-.configuration-scalar-editor.is-staged:not(.is-invalid) ::deep .mud-input-outlined-border { border-color: var(--mo-color-accent); }
-
-.configuration-scalar-editor ::deep .mud-input-control { margin: 0; }
-.configuration-scalar-editor ::deep .mud-input-slot {
+.configuration-scalar-editor.is-staged:not(.is-invalid) .mo-input { border-color: var(--mo-color-accent); }
+.configuration-scalar-editor .mo-input {
+    margin: 0;
+    width: 100%;
     min-width: 0;
-    font-family: var(--mo-font-family-mono);
-    font-size: 13px;
-    font-weight: 400;
+    min-height: 34px;
+    font: 400 13px/1.5 var(--mo-font-family-mono);
 }
-.configuration-scalar-editor ::deep input.mud-input-slot { height: 34px; padding-block: 0; }
-.configuration-scalar-editor ::deep .mud-input-adornment svg { width: 16px; height: 16px; }
-.configuration-scalar-editor ::deep input[type="number"] { appearance: textfield; }
-.configuration-scalar-editor ::deep input::-webkit-inner-spin-button { appearance: none; }
 .cfg-bool-segment {
     justify-self: start;
     display: inline-flex;

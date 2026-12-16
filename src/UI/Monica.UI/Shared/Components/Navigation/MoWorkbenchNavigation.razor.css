@@ -40,7 +40,7 @@
     outline-offset: 2px;
 }
 
-.mo-workbench-navigation ::deep :is(.mud-icon-root, .mo-icon) {
+.mo-workbench-navigation ::deep .mo-icon {
     width: 17px;
     height: 17px;
     flex: 0 0 auto;
@@ -55,7 +55,7 @@
 .mo-workbench-navigation--compact { gap: 4px; padding-bottom: 10px; }
 .mo-workbench-navigation--compact ::deep a { min-height: 32px; padding: 0 12px; gap: 7px; }
 .mo-workbench-navigation--compact ::deep a[aria-current="page"] { color: color-mix(in srgb, var(--mo-color-accent) 78%, var(--mo-color-text)); }
-.mo-workbench-navigation--compact ::deep :is(.mud-icon-root, .mo-icon) { width: 15px; height: 15px; }
+.mo-workbench-navigation--compact ::deep .mo-icon { width: 15px; height: 15px; }
 
 .mo-workbench-navigation--joined { padding-bottom: 0; border-bottom: 0; }
 .mo-workbench-navigation--joined.mo-workbench-navigation--compact ::deep a {

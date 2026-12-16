@@ -75,7 +75,7 @@ internal static class ConfigurationScalarValueCodec
             ConfigurationValueKind.Integer when long.TryParse(displayValue, NumberStyles.Integer, CultureInfo.InvariantCulture, out var integerValue) =>
                 integerValue.ToString(CultureInfo.InvariantCulture),
             ConfigurationValueKind.Decimal or ConfigurationValueKind.Floating
-                when decimal.TryParse(displayValue, NumberStyles.Any, CultureInfo.InvariantCulture, out var decimalValue) =>
+                when decimal.TryParse(displayValue, NumberStyles.Float, CultureInfo.InvariantCulture, out var decimalValue) =>
                 decimalValue.ToString(CultureInfo.InvariantCulture),
             ConfigurationValueKind.DateTime when DateTime.TryParse(displayValue, CultureInfo.InvariantCulture, DateTimeStyles.AssumeLocal, out var dateTimeValue) =>
                 JsonSerializer.Serialize(dateTimeValue.ToString("O", CultureInfo.InvariantCulture)),
@@ -105,7 +105,7 @@ internal static class ConfigurationScalarValueCodec
             ConfigurationValueKind.Integer when !long.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out _) =>
                 localizer["ImportExport:Diagnostics:ExpectedInteger"].Value,
             ConfigurationValueKind.Decimal or ConfigurationValueKind.Floating
-                when !decimal.TryParse(value, NumberStyles.Any, CultureInfo.InvariantCulture, out _) =>
+                when !decimal.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out _) =>
                 localizer["ImportExport:Diagnostics:ExpectedNumber"].Value,
             _ => null
         };

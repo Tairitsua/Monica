@@ -19,7 +19,7 @@
                 {
                     @if (OnDefinitionSelected.HasDelegate)
                     {
-                        <MudButton Variant="Variant.Text" Color="Color.Primary" Class="configuration-definition-scope-link" OnClick="() => OnDefinitionSelected.InvokeAsync(key)">@DefinitionLabel(key)</MudButton>
+                        <button type="button" class="mo-button configuration-definition-scope-link" data-tone="primary" data-variant="text" @onclick="() => OnDefinitionSelected.InvokeAsync(key)">@DefinitionLabel(key)</button>
                     }
                     else
                     {
@@ -31,7 +31,10 @@
         <details class="configuration-definition-scope-details">
             <summary title="@L["Versions:Definitions:ViewAll"]"><span>@(Compact ? L["Versions:Current:DefinitionCount", DefinitionCount ?? DefinitionKeys.Count] : L["Versions:Definitions:ViewAll"])</span><MoIcon Icon="@MoIcons.ChevronDown" Size="1rem" /></summary>
             <div class="configuration-definition-scope-content">
-                <MudTextField T="string" @bind-Value="_search" Immediate="true" Label="@L["Versions:Definitions:Search"]" Variant="Variant.Outlined" Margin="Margin.Dense" Adornment="Adornment.Start" AdornmentIcon="@MoIcons.Search" Clearable="true" ClearIcon="@MoIcons.Close" />
+                <label class="mo-field">
+                    <span>@L["Versions:Definitions:Search"]</span>
+                    <input class="mo-input" type="search" @bind="_search" @bind:event="oninput" />
+                </label>
                 @if (VisibleKeys.Count == 0)
                 {
                     <p>@L["Versions:Definitions:NoMatches"]</p>
@@ -44,7 +47,7 @@
                             <li>
                                 @if (OnDefinitionSelected.HasDelegate)
                                 {
-                                    <MudButton Variant="Variant.Text" Color="Color.Primary" Class="configuration-definition-scope-link" OnClick="() => OnDefinitionSelected.InvokeAsync(key)">@DefinitionLabel(key)</MudButton>
+                                    <button type="button" class="mo-button configuration-definition-scope-link" data-tone="primary" data-variant="text" @onclick="() => OnDefinitionSelected.InvokeAsync(key)">@DefinitionLabel(key)</button>
                                 }
                                 else
                                 {

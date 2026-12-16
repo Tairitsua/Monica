@@ -46,12 +46,12 @@
                 {
                     <div class="sw-overview">
                         <MoSemanticCallout Severity="MoVisualRole.Error" Title="@L["Page:LoadFailed"]">@failed.ErrorMessage</MoSemanticCallout>
-                        <MudButton Class="mo-vl-button" Variant="Variant.Outlined" OnClick="@(() => RetryAsync(failed.Name))">@L["Common:Retry"]</MudButton>
+                        <button type="button" class="mo-button mo-vl-button" data-variant="outlined" @onclick="@(() => RetryAsync(failed.Name))">@L["Common:Retry"]</button>
                     </div>
                 }
                 else
                 {
-                    <MoContentState Loading="true"><MudProgressCircular Indeterminate="true" /><p>@L["Page:Loading"]</p></MoContentState>
+                    <MoContentState Loading="true"><span class="mo-spinner" aria-hidden="true"></span><p>@L["Page:Loading"]</p></MoContentState>
                 }
             </section>
         </div>

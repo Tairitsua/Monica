@@ -18,7 +18,7 @@
     border-radius: var(--mo-radius-default);
     background: color-mix(in srgb, var(--mo-color-warning) 8%, var(--mo-color-surface));
 }
-.configuration-rollback-context ::deep :is(.mud-icon-root, .mo-icon) {
+.configuration-rollback-context ::deep .mo-icon {
     color: color-mix(in srgb, var(--mo-color-warning) 25%, var(--mo-color-text));
 }
 .configuration-rollback-context p {

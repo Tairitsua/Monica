@@ -289,7 +289,7 @@ public partial class JobPolicyDialog : IAsyncDisposable
         _ => throw new ArgumentOutOfRangeException(nameof(field))
     };
 
-    private string Effective(PolicyNumber field) => field switch
+    private string Effective(PolicyNumberDraft row) => !row.IsValid ? L["Common:NotAvailable"].Value : row.Field switch
     {
         PolicyNumber.MaxConcurrency => _state!.EffectiveMaxConcurrency.ToString(),
         PolicyNumber.RetryCount => _state!.EffectiveRetryCount.ToString(),
@@ -298,7 +298,7 @@ public partial class JobPolicyDialog : IAsyncDisposable
             ? L["Policy:Values:NoLimit"] : _state.EffectiveMaxRetainedHistoryRecords.ToString(),
         PolicyNumber.MaxDays => _state!.EffectiveMaxRetentionDays is { } days
             ? L["Policy:Values:Days", days] : L["Policy:Values:NoLimit"],
-        _ => throw new ArgumentOutOfRangeException(nameof(field))
+        _ => throw new ArgumentOutOfRangeException(nameof(row))
     };
 
     private int PolicyChangeCount => _state?.OperationalPolicyChangeCount ?? 0;

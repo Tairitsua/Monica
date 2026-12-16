@@ -3,33 +3,32 @@
 <div class="configuration-unified-version-rollback-preview">
     @if (Preview.SkippedDefinitionKeys.Count > 0)
     {
-        <MudAlert Severity="Severity.Warning">@L["Versions:Rollback:Messages:Skipped", Preview.SkippedDefinitionKeys.Count]
+        <div class="mo-alert" data-tone="warning" role="status"><MoIcon Icon="@MoIcons.Warning" /><div>@L["Versions:Rollback:Messages:Skipped", Preview.SkippedDefinitionKeys.Count]
             <ul>@foreach (var key in Preview.SkippedDefinitionKeys) { <li><code>@key</code></li> }</ul>
-        </MudAlert>
+        </div></div>
     }
     @if (Preview.Targets.Count == 0)
     {
-        <MudAlert Severity="Severity.Info">@L["Versions:Rollback:Messages:NoChanges"]</MudAlert>
+        <div class="mo-alert" data-tone="info" role="status"><MoIcon Icon="@MoIcons.Info" /><div>@L["Versions:Rollback:Messages:NoChanges"]</div></div>
     }
     @foreach (var target in Preview.Targets)
     {
         var reveal = _revealed.Contains(target.DefinitionKey);
         var pair = ConfigurationJsonDisplayFormatter.Compare(target.CurrentRawJson, target.TargetRawJson,
             Definitions.GetValueOrDefault(target.DefinitionKey)?.Root, L, reveal);
-        <MudPaper Outlined="true" Class="pa-3 mb-2" @key="target.DefinitionKey">
-            <MudStack Row="true" AlignItems="AlignItems.Center" Wrap="Wrap.Wrap">
+        <div class="mo-card pa-3 mb-2" @key="target.DefinitionKey">
+            <div class="mo-stack mo-row mo-wrap mo-align-center">
                 <strong>@target.DisplayName</strong><code>@target.TargetSourceKey</code>
                 @if (pair.HasSensitiveFields)
                 {
                     <MoAuthorize Permission="@ConfigurationPermissions.ViewSensitive" Context="access">
-                        <MudButton Size="Size.Small" StartIcon="@(reveal ? MoIcons.EyeOff : MoIcons.Eye)"
-                                   OnClick="() => Toggle(target.DefinitionKey)">@L[reveal ? "Sensitive:Actions:Hide" : "Sensitive:Actions:Reveal"]</MudButton>
+                        <button type="button" class="mo-button" data-variant="text" data-size="small" @onclick="() => Toggle(target.DefinitionKey)"><MoIcon Icon="@(reveal ? MoIcons.EyeOff : MoIcons.Eye)" />@L[reveal ? "Sensitive:Actions:Hide" : "Sensitive:Actions:Reveal"]</button>
                     </MoAuthorize>
                 }
-            </MudStack>
+            </div>
             <ConfigurationJsonDiff OriginText="@pair.OriginText" NewText="@pair.TargetText"
                                    OriginalLabel="@L["State:Target:CurrentTarget"]" UpdatedLabel="@L["Rollback:TargetLabel"]" MaxBodyHeight="320px" />
-        </MudPaper>
+        </div>
     }
 </div>
 

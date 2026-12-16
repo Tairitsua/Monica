@@ -1,14 +1,14 @@
 @inject IStringLocalizer<ConfigurationUIResource> L
-<MudPaper Outlined="true" Class="pa-3 configuration-validation-report">
-    <MudStack Spacing="2">
-        <MudText Typo="Typo.subtitle2">@Title</MudText>
-        <MudText Typo="Typo.caption">@TimeDisplay.Format(Report.GeneratedAt)</MudText>
-        <MudAlert Severity="@(Report.IsValid ? Severity.Success : Severity.Error)" Dense="true">
+<div class="mo-card pa-3 configuration-validation-report">
+    <div class="mo-stack mo-gap-2">
+        <p class="mo-text mo-subtitle2">@Title</p>
+        <span class="mo-text mo-caption">@TimeDisplay.Format(Report.GeneratedAt)</span>
+        <div class="mo-alert" data-tone="@(Report.IsValid ? "success" : "error")" role="@(Report.IsValid ? "status" : "alert")"><div>
             @L[Report.IsValid ? "Validation:Valid" : "Validation:Invalid"]
-        </MudAlert>
+        </div></div>
         <ConfigurationValidationIssueList Issues="Report.Issues" JumpRequested="JumpRequested" />
-    </MudStack>
-</MudPaper>
+    </div>
+</div>
 
 @code {
     [Parameter] public string? Title { get; set; }

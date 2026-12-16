@@ -6,21 +6,23 @@
 <section class="option-diagnostics" aria-label="@L["Aria:OptionDiagnostics"]">
     @if (Diagnostics.ExposureMode == ModuleOptionDiagnosticsExposureMode.RevealSensitive)
     {
-        <MudAlert Severity="Severity.Error" Variant="Variant.Filled" Dense="true" Icon="@MoIcons.Error">
+        <div class="mo-alert" data-tone="error" data-variant="filled" role="alert">
+            <MoIcon Icon="@MoIcons.Error" />
             <div class="option-policy-message">
                 <strong>@L["ModuleDrawer:Options:RevealPolicyTitle"]</strong>
                 <span>@L["ModuleDrawer:Options:RevealPolicy"]</span>
             </div>
-        </MudAlert>
+        </div>
     }
     else
     {
-        <MudAlert Severity="Severity.Info" Variant="Variant.Outlined" Dense="true" Icon="@MoIcons.Info">
+        <div class="mo-alert" data-tone="info" data-variant="outlined" role="status">
+            <MoIcon Icon="@MoIcons.Info" />
             <div class="option-policy-message">
                 <strong>@L["ModuleDrawer:Options:RedactedPolicyTitle"]</strong>
                 <span>@L["ModuleDrawer:Options:RedactedPolicy"]</span>
             </div>
-        </MudAlert>
+        </div>
     }
 
     <div class="option-projection-header">
@@ -33,23 +35,20 @@
             }
         </div>
         <div class="option-projection-metrics" aria-label="@L["ModuleDrawer:Options:ProjectionSummary"]">
-            <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Color="Color.Primary" CheckedIcon="@MoIcons.Check" CloseIcon="@MoIcons.Close">
+            <span class="mo-chip" data-size="small" data-variant="outlined" data-tone="primary">
                 @L["ModuleDrawer:Options:VisibleCount", DisplayedEntryCount]
-            </MudChip>
+            </span>
             @if (Diagnostics.SensitiveEntryCount > 0)
             {
-                <MudChip T="string"
-                         Size="Size.Small"
-                         Variant="Variant.Outlined"
-                         Color="@(Diagnostics.ContainsRevealedSensitiveValues ? Color.Error : Color.Warning)" CheckedIcon="@MoIcons.Check" CloseIcon="@MoIcons.Close">
+                <span class="mo-chip" data-size="small" data-variant="outlined" data-tone="@(Diagnostics.ContainsRevealedSensitiveValues ? "error" : "warning")">
                     @L["ModuleDrawer:Options:SensitiveCount", Diagnostics.SensitiveEntryCount]
-                </MudChip>
+                </span>
             }
             @if (Diagnostics.IsTruncated)
             {
-                <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" Color="Color.Warning" CheckedIcon="@MoIcons.Check" CloseIcon="@MoIcons.Close">
+                <span class="mo-chip" data-size="small" data-variant="outlined" data-tone="warning">
                     @L["ModuleDrawer:Options:ProjectionTruncated"]
-                </MudChip>
+                </span>
             }
         </div>
     </div>

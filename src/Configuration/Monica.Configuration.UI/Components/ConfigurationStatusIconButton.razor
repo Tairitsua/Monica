@@ -1,26 +1,20 @@
 @using System.Globalization
 
-<MudTooltip Text="@Tooltip">
-    <span class="configuration-status-icon-slot">
-        <MudIconButton Icon="@Icon"
-                       Color="@Color"
-                       Size="Size.Small"
-                       Disabled="@Disabled"
-                       OnClick="@OnClick"
-                       aria-label="@AriaLabel" />
-        @if (BadgeVisible)
-        {
-            <span class="configuration-status-icon-badge" aria-hidden="true">@BadgeText</span>
-        }
-    </span>
-</MudTooltip>
+<span title="@Tooltip" class="configuration-status-icon-slot">
+    <button type="button" class="mo-icon-button" data-tone="@Role.ToString().ToLowerInvariant()" data-size="small" disabled="@Disabled" @onclick="@OnClick" aria-label="@AriaLabel"><MoIcon Icon="@Icon" /></button>
+    @if (BadgeVisible)
+    {
+        <span class="configuration-status-icon-badge" aria-hidden="true">@BadgeText</span>
+    }
+</span>
 
 @code {
     private const int MAX_BADGE_COUNT = 99;
 
     [Parameter, EditorRequired] public string Icon { get; set; } = string.Empty;
 
-    [Parameter] public Color Color { get; set; } = Color.Default;
+    /// <summary>Gets the semantic role of the status icon. Neutral uses the default text color.</summary>
+    [Parameter] public MoVisualRole Role { get; set; } = MoVisualRole.Neutral;
 
     [Parameter] public int Count { get; set; }
 

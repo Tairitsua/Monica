@@ -403,9 +403,7 @@
       "DateRange": "{0} — {1}",
       "OpenStart": "Beginning",
       "OpenEnd": "Present",
-      "Actions": "Actions",
-      "OpenFrom": "Open start date",
-      "OpenTo": "Open end date"
+      "Actions": "Actions"
     },
     "Table": {
       "Empty": "No change history."

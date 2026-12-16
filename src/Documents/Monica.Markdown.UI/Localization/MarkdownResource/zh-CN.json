@@ -40,6 +40,7 @@
     },
     "Toolbar": {
       "SearchPlaceholder": "搜索文档",
+      "ClearSearch": "清空搜索",
       "SwitchLanguage": "切换语言",
       "DocumentTree": "文档树",
       "ShowOutline": "显示目录",

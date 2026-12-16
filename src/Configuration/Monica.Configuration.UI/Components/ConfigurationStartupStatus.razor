@@ -1,42 +1,42 @@
 @inject IStringLocalizer<ConfigurationUIResource> L
 
-<MudStack Spacing="2">
-    <MudAlert Icon="@MoIcons.Info" Severity="Severity.Info" Dense="true">@L["Startup:ReadOnly"]</MudAlert>
+<div class="mo-stack mo-gap-2">
+    <div class="mo-alert" data-tone="info" role="status"><MoIcon Icon="@MoIcons.Info" /><div>@L["Startup:ReadOnly"]</div></div>
     @if (Admission == Monica.Configuration.Models.ConfigurationStartupStatus.NotRequiredOnHost)
     {
-        <MudAlert Icon="@MoIcons.Info" Severity="Severity.Info" Dense="true">@L["Startup:SkippedOnHost"]</MudAlert>
+        <div class="mo-alert" data-tone="info" role="status"><MoIcon Icon="@MoIcons.Info" /><div>@L["Startup:SkippedOnHost"]</div></div>
     }
     else if (Admission == Monica.Configuration.Models.ConfigurationStartupStatus.Faulted)
     {
-        <MudAlert Icon="@MoIcons.Warning" Severity="Severity.Warning" Dense="true">@L["Startup:RoleFaulted"]</MudAlert>
+        <div class="mo-alert" data-tone="warning" role="status"><MoIcon Icon="@MoIcons.Warning" /><div>@L["Startup:RoleFaulted"]</div></div>
     }
     @if (Admission == Monica.Configuration.Models.ConfigurationStartupStatus.Faulted && Candidate?.ValidationReport.IsValid is true)
     {
-        <MudAlert Icon="@MoIcons.Success" Severity="Severity.Success" Dense="true">@L["Startup:RoleCandidateVerified"]</MudAlert>
+        <div class="mo-alert" data-tone="success" role="status"><MoIcon Icon="@MoIcons.Success" /><div>@L["Startup:RoleCandidateVerified"]</div></div>
     }
     else if (Candidate is null && Admission != Monica.Configuration.Models.ConfigurationStartupStatus.NotRequiredOnHost)
     {
-        <MudAlert Icon="@MoIcons.Info" Severity="Severity.Info" Dense="true">@L["Startup:CandidateUnavailable"]</MudAlert>
+        <div class="mo-alert" data-tone="info" role="status"><MoIcon Icon="@MoIcons.Info" /><div>@L["Startup:CandidateUnavailable"]</div></div>
     }
     else if (Candidate is not null)
     {
-        <MudStack Row="true" Wrap="Wrap.Wrap" AlignItems="AlignItems.Center" Spacing="1">
+        <div class="mo-stack mo-row mo-wrap mo-align-center mo-gap-1">
             @if (Candidate.RequiresRestart)
             {
-                <MudChip T="string" Size="Size.Small" Color="Color.Warning" Variant="Variant.Outlined">@L["Startup:RestartRequired"]</MudChip>
+                <span class="mo-chip" data-tone="warning" data-variant="outlined" data-size="small">@L["Startup:RestartRequired"]</span>
             }
             else if (Candidate.ValidationReport.IsValid)
             {
-                <MudChip T="string" Size="Size.Small" Color="Color.Success" Variant="Variant.Outlined">@L["Startup:Unchanged"]</MudChip>
+                <span class="mo-chip" data-tone="success" data-variant="outlined" data-size="small">@L["Startup:Unchanged"]</span>
             }
-        </MudStack>
+        </div>
         @if (!Candidate.ValidationReport.IsValid)
         {
-            <MudAlert Icon="@MoIcons.Error" Severity="Severity.Error" Dense="true">@L["Startup:InvalidCandidate"]</MudAlert>
+            <div class="mo-alert" data-tone="error" role="alert"><MoIcon Icon="@MoIcons.Error" /><div>@L["Startup:InvalidCandidate"]</div></div>
             <ConfigurationValidationReportView Title="@L["Startup:CandidateValidation"]" Report="@Candidate.ValidationReport" />
         }
     }
-</MudStack>
+</div>
 
 @code {
     /// <summary>Gets the current process's initial admission decision, independent of candidate validation.</summary>

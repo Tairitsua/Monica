@@ -7,10 +7,8 @@
     padding-block: 8px 12px;
 }
 
-.group-switcher-search-row ::deep .group-switcher-search {
+.group-switcher-search {
     min-width: 0;
     flex: 1 1 200px;
 }
-.group-switcher-search-row ::deep .group-switcher-search input { height: 36px; padding-block: 0; font-size: 12.5px; }
-.group-switcher-search-row ::deep .group-switcher-search .mud-input-adornment svg { width: 15px; height: 15px; }
 .group-switcher-list { display: grid; gap: 8px; min-width: 0; padding: 2px; color: var(--mo-color-text-muted); font-size: 13px; }

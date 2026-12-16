@@ -29,21 +29,21 @@
             @if (_fileError is not null)
             {
                 <div class="configuration-sources-state" aria-live="polite">
-                    <MudAlert Icon="@MoIcons.Error" Severity="Severity.Error">@_fileError</MudAlert>
+                    <div class="mo-alert" data-tone="error" role="alert"><MoIcon Icon="@MoIcons.Error" /><div>@_fileError</div></div>
                 </div>
             }
 
             @if (_loading)
             {
                 <div class="configuration-sources-state"><MoContentState Compact="true" Loading="true">
-                    <MudProgressLinear Indeterminate="true" Color="Color.Info" />
+                    <progress class="mo-progress" data-tone="info"></progress>
                     <p>@L["Common:States:Loading"]</p>
                 </MoContentState></div>
             }
             else if (_error is not null)
             {
                 <div class="configuration-sources-state"><MoContentState Compact="true">
-                    <MudAlert Icon="@MoIcons.Error" Severity="Severity.Error">@_error</MudAlert>
+                    <div class="mo-alert" data-tone="error" role="alert"><MoIcon Icon="@MoIcons.Error" /><div>@_error</div></div>
                 </MoContentState></div>
             }
             else if (_contributions.Count == 0)
@@ -80,11 +80,9 @@
                                         @if (source.Kind == ConfigurationSourceKind.JsonFile)
                                         {
                                             <MoAuthorize Permission="@ConfigurationPermissions.ViewSensitive" Context="access">
-                                                <MudButton Class="configuration-sources-file-action" Variant="Variant.Outlined" Size="Size.Small" StartIcon="@MoIcons.FileText"
-                                                           aria-label="@L["Sources:Actions:ViewFileFor", source.DisplayName]" Disabled="@FileButtonDisabled(source)"
-                                                           aria-disabled="@(_fileDialogOpen ? "true" : "false")" OnClick="() => ViewFileAsync(source)">
+                                                <button type="button" class="mo-button configuration-sources-file-action" data-variant="outlined" data-size="small" disabled="@FileButtonDisabled(source)" @onclick="() => ViewFileAsync(source)" aria-label="@L["Sources:Actions:ViewFileFor", source.DisplayName]" aria-disabled="@(_fileDialogOpen ? "true" : "false")"><MoIcon Icon="@MoIcons.FileText" />
                                                     @L["Sources:Actions:ViewFile"]
-                                                </MudButton>
+                                                </button>
                                             </MoAuthorize>
                                         }
                                     </td>

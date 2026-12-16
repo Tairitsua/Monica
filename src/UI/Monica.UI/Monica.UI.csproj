@@ -6,7 +6,7 @@
   </PropertyGroup>
 
   <PropertyGroup>
-    <PackageDescription>Blazor UI foundation for Monica, including reusable MudBlazor components, theming, Shell navigation and diff rendering.</PackageDescription>
+    <PackageDescription>Console workbenches for Monica with native Blazor controls, themes, diagnostics and optional Shell navigation.</PackageDescription>
   </PropertyGroup>
 
   <ItemGroup>

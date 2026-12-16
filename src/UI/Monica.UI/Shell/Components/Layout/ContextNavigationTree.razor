@@ -4,9 +4,9 @@
 @inject IJSRuntime JSRuntime
 
 <div class="context-navigation-tree" @ref="_treeRef">
-    <MudNavMenu Class="sidebar-tree" aria-label="@Group.DisplayName">
+    <nav class="sidebar-tree" aria-label="@Group.DisplayName">
         <NavigationTree Group="@Group" ActiveItem="@ActiveItem" />
-    </MudNavMenu>
+    </nav>
 </div>
 
 @code {
@@ -29,7 +29,7 @@
 
         try
         {
-            // The browser resolves inherited visibility after the drawer's opening render.
+            // Focus only after the authorized destinations have rendered in the panel.
             _focusInterop = new JsModuleSession(JSRuntime, NavBarLayoutInteropSession.LAYOUT_MODULE_PATH);
             await _focusInterop.InvokeVoidAsync("focusContextNavigation", _treeRef);
         }

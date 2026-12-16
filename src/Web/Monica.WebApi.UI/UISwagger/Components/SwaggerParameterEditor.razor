@@ -39,17 +39,17 @@
                     <div class="sw-param-input-value">
                         @if (InputSchema.EnumValues.Length > 0)
                         {
-                            <MudSelect T="string" Value="@Values[index]" ValueChanged="@((string value) => Set(index, value))" Dense="true" Variant="Variant.Outlined" Class="mo-select-compact" PopoverClass="mo-select-compact-popover" aria-label="@Parameter.Name">
-                                <MudSelectItem T="string" Value="@string.Empty">@L["Request:Unset"]</MudSelectItem>
-                                @foreach (var value in InputSchema.EnumValues) { <MudSelectItem T="string" Value="@value.Value">@value.Label</MudSelectItem> }
-                            </MudSelect>
+                            <select class="mo-input mo-select-compact" aria-label="@Parameter.Name" @bind:get="@Values[index]" @bind:set="@(value => Set(index, value ?? string.Empty))">
+                                <option value="@string.Empty">@L["Request:Unset"]</option>
+                                @foreach (var value in InputSchema.EnumValues) { <option value="@value.Value">@value.Label</option> }
+                            </select>
                         }
                         else if (InputSchema.Type == "boolean")
                         {
-                            <MudSelect T="string" Value="@Values[index]" ValueChanged="@((string value) => Set(index, value))" Dense="true" Variant="Variant.Outlined" Class="mo-select-compact" PopoverClass="mo-select-compact-popover" aria-label="@Parameter.Name">
-                                <MudSelectItem T="string" Value="@string.Empty">@L["Request:Unset"]</MudSelectItem>
-                                <MudSelectItem T="string" Value="@("true")">true</MudSelectItem><MudSelectItem T="string" Value="@("false")">false</MudSelectItem>
-                            </MudSelect>
+                            <select class="mo-input mo-select-compact" aria-label="@Parameter.Name" @bind:get="@Values[index]" @bind:set="@(value => Set(index, value ?? string.Empty))">
+                                <option value="@string.Empty">@L["Request:Unset"]</option>
+                                <option value="true">true</option><option value="false">false</option>
+                            </select>
                         }
                         else
                         {
@@ -58,7 +58,7 @@
                     </div>
                     @if (IsArray)
                     {
-                        <MudIconButton Icon="@MoIcons.Close" Size="Size.Small" Class="mo-vl-icon-button" aria-label="@L["Request:RemoveValue"]" OnClick="@(() => Remove(index))" />
+                        <button type="button" class="mo-icon-button mo-vl-icon-button" data-size="small" @onclick="@(() => Remove(index))" aria-label="@L["Request:RemoveValue"]"><MoIcon Icon="@MoIcons.Close" /></button>
                     }
                 </div>
             }

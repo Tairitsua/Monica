@@ -34,7 +34,7 @@
     max-width: 100%;
 }
 
-.mo-content-state ::deep :is(h2, h3, h4, p, .mud-typography) {
+.mo-content-state ::deep :is(h2, h3, h4, p, .mo-text) {
     margin: 0;
     max-width: 60ch;
 }
@@ -46,7 +46,7 @@
     line-height: 1.5;
 }
 
-.mo-content-state ::deep .mud-alert {
+.mo-content-state ::deep .mo-alert {
     min-width: 0;
     max-width: 48rem;
     text-align: start;

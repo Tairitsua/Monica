@@ -1,6 +1,5 @@
 using Monica.Markdown.Models;
 using Monica.Tool.Algorithms.Trees;
-using MudBlazor;
 
 namespace Monica.Markdown.UI.UIMarkdown.Support;
 
@@ -158,41 +157,33 @@ public static class DocumentTreeItemBuilder
                    || node.Data.Document.NavigationRelativePath.Contains(searchText, StringComparison.OrdinalIgnoreCase));
     }
 
-    /// <summary>
-    /// Tree item implementation consumed by MudBlazor tree view rendering.
-    /// </summary>
-    public sealed class DocumentTreeItem : ITreeItemData<MarkdownDocumentNodeData>
+    /// <summary>A filtered document or folder, including only the leaves visible to the current filter.</summary>
+    public sealed class DocumentTreeItem(
+        MarkdownDocumentNodeData value,
+        string text,
+        string path,
+        List<DocumentTreeItem>? children,
+        bool expanded)
     {
-        public DocumentTreeItem(
-            MarkdownDocumentNodeData value,
-            string text,
-            string path,
-            List<DocumentTreeItem>? children,
-            bool expanded)
-        {
-            Value = value;
-            Text = text;
-            Path = path;
-            Children = children;
-            DocumentCount = value.IsDocument ? 1 : children?.Sum(item => item.DocumentCount) ?? 0;
-            Icon = string.Empty;
-            Expanded = expanded;
-            Expandable = children?.Count > 0;
-            Selected = false;
-            Visible = true;
-        }
+        /// <summary>Catalog node, also used to identify the selected document.</summary>
+        public MarkdownDocumentNodeData Value { get; } = value;
 
-        public MarkdownDocumentNodeData Value { get; }
-        public string Path { get; }
-        /// <summary>Counts document leaves in this rendered subtree.</summary>
-        public int DocumentCount { get; }
-        public string? Text { get; set; }
-        public string? Icon { get; set; }
-        public bool Expanded { get; set; }
-        public bool Expandable { get; set; }
-        public bool Selected { get; set; }
-        public bool Visible { get; set; }
-        public IReadOnlyCollection<ITreeItemData<MarkdownDocumentNodeData>>? Children { get; set; }
+        /// <summary>Stable folder or document key within the rendered tree.</summary>
+        public string Path { get; } = path;
+
+        /// <summary>Display title of the node.</summary>
+        public string Text { get; } = text;
+
+        /// <summary>Tracks folder expansion while the owning panel retains the expanded path set.</summary>
+        public bool Expanded { get; set; } = expanded;
+
+        /// <summary>Filtered child nodes. Documents have no children.</summary>
+        public IReadOnlyList<DocumentTreeItem>? Children { get; } = children;
+
+        /// <summary>Whether a folder can expand in the current filtered view.</summary>
         public bool HasChildren => Children?.Count > 0;
+
+        /// <summary>Counts document leaves in this rendered subtree.</summary>
+        public int DocumentCount { get; } = value.IsDocument ? 1 : children?.Sum(item => item.DocumentCount) ?? 0;
     }
 }

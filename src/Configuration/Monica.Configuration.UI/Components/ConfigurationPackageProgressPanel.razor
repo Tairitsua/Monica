@@ -1,65 +1,65 @@
 @using Monica.Configuration.UI.Localization
 @inject IStringLocalizer<ConfigurationUIResource> L
 
-<MudPaper Outlined="true" Class="pa-3">
-    <MudStack Spacing="2">
-        <MudStack Row="true" AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween" Spacing="2">
-            <MudText Typo="Typo.subtitle2">@StageText</MudText>
+<div class="mo-card pa-3">
+    <div class="mo-stack mo-gap-2">
+        <div class="mo-stack mo-row mo-align-center mo-justify-spacebetween mo-gap-2">
+            <p class="mo-text mo-subtitle2">@StageText</p>
             @if (Progress.Percent is { } percent)
             {
-                <MudText Typo="Typo.caption" Color="Color.Secondary">
+                <span class="mo-text mo-caption" data-tone="secondary">
                     @L["ImportExport:Progress:Percent", Math.Round(percent)]
-                </MudText>
+                </span>
             }
-        </MudStack>
+        </div>
 
         @if (Progress.Percent is { } value)
         {
-            <MudProgressLinear Value="@value" Min="0" Max="100" Color="Color.Primary" />
+            <progress class="mo-progress" data-tone="primary" max="100" value="@value"></progress>
         }
         else
         {
-            <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
+            <progress class="mo-progress" data-tone="primary"></progress>
         }
 
-        <MudStack Row="true" Wrap="Wrap.Wrap" Spacing="1">
-            <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined">
+        <div class="mo-stack mo-row mo-wrap mo-gap-1">
+            <span class="mo-chip" data-variant="outlined" data-size="small">
                 @L[DefinitionMetricsKey,
                     Progress.LoadedDefinitionCount,
                     Progress.TotalDefinitionCount,
                     Progress.ProcessedDefinitionCount,
                     Progress.TotalProcessDefinitionCount]
-            </MudChip>
+            </span>
             @if (Progress.Operation == ConfigurationPackageProgressOperation.Export)
             {
-                <MudChip T="string" Size="Size.Small" Color="Color.Warning" Variant="Variant.Outlined">
+                <span class="mo-chip" data-tone="warning" data-variant="outlined" data-size="small">
                     @L["ImportExport:Export:ProgressRedacted", Progress.RedactedPathCount]
-                </MudChip>
+                </span>
             }
             else
             {
-                <MudChip T="string" Size="Size.Small" Color="Color.Primary" Variant="Variant.Outlined">
+                <span class="mo-chip" data-tone="primary" data-variant="outlined" data-size="small">
                     @L["ImportExport:Report:Changes", Progress.ChangeCount]
-                </MudChip>
-                <MudChip T="string" Size="Size.Small" Color="Color.Error" Variant="Variant.Outlined">
+                </span>
+                <span class="mo-chip" data-tone="error" data-variant="outlined" data-size="small">
                     @L["ImportExport:Report:Issues", Progress.ValidationIssueCount]
-                </MudChip>
-                <MudChip T="string" Size="Size.Small" Color="Color.Warning" Variant="Variant.Outlined">
+                </span>
+                <span class="mo-chip" data-tone="warning" data-variant="outlined" data-size="small">
                     @L["ImportExport:Report:Diagnostics", Progress.DiagnosticCount]
-                </MudChip>
+                </span>
             }
-        </MudStack>
+        </div>
 
         @if (!string.IsNullOrWhiteSpace(Progress.CurrentDefinitionDisplayName))
         {
-            <MudText Typo="Typo.caption" Color="Color.Secondary">
+            <span class="mo-text mo-caption" data-tone="secondary">
                 @L["ImportExport:Progress:CurrentDefinition",
                     Progress.CurrentDefinitionDisplayName,
                     Progress.CurrentDefinitionKey ?? L["Common:States:Empty"]]
-            </MudText>
+            </span>
         }
-    </MudStack>
-</MudPaper>
+    </div>
+</div>
 
 @code {
     [Parameter, EditorRequired] public ConfigurationPackageProgress Progress { get; set; } = null!;

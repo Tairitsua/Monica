@@ -5,22 +5,25 @@
 <MudDialog Class="configuration-unified-version-rollback-dialog" Style="width:min(1000px,95vw);max-height:90dvh">
     <TitleContent><MoDialogHeading Text="@L["Versions:Rollback:Title", ConfigurationUnifiedVersionDisplayFormatter.VersionLabel(Version)]" /></TitleContent>
     <DialogContent>
-        <MudStack Spacing="2">
-            @if (_loading) { <MudProgressLinear Indeterminate="true" /> }
-            @if (_error is not null) { <MudAlert Severity="Severity.Error">@_error</MudAlert> }
+        <div class="mo-stack mo-gap-2">
+            @if (_loading) { <progress class="mo-progress"></progress> }
+            @if (_error is not null) { <div class="mo-alert" data-tone="error" role="alert"><MoIcon Icon="@MoIcons.Error" /><div>@_error</div></div> }
             @if (_preview is { } preview)
             {
                 <ConfigurationUnifiedVersionRollbackPreview Preview="preview" Definitions="_definitions" />
                 <ConfigurationValidationIssueList Issues="@(_writeIssues.Count > 0 ? _writeIssues : preview.Issues)" />
             }
-            <MudTextField T="string" @bind-Value="_reason" Label="@L["Dialogs:SaveGroup:AuditReason"]" Lines="2" Disabled="@_saving" Variant="Variant.Outlined" />
-        </MudStack>
+            <label class="mo-field">
+                <span>@L["Dialogs:SaveGroup:AuditReason"]</span>
+                <textarea class="mo-input" rows="2" @bind="_reason" @bind:event="oninput" disabled="@_saving"></textarea>
+            </label>
+        </div>
     </DialogContent>
     <DialogActions>
-        <MudButton Disabled="@_saving" OnClick="() => MudDialog.Cancel()">@L["Common:Actions:Cancel"]</MudButton>
-        @if (_conflict) { <MudButton OnClick="PreviewAsync">@L["Common:Actions:Refresh"]</MudButton> }
+        <button type="button" class="mo-button" data-variant="text" disabled="@_saving" @onclick="() => MudDialog.Cancel()">@L["Common:Actions:Cancel"]</button>
+        @if (_conflict) { <button type="button" class="mo-button" data-variant="text" @onclick="PreviewAsync">@L["Common:Actions:Refresh"]</button> }
         <MoAuthorize Permission="@ConfigurationPermissions.Edit" Context="access">
-            <MudButton Color="Color.Warning" Variant="Variant.Filled" Disabled="@(!CanApply)" OnClick="ApplyAsync">@L["Rollback:Confirm"]</MudButton>
+            <button type="button" class="mo-button" data-tone="warning" data-variant="filled" disabled="@(!CanApply)" @onclick="ApplyAsync">@L["Rollback:Confirm"]</button>
         </MoAuthorize>
     </DialogActions>
 </MudDialog>

@@ -60,7 +60,6 @@ public class ModuleUIConsole : MonicaModule<ModuleUIConsoleOption>, IWebHostRequ
         });
 
         services.AddSingleton<MoTimeFormatter>();
-        services.AddScoped<UserContextState>();
         services.AddScoped<MoDialogs>();
         services.AddScoped<MoNotifications>();
         services.AddScoped<IBrowserStorage, BrowserStorage>();

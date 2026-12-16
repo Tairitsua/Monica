@@ -23,4 +23,4 @@
 .configuration-source-chain-note { color: var(--mo-color-text-muted); font-size: 12px; overflow-wrap: anywhere; }
 .configuration-source-inline-controls { display: grid; justify-items: start; gap: 8px; min-width: 0; }
 .configuration-source-inline-controls ::deep .configuration-source-inline-edit { justify-self: stretch; }
-.configuration-source-inline-controls ::deep .mud-button-outlined { min-height: 28px; border-color: var(--mo-color-input-border); }
+.configuration-source-inline-controls ::deep .mo-button[data-variant="outlined"] { min-height: 28px; border-color: var(--mo-color-input-border); }

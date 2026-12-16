@@ -94,9 +94,9 @@ internal sealed class MarkdownDocumentSearchState(
     public int MinimumQueryLength => Math.Max(1, _markdownOption.DocumentSearchMinQueryLength);
 
     /// <summary>
-    /// Debounce interval used by the dialog input.
+    /// Delay before searching a typed query. Explicit scope changes run immediately.
     /// </summary>
-    public double SearchDebounceMilliseconds =>
+    private int SearchDebounceMilliseconds =>
         Math.Max(0, _markdownUiOption.DocumentSearchDebounceMilliseconds);
 
     /// <summary>
@@ -137,41 +137,14 @@ internal sealed class MarkdownDocumentSearchState(
     }
 
     /// <summary>
-    /// Updates the query from the input field.
+    /// Invalidates the previous result immediately, then waits for input to settle before searching.
+    /// The same cancellation token covers both the delay and the provider call.
     /// </summary>
-    public void OnQueryChanged(string? value)
+    public Task OnQueryChangedAsync(string? value)
     {
-        if (IsDisposeRequested)
-        {
-            return;
-        }
-
+        if (IsDisposeRequested) return Task.CompletedTask;
         Query = value ?? string.Empty;
-        CancelActiveSearch();
-        IsSearching = false;
-
-        if (HasEnoughQueryLength)
-        {
-            return;
-        }
-
-        ErrorMessage = null;
-        Results = [];
-        IsSearching = false;
-    }
-
-    /// <summary>
-    /// Executes a debounced search when the input settles.
-    /// </summary>
-    public Task OnQueryDebouncedAsync(string value)
-    {
-        if (IsDisposeRequested)
-        {
-            return Task.CompletedTask;
-        }
-
-        Query = value ?? string.Empty;
-        return StartSearch();
+        return StartSearch(debounce: true);
     }
 
     /// <summary>
@@ -185,7 +158,7 @@ internal sealed class MarkdownDocumentSearchState(
         }
 
         IncludeAllKnowledgeBases = value;
-        return StartSearch();
+        return StartSearch(debounce: false);
     }
 
     /// <inheritdoc />
@@ -218,7 +191,7 @@ internal sealed class MarkdownDocumentSearchState(
         finally { _lifetimeCancellation.Dispose(); }
     }
 
-    private Task StartSearch()
+    private Task StartSearch(bool debounce)
     {
         CancellationTokenSource? previous;
         Task searchTask;
@@ -232,10 +205,10 @@ internal sealed class MarkdownDocumentSearchState(
             previous = _activeSearchCancellation;
             _activeSearchCancellation = null;
             ErrorMessage = null;
+            Results = [];
 
             if (!HasEnoughQueryLength)
             {
-                Results = [];
                 IsSearching = false;
                 searchTask = Task.CompletedTask;
             }
@@ -247,7 +220,7 @@ internal sealed class MarkdownDocumentSearchState(
                 _activeSearchCancellation = searchCancellation;
                 IsSearching = true;
                 _searchOperations.RemoveAll(static task => task.IsCompleted);
-                searchTask = ExecuteSearchAsync(request, searchCancellation);
+                searchTask = ExecuteSearchAsync(request, searchCancellation, debounce);
                 _searchOperations.Add(searchTask);
             }
         }
@@ -257,13 +230,17 @@ internal sealed class MarkdownDocumentSearchState(
 
     private async Task ExecuteSearchAsync(
         MarkdownDocumentSearchRequest request,
-        CancellationTokenSource searchCancellation)
+        CancellationTokenSource searchCancellation,
+        bool debounce)
     {
         // Let StartSearch publish ownership before a synchronously completed provider can finish.
         await Task.Yield();
 
         try
         {
+            if (debounce && SearchDebounceMilliseconds > 0)
+                await Task.Delay(SearchDebounceMilliseconds, searchCancellation.Token);
+            searchCancellation.Token.ThrowIfCancellationRequested();
             var response = await markdownFacade.SearchDocumentsAsync(
                 request,
                 searchCancellation.Token);
@@ -316,13 +293,6 @@ internal sealed class MarkdownDocumentSearchState(
 
             searchCancellation.Dispose();
         }
-    }
-
-    private void CancelActiveSearch()
-    {
-        CancellationTokenSource? cancellation;
-        lock (_searchLock) cancellation = _activeSearchCancellation;
-        CancelSearch(cancellation);
     }
 
     private static void CancelSearch(CancellationTokenSource? cancellation)
