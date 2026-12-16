@@ -1,14 +1,4 @@
-.decision-content { min-width: 0; padding: 8px; color: var(--mo-color-text); font-size: 13px; line-height: 1.7; }
+.decision-content { min-width: 0; color: var(--mo-color-text); font-size: 13px; line-height: 1.7; }
 .decision-content p { margin: 0 0 16px; overflow-wrap: anywhere; }
 .decision-content code { display: block; font-family: var(--mo-font-family-mono); font-size: 13px; line-height: 1.7; margin: 8px 0 20px; white-space: pre-wrap; overflow-wrap: anywhere; }
-.decision-content dl { margin: 0 0 16px; }
-.decision-content dt { font-size: 12px; }
-.decision-content dd { margin: 0; }
-.decision-content ::deep .mud-alert-message { color: var(--mo-color-text); min-width: 0; }
-.decision-content ::deep .mud-input-control { margin-top: 16px; }
-.target-list { padding-inline-start: 24px; margin: 0 0 20px; }
-.target-list li { padding-block: 8px; border-bottom: 1px solid var(--mo-color-border); }
-.target-list code { margin: 4px 0 0; }
-.effect { padding-top: 12px; border-top: 1px solid var(--mo-color-border); }
-.decision-actions { width: 100%; display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 8px; padding: 0 24px 16px; }
-@media(max-width:600px) { .decision-content { padding: 8px 4px; } .decision-actions { padding-inline: 20px; } }
+.decision-content .mo-field { margin-top: 16px; }

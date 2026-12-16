@@ -3,8 +3,8 @@ using Monica.DevOps.UI.FileOps.Dialogs;
 using Monica.DevOps.FileOps.Models;
 using Monica.DevOps.UI.FileOps.State;
 using Monica.DevOps.UI.FileOps.Support;
-using MudBlazor;
-using NSubstitute;
+using Monica.DevOps.UI;
+using Monica.UI.Shared.Components.Dialogs;
 using Test.Monica.DevOps.FileOps.Support;
 using Xunit;
 
@@ -176,39 +176,37 @@ public sealed partial class FileOpsWorkspaceControllerTests
     }
 
     [Fact]
-    public async Task DisposeAsync_WhenDialogIsStillOpening_ShouldRetireNativeOwnerBeforeDrainingConfirmationAndPreventMutation()
+    public async Task DisposeAsync_BeforeDecisionRetires_ShouldCancelTheDialogAndPreventMutation()
     {
         var service = new ControlledFileOpsServices();
-        var opening = Signal<IDialogReference>();
-        var result = new TaskCompletionSource<DialogResult?>();
-        var reference = Substitute.For<IDialogReference>();
-        reference.Result.Returns(result.Task);
-        reference.When(dialog => dialog.Close(Arg.Any<DialogResult>())).Do(call => result.SetResult(call.Arg<DialogResult>()));
-        var dialogs = Substitute.For<IDialogService>();
-        dialogs.ShowAsync<FileOpsCreateDirectoryDialog>(Arg.Any<string>(), Arg.Any<DialogParameters>(), Arg.Any<DialogOptions>())
-            .Returns(opening.Task);
-        var native = new FileOpsDialogOwner(dialogs, action => { action(); return Task.CompletedTask; });
+        using var dialogs = new MoDialogs();
+        var native = new DevOpsDialogOwner(dialogs);
+        var cleanup = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var state = new FileOpsWorkspaceController(service.CreateFacade(), retireCallbacks: () => native.DisposeAsync().AsTask());
         await ObserveAsync(state.InitializeAsync());
         var creation = state.CreateDirectoryAsync(async (_, _) =>
         {
-            var nativeResult = await native.ShowAsync<FileOpsCreateDirectoryDialog>("Create", new DialogParameters());
-            return nativeResult is { Canceled: false, Data: string name } ? name : null;
+            var nativeResult = await native.ShowAsync<FileOpsCreateDirectoryDialog>("Create", new());
+            return nativeResult is { Accepted: true, Value: string name } ? name : null;
         });
+        var session = Assert.Single(dialogs.Active);
+        Assert.True(session.TryRegisterRetirement(() => cleanup.Task));
         var retirement = state.DisposeAsync().AsTask();
         try
         {
             Assert.False(retirement.IsCompleted);
             Assert.Empty(service.DirectoryCreates);
-            opening.SetResult(reference);
+            Assert.False((await ObserveAsync(session.Completion)).Accepted);
+            session.Accept("stale");
+            cleanup.SetResult();
             await ObserveAsync(retirement);
             Assert.Equal(FileOpsOperationDisposition.Retired, await ObserveAsync(creation));
             Assert.Empty(service.DirectoryCreates);
-            reference.Received(1).Close(Arg.Any<DialogResult>());
+            Assert.Empty(dialogs.Active);
         }
         finally
         {
-            opening.TrySetResult(reference);
+            cleanup.TrySetResult();
             await ObserveAsync(state.DisposeAsync().AsTask());
             await ObserveAsync(native.DisposeAsync().AsTask());
         }

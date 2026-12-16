@@ -20,7 +20,7 @@
     <MoContentState Loading="Busy">
         @if (Busy)
         {
-            <MudProgressCircular Indeterminate="true" Color="Color.Primary" Size="Size.Small" />
+            <span class="mo-spinner" data-tone="primary" data-size="small" aria-hidden="true"></span>
             <h2>@L["Design:LoadingTitle"]</h2>
         }
         else
@@ -102,7 +102,8 @@ else
                                 }
                                 else if (!missing)
                                 {
-                                    <button type="button" class="mo-vl-capsule mo-vl-capsule--outline" @onclick="@(() => Patch(f => f with { Startup = root }))">
+                                    <button type="button" class="mo-vl-capsule mo-vl-capsule--outline"
+                                            @onclick="@(() => Patch(f => f with { Startup = root }))">
                                         @L["Design:PolEnvSetStartup"]
                                     </button>
                                 }
@@ -242,15 +243,17 @@ else
                 @(!form.IsValid ? L["Design:PolFooterInvalid"] : form.IsDirty ? L["Design:PolFooterDirty", form.ChangedCount] : L["Design:PolFooterNoChanges"])
             </span>
             <div class="fo-pol-btns">
-                <button type="button" class="fo-ghost" disabled="@(!form.IsDirty || Busy)" @onclick="Discard">@L["Design:PolDiscard"]</button>
+                <button type="button" class="fo-ghost" disabled="@(!form.IsDirty || Busy)"
+                        @onclick="Discard">@L["Design:PolDiscard"]</button>
                 <button type="button" class="fo-outline" aria-disabled="@(Busy ? "true" : "false")" @onclick="Reload">
                     <MoIcon Icon="@MoIcons.Refresh" Size="15px" />@L["Design:PolReload"]
                 </button>
                 <MoAuthorize Permission="@FileOpsPermissions.ManagePolicy" Context="access">
-                    <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@MoIcons.Check"
-                               Disabled="@(!form.IsDirty || !form.IsValid)" aria-disabled="@(Busy ? "true" : "false")" OnClick="Apply">
+                    <button type="button" class="mo-button" data-tone="primary" data-variant="filled"
+                            disabled="@(!form.IsDirty || !form.IsValid)" @onclick="Apply"
+                            aria-disabled="@(Busy ? "true" : "false")"><MoIcon Icon="@MoIcons.Check" />
                         @L["Design:PolApply"]
-                    </MudButton>
+                    </button>
                 </MoAuthorize>
             </div>
         </footer>
@@ -318,7 +321,8 @@ else
 
     private RenderFragment TextArea(string name, string value, string help, Action<string> change) => @<label class="fo-field">
         <span class="fo-field-label">@name</span>
-        <textarea class="fo-textarea mo-vl-mono" rows="4" spellcheck="false" value="@value" @oninput="@((ChangeEventArgs e) => change(Text(e)))"></textarea>
+        <textarea class="fo-textarea mo-vl-mono" rows="4" spellcheck="false" value="@value"
+                  @oninput="@((ChangeEventArgs e) => change(Text(e)))"></textarea>
         <span class="fo-field-help">@help</span>
     </label>;
 

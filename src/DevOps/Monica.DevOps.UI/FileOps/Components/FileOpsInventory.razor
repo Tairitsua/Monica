@@ -20,15 +20,13 @@
                        value="@Query.Search" @oninput="SearchAsync" />
             </label>
             <div class="fo-sort" role="group" aria-label="@L["Design:InvSortLabel"]">
-                <MudSelect T="FileOpsSortField" Class="fo-sort-select" Value="Query.Sort" ValueChanged="@((FileOpsSortField value) => SortAsync(value, false))"
-                           aria-label="@L["Design:InvSortLabel"]" Variant="Variant.Outlined" Margin="Margin.Dense"
-                           OpenIcon="@MoIcons.ChevronDown" CloseIcon="@MoIcons.ChevronUp" SelectionOnEnter="true"
-                           ToStringFunc="@((FileOpsSortField field) => L.Sort(field).Value)">
+                <select class="mo-input fo-sort-select" aria-label="@L["Design:InvSortLabel"]"
+                        @bind:get="Query.Sort" @bind:set="(FileOpsSortField value) => SortAsync(value, false)">
                     @foreach (var field in Enum.GetValues<FileOpsSortField>())
                     {
-                        <MudSelectItem Value="field">@L.Sort(field)</MudSelectItem>
+                        <option value="@field">@L.Sort(field)</option>
                     }
-                </MudSelect>
+                </select>
                 <button type="button" class="fo-outline" @onclick="@(() => SortAsync(Query.Sort, !Query.Descending))">
                     <MoIcon Icon="@SortIcon" Size="15px" />@L[Query.Descending ? "Design:InvDesc" : "Design:InvAsc"]
                 </button>
@@ -63,14 +61,16 @@
             <div class="fo-batch-main">
                 <strong>@label</strong>
                 <div class="fo-batch-actions">
-                    <button type="button" class="fo-ghost" disabled="@Controller.IsBusy" @onclick="ClearSelection">@L["Design:BatchClear"]</button>
+                    <button type="button" class="fo-ghost" disabled="@Controller.IsBusy"
+                            @onclick="ClearSelection">@L["Design:BatchClear"]</button>
                     <MoAuthorize Permission="@FileOpsPermissions.Download" Context="access">
                         <button type="button" class="fo-outline" disabled="@(!canZip || Controller.IsBusy)" @onclick="DownloadSelection">
                             <MoIcon Icon="@MoIcons.Archive" Size="15px" />@L["Design:BatchZip"]
                         </button>
                     </MoAuthorize>
                     <MoAuthorize Permission="@FileOpsPermissions.Delete" Context="access">
-                        <button type="button" class="mo-vl-soft-action mo-vl-role--error" disabled="@(!canDelete || Controller.IsBusy)" @onclick="DeleteSelection">
+                        <button type="button" class="mo-vl-soft-action mo-vl-role--error"
+                                disabled="@(!canDelete || Controller.IsBusy)" @onclick="DeleteSelection">
                             <MoIcon Icon="@MoIcons.Delete" Size="15px" />@L["Design:BatchDelete"]
                         </button>
                     </MoAuthorize>
@@ -86,7 +86,8 @@
             <span class="mo-vl-tile mo-vl-role--error"><MoIcon Icon="@MoIcons.FolderOff" Size="18px" /></span>
             <h2>@L["Design:InvUnavailableTitle"]</h2>
             <p>@(Controller.LastRead?.Message ?? L["Design:InvUnavailableBody"].Value)</p>
-            <button type="button" class="fo-outline" disabled="@Controller.IsBusy" @onclick="Refresh"><MoIcon Icon="@MoIcons.Refresh" Size="15px" />@L["Design:Refresh"]</button>
+            <button type="button" class="fo-outline" disabled="@Controller.IsBusy"
+                    @onclick="Refresh"><MoIcon Icon="@MoIcons.Refresh" Size="15px" />@L["Design:Refresh"]</button>
         </MoContentState>
     }
     else if (Browse.Entries.Count == 0)
@@ -127,13 +128,14 @@
                         @foreach (var field in Enum.GetValues<FileOpsSortField>())
                         {
                             <th class="@ColumnClass(field)" scope="col" aria-sort="@(Query.Sort == field ? Query.Descending ? "descending" : "ascending" : null)">
-                                <button type="button" class="fo-th-btn" @onclick="@(() => SortAsync(field, Query.Sort == field && !Query.Descending))">
+                                <button type="button" class="fo-th-btn"
+                                        @onclick="@(() => SortAsync(field, Query.Sort == field && !Query.Descending))">
                                     @L.Sort(field)
                                     @if (Query.Sort == field) { <MoIcon Icon="@SortIcon" Size="13px" /> }
                                 </button>
                             </th>
                         }
-                        <th class="fo-col-act" scope="col"><span class="mud-sr-only">@L["Design:ColActions"]</span></th>
+                        <th class="fo-col-act" scope="col" aria-label="@L["Design:ColActions"]"></th>
                     </tr>
                 </thead>
                 <tbody>
@@ -150,9 +152,11 @@
                             <td class="fo-col-name" data-label="@L["Design:ColName"]">
                                 <div class="fo-entry">
                                     <span class="fo-entry-ico @FileOpsInventoryView.Role(cap).ToCssClass()">
-                                        <MoIcon Icon="@(entry.IsDirectory ? MoIcons.Folder : cap == FileOpsCapability.Editable ? MoIcons.FileCode : MoIcons.FileText)" Size="16px" />
+                                        <MoIcon Icon="@(entry.IsDirectory ? MoIcons.Folder : cap == FileOpsCapability.Editable ? MoIcons.FileCode : MoIcons.FileText)"
+                                                Size="16px" />
                                     </span>
-                                    <button type="button" class="fo-entry-btn" title="@entry.FullPath" @onclick="@(() => Open.InvokeAsync(entry))">
+                                    <button type="button" class="fo-entry-btn" title="@entry.FullPath"
+                                            @onclick="@(() => Open.InvokeAsync(entry))">
                                         <span class="fo-entry-name">@entry.Name</span>
                                     </button>
                                     <span class="fo-entry-tags">
