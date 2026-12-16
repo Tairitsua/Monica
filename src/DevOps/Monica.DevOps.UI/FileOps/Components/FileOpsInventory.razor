@@ -116,14 +116,16 @@
     }
     else
     {
+        var visible = _rows;
         <div class="fo-table-wrap">
             <table class="fo-table">
                 <thead>
                     <tr>
                         <th class="fo-col-check" scope="col">
                             <input type="checkbox" class="fo-check" disabled="@Controller.IsBusy" @ref="_selectAll"
-                                   checked="@AllChecked" aria-checked="@(Mixed ? "mixed" : AllChecked ? "true" : "false")"
-                                   aria-label="@L["Design:ColSelectAll"]" @onchange="SetVisibleSelection" />
+                                   aria-checked="@(Mixed ? "mixed" : AllChecked ? "true" : "false")"
+                                   aria-label="@L["Design:ColSelectAll"]" @bind:get="AllChecked"
+                                   @bind:set="value => SetVisibleSelection(visible, value)" />
                             <span class="fo-select-caption">@L["Design:ColSelectAll"]</span>
                         </th>
                         @foreach (var field in Enum.GetValues<FileOpsSortField>())
@@ -140,7 +142,7 @@
                     </tr>
                 </thead>
                 <tbody>
-                    @foreach (var entry in _rows)
+                    @foreach (var entry in visible)
                     {
                         var cap = FileOpsInventoryView.Classify(entry);
                         var inspected = IsInspected(entry);
@@ -286,9 +288,9 @@
         UpdateSelection();
     }
 
-    private void SetVisibleSelection(ChangeEventArgs args)
+    private void SetVisibleSelection(IReadOnlyList<FileOpsEntrySummary> visible, bool selected)
     {
-        Controller.SelectVisible(_rows, args.Value is true);
+        Controller.SelectVisible(visible, selected);
         UpdateSelection();
     }
 
