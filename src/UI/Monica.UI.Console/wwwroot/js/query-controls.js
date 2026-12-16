@@ -98,14 +98,15 @@ class QuerySearch extends HTMLElement {
 
     #submit(input) {
         clearTimeout(this.#timer);
+        // Navigation may already have changed the address while the previous page is still visible.
+        if (this.#composing || !this.isConnected || this.dataset.moQueryPath !== location.pathname) return;
         const value = input.value.trim() ? input.value : "";
-        if (this.#composing) return;
         if (applyQuery(this, value, true)) this.#requested = value;
     }
 
     #schedule(input) {
         clearTimeout(this.#timer);
-        const path = location.pathname;
+        const path = this.dataset.moQueryPath;
         this.#timer = setTimeout(() => {
             if (path === location.pathname) this.#submit(input);
         }, 180);

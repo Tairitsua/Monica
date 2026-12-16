@@ -79,4 +79,4 @@ Keep detail links copyable with `<a href="@DetailUrl" data-mo-preserve-query="q 
 
 After sorting, open a record immediately. Check its ID, fragment, retained sort and original href in another tab.
 
-Check a fast typing burst, composition, a clear during an in-flight change and both orders of a search combined with a toggle and a select. Verify the typed field, applied URL, results, focus, unrelated parameters, fragment and Back/Forward behavior. Include immediate navigation to another page. A stale acknowledgement must never return the user to the prior page.
+Check a fast typing burst, composition, a clear during an in-flight change and both orders of a search combined with a toggle and a select. Verify the typed field, applied URL, results, focus, unrelated parameters, fragment and Back/Forward behavior. Navigate away, then type during the transition. Neither the old search nor its acknowledgement should change the destination URL.
