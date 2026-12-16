@@ -31,13 +31,16 @@
     <ChildContent>
         <div class="sv-atlas sv-deploy">
             <div class="sv-atlas-bar">
-                <DiscoverySearch Value="@Workbench.Param("q")" Label="@T("searchPlaceholder")" ClearLabel="@T("clearSearch")" ValueChanged='value => Workbench.Pick("q", value.Length == 0 ? null : value, true)' />
+                <MoQuerySearch Query="@Workbench.Param("q")" Label="@T("searchPlaceholder")" ClearLabel="@T("clearSearch")" QueryChanged='value => Workbench.Pick("q", value, replace: true)' />
                 <div class="sv-atlas-bar-ctrl">
                     <div class="seg" role="group" aria-label="@T("atlasTitle")">
                         <button type="button" aria-pressed="@DiscoveryWorkbench.Bool(!GroupingDomains)" @onclick='() => Workbench.Pick("group", null)'>@T("atlasGroupApp")</button>
                         <button type="button" aria-pressed="@DiscoveryWorkbench.Bool(GroupingDomains)" @onclick='() => Workbench.Pick("group", "domain")'>@T("atlasGroupDomain")</button>
                     </div>
-                    <a class="btn btn-outline btn-sm" href="@Workbench.Link("health-checks/roles")"><MoIcon Icon="@MoIcons.ShieldCheck" Size="14px" />@T("atlasOpenRoleHealthBoard")</a>
+                    @if (Workbench.CanOpenRoleHealth)
+                    {
+                        <a class="btn btn-outline btn-sm" href="@Workbench.Link(DiscoveryWorkbench.ROLE_HEALTH)"><MoIcon Icon="@MoIcons.ShieldCheck" Size="14px" />@T("atlasOpenRoleHealthBoard")</a>
+                    }
                     <a class="btn btn-outline btn-sm" href="@Workbench.Link(DiscoveryWorkbench.DEPENDENCIES, ("granularity", "role"))"><MoIcon Icon="@MoIcons.Workflow" Size="14px" />@T("atlasOpenDeps")</a>
                 </div>
             </div>
@@ -214,9 +217,9 @@
                                         }
                                     }
                                     <div class="sv-role-health-actions">
-                                        @if (roleDetail.Local is not null)
+                                        @if (Workbench.CanOpenRoleHealth && roleDetail.Local is not null)
                                         {
-                                            <a class="btn btn-outline btn-sm" href="@Workbench.Link("health-checks/roles", ("role", roleDetail.Id))">@T("openLocalRoleHealth")</a>
+                                            <a class="btn btn-outline btn-sm" href="@Workbench.Link(DiscoveryWorkbench.ROLE_HEALTH, ("role", roleDetail.Id))">@T("openLocalRoleHealth")</a>
                                         }
                                         <a class="btn btn-outline btn-sm" href="@Workbench.Link(DiscoveryWorkbench.DEPENDENCIES, ("granularity", "role"), ("focus", roleDetail.Id))">@T("atlasOpenDeps")</a>
                                     </div>
@@ -245,7 +248,10 @@
                                         }
                                     </div>
                                     <div class="sv-role-health-actions">
-                                        <a class="btn btn-outline btn-sm" href="@Workbench.Link("health-checks/roles")"><MoIcon Icon="@MoIcons.ShieldCheck" Size="14px" />@T("atlasOpenRoleHealthBoard")</a>
+                                        @if (Workbench.CanOpenRoleHealth)
+                                        {
+                                            <a class="btn btn-outline btn-sm" href="@Workbench.Link(DiscoveryWorkbench.ROLE_HEALTH)"><MoIcon Icon="@MoIcons.ShieldCheck" Size="14px" />@T("atlasOpenRoleHealthBoard")</a>
+                                        }
                                         <a class="btn btn-ghost btn-sm" href="@Workbench.Link(DiscoveryWorkbench.DEPENDENCIES, ("granularity", "role"), ("q", appDetail.Id))">@T("atlasOpenDeps")</a>
                                     </div>
                                 </section>

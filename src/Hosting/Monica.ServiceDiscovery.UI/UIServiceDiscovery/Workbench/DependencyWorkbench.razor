@@ -95,7 +95,7 @@
             @if (Available && !UnassignedTab)
             {
                 <div class="sv-dep-dock-filters">
-                    <DiscoverySearch Value="@Workbench.Param("q")" Label="@T("depLedgerSearch")" ClearLabel="@T("clearSearch")" ValueChanged='value => Workbench.Pick("q", value.Length == 0 ? null : value, true)' />
+                    <MoQuerySearch Query="@Workbench.Param("q")" Label="@T("depLedgerSearch")" ClearLabel="@T("clearSearch")" QueryChanged='value => Workbench.Pick("q", value, replace: true)' />
                     <div class="fchips sv-dock-chips" role="group" aria-label="@T("depRoutingAll")">
                         <MoFilterChip Role="MoVisualRole.Primary" Pill Class="mo-vl-chip--instrument" Label="@T("depRoutingAll")" Count="@_pool.Count" Selected="@(Routing == "all")" SelectedChanged='() => SelectRouting(null)' />
                         @foreach (var filter in Filters)
@@ -382,9 +382,9 @@
                                 </span>
                                 @if (call.Remote) { <span>@T("targetInstanceEvidence", call.TargetInstances)</span> }
                                 @if (call.Route == "local-runonrole") { <span>@T("splitImpact")</span> }
-                                @if (call.Risk == "target-faulted" && Evidence.RoleById.GetValueOrDefault(call.TargetRole)?.Local is not null)
+                                @if (Workbench.CanOpenRoleHealth && call.Risk == "target-faulted" && Evidence.RoleById.GetValueOrDefault(call.TargetRole)?.Local is not null)
                                 {
-                                    <a class="sv-rcall-health-link" href="@Workbench.Link("/health-checks/roles", ("role", call.TargetRole))">@T("openLocalRoleHealth")<MoIcon Icon="@MoIcons.ArrowUpRight" Size="12px" /></a>
+                                    <a class="sv-rcall-health-link" href="@Workbench.Link(DiscoveryWorkbench.ROLE_HEALTH, ("role", call.TargetRole))">@T("openLocalRoleHealth")<MoIcon Icon="@MoIcons.ArrowUpRight" Size="12px" /></a>
                                 }
                             </div>
                             <div class="sv-dock-ev-caller mono" title="@call.Definition.SourceType">@call.Definition.SourceType</div>
@@ -437,9 +437,9 @@
             {
                 @Hosts([role.App])
                 <a class="btn btn-outline btn-sm" href="@Workbench.Link(DiscoveryWorkbench.REGISTRY, ("view", "atlas"), ("role", focus))">@T("depOpenRoleInAtlas")</a>
-                @if (role.Local is not null)
+                @if (Workbench.CanOpenRoleHealth && role.Local is not null)
                 {
-                    <a class="btn btn-ghost btn-sm" href="@Workbench.Link("/health-checks/roles", ("role", focus))"><MoIcon Icon="@MoIcons.ShieldCheck" Size="13px" />@T("openLocalRoleHealth")</a>
+                    <a class="btn btn-ghost btn-sm" href="@Workbench.Link(DiscoveryWorkbench.ROLE_HEALTH, ("role", focus))"><MoIcon Icon="@MoIcons.ShieldCheck" Size="13px" />@T("openLocalRoleHealth")</a>
                 }
             }
             else if (domain?.Hosts.Count > 0)

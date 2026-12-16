@@ -109,7 +109,15 @@
                 <div><dt>@T("hostFields:roles")</dt><dd>
                     @foreach (var role in Host.RoleIds)
                     {
-                        <a class="sv-role-pill sv-role-pill-link role-@HealthRole(Model.RoleById.GetValueOrDefault(role)?.Status)" href="@Workbench.Link("health-checks/roles", ("role", role))"><span class="sw"></span><code>@role</code></a>
+                        var tone = HealthRole(Model.RoleById.GetValueOrDefault(role)?.Status);
+                        @if (Workbench.CanOpenRoleHealth)
+                        {
+                            <a class="sv-role-pill sv-role-pill-link role-@tone" href="@Workbench.Link(DiscoveryWorkbench.ROLE_HEALTH, ("role", role))"><span class="sw"></span><code>@role</code></a>
+                        }
+                        else
+                        {
+                            <span class="sv-role-pill role-@tone"><span class="sw"></span><code>@role</code></span>
+                        }
                     }
                 </dd></div>
             </dl>

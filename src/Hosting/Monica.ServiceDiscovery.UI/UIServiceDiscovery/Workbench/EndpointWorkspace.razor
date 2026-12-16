@@ -60,12 +60,16 @@ else
     <DiscoverySurface Title="@T("epWorkspaceTitle")" Count="@T("epShownTargets", _visible.Count, Snapshot.Targets.Count)" Class="sv-ep-work" Icon="@MoIcons.Network">
         <div class="sv-toolbar">
             <div class="sv-toolbar-row">
-                <DiscoverySearch Value="@Workbench.Param("q")" Label="@T("epSearchPlaceholder")" ClearLabel="@T("clearSearch")" ValueChanged='value => Workbench.Pick("q", value.Length == 0 ? null : value, true)' />
-                <MudSelect T="string" Value="@Scope" ValueChanged='value => Workbench.Pick("scope", value == "all" ? null : value)'
-                           Class="sv-select-field" Dense Variant="Variant.Outlined" Margin="Margin.Dense" aria-label="@T("epScopeAll")">
-                    <MudSelectItem Value="@("all")">@T("epScopeAll") (@Scopes.Length)</MudSelectItem>
-                    @foreach (var scope in Scopes) { <MudSelectItem Value="@scope">@scope</MudSelectItem> }
-                </MudSelect>
+                <MoQuerySearch Query="@Workbench.Param("q")" Label="@T("epSearchPlaceholder")" ClearLabel="@T("clearSearch")" QueryChanged='value => Workbench.Pick("q", value, replace: true)' />
+                <select class="mo-input mo-select-compact sv-select-field" aria-label="@T("epScopeAll")"
+                        @bind:get="Scope" @bind:set='value => Workbench.Pick("scope", value == "all" ? null : value)'>
+                    <option value="all">@T("epScopeAll") (@Scopes.Length)</option>
+                    @if (Scope != "all" && !Scopes.Contains(Scope))
+                    {
+                        <option value="@Scope">@Scope</option>
+                    }
+                    @foreach (var scope in Scopes) { <option value="@scope">@scope</option> }
+                </select>
                 @if (HasFilters) { <button type="button" class="btn btn-ghost btn-sm" @onclick="Reset">@T("resetFilters")</button> }
             </div>
             <div class="fchips" role="group" aria-label="@T("epFilterAll")">
