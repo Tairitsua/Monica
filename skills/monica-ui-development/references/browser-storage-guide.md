@@ -55,113 +55,29 @@ public interface IBrowserStorage : IAsyncDisposable
 
 ## Table State Persistence Pattern
 
-The most common use case. Uses `BrowserStorageExtensions` to persist sort column, sort direction, and page size for `MudTable` components.
-
-### Model
+Use one stable ID per table. Restore the selected sort field, direction and page size after the first interactive render, before requesting the initial page. Validate the sort key and page size against the table's supported choices. Save the user's selection when it changes. A data refresh alone needs no storage write.
 
 ```csharp
-public record TablePersistenceState(string? SortBy, bool SortDescending, int PageSize);
+var saved = await storage.GetTableStateAsync("job-instances", defaultPageSize: 20);
+await storage.SaveTableStateAsync("job-instances",
+    new TablePersistenceState(sortBy, descending, pageSize));
 ```
 
-### Extension Methods
-
-```csharp
-// Get persisted state (defaults: no sort, pageSize = 10)
-Task<TablePersistenceState> GetTableStateAsync(string tableId, int defaultPageSize = 10)
-
-// Save current state
-Task SaveTableStateAsync(string tableId, TablePersistenceState state)
-
-// Clear all persisted table states
-Task<int> ClearAllTableStatesAsync()
-```
-
-### Complete Usage Example
-
-```razor
-@inject IBrowserStorage BrowserStorage
-
-@* Deferred rendering: only render table after state is loaded *@
-@if (_stateLoaded)
-{
-    <MudTable @ref="_table"
-              ServerData="LoadDataAsync"
-              CurrentPage="0"
-              RowsPerPage="@_pageSize"
-              SortLabel="@_sortBy"
-              SortDirection="@(_sortDescending ? SortDirection.Descending : SortDirection.Ascending)">
-        @* ... table columns ... *@
-    </MudTable>
-}
-
-@code {
-    private MudTable<MyItem>? _table;
-
-    // Table state persistence fields
-    private string? _sortBy = "CreatedAt";
-    private bool _sortDescending = true;
-    private int _pageSize = 10;
-    private bool _stateLoaded = false;
-
-    protected override async Task OnAfterRenderAsync(bool firstRender)
-    {
-        if (firstRender)
-        {
-            // Load persisted state from browser storage
-            var state = await BrowserStorage.GetTableStateAsync("my-table-id");
-            if (!string.IsNullOrEmpty(state.SortBy))
-            {
-                _sortBy = state.SortBy;
-                _sortDescending = state.SortDescending;
-            }
-            _pageSize = state.PageSize;
-            _stateLoaded = true;
-            await InvokeAsync(StateHasChanged);
-        }
-    }
-
-    private async Task<TableData<MyItem>> LoadDataAsync(TableState state, CancellationToken ct)
-    {
-        // Update local state from MudTable's current state
-        if (!string.IsNullOrEmpty(state.SortLabel))
-        {
-            _sortBy = state.SortLabel;
-            _sortDescending = state.SortDirection == SortDirection.Descending;
-        }
-        _pageSize = state.PageSize;
-
-        // Persist to browser storage
-        await BrowserStorage.SaveTableStateAsync("my-table-id", new TablePersistenceState(
-            SortBy: _sortBy,
-            SortDescending: _sortDescending,
-            PageSize: _pageSize
-        ));
-
-        // ... fetch and return data ...
-    }
-}
-```
-
-### Key Points
-
-1. **Deferred rendering**: Wrap the table in `@if (_stateLoaded)` to prevent rendering with default values before persisted state loads
-2. **Load in `OnAfterRenderAsync`**: Browser storage requires JS interop, which only works after first render
-3. **Save on every data load**: Persist state in the `ServerData` callback so changes are captured immediately
-4. **Use a unique table ID**: Each table needs a distinct ID string (e.g. `"job-instances"`, `"user-list"`)
+`ClearAllTableStatesAsync()` clears the entire table category. A single table can remove its own `table:{id}` key.
 
 ## Theme Persistence Pattern
 
-The standard shell's `ThemeProviderHost` restores and persists the active theme and color mode after interactive rendering. Reuse the shared `ThemePreference` contract in a standalone integration rather than introducing a duplicate record or another shell persistence subscriber. Pass `ThemePreference.StorageKey` (`theme:data`) to `IBrowserStorage`; its actual browser key is `ThemePreference.BrowserStorageKey` (`mo:theme:data`).
+`ThemeStartup` reads `ThemePreference.BrowserStorageKey` (`mo:theme:data`) once before Console CSS paint. The interactive `ThemeProviderHost` restores and writes the same preference through `IBrowserStorage` using the unprefixed `ThemePreference.StorageKey`. Use one owner per document. No other page or layout should subscribe to persist the same preference.
 
-Theme storage uses camelCase property names and the numeric `MonicaThemeKind` identity. For example, Grove (`MonicaThemeKind.Grove = 11`) in dark mode is stored as:
+Both camelCase fields are required. `themeKind` is a stable numeric identity. `isDarkMode` is true for dark, false for light, and null to follow the system. For example, Grove following the system is stored as follows.
 
 ```json
-{"themeKind":11,"isDarkMode":true}
+{"themeKind":11,"isDarkMode":null}
 ```
 
-CSS classes and `data-theme` use the derived token, such as `grove-dark`; that token does not replace the numeric stored identity. `ShellState` independently owns navigation layout and sidebar collapse under `mo:shell:preferences`. See theme and localization (`$monica-infra-ui` → `references/theme-and-localization.md`) for shell setup and Appearance behavior.
+The resolved document token may be `grove-dark` or `grove-light`. A media change leaves the preference intact. Unreadable storage or malformed JSON uses the host defaults. Unknown numeric identities resolve to Default while retaining the selected mode. Layout and collapse belong to `ShellState` under `mo:shell:preferences`.
 
-For custom persistence driven by synchronous service events, keep the event handler synchronous: admit and retain renderer-owned `Task` operations, serialize writes, stop admission and unsubscribe during retirement, and drain the actual operations before releasing owned resources. The injected `ThemeState` and `IBrowserStorage` remain borrowed. Follow [async lifecycle ownership](blazor-best-practices.md#22-bound-async-work-to-the-component-lifetime) rather than using an untracked `async void` handler.
+For custom persistence driven by synchronous events, serialize admitted writes, unsubscribe during retirement and drain owned tasks. The injected `ThemeState` and `IBrowserStorage` remain borrowed. See [async lifecycle ownership](blazor-best-practices.md#22-bound-async-work-to-the-component-lifetime).
 
 ## Adding Custom State Persistence
 
@@ -202,10 +118,10 @@ Follow the same deferred rendering pattern as table state persistence.
 
 ## Critical Rules
 
-1. **Always use `IBrowserStorage`** — never use raw `IJSRuntime` calls for localStorage/sessionStorage
+1. Use `IBrowserStorage` in interactive components. The static Console startup script only reads the documented preference before paint.
 2. **Always load state in `OnAfterRenderAsync`** — JS interop is not available during static rendering
 3. **Use deferred rendering** — wrap state-dependent UI in `@if (_stateLoaded)` to prevent flash of default values
 4. **Observe write outcomes** — the service handles storage and circuit failures; use `TrySetAsync` when reporting persistence success, and retain/drain event-driven tasks through the lifecycle owner
 5. **Use category-based keys** — follow the `{category}:{id}` convention for organized storage
 6. **Manual debugging uses prefixed keys** — application code passes `theme:data`, but Playwright or DevTools must write `mo:theme:data` because the service adds the prefix automatically
-7. **`ThemeState` is Scoped** — not Singleton, because it needs per-circuit state in Blazor Server
+7. Keep `ThemeState` scoped to one Blazor circuit.

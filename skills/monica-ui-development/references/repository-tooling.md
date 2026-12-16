@@ -1,20 +1,20 @@
-# MudBlazor source and repository tooling
+# Native theme and font tooling
 
-These scripts ship with the skill. Run the selected script using its actual installed
-path; `scripts/` below means the scripts directory beside this reference's skill.
+## Palette checks
+
+In a Monica checkout, run these repository commands.
+
+```text
+python scripts/validate_ui_theme_tokens.py
+python -m unittest discover -s scripts/tests -p test_ui_theme_tokens.py
+python skills/monica-ui-localization/scripts/validate_localization.py --strict
+```
+
+The validator reads the built-in theme identities and the native palette directly. It checks each light and dark mode for missing roles, unresolved or cyclic aliases, and invalid RGB channels. Component scans also flag unapproved color names and private theme namespaces. The checks do not replace [browser verification](theme-authoring-pitfalls.md).
 
 ## Inspect the resolved dependency source
 
-Read the project's resolved MudBlazor package version from package metadata or
-`obj/project.assets.json`. When `inspect-dependency-source` is available, follow
-that skill to resolve the package and inspect its returned source path and commit
-evidence. Otherwise use an ordinary local checkout verified against the exact
-package version and published repository commit. A folder name or a source marker
-alone does not establish its version. Keep dependency source read-only.
-
-This skill owns Monica UI conventions and CSS validation; it does not manage a
-second source catalog, require another skill to be installed, or configure a
-machine-specific source environment variable.
+Resolve any external renderer version from the consuming project's package metadata. Use `inspect-dependency-source` when available for exact dependency behavior. Keep dependency sources read-only.
 
 ## Default paths belong to the containing Monica checkout
 
@@ -24,42 +24,6 @@ share the same repository defaults. The caller's working directory does not choo
 a repository default. Detached or globally installed skills have no implicit
 repository cache, font target, or resource discovery root; importing the scripts
 and requesting help still work.
-
-The default CSS catalog is
-`<repository>/.tmp/monica-ui-development/mudblazor-css-variables.json`.
-Generate it from the verified source path, then check style usage:
-
-```text
-python scripts/sync_mud_css_variables.py --source-root <exact-source-root>
-python scripts/validate_mud_css_variables.py --root <style-root>
-```
-
-Outside a Monica checkout, or when a task owns another catalog destination, select
-the same explicit file for generation and validation:
-
-```text
-python scripts/sync_mud_css_variables.py --source-root <exact-source-root> --output-json <task-cache>/mudblazor-css-variables.json
-python scripts/validate_mud_css_variables.py --root <style-root> --variables-file <task-cache>/mudblazor-css-variables.json
-```
-
-Explicit file options take precedence over repository defaults. Relative explicit
-file paths resolve from the caller's working directory. The generator creates only
-the selected destination's parent directory, after source validation and successful
-variable extraction. `--source-root` is required and selects the read-only input;
-the generator extracts variables without establishing package provenance. If no
-repository default is available and the relevant file option is omitted, command
-execution reports the required flag. The validator's
-`--root` selects scanned styles; it does not silently relocate the catalog.
-
-The validator's `--fix` performs deterministic safe substitutions. Without it,
-validation reads the selected catalog and styles and writes no cache.
-
-The catalog covers variables emitted by `MudThemeProvider`; component-local
-variables such as `--mud-drawer-width` have separate source owners. Review a
-reported name against that component before treating it as invalid. Scan the
-owning style root rather than archived browser evidence or bundled vendor CSS.
-See [MudBlazor CSS variables reference](mudblazor-css-variables.md) for the
-static quick reference alongside the generated catalog.
 
 ## Font subset defaults and explicit paths
 

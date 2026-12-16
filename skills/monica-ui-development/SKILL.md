@@ -11,7 +11,7 @@ Use `$monica-architecture` for framework UI module boundaries, `$monica-applicat
 
 - **Reuse before creating:** Check shared components in `$monica-ui-components` (`MoSideSheet`, `MoContentState`, `MoTimeFormatter`, `MoJson`, `MoIcons`, etc.) before creating local variants.
 - **Scoped CSS & MudBlazor v9:** Put layout/presentation in `.razor.css`; cross component boundaries from a real HTML wrapper with `::deep`. Use MudBlazor primitives for dialogs, menus, drawers, and popovers with v9 async APIs (`ShowAsync`, `ShowMessageBoxAsync`).
-- **Tokens & offline assets:** Use MudBlazor palette variables and approved `--mo-color-*` tokens only (no hardcoded colors); validate with `scripts/validate_ui_theme_tokens.py`. Ship all runtime assets locally as WOFF2 (never TTF/OTF or external CDNs).
+- Use the Console palette and public roles in component CSS. Run `python scripts/validate_ui_theme_tokens.py` from a Monica checkout. Ship local WOFF2 assets with their licenses.
 - **Safe async lifecycle:** Load data in `OnInitializedAsync`/`OnParametersSetAsync`, run DOM interop in `OnAfterRenderAsync`, cancel and drain owned tasks on retirement, observe late JS imports/dialog opens, and never mutate DOM from `DisposeAsync`. Persist UI state via `IBrowserStorage` (`mo:` prefix).
 
 ## Task Routing
@@ -40,9 +40,9 @@ Use `$monica-architecture` for framework UI module boundaries, `$monica-applicat
 
 | Task | Read |
 | --- | --- |
-| Theme C#/CSS architecture, scrollbars, drawers, typography, layout hooks | [Theme CSS guide](references/theme-css-guide.md) |
+| Document appearance, preview scopes, colors, typography and scrollbars | [Theme CSS guide](references/theme-css-guide.md) |
 | Precision Default or Grove theme contracts | [Precision Default](references/monica-precision-design-language.md), [Grove](references/monica-grove-design-language.md) |
-| Known theme regressions (`MudTabs`, `MudDataGrid`, `mo-self-painted`, ripples) | [Theme authoring pitfalls](references/theme-authoring-pitfalls.md) |
+| First paint, contrast, clipping, overlays and switching regressions | [Theme authoring pitfalls](references/theme-authoring-pitfalls.md) |
 | Adding icons to `MoIcons` / importing Lucide snapshots | [MoIcon authoring](references/moicon-authoring.md) |
 | Offline/intranet assets, WOFF2 fonts, provenance, font subsetting | [Offline requirements](references/offline-requirements.md) |
-| MudBlazor dependency source lookup, CSS variable catalog, skill scripts | [Repository tooling](references/repository-tooling.md), [MudBlazor CSS variables](references/mudblazor-css-variables.md) |
+| Palette validator, offline font scripts and repository discovery | [Repository tooling](references/repository-tooling.md) |
