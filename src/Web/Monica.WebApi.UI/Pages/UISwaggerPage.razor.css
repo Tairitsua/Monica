@@ -22,8 +22,7 @@
 .sw-root ::deep .sw-deprecated { text-decoration: line-through; }
 .sw-root ::deep button { cursor: pointer; }
 .sw-root ::deep button:focus-visible, .sw-root ::deep input:focus-visible { outline: 2px solid var(--mo-color-accent); outline-offset: 1px; }
-/* Keep MudBlazor button text crisp 500 weight so CJK labels stay light on Windows YaHei. */
-.sw-root ::deep .mo-vl-button.mud-button { font-weight: 500; }
+.sw-root ::deep .mo-vl-button.mo-button { font-weight: 500; }
 
 /* ---------- Topbar ---------- */
 .sw-root ::deep .sw-topbar {
@@ -34,7 +33,11 @@
 .sw-root ::deep .sw-topbar__left, .sw-root ::deep .sw-topbar__right, .sw-root ::deep .sw-custom-nav {
     display: flex; align-items: center; gap: 6px; min-width: 0;
 }
-.sw-root ::deep .sw-topbar__left { flex: 1 1 auto; overflow: hidden; }
+.sw-root ::deep .sw-topbar__left { flex: 1 1 auto; overflow: clip; container: sw-navigation / inline-size; }
+.sw-root ::deep .sw-custom-nav { flex: none; }
+.sw-root ::deep .sw-custom-nav .mo-button { white-space: nowrap; }
+.sw-root ::deep .sw-custom-nav > a { max-width: 9rem; }
+.sw-root ::deep .sw-custom-nav > a span { overflow: hidden; text-overflow: ellipsis; }
 .sw-root ::deep .sw-more-narrow { display: none; }
 .sw-root ::deep .sw-topbar__right { flex: 0 0 auto; gap: 4px; }
 .sw-root ::deep .sw-vsep { width: 1px; height: 18px; background: var(--mo-color-divider); flex-shrink: 0; margin: 0 2px; }
@@ -47,15 +50,15 @@
 .sw-root ::deep .sw-top-icon:hover { color: var(--mo-color-text); background: var(--mo-color-surface-muted); }
 
 /* Align ThemeSelector and CultureSelector icons to Shell's crisp 17px light icon metrics. */
-.sw-root ::deep .sw-topbar__right :is(.action-button.mud-icon-button, .culture-selector .mud-menu-icon-button-activator) {
+.sw-root ::deep .sw-topbar__right :is(.action-button.mo-icon-button, .culture-selector .mo-icon-button) {
     display: flex; align-items: center; justify-content: center; flex: none;
     width: 32px; height: 32px; padding: 6px; border-radius: 6px;
     color: var(--mo-color-text-muted);
 }
-.sw-root ::deep .sw-topbar__right :is(.action-button, .culture-selector .mud-menu-icon-button-activator) :is(.mud-icon-root, .mo-icon) {
+.sw-root ::deep .sw-topbar__right :is(.action-button, .culture-selector .mo-icon-button) .mo-icon {
     width: 17px; height: 17px; font-size: 17px;
 }
-.sw-root ::deep .sw-topbar__right :is(.action-button.mud-icon-button, .culture-selector .mud-menu-icon-button-activator):hover {
+.sw-root ::deep .sw-topbar__right :is(.action-button.mo-icon-button, .culture-selector .mo-icon-button):hover {
     color: var(--mo-color-text); background: var(--mo-color-surface-muted);
 }
 .sw-root ::deep .sw-brand {
@@ -191,8 +194,8 @@
     font-size: 12px; font-weight: 500; white-space: nowrap;
 }
 .sw-root ::deep .sw-rail-subbtn:hover { background: var(--mo-color-surface-muted); color: var(--mo-color-text); }
-.sw-root ::deep .sw-rail-filter-menu .mud-icon-button { width: 26px; height: 26px; padding: 5px; color: var(--mo-color-text-muted); }
-.sw-root ::deep .sw-rail-filter-menu .mud-icon-root { width: 14px; height: 14px; font-size: 14px; }
+.sw-root ::deep .sw-rail-filter-menu .mo-icon-button { min-width: 26px; min-height: 26px; width: 26px; height: 26px; padding: 5px; color: var(--mo-color-text-muted); }
+.sw-root ::deep .sw-rail-filter-menu .mo-icon { width: 14px; height: 14px; font-size: 14px; }
 .sw-root ::deep .sw-rail-filter-badge {
     display: inline-flex; align-items: center; justify-content: center; min-width: 16px; height: 16px;
     padding: 0 4px; border-radius: 999px; font-size: 10px; font-weight: 500;
@@ -381,7 +384,7 @@
 .sw-root ::deep .sw-enum-chip span, .sw-root ::deep .sw-enum-chip small { min-width: 0; }
 .sw-root ::deep .sw-param-input-row { display: flex; align-items: center; gap: 7px; min-width: 0; }
 .sw-root ::deep .sw-param-input-value { flex: 1; min-width: 0; }
-.sw-root ::deep .sw-array-row > .mud-icon-button { flex: 0 0 auto; }
+.sw-root ::deep .sw-array-row > .mo-icon-button { flex: 0 0 auto; }
 .sw-root ::deep .sw-input {
     box-sizing: border-box; border: 1px solid var(--mo-color-input-border); border-radius: 6px;
     height: 32px; padding: 0 9px; width: 100%; min-width: 0;
@@ -483,7 +486,7 @@
 .sw-root ::deep .sw-stale-pill { display: inline-flex; gap: 5px; align-items: center; align-self: flex-start; font-size: 11px; border: 1px solid color-mix(in srgb, var(--mo-color-warning) 30%, var(--mo-color-divider)); color: var(--mo-color-warning); background: color-mix(in srgb, var(--mo-color-warning) 8%, var(--mo-color-surface)); padding: 3px 8px; border-radius: 999px; }
 .sw-root ::deep .sw-response-image { max-width: 100%; max-height: 480px; object-fit: contain; }
 
-/* ---------- Side Sheet Title & Raw JSON (rendered inside MudDialogProvider portal) ---------- */
+/* ---------- Side Sheet Title & Raw JSON ---------- */
 .sw-sheet-title-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-width: 0; }
 .sw-sheet-title-copy { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1; }
 .sw-sheet-title { margin: 0; font-size: 15.5px; font-weight: 500; line-height: 1.35; color: var(--mo-color-text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -519,12 +522,15 @@
 @container api-stage (max-width: 720px) {
     .sw-root ::deep .sw-facts-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+@container sw-navigation (max-width: 930px) {
+    .sw-root ::deep .sw-custom-nav .sw-hide-md, .sw-root ::deep .sw-more-wide { display: none; }
+    .sw-root ::deep .sw-more-narrow { display: inline-flex; }
+}
 @container sw-page (max-width: 1080px) {
     .sw-root ::deep .sw-server-select { display: none; }
 }
 @container sw-page (max-width: 980px) {
-    .sw-root ::deep .sw-brand__title, .sw-root ::deep .sw-hide-md, .sw-root ::deep .sw-action-label, .sw-root ::deep .sw-more-wide { display: none; }
-    .sw-root ::deep .sw-more-narrow { display: inline-flex; }
+    .sw-root ::deep .sw-brand__title, .sw-root ::deep .sw-hide-md, .sw-root ::deep .sw-top-action .sw-action-label { display: none; }
     .sw-root ::deep .sw-doc-select { flex: 1 1 120px; max-width: 220px; }
 }
 @container sw-page (max-width: 900px) {
@@ -544,6 +550,6 @@
     .sw-root ::deep .sw-topbar { padding: 0 4px; gap: 3px; }
     .sw-root ::deep .sw-topbar__left, .sw-root ::deep .sw-topbar__right { gap: 2px; }
     .sw-root ::deep .sw-top-action { padding: 0 6px; }
-    .sw-root ::deep .sw-brand-mark { width: 22px; height: 22px; }
+    .sw-root ::deep .sw-brand { display: none; }
     .sw-root ::deep .sw-doc-select { max-width: 130px; }
 }

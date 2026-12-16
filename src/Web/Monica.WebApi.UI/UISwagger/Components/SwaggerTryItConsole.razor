@@ -5,11 +5,11 @@
         <div class="sw-console__bar-left">
             @if (Running)
             {
-                <MudButton Class="mo-vl-button sw-send" Variant="Variant.Outlined" Color="Color.Error" StartIcon="@MoIcons.Stop" Size="Size.Small" OnClick="@(() => Work.CancelAsync(Document.Name, Operation.OperationKey))">@L["Console:Cancel"]</MudButton>
+                <button type="button" class="mo-button mo-vl-button sw-send" data-tone="error" data-variant="outlined" data-size="small" @onclick="@(() => Work.CancelAsync(Document.Name, Operation.OperationKey))"><MoIcon Icon="@MoIcons.Stop" />@L["Console:Cancel"]</button>
             }
             else
             {
-                <MudButton Class="mo-vl-button sw-send" Variant="Variant.Filled" Color="Color.Primary" StartIcon="@MoIcons.Play" Size="Size.Small" title="@L["Console:LiveNote"]" OnClick="@(() => Work.ExecuteAsync(Document, Operation))">@L["Console:Send"] <kbd>Ctrl ↵</kbd></MudButton>
+                <button type="button" class="mo-button mo-vl-button sw-send" data-tone="primary" data-variant="filled" data-size="small" @onclick="@(() => Work.ExecuteAsync(Document, Operation))" title="@L["Console:LiveNote"]"><MoIcon Icon="@MoIcons.Play" />@L["Console:Send"] <kbd>Ctrl ↵</kbd></button>
             }
         </div>
         <button class="sw-text-action" @onclick="Reset">@L["Console:Reset"]</button>
@@ -22,7 +22,7 @@
                 {
                     <div class="sw-section-tools">
                         <div class="sw-segmented"><button aria-pressed="@(!Tabs.PowerShell ? "true" : "false")" @onclick="@(() => Tabs.PowerShell = false)">Bash</button><button aria-pressed="@(Tabs.PowerShell ? "true" : "false")" @onclick="@(() => Tabs.PowerShell = true)">PowerShell</button></div>
-                        <MudIconButton Icon="@(Tabs.MaskSecrets ? MoIcons.Eye : MoIcons.EyeOff)" Size="Size.Small" Class="mo-vl-icon-button" aria-label="@L["Console:MaskSecrets"]" title="@L["Console:MaskSecrets"]" OnClick="@(() => Tabs.MaskSecrets = !Tabs.MaskSecrets)" />
+                        <button type="button" class="mo-icon-button mo-vl-icon-button" data-size="small" @onclick="@(() => Tabs.MaskSecrets = !Tabs.MaskSecrets)" aria-label="@L["Console:MaskSecrets"]" title="@L["Console:MaskSecrets"]"><MoIcon Icon="@(Tabs.MaskSecrets ? MoIcons.Eye : MoIcons.EyeOff)" /></button>
                         <MoCopyButton Value="@Curl" Label="@L["Console:CopyCurl"]" />
                     </div>
                 }
@@ -33,7 +33,7 @@
             <div class="sw-console__subhead"><h3>@L["Console:Response"]</h3></div>
             @if (Running)
             {
-                <MoContentState Compact="true" Loading="true"><MudProgressCircular Indeterminate="true" /><p>@L["Console:Running"]</p></MoContentState>
+                <MoContentState Compact="true" Loading="true"><span class="mo-spinner" aria-hidden="true"></span><p>@L["Console:Running"]</p></MoContentState>
             }
             else if (Snapshot is not { } snapshot)
             {
@@ -58,7 +58,7 @@
                 {
                     <MoSemanticCallout Compact="true" Severity="MoVisualRole.Info">
                         @(response.IsTruncated ? L["Console:Truncated"] : L["Console:Binary"])
-                        @if (response.DownloadToken is { } token) { <MudButton Class="mo-vl-button" Variant="Variant.Outlined" StartIcon="@MoIcons.Download" OnClick="@(() => Work.DownloadAsync(token, response.ContentType))">@L["Console:Download"]</MudButton> }
+                        @if (response.DownloadToken is { } token) { <button type="button" class="mo-button mo-vl-button" data-variant="outlined" @onclick="@(() => Work.DownloadAsync(token, response.ContentType))"><MoIcon Icon="@MoIcons.Download" />@L["Console:Download"]</button> }
                     </MoSemanticCallout>
                 }
                 <div class="sw-tabs"><button aria-pressed="@(!Tabs.ResponseHeaders ? "true" : "false")" @onclick="@(() => Tabs.ResponseHeaders = false)">@L["Console:Body"]</button><button aria-pressed="@(Tabs.ResponseHeaders ? "true" : "false")" @onclick="@(() => Tabs.ResponseHeaders = true)">@L["Console:Headers"]</button></div>

@@ -8,9 +8,9 @@
             @if (Operation.RequestBody.Content.Length > 1)
             {
                 <div class="sw-media-select">
-                    <MudSelect T="string" Value="@Draft.ContentType" ValueChanged="ChangeMedia" Dense="true" Variant="Variant.Outlined" Class="mo-select-compact" PopoverClass="mo-select-compact-popover" aria-label="@L["Request:ContentType"]">
-                        @foreach (var type in Operation.RequestBody.Content) { <MudSelectItem T="string" Value="@type.ContentType">@type.ContentType</MudSelectItem> }
-                    </MudSelect>
+                    <select class="mo-input mo-select-compact" aria-label="@L["Request:ContentType"]" @bind:get="@Draft.ContentType" @bind:set="ChangeMedia">
+                        @foreach (var type in Operation.RequestBody.Content) { <option value="@type.ContentType">@type.ContentType</option> }
+                    </select>
                 </div>
             }
             else if (!string.IsNullOrEmpty(Draft.ContentType))
@@ -58,10 +58,10 @@
                             }
                             else if (field.Schema.EnumValues.Length > 0)
                             {
-                                <MudSelect T="string" Value="@Draft.FormValues.GetValueOrDefault(field.Name, "")" ValueChanged="@((string value) => SetForm(field.Name, value))" Dense="true" Variant="Variant.Outlined" Class="mo-select-compact" PopoverClass="mo-select-compact-popover">
-                                    <MudSelectItem T="string" Value="@string.Empty">@L["Request:Unset"]</MudSelectItem>
-                                    @foreach (var item in field.Schema.EnumValues) { <MudSelectItem T="string" Value="@item.Value">@item.Label</MudSelectItem> }
-                                </MudSelect>
+                                <select class="mo-input mo-select-compact" aria-label="@field.Name" @bind:get="@Draft.FormValues.GetValueOrDefault(field.Name, "")" @bind:set="@(value => SetForm(field.Name, value ?? string.Empty))">
+                                    <option value="@string.Empty">@L["Request:Unset"]</option>
+                                    @foreach (var item in field.Schema.EnumValues) { <option value="@item.Value">@item.Label</option> }
+                                </select>
                             }
                             else
                             {
@@ -117,7 +117,7 @@
             foreach (var entry in _inputs) Work.RegisterFileInput(entry.Key, entry.Value);
         }
     }
-    private void ChangeMedia(string value) { _inputs.Clear(); Draft.ChangeMedia(Operation.RequestBody?.Content.FirstOrDefault(media => media.ContentType == value)); Work.Changed(); }
+    private void ChangeMedia(string? value) { _inputs.Clear(); Draft.ChangeMedia(Operation.RequestBody?.Content.FirstOrDefault(media => media.ContentType == value)); Work.Changed(); }
     private void SetBody(string value) { Draft.ChangeBody(value); Work.Changed(); }
     private void SetForm(string name, string value) { Draft.FormValues[name] = value; Draft.Touch(); Work.Changed(); }
     private void FileChanged(string name, ChangeEventArgs e)
