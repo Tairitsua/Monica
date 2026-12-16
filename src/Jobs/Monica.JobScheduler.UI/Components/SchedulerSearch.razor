@@ -1,0 +1,67 @@
+@implements IDisposable
+
+<div class="scheduler-search">
+    <MoIcon Icon="@MoIcons.Search" Size="1rem" />
+    <input type="search" class="mo-input" aria-label="@Label" placeholder="@(Placeholder ?? Label)"
+           @bind:get="_draft" @bind:set="InputAsync" @bind:event="oninput" @onkeydown="HandleKeyDownAsync" />
+</div>
+
+@code {
+    /// <summary>Gets the search term committed by the query owner.</summary>
+    [Parameter] public string? Value { get; set; }
+
+    /// <summary>Gets the accessible name of this search field.</summary>
+    [Parameter, EditorRequired] public string Label { get; set; } = null!;
+
+    /// <summary>Gets the entry hint. Defaults to the label.</summary>
+    [Parameter] public string? Placeholder { get; set; }
+
+    /// <summary>Gets the time in milliseconds to wait for more input. Enter commits pending edits immediately.</summary>
+    [Parameter] public int Delay { get; set; } = 300;
+
+    /// <summary>Receives the edited term, including an empty string when cleared.</summary>
+    [Parameter, EditorRequired] public EventCallback<string> Search { get; set; }
+
+    private CancellationTokenSource? _pending;
+    private string? _accepted;
+    private string _draft = "";
+
+    protected override void OnParametersSet()
+    {
+        if (_accepted == Value) return;
+        _accepted = Value;
+        _pending?.Cancel();
+        _pending = null;
+        _draft = Value ?? "";
+    }
+
+    private async Task InputAsync(string? value)
+    {
+        _draft = value ?? "";
+        _pending?.Cancel();
+        using var delay = _pending = new CancellationTokenSource();
+        try
+        {
+            await Task.Delay(Delay, delay.Token);
+        }
+        catch (OperationCanceledException) when (delay.IsCancellationRequested) { return; }
+        if (_pending == delay) await CommitAsync();
+    }
+
+    private Task HandleKeyDownAsync(KeyboardEventArgs key) =>
+        key.Key == "Enter" && _pending is not null ? CommitAsync() : Task.CompletedTask;
+
+    private Task CommitAsync()
+    {
+        _pending?.Cancel();
+        _pending = null;
+        return Search.InvokeAsync(_draft);
+    }
+
+    /// <inheritdoc />
+    public void Dispose()
+    {
+        _pending?.Cancel();
+        _pending = null;
+    }
+}

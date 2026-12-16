@@ -12,32 +12,36 @@
 <div class="seeder-filters" role="search" aria-label="@L["Filters:AriaLabel"]">
     <div class="seeder-filter-tools">
         <div class="seeder-filter-search">
-            <MudTextField T="string" Value="@Session.SearchText" ValueChanged="@ChangeSearch"
-                          Placeholder="@L["Filters:SearchPlaceholder"]" aria-label="@L["Filters:SearchLabel"]"
-                          Immediate="true" DebounceInterval="200" Variant="Variant.Outlined" Margin="Margin.Dense"
-                          Adornment="Adornment.Start" AdornmentIcon="@MoIcons.Search" />
+            <SchedulerSearch Value="@Session.SearchText" Search="ChangeSearch" Delay="200"
+                             Label="@L["Filters:SearchLabel"]" Placeholder="@L["Filters:SearchPlaceholder"]" />
         </div>
         <div class="seeder-filter-selects">
-            <MudSelect T="SeederCriticality?" Value="@Session.CriticalityFilter" ValueChanged="@ChangeCriticality"
-                       Label="@L["Filters:CriticalityLabel"]" Variant="Variant.Outlined" Margin="Margin.Dense" Dense="true">
-                <MudSelectItem T="SeederCriticality?" Value="@((SeederCriticality?)null)">@L["Filters:AnyCriticality"]</MudSelectItem>
-                <MudSelectItem T="SeederCriticality?" Value="@SeederCriticality.Required">@L.GetText(SeederCriticality.Required)</MudSelectItem>
-                <MudSelectItem T="SeederCriticality?" Value="@SeederCriticality.Optional">@L.GetText(SeederCriticality.Optional)</MudSelectItem>
-            </MudSelect>
-            <MudSelect T="SeederFailureBehavior?" Value="@Session.FailureBehaviorFilter" ValueChanged="@ChangeFailure"
-                       Label="@L["Filters:FailureBehaviorLabel"]" Variant="Variant.Outlined" Margin="Margin.Dense" Dense="true">
-                <MudSelectItem T="SeederFailureBehavior?" Value="@((SeederFailureBehavior?)null)">@L["Filters:AnyFailureBehavior"]</MudSelectItem>
-                <MudSelectItem T="SeederFailureBehavior?" Value="@SeederFailureBehavior.ContinueAndRecord">@L.GetText(SeederFailureBehavior.ContinueAndRecord)</MudSelectItem>
-                <MudSelectItem T="SeederFailureBehavior?" Value="@SeederFailureBehavior.FailFast">@L.GetText(SeederFailureBehavior.FailFast)</MudSelectItem>
-            </MudSelect>
-            <MudSelect T="SeederLedgerSort" Value="@Session.Sort" ValueChanged="@ChangeSort"
-                       Label="@L["Filters:SortLabel"]" Variant="Variant.Outlined" Margin="Margin.Dense" Dense="true">
-                <MudSelectItem Value="@SeederLedgerSort.Status">@L["Filters:SortByStatus"]</MudSelectItem>
-                <MudSelectItem Value="@SeederLedgerSort.Wave">@L["Filters:SortByWave"]</MudSelectItem>
-                <MudSelectItem Value="@SeederLedgerSort.Duration">@L["Filters:SortByDuration"]</MudSelectItem>
-                <MudSelectItem Value="@SeederLedgerSort.Attempts">@L["Filters:SortByAttempts"]</MudSelectItem>
-                <MudSelectItem Value="@SeederLedgerSort.Name">@L["Filters:SortByName"]</MudSelectItem>
-            </MudSelect>
+            <label>
+                @L["Filters:CriticalityLabel"]
+                <select class="mo-input" @bind:get="Session.CriticalityFilter" @bind:set="ChangeCriticality">
+                    <option value="">@L["Filters:AnyCriticality"]</option>
+                    <option value="@SeederCriticality.Required">@L.GetText(SeederCriticality.Required)</option>
+                    <option value="@SeederCriticality.Optional">@L.GetText(SeederCriticality.Optional)</option>
+                </select>
+            </label>
+            <label>
+                @L["Filters:FailureBehaviorLabel"]
+                <select class="mo-input" @bind:get="Session.FailureBehaviorFilter" @bind:set="ChangeFailure">
+                    <option value="">@L["Filters:AnyFailureBehavior"]</option>
+                    <option value="@SeederFailureBehavior.ContinueAndRecord">@L.GetText(SeederFailureBehavior.ContinueAndRecord)</option>
+                    <option value="@SeederFailureBehavior.FailFast">@L.GetText(SeederFailureBehavior.FailFast)</option>
+                </select>
+            </label>
+            <label>
+                @L["Filters:SortLabel"]
+                <select class="mo-input" @bind:get="Session.Sort" @bind:set="ChangeSort">
+                    <option value="@SeederLedgerSort.Status">@L["Filters:SortByStatus"]</option>
+                    <option value="@SeederLedgerSort.Wave">@L["Filters:SortByWave"]</option>
+                    <option value="@SeederLedgerSort.Duration">@L["Filters:SortByDuration"]</option>
+                    <option value="@SeederLedgerSort.Attempts">@L["Filters:SortByAttempts"]</option>
+                    <option value="@SeederLedgerSort.Name">@L["Filters:SortByName"]</option>
+                </select>
+            </label>
         </div>
     </div>
     <div class="seeder-filter-statuses" role="group" aria-label="@L["Filters:StatusLabel"]">

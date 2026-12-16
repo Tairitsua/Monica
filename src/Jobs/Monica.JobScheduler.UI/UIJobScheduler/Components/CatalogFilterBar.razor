@@ -10,19 +10,35 @@
     </div>
     <div class="catalog-filter__query">
         <div class="catalog-filter__search">
-            <MudTextField T="string" Value="@SearchText" ValueChanged="SearchTextChanged" Placeholder="@L["Workspace:CatalogSearch"]" aria-label="@L["Workspace:CatalogSearch"]" DebounceInterval="300" OnDebounceIntervalElapsed="ApplySearchAsync" Clearable="true" Variant="Variant.Outlined" Margin="Margin.Dense" Adornment="Adornment.Start" AdornmentIcon="@MoIcons.Search" ClearIcon="@MoIcons.Close" />
+            <SchedulerSearch Value="@SearchText" Label="@L["Workspace:CatalogSearch"]" Search="ApplySearchAsync" />
         </div>
         <div class="catalog-filter__owner">
-            <MudSelect T="string" Value="@OwnerId" ValueChanged="ChangeOwnerAsync" aria-label="@L["Catalog:Filters:Owner"]" Variant="Variant.Outlined" Margin="Margin.Dense" OpenIcon="@MoIcons.ChevronDown" CloseIcon="@MoIcons.ChevronUp">
-                <MudSelectItem T="string" Value="@((string?)null)">@L["Catalog:Filters:AnyOwner"]</MudSelectItem>
-                @foreach(var owner in OwnerFacets) { <MudSelectItem T="string" Value="@owner.Key">@owner.Key</MudSelectItem> }
-            </MudSelect>
+            <select class="mo-input" aria-label="@L["Catalog:Filters:Owner"]"
+                    @bind:get="OwnerId" @bind:set="ChangeOwnerAsync">
+                <option value="">@L["Catalog:Filters:AnyOwner"]</option>
+                @foreach (var owner in OwnerFacets)
+                {
+                    <option value="@owner.Key">@owner.Key</option>
+                }
+                @if (OwnerId is not null && !OwnerFacets.Any(owner => owner.Key == OwnerId))
+                {
+                    <option value="@OwnerId">@OwnerId</option>
+                }
+            </select>
         </div>
         <div class="catalog-filter__types" role="group" aria-label="@L["Catalog:Filters:Type"]">
             <button type="button" aria-pressed="@((SelectedJobType is null).ToString().ToLowerInvariant())" @onclick="@(() => JobTypeSelected.InvokeAsync((JobType?)null))">@L["Catalog:Filters:AnyType"]</button>
             @foreach(var type in Enum.GetValues<JobType>()) { <button type="button" aria-pressed="@((SelectedJobType == type).ToString().ToLowerInvariant())" @onclick="@(() => JobTypeSelected.InvokeAsync(type))">@L[$"JobTypes:{type}"]</button> }
         </div>
-        <div class="catalog-filter__sort"><span>@L["Workspace:SortLabel"]</span><MudSelect T="string" Value="@Sort" ValueChanged="SortSelected" aria-label="@L["Workspace:SortLabel"]" Variant="Variant.Outlined" Margin="Margin.Dense" OpenIcon="@MoIcons.ChevronDown" CloseIcon="@MoIcons.ChevronUp">@foreach(var sort in new[] { "attention", "name", "owner", "next" }) { <MudSelectItem T="string" Value="@sort">@L[$"Workspace:Sorts:{sort}"]</MudSelectItem> }</MudSelect></div>
+        <label class="catalog-filter__sort">
+            <span>@L["Workspace:SortLabel"]</span>
+            <select class="mo-input" @bind:get="Sort" @bind:set="SortSelected.InvokeAsync">
+                @foreach (var sort in new[] { "attention", "name", "owner", "next" })
+                {
+                    <option value="@sort">@L[$"Workspace:Sorts:{sort}"]</option>
+                }
+            </select>
+        </label>
     </div>
     @if (OwnerId is not null || Cadence is not null || Standing is not null || SelectedDisabledState is not null || !string.IsNullOrEmpty(SearchText) || SelectedJobType is not null)
     {
@@ -69,27 +85,7 @@
     [Parameter] public string Sort { get; set; } = "attention";
     /// <summary>Persists the selected ordering.</summary>
     [Parameter] public EventCallback<string> SortSelected { get; set; }
-    private async Task ChangeOwnerAsync(string? value) { await OwnerIdChanged.InvokeAsync(value); await SearchRequested.InvokeAsync(); }
+    private async Task ChangeOwnerAsync(string? value) { await OwnerIdChanged.InvokeAsync(string.IsNullOrEmpty(value) ? null : value); await SearchRequested.InvokeAsync(); }
     private async Task ApplySearchAsync(string value) { await SearchTextChanged.InvokeAsync(value); await SearchRequested.InvokeAsync(); }
     private static string Tone(string standing) => standing switch { "attention" => "error", "healthy" => "success", "ondemand" => "primary", _ => "neutral" };
-    private IReadOnlyList<PolicyOption> PolicyOptions =>
-    [
-        new(null, L["Catalog:Filters:AnyPolicy"], "neutral"),
-        new(false, L["Catalog:Enabled"], "success"),
-        new(true, L["Catalog:Disabled"], "warning")
-    ];
-
-    private async Task HandleSearchKeyDown(KeyboardEventArgs args)
-    {
-        if (args.Key == "Enter" && !IsLoading) await SearchRequested.InvokeAsync();
-    }
-
-    private static string GetJobTypeIcon(JobType type) => type switch
-    {
-        JobType.Recurring => MoIcons.History,
-        JobType.Triggered => MoIcons.Zap,
-        _ => MoIcons.Briefcase
-    };
-
-    private sealed record PolicyOption(bool? Value, string Label, string Tone);
 }
