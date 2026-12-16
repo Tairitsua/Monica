@@ -73,7 +73,8 @@
             <TerminalHistory Session="Session" Limit="Environment.MaxHistoryEntries" Disabled="ReuseDisabled"
                              Search="@HistorySearch" SearchChanged="HistorySearchChanged" Reuse="Reuse" />
         </MoTab>
-        <MoTab Label="@L["Labels:Evidence"]" LabelContent="@TabLabel(L["Labels:Evidence"], MoIcons.Receipt)" Disabled="@(LatestMode is null && ActiveTab != 2)">
+        <MoTab Label="@L["Labels:Evidence"]" LabelContent="@TabLabel(L["Labels:Evidence"], MoIcons.Receipt)"
+               Disabled="@(LatestMode is null && ActiveTab != 2)">
             <div class="tm-sheet-stack">
                 @if (ResolvedMode == "current" && Session.ActiveCommand is { } command)
                 {
@@ -211,8 +212,8 @@
             <div class="tm-sheet-cmd-btns">
                 @if (canReuse)
                 {
-                    <MudButton Size="Size.Small" Variant="Variant.Outlined" StartIcon="@MoIcons.ArrowUpLeft"
-                               Disabled="@ReuseDisabled" OnClick="@(() => Reuse.InvokeAsync(text))">@L["Actions:Reuse"]</MudButton>
+                    <button type="button" class="mo-button" data-variant="outlined" data-size="small"
+                            disabled="@ReuseDisabled" @onclick="@(() => Reuse.InvokeAsync(text))"><MoIcon Icon="@MoIcons.ArrowUpLeft" />@L["Actions:Reuse"]</button>
                 }
                 <MoCopyButton Value="@text" Label="@L["Actions:Copy"]" />
             </div>

@@ -38,8 +38,8 @@
     }
 }
 .tm-page ::deep .tm-mh .mo-vl-actions { gap: 6px; }
-.tm-page ::deep .tm-mh .mud-button { min-height: 32px; padding-inline: 10px; }
-.tm-page ::deep .tm-mh .mud-button-outlined {
+.tm-page ::deep .tm-mh .mo-button { min-height: 32px; padding-inline: 10px; }
+.tm-page ::deep .tm-mh .mo-button[data-variant="outlined"] {
     border-color: var(--mo-color-input-border);
     background: var(--mo-color-surface);
 }
@@ -352,7 +352,7 @@
     .tm-active-meta { display: none; }
     .tm-active-bar { padding-inline: 6px; }
     .tm-active-actions { gap: 4px; }
-    .tm-active-actions ::deep .mud-button { min-width: 0; padding-inline: 5px; }
+    .tm-active-actions .mo-button { min-width: 0; padding-inline: 5px; }
 }
 @media (min-width: 1160px) and (min-height: 840px) {
     .tm-page:not(:has(.tm-alert-row)) { block-size: 100%; padding-block-end: 20px; }

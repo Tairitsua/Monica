@@ -6,7 +6,6 @@ using Monica.DevOps.UI.Localization;
 using Monica.DevOps.UI.Terminal.Pages;
 using Monica.UI.Shell.Models;
 using Monica.UI.Icons;
-using MudBlazor;
 
 // ReSharper disable once CheckNamespace
 namespace Monica.Modules;
@@ -60,11 +59,6 @@ public sealed class ModuleTerminalUI : MonicaModule<ModuleTerminalUIOption>, IUI
             }));
     }
 }
-
-/// <summary>
-/// Registration extensions for the local terminal UI module.
-/// </summary>
-
 
 /// <summary>
 /// Options for the local terminal UI module.

@@ -145,7 +145,7 @@ export function createTerminalScroller(element, receiver) {
     const onWorkbenchKeyDown = event => {
         const target = event.target.closest("[data-terminal-keys]");
         if (!target || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
-        if (event.isComposing) {
+        if (event.isComposing || event.keyCode === 229) {
             if (target.dataset.terminalKeys === "draft") event.stopPropagation();
             return;
         }

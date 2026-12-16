@@ -3,6 +3,7 @@
 @using Monica.DevOps.Terminal.Facades
 @using Monica.DevOps.Terminal.Models
 @using Monica.DevOps.UI.Terminal.State
+@using Monica.UI.Shared.Components.Dialogs
 @using Monica.UI.Shared.Components.Visual
 @using Monica.UI.Shared.Services
 @using Monica.UI.Shell.Support
@@ -14,8 +15,8 @@
 @inject ILogger<UITerminalPage> Logger
 @inject MoTimeFormatter UiTime
 @inject NavigationManager Navigation
-@inject IDialogService Dialogs
-@inject ISnackbar Snackbar
+@inject MoDialogs Dialogs
+@inject MoNotifications Notifications
 
 <PageTitle>@L["Pages:Terminal:Title"]</PageTitle>
 
@@ -52,19 +53,21 @@
                     <b class="mo-vl-mono">@UiTime.FormatTime(observed)</b>
                 </div>
             }
-            <MudButton Size="Size.Small" Variant="Variant.Outlined" StartIcon="@MoIcons.Refresh"
-                       Disabled="@(!_visit.CanChangeSession || _visit.IsRefreshing)" OnClick="RefreshAsync">
+            <button type="button" class="mo-button" data-variant="outlined" data-size="small"
+                    disabled="@(!_visit.CanChangeSession || _visit.IsRefreshing)"
+                    @onclick="RefreshAsync"><MoIcon Icon="@MoIcons.Refresh" />
                 @(_visit.IsRefreshing ? L["Actions:Refreshing"] : L["Actions:Refresh"])
-            </MudButton>
+            </button>
             @if (session is not null)
             {
-                <MudButton Size="Size.Small" Variant="Variant.Outlined" StartIcon="@MoIcons.Info"
-                           OnClick="@(() => OpenSheet("host"))">@L["Labels:SessionHost"]</MudButton>
+                <button type="button" class="mo-button" data-variant="outlined" data-size="small"
+                        @onclick="@(() => OpenSheet("host"))"><MoIcon Icon="@MoIcons.Info" />@L["Labels:SessionHost"]</button>
             }
             @if (_visit.IsInitialized)
             {
-                <MudButton Size="Size.Small" Variant="Variant.Outlined" StartIcon="@MoIcons.Add"
-                           Disabled="@(!_visit.CanChangeSession || _presentingDialog)" OnClick="NewSessionAsync">@L["Actions:NewSession"]</MudButton>
+                <button type="button" class="mo-button" data-variant="outlined" data-size="small"
+                        disabled="@(!_visit.CanChangeSession)" aria-disabled="@(_presentingDialog ? "true" : null)"
+                        @onclick="NewSessionAsync"><MoIcon Icon="@MoIcons.Add" />@L["Actions:NewSession"]</button>
             }
         </Actions>
     </MoPageMasthead>
@@ -73,15 +76,17 @@
     {
         <div class="tm-alert-row">
             <MoSemanticCallout Severity="MoVisualRole.Warning" Title="@L["States:Stale"]">@readFailure</MoSemanticCallout>
-            <MudButton Size="Size.Small" Variant="Variant.Outlined" StartIcon="@MoIcons.Refresh"
-                       Disabled="@(!_visit.CanChangeSession || _visit.IsRefreshing)" OnClick="_visit.RefreshAsync">@L["Actions:Retry"]</MudButton>
+            <button type="button" class="mo-button" data-variant="outlined" data-size="small"
+                    disabled="@(!_visit.CanChangeSession || _visit.IsRefreshing)"
+                    @onclick="_visit.RefreshAsync"><MoIcon Icon="@MoIcons.Refresh" />@L["Actions:Retry"]</button>
         </div>
     }
     @if (_visit.OperationFailure is { } operationFailure)
     {
         <div class="tm-alert-row">
             <MoSemanticCallout Severity="MoVisualRole.Error" Title="@L["States:OperationFailed"]">@operationFailure</MoSemanticCallout>
-            <MudButton Size="Size.Small" Variant="Variant.Text" OnClick="_visit.DismissOperationFailure">@L["Actions:Dismiss"]</MudButton>
+            <button type="button" class="mo-button" data-variant="text" data-size="small"
+                    @onclick="_visit.DismissOperationFailure">@L["Actions:Dismiss"]</button>
         </div>
     }
     @if (session?.LastExecutionFailure is { } executionFailure)
@@ -90,7 +95,8 @@
             <MoSemanticCallout Severity="MoVisualRole.Error" Title="@L["States:ExecutionFailedTitle"]">
                 <code class="mo-vl-mono">@executionFailure.Command</code> — @executionFailure.Message <span class="tm-muted">@L["Evidence:FailureNote"]</span>
             </MoSemanticCallout>
-            <MudButton Size="Size.Small" Variant="Variant.Outlined" OnClick="@(() => OpenSheet("failure"))">@L["Actions:Details"]</MudButton>
+            <button type="button" class="mo-button" data-variant="outlined" data-size="small"
+                    @onclick="@(() => OpenSheet("failure"))">@L["Actions:Details"]</button>
         </div>
     }
 
@@ -104,12 +110,12 @@
                     <h2>@L["States:InitializationFailed"]</h2>
                     <p>@(_visit.OwnerStorageFailure is not null ? L["Messages:OwnerStorageFailed"].Value : failure)</p>
                     <p>@L["Evidence:InitializationNote"]</p>
-                    <MudButton Variant="Variant.Filled" Color="Color.Primary" DropShadow="false" StartIcon="@MoIcons.Refresh"
-                               OnClick="_visit.InitializeAsync">@L["Actions:Retry"]</MudButton>
+                    <button type="button" class="mo-button" data-tone="primary" data-variant="filled"
+                            @onclick="_visit.InitializeAsync"><MoIcon Icon="@MoIcons.Refresh" />@L["Actions:Retry"]</button>
                 }
                 else
                 {
-                    <MudProgressCircular Indeterminate="true" Size="Size.Small" Color="Color.Primary" />
+                    <span class="mo-spinner" data-tone="primary" data-size="small" aria-hidden="true"></span>
                     <p>@L["States:Loading"]</p>
                 }
             </MoContentState>
@@ -122,8 +128,9 @@
                 <span class="mo-vl-tile mo-vl-role--warning"><MoIcon Icon="@MoIcons.Terminal" Size="16px" /></span>
                 <h2>@L["States:NoSession"]</h2>
                 <p>@L["Evidence:NoSessionNote"]</p>
-                <MudButton Variant="Variant.Filled" Color="Color.Primary" DropShadow="false" StartIcon="@MoIcons.Add"
-                           Disabled="@(!_visit.CanChangeSession || _presentingDialog)" OnClick="NewSessionAsync">@L["Actions:NewSession"]</MudButton>
+                <button type="button" class="mo-button" data-tone="primary" data-variant="filled"
+                        disabled="@(!_visit.CanChangeSession)" aria-disabled="@(_presentingDialog ? "true" : null)"
+                        @onclick="NewSessionAsync"><MoIcon Icon="@MoIcons.Add" />@L["Actions:NewSession"]</button>
             </MoContentState>
         </section>
     }
@@ -193,7 +200,7 @@
                         <MoIcon Icon="@MoIcons.ClearList" Size="15px" />@L["Actions:ClearShort"]
                     </button>
                     <button type="button" class="tm-toolbar-action tm-close-sess-btn" title="@L["Actions:CloseSession"]"
-                            disabled="@(!_visit.CanChangeSession || _presentingDialog)" @onclick="@(() => CloseSessionAsync(session))">
+                            disabled="@(!_visit.CanChangeSession)" aria-disabled="@(_presentingDialog ? "true" : null)" @onclick="@(() => CloseSessionAsync(session))">
                         <MoIcon Icon="@MoIcons.Close" Size="15px" />@L["Actions:CloseShort"]
                     </button>
                 </div>
@@ -218,7 +225,8 @@
                                     </span>
                                 </div>
                                 <div class="tm-active-actions">
-                                    <MudButton Size="Size.Small" Variant="Variant.Text" OnClick="@(() => OpenSheet("current"))">@L["Actions:Details"]</MudButton>
+                                    <button type="button" class="mo-button" data-variant="text" data-size="small"
+                                            @onclick="@(() => OpenSheet("current"))">@L["Actions:Details"]</button>
                                     <button type="button" class="mo-vl-soft-action mo-vl-role--warning" disabled="@(!_visit.CanCancel)"
                                             @onclick="@(() => CancelAsync(session.Id, active.CommandId))">
                                         <MoIcon Icon="@MoIcons.StopCircle" Size="15px" />
@@ -233,7 +241,8 @@
                                             ResetFilters="ResetFilter" FollowChanged="FollowChanged" Reuse="ReuseAsync" />
                         @if (_followPaused)
                         {
-                            <button type="button" class="mo-vl-soft-action mo-vl-role--primary tm-follow-latest" @onclick="RevealLatestAsync">
+                            <button type="button" class="mo-vl-soft-action mo-vl-role--primary tm-follow-latest"
+                                    @onclick="RevealLatestAsync">
                                 <MoIcon Icon="@MoIcons.ArrowDown" Size="15px" />@L["Actions:Latest"]
                                 @if (HasUnseen(session)) { <span class="mo-vl-badge">@L["Labels:NewOutput"]</span> }
                             </button>
@@ -255,7 +264,8 @@
                                 <MoIcon Icon="@MoIcons.History" Size="15px" />
                                 <h3>@L["Labels:History"]</h3><span class="tm-count mo-vl-mono">@session.History.Length.ToString("N0")</span>
                             </div>
-                            <button type="button" class="mo-vl-search-clear" aria-label="@L["Actions:CloseContext"]" @onclick="@(() => _inlineHistory = false)">
+                            <button type="button" class="mo-vl-search-clear" aria-label="@L["Actions:CloseContext"]"
+                                    @onclick="@(() => _inlineHistory = false)">
                                 <MoIcon Icon="@MoIcons.Close" Size="15px" />
                             </button>
                         </header>
