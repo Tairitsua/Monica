@@ -8,11 +8,15 @@
 @using Monica.Logging.UI.UILogging.Support
 @using Monica.UI.Shared.Components.ContextMenu
 @using Monica.UI.Shared.Components.Dialogs
+@using Microsoft.JSInterop.Infrastructure
+@using Monica.UI.Hosting
+@using Monica.UI.Shell.Support
 @inject MoDialogs Dialogs
 @inject MoNotifications Notifications
 @inject IStringLocalizer<LoggingResource> L
 @inject Monica.UI.Shared.Services.MoTimeFormatter UiTime
 @inject IJSRuntime JsRuntime
+@inject UIBrowserLifetime BrowserLifetime
 @inject ILogger<LogViewer> Logger
 @implements IAsyncDisposable
 
@@ -149,12 +153,11 @@
     private const int RowsPerPage = 100;
     private const string JsModulePath = "./_content/Monica.Logging.UI/js/logging-ui.js";
     private readonly object _ownershipLock = new();
-    private readonly SemaphoreSlim _interopGate = new(1, 1);
     private readonly HashSet<Task> _operations = [];
     private readonly List<int> _matchedLineIndices = [];
     private ElementReference _scrollContainer;
     private ElementReference _newestButton;
-    private IJSObjectReference? _jsModule;
+    private JsModuleSession _jsModule = null!;
     private MoDialogSession? _dialog;
     private ViewerLineReference? _inspectedReference;
     private Task? _disposeTask;
@@ -213,6 +216,9 @@
     private int PageStartDisplay => CurrentLines.Count == 0 ? 0 : PageStart + 1;
     private int PageEnd => Math.Min(CurrentLines.Count, PageStart + RowsPerPage);
     private bool CanLoadEarlier => LoadMoreRequested is not null && (FirstRetainedLineNumber ?? CurrentLines.FirstOrDefault()?.AbsoluteLineNumber) is > 1;
+    protected override void OnInitialized()
+        => _jsModule = new JsModuleSession(JsRuntime, JsModulePath, BrowserLifetime);
+
     protected override void OnParametersSet()
     {
         if (_disposed) return;
@@ -283,7 +289,11 @@
     protected override Task OnAfterRenderAsync(bool firstRender) => RunOwned(async () =>
     {
         if (_disposed) return;
-        if (_focusHeaderAfterDialog) { _focusHeaderAfterDialog = false; await _newestButton.FocusAsync(); }
+        if (_focusHeaderAfterDialog)
+        {
+            _focusHeaderAfterDialog = false;
+            await _newestButton.FocusAsync().AsTask().WaitAsync(BrowserLifetime.Closed);
+        }
         if (_disposed) return;
         var moved = false;
         if (_pendingPositionRestore is { } position)
@@ -347,7 +357,7 @@
             }
             return count > 0;
         }
-        catch (Exception exception) when (!_disposed)
+        catch (Exception exception) when (!_disposed && !BrowserLifetime.Closed.IsCancellationRequested)
         {
             Logger.LogError(exception, "Earlier log lines could not be loaded.");
             Notifications.Publish(L["Page:Components:Viewer:Messages:LoadMoreFailed", exception.Message], MoNoticeKind.Error); _pendingHistoryAnchor = null; return false;
@@ -678,7 +688,7 @@
     {
         lock (_ownershipLock)
         {
-            if (_disposed) return Task.CompletedTask;
+            if (_disposed || BrowserLifetime.Closed.IsCancellationRequested) return Task.CompletedTask;
             var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
             _operations.Add(completion.Task); _ = ExecuteOwnedAsync(operation, completion); return completion.Task;
         }
@@ -686,30 +696,22 @@
     private async Task ExecuteOwnedAsync(Func<Task> operation, TaskCompletionSource completion)
     {
         try { await operation(); completion.TrySetResult(); }
-        catch (OperationCanceledException) when (_disposed) { completion.TrySetResult(); }
+        catch (OperationCanceledException) when (BrowserLifetime.Closed.IsCancellationRequested) { completion.TrySetResult(); }
         catch (JSDisconnectedException) { completion.TrySetResult(); }
         catch (Exception exception) { Logger.LogError(exception, "A log reader operation failed."); completion.TrySetException(exception); }
         finally { lock (_ownershipLock) _operations.Remove(completion.Task); }
     }
+
     private async ValueTask<T?> InvokeJsAsync<T>(string identifier, params object?[] args)
     {
-        await _interopGate.WaitAsync();
-        try { if (_disposed) return default; var module = await GetOrImportJsModuleAsync(); return module is null || _disposed ? default : await module.InvokeAsync<T>(identifier, args); }
-        finally { _interopGate.Release(); }
+        if (_disposed) return default;
+        try { return await _jsModule.InvokeAsync<T>(identifier, args); }
+        catch (ObjectDisposedException) when (_disposed) { return default; }
     }
+
     private async ValueTask InvokeJsVoidAsync(string identifier, params object?[] args)
-    {
-        await _interopGate.WaitAsync();
-        try { if (_disposed) return; var module = await GetOrImportJsModuleAsync(); if (module is not null && !_disposed) await module.InvokeVoidAsync(identifier, args); }
-        finally { _interopGate.Release(); }
-    }
-    private async ValueTask<IJSObjectReference?> GetOrImportJsModuleAsync()
-    {
-        if (_jsModule is not null) return _jsModule;
-        IJSObjectReference? imported = null;
-        try { imported = await JsRuntime.InvokeAsync<IJSObjectReference>("import", JsModulePath); if (_disposed) return null; _jsModule = imported; imported = null; return _jsModule; }
-        finally { await DisposeJsModuleAsync(imported); }
-    }
+        => await InvokeJsAsync<IJSVoidResult>(identifier, args);
+
     private static string GetSeverityClass(LogSeverity severity) => severity switch
     {
         LogSeverity.Trace => "severity-trace", LogSeverity.Debug => "severity-debug", LogSeverity.Information => "severity-info",
@@ -752,24 +754,12 @@
     private async Task DisposeCoreAsync()
     {
         _dialog?.Cancel();
-        Task[] operations; lock (_ownershipLock) operations = _operations.ToArray();
-        try { await Task.WhenAll(operations); }
-        finally
-        {
-            await _interopGate.WaitAsync();
-            IJSObjectReference? module;
-            try { module = _jsModule; _jsModule = null; }
-            finally { _interopGate.Release(); }
-            await DisposeJsModuleAsync(module);
-        }
+        // Stop module admission before draining callbacks so a late import cannot address a retired viewport.
+        var admitted = _operations.ToArray();
+        var release = _jsModule.DisposeAsync().AsTask();
+        await Task.WhenAll(admitted.Append(release));
     }
-    private static async ValueTask DisposeJsModuleAsync(IJSObjectReference? module)
-    {
-        if (module is null) return;
-        try { await module.DisposeAsync(); }
-        catch (JSDisconnectedException) { }
-        catch (JSException) { }
-    }
+
     private sealed record RowMenuContext(double PageX, double PageY, string Selection);
 
     private sealed record ViewerLineReference(LogLineViewModel Line, int Index, LogSourceIdentity? Source, DateTimeOffset? ReadAt);
