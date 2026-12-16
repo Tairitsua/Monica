@@ -4,6 +4,10 @@
 @inject IJSRuntime JS
 @inject IStringLocalizer<ConfigurationUIResource> L
 
+@if (!RendererInfo.IsInteractive)
+{
+    <script type="module" src="@ConfigurationScrollInteropSession.MODULE_PATH"></script>
+}
 <div class="configuration-definition-list-shell">
     <section class="configuration-definition-list">
         <header class="configuration-catalog-heading">

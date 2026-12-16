@@ -150,6 +150,7 @@ public sealed class ConfigurationStatePageNavigationTests
             services.AddSingleton<ConfigurationJsonDraftService>();
             services.AddSingleton<ConfigurationParameterPackageService>();
         });
+        context.SetRendererInfo(new RendererInfo("Server", true));
         context.JSInterop.SetupModule("./_content/Monica.Configuration.UI/js/configuration-ui.js").Mode = JSRuntimeMode.Loose;
         return context;
     }
