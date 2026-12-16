@@ -371,6 +371,7 @@
 .signalr-family ::deep .sr-invoke {  display: flex; flex-direction: column; gap: 16px; min-width: 0;  }
 .signalr-family ::deep .sr-method-picker {  display: flex; flex-direction: column; gap: 10px; min-width: 0;  }
 .signalr-family ::deep .sr-search-row {  display: flex; flex-wrap: wrap; align-items: center; gap: 10px;  }
+.signalr-family ::deep .sr-method-region { display: block; min-width: 0; }
 .signalr-family ::deep .sr-method-list {
     display: flex;
     flex-direction: column;

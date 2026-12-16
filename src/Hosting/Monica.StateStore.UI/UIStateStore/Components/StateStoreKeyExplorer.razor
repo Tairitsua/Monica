@@ -8,7 +8,6 @@
 @inject MoNotifications Notifications
 @inject MoDialogs Dialogs
 @inject IStringLocalizer<StateStoreResource> L
-@inject IJSRuntime JS
 @inject NavigationManager Navigation
 @implements IAsyncDisposable
 
@@ -16,10 +15,11 @@
 {
     var visible = VisibleKeys;
     var readOnly = !Inventory.CanWrite && !Inventory.CanDelete;
-    <div class="ss-browser" @ref="_workspace" data-visit="@_visit" data-focus-version="@_focusVersion"
-         data-provider-generation="@_providerGeneration" data-result-generation="@_resultGeneration"
-         data-selection-generation="@_selectionGeneration" data-selected-key="@selectedKey?.Key"
-         data-detail-open="@(_showDetail ? "true" : "false")">
+    <mo-state-browser class="ss-browser" data-detail-open="@Bool(_showDetail)">
+        @if (CurrentFocus is { } focus)
+        {
+            <mo-state-focus @key="focus.Focus" hidden data-key="@focus.Key"></mo-state-focus>
+        }
         @if (!string.IsNullOrEmpty(Route.Provider) && !Inventory.Providers.Any(item => item.UniqueId == Route.Provider))
         {
             <MoSemanticCallout Severity="MoVisualRole.Warning" Title="@L["Evidence:UnknownProvider"]">
@@ -165,9 +165,10 @@
                         <div class="ss-inv-cols">
                             @if (CanShowRowSelection())
                             {
-                                <input type="checkbox" class="ss-check select-all" aria-label="@L["Workbench:SelectAll"]"
-                                       data-mixed="@Bool(visible.Any(key => selectedKeyNames.Contains(key.Key)) && !AllVisibleSelected)"
-                                       checked="@AllVisibleSelected" disabled="@(visible.Count == 0)" @onchange="CheckVisible" />
+                                <mo-state-check data-mixed="@Bool(visible.Any(key => selectedKeyNames.Contains(key.Key)) && !AllVisibleSelected)">
+                                    <input type="checkbox" class="ss-check select-all" aria-label="@L["Workbench:SelectAll"]"
+                                           checked="@AllVisibleSelected" disabled="@(visible.Count == 0)" @onchange="CheckVisible" />
+                                </mo-state-check>
                             }
                             <span>@L["Workbench:KeyName"]</span><span class="ss-inv-cols-end">@L["Evidence:KeySnapshot"]</span>
                         </div>
@@ -286,7 +287,7 @@
                 </div>
             }
         }
-    </div>
+    </mo-state-browser>
 }
 <StateStoreProviderEvidence Inventory="Inventory" Identity="@Route.Inspect" Tab="@Route.Tab"
                             DismissRequested="CloseProviderOptions" TabChanged="ChangeProviderTab" Inspect="OpenSibling" />

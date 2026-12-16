@@ -1,0 +1,37 @@
+@inject IJSRuntime JS
+@inject UIBrowserLifetime Lifetime
+
+@if (!RendererInfo.IsInteractive)
+{
+    <script type="module" src="@PrerenderedAsset"></script>
+}
+
+@code {
+    /// <summary>
+    /// The base-relative static asset key of a module that registers self-contained elements.
+    /// Supply one stable key per instance and use a separate component key for each module.
+    /// The module owns its elements for the document lifetime. Its exports are not retained in .NET.
+    /// </summary>
+    [Parameter, EditorRequired] public string Asset { get; set; } = null!;
+
+    /// <summary>The resolved URL included in the initial document, if this page was prerendered.</summary>
+    [PersistentState] public string? PrerenderedAsset { get; set; }
+
+    protected override void OnInitialized()
+    {
+        if (!RendererInfo.IsInteractive) PrerenderedAsset = Assets[Asset];
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender) return;
+        var url = Assets[Asset];
+        if (url == PrerenderedAsset) return;
+
+        // An interactive route change can introduce a module absent from the original document.
+        using var call = Lifetime.StartCall();
+        try { await JS.InvokeVoidAsync("import", call.Token, $"./{url}"); }
+        catch (JSDisconnectedException) { }
+        catch (OperationCanceledException) when (Lifetime.Closed.IsCancellationRequested) { }
+    }
+}

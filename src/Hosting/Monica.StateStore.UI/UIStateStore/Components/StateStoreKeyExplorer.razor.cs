@@ -1,6 +1,5 @@
 using Monica.Core.Results;
 using Microsoft.AspNetCore.Components;
-using Microsoft.JSInterop;
 using Monica.Modules;
 using Monica.StateStore.Models;
 using Monica.StateStore.UI.Localization;
@@ -23,7 +22,6 @@ public partial class StateStoreKeyExplorer
     private readonly List<CancellationTokenSource> _retiredScopes = [];
     private MoDialogSession? _editor;
     private readonly Dictionary<(long Provider, long Result, long Selection, string Key), Task<bool>> _loads = [];
-    private readonly string _visit = "state-store-" + Guid.NewGuid().ToString("N");
     private CancellationTokenSource _providerCancellation = new();
     private CancellationTokenSource _queryCancellation = new();
     private CancellationTokenSource _selectionCancellation = new();
@@ -36,8 +34,6 @@ public partial class StateStoreKeyExplorer
     private string? browseError, loadingKeyName;
     private bool isSearching, _isMutating, _viewValue, isDisposed;
     private long _providerGeneration, _queryGeneration, _resultGeneration, _selectionGeneration, _mutationGeneration, _focusVersion;
-    private ElementReference _workspace;
-    private Task<IJSObjectReference>? _moduleImport;
     private Task? _retirement;
     private Reveal? _pendingReveal, _pendingBack;
     private Confirmation? _confirmation;
@@ -519,31 +515,19 @@ public partial class StateStoreKeyExplorer
         .Replace("*", "\\*", StringComparison.Ordinal).Replace("?", "\\?", StringComparison.Ordinal)
         .Replace("[", "\\[", StringComparison.Ordinal).Replace("]", "\\]", StringComparison.Ordinal) + ":*";
 
-    protected override Task OnAfterRenderAsync(bool firstRender) => Track(async () =>
+    // Render the focus request with its matching selection. If a newer render replaces it
+    // before the browser moves focus, the old marker is no longer connected.
+    private Reveal? CurrentFocus
     {
-        _moduleImport ??= JS.InvokeAsync<IJSObjectReference>("import", "./_content/Monica.StateStore.UI/UIStateStore/state-workspace.js").AsTask();
-        try
+        get
         {
-            var module = await _moduleImport;
-            if (isDisposed) return;
-            if (firstRender) await module.InvokeVoidAsync("observe", _workspace, _visit);
-            await module.InvokeVoidAsync("sync", _workspace, _visit);
-            if (_pendingBack is { } back)
-            {
-                _pendingBack = null;
-                if (!isDisposed && back.Provider == _providerGeneration && back.Result == _resultGeneration && back.Selection == _selectionGeneration && back.Focus == _focusVersion && !_showDetail)
-                    await module.InvokeVoidAsync("back", _workspace, _visit, back.Provider, back.Result, back.Selection, back.Focus, back.Key);
-            }
-            if (_pendingReveal is { } reveal)
-            {
-                _pendingReveal = null;
-                if (!isDisposed && reveal.Provider == _providerGeneration && reveal.Result == _resultGeneration && reveal.Selection == _selectionGeneration && reveal.Focus == _focusVersion && _showDetail)
-                    await module.InvokeVoidAsync("reveal", _workspace, _visit, reveal.Provider, reveal.Result, reveal.Selection, reveal.Focus, reveal.Key);
-            }
+            var request = _showDetail ? _pendingReveal : _pendingBack;
+            return request is not null && request.Provider == _providerGeneration &&
+                request.Result == _resultGeneration && request.Selection == _selectionGeneration &&
+                request.Focus == _focusVersion && request.Key == selectedKey?.Key ? request : null;
         }
-        catch (JSDisconnectedException) { }
-        catch (TaskCanceledException) when (isDisposed) { }
-    });
+    }
+
     private Task BackToKeysAsync()
     {
         if (!isDisposed)
@@ -580,20 +564,8 @@ public partial class StateStoreKeyExplorer
         }
         _confirmation?.Completion.TrySetResult(false); _confirmation = null;
         CancelEditor(errors);
-        if (_moduleImport is not null)
-        {
-            try { await (await _moduleImport).InvokeVoidAsync("stop", _workspace, _visit); }
-            catch (JSDisconnectedException) { } catch (TaskCanceledException) { }
-            catch (Exception error) { errors.Add(error); }
-        }
         try { await Task.WhenAll(_operations.ToArray()); }
         catch (Exception error) { errors.Add(error); }
-        if (_moduleImport is not null)
-        {
-            try { await (await _moduleImport).DisposeAsync(); }
-            catch (JSDisconnectedException) { } catch (TaskCanceledException) { }
-            catch (Exception error) { errors.Add(error); }
-        }
         _providerCancellation.Dispose(); _queryCancellation.Dispose(); _selectionCancellation.Dispose();
         foreach (var cancellation in _retiredScopes) cancellation.Dispose();
         if (errors.Count > 0) throw new AggregateException(errors);

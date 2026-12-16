@@ -1,7 +1,8 @@
 @attribute [Route(PAGE_URL)]
 @using Monica.JobScheduler.UI.Localization
+@using Monica.UI.Hosting
 
-<script type="module" src="@Assets[ExecutionBuckets.Script]"></script>
+<MoPageModule Asset="@ExecutionBuckets.Script" />
 <PageTitle>@L["Executions:PageTitle"]</PageTitle>
 <SchedulerWorkspace Title="@L["Workspace:Pages:Executions:Title"]"
                     Description="@L["Workspace:Pages:Executions:Description"]"

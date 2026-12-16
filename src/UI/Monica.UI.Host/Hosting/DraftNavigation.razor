@@ -2,6 +2,7 @@
 @implements IAsyncDisposable
 @inject IJSRuntime JS
 @inject NavigationManager Navigation
+@inject UIBrowserLifetime BrowserLifetime
 
 <NavigationLock OnBeforeInternalNavigation="BeforeNavigationAsync" />
 
@@ -11,7 +12,7 @@
     private Task<bool>? _confirmation;
 
     protected override void OnInitialized()
-        => _drafts = new JsModuleSession(JS, "./_content/Monica.UI.Host/js/drafts.js");
+        => _drafts = new JsModuleSession(JS, "./_content/Monica.UI.Host/js/drafts.js", BrowserLifetime);
 
     private async Task BeforeNavigationAsync(LocationChangingContext context)
     {
@@ -22,7 +23,14 @@
             _confirmation = _drafts.InvokeAsync<bool>("confirmDeparture", Navigation.Uri, _destination).AsTask();
         }
 
-        if (!await _confirmation) context.PreventNavigation();
+        try
+        {
+            if (!await _confirmation) context.PreventNavigation();
+        }
+        catch (JSDisconnectedException) when (BrowserLifetime.Closed.IsCancellationRequested)
+        {
+            context.PreventNavigation();
+        }
     }
 
     /// <summary>Releases the circuit's module reference. Native unload warnings belong to the document.</summary>

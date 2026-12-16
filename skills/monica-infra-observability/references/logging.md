@@ -41,6 +41,8 @@ monica.AddLogging().AddHttpLogging(options =>
 
 Register `monica.AddLoggingUI()` from `Monica.Logging.UI` to enable the Console reader with or without `AddUIShell()` (`$monica-infra-ui`, `references/shell-and-access.md`). The local reader at `/logging-monitor` follows the latest matching period and numeric sequence, such as `app20261216_001.log`. Rotation resets the window and generation. Selecting a file under `/logging-monitor/files` pins it across polls. Opening line evidence preserves the reader’s file selection. To resume automatic selection, choose **Use latest file**, reopen the reader without `?file=` or call `LogReadingSession.SwitchToFileAsync(null, initialLines)`. Switching the file starts the new reader paused. Use **Follow** to start polling.
 
+The viewer owns its scroll and selection module. Route changes retire that module and drain accepted callbacks. Reconnectable transport loss keeps the circuit alive. Permanent circuit closure ends pending interop without waiting for a vanished browser, while live calls still honor the configured JavaScript timeout.
+
 Both monitor pages and the optional `GET /logging-ui/files` catalog require `Logging.View`. Grant `Logging.Download` separately for file downloads, current-buffer export and session export actions. The two download routes remain protected even with optional Minimal APIs disabled. Treat both permissions as sensitive because log records can contain application data.
 
 | UI option | Default | Effect |

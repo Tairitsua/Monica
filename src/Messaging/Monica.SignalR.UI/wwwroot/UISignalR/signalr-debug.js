@@ -1,4 +1,4 @@
-"use strict";
+import "./signalr-workspace.js";
 
 const DEFAULT_MESSAGES = {
     NoArguments: "No arguments",

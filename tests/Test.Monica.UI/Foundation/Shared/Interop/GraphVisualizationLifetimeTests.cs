@@ -1,8 +1,13 @@
 using System.Reflection;
 using AwesomeAssertions;
+using Microsoft.AspNetCore.Components.Server;
+using Microsoft.Extensions.Options;
 using Microsoft.JSInterop;
 using Monica.BuildingBlocks.UI.UIBuildingBlocks.Components;
 using Monica.ServiceDiscovery.UI.UIServiceDiscovery.Workbench;
+using Monica.UI.Hosting;
+using Monica.UI.Shell.Support;
+using NSubstitute;
 using Xunit;
 
 namespace Test.Monica.UI.Interop;
@@ -19,9 +24,10 @@ public sealed class GraphVisualizationLifetimeTests
     [MemberData(nameof(GraphTypes))]
     public async Task Disposal_cancels_waiting_commands_without_disposing_admission_primitives(Type graphType)
     {
+        using var lifetime = new UIBrowserLifetime(Options.Create(new CircuitOptions()));
         var graph = CreateGraph(graphType);
         var controller = new ControlledGraphController(blockCommand: true);
-        SetField(graph, ControllerField(graphType), controller);
+        AttachController(graph, controller, lifetime);
 
         var activeCommand = InvokeGraphAsync(graph, "blocked-command");
         await controller.CommandStarted.WaitAsync(TestContext.Current.CancellationToken);
@@ -58,10 +64,11 @@ public sealed class GraphVisualizationLifetimeTests
     [MemberData(nameof(GraphTypes))]
     public async Task Disposal_stops_browser_callbacks_before_releasing_the_DotNet_reference(Type graphType)
     {
+        using var lifetime = new UIBrowserLifetime(Options.Create(new CircuitOptions()));
         var graph = CreateGraph(graphType);
         var controller = new ControlledGraphController(blockDispose: true);
         var callbackReference = CreateCallbackReference(graphType, graph);
-        SetField(graph, ControllerField(graphType), controller);
+        AttachController(graph, controller, lifetime);
         SetField(graph, graphType == typeof(BuildingBlockGraphCanvas) ? "_receiver" : "_dotNetReference", callbackReference);
 
         var disposal = graph.DisposeAsync().AsTask();
@@ -77,8 +84,41 @@ public sealed class GraphVisualizationLifetimeTests
         controller.DisposeCalls.Should().Be(1);
     }
 
-    private static string ControllerField(Type graphType)
-        => graphType == typeof(BuildingBlockGraphCanvas) ? "_module" : "_graphController";
+    [Fact]
+    public async Task Closed_building_block_circuit_releases_the_callback_without_contacting_the_browser()
+    {
+        using var lifetime = new UIBrowserLifetime(Options.Create(new CircuitOptions()));
+        var graph = new BuildingBlockGraphCanvas();
+        var controller = new ControlledGraphController();
+        var receiver = DotNetObjectReference.Create(graph);
+        AttachController(graph, controller, lifetime);
+        SetField(graph, "_receiver", receiver);
+
+        await InvokeGraphAsync(graph, "paint");
+        await lifetime.OnCircuitClosedAsync(null!, CancellationToken.None);
+        await graph.DisposeAsync();
+
+        controller.InvocationIdentifiers.Should().Equal("paint");
+        controller.DisposeCalls.Should().Be(0);
+        Assert.Throws<ObjectDisposedException>(() => receiver.Value);
+    }
+
+    private static void AttachController(IAsyncDisposable graph, IJSObjectReference controller, UIBrowserLifetime lifetime)
+    {
+        if (graph is BuildingBlockGraphCanvas canvas)
+        {
+            var runtime = Substitute.For<IJSRuntime>();
+            runtime.InvokeAsync<IJSObjectReference>("import", Arg.Any<CancellationToken>(), Arg.Any<object?[]>())
+                .Returns(controller);
+            typeof(BuildingBlockGraphCanvas).GetProperty("BrowserLifetime", BindingFlags.NonPublic | BindingFlags.Instance)!
+                .SetValue(canvas, lifetime);
+            SetField(canvas, "_module", new JsModuleSession(runtime, "./graph.js", lifetime));
+            SetField(canvas, "_connected", true);
+            return;
+        }
+
+        SetField(graph, "_graphController", controller);
+    }
 
     private static IAsyncDisposable CreateGraph(Type graphType) =>
         (IAsyncDisposable)(Activator.CreateInstance(graphType)

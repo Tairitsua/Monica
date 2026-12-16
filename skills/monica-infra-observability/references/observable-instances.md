@@ -27,7 +27,8 @@ var captured = tracker.CaptureSnapshot(cancellationToken);
 
 `monica.AddObservableInstanceUI()` (package `Monica.Core.UI`) exposes `/observable-instance-monitor` (inventory and retention horizon) and `/observable-instance-monitor/exceptions` (retained exception ledger, highlighting correlated bursts from ≥2 trackers within 30 s) on Console. `AddUIShell()` is optional. The page checks the configured permissions with either layout (`$monica-infra-ui`, `references/shell-and-access.md`).
 
-- Chart keyboard and pointer handlers attach after the first nonempty capture. A refresh that adds the first tracker activates the chart without requiring a page reload.
+- `/observable-instance-monitor/instances` and `/observable-instance-monitor/groups` open the registry (`section=registry`, plus `grouping=group` for groups) under the application base path.
+- A refresh that adds the first tracker enables keyboard and pointer input without a reload. Selecting a chart point opens `inspect` with the available `tab` and `seq` in a new history entry. Brushing the exception chart replaces `from` and `to` (Unix milliseconds) together and preserves the other filters.
 - Viewers can reset filters even on empty results. Clearing history requires separate permission and confirmation against the frozen registration identity.
 - Registration filters use deployment time. Changing the date preserves time of day.
 - `ObservableInstanceViewModel.IsUnhealthy` derives from `CurrentLogLevel` (state mapping or default). `Warning`/`Error`/`Critical` mean unhealthy. Missing or `None` levels mean unknown. An explicit entry level affects only that record. Recovered trackers can retain exceptions.

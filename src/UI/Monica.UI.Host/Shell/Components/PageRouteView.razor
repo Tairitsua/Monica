@@ -13,6 +13,7 @@
 @inject IJSRuntime JSRuntime
 @inject IServiceProvider Services
 @inject NavigationManager Navigation
+@inject UIBrowserLifetime BrowserLifetime
 
 @implements IAsyncDisposable
 
@@ -194,7 +195,7 @@ else
 
         try
         {
-            _focusInterop ??= new JsModuleSession(JSRuntime, "./_content/Monica.UI.Host/js/shell-page-focus.js");
+            _focusInterop ??= new JsModuleSession(JSRuntime, "./_content/Monica.UI.Host/js/shell-page-focus.js", BrowserLifetime);
             var focused = await _focusInterop.InvokeAsync<bool>("focusDeniedHeading", heading);
             if (!focused && Volatile.Read(ref _disposed) == 0 &&
                 evaluationVersion == Volatile.Read(ref _evaluationVersion) &&

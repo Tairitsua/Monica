@@ -1,8 +1,4 @@
-@using Monica.UI.Primitives
-@implements IAsyncDisposable
-@inject IJSRuntime Js
-
-<div class="@Class" @ref="_root">@ChildContent</div>
+<mo-signalr-keyboard class="@Class" data-mo-targets="@Selector">@ChildContent</mo-signalr-keyboard>
 
 @code {
     /// <summary>The feature-owned geometry class for this keyboard region.</summary>
@@ -11,15 +7,4 @@
     [Parameter] public string Selector { get; set; } = "button";
     /// <summary>The instrument or editor content.</summary>
     [Parameter, EditorRequired] public RenderFragment? ChildContent { get; set; }
-    private ElementReference _root;
-    private MoElementModule? _module;
-
-    protected override Task OnAfterRenderAsync(bool firstRender)
-    {
-        if (!firstRender) return Task.CompletedTask;
-        _module = new MoElementModule(Js, "./_content/Monica.SignalR.UI/UISignalR/signalr-workspace.js");
-        return _module.InvokeVoidAsync("wireKeyboard", _root, Selector);
-    }
-
-    public ValueTask DisposeAsync() => _module?.DisposeAsync() ?? ValueTask.CompletedTask;
 }
