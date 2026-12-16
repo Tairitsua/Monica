@@ -1,9 +1,9 @@
 @* Compact filter toggle whose pressed state preserves the option's semantic palette role. *@
-<button type="button"
+<button @attributes="AdditionalAttributes" type="button"
         class="mo-vl-chip @Role.ToCssClass() @(Pill ? "mo-vl-chip--pill" : null) @Class"
         aria-pressed="@PressedText"
         aria-label="@AriaLabel"
-        @onclick="ToggleAsync">
+        @onclick="Click">
     @if (Icon is not null)
     {
         <MoIcon Icon="@Icon" Size="14px" />
@@ -49,6 +49,17 @@
 
     /// <summary>Gets or sets an optional identification class.</summary>
     [Parameter] public string? Class { get; set; }
+
+    /// <summary>
+    /// Additional native button attributes. For URL-only filters use data-mo-query-key and value,
+    /// optionally data-mo-toggle and data-mo-reset-keys, and omit <see cref="SelectedChanged"/>.
+    /// </summary>
+    [Parameter(CaptureUnmatchedValues = true)]
+    public IReadOnlyDictionary<string, object>? AdditionalAttributes { get; set; }
+
+    private EventCallback<MouseEventArgs> Click => SelectedChanged.HasDelegate
+        ? EventCallback.Factory.Create<MouseEventArgs>(this, ToggleAsync)
+        : default;
 
     private string PressedText => Selected ? "true" : "false";
 

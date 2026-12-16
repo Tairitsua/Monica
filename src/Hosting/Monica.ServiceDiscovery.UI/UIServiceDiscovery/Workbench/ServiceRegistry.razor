@@ -76,21 +76,21 @@ else
                             }
                         </select>
                         <MoFilterChip Role="MoVisualRole.Primary" Label="@T("onlyRegistered")" Pill ShowDot Class="mo-vl-chip--instrument" Selected="@OnlyRegistered"
-                                      SelectedChanged='value => Workbench.Pick("registered", value ? "1" : null)' />
+                                      data-mo-query-key="registered" value="1" data-mo-toggle />
                         @if (HasFilters)
                         {
-                            <button type="button" class="btn btn-ghost btn-sm" @onclick="Reset">@T("resetFilters")</button>
+                            <button type="button" class="btn btn-ghost btn-sm" data-mo-reset-keys="q status domain registered">@T("resetFilters")</button>
                         }
                     </div>
                     <div class="fchips" aria-label="@T("allStatuses")">
                         <MoFilterChip Role="MoVisualRole.Primary" Label="@T("allStatuses")" Pill Class="mo-vl-chip--instrument" Count="@SearchPool.Count" Selected="@(Status == "all")"
-                                      SelectedChanged='() => Workbench.Pick("status", null)' />
+                                      data-mo-query-key="status" />
                         @foreach (var status in StatusOrder)
                         {
                             var count = SearchPool.Count(service => service.State.OverallStatus == status);
                             <MoFilterChip Role="@ChipRole(status)" Pill ShowDot Class="mo-vl-chip--instrument" Count="@count" Label="@T("statuses:" + status)"
                                           Selected="@(Status == status.ToString())"
-                                          SelectedChanged='value => Workbench.Pick("status", value ? status.ToString() : null)' />
+                                          data-mo-query-key="status" value="@status.ToString()" data-mo-toggle />
                         }
                     </div>
                 </div>
@@ -98,7 +98,7 @@ else
                 {
                     <MoContentState Compact>
                         <h3>@T("noMatchTitle")</h3><p>@T("noMatchBody")</p>
-                        <button type="button" class="btn btn-outline btn-sm" @onclick="Reset">@T("resetFilters")</button>
+                        <button type="button" class="btn btn-outline btn-sm" data-mo-reset-keys="q status domain registered">@T("resetFilters")</button>
                     </MoContentState>
                 }
                 else
@@ -277,7 +277,6 @@ else
         Instances = Model.Services.SelectMany(service => service.Instances).ToArray();
     }
 
-    private void Reset() => Workbench.SetQuery(false, ("q", null), ("status", null), ("domain", null), ("registered", null));
 
     private IEnumerable<RenderFragment> Findings()
     {

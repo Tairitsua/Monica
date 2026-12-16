@@ -5,10 +5,10 @@
     <header class="lh-head">
         <div class="lh-head-copy"><h2>@L["Design:HorizonTitle"]</h2><p>@L["Design:HorizonDesc"]</p></div>
         <div class="mo-vl-segment lh-group-toggle" role="group" aria-label="@L["Design:HorizonTitle"]">
-            <button type="button" aria-pressed="@(!ByHolder ? "true" : "false")" @onclick="@(() => Set("group", null))">
+            <button type="button" aria-pressed="@(!ByHolder ? "true" : "false")" data-mo-query-key="group" data-mo-replace>
                 <MoIcon Icon="@MoIcons.Database" Size="14px" />@L["Design:GroupAuthority"]
             </button>
-            <button type="button" aria-pressed="@(ByHolder ? "true" : "false")" @onclick="@(() => Set("group", "holder"))">
+            <button type="button" aria-pressed="@(ByHolder ? "true" : "false")" data-mo-query-key="group" value="holder" data-mo-replace>
                 <MoIcon Icon="@MoIcons.Server" Size="14px" />@L["Design:GroupHolder"]
             </button>
         </div>
@@ -32,23 +32,23 @@
             @foreach (var (id, label, role) in States)
             {
                 <MoFilterChip Label="@L[label]" Role="@role" Pill="true" ShowDot="true" Class="mo-vl-chip--instrument" Selected="@(NormalizedState == id)"
-                              Count="@_scope.Count(row => Matches(row, id))" SelectedChanged="@(() => Set("state", id))" />
+                              Count="@_scope.Count(row => Matches(row, id))" data-mo-query-key="state" value="@id" data-mo-replace />
             }
         </div>
         <div class="lh-active-pills">
             @if (Authorities.FirstOrDefault(item => item.Authority.Id == Authority) is { } source)
             {
-                <button class="mo-vl-capsule @LeasePresentation.Role(source.Authority.Kind).ToCssClass()" @onclick="@(() => Set("authority", null))">
+                <button type="button" class="mo-vl-capsule @LeasePresentation.Role(source.Authority.Kind).ToCssClass()" data-mo-query-key="authority" data-mo-replace>
                     @L["Design:FilterAuthorityLabel", source.Authority.DisplayName]<MoIcon Icon="@MoIcons.Close" Size="12px" />
                 </button>
             }
             @if (Holder is not null)
             {
-                <button class="mo-vl-capsule mo-vl-role--primary" @onclick="@(() => Set("holder", null))">
+                <button type="button" class="mo-vl-capsule mo-vl-role--primary" data-mo-query-key="holder" data-mo-replace>
                     @L["Design:FilterHolderLabel", Holder]<MoIcon Icon="@MoIcons.Close" Size="12px" />
                 </button>
             }
-            @if (HasFilters) { <button class="lh-ghost" type="button" @onclick="ClearAsync">@L["Design:ClearFilters"]</button> }
+            @if (HasFilters) { <button class="lh-ghost" type="button" data-mo-reset-keys="authority holder state q" data-mo-replace>@L["Design:ClearFilters"]</button> }
             <span class="lh-shown mo-vl-mono">@L["Design:ShownCount", _sorted.Count, Rows.Count]</span>
         </div>
     </div>
@@ -60,7 +60,7 @@
             </span>
             <h3>@L[_unavailable ? "Evidence:Unavailable" : Rows.Count == 0 ? "Evidence:Empty" : "Inventory:NoMatch"]</h3>
             <p>@L[_unavailable ? "Evidence:Retry" : Rows.Count == 0 ? "Evidence:Retention" : "Inventory:NoMatchDescription"]</p>
-            @if (Rows.Count > 0) { <button type="button" class="mo-button" data-variant="outlined" @onclick="ClearAsync">@L["Design:ClearFilters"]</button> }
+            @if (Rows.Count > 0) { <button type="button" class="mo-button" data-variant="outlined" data-mo-reset-keys="authority holder state q" data-mo-replace>@L["Design:ClearFilters"]</button> }
             else { <button type="button" class="mo-button" data-variant="outlined" @onclick="Retry"><MoIcon Icon="@MoIcons.Refresh" />@L["Common:Refresh"]</button> }
         </MoContentState>
     }
@@ -115,7 +115,7 @@
                                 <h3 class="mo-vl-mono">@group.Id</h3>
                                 <span class="lh-group-scope">@(expired > 0 ? L["Horizon:MixedRecords", active, expired] : L["Design:AuthorityRecords", active]) · @sources</span>
                             </div>
-                            <button class="lh-ghost" type="button" @onclick="@(() => Set("holder", Holder == group.Id ? null : group.Id))">@L[Holder == group.Id ? "Design:ClearFilters" : "Design:FilterThisHolder"]</button>
+                            <button class="lh-ghost" type="button" data-mo-query-key="holder" value="@group.Id" data-mo-toggle data-mo-replace>@L[Holder == group.Id ? "Design:ClearFilters" : "Design:FilterThisHolder"]</button>
                         </header>
                     }
                     @if (group.Rows.Count == 0)
@@ -243,8 +243,6 @@
     [Parameter] public string? Group { get; set; }
     [Parameter] public string? Sort { get; set; }
     [Parameter] public (string? Authority, string? Resource) Selection { get; set; }
-    [Parameter] public EventCallback<(string Key, string? Value)> Filter { get; set; }
-    [Parameter] public EventCallback ClearFilters { get; set; }
     [Parameter] public EventCallback Retry { get; set; }
     [Parameter] public EventCallback<LeaseRow> Inspect { get; set; }
 
@@ -257,7 +255,7 @@
     private bool HasFilters => Authority is not null || Holder is not null || NormalizedState is not null || !string.IsNullOrWhiteSpace(Search);
     private int PageCount => Math.Max(1, (_sorted.Count + PageSize - 1) / PageSize);
     private int _page;
-    private (string? Search, string? Sort) _applied;
+    private (string? Search, string? Sort, string? Group, string? State, string? Authority, string? Holder) _applied;
     private bool _unavailable;
     private List<LeaseRow> _scope = [], _sorted = [];
     private double _left, _right;
@@ -276,8 +274,6 @@
     }
 
     private static bool Matches(LeaseRow row, string? state) => state switch { "active" => !row.Expired, "expired" => row.Expired, _ => true };
-    private Task Set(string key, string? value) { ChangePage(-_page); return Filter.InvokeAsync((key, value)); }
-    private Task ClearAsync() { ChangePage(-_page); return ClearFilters.InvokeAsync(); }
 
     private void ChangePage(int delta)
     {
@@ -286,9 +282,10 @@
 
     protected override void OnParametersSet()
     {
-        if (_applied != (Search, Sort))
+        var filters = (Search, Sort, Group, NormalizedState, Authority, Holder);
+        if (_applied != filters)
         {
-            _applied = (Search, Sort);
+            _applied = filters;
             _page = 0;
         }
         var terms = Search?.Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries) ?? [];

@@ -31,11 +31,11 @@
         @if (!Backlog)
         {
             <BuildingBlockPick Label="@T("cat:sortLabel")" Value="@View.Query["sort"]" Options="@SortOptions" QueryKey="sort" ResetKeys="page connected" />
-            <button type="button" class="fchip role-info" aria-pressed="@Pressed("deps")" @onclick='() => View.Toggle("deps")'>
+            <button type="button" class="fchip role-info" aria-pressed="@Pressed("deps")" data-mo-query-key="deps" value="1" data-mo-toggle data-mo-reset-keys="page connected">
                 @T("cat:onlyDeps") <span class="n">@View.Blocks.Count(block => Degree(block) != 0)</span>
             </button>
         }
-        <button type="button" class="fchip role-warning" aria-pressed="@Pressed("alerts")" @onclick='() => View.Toggle("alerts")'>
+        <button type="button" class="fchip role-warning" aria-pressed="@Pressed("alerts")" data-mo-query-key="alerts" value="1" data-mo-toggle data-mo-reset-keys="page connected">
             @T("cat:onlyAlerts") <span class="n">@View.Blocks.Count(block => block.Alerts.Count != 0)</span>
         </button>
         @if (View.Query.HasFilters)
@@ -100,7 +100,7 @@
                                     <div class="bb-inline-chips">
                                         @foreach (var tag in block.Tags)
                                         {
-                                            <button type="button" class="bb-mini-tag" @onclick='() => View.ToggleFacet("tag", tag)'>#@tag</button>
+                                            <button type="button" class="bb-mini-tag" data-mo-query-key="tag" value="@tag" data-mo-toggle data-mo-reset-keys="page connected">#@tag</button>
                                         }
                                     </div>
                                 }
@@ -119,7 +119,7 @@
                                 var ownerLabel = block.Owner is { } owner ? "@" + owner : T("structure:unassignedCard");
                                 <td class="bb-owner-cell" data-label="@Column("colOwner")">
                                     <button type="button" class="mo-vl-capsule mo-vl-role--@(block.Owner is null ? "warning" : "success")" title="@ownerLabel"
-                                            @onclick='() => View.ToggleFacet("owner", block.Owner ?? BuildingBlocksView.Unassigned)'>
+                                            data-mo-query-key="owner" value="@(block.Owner ?? BuildingBlocksView.Unassigned)" data-mo-toggle data-mo-reset-keys="page connected">
                                         <span>@ownerLabel</span>
                                     </button>
                                 </td>
