@@ -5,9 +5,9 @@
 .mo-theme-ink-landscape-light,
 .mo-theme-ink-landscape-dark {
     --mo-scrollbar-radius: 2px;
-    --mo-color-scrollbar-thumb: color-mix(in srgb, var(--mud-palette-text-secondary) 40%, transparent);
-    --mo-color-scrollbar-thumb-hover: color-mix(in srgb, var(--mud-palette-text-secondary) 62%, transparent);
-    --mo-color-scrollbar-thumb-active: color-mix(in srgb, var(--mud-palette-text-secondary) 84%, transparent);
+    --mo-color-scrollbar-thumb: color-mix(in srgb, var(--mo-color-text-muted) 40%, transparent);
+    --mo-color-scrollbar-thumb-hover: color-mix(in srgb, var(--mo-color-text-muted) 62%, transparent);
+    --mo-color-scrollbar-thumb-active: color-mix(in srgb, var(--mo-color-text-muted) 84%, transparent);
     --mo-ink-font: 'Noto Serif SC', 'Source Han Serif SC', serif;
     --mo-ink-radius: 6px;
     --mo-ink-radius-sm: 4px;
@@ -38,7 +38,7 @@
     --mo-ink-border-strong: rgba(47, 51, 46, 0.26);
     --mo-ink-hover: rgba(47, 58, 52, 0.08);
     --mo-ink-selected: rgba(47, 58, 52, 0.12);
-    --mo-ink-shadow: var(--mud-elevation-2);
+    --mo-ink-shadow: var(--mo-shadow-2);
     --mo-appbar-background: color-mix(in srgb, var(--mo-ink-bg) 92%, transparent);
     --mo-appbar-dark-background: var(--mo-appbar-background);
     --mo-appbar-border-bottom: 1px solid var(--mo-ink-border);
@@ -48,8 +48,8 @@
     --mo-appbar-menu-item-hover-text: var(--mo-ink-text);
     --mo-appbar-menu-item-hover-icon: var(--mo-ink-text);
     --mo-appbar-menu-item-active-background: var(--mo-ink-selected);
-    --mo-appbar-menu-item-active-text: var(--mud-palette-primary);
-    --mo-appbar-menu-item-active-icon: var(--mud-palette-primary);
+    --mo-appbar-menu-item-active-text: var(--mo-color-accent);
+    --mo-appbar-menu-item-active-icon: var(--mo-color-accent);
 }
 
 :root[data-theme="ink-landscape-dark"],
@@ -65,7 +65,7 @@
     --mo-ink-border-strong: rgba(240, 232, 216, 0.24);
     --mo-ink-hover: rgba(240, 232, 216, 0.08);
     --mo-ink-selected: rgba(197, 208, 189, 0.13);
-    --mo-ink-shadow: var(--mud-elevation-2);
+    --mo-ink-shadow: var(--mo-shadow-2);
     --mo-appbar-background: color-mix(in srgb, var(--mo-ink-bg) 92%, transparent);
     --mo-appbar-dark-background: var(--mo-appbar-background);
     --mo-appbar-border-bottom: 1px solid var(--mo-ink-border);
@@ -75,14 +75,14 @@
     --mo-appbar-menu-item-hover-text: var(--mo-ink-text);
     --mo-appbar-menu-item-hover-icon: var(--mo-ink-text);
     --mo-appbar-menu-item-active-background: var(--mo-ink-selected);
-    --mo-appbar-menu-item-active-text: var(--mud-palette-primary);
-    --mo-appbar-menu-item-active-icon: var(--mud-palette-primary);
+    --mo-appbar-menu-item-active-text: var(--mo-color-accent);
+    --mo-appbar-menu-item-active-icon: var(--mo-color-accent);
 }
 
 .mo-theme-ink-landscape-light,
 .mo-theme-ink-landscape-dark {
     background: var(--mo-ink-bg);
-    color: var(--mud-palette-text-primary);
+    color: var(--mo-color-text);
     font-family: var(--mo-ink-font);
 }
 
@@ -160,8 +160,8 @@
 
 .mo-theme-ink-landscape-light .mud-button-filled-primary,
 .mo-theme-ink-landscape-dark .mud-button-filled-primary {
-    background: var(--mud-palette-primary);
-    color: var(--mud-palette-primary-text);
+    background: var(--mo-color-accent);
+    color: var(--mo-color-on-accent);
 }
 
 .mo-theme-ink-landscape-light :is(.mud-button-text:hover, .mud-button-outlined:hover),
@@ -200,22 +200,22 @@
 
 .mo-theme-ink-landscape-light .mud-snackbar.mud-alert-filled-success,
 .mo-theme-ink-landscape-dark .mud-snackbar.mud-alert-filled-success {
-    border-inline-start: 3px solid var(--mud-palette-success);
+    border-inline-start: 3px solid var(--mo-color-success);
 }
 
 .mo-theme-ink-landscape-light .mud-snackbar.mud-alert-filled-info,
 .mo-theme-ink-landscape-dark .mud-snackbar.mud-alert-filled-info {
-    border-inline-start: 3px solid var(--mud-palette-info);
+    border-inline-start: 3px solid var(--mo-color-info);
 }
 
 .mo-theme-ink-landscape-light .mud-snackbar.mud-alert-filled-warning,
 .mo-theme-ink-landscape-dark .mud-snackbar.mud-alert-filled-warning {
-    border-inline-start: 3px solid var(--mud-palette-warning);
+    border-inline-start: 3px solid var(--mo-color-warning);
 }
 
 .mo-theme-ink-landscape-light .mud-snackbar.mud-alert-filled-error,
 .mo-theme-ink-landscape-dark .mud-snackbar.mud-alert-filled-error {
-    border-inline-start: 3px solid var(--mud-palette-error);
+    border-inline-start: 3px solid var(--mo-color-error);
 }
 
 :root[data-theme="ink-landscape-light"] .mud-tooltip,
@@ -282,12 +282,12 @@
 
 .mo-theme-ink-landscape-light .mud-tab.mud-tab-active,
 .mo-theme-ink-landscape-dark .mud-tab.mud-tab-active {
-    color: var(--mud-palette-primary);
+    color: var(--mo-color-accent);
 }
 
 .mo-theme-ink-landscape-light .mud-tab-slider,
 .mo-theme-ink-landscape-dark .mud-tab-slider {
-    background: var(--mud-palette-primary);
+    background: var(--mo-color-accent);
     height: 2px;
 }
 
@@ -313,8 +313,8 @@
 
 .mo-theme-ink-landscape-light :is(.mud-input-outlined:hover .mud-input-outlined-border, .mud-input-outlined.mud-input-focused .mud-input-outlined-border, .mud-input-outlined:focus-within .mud-input-outlined-border),
 .mo-theme-ink-landscape-dark :is(.mud-input-outlined:hover .mud-input-outlined-border, .mud-input-outlined.mud-input-focused .mud-input-outlined-border, .mud-input-outlined:focus-within .mud-input-outlined-border) {
-    border-color: var(--mud-palette-primary);
-    box-shadow: 0 0 0 1px color-mix(in srgb, var(--mud-palette-primary) 18%, transparent);
+    border-color: var(--mo-color-accent);
+    box-shadow: 0 0 0 1px color-mix(in srgb, var(--mo-color-accent) 18%, transparent);
 }
 
 .mo-theme-ink-landscape-light :is(.mud-table, .mud-data-grid),
@@ -387,7 +387,7 @@
 .mo-theme-ink-landscape-light .mud-navmenu .mud-nav-link.active,
 .mo-theme-ink-landscape-dark .mud-navmenu .mud-nav-link.active {
     background: var(--mo-ink-selected);
-    color: var(--mud-palette-primary);
+    color: var(--mo-color-accent);
     font-weight: 600;
 }
 

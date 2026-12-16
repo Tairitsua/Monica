@@ -2,7 +2,7 @@
 .runtime-test-dialog-title code, .runtime-test-topic {
     display: block;
     margin-top: 3px;
-    color: var(--mud-palette-text-secondary);
+    color: var(--mo-color-text-muted);
     font: 12px var(--mo-font-family-mono);
     overflow-wrap: anywhere;
 }
@@ -13,15 +13,15 @@
     width: 36px;
     height: 36px;
     border-radius: 8px;
-    background: color-mix(in srgb, var(--mud-palette-primary) 13%, var(--mud-palette-surface));
-    color: var(--mud-palette-primary);
+    background: color-mix(in srgb, var(--mo-color-accent) 13%, var(--mo-color-surface));
+    color: var(--mo-color-accent);
 }
 .runtime-test {
     display: flex;
     flex-direction: column;
     gap: 14px;
     min-width: 0;
-    color: var(--mud-palette-text-primary);
+    color: var(--mo-color-text);
 }
 .runtime-test-target, .runtime-test-heading, .runtime-test-listener-actions,
 .runtime-test-editor-actions, .runtime-test-editor-actions > div {
@@ -37,11 +37,11 @@
     gap: 8px;
     padding: 10px 12px;
     border-radius: 8px;
-    background: color-mix(in srgb, var(--mud-palette-info) 9%, var(--mud-palette-surface));
-    color: var(--mud-palette-text-primary);
+    background: color-mix(in srgb, var(--mo-color-info) 9%, var(--mo-color-surface));
+    color: var(--mo-color-text);
     font-size: 12.5px;
 }
-.runtime-test-warning ::deep .mo-icon { flex: none; color: var(--mud-palette-info); }
+.runtime-test-warning ::deep .mo-icon { flex: none; color: var(--mo-color-info); }
 .runtime-test-workspace {
     display: grid;
     grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
@@ -54,32 +54,32 @@
     gap: 10px;
     min-width: 0;
     padding: 14px;
-    border: 1px solid var(--mud-palette-divider);
+    border: 1px solid var(--mo-color-divider);
     border-radius: 8px;
-    background: var(--mud-palette-background);
+    background: var(--mo-color-background);
 }
 .runtime-test-heading { justify-content: space-between; }
 .runtime-test-heading h3 { font-size: 14px; font-weight: 650; }
 .runtime-test-editor, .runtime-test-local { display: flex; flex-direction: column; gap: 9px; min-width: 0; }
-.runtime-test-local { align-items: flex-start; padding-top: 10px; border-top: 1px solid var(--mud-palette-divider); }
+.runtime-test-local { align-items: flex-start; padding-top: 10px; border-top: 1px solid var(--mo-color-divider); }
 .runtime-test-editor-actions { justify-content: space-between; }
-.runtime-test-note { color: var(--mud-palette-text-secondary); font-size: 12px; line-height: 1.55; overflow-wrap: anywhere; }
+.runtime-test-note { color: var(--mo-color-text-muted); font-size: 12px; line-height: 1.55; overflow-wrap: anywhere; }
 .runtime-test-validation {
     padding: 7px 10px;
     border-radius: 6px;
-    background: color-mix(in srgb, var(--mud-palette-success) 11%, var(--mud-palette-surface));
-    color: color-mix(in srgb, var(--mud-palette-success) 76%, var(--mud-palette-text-primary));
+    background: color-mix(in srgb, var(--mo-color-success) 11%, var(--mo-color-surface));
+    color: color-mix(in srgb, var(--mo-color-success) 76%, var(--mo-color-text));
     font-size: 12px;
     overflow-wrap: anywhere;
 }
 .runtime-test-validation[data-error="true"] {
-    background: color-mix(in srgb, var(--mud-palette-error) 11%, var(--mud-palette-surface));
-    color: color-mix(in srgb, var(--mud-palette-error) 76%, var(--mud-palette-text-primary));
+    background: color-mix(in srgb, var(--mo-color-error) 11%, var(--mo-color-surface));
+    color: color-mix(in srgb, var(--mo-color-error) 76%, var(--mo-color-text));
 }
-.runtime-test ::deep .is-starting { background: color-mix(in srgb, var(--mud-palette-info) 12%, var(--mud-palette-surface)); }
-.runtime-test ::deep .is-starting:hover:not(:disabled) { background: color-mix(in srgb, var(--mud-palette-info) 19%, var(--mud-palette-surface)); }
-.runtime-test ::deep .is-stopping { background: color-mix(in srgb, var(--mud-palette-warning) 12%, var(--mud-palette-surface)); }
-.runtime-test ::deep .is-stopping:hover:not(:disabled) { background: color-mix(in srgb, var(--mud-palette-warning) 19%, var(--mud-palette-surface)); }
+.runtime-test ::deep .is-starting { background: color-mix(in srgb, var(--mo-color-info) 12%, var(--mo-color-surface)); }
+.runtime-test ::deep .is-starting:hover:not(:disabled) { background: color-mix(in srgb, var(--mo-color-info) 19%, var(--mo-color-surface)); }
+.runtime-test ::deep .is-stopping { background: color-mix(in srgb, var(--mo-color-warning) 12%, var(--mo-color-surface)); }
+.runtime-test ::deep .is-stopping:hover:not(:disabled) { background: color-mix(in srgb, var(--mo-color-warning) 19%, var(--mo-color-surface)); }
 .runtime-test-empty {
     display: grid;
     place-content: center;
@@ -88,16 +88,16 @@
     gap: 6px;
     min-height: 80px;
     padding: 20px 10px;
-    background: var(--mud-palette-background-gray);
+    background: var(--mo-color-surface-muted);
     border-radius: 8px;
-    color: var(--mud-palette-text-secondary);
+    color: var(--mo-color-text-muted);
     text-align: center;
     font-size: 12.5px;
 }
 .runtime-test-receipts { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; max-height: 320px; overflow-y: auto; }
-.runtime-test-receipts li { min-width: 0; padding: 9px 10px; border-radius: 8px; background: var(--mud-palette-background-gray); }
+.runtime-test-receipts li { min-width: 0; padding: 9px 10px; border-radius: 8px; background: var(--mo-color-surface-muted); }
 .runtime-test-receipts header { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 5px; font-size: 12px; }
-.runtime-test-receipts header span { display: inline-flex; align-items: center; gap: 5px; color: var(--mud-palette-success-darken); }
+.runtime-test-receipts header span { display: inline-flex; align-items: center; gap: 5px; color: var(--mo-color-success-strong); }
 @media (max-width: 660px) {
     .runtime-test-workspace { grid-template-columns: minmax(0, 1fr); }
 }

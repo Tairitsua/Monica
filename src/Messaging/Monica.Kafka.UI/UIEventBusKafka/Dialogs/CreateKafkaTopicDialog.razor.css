@@ -5,7 +5,7 @@
 
 .kafka-dialog-body ::deep .mud-input-label.mud-input-error,
 .kafka-dialog-body ::deep .mud-input-helper-text.mud-input-error {
-    color: color-mix(in srgb, var(--mud-palette-error) 45%, var(--mud-palette-text-primary)) !important;
+    color: color-mix(in srgb, var(--mo-color-error) 45%, var(--mo-color-text)) !important;
 }
 
 @media (max-width: 600px) {

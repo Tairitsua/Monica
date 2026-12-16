@@ -110,11 +110,11 @@ export class NodeHighlightManager {
             
             if (isRelated) {
                 const style = self.highlightLinkStyle;
-                // Using MudBlazor color system variables
+                // Resolve active node colors from the Console palette.
                 // The outgoing edge uses the Info color system and the incoming edge uses the Success color system.
                 const strokeColor = isOutgoing ? 
-                    (self.isDarkMode ? 'var(--mud-palette-info-lighten)' : 'var(--mud-palette-info)') :
-                    (self.isDarkMode ? 'var(--mud-palette-success-lighten)' : 'var(--mud-palette-success)');
+                    (self.isDarkMode ? 'var(--mo-color-info-light)' : 'var(--mo-color-info)') :
+                    (self.isDarkMode ? 'var(--mo-color-success-light)' : 'var(--mo-color-success)');
                 
                 link.transition()
                     .duration(200)

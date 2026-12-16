@@ -1,0 +1,93 @@
+/* Console theme boundary. Only the Console document imports this sheet. */
+:root:is([data-mo-surface="console"], :not([data-mo-surface])) {
+    --mo-radius-default: var(--mud-default-borderradius);
+    --mo-z-popover: var(--mud-zindex-popover);
+    --mo-font-family-body: var(--mud-typography-default-family, 'MoDefaultBody', 'IBM Plex Sans', 'Noto Sans SC', 'Microsoft YaHei UI', 'PingFang SC', sans-serif);
+    --mo-font-family-display: var(--mud-typography-h1-family, 'MoDefaultDisplay', Oxanium, 'MoDefaultBody', 'IBM Plex Sans', sans-serif);
+    --mo-font-family-heading: var(--mud-typography-h2-family);
+    --mo-font-size-body-small: var(--mud-typography-body2-size);
+    --mo-font-size-caption: var(--mud-typography-caption-size);
+    --mo-font-size-body: var(--mud-typography-default-size);
+    --mo-font-weight-body: var(--mud-typography-default-weight);
+    --mo-line-height-body: var(--mud-typography-default-lineheight);
+    --mo-letter-spacing-body: var(--mud-typography-default-letterspacing);
+    --mo-shadow-1: var(--mud-elevation-1);
+    --mo-shadow-2: var(--mud-elevation-2);
+    --mo-shadow-3: var(--mud-elevation-3);
+    --mo-shadow-4: var(--mud-elevation-4);
+    --mo-shadow-6: var(--mud-elevation-6);
+    --mo-shadow-8: var(--mud-elevation-8);
+    --mo-shadow-24: var(--mud-elevation-24);
+    --mo-color-text: var(--mud-palette-text-primary);
+    --mo-color-text-muted: var(--mud-palette-text-secondary);
+    --mo-color-text-disabled: var(--mud-palette-text-disabled);
+    --mo-color-surface: var(--mud-palette-surface);
+    --mo-color-surface-muted: var(--mud-palette-background-gray);
+    --mo-color-background: var(--mud-palette-background);
+    --mo-color-divider: var(--mud-palette-divider);
+    --mo-color-divider-light: var(--mud-palette-divider-light);
+    --mo-color-border: var(--mud-palette-lines-default);
+    --mo-color-input-border: var(--mud-palette-lines-inputs);
+    --mo-color-action: var(--mud-palette-action-default);
+    --mo-color-hover: var(--mud-palette-action-default-hover);
+    --mo-color-disabled: var(--mud-palette-action-disabled);
+    --mo-color-disabled-background: var(--mud-palette-action-disabled-background);
+    --mo-color-overlay: var(--mud-palette-overlay-dark);
+    --mo-color-shadow: var(--mud-palette-black);
+    --mo-color-sidebar: var(--mud-palette-drawer-background);
+    --mo-color-topbar: var(--mud-palette-appbar-background);
+    --mo-color-table-border: var(--mud-palette-table-lines);
+    --mo-color-table-stripe: var(--mud-palette-table-striped);
+    --mo-color-table-hover: var(--mud-palette-table-hover);
+    --mo-color-accent: var(--mud-palette-primary);
+    --mo-color-on-accent: var(--mud-palette-primary-text);
+    --mo-color-accent-rgb: var(--mud-palette-primary-rgb);
+    --mo-color-accent-strong: var(--mud-palette-primary-darken);
+    --mo-color-accent-light: var(--mud-palette-primary-lighten);
+    --mo-color-accent-hover: var(--mud-palette-primary-hover);
+    --mo-color-secondary: var(--mud-palette-secondary);
+    --mo-color-on-secondary: var(--mud-palette-secondary-text);
+    --mo-color-secondary-strong: var(--mud-palette-secondary-darken);
+    --mo-color-secondary-light: var(--mud-palette-secondary-lighten);
+    --mo-color-secondary-hover: var(--mud-palette-secondary-hover);
+    --mo-color-tertiary: var(--mud-palette-tertiary);
+    --mo-color-on-tertiary: var(--mud-palette-tertiary-text);
+    --mo-color-inverse: var(--mud-palette-dark);
+    --mo-color-on-inverse: var(--mud-palette-dark-text);
+    --mo-color-inverse-rgb: var(--mud-palette-dark-rgb);
+    --mo-color-info: var(--mud-palette-info);
+    --mo-color-on-info: var(--mud-palette-info-text);
+    --mo-color-info-rgb: var(--mud-palette-info-rgb);
+    --mo-color-info-strong: var(--mud-palette-info-darken);
+    --mo-color-info-light: var(--mud-palette-info-lighten);
+    --mo-color-info-hover: var(--mud-palette-info-hover);
+    --mo-color-success: var(--mud-palette-success);
+    --mo-color-on-success: var(--mud-palette-success-text);
+    --mo-color-success-rgb: var(--mud-palette-success-rgb);
+    --mo-color-success-strong: var(--mud-palette-success-darken);
+    --mo-color-success-light: var(--mud-palette-success-lighten);
+    --mo-color-success-hover: var(--mud-palette-success-hover);
+    --mo-color-warning: var(--mud-palette-warning);
+    --mo-color-on-warning: var(--mud-palette-warning-text);
+    --mo-color-warning-rgb: var(--mud-palette-warning-rgb);
+    --mo-color-warning-strong: var(--mud-palette-warning-darken);
+    --mo-color-warning-light: var(--mud-palette-warning-lighten);
+    --mo-color-warning-hover: var(--mud-palette-warning-hover);
+    --mo-color-error: var(--mud-palette-error);
+    --mo-color-on-error: var(--mud-palette-error-text);
+    --mo-color-error-rgb: var(--mud-palette-error-rgb);
+    --mo-color-error-strong: var(--mud-palette-error-darken);
+    --mo-color-error-light: var(--mud-palette-error-lighten);
+    --mo-color-error-hover: var(--mud-palette-error-hover);
+    --mo-opacity-disabled: .4;
+}
+
+/* Keep old control overrides isolated until the controls leave the Console. */
+:is(.mo-theme-fluent-design-light, .mo-theme-fluent-design-dark, .mo-theme-material-design-3-light, .mo-theme-material-design-3-dark)
+    .mud-button-filled-primary:not(:disabled, [disabled], .mud-disabled, [aria-disabled="true"]) {
+    --mud-ripple-opacity: 0.06 !important;
+}
+
+.k8s-confirm-actions .k8s-confirm-action.mud-button-root:is(.mud-button-filled-error, .mud-button-filled-warning):not(:disabled):not(.mud-disabled) {
+    --mud-ripple-color: var(--mud-palette-surface);
+}

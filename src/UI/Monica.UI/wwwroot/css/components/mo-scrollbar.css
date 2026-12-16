@@ -3,9 +3,9 @@
     --mo-scrollbar-size: 8px;
     --mo-scrollbar-inset: 2px;
     --mo-scrollbar-radius: 999px;
-    --mo-color-scrollbar-thumb: color-mix(in srgb, var(--mud-palette-primary) 34%, transparent);
-    --mo-color-scrollbar-thumb-hover: color-mix(in srgb, var(--mud-palette-primary) 60%, transparent);
-    --mo-color-scrollbar-thumb-active: color-mix(in srgb, var(--mud-palette-primary) 84%, transparent);
+    --mo-color-scrollbar-thumb: color-mix(in srgb, var(--mo-color-accent) 34%, transparent);
+    --mo-color-scrollbar-thumb-hover: color-mix(in srgb, var(--mo-color-accent) 60%, transparent);
+    --mo-color-scrollbar-thumb-active: color-mix(in srgb, var(--mo-color-accent) 84%, transparent);
 }
 
 /* Let the operating system paint forced-color scrollbars. */

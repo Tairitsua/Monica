@@ -158,7 +158,7 @@
     {
         var theme = _previewThemes[kind];
         Palette palette = _isDarkMode ? theme.PaletteDark : theme.PaletteLight;
-        return $"--mud-palette-primary:{palette.Primary};--mud-palette-info:{palette.Info};--mud-palette-background:{palette.Background};--mud-palette-surface:{palette.Surface};--mud-palette-text-primary:{palette.TextPrimary};--mud-palette-lines-default:{palette.LinesDefault};--mud-palette-drawer-background:{palette.DrawerBackground};";
+        return $"--mo-color-accent:{palette.Primary};--mo-color-info:{palette.Info};--mo-color-background:{palette.Background};--mo-color-surface:{palette.Surface};--mo-color-text:{palette.TextPrimary};--mo-color-border:{palette.LinesDefault};--mo-color-sidebar:{palette.DrawerBackground};";
     }
 
     private void SetMode(bool dark)

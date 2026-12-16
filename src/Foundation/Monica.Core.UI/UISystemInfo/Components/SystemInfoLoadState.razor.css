@@ -6,9 +6,9 @@
     gap: 12px;
     padding: 32px;
     text-align: center;
-    border: 1px solid var(--mud-palette-lines-default);
-    border-radius: var(--mud-default-borderradius);
-    background: var(--mud-palette-surface);
+    border: 1px solid var(--mo-color-border);
+    border-radius: var(--mo-radius-default);
+    background: var(--mo-color-surface);
 }
 
 .system-info-load-state h2,
@@ -19,7 +19,7 @@
 .system-info-load-state p,
 .system-info-load-state small {
     max-width: 620px;
-    color: var(--mud-palette-text-secondary);
+    color: var(--mo-color-text-muted);
 }
 
 .system-info-load-state__error-icon {
@@ -27,9 +27,9 @@
     height: 64px;
     display: grid;
     place-items: center;
-    color: var(--mud-palette-error);
-    border-radius: var(--mud-default-borderradius);
-    background: var(--mud-palette-error-hover);
+    color: var(--mo-color-error);
+    border-radius: var(--mo-radius-default);
+    background: var(--mo-color-error-hover);
 }
 
 .system-info-load-state__skeleton {
@@ -41,8 +41,8 @@
 
 .system-info-load-state__skeleton span {
     height: 90px;
-    border-radius: var(--mud-default-borderradius);
-    background: var(--mud-palette-action-default-hover);
+    border-radius: var(--mo-radius-default);
+    background: var(--mo-color-hover);
     animation: system-info-skeleton 1.2s ease-in-out infinite alternate;
 }
 

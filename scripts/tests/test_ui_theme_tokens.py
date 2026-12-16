@@ -15,10 +15,21 @@ SPEC.loader.exec_module(VALIDATOR)
 
 class ThemeRoleValidationTests(unittest.TestCase):
     def scan(self, source):
-        with tempfile.TemporaryDirectory(prefix="theme-role-check-", dir=REPOSITORY) as directory:
+        with tempfile.TemporaryDirectory(prefix="theme-role-check-", dir=REPOSITORY / "src") as directory:
             path = Path(directory) / "component.css"
             path.write_text(source, encoding="utf-8")
             return VALIDATOR.scan_file(path)
+
+    def test_accepts_palette_and_composed_roles(self):
+        self.assertEqual([], self.scan(".reader { color: var(--mo-color-accent); background: rgba(var(--mo-color-info-rgb), .2); }"))
+
+    def test_rejects_legacy_vars_including_dynamic_names(self):
+        for line in ["color: var(--mud-palette-primary)", "const role = name => `var(--mud-palette-${name})`"]:
+            with self.subTest(line=line):
+                self.assertIn("legacy theme variable", self.scan(line)[0])
+
+    def test_rejects_misspelled_roles_even_on_lines_with_color_literals(self):
+        self.assertIn("unapproved semantic token", self.scan(".reader { color: var(--mo-color-accentx, #123); }")[0])
 
     def test_whitespace_property_is_not_a_named_white_color(self):
         self.assertEqual([], self.scan(".reader { background: var(--surface); white-space: pre; }"))

@@ -1,20 +1,20 @@
 .key-create-fields { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: 12px; }
 .key-create-name { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
-.key-create-name label { color: var(--mud-palette-text-primary); font-size: 12.5px; font-weight: 600; }
+.key-create-name label { color: var(--mo-color-text); font-size: 12.5px; font-weight: 600; }
 .key-create-name input {
     width: 100%;
     min-height: 37px;
     padding: 8px 11px;
-    border: 1px solid var(--mud-palette-lines-inputs);
+    border: 1px solid var(--mo-color-input-border);
     border-radius: 6px;
-    background: var(--mud-palette-surface);
-    color: var(--mud-palette-text-primary);
+    background: var(--mo-color-surface);
+    color: var(--mo-color-text);
     font-size: 13px;
 }
 .key-create-name input:focus-visible {
     outline: none;
-    border-color: var(--mud-palette-primary);
-    box-shadow: 0 0 0 2px color-mix(in srgb, var(--mud-palette-primary) 20%, transparent);
+    border-color: var(--mo-color-accent);
+    box-shadow: 0 0 0 2px color-mix(in srgb, var(--mo-color-accent) 20%, transparent);
 }
 @container key-dialog (max-width: 520px) {
     .key-create-fields { grid-template-columns: minmax(0, 1fr); }

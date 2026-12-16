@@ -1,9 +1,9 @@
 .system-diff {
     display: grid;
     overflow: hidden;
-    border: 1px solid var(--mud-palette-divider);
+    border: 1px solid var(--mo-color-divider);
     border-radius: 6px;
-    background: var(--mud-palette-background-gray);
+    background: var(--mo-color-surface-muted);
     font: 400 11.5px / 1.55 var(--mo-font-family-mono);
 }
 .system-diff-line {
@@ -11,11 +11,11 @@
     grid-template-columns: 18px minmax(0, 1fr);
     gap: 4px;
     padding: 2px 8px;
-    color: var(--mud-palette-text-primary);
+    color: var(--mo-color-text);
 }
 .system-diff-line:is(.mo-vl-role--success, .mo-vl-role--error) {
-    background: color-mix(in srgb, var(--mo-vl-role) 13%, var(--mud-palette-surface));
-    color: color-mix(in srgb, var(--mo-vl-role) 70%, var(--mud-palette-text-primary));
+    background: color-mix(in srgb, var(--mo-vl-role) 13%, var(--mo-color-surface));
+    color: color-mix(in srgb, var(--mo-vl-role) 70%, var(--mo-color-text));
 }
 .system-diff-line code { white-space: pre-wrap; overflow-wrap: anywhere; }
 .system-diff-line > span { font-weight: 700; user-select: none; }

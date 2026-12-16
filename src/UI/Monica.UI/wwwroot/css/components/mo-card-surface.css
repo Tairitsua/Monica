@@ -7,8 +7,8 @@
  * active palette and elevation tokens.
  */
 :root {
-    --mo-card-hover-border: var(--mud-palette-lines-inputs);
-    --mo-card-hover-shadow: var(--mud-elevation-6);
+    --mo-card-hover-border: var(--mo-color-input-border);
+    --mo-card-hover-shadow: var(--mo-shadow-6);
     --mo-card-hover-duration: 180ms;
     --mo-card-rail-thickness: 3px;
     --mo-card-rail-inset-block: 12px;
@@ -23,37 +23,37 @@
 }
 
 .mo-card-surface {
-    --mo-card-accent: var(--mud-palette-text-secondary);
+    --mo-card-accent: var(--mo-color-text-muted);
 
     position: relative;
 }
 
 .mo-card-surface[data-mo-card-tone="neutral"] {
-    --mo-card-accent: var(--mud-palette-text-secondary);
+    --mo-card-accent: var(--mo-color-text-muted);
 }
 
 .mo-card-surface[data-mo-card-tone="primary"] {
-    --mo-card-accent: var(--mud-palette-primary);
+    --mo-card-accent: var(--mo-color-accent);
 }
 
 .mo-card-surface[data-mo-card-tone="secondary"] {
-    --mo-card-accent: var(--mud-palette-secondary);
+    --mo-card-accent: var(--mo-color-secondary);
 }
 
 .mo-card-surface[data-mo-card-tone="info"] {
-    --mo-card-accent: var(--mud-palette-info);
+    --mo-card-accent: var(--mo-color-info);
 }
 
 .mo-card-surface[data-mo-card-tone="success"] {
-    --mo-card-accent: var(--mud-palette-success);
+    --mo-card-accent: var(--mo-color-success);
 }
 
 .mo-card-surface[data-mo-card-tone="warning"] {
-    --mo-card-accent: var(--mud-palette-warning);
+    --mo-card-accent: var(--mo-color-warning);
 }
 
 .mo-card-surface[data-mo-card-tone="error"] {
-    --mo-card-accent: var(--mud-palette-error);
+    --mo-card-accent: var(--mo-color-error);
 }
 
 .mo-card-surface > .mo-card-surface__rail {

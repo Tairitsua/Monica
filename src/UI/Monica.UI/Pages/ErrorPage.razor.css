@@ -4,10 +4,10 @@
     gap: 12px;
     min-width: 0;
     padding: 20px;
-    border: 1px solid var(--mud-palette-lines-default);
+    border: 1px solid var(--mo-color-border);
     border-radius: 12px;
-    background: var(--mud-palette-surface);
-    color: var(--mud-palette-text-primary);
+    background: var(--mo-color-surface);
+    color: var(--mo-color-text);
     font-family: var(--mo-font-family-body);
 }
 .error-page__guidance-icon { display: grid; place-items: center; flex: 0 0 20px; }

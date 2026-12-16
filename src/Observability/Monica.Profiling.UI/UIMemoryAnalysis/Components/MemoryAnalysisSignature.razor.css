@@ -1,6 +1,6 @@
 .ma-signature {
     overflow: hidden;
-    background: linear-gradient(180deg, color-mix(in srgb, var(--mud-palette-primary) 4.5%, var(--mud-palette-surface)), var(--mud-palette-surface) 44%);
+    background: linear-gradient(180deg, color-mix(in srgb, var(--mo-color-accent) 4.5%, var(--mo-color-surface)), var(--mo-color-surface) 44%);
 }
 
 .ma-decision {
@@ -9,7 +9,7 @@
     align-items: center;
     gap: 14px 28px;
     padding: 18px 22px 14px;
-    border-bottom: 1px solid var(--mud-palette-divider);
+    border-bottom: 1px solid var(--mo-color-divider);
 }
 
 .ma-display {
@@ -19,14 +19,14 @@
 
 .ma-display-label {
     margin-bottom: 6px;
-    color: var(--mud-palette-text-secondary);
+    color: var(--mo-color-text-muted);
     font-size: 13px;
     font-weight: 500;
 }
 
 .ma-population {
     margin-top: 6px;
-    color: var(--mud-palette-text-secondary);
+    color: var(--mo-color-text-muted);
     font-family: var(--mo-font-family-mono);
     font-size: 12px;
 }
@@ -40,7 +40,7 @@
 
 .ma-finding {
     max-width: 68ch;
-    color: var(--mud-palette-text-secondary);
+    color: var(--mo-color-text-muted);
     font-size: 13.5px;
     line-height: 1.72;
 }

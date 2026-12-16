@@ -4,10 +4,10 @@
     align-items: center;
     gap: 8px 12px;
     padding: 10px 24px;
-    border-block: 1px solid var(--mud-palette-divider);
-    background: var(--mud-palette-background-gray);
+    border-block: 1px solid var(--mo-color-divider);
+    background: var(--mo-color-surface-muted);
 }
-.telemetry-facet-label { flex: none; color: var(--mud-palette-text-secondary); font-size: 12px; font-weight: 500; }
+.telemetry-facet-label { flex: none; color: var(--mo-color-text-muted); font-size: 12px; font-weight: 500; }
 .telemetry-facet-tags { display: flex; flex: 1 1 260px; flex-wrap: wrap; align-items: center; gap: 6px; min-width: 0; }
 .telemetry-facet-tag {
     display: inline-flex;
@@ -18,30 +18,30 @@
     max-width: 100%;
     min-width: 0;
     border-radius: var(--mo-radius-control, 6px);
-    background: var(--mud-palette-surface);
-    color: var(--mud-palette-text-secondary);
-    box-shadow: inset 0 0 0 1px var(--mud-palette-lines-default);
+    background: var(--mo-color-surface);
+    color: var(--mo-color-text-muted);
+    box-shadow: inset 0 0 0 1px var(--mo-color-border);
     font-size: 11.5px;
     line-height: 1.45;
     letter-spacing: 0;
     overflow-wrap: anywhere;
 }
 .telemetry-facet-tag.mo-vl-mono { font-family: var(--mo-font-family-mono); }
-.telemetry-facet-tag strong { color: var(--mud-palette-text-primary); font-weight: 600; }
-.telemetry-tag-equals { margin-inline: 1px; color: var(--mud-palette-text-secondary); }
+.telemetry-facet-tag strong { color: var(--mo-color-text); font-weight: 600; }
+.telemetry-tag-equals { margin-inline: 1px; color: var(--mo-color-text-muted); }
 .telemetry-facet-trigger { cursor: pointer; }
-.telemetry-facet-trigger:hover { box-shadow: inset 0 0 0 1px var(--mud-palette-primary); }
-.telemetry-facet-trigger ::deep .mo-icon { color: var(--mud-palette-text-secondary); margin-inline-start: 3px; }
+.telemetry-facet-trigger:hover { box-shadow: inset 0 0 0 1px var(--mo-color-accent); }
+.telemetry-facet-trigger ::deep .mo-icon { color: var(--mo-color-text-muted); margin-inline-start: 3px; }
 .telemetry-facet-anchor { flex: none; max-width: 100%; }
 .telemetry-facet-panel {
     width: min(520px, calc(100vw - 32px));
     margin-block: 6px;
     overflow: hidden;
     border-radius: var(--mo-radius-panel, 12px);
-    background: var(--mud-palette-surface);
-    color: var(--mud-palette-text-primary);
-    box-shadow: 0 0 0 1px var(--mud-palette-lines-inputs),
-        var(--mo-shadow-overlay, 0 10px 28px color-mix(in srgb, var(--mud-palette-overlay-dark) 58%, transparent));
+    background: var(--mo-color-surface);
+    color: var(--mo-color-text);
+    box-shadow: 0 0 0 1px var(--mo-color-input-border),
+        var(--mo-shadow-overlay, 0 10px 28px color-mix(in srgb, var(--mo-color-overlay) 58%, transparent));
     font: 400 13.5px/1.5 var(--mo-font-family-body);
     font-synthesis-weight: none;
 }
@@ -50,7 +50,7 @@
     align-items: center;
     gap: 8px;
     padding: 10px 14px;
-    border-block-end: 1px solid var(--mud-palette-divider);
+    border-block-end: 1px solid var(--mo-color-divider);
 }
 .telemetry-facet-heading strong { margin-inline-end: auto; font-size: 13px; font-weight: 600; }
 .telemetry-facet-panel ::deep .telemetry-search-field.is-flush { padding: 8px 14px; }
@@ -60,9 +60,9 @@
     flex-wrap: wrap;
     gap: 6px;
     overflow: auto;
-    border-block-end: 1px solid var(--mud-palette-divider);
+    border-block-end: 1px solid var(--mo-color-divider);
 }
-.telemetry-facet-keys { max-height: 96px; padding: 8px 14px; background: var(--mud-palette-background-gray); }
+.telemetry-facet-keys { max-height: 96px; padding: 8px 14px; background: var(--mo-color-surface-muted); }
 .telemetry-facet-values { max-height: min(118px, 18dvh); gap: 5px; padding: 10px 14px; }
 .telemetry-facet-keys button, .telemetry-facet-values button {
     display: inline-flex;
@@ -78,9 +78,9 @@
 .telemetry-facet-keys button {
     min-height: 26px;
     padding: 0 9px;
-    color: var(--mud-palette-text-secondary);
-    background: var(--mud-palette-surface);
-    box-shadow: inset 0 0 0 1px var(--mud-palette-lines-default);
+    color: var(--mo-color-text-muted);
+    background: var(--mo-color-surface);
+    box-shadow: inset 0 0 0 1px var(--mo-color-border);
     font-weight: 500;
 }
 .telemetry-facet-keys .mo-vl-mono, .telemetry-facet-values button > span {
@@ -89,29 +89,29 @@
     text-overflow: ellipsis;
     white-space: nowrap;
 }
-.telemetry-facet-keys .mo-vl-badge--count { background: var(--mud-palette-background-gray); color: var(--mud-palette-text-secondary); font-weight: 500; }
+.telemetry-facet-keys .mo-vl-badge--count { background: var(--mo-color-surface-muted); color: var(--mo-color-text-muted); font-weight: 500; }
 .telemetry-facet-keys .has-value::before {
     content: "";
     flex: none;
     width: 6px;
     height: 6px;
     border-radius: 50%;
-    background: var(--mud-palette-primary);
+    background: var(--mo-color-accent);
 }
-.telemetry-facet-values button { padding: 3px 8px; color: var(--mud-palette-text-primary); background: var(--mud-palette-background-gray); }
-.telemetry-facet-values small { color: var(--mud-palette-text-secondary); font-size: 10.5px; }
+.telemetry-facet-values button { padding: 3px 8px; color: var(--mo-color-text); background: var(--mo-color-surface-muted); }
+.telemetry-facet-values small { color: var(--mo-color-text-muted); font-size: 10.5px; }
 .telemetry-facet-panel :is(.telemetry-facet-keys, .telemetry-facet-values) button[aria-pressed="true"] {
-    background: color-mix(in srgb, var(--mud-palette-primary) 12%, var(--mud-palette-surface));
-    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--mud-palette-primary) 36%, transparent);
-    color: color-mix(in srgb, var(--mud-palette-primary) 80%, var(--mud-palette-text-primary));
+    background: color-mix(in srgb, var(--mo-color-accent) 12%, var(--mo-color-surface));
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--mo-color-accent) 36%, transparent);
+    color: color-mix(in srgb, var(--mo-color-accent) 80%, var(--mo-color-text));
     font-weight: 600;
 }
-.telemetry-facet-panel button:focus-visible { outline: 2px solid var(--mud-palette-primary); outline-offset: -2px; }
+.telemetry-facet-panel button:focus-visible { outline: 2px solid var(--mo-color-accent); outline-offset: -2px; }
 .telemetry-facet-count {
     padding: 7px 14px;
-    border-block-end: 1px solid var(--mud-palette-divider);
-    background: var(--mud-palette-background-gray);
-    color: var(--mud-palette-text-secondary);
+    border-block-end: 1px solid var(--mo-color-divider);
+    background: var(--mo-color-surface-muted);
+    color: var(--mo-color-text-muted);
     font-size: 11.5px;
     font-weight: 500;
 }
@@ -134,10 +134,10 @@
     text-align: start;
     cursor: pointer;
 }
-.telemetry-facet-result:hover { background: var(--mud-palette-action-default-hover); }
+.telemetry-facet-result:hover { background: var(--mo-color-hover); }
 .telemetry-facet-result[aria-pressed="true"] {
-    background: color-mix(in srgb, var(--mud-palette-primary) 10%, var(--mud-palette-surface));
-    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--mud-palette-primary) 28%, transparent);
+    background: color-mix(in srgb, var(--mo-color-accent) 10%, var(--mo-color-surface));
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--mo-color-accent) 28%, transparent);
 }
 .telemetry-facet-result-tags {
     min-width: 0;
@@ -147,9 +147,9 @@
     font-size: 11.5px;
     letter-spacing: 0;
 }
-.telemetry-facet-reading { display: inline-flex; flex: none; align-items: center; gap: 7px; color: var(--mud-palette-text-secondary); font-size: 11.5px; letter-spacing: 0; }
+.telemetry-facet-reading { display: inline-flex; flex: none; align-items: center; gap: 7px; color: var(--mo-color-text-muted); font-size: 11.5px; letter-spacing: 0; }
 .telemetry-facet-reading .mo-vl-status-dot { box-shadow: none; border-radius: 2px; }
-.telemetry-facet-empty { padding: 8px; color: var(--mud-palette-text-secondary); font-size: 12.5px; }
+.telemetry-facet-empty { padding: 8px; color: var(--mo-color-text-muted); font-size: 12.5px; }
 @container (max-width: 720px) {
     .telemetry-facet-strip { padding-inline: 16px; }
 }

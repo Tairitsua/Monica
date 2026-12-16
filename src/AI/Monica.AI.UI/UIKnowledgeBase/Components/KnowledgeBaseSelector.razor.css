@@ -20,13 +20,13 @@
     min-height: 28px;
     padding: 0 8px;
     border-radius: 7px;
-    color: var(--mud-palette-text-secondary);
+    color: var(--mo-color-text-muted);
     font-size: 12px;
     font-weight: 500;
 }
-.kb-selector-button:hover:not(:disabled) { background: var(--mud-palette-action-default-hover); }
+.kb-selector-button:hover:not(:disabled) { background: var(--mo-color-hover); }
 .kb-selector-button.active {
-    background: color-mix(in srgb, var(--mud-palette-info) 11%, var(--mud-palette-surface));
-    color: color-mix(in srgb, var(--mud-palette-info) 76%, var(--mud-palette-text-primary));
+    background: color-mix(in srgb, var(--mo-color-info) 11%, var(--mo-color-surface));
+    color: color-mix(in srgb, var(--mo-color-info) 76%, var(--mo-color-text));
 }
 .kb-selected-count { font-family: var(--mo-font-family-mono, monospace); }

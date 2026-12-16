@@ -5,9 +5,9 @@
     margin: 0;
     min-width: 0;
     padding: 16px 20px;
-    border: 1px solid var(--mud-palette-lines-default);
-    border-radius: var(--mud-default-borderradius);
-    background: color-mix(in srgb, var(--mud-palette-primary) 3%, var(--mud-palette-surface));
+    border: 1px solid var(--mo-color-border);
+    border-radius: var(--mo-radius-default);
+    background: color-mix(in srgb, var(--mo-color-accent) 3%, var(--mo-color-surface));
 }
 
 .kafka-dialog-context:empty {
@@ -19,7 +19,7 @@
     align-items: center;
     gap: 6px;
     font-size: .75rem;
-    color: var(--mud-palette-text-secondary);
+    color: var(--mo-color-text-muted);
     line-height: 1.5;
 }
 

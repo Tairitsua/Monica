@@ -37,9 +37,9 @@
 .mo-theme-macaron-sweetheart-light,
 .mo-theme-macaron-sweetheart-dark {
     --mo-scrollbar-radius: 999px;
-    --mo-color-scrollbar-thumb: color-mix(in srgb, var(--mud-palette-primary) 38%, transparent);
-    --mo-color-scrollbar-thumb-hover: color-mix(in srgb, var(--mud-palette-primary) 66%, transparent);
-    --mo-color-scrollbar-thumb-active: color-mix(in srgb, var(--mud-palette-primary) 88%, transparent);
+    --mo-color-scrollbar-thumb: color-mix(in srgb, var(--mo-color-accent) 38%, transparent);
+    --mo-color-scrollbar-thumb-hover: color-mix(in srgb, var(--mo-color-accent) 66%, transparent);
+    --mo-color-scrollbar-thumb-active: color-mix(in srgb, var(--mo-color-accent) 88%, transparent);
     --mo-macaron-font-body: 'Nunito', 'Xiaolai', 'DynaPuff', sans-serif;
     --mo-macaron-font-display: 'DynaPuff', 'Xiaolai', 'Nunito', sans-serif;
     --mo-macaron-radius-xs: 14px;
@@ -69,25 +69,25 @@
     --mo-macaron-surface-tint: #fff1f7;
     --mo-macaron-text: #5d4250;
     --mo-macaron-muted: #8a6676;
-    --mo-macaron-border: rgba(var(--mud-palette-primary-rgb), 0.24);
-    --mo-macaron-border-strong: rgba(var(--mud-palette-primary-rgb), 0.38);
-    --mo-macaron-hover: rgba(var(--mud-palette-primary-rgb), 0.10);
-    --mo-macaron-selected: rgba(var(--mud-palette-primary-rgb), 0.16);
-    --mo-macaron-shadow: var(--mud-elevation-2);
-    --mo-macaron-shadow-strong: var(--mud-elevation-4);
-    --mo-macaron-focus: rgba(var(--mud-palette-primary-rgb), 0.22);
+    --mo-macaron-border: rgba(var(--mo-color-accent-rgb), 0.24);
+    --mo-macaron-border-strong: rgba(var(--mo-color-accent-rgb), 0.38);
+    --mo-macaron-hover: rgba(var(--mo-color-accent-rgb), 0.10);
+    --mo-macaron-selected: rgba(var(--mo-color-accent-rgb), 0.16);
+    --mo-macaron-shadow: var(--mo-shadow-2);
+    --mo-macaron-shadow-strong: var(--mo-shadow-4);
+    --mo-macaron-focus: rgba(var(--mo-color-accent-rgb), 0.22);
     --mo-appbar-background: color-mix(in srgb, var(--mo-macaron-surface-strong) 84%, transparent);
     --mo-appbar-dark-background: var(--mo-appbar-background);
     --mo-appbar-border-bottom: 1px solid var(--mo-macaron-border);
-    --mo-appbar-box-shadow: var(--mud-elevation-2);
+    --mo-appbar-box-shadow: var(--mo-shadow-2);
     --mo-appbar-menu-item-text: var(--mo-macaron-muted);
     --mo-appbar-menu-item-icon: var(--mo-macaron-muted);
     --mo-appbar-menu-item-hover-background: var(--mo-macaron-hover);
     --mo-appbar-menu-item-hover-text: var(--mo-macaron-text);
     --mo-appbar-menu-item-hover-icon: var(--mo-macaron-text);
     --mo-appbar-menu-item-active-background: var(--mo-macaron-selected);
-    --mo-appbar-menu-item-active-text: var(--mud-palette-primary);
-    --mo-appbar-menu-item-active-icon: var(--mud-palette-primary);
+    --mo-appbar-menu-item-active-text: var(--mo-color-accent);
+    --mo-appbar-menu-item-active-icon: var(--mo-color-accent);
 }
 
 :root[data-theme="macaron-sweetheart-dark"],
@@ -100,31 +100,31 @@
     --mo-macaron-surface-tint: #533a4b;
     --mo-macaron-text: #fff1f7;
     --mo-macaron-muted: #e8c6d4;
-    --mo-macaron-border: rgba(var(--mud-palette-primary-rgb), 0.24);
-    --mo-macaron-border-strong: rgba(var(--mud-palette-primary-rgb), 0.42);
-    --mo-macaron-hover: rgba(var(--mud-palette-primary-rgb), 0.12);
-    --mo-macaron-selected: rgba(var(--mud-palette-primary-rgb), 0.18);
-    --mo-macaron-shadow: var(--mud-elevation-2);
-    --mo-macaron-shadow-strong: var(--mud-elevation-4);
-    --mo-macaron-focus: rgba(var(--mud-palette-primary-rgb), 0.26);
+    --mo-macaron-border: rgba(var(--mo-color-accent-rgb), 0.24);
+    --mo-macaron-border-strong: rgba(var(--mo-color-accent-rgb), 0.42);
+    --mo-macaron-hover: rgba(var(--mo-color-accent-rgb), 0.12);
+    --mo-macaron-selected: rgba(var(--mo-color-accent-rgb), 0.18);
+    --mo-macaron-shadow: var(--mo-shadow-2);
+    --mo-macaron-shadow-strong: var(--mo-shadow-4);
+    --mo-macaron-focus: rgba(var(--mo-color-accent-rgb), 0.26);
     --mo-appbar-background: color-mix(in srgb, var(--mo-macaron-surface-strong) 84%, transparent);
     --mo-appbar-dark-background: var(--mo-appbar-background);
     --mo-appbar-border-bottom: 1px solid var(--mo-macaron-border);
-    --mo-appbar-box-shadow: var(--mud-elevation-2);
+    --mo-appbar-box-shadow: var(--mo-shadow-2);
     --mo-appbar-menu-item-text: var(--mo-macaron-muted);
     --mo-appbar-menu-item-icon: var(--mo-macaron-muted);
     --mo-appbar-menu-item-hover-background: var(--mo-macaron-hover);
     --mo-appbar-menu-item-hover-text: var(--mo-macaron-text);
     --mo-appbar-menu-item-hover-icon: var(--mo-macaron-text);
     --mo-appbar-menu-item-active-background: var(--mo-macaron-selected);
-    --mo-appbar-menu-item-active-text: var(--mud-palette-primary);
-    --mo-appbar-menu-item-active-icon: var(--mud-palette-primary);
+    --mo-appbar-menu-item-active-text: var(--mo-color-accent);
+    --mo-appbar-menu-item-active-icon: var(--mo-color-accent);
 }
 
 .mo-theme-macaron-sweetheart-light,
 .mo-theme-macaron-sweetheart-dark {
     background: var(--mo-macaron-bg);
-    color: var(--mud-palette-text-primary);
+    color: var(--mo-color-text);
     font-family: var(--mo-macaron-font-body);
 }
 
@@ -143,7 +143,7 @@
 .mo-theme-macaron-sweetheart-light .mud-appbar,
 .mo-theme-macaron-sweetheart-dark .mud-appbar {
     border-bottom: 1px solid var(--mo-macaron-border);
-    box-shadow: var(--mud-elevation-2);
+    box-shadow: var(--mo-shadow-2);
 }
 
 :is(.mo-theme-macaron-sweetheart-light, .mo-theme-macaron-sweetheart-dark) .mud-table-container,
@@ -219,9 +219,9 @@
 
 .mo-theme-macaron-sweetheart-light .mud-button-filled-primary,
 .mo-theme-macaron-sweetheart-dark .mud-button-filled-primary {
-    background: var(--mud-palette-primary);
-    box-shadow: var(--mud-elevation-2);
-    color: var(--mud-palette-primary-text);
+    background: var(--mo-color-accent);
+    box-shadow: var(--mo-shadow-2);
+    color: var(--mo-color-on-accent);
 }
 
 .mo-theme-macaron-sweetheart-light :is(.mud-button-text:hover, .mud-button-outlined:hover),
@@ -260,22 +260,22 @@
 
 .mo-theme-macaron-sweetheart-light .mud-snackbar.mud-alert-filled-success,
 .mo-theme-macaron-sweetheart-dark .mud-snackbar.mud-alert-filled-success {
-    border-inline-start: 6px solid var(--mud-palette-success);
+    border-inline-start: 6px solid var(--mo-color-success);
 }
 
 .mo-theme-macaron-sweetheart-light .mud-snackbar.mud-alert-filled-info,
 .mo-theme-macaron-sweetheart-dark .mud-snackbar.mud-alert-filled-info {
-    border-inline-start: 6px solid var(--mud-palette-info);
+    border-inline-start: 6px solid var(--mo-color-info);
 }
 
 .mo-theme-macaron-sweetheart-light .mud-snackbar.mud-alert-filled-warning,
 .mo-theme-macaron-sweetheart-dark .mud-snackbar.mud-alert-filled-warning {
-    border-inline-start: 6px solid var(--mud-palette-warning);
+    border-inline-start: 6px solid var(--mo-color-warning);
 }
 
 .mo-theme-macaron-sweetheart-light .mud-snackbar.mud-alert-filled-error,
 .mo-theme-macaron-sweetheart-dark .mud-snackbar.mud-alert-filled-error {
-    border-inline-start: 6px solid var(--mud-palette-error);
+    border-inline-start: 6px solid var(--mo-color-error);
 }
 
 :root[data-theme="macaron-sweetheart-light"] .mud-tooltip,
@@ -350,12 +350,12 @@
 
 .mo-theme-macaron-sweetheart-light .mud-tab.mud-tab-active,
 .mo-theme-macaron-sweetheart-dark .mud-tab.mud-tab-active {
-    color: var(--mud-palette-primary);
+    color: var(--mo-color-accent);
 }
 
 .mo-theme-macaron-sweetheart-light .mud-tab-slider,
 .mo-theme-macaron-sweetheart-dark .mud-tab-slider {
-    background: var(--mud-palette-primary);
+    background: var(--mo-color-accent);
     border-radius: 999px;
     height: 4px;
 }
@@ -383,7 +383,7 @@
 
 .mo-theme-macaron-sweetheart-light :is(.mud-input-outlined:hover .mud-input-outlined-border, .mud-input-outlined.mud-input-focused .mud-input-outlined-border, .mud-input-outlined:focus-within .mud-input-outlined-border),
 .mo-theme-macaron-sweetheart-dark :is(.mud-input-outlined:hover .mud-input-outlined-border, .mud-input-outlined.mud-input-focused .mud-input-outlined-border, .mud-input-outlined:focus-within .mud-input-outlined-border) {
-    border-color: var(--mud-palette-primary);
+    border-color: var(--mo-color-accent);
     box-shadow: 0 0 0 4px var(--mo-macaron-focus);
 }
 
@@ -457,7 +457,7 @@
 .mo-theme-macaron-sweetheart-light .mud-navmenu .mud-nav-link.active,
 .mo-theme-macaron-sweetheart-dark .mud-navmenu .mud-nav-link.active {
     background: var(--mo-macaron-selected);
-    color: var(--mud-palette-primary);
+    color: var(--mo-color-accent);
     font-weight: 500;
 }
 

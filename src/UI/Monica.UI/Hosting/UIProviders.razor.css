@@ -7,11 +7,11 @@
     box-sizing: border-box;
     margin-inline: auto;
     padding: 16px;
-    color: var(--mud-palette-text-primary);
-    border: 1px solid color-mix(in srgb, var(--mud-palette-error) 80%, var(--mud-palette-text-primary));
+    color: var(--mo-color-text);
+    border: 1px solid color-mix(in srgb, var(--mo-color-error) 80%, var(--mo-color-text));
     border-radius: 10px;
-    background: color-mix(in srgb, var(--mud-palette-error) 8%, var(--mud-palette-surface));
-    box-shadow: var(--mud-elevation-4);
+    background: color-mix(in srgb, var(--mo-color-error) 8%, var(--mo-color-surface));
+    box-shadow: var(--mo-shadow-4);
     font-family: var(--mo-font-family-body);
     font-size: 14px;
     line-height: 1.5;
@@ -26,7 +26,7 @@
     display: grid;
     place-items: center;
     padding-top: 3px;
-    color: color-mix(in srgb, var(--mud-palette-error) 80%, var(--mud-palette-text-primary));
+    color: color-mix(in srgb, var(--mo-color-error) 80%, var(--mo-color-text));
 }
 .blazor-error-ui__copy { min-width: 0; overflow-wrap: anywhere; }
 .blazor-error-ui__copy p { margin: 0; }
@@ -60,11 +60,11 @@
     line-height: 1;
 }
 #blazor-error-ui :is(.reload, .dismiss):focus-visible {
-    outline: 2px solid var(--mud-palette-text-primary);
+    outline: 2px solid var(--mo-color-text);
     outline-offset: 3px;
 }
-#blazor-error-ui .dismiss:hover { background: color-mix(in srgb, var(--mud-palette-text-primary) 6%, transparent); }
-#blazor-error-ui .dismiss:active { background: color-mix(in srgb, var(--mud-palette-text-primary) 10%, transparent); }
+#blazor-error-ui .dismiss:hover { background: color-mix(in srgb, var(--mo-color-text) 6%, transparent); }
+#blazor-error-ui .dismiss:active { background: color-mix(in srgb, var(--mo-color-text) 10%, transparent); }
 @media (max-width: 600px) {
     .blazor-error-ui__content { grid-template-columns: 20px minmax(0, 1fr) 44px; }
     #blazor-error-ui .dismiss { grid-column: 3; grid-row: 1; }

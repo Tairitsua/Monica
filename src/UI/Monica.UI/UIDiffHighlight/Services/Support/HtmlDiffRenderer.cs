@@ -220,7 +220,7 @@ public class HtmlDiffRenderer : IDiffHighlightRenderer
     font-family: var(--mo-font-family-mono);
     font-size: 12px;
     line-height: 1.4;
-    border: 1px solid var(--mud-palette-divider);
+    border: 1px solid var(--mo-color-divider);
     border-radius: 8px;
     overflow: hidden;
 }
@@ -228,20 +228,20 @@ public class HtmlDiffRenderer : IDiffHighlightRenderer
 .diff-table {
     width: 100%;
     border-collapse: collapse;
-    background-color: var(--mud-palette-surface);
+    background-color: var(--mo-color-surface);
 }
 
 .diff-table tr:hover {
-    background-color: var(--mud-palette-action-default-hover);
+    background-color: var(--mo-color-hover);
 }
 
 .diff-line-number {
     width: 40px;
     padding: 2px 8px;
     text-align: right;
-    color: var(--mud-palette-text-secondary);
-    background-color: var(--mud-palette-background-gray);
-    border-right: 1px solid var(--mud-palette-divider);
+    color: var(--mo-color-text-muted);
+    background-color: var(--mo-color-surface-muted);
+    border-right: 1px solid var(--mo-color-divider);
     user-select: none;
     vertical-align: top;
 }
@@ -289,18 +289,18 @@ public class HtmlDiffRenderer : IDiffHighlightRenderer
 }
 
 .diff-unchanged {
-    background-color: var(--mud-palette-surface);
+    background-color: var(--mo-color-surface);
 }
 
 .diff-added-char {
-    background-color: var(--mud-palette-success);
-    color: var(--mud-palette-success-text);
+    background-color: var(--mo-color-success);
+    color: var(--mo-color-on-success);
     font-weight: bold;
 }
 
 .diff-deleted-char {
-    background-color: var(--mud-palette-error);
-    color: var(--mud-palette-error-text);
+    background-color: var(--mo-color-error);
+    color: var(--mo-color-on-error);
     font-weight: bold;
     text-decoration: line-through;
 }

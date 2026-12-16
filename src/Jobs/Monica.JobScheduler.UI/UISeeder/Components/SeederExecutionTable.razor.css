@@ -1,8 +1,8 @@
 .seeder-ledger {
     min-width: 0;
-    border: 1px solid var(--mud-palette-divider);
+    border: 1px solid var(--mo-color-divider);
     border-radius: 12px;
-    background: var(--mud-palette-surface);
+    background: var(--mo-color-surface);
     container: seeder-ledger / inline-size;
 }
 .seeder-ledger-heading {
@@ -20,11 +20,11 @@
 }
 .seeder-ledger-heading p {
     margin: 4px 0 0;
-    color: var(--mud-palette-text-secondary);
+    color: var(--mo-color-text-muted);
     font-size: .8125rem;
 }
 .seeder-result-count {
-    color: var(--mud-palette-text-secondary);
+    color: var(--mo-color-text-muted);
     font-size: .75rem;
 }
 .seeder-ledger-table {
@@ -48,14 +48,14 @@
     overflow-wrap: anywhere;
 }
 .seeder-ledger-table th {
-    border-block: 1px solid var(--mud-palette-divider);
-    background: color-mix(in srgb, var(--mud-palette-background) 65%, var(--mud-palette-surface));
-    color: var(--mud-palette-text-secondary);
+    border-block: 1px solid var(--mo-color-divider);
+    background: color-mix(in srgb, var(--mo-color-background) 65%, var(--mo-color-surface));
+    color: var(--mo-color-text-muted);
     font-size: .75rem;
     font-weight: 500;
 }
 .seeder-ledger-table td {
-    border-bottom: 1px solid var(--mud-palette-divider);
+    border-bottom: 1px solid var(--mo-color-divider);
 }
 .seeder-ledger-table tr:last-child td {
     border-bottom: 0;
@@ -70,7 +70,7 @@
     position: relative;
 }
 .seeder-ledger-table tbody tr[data-status="Failed"] {
-    background: color-mix(in srgb, var(--mud-palette-error) 3%, var(--mud-palette-surface));
+    background: color-mix(in srgb, var(--mo-color-error) 3%, var(--mo-color-surface));
 }
 .seeder-ledger-table tbody tr:last-child td:first-child {
     border-end-start-radius: 12px;
@@ -80,7 +80,7 @@
 }
 .seeder-ledger-table tbody tr:hover,
 .seeder-ledger-table tbody tr:focus-within {
-    background: color-mix(in srgb, var(--mud-palette-primary) 4%, var(--mud-palette-surface));
+    background: color-mix(in srgb, var(--mo-color-accent) 4%, var(--mo-color-surface));
 }
 .seeder-ledger-table .seeder-numeric {
     text-align: end;
@@ -98,7 +98,7 @@
     align-items: flex-start;
     gap: 4px;
     margin-top: 4px;
-    color: var(--mud-palette-text-secondary);
+    color: var(--mo-color-text-muted);
     font-size: .75rem;
 }
 .seeder-ledger-dependencies ::deep svg {
@@ -110,8 +110,8 @@
 .seeder-policy-pill {
     padding: 2px 5px;
     border-radius: 4px;
-    background: color-mix(in srgb, var(--seeder-policy-tone, var(--mud-palette-text-secondary)) 10%, var(--mud-palette-surface));
-    color: color-mix(in srgb, var(--seeder-policy-tone, var(--mud-palette-text-secondary)) 80%, var(--mud-palette-text-primary));
+    background: color-mix(in srgb, var(--seeder-policy-tone, var(--mo-color-text-muted)) 10%, var(--mo-color-surface));
+    color: color-mix(in srgb, var(--seeder-policy-tone, var(--mo-color-text-muted)) 80%, var(--mo-color-text));
     font-size: .6875rem;
     line-height: 1.4;
 }
@@ -122,7 +122,7 @@
     font-variant-numeric: tabular-nums;
 }
 .seeder-ledger-link {
-    color: var(--mud-palette-text-primary);
+    color: var(--mo-color-text);
     font-weight: 650;
 }
 .seeder-ledger-link::after {
@@ -132,13 +132,13 @@
 }
 .seeder-ledger-link:focus-visible,
 .seeder-ledger-link:hover {
-    color: var(--mud-palette-primary);
+    color: var(--mo-color-accent);
     text-decoration: underline;
 }
 .seeder-ledger-type {
     display: block;
     margin-top: 4px;
-    color: var(--mud-palette-text-secondary);
+    color: var(--mo-color-text-muted);
     font-size: .6875rem;
 }
 .seeder-ledger-diagnostic {
@@ -147,21 +147,21 @@
     padding: 4px 7px;
     overflow: hidden;
     border-radius: 4px;
-    color: color-mix(in srgb, var(--seeder-diagnostic-tone) 77%, var(--mud-palette-text-primary));
-    background: color-mix(in srgb, var(--seeder-diagnostic-tone) 8%, var(--mud-palette-surface));
+    color: color-mix(in srgb, var(--seeder-diagnostic-tone) 77%, var(--mo-color-text));
+    background: color-mix(in srgb, var(--seeder-diagnostic-tone) 8%, var(--mo-color-surface));
     font-size: .75rem;
     -webkit-box-orient: vertical;
     -webkit-line-clamp: 2;
 }
-tr[data-status="Failed"] { --seeder-diagnostic-tone: var(--mud-palette-error); }
-tr[data-status="Blocked"] { --seeder-diagnostic-tone: var(--mud-palette-warning); }
+tr[data-status="Failed"] { --seeder-diagnostic-tone: var(--mo-color-error); }
+tr[data-status="Blocked"] { --seeder-diagnostic-tone: var(--mo-color-warning); }
 .seeder-policy-pill.is-override {
-    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--mud-palette-primary) 35%, transparent);
-    background: color-mix(in srgb, var(--mud-palette-primary) 6%, var(--mud-palette-surface));
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--mo-color-accent) 35%, transparent);
+    background: color-mix(in srgb, var(--mo-color-accent) 6%, var(--mo-color-surface));
 }
 .seeder-policy-pill b,
 .seeder-ledger-value.is-override {
-    color: var(--mud-palette-primary);
+    color: var(--mo-color-accent);
     font-weight: 600;
 }
 .seeder-policy-pill b {
@@ -172,10 +172,10 @@ tr[data-status="Blocked"] { --seeder-diagnostic-tone: var(--mud-palette-warning)
     font-size: .75rem;
 }
 .seeder-ledger-arrow {
-    color: var(--mud-palette-text-secondary);
+    color: var(--mo-color-text-muted);
 }
 .seeder-ledger-empty {
-    border-top: 1px solid var(--mud-palette-divider);
+    border-top: 1px solid var(--mo-color-divider);
 }
 .seeder-visually-hidden {
     position: absolute;
@@ -202,7 +202,7 @@ tr[data-status="Blocked"] { --seeder-diagnostic-tone: var(--mud-palette-warning)
     }
     .seeder-ledger-table tbody tr {
         padding: 12px 16px;
-        border-top: 1px solid var(--mud-palette-divider);
+        border-top: 1px solid var(--mo-color-divider);
     }
     .seeder-ledger-table tr td,
     .seeder-ledger-table tr td:first-child {
@@ -218,7 +218,7 @@ tr[data-status="Blocked"] { --seeder-diagnostic-tone: var(--mud-palette-warning)
     }
     .seeder-ledger-table td[data-label]::before {
         justify-self: start;
-        color: var(--mud-palette-text-secondary);
+        color: var(--mo-color-text-muted);
         content: attr(data-label);
         font-size: .75rem;
         text-align: start;

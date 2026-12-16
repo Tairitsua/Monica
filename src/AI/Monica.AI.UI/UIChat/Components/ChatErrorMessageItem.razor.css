@@ -15,19 +15,19 @@
     width: 100%;
     min-width: 0;
     padding: 12px 16px;
-    border: 1px solid var(--mud-palette-error);
+    border: 1px solid var(--mo-color-error);
     border-left-width: 3px;
     border-radius: 12px;
-    background-color: var(--mud-palette-error-hover);
+    background-color: var(--mo-color-error-hover);
 }
 
 .error-heading {
-    color: var(--mud-palette-error);
+    color: var(--mo-color-error);
     margin-bottom: 4px;
 }
 
 .error-bubble ::deep .error-text {
-    color: var(--mud-palette-text-primary);
+    color: var(--mo-color-text);
     white-space: pre-wrap;
     overflow-wrap: anywhere;
 }
@@ -41,5 +41,5 @@
 }
 
 .error-bubble ::deep .error-time {
-    color: var(--mud-palette-text-secondary);
+    color: var(--mo-color-text-muted);
 }

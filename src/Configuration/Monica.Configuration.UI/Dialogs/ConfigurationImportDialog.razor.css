@@ -1,6 +1,6 @@
-.configuration-import-intro { margin: 0 0 20px; color: var(--mud-palette-text-secondary); font-size: 13px; line-height: 1.7; }
+.configuration-import-intro { margin: 0 0 20px; color: var(--mo-color-text-muted); font-size: 13px; line-height: 1.7; }
 .configuration-import-dialog-content { min-width: 0; }
 .configuration-import-dialog-content ::deep .configuration-import-upload { width: 100%; padding: 28px 20px; border-style: dashed; }
-.configuration-import-upload small { display: block; margin-top: 6px; color: var(--mud-palette-text-secondary); font-size: 11px; }
+.configuration-import-upload small { display: block; margin-top: 6px; color: var(--mo-color-text-muted); font-size: 11px; }
 .configuration-import-dialog-content ::deep .mud-tabs, .configuration-import-dialog-content ::deep .mud-tabs-panels { min-width: 0; }
 .configuration-import-dialog-content ::deep .mud-table-cell { white-space: normal; overflow-wrap: anywhere; }

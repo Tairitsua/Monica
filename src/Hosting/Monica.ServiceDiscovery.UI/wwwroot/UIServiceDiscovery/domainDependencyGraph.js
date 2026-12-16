@@ -4,13 +4,13 @@ import * as d3 from '../../Monica.UI/lib/d3.min.mjs';
 const easeOutCubic = progress => 1 - (1 - progress) ** 3;
 
 const ROLE_VAR = {
-    primary: "var(--mud-palette-primary)",
-    info: "var(--mud-palette-info)",
-    error: "var(--mud-palette-error)",
-    warning: "var(--mud-palette-warning)",
-    success: "var(--mud-palette-success)",
+    primary: "var(--mo-color-accent)",
+    info: "var(--mo-color-info)",
+    error: "var(--mo-color-error)",
+    warning: "var(--mo-color-warning)",
+    success: "var(--mo-color-success)",
     third: "var(--mo-color-role-third)",
-    neutral: "var(--mud-palette-text-secondary)"
+    neutral: "var(--mo-color-text-muted)"
 };
 
 function getCardSize(layout, granularity) {

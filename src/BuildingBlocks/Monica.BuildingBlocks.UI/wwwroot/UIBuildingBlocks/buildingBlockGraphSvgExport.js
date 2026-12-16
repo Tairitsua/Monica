@@ -79,7 +79,7 @@ export function serializeBuildingBlockGraphSvg({ scene, index, data, view, palet
     const w = Math.round(size.w), h = Math.round(size.h);
     const camera = `translate(${n(transform.x)} ${n(transform.y)}) scale(${n(transform.k)})`;
     return `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" overflow="hidden">` +
-        `<defs>${output.definitions()}</defs><rect width="${w}" height="${h}"${attr("fill", palette.color("var(--mud-palette-background)"))}/>` +
+        `<defs>${output.definitions()}</defs><rect width="${w}" height="${h}"${attr("fill", palette.color("var(--mo-color-background)"))}/>` +
         `<g transform="${camera}" stroke-linecap="round" stroke-linejoin="round">${output.content()}</g></svg>`;
 }
 

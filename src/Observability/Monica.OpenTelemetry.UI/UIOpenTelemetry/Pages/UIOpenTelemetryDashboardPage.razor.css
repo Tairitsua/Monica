@@ -14,7 +14,7 @@
     justify-content: space-between;
     gap: 8px 16px;
     padding-block-end: 12px;
-    border-block-end: 1px solid var(--mud-palette-divider);
+    border-block-end: 1px solid var(--mo-color-divider);
 }
 .telemetry-nav ::deep .mo-workbench-navigation { gap: 6px; }
 .telemetry-nav ::deep .mo-workbench-navigation a { min-height: 34px; gap: 8px; padding-inline: 12px; border-radius: var(--mo-radius-tile, 8px); line-height: 1.5; }
@@ -25,7 +25,7 @@
     display: flex;
     align-items: center;
     gap: 6px;
-    color: var(--mud-palette-text-secondary);
+    color: var(--mo-color-text-muted);
     font-size: 12px;
 }
 

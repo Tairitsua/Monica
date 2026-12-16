@@ -136,7 +136,7 @@ else
     </div>
 
     <div class="schedule-editor__timezone">
-        <MoIcon Icon="@MoIcons.Lock" Size="1.5rem" Style="color:var(--mud-palette-info);" />
+        <MoIcon Icon="@MoIcons.Lock" Size="1.5rem" Style="color:var(--mo-color-info);" />
         <div>
             <MudText Typo="Typo.caption">@L["Policy:Schedule:ConfiguredTimeZone"]</MudText>
             <code>@Draft.TimeZoneId</code>
@@ -318,7 +318,7 @@ else
             <strong>@FormatScheduleTime(Draft.AuthoritativeNextOccurrenceUtc)</strong>
             <small>@L["Policy:Schedule:AuthoritativeObservedAt", UiTime.Format(Draft.ObservedAtUtc)]</small>
         </div>
-        <MoIcon Icon="@MoIcons.ArrowRight" Size="1.5rem" Style="color:var(--mud-palette-warning);" />
+        <MoIcon Icon="@MoIcons.ArrowRight" Size="1.5rem" Style="color:var(--mo-color-warning);" />
         <div>
             <span>@L["Policy:Schedule:ProposedNext"]</span>
             @if (IsPaused)

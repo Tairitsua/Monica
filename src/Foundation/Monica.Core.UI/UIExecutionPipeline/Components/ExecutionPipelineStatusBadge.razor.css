@@ -1,6 +1,6 @@
 .execution-pipeline-status {
-    --plan-status-color: var(--mud-palette-text-secondary);
-    --plan-status-ink: color-mix(in srgb, var(--plan-status-color) 70%, var(--mud-palette-text-primary));
+    --plan-status-color: var(--mo-color-text-muted);
+    --plan-status-ink: color-mix(in srgb, var(--plan-status-color) 70%, var(--mo-color-text));
     display: inline-flex;
     align-items: center;
     gap: 5px;
@@ -9,24 +9,24 @@
     padding: 5px 8px;
     border: 1px solid color-mix(in srgb, var(--plan-status-color) 22%, transparent);
     border-radius: 5px;
-    background: color-mix(in srgb, var(--plan-status-color) 7%, var(--mud-palette-surface));
+    background: color-mix(in srgb, var(--plan-status-color) 7%, var(--mo-color-surface));
     color: var(--plan-status-ink);
-    font-family: var(--mud-typography-default-family);
+    font-family: var(--mo-font-family-body);
     font-size: 11px;
     font-weight: 500;
     line-height: 1.45;
 }
 
 .execution-pipeline-status[data-status="Building"] {
-    --plan-status-color: var(--mud-palette-info);
+    --plan-status-color: var(--mo-color-info);
 }
 
 .execution-pipeline-status[data-status="Ready"] {
-    --plan-status-color: var(--mud-palette-success);
+    --plan-status-color: var(--mo-color-success);
 }
 
 .execution-pipeline-status[data-status="Faulted"] {
-    --plan-status-color: var(--mud-palette-error);
+    --plan-status-color: var(--mo-color-error);
 }
 
 .execution-pipeline-status ::deep :is(.mud-icon-root, .mo-icon) {

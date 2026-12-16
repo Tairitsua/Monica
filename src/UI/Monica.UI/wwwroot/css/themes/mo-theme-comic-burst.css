@@ -58,9 +58,9 @@
 .mo-theme-comic-burst-light,
 .mo-theme-comic-burst-dark {
     --mo-scrollbar-radius: 2px;
-    --mo-color-scrollbar-thumb: color-mix(in srgb, var(--mud-palette-text-primary) 32%, transparent);
-    --mo-color-scrollbar-thumb-hover: color-mix(in srgb, var(--mud-palette-text-primary) 58%, transparent);
-    --mo-color-scrollbar-thumb-active: color-mix(in srgb, var(--mud-palette-text-primary) 82%, transparent);
+    --mo-color-scrollbar-thumb: color-mix(in srgb, var(--mo-color-text) 32%, transparent);
+    --mo-color-scrollbar-thumb-hover: color-mix(in srgb, var(--mo-color-text) 58%, transparent);
+    --mo-color-scrollbar-thumb-active: color-mix(in srgb, var(--mo-color-text) 82%, transparent);
     --mo-comic-font-display: 'Komi Manga Display', 'Anton', 'ZCOOL QingKe HuangYou', 'Microsoft YaHei UI', 'PingFang SC', 'Hiragino Sans GB', 'Source Han Sans SC', 'WenQuanYi Micro Hei', sans-serif;
     --mo-comic-font-body: 'Microsoft YaHei UI', 'PingFang SC', 'Hiragino Sans GB', 'Source Han Sans SC', 'WenQuanYi Micro Hei', system-ui, sans-serif;
     --mo-comic-font-mono: 'Komi Manga Mono', 'JetBrains Mono', 'Geist Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
@@ -112,7 +112,7 @@
     --mo-comic-ink-soft: #695f50;
     --mo-comic-shadow: #1b150d;
     --mo-comic-accent: #d8202a;
-    --mo-comic-on-accent: var(--mud-palette-primary-text);
+    --mo-comic-on-accent: var(--mo-color-on-accent);
     --mo-comic-warn: #f5a300;
     --mo-comic-on-warn: #1b150d;
     --mo-comic-tone: rgba(27, 21, 13, 0.16);
@@ -142,7 +142,7 @@
     --mo-comic-ink-soft: #b9ad98;
     --mo-comic-shadow: #000000;
     --mo-comic-accent: #ff4a54;
-    --mo-comic-on-accent: var(--mud-palette-primary-text);
+    --mo-comic-on-accent: var(--mo-color-on-accent);
     --mo-comic-warn: #ffc247;
     --mo-comic-on-warn: #1b150d;
     --mo-comic-tone: rgba(240, 233, 218, 0.14);
@@ -167,7 +167,7 @@
     position: relative;
     isolation: isolate;
     background: var(--mo-comic-page);
-    color: var(--mud-palette-text-primary);
+    color: var(--mo-color-text);
     font-family: var(--mo-comic-font-body);
 }
 
@@ -406,7 +406,7 @@
 
 .mo-theme-comic-burst-light :is(.mud-table-cell, .mud-data-grid-cell),
 .mo-theme-comic-burst-dark :is(.mud-table-cell, .mud-data-grid-cell) {
-    border-color: var(--mud-palette-table-lines);
+    border-color: var(--mo-color-table-border);
 }
 
 .mo-theme-comic-burst-light .mud-data-grid .column-header .column-options .sort-direction-icon,

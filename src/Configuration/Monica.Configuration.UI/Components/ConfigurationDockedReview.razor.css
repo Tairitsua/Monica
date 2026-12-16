@@ -8,8 +8,8 @@
     max-height: calc(100dvh - 96px);
     overflow: hidden;
     border-radius: 12px;
-    background: var(--mud-palette-surface);
-    box-shadow: inset 0 0 0 1px var(--mud-palette-divider);
+    background: var(--mo-color-surface);
+    box-shadow: inset 0 0 0 1px var(--mo-color-divider);
 }
 .cfg-dock-heading, .cfg-dock-actions {
     display: flex;
@@ -19,10 +19,10 @@
     gap: 8px;
     padding: 12px 14px;
 }
-.cfg-dock-heading { box-shadow: inset 0 -1px 0 var(--mud-palette-divider); }
+.cfg-dock-heading { box-shadow: inset 0 -1px 0 var(--mo-color-divider); }
 .cfg-dock-heading h3 { font-size: 14px; font-weight: 650; }
 .cfg-dock-content { display: flex; flex: 1 1 auto; flex-direction: column; gap: 14px; min-width: 0; min-height: 0; padding: 12px 14px; overflow-y: auto; }
-.cfg-dock-actions { justify-content: flex-end; box-shadow: inset 0 1px 0 var(--mud-palette-divider); background: color-mix(in srgb, var(--mud-palette-text-primary) 2%, var(--mud-palette-surface)); }
+.cfg-dock-actions { justify-content: flex-end; box-shadow: inset 0 1px 0 var(--mo-color-divider); background: color-mix(in srgb, var(--mo-color-text) 2%, var(--mo-color-surface)); }
 @container page (max-width: 980px) {
     .configuration-docked-review { position: static; max-height: none; }
 }

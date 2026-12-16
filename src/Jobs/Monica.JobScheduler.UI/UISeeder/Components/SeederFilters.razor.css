@@ -33,7 +33,7 @@
 .seeder-clear-filters {
     border: 0;
     background: transparent;
-    color: var(--mud-palette-primary);
+    color: var(--mo-color-accent);
     font: inherit;
     font-size: .75rem;
     cursor: pointer;
