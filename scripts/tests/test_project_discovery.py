@@ -201,6 +201,48 @@ class ProjectDiscoveryTests(unittest.TestCase):
         self.assertIn("Test.Monica.Hosting.csproj: MudBlazor/1.0", output)
         self.assertIn("RuntimeFixture.csproj: Monica.Workbench.UI/1.0", output)
 
+    def test_ui_layers_allow_their_own_razor_files_and_expected_restored_graph(self) -> None:
+        self.solution(*(
+            self.project(f"src/UI/{name}/{name}.csproj", sdk="Microsoft.NET.Sdk.Razor",
+                         razor_files=("View.razor",), libraries=libraries)
+            for name, libraries in (
+                ("Monica.UI.Host", ("Monica.Core/1",)),
+                ("Monica.UI.Primitives", ("Microsoft.AspNetCore.Components.Web/10",)),
+                ("Monica.UI.Content", ("Markdig/1",)),
+                ("Monica.UI.Console", ("Monica.UI.Host/1", "Monica.UI.Primitives/1", "Monica.Core/1")),
+            )
+        ))
+        result, output = self.check_ui_dependencies()
+        self.assertEqual(0, result, output)
+        self.assertIn("4 restored projects", output)
+
+    def test_ui_layers_reject_transitive_dependencies_across_boundaries(self) -> None:
+        for name, dependency in (
+            ("Monica.UI.Host", "Monica.UI.Primitives"),
+            ("Monica.UI.Host", "MudBlazor.Extensions"),
+            ("Monica.UI.Host", "Markdig"),
+            ("Monica.UI.Content", "Monica.Core"),
+            ("Monica.UI.Primitives", "Monica.UI.Host"),
+            ("Monica.UI.Console", "Monica.WebApi.UI"),
+            ("Monica.UI.Console", "Monica.UI.Content"),
+            ("Monica.UI.Console", "Markdig"),
+            ("Monica.Core", "Monica.UI.Host"),
+            ("Test.Monica.Core", "Monica.UI.Console"),
+        ):
+            with self.subTest(name=name, dependency=dependency):
+                folder = "tests" if name.startswith("Test.") else "src/UI"
+                self.solution(self.project(f"{folder}/{name}/{name}.csproj", libraries=(f"{dependency}/1",)))
+                result, output = self.check_ui_dependencies()
+                self.assertEqual(1, result)
+                self.assertIn(f"{name}.csproj: {dependency}/1", output)
+
+    def test_browser_libraries_reject_implicit_server_framework_references(self) -> None:
+        assets = {"libraries": {}, "project": {"frameworks": {
+            "net10.0": {"frameworkReferences": {"Microsoft.AspNetCore.App": {}}}
+        }}}
+        for name in ("Monica.UI.Content", "Monica.UI.Primitives"):
+            self.assertEqual(["Microsoft.AspNetCore.App"], ui_dependencies.forbidden_dependencies(name, assets))
+
     def test_ui_dependency_check_rejects_zero_checked_projects(self) -> None:
         self.solution(self.project("src/UI/Monica.UI/Monica.UI.csproj", libraries=None))
 
