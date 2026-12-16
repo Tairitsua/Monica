@@ -128,14 +128,14 @@ Inject the localizer in your components:
 ```razor
 @inject IStringLocalizer<StateStoreResource> L
 
-<MudText Typo="Typo.h4">@L["Dashboard:PageTitle"]</MudText>
-<MudButton OnClick="ScanKeys">@L["KeyExplorer:Actions:Scan"]</MudButton>
-<MudTextField Label="@L["KeyExplorer:Labels:KeyPattern"]" />
+<h1>@L["Dashboard:PageTitle"]</h1>
+<button type="button" @onclick="ScanKeys">@L["KeyExplorer:Actions:Scan"]</button>
+<label>@L["KeyExplorer:Labels:KeyPattern"] <input type="text" /></label>
 ```
 
 #### Step 6: Register localized navigation explicitly
 
-Every localized page declares its owning resource type from the UI module's `Describe` method. Shared shell categories use stable built-in IDs:
+Every localized page declares its owning resource type from the UI module's `Describe` method. Import `Monica.UI.Icons` for navigation glyphs. This abbreviated registration uses a built-in category.
 
 ```csharp
 module.Require<ModuleLocalization, ModuleLocalizationOption>(
@@ -143,13 +143,14 @@ module.Require<ModuleLocalization, ModuleLocalizationOption>(
 
 module.Require<ModuleUIConsole, ModuleUIConsoleOption>(
     static option => option.ConfigureNavigation(registry =>
-        registry.RegisterLocalizedPage<UIStateStorePage, StateStoreResource>(
-            UIStateStorePage.PAGE_URL,
-            "Navigation:Title",
-            Icons.Material.Filled.Storage,
+        registry.RegisterLocalizedPage<UIStateStoreDashboardPage, StateStoreResource>(
+            UIStateStoreDashboardPage.PAGE_URL,
+            "Pages:StateStoreManage:Title",
+            MoIcons.Database,
             BuiltInNavigationCategoryIds.Debug,
             addToNav: true,
-            navOrder: 20)));
+            navOrder: 20,
+            requiredPermission: StateStorePermissions.View)));
 ```
 
 A package-owned category registers its stable identity and localized label once, then passes the returned ID to pages:
@@ -167,7 +168,7 @@ module.Require<ModuleUIConsole, ModuleUIConsoleOption>(
         registry.RegisterLocalizedPage<UIExamplePage, ExampleResource>(
             UIExamplePage.PAGE_URL,
             "Navigation:Title",
-            Icons.Material.Filled.Extension,
+            MoIcons.Puzzle,
             categoryId,
             addToNav: true,
             navOrder: 10,
@@ -291,18 +292,20 @@ public class StateStoreResource { }
 @using Monica.StateStore.UI.Localization
 ```
 
-**StateStoreKeyExplorer.razor:**
+**StateStoreKeyExplorer.razor**
 ```razor
+@using Monica.UI.Shared.Components.Dialogs
+@inject MoNotifications Notifications
 @inject IStringLocalizer<StateStoreResource> L
 
-<MudTextField Label="@L["KeyExplorer:Labels:KeyPattern"]" />
-<MudButton OnClick="ScanKeys">@L["KeyExplorer:Actions:Scan"]</MudButton>
+<label>@L["KeyExplorer:Labels:KeyPattern"] <input type="text" /></label>
+<button type="button" @onclick="ScanKeys">@L["KeyExplorer:Actions:Scan"]</button>
 
 @code {
     private async Task ScanKeys()
     {
         var keys = await ScanAsync();
-        Snackbar.Add(L["KeyExplorer:Messages:FoundKeys", keys.Count], Severity.Success);
+        Notifications.Publish(L["KeyExplorer:Messages:FoundKeys", keys.Count], MoNoticeKind.Success);
     }
 }
 ```

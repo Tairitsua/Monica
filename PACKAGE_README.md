@@ -54,6 +54,20 @@ Each `monica.Add*()` call returns a host-bound `ModuleRegistration<,>` that prov
 
 Hosts that call `monica.AddModuleSystem()` receive an immutable, revisioned diagnostics snapshot, lazy assembly inventory, bounded option catalog with sensitive-value redaction, and sanitized portable exports. When `Monica.Core.UI` is installed, `monica.AddModuleSystemUI()` includes that Core diagnostics module automatically.
 
+## Choose a UI surface
+
+For a Web executable that gets its pages from Razor class libraries, set `<RequiresAspNetWebAssets>true</RequiresAspNetWebAssets>` in the executable project. Publish the host and its static assets together. The scheduler example contributes Console pages. Configure authentication and grant `JobScheduler.View` to the intended operators through the host’s authorization policy.
+
+| Need | Select |
+| --- | --- |
+| Product pages with application-owned HTML and CSS | `Monica.UI.Host` and `AddUIHost(options => options.AddPageAssembly(typeof(ProductPage).Assembly))` |
+| Local application operations from an Interactive Server page | `Monica.Application.UI` and `AddApplicationUI()` alongside the page registration |
+| Optional local keyboard, popup and dialog behavior | `Monica.UI.Primitives` |
+| Operational workbenches | The feature’s `.UI` package and module registration. These compose `Monica.UI.Console`. Add `AddUIShell()` for shared navigation. |
+| Markdown with on-demand diagrams | `Monica.UI.Content` and the renderer’s styles in the owning document |
+
+Product and Console can share a host. Moving between them loads a new document and circuit. Keep each page assembly on one surface and persist important drafts before leaving. The [reference application](https://github.com/Tairitsua/Monica/tree/dev/examples/Monica.ReferenceApplication) demonstrates Product alone and Product with optional diagnostics.
+
 ## Maturity tiers
 
 - **Stable:** Core, BuildingBlocks, WebApi, Configuration, Repository, JobScheduler, OpenTelemetry, and UI runtime inspection.

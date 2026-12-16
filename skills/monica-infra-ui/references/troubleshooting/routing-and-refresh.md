@@ -10,6 +10,8 @@ The shared `AppRouter` and the server's Razor component endpoints need the same 
 
 `AddUIHost()` owns the document, router, route discovery, and server mapping; `AddUIShell()` adds operational navigation on top. Both HTTP/SSR endpoint mapping (`SuppressMatchingMetadata`) and interactive navigation (`PageRouteView`) admit routes through `IPageCatalog.IsComponentEnabled(Type)`, so unregistered module pages in an included assembly return 404. Menu visibility is independent of route existence. A navigation link alone does not declare an HTTP endpoint.
 
+Use the shared catalog for both surfaces. The document boundary changes documents after the interactive router admits the destination. A programmatic visit that returns 404 while a normal link succeeds can indicate a custom router that filters assemblies by surface too early. For a loop involving a fragment, check for custom code calling `NavigateTo` on the already current URI. Let the document boundary handle the switch. Verify that the host serves the Host navigation and recovery scripts and that the base URI includes any proxy path prefix.
+
 ## Check the serving host and custom root
 
 Confirm that the actual Web host completes `AddMonica(...)`, `UseMonica()`, and `MapMonica()` on the same application. Monica rejects an incomplete or incorrectly ordered Web lifecycle at startup, so resolve any startup failure before diagnosing a running page. Check the listening process when an older host appears to keep serving content.
