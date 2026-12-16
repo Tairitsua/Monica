@@ -48,11 +48,11 @@ All routes require `JobSchedulerPermissions.View`. In this example, include admi
 
 | Route | Purpose |
 | --- | --- |
-| `/job-scheduler` | Scope overview, bounded pulse, and review signals. |
+| `/job-scheduler` | Scope overview, bounded pulse, and review signals. Combine a name, key or owner filter such as `?q=invoice` with `&window=6h`. |
 | `/job-scheduler/catalog` | Definition search, owner filters, schedule standing, and ordering within the loaded catalog. |
 | `/job-scheduler/executions` | Server-paged execution ledger with selectable time field and sort direction. |
 | `/job-scheduler/statistics` | Execution trends by time range, owner, and job. |
-| `/job-scheduler/runtime` | Local readiness, coordinator evidence, and optional worker registrations. |
+| `/job-scheduler/runtime` | Local readiness, coordinator evidence, and optional worker registrations. Use `?q=orders&freshness=stale` to narrow the owner table. |
 | `/job-scheduler/jobs/{OwnerKey}/{JobKey}` | Single-definition dossier (schedule editor and policy overrides). |
 | `/job-scheduler/cleanup` | Scope-wide unpublished definition cleanup and owner retirement. |
 
