@@ -3,7 +3,7 @@
 @inject IStringLocalizer<EventBusResource> L
 
 <article class="provider-card">
-    <header>@if (L.GetProviderModeText(Provider.IsDistributed) != L.GetProviderKindText(Provider.ProviderType)) { <EventBusStatusBadge Tone="@(Provider.IsDistributed ? Color.Secondary : Color.Info)">@L.GetProviderModeText(Provider.IsDistributed)</EventBusStatusBadge> }<h3 title="@Provider.ImplementationType">@L.GetProviderKindText(Provider.ProviderType)</h3><code>@EventBusPresentation.KeyText(Provider.ServiceKey, L)</code></header>
+    <header>@if (L.GetProviderModeText(Provider.IsDistributed) != L.GetProviderKindText(Provider.ProviderType)) { <EventBusStatusBadge Tone="@(Provider.IsDistributed ? MoVisualRole.Secondary : MoVisualRole.Info)">@L.GetProviderModeText(Provider.IsDistributed)</EventBusStatusBadge> }<h3 title="@Provider.ImplementationType">@L.GetProviderKindText(Provider.ProviderType)</h3><code>@EventBusPresentation.KeyText(Provider.ServiceKey, L)</code></header>
     <dl><div><dt>@L["ProviderDirectory:Registrations"]</dt><dd>@Provider.SubscriptionCount</dd></div><div><dt>@L["ProviderDirectory:Active"]</dt><dd>@Provider.ActiveSubscriptionCount</dd></div><div><dt>@L["ProviderDirectory:ReportedProblems"]</dt><dd>@Provider.UnhealthyTopicCount</dd></div></dl>
     <div class="provider-card-capabilities">
         @if (Provider.SupportsBulkPublish) { <span>@L["Providers:Capabilities:BulkPublish"]</span> }
@@ -11,7 +11,7 @@
         @if (Provider.SupportsDeadLetterQueue) { <span>@L["Providers:Capabilities:DeadLetterQueue"]</span> }
         @if (Provider.HasOptionDiagnostics) { <span>@L["Providers:Capabilities:HasOptions"]</span> }
     </div>
-    <MudButton Color="Color.Primary" EndIcon="@MoIcons.ArrowRight" OnClick="() => OnViewDetailsClicked.InvokeAsync(Provider)">@L["Providers:Card:ViewDetails"]</MudButton>
+    <button type="button" class="mo-button" data-tone="primary" data-variant="text" @onclick="() => OnViewDetailsClicked.InvokeAsync(Provider)">@L["Providers:Card:ViewDetails"]<MoIcon Icon="@MoIcons.ArrowRight" /></button>
 </article>
 
 @code {

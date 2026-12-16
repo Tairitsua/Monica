@@ -5,7 +5,7 @@
 @using Microsoft.Extensions.Logging
 @implements IAsyncDisposable
 @inject EventBusTestService TestService
-@inject ISnackbar Snackbar
+@inject MoNotifications Notifications
 @inject IStringLocalizer<EventBusResource> L
 @inject ILogger<EventBusTestPanel> Logger
 
@@ -154,7 +154,7 @@
     @if (rows.Length == 0)
     {
         <div class="eb-retained-empty">
-            <p>@L["Precision:TtNoRetained"]</p><a class="btn btn-outline btn-sm" href="@UIEventBusSubscriptionsPage.PAGE_URL"><MoIcon Icon="@MoIcons.Route" Size="14px" />@L["Precision:ChGoToSubs"]</a>
+            <p>@L["Precision:TtNoRetained"]</p><a class="btn btn-outline btn-sm" href="@UIEventBusSubscriptionsPage.PAGE_URL.TrimStart('/')"><MoIcon Icon="@MoIcons.Route" Size="14px" />@L["Precision:ChGoToSubs"]</a>
         </div>
     }
     else
@@ -260,7 +260,7 @@
         if (_retired || _commandBusy) return Task.CompletedTask;
         if (string.IsNullOrWhiteSpace(_publishMessage))
         {
-            Snackbar.Add(L["TestPanel:Validation:MessageRequired"], Severity.Warning);
+            Notifications.Publish(L["TestPanel:Validation:MessageRequired"], MoNoticeKind.Warning);
             return Task.CompletedTask;
         }
         var message = _publishMessage;
@@ -274,12 +274,12 @@
             var error = result;
             if (result.IsFailure())
             {
-                Snackbar.Add(L["TestPanel:Snackbars:PublishFailed", error.Message ?? string.Empty], Severity.Error);
+                Notifications.Publish(L["TestPanel:Snackbars:PublishFailed", error.Message ?? string.Empty], MoNoticeKind.Error);
                 return;
             }
             _acceptedId = result.Data?.MessageId;
             _publishMessage = string.Empty;
-            Snackbar.Add(L["TestBench:Accepted"], Severity.Success);
+            Notifications.Publish(L["TestBench:Accepted"], MoNoticeKind.Success);
         });
     }
 
@@ -290,7 +290,7 @@
         if (_retired || _commandBusy || !_listenerReady || _ownsSubscription || _listenerLease is not { } lease) return Task.CompletedTask;
         if (string.IsNullOrWhiteSpace(_subscribeTopicName))
         {
-            Snackbar.Add(L["TestPanel:Validation:TopicRequired"], Severity.Warning);
+            Notifications.Publish(L["TestPanel:Validation:TopicRequired"], MoNoticeKind.Warning);
             return Task.CompletedTask;
         }
         var topic = _subscribeTopicName;
@@ -302,12 +302,12 @@
             var error = result;
             if (result.IsFailure())
             {
-                if (!_retired) Snackbar.Add(L["TestPanel:Snackbars:SubscribeFailed", error.Message ?? string.Empty], Severity.Error);
+                if (!_retired) Notifications.Publish(L["TestPanel:Snackbars:SubscribeFailed", error.Message ?? string.Empty], MoNoticeKind.Error);
                 return;
             }
             StartRefreshLoop();
             RefreshMessages();
-            Snackbar.Add(L["TestPanel:Snackbars:SubscribeSucceeded"], Severity.Success);
+            Notifications.Publish(L["TestPanel:Snackbars:SubscribeSucceeded"], MoNoticeKind.Success);
         });
     }
 
@@ -322,13 +322,13 @@
             var error = result;
             if (result.IsFailure())
             {
-                if (!_retired) Snackbar.Add(L["TestPanel:Snackbars:UnsubscribeFailed", error.Message ?? string.Empty], Severity.Warning);
+                if (!_retired) Notifications.Publish(L["TestPanel:Snackbars:UnsubscribeFailed", error.Message ?? string.Empty], MoNoticeKind.Warning);
                 return;
             }
             await StopRefreshLoopAsync();
             if (_retired) return;
             RefreshMessages();
-            Snackbar.Add(L["TestPanel:Snackbars:UnsubscribeSucceeded"], Severity.Info);
+            Notifications.Publish(L["TestPanel:Snackbars:UnsubscribeSucceeded"], MoNoticeKind.Info);
         });
     }
 
@@ -410,7 +410,7 @@
         if (_retired || _commandBusy || !_listenerReady || _messages.Count == 0) return;
         TestService.ClearReceivedMessages();
         RefreshMessages();
-        Snackbar.Add(L["TestPanel:Snackbars:ClearSucceeded"], Severity.Info);
+        Notifications.Publish(L["TestPanel:Snackbars:ClearSucceeded"], MoNoticeKind.Info);
     }
 
     public ValueTask DisposeAsync()

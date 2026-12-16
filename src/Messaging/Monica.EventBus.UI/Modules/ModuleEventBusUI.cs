@@ -17,7 +17,6 @@ using Monica.UI.Shell.Models;
 using Monica.EventBus.UI.UIEventBus.State;
 using Monica.EventBus.UI.UIEventBus.Support;
 using Monica.UI.Icons;
-using MudBlazor;
 
 // ReSharper disable once CheckNamespace
 namespace Monica.Modules;

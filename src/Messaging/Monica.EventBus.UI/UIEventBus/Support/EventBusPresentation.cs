@@ -1,19 +1,19 @@
 using Microsoft.Extensions.Localization;
 using Monica.EventBus.Models;
 using Monica.EventBus.UI.Localization;
-using MudBlazor;
+using Monica.UI.Shared.Components.Visual;
 
 namespace Monica.EventBus.UI.UIEventBus.Support;
 
 internal static class EventBusPresentation
 {
-    internal static Color RuntimeColor(TopicSubscriptionRuntimeState state) => state switch
+    internal static MoVisualRole RuntimeRole(TopicSubscriptionRuntimeState state) => state switch
     {
-        TopicSubscriptionRuntimeState.Healthy => Color.Success,
-        TopicSubscriptionRuntimeState.Subscribing => Color.Info,
-        TopicSubscriptionRuntimeState.Recovering => Color.Warning,
-        TopicSubscriptionRuntimeState.Failed => Color.Error,
-        _ => Color.Default
+        TopicSubscriptionRuntimeState.Healthy => MoVisualRole.Success,
+        TopicSubscriptionRuntimeState.Subscribing => MoVisualRole.Info,
+        TopicSubscriptionRuntimeState.Recovering => MoVisualRole.Warning,
+        TopicSubscriptionRuntimeState.Failed => MoVisualRole.Error,
+        _ => MoVisualRole.Neutral
     };
 
     internal static string KeyText(string? key, IStringLocalizer<EventBusResource> localizer) => key switch

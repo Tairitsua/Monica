@@ -6,5 +6,5 @@
 .provider-card dd { margin-top: 6px; font-family: var(--mo-font-family-mono); font-size: 1.25rem; }
 .provider-card-capabilities { display: flex; flex-wrap: wrap; gap: 8px; font-size: .73rem; }
 .provider-card-capabilities span { padding: 5px 8px; border: 1px solid var(--mo-color-divider); border-radius: 4px; }
-.provider-card ::deep .mud-button { text-transform: none; margin-top: 12px; }
+.provider-card ::deep .mo-button { text-transform: none; margin-top: 12px; }
 @media (max-width: 600px) { .provider-card { padding: 16px; } }

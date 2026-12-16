@@ -83,7 +83,7 @@
             <h2>@L[entries.Count == 0 ? "Precision:ChEmptyTitle" : "Precision:ChNoMatch"]</h2>
             @if (entries.Count == 0)
             {
-                <p>@L["Precision:ChEmptyBody"]</p><a class="btn btn-sm btn-outline" href="@UIEventBusSubscriptionsPage.PAGE_URL"><MoIcon Icon="@MoIcons.Route" Size="14px" />@L["Precision:ChGoToSubs"]</a>
+                <p>@L["Precision:ChEmptyBody"]</p><a class="btn btn-sm btn-outline" href="@UIEventBusSubscriptionsPage.PAGE_URL.TrimStart('/')"><MoIcon Icon="@MoIcons.Route" Size="14px" />@L["Precision:ChGoToSubs"]</a>
             }
             else
             {

@@ -1,20 +1,19 @@
 @using Monica.UI.Shared.Components.States
 @using Monica.EventBus.UI.UIEventBus.Models
 @using Monica.EventBus.UI.UIEventBus.State
-@using Monica.UI.Shared.Components.Dialogs
 @inject IStringLocalizer<EventBusResource> L
 
-<MudDialog>
+<MoDialog>
     <TitleContent><MoDialogHeading Text="@L["SubscriptionDetail:Title"]" /></TitleContent>
-    <DialogContent>
+    <ChildContent>
         @if (_subscription != null) { <SubscriptionDetailPanel Subscription="_subscription" CapturedAt="_capturedAt" /> }
         else { <MoContentState Compact="true"><MoIcon Icon="@MoIcons.Info" Size="1.5rem" /><p>@L["SubscriptionDetail:States:NotSelected"]</p></MoContentState> }
-    </DialogContent>
-    <DialogActions><MudButton OnClick="Close" Color="Color.Primary">@L["Shared:Common:Close"]</MudButton></DialogActions>
-</MudDialog>
+    </ChildContent>
+    <FooterContent><button type="button" class="mo-button" data-tone="primary" data-variant="text" @onclick="Close">@L["Shared:Common:Close"]</button></FooterContent>
+</MoDialog>
 
 @code {
-    [CascadingParameter] public IMudDialogInstance MudDialog { get; set; } = null!;
+    [CascadingParameter] private MoDialogSession Dialog { get; set; } = null!;
     [Parameter] public SubscriptionViewModel? Subscription { get; set; }
     [Parameter] public DateTimeOffset? CapturedAt { get; set; }
     private SubscriptionViewModel? _subscription;
@@ -24,5 +23,5 @@
     {
         if (!ReferenceEquals(_source, Subscription)) { _source = Subscription; _subscription = Subscription == null ? null : EventBusWorkbenchState.CloneSubscription(Subscription); _capturedAt = CapturedAt ?? DateTimeOffset.UtcNow; }
     }
-    private void Close() => MudDialog.Close();
+    private void Close() => Dialog.Cancel();
 }

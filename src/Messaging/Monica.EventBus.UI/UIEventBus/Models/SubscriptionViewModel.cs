@@ -1,6 +1,6 @@
 using Monica.EventBus.Models;
 using Monica.Core.TypeDiscovery.Abstractions;
-using MudBlazor;
+using Monica.UI.Shared.Components.Visual;
 
 namespace Monica.EventBus.UI.UIEventBus.Models;
 
@@ -119,17 +119,17 @@ public class SubscriptionViewModel
         State is EventSubscriptionState.Active or EventSubscriptionState.Held;
 
     /// <summary>
-    /// The color corresponding to the subscription status
+    /// The visual role of the registration state.
     /// </summary>
-    public Color StateColor => State switch
+    public MoVisualRole StateRole => State switch
     {
-        EventSubscriptionState.Active => Color.Success,
-        EventSubscriptionState.Pending => Color.Warning,
-        EventSubscriptionState.Inactive => Color.Default,
-        EventSubscriptionState.Disposed => Color.Error,
-        EventSubscriptionState.Held => Color.Info,
-        EventSubscriptionState.Disabled => Color.Default,
-        _ => Color.Default
+        EventSubscriptionState.Active => MoVisualRole.Success,
+        EventSubscriptionState.Pending => MoVisualRole.Warning,
+        EventSubscriptionState.Inactive => MoVisualRole.Neutral,
+        EventSubscriptionState.Disposed => MoVisualRole.Error,
+        EventSubscriptionState.Held => MoVisualRole.Info,
+        EventSubscriptionState.Disabled => MoVisualRole.Neutral,
+        _ => MoVisualRole.Neutral
     };
 
     /// <summary>
@@ -162,28 +162,27 @@ public class SubscriptionViewModel
         TopicStatus is { State: TopicSubscriptionRuntimeState.Recovering or TopicSubscriptionRuntimeState.Failed };
 
     /// <summary>
-    /// The color corresponding to a topic subscription runtime state.
+    /// The visual role of the reported runtime state.
     /// </summary>
-    public static Color GetRuntimeStateColor(TopicSubscriptionRuntimeState state) => state switch
+    public static MoVisualRole GetRuntimeStateRole(TopicSubscriptionRuntimeState state) => state switch
     {
-        TopicSubscriptionRuntimeState.Healthy => Color.Success,
-        TopicSubscriptionRuntimeState.Subscribing => Color.Info,
-        TopicSubscriptionRuntimeState.Recovering => Color.Warning,
-        TopicSubscriptionRuntimeState.Failed => Color.Error,
-        _ => Color.Default
+        TopicSubscriptionRuntimeState.Healthy => MoVisualRole.Success,
+        TopicSubscriptionRuntimeState.Subscribing => MoVisualRole.Info,
+        TopicSubscriptionRuntimeState.Recovering => MoVisualRole.Warning,
+        TopicSubscriptionRuntimeState.Failed => MoVisualRole.Error,
+        _ => MoVisualRole.Neutral
     };
 
     /// <summary>
-    /// The effective status chip color: runtime health color when the runtime state is displayed,
-    /// otherwise the registration state color.
+    /// The displayed status uses the runtime role when available and the registration role otherwise.
     /// </summary>
-    public Color DisplayStateColor =>
-        IsRuntimeStateDisplayed && TopicStatus is { } status ? GetRuntimeStateColor(status.State) : StateColor;
+    public MoVisualRole DisplayStateRole =>
+        IsRuntimeStateDisplayed && TopicStatus is { } status ? GetRuntimeStateRole(status.State) : StateRole;
 
     /// <summary>
-    /// The color corresponding to the subscription range
+    /// The visual role of the subscription scope.
     /// </summary>
-    public Color ScopeColor => Scope == EventSubscriptionScope.Local ? Color.Info : Color.Secondary;
+    public MoVisualRole ScopeRole => Scope == EventSubscriptionScope.Local ? MoVisualRole.Info : MoVisualRole.Secondary;
 
     #endregion
 
