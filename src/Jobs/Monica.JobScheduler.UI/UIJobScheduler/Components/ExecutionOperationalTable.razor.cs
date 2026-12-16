@@ -106,16 +106,16 @@ public partial class ExecutionOperationalTable : IAsyncDisposable
         return ReloadFromFirstPageAsync();
     }
 
-    private Task InspectAsync(JobExecutionSummary execution)
+    private Task InspectAsync(long revision, JobExecutionSummary execution)
     {
-        if (CommandsDisabled) return Task.CompletedTask;
+        if (CommandsDisabled || !_paging.IsCurrent(revision)) return Task.CompletedTask;
         var callback = InspectRequested;
         return OwnUiOperationAsync(_ => callback.InvokeAsync(execution));
     }
 
-    private Task RequestCancellationAsync(JobExecutionSummary execution)
+    private Task RequestCancellationAsync(long revision, JobExecutionSummary execution)
     {
-        if (CommandsDisabled || execution.IsTerminal || !_paging.Rows.Any(row =>
+        if (CommandsDisabled || !_paging.IsCurrent(revision) || execution.IsTerminal || !_paging.Rows.Any(row =>
                 row.InstanceId == execution.InstanceId && row.State == JobExecutionState.Running &&
                 row.CancellationRequestedAtUtc is null))
             return Task.CompletedTask;

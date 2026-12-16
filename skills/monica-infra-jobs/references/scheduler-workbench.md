@@ -58,6 +58,12 @@ All routes require `JobSchedulerPermissions.View`. In this example, include admi
 
 Tab into the execution trajectory once. Left and Right move between intervals, Up and Down switch outcomes, Home and End move to the edges. Press Enter to zoom, or hold Shift while moving and follow the range link. The data table lists all intervals. On narrow screens, verify that rapid arrow keys keep focus visible before the server replies. The scheduler validates the selected range against the displayed distribution.
 
+## Verify the selected jobs
+
+The catalog retains only visible, editable recurring jobs. Cleanup keeps up to 100 authorized selections across pages and filters. Review the complete preview before confirming.
+
+Clicks from replaced results expire. Changing targets also invalidates pending batch actions, even at the same count. Wait for the new selection before trying again. An open confirmation keeps its original targets.
+
 ## Edit a policy
 
 Open the definition from the catalog. The policy editor and the recurring schedule editor save separate changes. Both require `JobSchedulerPermissions.UpdatePolicy` on the exact target.

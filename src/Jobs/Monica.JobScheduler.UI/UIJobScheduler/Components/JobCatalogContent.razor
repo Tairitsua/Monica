@@ -180,10 +180,11 @@
     });
 
     private RenderFragment RenderSelectionToolbar(JobCatalogPageState state) => @<section class="catalog-selection" role="region" aria-label="@L["Catalog:Selection:ToolbarLabel"]">
+        @{ var selection = state.CaptureSelection(); }
         <div class="catalog-selection__copy">
             <MoIcon Icon="@MoIcons.ListChecks" Size="1.5rem" />
             <div>
-                <p class="catalog-selection__title">@L["Catalog:Selection:Count", state.SelectedRecurringSummaries.Count]</p>
+                <p class="catalog-selection__title">@L["Catalog:Selection:Count", selection.Jobs.Count]</p>
                 <p>@L["Catalog:Selection:Description"]</p>
                 @if (state.HasManualOnlySuppressedSelection)
                 {
@@ -192,9 +193,9 @@
             </div>
         </div>
         <div class="catalog-selection__actions">
-            <button type="button" class="mo-button" data-variant="text" disabled="@state.IsMutating" @onclick="@(() => SetAllRecurringSelection(false))">@L["Catalog:Selection:Clear"]</button>
-            <button type="button" class="mo-button" data-variant="outlined" data-tone="warning" disabled="@state.IsMutating" @onclick="@(() => ApplyBatchDisabledAsync(true))"><MoIcon Icon="@MoIcons.PauseCircle" />@L["Catalog:Actions:PauseSelected"]</button>
-            <button type="button" class="mo-button" data-variant="filled" data-tone="success" disabled="@state.IsMutating" @onclick="@(() => ApplyBatchDisabledAsync(false))"><MoIcon Icon="@MoIcons.PlayCircle" />@L["Catalog:Actions:ResumeSelected"]</button>
+            <button type="button" class="mo-button" data-variant="text" disabled="@(state.IsMutating || state.IsLoading)" @onclick="@(() => { if (state.IsCurrent(selection)) state.SelectAllRecurring(false); })">@L["Catalog:Selection:Clear"]</button>
+            <button type="button" class="mo-button" data-variant="outlined" data-tone="warning" disabled="@(state.IsMutating || state.IsLoading)" @onclick="@(() => ApplyBatchDisabledAsync(selection, true))"><MoIcon Icon="@MoIcons.PauseCircle" />@L["Catalog:Actions:PauseSelected"]</button>
+            <button type="button" class="mo-button" data-variant="filled" data-tone="success" disabled="@(state.IsMutating || state.IsLoading)" @onclick="@(() => ApplyBatchDisabledAsync(selection, false))"><MoIcon Icon="@MoIcons.PlayCircle" />@L["Catalog:Actions:ResumeSelected"]</button>
         </div>
     </section>;
 
@@ -307,12 +308,12 @@
         }
     }
 
-    private async Task ApplyBatchDisabledAsync(bool disabled)
+    private async Task ApplyBatchDisabledAsync(JobCatalogPageState.CatalogSelection selection, bool disabled)
     {
         var state = _state;
-        if (state is null || _disposed || _batchDialogs is null) return;
-        var selected = state.SelectedRecurringSummaries.ToArray();
-        if (selected.Length == 0) return;
+        if (state is null || _disposed || _batchDialogs is null || !state.IsCurrent(selection)) return;
+        var selected = selection.Jobs;
+        if (selected.Count == 0) return;
         if (disabled && selected.Any(JobSchedulerUiPresentation.IsManualOnlySuppressed))
         {
             Notifications.Publish(L["Catalog:Batch:PauseUnavailableManual"], MoNoticeKind.Info);

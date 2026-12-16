@@ -121,6 +121,16 @@ internal sealed class JobCatalogPageState : IAsyncDisposable
                           && _selectedJobIds.Contains(summary.Definition.Id))
         .ToArray();
 
+    internal readonly record struct CatalogSelection(
+        IReadOnlyList<JobOperationalSummary> Page, IReadOnlyList<JobOperationalSummary> Jobs);
+
+    internal CatalogSelection CaptureSelection() => new(Summaries, SelectedRecurringSummaries);
+
+    internal bool IsCurrent(CatalogSelection selection) =>
+        IsAuthorized && !IsDisposed && !IsLoading && !IsMutating && ReferenceEquals(selection.Page, Summaries)
+        && selection.Jobs.Count == _selectedJobIds.Count
+        && selection.Jobs.All(row => _selectedJobIds.Contains(row.Definition.Id));
+
     internal string? SearchText { get; set; }
     internal string? OwnerId { get; set; }
 

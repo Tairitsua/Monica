@@ -7,6 +7,34 @@ namespace Test.Monica.JobScheduler.UI.UIJobScheduler.State;
 public sealed class SchedulerPagingTests
 {
     [Fact]
+    public async Task RowAction_RequiresTheRenderedResultEvenWhenRefreshingTheSamePage()
+    {
+        var lifetime = new SchedulerOperationLifetime();
+        var refresh = new TaskCompletionSource<QueryResult<int>>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var result = new QueryResult<int>([1], 1);
+        var first = true;
+        var paging = new SchedulerPaging<int>(lifetime, 10, (_, _) =>
+        {
+            if (!first) return refresh.Task;
+            first = false;
+            return Task.FromResult(result);
+        });
+        await paging.LoadAsync(new(1, 10));
+        var rendered = paging.Revision;
+        Assert.True(paging.IsCurrent(rendered));
+
+        var pending = paging.LoadAsync(paging.Current);
+        Assert.False(paging.IsCurrent(rendered));
+        refresh.SetResult(result);
+        await pending;
+
+        Assert.False(paging.IsCurrent(rendered));
+        Assert.True(paging.IsCurrent(paging.Revision));
+        await lifetime.RetireAsync(() => { });
+        Assert.False(paging.IsCurrent(paging.Revision));
+    }
+
+    [Fact]
     public async Task NewerRequest_CancelsOldReadAndRejectsNonCooperativeCompletion()
     {
         var lifetime = new SchedulerOperationLifetime();

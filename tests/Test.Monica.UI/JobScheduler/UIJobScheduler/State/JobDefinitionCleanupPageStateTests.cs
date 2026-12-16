@@ -25,6 +25,36 @@ public sealed class JobDefinitionCleanupPageStateTests
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
     [Fact]
+    public async Task Cleanup_WhenChangingPages_ShouldKeepTargetsButRejectAnOlderInventoryAndPreview()
+    {
+        var harness = await Harness.CreateAsync();
+        await using var state = harness.State;
+        var first = new JobDefinitionCleanupQuery { PageNumber = 1, PageSize = 1 };
+        await state.RefreshAsync(first);
+        var firstPage = Assert.IsType<JobDefinitionCleanupSnapshot>(state.Snapshot);
+        var firstId = Assert.Single(firstPage.Items).Id;
+        state.Toggle(firstId, true);
+        var displayed = state.CaptureSelection();
+        Assert.True(state.Matches(displayed));
+
+        await state.RefreshAsync(first with { PageNumber = 2 });
+        Assert.False(state.Shows(firstPage));
+        Assert.False(state.Matches(displayed));
+        var secondId = Assert.Single(state.Snapshot!.Items).Id;
+        Assert.NotEqual(firstId, secondId);
+        state.Toggle(secondId, true);
+        await state.RefreshAsync(first);
+
+        var both = state.CaptureSelection();
+        Assert.True(state.Matches(both));
+        Assert.True(state.Selected.SetEquals([firstId, secondId]));
+        state.Toggle(firstId, false);
+        Assert.False(state.Matches(both));
+        Assert.Equal(2, both.Targets.Length);
+        Assert.Equal(secondId, Assert.Single(state.Selected));
+    }
+
+    [Fact]
     public async Task Preview_WhenAuthorizationIsDelayed_ShouldFreezeExactIdentities()
     {
         var harness = await Harness.CreateAsync();
