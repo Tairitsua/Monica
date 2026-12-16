@@ -13,13 +13,14 @@ public partial class UIMarkdownPage : IAsyncDisposable
     public const string PAGE_URL = MarkdownViewerLocation.PAGE_URL;
     [Inject] private MarkdownViewerPageStateFactory PageStateFactory { get; set; } = null!;
     [Inject] private IStringLocalizer<MarkdownResource> L { get; set; } = null!;
+    private string LayoutModulePath => $"./{Assets["_content/Monica.Markdown.UI/js/markdown-layout.js"]}";
     private ElementReference _viewerRoot;
     private MarkdownViewerPageState PageState { get; set; } = null!;
     private int _disposeRequested;
     private string WorkspaceClass => $"doc-workspace{(PageState.ShowSidebar && !PageState.IsSidebarTemporary ? " has-library" : "")}{(PageState.ShowTableOfContents && !PageState.IsOutlineTemporary ? " has-outline" : "")}";
     protected override void OnInitialized() => PageState = PageStateFactory.Create(RequestRenderAsync);
     protected override Task OnInitializedAsync() => PageState.InitializeAsync();
-    protected override Task OnAfterRenderAsync(bool firstRender) => PageState.HandleAfterRenderAsync(_viewerRoot, firstRender);
+    protected override Task OnAfterRenderAsync(bool firstRender) => PageState.HandleAfterRenderAsync(_viewerRoot, LayoutModulePath);
     /// <summary>Retires the visit and drains its owned asynchronous state and interop.</summary>
     public async ValueTask DisposeAsync()
     {

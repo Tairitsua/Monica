@@ -8,6 +8,10 @@
 @inject IJSRuntime JS
 @implements IAsyncDisposable
 
+@if (!RendererInfo.IsInteractive)
+{
+    <script type="module" src="@Assets[MODULE_ASSET]"></script>
+}
 <div class="system-lifeline" @ref="_root">
     <div class="lifeline-heading">
         <h2>@L["Page:Lifeline:Title"]</h2>
@@ -79,6 +83,7 @@
 </div>
 
 @code {
+    private const string MODULE_ASSET = "_content/Monica.Core.UI/js/system-info-lifeline.js";
     private static readonly double[] TickStepsSeconds = [1, 2, 5, 10, 15, 30, 60, 120, 300, 600, 900, 1800, 3600, 7200, 10800, 21600, 43200, 86400, 172800, 604800];
 
     /// <summary>The immutable host evidence; the interval after CapturedAtUtc is explicitly unobserved.</summary>
@@ -152,7 +157,7 @@
     protected override Task OnAfterRenderAsync(bool firstRender)
     {
         if (!firstRender) return Task.CompletedTask;
-        _interop = new MoElementModule(JS, "./_content/Monica.Core.UI/js/system-info-lifeline.js");
+        _interop = new MoElementModule(JS, $"./{Assets[MODULE_ASSET]}");
         _callback = DotNetObjectReference.Create(this);
         return _interop.InvokeVoidAsync("observe", _root, _callback);
     }

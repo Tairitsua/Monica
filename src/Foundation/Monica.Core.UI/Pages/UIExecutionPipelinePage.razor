@@ -14,6 +14,10 @@
 
 <PageTitle>@L["Pipeline:Title"]</PageTitle>
 
+@if (!RendererInfo.IsInteractive)
+{
+    <script type="module" src="@ExecutionPipelineChainMatrix.GetModulePath(Assets)"></script>
+}
 <div class="ep-page" aria-busy="@Aria(_loading || PageState.View is null && PageState.FailedAt is null)">
     <MoPageMasthead Icon="@MoIcons.Workflow" Title="@L["Pipeline:Title"]"
                     Meta="@(PageState.View is { } captured ? Metadata(captured) : null)"

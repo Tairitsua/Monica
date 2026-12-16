@@ -166,6 +166,9 @@
 </div>
 
 @code {
+    internal static string GetModulePath(ResourceAssetCollection assets) =>
+        $"./{assets["_content/Monica.Core.UI/js/execution-pipeline.js"]}";
+
     [Parameter, EditorRequired] public ExecutionPipelineView View { get; set; } = default!;
     [Parameter, EditorRequired] public ExecutionPipelineQuery Query { get; set; } = default!;
     [Parameter, EditorRequired] public PipelineGroup[] Groups { get; set; } = [];
@@ -196,7 +199,7 @@
     protected override Task OnAfterRenderAsync(bool firstRender)
     {
         if (!firstRender) return Task.CompletedTask;
-        _module = new MoElementModule(JS, "./_content/Monica.Core.UI/js/execution-pipeline.js");
+        _module = new MoElementModule(JS, GetModulePath(Assets));
         return _module.InvokeVoidAsync("attachMatrix", _matrix);
     }
 

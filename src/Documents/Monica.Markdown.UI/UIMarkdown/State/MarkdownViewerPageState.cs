@@ -254,10 +254,10 @@ internal sealed class MarkdownViewerPageState(
     /// <summary>
     /// Initializes and synchronizes DOM-bound behavior after the viewer has rendered.
     /// </summary>
-    public Task HandleAfterRenderAsync(ElementReference viewerRoot, bool firstRender) =>
-        _operations.RunAsync(_ => HandleAfterRenderCoreAsync(viewerRoot, firstRender));
+    public Task HandleAfterRenderAsync(ElementReference viewerRoot, string modulePath) =>
+        _operations.RunAsync(_ => HandleAfterRenderCoreAsync(viewerRoot, modulePath));
 
-    private async Task HandleAfterRenderCoreAsync(ElementReference viewerRoot, bool firstRender)
+    private async Task HandleAfterRenderCoreAsync(ElementReference viewerRoot, string modulePath)
     {
         if (IsDisposeRequested || _interopSession is not { } interop)
         {
@@ -266,7 +266,7 @@ internal sealed class MarkdownViewerPageState(
 
         if (!string.IsNullOrEmpty(viewerRoot.Id))
         {
-            await interop.InitializeAsync(viewerRoot);
+            await interop.InitializeAsync(viewerRoot, modulePath);
             if (IsDisposeRequested) return;
         }
 

@@ -108,7 +108,7 @@
     {
         try
         {
-            await using var script = await JS.InvokeAsync<IJSObjectReference>("import", "./_content/Monica.Core.UI/js/execution-pipeline.js");
+            await using var script = await JS.InvokeAsync<IJSObjectReference>("import", ExecutionPipelineChainMatrix.GetModulePath(Assets));
             if (!_retired) await script.InvokeVoidAsync("focusEvidence", _headingId);
         }
         catch (JSDisconnectedException) { }
