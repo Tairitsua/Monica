@@ -41,7 +41,8 @@
     <FooterContent>
         <div class="knowledge-dialog-actions">
             <button type="button" class="mo-button" data-variant="text" data-size="small" @onclick="Cancel">@L["Common:Cancel"]</button>
-            <button type="submit" class="mo-button" data-tone="primary" data-variant="filled" data-size="small" disabled="@(!CanSubmit)" form="@_formId"><MoIcon Icon="@(IsIdReadOnly ? MoIcons.Save : MoIcons.Add)" />
+            <button type="submit" class="mo-button" data-tone="primary" data-variant="filled" data-size="small"
+                    disabled="@(!CanSubmit)" form="@_formId"><MoIcon Icon="@(IsIdReadOnly ? MoIcons.Save : MoIcons.Add)" />
                 @(SubmitText ?? L["Common:Create"].Value)
             </button>
         </div>

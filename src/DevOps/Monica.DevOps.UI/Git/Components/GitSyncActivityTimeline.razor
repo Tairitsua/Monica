@@ -23,9 +23,9 @@
             <h2>@Text.T("GitWorkbench:TlTitle")</h2>
             <p>@Text.T("GitWorkbench:TlDesc")</p>
         </div>
-        <MudButton Href="@GitWorkspaceRoute.PathFor(GitWorkspacePageKind.History)" Variant="Variant.Outlined" Size="Size.Small" Class="git-history-link">
+        <a href="@GitWorkspaceRoute.PathFor(GitWorkspacePageKind.History)" class="mo-button git-history-link" data-variant="outlined" data-size="small">
             <MoIcon Icon="@MoIcons.History" Size="15px" /> @Text.T("GitWorkbench:TlOpenHistory") <MoIcon Icon="@MoIcons.ArrowRight" Size="14px" />
-        </MudButton>
+        </a>
     </header>
     <div class="git-timeline-legend" aria-label="@Text.T("GitWorkbench:TimelineLegend")">
         @foreach (var (key, label) in Legend)
@@ -64,7 +64,8 @@
                 <div class="git-lane-group">
                     <button type="button" aria-expanded="@(!_collapsed.Contains(group.Attention) ? "true" : "false")"
                             @onclick="() => ToggleGroup(group.Attention)">
-                        <MoIcon Icon="@(_collapsed.Contains(group.Attention) ? MoIcons.ChevronRight : MoIcons.ChevronDown)" Size="14px" />
+                        <MoIcon Icon="@(_collapsed.Contains(group.Attention) ? MoIcons.ChevronRight : MoIcons.ChevronDown)"
+                                Size="14px" />
                         <i class="mo-vl-swatch @(group.Attention ? "mo-vl-role--error" : "mo-vl-role--success")" aria-hidden="true"></i>
                         <span>@Text.T(group.Attention ? "GitWorkbench:TlGroupAttention" : "GitWorkbench:TlGroupReady")</span>
                         <b class="git-nav-count mo-vl-mono">@group.Rows.Length</b>

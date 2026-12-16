@@ -21,7 +21,9 @@
             @if (!string.IsNullOrWhiteSpace(Result.SectionPath)) { <span>@Result.SectionPath</span> }
         </div>
         <p class="result-text">@Result.Text</p>
-        <button type="button" class="mo-button" data-tone="primary" data-variant="text" data-size="small" @onclick="HandleClick" aria-label="@L["KnowledgeWorkbench:Retrieval:ViewSource", Result.SourceName ?? L["RAG:Search:Result:UnknownSource"].Value]"><MoIcon Icon="@MoIcons.FileText" />@L["RAG:Search:Result:ViewInDocument"]</button>
+        <button type="button" class="mo-button" data-tone="primary" data-variant="text" data-size="small"
+                @onclick="HandleClick"
+                aria-label="@L["KnowledgeWorkbench:Retrieval:ViewSource", Result.SourceName ?? L["RAG:Search:Result:UnknownSource"].Value]"><MoIcon Icon="@MoIcons.FileText" />@L["RAG:Search:Result:ViewInDocument"]</button>
     </div>
     </div>
 </article>

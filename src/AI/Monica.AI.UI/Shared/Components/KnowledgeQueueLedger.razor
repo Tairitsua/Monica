@@ -38,8 +38,10 @@
         <div class="kr-batch-bar">
             <div class="kr-button-row">
                 <b>@K("selectedCount", Selected.Length)</b>
-                <button type="button" class="mo-button" data-variant="text" data-size="small" disabled="@(!Visible.Any(CanSelect))" @onclick="SelectEligibleAsync">@K("selectEligible")</button>
-                <button type="button" class="mo-button" data-variant="text" data-size="small" disabled="@(Selected.Length == 0)" @onclick="@(() => SetSelection.InvokeAsync([]))">@K("clearSelection")</button>
+                <button type="button" class="mo-button" data-variant="text" data-size="small"
+                        disabled="@(!Visible.Any(CanSelect))" @onclick="SelectEligibleAsync">@K("selectEligible")</button>
+                <button type="button" class="mo-button" data-variant="text" data-size="small"
+                        disabled="@(Selected.Length == 0)" @onclick="@(() => SetSelection.InvokeAsync([]))">@K("clearSelection")</button>
                 @if (HiddenCount > 0) { <MoValueMark Role="MoVisualRole.Warning">@K("hiddenSelected", HiddenCount)</MoValueMark> }
                 @if (Selected.Select(d => d.KnowledgeBaseId).Distinct().Count() is > 1 and var targetCount)
                 {
@@ -51,7 +53,9 @@
                     <input type="number" min="1" max="10" value="@Concurrency" @onchange="ChangeConcurrencyAsync" />
                 </label>
                 <MoAuthorize Permission="@RAGPermissions.Manage" Context="access">
-                    <button type="button" class="mo-button" data-tone="primary" data-variant="filled" data-size="small" disabled="@(Busy || Selected.Length == 0)" @onclick="@(() => StartBatches.InvokeAsync(Selected))"><MoIcon Icon="@MoIcons.Play" />@K("indexSelected")</button>
+                    <button type="button" class="mo-button" data-tone="primary" data-variant="filled" data-size="small"
+                            disabled="@(Busy || Selected.Length == 0)"
+                            @onclick="@(() => StartBatches.InvokeAsync(Selected))"><MoIcon Icon="@MoIcons.Play" />@K("indexSelected")</button>
                 </MoAuthorize>
             </div>
         </div>
@@ -62,7 +66,8 @@
             <MoIcon Icon="@MoIcons.FileText" Size="24px" />
             <h3>@K(Documents.Count == 0 ? "emptyDocsTitle" : "noMatchDocs")</h3>
             @if (Documents.Count == 0) { <p>@K(IsCollection ? "emptyDocsDesc" : "noRagDocuments")</p> }
-            <button type="button" class="mo-button" data-variant="outlined" data-size="small" @onclick="@ClearFilters">@K("clearFilters")</button>
+            <button type="button" class="mo-button" data-variant="outlined" data-size="small"
+                    @onclick="@ClearFilters">@K("clearFilters")</button>
         </MoContentState>
     }
     else
@@ -109,7 +114,9 @@
                                 <span><KnowledgeStatus Role="@Role(doc.Status)" Live="@(doc.Status == DocumentStatus.Indexing)">@K($"docStatus.{doc.Status}")</KnowledgeStatus></span>
                                 @if (doc.Status == DocumentStatus.Indexing)
                                 {
-                                    <div class="kr-inline kr-muted"><progress max="100" value="@Math.Clamp(doc.Progress, 0, 100)" aria-label="@K("docStatus.Indexing")"></progress><span class="kr-mono">@doc.Progress%</span></div>
+                                    <div class="kr-inline kr-muted"><progress max="100"
+                                            value="@Math.Clamp(doc.Progress, 0, 100)"
+                                            aria-label="@K("docStatus.Indexing")"></progress><span class="kr-mono">@doc.Progress%</span></div>
                                 }
                                 @if (doc.Status == DocumentStatus.Error && !string.IsNullOrEmpty(doc.ErrorMessage))
                                 {
@@ -136,13 +143,16 @@
                             @if (CanSelect(doc))
                             {
                                 <MoAuthorize Permission="@RAGPermissions.Manage" Context="access">
-                                    <button type="button" class="kr-icon-action" title="@K("actIndexNow")" aria-label="@K("actIndexNow")" disabled="@Busy" @onclick="() => StartOne.InvokeAsync(doc)"><MoIcon Icon="@MoIcons.Play" Size="15px" /></button>
+                                    <button type="button" class="kr-icon-action" title="@K("actIndexNow")"
+                                            aria-label="@K("actIndexNow")" disabled="@Busy"
+                                            @onclick="() => StartOne.InvokeAsync(doc)"><MoIcon Icon="@MoIcons.Play" Size="15px" /></button>
                                 </MoAuthorize>
                             }
                             @if (doc.Status == DocumentStatus.Done && collection is not null && !Workbench.IsBatchActive(collection))
                             {
                                 <MoAuthorize Permission="@RAGPermissions.Manage" Context="access">
-                                    <button type="button" class="kr-icon-action" title="@K("actReindex")" aria-label="@K("actReindex")" @onclick="() => Reindex.InvokeAsync(doc)"><MoIcon Icon="@MoIcons.Refresh" Size="15px" /></button>
+                                    <button type="button" class="kr-icon-action" title="@K("actReindex")"
+                                            aria-label="@K("actReindex")" @onclick="() => Reindex.InvokeAsync(doc)"><MoIcon Icon="@MoIcons.Refresh" Size="15px" /></button>
                                 </MoAuthorize>
                             }
                             @if (doc.Status == DocumentStatus.Error)

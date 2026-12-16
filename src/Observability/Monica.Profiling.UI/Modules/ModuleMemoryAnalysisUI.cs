@@ -20,7 +20,7 @@ public static class ModuleMemoryAnalysisUIBuilderExtensions
     extension(IMonicaBuilder builder)
     {
         /// <summary>
-        /// Adds the current-process memory and GC snapshot page to the Monica shell.
+        /// Adds the current-process memory and GC snapshot page to the Console surface.
         /// The page reads a snapshot when opened or refreshed.
         /// </summary>
         public ModuleRegistration<ModuleMemoryAnalysisUI, ModuleMemoryAnalysisUIOption> AddMemoryAnalysisUI(

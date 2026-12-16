@@ -4,89 +4,64 @@
 @implements IDisposable
 
 <div class="execution-pipeline-filters" data-testid="execution-pipeline-plan-filters">
-    <div class="execution-pipeline-filters__search">
-        <MudTextField T="string"
-                      @ref="_searchField"
-                      Value="@State.SearchText"
-                      ValueChanged="OnSearchTextChanged"
-                      Immediate="true"
-                      DebounceInterval="250"
-                      Label="@L["Page:Filters:Search"]"
-                      Placeholder="@L["Page:Filters:SearchPlaceholder"]"
-                      Adornment="Adornment.Start"
-                      AdornmentIcon="@MoIcons.Search"
-                      Variant="Variant.Outlined"
-                      Margin="Margin.Dense" />
-    </div>
+    <label class="mo-field execution-pipeline-filters__search">
+        <span><MoIcon Icon="@MoIcons.Search" Size="1rem" /> @L["Page:Filters:Search"]</span>
+        <input type="search" class="mo-input" placeholder="@L["Page:Filters:SearchPlaceholder"]"
+               @bind:get="SearchText" @bind:set="OnSearchTextChanged" @bind:event="oninput" />
+    </label>
     <div class="execution-pipeline-filters__fields">
         <div class="execution-pipeline-filters__field">
             <ExecutionPipelineHelpLabel Text="@L["Page:Filters:ExecutionPoint"]"
                                         HelpText="@L["Page:Help:Concepts:ExecutionPoint"]" />
-            <MudSelect OpenIcon="@MoIcons.ChevronDown" CloseIcon="@MoIcons.ChevronUp" CheckedIcon="@MoIcons.SquareCheck" UncheckedIcon="@MoIcons.Square" IndeterminateIcon="@MoIcons.SquareMinus" T="string"
-                       Value="@State.ExecutionPointFilter"
-                       ValueChanged="State.SetExecutionPointFilter"
-                       aria-label="@L["Page:Filters:ExecutionPoint"]"
-                       Variant="Variant.Outlined"
-                       Margin="Margin.Dense">
-                <MudSelectItem T="string" Value="@string.Empty">@L["Page:Filters:All"]</MudSelectItem>
+            <select class="mo-input" aria-label="@L["Page:Filters:ExecutionPoint"]"
+                    @bind:get="State.ExecutionPointFilter" @bind:set="State.SetExecutionPointFilter">
+                <option value="@string.Empty">@L["Page:Filters:All"]</option>
                 @foreach (var point in State.AvailableExecutionPoints)
                 {
-                    <MudSelectItem T="string" Value="@point">@point</MudSelectItem>
+                    <option value="@point">@point</option>
                 }
-            </MudSelect>
+            </select>
         </div>
         <div class="execution-pipeline-filters__field">
             <ExecutionPipelineHelpLabel Text="@L["Page:Filters:BusinessOperation"]"
                                         HelpText="@L["Page:Help:Concepts:BusinessOperation"]" />
-            <MudSelect OpenIcon="@MoIcons.ChevronDown" CloseIcon="@MoIcons.ChevronUp" CheckedIcon="@MoIcons.SquareCheck" UncheckedIcon="@MoIcons.Square" IndeterminateIcon="@MoIcons.SquareMinus" T="ExecutionPipelineBusinessFilter"
-                       Value="@State.BusinessFilter"
-                       ValueChanged="State.SetBusinessFilter"
-                       aria-label="@L["Page:Filters:BusinessOperation"]"
-                       Variant="Variant.Outlined"
-                       Margin="Margin.Dense">
-                <MudSelectItem T="ExecutionPipelineBusinessFilter" Value="ExecutionPipelineBusinessFilter.All">@L["Page:Filters:All"]</MudSelectItem>
-                <MudSelectItem T="ExecutionPipelineBusinessFilter" Value="ExecutionPipelineBusinessFilter.BusinessOnly">@L["Page:Filters:BusinessOnly"]</MudSelectItem>
-                <MudSelectItem T="ExecutionPipelineBusinessFilter" Value="ExecutionPipelineBusinessFilter.NonBusinessOnly">@L["Page:Filters:NonBusinessOnly"]</MudSelectItem>
-            </MudSelect>
+            <select class="mo-input" aria-label="@L["Page:Filters:BusinessOperation"]"
+                    @bind:get="State.BusinessFilter" @bind:set="State.SetBusinessFilter">
+                <option value="@ExecutionPipelineBusinessFilter.All">@L["Page:Filters:All"]</option>
+                <option value="@ExecutionPipelineBusinessFilter.BusinessOnly">@L["Page:Filters:BusinessOnly"]</option>
+                <option value="@ExecutionPipelineBusinessFilter.NonBusinessOnly">@L["Page:Filters:NonBusinessOnly"]</option>
+            </select>
         </div>
         <div class="execution-pipeline-filters__field">
             <ExecutionPipelineHelpLabel Text="@L["Page:Filters:TransactionMode"]"
                                         HelpText="@L["Page:Help:Concepts:TransactionMode"]" />
-            <MudSelect OpenIcon="@MoIcons.ChevronDown" CloseIcon="@MoIcons.ChevronUp" CheckedIcon="@MoIcons.SquareCheck" UncheckedIcon="@MoIcons.Square" IndeterminateIcon="@MoIcons.SquareMinus" T="string"
-                       Value="@State.TransactionModeFilter"
-                       ValueChanged="State.SetTransactionModeFilter"
-                       aria-label="@L["Page:Filters:TransactionMode"]"
-                       Variant="Variant.Outlined"
-                       Margin="Margin.Dense">
-                <MudSelectItem T="string" Value="@string.Empty">@L["Page:Filters:All"]</MudSelectItem>
+            <select class="mo-input" aria-label="@L["Page:Filters:TransactionMode"]"
+                    @bind:get="State.TransactionModeFilter" @bind:set="State.SetTransactionModeFilter">
+                <option value="@string.Empty">@L["Page:Filters:All"]</option>
                 @foreach (var mode in State.AvailableTransactionModes)
                 {
-                    <MudSelectItem T="string" Value="@mode">@L[$"Page:TransactionModes:{mode}"]</MudSelectItem>
+                    <option value="@mode">@L[$"Page:TransactionModes:{mode}"]</option>
                 }
-            </MudSelect>
+            </select>
         </div>
         <div class="execution-pipeline-filters__field">
             <ExecutionPipelineHelpLabel Text="@L["Page:Filters:Status"]"
                                         HelpText="@L["Page:Help:Concepts:PlanStatus"]" />
-            <MudSelect OpenIcon="@MoIcons.ChevronDown" CloseIcon="@MoIcons.ChevronUp" CheckedIcon="@MoIcons.SquareCheck" UncheckedIcon="@MoIcons.Square" IndeterminateIcon="@MoIcons.SquareMinus" T="string"
-                       Value="@State.StatusFilter"
-                       ValueChanged="State.SetStatusFilter"
-                       aria-label="@L["Page:Filters:Status"]"
-                       Variant="Variant.Outlined"
-                       Margin="Margin.Dense">
-                <MudSelectItem T="string" Value="@string.Empty">@L["Page:Filters:All"]</MudSelectItem>
+            <select class="mo-input" aria-label="@L["Page:Filters:Status"]"
+                    @bind:get="State.StatusFilter" @bind:set="State.SetStatusFilter">
+                <option value="@string.Empty">@L["Page:Filters:All"]</option>
                 @foreach (var status in State.AvailableStatuses)
                 {
-                    <MudSelectItem T="string" Value="@status">@L[$"Page:Statuses:{status}"]</MudSelectItem>
+                    <option value="@status">@L[$"Page:Statuses:{status}"]</option>
                 }
-            </MudSelect>
+            </select>
         </div>
     </div>
     <div class="execution-pipeline-filters__footer">
         <span>@L["Page:Filters:Showing", State.FilteredPlans.Count, State.Snapshot?.Plans.Length ?? 0]</span>
         @if (HasFilters)
         {
-            <button type="button" disabled="@_clearing" @onclick="ClearFiltersAsync">@L["Page:Filters:Clear"]</button>
+            <button type="button" @onclick="ClearFilters">@L["Page:Filters:Clear"]</button>
         }
     </div>
 </div>
@@ -95,61 +70,36 @@
     [Parameter, EditorRequired]
     public ExecutionPipelinePageState State { get; set; } = null!;
 
-    private MudTextField<string>? _searchField;
-    private bool _clearing;
-    private bool _disposed;
+    private int _searchVersion;
+    private string? _draft;
+    private string SearchText => _draft ?? State.SearchText;
 
     private bool HasFilters =>
-        !string.IsNullOrWhiteSpace(State.SearchText) ||
+        !string.IsNullOrWhiteSpace(SearchText) ||
         !string.IsNullOrWhiteSpace(State.ExecutionPointFilter) ||
         State.BusinessFilter != ExecutionPipelineBusinessFilter.All ||
         !string.IsNullOrWhiteSpace(State.TransactionModeFilter) ||
         !string.IsNullOrWhiteSpace(State.StatusFilter);
 
-    private void OnSearchTextChanged(string? value)
+    private async Task OnSearchTextChanged(string value)
     {
-        if (!_disposed)
-        {
-            State.SetSearchText(value);
-        }
+        var version = ++_searchVersion;
+        var owner = State;
+        _draft = value;
+        await Task.Delay(250);
+        if (version != _searchVersion) return;
+
+        _draft = null;
+        if (owner == State) owner.SetSearchText(value);
     }
 
-    private async Task ClearFiltersAsync()
+    private void ClearFilters()
     {
-        if (_disposed || _clearing)
-        {
-            return;
-        }
-
-        _clearing = true;
-        try
-        {
-            if (_searchField is { } searchField)
-            {
-                // Reset the input owner before state so a pending debounce reads the cleared text.
-                await searchField.ClearAsync();
-            }
-
-            if (_disposed)
-            {
-                return;
-            }
-
-            State.SetSearchText(string.Empty);
-            State.SetExecutionPointFilter(string.Empty);
-            State.SetBusinessFilter(ExecutionPipelineBusinessFilter.All);
-            State.SetTransactionModeFilter(string.Empty);
-            State.SetStatusFilter(string.Empty);
-        }
-        finally
-        {
-            _clearing = false;
-        }
+        _searchVersion++;
+        _draft = null;
+        State.ClearFilters();
     }
 
-    public void Dispose()
-    {
-        _disposed = true;
-        _searchField = null;
-    }
+    /// <summary>Retires a pending search before it can update the owner's filters.</summary>
+    public void Dispose() => _searchVersion++;
 }

@@ -5,6 +5,7 @@ using Monica.Core.Execution.Models;
 using Monica.Core.Modularity.Models;
 using Monica.Core.UI.Pages;
 using Monica.Core.UI.UIExecutionPipeline.Components;
+using Monica.Core.UI.UIExecutionPipeline.Models;
 using Monica.Core.UI.UIExecutionPipeline.State;
 using Monica.Modules;
 using Xunit;
@@ -153,6 +154,32 @@ public sealed class ExecutionPipelineCatalogPageTests
 
         state.SetSearchText("missing-behavior");
         state.FilteredPlans.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task Clearing_all_plan_filters_restores_selection_and_notifies_once()
+    {
+        var plan = ExecutionPipelineUiTestContext.CreatePlan("ApproveOrder");
+        await using var context = new ExecutionPipelineUiTestContext(
+            ExecutionPipelineUiTestContext.CreateSnapshot(plans: [plan]));
+        var state = context.Services.GetRequiredService<ExecutionPipelinePageState>();
+        (await state.InitializeAsync()).Should().BeTrue();
+
+        state.SetSearchText("missing");
+        state.SetBusinessFilter(ExecutionPipelineBusinessFilter.BusinessOnly);
+        state.SetExecutionPointFilter("missing");
+        state.SetStatusFilter("missing");
+        state.SetTransactionModeFilter("missing");
+        state.SelectedPlan.Should().BeNull();
+        var notifications = 0;
+        state.StateChanged += () => notifications++;
+
+        state.ClearFilters();
+
+        notifications.Should().Be(1);
+        state.BusinessFilter.Should().Be(ExecutionPipelineBusinessFilter.All);
+        state.FilteredPlans.Should().ContainSingle().Which.Id.Should().Be(plan.Id);
+        state.SelectedPlan.Should().Be(plan);
     }
 
     [Fact]

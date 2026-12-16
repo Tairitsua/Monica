@@ -5,8 +5,8 @@
 .ms-masthead ::deep .mo-vl-meta { gap: 5px 8px; }
 .ms-masthead ::deep :is(.mo-vl-capsule, .mo-vl-status--pill) { min-height: 21px; padding: 2px 8px; font-size: 11.5px; }
 .ms-masthead ::deep .mo-copy-button { min-height: 21px; padding: 1px 7px; border: 1px solid var(--mo-color-border); border-radius: 999px; font-size: 11.5px; }
-.ms-masthead ::deep .mud-button-root { min-height: 32px; padding: 4px 10px; text-transform: none; box-shadow: none; }
-.ms-masthead ::deep .mud-button-outlined { background: var(--mo-color-surface); border-color: var(--mo-color-border); }
+.ms-masthead :is(.mo-button, .mo-icon-button) { min-height: 32px; padding: 4px 10px; text-transform: none; box-shadow: none; }
+.ms-masthead .mo-button[data-variant="outlined"]:not(:hover) { background: var(--mo-color-surface); border-color: var(--mo-color-border); }
 .ms-masthead ::deep .mo-vl-actions { justify-content: flex-end; max-inline-size: 100%; margin-inline-start: auto; gap: 6px 8px; }
 .ms-capture { display: grid; justify-items: end; margin-inline-end: 6px; color: var(--mo-color-text-muted); font-size: 11px; line-height: 1.3; }
 .ms-capture time { color: var(--mo-color-text); font-size: 12px; font-weight: 600; }
@@ -15,6 +15,6 @@
     .ms-masthead ::deep .mo-vl-masthead__seal { width: 46px; height: 46px; }
     .ms-masthead ::deep .mo-vl-title { font-size: 23px; }
     .ms-masthead ::deep .mo-vl-actions { column-gap: 6px; }
-    .ms-masthead ::deep .mud-button-root { padding-inline: 8px; }
+    .ms-masthead :is(.mo-button, .mo-icon-button) { padding-inline: 8px; }
     .ms-capture { margin-inline-end: 0; }
 }

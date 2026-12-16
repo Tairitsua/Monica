@@ -10,7 +10,7 @@
     @if (_initializing || _legacyRedirect)
     {
         <MoContentState Class="fo-loading" Loading="true">
-            <MudProgressCircular Indeterminate="true" Color="Color.Primary" Size="Size.Small" />
+            <span class="mo-spinner" data-tone="primary" data-size="small" aria-hidden="true"></span>
             <strong>@L["Design:LoadingTitle"]</strong>
         </MoContentState>
     }
@@ -20,7 +20,7 @@
         {
             <MoSemanticCallout Severity="MoVisualRole.Error" Icon="@MoIcons.Lock" Title="@L["Design:PolDeniedTitle"]">
                 <p>@L["Design:PolDeniedBody"]</p>
-                <MudButton Variant="Variant.Outlined" Href="@FilesHref" StartIcon="@MoIcons.ArrowLeft">@L["Design:BackToFiles"]</MudButton>
+                <a href="@FilesHref" class="mo-button" data-variant="outlined"><MoIcon Icon="@MoIcons.ArrowLeft" />@L["Design:BackToFiles"]</a>
             </MoSemanticCallout>
         }
         else

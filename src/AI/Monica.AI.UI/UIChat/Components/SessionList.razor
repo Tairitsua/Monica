@@ -5,15 +5,19 @@
 <div class="session-list">
     <div class="session-header">
         <div class="session-heading">
-        <button type="button" class="mo-button new-chat-button" data-tone="primary" data-variant="filled" disabled="@(IsLoading || Disabled)" @onclick="@OnNewSession" @ref="_newChatButton"><MoIcon Icon="@MoIcons.Add" />
+        <button type="button" class="mo-button new-chat-button" data-tone="primary" data-variant="filled"
+                disabled="@(IsLoading || Disabled)" @onclick="@OnNewSession" @ref="_newChatButton"><MoIcon Icon="@MoIcons.Add" />
             @L["Session:NewChat"]
         </button>
             @if (ShowClose)
             {
-                <button type="button" class="mo-icon-button session-close" data-size="small" @onclick="OnClose" aria-label="@L["Session:CloseHistory"]"><MoIcon Icon="@MoIcons.Close" /></button>
+                <button type="button" class="mo-icon-button session-close" data-size="small"
+                        @onclick="OnClose" aria-label="@L["Session:CloseHistory"]"><MoIcon Icon="@MoIcons.Close" /></button>
             }
         </div>
-        <input class="mo-input session-search" aria-label="@L["Workspace:FilterConversations"]" type="search" @bind:get="@Filter" @bind:set="value => FilterChanged.InvokeAsync(value ?? string.Empty)" @bind:event="oninput" placeholder="@L["Workspace:FilterConversations"]" />
+        <input class="mo-input session-search" aria-label="@L["Workspace:FilterConversations"]" type="search"
+               @bind:get="@Filter" @bind:set="value => FilterChanged.InvokeAsync(value ?? string.Empty)"
+               @bind:event="oninput" placeholder="@L["Workspace:FilterConversations"]" />
     </div>
     <div class="session-list-content @(IsLoading || Sessions.Count == 0 ? "is-empty" : null)" aria-busy="@IsLoading.ToString().ToLowerInvariant()">
         @if (IsLoading)
@@ -53,7 +57,8 @@
         }
     </div>
     <div class="session-footer">
-        <button type="button" class="mo-button archive-manager-button" data-variant="text" disabled="@(IsLoading || Disabled)" @onclick="@OnOpenArchive"><MoIcon Icon="@MoIcons.Archive" />
+        <button type="button" class="mo-button archive-manager-button" data-variant="text"
+                disabled="@(IsLoading || Disabled)" @onclick="@OnOpenArchive"><MoIcon Icon="@MoIcons.Archive" />
             <span>@L["Session:Archive:Title"]</span>
             <span class="archive-count">@ArchivedCount</span>
         </button>

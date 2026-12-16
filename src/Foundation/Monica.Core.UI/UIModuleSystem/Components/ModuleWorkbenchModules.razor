@@ -130,31 +130,32 @@
         <div class="ms-toolbar">
             <div class="ms-toolbar-row">
                 <ModuleWorkbenchSearch Label="@L["Workbench:Modules:Search"]" Value="@search" ValueChanged='@(value => SetFilter("q", value))' />
-                <MudSelect T="string" Value="@state" ValueChanged='@(value => SetFilter("state", value == "all" ? null : value))'
-                           aria-label="@L["Workbench:Modules:State"]" Variant="Variant.Outlined" Dense="true"
-                           FitContent="true" OuterClass="ms-select" RelativeWidth="DropdownWidth.Adaptive" ToStringFunc="StateLabel">
+                <select class="mo-input mo-select-compact ms-select" aria-label="@L["Workbench:Modules:State"]"
+                        value="@state" @onchange='e => SetFilter("state", e.Value is "all" ? null : e.Value)'>
                     @foreach (var choice in States)
                     {
-                        <MudSelectItem T="string" Value="@choice" />
+                        <option value="@choice">@StateLabel(choice)</option>
                     }
-                </MudSelect>
-                <MudSelect T="string" Value="@assembly" ValueChanged='@(value => SetFilter("asm", value))'
-                           aria-label="@L["Workbench:Modules:Assemblies"]" Variant="Variant.Outlined" Dense="true"
-                           FitContent="true" OuterClass="ms-select" RelativeWidth="DropdownWidth.Adaptive" ToStringFunc="AssemblyLabel">
-                    <MudSelectItem T="string" Value="@string.Empty" />
+                </select>
+                <select class="mo-input mo-select-compact ms-select" aria-label="@L["Workbench:Modules:Assemblies"]"
+                        value="@assembly" @onchange='e => SetFilter("asm", e.Value)'>
+                    <option value="">@L["Workbench:Modules:Assemblies"]</option>
+                    @if (assembly.Length > 0 && !assemblies.Contains(assembly, StringComparer.Ordinal))
+                    {
+                        <option value="@assembly" disabled>@assembly</option>
+                    }
                     @foreach (var item in assemblies)
                     {
-                        <MudSelectItem T="string" Value="@item" />
+                        <option value="@item">@item</option>
                     }
-                </MudSelect>
-                <MudSelect T="string" Value="@sort" ValueChanged='@(value => SetFilter("sort", value == "cost" ? null : value))'
-                           aria-label="@L["Workbench:Modules:Sort"]" Variant="Variant.Outlined" Dense="true"
-                           FitContent="true" OuterClass="ms-select" RelativeWidth="DropdownWidth.Adaptive" ToStringFunc="SortLabel">
+                </select>
+                <select class="mo-input mo-select-compact ms-select" aria-label="@L["Workbench:Modules:Sort"]"
+                        value="@sort" @onchange='e => SetFilter("sort", e.Value is "cost" ? null : e.Value)'>
                     @foreach (var choice in SortOptions)
                     {
-                        <MudSelectItem T="string" Value="@choice" />
+                        <option value="@choice">@SortLabel(choice)</option>
                     }
-                </MudSelect>
+                </select>
                 @if (hasFilters)
                 {
                     <button type="button" class="ms-action ms-ghost" @onclick="ClearFilters"><MoIcon Icon="@MoIcons.FilterOff" Size="14px" /> @L["Workbench:Reset"]</button>
@@ -246,7 +247,6 @@
     private static readonly string[] SortOptions = ["cost", "order", "dependents", "depth", "name"];
 
     private string StateLabel(string? state) => state is null ? string.Empty : L[$"Workbench:Modules:States:{state}"];
-    private string AssemblyLabel(string? assembly) => string.IsNullOrEmpty(assembly) ? L["Workbench:Modules:Assemblies"] : assembly;
     private string SortLabel(string? sort) => sort is null ? string.Empty : L[$"Workbench:Modules:Sorts:{sort}"];
 
     private static bool NeedsAttention(ModuleDiagnosticsModule module, IReadOnlySet<ModuleKey> findings) =>

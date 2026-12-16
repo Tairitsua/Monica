@@ -1,4 +1,4 @@
 .outcome { min-width: 0; margin: 12px 0; }
 .outcome p { margin: 6px 0 0; overflow-wrap: anywhere; font-size: 13px; line-height: 1.6; color: var(--mo-color-text); }
-.outcome ::deep .mud-alert-message { color: var(--mo-color-text); min-width: 0; }
+.outcome > div { color: var(--mo-color-text); min-width: 0; }
 .outcome code { display: block; font-family: var(--mo-font-family-mono); white-space: pre-wrap; overflow-wrap: anywhere; font-size: 12px; line-height: 1.65; margin-top: 6px; }

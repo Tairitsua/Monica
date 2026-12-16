@@ -158,7 +158,7 @@ public partial class UILoggingMonitorPage
                 var explicitFile = !string.IsNullOrEmpty(requested);
                 var sameSelection = explicitFile
                     ? string.Equals(requested, current.Source?.RelativePath, OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal)
-                      && (current.Source!.IsPinned || generation == current.Source.Generation)
+                      && current.Source!.IsPinned
                     : current.Source is { IsPinned: false };
                 if (!Workspace.IsInitialized || !sameSelection)
                 {
@@ -276,6 +276,11 @@ public partial class UILoggingMonitorPage
     private void Navigate(IReadOnlyDictionary<string, object?> values, bool replace = false) =>
         NavigationManager.NavigateTo(NavigationManager.GetUriWithQueryParameters(values), replace: replace);
 
+    private void UseLatestFile() => Navigate(new Dictionary<string, object?>
+    {
+        ["file"] = null, ["line"] = null, ["context"] = null, ["generation"] = null, ["span"] = null
+    });
+
     private void ApplyFilter() => Navigate(new Dictionary<string, object?>
     {
         ["q"] = string.IsNullOrWhiteSpace(_keyword) ? null : _keyword, ["severity"] = _severity?.ToString(),
@@ -318,7 +323,11 @@ public partial class UILoggingMonitorPage
     private void Inspect(LogLineEvidence evidence)
     {
         _initialEvidence = evidence;
-        Navigate(new Dictionary<string, object?> { ["file"] = evidence.Source?.RelativePath, ["line"] = evidence.Line.AbsoluteLineNumber, ["generation"] = evidence.Source?.Generation });
+        // The observed generation identifies the evidence. Only a file choice pins the reader.
+        Navigate(new Dictionary<string, object?>
+        {
+            ["line"] = evidence.Line.AbsoluteLineNumber, ["generation"] = evidence.Source?.Generation
+        });
     }
 
     private void InspectRetained(LogLineViewModel line) =>
@@ -369,7 +378,7 @@ public partial class UILoggingMonitorPage
         if (evidence.Source is not { } source || evidence.Line.AbsoluteLineNumber is not { } number) return;
         _contextRequest = new LogLineRequest(source, number, evidence.Line.Raw);
         Navigate(new Dictionary<string, object?> {
-            ["file"] = source.RelativePath, ["line"] = null, ["context"] = number, ["generation"] = source.Generation
+            ["line"] = null, ["context"] = number, ["generation"] = source.Generation
         });
     }
 

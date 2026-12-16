@@ -8,7 +8,9 @@
 @inject IStringLocalizer<AIResource> L
 
 <div class="image-attachment" @ref="_root">
-    <button type="button" class="mo-button image-preview-button" data-variant="text" disabled="@Disabled" @onclick="OnPreview" aria-label="@L["Workbench:PreviewImage", Attachment.FileName]" title="@Attachment.FileName">
+    <button type="button" class="mo-button image-preview-button" data-variant="text"
+            disabled="@Disabled" @onclick="OnPreview" aria-label="@L["Workbench:PreviewImage", Attachment.FileName]"
+            title="@Attachment.FileName">
         <span class="image-preview">
             @if (_source is not null) { <img src="@_source" alt="@Attachment.FileName" loading="lazy" decoding="async" /> }
             else if (_loading) { <span class="mo-spinner" data-size="small" aria-hidden="true"></span> }
@@ -18,7 +20,9 @@
     </button>
     @if (Removable)
     {
-        <span class="image-remove"><button type="button" class="mo-icon-button" data-size="small" disabled="@Disabled" @onclick="OnRemove" aria-label="@L["Workbench:RemoveAttachment", Attachment.FileName]"><MoIcon Icon="@MoIcons.Close" /></button></span>
+        <span class="image-remove"><button type="button" class="mo-icon-button" data-size="small"
+                disabled="@Disabled" @onclick="OnRemove"
+                aria-label="@L["Workbench:RemoveAttachment", Attachment.FileName]"><MoIcon Icon="@MoIcons.Close" /></button></span>
     }
 </div>
 

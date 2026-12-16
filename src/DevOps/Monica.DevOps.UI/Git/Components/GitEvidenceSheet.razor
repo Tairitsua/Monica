@@ -79,15 +79,17 @@
             @if (isRepository && repository is not null)
             {
                 <MoAuthorize Permission="@GitPermissions.Sync" Context="access">
-                    <MudButton Variant="Variant.Filled" Color="Color.Primary" Size="Size.Small" DropShadow="false"
-                               Disabled="@(!Workspace.ManualSyncEnabled || Workspace.IsBusy)"
-                               OnClick="() => Command.InvokeAsync((GitCommandKind.Sync, repository))">
+                    <button type="button" class="mo-button" data-tone="primary" data-variant="filled" data-size="small"
+                            disabled="@(!Workspace.ManualSyncEnabled)"
+                            aria-disabled="@(Workspace.IsBusy ? "true" : null)"
+                            @onclick="() => Command.InvokeAsync((GitCommandKind.Sync, repository))">
                         <MoIcon Icon="@MoIcons.Refresh" Size="15px" />@Text.T("GitWorkbench:SyncWorkingCopy")
-                    </MudButton>
+                    </button>
                 </MoAuthorize>
                 <MoAuthorize Permission="@GitPermissions.Delete" Context="access">
-                    <MudButton Variant="Variant.Outlined" Color="Color.Error" Size="Size.Small" Disabled="@Workspace.IsBusy"
-                               OnClick="() => Command.InvokeAsync((GitCommandKind.DeleteLocal, repository))">@Text.T("GitWorkbench:DeleteLocalCopy")</MudButton>
+                    <button type="button" class="mo-button" data-tone="error" data-variant="outlined" data-size="small"
+                            aria-disabled="@(Workspace.IsBusy ? "true" : null)"
+                            @onclick="() => Command.InvokeAsync((GitCommandKind.DeleteLocal, repository))">@Text.T("GitWorkbench:DeleteLocalCopy")</button>
                 </MoAuthorize>
                 <MoCopyButton Value="@Text.Safe(repository.ResolvedLocalPath)" Label="@Text.T("GitWorkbench:Copy")">@Text.T("GitWorkbench:Copy")</MoCopyButton>
             }
@@ -95,19 +97,18 @@
             {
                 @if (Route.Path != GitWorkspaceRoute.PathFor(GitWorkspacePageKind.Credentials))
                 {
-                    <MudButton Href="@GitWorkspaceRoute.CredentialPage(Text.Safe(credentialId))" Variant="Variant.Outlined" Size="Size.Small">
+                    <a href="@GitWorkspaceRoute.CredentialPage(Text.Safe(credentialId))" class="mo-button" data-variant="outlined" data-size="small">
                         @Text.T("GitWorkbench:OpenInCredentials")
-                    </MudButton>
+                    </a>
                 }
-                <MudButton Href="@GitWorkspaceRoute.RepositoriesForCredential(Text.Safe(credentialId))" Variant="Variant.Outlined" Size="Size.Small">
+                <a href="@GitWorkspaceRoute.RepositoriesForCredential(Text.Safe(credentialId))" class="mo-button" data-variant="outlined" data-size="small">
                     @Text.T("GitWorkbench:OpenInRepositories")
-                </MudButton>
+                </a>
                 <MoCopyButton Value="@Text.Safe(credentialId)" Label="@Text.T("GitWorkbench:Copy")">@Text.T("GitWorkbench:Copy")</MoCopyButton>
             }
             else if (entry is not null)
             {
-                <MudButton Href="@Route.InspectRepository(Text.Safe(entry.RepositoryId))" Variant="Variant.Filled" Color="Color.Primary"
-                           Size="Size.Small" DropShadow="false">@Text.T("GitWorkbench:SheetOpenRepoCta")</MudButton>
+                <a href="@Route.InspectRepository(Text.Safe(entry.RepositoryId))" class="mo-button" data-tone="primary" data-variant="filled" data-size="small">@Text.T("GitWorkbench:SheetOpenRepoCta")</a>
                 <MoCopyButton Value="@Text.EventMessage(entry)" Label="@Text.T("GitWorkbench:Copy")">@Text.T("GitWorkbench:Copy")</MoCopyButton>
             }
         </div>
@@ -127,7 +128,7 @@
                 }
                 else if (Workspace.IsLoading || LoadingRepo)
                 {
-                    <MoContentState Loading="true"><MudProgressCircular Indeterminate="true" />@Text.T("GitWorkbench:LoadingHistory")</MoContentState>
+                    <MoContentState Loading="true"><span class="mo-spinner" aria-hidden="true"></span>@Text.T("GitWorkbench:LoadingHistory")</MoContentState>
                 }
                 else
                 {
@@ -146,7 +147,7 @@
                 }
                 else if (LoadingRepo || Workspace.IsLoading)
                 {
-                    <MoContentState Loading="true"><MudProgressCircular Indeterminate="true" />@Text.T("GitWorkbench:LoadingRepositories")</MoContentState>
+                    <MoContentState Loading="true"><span class="mo-spinner" aria-hidden="true"></span>@Text.T("GitWorkbench:LoadingRepositories")</MoContentState>
                 }
                 else
                 {

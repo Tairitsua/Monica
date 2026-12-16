@@ -19,12 +19,26 @@
         <div class="aiw-editor-fields provider-form">
             <fieldset class="connection-fields" disabled="@(_saving || _editingModel)">
                 <div class="form-grid">
-                    <label class="mo-field"><span>@L["Settings:ProviderId"] <abbr title="@L["Common:Validation:Required"]" aria-hidden="true">*</abbr></span><input class="mo-input aiw-mono-field" @ref="_idField" spellcheck="false" autocomplete="off" aria-required="true" aria-label="@L["Settings:ProviderId"]" type="text" @bind="_id" @bind:event="oninput" placeholder="e.g. openai-prod" disabled="@(Provider is not null || _saving || _editingModel)" required /></label>
-                    <label class="mo-field"><span>@L["Settings:DisplayName"]</span><input class="mo-input" aria-label="@L["Settings:DisplayName"]" type="text" @bind="_name" @bind:event="oninput" placeholder="Internal AI Gateway" disabled="@(_saving || _editingModel)" /></label>
-                    <label class="mo-field"><span>@L["Settings:Protocol"]</span><select class="mo-input" @bind="_type" disabled="@(_saving || _editingModel)">
-                        <option value="@EAIProviderType.OpenAI">OpenAI</option>
-                        <option value="@EAIProviderType.Anthropic">Anthropic</option>
-                    </select></label>
+                    <label class="mo-field">
+                        <span>@L["Settings:ProviderId"] <abbr title="@L["Common:Validation:Required"]" aria-hidden="true">*</abbr></span>
+                        <input class="mo-input aiw-mono-field" @ref="_idField" spellcheck="false" autocomplete="off"
+                               aria-required="true" aria-label="@L["Settings:ProviderId"]" type="text"
+                               @bind="_id" @bind:event="oninput" placeholder="e.g. openai-prod"
+                               disabled="@(Provider is not null || _saving || _editingModel)" required />
+                    </label>
+                    <label class="mo-field">
+                        <span>@L["Settings:DisplayName"]</span>
+                        <input class="mo-input" aria-label="@L["Settings:DisplayName"]" type="text"
+                               @bind="_name" @bind:event="oninput" placeholder="Internal AI Gateway"
+                               disabled="@(_saving || _editingModel)" />
+                    </label>
+                    <label class="mo-field">
+                        <span>@L["Settings:Protocol"]</span>
+                        <select class="mo-input" @bind="_type" disabled="@(_saving || _editingModel)">
+                            <option value="@EAIProviderType.OpenAI">OpenAI</option>
+                            <option value="@EAIProviderType.Anthropic">Anthropic</option>
+                        </select>
+                    </label>
                     <label class="mo-field">
                         <span>@L["Settings:Timeout"]</span>
                         <input class="mo-input aiw-mono-field" type="text" inputmode="numeric"
@@ -36,19 +50,35 @@
                         }
                     </label>
                 </div>
-                <label class="mo-field"><span>@L["Settings:BaseUrl"]</span><input class="mo-input aiw-mono-field" @ref="_urlField" aria-description="@L["Settings:BaseUrlHelp"]" spellcheck="false" autocomplete="off" aria-label="@L["Settings:BaseUrl"]" type="text" @bind="_url" @bind:event="oninput" placeholder="@L["Settings:BaseUrlHelp"]" disabled="@(_saving || _editingModel)" /></label>
-                <label class="mo-field"><span>@L["Settings:ApiKey"]</span><input class="mo-input aiw-mono-field" autocomplete="new-password" aria-description="@keyHelp" aria-label="@L["Settings:ApiKey"]" type="password" @bind="_key" @bind:event="oninput" placeholder="@keyHelp" disabled="@(_saving || _editingModel)" /></label>
+                <label class="mo-field">
+                    <span>@L["Settings:BaseUrl"]</span>
+                    <input class="mo-input aiw-mono-field" @ref="_urlField" aria-description="@L["Settings:BaseUrlHelp"]"
+                           spellcheck="false" autocomplete="off" aria-label="@L["Settings:BaseUrl"]" type="text"
+                           @bind="_url" @bind:event="oninput" placeholder="@L["Settings:BaseUrlHelp"]"
+                           disabled="@(_saving || _editingModel)" />
+                </label>
+                <label class="mo-field">
+                    <span>@L["Settings:ApiKey"]</span>
+                    <input class="mo-input aiw-mono-field" autocomplete="new-password" aria-description="@keyHelp"
+                           aria-label="@L["Settings:ApiKey"]" type="password"
+                           @bind="_key" @bind:event="oninput" placeholder="@keyHelp"
+                           disabled="@(_saving || _editingModel)" />
+                </label>
                 @if (Provider?.HasApiKey == true) { <label class="mo-check"><input type="checkbox" @bind="_clearKey" disabled="@(_saving || _editingModel)" /><span>@L["Settings:ClearKey"]</span></label> }
                 @if (_type == EAIProviderType.OpenAI)
                 {
                     <div class="form-grid">
-                        <label class="mo-field"><span>@L["Settings:ApiMode"]</span><select class="mo-input" @bind="_apiMode" disabled="@(_saving || _editingModel)">
-                            <option value="@OpenAIProviderApiMode.Chat">Chat Completions</option>
-                            <option value="@OpenAIProviderApiMode.Responses">Responses</option>
-                        </select></label>
+                        <label class="mo-field">
+                            <span>@L["Settings:ApiMode"]</span>
+                            <select class="mo-input" @bind="_apiMode" disabled="@(_saving || _editingModel)">
+                                <option value="@OpenAIProviderApiMode.Chat">Chat Completions</option>
+                                <option value="@OpenAIProviderApiMode.Responses">Responses</option>
+                            </select>
+                        </label>
                         <div>
                             <ModelSettingLabel Label="@L["Settings:ProtocolProfile"]" Help="@L["Settings:ProtocolProfileHelp"]" />
-                            <select class="mo-input" aria-label="@L["Settings:ProtocolProfile"]" @bind="_profile" disabled="@(_saving || _editingModel)">
+                            <select class="mo-input" aria-label="@L["Settings:ProtocolProfile"]"
+                                    @bind="_profile" disabled="@(_saving || _editingModel)">
                                 <option value="@OpenAIProtocolProfile.Auto">@L["Settings:ProfileAuto"]</option>
                                 <option value="@OpenAIProtocolProfile.Standard">@L["Settings:ProfileStandard"]</option>
                                 <option value="@OpenAIProtocolProfile.DeepSeek">DeepSeek</option>
@@ -62,7 +92,11 @@
                     <AIWorkspaceSwitch Compact="true" @bind-Value="_default" Disabled="@(_saving || _editingModel)"
                                        Label="@L["Settings:DefaultProvider"]" AccessibleName="@L["Settings:DefaultProvider"]" />
                 </div>
-                <label class="mo-field"><span>@L["Provider:Settings:SystemPrompt"]</span><textarea class="mo-input" aria-label="@L["Provider:Settings:SystemPrompt"]" @bind="_prompt" @bind:event="oninput" rows="3" disabled="@(_saving || _editingModel)"></textarea></label>
+                <label class="mo-field">
+                    <span>@L["Provider:Settings:SystemPrompt"]</span>
+                    <textarea class="mo-input" aria-label="@L["Provider:Settings:SystemPrompt"]"
+                              @bind="_prompt" @bind:event="oninput" rows="3" disabled="@(_saving || _editingModel)"></textarea>
+                </label>
             </fieldset>
             <details class="aiw-editor-disclosure draft-models">
                 <summary><MoIcon Icon="@MoIcons.Bot" Size="14px" /><span>@L["Settings:Dialog:DraftModels"]</span><span class="aiw-editor-count">@_models.Count</span></summary>
@@ -70,14 +104,17 @@
                     <div class="models-heading" @ref="_modelsHeading" tabindex="-1">
                         <p class="draft-models-help">@L["Settings:DraftModelsHelp"]</p>
                         <div class="model-buttons">
-                            <button type="button" class="mo-button" data-variant="text" data-size="small" @onclick="FetchModelsAsync" disabled="@(!CanUseDraft)"><MoIcon Icon="@MoIcons.Search" />@L["Settings:FetchAvailableModels"]</button>
-                            <button type="button" class="mo-button" data-variant="text" data-size="small" @onclick="@(() => EditModelAsync(null))" disabled="@(!CanUseDraft)"><MoIcon Icon="@MoIcons.Add" />@L["Settings:AddModel"]</button>
+                            <button type="button" class="mo-button" data-variant="text" data-size="small"
+                                    @onclick="FetchModelsAsync" disabled="@(!CanUseDraft)"><MoIcon Icon="@MoIcons.Search" />@L["Settings:FetchAvailableModels"]</button>
+                            <button type="button" class="mo-button" data-variant="text" data-size="small"
+                                    @onclick="@(() => EditModelAsync(null))" disabled="@(!CanUseDraft)"><MoIcon Icon="@MoIcons.Add" />@L["Settings:AddModel"]</button>
                         </div>
                     </div>
                     @if (_discovering)
                     {
                         <progress class="mo-progress" data-tone="primary"></progress>
-                        <button type="button" class="mo-button" data-variant="text" data-size="small" @onclick="CancelDiscovery">@L["Settings:CancelDiscovery"]</button>
+                        <button type="button" class="mo-button" data-variant="text" data-size="small"
+                                @onclick="CancelDiscovery">@L["Settings:CancelDiscovery"]</button>
                     }
                     @if (_discoveryError is not null) { <div class="mo-alert" data-tone="error" role="alert"><MoIcon Icon="@MoIcons.Error" /><div>@_discoveryError</div></div> }
                     @if (_hasDiscovered && !DiscoveryMatches)
@@ -88,20 +125,30 @@
                     {
                         <div class="discovery-context">
                             <div class="aiw-menu-search discovery-toolbar">
-                                <input class="mo-input aiw-search-field" aria-label="@L["Settings:SearchModels"]" type="text" @bind="_query" @bind:event="oninput" placeholder="@L["Settings:SearchModels"]" />
-                                <button type="button" class="mo-button" data-variant="text" data-size="small" disabled="@(_discovering || _saving || _editingModel)" @onclick="SelectVisible">@L["Settings:SelectVisibleModels"]</button>
+                                <input class="mo-input aiw-search-field" aria-label="@L["Settings:SearchModels"]"
+                                       type="text" @bind="_query" @bind:event="oninput"
+                                       placeholder="@L["Settings:SearchModels"]" />
+                                <button type="button" class="mo-button" data-variant="text" data-size="small"
+                                        disabled="@(_discovering || _saving || _editingModel)"
+                                        @onclick="SelectVisible">@L["Settings:SelectVisibleModels"]</button>
                             </div>
                             <div class="draft-discovery-list">
                                 <Virtualize Items="@FilteredDiscovery" Context="model" ItemSize="56">
                                     <div class="discovered-model" @key="model.ModelName">
-                                        <label class="mo-check"><input aria-label="@L["Settings:SelectModel", model.ModelName]" type="checkbox" @bind:get="@_selectedModels.Contains(model.ModelName)" @bind:set="@(value => SelectModel(model.ModelName, value))" disabled="@(_discovering || _saving || _editingModel)" /></label>
+                                        <label class="mo-check"><input aria-label="@L["Settings:SelectModel", model.ModelName]"
+                                                type="checkbox" @bind:get="@_selectedModels.Contains(model.ModelName)"
+                                                @bind:set="@(value => SelectModel(model.ModelName, value))"
+                                                disabled="@(_discovering || _saving || _editingModel)" /></label>
                                         <div class="discovered-identity"><strong>@model.ModelName</strong><span>@ModelSummary(model)</span></div>
                                     </div>
                                 </Virtualize>
                                 @if (_discovered.Count == 0) { <MoContentState Compact="true"><p class="mo-text mo-body2">@L["Settings:NoDiscoveredModels"]</p></MoContentState> }
                                 else if (FilteredDiscovery.Count == 0) { <MoContentState Compact="true"><p class="mo-text mo-body2">@L["Settings:NoModelMatches"]</p></MoContentState> }
                             </div>
-                            <div class="models-heading"><span class="mo-text mo-caption">@L["Settings:DiscoveredModelCount", _discovered.Count]</span><button type="button" class="mo-button" data-variant="outlined" data-size="small" @onclick="ImportSelected" aria-disabled="@((_selectedModels.Count == 0 || _discovering || _saving || _editingModel).ToString().ToLowerInvariant())">@L["Settings:ImportSelectedModels", _selectedModels.Count]</button></div>
+                            <div class="models-heading"><span class="mo-text mo-caption">@L["Settings:DiscoveredModelCount", _discovered.Count]</span><button type="button"
+                                    class="mo-button" data-variant="outlined" data-size="small"
+                                    @onclick="ImportSelected"
+                                    aria-disabled="@((_selectedModels.Count == 0 || _discovering || _saving || _editingModel).ToString().ToLowerInvariant())">@L["Settings:ImportSelectedModels", _selectedModels.Count]</button></div>
                         </div>
                     }
                     <div class="draft-configured-list">
@@ -109,22 +156,35 @@
                         {
                             <div class="configured-model" @key="model.ModelName">
                                 <div class="discovered-identity"><strong>@model.ModelName</strong><span>@ModelSummary(model)</span></div>
-                                <button type="button" class="mo-icon-button" data-size="small" @onclick="@(() => EditModelAsync(model))" disabled="@(!CanUseDraft)" aria-label="@L["Settings:EditModel"]"><MoIcon Icon="@MoIcons.Edit" /></button>
-                                <button type="button" class="mo-icon-button" data-size="small" disabled="@(_discovering || _saving || _editingModel)" @onclick="@(() => RemoveModel(model))" aria-label="@L["Settings:DeleteModel"]"><MoIcon Icon="@MoIcons.Delete" /></button>
+                                <button type="button" class="mo-icon-button" data-size="small"
+                                        @onclick="@(() => EditModelAsync(model))" disabled="@(!CanUseDraft)"
+                                        aria-label="@L["Settings:EditModel"]"><MoIcon Icon="@MoIcons.Edit" /></button>
+                                <button type="button" class="mo-icon-button" data-size="small"
+                                        disabled="@(_discovering || _saving || _editingModel)"
+                                        @onclick="@(() => RemoveModel(model))" aria-label="@L["Settings:DeleteModel"]"><MoIcon Icon="@MoIcons.Delete" /></button>
                             </div>
                         }
                     </div>
                     @if (_models.Count > 0)
                     {
-                        <label class="mo-field"><span>@L["Settings:DefaultChatModel"]</span><select class="mo-input" @bind="_defaultModel" disabled="@(_saving || _discovering || _editingModel)">
-                            <option value="">@L["Settings:NoDefaultChatModel"]</option>
-                            @foreach (var model in _models.Where(model => model.Kind == AIModelKind.Chat)) { <option value="@model.ModelName">@model.ModelName</option> }
-                        </select></label>
+                        <label class="mo-field">
+                            <span>@L["Settings:DefaultChatModel"]</span>
+                            <select class="mo-input" @bind="_defaultModel" disabled="@(_saving || _discovering || _editingModel)">
+                                <option value="">@L["Settings:NoDefaultChatModel"]</option>
+                                @foreach (var model in _models.Where(model => model.Kind == AIModelKind.Chat)) { <option value="@model.ModelName">@model.ModelName</option> }
+                            </select>
+                        </label>
                     }
                 </div>
             </details>
             @if (_error is not null) { <div class="mo-alert" data-tone="error" role="alert"><MoIcon Icon="@MoIcons.Error" /><div>@_error</div></div> }
         </div>
     </ChildContent>
-    <FooterContent><div class="aiw-editor-actions"><button type="button" class="mo-button" data-variant="text" @onclick="Cancel">@L["Common:Actions:Cancel"]</button><button type="button" class="mo-button" data-tone="primary" data-variant="filled" @onclick="SaveAsync" disabled="@(!CanUseDraft)"><MoIcon Icon="@MoIcons.Save" />@L["Settings:Dialog:SaveProvider"]</button></div></FooterContent>
+    <FooterContent>
+        <div class="aiw-editor-actions">
+            <button type="button" class="mo-button" data-variant="text" @onclick="Cancel">@L["Common:Actions:Cancel"]</button>
+            <button type="button" class="mo-button" data-tone="primary" data-variant="filled"
+                    @onclick="SaveAsync" disabled="@(!CanUseDraft)"><MoIcon Icon="@MoIcons.Save" />@L["Settings:Dialog:SaveProvider"]</button>
+        </div>
+    </FooterContent>
 </MoDialog>

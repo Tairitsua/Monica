@@ -79,7 +79,8 @@ else
                 }
                 @if (HasFilters)
                 {
-                    <MudButton Variant="Variant.Text" Size="Size.Small" OnClick="ClearFilters">@Text.T("GitWorkbench:ClearFilters")</MudButton>
+                    <button type="button" class="mo-button" data-variant="text" data-size="small"
+                            @onclick="ClearFilters">@Text.T("GitWorkbench:ClearFilters")</button>
                 }
             </div>
         </header>
@@ -87,24 +88,24 @@ else
             <GitWorkspaceSearch Value="@Route.Value("q")" Label="@Text.T("GitWorkbench:HistSearch")" ClearLabel="@Text.T("GitWorkbench:ClearSearch")"
                                 Changed='value => Route.Filter(("q", value))' />
             <div class="git-selection">
-                <MudSelect T="string" Value="@repository" ValueChanged='value => Route.Filter(("repo", value))'
-                           Variant="Variant.Outlined" Margin="Margin.Dense" Dense="true" aria-label="@Text.T("GitWorkbench:HistAllRepos")">
-                    <MudSelectItem T="string" Value="@string.Empty">@Text.T("GitWorkbench:HistAllRepos")</MudSelectItem>
+                <select class="mo-input" aria-label="@Text.T("GitWorkbench:HistAllRepos")" value="@repository"
+                        @onchange='e => Route.Filter(("repo", (string?)e.Value))'>
+                    <option value="@string.Empty">@Text.T("GitWorkbench:HistAllRepos")</option>
                     @foreach (var option in RepositoryOptions(repository))
                     {
-                        <MudSelectItem T="string" Value="@option">@option</MudSelectItem>
+                        <option value="@option">@option</option>
                     }
-                </MudSelect>
+                </select>
             </div>
             <div class="git-selection">
-                <MudSelect T="string" Value="@trigger" ValueChanged='value => Route.Filter(("trigger", value))'
-                           Variant="Variant.Outlined" Margin="Margin.Dense" Dense="true" aria-label="@Text.T("GitWorkbench:HistAllTriggers")">
-                    <MudSelectItem T="string" Value="@string.Empty">@Text.T("GitWorkbench:HistAllTriggers")</MudSelectItem>
+                <select class="mo-input" aria-label="@Text.T("GitWorkbench:HistAllTriggers")" value="@trigger"
+                        @onchange='e => Route.Filter(("trigger", (string?)e.Value))'>
+                    <option value="@string.Empty">@Text.T("GitWorkbench:HistAllTriggers")</option>
                     @foreach (var item in Triggers)
                     {
-                        <MudSelectItem T="string" Value="@(item?.ToString() ?? "DeleteLocal")">@Text.Trigger(item)</MudSelectItem>
+                        <option value="@(item?.ToString() ?? "DeleteLocal")">@Text.Trigger(item)</option>
                     }
-                </MudSelect>
+                </select>
             </div>
             <div class="git-filters git-history-filters" role="group" aria-label="@Text.T("GitWorkbench:HistAllOutcomes")">
                 <MoFilterChip Label="@Text.T("GitWorkbench:HistAllOutcomes")" Role="MoVisualRole.Primary" Selected="@(outcome is null)"
@@ -123,7 +124,8 @@ else
             <MoContentState Compact="true" role="status">
                 <MoIcon Icon="@MoIcons.Search" Size="20px" />
                 <p>@Text.T("GitWorkbench:HistNoMatches")</p>
-                <MudButton Variant="Variant.Outlined" Size="Size.Small" OnClick="ClearFilters">@Text.T("GitWorkbench:ClearFilters")</MudButton>
+                <button type="button" class="mo-button" data-variant="outlined" data-size="small"
+                        @onclick="ClearFilters">@Text.T("GitWorkbench:ClearFilters")</button>
             </MoContentState>
         }
         else

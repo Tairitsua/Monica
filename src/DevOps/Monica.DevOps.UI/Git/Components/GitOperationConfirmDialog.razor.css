@@ -1,4 +1,4 @@
-.git-confirmation { min-width: 0; padding: 3px; color: var(--mo-color-text); font-size: 13px; line-height: 1.7; }
+.git-confirmation { min-width: 0; color: var(--mo-color-text); font-size: 13px; line-height: 1.7; }
 .git-confirmation p { margin: 0 0 16px; overflow-wrap: anywhere; }
 .batch-scope { font-weight: 600; }
 .evidence-note, .confirmation-target dt { color: color-mix(in srgb, var(--mo-color-text-muted) 65%, var(--mo-color-text)); }
@@ -12,7 +12,4 @@
 .confirmation-target dt { font-size: 12px; margin-bottom: 4px; }
 .confirmation-target dd { margin: 0; overflow-wrap: anywhere; }
 .technical { font-family: var(--mo-font-family-mono); text-transform: none; }
-.git-confirmation-actions { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 8px; width: 100%; padding: 0 19px 12px; }
-.git-confirmation-actions ::deep .mud-button-outlined-primary:not(.mud-disabled):not(:disabled) { color: color-mix(in srgb, var(--mo-color-accent) 40%, var(--mo-color-text)); border-color: color-mix(in srgb, var(--mo-color-accent) 55%, var(--mo-color-text)); }
-.git-confirmation-actions ::deep .mud-button-outlined-error:not(.mud-disabled):not(:disabled) { color: color-mix(in srgb, var(--mo-color-error) 35%, var(--mo-color-text)); border-color: color-mix(in srgb, var(--mo-color-error) 55%, var(--mo-color-text)); }
-@media(max-width: 600px) { .git-confirmation { padding: 0; } .confirmation-target dl { grid-template-columns: minmax(0, 1fr); } .git-confirmation-actions { padding: 0 8px 8px; } }
+@media (max-width: 600px) { .confirmation-target dl { grid-template-columns: minmax(0, 1fr); } }

@@ -60,7 +60,8 @@
                 <input type="text" class="fo-input mo-vl-mono" spellcheck="false" autocomplete="off"
                        @ref="_jumpInput" @bind="_proposedPath" @bind:event="oninput" aria-invalid="@(_jumpError is null ? null : "true")"
                        placeholder="@L["Design:LocPathPlaceholder"]" aria-label="@L["Design:LocGoToPath"]" />
-                <button type="submit" class="fo-outline" disabled="@(Controller.IsBusy || string.IsNullOrWhiteSpace(_proposedPath))">@L["Design:LocBrowse"]</button>
+                <button type="submit" class="fo-outline"
+                        disabled="@(Controller.IsBusy || string.IsNullOrWhiteSpace(_proposedPath))">@L["Design:LocBrowse"]</button>
                 @if (Browse is not null) { <button type="button" class="fo-ghost" @onclick="ToggleJump">@L["Design:LocDismissPath"]</button> }
             </div>
             @if (_jumpError is not null) { <p class="fo-field-err" role="alert">@_jumpError</p> }

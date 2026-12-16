@@ -12,7 +12,8 @@
         <span>@L["Workspace:RetainedSnapshotBody", UiTime.FormatTime(time)]</span>
         @(" ")
     }
-    <button type="button" class="mo-vl-link snapshot-retry" disabled="@Busy" @onclick="Retry">@L["Capabilities:Administration:Retry"]</button>
+    <button type="button" class="mo-vl-link snapshot-retry"
+            disabled="@Busy" @onclick="Retry">@L["Capabilities:Administration:Retry"]</button>
     <p class="snapshot-detail">@Diagnostic</p>
 </MoSemanticCallout>
 

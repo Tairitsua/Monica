@@ -18,7 +18,8 @@
                 <p class="mo-text mo-body2">@GetStatusMessage()</p>
                 @if (Status == ConnectionStatus.Disconnected && ShowReconnect)
                 {
-                    <button type="button" class="mo-button reconnect-button" data-variant="text" data-size="small" @onclick="@HandleReconnect"><MoIcon Icon="@MoIcons.Refresh" />
+                    <button type="button" class="mo-button reconnect-button" data-variant="text" data-size="small"
+                            @onclick="@HandleReconnect"><MoIcon Icon="@MoIcons.Refresh" />
                         @L["Chat:Connection:Reconnect"]
                     </button>
                 }

@@ -7,8 +7,8 @@ using Monica.Core.Results;
 using Monica.Core.UI.UIObservableInstance.Dialogs;
 using Monica.Core.UI.UIObservableInstance.Models;
 using Monica.Core.UI.UIObservableInstance.Support;
+using Monica.UI.Shared.Components.Dialogs;
 using Monica.UI.Shared.Components.Visual;
-using MudBlazor;
 
 namespace Monica.Core.UI.UIObservableInstance.Components;
 
@@ -20,7 +20,7 @@ public partial class ObservableWorkspace
     private Task<IJSObjectReference>? _browser;
     private Task<IJSObjectReference>? _attachment;
     private DotNetObjectReference<ObservableWorkspace>? _receiver;
-    private IDialogReference? _confirmation;
+    private MoDialogSession? _confirmation;
     private ElementReference _root;
     private readonly Queue<string> _pendingLocations = new();
     private ObservableViewQuery _query = default!;
@@ -200,30 +200,23 @@ public partial class ObservableWorkspace
 
     private Task ClearHistoryAsync(ObservableInstanceSnapshot snapshot) => StartOperation(async token =>
     {
-        var parameters = new DialogParameters<ObservableClearHistoryDialog> { { dialog => dialog.Instance, snapshot } };
-        var dialog = await Dialogs.ShowAsync<ObservableClearHistoryDialog>(L["Design:ClearTitle"], parameters,
-            new DialogOptions { CloseOnEscapeKey = true, CloseButton = true, MaxWidth = MaxWidth.Small, FullWidth = true });
-        if (_retired)
-        {
-            dialog.Close();
-            return;
-        }
+        _confirmation = Dialogs.Open<ObservableClearHistoryDialog>(
+            L["Design:ClearTitle"],
+            new Dictionary<string, object?> { [nameof(ObservableClearHistoryDialog.Instance)] = snapshot },
+            new MoDialogOptions { Width = "32rem" });
+        var decision = await _confirmation.Completion;
+        _confirmation = null;
 
-        _confirmation = dialog;
-        DialogResult? confirmation;
-        try { confirmation = await dialog.Result.WaitAsync(token); }
-        finally { _confirmation = null; }
-
-        if (confirmation is null || confirmation.Canceled || _retired) return;
+        if (!decision.Accepted || _retired) return;
         var result = await MonitorService.ClearHistoryAsync(snapshot.Identity, token);
         if (_retired) return;
         if (result.IsFailure())
         {
-            Snackbar.Add(L["Design:ClearRejectedToast"], Severity.Warning);
+            Notifications.Publish(L["Design:ClearRejectedToast"], MoNoticeKind.Warning);
             return;
         }
 
-        Snackbar.Add(L["Design:ClearedToast", snapshot.InstanceName], Severity.Success);
+        Notifications.Publish(L["Design:ClearedToast", snapshot.InstanceName], MoNoticeKind.Success);
         await ReadAsync(token);
     });
 
@@ -234,8 +227,8 @@ public partial class ObservableWorkspace
     {
         _retired = true;
         Navigation.LocationChanged -= LocationChanged;
+        _confirmation?.Cancel();
         await _lifetime.CancelAsync();
-        _confirmation?.Close();
         try
         {
             if (_operation is { } operation) await operation;

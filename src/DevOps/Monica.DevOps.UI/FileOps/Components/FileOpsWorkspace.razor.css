@@ -15,11 +15,11 @@
     font-weight: 600;
 }
 
-.fo-page ::deep .mo-vl-masthead .mud-button-outlined {
+.fo-page ::deep .mo-vl-masthead .mo-button[data-variant="outlined"] {
     border-color: var(--mo-color-input-border);
     background: var(--mo-color-surface);
 }
-.fo-page ::deep .mo-vl-masthead .mud-button {
+.fo-page ::deep .mo-vl-masthead .mo-button {
     min-height: 34px;
     font-size: 13px;
 }
@@ -121,10 +121,7 @@
 .fo-page ::deep .fo-row:hover { background: var(--mo-color-hover); }
 .fo-page ::deep .fo-table th .fo-check { vertical-align: middle; }
 .fo-page ::deep .fo-select-caption { display: none; }
-.fo-page ::deep .fo-sort-select .mud-input { margin: 0; }
-.fo-page ::deep .fo-sort-select .mud-input-slot { min-height: 32px; padding-block: 0; font-size: 13px; }
-.fo-page ::deep .fo-sort-select input { min-width: 82px; width: 82px; }
-.fo-page ::deep .fo-sort-select .mud-input-adornment { margin-inline-start: 3px; }
+.fo-page ::deep .fo-sort-select { width: auto; min-width: 82px; min-height: 32px; padding-block: 0; font-size: 13px; }
 .fo-page ::deep .fo-field-label { color: var(--mo-color-text); font-weight: 550; font-size: 12.5px; }
 .fo-page ::deep .fo-pol-ext-head .fo-pol-desc { margin-top: 3px; }
 

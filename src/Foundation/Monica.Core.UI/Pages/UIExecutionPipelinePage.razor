@@ -1,3 +1,4 @@
+@using Monica.UI.Shared.Components.Dialogs
 @using Monica.UI.Shared.Components.Visual
 @attribute [Route(PAGE_URL)]
 @implements IAsyncDisposable
@@ -9,7 +10,7 @@
 @inject NavigationManager Navigation
 @inject MoTimeFormatter UiTime
 @inject IJSRuntime JS
-@inject ISnackbar Snackbar
+@inject MoNotifications Notifications
 @inject IStringLocalizer<ExecutionPipelineResource> L
 
 <PageTitle>@L["Pipeline:Title"]</PageTitle>
@@ -129,9 +130,9 @@
         if (notify)
         {
             var newCount = PageState.View?.Plans.Count(row => row.IsNew) ?? 0;
-            Snackbar.Add(!success ? L["Pipeline:RefreshFailed"] : newCount == 0
+            Notifications.Publish(!success ? L["Pipeline:RefreshFailed"] : newCount == 0
                 ? L["Pipeline:Refreshed"] : L["Pipeline:RefreshedNew", newCount],
-                success ? Severity.Success : Severity.Warning);
+                success ? MoNoticeKind.Success : MoNoticeKind.Warning);
         }
         StateHasChanged();
     }

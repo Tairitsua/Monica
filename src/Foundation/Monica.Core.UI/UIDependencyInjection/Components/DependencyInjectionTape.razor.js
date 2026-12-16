@@ -17,19 +17,8 @@ export function restoreEvidenceOpener(root) {
             opener.focus({ preventScroll: true });
         }
     };
-    const sheet = document.querySelector(".mo-side-sheet .di-sheet-title")?.closest(".mo-side-sheet");
-    if (!sheet) {
-        requestAnimationFrame(restore);
-        return;
-    }
-    const observer = new MutationObserver(() => {
-        if (!sheet.isConnected || !root.isConnected) {
-            observer.disconnect();
-            requestAnimationFrame(restore);
-        }
-    });
-    observer.observe(sheet.parentElement.closest(".mud-dialog-container")?.parentElement ?? document.body, { childList: true, subtree: true });
-    setTimeout(() => observer.disconnect(), 1500);
+    // The inline sheet has left the render tree. Let native dialog restoration run first.
+    requestAnimationFrame(restore);
 }
 
 export async function focusEvidenceHeading(heading) {

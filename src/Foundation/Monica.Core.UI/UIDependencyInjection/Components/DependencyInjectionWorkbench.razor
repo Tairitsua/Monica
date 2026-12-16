@@ -5,7 +5,7 @@
 @inject IStringLocalizer<DependencyInjectionResource> L
 @inject MoTimeFormatter Time
 @inject Monica.Core.IMonicaApplicationOptions ApplicationIdentity
-@inject ISnackbar Snackbar
+@inject MoNotifications Notifications
 @inject IJSRuntime JS
 @inject NavigationManager Navigation
 @inject DependencyInjectionPageSession Session
@@ -118,8 +118,8 @@
 </div>
 
 @code {
-    internal const string CompositionPath = "/dependency-injection";
-    internal const string ServicesPath = "/dependency-injection/services";
+    private static readonly string CompositionPath = UIDependencyInjectionPage.PAGE_URL.TrimStart('/');
+    private static readonly string ServicesPath = UIDependencyInjectionServicesPage.PAGE_URL.TrimStart('/');
     private static readonly RenderFragment[] UnavailableHint = [@<code>EnableAutoRegistrationDiagnostics()</code>];
     private static readonly JsonSerializerOptions ExportOptions = new(JsonSerializerDefaults.Web)
     {
@@ -172,11 +172,11 @@
 
         if (Session.Failed)
         {
-            Snackbar.Add(Session.Snapshot is null ? L["Workbench:LoadFailed"] : L["Workbench:RefreshFailed"], Severity.Warning);
+            Notifications.Publish(Session.Snapshot is null ? L["Workbench:LoadFailed"] : L["Workbench:RefreshFailed"], MoNoticeKind.Warning);
         }
         else if (Session.Snapshot is { } model)
         {
-            Snackbar.Add(L["Workbench:Reread", Time.FormatTime(model.Raw.CapturedAt)], Severity.Success);
+            Notifications.Publish(L["Workbench:Reread", Time.FormatTime(model.Raw.CapturedAt)], MoNoticeKind.Success);
         }
     }
 
@@ -199,7 +199,7 @@
                 JsonSerializer.Serialize(model.Raw, ExportOptions));
             if (!_disposed)
             {
-                Snackbar.Add(L["Workbench:Exported", model.Descriptors.Length], Severity.Success);
+                Notifications.Publish(L["Workbench:Exported", model.Descriptors.Length], MoNoticeKind.Success);
             }
         }
         catch (JSDisconnectedException) { }
@@ -207,7 +207,7 @@
         {
             if (!_disposed)
             {
-                Snackbar.Add(L["Workbench:ExportFailed"], Severity.Error);
+                Notifications.Publish(L["Workbench:ExportFailed"], MoNoticeKind.Error);
             }
         }
     }

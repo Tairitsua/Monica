@@ -7,7 +7,7 @@
             <MoIcon Icon="@MoIcons.Inbox" Size="24px" />
             <h2>@Text.T("GitWorkbench:EmptyTitle")</h2>
             <p>@Text.T("GitWorkbench:EmptyBody")</p>
-            <MudButton Href="@GitWorkspaceRoute.PathFor(GitWorkspacePageKind.Credentials)" Variant="Variant.Outlined">@Text.T("GitWorkbench:EmptyGoCredentials")</MudButton>
+            <a href="@GitWorkspaceRoute.PathFor(GitWorkspacePageKind.Credentials)" class="mo-button" data-variant="outlined">@Text.T("GitWorkbench:EmptyGoCredentials")</a>
         </MoContentState>
     </section>
 }
@@ -115,7 +115,8 @@ else
                 }
                 @if (HasFilters)
                 {
-                    <MudButton Variant="Variant.Text" Size="Size.Small" OnClick="ClearFilters">@Text.T("GitWorkbench:ClearFilters")</MudButton>
+                    <button type="button" class="mo-button" data-variant="text" data-size="small"
+                            @onclick="ClearFilters">@Text.T("GitWorkbench:ClearFilters")</button>
                 }
             </div>
         </header>
@@ -152,13 +153,13 @@ else
             </div>
             <div class="git-selection">
                 <label for="git-sort-records">@Text.T("GitWorkbench:InvSortLabel")</label>
-                <MudSelect T="string" InputId="git-sort-records" Value="@(Route.Value("sort") ?? "attention")"
-                           ValueChanged="SetSort" Variant="Variant.Outlined" Margin="Margin.Dense" Dense="true">
+                <select id="git-sort-records" class="mo-input" value="@(Route.Value("sort") ?? "attention")"
+                        @onchange="e => SetSort((string)e.Value!)">
                     @foreach (var key in SortKeys)
                     {
-                        <MudSelectItem T="string" Value="@key">@Text.T($"GitWorkbench:InvSorts:{GitWorkspaceText.KeyPart(key)}")</MudSelectItem>
+                        <option value="@key">@Text.T($"GitWorkbench:InvSorts:{GitWorkspaceText.KeyPart(key)}")</option>
                     }
-                </MudSelect>
+                </select>
             </div>
         </div>
         @if (matches.Length == 0)
@@ -166,7 +167,8 @@ else
             <MoContentState Compact="true" role="status">
                 <MoIcon Icon="@MoIcons.Search" Size="20px" />
                 <p>@Text.T("GitWorkbench:InvNoMatches")</p>
-                <MudButton Variant="Variant.Outlined" Size="Size.Small" OnClick="ClearFilters">@Text.T("GitWorkbench:ClearFilters")</MudButton>
+                <button type="button" class="mo-button" data-variant="outlined" data-size="small"
+                        @onclick="ClearFilters">@Text.T("GitWorkbench:ClearFilters")</button>
             </MoContentState>
         }
         else
@@ -255,11 +257,12 @@ else
                                 <td data-label="@Text.T("GitWorkbench:InvCols:Actions")">
                                     <div class="git-row-actions">
                                         <MoAuthorize Permission="@GitPermissions.Sync" Context="access">
-                                            <button type="button" class="mo-vl-soft-action mo-vl-role--primary" disabled="@(!Workspace.ManualSyncEnabled || Workspace.IsBusy)"
+                                            <button type="button" class="mo-vl-soft-action mo-vl-role--primary" disabled="@(!Workspace.ManualSyncEnabled)"
+                                                    aria-disabled="@(Workspace.IsBusy ? "true" : null)"
                                                     @onclick="() => Command.InvokeAsync((GitCommandKind.Sync, repository))">@Text.T("GitWorkbench:SyncAction")</button>
                                         </MoAuthorize>
                                         <MoAuthorize Permission="@GitPermissions.Delete" Context="access">
-                                            <button type="button" class="mo-vl-soft-action mo-vl-role--error" disabled="@Workspace.IsBusy"
+                                            <button type="button" class="mo-vl-soft-action mo-vl-role--error" aria-disabled="@(Workspace.IsBusy ? "true" : null)"
                                                     @onclick="() => Command.InvokeAsync((GitCommandKind.DeleteLocal, repository))">@Text.T("GitWorkbench:DeleteAction")</button>
                                         </MoAuthorize>
                                         <a class="git-icon-link" href="@Route.InspectRepository(id)" aria-label="@Text.T("GitWorkbench:InspectRecord", id)" title="@Text.T("GitWorkbench:InspectAction")">

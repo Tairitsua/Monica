@@ -16,13 +16,16 @@
                     <h3 id="@_widthId"><MoIcon Icon="@MoIcons.Sliders" Size="14px" />@L["Workspace:ReadingWidth"]</h3>
                     <div class="settings-heading-meta">
                         <output class="mo-vl-badge mo-vl-role--primary settings-code">@L["Workspace:ReadingWidthValue", _width]</output>
-                        <button type="button" class="mo-button" data-variant="text" data-size="small" disabled="@(_width == ChatReadingWidthSession.DEFAULT_WIDTH)" @onclick="@(() => SetWidthAsync(ChatReadingWidthSession.DEFAULT_WIDTH))">@L["Workspace:DefaultWidth"]</button>
+                        <button type="button" class="mo-button" data-variant="text" data-size="small"
+                                disabled="@(_width == ChatReadingWidthSession.DEFAULT_WIDTH)"
+                                @onclick="@(() => SetWidthAsync(ChatReadingWidthSession.DEFAULT_WIDTH))">@L["Workspace:DefaultWidth"]</button>
                     </div>
                 </header>
                 <div class="width-presets" role="group" aria-labelledby="@_widthId">
                     @foreach (var (label, width) in Presets)
                     {
-                        <button type="button" aria-pressed="@(_width == width ? "true" : "false")" @onclick="@(() => SetWidthAsync(width))">
+                        <button type="button" aria-pressed="@(_width == width ? "true" : "false")"
+                                @onclick="@(() => SetWidthAsync(width))">
                             @L[label] <span class="settings-code">@width</span>
                         </button>
                     }
@@ -45,7 +48,8 @@
                             <span class="mo-vl-badge mo-vl-role--info settings-code">@L["Workspace:SystemPromptCharacters", PromptLength]</span>
                         }
                     </header>
-                    <textarea class="mo-input conversation-prompt" aria-label="@L["Provider:Settings:SystemPrompt"]" @bind="_prompt" @bind:event="oninput" rows="5"></textarea>
+                    <textarea class="mo-input conversation-prompt" aria-label="@L["Provider:Settings:SystemPrompt"]"
+                              @bind="_prompt" @bind:event="oninput" rows="5"></textarea>
                     <p class="settings-hint">@L["Workspace:SystemPromptHelp"]</p>
                 </section>
                 <section class="settings-section">
@@ -58,7 +62,9 @@
                                     @(usage.OccupancyRatio?.ToString("0%") ?? "—") · @CompactTokens(usage.EstimatedNextInputTokens) / @CompactTokens(usage.ContextWindow)
                                 </span>
                             }
-                            <button type="button" class="mo-button" data-variant="outlined" data-size="small" disabled="@(OnCompact is null || _compaction is not null)" @onclick="CompactNowAsync" aria-busy="@(_compaction is not null ? "true" : "false")"><MoIcon Icon="@MoIcons.Minimize" />@L["Workspace:CompactContextNow"]</button>
+                            <button type="button" class="mo-button" data-variant="outlined" data-size="small"
+                                    disabled="@(OnCompact is null || _compaction is not null)"
+                                    @onclick="CompactNowAsync" aria-busy="@(_compaction is not null ? "true" : "false")"><MoIcon Icon="@MoIcons.Minimize" />@L["Workspace:CompactContextNow"]</button>
                         </div>
                     </header>
                     <AIWorkspaceSwitch Compact="true" @bind-Value="_automatic"
@@ -102,8 +108,10 @@
     </ChildContent>
     <FooterContent>
         <div class="aiw-editor-actions">
-            <button type="button" class="mo-button" data-variant="text" @onclick="@(() => Dialog.Cancel())">@L["Common:Actions:Cancel"]</button>
-            <button type="button" class="mo-button" data-tone="primary" data-variant="filled" disabled="@(!CanSave)" @onclick="Save"><MoIcon Icon="@MoIcons.Save" />@L["Workspace:SaveConversationSettings"]</button>
+            <button type="button" class="mo-button" data-variant="text"
+                    @onclick="@(() => Dialog.Cancel())">@L["Common:Actions:Cancel"]</button>
+            <button type="button" class="mo-button" data-tone="primary" data-variant="filled"
+                    disabled="@(!CanSave)" @onclick="Save"><MoIcon Icon="@MoIcons.Save" />@L["Workspace:SaveConversationSettings"]</button>
         </div>
     </FooterContent>
 </MoDialog>

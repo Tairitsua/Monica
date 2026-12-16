@@ -1,60 +1,51 @@
 @using System.Text
 @using Monica.Core.Execution.Models
 @inject IStringLocalizer<ExecutionPipelineResource> L
-@inject IJSRuntime JSRuntime
-@inject ISnackbar Snackbar
 
 <div class="execution-pipeline-technical-identity" data-testid="execution-pipeline-technical-identity">
-    <MudExpansionPanels Elevation="0" Outlined="true" Dense="true">
-        <MudExpansionPanel Icon="@MoIcons.ChevronDown" KeepContentAlive="false">
-            <TitleContent>
-                <span class="execution-pipeline-technical-identity__title">
-                    <MoIcon Icon="@MoIcons.Braces" Size="1.25rem" />
-                    <span>@L["Page:Diagnostics:Title"]</span>
-                </span>
-            </TitleContent>
-            <ChildContent>
-                <div class="execution-pipeline-technical-identity__content">
-                    <div class="execution-pipeline-technical-identity__intro">
-                        <p>@L["Page:Diagnostics:Description"]</p>
-                        <MudButton Variant="Variant.Outlined"
-                                   Color="Color.Primary"
-                                   Size="Size.Small"
-                                   StartIcon="@MoIcons.Copy"
-                                   OnClick="CopyAsync">
-                            @L["Page:Diagnostics:Copy"]
-                        </MudButton>
-                    </div>
-
-                    <div class="execution-pipeline-technical-identity__grid">
-                        @Diagnostic(L["Page:Diagnostics:PlanId"], L["Page:Help:Plans:PlanId"], Plan.Id.Value)
-                        @Diagnostic(L["Page:Diagnostics:OperationId"], L["Page:Help:Plans:OperationId"], Plan.Descriptor.Id.Value)
-                        @Diagnostic(L["Page:Diagnostics:PlanKey"], L["Page:Help:Plans:PlanKey"], Plan.Diagnostics.CanonicalKey)
-                        @Diagnostic(L["Page:Diagnostics:OperationKey"], L["Page:Help:Plans:OperationKey"], Plan.Descriptor.Diagnostics.CanonicalKey)
-                        @Diagnostic(L["Page:Plans:Component"], L["Page:Diagnostics:ExactTypeHelp"],
-                            Plan.Descriptor.ComponentType.Diagnostics.AssemblyQualifiedName)
-                        @if (Plan.Descriptor.ContractType is { } contractType)
-                        {
-                            @Diagnostic(L["Page:Plans:Contract"], L["Page:Diagnostics:ExactTypeHelp"],
-                                contractType.Diagnostics.AssemblyQualifiedName)
-                        }
-                        @if (Plan.Descriptor.EntryMethod is { } entryMethod)
-                        {
-                            @Diagnostic(L["Page:Plans:Method"], L["Page:Diagnostics:ExactMethodHelp"],
-                                entryMethod.Diagnostics.CanonicalSignature)
-                        }
-                        @Diagnostic(L["Page:Plans:Input"], L["Page:Diagnostics:ExactTypeHelp"],
-                            Plan.Descriptor.InputType.Diagnostics.AssemblyQualifiedName)
-                        @Diagnostic(L["Page:Plans:Result"], L["Page:Diagnostics:ExactTypeHelp"],
-                            Plan.Descriptor.ResultType.Diagnostics.AssemblyQualifiedName)
-                    </div>
-                </div>
-            </ChildContent>
-        </MudExpansionPanel>
-    </MudExpansionPanels>
+    <button type="button" class="execution-pipeline-technical-identity__title" aria-expanded="@(_open ? "true" : "false")"
+            aria-controls="@_panelId" @onclick="() => _open = !_open">
+        <MoIcon Icon="@MoIcons.Braces" Size="1.25rem" />
+        <span>@L["Page:Diagnostics:Title"]</span>
+        <MoIcon Icon="@(_open ? MoIcons.ChevronUp : MoIcons.ChevronDown)" Size="1.25rem" />
+    </button>
+    <div id="@_panelId" hidden="@(!_open)" class="execution-pipeline-technical-identity__content">
+        @if (_open)
+        {
+            <div class="execution-pipeline-technical-identity__intro">
+                <p>@L["Page:Diagnostics:Description"]</p>
+                <MoCopyButton AsCommand="true" CommandTone="primary" Label="@L["Page:Diagnostics:Copy"]" Value="@BuildDiagnosticsText()" />
+            </div>
+            <div class="execution-pipeline-technical-identity__grid">
+                @Diagnostic(L["Page:Diagnostics:PlanId"], L["Page:Help:Plans:PlanId"], Plan.Id.Value)
+                @Diagnostic(L["Page:Diagnostics:OperationId"], L["Page:Help:Plans:OperationId"], Plan.Descriptor.Id.Value)
+                @Diagnostic(L["Page:Diagnostics:PlanKey"], L["Page:Help:Plans:PlanKey"], Plan.Diagnostics.CanonicalKey)
+                @Diagnostic(L["Page:Diagnostics:OperationKey"], L["Page:Help:Plans:OperationKey"], Plan.Descriptor.Diagnostics.CanonicalKey)
+                @Diagnostic(L["Page:Plans:Component"], L["Page:Diagnostics:ExactTypeHelp"],
+                    Plan.Descriptor.ComponentType.Diagnostics.AssemblyQualifiedName)
+                @if (Plan.Descriptor.ContractType is { } contractType)
+                {
+                    @Diagnostic(L["Page:Plans:Contract"], L["Page:Diagnostics:ExactTypeHelp"],
+                        contractType.Diagnostics.AssemblyQualifiedName)
+                }
+                @if (Plan.Descriptor.EntryMethod is { } entryMethod)
+                {
+                    @Diagnostic(L["Page:Plans:Method"], L["Page:Diagnostics:ExactMethodHelp"],
+                        entryMethod.Diagnostics.CanonicalSignature)
+                }
+                @Diagnostic(L["Page:Plans:Input"], L["Page:Diagnostics:ExactTypeHelp"],
+                    Plan.Descriptor.InputType.Diagnostics.AssemblyQualifiedName)
+                @Diagnostic(L["Page:Plans:Result"], L["Page:Diagnostics:ExactTypeHelp"],
+                    Plan.Descriptor.ResultType.Diagnostics.AssemblyQualifiedName)
+            </div>
+        }
+    </div>
 </div>
 
 @code {
+    private readonly string _panelId = $"ep-identity-{Guid.NewGuid():N}";
+    private bool _open;
+
     [Parameter, EditorRequired]
     public ExecutionPipelinePlanSnapshot Plan { get; set; } = null!;
 
@@ -63,23 +54,6 @@
             <ExecutionPipelineHelpLabel Text="@label" HelpText="@helpText" />
             <code>@value</code>
         </div>;
-
-    private async Task CopyAsync()
-    {
-        var copied = false;
-        try
-        {
-            copied = await JSRuntime.InvokeAsync<bool>("MoClipboard.copyText", BuildDiagnosticsText());
-        }
-        catch (JSException)
-        {
-            // The snackbar below provides the localized failure state.
-        }
-
-        Snackbar.Add(
-            copied ? L["Page:Diagnostics:CopySucceeded"] : L["Page:Diagnostics:CopyFailed"],
-            copied ? Severity.Success : Severity.Error);
-    }
 
     private string BuildDiagnosticsText()
     {

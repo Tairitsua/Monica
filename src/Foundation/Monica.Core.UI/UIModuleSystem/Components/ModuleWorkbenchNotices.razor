@@ -6,7 +6,7 @@
 {
     <MoSemanticCallout Severity="MoVisualRole.Warning" Title="@L["Workbench:Stale:Title"]">
         <p>@L["Workbench:Stale:Body", UiTime.Format(retained.CapturedAtUtc)]</p>
-        <MudButton OnClick="RefreshRequested" Variant="Variant.Text" Size="Size.Small">@L["Actions:Retry"]</MudButton>
+        <button type="button" class="mo-button" data-size="small" @onclick="RefreshRequested">@L["Actions:Retry"]</button>
     </MoSemanticCallout>
 }
 @if (Session.Comparison is { } comparison)

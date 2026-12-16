@@ -24,7 +24,7 @@
                             FilesUrl="@CatalogUrl" ReaderUrl="@ReaderUrl" Identity="@FileQuery.LogDirectory"
                             IdentityLabel="@DirectoryLabel" ReadAt="@_readAt" Following="@(_reader?.IsRunning == true)" Failed="@(_error is not null)">
         <Commands>
-            <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@MoIcons.Refresh" Disabled="@_busy" OnClick="RefreshAsync">@L["Design:RefreshFiles"]</MudButton>
+            <button type="button" class="mo-button" data-tone="primary" data-variant="filled" disabled="@_busy" @onclick="RefreshAsync"><MoIcon Icon="@MoIcons.Refresh" />@L["Design:RefreshFiles"]</button>
         </Commands>
     </LoggingWorkspaceHeader>
     @if (_error is not null)
@@ -61,7 +61,7 @@
         </div>
         @if (_busy && _files.Count == 0)
         {
-            <MoContentState Loading="true" role="status"><MudProgressCircular Indeterminate="true" Size="Size.Small" Color="Color.Primary" /><p>@L["Workbench:LoadingFiles"]</p></MoContentState>
+            <MoContentState Loading="true" role="status"><span class="mo-spinner" data-tone="primary" data-size="small" aria-hidden="true"></span><p>@L["Workbench:LoadingFiles"]</p></MoContentState>
         }
         else if (MatchingFiles.Count == 0)
         {
@@ -69,7 +69,7 @@
                 <span class="mo-vl-tile mo-vl-role--neutral"><MoIcon Icon="@MoIcons.FolderOpen" Size="18px" /></span>
                 <h3>@L[_error is not null && _readAt is null ? "Workbench:DirectoryUnavailable" : _files.Count == 0 ? "Workbench:NoArtifacts" : "Workbench:NoFileMatches"]</h3>
                 <p>@L[_error is not null && _readAt is null ? "Workbench:DirectoryRetry" : _files.Count == 0 ? "Workbench:NoArtifactsHelp" : "Workbench:NoFileMatchesHelp"]</p>
-                @if (_files.Count > 0) { <MudButton Variant="Variant.Outlined" Size="Size.Small" StartIcon="@MoIcons.FilterOff" OnClick="ClearFilters">@L["Design:ClearFilter"]</MudButton> }
+                @if (_files.Count > 0) { <button type="button" class="mo-button" data-variant="outlined" data-size="small" @onclick="ClearFilters"><MoIcon Icon="@MoIcons.FilterOff" />@L["Design:ClearFilter"]</button> }
             </MoContentState>
         }
         else
@@ -114,8 +114,7 @@
                                 <div class="lm-f-act-wrap">
                                     <a class="file-open mo-vl-soft-action mo-vl-role--primary" href="@OpenUrl(file.RelativePath)" aria-label="@L["Workbench:OpenFile", file.FileName]">@L["Workbench:Open"]<MoIcon Icon="@MoIcons.ArrowUpRight" Size="14px" /></a>
                                     <MoAuthorize Permission="@LoggingPermissions.Download" Context="access">
-                                        <MudButton Variant="Variant.Outlined" Size="Size.Small" StartIcon="@MoIcons.Download" Disabled="@_busy" OnClick="@(() => DownloadAsync(file.RelativePath))"
-                                                   aria-label="@L["Workbench:DownloadFile", file.FileName]">@L["Workbench:Download"]</MudButton>
+                                        <button type="button" class="mo-button" data-variant="outlined" data-size="small" disabled="@_busy" @onclick="@(() => DownloadAsync(file.RelativePath))" aria-label="@L["Workbench:DownloadFile", file.FileName]"><MoIcon Icon="@MoIcons.Download" />@L["Workbench:Download"]</button>
                                     </MoAuthorize>
                                 </div>
                             </td>
@@ -129,8 +128,8 @@
             <div class="files-pager">
                 <span>@L["Workbench:FilePage", _page + 1, PageCount]</span>
                 <div>
-                    <MudIconButton Size="Size.Small" Icon="@MoIcons.ChevronLeft" OnClick="PreviousPage" Disabled="@(_page == 0)" aria-label="@L["Workbench:PreviousPage"]" />
-                    <MudIconButton Size="Size.Small" Icon="@MoIcons.ChevronRight" OnClick="NextPage" Disabled="@(_page + 1 >= PageCount)" aria-label="@L["Workbench:NextPage"]" />
+                    <button type="button" class="mo-icon-button" data-size="small" disabled="@(_page == 0)" @onclick="PreviousPage" aria-label="@L["Workbench:PreviousPage"]"><MoIcon Icon="@MoIcons.ChevronLeft" /></button>
+                    <button type="button" class="mo-icon-button" data-size="small" disabled="@(_page + 1 >= PageCount)" @onclick="NextPage" aria-label="@L["Workbench:NextPage"]"><MoIcon Icon="@MoIcons.ChevronRight" /></button>
                 </div>
             </div>
             <p class="files-download-scope">@L["Workbench:DownloadScope"]</p>

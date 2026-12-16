@@ -21,19 +21,38 @@
                         <h3>@L["Settings:Dialog:ModelIdentity"]</h3>
                         @if (OnDiscover is not null)
                         {
-                            <button type="button" class="mo-button" data-variant="outlined" data-size="small" disabled="@(!CanUseDraft || string.IsNullOrWhiteSpace(_name))" @onclick="FetchMetadataAsync"><MoIcon Icon="@MoIcons.Wand" />@L["Settings:FillMetadata"]</button>
+                            <button type="button" class="mo-button" data-variant="outlined" data-size="small"
+                                    disabled="@(!CanUseDraft || string.IsNullOrWhiteSpace(_name))"
+                                    @onclick="FetchMetadataAsync"><MoIcon Icon="@MoIcons.Wand" />@L["Settings:FillMetadata"]</button>
                         }
                     </div>
                     @if (_fetching) { <progress class="mo-progress" data-tone="primary"></progress> }
                     @if (_metadataMessage is not null) { <div class="mo-alert" data-tone="info" role="status"><MoIcon Icon="@MoIcons.Info" /><div>@_metadataMessage</div></div> }
                     <div class="form-grid">
-                        <label class="mo-field"><span>@L["Settings:ModelId"] <abbr title="@L["Common:Validation:Required"]" aria-hidden="true">*</abbr></span><input class="mo-input aiw-mono-field" @ref="_nameField" spellcheck="false" autocomplete="off" aria-required="true" aria-label="@L["Settings:ModelId"]" type="text" @bind="_name" @bind:event="oninput" placeholder="gpt-5.2" disabled="@Busy" required /></label>
-                        <label class="mo-field"><span>@L["Settings:DisplayName"]</span><input class="mo-input" aria-label="@L["Settings:DisplayName"]" type="text" @bind="_display" @bind:event="oninput" disabled="@Busy" /></label>
-                        <label class="mo-field"><span>@L["Settings:ModelKind"]</span><select class="mo-input" @bind="_kind" disabled="@Busy">
-                            <option value="@AIModelKind.Chat">@L["Workbench:Chat"]</option>
-                            <option value="@AIModelKind.Embedding">@L["Settings:Embedding"]</option>
-                        </select></label>
-                        <label class="mo-field"><span>@L["Settings:Dialog:ModelDescription"]</span><input class="mo-input" aria-label="@L["Settings:Dialog:ModelDescription"]" type="text" @bind="_description" @bind:event="oninput" disabled="@Busy" /></label>
+                        <label class="mo-field">
+                            <span>@L["Settings:ModelId"] <abbr title="@L["Common:Validation:Required"]" aria-hidden="true">*</abbr></span>
+                            <input class="mo-input aiw-mono-field" @ref="_nameField" spellcheck="false"
+                                   autocomplete="off" aria-required="true" aria-label="@L["Settings:ModelId"]"
+                                   type="text" @bind="_name" @bind:event="oninput" placeholder="gpt-5.2"
+                                   disabled="@Busy" required />
+                        </label>
+                        <label class="mo-field">
+                            <span>@L["Settings:DisplayName"]</span>
+                            <input class="mo-input" aria-label="@L["Settings:DisplayName"]" type="text"
+                                   @bind="_display" @bind:event="oninput" disabled="@Busy" />
+                        </label>
+                        <label class="mo-field">
+                            <span>@L["Settings:ModelKind"]</span>
+                            <select class="mo-input" @bind="_kind" disabled="@Busy">
+                                <option value="@AIModelKind.Chat">@L["Workbench:Chat"]</option>
+                                <option value="@AIModelKind.Embedding">@L["Settings:Embedding"]</option>
+                            </select>
+                        </label>
+                        <label class="mo-field">
+                            <span>@L["Settings:Dialog:ModelDescription"]</span>
+                            <input class="mo-input" aria-label="@L["Settings:Dialog:ModelDescription"]" type="text"
+                                   @bind="_description" @bind:event="oninput" disabled="@Busy" />
+                        </label>
                     </div>
                 </section>
                 <section class="form-section">
@@ -41,14 +60,22 @@
                     <div class="form-grid">
                         <div>
                             <ModelSettingLabel Label="@L["Workbench:ContextCapacity"]" Help="@L["Settings:ContextLimitHelp"]" />
-                            <input class="mo-input aiw-mono-field" @ref="_contextField" aria-label="@L["Workbench:ContextCapacity"]" aria-invalid="@(InvalidContext ? "true" : null)" type="search" @bind="_contextText" @bind:event="oninput" placeholder="256K" disabled="@Busy" />@if (InvalidContext) { <small class="aiw-field-error" role="alert">@L["Settings:InvalidTokenQuantity"]</small> }
+                            <input class="mo-input aiw-mono-field" @ref="_contextField"
+                                   aria-label="@L["Workbench:ContextCapacity"]"
+                                   aria-invalid="@(InvalidContext ? "true" : null)" type="search"
+                                   @bind="_contextText" @bind:event="oninput" placeholder="256K"
+                                   disabled="@Busy" />@if (InvalidContext) { <small class="aiw-field-error" role="alert">@L["Settings:InvalidTokenQuantity"]</small> }
                             <span class="limit-preview">@TokenPreview(_contextText, _kind == AIModelKind.Chat)</span>
                         </div>
                         @if (_kind == AIModelKind.Chat)
                         {
                             <div>
                                 <ModelSettingLabel Label="@L["Settings:MaxOutput"]" Help="@L["Settings:OutputLimitHelp"]" />
-                                <input class="mo-input aiw-mono-field" @ref="_outputField" aria-label="@L["Settings:MaxOutput"]" aria-invalid="@(InvalidOutput ? "true" : null)" type="search" @bind="_outputText" @bind:event="oninput" placeholder="32K" disabled="@Busy" />@if (InvalidOutput) { <small class="aiw-field-error" role="alert">@L["Settings:InvalidTokenQuantity"]</small> }
+                                <input class="mo-input aiw-mono-field" @ref="_outputField"
+                                       aria-label="@L["Settings:MaxOutput"]"
+                                       aria-invalid="@(InvalidOutput ? "true" : null)" type="search"
+                                       @bind="_outputText" @bind:event="oninput" placeholder="32K"
+                                       disabled="@Busy" />@if (InvalidOutput) { <small class="aiw-field-error" role="alert">@L["Settings:InvalidTokenQuantity"]</small> }
                                 <span class="limit-preview">@TokenPreview(_outputText, false)</span>
                             </div>
                         }
@@ -112,12 +139,30 @@
                                         <div class="reasoning-row" @key="level">
                                             <div class="reasoning-row-heading">
                                                 <span class="mo-vl-badge mo-vl-role--neutral">@(string.IsNullOrWhiteSpace(level.Id) ? L["Settings:Dialog:ReasoningLevel"] : level.Id)</span>
-                                                <button type="button" class="mo-button" data-variant="text" data-size="small" disabled="@Busy" @onclick="@(() => RemoveLevel(level))"><MoIcon Icon="@MoIcons.Close" />@L["Settings:RemoveLevel"]</button>
+                                                <button type="button" class="mo-button" data-variant="text"
+                                                        data-size="small" disabled="@Busy"
+                                                        @onclick="@(() => RemoveLevel(level))"><MoIcon Icon="@MoIcons.Close" />@L["Settings:RemoveLevel"]</button>
                                             </div>
                                             <div class="reasoning-fields @(ProviderType == EAIProviderType.Anthropic ? "has-budget" : null)">
-                                                <label class="mo-field"><span>@L["Settings:LevelId"]</span><input class="mo-input aiw-mono-field" aria-label="@L["Settings:LevelId"]" type="text" @bind="level.Id" @bind:event="oninput" disabled="@Busy" /></label>
-                                                <label class="mo-field"><span>@L["Settings:DisplayName"]</span><input class="mo-input" aria-label="@L["Settings:DisplayName"]" type="text" @bind="level.DisplayName" @bind:event="oninput" disabled="@Busy" /></label>
-                                                <label class="mo-field"><span>@L["Settings:ProviderValue"]</span><input class="mo-input aiw-mono-field" aria-label="@L["Settings:ProviderValue"]" type="text" @bind="level.ProviderValue" @bind:event="oninput" disabled="@Busy" /></label>
+                                                <label class="mo-field">
+                                                    <span>@L["Settings:LevelId"]</span>
+                                                    <input class="mo-input aiw-mono-field"
+                                                           aria-label="@L["Settings:LevelId"]" type="text"
+                                                           @bind="level.Id" @bind:event="oninput" disabled="@Busy" />
+                                                </label>
+                                                <label class="mo-field">
+                                                    <span>@L["Settings:DisplayName"]</span>
+                                                    <input class="mo-input" aria-label="@L["Settings:DisplayName"]"
+                                                           type="text" @bind="level.DisplayName" @bind:event="oninput"
+                                                           disabled="@Busy" />
+                                                </label>
+                                                <label class="mo-field">
+                                                    <span>@L["Settings:ProviderValue"]</span>
+                                                    <input class="mo-input aiw-mono-field"
+                                                           aria-label="@L["Settings:ProviderValue"]" type="text"
+                                                           @bind="level.ProviderValue" @bind:event="oninput"
+                                                           disabled="@Busy" />
+                                                </label>
                                                 @if (ProviderType == EAIProviderType.Anthropic)
                                                 {
                                                     <label class="mo-field">
@@ -135,7 +180,8 @@
                                         </div>
                                     }
                                     <div>
-                                        <button type="button" class="mo-button" data-variant="outlined" data-size="small" disabled="@Busy" @onclick="AddLevel"><MoIcon Icon="@MoIcons.Add" />@L["Settings:AddLevel"]</button>
+                                        <button type="button" class="mo-button" data-variant="outlined" data-size="small"
+                                                disabled="@Busy" @onclick="AddLevel"><MoIcon Icon="@MoIcons.Add" />@L["Settings:AddLevel"]</button>
                                     </div>
                                 </div>
                             </details>
@@ -148,10 +194,12 @@
     </ChildContent>
     <FooterContent>
         <div class="aiw-editor-actions model-dialog-actions">
-            <button type="button" class="mo-button" data-variant="text" disabled="@Busy" @onclick="Reset"><MoIcon Icon="@MoIcons.Refresh" />@L["Settings:ResetForm"]</button>
+            <button type="button" class="mo-button" data-variant="text"
+                    disabled="@Busy" @onclick="Reset"><MoIcon Icon="@MoIcons.Refresh" />@L["Settings:ResetForm"]</button>
             <div>
                 <button type="button" class="mo-button" data-variant="text" @onclick="Cancel">@L["Common:Actions:Cancel"]</button>
-                <button type="button" class="mo-button" data-tone="primary" data-variant="filled" @onclick="SaveAsync" disabled="@(!CanUseDraft)"><MoIcon Icon="@MoIcons.Save" />@L["Settings:Dialog:SaveModel"]</button>
+                <button type="button" class="mo-button" data-tone="primary" data-variant="filled"
+                        @onclick="SaveAsync" disabled="@(!CanUseDraft)"><MoIcon Icon="@MoIcons.Save" />@L["Settings:Dialog:SaveModel"]</button>
             </div>
         </div>
     </FooterContent>

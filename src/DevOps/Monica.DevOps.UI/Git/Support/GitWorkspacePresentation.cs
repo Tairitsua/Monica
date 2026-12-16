@@ -1,7 +1,6 @@
 using System.Globalization;
 using Microsoft.Extensions.Localization;
 using Monica.DevOps.Git.Models;
-using MudBlazor;
 
 namespace Monica.DevOps.UI.Git.Support;
 
@@ -18,15 +17,6 @@ public static class GitWorkspacePresentation
         GitRepositorySyncState.Ready => localizer["GitDashboard:States:Ready"],
         GitRepositorySyncState.Failed => localizer["GitDashboard:States:Failed"],
         _ => state.ToString()
-    };
-
-    /// <summary>Gets semantic ink for actual runtime evidence; Ready is not a connectivity test.</summary>
-    public static Color StateColor(GitRepositorySyncState state) => state switch
-    {
-        GitRepositorySyncState.Ready => Color.Success,
-        GitRepositorySyncState.Syncing => Color.Info,
-        GitRepositorySyncState.Failed => Color.Error,
-        _ => Color.Default
     };
 
     /// <summary>Formats an independently observed Boolean fact.</summary>

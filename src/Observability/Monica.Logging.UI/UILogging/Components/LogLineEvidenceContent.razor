@@ -19,13 +19,13 @@
                     <div class="log-inspector-formats">
                         @foreach (var (format, label) in Formats)
                         {
-                            <MudButton Variant="Variant.Text" Size="Size.Small" OnClick="@(() => CopyFormattedRequested.InvokeAsync(format))">@L[label]</MudButton>
+                            <button type="button" class="mo-button" data-variant="text" data-size="small" @onclick="@(() => CopyFormattedRequested.InvokeAsync(format))">@L[label]</button>
                         }
                     </div>
                 }
                 else if (CopyRawRequested.HasDelegate)
                 {
-                    <MudButton Variant="Variant.Text" Size="Size.Small" StartIcon="@MoIcons.Copy" OnClick="@(() => CopyRawRequested.InvokeAsync(line.Raw))">@L["Workbench:Inspector:CopyRaw"]</MudButton>
+                    <button type="button" class="mo-button" data-variant="text" data-size="small" @onclick="@(() => CopyRawRequested.InvokeAsync(line.Raw))"><MoIcon Icon="@MoIcons.Copy" />@L["Workbench:Inspector:CopyRaw"]</button>
                 }
             </div>
             <p class="log-inspector-note">@L["Workbench:Inspector:RawHelp"]</p>

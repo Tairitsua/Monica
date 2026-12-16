@@ -14,17 +14,21 @@
     <ChildContent>
         <div class="kr-upload-form">
             <label class="kr-upload-field">@K("dlgUploadFileName")
-                <input type="text" @bind="_fileName" @bind:event="oninput" spellcheck="false" />
+                <input type="text" disabled="@_reading" @bind="_fileName" @bind:event="oninput" spellcheck="false" />
             </label>
             <div class="kr-upload-picker">
-                <label class="mo-button ai-file-picker" data-variant="outlined" data-size="small">
-                    <MoIcon Icon="@MoIcons.Upload" />
-                    @K("chooseFile")
-                    <InputFile @key="_selection" accept=".md,.markdown,.txt,.pdf" disabled="@_reading" OnChange="ReadFileAsync" />
-                </label>
+                <KnowledgeFilePicker Label="@K("chooseFile")" Accept=".md,.markdown,.txt,.pdf"
+                                     Size="small" Disabled="@_reading" OnChange="ReadFileAsync" />
                 <small>@K("uploadLimitHint")</small>
             </div>
-            @if (_error is not null) { <MoSemanticCallout Severity="MoVisualRole.Error" Icon="@MoIcons.Error" Title="@K("failedOperation")">@_error</MoSemanticCallout> }
+            @if (_error is not null)
+            {
+                <div role="alert">
+                    <MoSemanticCallout Severity="MoVisualRole.Error" Icon="@MoIcons.Error" Title="@K("failedOperation")">
+                        @_error
+                    </MoSemanticCallout>
+                </div>
+            }
             @if (HasSupportedName && Workbench.Snapshot?.Chunking is { } routing
                 && !routing.Routes.Any(route => string.Equals(route.Extension, Extension, StringComparison.OrdinalIgnoreCase)))
             {
@@ -33,14 +37,16 @@
                 </MoSemanticCallout>
             }
             <label class="kr-upload-field">@K("dlgUploadContent")
-                <textarea @bind="_content" @bind:event="oninput" rows="8" spellcheck="false"></textarea>
+                <textarea disabled="@_reading" @bind="_content" @bind:event="oninput" @bind:after="ClearFileError"
+                          rows="8" spellcheck="false"></textarea>
             </label>
         </div>
     </ChildContent>
     <FooterContent>
         <div class="kr-upload-actions">
             <button type="button" class="mo-button" data-variant="text" data-size="small" @onclick="Cancel">@K("dlgCancel")</button>
-            <button type="button" class="mo-button" data-tone="primary" data-variant="filled" data-size="small" disabled="@(!CanSubmit)" @onclick="Submit"><MoIcon Icon="@MoIcons.Upload" />@K("dlgUploadSubmit")</button>
+            <button type="button" class="mo-button" data-tone="primary" data-variant="filled" data-size="small"
+                    disabled="@(!CanSubmit)" @onclick="Submit"><MoIcon Icon="@MoIcons.Upload" />@K("dlgUploadSubmit")</button>
         </div>
     </FooterContent>
 </MoDialog>
@@ -52,18 +58,20 @@
     protected override void OnInitialized() => Dialog.TryRegisterRetirement(() => _lifetime.RetireAsync().AsTask());
 
     private bool _reading;
-    private int _selection;
+    private int _readVersion;
     private string _fileName = "", _content = "";
     private string? _error;
     private string Extension => Path.GetExtension(_fileName.Trim()).ToLowerInvariant();
     private bool HasSupportedName => Extension is ".md" or ".markdown" or ".txt" or ".pdf";
-    private bool CanSubmit => !_reading && HasSupportedName && !string.IsNullOrWhiteSpace(_content)
+    private bool CanSubmit => !_reading && _error is null && HasSupportedName && !string.IsNullOrWhiteSpace(_content)
         && System.Text.Encoding.UTF8.GetByteCount(_content) <= MAX_BYTES;
     private string K(string key, params object[] args) => L[$"KnowledgeRetrieval:{key}", args].Value;
 
     private async Task ReadFileAsync(InputFileChangeEventArgs args)
     {
-        if (_reading || _lifetime.IsRetired) return;
+        if (_lifetime.IsRetired) return;
+        // A second native change can arrive before the disabled state reaches the browser.
+        var version = ++_readVersion;
         var file = args.File;
         _reading = true;
         _error = null;
@@ -74,21 +82,23 @@
                 using var input = file.OpenReadStream(MAX_BYTES, token);
                 using var reader = new StreamReader(input);
                 var content = await reader.ReadToEndAsync(token);
-                _lifetime.TryApply(() => { _fileName = file.Name; _content = content; });
+                if (version == _readVersion)
+                    _lifetime.TryApply(() => { _fileName = file.Name; _content = content; });
             });
         }
         catch (OperationCanceledException) when (_lifetime.IsRetired) { }
-        catch (IOException ex) when (!_lifetime.IsRetired)
+        catch (Exception ex) when (ex is IOException or JSException)
         {
-            _error = file.Size > MAX_BYTES ? K("uploadLimitHint") : ex.Message;
+            if (version == _readVersion && !_lifetime.IsRetired)
+                _error = K(file.Size > MAX_BYTES ? "uploadTooLarge" : "uploadReadFailed");
         }
         finally
         {
-            _reading = false;
-            _selection++;
+            if (version == _readVersion) _reading = false;
         }
     }
 
+    private void ClearFileError() => _error = null;
     private void Cancel() => Dialog.Cancel();
 
     private void Submit()

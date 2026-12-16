@@ -248,6 +248,7 @@
     "StripPer": "约 {0} 行 / 桶",
     "StripShowTable": "分桶数据表",
     "StripTitle": "保留窗口物理行级别脉络",
+    "UseLatestFile": "使用最新文件",
     "SwitchFile": "切换文件",
     "TapeRetained": "已保留 L{0}–L{1}（{2} 行）",
     "TapeTitle": "文件全量范围与内存保留窗口",

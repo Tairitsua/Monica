@@ -11,7 +11,7 @@ using Monica.DevOps.UI.FileOps.State;
 using Monica.DevOps.UI.FileOps.Support;
 using Monica.DevOps.UI.Localization;
 using Monica.UI.Shell.Support;
-using MudBlazor;
+using Monica.UI.Shared.Components.Dialogs;
 
 namespace Monica.DevOps.UI.FileOps.Components;
 
@@ -20,7 +20,7 @@ public partial class FileOpsWorkspace
 {
     [Inject] private FileOpsFacade Facade { get; set; } = null!;
     [Inject] private FileOpsNavigationState Session { get; set; } = null!;
-    [Inject] private IDialogService Dialogs { get; set; } = null!;
+    [Inject] private MoDialogs Dialogs { get; set; } = null!;
     [Inject] private IJSRuntime JS { get; set; } = null!;
     [Inject] private IStringLocalizer<FileOpsUIResource> L { get; set; } = null!;
     [Inject] private NavigationManager Navigation { get; set; } = null!;
@@ -32,7 +32,8 @@ public partial class FileOpsWorkspace
     private readonly CancellationTokenSource _lifetime = new();
     private readonly HashSet<Task> _actions = [];
     private FileOpsWorkspaceController _controller = null!;
-    private FileOpsDialogOwner _dialogs = null!;
+    private DevOpsDialogOwner _dialogs = null!;
+    private DevOpsDialogOwner _uploads = null!;
     private FileOpsInspector? _inspector;
     private FileOpsTransferInteropSession _transfer = null!;
     private FileOpsViewQuery _query = new();
@@ -51,12 +52,14 @@ public partial class FileOpsWorkspace
     private string FilesHref => Session.FilesQuery.Href();
     private string? SelectedPath => _controller.InspectionAttempt?.FullPath ?? _controller.InspectedFile?.FullPath;
     private bool IsDirty => _controller.IsDirty || PolicyDraft?.IsDirty == true;
-    private static DialogOptions DecisionOptions => new() { FullWidth = true, MaxWidth = MaxWidth.Small, CloseOnEscapeKey = true };
+    private static readonly MoDialogOptions DecisionOptions = new() { Width = "37.5rem" };
 
     protected override async Task OnInitializedAsync()
     {
         _controller = Session.Borrow(Facade);
-        _dialogs = new(Dialogs, action => InvokeAsync(action));
+        _dialogs = new(Dialogs);
+        // The upload input must remain mounted while a replacement waits for a discard decision.
+        _uploads = new(Dialogs);
         _transfer = new(JS, $"./{Assets[FileOpsTransferInteropSession.MODULE_ASSET]}");
         Session.Changed += OnControllerChangedAsync;
         Navigation.LocationChanged += OnLocationChanged;
@@ -305,13 +308,13 @@ public partial class FileOpsWorkspace
         _uploadOpen = true;
         try
         {
-            await _dialogs.ShowAsync<FileOpsUploadDialog>(L["Design:DlgUploadTitle"], new()
+            await _uploads.ShowAsync<FileOpsUploadDialog>(L["Design:DlgUploadTitle"], new()
             {
                 [nameof(FileOpsUploadDialog.Directory)] = browse.CurrentPath,
                 [nameof(FileOpsUploadDialog.MaximumBytes)] = _config.MaxUploadFileSizeBytes,
                 [nameof(FileOpsUploadDialog.Controller)] = _controller,
                 [nameof(FileOpsUploadDialog.Upload)] = (Func<IBrowserFile, Task>)UploadAsync
-            }, DecisionOptions with { CloseOnEscapeKey = false, BackdropClick = false });
+            }, DecisionOptions);
         }
         finally { _uploadOpen = false; }
     });
@@ -324,7 +327,7 @@ public partial class FileOpsWorkspace
     {
         var result = await _dialogs.ShowAsync<FileOpsCreateDirectoryDialog>(L["CreateDirectoryDialog:Title"],
             new() { [nameof(FileOpsCreateDirectoryDialog.ParentPath)] = context.ParentPath }, DecisionOptions);
-        if (_retired || result is not { Canceled: false, Data: string name }) return null;
+        if (_retired || result is not { Accepted: true, Value: string name }) return null;
         _pendingTarget = System.IO.Path.Combine(context.ParentPath, name);
         return name;
     }
@@ -337,22 +340,22 @@ public partial class FileOpsWorkspace
             {
                 [nameof(FileOpsBatchDeleteConfirmDialog.Context)] = context,
                 [nameof(FileOpsBatchDeleteConfirmDialog.OriginPath)] = _browse?.CurrentPath ?? ""
-            }, DecisionOptions with { MaxWidth = context.Entries.Count > 1 ? MaxWidth.Medium : MaxWidth.Small });
-        return !_retired && result is { Canceled: false, Data: bool recursive } ? recursive : null;
+            }, context.Entries.Count > 1 ? DecisionOptions with { Width = "60rem" } : DecisionOptions);
+        return !_retired && result is { Accepted: true, Value: bool recursive } ? recursive : null;
     }
 
     private async Task<bool> ConfirmDiscardAsync(FileOpsDiscardRequest request, CancellationToken token)
     {
         var result = await _dialogs.ShowAsync<FileOpsDiscardDialog>(L["Discard:Title"],
             new() { [nameof(FileOpsDiscardDialog.Request)] = request }, DecisionOptions);
-        return !_retired && result is { Canceled: false, Data: true };
+        return !_retired && result is { Accepted: true, Value: true };
     }
 
     private async Task<bool> ConfirmPolicyDiscardAsync()
     {
         var result = await _dialogs.ShowAsync<FileOpsDiscardDialog>(L["Discard:PolicyTitle"],
             new() { [nameof(FileOpsDiscardDialog.IsPolicy)] = true }, DecisionOptions);
-        return !_retired && result is { Canceled: false, Data: true };
+        return !_retired && result is { Accepted: true, Value: true };
     }
 
     private async Task<bool> CanAccessAsync(string route)
@@ -458,8 +461,8 @@ public partial class FileOpsWorkspace
         await _lifetime.CancelAsync();
         try
         {
-            await Task.WhenAll(_dialogs.DisposeAsync().AsTask(), _transfer.DisposeAsync().AsTask(),
-                Task.WhenAll(_actions.ToArray()));
+            await Task.WhenAll(_dialogs.DisposeAsync().AsTask(), _uploads.DisposeAsync().AsTask(),
+                _transfer.DisposeAsync().AsTask(), Task.WhenAll(_actions.ToArray()));
         }
         finally
         {

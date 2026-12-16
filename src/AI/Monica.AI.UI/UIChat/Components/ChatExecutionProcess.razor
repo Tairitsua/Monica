@@ -32,7 +32,9 @@
                                 <i class="process-status-dot mo-vl-role--warning"></i>
                                 <strong>@L["Workspace:SystemUpdate"]</strong>
                                 <span class="mo-vl-badge mo-vl-role--warning">@L["Workspace:CachePrefixTag"]</span>
-                                <button type="button" class="mo-button process-inspect" data-variant="text" data-size="small" @onclick="@(() => OnInspectSystem.InvokeAsync(step.Id))" data-aiw-opener="true">@L["Workspace:Inspect"]<MoIcon Icon="@MoIcons.ChevronRight" /></button>
+                                <button type="button" class="mo-button process-inspect" data-variant="text"
+                                        data-size="small" @onclick="@(() => OnInspectSystem.InvokeAsync(step.Id))"
+                                        data-aiw-opener="true">@L["Workspace:Inspect"]<MoIcon Icon="@MoIcons.ChevronRight" /></button>
                             </div>
                         </li>
                     }
@@ -42,7 +44,8 @@
                             <strong>@ChatExecutionPresentation.Title(step, L)</strong>
                             <span class="mo-vl-badge @StepRole(step)">@ChatExecutionPresentation.Status(step.Status, L)</span>
                             @if (step.CompletedAt.HasValue) { <time>@ChatExecutionPresentation.Duration(step.Duration)</time> }
-                            <button type="button" class="mo-button process-inspect" data-variant="text" data-size="small" @onclick="@(() => OnInspect.InvokeAsync(step))" data-aiw-opener="true">@L["Workspace:Inspect"]<MoIcon Icon="@MoIcons.ChevronRight" /></button>
+                            <button type="button" class="mo-button process-inspect" data-variant="text" data-size="small"
+                                    @onclick="@(() => OnInspect.InvokeAsync(step))" data-aiw-opener="true">@L["Workspace:Inspect"]<MoIcon Icon="@MoIcons.ChevronRight" /></button>
                         </div>
                         @if (step.Request is { } request)
                         {

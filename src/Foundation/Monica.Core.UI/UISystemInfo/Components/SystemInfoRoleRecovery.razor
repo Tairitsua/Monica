@@ -14,12 +14,16 @@
             @if (EnableRestart)
             {
                 <MoAuthorize Permission="@SystemInfoPermissions.Restart" Context="access">
-                    <MudButton Variant="Variant.Outlined" Color="Color.Default" StartIcon="@MoIcons.Power" Disabled="@RestartRequested" OnClick="OnRestart">@L["Page:Actions:Restart"]</MudButton>
+                    <button type="button" class="mo-button" data-variant="outlined" disabled="@RestartRequested" @onclick="OnRestart">
+                        <MoIcon Icon="@MoIcons.Power" /> @L["Page:Actions:Restart"]
+                    </button>
                 </MoAuthorize>
             }
             @if (RoleHealthUrl is not null)
             {
-                <MudButton Variant="Variant.Text" StartIcon="@MoIcons.ShieldCheck" Href="@BackUrl">@L["Page:Roles:Open"]</MudButton>
+                <a class="mo-button" data-variant="text" href="@BackUrl">
+                    <MoIcon Icon="@MoIcons.ShieldCheck" /> @L["Page:Roles:Open"]
+                </a>
             }
         </div>
     </header>

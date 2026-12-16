@@ -33,7 +33,8 @@
             <MoSemanticCallout Compact="true" Severity="@(State.HasHistoryConflict ? MoVisualRole.Warning : MoVisualRole.Error)"
                                Title="@L[State.HasHistoryConflict ? "Workbench:HistoryConflictTitle" : "Workbench:HistoryUnavailableTitle"]">
                 @L[State.HasHistoryConflict ? "Workbench:HistoryConflict" : "Chat:History:Warnings:StorageUnavailable"]
-                @(" ")<button type="button" class="mo-vl-link chat-stage-action" @onclick="State.ReloadHistoryAsync" disabled="@State.IsHistoryBusy">@L["Workbench:ReloadHistory"]</button>
+                @(" ")<button type="button" class="mo-vl-link chat-stage-action"
+                        @onclick="State.ReloadHistoryAsync" disabled="@State.IsHistoryBusy">@L["Workbench:ReloadHistory"]</button>
             </MoSemanticCallout>
         </div>
     }

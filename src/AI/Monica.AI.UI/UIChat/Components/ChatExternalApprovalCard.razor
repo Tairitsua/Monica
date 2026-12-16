@@ -10,9 +10,12 @@
         <MoJson Value="@Request.Arguments" AllowPlainText="true" WrapLines="true" MaxHeight="200px"
                 ShowToolbar="false" ShowStatus="false" ShowLineNumbers="false" Label="@L["Chat:Approval:Arguments"]" />
         <div class="mo-vl-actions approval-card-actions">
-            <button type="button" class="mo-button" data-tone="primary" data-variant="filled" data-size="small" @onclick="@(() => Decision.InvokeAsync(true))"><MoIcon Icon="@MoIcons.Check" />@L["Chat:Approval:Approve"]</button>
-            <button type="button" class="mo-button approval-reject" data-tone="error" data-variant="text" data-size="small" @onclick="@(() => Decision.InvokeAsync(false))"><MoIcon Icon="@MoIcons.Close" />@L["Chat:Approval:Reject"]</button>
-            <button type="button" class="mo-button" data-variant="outlined" data-size="small" @onclick="Review">@L["Chat:Approval:Review"]</button>
+            <button type="button" class="mo-button" data-tone="primary" data-variant="filled" data-size="small"
+                    @onclick="@(() => Decision.InvokeAsync(true))"><MoIcon Icon="@MoIcons.Check" />@L["Chat:Approval:Approve"]</button>
+            <button type="button" class="mo-button approval-reject" data-tone="error" data-variant="text"
+                    data-size="small" @onclick="@(() => Decision.InvokeAsync(false))"><MoIcon Icon="@MoIcons.Close" />@L["Chat:Approval:Reject"]</button>
+            <button type="button" class="mo-button" data-variant="outlined" data-size="small"
+                    @onclick="Review">@L["Chat:Approval:Review"]</button>
         </div>
     </MoSemanticCallout>
 </div>

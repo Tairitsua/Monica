@@ -19,10 +19,13 @@
                            placeholder="@L["KnowledgeDialogs:FilterSources"]" />
                 </label>
                 <div class="selection-actions">
-                    <button type="button" class="mo-button" data-variant="text" data-size="small" disabled="@(SelectedDocuments.Count == AvailableDocuments.Count)" @onclick="SelectAll">
+                    <button type="button" class="mo-button" data-variant="text" data-size="small"
+                            disabled="@(SelectedDocuments.Count == AvailableDocuments.Count)"
+                            @onclick="SelectAll">
                         @L["RAG:DocumentSelection:SelectAll"]
                     </button>
-                    <button type="button" class="mo-button" data-variant="text" data-size="small" disabled="@(SelectedDocuments.Count == 0)" @onclick="DeselectAll">
+                    <button type="button" class="mo-button" data-variant="text" data-size="small"
+                            disabled="@(SelectedDocuments.Count == 0)" @onclick="DeselectAll">
                         @L["RAG:DocumentSelection:DeselectAll"]
                     </button>
                     <span class="selection-count">@L["RAG:DocumentSelection:Selected", SelectedDocuments.Count]</span>
@@ -51,7 +54,8 @@
     <FooterContent>
         <div class="dialog-actions">
             <button type="button" class="mo-button" data-variant="text" data-size="small" @onclick="Cancel">@L["Common:Cancel"]</button>
-            <button type="button" class="mo-button" data-tone="primary" data-variant="filled" data-size="small" disabled="@(SelectedDocuments.Count == 0)" @onclick="Submit"><MoIcon Icon="@MoIcons.FilePlus" />
+            <button type="button" class="mo-button" data-tone="primary" data-variant="filled" data-size="small"
+                    disabled="@(SelectedDocuments.Count == 0)" @onclick="Submit"><MoIcon Icon="@MoIcons.FilePlus" />
                 @L["KnowledgeDialogs:AddSelected", SelectedDocuments.Count]
             </button>
         </div>

@@ -5,12 +5,12 @@ using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using Monica.Core.Results;
-using Monica.Modules;
 using Monica.Core.UI.Pages;
 using Monica.Core.UI.UISystemInfo.Components;
 using Monica.Core.UI.UISystemInfo.Models;
 using Monica.Core.UI.UISystemInfo.State;
-using MudBlazor;
+using Monica.Modules;
+using Monica.UI.Shared.Components.Dialogs;
 using Xunit;
 
 namespace Test.Monica.UI.UISystemInfo.Pages;
@@ -87,7 +87,7 @@ public sealed class UISystemInfoPageTests
 
         cut.FindComponent<SystemInfoServiceHero>().Instance.Snapshot.Should().BeSameAs(snapshot);
         cut.Find("h1").TextContent.Should().Be(snapshot.Application.Name);
-        context.Services.GetRequiredService<ISnackbar>().ShownSnackbars.Should().ContainSingle();
+        context.Services.GetRequiredService<MoNotifications>().Active.Should().ContainSingle();
         callCount.Should().Be(2);
     }
 
@@ -148,7 +148,7 @@ public sealed class UISystemInfoPageTests
 
         cut.IsDisposed.Should().BeTrue();
         captureCount.Should().Be(2);
-        context.Services.GetRequiredService<ISnackbar>().ShownSnackbars.Should().BeEmpty();
+        context.Services.GetRequiredService<MoNotifications>().Active.Should().BeEmpty();
 
         Task BlockRefreshCompletionAsync()
         {
@@ -180,17 +180,21 @@ public sealed class UISystemInfoPageTests
         var cut = context.Render<UISystemInfoPage>();
 
         var restartTask = FindAction(cut, "Page:Actions:Restart").ClickAsync();
-        await context.DialogProvider.WaitForAssertionAsync(() =>
-            _ = FindAction(context.DialogProvider, "Page:Dialogs:Restart:Confirm"));
+        await context.DialogOutlet.WaitForAssertionAsync(() =>
+            _ = FindAction(context.DialogOutlet, "Page:Dialogs:Restart:Confirm"));
 
+        var dialogs = context.Services.GetRequiredService<MoDialogs>();
+        var decision = dialogs.Active.Single();
         await cut.InvokeAsync(() => cut.Instance.DisposeAsync().AsTask());
         cut.Dispose();
-        await FindAction(context.DialogProvider, "Page:Dialogs:Restart:Confirm").ClickAsync();
+        dialogs.Active.Should().BeEmpty();
+        decision.Accept();
+        (await decision.Completion).Accepted.Should().BeFalse();
         await restartTask.WaitAsync(Xunit.TestContext.Current.CancellationToken);
 
         cut.IsDisposed.Should().BeTrue();
         restartCount.Should().Be(0);
-        context.Services.GetRequiredService<ISnackbar>().ShownSnackbars.Should().BeEmpty();
+        context.Services.GetRequiredService<MoNotifications>().Active.Should().BeEmpty();
     }
 
     private static SystemInfoUiTestContext CreateContext(

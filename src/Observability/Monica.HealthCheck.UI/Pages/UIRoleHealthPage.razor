@@ -13,7 +13,7 @@
 <div class="mo-workbench-container"><div class="mo-page-shell mo-page-shell--workbench role-page">
 @if (!_checked)
 {
-    <MudProgressCircular Indeterminate="true" Color="Color.Primary" aria-label="@L["Access:Checking"]" />
+    <span class="mo-spinner" data-tone="primary" role="status" aria-label="@L["Access:Checking"]"></span>
 }
 else if (!_authorized)
 {
@@ -28,13 +28,13 @@ else
             {
                 <div class="rh-time"><small>@L[_failed ? "Page:StaleChecked" : "Page:LastChecked"]</small><time datetime="@captured.CheckedAt.ToString("O")">@Time.FormatTime(captured.CheckedAt)</time></div>
                 var pauseLabel = L[_paused ? "Design:ResumeAuto" : "Design:PauseAuto"];
-                <MudButton Class="rh-pause" Variant="Variant.Outlined" aria-label="@pauseLabel" title="@pauseLabel" StartIcon="@(_paused ? MoIcons.Play : MoIcons.Pause)" aria-pressed="@_paused.ToString().ToLowerInvariant()" OnClick="@(() => _paused = !_paused)"><span>@pauseLabel</span></MudButton>
+                <button type="button" class="mo-button rh-pause" data-variant="outlined" @onclick="@(() => _paused = !_paused)" aria-label="@pauseLabel" title="@pauseLabel" aria-pressed="@_paused.ToString().ToLowerInvariant()"><MoIcon Icon="@(_paused ? MoIcons.Play : MoIcons.Pause)" /><span>@pauseLabel</span></button>
             }
-            <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@MoIcons.Refresh" Disabled="@_busy" OnClick="Refresh">@L["Actions:Refresh"]</MudButton>
+            <button type="button" class="mo-button" data-tone="primary" data-variant="filled" disabled="@_busy" @onclick="Refresh"><MoIcon Icon="@MoIcons.Refresh" />@L["Actions:Refresh"]</button>
         </Actions>
     </MoPageMasthead>
     <HealthWorkbenchNav RolesActive="true" Attention="@(_snapshot?.Host.Roles.Count(r => r.Status is RoleHealthStatus.Faulted or RoleHealthStatus.Degraded) ?? 0)" />
-    @if (_failed) { <MudAlert Severity="Severity.Warning" Dense="true">@L[_snapshot is null ? "State:LoadFailed" : "Roles:Stale"]</MudAlert> }
+    @if (_failed) { <div class="mo-alert" data-tone="warning" role="status"><MoIcon Icon="@MoIcons.Warning" /><div>@L[_snapshot is null ? "State:LoadFailed" : "Roles:Stale"]</div></div> }
     @if (_snapshot is { } current)
     {
         <RoleHealthOverview Snapshot="@current" />
@@ -44,7 +44,7 @@ else
     else if (!_failed)
     {
         <MoSemanticCallout Severity="MoVisualRole.Info" Title="@L["Roles:NoModelTitle"]">
-            @L["Roles:NoModel"] <MudLink Href="/health-checks">@L["Roles:HostHealth"]</MudLink>
+            @L["Roles:NoModel"] <a class="mo-vl-link" href="health-checks">@L["Roles:HostHealth"]</a>
         </MoSemanticCallout>
     }
 }

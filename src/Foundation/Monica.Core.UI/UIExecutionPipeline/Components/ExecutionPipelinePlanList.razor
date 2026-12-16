@@ -31,12 +31,8 @@
                         <strong title="@plan.Descriptor.FullName">@plan.Descriptor.Name</strong>
                         <small>@plan.Descriptor.ComponentType.AssemblyName</small>
                         <span class="execution-pipeline-plan-list__badges">
-                            <MudTooltip Text="@L["Page:Help:Concepts:ExecutionPoint"]" Arrow="true" Placement="Placement.Top">
-                                <code>@plan.Descriptor.Point.Value</code>
-                            </MudTooltip>
-                            <MudTooltip Text="@L["Page:Help:Concepts:PlanStatus"]" Arrow="true" Placement="Placement.Top">
-                                <ExecutionPipelineStatusBadge Status="@plan.Status" Size="Size.Small" />
-                            </MudTooltip>
+                            <code title="@L["Page:Help:Concepts:ExecutionPoint"]">@plan.Descriptor.Point.Value</code>
+                            <ExecutionPipelineStatusBadge Status="@plan.Status" Size="small" />
                         </span>
                         <span class="execution-pipeline-plan-list__behavior-count" title="@L["Page:Help:Plans:BehaviorCount"]">
                             @L["Page:Plans:AppliedCount", plan.Behaviors.Length]
