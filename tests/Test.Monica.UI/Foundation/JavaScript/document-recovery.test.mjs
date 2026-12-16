@@ -13,6 +13,7 @@ let delegated = 0;
 let resumed = 0;
 globalThis.document = {
     getElementById: () => panel,
+    elementFromPoint: () => null,
     querySelector: () => region,
     querySelectorAll: selector => selector.includes("data-reload") ? [reload] : [region],
     addEventListener(name, listener) { if (name === "input") input = listener; }
@@ -22,7 +23,7 @@ globalThis.window = {
     confirm: () => confirmed,
     addEventListener(name, listener) { if (name === "beforeunload") beforeUnload = listener; }
 };
-globalThis.MutationObserver = class { observe() {} };
+globalThis.MutationObserver = class { observe() {} disconnect() {} };
 globalThis.HTMLElement = class {};
 globalThis.customElements = { define() {} };
 globalThis.Blazor = {

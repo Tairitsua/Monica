@@ -1,4 +1,5 @@
 import { hasDraft, reloadDocument } from "./drafts.js";
+import { positionRecovery } from "./recovery-position.js";
 import { findMissedLocation } from "./document-navigation.js";
 
 const panel = document.getElementById("components-reconnect-modal");
@@ -11,6 +12,7 @@ for (const button of document.querySelectorAll(".mo-host-recovery [data-reload]"
 
 function show(state) {
     panel.dataset.connection = state;
+    positionRecovery(panel, state !== "hide");
 }
 
 panel.addEventListener("components-reconnect-state-changed", event => show(event.detail.state));
