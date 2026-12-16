@@ -45,9 +45,10 @@
                     <section class="rp-evidence-section">
                         <div class="rp-evidence-heading">
                             <h3>@L["Workbench:Activity:Inspector:QueryTitle"]</h3>
-                            <MudButton Size="Size.Small" Variant="Variant.Outlined" OnClick="@(() => _wrap = !_wrap)" aria-pressed="@(_wrap ? "true" : "false")">
+                            <button type="button" class="mo-button" data-variant="outlined" data-size="small" @onclick="() => _wrap = !_wrap"
+                                    aria-pressed="@(_wrap ? "true" : "false")">
                                 @L[_wrap ? "Persistence:Unwrap" : "Persistence:Wrap"]
-                            </MudButton>
+                            </button>
                             <MoCopyButton Label="@L["Workbench:Activity:Inspector:CopyQuery"]" Value="@row.Query">@L["Workbench:Activity:Inspector:CopyQuery"]</MoCopyButton>
                         </div>
                         <p>@L["Workbench:Activity:Inspector:QueryDescription"]</p>

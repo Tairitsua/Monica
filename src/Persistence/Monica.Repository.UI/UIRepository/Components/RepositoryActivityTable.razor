@@ -29,7 +29,7 @@
 {
     <section class="mo-vl-surface">
         <MoContentState Loading="true">
-            <MudProgressCircular Indeterminate="true" Color="Color.Primary" Size="Size.Small" />
+            <span class="mo-spinner" data-tone="primary" data-size="small" aria-hidden="true"></span>
             <p>@L["Persistence:LoadingActivity"]</p>
         </MoContentState>
     </section>
@@ -43,7 +43,9 @@ else if (activity.Support != RepositoryActivitySupport.Supported)
             <h2>@L[failed ? "Workbench:Activity:ReadFailed" : "Persistence:ActivityUnsupported"]</h2>
             <p>@L[failed ? "Workbench:Activity:ReadUnavailableDescription" : "Activity:Guide:UnsupportedDescription"]</p>
             @if (failed && activity.Message is not null) { <code class="rp-read-error">@activity.Message</code> }
-            <MudButton Href="@Workbench.Url(("guide", "1"), ("inspectSession", null))" StartIcon="@MoIcons.FileText" Variant="Variant.Outlined" Size="Size.Small">@L["Persistence:GuideButton"]</MudButton>
+            <a href="@Workbench.Url(("guide", "1"), ("inspectSession", null))" class="mo-button" data-variant="outlined" data-size="small">
+                <MoIcon Icon="@MoIcons.FileText" />@L["Persistence:GuideButton"]
+            </a>
         </MoContentState>
     </section>
 }
@@ -115,6 +117,16 @@ else if (Workbench.Get("inspectSession") is { } sessionId && activity is not nul
     private string WaitingLabel(bool postgres, bool plural) => L[postgres
         ? plural ? "Workbench:Activity:LockWaitCount" : "Workbench:Activity:LockWait" : "Workbench:Activity:Waiting"];
     private static RenderFragment Mark(object value, MoVisualRole role) => @<MoValueMark Role="role">@value</MoValueMark>;
-    private RenderFragment SessionMark(RepositoryActivityRow row, MoVisualRole role) => @<MoValueMark Role="role"
-        Href="@(row.BackendId is { } id ? Workbench.Url(("inspectSession", id), ("guide", null)) : null)">#@row.BackendId</MoValueMark>;
+    private RenderFragment SessionMark(RepositoryActivityRow row, MoVisualRole role) => @<text>
+        @if (row.BackendId is { } id)
+        {
+            <a data-rp-detail href="@Workbench.Url(("inspectSession", id), ("guide", null))">
+                <MoValueMark Role="role">#@id</MoValueMark>
+            </a>
+        }
+        else
+        {
+            <MoValueMark Role="role">#</MoValueMark>
+        }
+    </text>;
 }

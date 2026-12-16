@@ -25,8 +25,7 @@
     </header>
     <div class="mo-vl-surface-body rp-ledger-body">
         <div class="rp-toolbar">
-            <RepositorySearch Label="@L["Workbench:Activity:SearchPlaceholder"]" Value="@search"
-                              Changed="@((string? value) => Workbench.Replace(("q", value)))" />
+            <MoQuerySearch Label="@L["Workbench:Activity:SearchPlaceholder"]" Query="@search" />
             <div class="rp-chips" role="group" aria-label="@L["Persistence:State"]">
                 @foreach (var option in FILTER_STATES)
                 {
@@ -58,7 +57,7 @@
             <MoContentState Compact="true">
                 <MoIcon Icon="@MoIcons.SearchOff" Size="18px" />
                 <p>@L["Workbench:Activity:NoMatchesDescription"]</p>
-                <MudButton Size="Size.Small" Variant="Variant.Outlined" OnClick="Clear">@L["Persistence:ClearFilters"]</MudButton>
+                <button type="button" class="mo-button" data-variant="outlined" data-size="small" @onclick="Clear">@L["Persistence:ClearFilters"]</button>
             </MoContentState>
         }
         else if (GROUP_KEYS.Contains(grouping, StringComparer.Ordinal))
@@ -139,7 +138,7 @@
                     <tr class="@(row.BackendId is not null && Workbench.Get("inspectSession") == row.BackendId ? "is-selected" : null)">
                         <td data-label="@L["Workbench:Activity:Session"]">
                             <div class="rp-ledger-cell">
-                                @if (row.BackendId is { } id) { <a class="rp-row-link mono" href="@Inspect(id)">#@id</a> }
+                                @if (row.BackendId is { } id) { <a data-rp-detail class="rp-row-link mono" href="@Inspect(id)">#@id</a> }
                                 else { <span>@Available(null)</span> }
                                 <span class="rp-session-db">
                                     <span class="mono">@Available(row.DatabaseName)</span>
@@ -170,7 +169,7 @@
                                 <code class="rp-query-preview">@Available(row.Query)</code>
                                 @if (row.BackendId is { } key)
                                 {
-                                    <a class="rp-inspect-session" href="@Inspect(key)" aria-label="@L["Workbench:Activity:InspectLabel", key, Available(row.DatabaseName)]">
+                                    <a data-rp-detail class="rp-inspect-session" href="@Inspect(key)" aria-label="@L["Workbench:Activity:InspectLabel", key, Available(row.DatabaseName)]">
                                         @L["Workbench:Activity:Inspect"]<MoIcon Icon="@MoIcons.ChevronRight" Size="15px" />
                                     </a>
                                 }
