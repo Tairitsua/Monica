@@ -19,7 +19,7 @@
             </div>
         </div>
         <div class="fo-loc-right">
-            <button type="button" class="fo-outline" aria-expanded="@Aria(JumpOpen)" aria-controls="file-ops-jump" @onclick="ToggleJump">
+            <button type="button" class="fo-outline" aria-expanded="@Aria(JumpOpen)" aria-controls="@(JumpOpen ? "file-ops-jump" : null)" @onclick="ToggleJump">
                 <MoIcon Icon="@MoIcons.MapPinEdit" Size="15px" />@L["Design:LocGoToPath"]
             </button>
             @if (Browse?.CanCreateDirectory == true)

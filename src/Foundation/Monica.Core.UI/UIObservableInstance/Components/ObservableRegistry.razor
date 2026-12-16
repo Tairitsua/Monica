@@ -61,7 +61,7 @@
                     </button>
                 }
                 <button type="button" class="mo-button oi-mx-btn" data-size="small" data-variant="outlined"
-                        aria-expanded="@Pressed(_matrix)" aria-controls="oi-group-type-matrix" @onclick="() => _matrix = !_matrix">
+                        aria-expanded="@Pressed(_matrix)" aria-controls="@(_matrix ? "oi-group-type-matrix" : null)" @onclick="() => _matrix = !_matrix">
                     <MoIcon Icon="@MoIcons.Grid" /> @L[_matrix ? "Design:MatrixHide" : "Design:MatrixShow"]
                 </button>
                 <div class="mo-vl-segment" role="group" aria-label="@L["Design:ViewModeLabel"]">

@@ -278,7 +278,7 @@
                     @if (issueCount > 0) { <span class="mo-vl-capsule mo-vl-role--warning"><i class="mo-vl-swatch"></i>@L["Workspace:SourceIssues", issueCount]</span> }
                     <button type="button" class="mo-button" data-variant="outlined" data-size="small"
                             @onclick="@(() => _sourcesExpanded = !expanded)"
-                            aria-expanded="@(expanded ? "true" : "false")" aria-controls="ai-skill-root-status">@L[expanded ? "Workspace:HideRootDetails" : "Workspace:ShowRootDetails"]<MoIcon Icon="@(expanded ? MoIcons.ChevronUp : MoIcons.ChevronDown)" /></button>
+                            aria-expanded="@(expanded ? "true" : "false")" aria-controls="@(expanded ? "ai-skill-root-status" : null)">@L[expanded ? "Workspace:HideRootDetails" : "Workspace:ShowRootDetails"]<MoIcon Icon="@(expanded ? MoIcons.ChevronUp : MoIcons.ChevronDown)" /></button>
                 </div>
             </div>
             @if (expanded)

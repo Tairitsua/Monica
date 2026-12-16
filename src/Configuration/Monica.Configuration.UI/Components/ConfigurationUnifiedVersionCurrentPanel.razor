@@ -43,7 +43,7 @@
             <dd class="configuration-snapshot-scope-receipt">
                 @if (Version.DefinitionCount > 0)
                 {
-                    <button type="button" class="mo-button configuration-snapshot-scope-toggle" data-variant="text" data-size="small" @onclick="ToggleScopeAsync" aria-expanded="@(_scopeOpen ? "true" : "false")" aria-controls="@_scopeId">
+                    <button type="button" class="mo-button configuration-snapshot-scope-toggle" data-variant="text" data-size="small" @onclick="ToggleScopeAsync" aria-expanded="@(_scopeOpen ? "true" : "false")" aria-controls="@(_scopeOpen ? _scopeId : null)">
                         <span title="@L[_scopeOpen ? "Versions:Definitions:CollapseScope" : "Versions:Definitions:ViewAll"]">
                             @L["Versions:Current:DefinitionCount", Version.DefinitionCount]
                         </span>
