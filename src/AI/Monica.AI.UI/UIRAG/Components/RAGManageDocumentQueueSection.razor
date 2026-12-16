@@ -101,7 +101,8 @@
             </MoAuthorize>
         </div>
     </div>
-    @if (!string.IsNullOrWhiteSpace(PageState.QueueErrorMessage)) { <div class="queue-message" role="alert"><MoContentState Compact="true"><p>@PageState.QueueErrorMessage</p><button type="button" class="mo-button" data-variant="text" @onclick="PageState.ReloadSelectedQueueAsync">@L["KnowledgeWorkbench:Retry"]</button></MoContentState></div> }
+    @if (!string.IsNullOrWhiteSpace(PageState.QueueErrorMessage)) { <div class="queue-message" role="alert"><MoContentState Compact="true"><p>@PageState.QueueErrorMessage</p><button type="button"
+            class="mo-button" data-variant="text" @onclick="PageState.ReloadSelectedQueueAsync">@L["KnowledgeWorkbench:Retry"]</button></MoContentState></div> }
     else
     {
         <KnowledgeDocumentTable @key="PageState.SelectedKnowledgeBase?.Id" Items="visibleItems"
@@ -115,7 +116,10 @@
             </HeaderContent>
             <RowContent>
                 <td data-label="@L["RAG:DocumentQueue:Column:Select"]">
-                    <label class="mo-check"><input aria-label="@L["KnowledgeWorkbench:SelectDocument", context.Name]" type="checkbox" @bind:get="@PageState.SelectedDocumentIds.Contains(context.Id)" @bind:set="(bool selected) => PageState.ToggleDocumentSelection(context, selected)" disabled="@(!CanSelectDocument(context))" /></label>
+                    <label class="mo-check"><input aria-label="@L["KnowledgeWorkbench:SelectDocument", context.Name]"
+                            type="checkbox" @bind:get="@PageState.SelectedDocumentIds.Contains(context.Id)"
+                            @bind:set="(bool selected) => PageState.ToggleDocumentSelection(context, selected)"
+                            disabled="@(!CanSelectDocument(context))" /></label>
                 </td>
                 <td data-label="@L["RAG:DocumentQueue:Column:Name"]">
                     <div class="document-name-cell"><strong>@context.Name</strong>@if (context.Name != context.Id) { <code>@context.Id</code> }</div>
@@ -128,14 +132,25 @@
                 </td>
                 <td data-label="@L["RAG:DocumentQueue:Column:Actions"]">
                     <div class="row-actions">
-                        <button type="button" class="mo-icon-button" data-size="small" @onclick="() => PageState.ShowChunkViewerAsync(context)" aria-label="@L["RAG:DocumentQueue:Actions:ViewChunks"]"><MoIcon Icon="@MoIcons.Eye" /></button>
+                        <button type="button" class="mo-icon-button" data-size="small"
+                                @onclick="() => PageState.ShowChunkViewerAsync(context)"
+                                aria-label="@L["RAG:DocumentQueue:Actions:ViewChunks"]"><MoIcon Icon="@MoIcons.Eye" /></button>
                         <MoAuthorize Permission="@RAGPermissions.Manage" Context="access">
-                            <button type="button" class="mo-icon-button" data-tone="primary" data-size="small" disabled="@(!PageState.CanStartDocumentIndexing(context))" @onclick="() => PageState.StartDocumentIndexingAsync(context)" aria-label="@L["RAG:DocumentQueue:Actions:StartIndex"]"><MoIcon Icon="@MoIcons.Play" /></button>
+                            <button type="button" class="mo-icon-button" data-tone="primary" data-size="small"
+                                    disabled="@(!PageState.CanStartDocumentIndexing(context))"
+                                    @onclick="() => PageState.StartDocumentIndexingAsync(context)"
+                                    aria-label="@L["RAG:DocumentQueue:Actions:StartIndex"]"><MoIcon Icon="@MoIcons.Play" /></button>
                         </MoAuthorize>
                         <MoAuthorize Permission="@RAGPermissions.Manage" Context="access">
-                            <button type="button" class="mo-icon-button" data-size="small" disabled="@(context.Status == DocumentStatus.Indexing || PageState.HasRagSupportActionInFlight)" @onclick="() => PageState.ReindexDocumentAsync(context)" aria-label="@L["RAG:DocumentQueue:Actions:Reindex"]"><MoIcon Icon="@MoIcons.Refresh" /></button>
+                            <button type="button" class="mo-icon-button" data-size="small"
+                                    disabled="@(context.Status == DocumentStatus.Indexing || PageState.HasRagSupportActionInFlight)"
+                                    @onclick="() => PageState.ReindexDocumentAsync(context)"
+                                    aria-label="@L["RAG:DocumentQueue:Actions:Reindex"]"><MoIcon Icon="@MoIcons.Refresh" /></button>
                         </MoAuthorize>
-                        @if (context.Status == DocumentStatus.Error && !string.IsNullOrWhiteSpace(context.ErrorMessage)) { <button type="button" class="mo-icon-button" data-tone="error" data-size="small" @onclick="() => PageState.ShowIndexingErrorAsync(context)" aria-label="@L["Common:Error"]"><MoIcon Icon="@MoIcons.Error" /></button> }
+                        @if (context.Status == DocumentStatus.Error && !string.IsNullOrWhiteSpace(context.ErrorMessage)) { <button type="button"
+                                class="mo-icon-button" data-tone="error" data-size="small"
+                                @onclick="() => PageState.ShowIndexingErrorAsync(context)"
+                                aria-label="@L["Common:Error"]"><MoIcon Icon="@MoIcons.Error" /></button> }
                     </div>
                 </td>
             </RowContent>

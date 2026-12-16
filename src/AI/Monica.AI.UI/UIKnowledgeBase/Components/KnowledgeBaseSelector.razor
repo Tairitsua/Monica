@@ -33,15 +33,21 @@
                         <div class="kb-popover-actions">
                             @if (SelectedIds.Count > 0)
                             {
-                                <button type="button" class="mo-button kb-clear-button" data-variant="text" data-size="small" disabled="@Disabled" @onclick="@ClearSelectionAsync">
+                                <button type="button" class="mo-button kb-clear-button" data-variant="text"
+                                        data-size="small" disabled="@Disabled" @onclick="@ClearSelectionAsync">
                                     @L["Chat:KnowledgeBaseSelector:Clear"]
                                 </button>
                             }
-                            <button type="button" class="mo-icon-button kb-close-button" data-size="small" data-mo-popover-close aria-label="@L["Common:Actions:Close"]" title="@L["Common:Actions:Close"]"><MoIcon Icon="@MoIcons.Close" /></button>
+                            <button type="button" class="mo-icon-button kb-close-button" data-size="small"
+                                    data-mo-popover-close aria-label="@L["Common:Actions:Close"]"
+                                    title="@L["Common:Actions:Close"]"><MoIcon Icon="@MoIcons.Close" /></button>
                         </div>
                     </div>
 
-                    <input class="mo-input kb-search" aria-label="@L["Chat:KnowledgeBaseSelector:SearchPlaceholder"]" type="text" @bind="_searchText" @bind:event="oninput" placeholder="@L["Chat:KnowledgeBaseSelector:SearchPlaceholder"]" disabled="@Disabled" autofocus />
+                    <input class="mo-input kb-search" aria-label="@L["Chat:KnowledgeBaseSelector:SearchPlaceholder"]"
+                           type="text" @bind="_searchText" @bind:event="oninput"
+                           placeholder="@L["Chat:KnowledgeBaseSelector:SearchPlaceholder"]"
+                           disabled="@Disabled" autofocus />
 
                     <div class="kb-list">
                         @if (FilteredKnowledgeBases.Count == 0)

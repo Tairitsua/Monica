@@ -61,12 +61,19 @@
                                                 </div>
                                             </div>
                                             <div class="kr-route-command">
-                                                <select class="mo-input" aria-label="@K("routeTargetLabel", route.Extension)" @bind:get="@target" @bind:set="value => SetRouteTarget(route, value ?? string.Empty)" disabled="@_applying">
+                                                <select class="mo-input"
+                                                        aria-label="@K("routeTargetLabel", route.Extension)"
+                                                        @bind:get="@target"
+                                                        @bind:set="value => SetRouteTarget(route, value ?? string.Empty)"
+                                                        disabled="@_applying">
                                                     @foreach (var candidate in route.CandidateChunkerIds)
                                                     { <option value="@candidate">@ChunkerName(management, candidate) · @candidate</option> }
                                                 </select>
                                                 <MoAuthorize Permission="@RAGPermissions.Manage" Context="access">
-                                                    <button type="button" class="mo-button" data-tone="primary" data-variant="filled" data-size="small" disabled="@(_applying || !dirty || preview?.Data is null || preview.Data.TargetChunkerId != target)" @onclick="@(() => ApplyRouteAsync(route, target))"><MoIcon Icon="@MoIcons.Check" />@K("chkApply")</button>
+                                                    <button type="button" class="mo-button" data-tone="primary"
+                                                            data-variant="filled" data-size="small"
+                                                            disabled="@(_applying || !dirty || preview?.Data is null || preview.Data.TargetChunkerId != target)"
+                                                            @onclick="@(() => ApplyRouteAsync(route, target))"><MoIcon Icon="@MoIcons.Check" />@K("chkApply")</button>
                                                 </MoAuthorize>
                                             </div>
                                         </div>
@@ -119,7 +126,8 @@
                         </div>
                         <div class="kr-button-row">
                             <label class="kr-inline"><input type="checkbox" checked="@Compare" @onchange="ToggleCompare" /> @K("chkLabCompare")</label>
-                            <button type="button" class="mo-button" data-variant="outlined" data-size="small" disabled="@(_primary is null)" @onclick="@(() => OpenEvidence("chunk-test"))"><MoIcon Icon="@MoIcons.Maximize" />@K("chkLabOpenSheet")</button>
+                            <button type="button" class="mo-button" data-variant="outlined" data-size="small"
+                                    disabled="@(_primary is null)" @onclick="@(() => OpenEvidence("chunk-test"))"><MoIcon Icon="@MoIcons.Maximize" />@K("chkLabOpenSheet")</button>
                         </div>
                     </header>
                     <div class="kr-lab">
@@ -127,7 +135,9 @@
                             <div class="kr-lab-fields">
                                 <div class="kr-lab-field">
                                     <span id="kr-lab-chunker-label">@K("chkLabChunker")</span>
-                                    <select class="mo-input" aria-labelledby="kr-lab-chunker-label" @bind:get="@PrimaryId" @bind:set="value => SetPrimary(value ?? string.Empty)" disabled="@(management.Chunkers.Count == 0)">
+                                    <select class="mo-input" aria-labelledby="kr-lab-chunker-label"
+                                            @bind:get="@PrimaryId" @bind:set="value => SetPrimary(value ?? string.Empty)"
+                                            disabled="@(management.Chunkers.Count == 0)">
                                         @foreach (var chunker in management.Chunkers)
                                         { <option value="@chunker.ChunkerId">@ChunkerTitle(chunker) · @chunker.ChunkerId</option> }
                                     </select>
@@ -139,14 +149,18 @@
                             <div class="kr-inline"><span class="kr-muted">@K("chkLabPreset")</span>
                                 @foreach (var sample in Samples)
                                 {
-                                    <button type="button" class="mo-vl-id-chip kr-sample" disabled="@_testing" @onclick="@(() => LoadSampleAsync(sample))">@K($"sample.{sample}.label")</button>
+                                    <button type="button" class="mo-vl-id-chip kr-sample"
+                                            disabled="@_testing" @onclick="@(() => LoadSampleAsync(sample))">@K($"sample.{sample}.label")</button>
                                 }
                             </div>
                             <label class="kr-lab-field">@K("chkLabContent")
                                 <textarea rows="11" @bind="_source" @bind:event="oninput" spellcheck="false"></textarea>
                             </label>
                             <div class="kr-inline">
-                                <button type="button" class="mo-button" data-tone="primary" data-variant="filled" data-size="small" disabled="@(_testing || PrimaryId is null || string.IsNullOrWhiteSpace(_source))" @onclick="AnalyzeAsync"><MoIcon Icon="@MoIcons.Flask" />@K("chkLabRun")</button>
+                                <button type="button" class="mo-button" data-tone="primary" data-variant="filled"
+                                        data-size="small"
+                                        disabled="@(_testing || PrimaryId is null || string.IsNullOrWhiteSpace(_source))"
+                                        @onclick="AnalyzeAsync"><MoIcon Icon="@MoIcons.Flask" />@K("chkLabRun")</button>
                                 @if (TestDrift)
                                 { <KnowledgeStatus Role="MoVisualRole.Warning">@K("chkLabDrift")</KnowledgeStatus> }
                             </div>

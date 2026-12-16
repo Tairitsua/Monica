@@ -43,17 +43,24 @@
                 <div class="topbar-left">
                     @if (PageState.ShowSessionList)
                     {
-                        <button type="button" class="mo-icon-button" data-size="small" @onclick="ToggleSessionDrawer" aria-label="@L["Session:ToggleHistory"]" aria-expanded="@(_sessionDrawerOpen ? "true" : "false")"><MoIcon Icon="@MoIcons.Menu" /></button>
+                        <button type="button" class="mo-icon-button" data-size="small"
+                                @onclick="ToggleSessionDrawer" aria-label="@L["Session:ToggleHistory"]"
+                                aria-expanded="@(_sessionDrawerOpen ? "true" : "false")"><MoIcon Icon="@MoIcons.Menu" /></button>
                     }
                     <h1 class="conversation-title" tabindex="-1" data-aiw-focus-home title="@(PageState.CurrentSession?.Title ?? L["Pages:AIChat:Title"])">@(PageState.CurrentSession?.Title ?? L["Pages:AIChat:Title"])</h1>
                 </div>
                 <div class="conversation-options">
                   <div class="conversation-views" role="group" aria-label="@L["Workbench:Views"]">
-                    <button type="button" class="mo-button" data-variant="text" data-size="small" @onclick="@(() => UpdateView(false))" aria-pressed="@(!IsTrajectory ? "true" : "false")"><MoIcon Icon="@MoIcons.Messages" />@L["Workbench:Chat"]</button>
-                    <button type="button" class="mo-button" data-variant="text" data-size="small" @onclick="@(() => UpdateView(true))" aria-pressed="@(IsTrajectory ? "true" : "false")"><MoIcon Icon="@MoIcons.History" />@L["Workbench:Trajectory"]</button>
+                    <button type="button" class="mo-button" data-variant="text" data-size="small"
+                            @onclick="@(() => UpdateView(false))" aria-pressed="@(!IsTrajectory ? "true" : "false")"><MoIcon Icon="@MoIcons.Messages" />@L["Workbench:Chat"]</button>
+                    <button type="button" class="mo-button" data-variant="text" data-size="small"
+                            @onclick="@(() => UpdateView(true))" aria-pressed="@(IsTrajectory ? "true" : "false")"><MoIcon Icon="@MoIcons.History" />@L["Workbench:Trajectory"]</button>
                   </div>
                   <div class="settings-trigger">
-                    <button type="button" class="mo-icon-button" data-size="small" aria-disabled="@(_settingsPending || PageState.IsInputBlocked ? "true" : null)" @onclick="OpenSettingsAsync" aria-label="@L["Workbench:ConversationSettings"]" title="@L["Workbench:ConversationSettings"]"><MoIcon Icon="@MoIcons.Settings" /></button>
+                    <button type="button" class="mo-icon-button" data-size="small"
+                            aria-disabled="@(_settingsPending || PageState.IsInputBlocked ? "true" : null)"
+                            @onclick="OpenSettingsAsync" aria-label="@L["Workbench:ConversationSettings"]"
+                            title="@L["Workbench:ConversationSettings"]"><MoIcon Icon="@MoIcons.Settings" /></button>
                     @if (!string.IsNullOrWhiteSpace(PageState.CurrentSession?.Settings.SystemPrompt))
                     {
                         <span class="settings-dot" aria-hidden="true"></span>
@@ -81,7 +88,8 @@
         {
             <AIWorkspaceRecordSheet Title="@L["Workspace:InspectRecord"]" Dismissed="DismissEvidence">
                 <MoContentState Loading="@_loadingEvidence" Compact="true">@(_inspectionError ?? L["Administration:Loading"].Value)
-                    @if (_inspectionError is not null) { <button type="button" class="mo-button" data-variant="text" data-size="small" @onclick="LoadEvidenceAsync">@L["Capabilities:Administration:Retry"]</button> }
+                    @if (_inspectionError is not null) { <button type="button" class="mo-button" data-variant="text"
+                            data-size="small" @onclick="LoadEvidenceAsync">@L["Capabilities:Administration:Retry"]</button> }
                 </MoContentState>
             </AIWorkspaceRecordSheet>
         }

@@ -16,7 +16,8 @@
         @if (KnowledgeBaseId is null)
         {
             <MoAuthorize Permission="@KnowledgeBasePermissions.Manage" Context="access">
-                <button type="button" class="mo-button" data-tone="primary" data-variant="filled" data-size="small" @onclick="@(() => EditAsync(null))"><MoIcon Icon="@MoIcons.Add" />@K("createKb")</button>
+                <button type="button" class="mo-button" data-tone="primary" data-variant="filled" data-size="small"
+                        @onclick="@(() => EditAsync(null))"><MoIcon Icon="@MoIcons.Add" />@K("createKb")</button>
             </MoAuthorize>
         }
         else
@@ -29,10 +30,12 @@
                     <a href="@Retrieve(selected.Id)" class="mo-button" data-variant="outlined" data-size="small"><MoIcon Icon="@MoIcons.TextSearch" />@K("testRetrieval")</a>
                 }
                 <MoAuthorize Permission="@KnowledgeBasePermissions.Manage" Context="access">
-                    <button type="button" class="mo-button" data-variant="outlined" data-size="small" @onclick="@(() => EditAsync(selected))"><MoIcon Icon="@MoIcons.Edit" />@K("edit")</button>
+                    <button type="button" class="mo-button" data-variant="outlined" data-size="small"
+                            @onclick="@(() => EditAsync(selected))"><MoIcon Icon="@MoIcons.Edit" />@K("edit")</button>
                 </MoAuthorize>
                 <MoAuthorize Permission="@KnowledgeBasePermissions.Manage" Context="access">
-                    <button type="button" class="mo-button" data-tone="error" data-variant="text" data-size="small" disabled="@Workbench.IsBatchActive(selected)" @onclick="@(() => DeleteAsync(selected))"><MoIcon Icon="@MoIcons.Delete" />@K("del")</button>
+                    <button type="button" class="mo-button" data-tone="error" data-variant="text" data-size="small"
+                            disabled="@Workbench.IsBatchActive(selected)" @onclick="@(() => DeleteAsync(selected))"><MoIcon Icon="@MoIcons.Delete" />@K("del")</button>
                 </MoAuthorize>
             }
         }
@@ -61,10 +64,13 @@
                     <h2>@K("corpusEmptyTitle")</h2><p>@K("corpusEmptyDesc")</p>
                     <div class="kr-button-row">
                         <MoAuthorize Permission="@KnowledgeBasePermissions.Manage" Context="access">
-                            <button type="button" class="mo-button" data-tone="primary" data-variant="filled" data-size="small" @onclick="@(() => EditAsync(null))"><MoIcon Icon="@MoIcons.Add" />@K("createKb")</button>
+                            <button type="button" class="mo-button" data-tone="primary" data-variant="filled"
+                                    data-size="small" @onclick="@(() => EditAsync(null))"><MoIcon Icon="@MoIcons.Add" />@K("createKb")</button>
                         </MoAuthorize>
-                        <button type="button" class="mo-button" data-variant="outlined" data-size="small" @onclick="@(() => OpenEvidence("vector-store"))"><MoIcon Icon="@MoIcons.Database" />@K("vectorInspectStore")</button>
-                        <button type="button" class="mo-button" data-variant="outlined" data-size="small" @onclick="@(() => OpenEvidence("embedding-models"))"><MoIcon Icon="@MoIcons.Cpu" />@K("bindingInspectModels")</button>
+                        <button type="button" class="mo-button" data-variant="outlined" data-size="small"
+                                @onclick="@(() => OpenEvidence("vector-store"))"><MoIcon Icon="@MoIcons.Database" />@K("vectorInspectStore")</button>
+                        <button type="button" class="mo-button" data-variant="outlined" data-size="small"
+                                @onclick="@(() => OpenEvidence("embedding-models"))"><MoIcon Icon="@MoIcons.Cpu" />@K("bindingInspectModels")</button>
                     </div>
                 </MoContentState></section>
             }
@@ -171,7 +177,8 @@
             </div>
             @if (visible.Length == 0)
             {
-                <MoContentState Compact="true"><h3>@K("noMatchKb")</h3><button type="button" class="mo-button" data-variant="outlined" data-size="small" @onclick="ClearFilters">@K("clearFilters")</button></MoContentState>
+                <MoContentState Compact="true"><h3>@K("noMatchKb")</h3><button type="button" class="mo-button"
+                        data-variant="outlined" data-size="small" @onclick="ClearFilters">@K("clearFilters")</button></MoContentState>
             }
             else
             {
@@ -224,10 +231,13 @@
                                     }
                                     <button type="button" class="kr-icon-action" title="@K("quickInspect")" aria-label="@K("quickInspect")" @onclick='() => OpenEvidence(Inspect("kb", kb.Id))'><MoIcon Icon="@MoIcons.Eye" Size="15px" /></button>
                                     <MoAuthorize Permission="@KnowledgeBasePermissions.Manage" Context="access">
-                                        <button type="button" class="kr-icon-action" title="@K("edit")" aria-label="@K("edit")" @onclick="() => EditAsync(kb)"><MoIcon Icon="@MoIcons.Edit" Size="15px" /></button>
+                                        <button type="button" class="kr-icon-action" title="@K("edit")"
+                                                aria-label="@K("edit")" @onclick="() => EditAsync(kb)"><MoIcon Icon="@MoIcons.Edit" Size="15px" /></button>
                                     </MoAuthorize>
                                     <MoAuthorize Permission="@KnowledgeBasePermissions.Manage" Context="access">
-                                        <button type="button" class="kr-icon-action kr-danger" title="@K("del")" aria-label="@K("del")" disabled="@Workbench.IsBatchActive(kb)" @onclick="() => DeleteAsync(kb)"><MoIcon Icon="@MoIcons.Delete" Size="15px" /></button>
+                                        <button type="button" class="kr-icon-action kr-danger" title="@K("del")"
+                                                aria-label="@K("del")" disabled="@Workbench.IsBatchActive(kb)"
+                                                @onclick="() => DeleteAsync(kb)"><MoIcon Icon="@MoIcons.Delete" Size="15px" /></button>
                                     </MoAuthorize>
                                 </div></td>
                             </tr>
@@ -274,17 +284,22 @@
                             </KnowledgeStatus>
                         </div>
                         <div class="kr-button-row">
-                            <button type="button" class="mo-button" data-variant="text" data-size="small" @onclick="@(() => OpenEvidence("embedding-models"))"><MoIcon Icon="@MoIcons.Cpu" />@K("bindingInspectModels")</button>
+                            <button type="button" class="mo-button" data-variant="text" data-size="small"
+                                    @onclick="@(() => OpenEvidence("embedding-models"))"><MoIcon Icon="@MoIcons.Cpu" />@K("bindingInspectModels")</button>
                             @if (kb.IsBound)
                             {
                                 <MoAuthorize Permission="@RAGPermissions.Manage" Context="access">
-                                    <button type="button" class="mo-button" data-tone="error" data-variant="text" data-size="small" disabled="@locked" @onclick="@(() => RemoveSupportAsync(kb))"><MoIcon Icon="@MoIcons.Delete" />@K("bindingRemove")</button>
+                                    <button type="button" class="mo-button" data-tone="error" data-variant="text"
+                                            data-size="small" disabled="@locked"
+                                            @onclick="@(() => RemoveSupportAsync(kb))"><MoIcon Icon="@MoIcons.Delete" />@K("bindingRemove")</button>
                                 </MoAuthorize>
                             }
                         </div>
                     </header>
                     <div class="kr-inline">
-                        <select class="mo-input" aria-label="@K("bindingModelSelect")" @bind:get="@activeModel" @bind:set="value => _draftModel = value" disabled="@locked">
+                        <select class="mo-input" aria-label="@K("bindingModelSelect")"
+                                @bind:get="@activeModel" @bind:set="value => _draftModel = value"
+                                disabled="@locked">
                             <option value="@string.Empty" disabled>@K("bindingNoneOption")</option>
                             @if (kb.IsBound && !kb.IsProviderValid)
                             {
@@ -296,7 +311,10 @@
                             }
                         </select>
                         <MoAuthorize Permission="@RAGPermissions.Manage" Context="access">
-                            <button type="button" class="mo-button" data-tone="primary" data-variant="filled" data-size="small" disabled="@(locked || string.IsNullOrEmpty(activeModel) || activeModel == kb.BindingKey)" @onclick="@(() => ChangeBindingAsync(kb, activeModel))"><MoIcon Icon="@MoIcons.Check" />@K(kb.IsBound ? "bindingSwitch" : "bindingEnable")</button>
+                            <button type="button" class="mo-button" data-tone="primary" data-variant="filled"
+                                    data-size="small"
+                                    disabled="@(locked || string.IsNullOrEmpty(activeModel) || activeModel == kb.BindingKey)"
+                                    @onclick="@(() => ChangeBindingAsync(kb, activeModel))"><MoIcon Icon="@MoIcons.Check" />@K(kb.IsBound ? "bindingSwitch" : "bindingEnable")</button>
                         </MoAuthorize>
                     </div>
                     <p class="kr-muted">@K(locked ? "batchLockedHint" : kb.IsBound ? "bindingSwitchHint" : "bindingLookupHint")</p>
@@ -308,14 +326,18 @@
                             <KnowledgeStatus Role="@VectorRole(kb.VectorState)">@VectorLabel(kb)</KnowledgeStatus>
                         </div>
                         <div class="kr-button-row">
-                            <button type="button" class="mo-button" data-variant="text" data-size="small" disabled="@Refreshing" @onclick="RefreshAsync"><MoIcon Icon="@MoIcons.Refresh" />@K("vectorRevalidate")</button>
-                            <button type="button" class="mo-button" data-variant="text" data-size="small" @onclick="@(() => OpenEvidence("vector-store"))"><MoIcon Icon="@MoIcons.Database" />@K("vectorInspectStore")</button>
+                            <button type="button" class="mo-button" data-variant="text" data-size="small"
+                                    disabled="@Refreshing" @onclick="RefreshAsync"><MoIcon Icon="@MoIcons.Refresh" />@K("vectorRevalidate")</button>
+                            <button type="button" class="mo-button" data-variant="text" data-size="small"
+                                    @onclick="@(() => OpenEvidence("vector-store"))"><MoIcon Icon="@MoIcons.Database" />@K("vectorInspectStore")</button>
                         </div>
                     </header>
                     <p>@CollectionFinding(kb)</p>
                     @if (kb.VectorState == "Missing")
                     {
-                        <div><MoAuthorize Permission="@RAGPermissions.Manage" Context="access"><button type="button" class="mo-button kr-recover-button" data-tone="warning" data-variant="text" data-size="small" disabled="@locked" @onclick="@(() => QueueAllAsync(kb))"><MoIcon Icon="@MoIcons.Refresh" />@K("vectorQueueAllReindex")</button></MoAuthorize></div>
+                        <div><MoAuthorize Permission="@RAGPermissions.Manage" Context="access"><button type="button"
+                                class="mo-button kr-recover-button" data-tone="warning" data-variant="text"
+                                data-size="small" disabled="@locked" @onclick="@(() => QueueAllAsync(kb))"><MoIcon Icon="@MoIcons.Refresh" />@K("vectorQueueAllReindex")</button></MoAuthorize></div>
                     }
                     <div class="kr-sample-note"><span class="mo-vl-swatch kr-hatch" aria-hidden="true"></span><span>@K("vectorSampleNote")</span></div>
                 </section>
@@ -328,14 +350,18 @@
                 <div><h2>@K("addSourcesTitle")</h2><p>@K("addSourcesDesc")</p></div>
             </div>
             <div class="kr-inline kr-source-controls">
-                <select class="mo-input" aria-label="@K("markdownGroupLabel")" @bind="_markdownGroup" disabled="@(_markdownGroups.Count == 0 || _mutating)">
+                <select class="mo-input" aria-label="@K("markdownGroupLabel")"
+                        @bind="_markdownGroup" disabled="@(_markdownGroups.Count == 0 || _mutating)">
                     @foreach (var group in _markdownGroups) { <option value="@group.Key">@($"{group.Key} · {group.Title}")</option> }
                 </select>
                 <MoAuthorize Permission="@KnowledgeBasePermissions.Manage" Context="access">
-                    <button type="button" class="mo-button" data-variant="outlined" data-size="small" disabled="@string.IsNullOrEmpty(_markdownGroup)" @onclick="@(() => ImportAsync(kb))" aria-disabled="@(_mutating ? "true" : null)"><MoIcon Icon="@MoIcons.FolderOpen" />@K("importMarkdownBtn")</button>
+                    <button type="button" class="mo-button" data-variant="outlined" data-size="small"
+                            disabled="@string.IsNullOrEmpty(_markdownGroup)" @onclick="@(() => ImportAsync(kb))"
+                            aria-disabled="@(_mutating ? "true" : null)"><MoIcon Icon="@MoIcons.FolderOpen" />@K("importMarkdownBtn")</button>
                 </MoAuthorize>
                 <MoAuthorize Permission="@KnowledgeBasePermissions.Manage" Context="access">
-                    <button type="button" class="mo-button" data-variant="outlined" data-size="small" @onclick="@(() => UploadAsync(kb))" aria-disabled="@(_mutating ? "true" : null)"><MoIcon Icon="@MoIcons.Upload" />@K("uploadFileBtn")</button>
+                    <button type="button" class="mo-button" data-variant="outlined" data-size="small"
+                            @onclick="@(() => UploadAsync(kb))" aria-disabled="@(_mutating ? "true" : null)"><MoIcon Icon="@MoIcons.Upload" />@K("uploadFileBtn")</button>
                 </MoAuthorize>
             </div>
             @if (_sourceError is not null) { <p class="kr-muted" role="alert">@_sourceError</p> }
@@ -347,13 +373,19 @@
                                Reindex="ReindexAsync" Delete="DeleteDocumentAsync">
             <Actions>
                 <MoAuthorize Permission="@RAGPermissions.Manage" Context="access">
-                    <button type="button" class="mo-button" data-variant="text" data-size="small" disabled="@(locked || !kb.IsBound || kb.Documents.Count == 0)" @onclick="@(() => QueueAllAsync(kb))"><MoIcon Icon="@MoIcons.Refresh" />@K("vectorQueueAllReindex")</button>
+                    <button type="button" class="mo-button" data-variant="text" data-size="small"
+                            disabled="@(locked || !kb.IsBound || kb.Documents.Count == 0)"
+                            @onclick="@(() => QueueAllAsync(kb))"><MoIcon Icon="@MoIcons.Refresh" />@K("vectorQueueAllReindex")</button>
                 </MoAuthorize>
                 <MoAuthorize Permission="@RAGPermissions.Manage" Context="access">
-                    <button type="button" class="mo-button" data-tone="error" data-variant="text" data-size="small" disabled="@(locked || kb.Pending + kb.Errors == 0)" @onclick="@(() => ClearDocumentsAsync(kb, false))"><MoIcon Icon="@MoIcons.Delete" />@K("removeUnfinished")</button>
+                    <button type="button" class="mo-button" data-tone="error" data-variant="text" data-size="small"
+                            disabled="@(locked || kb.Pending + kb.Errors == 0)"
+                            @onclick="@(() => ClearDocumentsAsync(kb, false))"><MoIcon Icon="@MoIcons.Delete" />@K("removeUnfinished")</button>
                 </MoAuthorize>
                 <MoAuthorize Permission="@KnowledgeBasePermissions.Manage" Context="access">
-                    <button type="button" class="mo-button" data-tone="error" data-variant="text" data-size="small" disabled="@(locked || kb.Documents.Count == 0)" @onclick="@(() => ClearDocumentsAsync(kb, true))"><MoIcon Icon="@MoIcons.Delete" />@K("clearAllDocs")</button>
+                    <button type="button" class="mo-button" data-tone="error" data-variant="text" data-size="small"
+                            disabled="@(locked || kb.Documents.Count == 0)"
+                            @onclick="@(() => ClearDocumentsAsync(kb, true))"><MoIcon Icon="@MoIcons.Delete" />@K("clearAllDocs")</button>
                 </MoAuthorize>
             </Actions>
         </KnowledgeQueueLedger>

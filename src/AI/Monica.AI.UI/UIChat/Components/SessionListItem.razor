@@ -21,8 +21,14 @@
         </span>
     </button>
     <span class="session-actions">
-        <button type="button" class="mo-icon-button" data-size="small" disabled="@Disabled" @onclick="@OnPin" @ref="_pinButton" aria-pressed="@(Session.IsPinned ? "true" : "false")" aria-label="@(Session.IsPinned ? L["Session:Unpin"] : L["Session:Pin"])" title="@(Session.IsPinned ? L["Session:Unpin"] : L["Session:Pin"])"><MoIcon Icon="@MoIcons.Pin" /></button>
-        <button type="button" class="mo-icon-button" data-size="small" disabled="@Disabled" @onclick="@OnArchive" aria-label="@L["Session:Archive:Action"]" title="@L["Session:Archive:Action"]"><MoIcon Icon="@MoIcons.Archive" /></button>
+        <button type="button" class="mo-icon-button" data-size="small"
+                disabled="@Disabled" @onclick="@OnPin" @ref="_pinButton"
+                aria-pressed="@(Session.IsPinned ? "true" : "false")"
+                aria-label="@(Session.IsPinned ? L["Session:Unpin"] : L["Session:Pin"])"
+                title="@(Session.IsPinned ? L["Session:Unpin"] : L["Session:Pin"])"><MoIcon Icon="@MoIcons.Pin" /></button>
+        <button type="button" class="mo-icon-button" data-size="small"
+                disabled="@Disabled" @onclick="@OnArchive" aria-label="@L["Session:Archive:Action"]"
+                title="@L["Session:Archive:Action"]"><MoIcon Icon="@MoIcons.Archive" /></button>
     </span>
 </div>
 

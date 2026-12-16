@@ -53,7 +53,8 @@
     </div>
     @if (!string.IsNullOrWhiteSpace(PageState.InventoryErrorMessage))
     {
-        <div class="inventory-message" role="alert"><MoContentState Compact="true"><p>@PageState.InventoryErrorMessage</p><button type="button" class="mo-button" data-variant="text" @onclick="PageState.ReloadSelectedInventoryAsync">@L["KnowledgeWorkbench:Retry"]</button></MoContentState></div>
+        <div class="inventory-message" role="alert"><MoContentState Compact="true"><p>@PageState.InventoryErrorMessage</p><button type="button"
+                class="mo-button" data-variant="text" @onclick="PageState.ReloadSelectedInventoryAsync">@L["KnowledgeWorkbench:Retry"]</button></MoContentState></div>
     }
     else
     {
@@ -81,11 +82,19 @@
                 </td>
                 <td data-label="@L["RAG:DocumentQueue:Column:Actions"]">
                     <div class="row-actions">
-                        <button type="button" class="mo-icon-button" data-size="small" @onclick="() => PageState.ShowDocumentPreviewAsync(context)" aria-label="@L["KnowledgeBase:Documents:Actions:Preview"]"><MoIcon Icon="@MoIcons.Eye" /></button>
+                        <button type="button" class="mo-icon-button" data-size="small"
+                                @onclick="() => PageState.ShowDocumentPreviewAsync(context)"
+                                aria-label="@L["KnowledgeBase:Documents:Actions:Preview"]"><MoIcon Icon="@MoIcons.Eye" /></button>
                         <MoAuthorize Permission="@KnowledgeBasePermissions.Manage" Context="access">
-                            <button type="button" class="mo-icon-button" data-tone="error" data-size="small" disabled="@(context.Status == DocumentStatus.Indexing)" @onclick="() => PageState.DeleteDocumentAsync(context)" aria-label="@L["RAG:DocumentQueue:Actions:Delete"]"><MoIcon Icon="@MoIcons.Delete" /></button>
+                            <button type="button" class="mo-icon-button" data-tone="error" data-size="small"
+                                    disabled="@(context.Status == DocumentStatus.Indexing)"
+                                    @onclick="() => PageState.DeleteDocumentAsync(context)"
+                                    aria-label="@L["RAG:DocumentQueue:Actions:Delete"]"><MoIcon Icon="@MoIcons.Delete" /></button>
                         </MoAuthorize>
-                        @if (context.Status == DocumentStatus.Error && !string.IsNullOrWhiteSpace(context.ErrorMessage)) { <button type="button" class="mo-icon-button" data-tone="error" data-size="small" @onclick="() => PageState.ShowIndexingErrorAsync(context)" aria-label="@L["Common:Error"]"><MoIcon Icon="@MoIcons.Error" /></button> }
+                        @if (context.Status == DocumentStatus.Error && !string.IsNullOrWhiteSpace(context.ErrorMessage)) { <button type="button"
+                                class="mo-icon-button" data-tone="error" data-size="small"
+                                @onclick="() => PageState.ShowIndexingErrorAsync(context)"
+                                aria-label="@L["Common:Error"]"><MoIcon Icon="@MoIcons.Error" /></button> }
                     </div>
                 </td>
             </RowContent>

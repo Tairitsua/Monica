@@ -7,11 +7,17 @@
     <div class="import-heading"><MoIcon Icon="@MoIcons.FilePlus" Size="1.5rem" /><div><h3>@L["KnowledgeWorkbench:AddSources"]</h3><p>@L["KnowledgeWorkbench:ImportHint"]</p></div></div>
     <div class="import-methods">
         <div class="markdown-import">
-            <label class="mo-field"><span>@L["RAG:Indexing:MarkdownGroup"]</span><select class="mo-input" @bind="SelectedMarkdownGroup" disabled="@(PageState.IsMarkdownGroupsLoading || PageState.MarkdownGroups.Count == 0)">
-                @foreach (var group in PageState.MarkdownGroups) { <option value="@group">@group</option> }
-            </select></label>
+            <label class="mo-field">
+                <span>@L["RAG:Indexing:MarkdownGroup"]</span>
+                <select class="mo-input" @bind="SelectedMarkdownGroup"
+                        disabled="@(PageState.IsMarkdownGroupsLoading || PageState.MarkdownGroups.Count == 0)">
+                    @foreach (var group in PageState.MarkdownGroups) { <option value="@group">@group</option> }
+                </select>
+            </label>
             <MoAuthorize Permission="@KnowledgeBasePermissions.Manage" Context="access">
-                <button type="button" class="mo-button" data-tone="primary" data-variant="outlined" disabled="@string.IsNullOrEmpty(SelectedMarkdownGroup)" @onclick="PageState.ShowDocumentImportDialogAsync"><MoIcon Icon="@MoIcons.FolderOpen" />@L["KnowledgeBase:DocumentImport:Add"]</button>
+                <button type="button" class="mo-button" data-tone="primary" data-variant="outlined"
+                        disabled="@string.IsNullOrEmpty(SelectedMarkdownGroup)"
+                        @onclick="PageState.ShowDocumentImportDialogAsync"><MoIcon Icon="@MoIcons.FolderOpen" />@L["KnowledgeBase:DocumentImport:Add"]</button>
             </MoAuthorize>
         </div>
         <div class="file-import">

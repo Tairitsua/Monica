@@ -23,7 +23,9 @@
             else
             {
                 <div class="archive-search">
-                    <input class="mo-input" aria-label="@L["Session:Archive:Search"]" type="search" @bind:get="@_search" @bind:set="@SearchChanged" @bind:event="oninput" placeholder="@L["Session:Archive:Search"]" disabled="@_working" />
+                    <input class="mo-input" aria-label="@L["Session:Archive:Search"]" type="search"
+                           @bind:get="@_search" @bind:set="@SearchChanged" @bind:event="oninput"
+                           placeholder="@L["Session:Archive:Search"]" disabled="@_working" />
                 </div>
                 @if (Sessions.Count == 0)
                 {
@@ -32,7 +34,8 @@
                 else
                 {
                     <div class="archive-selection-bar">
-                        <label class="mo-check"><input type="checkbox" @bind:get="@AllVisibleSelected" @bind:set="@SelectVisible" disabled="@(ActionsDisabled || VisibleSessions.Count == 0)" /><span>@L["Session:Archive:SelectVisible"]</span></label>
+                        <label class="mo-check"><input type="checkbox" @bind:get="@AllVisibleSelected"
+                                @bind:set="@SelectVisible" disabled="@(ActionsDisabled || VisibleSessions.Count == 0)" /><span>@L["Session:Archive:SelectVisible"]</span></label>
                         <span>@L["Session:Archive:Selected", _selected.Count]</span>
                     </div>
                     <div class="archive-items">
@@ -43,20 +46,31 @@
                         @foreach (var session in VisibleSessions)
                         {
                             <div class="archive-row" @key="session.SessionId">
-                                <label class="mo-check"><input aria-label="@L["Session:Archive:SelectConversation", session.Title]" type="checkbox" @bind:get="@_selected.Contains(session.SessionId)" @bind:set="@(value => SelectSession(session.SessionId, value))" disabled="@ActionsDisabled" /></label>
+                                <label class="mo-check"><input aria-label="@L["Session:Archive:SelectConversation", session.Title]"
+                                        type="checkbox" @bind:get="@_selected.Contains(session.SessionId)"
+                                        @bind:set="@(value => SelectSession(session.SessionId, value))"
+                                        disabled="@ActionsDisabled" /></label>
                                 <div class="archive-row-content">
                                     <span class="archive-row-title" title="@session.Title">@session.Title</span>
                                     <span class="archive-row-date">@L["Session:Archive:ArchivedOn", UiTime.Format(session.ArchivedAt) ?? string.Empty]</span>
                                 </div>
                                 <span class="restore-action">
-                                    <button type="button" class="mo-icon-button" data-size="small" disabled="@ActionsDisabled" @onclick="@(() => RestoreAsync([session.SessionId]))" aria-label="@L["Session:Archive:RestoreConversation", session.Title]" title="@L["Session:Archive:Restore"]"><MoIcon Icon="@MoIcons.Unarchive" /></button>
+                                    <button type="button" class="mo-icon-button" data-size="small"
+                                            disabled="@ActionsDisabled"
+                                            @onclick="@(() => RestoreAsync([session.SessionId]))"
+                                            aria-label="@L["Session:Archive:RestoreConversation", session.Title]"
+                                            title="@L["Session:Archive:Restore"]"><MoIcon Icon="@MoIcons.Unarchive" /></button>
                                 </span>
                             </div>
                         }
                     </div>
                     <div class="archive-bulk-actions">
-                        <button type="button" class="mo-button" data-tone="error" data-variant="text" disabled="@(ActionsDisabled || _selected.Count == 0)" @onclick="@BeginDelete"><MoIcon Icon="@MoIcons.Delete" />@L["Session:Archive:DeleteSelected"]</button>
-                        <button type="button" class="mo-button" data-variant="outlined" disabled="@(ActionsDisabled || _selected.Count == 0)" @onclick="@(() => RestoreAsync(_selected.ToArray()))"><MoIcon Icon="@MoIcons.Unarchive" />@L["Session:Archive:RestoreSelected"]</button>
+                        <button type="button" class="mo-button" data-tone="error" data-variant="text"
+                                disabled="@(ActionsDisabled || _selected.Count == 0)"
+                                @onclick="@BeginDelete"><MoIcon Icon="@MoIcons.Delete" />@L["Session:Archive:DeleteSelected"]</button>
+                        <button type="button" class="mo-button" data-variant="outlined"
+                                disabled="@(ActionsDisabled || _selected.Count == 0)"
+                                @onclick="@(() => RestoreAsync(_selected.ToArray()))"><MoIcon Icon="@MoIcons.Unarchive" />@L["Session:Archive:RestoreSelected"]</button>
                     </div>
                 }
             }

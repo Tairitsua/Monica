@@ -59,9 +59,12 @@
                                 <input type="search" value="@ScopeFilter" placeholder="@K("retScopeFilter")" aria-label="@K("retScopeFilter")"
                                        @oninput="FilterScope" />
                             </label>
-                            <button type="button" class="mo-button" data-variant="text" data-size="small" @onclick="SelectAll">@K("retSelectAll")</button>
-                            <button type="button" class="mo-button" data-variant="text" data-size="small" @onclick="@(() => SelectScope(scopes.Where(item => item.CanSearch).Select(item => item.Collection.Id)))">@K("retSelectSearchable")</button>
-                            <button type="button" class="mo-button" data-variant="text" data-size="small" @onclick="@(() => SelectScope([]))">@K("retClearScope")</button>
+                            <button type="button" class="mo-button" data-variant="text" data-size="small"
+                                    @onclick="SelectAll">@K("retSelectAll")</button>
+                            <button type="button" class="mo-button" data-variant="text" data-size="small"
+                                    @onclick="@(() => SelectScope(scopes.Where(item => item.CanSearch).Select(item => item.Collection.Id)))">@K("retSelectSearchable")</button>
+                            <button type="button" class="mo-button" data-variant="text" data-size="small"
+                                    @onclick="@(() => SelectScope([]))">@K("retClearScope")</button>
                         </div>
                     </header>
                     <div class="kr-scope-grid">
@@ -86,20 +89,25 @@
                 <div class="kr-band kr-query-band">
                     <form class="kr-query" aria-label="@K("retQueryTitle")" @onsubmit="SearchAsync" @onsubmit:preventDefault>
                         <label class="kr-field"><MoIcon Icon="@MoIcons.TextSearch" Size="15px" />
-                            <input type="search" @bind="_query" @bind:event="oninput" placeholder="@K("retQueryPlaceholder")" aria-label="@K("retQueryPlaceholder")" />
+                            <input type="search" @bind="_query" @bind:event="oninput"
+                                   placeholder="@K("retQueryPlaceholder")" aria-label="@K("retQueryPlaceholder")" />
                         </label>
                         <select class="mo-input" aria-label="@K("retTopK")" @bind:get="@EffectiveTopK" @bind:set="SetTopK">
                             @foreach (var k in TopKChoices)
                             { <option value="@k">@K("topKOption", k)</option> }
                         </select>
-                        <select class="mo-input" aria-label="@K("retOverride")" @bind:get="@(ModelKey ?? "")" @bind:set="value => SetModel(value ?? string.Empty)">
+                        <select class="mo-input" aria-label="@K("retOverride")"
+                                @bind:get="@(ModelKey ?? "")" @bind:set="value => SetModel(value ?? string.Empty)">
                             <option value="@string.Empty">@K("retUseOwnModel")</option>
                             @foreach (var model in snapshot.Models.Where(m => m.IsProviderValid))
                             {
                                 <option value="@model.ModelKey">@model.ModelName · @model.ProviderDisplayName @(Dimensions(model) is { } value ? $"· {value}d" : "")</option>
                             }
                         </select>
-                        <button type="submit" class="mo-button" data-tone="primary" data-variant="filled" data-size="small" disabled="@(_searching || picked.Length == 0 || conflicts.Length > 0 || (!string.IsNullOrEmpty(ModelKey) && Override is null))" aria-disabled="@(string.IsNullOrWhiteSpace(_query) ? "true" : null)"><MoIcon Icon="@MoIcons.TextSearch" />@K(_searching ? "retSearching" : "retRunSearch")</button>
+                        <button type="submit" class="mo-button" data-tone="primary" data-variant="filled"
+                                data-size="small"
+                                disabled="@(_searching || picked.Length == 0 || conflicts.Length > 0 || (!string.IsNullOrEmpty(ModelKey) && Override is null))"
+                                aria-disabled="@(string.IsNullOrWhiteSpace(_query) ? "true" : null)"><MoIcon Icon="@MoIcons.TextSearch" />@K(_searching ? "retSearching" : "retRunSearch")</button>
                     </form>
                     <div class="kr-examples"><span class="kr-muted">@K("retPresetsLabel")</span>
                         @foreach (var sample in SampleQueries)
@@ -194,7 +202,8 @@
                 else if (_searchError is not null)
                 {
                     <MoContentState Compact="true"><MoIcon Icon="@MoIcons.Error" Size="24px" /><h3>@K("searchFailed")</h3><p>@_searchError</p>
-                        <button type="button" class="mo-button" data-tone="primary" data-variant="text" data-size="small" @onclick="SearchAsync">@K("retrySearch")</button>
+                        <button type="button" class="mo-button" data-tone="primary" data-variant="text" data-size="small"
+                                @onclick="SearchAsync">@K("retrySearch")</button>
                     </MoContentState>
                 }
                 else if (_results.Count == 0)
@@ -232,7 +241,8 @@
                                         <strong>@(hit.SourceName ?? hit.SourceLink ?? "—")</strong>
                                         @if (HasEvidence(hit))
                                         {
-                                            <button type="button" class="mo-button" data-variant="outlined" data-size="small" @onclick="@(() => InspectHit(hit))"><MoIcon Icon="@MoIcons.Split" />@K("viewInDocument")</button>
+                                            <button type="button" class="mo-button" data-variant="outlined"
+                                                    data-size="small" @onclick="@(() => InspectHit(hit))"><MoIcon Icon="@MoIcons.Split" />@K("viewInDocument")</button>
                                         }
                                     </header>
                                     <div class="kr-inline">

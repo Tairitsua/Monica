@@ -7,8 +7,10 @@
     <h3>@L["Session:Archive:DeleteTitle", Count]</h3>
     <p>@L["Session:Archive:DeleteWarning"]</p>
     <div class="confirmation-actions">
-        <button type="button" class="mo-button" data-variant="text" disabled="@Working" @onclick="@OnCancel" @ref="_cancelButton">@L["Common:Actions:Cancel"]</button>
-        <button type="button" class="mo-button" data-tone="error" data-variant="filled" disabled="@Disabled" @onclick="@OnConfirm">@L["Session:Archive:DeleteConfirm"]</button>
+        <button type="button" class="mo-button" data-variant="text"
+                disabled="@Working" @onclick="@OnCancel" @ref="_cancelButton">@L["Common:Actions:Cancel"]</button>
+        <button type="button" class="mo-button" data-tone="error" data-variant="filled"
+                disabled="@Disabled" @onclick="@OnConfirm">@L["Session:Archive:DeleteConfirm"]</button>
     </div>
 </div>
 

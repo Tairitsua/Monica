@@ -12,10 +12,12 @@
                     @onclick="@(() => ChangeMode(!IsDuration))">
                 <MoIcon Icon="@MoIcons.Clock" Size="13px" />@L["Workspace:ModelRunDuration"]
             </button>
-            <button type="button" class="trajectory-toggle" aria-pressed="@(TurnMode == "folded" ? "true" : "false")" @onclick="ToggleAll">
+            <button type="button" class="trajectory-toggle" aria-pressed="@(TurnMode == "folded" ? "true" : "false")"
+                    @onclick="ToggleAll">
                 <MoIcon Icon="@(TurnMode == "folded" ? MoIcons.ChevronRight : MoIcons.ChevronDown)" Size="13px" />@L["Workspace:ToggleTurns"]
             </button>
-            <button type="button" class="trajectory-toggle" aria-pressed="@HideCalls.ToString().ToLowerInvariant()" @onclick="ToggleCalls">
+            <button type="button" class="trajectory-toggle" aria-pressed="@HideCalls.ToString().ToLowerInvariant()"
+                    @onclick="ToggleCalls">
                 <MoIcon Icon="@MoIcons.Wrench" Size="13px" />@L["Workspace:ToggleCalls"]
             </button>
             <div class="trajectory-summary" aria-label="@L["Workbench:TrajectorySummary"]" title="@L["Workbench:RecordedDurationHelp"]">
@@ -30,17 +32,32 @@
             @if (IsDuration)
             {
                 <div class="timeline-actions">
-                    <button type="button" class="mo-icon-button" data-size="small" disabled="@(_viewport.Start <= .01)" @onclick="@(() => ChangeViewport(() => _viewport.Pan(-.4)))" aria-label="@L["Workbench:PanEarlier"]"><MoIcon Icon="@MoIcons.ChevronLeft" /></button>
-                    <button type="button" class="mo-icon-button" data-size="small" disabled="@(_viewport.End >= _projection.ExtentSeconds - .01)" @onclick="@(() => ChangeViewport(() => _viewport.Pan(.4)))" aria-label="@L["Workbench:PanLater"]"><MoIcon Icon="@MoIcons.ChevronRight" /></button>
-                    <button type="button" class="mo-icon-button" data-size="small" @onclick="@(() => ChangeViewport(() => _viewport.Zoom(2)))" aria-label="@L["Workbench:ZoomOut"]"><MoIcon Icon="@MoIcons.Minus" /></button>
-                    <button type="button" class="mo-icon-button" data-size="small" @onclick="@(() => ChangeViewport(() => _viewport.Zoom(.5)))" aria-label="@L["Workbench:ZoomIn"]"><MoIcon Icon="@MoIcons.Add" /></button>
-                    <button type="button" class="mo-button" data-variant="text" data-size="small" @onclick="@(() => ChangeViewport(_viewport.Reset))">@L["Workbench:ResetZoom"]</button>
+                    <button type="button" class="mo-icon-button" data-size="small"
+                            disabled="@(_viewport.Start <= .01)"
+                            @onclick="@(() => ChangeViewport(() => _viewport.Pan(-.4)))"
+                            aria-label="@L["Workbench:PanEarlier"]"><MoIcon Icon="@MoIcons.ChevronLeft" /></button>
+                    <button type="button" class="mo-icon-button" data-size="small"
+                            disabled="@(_viewport.End >= _projection.ExtentSeconds - .01)"
+                            @onclick="@(() => ChangeViewport(() => _viewport.Pan(.4)))"
+                            aria-label="@L["Workbench:PanLater"]"><MoIcon Icon="@MoIcons.ChevronRight" /></button>
+                    <button type="button" class="mo-icon-button" data-size="small"
+                            @onclick="@(() => ChangeViewport(() => _viewport.Zoom(2)))"
+                            aria-label="@L["Workbench:ZoomOut"]"><MoIcon Icon="@MoIcons.Minus" /></button>
+                    <button type="button" class="mo-icon-button" data-size="small"
+                            @onclick="@(() => ChangeViewport(() => _viewport.Zoom(.5)))"
+                            aria-label="@L["Workbench:ZoomIn"]"><MoIcon Icon="@MoIcons.Add" /></button>
+                    <button type="button" class="mo-button" data-variant="text" data-size="small"
+                            @onclick="@(() => ChangeViewport(_viewport.Reset))">@L["Workbench:ResetZoom"]</button>
                 </div>
             }
-            <input class="mo-input trajectory-search" aria-label="@L["Workbench:SearchTrajectory"]" type="search" @bind:get="@_query" @bind:set="value => Search(value ?? string.Empty)" @bind:event="oninput" placeholder="@L["Workspace:TrajectorySearchHint"]" />
+            <input class="mo-input trajectory-search" aria-label="@L["Workbench:SearchTrajectory"]" type="search"
+                   @bind:get="@_query" @bind:set="value => Search(value ?? string.Empty)" @bind:event="oninput"
+                   placeholder="@L["Workspace:TrajectorySearchHint"]" />
             @if (Session.Turns.LastOrDefault()?.Status == ChatExecutionStatus.Running)
             {
-                <button type="button" class="mo-icon-button" data-size="small" @onclick="FollowTailAsync" aria-label="@L["Workbench:FollowTail"]" title="@L["Workbench:FollowTail"]"><MoIcon Icon="@MoIcons.ArrowDownToLine" /></button>
+                <button type="button" class="mo-icon-button" data-size="small"
+                        @onclick="FollowTailAsync" aria-label="@L["Workbench:FollowTail"]"
+                        title="@L["Workbench:FollowTail"]"><MoIcon Icon="@MoIcons.ArrowDownToLine" /></button>
             }
         </div>
     </div>

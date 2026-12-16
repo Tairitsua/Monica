@@ -12,7 +12,11 @@
     <ChildContent>
         <div class="prompt-form">
 
-        <label class="mo-field"><span>@L["Provider:Settings:SystemPrompt"]</span><textarea class="mo-input prompt-input" aria-label="@L["Provider:Settings:SystemPrompt"]" @bind="_prompt" rows="6" readonly="@IsReadOnly"></textarea></label>
+        <label class="mo-field">
+            <span>@L["Provider:Settings:SystemPrompt"]</span>
+            <textarea class="mo-input prompt-input" aria-label="@L["Provider:Settings:SystemPrompt"]"
+                      @bind="_prompt" rows="6" readonly="@IsReadOnly"></textarea>
+        </label>
 
         @if (IsReadOnly)
         {
