@@ -1,33 +1,89 @@
-import "./drafts.js";
+import { hasDraft, reloadDocument } from "./drafts.js";
 import { findMissedLocation } from "./document-navigation.js";
-
-globalThis.MoHost = { findMissedLocation };
 
 const panel = document.getElementById("components-reconnect-modal");
 const retry = panel.querySelector("[data-retry]");
+let recovery;
 
 for (const button of document.querySelectorAll(".mo-host-recovery [data-reload]")) {
-    button.addEventListener("click", () => location.reload());
+    button.addEventListener("click", reloadDocument);
 }
 
 function show(state) {
     panel.dataset.connection = state;
 }
 
-panel.addEventListener("components-reconnect-state-changed", event => {
-    show(event.detail.state);
-});
+panel.addEventListener("components-reconnect-state-changed", event => show(event.detail.state));
+
+async function restore(resumeOnly) {
+    if (!resumeOnly && await Blazor.reconnect()) return;
+
+    // An expired circuit can resume as a different instance with only the last server snapshot.
+    // Check after reconnect: the user may have started typing while the network was down.
+    if (hasDraft()) {
+        show("rejected");
+        return;
+    }
+
+    // Prevent a first edit in the gap between accepting a new circuit and replacing its old DOM.
+    const regions = document.querySelectorAll("[data-mo-draft]:not([inert])");
+    for (const region of regions) region.inert = true;
+    try {
+        if (!await Blazor.resumeCircuit()) show("rejected");
+    } catch {
+        show("resume-failed");
+    } finally {
+        for (const region of regions) region.inert = false;
+    }
+}
+
+function schedule(session, attempt) {
+    const { maxRetries, retryIntervalMilliseconds: interval } = session.options;
+    const delay = typeof interval === "function" ? interval(attempt, maxRetries) : interval;
+    if (attempt >= maxRetries || delay == null) {
+        show("failed");
+        return;
+    }
+    session.timer = setTimeout(async () => {
+        try {
+            await restore(false);
+        } catch {
+            if (session === recovery) schedule(session, attempt + 1);
+        }
+    }, delay);
+}
+
+const reconnectionHandler = {
+    onConnectionDown(options, error, paused, remote) {
+        if (recovery) return;
+        if (paused || !document.querySelector("[data-mo-draft]")) {
+            Blazor.defaultReconnectionHandler.onConnectionDown(options, error, paused, remote);
+            return;
+        }
+        recovery = { options };
+        show("retrying");
+        schedule(recovery, 0);
+    },
+    onConnectionUp() {
+        if (recovery) {
+            clearTimeout(recovery.timer);
+            recovery = undefined;
+            show("hide");
+        } else {
+            Blazor.defaultReconnectionHandler.onConnectionUp();
+        }
+    }
+};
 
 retry.addEventListener("click", async () => {
-    const resume = panel.dataset.connection === "paused";
     retry.disabled = true;
     try {
-        const restored = await (resume ? Blazor.resumeCircuit() : Blazor.reconnect());
-        // Never reload a rejected circuit over local edits. The old DOM stays available for copying.
-        show(restored ? "hide" : "rejected");
+        await restore(panel.dataset.connection === "paused");
     } catch {
-        show(resume ? "paused" : "failed");
+        show("failed");
     } finally {
         retry.disabled = false;
     }
 });
+
+globalThis.MoHost = { findMissedLocation, reconnectionHandler };

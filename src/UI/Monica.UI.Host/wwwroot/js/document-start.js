@@ -1,3 +1,8 @@
-// Let the interactive router own history. The SSR navigation listener can otherwise start a fetch
-// for the same entry that a newly attached router is about to open as a different document.
-Blazor.start({ ssr: { disableDomPreservation: true } });
+// Module scripts register the recovery handler before DOMContentLoaded. Give only the
+// interactive router ownership of history, including a traversal during startup.
+document.addEventListener("DOMContentLoaded", () => {
+    Blazor.start({
+        ssr: { disableDomPreservation: true },
+        circuit: { reconnectionHandler: MoHost.reconnectionHandler }
+    });
+}, { once: true });

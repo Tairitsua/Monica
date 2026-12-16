@@ -1,8 +1,22 @@
 // Keep this guard independent of circuit availability and the order of server navigation handlers.
 const dirty = new Set();
+let confirmedReload = false;
+let prompted = false;
+
+export function hasDraft() {
+    for (const owner of dirty) {
+        if (owner.isConnected) return true;
+    }
+    return false;
+}
 
 function beforeUnload(event) {
-    if (![...dirty].some(owner => owner.isConnected)) return;
+    if (confirmedReload) {
+        confirmedReload = false;
+        return;
+    }
+    if (!hasDraft()) return;
+    prompted = true;
     event.preventDefault();
     event.returnValue = true;
 }
@@ -31,6 +45,33 @@ export function confirmDeparture(current, target) {
     const previous = new URL(current, document.baseURI);
     const next = new URL(target, document.baseURI);
     if (next.pathname === previous.pathname && next.search === previous.search && next.hash !== previous.hash) return true;
+    return confirmDiscard();
+}
+
+export function reloadDocument() {
+    if (!confirmDiscard()) return;
+    // The recovery action already asked once. An unrelated beforeunload listener still gets its vote.
+    confirmedReload = hasDraft();
+    if (!prompted) {
+        location.reload();
+        return;
+    }
+
+    // Firefox can ignore reload() after a canceled native reload. Replace the same history
+    // entry and force a document request even when the original URL has a fragment.
+    const target = location.href;
+    const temporary = new URL(target);
+    temporary.search += "&";
+    history.replaceState(history.state, "", temporary);
+    try {
+        location.replace(target);
+    } finally {
+        // Leave the URL intact if another beforeunload handler cancels the replacement.
+        history.replaceState(history.state, "", target);
+    }
+}
+
+function confirmDiscard() {
     const messages = new Set();
     for (const owner of dirty) {
         if (owner.isConnected) messages.add(owner.dataset.moDraft);
