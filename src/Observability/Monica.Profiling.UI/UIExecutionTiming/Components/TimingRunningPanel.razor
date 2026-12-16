@@ -13,7 +13,7 @@
         <span class="timing-result-count">@L["Common:VisibleCount", Matches.Count, Operations.Count]</span>
     </header>
     <div class="timing-running-search"><MoQuerySearch Query="@Search" QueryChanged="SearchChanged" Label="@L["Running:Search"]"
-                                Placeholder="@L["Design:RunningSearchPlaceholder"]" />
+                                Placeholder="@L["Design:RunningSearchPlaceholder"]" ClearLabel="@L["Common:Clear"]" />
     </div>
     @if (Matches.Count != 0)
     {
