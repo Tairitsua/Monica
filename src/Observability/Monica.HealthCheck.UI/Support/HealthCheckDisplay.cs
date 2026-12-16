@@ -4,33 +4,14 @@ using Monica.Modules;
 using Monica.UI.Shared.Components.Visual;
 using Monica.HealthCheck.Models;
 using Monica.UI.Icons;
-using MudBlazor;
 
 namespace Monica.HealthCheck.UI.Support;
 
 /// <summary>
-/// Maps health states to the shared MudBlazor semantic presentation contract.
+/// Maps health states to the Console semantic presentation contract.
 /// </summary>
 public static class HealthCheckDisplay
 {
-    /// <summary>Gets the semantic MudBlazor color for a health state.</summary>
-    public static Color Color(HealthCheckState state) => state switch
-    {
-        HealthCheckState.Healthy => MudBlazor.Color.Success,
-        HealthCheckState.Degraded => MudBlazor.Color.Warning,
-        HealthCheckState.Unhealthy => MudBlazor.Color.Error,
-        _ => MudBlazor.Color.Default
-    };
-
-    /// <summary>Gets the semantic MudBlazor alert severity for a health state.</summary>
-    public static Severity Severity(HealthCheckState state) => state switch
-    {
-        HealthCheckState.Healthy => MudBlazor.Severity.Success,
-        HealthCheckState.Degraded => MudBlazor.Severity.Warning,
-        HealthCheckState.Unhealthy => MudBlazor.Severity.Error,
-        _ => MudBlazor.Severity.Normal
-    };
-
     /// <summary>Gets the shared Monica icon for a health state.</summary>
     public static string Icon(HealthCheckState state) => state switch
     {
@@ -40,7 +21,8 @@ public static class HealthCheckDisplay
         _ => MoIcons.Help
     };
 
-    internal static MoVisualRole Role(HealthCheckState state) => state switch
+    /// <summary>Gets the status role for a visual indicator or a semantic callout.</summary>
+    public static MoVisualRole Role(HealthCheckState state) => state switch
     {
         HealthCheckState.Healthy => MoVisualRole.Success,
         HealthCheckState.Degraded => MoVisualRole.Warning,

@@ -83,7 +83,7 @@
     border-radius: 8px;
     transition: background-color 120ms ease;
 }
-.hc-env-row:hover, .hc-env-row.is-active { background: color-mix(in srgb, var(--mo-color-text) 3%, var(--mo-color-surface)); }
+.hc-env-row:hover, .hc-env-row[tabindex="0"] { background: color-mix(in srgb, var(--mo-color-text) 3%, var(--mo-color-surface)); }
 .hc-env-row.is-selected { background: color-mix(in srgb, var(--mo-color-accent) 8%, var(--mo-color-surface)); }
 
 .hc-env-id { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
