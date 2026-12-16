@@ -9,6 +9,7 @@ using Monica.Core.UI.UIObservableInstance.Models;
 using Monica.Core.UI.UIObservableInstance.Support;
 using Monica.UI.Shared.Components.Dialogs;
 using Monica.UI.Shared.Components.Visual;
+using Monica.UI.Shared.Services;
 
 namespace Monica.Core.UI.UIObservableInstance.Components;
 
@@ -22,7 +23,7 @@ public partial class ObservableWorkspace
     private DotNetObjectReference<ObservableWorkspace>? _receiver;
     private MoDialogSession? _confirmation;
     private ElementReference _root;
-    private readonly Queue<string> _pendingLocations = new();
+    private MoQueryNavigation _locations = null!;
     private ObservableViewQuery _query = default!;
     private bool _retired;
     private bool _busy;
@@ -44,6 +45,7 @@ public partial class ObservableWorkspace
     protected override Task OnInitializedAsync()
     {
         _query = new(Navigation);
+        _locations = new(Navigation);
         Navigation.LocationChanged += LocationChanged;
         return Workspace.Evidence is null ? RefreshAsync() : Task.CompletedTask;
     }
@@ -54,16 +56,7 @@ public partial class ObservableWorkspace
         _ = InvokeAsync(() =>
         {
             if (_retired) return;
-            if (_pendingLocations.Contains(args.Location, StringComparer.Ordinal))
-            {
-                while (_pendingLocations.Dequeue() != args.Location) { }
-                if (_pendingLocations.Count > 0) return;
-            }
-            else
-            {
-                _pendingLocations.Clear();
-            }
-
+            if (!_locations.Observe(args.Location)) return;
             _query = new(Navigation);
             if (_query["section"] != "registry") _registryRevealed = false;
             StateHasChanged();
@@ -144,16 +137,7 @@ public partial class ObservableWorkspace
     }, replace: false);
 
     private void Navigate(IReadOnlyDictionary<string, object?> values, bool replace)
-    {
-        // Interactive navigation acknowledges the URL asynchronously. Compose rapid inputs over the
-        // requested URL so a search edit cannot discard a facet selected immediately before it.
-        var basis = _pendingLocations.Count == 0 ? Navigation.Uri : _pendingLocations.Last();
-        var uri = Navigation.GetUriWithQueryParameters(basis, values);
-        if (string.Equals(uri, basis, StringComparison.Ordinal)) return;
-
-        _pendingLocations.Enqueue(uri);
-        Navigation.NavigateTo(uri, new NavigationOptions { ReplaceHistoryEntry = replace });
-    }
+        => _locations.Set(values, replace);
 
     private Task RefreshAsync() => StartOperation(ReadAsync);
 

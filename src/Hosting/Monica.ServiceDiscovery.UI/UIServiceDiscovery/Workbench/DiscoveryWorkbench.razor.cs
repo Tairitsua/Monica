@@ -12,6 +12,7 @@ using Monica.UI.Shell.Support;
 using Monica.ServiceDiscovery.Facades;
 using Monica.ServiceDiscovery.Models;
 using Monica.ServiceDiscovery.UI.UIServiceDiscovery.State;
+using Monica.UI.Shared.Services;
 
 namespace Monica.ServiceDiscovery.UI.UIServiceDiscovery.Workbench;
 
@@ -35,7 +36,7 @@ public partial class DiscoveryWorkbench : IAsyncDisposable
     ];
 
     private readonly CancellationTokenSource _lifetime = new();
-    private readonly List<string> _pendingLocations = [];
+    private MoQueryNavigation _locations = null!;
     private ElementReference _root;
     private Task? _keyboard;
     private IJSObjectReference? _keys;
@@ -88,27 +89,22 @@ public partial class DiscoveryWorkbench : IAsyncDisposable
             parameters.Where(item => !string.IsNullOrEmpty(item.Value))
                 .Select(item => new KeyValuePair<string, string?>(item.Key, item.Value)));
 
-    // A second edit can reach the circuit before the browser acknowledges the first URL.
-    private string Target => _pendingLocations.Count == 0 ? Nav.Uri : _pendingLocations[^1];
-
     internal string Here(params (string Key, string? Value)[] parameters) =>
-        Nav.GetUriWithQueryParameters(Target, parameters.ToDictionary(item => item.Key, item => (object?)item.Value));
+        Nav.GetUriWithQueryParameters(_locations.Target, parameters.ToDictionary(item => item.Key, item => (object?)item.Value));
 
     internal void Pick(string key, string? value, bool replace = false) => SetQuery(replace, (key, value));
 
     internal void SetQuery(bool replace, params (string Key, string? Value)[] parameters)
     {
         if (_disposed) return;
-        var target = Here(parameters);
-        if (target == Target) return;
-        _pendingLocations.Add(target);
-        Nav.NavigateTo(target, new NavigationOptions { ReplaceHistoryEntry = replace });
+        _locations.NavigateTo(Here(parameters), replace);
     }
 
     internal void OpenService(string appId) => SetQuery(false, ("inspect", appId), ("tab", null));
 
     protected override async Task OnInitializedAsync()
     {
+        _locations = new(Nav);
         Membership = Services.GetService<ServiceDiscoveryPageState>();
         if (Membership is not null)
         {
@@ -146,10 +142,7 @@ public partial class DiscoveryWorkbench : IAsyncDisposable
     private void OnLocationChanged(object? sender, LocationChangedEventArgs args)
     {
         if (_disposed) return;
-        var index = _pendingLocations.IndexOf(args.Location);
-        if (index < 0) _pendingLocations.Clear();
-        else _pendingLocations.RemoveRange(0, index + 1);
-        if (_pendingLocations.Count == 0 && Nav.ToAbsoluteUri(args.Location).AbsolutePath == Nav.ToAbsoluteUri(Current.Path).AbsolutePath)
+        if (_locations.Observe(args.Location) && Nav.ToAbsoluteUri(args.Location).AbsolutePath == Nav.ToAbsoluteUri(Current.Path).AbsolutePath)
             _ = InvokeAsync(StateHasChanged);
     }
 

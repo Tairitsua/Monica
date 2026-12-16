@@ -1,5 +1,4 @@
 using System.Globalization;
-using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.WebUtilities;
 using Monica.BuildingBlocks.Models;
 
@@ -33,8 +32,8 @@ internal sealed class BuildingBlockQueryState
             : show.Split(',', StringSplitOptions.TrimEntries).Where(DisplayFields.Contains).ToHashSet(StringComparer.Ordinal);
     }
 
-    internal static BuildingBlockQueryState Read(NavigationManager navigation, bool catalog)
-        => new(QueryHelpers.ParseQuery(new Uri(navigation.Uri).Query)
+    internal static BuildingBlockQueryState Read(string location, bool catalog)
+        => new(QueryHelpers.ParseQuery(new Uri(location).Query)
             .ToDictionary(pair => pair.Key, pair => (string?)pair.Value.ToString(), StringComparer.Ordinal), catalog);
 
     internal bool AllKinds { get; }
