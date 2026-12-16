@@ -11,7 +11,7 @@ namespace Monica.StateStore.Providers.Memory;
 /// Memory cache based state store implementation
 /// </summary>
 public class MemoryCacheProvider(IMemoryCache memoryCache, ILogger<MemoryCacheProvider> logger)
-    : StateStoreBase(logger), IMemoryStateStore, IStateStoreKeyTtlReader
+    : StateStoreBase, IMemoryStateStore, IStateStoreKeyTtlReader
 {
     // The provider serializes writes and removals. Reads observe a single published entry without locking.
     private readonly Lock _writeLock = new();
@@ -50,14 +50,14 @@ public class MemoryCacheProvider(IMemoryCache memoryCache, ILogger<MemoryCachePr
     public override Task SaveStateAsync<T>(string key, T value, CancellationToken cancellationToken = default, TimeSpan? ttl = null)
     {
         Save(key, value, ResolveExpiration(ttl));
-        Logger.LogDebug("Saved state with key: {Key}", key);
+        logger.LogDebug("Saved state with key: {Key}", key);
         return Task.CompletedTask;
     }
 
     public override Task DeleteStateAsync(string key, CancellationToken cancellationToken = default)
     {
         lock (_writeLock) Remove(key);
-        Logger.LogDebug("Deleted state with key: {Key}", key);
+        logger.LogDebug("Deleted state with key: {Key}", key);
         return Task.CompletedTask;
     }
 
@@ -68,7 +68,7 @@ public class MemoryCacheProvider(IMemoryCache memoryCache, ILogger<MemoryCachePr
             lock (_writeLock) Remove(key);
         }
 
-        Logger.LogDebug("Deleted {Count} states", keys.Count);
+        logger.LogDebug("Deleted {Count} states", keys.Count);
         return Task.CompletedTask;
     }
 
@@ -92,19 +92,19 @@ public class MemoryCacheProvider(IMemoryCache memoryCache, ILogger<MemoryCachePr
         {
             if (!memoryCache.TryGetValue(key, out var entry) || entry is not StateEntry<T> current)
             {
-                Logger.LogDebug("Key not found for ETag verification: {Key}", key);
+                logger.LogDebug("Key not found for ETag verification: {Key}", key);
                 return Task.FromResult<(bool, string?)>((false, null));
             }
 
             if (current.ETag != expectedETag)
             {
-                Logger.LogDebug("ETag mismatch for key: {Key}. Expected: {Expected}, Actual: {Actual}",
+                logger.LogDebug("ETag mismatch for key: {Key}. Expected: {Expected}, Actual: {Actual}",
                     key, expectedETag, current.ETag);
                 return Task.FromResult<(bool, string?)>((false, null));
             }
 
             var newETag = Publish(key, value, expiresAt, current).ETag;
-            Logger.LogDebug("Updated state with ETag verification for key: {Key}, NewETag: {ETag}", key, newETag);
+            logger.LogDebug("Updated state with ETag verification for key: {Key}, NewETag: {ETag}", key, newETag);
             return Task.FromResult<(bool, string?)>((true, newETag));
         }
     }
@@ -118,12 +118,12 @@ public class MemoryCacheProvider(IMemoryCache memoryCache, ILogger<MemoryCachePr
         {
             if (memoryCache.TryGetValue(key, out _))
             {
-                Logger.LogDebug("Key already exists, cannot save: {Key}", key);
+                logger.LogDebug("Key already exists, cannot save: {Key}", key);
                 return Task.FromResult(false);
             }
 
             Publish(key, value, expiresAt);
-            Logger.LogDebug("Saved state (if not exists) with key: {Key}", key);
+            logger.LogDebug("Saved state (if not exists) with key: {Key}", key);
             return Task.FromResult(true);
         }
     }
@@ -137,7 +137,7 @@ public class MemoryCacheProvider(IMemoryCache memoryCache, ILogger<MemoryCachePr
             .Select(pair => pair.Key)
             .ToList();
 
-        Logger.LogDebug("Found {Count} keys matching pattern: {Pattern}", keys.Count, pattern);
+        logger.LogDebug("Found {Count} keys matching pattern: {Pattern}", keys.Count, pattern);
         return Task.FromResult(keys);
     }
 
@@ -153,7 +153,7 @@ public class MemoryCacheProvider(IMemoryCache memoryCache, ILogger<MemoryCachePr
             Save(key, value, expiresAt);
         }
 
-        Logger.LogDebug("Saved {Count} states in bulk", items.Count);
+        logger.LogDebug("Saved {Count} states in bulk", items.Count);
         return Task.CompletedTask;
     }
 
@@ -183,13 +183,13 @@ public class MemoryCacheProvider(IMemoryCache memoryCache, ILogger<MemoryCachePr
 
             if (current.ETag != expectedETag)
             {
-                Logger.LogDebug("ETag mismatch for delete, key: {Key}. Expected: {Expected}, Actual: {Actual}",
+                logger.LogDebug("ETag mismatch for delete, key: {Key}. Expected: {Expected}, Actual: {Actual}",
                     key, expectedETag, current.ETag);
                 return Task.FromResult(false);
             }
 
             Remove(key);
-            Logger.LogDebug("Deleted state with ETag for key: {Key}", key);
+            logger.LogDebug("Deleted state with ETag for key: {Key}", key);
             return Task.FromResult(true);
         }
     }

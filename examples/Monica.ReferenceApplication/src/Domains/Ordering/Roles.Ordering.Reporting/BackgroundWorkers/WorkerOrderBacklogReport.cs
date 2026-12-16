@@ -22,7 +22,7 @@ public sealed class WorkerOrderBacklogReport(
     IRepositoryOrder repository,
     IOptions<OptionsOrdering> options,
     ILogger<WorkerOrderBacklogReport> logger)
-    : RecurringJob(logger)
+    : RecurringJob
 {
     /// <inheritdoc />
     public override async Task ExecuteAsync(CancellationToken cancellationToken)
@@ -38,7 +38,7 @@ public sealed class WorkerOrderBacklogReport(
             ? LogLevel.Warning
             : LogLevel.Information;
 
-        Logger.Log(
+        logger.Log(
             logLevel,
             "Ordering backlog contains {DraftOrderCount} draft order(s) out of {OrderCount}; warning threshold is {WarningThreshold}.",
             draftOrderCount,

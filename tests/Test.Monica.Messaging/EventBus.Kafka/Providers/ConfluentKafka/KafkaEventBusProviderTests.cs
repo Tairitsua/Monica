@@ -333,7 +333,7 @@ public sealed class KafkaEventBusProviderTests
             cluster,
             messageFactory ?? Substitute.For<IEventMessageFactory>(),
             Options.Create(options ?? new ModuleEventBusKafkaOption()),
-            NullLoggerFactory.Instance,
+            NullLogger<KafkaEventBusProvider>.Instance,
             factory);
     }
 

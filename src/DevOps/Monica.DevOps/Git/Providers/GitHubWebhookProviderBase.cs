@@ -21,7 +21,7 @@ namespace Monica.DevOps.Git.Providers;
 /// </remarks>
 public abstract class GitHubWebhookProviderBase(
     IOptions<ModuleGitOption> options,
-    ILogger logger) : GitWebhookProviderBase(logger)
+    ILogger logger) : GitWebhookProviderBase
 {
     /// <summary>
     /// Gets the startup-frozen module options. Derived providers must not mutate them.
@@ -89,7 +89,7 @@ public abstract class GitHubWebhookProviderBase(
         }
         catch (JsonException ex)
         {
-            Logger.LogWarning(ex, "Invalid GitHub webhook JSON payload.");
+            logger.LogWarning(ex, "Invalid GitHub webhook JSON payload.");
             return GitWebhookProcessResult.Rejected(
                 "GitHub webhook payload is not valid JSON.",
                 StatusCodes.Status400BadRequest, eventName);

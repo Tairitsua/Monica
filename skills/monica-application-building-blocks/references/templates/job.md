@@ -10,12 +10,11 @@ Put `Worker{Purpose}` or `Job{Purpose}` in the owning role's `BackgroundWorkers/
 
 ## Minimal implementation
 
-Pass `ILogger<TConcreteJob>` to the base constructor. The following alternatives delegate the business operation to an application-owned [domain service](domain-service.md). The cron and retry policy illustrate an explicit choice; use `[JobConfig]` only for required overrides.
+Both job bases have parameterless constructors. The examples inject only the [domain service](domain-service.md) that performs the work. Add `ILogger<TConcreteJob>` when the job writes application logs. Use `RecordExecutionLogAsync` during a scheduled attempt for milestones that belong in execution history. Apply `[JobConfig]` only for required overrides.
 
 ### Recurring job
 
 ```csharp
-using Microsoft.Extensions.Logging;
 using Monica.JobScheduler.Abstractions;
 using Monica.JobScheduler.Annotations;
 using Monica.ApplicationModel.Annotations;
@@ -28,10 +27,8 @@ namespace $ApplicationNamespace$.BackgroundWorkers;
     Description = "Refreshes order snapshots on a fixed schedule.",
     Tags = ["$SubdomainTag$", "$FeatureTag$"])]
 [BuildingBlockRequirement("$RequirementId$")]
-public sealed class WorkerRefreshOrderSnapshot(
-    DomainRefreshOrderSnapshot domainService,
-    ILogger<WorkerRefreshOrderSnapshot> logger)
-    : RecurringJob(logger)
+public sealed class WorkerRefreshOrderSnapshot(DomainRefreshOrderSnapshot domainService)
+    : RecurringJob
 {
     public override async Task ExecuteAsync(CancellationToken cancellationToken)
     {
@@ -43,7 +40,6 @@ public sealed class WorkerRefreshOrderSnapshot(
 ### Triggered job
 
 ```csharp
-using Microsoft.Extensions.Logging;
 using Monica.JobScheduler.Abstractions;
 using Monica.ApplicationModel.Annotations;
 
@@ -59,10 +55,8 @@ public sealed class RefreshOrderSnapshotArgs
     Description = "Refreshes one order snapshot asynchronously.",
     Tags = ["$SubdomainTag$", "$FeatureTag$"])]
 [BuildingBlockRequirement("$RequirementId$")]
-public sealed class JobRefreshOrderSnapshot(
-    DomainRefreshOrderSnapshot domainService,
-    ILogger<JobRefreshOrderSnapshot> logger)
-    : TriggeredJob<RefreshOrderSnapshotArgs>(logger)
+public sealed class JobRefreshOrderSnapshot(DomainRefreshOrderSnapshot domainService)
+    : TriggeredJob<RefreshOrderSnapshotArgs>
 {
     public override async Task ExecuteAsync(
         RefreshOrderSnapshotArgs parameters,

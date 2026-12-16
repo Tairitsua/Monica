@@ -4,7 +4,11 @@ Derive the role's resource service from `Monica.WebApi.Crud.Services.CrudService
 
 The discovery marker is `Monica.WebApi.Crud.Abstractions.ICrudApplicationService`. Configure `Monica.WebApi.Crud.Models.CrudControllerOption` through `configureCrud`. Its `Pagination` supplies `IOptions<AutoControllerPaginationOption>` to request validation; `LimitedResultRequestDto.ApplyDefaults` also accepts the pagination settings directly.
 
+Pass the `IEfEntityStore<TEntity, TKey>` implementation and the scoped `ICachedServiceProvider` to the base constructor. CRUD extensions can use the protected `CachedServiceProvider` for [on-demand infrastructure](../../monica-infra-hosting/references/dependency-injection.md#scoped-infrastructure-cache). Inject business collaborators and any `ILogger<TConcreteService>` directly.
+
 ```csharp
+using Monica.Core.DependencyInjection.Abstractions;
+
 [Mapper(RequiredMappingStrategy = RequiredMappingStrategy.Target)]
 public static partial class MapperStockItem
 {
@@ -12,8 +16,10 @@ public static partial class MapperStockItem
     public static partial IQueryable<StockItemRow> ProjectRows(IQueryable<StockItem> query);
 }
 
-public sealed class CrudServiceStockItem(RepositoryStockItem repository)
-    : CrudService<StockItem, int, StockItemDetail, StockItemRow, CrudPageRequestDto>(repository)
+public sealed class CrudServiceStockItem(
+    RepositoryStockItem repository,
+    ICachedServiceProvider serviceProvider)
+    : CrudService<StockItem, int, StockItemDetail, StockItemRow, CrudPageRequestDto>(repository, serviceProvider)
 {
     protected override Task<StockItemDetail> ToDetailAsync(StockItem entity, CancellationToken ct)
         => Task.FromResult(MapperStockItem.ToDetail(entity));

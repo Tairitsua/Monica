@@ -1,5 +1,4 @@
 using Microsoft.Extensions.DependencyInjection;
-using Monica.Core.DependencyInjection.Abstractions;
 
 namespace Monica.Testing.BuildingBlocks;
 
@@ -17,14 +16,12 @@ public sealed class BuildingBlockFixture<TBuildingBlock> : IDisposable, IAsyncDi
     internal BuildingBlockFixture(
         ServiceProvider rootProvider,
         AsyncServiceScope scope,
-        TBuildingBlock unit,
-        ICachedServiceProvider cachedServiceProvider)
+        TBuildingBlock unit)
     {
         _rootProvider = rootProvider;
         _scope = scope;
         BuildingBlock = unit;
         Services = scope.ServiceProvider;
-        CachedServiceProvider = cachedServiceProvider;
     }
 
     /// <summary>
@@ -36,11 +33,6 @@ public sealed class BuildingBlockFixture<TBuildingBlock> : IDisposable, IAsyncDi
     /// Gets the scoped service provider that created the Building Block instance.
     /// </summary>
     public IServiceProvider Services { get; }
-
-    /// <summary>
-    /// Gets the Monica cached service provider assigned to the building block when the building block supports it.
-    /// </summary>
-    public ICachedServiceProvider CachedServiceProvider { get; }
 
     /// <summary>
     /// Creates a builder for an arbitrary Building Block.

@@ -12,7 +12,9 @@ namespace Roles.Ordering.Reporting.HandlersQuery;
 /// <summary>Counts draft orders for authorized internal callers on the reporting owner.</summary>
 [BuildingBlockMetadata("Read order backlog")]
 [Authorize(Policy = "ReadOrderBacklog")]
-public sealed class QueryHandlerGetOrderBacklog(IRepositoryOrder repository)
+public sealed class QueryHandlerGetOrderBacklog(
+    IRepositoryOrder repository,
+    ILogger<QueryHandlerGetOrderBacklog> logger)
     : ApplicationRequestHandler<QueryGetOrderBacklog, Result<OrderBacklogDto>>
 {
     /// <inheritdoc />
@@ -20,7 +22,7 @@ public sealed class QueryHandlerGetOrderBacklog(IRepositoryOrder repository)
     {
         var orders = await repository.ListAsync(cancellationToken);
         var drafts = orders.Count(order => order.CaptureSnapshot().Status == OrderStatus.Draft);
-        Logger.LogInformation("Read the reporting backlog of {DraftOrders} draft orders.", drafts);
+        logger.LogInformation("Read the reporting backlog of {DraftOrders} draft orders.", drafts);
         return Result.Success(new OrderBacklogDto(drafts));
     }
 }

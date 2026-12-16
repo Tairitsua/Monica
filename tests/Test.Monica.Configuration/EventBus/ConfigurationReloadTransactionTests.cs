@@ -183,9 +183,9 @@ public sealed class ConfigurationReloadTransactionTests
         IServiceScopeFactory scopeFactory,
         IEventHandlerInvoker invoker,
         IEventSubscriptionRegistry subscriptions,
-        ILoggerFactory loggerFactory,
+        ILogger<LoopbackConfigurationBus> logger,
         IOptions<ModuleConfigurationEventBusOption> options)
-        : DistributedEventBusBase(scopeFactory, invoker, subscriptions, loggerFactory,
+        : DistributedEventBusBase(scopeFactory, invoker, subscriptions, logger,
             options.Value.DistributedEventBusServiceKey), IEventTransport
     {
         public List<object> PublishedEvents { get; } = [];

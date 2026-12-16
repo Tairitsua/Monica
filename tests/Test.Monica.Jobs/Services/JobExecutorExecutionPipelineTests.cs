@@ -36,6 +36,34 @@ public sealed class JobExecutorExecutionPipelineTests
     }
 
     [Fact]
+    public async Task ExecuteTriggeredJobAsync_WhenJobHasNoLogger_ShouldBindHistoryOnlyForTheAttempt()
+    {
+        await using var provider = CreateProvider(new RecordingPipeline(), services => services.AddScoped<HistoryJob>());
+        await using var scope = provider.CreateAsyncScope();
+        var token = TestContext.Current.CancellationToken;
+        var entries = new List<string>();
+        var args = new TestArguments("snapshot complete");
+
+        await new JobExecutor().ExecuteTriggeredJobAsync(new JobExecutionContext
+        {
+            InstanceId = "triggered-history",
+            ServiceProvider = scope.ServiceProvider,
+            JobType = typeof(HistoryJob),
+            JobArgs = args,
+            CancellationToken = token,
+            WriteExecutionLogAsync = (message, _, _, _) =>
+            {
+                entries.Add(message);
+                return Task.CompletedTask;
+            }
+        });
+
+        entries.Should().Equal(args.Value);
+        var job = scope.ServiceProvider.GetRequiredService<HistoryJob>();
+        await Assert.ThrowsAsync<InvalidOperationException>(() => job.ExecuteAsync(args, token));
+    }
+
+    [Fact]
     public async Task ExecuteTriggeredJobAsync_WhenUserCodeFails_ShouldPreserveExceptionIdentity()
     {
         var expected = new TestJobException("failure");
@@ -128,6 +156,12 @@ public sealed class JobExecutorExecutionPipelineTests
     }
 
     private sealed record TestArguments(string Value);
+
+    private sealed class HistoryJob : TriggeredJob<TestArguments>
+    {
+        public override Task ExecuteAsync(TestArguments parameters, CancellationToken cancellationToken)
+            => RecordExecutionLogAsync(parameters.Value, cancellationToken: cancellationToken);
+    }
 
     private sealed class FailingTriggeredJob(Exception exception) : ITriggeredJob<TestArguments>
     {

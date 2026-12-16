@@ -1,4 +1,3 @@
-using Microsoft.Extensions.Logging;
 using Monica.StateStore.Queries;
 
 namespace Monica.StateStore.Abstractions;
@@ -6,7 +5,7 @@ namespace Monica.StateStore.Abstractions;
 /// <summary>
 /// Abstract base class for distributed state store implementations
 /// </summary>
-public abstract class DistributedStateStoreBase(ILogger logger) : StateStoreBase(logger), IDistributedStateStore
+public abstract class DistributedStateStoreBase : StateStoreBase, IDistributedStateStore
 {
     public abstract Task<Dictionary<string, T?>> QueryStateAsync<T>(Func<QueryBuilder<T>, IFinishedQueryBuilder<T>> query,
         CancellationToken cancellationToken = default) where T : class;

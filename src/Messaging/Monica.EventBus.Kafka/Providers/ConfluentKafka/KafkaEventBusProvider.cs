@@ -20,7 +20,7 @@ namespace Monica.EventBus.Kafka.Providers.ConfluentKafka;
 /// <param name="clusterConfigProvider">Provides Kafka cluster settings.</param>
 /// <param name="messageFactory">Captures stable metadata and the JSON payload.</param>
 /// <param name="options">Provides Kafka event bus options.</param>
-/// <param name="loggerFactory">Creates the event bus logger.</param>
+/// <param name="logger">The host-owned logger for this event bus.</param>
 /// <param name="serviceKey">An optional keyed-provider identifier.</param>
 public sealed class KafkaEventBusProvider(
     IServiceScopeFactory serviceScopeFactory,
@@ -29,9 +29,9 @@ public sealed class KafkaEventBusProvider(
     IKafkaClusterConfigProvider clusterConfigProvider,
     IEventMessageFactory messageFactory,
     IOptions<ModuleEventBusKafkaOption> options,
-    ILoggerFactory loggerFactory,
+    ILogger<KafkaEventBusProvider> logger,
     string? serviceKey = null)
-    : DistributedEventBusBase(serviceScopeFactory, eventHandlerInvoker, subscriptionManager, loggerFactory, serviceKey), IEventBatchTransport, IDisposable
+    : DistributedEventBusBase(serviceScopeFactory, eventHandlerInvoker, subscriptionManager, logger, serviceKey), IEventBatchTransport, IDisposable
 {
     // Starting a produce request and disposing the native handle must be mutually exclusive. Once
     // queued, librdkafka owns the delivery and Flush drains it during shutdown.
@@ -57,11 +57,11 @@ public sealed class KafkaEventBusProvider(
         IKafkaClusterConfigProvider clusterConfigProvider,
         IEventMessageFactory messageFactory,
         IOptions<ModuleEventBusKafkaOption> options,
-        ILoggerFactory loggerFactory,
+        ILogger<KafkaEventBusProvider> logger,
         Func<ProducerConfig, IProducer<string, string>> producerFactory,
         string? serviceKey = null)
         : this(serviceScopeFactory, eventHandlerInvoker, subscriptionManager, clusterConfigProvider,
-            messageFactory, options, loggerFactory, serviceKey)
+            messageFactory, options, logger, serviceKey)
     {
         ArgumentNullException.ThrowIfNull(producerFactory);
         _producer = new(() => producerFactory(KafkaClientConfigFactory.BuildProducerConfig(

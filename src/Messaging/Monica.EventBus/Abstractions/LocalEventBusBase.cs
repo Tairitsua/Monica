@@ -12,15 +12,15 @@ namespace Monica.EventBus.Abstractions;
 /// <param name="serviceScopeFactory">Creates scopes for event handlers.</param>
 /// <param name="eventHandlerInvoker">Invokes resolved event handlers.</param>
 /// <param name="subscriptionManager">Owns this host's subscription catalog.</param>
-/// <param name="loggerFactory">Creates the logger for the concrete event bus.</param>
+/// <param name="logger">The host-owned logger for the concrete event bus.</param>
 /// <param name="serviceKey">An optional keyed-provider identifier.</param>
 public abstract class LocalEventBusBase(
     IServiceScopeFactory serviceScopeFactory,
     IEventHandlerInvoker eventHandlerInvoker,
     IEventSubscriptionRegistry subscriptionManager,
-    ILoggerFactory loggerFactory,
+    ILogger logger,
     string? serviceKey = null)
-    : EventBusBase(serviceScopeFactory, eventHandlerInvoker, subscriptionManager, loggerFactory, serviceKey), ILocalEventBus
+    : EventBusBase(serviceScopeFactory, eventHandlerInvoker, subscriptionManager, logger, serviceKey), ILocalEventBus
 {
     /// <summary>
     /// For the local event bus, publishing means triggering handlers directly.

@@ -19,6 +19,7 @@ builder.AddMonica(monica =>
 ```
 
 - `SetCommonDistributedStateStoreProvider<TProvider>()` plugs in a custom `IDistributedStateStore`. Requesting distributed storage without registering a provider fails composition rather than falling back to memory.
+- Custom providers can derive from `StateStoreBase` or `DistributedStateStoreBase`. Both have parameterless constructors. Only providers that log need to inject `ILogger<TProvider>`.
 - **Keyed stores:** use `AddKeyedCommonStateStore(key, useDistributed: true)`, `AddKeyedStateStore<TProvider>(key)`, or `AddKeyedRedisStateStore(key, configureOptions)`, and resolve via `GetRequiredKeyedService<IStateStore>(key)`. Keyed stores never replace the unkeyed default.
 - **Shared Redis connections:** other Redis infrastructure can reuse `IRedisConnectionFactory.CreateConnection(RedisConnectionConfiguration, ERedisConnectionType)` directly (register multiplexers as host-owned singletons; Cluster mode requires database `0`; Sentinel control credentials are separate via `SentinelUser`/`SentinelPassword` unless using the single-password `UseSentinelConnection` helper).
 

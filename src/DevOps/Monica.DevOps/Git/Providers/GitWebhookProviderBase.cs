@@ -2,7 +2,6 @@ using System.Buffers;
 using System.Diagnostics.CodeAnalysis;
 using System.Text.Json;
 using Microsoft.AspNetCore.Http;
-using Microsoft.Extensions.Logging;
 using Monica.DevOps.Git.Abstractions;
 using Monica.DevOps.Git.Models;
 
@@ -11,13 +10,8 @@ namespace Monica.DevOps.Git.Providers;
 /// <summary>
 /// Base class for webhook providers.
 /// </summary>
-public abstract class GitWebhookProviderBase(ILogger logger) : IGitWebhookProvider
+public abstract class GitWebhookProviderBase : IGitWebhookProvider
 {
-    /// <summary>
-    /// Gets the logger.
-    /// </summary>
-    protected ILogger Logger { get; } = logger;
-
     /// <inheritdoc />
     public abstract string ProviderKey { get; }
 

@@ -784,8 +784,10 @@ public sealed class ModelQueryCrudRepository(ModelQueryCrudContext context)
     : EfRepository<ModelQueryCrudContext, ModelQueryCrudRow, int>(context);
 
 [Route("model-query-crud")]
-public sealed class CrudServiceModelQueryFixture(ModelQueryCrudRepository repository)
-    : CrudService<ModelQueryCrudRow, int, ModelQueryCrudDetail, ModelQueryCrudDto, CrudPageRequestDto>(repository)
+public sealed class CrudServiceModelQueryFixture(
+    ModelQueryCrudRepository repository,
+    ICachedServiceProvider serviceProvider)
+    : CrudService<ModelQueryCrudRow, int, ModelQueryCrudDetail, ModelQueryCrudDto, CrudPageRequestDto>(repository, serviceProvider)
 {
     protected override Task<ModelQueryCrudDetail> ToDetailAsync(ModelQueryCrudRow entity, CancellationToken ct)
         => Task.FromResult(new ModelQueryCrudDetail(entity.Number, entity.Region, entity.Carrier));
@@ -822,8 +824,10 @@ public sealed class UuidCursorRepository(ModelQueryCrudContext context)
     : EfRepository<ModelQueryCrudContext, UuidCursorRow, Guid>(context);
 
 [Route("uuid-cursor")]
-public sealed class CrudServiceUuidCursorFixture(UuidCursorRepository repository)
-    : CrudService<UuidCursorRow, Guid, UuidCursorDto, UuidCursorDto, CrudPageRequestDto>(repository)
+public sealed class CrudServiceUuidCursorFixture(
+    UuidCursorRepository repository,
+    ICachedServiceProvider serviceProvider)
+    : CrudService<UuidCursorRow, Guid, UuidCursorDto, UuidCursorDto, CrudPageRequestDto>(repository, serviceProvider)
 {
     protected override Task<UuidCursorDto> ToDetailAsync(UuidCursorRow entity, CancellationToken ct)
         => Task.FromResult(new UuidCursorDto { Id = entity.Id });
@@ -839,8 +843,10 @@ public sealed record CatalogCreateInput(string Number, string Region, string Car
 public sealed record CatalogUpdateInput(string Number);
 public sealed record CatalogExportRow(string Number);
 
-public sealed class CrudServiceCatalogFixture(ModelQueryCrudRepository repository)
-    : CrudService<ModelQueryCrudRow, int, ModelQueryCrudDetail, ModelQueryCrudDto, CrudPageRequestDto>(repository)
+public sealed class CrudServiceCatalogFixture(
+    ModelQueryCrudRepository repository,
+    ICachedServiceProvider serviceProvider)
+    : CrudService<ModelQueryCrudRow, int, ModelQueryCrudDetail, ModelQueryCrudDto, CrudPageRequestDto>(repository, serviceProvider)
 {
     protected override Task<ModelQueryCrudDetail> ToDetailAsync(ModelQueryCrudRow entity, CancellationToken ct)
         => Task.FromResult(new ModelQueryCrudDetail(entity.Number, entity.Region, entity.Carrier));

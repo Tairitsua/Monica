@@ -129,7 +129,6 @@
     private string FilterLabel(ConventionFinding filter) => filter switch
     {
         ConventionFinding.Attention => L["Workbench:FindingFilters:Attention"],
-        ConventionFinding.BypassesActivation => L["Workbench:FindingFilters:BypassesActivation"],
         ConventionFinding.ConcreteOnly => L["Workbench:FindingFilters:ConcreteOnly"],
         _ => Reason(L, filter)
     };
@@ -143,7 +142,6 @@
         return reason switch
         {
             ConventionFinding.NotRegistered => L["Workbench:Consequence:NotRegistered"],
-            ConventionFinding.BypassesActivation => L["Workbench:Consequence:BypassesActivation", exposure!.Winner!.Index],
             ConventionFinding.ResolvesElsewhere => L["Workbench:Consequence:ResolvesElsewhere", exposure!.Identity!.Display, Implementation(L, exposure.Winner!)],
             ConventionFinding.RegisteredTwice => L["Workbench:Consequence:RegisteredTwice", exposure!.Identity!.Display,
                 exposure.Identity.Descriptors.Count(d => DependencyInjectionWorkbenchSnapshot.NamesImplementation(d, implementation.Type))],

@@ -20,8 +20,8 @@
                 {
                     var attention = snapshot.Implementations.Count(i => i.NeedsAttention);
                     var role = snapshot.Implementations.Length == 0 ? MoVisualRole.Neutral : attention == 0
-                        ? MoVisualRole.Success : snapshot.Implementations.Any(i => i.Matches(ConventionFinding.NotRegistered) ||
-                            i.Matches(ConventionFinding.BypassesActivation)) ? MoVisualRole.Error : MoVisualRole.Warning;
+                        ? MoVisualRole.Success : snapshot.Implementations.Any(i => i.Matches(ConventionFinding.NotRegistered))
+                            ? MoVisualRole.Error : MoVisualRole.Warning;
                     <span class="mo-vl-status mo-vl-status--pill @role.ToCssClass()">
                         <span class="mo-vl-status-dot" aria-hidden="true"></span>
                         @(snapshot.Implementations.Length == 0 ? L["Workbench:Status:None"] : attention switch

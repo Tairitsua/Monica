@@ -28,7 +28,7 @@ public sealed class EventHandlerInvokerTests
             host.Services.GetRequiredService<IServiceScopeFactory>(),
             new EventHandlerInvoker(),
             new EventSubscriptionRegistry(NullLogger<EventSubscriptionRegistry>.Instance),
-            NullLoggerFactory.Instance);
+            NullLogger<LocalEventBus>.Instance);
         await eventBus.SubscribeAsync<TestEvent, AsyncOnlyDisposableHandler>();
 
         await eventBus.PublishAsync(
@@ -56,7 +56,7 @@ public sealed class EventHandlerInvokerTests
             provider.GetRequiredService<IServiceScopeFactory>(),
             new EventHandlerInvoker(),
             new EventSubscriptionRegistry(NullLogger<EventSubscriptionRegistry>.Instance),
-            NullLoggerFactory.Instance);
+            NullLogger<LocalEventBus>.Instance);
         await eventBus.SubscribeAsync<TestEvent, ThrowingHandler>();
 
         Func<Task> publish = () => eventBus.PublishAsync(

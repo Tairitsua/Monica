@@ -35,14 +35,16 @@ public sealed class MediatorDispatchAnalyzerTests
             using Microsoft.AspNetCore.Components;
             using Microsoft.AspNetCore.Mvc;
             using Microsoft.Extensions.DependencyInjection;
+            using Monica.Core.DependencyInjection.Services;
             using Monica.Core.Mediator;
             public sealed class Consumer(IMediator first, IEnumerable<Mediator> concrete)
             {
                 [Inject] public IMediator Dispatcher { get; set; } = null!;
-                public void Action([FromServices] IMediator service, IServiceProvider services)
+                public void Action([FromServices] IMediator service, IServiceProvider services, CachedServiceProvider cache)
                 {
                     _ = services.GetRequiredKeyedService<IMediator>("primary");
                     _ = services.GetService(typeof(Mediator));
+                    _ = cache.GetService(typeof(IMediator));
                     _ = services.GetServices<IMediator>();
                     Action<IMediator> endpoint = (IMediator inferred) => { };
                     _ = ActivatorUtilities.GetServiceOrCreateInstance(services, typeof(IMediator));
@@ -56,7 +58,7 @@ public sealed class MediatorDispatchAnalyzerTests
         var sites = diagnostics.OrderBy(diagnostic => diagnostic.Location.SourceSpan.Start)
             .Select(diagnostic => diagnostic.Location.SourceTree!.GetText().ToString(diagnostic.Location.SourceSpan));
         Assert.Equal(["first", "concrete", "Dispatcher", "service", """services.GetRequiredKeyedService<IMediator>("primary")""",
-            "services.GetService(typeof(Mediator))", "services.GetServices<IMediator>()", "inferred",
+            "services.GetService(typeof(Mediator))", "cache.GetService(typeof(IMediator))", "services.GetServices<IMediator>()", "inferred",
             "ActivatorUtilities.GetServiceOrCreateInstance(services, typeof(IMediator))"], sites);
     }
 

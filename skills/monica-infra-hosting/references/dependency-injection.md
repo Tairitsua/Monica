@@ -2,11 +2,17 @@
 
 Within the host's `ConfigureTypeDiscovery(...)` scope, `monica.AddDependencyInjection()` requires a lifetime from `ITransientDependency`, `IScopedDependency`, `ISingletonDependency`, or an explicit attribute such as `[Dependency(ServiceLifetime.Scoped)]`. A bare `[Dependency]` supplies no lifetime.
 
-## Conventional registration and ServiceBase
+## Constructor injection and lifetime
 
-- Derive scoped or transient services from `ServiceBase` (`Monica.Core.DependencyInjection.Abstractions` in `Monica.Core`) for lazily resolved `Logger` (categorized by concrete type) once activated.
-- Prefer constructor injection. Framework services using `ICachedServiceProvider` share one resolution per scope, type and key. Missing services return `null` for optional lookups and throw for required lookups in either order.
-- **Missing service troubleshooting:** verify assembly discovery scope, concrete class modifier, and lifetime marker/attribute before manually registering duplicates.
+`ApplicationService`, `DomainService` and `EventHandlerBase` default to transient registration. Declare dependencies on concrete constructors, including `ILogger<TConcrete>` only when logging. Scoped and singleton interfaces forward to the same exposed implementation under the same key.
+
+For missing registrations, check discovery scope, concrete type, lifetime and exposed services before registering duplicates.
+
+## Scoped infrastructure cache
+
+Reserve explicit constructor injection of `ICachedServiceProvider` (`Monica.Core.DependencyInjection.Abstractions`) for extensible infrastructure such as `RepositoryDbContext`, `ApiClient` and `CrudService`. Never use it for implicit `Logger` access or business dependencies.
+
+The cache reuses results by type and key within one scope, **including transient services**. Missing optional lookups return `null` and required lookups throw in either order. Never capture the cache in a singleton or carry it into background work across scopes.
 
 ## Diagnostics and workbench
 

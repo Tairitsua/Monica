@@ -49,7 +49,7 @@ For a complete role-local HTTP variant, see the [connected example](../scenarios
 
 ## Common mistakes
 
-- Inject only the collaborators the handler uses. Access the inherited `Logger` in methods, not during construction. Leave dispatch to Monica; call other operations through their generated domain APIs.
+- Inject only the collaborators the handler uses. Include `ILogger<THandler>` in the primary constructor if the handler logs. Call other operations through their generated domain APIs.
 - Do not implicitly hijack the caller's transaction ownership by opening an independent DI scope or manual UnitOfWork inside a reusable command handler; that breaks `ApiTransaction.Shared` composition and hides outer retry boundaries ([commit and ownership](../scenarios/composition-by-semantics.md#what-must-commit-together)).
 - Do not wrap a response twice or turn a failure into successful data. Inspect child results: returning a failure does not itself request rollback.
 - Do not save a repository independently or assume a query opens a write transaction. For slow external work, choose the [commit boundary](../scenarios/composition-by-semantics.md#what-must-commit-together) before coding.

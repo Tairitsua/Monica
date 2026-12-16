@@ -18,7 +18,7 @@ public abstract class SignalRHub<TContract>(
     /// <summary>
     /// Gets the logger used by the hub base class.
     /// </summary>
-    protected ILogger Logger => logger;
+    protected ILogger Logger { get; } = logger;
 
     /// <inheritdoc />
     public override async Task OnConnectedAsync()
