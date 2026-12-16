@@ -62,7 +62,7 @@ else
             <div class="sv-toolbar-row">
                 <MoQuerySearch Query="@Workbench.Param("q")" Label="@T("epSearchPlaceholder")" ClearLabel="@T("clearSearch")" />
                 <select class="mo-input mo-select-compact sv-select-field" aria-label="@T("epScopeAll")"
-                        @bind:get="Scope" @bind:set='value => Workbench.Pick("scope", value == "all" ? null : value)'>
+                        value="@Scope" data-mo-query-key="scope" data-mo-default="all">
                     <option value="all">@T("epScopeAll") (@Scopes.Length)</option>
                     @if (Scope != "all" && !Scopes.Contains(Scope))
                     {

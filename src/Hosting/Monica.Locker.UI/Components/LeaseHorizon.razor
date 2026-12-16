@@ -20,7 +20,7 @@
         <div class="lh-sort">
             <span>@L["Design:SortLabel"]</span>
             <select class="mo-input" aria-label="@L["Design:SortLabel"]" value="@(Sort ?? "urgency")"
-                    @onchange="@((ChangeEventArgs args) => Set("sort", args.Value is "urgency" ? null : args.Value?.ToString()))">
+                    data-mo-query-key="sort" data-mo-default="urgency" data-mo-replace>
                 <option value="urgency">@L["Design:SortUrgency"]</option>
                 <option value="tenure">@L["Design:SortTenure"]</option>
                 <option value="name">@L["Design:SortName"]</option>
@@ -257,7 +257,7 @@
     private bool HasFilters => Authority is not null || Holder is not null || NormalizedState is not null || !string.IsNullOrWhiteSpace(Search);
     private int PageCount => Math.Max(1, (_sorted.Count + PageSize - 1) / PageSize);
     private int _page;
-    private string? _appliedSearch;
+    private (string? Search, string? Sort) _applied;
     private bool _unavailable;
     private List<LeaseRow> _scope = [], _sorted = [];
     private double _left, _right;
@@ -286,9 +286,9 @@
 
     protected override void OnParametersSet()
     {
-        if (_appliedSearch != Search)
+        if (_applied != (Search, Sort))
         {
-            _appliedSearch = Search;
+            _applied = (Search, Sort);
             _page = 0;
         }
         var terms = Search?.Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries) ?? [];

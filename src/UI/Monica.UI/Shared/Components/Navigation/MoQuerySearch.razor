@@ -1,6 +1,4 @@
-@inject IJSRuntime JS
-
-<mo-query-search data-query="@(Query ?? string.Empty)" data-query-key="@QueryKey" data-reset-keys="@ResetKeys"
+<mo-query-search data-query="@(Query ?? string.Empty)" data-mo-query-key="@QueryKey" data-mo-reset-keys="@ResetKeys"
                  class="@(ClearLabel is null ? null : "mo-vl-search-clearable")">
     <MoIcon Icon="@MoIcons.Search" Size="1rem" />
     <input type="search" class="mo-input" value="@_initialQuery" spellcheck="false"
@@ -36,18 +34,4 @@
 
     // Updating the input's value on each render would overwrite newer, unacknowledged edits.
     protected override void OnInitialized() => _initialQuery = Query;
-
-    protected override async Task OnAfterRenderAsync(bool firstRender)
-    {
-        if (!firstRender) return;
-
-        try
-        {
-            await JS.InvokeVoidAsync("import", "./_content/Monica.UI/Shared/Components/Navigation/MoQuerySearch.razor.js");
-        }
-        catch (JSDisconnectedException)
-        {
-            // The document left while the browser was loading the element.
-        }
-    }
 }

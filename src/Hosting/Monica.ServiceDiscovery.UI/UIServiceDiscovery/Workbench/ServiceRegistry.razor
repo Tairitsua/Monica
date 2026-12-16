@@ -56,7 +56,7 @@ else
                     <div class="sv-toolbar-row">
                         <MoQuerySearch Query="@Q" Label="@T("searchPlaceholder")" ClearLabel="@T("clearSearch")" />
                         <select class="mo-input mo-select-compact sv-select-field sv-reg-select" aria-label="@T("colDomains")"
-                                @bind:get="Domain" @bind:set='value => Workbench.Pick("domain", value == "all" ? null : value)'>
+                                value="@Domain" data-mo-query-key="domain" data-mo-default="all">
                             <option value="all">@T("allDomains") (@DomainOptions.Length)</option>
                             <option value="unassigned">@T("unassignedDomain")</option>
                             @if (Domain is not ("all" or "unassigned") && !DomainOptions.Contains(Domain))
@@ -69,7 +69,7 @@ else
                             }
                         </select>
                         <select class="mo-input mo-select-compact sv-select-field sv-reg-select" aria-label="@T("sortLabel")"
-                                @bind:get="Sort" @bind:set='value => Workbench.Pick("sort", value == "attention" ? null : value)'>
+                                value="@Sort" data-mo-query-key="sort" data-mo-default="attention">
                             @foreach (var value in Sorts)
                             {
                                 <option value="@value">@T("sortOptions:" + value)</option>

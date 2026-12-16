@@ -391,7 +391,7 @@
             @if (floating)
             {
                 <div class="bb-subbar-group"><span>@T("structureLayoutLabel")</span>
-                    <BuildingBlockPick Compact="true" Label="@T("structureLayoutLabel")" Value="@Graph.Structure" Options="@StructureChoices" OnChange='value => View.Change(("slayout", value))' />
+                    <BuildingBlockPick Compact="true" Label="@T("structureLayoutLabel")" Value="@Graph.Structure" Options="@StructureChoices" QueryKey="slayout" />
                 </div>
             }
             else
@@ -403,7 +403,7 @@
             {
                 <div class="bb-subbar-group">
                     <span>@T("groupByLabel")</span>
-                    <BuildingBlockPick Compact="true" Label="@T("groupByLabel")" Value="@Graph.Group" Options="@GroupChoices" OnChange="SetGroup" />
+                    <BuildingBlockPick Compact="true" Label="@T("groupByLabel")" Value="@Graph.Group" Options="@GroupChoices" QueryKey="group" ResetKeys="chord" />
                 </div>
             }
             else
