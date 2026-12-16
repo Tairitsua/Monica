@@ -1,6 +1,7 @@
 @using Monica.OpenTelemetry.UI.UIOpenTelemetry.State
 @inject IStringLocalizer<OpenTelemetryUIResource> L
 @inject MoTimeFormatter UiTime
+@inject NavigationManager Navigation
 
 @if (_instrument is not { } instrument)
 {
@@ -48,7 +49,7 @@ else
                                              CurrentId="@instrument.InstrumentId" InstrumentPicked="SelectInstrumentAsync" />
                 @if (instrument.TagSets.Count > 1)
                 {
-                    <a href="#telemetry-tag-table" class="mo-vl-soft-action"><MoIcon Icon="@MoIcons.Table" Size="14px" />@L["TagTable:Jump", instrument.TagSets.Count]</a>
+                    <a href="@TagTableUrl" class="mo-vl-soft-action"><MoIcon Icon="@MoIcons.Table" Size="14px" />@L["TagTable:Jump", instrument.TagSets.Count]</a>
                 }
             </div>
         </div>
@@ -135,6 +136,8 @@ else
 }
 
 @code {
+    private string TagTableUrl => new UriBuilder(Navigation.Uri) { Fragment = "telemetry-tag-table" }.Uri.AbsoluteUri;
+
     [Parameter, EditorRequired] public OpenTelemetrySnapshot Snapshot { get; set; } = null!;
     [Parameter] public DateTimeOffset CapturedAt { get; set; }
     [Parameter] public bool Loading { get; set; }
