@@ -96,22 +96,11 @@ public class ObservableInstanceViewModel
     /// </summary>
     public LogLevel? CurrentLogLevel { get; set; }
 
-    /// <summary>
-    /// Whether this instance is unhealthy (Warning/Error/Critical)
-    /// </summary>
-    public bool IsUnhealthy { get; set; }
+    /// <summary>True for a current warning, error or critical level, independent of retained exceptions.</summary>
+    public bool IsUnhealthy => HealthState == HealthState.Unhealthy;
 
-    /// <summary>
-    /// Computed health state
-    /// </summary>
-    public HealthState HealthState
-    {
-        get
-        {
-            if (CurrentLogLevel == null) return HealthState.Unknown;
-            return IsUnhealthy ? HealthState.Unhealthy : HealthState.Healthy;
-        }
-    }
+    /// <summary>Mapped health, with missing and None levels classified as unknown.</summary>
+    public HealthState HealthState => ObservableInstanceCapture.Classify(CurrentLogLevel);
 
     #endregion
 

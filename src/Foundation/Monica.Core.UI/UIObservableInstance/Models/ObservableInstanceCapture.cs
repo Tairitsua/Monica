@@ -23,7 +23,9 @@ public sealed record ObservableInstanceCapture(DateTime ReadAt, IReadOnlyList<Ob
     /// <summary>Gets registrations with no level or a None level.</summary>
     public int UnknownCount => Instances.Count(i => Health(i) == HealthState.Unknown);
     /// <summary>Classifies current mapped severity, without inferring health from exception history.</summary>
-    public static HealthState Health(ObservableInstanceSnapshot instance) => instance.CurrentLogLevel switch
+    public static HealthState Health(ObservableInstanceSnapshot instance) => Classify(instance.CurrentLogLevel);
+
+    internal static HealthState Classify(LogLevel? level) => level switch
     {
         LogLevel.Warning or LogLevel.Error or LogLevel.Critical => HealthState.Unhealthy,
         null or LogLevel.None => HealthState.Unknown,

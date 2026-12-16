@@ -29,7 +29,7 @@ var captured = tracker.CaptureSnapshot(cancellationToken);
 
 - Viewers can reset filters even on empty results. Clearing history requires separate permission and confirmation against the frozen registration identity.
 - Registration filters use deployment time. Changing the date preserves time of day.
-- Current mapped health (`Warning`/`Error`/`Critical` vs `Information`/`Debug`/`Trace`) is distinct from retained exceptions—a recovered tracker can still hold historical exceptions, and an empty ledger does not prove zero lifetime exceptions.
+- `ObservableInstanceViewModel.IsUnhealthy` derives from `CurrentLogLevel` (state mapping or default). `Warning`/`Error`/`Critical` mean unhealthy. Missing or `None` levels mean unknown. An explicit entry level affects only that record. Recovered trackers can retain exceptions.
 - For diagnostics only. Stack traces use `$monica-ui-components` (`references/stack-trace.md`).
 
 ## Embedding observable diagnostics
