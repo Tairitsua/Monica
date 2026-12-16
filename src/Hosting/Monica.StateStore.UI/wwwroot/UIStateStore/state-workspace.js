@@ -1,11 +1,15 @@
-const visits = new WeakMap();
+// These listeners belong to their rendered elements. No window-level handlers or callback
+// references survive when an explorer or provider page is removed.
+customElements.define("mo-state-workspace", class extends HTMLElement {
+    constructor() {
+        super();
+        connectNavigation(this);
+    }
+});
 
-function isCurrent(root, visit) {
-    return root?.isConnected && visits.get(root)?.visit === visit;
-}
-
-export function connectNavigation(root) {
+function connectNavigation(root) {
     const move = event => {
+        if (event.isComposing || event.altKey || event.ctrlKey || event.metaKey || event.defaultPrevented) return;
         const group = event.target.closest('[data-ss-roving]');
         if (!group || !event.target.matches('[data-ss-roving-item]')) return;
         const items = [...group.querySelectorAll('[data-ss-roving-item]')];
@@ -29,14 +33,14 @@ export function connectNavigation(root) {
     root.addEventListener('focusin', remember);
 }
 
-export function sync(root, visit) {
-    if (!isCurrent(root, visit)) return;
-    const checkbox = root.querySelector('.select-all');
-    if (checkbox) checkbox.indeterminate = checkbox.dataset.mixed === 'true';
-}
+customElements.define("mo-state-browser", class extends HTMLElement {
+    constructor() {
+        super();
+        connectResizer(this);
+    }
+});
 
-export function observe(root, visit) {
-    if (!root?.isConnected || visits.has(root)) return;
+function connectResizer(root) {
     let drag = null;
 
     const setWidth = (handle, value) => {
@@ -69,13 +73,17 @@ export function observe(root, visit) {
     };
     const events = { pointerdown: down, pointermove: move, pointerup: up, pointercancel: up, lostpointercapture: up, keydown };
     for (const [name, listener] of Object.entries(events)) root.addEventListener(name, listener);
-    visits.set(root, { visit, events });
 }
 
-function matches(root, visit, provider, result, selection, focus, key) {
-    return isCurrent(root, visit) && root.dataset.focusVersion === String(focus) && root.dataset.providerGeneration === String(provider)
-        && root.dataset.resultGeneration === String(result) && root.dataset.selectionGeneration === String(selection) && root.dataset.selectedKey === key;
-}
+customElements.define("mo-state-check", class extends HTMLElement {
+    static observedAttributes = ["data-mixed"];
+
+    attributeChangedCallback() {
+        queueMicrotask(() => {
+            if (this.isConnected) this.querySelector("input").indeterminate = this.dataset.mixed === "true";
+        });
+    }
+});
 
 function focusElement(element) {
     if (!element) return;
@@ -83,23 +91,21 @@ function focusElement(element) {
     element.scrollIntoView({ block: 'nearest', inline: 'nearest' });
 }
 
-export function reveal(root, visit, provider, result, selection, focus, key) {
-    if (!matches(root, visit, provider, result, selection, focus, key) || root.dataset.detailOpen !== 'true') return;
-    const back = root.querySelector('.ss-back-btn');
-    if (back?.getClientRects().length) focusElement(root.querySelector('.ss-detail-head h2'));
-}
+customElements.define("mo-state-focus", class extends HTMLElement {
+    connectedCallback() {
+        queueMicrotask(() => {
+            if (!this.isConnected) return;
+            const root = this.closest("mo-state-browser");
+            if (root.dataset.detailOpen === "true") {
+                const back = root.querySelector(".ss-back-btn");
+                if (back?.getClientRects().length) focusElement(root.querySelector(".ss-detail-head h2"));
+                return;
+            }
 
-export function back(root, visit, provider, result, selection, focus, key) {
-    if (!matches(root, visit, provider, result, selection, focus, key) || root.dataset.detailOpen === 'true') return;
-    const selected = [...root.querySelectorAll('.ss-key-btn')].find(item => item.dataset.key === key);
-    const group = selected?.closest('details');
-    if (group) group.open = true;
-    focusElement(selected ?? root.querySelector('.ss-inv-title h2'));
-}
-
-export function stop(root, visit) {
-    const state = visits.get(root);
-    if (!state || state.visit !== visit) return;
-    for (const [name, listener] of Object.entries(state.events)) root.removeEventListener(name, listener);
-    visits.delete(root);
-}
+            const button = [...root.querySelectorAll(".ss-key-btn")].find(item => item.dataset.key === this.dataset.key);
+            const group = button?.closest("details");
+            if (group) group.open = true;
+            focusElement(button ?? root.querySelector(".ss-inv-title h2"));
+        });
+    }
+});

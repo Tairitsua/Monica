@@ -636,6 +636,7 @@
     flex: none;
 }
 .ss-page ::deep .ss-inv-cols-end { margin-left: auto; }
+.ss-page ::deep mo-state-check { display: contents; }
 .ss-page ::deep .ss-check { width: 15px; height: 15px; margin: 0; flex: none; accent-color: var(--mo-color-accent); cursor: pointer; }
 .ss-page ::deep .ss-inv-scroll {
     flex: 1;
