@@ -1,11 +1,4 @@
-/*
- * Shared card interaction and semantic accent contract.
- *
- * Components opt in explicitly so structural papers, tables, visualizations,
- * dialogs, and overlays do not inherit card behavior accidentally. Themes can
- * override the public variables while the default values follow MudBlazor's
- * active palette and elevation tokens.
- */
+/* Opt in to a rail and hover treatment. Structural surfaces keep their own geometry and paint. */
 :root {
     --mo-card-hover-border: var(--mo-color-input-border);
     --mo-card-hover-shadow: var(--mo-shadow-6);
@@ -15,17 +8,12 @@
     --mo-card-rail-radius: 999px;
 }
 
-.mo-card-surface,
-:where(.mud-card:not(.mo-self-painted)) {
+.mo-card-surface {
+    --mo-card-accent: var(--mo-color-text-muted);
+    position: relative;
     transition:
         border-color var(--mo-card-hover-duration) ease,
         box-shadow var(--mo-card-hover-duration) ease;
-}
-
-.mo-card-surface {
-    --mo-card-accent: var(--mo-color-text-muted);
-
-    position: relative;
 }
 
 .mo-card-surface[data-mo-card-tone="neutral"] {
@@ -72,17 +60,5 @@
     .mo-card-surface:not(.mo-self-painted):hover {
         border-color: var(--mo-card-hover-border);
         box-shadow: var(--mo-card-hover-shadow);
-    }
-
-    :where(.mud-card:not(.mo-self-painted):hover) {
-        border-color: var(--mo-card-hover-border);
-        box-shadow: var(--mo-card-hover-shadow);
-    }
-}
-
-@media (prefers-reduced-motion: reduce) {
-    .mo-card-surface,
-    :where(.mud-card:not(.mo-self-painted)) {
-        transition-duration: 0.01ms !important;
     }
 }

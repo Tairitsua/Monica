@@ -1,9 +1,11 @@
-/*
- * Honor MudTable/MudDataGrid Square on both the root and themed scroll surface.
- * Explicit component shape must win over broad theme panel selectors.
- * The surrounding card owns rounding when a table is flush with its edges.
- */
-.mud-table.mud-table-square,
-.mud-table.mud-table-square > .mud-table-container {
-    border-radius: 0 !important;
+/* Sort controls inherit the heading's size. The table scroll owner supplies the focus boundary. */
+:where(.mo-table th[aria-sort] > button) {
+    display: inline-flex;
+    align-items: center;
+    gap: .375rem;
+    text-align: start;
+}
+
+:where(.mo-table th:is([aria-sort="ascending"], [aria-sort="descending"]) > button .mo-icon) {
+    color: var(--mo-color-accent-solid);
 }

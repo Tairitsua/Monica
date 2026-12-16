@@ -66,8 +66,8 @@
     gap: var(--mo-page-section-gap);
 }
 
-/* MudDrawer.Fixed needs a cascading MudLayout; page containers must opt into viewport placement. */
-.mud-drawer.mo-viewport-drawer {
+/* Viewport drawers bypass local page geometry and use the browser's top layer. */
+dialog.mo-viewport-drawer {
     position: fixed;
 }
 

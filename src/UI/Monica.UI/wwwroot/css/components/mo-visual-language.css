@@ -38,80 +38,70 @@
 .mo-vl-status--live .mo-vl-status-dot { box-shadow: 0 0 0 2px color-mix(in srgb, var(--mo-vl-role) 14%, transparent); }
 .mo-vl-id-chip { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; padding: 2px 8px; border: 1px solid var(--mo-color-divider); border-radius: 6px; background: var(--mo-color-surface); color: var(--mo-color-text-muted); font: inherit; cursor: pointer; }
 .mo-vl-id-chip:hover { border-color: var(--mo-color-input-border); color: var(--mo-color-text); }
-.mo-vl-id-chip :is(.mud-icon-root, .mo-icon) { flex: none; width: 14px; height: 14px; }
+.mo-vl-id-chip .mo-icon { flex: none; width: 14px; height: 14px; }
 .mo-vl-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 
-/* Workbench commands opt into Precision's action sizes without changing MudBlazor defaults. */
-.mo-vl-button.mud-button, .mo-vl-button > .mud-menu-button-activator {
+/* Workbench density is opt-in. Variant, tone and disabled colors belong to mo-controls. */
+.mo-vl-button:where(.mo-button),
+.mo-menu.mo-vl-button > :where(button[aria-expanded]) {
+    --mo-icon-size: 15px;
     min-width: 0;
     min-height: 34px;
     max-width: 100%;
-    padding: 0 14px;
-    border: 0;
-    border-radius: var(--mo-radius-control, 6px);
+    gap: 7px;
+    padding: 4px 14px;
+    border-radius: var(--mo-radius-control);
     font-size: 13px;
     font-weight: 600;
     line-height: 1.35;
     letter-spacing: normal;
-    text-transform: none;
-    transition: background-color var(--mo-duration-fast, 120ms) var(--mo-ease, ease),
-        box-shadow var(--mo-duration-fast, 120ms) var(--mo-ease, ease),
-        color var(--mo-duration-fast, 120ms) var(--mo-ease, ease);
-    &:is(.mud-button-text-size-small, .mud-button-outlined-size-small, .mud-button-filled-size-small) {
+
+    &[data-size="small"] {
         min-height: 28px;
         padding-inline: 10px;
         font-size: 12.5px;
     }
-    & .mud-button-label { gap: 7px; }
-    & :is(.mud-button-icon-start, .mud-button-icon-end) { margin: 0; flex: none; }
-    & :is(.mud-button-icon-start, .mud-button-icon-end) .mud-icon-root { width: 15px; height: 15px; }
-    &.mud-button-outlined {
-        color: var(--mo-color-text);
+
+    &[data-variant="outlined"]:not([data-tone]) {
+        border-color: var(--mo-color-input-border);
         background: var(--mo-color-surface);
-        box-shadow: inset 0 0 0 1px var(--mo-color-input-border),
-            var(--mo-shadow-rest, 0 1px 2px color-mix(in srgb, var(--mo-color-text) 5%, transparent));
+        box-shadow: var(--mo-shadow-1);
     }
-    &.mud-button-outlined:where(:not(:disabled, .mud-disabled, .mud-button-disabled, [aria-disabled="true"])):hover {
+
+    &[data-variant="outlined"]:not([data-tone]):hover:where(:not(:disabled, [aria-disabled="true"])) {
         background: color-mix(in srgb, var(--mo-color-text) 4%, var(--mo-color-surface));
     }
-    &.mud-button-filled-primary {
-        color: var(--mo-color-on-accent);
-        background: var(--mo-color-accent);
-        box-shadow: var(--mo-shadow-brand, inset 0 1px 0 color-mix(in srgb, var(--mo-color-on-accent) 14%, transparent),
-            0 1px 2px color-mix(in srgb, var(--mo-color-accent) 26%, transparent));
+
+    &[data-variant="filled"][data-tone="primary"] {
+        box-shadow: inset 0 1px 0 color-mix(in srgb, var(--mo-on-tone) 14%, transparent),
+            0 1px 2px color-mix(in srgb, var(--mo-tone) 26%, transparent);
     }
-    &.mud-button-filled-primary:where(:not(:disabled, .mud-disabled, .mud-button-disabled, [aria-disabled="true"])):hover { background: var(--mo-color-accent-strong); }
-    &.mud-button-text-default { color: var(--mo-color-text-muted); }
-    &.mud-button-text-default:where(:not(:disabled, .mud-disabled, .mud-button-disabled, [aria-disabled="true"])):hover {
-        color: var(--mo-color-text);
-        background: var(--mo-color-hover);
-    }
-    &:where(:not(:disabled, .mud-disabled, .mud-button-disabled, [aria-disabled="true"])):active { transform: translateY(.5px); }
-    &:is(:disabled, [aria-disabled="true"]) { opacity: .5; }
+
+    &:active:where(:not(:disabled, [aria-disabled="true"])) { transform: translateY(.5px); }
 }
 
-:is(.mo-vl-icon-button.mud-icon-button, .mo-vl-icon-button > .mud-menu-icon-button-activator) {
-    flex: none;
+.mo-vl-icon-button:where(.mo-icon-button),
+.mo-menu.mo-vl-icon-button > :where(button[aria-expanded]) {
+    --mo-icon-size: var(--mo-vl-icon-button-glyph-size, 14px);
     width: var(--mo-vl-icon-button-size, 24px);
     height: var(--mo-vl-icon-button-size, 24px);
+    min-inline-size: 0;
+    min-block-size: 0;
     padding: 0;
-    border-radius: var(--mo-radius-control, 6px);
-    color: color-mix(in srgb, var(--mo-color-text-muted) 86%, var(--mo-color-surface));
-    transition: background-color var(--mo-duration-fast, 120ms) var(--mo-ease, ease),
-        color var(--mo-duration-fast, 120ms) var(--mo-ease, ease);
+    border-radius: var(--mo-radius-control);
+
+    &:where(:not([data-tone], [data-variant="filled"])) {
+        color: color-mix(in srgb, var(--mo-color-text-muted) 76%, var(--mo-color-text));
+    }
+
+    &:hover:where(:not([data-tone], [data-variant="filled"], :disabled, [aria-disabled="true"])) {
+        color: var(--mo-color-text);
+    }
 }
 .mo-vl-icon-button--regular { --mo-vl-icon-button-size: 30px; --mo-vl-icon-button-glyph-size: 16px; }
-:is(.mo-vl-icon-button.mud-icon-button, .mo-vl-icon-button > .mud-menu-icon-button-activator) .mud-icon-root {
-    width: var(--mo-vl-icon-button-glyph-size, 14px);
-    height: var(--mo-vl-icon-button-glyph-size, 14px);
-}
-:is(.mo-vl-icon-button.mud-icon-button, .mo-vl-icon-button > .mud-menu-icon-button-activator):where(:not(:disabled, [aria-disabled="true"])):hover {
-    color: var(--mo-color-text);
-    background: var(--mo-color-hover);
-}
-:is(.mo-vl-button.mud-button, .mo-vl-button > .mud-menu-button-activator, .mo-vl-icon-button.mud-icon-button,
-    .mo-vl-icon-button > .mud-menu-icon-button-activator):focus-visible {
-    outline: 2px solid var(--mo-color-accent);
+:is(.mo-vl-button, .mo-vl-icon-button):focus-visible,
+.mo-menu:is(.mo-vl-button, .mo-vl-icon-button) > button:focus-visible {
+    outline: 2px solid var(--mo-color-accent-solid);
     outline-offset: -2px;
 }
 
@@ -187,16 +177,15 @@ button.mo-vl-capsule:focus-visible { outline: 2px solid var(--mo-color-accent); 
     .mo-vl-facts--sheet .mo-vl-fact { padding: 12px; }
 }
 
-.mud-dialog.mo-vl-dialog {
-    max-width: calc(100vw - 32px);
-    max-height: calc(100dvh - 32px);
-    border-radius: var(--mo-radius-panel, 12px);
+/* An explicit MoDialog width takes priority over either preset. */
+.mo-dialog.mo-vl-dialog {
+    --mo-dialog-border-radius: var(--mo-radius-panel);
+    --mo-dialog-padding: 1rem 1.375rem;
+    --mo-dialog-actions-padding: .875rem 1.375rem 1.125rem;
 }
-.mud-dialog.mo-vl-dialog--compact { width: 480px; }
-.mud-dialog.mo-vl-dialog--wide { width: 760px; }
-.mo-vl-dialog > .mud-dialog-title { padding: 18px 22px 0; }
+dialog.mo-dialog.mo-vl-dialog--compact { --mo-dialog-width: 30rem; }
+dialog.mo-dialog.mo-vl-dialog--wide { --mo-dialog-width: 47.5rem; }
 .mo-vl-dialog .mo-dialog-heading { margin: 0; font-size: 17px; font-weight: 600; letter-spacing: -.015em; }
-.mo-vl-dialog .mud-dialog-actions { padding: 4px 22px 18px; }
 .mo-vl-dialog-identity {
     display: block;
     margin-top: 12px;
@@ -331,32 +320,29 @@ button.mo-vl-spine-node { cursor: pointer; }
 .mo-vl-callout-title + .mo-vl-callout-body { margin-top: 3px; }
 .mo-vl-callout-body { color: color-mix(in srgb, var(--mo-color-text-muted) 90%, var(--mo-color-text)); font-size: .78125rem; line-height: 1.65; overflow-wrap: anywhere; }
 
-.mo-vl-number-compact .mud-input-control { margin: 0; }
-.mo-vl-number-compact .mud-input.mud-input-outlined > .mud-input-root {
-    box-sizing: border-box;
-    height: 26px;
+/* The native input or its field owns density. The browser owns the select popup and indicator. */
+input.mo-vl-number-compact,
+.mo-vl-number-compact > input.mo-input {
+    min-height: 26px;
     padding: 0 8px;
-    font: 500 12px/26px var(--mo-font-family-mono);
+    border-radius: var(--mo-radius-control);
+    font: 500 12px/1.5 var(--mo-font-family-mono);
 }
-.mo-vl-number-compact .mud-input.mud-input-outlined { background: var(--mo-color-surface); border-radius: 6px; }
 
-/* Native selects with workbench density, including the portaled listbox. */
-.mo-select-compact.mud-input-control, .mo-select-compact .mud-input-control { margin: 0; }
-.mo-select-compact .mud-input.mud-input-outlined.mud-input-adorned-end { padding-inline-end: 10px; }
-.mo-select-compact .mud-input.mud-input-outlined > .mud-input-root[role="combobox"] {
-    box-sizing: border-box; height: var(--mo-compact-select-height, 34px); padding: 0; padding-inline-start: 10px;
-    font-size: 12.5px; font-weight: 500; line-height: var(--mo-compact-select-height, 34px);
+select.mo-select-compact,
+.mo-select-compact > select.mo-input {
+    min-height: var(--mo-compact-select-height, 34px);
+    padding: 3px 10px;
+    font-size: 12.5px;
+    font-weight: 500;
+    line-height: 1.4;
 }
-.mo-select-compact .mud-input.mud-input-outlined > .mud-input-adornment-end { align-self: center; margin-inline: 4px 0; }
-.mo-select-compact .mud-input-adornment .mud-icon-root { width: 15px; height: 15px; }
-.mo-select-compact--surface .mud-input.mud-input-outlined {
-    background: var(--mo-color-surface);
-    border-radius: var(--mo-radius-control, 6px);
+
+select.mo-select-compact--surface,
+.mo-select-compact--surface > select.mo-input {
+    background-color: var(--mo-color-surface);
+    border-radius: var(--mo-radius-control);
 }
-.mo-select-compact-popover .mud-list { padding-block: 4px; }
-.mo-select-compact-popover .mud-list-item.mud-list-item-dense { min-height: 30px; padding: 4px 10px; }
-.mo-select-compact-popover .mud-list-item :is(.mud-list-item-text, .mud-typography) { margin-block: 0; font-size: 12.5px; line-height: 1.4; }
-.mo-select-compact-popover .mud-list-item .mud-icon-root { width: 15px; height: 15px; }
 
 .mo-vl-chips { display: flex; flex-wrap: wrap; gap: 7px; }
 .mo-vl-chip { display: inline-flex; align-items: center; gap: 7px; min-height: 32px; padding: 5px 11px; border: 1px solid var(--mo-color-divider); border-radius: 6px; background: var(--mo-color-surface); color: var(--mo-color-text-muted); font-family: inherit; font-size: .75rem; line-height: 1.5; cursor: pointer; }
