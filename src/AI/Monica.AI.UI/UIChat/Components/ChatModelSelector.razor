@@ -1,65 +1,77 @@
 @using Microsoft.Extensions.Localization
 @using Monica.AI.UI.Localization
-@implements IAsyncDisposable
 @inject IStringLocalizer<AIResource> L
-@inject IJSRuntime JSRuntime
 
-<div class="model-selector" title="@FullSelection" @onkeydown="HandleDismissalKeyAsync" @onkeydown:stopPropagation="true">
-    <MudMenu @ref="_menu" @bind-Open="_open" Dense="true" Disabled="@Disabled" AriaLabel="@($"{L["Model:Label"]}: {FullSelection}")"
-             AnchorOrigin="Origin.TopRight" TransformOrigin="Origin.BottomRight" ListClass="pa-0" PopoverClass="aiw-model-popover">
-        <ActivatorContent Context="menu">
-            <span @ref="_activatorContent" class="model-trigger @(ModelName is null ? "no-model" : null)" @onclick="@(args => menu.ToggleAsync(args))">
-                <span class="mud-sr-only">@L["Model:Label"] @FullSelection</span>
-                <MoIcon Icon="@MoIcons.Bot" Size="14px" />
-                <span class="trigger-name" aria-hidden="true">@ModelLabel</span>
-                @if (ShowEffort) { <span class="effort-value mo-vl-badge mo-vl-role--primary" aria-hidden="true">@EffortLabel</span> }
-                <MoIcon Icon="@MoIcons.ChevronDown" Size="13px" />
-            </span>
-        </ActivatorContent>
-        <ChildContent>
-                        <div class="model-picker" @onkeydown="HandleDismissalKeyAsync" @onkeydown:stopPropagation="true">
-                            <div class="aiw-menu-search" @onkeydown="HandleDismissalKeyAsync" @onkeydown:stopPropagation="true">
-                                <MudTextField Class="aiw-search-field" ClearIcon="@MoIcons.Close" T="string" @bind-Value="_search" Immediate="true" Placeholder="@L["Workbench:SearchModels"]" aria-label="@L["Workbench:SearchModels"]" Variant="Variant.Outlined" Margin="Margin.Dense" Adornment="Adornment.Start" AdornmentIcon="@MoIcons.Search" Clearable="true" />
-                            </div>
-                            <div class="model-groups">
-                                @foreach (var group in MatchingGroups)
-                                {
-                                    <div class="model-group">
-                                        <div class="provider-heading">@group.Provider.DisplayName</div>
-                                        @foreach (var model in group.Models)
+<MoPopover Context="picker">
+    <div @attributes="picker.Root" class="model-selector">
+        <button @attributes="picker.Trigger" type="button" disabled="@Disabled"
+                class="model-trigger @(ModelName is null ? "no-model" : null)"
+                aria-label="@($"{L["Model:Label"]}: {FullSelection}")" aria-haspopup="dialog" title="@FullSelection">
+            <MoIcon Icon="@MoIcons.Bot" Size="14px" />
+            <span class="trigger-name">@ModelLabel</span>
+            @if (ShowEffort)
+            {
+                <span class="effort-value mo-vl-badge mo-vl-role--primary">@EffortLabel</span>
+            }
+            <MoIcon Icon="@MoIcons.ChevronDown" Size="13px" />
+        </button>
+        <div @attributes="picker.Popup" popover="manual" role="dialog" aria-label="@L["Model:Label"]" class="aiw-model-popover">
+            <div class="model-picker">
+                <div class="aiw-menu-search">
+                    <input class="mo-input aiw-search-field" type="search" autofocus disabled="@Disabled"
+                           @bind="_search" @bind:event="oninput"
+                           aria-label="@L["Workbench:SearchModels"]" placeholder="@L["Workbench:SearchModels"]" />
+                </div>
+                <div class="model-groups">
+                    @{ var groups = MatchingGroups.ToArray(); }
+                    @foreach (var group in groups)
+                    {
+                        <div class="model-group" role="group" aria-label="@group.Provider.DisplayName">
+                            <div class="provider-heading">@group.Provider.DisplayName</div>
+                            @foreach (var model in group.Models)
+                            {
+                                var selected = IsSelected(group.Provider, model);
+                                <button @key="model.ModelName" type="button" class="model-option" data-mo-popover-close
+                                        aria-current="@(selected ? "true" : "false")"
+                                        disabled="@(!group.Provider.IsValid || Disabled)"
+                                        @onclick="@(() => SelectModelAsync(group.Provider, model))">
+                                    <span class="choice-description">
+                                        <strong>@(model.DisplayName ?? model.ModelName)</strong>
+                                        <small>@model.ModelName</small>
+                                    </span>
+                                    <span class="model-capacity">
+                                        @(model.ContextWindow is { } capacity ? $"{capacity / 1024d:0.#}K" : L["Workbench:DefaultContextCapacity", ChatContextCapacity.DefaultTokens / 1024])
+                                        @if (selected)
                                         {
-                                            <MudMenuItem Class="@(IsSelected(group.Provider, model) ? "model-option selected" : "model-option")"
-                                                         Disabled="@(!group.Provider.IsValid || Disabled)" OnClick="@(() => OnModelChanged.InvokeAsync((group.Provider.ProviderId, model.ModelName)))">
-                                                <span class="model-choice">
-                                                    <span class="choice-description"><strong>@(model.DisplayName ?? model.ModelName)</strong><small>@model.ModelName</small></span>
-                                                    <span class="model-capacity">
-                                                        @(model.ContextWindow is { } capacity ? $"{capacity / 1024d:0.#}K" : L["Workbench:DefaultContextCapacity", ChatContextCapacity.DefaultTokens / 1024])
-                                                        @if (IsSelected(group.Provider, model)) { <MoIcon Icon="@MoIcons.Check" Size="13px" /> }
-                                                    </span>
-                                                </span>
-                                            </MudMenuItem>
+                                            <MoIcon Icon="@MoIcons.Check" Size="13px" />
                                         }
-                                    </div>
-                                }
-                                @if (!MatchingGroups.Any()) { <MudMenuItem Disabled="true">@L["Model:NoModelsAvailable"]</MudMenuItem> }
-                            </div>
+                                    </span>
+                                </button>
+                            }
+                        </div>
+                    }
+                    @if (groups.Length == 0)
+                    {
+                        <span role="status">@L["Model:NoModelsAvailable"]</span>
+                    }
+                </div>
                 @if (ShowEffort)
                 {
                     <div class="effort-picker">
                         <span>@L["Workbench:Effort"]</span>
                         <div class="effort-choices">
-                            <MudButton Class="mo-vl-button" Size="Size.Small" Ripple="false" Disabled="@Disabled" Variant="Variant.Text" aria-pressed="@(ReasoningLevel is null ? "true" : "false")" OnClick="@(() => ReasoningLevelChanged.InvokeAsync((string?)null))">@L["Workbench:ReasoningDefault"]</MudButton>
+                            <button type="button" class="mo-button" data-variant="text" data-size="small" disabled="@Disabled" @onclick="@(() => ReasoningLevelChanged.InvokeAsync((string?)null))" aria-pressed="@(ReasoningLevel is null ? "true" : "false")">@L["Workbench:ReasoningDefault"]</button>
                             @foreach (var level in CurrentModel!.ReasoningLevels)
                             {
-                                <MudButton Class="mo-vl-button" Size="Size.Small" Ripple="false" Disabled="@Disabled" Variant="Variant.Text" aria-pressed="@(level.Id == ReasoningLevel ? "true" : "false")" OnClick="@(() => ReasoningLevelChanged.InvokeAsync(level.Id))">@(level.DisplayName ?? level.Id)</MudButton>
+                                <button type="button" class="mo-button" data-variant="text" data-size="small" disabled="@Disabled" @onclick="@(() => ReasoningLevelChanged.InvokeAsync(level.Id))" aria-pressed="@(level.Id == ReasoningLevel ? "true" : "false")">@(level.DisplayName ?? level.Id)</button>
                             }
                         </div>
                     </div>
                 }
-                        </div>
-        </ChildContent>
-    </MudMenu>
-</div>
+            </div>
+        </div>
+    </div>
+</MoPopover>
 
 @code {
     [Parameter] public IReadOnlyList<AIProviderInfo> Providers { get; set; } = [];
@@ -71,32 +83,16 @@
     [Parameter] public bool Disabled { get; set; }
     [Parameter] public EventCallback<(string ProviderId, string ModelName)> OnModelChanged { get; set; }
     [Parameter] public EventCallback<string?> ReasoningLevelChanged { get; set; }
-    private MudMenu? _menu;
-    private ElementReference _activatorContent;
+
     private string _search = string.Empty;
-    private bool _open, _closing, _disposed;
-    private Task? _closeTask, _retirement;
-    private Task HandleDismissalKeyAsync(KeyboardEventArgs args)
+
+    private Task SelectModelAsync(AIProviderInfo provider, LLMModelInfo model)
     {
-        if (args.Key != "Escape" || !_open || _closing || _disposed || _menu is not { } menu) return Task.CompletedTask;
-        _closing = true;
-        return _closeTask = CloseAsync(menu);
+        if (Disabled || !provider.IsValid) return Task.CompletedTask;
+        _search = string.Empty;
+        return OnModelChanged.InvokeAsync((provider.ProviderId, model.ModelName));
     }
-    private async Task CloseAsync(MudMenu menu)
-    {
-        try
-        {
-            await menu.CloseMenuAsync();
-            if (_disposed) return;
-            await using var module = await JSRuntime.InvokeAsync<IJSObjectReference>("import",
-                "./_content/Monica.AI.UI/UIChat/Components/ChatContextIndicator.razor.js");
-            if (!_disposed) await module.InvokeVoidAsync("focusNativeActivator", _activatorContent);
-        }
-        catch (JSDisconnectedException) { }
-        finally { _closing = false; }
-    }
-    public ValueTask DisposeAsync() => new(_retirement ??= RetireAsync());
-    private async Task RetireAsync() { _disposed = true; if (_closeTask is not null) await _closeTask; }
+
     private bool ShowEffort => CurrentModel is { SupportsReasoning: not false } && (CurrentModel.SupportsReasoning == true || CurrentModel.ReasoningLevels.Count > 0);
     private string ModelLabel => CurrentModel?.DisplayName ?? ModelName ?? L["Model:Label"];
     private string? EffectiveEffort => ReasoningLevel ?? CurrentModel?.DefaultReasoningLevel;

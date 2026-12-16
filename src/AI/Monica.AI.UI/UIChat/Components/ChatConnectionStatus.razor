@@ -1,33 +1,29 @@
+@using Microsoft.Extensions.Localization
+@using Monica.AI.UI.Localization
+@inject IStringLocalizer<AIResource> L
+
 @if (IsVisible && Status != ConnectionStatus.Connected)
 {
     <div class="connection-status-wrapper">
-        <MudAlert Icon="@((GetSeverity()) switch { Severity.Success => MoIcons.Success, Severity.Warning => MoIcons.Warning, Severity.Error => MoIcons.Error, Severity.Normal => MoIcons.CalendarDays, _ => MoIcons.Info })" Severity="@GetSeverity()"
-                  Variant="Variant.Filled"
-                  Dense="true"
-                  Class="connection-status-alert">
+        <div class="mo-alert connection-status-alert" data-tone="@Tone" data-variant="filled" role="status"><div>
             <div class="status-content">
                 @if (Status == ConnectionStatus.Connecting)
                 {
-                    <MudProgressCircular Size="Size.Small" Indeterminate="true" Color="Color.Inherit" />
+                    <span class="mo-spinner" data-size="small" aria-hidden="true"></span>
                 }
                 else
                 {
                     <MoIcon Icon="@MoIcons.CloudOff" Size="1.25rem" />
                 }
-                <MudText Typo="Typo.body2">@GetStatusMessage()</MudText>
+                <p class="mo-text mo-body2">@GetStatusMessage()</p>
                 @if (Status == ConnectionStatus.Disconnected && ShowReconnect)
                 {
-                    <MudButton Variant="Variant.Text"
-                               Color="Color.Inherit"
-                               Size="Size.Small"
-                               StartIcon="@MoIcons.Refresh"
-                               OnClick="@HandleReconnect"
-                               Class="reconnect-button">
-                        Reconnect
-                    </MudButton>
+                    <button type="button" class="mo-button reconnect-button" data-variant="text" data-size="small" @onclick="@HandleReconnect"><MoIcon Icon="@MoIcons.Refresh" />
+                        @L["Chat:Connection:Reconnect"]
+                    </button>
                 }
             </div>
-        </MudAlert>
+        </div></div>
     </div>
 }
 
@@ -37,19 +33,18 @@
     [Parameter] public bool ShowReconnect { get; set; } = true;
     [Parameter] public EventCallback OnReconnect { get; set; }
 
-    private Severity GetSeverity() => Status switch
+    private string Tone => Status switch
     {
-        ConnectionStatus.Connecting => Severity.Info,
-        ConnectionStatus.Disconnected => Severity.Warning,
-        ConnectionStatus.Error => Severity.Error,
-        _ => Severity.Normal
+        ConnectionStatus.Error => "error",
+        ConnectionStatus.Disconnected => "warning",
+        _ => "info"
     };
 
     private string GetStatusMessage() => Status switch
     {
-        ConnectionStatus.Connecting => "Connecting...",
-        ConnectionStatus.Disconnected => "Connection lost",
-        ConnectionStatus.Error => "Connection error",
+        ConnectionStatus.Connecting => L["Chat:Connection:Connecting"],
+        ConnectionStatus.Disconnected => L["Chat:Connection:Lost"],
+        ConnectionStatus.Error => L["Chat:Connection:Failed"],
         _ => string.Empty
     };
 

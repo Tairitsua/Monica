@@ -18,7 +18,7 @@
         </MoSemanticCallout>
     }
     <ChatAttachments Attachments="@Attachments" SessionId="@SessionId" Removable="true" Disabled="@(IsSending || IsUploading || Disabled)" OnRemove="@OnRemoveAttachment" />
-    <MudPaper Elevation="0" Class="input-container mo-self-painted">
+    <div class="mo-card input-container mo-self-painted">
         <div class="input-top">
             <div class="composer-editor"
                  contenteditable="@EditorContentEditable"
@@ -36,7 +36,7 @@
                         TransformOrigin="Origin.BottomLeft"
                         Class="mo-ai-capability-popover"
                         Paper="false">
-                <MudPaper Elevation="6" Class="capability-picker">
+                <div class="mo-card capability-picker">
                     <div class="capability-picker-heading">
                         <strong>@L["Workspace:ComposerCapabilities"]</strong>
                         <kbd>↑↓ · Enter / Tab · Esc</kbd>
@@ -45,7 +45,7 @@
                     {
                         <div class="capability-empty">
                             <MoIcon Icon="@MoIcons.SearchOff" Size="1.25rem" />
-                            <MudText Typo="Typo.body2">@L["Chat:CapabilityPicker:NoMatches"]</MudText>
+                            <p class="mo-text mo-body2">@L["Chat:CapabilityPicker:NoMatches"]</p>
                         </div>
                     }
                     else
@@ -68,13 +68,13 @@
                             </button>
                         }
                     }
-                </MudPaper>
+                </div>
             </MudPopover>
         </div>
         <div class="input-bottom">
             <div class="input-actions-left">
                 <InputFile id="@_uploadId" class="file-input" data-attachment-input="" aria-label="@L["Workbench:Attach"]" OnChange="@HandleUploadAsync" multiple accept="image/png,image/jpeg,image/webp,image/gif,.pdf,.docx,.txt,.md,.csv,.json,.xml,.html" disabled="@(IsSending || IsUploading || Disabled)" />
-                <MudIconButton Ripple="false" HtmlTag="label" for="@_uploadId" Icon="@MoIcons.Paperclip" Class="mo-vl-icon-button attachment-button" Disabled="@(IsSending || IsUploading || Disabled)" tabindex="-1" aria-hidden="true" title="@L["Workbench:Attach"]" />
+                <label class="mo-icon-button attachment-button" disabled="@(IsSending || IsUploading || Disabled)" for="@_uploadId" tabindex="-1" aria-hidden="true" title="@L["Workbench:Attach"]"><MoIcon Icon="@MoIcons.Paperclip" /></label>
                 @if (KnowledgeBases is { Count: > 0 })
                 {
                     <KnowledgeBaseSelector KnowledgeBases="@KnowledgeBases" SelectedIds="@SelectedKnowledgeBaseIds" SelectedIdsChanged="@SelectedKnowledgeBaseIdsChanged" Disabled="@(IsSending || IsUploading || Disabled)" />
@@ -90,17 +90,17 @@
             <div class="input-send">
                 @if (IsSending)
                 {
-                    <MudIconButton Ripple="false" Class="mo-vl-icon-button composer-stop" Icon="@MoIcons.Stop" Color="Color.Error" OnClick="HandleCancel" aria-label="@L["Chat:Input:Stop"]" />
+                    <button type="button" class="mo-icon-button composer-stop" data-tone="error" @onclick="HandleCancel" aria-label="@L["Chat:Input:Stop"]"><MoIcon Icon="@MoIcons.Stop" /></button>
                 }
                 else
                 {
-                    <MudButton Ripple="false" Class="mo-vl-button composer-send-label" StartIcon="@MoIcons.Send" Variant="Variant.Filled" Size="Size.Small" Color="Color.Primary" Disabled="@((string.IsNullOrWhiteSpace(InputText) && Attachments.Count == 0) || EditorDisabled || IsUploading || AttachmentIncompatible || ModelName is null || !CanSend)" OnClick="HandleSend" aria-label="@L["Chat:Input:Send"]">@L["Workspace:Send"]</MudButton>
+                    <button type="button" class="mo-button composer-send-label" data-tone="primary" data-variant="filled" data-size="small" disabled="@((string.IsNullOrWhiteSpace(InputText) && Attachments.Count == 0) || EditorDisabled || IsUploading || AttachmentIncompatible || ModelName is null || !CanSend)" @onclick="HandleSend" aria-label="@L["Chat:Input:Send"]"><MoIcon Icon="@MoIcons.Send" />@L["Workspace:Send"]</button>
                 }
             </div>
             </div>
         </div>
-        @if (IsUploading) { <MudProgressLinear Indeterminate="true" Color="Color.Primary" /> }
-    </MudPaper>
+        @if (IsUploading) { <progress class="mo-progress" data-tone="primary"></progress> }
+    </div>
     <p class="composer-hint">@L["Workbench:ComposerHint"]</p>
     </div>
 </div>

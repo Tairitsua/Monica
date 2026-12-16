@@ -19,8 +19,7 @@
             <div class="kr-upload-picker">
                 <MudFileUpload T="IBrowserFile" Accept=".md,.markdown,.txt,.pdf" MaximumFileCount="1" FilesChanged="ReadFileAsync">
                     <CustomContent Context="upload">
-                        <MudButton Variant="Variant.Outlined" Size="Size.Small" StartIcon="@MoIcons.Upload" Disabled="@_reading"
-                                   OnClick="upload.OpenFilePickerAsync">@K("chooseFile")</MudButton>
+                        <button type="button" class="mo-button" data-variant="outlined" data-size="small" disabled="@_reading" @onclick="upload.OpenFilePickerAsync"><MoIcon Icon="@MoIcons.Upload" />@K("chooseFile")</button>
                     </CustomContent>
                 </MudFileUpload>
                 <small>@K("uploadLimitHint")</small>
@@ -40,9 +39,8 @@
     </ChildContent>
     <FooterContent>
         <div class="kr-upload-actions">
-            <MudButton Size="Size.Small" OnClick="Cancel">@K("dlgCancel")</MudButton>
-            <MudButton Size="Size.Small" Variant="Variant.Filled" Color="Color.Primary" StartIcon="@MoIcons.Upload"
-                       Disabled="@(!CanSubmit)" OnClick="Submit">@K("dlgUploadSubmit")</MudButton>
+            <button type="button" class="mo-button" data-variant="text" data-size="small" @onclick="Cancel">@K("dlgCancel")</button>
+            <button type="button" class="mo-button" data-tone="primary" data-variant="filled" data-size="small" disabled="@(!CanSubmit)" @onclick="Submit"><MoIcon Icon="@MoIcons.Upload" />@K("dlgUploadSubmit")</button>
         </div>
     </FooterContent>
 </MoDialog>

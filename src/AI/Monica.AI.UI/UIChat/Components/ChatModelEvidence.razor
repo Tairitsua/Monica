@@ -23,13 +23,10 @@
                 @if (match.Model.Kind == AIModelKind.Chat)
                 {
                     <MoAuthorize Permission="@AIPermissions.Manage" Context="access">
-                        <MudButton Class="mo-vl-button" Ripple="false" Variant="Variant.Outlined" Size="Size.Small" StartIcon="@MoIcons.Pulse"
-                                   Disabled="@(_busy || !match.Provider.Configuration.Enabled || match.Provider.ValidationErrors.Count > 0)"
-                                   OnClick="@(() => TestAsync(match))">@L["Workspace:TestUsesTokens"]</MudButton>
+                        <button type="button" class="mo-button" data-variant="outlined" data-size="small" disabled="@(_busy || !match.Provider.Configuration.Enabled || match.Provider.ValidationErrors.Count > 0)" @onclick="@(() => TestAsync(match))"><MoIcon Icon="@MoIcons.Pulse" />@L["Workspace:TestUsesTokens"]</button>
                     </MoAuthorize>
                 }
-                <MudButton Class="mo-vl-button" Ripple="false" Variant="Variant.Text" Size="Size.Small" EndIcon="@MoIcons.ArrowUpRight"
-                           Href="@($"/ai-providers?inspect={Uri.EscapeDataString(InspectKey)}")">@L["Workspace:ChatOpenProviders"]</MudButton>
+                <a href="@($"/ai-providers?inspect={Uri.EscapeDataString(InspectKey)}")" class="mo-button" data-variant="text" data-size="small">@L["Workspace:ChatOpenProviders"]<MoIcon Icon="@MoIcons.ArrowUpRight" /></a>
             </div>
             <WorkspaceModelMetadata Model="@match.Model" Provider="@match.Provider.Configuration" />
             @if (Probe(match) is { } probe)

@@ -6,7 +6,6 @@ using Monica.AI.Configuration.Models;
 using Monica.AI.Providers;
 using Monica.Core.Results;
 using Monica.AI.UI.Shared.Support;
-using MudBlazor;
 using Monica.UI.Shared.Components.Dialogs;
 
 namespace Monica.AI.UI.UIProvider.Components;
@@ -14,7 +13,7 @@ namespace Monica.AI.UI.UIProvider.Components;
 /// <summary>Owns an unsaved provider draft, cancellable model discovery, and local model edits.</summary>
 public partial class ProviderConfigurationDialog
 {
-    /// <summary>The containing MudBlazor dialog.</summary>
+    /// <summary>The containing Console dialog session.</summary>
     [CascadingParameter] public MoDialogSession Dialog { get; set; } = null!;
     /// <summary>Saved values to edit, or null for a new provider.</summary>
     [Parameter] public AIProviderSettings? Provider { get; set; }
@@ -25,7 +24,7 @@ public partial class ProviderConfigurationDialog
     private bool _saving, _editingModel, _restoreModelsFocus;
     private ElementReference _modelsHeading;
     private AIProviderConfiguration? _initialConfiguration;
-    private MudTextField<string>? _idField, _urlField;
+    private ElementReference _idField, _urlField;
     private readonly AIAdministrationOperationLifetime _lifetime = new();
     private AIAdministrationDialogSession _modelDialogs = null!;
     private CancellationTokenSource? _discoveryCancellation;
@@ -35,9 +34,9 @@ public partial class ProviderConfigurationDialog
     private List<AIModelConfiguration> _models = [];
     private IReadOnlyList<AIModelConfiguration> _discovered = [];
     private readonly HashSet<string> _selectedModels = new(StringComparer.OrdinalIgnoreCase);
-    private (string Id, string? Url, string? Key, EAIProviderType Type, OpenAIProviderApiMode Mode, OpenAIProtocolProfile Profile, int Timeout, bool Clear)? _discoveryConnection;
-    private (string Id, string? Url, string? Key, EAIProviderType Type, OpenAIProviderApiMode Mode, OpenAIProtocolProfile Profile, int Timeout, bool Clear) CurrentConnection =>
-        (_id.Trim(), string.IsNullOrWhiteSpace(_url) ? null : _url.Trim(), _key, _type, _apiMode, _profile, _timeout, _clearKey);
+    private (string Id, string? Url, string? Key, EAIProviderType Type, OpenAIProviderApiMode Mode, OpenAIProtocolProfile Profile, int? Timeout, bool Clear)? _discoveryConnection;
+    private (string Id, string? Url, string? Key, EAIProviderType Type, OpenAIProviderApiMode Mode, OpenAIProtocolProfile Profile, int? Timeout, bool Clear) CurrentConnection =>
+        (_id.Trim(), string.IsNullOrWhiteSpace(_url) ? null : _url.Trim(), _key, _type, _apiMode, _profile, _timeout.Value, _clearKey);
     private bool DiscoveryMatches => _discoveryConnection == CurrentConnection;
     private ICollection<AIModelConfiguration> FilteredDiscovery => _discovered.Where(model => model.ModelName.Contains(_query, StringComparison.OrdinalIgnoreCase)).ToArray();
     private string _id = string.Empty;
@@ -46,7 +45,9 @@ public partial class ProviderConfigurationDialog
     private OpenAIProviderApiMode _apiMode = OpenAIProviderApiMode.Chat;
     private OpenAIProtocolProfile _profile;
     private bool _enabled = true, _default, _clearKey;
-    private int _timeout = 120;
+    private readonly IntegerDraft _timeout = new() { Value = 120 };
+    private bool CanUseDraft => !_saving && !_discovering && !_editingModel && !_lifetime.IsRetired && _timeout.IsValid;
+
     protected override void OnInitialized()
     {
         _modelDialogs = new(Dialogs);
@@ -55,14 +56,14 @@ public partial class ProviderConfigurationDialog
         if (_initialConfiguration is not { } value) return;
         _id = value.ProviderId; _name = value.DisplayName; _url = value.BaseUrl; _prompt = value.SystemPrompt;
         _type = value.ProviderType; _apiMode = value.OpenAIApiMode; _profile = value.OpenAIProtocolProfile; _enabled = value.Enabled;
-        _default = value.IsDefault; _timeout = value.TimeoutSeconds;
+        _default = value.IsDefault; _timeout.Value = value.TimeoutSeconds;
         _models = value.Models.ToList(); _defaultModel = value.DefaultModel;
     }
     private void Cancel() => Dialog.Cancel();
     private Task SaveAsync() => _lifetime.RunAsync(SaveCoreAsync);
     private async Task SaveCoreAsync(CancellationToken cancellationToken)
     {
-        if (_saving || _discovering || _editingModel || _lifetime.IsRetired) return;
+        if (!CanUseDraft) return;
         if (string.IsNullOrWhiteSpace(_id)) { _error = L["Settings:IdRequired"]; await FocusFieldAsync(_idField); return; }
         if (!string.IsNullOrWhiteSpace(_url) && (!Uri.TryCreate(_url, UriKind.Absolute, out var endpoint) || endpoint.Scheme is not ("http" or "https")))
         { _error = L["Settings:InvalidUrl"]; await FocusFieldAsync(_urlField); return; }
@@ -83,13 +84,13 @@ public partial class ProviderConfigurationDialog
     {
         DisplayName = _name, BaseUrl = string.IsNullOrWhiteSpace(_url) ? null : _url.Trim(),
         ProviderType = _type, OpenAIApiMode = _apiMode, OpenAIProtocolProfile = _profile, SystemPrompt = _prompt, Enabled = _enabled,
-        IsDefault = _default, TimeoutSeconds = _timeout, Models = _models.ToArray(), DefaultModel = _defaultModel
+        IsDefault = _default, TimeoutSeconds = _timeout.Value!.Value, Models = _models.ToArray(), DefaultModel = _defaultModel
     };
 
     private Task FetchModelsAsync() => _lifetime.RunAsync(FetchModelsCoreAsync);
     private async Task FetchModelsCoreAsync(CancellationToken cancellationToken)
     {
-        if (_discovering || _saving || _editingModel || _lifetime.IsRetired) return;
+        if (!CanUseDraft) return;
         _discovering = true; _discoveryError = null;
         var connection = CurrentConnection;
         using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
@@ -110,9 +111,9 @@ public partial class ProviderConfigurationDialog
         finally { _discoveryCancellation = null; if (!_lifetime.IsRetired) _discovering = false; }
     }
 
-    private async Task FocusFieldAsync(MudTextField<string>? field)
+    private async Task FocusFieldAsync(ElementReference field)
     {
-        if (_lifetime.IsRetired || field is null) return;
+        if (_lifetime.IsRetired) return;
         try { await field.FocusAsync(); }
         catch (JSDisconnectedException) { }
     }
@@ -140,7 +141,7 @@ public partial class ProviderConfigurationDialog
     }
     private Task EditModelAsync(AIModelConfiguration? model) => _lifetime.RunAsync(async cancellationToken =>
     {
-        if (_saving || _discovering || _editingModel || _lifetime.IsRetired) return;
+        if (!CanUseDraft) return;
         _editingModel = true;
         var connection = CurrentConnection;
         var draft = new ProviderConfigurationEdit(BuildConfiguration(), _key, _clearKey);

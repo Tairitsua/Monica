@@ -61,16 +61,12 @@
                                                 </div>
                                             </div>
                                             <div class="kr-route-command">
-                                                <MudSelect Class="mo-select-compact" PopoverClass="mo-select-compact-popover" Dense="true" IconSize="Size.Small" T="string" Value="@target" ValueChanged="value => SetRouteTarget(route, value)"
-                                                           aria-label="@K("routeTargetLabel", route.Extension)" Variant="Variant.Outlined" Margin="Margin.Dense"
-                                                           OpenIcon="@MoIcons.ChevronDown" CloseIcon="@MoIcons.ChevronUp" Disabled="@_applying">
+                                                <select class="mo-input" aria-label="@K("routeTargetLabel", route.Extension)" @bind:get="@target" @bind:set="value => SetRouteTarget(route, value ?? string.Empty)" disabled="@_applying">
                                                     @foreach (var candidate in route.CandidateChunkerIds)
-                                                    { <MudSelectItem T="string" Value="@candidate">@ChunkerName(management, candidate) · @candidate</MudSelectItem> }
-                                                </MudSelect>
+                                                    { <option value="@candidate">@ChunkerName(management, candidate) · @candidate</option> }
+                                                </select>
                                                 <MoAuthorize Permission="@RAGPermissions.Manage" Context="access">
-                                                    <MudButton Variant="Variant.Filled" Size="Size.Small" Color="Color.Primary" StartIcon="@MoIcons.Check"
-                                                               Disabled="@(_applying || !dirty || preview?.Data is null || preview.Data.TargetChunkerId != target)"
-                                                               OnClick="@(() => ApplyRouteAsync(route, target))">@K("chkApply")</MudButton>
+                                                    <button type="button" class="mo-button" data-tone="primary" data-variant="filled" data-size="small" disabled="@(_applying || !dirty || preview?.Data is null || preview.Data.TargetChunkerId != target)" @onclick="@(() => ApplyRouteAsync(route, target))"><MoIcon Icon="@MoIcons.Check" />@K("chkApply")</button>
                                                 </MoAuthorize>
                                             </div>
                                         </div>
@@ -123,7 +119,7 @@
                         </div>
                         <div class="kr-button-row">
                             <label class="kr-inline"><input type="checkbox" checked="@Compare" @onchange="ToggleCompare" /> @K("chkLabCompare")</label>
-                            <MudButton Variant="Variant.Outlined" Size="Size.Small" StartIcon="@MoIcons.Maximize" Disabled="@(_primary is null)" OnClick='() => OpenEvidence("chunk-test")'>@K("chkLabOpenSheet")</MudButton>
+                            <button type="button" class="mo-button" data-variant="outlined" data-size="small" disabled="@(_primary is null)" @onclick="@(() => OpenEvidence("chunk-test"))"><MoIcon Icon="@MoIcons.Maximize" />@K("chkLabOpenSheet")</button>
                         </div>
                     </header>
                     <div class="kr-lab">
@@ -131,13 +127,10 @@
                             <div class="kr-lab-fields">
                                 <div class="kr-lab-field">
                                     <span id="kr-lab-chunker-label">@K("chkLabChunker")</span>
-                                    <MudSelect Class="mo-select-compact" PopoverClass="mo-select-compact-popover" Dense="true" IconSize="Size.Small"
-                                               T="string" Value="@PrimaryId" ValueChanged="SetPrimary" aria-labelledby="kr-lab-chunker-label"
-                                               Variant="Variant.Outlined" Margin="Margin.Dense" Disabled="@(management.Chunkers.Count == 0)"
-                                               OpenIcon="@MoIcons.ChevronDown" CloseIcon="@MoIcons.ChevronUp">
+                                    <select class="mo-input" aria-labelledby="kr-lab-chunker-label" @bind:get="@PrimaryId" @bind:set="value => SetPrimary(value ?? string.Empty)" disabled="@(management.Chunkers.Count == 0)">
                                         @foreach (var chunker in management.Chunkers)
-                                        { <MudSelectItem T="string" Value="@chunker.ChunkerId">@ChunkerTitle(chunker) · @chunker.ChunkerId</MudSelectItem> }
-                                    </MudSelect>
+                                        { <option value="@chunker.ChunkerId">@ChunkerTitle(chunker) · @chunker.ChunkerId</option> }
+                                    </select>
                                 </div>
                                 <label class="kr-lab-field">@K("chkLabDocName")
                                     <input type="text" @bind="_documentName" @bind:event="oninput" spellcheck="false" />
@@ -153,8 +146,7 @@
                                 <textarea rows="11" @bind="_source" @bind:event="oninput" spellcheck="false"></textarea>
                             </label>
                             <div class="kr-inline">
-                                <MudButton Size="Size.Small" Variant="Variant.Filled" Color="Color.Primary" StartIcon="@MoIcons.Flask"
-                                           Disabled="@(_testing || PrimaryId is null || string.IsNullOrWhiteSpace(_source))" OnClick="AnalyzeAsync">@K("chkLabRun")</MudButton>
+                                <button type="button" class="mo-button" data-tone="primary" data-variant="filled" data-size="small" disabled="@(_testing || PrimaryId is null || string.IsNullOrWhiteSpace(_source))" @onclick="AnalyzeAsync"><MoIcon Icon="@MoIcons.Flask" />@K("chkLabRun")</button>
                                 @if (TestDrift)
                                 { <KnowledgeStatus Role="MoVisualRole.Warning">@K("chkLabDrift")</KnowledgeStatus> }
                             </div>
@@ -167,7 +159,7 @@
                             </div>
                             @if (_testing)
                             {
-                                <MoContentState Loading="true" Compact="true"><MudProgressCircular Indeterminate="true" Size="Size.Small" /><p>@K("loading")</p></MoContentState>
+                                <MoContentState Loading="true" Compact="true"><span class="mo-spinner" data-size="small" aria-hidden="true"></span><p>@K("loading")</p></MoContentState>
                             }
                             @if (_testError is { } testError)
                             {
@@ -250,7 +242,7 @@
     </div>;
 
     private RenderFragment TestTabs => @<text>
-        <MudTabPanel Text="@K("sheetBoundaryMode")" Icon="@MoIcons.Split">
+        <MoTab Label="@K("sheetBoundaryMode")" Icon="@MoIcons.Split">
             @if (_primary is { } result)
             {
                 <KnowledgeReadingDocument DocumentPath="@result.DocumentName" Text="@result.OriginalText" Chunks="@result.Chunks">
@@ -258,9 +250,9 @@
                 </KnowledgeReadingDocument>
             }
             else { <MoContentState Loading="@_testing" Compact="true"><p>@K(_testing ? "loading" : "chunkingTestEmpty")</p></MoContentState> }
-        </MudTabPanel>
-        <MudTabPanel Text="@K("sheetRawMode")" Icon="@MoIcons.FileText">
+        </MoTab>
+        <MoTab Label="@K("sheetRawMode")" Icon="@MoIcons.FileText">
             @if (_primary is { } result) { <KnowledgeReadingDocument DocumentPath="@result.DocumentName" Text="@result.OriginalText" Chunks="@result.Chunks" /> }
-        </MudTabPanel>
+        </MoTab>
     </text>;
 }

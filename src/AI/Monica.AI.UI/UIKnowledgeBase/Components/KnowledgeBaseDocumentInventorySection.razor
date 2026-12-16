@@ -7,7 +7,7 @@
 <section class="inventory-surface">
     <header class="inventory-heading">
         <h3>@L["KnowledgeBase:Documents:Title"]</h3>
-        <div class="inventory-search"><MudTextField T="string" @bind-Value="_search" Immediate="true" Placeholder="@L["KnowledgeWorkbench:SearchDocuments"]" aria-label="@L["KnowledgeWorkbench:SearchDocuments"]" Variant="Variant.Outlined" Margin="Margin.Dense" Adornment="Adornment.Start" AdornmentIcon="@MoIcons.Search" /></div>
+        <div class="inventory-search"><input class="mo-input" aria-label="@L["KnowledgeWorkbench:SearchDocuments"]" type="text" @bind="_search" @bind:event="oninput" placeholder="@L["KnowledgeWorkbench:SearchDocuments"]" /></div>
         <div class="inventory-actions"><MudMenu Icon="@MoIcons.MoreHorizontal" AriaLabel="@L["KnowledgeWorkbench:DocumentActions"]"><MoAuthorize Permission="@KnowledgeBasePermissions.Manage" Context="access"><MudMenuItem Icon="@MoIcons.ClearList" IconColor="Color.Error" OnClick="PageState.ClearKnowledgeBaseDocumentsAsync" Disabled="@(!PageState.CanClearKnowledgeBaseDocuments)">@L["RAG:DocumentQueue:Actions:ClearDocuments"]</MudMenuItem></MoAuthorize></MudMenu></div>
     </header>
     <div class="inventory-filters">
@@ -15,7 +15,7 @@
     </div>
     @if (!string.IsNullOrWhiteSpace(PageState.InventoryErrorMessage))
     {
-        <div class="inventory-message" role="alert"><MoContentState Compact="true"><p>@PageState.InventoryErrorMessage</p><MudButton OnClick="PageState.ReloadSelectedInventoryAsync">@L["KnowledgeWorkbench:Retry"]</MudButton></MoContentState></div>
+        <div class="inventory-message" role="alert"><MoContentState Compact="true"><p>@PageState.InventoryErrorMessage</p><button type="button" class="mo-button" data-variant="text" @onclick="PageState.ReloadSelectedInventoryAsync">@L["KnowledgeWorkbench:Retry"]</button></MoContentState></div>
     }
     else
     {
@@ -27,9 +27,9 @@
                     <MudTd DataLabel="@L["KnowledgeBase:Documents:Column:Source"]"><span class="source-kind">@PageState.GetSourceKindDisplay(context)</span></MudTd>
                     <MudTd DataLabel="@L["RAG:DocumentQueue:Column:Status"]"><span class="document-status status-@context.Status.ToString().ToLowerInvariant()"><i></i>@PageState.GetDocumentStatusDisplay(context.Status)</span></MudTd>
                     <MudTd DataLabel="@L["RAG:DocumentQueue:Column:Chunks"]"><span class="chunk-count">@context.ChunkCount</span></MudTd>
-                    <MudTd DataLabel="@L["RAG:DocumentQueue:Column:Actions"]"><div class="row-actions"><MudIconButton Icon="@MoIcons.Eye" Size="Size.Small" OnClick="() => PageState.ShowDocumentPreviewAsync(context)" aria-label="@L["KnowledgeBase:Documents:Actions:Preview"]" /><MoAuthorize Permission="@KnowledgeBasePermissions.Manage" Context="access"><MudIconButton Icon="@MoIcons.Delete" Size="Size.Small" Color="Color.Error" Disabled="@(context.Status == DocumentStatus.Indexing)" OnClick="() => PageState.DeleteDocumentAsync(context)" aria-label="@L["RAG:DocumentQueue:Actions:Delete"]" /></MoAuthorize>@if (context.Status == DocumentStatus.Error && !string.IsNullOrWhiteSpace(context.ErrorMessage)) { <MudIconButton Icon="@MoIcons.Error" Size="Size.Small" Color="Color.Error" OnClick="() => PageState.ShowIndexingErrorAsync(context)" aria-label="@L["Common:Error"]" /> }</div></MudTd>
+                    <MudTd DataLabel="@L["RAG:DocumentQueue:Column:Actions"]"><div class="row-actions"><button type="button" class="mo-icon-button" data-size="small" @onclick="() => PageState.ShowDocumentPreviewAsync(context)" aria-label="@L["KnowledgeBase:Documents:Actions:Preview"]"><MoIcon Icon="@MoIcons.Eye" /></button><MoAuthorize Permission="@KnowledgeBasePermissions.Manage" Context="access"><button type="button" class="mo-icon-button" data-tone="error" data-size="small" disabled="@(context.Status == DocumentStatus.Indexing)" @onclick="() => PageState.DeleteDocumentAsync(context)" aria-label="@L["RAG:DocumentQueue:Actions:Delete"]"><MoIcon Icon="@MoIcons.Delete" /></button></MoAuthorize>@if (context.Status == DocumentStatus.Error && !string.IsNullOrWhiteSpace(context.ErrorMessage)) { <button type="button" class="mo-icon-button" data-tone="error" data-size="small" @onclick="() => PageState.ShowIndexingErrorAsync(context)" aria-label="@L["Common:Error"]"><MoIcon Icon="@MoIcons.Error" /></button> }</div></MudTd>
                 </RowTemplate>
-                <NoRecordsContent><div class="inventory-message"><MoContentState Compact="true"><p>@(PageState.DocumentInventory.Count == 0 ? L["KnowledgeWorkbench:NoDocuments"] : L["KnowledgeWorkbench:NoDocumentsMatch"])</p>@if (PageState.DocumentInventory.Count > 0) { <MudButton OnClick="ClearFilters">@L["KnowledgeWorkbench:ClearFilters"]</MudButton> }</MoContentState></div></NoRecordsContent>
+                <NoRecordsContent><div class="inventory-message"><MoContentState Compact="true"><p>@(PageState.DocumentInventory.Count == 0 ? L["KnowledgeWorkbench:NoDocuments"] : L["KnowledgeWorkbench:NoDocumentsMatch"])</p>@if (PageState.DocumentInventory.Count > 0) { <button type="button" class="mo-button" data-variant="text" @onclick="ClearFilters">@L["KnowledgeWorkbench:ClearFilters"]</button> }</MoContentState></div></NoRecordsContent>
                 <PagerContent><MudTablePager FirstIcon="@MoIcons.FirstPage" BeforeIcon="@MoIcons.ChevronLeft" NextIcon="@MoIcons.ChevronRight" LastIcon="@MoIcons.LastPage" PageSizeOptions="@(new[] { 10, 25, 50 })" /></PagerContent>
             </MudTable>
         </div>

@@ -8,8 +8,6 @@ using Monica.AI.Models;
 using Monica.AI.UI.Localization;
 using Monica.AI.UI.UIChat.Components;
 using Monica.Testing.Localization;
-using MudBlazor;
-using MudBlazor.Services;
 
 namespace Test.Monica.AI.UI.UIChat.Components;
 
@@ -18,12 +16,10 @@ public sealed class SessionListTests : BunitContext
     public SessionListTests()
     {
         JSInterop.Mode = JSRuntimeMode.Loose;
-        Services.AddMudServices();
         Services.AddOptions<global::Monica.Modules.ModuleUIConsoleOption>();
         Services.AddOptions<global::Monica.Modules.ModuleClockOption>();
         Services.AddSingleton<global::Monica.UI.Shared.Services.MoTimeFormatter>();
         Services.AddSingleton<IStringLocalizer<AIResource>, EchoStringLocalizer<AIResource>>();
-        Render<MudPopoverProvider>();
     }
 
     [Fact]

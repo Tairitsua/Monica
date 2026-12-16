@@ -12,7 +12,7 @@
     <div class="panel-header">
         <div class="panel-title-group">
             <MoIcon Icon="@MoIcons.Database" Size="1.25rem" Class="panel-title-icon" />
-            <MudText Typo="Typo.subtitle1" Class="panel-title">@L["RAG:KnowledgeBase:Title"]</MudText>
+            <p class="mo-text mo-subtitle1 panel-title">@L["RAG:KnowledgeBase:Title"]</p>
         </div>
     </div>
 
@@ -20,22 +20,15 @@
     {
         <div class="panel-loading-state">
             <div class="loading-copy">
-                <MudChip T="string"
-                         Size="Size.Small"
-                         Variant="Variant.Outlined"
-                         Color="Color.Primary"
-                         Class="loading-phase-chip">
+                <span class="mo-chip loading-phase-chip" data-tone="primary" data-variant="outlined" data-size="small">
                     @Shared["Common:Initializing"]
-                </MudChip>
-                <MudText Typo="Typo.h6" Class="loading-title">@L["RAG:Navigation:Manage"]</MudText>
-                <MudText Typo="Typo.body2" Color="Color.Secondary" Class="loading-phase-text">
+                </span>
+                <h6 class="mo-text mo-h6 loading-title">@L["RAG:Navigation:Manage"]</h6>
+                <p class="mo-text mo-body2 loading-phase-text" data-tone="secondary">
                     @PageState.LoadingPhaseText
-                </MudText>
+                </p>
             </div>
-            <MudProgressLinear Value="@PageState.LoadingProgressValue"
-                               Color="Color.Primary"
-                               Rounded="true"
-                               Class="loading-progress" />
+            <progress class="mo-progress loading-progress" data-tone="primary" max="100" value="@PageState.LoadingProgressValue"></progress>
             <div class="loading-skeletons">
                 <MudSkeleton Height="64px" Width="100%" Animation="Animation.Wave" />
                 <MudSkeleton Height="64px" Width="100%" Animation="Animation.Wave" />
@@ -51,21 +44,21 @@
                 <div class="@GetKnowledgeBaseCardClass(knowledgeBase)"
                      @onclick="@(() => PageState.SelectKnowledgeBaseAsync(knowledgeBase))">
                     <div class="kb-card-content">
-                        <MudText Typo="Typo.body1" Class="kb-name">@knowledgeBase.Name</MudText>
+                        <p class="mo-text mo-body1 kb-name">@knowledgeBase.Name</p>
                         @if (!string.IsNullOrEmpty(knowledgeBase.Description))
                         {
-                            <MudText Typo="Typo.caption" Color="Color.Secondary" Class="kb-description">
+                            <span class="mo-text mo-caption kb-description" data-tone="secondary">
                                 @knowledgeBase.Description
-                            </MudText>
+                            </span>
                         }
-                        <MudText Typo="Typo.caption" Class="kb-stats">
+                        <span class="mo-text mo-caption kb-stats">
                             @L["RAG:Debug:KBSidebar:Stats", knowledgeBase.DocumentCount, knowledgeBase.ChunkCount]
-                        </MudText>
+                        </span>
                         @if (HasEmbeddingBinding(knowledgeBase))
                         {
-                            <MudText Typo="Typo.caption" Class="kb-embedding-model">
+                            <span class="mo-text mo-caption kb-embedding-model">
                                 @GetKnowledgeBaseModelDisplay(knowledgeBase)
-                            </MudText>
+                            </span>
                         }
                     </div>
                 </div>
@@ -76,9 +69,9 @@
         {
             <div class="kb-empty-state">
                 <MoIcon Icon="@MoIcons.FolderOpen" Size="2.25rem" Style="color:var(--mo-color-secondary)" />
-                <MudText Typo="Typo.body2" Color="Color.Secondary">
+                <p class="mo-text mo-body2" data-tone="secondary">
                     @L["RAG:KnowledgeBase:EmptyHint"]
-                </MudText>
+                </p>
             </div>
         }
     }

@@ -13,7 +13,7 @@
     <Subtitle><span class="mo-vl-badge mo-vl-role--neutral">@Attachment.MediaType</span><span class="record-mono">@($"{Attachment.Size:N0}") @L["Workbench:Bytes"]</span></Subtitle>
     <ChildContent>
         <div class="attachment-preview">
-            @if (_loading) { <MudProgressLinear Indeterminate="true" /> }
+            @if (_loading) { <progress class="mo-progress"></progress> }
             else if (_error is not null) { <MoSemanticCallout Class="record-callout" Severity="MoVisualRole.Error" Title="@L["Workspace:RecordMissing"]">@_error</MoSemanticCallout> }
             else if (_imageSource is not null) { <img src="@_imageSource" alt="@Attachment.FileName" /> }
             else if (_text is not null)

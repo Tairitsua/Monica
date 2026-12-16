@@ -15,47 +15,26 @@
     </TitleContent>
     <ChildContent>
         <div class="export-form">
-            <MudText Typo="Typo.body2">
+            <p class="mo-text mo-body2">
                 @L["Capabilities:Mcp:ExportSkill:Summary", ServerName, ToolCount]
-            </MudText>
+            </p>
 
-            <MudTextField T="string" Disabled="@_isExporting"
-                          @bind-Value="@_endpoint"
-                          Label="@L["Capabilities:Mcp:Dialog:Endpoint"]"
-                          Variant="Variant.Outlined"
-                          Margin="Margin.Dense"
-                          Immediate="true"
-                          Required="true"
-                          RequiredError="@L["Common:Validation:Required"]"
-                          Error="@(!string.IsNullOrWhiteSpace(EndpointValidationMessage))"
-                          ErrorText="@EndpointValidationMessage" />
+            <label class="mo-field"><span>@L["Capabilities:Mcp:Dialog:Endpoint"] <abbr title="@L["Common:Validation:Required"]" aria-hidden="true">*</abbr></span><input class="mo-input" aria-invalid="@((!string.IsNullOrWhiteSpace(EndpointValidationMessage)) ? "true" : null)" aria-required="true" aria-label="@L["Capabilities:Mcp:Dialog:Endpoint"]" type="text" @bind="@_endpoint" @bind:event="oninput" disabled="@_isExporting" required /></label>@if ((!string.IsNullOrWhiteSpace(EndpointValidationMessage))) { <small class="aiw-field-error" role="alert">@EndpointValidationMessage</small> }
 
-            <MudTextField T="string" Disabled="@_isExporting"
-                          @bind-Value="@_targetRoot"
-                          Label="@L["Capabilities:Mcp:ExportSkill:TargetRoot"]"
-                          Variant="Variant.Outlined"
-                          Margin="Margin.Dense"
-                          Immediate="true"
-                          Required="true"
-                          RequiredError="@L["Common:Validation:Required"]"
-                          HelperText="@L["Capabilities:Mcp:ExportSkill:TargetRootHint"]" />
-            @if (_error is not null) { <MudAlert Icon="@MoIcons.Error" Severity="Severity.Error" Dense="true">@_error</MudAlert> }
+            <label class="mo-field"><span>@L["Capabilities:Mcp:ExportSkill:TargetRoot"] <abbr title="@L["Common:Validation:Required"]" aria-hidden="true">*</abbr></span><input class="mo-input" aria-required="true" aria-label="@L["Capabilities:Mcp:ExportSkill:TargetRoot"]" type="text" @bind="@_targetRoot" @bind:event="oninput" disabled="@_isExporting" required /><small>@L["Capabilities:Mcp:ExportSkill:TargetRootHint"]</small></label>
+            @if (_error is not null) { <div class="mo-alert" data-tone="error" role="alert"><MoIcon Icon="@MoIcons.Error" /><div>@_error</div></div> }
         </div>
     </ChildContent>
     <FooterContent>
         <div class="export-dialog-actions">
-        <MudButton Class="mo-vl-button" Ripple="false" OnClick="Cancel">@L["Common:Cancel"]</MudButton>
-        <MudButton Class="mo-vl-button" Ripple="false" Color="Color.Primary"
-                   Variant="Variant.Filled"
-                   Disabled="@(!CanSubmit)"
-                   aria-disabled="@((_isExporting || !CanSubmit).ToString().ToLowerInvariant())"
-                   OnClick="ExportAsync">
+        <button type="button" class="mo-button" data-variant="text" @onclick="Cancel">@L["Common:Cancel"]</button>
+        <button type="button" class="mo-button" data-tone="primary" data-variant="filled" disabled="@(!CanSubmit)" @onclick="ExportAsync" aria-disabled="@((_isExporting || !CanSubmit).ToString().ToLowerInvariant())">
             @if (_isExporting)
             {
-                <MudProgressCircular Size="Size.Small" Indeterminate="true" Class="mr-1" />
+                <span class="mo-spinner mr-1" data-size="small" aria-hidden="true"></span>
             }
             @L["Capabilities:Mcp:ExportSkill:Submit"]
-        </MudButton>
+        </button>
         </div>
     </FooterContent>
 </MoDialog>

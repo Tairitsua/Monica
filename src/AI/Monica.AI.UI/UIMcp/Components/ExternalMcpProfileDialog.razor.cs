@@ -35,7 +35,7 @@ public partial class ExternalMcpProfileDialog
     private string Description { get; set; } = string.Empty;
     private string Endpoint { get; set; } = string.Empty;
     private HttpTransportMode TransportMode { get; set; } = HttpTransportMode.AutoDetect;
-    private int ConnectionTimeoutSeconds { get; set; } = 30;
+    private readonly IntegerDraft _timeout = new(maximum: 300) { Value = 30 };
     private bool IsAgentToolEnabled { get; set; } = true;
 
     private string? EndpointValidationMessage => string.IsNullOrWhiteSpace(Endpoint)
@@ -44,7 +44,7 @@ public partial class ExternalMcpProfileDialog
 
     private bool CanSubmit => !string.IsNullOrWhiteSpace(Name) && !string.IsNullOrWhiteSpace(Description)
         && !string.IsNullOrWhiteSpace(Endpoint) && EndpointValidationMessage is null
-        && ConnectionTimeoutSeconds is >= 1 and <= 300
+        && _timeout.IsValid
         && _headers.All(static header => !string.IsNullOrWhiteSpace(header.Name))
         && !HasDuplicateHeaderNames;
 
@@ -62,7 +62,7 @@ public partial class ExternalMcpProfileDialog
         if (Profile is not null)
         {
             Name = Profile.Name; Description = Profile.Description; Endpoint = Profile.Endpoint;
-            TransportMode = Profile.TransportMode; ConnectionTimeoutSeconds = Profile.ConnectionTimeoutSeconds;
+            TransportMode = Profile.TransportMode; _timeout.Value = Profile.ConnectionTimeoutSeconds;
             IsAgentToolEnabled = Profile.IsAgentToolEnabled;
             _headers.AddRange(Profile.Headers.Select(static header => new HeaderRow(header.Key, header.Value)));
         }
@@ -119,7 +119,7 @@ public partial class ExternalMcpProfileDialog
     private ExternalMcpClientProfile CreateProfile() => new ExternalMcpClientProfile
     {
         Name = Name, Description = Description, Endpoint = Endpoint, TransportMode = TransportMode,
-        ConnectionTimeoutSeconds = ConnectionTimeoutSeconds, IsAgentToolEnabled = IsAgentToolEnabled,
+        ConnectionTimeoutSeconds = _timeout.Value!.Value, IsAgentToolEnabled = IsAgentToolEnabled,
         Headers = _headers.ToDictionary(static header => header.Name.Trim(), static header => header.Value?.Trim() ?? string.Empty,
                 StringComparer.OrdinalIgnoreCase),
         Origin = ExternalMcpClientProfileOrigin.User

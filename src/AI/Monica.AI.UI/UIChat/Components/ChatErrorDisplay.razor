@@ -18,8 +18,7 @@
                         }
                         @if (Dismissible)
                         {
-                            <MudIconButton Class="mo-vl-icon-button" Ripple="false" Icon="@MoIcons.Close" Size="Size.Small"
-                                           OnClick="HandleDismiss" aria-label="@L["Common:Close"]" />
+                            <button type="button" class="mo-icon-button" data-size="small" @onclick="HandleDismiss" aria-label="@L["Common:Close"]"><MoIcon Icon="@MoIcons.Close" /></button>
                         }
                     </div>
                 }

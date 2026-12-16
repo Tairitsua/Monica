@@ -32,8 +32,7 @@
                                 <i class="process-status-dot mo-vl-role--warning"></i>
                                 <strong>@L["Workspace:SystemUpdate"]</strong>
                                 <span class="mo-vl-badge mo-vl-role--warning">@L["Workspace:CachePrefixTag"]</span>
-                                <MudButton Ripple="false" Class="mo-vl-button process-inspect" Variant="Variant.Text" Size="Size.Small" EndIcon="@MoIcons.ChevronRight"
-                                           OnClick="@(() => OnInspectSystem.InvokeAsync(step.Id))" data-aiw-opener="true">@L["Workspace:Inspect"]</MudButton>
+                                <button type="button" class="mo-button process-inspect" data-variant="text" data-size="small" @onclick="@(() => OnInspectSystem.InvokeAsync(step.Id))" data-aiw-opener="true">@L["Workspace:Inspect"]<MoIcon Icon="@MoIcons.ChevronRight" /></button>
                             </div>
                         </li>
                     }
@@ -43,8 +42,7 @@
                             <strong>@ChatExecutionPresentation.Title(step, L)</strong>
                             <span class="mo-vl-badge @StepRole(step)">@ChatExecutionPresentation.Status(step.Status, L)</span>
                             @if (step.CompletedAt.HasValue) { <time>@ChatExecutionPresentation.Duration(step.Duration)</time> }
-                            <MudButton Ripple="false" Class="mo-vl-button process-inspect" Variant="Variant.Text" Size="Size.Small" EndIcon="@MoIcons.ChevronRight"
-                                       OnClick="@(() => OnInspect.InvokeAsync(step))" data-aiw-opener="true">@L["Workspace:Inspect"]</MudButton>
+                            <button type="button" class="mo-button process-inspect" data-variant="text" data-size="small" @onclick="@(() => OnInspect.InvokeAsync(step))" data-aiw-opener="true">@L["Workspace:Inspect"]<MoIcon Icon="@MoIcons.ChevronRight" /></button>
                         </div>
                         @if (step.Request is { } request)
                         {
@@ -77,7 +75,7 @@
                         }
                         @if (step.Error is { Length: > 0 } error)
                         {
-                            <MudAlert Icon="@MoIcons.Error" Severity="Severity.Error" Dense="true">@error</MudAlert>
+                            <div class="mo-alert" data-tone="error" role="alert"><MoIcon Icon="@MoIcons.Error" /><div>@error</div></div>
                         }
                     </li>
                 }
