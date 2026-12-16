@@ -160,6 +160,28 @@
             {
                 <button type="button" class="di-btn is-ghost is-small" @onclick="ClearFinding">@L["Workbench:Zoom:ClearHighlight"]</button>
             }
+            @if (_tape.Segments.Length > 1)
+            {
+                @* Preserve the plot's exact scale and offer the same ranges as full-size targets. *@
+                <MoPopover Menu="true" Context="ranges">
+                    <div @attributes="ranges.Root" class="mo-menu di-seg-menu">
+                        <button @attributes="ranges.Trigger" type="button" class="di-btn is-small">
+                            @L["Workbench:SegmentLabel"] <MoIcon Icon="@MoIcons.ChevronDown" Size="14px" />
+                        </button>
+                        <div @attributes="ranges.Popup" class="mo-menu-list" popover="manual" tabindex="-1"
+                             aria-label="@L["Workbench:SegmentLabel"]">
+                            @foreach (var segment in _tape.Segments)
+                            {
+                                <button type="button" role="menuitem" tabindex="-1"
+                                        @onclick="() => OpenRange.InvokeAsync((segment.From, segment.To))">
+                                    <span class="mono">@($"#{segment.From}–#{segment.To}")</span>
+                                    <span>@Family(segment)</span>
+                                </button>
+                            }
+                        </div>
+                    </div>
+                </MoPopover>
+            }
             @if (Model.Descriptors.Length > 1)
             {
                 <div class="di-tape-zoom" role="group" aria-label="@L["Workbench:Zoom:Label"]">
