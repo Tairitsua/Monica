@@ -51,7 +51,9 @@ if (result.Accepted && result.Value is Policy updated)
     await SaveAsync(updated);
 ```
 
-A session captures its opening parameters. Keep draft state inside the editor and supply owner-managed cancellation to long-running operations. Completion reports the first decision and does not wait for renderer disposal. Successful navigation cancels pending sessions by default. Use `CloseOnNavigation = false` only when the caller outlives that navigation.
+A session captures its opening parameters. Keep draft state inside the editor and supply owner-managed cancellation to long-running operations. Completion reports the first decision and does not wait for renderer disposal. If the caller depends on completed cleanup, register one idempotent task factory with `Session.TryRegisterRetirement(RetireAsync)` during editor initialization. Start work only after successful registration. Reuse that task in component disposal. The caller observes cleanup and faults by awaiting `editor.Retirement` after the decision. Never wait for renderer disposal inside the callback.
+
+Successful navigation cancels pending sessions by default. Use `CloseOnNavigation = false` only when the caller outlives that navigation.
 
 - Ask a localized, plain-text question with `await Dialogs.ConfirmAsync(title, message, confirmLabel, cancelLabel, danger: true)`. Cancel receives initial focus. Use `OpenConfirmation` when the owner needs the handle.
 - Announce localized text with `Notifications.Publish(message, MoNoticeKind.Success)`. The active modal temporarily owns the presentation so notices remain accessible. The queue retains at most five items. Info and Success expire after six seconds on screen. Warning and Error stay until dismissed or evicted.
