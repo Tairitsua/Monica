@@ -11,7 +11,7 @@
 <SchedulerWorkspace CallerChanged="RefreshAsync" Title="@L["Workspace:Pages:JobDetail:Title"]" Description="@L["Workspace:Pages:JobDetail:Description"]" ActivePanelIndex="1">
     <div class="job-detail-page">
         <nav class="job-detail-page__breadcrumb" aria-label="@L["JobDetail:BreadcrumbAriaLabel"]">
-            <MudButton Variant="Variant.Text" StartIcon="@MoIcons.ArrowLeft" Href="@ReturnUrl">@L[Return is null ? "JobDetail:Actions:BackToCatalog" : "Workspace:BackToSource"]</MudButton>
+            <a href="@ReturnUrl" class="mo-button" data-variant="text"><MoIcon Icon="@MoIcons.ArrowLeft" />@L[Return is null ? "JobDetail:Actions:BackToCatalog" : "Workspace:BackToSource"]</a>
         </nav>
         @if (PageState is { } state)
         {
@@ -20,31 +20,31 @@
                 @if (state.IsLoading && state.Summary is null)
                 {
                     <MoContentState Loading="true">
-                        <MudProgressCircular Color="Color.Primary" Indeterminate="true" />
-                        <MudText Typo="Typo.body2">@L["Common:Loading"]</MudText>
+                        <span class="mo-spinner" aria-hidden="true"></span>
+                        <p>@L["Common:Loading"]</p>
                     </MoContentState>
                 }
                 else if (state.Error is not null && state.Summary is null)
                 {
-                    <MudAlert Severity="Severity.Error" Variant="Variant.Outlined" Icon="@MoIcons.Error">
+                    <div class="mo-alert" role="alert" data-tone="error"><MoIcon Icon="@MoIcons.Error" />
                         @state.Error
-                        <MudButton Variant="Variant.Text" OnClick="RefreshAsync">@L["Common:Retry"]</MudButton>
-                    </MudAlert>
+                        <button type="button" class="mo-button" data-variant="text" @onclick="RefreshAsync">@L["Common:Retry"]</button>
+                    </div>
                 }
                 else if (state.IsNotFound)
                 {
-                    <MudAlert Severity="Severity.Warning" Variant="Variant.Outlined" Icon="@MoIcons.Warning">@L["JobDetail:NotFound", state.JobKey]</MudAlert>
+                    <div class="mo-alert" role="status" data-tone="warning"><MoIcon Icon="@MoIcons.Warning" />@L["JobDetail:NotFound", state.JobKey]</div>
                 }
                 else if (state.Summary is { } summary)
                 {
                     <div class="job-detail-page__dossier">
                         @if (state.IsLoading)
                         {
-                            <MudProgressLinear Color="Color.Primary" Indeterminate="true" />
+                            <progress class="mo-progress" aria-label="@L["Common:Loading"]"></progress>
                         }
                         @if (state.Error is not null)
                         {
-                            <MudAlert Severity="Severity.Warning" Variant="Variant.Outlined" Dense="true" Icon="@MoIcons.Warning">@L["JobDetail:RefreshFailed", state.Error]</MudAlert>
+                            <div class="mo-alert" role="status" data-tone="warning"><MoIcon Icon="@MoIcons.Warning" />@L["JobDetail:RefreshFailed", state.Error]</div>
                         }
                         <section class="job-detail-page__signature"><JobDefinitionDetailHeader Summary="@summary" RecentActivity="@state.RecentActivity" ObservedAtUtc="@(state.ObservedAtUtc ?? TimeProvider.GetUtcNow())" IsRefreshing="@(state.IsLoading || _commandAdmission is not null)" IsMutating="@(state.IsMutating || _commandAdmission is not null)"
                                                    OnRefresh="RefreshAsync" OnInspectSchedule="OpenScheduleInspectorAsync" OnEditPolicy="OpenPolicyAsync"
@@ -80,9 +80,9 @@
                                 }
                                 @if(state.RunningActivity.Items.Count > 0 || state.RunningActivity.Error is not null)
                                 {
-                                    <section class="job-detail-panel"><header><div><h2>@L["Workspace:RunningNow"] <small>@state.RunningActivity.TotalCount</small></h2><p>@L["Workspace:ActiveEvidenceDescription"]</p></div></header>@if(state.RunningActivity.Error is {} runningError) { <MudAlert Severity="Severity.Warning" Dense="true">@runningError</MudAlert> }@foreach(var record in state.RunningActivity.Items) { <SchedulerJobEvidenceRow Execution="@record" ObservedAtUtc="@(state.ObservedAtUtc ?? TimeProvider.GetUtcNow())" ExecutionSelected="OpenExecutionDetailsAsync" /> }</section>
+                                    <section class="job-detail-panel"><header><div><h2>@L["Workspace:RunningNow"] <small>@state.RunningActivity.TotalCount</small></h2><p>@L["Workspace:ActiveEvidenceDescription"]</p></div></header>@if(state.RunningActivity.Error is {} runningError) { <div class="mo-alert" role="status" data-tone="warning">@runningError</div> }@foreach(var record in state.RunningActivity.Items) { <SchedulerJobEvidenceRow Execution="@record" ObservedAtUtc="@(state.ObservedAtUtc ?? TimeProvider.GetUtcNow())" ExecutionSelected="OpenExecutionDetailsAsync" /> }</section>
                                 }
-                                <section class="job-detail-panel"><header><div><h2>@L["JobDetail:Activity:FailuresTitle"]</h2><p>@L["Workspace:FailureEvidenceDescription"]</p></div><a href="@LedgerUrl(summary.Definition,true)">@L["Workspace:OpenLedger"] <MoIcon Icon="@MoIcons.ArrowRight" Size="14px"/></a></header>@if(state.RecentFailureActivity.Error is {} failureError) { <MudAlert Severity="Severity.Warning" Dense="true">@failureError</MudAlert> }@foreach(var record in state.RecentFailureActivity.Items) { <SchedulerJobEvidenceRow Execution="@record" ObservedAtUtc="@(state.ObservedAtUtc ?? TimeProvider.GetUtcNow())" ExecutionSelected="OpenExecutionDetailsAsync" /> }@if(state.RecentFailureActivity.Items.Count == 0 && state.RecentFailureActivity.Error is null) { <p class="job-detail-page__empty">@L["JobDetail:Activity:FailuresEmpty"]</p> }</section>
+                                <section class="job-detail-panel"><header><div><h2>@L["JobDetail:Activity:FailuresTitle"]</h2><p>@L["Workspace:FailureEvidenceDescription"]</p></div><a href="@LedgerUrl(summary.Definition,true)">@L["Workspace:OpenLedger"] <MoIcon Icon="@MoIcons.ArrowRight" Size="14px"/></a></header>@if(state.RecentFailureActivity.Error is {} failureError) { <div class="mo-alert" role="status" data-tone="warning">@failureError</div> }@foreach(var record in state.RecentFailureActivity.Items) { <SchedulerJobEvidenceRow Execution="@record" ObservedAtUtc="@(state.ObservedAtUtc ?? TimeProvider.GetUtcNow())" ExecutionSelected="OpenExecutionDetailsAsync" /> }@if(state.RecentFailureActivity.Items.Count == 0 && state.RecentFailureActivity.Error is null) { <p class="job-detail-page__empty">@L["JobDetail:Activity:FailuresEmpty"]</p> }</section>
                             </div>
                             <aside class="job-detail-page__side-evidence">
                                 <section class="job-detail-page__reading">
@@ -95,7 +95,7 @@
                                         <div class="job-detail-page__baseline" aria-hidden="true"><span style="@($"width:{percent.ToString("0.##", CultureInfo.InvariantCulture)}%")"></span></div>
                                     }
                                     <div><span>@L["Analytics:Duration:P95"]</span><b>@TimePresentation.FormatDuration(state.Analytics?.Duration.P95)</b></div>
-                                    @if (state.AnalyticsError is {} analyticsError) { <MudAlert Severity="Severity.Warning" Dense="true">@analyticsError</MudAlert> }
+                                    @if (state.AnalyticsError is {} analyticsError) { <div class="mo-alert" role="status" data-tone="warning">@analyticsError</div> }
                                 </section>
                                 <section class="job-detail-page__reading"><p>@L["Workspace:RetainedHistory"]</p><b>@state.RecentActivity.TotalCount.ToString("N0") @L["Workspace:RecordsUnit"]</b><small>@L["Workspace:RetainedHistoryDescription"]</small><div><span>@L["Policy:Fields:MaxRecords"]</span><b>@(summary.Definition.EffectiveConfiguration.MaxRetainedHistoryRecords == 0 ? L["Policy:Values:NoLimit"] : summary.Definition.EffectiveConfiguration.MaxRetainedHistoryRecords.ToString())</b></div><div><span>@L["Policy:Fields:MaxDays"]</span><b>@(summary.Definition.EffectiveConfiguration.MaxRetentionDays is {} days ? L["Policy:Values:Days",days] : L["Policy:Values:NoLimit"])</b></div></section>
                                 <section class="job-detail-page__reading"><p>@L["JobDetail:Contract:DefinitionObserved"]</p><b>@TimePresentation.FormatTimestamp(summary.Definition.LastObservedAtUtc)</b><small>@L["Workspace:DefinitionObservationNote"]</small><a href="@($"/job-scheduler/runtime?q={Uri.EscapeDataString(summary.Definition.OwnerKey)}")">@L["Workspace:Navigation:Runtime"] <MoIcon Icon="@MoIcons.ArrowRight" Size="14px"/></a></section>

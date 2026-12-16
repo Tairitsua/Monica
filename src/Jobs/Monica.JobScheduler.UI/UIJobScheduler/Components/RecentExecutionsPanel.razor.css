@@ -22,7 +22,7 @@
     font-size: 13px;
     line-height: 1.65;
 }
-.recent-panel__heading ::deep .mud-button-root { flex: none; }
+.recent-panel__heading ::deep .mo-button { flex: none; }
 .recent-panel__timeline { margin: 0; padding: 0; list-style: none; }
 .recent-panel__event { --event-tone: var(--mud-palette-info); min-width: 0; }
 .recent-panel__event + .recent-panel__event { border-top: 1px solid var(--mud-palette-lines-default); }
@@ -41,7 +41,7 @@
     text-align: start;
     text-transform: none;
 }
-.recent-panel__event ::deep .recent-panel__open > .mud-button-label { display: block; width: 100%; }
+.recent-panel__event ::deep .recent-panel__open { display: block; width: 100%; }
 .recent-panel__event ::deep .recent-panel__open:hover { background: var(--mud-palette-action-default-hover); }
 .recent-panel__event ::deep .recent-panel__open:focus-visible { outline: 2px solid var(--mud-palette-primary); outline-offset: -4px; }
 .recent-panel__record {

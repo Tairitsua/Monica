@@ -34,15 +34,8 @@
             </MudSelect>
         </div>
         <div class="execution-filter__actions">
-            <MudButton Variant="Variant.Outlined"
-                       StartIcon="@MoIcons.FilterOff"
-                       Disabled="@IsLoading"
-                       OnClick="ResetAsync">@L["Executions:Actions:Reset"]</MudButton>
-            <MudButton Variant="Variant.Filled"
-                       Color="Color.Primary"
-                       StartIcon="@MoIcons.Search"
-                       Disabled="@(IsLoading || HasInvalidCustomRange)"
-                       OnClick="ApplyAsync">@L["Executions:Actions:Apply"]</MudButton>
+            <button type="button" class="mo-button" data-variant="outlined" disabled="@IsLoading" @onclick="ResetAsync"><MoIcon Icon="@MoIcons.FilterOff" />@L["Executions:Actions:Reset"]</button>
+            <button type="button" class="mo-button" data-variant="filled" data-tone="primary" disabled="@(IsLoading || HasInvalidCustomRange)" @onclick="ApplyAsync"><MoIcon Icon="@MoIcons.Search" />@L["Executions:Actions:Apply"]</button>
         </div>
     </div>
 

@@ -6,7 +6,7 @@
 @implements IAsyncDisposable
 
 <MudDialog DefaultFocus="DefaultFocus.None" Class="cleanup-decision-surface" TitleClass="cleanup-decision-title" ContentClass="cleanup-decision-content" ActionsClass="cleanup-decision-actions">
-    <TitleContent><div class="cleanup-decision-heading mo-vl-role--warning"><span class="cleanup-role-tile"><MoIcon Icon="@MoIcons.ShieldCheck" Size="16px" /></span><div><h2 class="cleanup-dialog-title">@L["Cleanup:RetireTitle"]</h2><p>@L["Cleanup:RetireDescription"]</p></div><MudIconButton Class="cleanup-decision-close" Icon="@MoIcons.Close" Disabled="@_busy" aria-label="@SharedL["Common:Close"]" OnClick="Back" /></div></TitleContent>
+    <TitleContent><div class="cleanup-decision-heading mo-vl-role--warning"><span class="cleanup-role-tile"><MoIcon Icon="@MoIcons.ShieldCheck" Size="16px" /></span><div><h2 class="cleanup-dialog-title">@L["Cleanup:RetireTitle"]</h2><p>@L["Cleanup:RetireDescription"]</p></div><button type="button" class="mo-icon-button cleanup-decision-close" data-variant="text" disabled="@_busy" @onclick="Back" aria-label="@SharedL["Common:Close"]"><MoIcon Icon="@MoIcons.Close" /></button></div></TitleContent>
     <DialogContent>
         <div class="cleanup-dialog">
             @if (_preview is { } preview)
@@ -17,20 +17,20 @@
                 <p class="cleanup-choice-help">@L["Cleanup:LastObserved"] · @Clock.FormatTimestamp(preview.LastObservedAtUtc)</p>
                 @if (!preview.CanRetire)
                 {
-                    <MudAlert Severity="Severity.Warning" Icon="@MoIcons.Warning">@L[preview.HasActivePublisher ? "Cleanup:PublisherActive" : "Cleanup:RetirementBlocked"]</MudAlert>
+                    <div class="mo-alert" role="status" data-tone="warning"><MoIcon Icon="@MoIcons.Warning" />@L[preview.HasActivePublisher ? "Cleanup:PublisherActive" : "Cleanup:RetirementBlocked"]</div>
                 }
                 <MudCheckBox T="bool" @bind-Value="_stopped" Label="@L["Cleanup:PublishersStopped"]" Color="Color.Primary" Size="Size.Small" Disabled="@_busy" />
                 <MudTextField T="string" @bind-Value="_typedOwner" Immediate="true" Label="@L["Cleanup:TypeOwner"]" Variant="Variant.Outlined" Margin="Margin.Dense" Disabled="@_busy" autocomplete="off" spellcheck="false" />
             }
-            @if (_busy) { <MudProgressLinear Indeterminate="true" aria-label="@L["Cleanup:Loading"]" /> }
-            @if (_error is not null) { <MudAlert Severity="Severity.Error" Icon="@MoIcons.Error">@_error</MudAlert> }
+            @if (_busy) { <progress class="mo-progress" aria-label="@L["Cleanup:Loading"]"></progress> }
+            @if (_error is not null) { <div class="mo-alert" role="alert" data-tone="error"><MoIcon Icon="@MoIcons.Error" />@_error</div> }
         </div>
     </DialogContent>
     <DialogActions>
         <SchedulerDecisionBackButton Disabled="@_busy" OnClick="Back" />
-        @if (_needsRebuild || _preview?.CanRetire == false) { <MudButton Disabled="@_busy" OnClick="RebuildAsync">@L["Cleanup:Rebuild"]</MudButton> }
+        @if (_needsRebuild || _preview?.CanRetire == false) { <button type="button" class="mo-button" data-variant="text" disabled="@_busy" @onclick="RebuildAsync">@L["Cleanup:Rebuild"]</button> }
         <SchedulerAction Permission="@JobSchedulerPermissions.RetireOwner" Resource="@(new JobAuthorizationResource(Options.Value.SchedulerScopeKey, _owner))">
-            <MudButton Class="cleanup-confirm-remove" Color="Color.Error" Variant="Variant.Filled" Disabled="@(!CanConfirm)" OnClick="ConfirmAsync">@L["Cleanup:ConfirmRetirement"]</MudButton>
+            <button type="button" class="mo-button cleanup-confirm-remove" data-variant="filled" data-tone="error" disabled="@(!CanConfirm)" @onclick="ConfirmAsync">@L["Cleanup:ConfirmRetirement"]</button>
         </SchedulerAction>
     </DialogActions>
 </MudDialog>

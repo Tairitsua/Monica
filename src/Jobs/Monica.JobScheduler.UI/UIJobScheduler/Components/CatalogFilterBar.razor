@@ -26,7 +26,7 @@
     </div>
     @if (OwnerId is not null || Cadence is not null || Standing is not null || SelectedDisabledState is not null || !string.IsNullOrEmpty(SearchText) || SelectedJobType is not null)
     {
-        <div class="catalog-filter__active">@if (Cadence is not null) { <span>@L[$"Workspace:Cadences:{Cadence}"]</span> }<MudButton Variant="Variant.Text" Size="Size.Small" StartIcon="@MoIcons.Close" OnClick="ResetRequested">@L["Catalog:Actions:Reset"]</MudButton></div>
+        <div class="catalog-filter__active">@if (Cadence is not null) { <span>@L[$"Workspace:Cadences:{Cadence}"]</span> }<button type="button" class="mo-button" data-variant="text" data-size="small" @onclick="ResetRequested"><MoIcon Icon="@MoIcons.Close" />@L["Catalog:Actions:Reset"]</button></div>
     }
 </section>
 @code {

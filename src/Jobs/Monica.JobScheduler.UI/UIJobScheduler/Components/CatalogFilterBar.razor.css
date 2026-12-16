@@ -22,7 +22,7 @@
 .catalog-filter__query ::deep .mud-input-slot { padding:7px 10px !important; font-size:12.5px; font-weight:400; }
 .catalog-filter__search ::deep .mud-input-slot { padding-left:0 !important; }
 .catalog-filter__query ::deep .mud-input-adornment { margin:0 8px; }
-.catalog-filter__query ::deep .mud-icon-root { width:15px; height:15px; }
+.catalog-filter__query ::deep .mo-icon { width:15px; height:15px; }
 .catalog-filter__query ::deep .mud-input-control-helper-container { display:none; }
 .catalog-filter__active { display:flex; align-items:center; flex-wrap:wrap; gap:6px; font-size:12px; }
 .catalog-filter__active>span { border:1px solid var(--mud-palette-lines-default); padding:2px 8px; border-radius:999px; }

@@ -10,7 +10,7 @@
 .ledger-filter-search ::deep .mud-input-control{margin:0}
 .ledger-filter-search ::deep .mud-input-root{padding-block:8px;font-size:12px;font-weight:400}
 .ledger-filter-search ::deep .mud-input{height:34px;border-radius:7px}
-.ledger-filter-search ::deep .mud-input-adornment .mud-icon-root{font-size:17px}
+.ledger-filter-search ::deep .mud-input-adornment .mo-icon{font-size:17px}
 .ledger-filter-context{display:flex;gap:10px;align-items:center;flex-wrap:wrap;width:100%;font-size:11px;color:var(--mud-palette-text-secondary)}
 .ledger-filter-context>span{font-family:var(--mo-font-family-mono)}
 .ledger-filter-context button{display:flex;gap:4px;align-items:center;margin-left:auto;padding:2px 5px;background:transparent;border:0;color:var(--mud-palette-text-secondary);cursor:pointer;font-size:11px}

@@ -9,11 +9,11 @@
 <section class="job-contract-panel" aria-labelledby="job-contract-heading">
     <header class="job-contract-panel__heading">
         <div>
-            <MudText Typo="Typo.h6" HtmlTag="h2" id="job-contract-heading">@L["JobDetail:Contract:Title"]</MudText>
+            <h2 id="job-contract-heading">@L["JobDetail:Contract:Title"]</h2>
             <p>@L["JobDetail:Contract:Description"]</p>
         </div>
         <SchedulerAction Permission="@JobSchedulerPermissions.UpdatePolicy" Resource="@Definition.Resource()">
-            <MudButton Variant="Variant.Outlined" StartIcon="@MoIcons.Sliders" OnClick="OnEdit">@L["Workspace:EditPolicy"]</MudButton>
+            <button type="button" class="mo-button" data-variant="outlined" @onclick="OnEdit"><MoIcon Icon="@MoIcons.Sliders" />@L["Workspace:EditPolicy"]</button>
         </SchedulerAction>
     </header>
     <div class="job-contract-panel__comparison">
@@ -31,9 +31,7 @@
                         @fact.Label
                         @if (fact.Help is { } help)
                         {
-                            <MudTooltip Text="@help" Placement="Placement.Top" Arrow="true">
-                                <MudIconButton Icon="@MoIcons.Info" Size="Size.Small" aria-label="@help" />
-                            </MudTooltip>
+                            <SchedulerInfo Text="@help" />
                         }
                     </dt>
                     <dd class="job-contract-panel__declared" data-label="@L["Policy:Provenance:Declared"]">@fact.Declared</dd>
@@ -44,7 +42,7 @@
         </dl>
     </div>
     <section class="job-contract-panel__identity" aria-labelledby="job-identity-heading">
-        <MudText Typo="Typo.subtitle1" HtmlTag="h3" id="job-identity-heading">@L["JobDetail:Contract:IdentityTitle"]</MudText>
+        <h3 id="job-identity-heading">@L["JobDetail:Contract:IdentityTitle"]</h3>
         <dl>
             <div><dt>@L["JobDetail:Contract:SchedulerScope"]</dt><dd><code>@Definition.SchedulerScopeKey</code></dd></div>
             <div><dt>@L["JobDetail:Contract:Owner"]</dt><dd class="job-contract-panel__copy"><code>@Definition.OwnerKey</code><MoCopyButton Value="@Definition.OwnerKey" Label="@L["Cleanup:CopyOwner"]" /></dd></div>

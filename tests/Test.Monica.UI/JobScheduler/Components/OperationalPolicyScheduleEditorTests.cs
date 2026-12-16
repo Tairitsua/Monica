@@ -6,7 +6,6 @@ using Monica.JobScheduler.UI.Localization;
 using Monica.JobScheduler.UI.UIJobScheduler.Components;
 using Monica.JobScheduler.UI.UIJobScheduler.Support;
 using Monica.UI.Shared.Services;
-using MudBlazor;
 using Test.Monica.JobScheduler.UI.Infrastructure;
 using Xunit;
 
@@ -47,7 +46,7 @@ public sealed class OperationalPolicyScheduleEditorTests
             .Add(component => component.ShowExpression, false)
             .Add(component => component.ResolveDescription, true));
 
-        cut.FindComponent<MudTooltip>().Instance.Text.Should()
+        cut.Find("button").GetAttribute("aria-label").Should()
             .Be(CronDescriptionFormatter.DescribeOrNull("@daily", localizer));
         cut.FindAll("code").Should().BeEmpty();
     }
@@ -57,7 +56,6 @@ public sealed class OperationalPolicyScheduleEditorTests
     {
         var clock = new ControllableTimeProvider(OBSERVED_AT);
         await using var context = new JobSchedulerUiTestContext(timeProvider: clock);
-        // MudBlazor's context-owned popover service already owns a periodic timer.
         var sharedTimerCount = clock.ActiveTimerCount;
         var draft = CreateDraft();
         var cut = context.Render<OperationalPolicyScheduleEditor>(parameters => parameters

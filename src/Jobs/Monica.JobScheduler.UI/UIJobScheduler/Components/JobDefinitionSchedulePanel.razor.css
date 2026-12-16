@@ -2,7 +2,7 @@
 .job-schedule-panel header{display:flex;justify-content:space-between;gap:12px;align-items:start;margin-bottom:16px}
 .job-schedule-panel h2{font-size:15px;font-weight:600;margin:0}
 .job-schedule-panel header p{margin:5px 0 0;font-size:12.5px;line-height:1.65;color:var(--mud-palette-text-secondary)}
-.job-schedule-panel header ::deep .mud-button-root{font-size:12px;white-space:nowrap;text-transform:none;border-radius:7px;border-color:var(--mud-palette-lines-inputs)}
+.job-schedule-panel header ::deep .mo-button{font-size:12px;white-space:nowrap;text-transform:none;border-radius:7px;border-color:var(--mud-palette-lines-inputs)}
 .job-schedule-panel dl{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:32px;margin:0}
 .job-schedule-panel dl>div{display:grid;grid-template-columns:minmax(92px,36%) minmax(0,1fr);align-items:baseline;gap:12px;padding:9px 0;border-bottom:1px dashed var(--mud-palette-lines-default);font-size:12.5px}
 .job-schedule-panel dt{color:var(--mud-palette-text-secondary)}

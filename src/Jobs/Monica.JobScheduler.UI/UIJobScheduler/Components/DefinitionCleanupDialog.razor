@@ -6,7 +6,7 @@
 @implements IAsyncDisposable
 
 <MudDialog DefaultFocus="DefaultFocus.None" Class="cleanup-decision-surface" TitleClass="cleanup-decision-title" ContentClass="cleanup-decision-content" ActionsClass="cleanup-decision-actions">
-    <TitleContent><div class="cleanup-decision-heading mo-vl-role--primary"><span class="cleanup-role-tile"><MoIcon Icon="@MoIcons.ListChecks" Size="16px" /></span><div><h2 class="cleanup-dialog-title">@L["Cleanup:Preview"]</h2><p>@L["Cleanup:PreviewDescription"]</p></div><MudIconButton Class="cleanup-decision-close" Icon="@MoIcons.Close" Disabled="@_busy" aria-label="@SharedL["Common:Close"]" OnClick="Back" /></div></TitleContent>
+    <TitleContent><div class="cleanup-decision-heading mo-vl-role--primary"><span class="cleanup-role-tile"><MoIcon Icon="@MoIcons.ListChecks" Size="16px" /></span><div><h2 class="cleanup-dialog-title">@L["Cleanup:Preview"]</h2><p>@L["Cleanup:PreviewDescription"]</p></div><button type="button" class="mo-icon-button cleanup-decision-close" data-variant="text" disabled="@_busy" @onclick="Back" aria-label="@SharedL["Common:Close"]"><MoIcon Icon="@MoIcons.Close" /></button></div></TitleContent>
     <DialogContent>
         <div class="cleanup-dialog">
             @if (_plan is { } plan)
@@ -20,7 +20,7 @@
                 @if (plan.Items.Any(item => item.QueuedCount > 0 && item.Definition?.IsPresent == false))
                 {
                     <MudCheckBox T="bool" Value="@_cancelQueued" ValueChanged="QueueChoiceAsync" Disabled="@(_busy || !_canCancel)" Color="Color.Primary" Size="Size.Small" AriaLabel="@L["Cleanup:CancelQueued"]"><b class="cleanup-choice-label">@L["Cleanup:CancelQueued"]</b><small class="cleanup-choice-help">@L["Cleanup:CancelQueuedHelp"]</small></MudCheckBox>
-                    @if (!_canCancel) { <MudText Typo="Typo.body2">@L["Access:ActionDenied"]</MudText> }
+                    @if (!_canCancel) { <p>@L["Access:ActionDenied"]</p> }
                 }
                 <ul class="cleanup-plan-list">
                     @foreach (var item in plan.Items)
@@ -29,20 +29,20 @@
                     }
                 </ul>
                 <p class="cleanup-plan-note">@L["Cleanup:ConsequenceBody"]</p>
-                @if (!plan.WithinCancellationLimit) { <MudAlert Severity="Severity.Warning" Icon="@MoIcons.Warning">@L["Cleanup:CancellationLimit", JobDefinitionCleanupRequest.MAX_QUEUED_CANCELLATIONS]</MudAlert> }
+                @if (!plan.WithinCancellationLimit) { <div class="mo-alert" role="status" data-tone="warning"><MoIcon Icon="@MoIcons.Warning" />@L["Cleanup:CancellationLimit", JobDefinitionCleanupRequest.MAX_QUEUED_CANCELLATIONS]</div> }
                 <MudCheckBox T="bool" @bind-Value="_acknowledged" Disabled="@_busy" Color="Color.Primary" Size="Size.Small" Label="@L["Cleanup:Acknowledge"]" />
             }
-            @if (_busy) { <MudProgressLinear Indeterminate="true" aria-label="@L["Cleanup:Loading"]" /> }
+            @if (_busy) { <progress class="mo-progress" aria-label="@L["Cleanup:Loading"]"></progress> }
             @if (_error is not null)
             {
-                <MudAlert Severity="Severity.Error" Icon="@MoIcons.Error">@_error</MudAlert>
+                <div class="mo-alert" role="alert" data-tone="error"><MoIcon Icon="@MoIcons.Error" />@_error</div>
             }
         </div>
     </DialogContent>
     <DialogActions>
         <SchedulerDecisionBackButton Disabled="@_busy" OnClick="Back" />
-        @if (_needsRebuild) { <MudButton Color="Color.Primary" Disabled="@_busy" OnClick="RebuildAsync">@L["Cleanup:Rebuild"]</MudButton> }
-        <MudButton Class="cleanup-confirm-remove" Color="Color.Error" Variant="Variant.Filled" Disabled="@(!CanConfirm)" OnClick="ConfirmAsync">@RemovalLabel(_plan?.Eligible.Count ?? 0)</MudButton>
+        @if (_needsRebuild) { <button type="button" class="mo-button" data-variant="text" data-tone="primary" disabled="@_busy" @onclick="RebuildAsync">@L["Cleanup:Rebuild"]</button> }
+        <button type="button" class="mo-button cleanup-confirm-remove" data-variant="filled" data-tone="error" disabled="@(!CanConfirm)" @onclick="ConfirmAsync">@RemovalLabel(_plan?.Eligible.Count ?? 0)</button>
     </DialogActions>
 </MudDialog>
 

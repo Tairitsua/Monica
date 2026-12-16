@@ -13,17 +13,17 @@
 
 @if (_routeError)
 {
-    <MudAlert Severity="Severity.Warning" Variant="Variant.Outlined">@L["Executions:Filters:InvalidRange"]</MudAlert>
-    <MudButton Variant="Variant.Outlined" OnClick="ResetAsync">@L["Catalog:Actions:Reset"]</MudButton>
+    <div class="mo-alert" role="status" data-tone="warning">@L["Executions:Filters:InvalidRange"]</div>
+    <button type="button" class="mo-button" data-variant="outlined" @onclick="ResetAsync">@L["Catalog:Actions:Reset"]</button>
 }
 else if (_state is { } state)
 {
     <div class="execution-ledger-content">
         @if (state.Error is not null)
         {
-            <MudAlert Severity="@(state.HasLoadedSnapshot ? Severity.Warning : Severity.Error)" Variant="Variant.Outlined" Dense="true" Icon="@(state.HasLoadedSnapshot ? MoIcons.Warning : MoIcons.Error)">
+            <div class="mo-alert" role="alert" data-tone="@(state.HasLoadedSnapshot ? "warning" : "error")"><MoIcon Icon="@(state.HasLoadedSnapshot ? MoIcons.Warning : MoIcons.Error)" />
                 @(state.HasLoadedSnapshot ? L["Executions:RefreshFailed", state.Error] : state.Error)
-            </MudAlert>
+            </div>
         }
         <SchedulerAccessBoundary AccessChecked="@state.AccessChecked" IsAuthorized="@state.IsAuthorized">
             <SchedulerSnapshotActions CapturedAtUtc="@state.ObservedAtUtc" IsLoading="@(state.IsLoading || state.IsMutating)" RefreshRequested="RefreshAsync" />

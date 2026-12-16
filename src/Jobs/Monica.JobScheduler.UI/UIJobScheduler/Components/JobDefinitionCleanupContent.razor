@@ -11,7 +11,7 @@
 {
     <SchedulerAccessBoundary AccessChecked="@state.AccessChecked" IsAuthorized="@state.IsAuthorized">
         <SchedulerSnapshotActions CapturedAtUtc="@state.Snapshot?.ObservedAtUtc" IsLoading="@state.Busy" RefreshRequested="RefreshAsync">
-            <PrimaryAction><MudButton Color="Color.Primary" Variant="Variant.Filled" StartIcon="@MoIcons.ListChecks" Disabled="@(!state.CanWrite || state.Busy || state.Selected.Count == 0)" OnClick="PreviewSelectionAsync">@L["Cleanup:Preview"]</MudButton></PrimaryAction>
+            <PrimaryAction><button type="button" class="mo-button" data-variant="filled" data-tone="primary" disabled="@(!state.CanWrite || state.Busy || state.Selected.Count == 0)" @onclick="PreviewSelectionAsync"><MoIcon Icon="@MoIcons.ListChecks" />@L["Cleanup:Preview"]</button></PrimaryAction>
         </SchedulerSnapshotActions>
         <div class="cleanup-page">
             @if (!state.Autonomous)
@@ -26,7 +26,7 @@
                 }
                 @if (state.Error is not null)
                 {
-                    <MudAlert Severity="Severity.Warning" Icon="@MoIcons.Warning">@state.Error @L["Cleanup:StaleBody"]</MudAlert>
+                    <div class="mo-alert" role="status" data-tone="warning"><MoIcon Icon="@MoIcons.Warning" />@state.Error @L["Cleanup:StaleBody"]</div>
                 }
                 <section class="cleanup-signature" aria-label="@L["Cleanup:Readiness"]">
                     <div class="cleanup-filters">
@@ -42,7 +42,7 @@
                         </div>
                         @if (Owner is not null || !string.IsNullOrEmpty(Search) || Query.State is not null)
                         {
-                            <MudButton Size="Size.Small" OnClick="ResetFilters">@L["Cleanup:ResetFilters"]</MudButton>
+                            <button type="button" class="mo-button" data-variant="text" data-size="small" @onclick="ResetFilters">@L["Cleanup:ResetFilters"]</button>
                         }
                     </div>
                     @if (state.Snapshot is { } signatureSnapshot)
@@ -59,7 +59,7 @@
                                                               CountMark(signatureSnapshot, JobDefinitionCleanupState.Running),
                                                               CountMark(signatureSnapshot, JobDefinitionCleanupState.OwnerUnconfirmed)])" />
                                 </p>
-                                <div class="cleanup-ready-action"><MudButton Variant="Variant.Text" Color="Color.Primary" StartIcon="@MoIcons.ListChecks" Disabled="@(!state.CanWrite || state.Busy || !signatureSnapshot.Items.Any(item => state.CanRemove(item.Id) && item.State == JobDefinitionCleanupState.Ready))" OnClick="SelectReady">@L["Cleanup:SelectReady"]</MudButton></div>
+                                <div class="cleanup-ready-action"><button type="button" class="mo-button" data-variant="text" data-tone="primary" disabled="@(!state.CanWrite || state.Busy || !signatureSnapshot.Items.Any(item => state.CanRemove(item.Id) && item.State == JobDefinitionCleanupState.Ready))" @onclick="SelectReady"><MoIcon Icon="@MoIcons.ListChecks" />@L["Cleanup:SelectReady"]</button></div>
                             </div>
                             <div class="cleanup-lanes">
                                 <p>@L["Cleanup:MarksCoverage", signatureSnapshot.Items.Count, signatureSnapshot.TotalCount]</p>
@@ -81,7 +81,7 @@
                             </div>
                         </div>
                     }
-                    else if (state.Busy) { <MudProgressLinear Indeterminate="true" Color="Color.Primary" aria-label="@L["Cleanup:Loading"]" /> }
+                    else if (state.Busy) { <progress class="mo-progress" aria-label="@L["Cleanup:Loading"]"></progress> }
                 </section>
                 @if (state.Snapshot is { } snapshot)
                 {
@@ -90,7 +90,7 @@
                             <h2>@L["Cleanup:Inventory"] <small>@snapshot.TotalCount</small></h2>
                             @if (state.Selected.Count > 0)
                             {
-                                <div class="cleanup-selection" role="status"><MoValueMark Role="MoVisualRole.Primary">@L["Cleanup:Selection", state.Selected.Count, JobDefinitionCleanupRequest.MAX_DEFINITIONS]</MoValueMark><MudButton Size="Size.Small" OnClick="ClearSelection">@L["Cleanup:ClearSelection"]</MudButton></div>
+                                <div class="cleanup-selection" role="status"><MoValueMark Role="MoVisualRole.Primary">@L["Cleanup:Selection", state.Selected.Count, JobDefinitionCleanupRequest.MAX_DEFINITIONS]</MoValueMark><button type="button" class="mo-button" data-variant="text" data-size="small" @onclick="ClearSelection">@L["Cleanup:ClearSelection"]</button></div>
                             }
                         </header>
                         <div class="cleanup-chips" role="group" aria-label="@L["Cleanup:Declaration"]">
@@ -119,9 +119,9 @@
                                     @if (item.QueuedCount == 0 && item.RunningCount == 0) { <span class="cleanup-muted">@L["Cleanup:NoActive"]</span> }
                                 </div></MudTd>
                                 <MudTd DataLabel="@L["Cleanup:History"]" Class="cleanup-history-cell"><div class="cleanup-history"><b>@item.HistoryCount</b><small>@L["Cleanup:TerminalExecutions"]</small></div></MudTd>
-                                <MudTd DataLabel="@L["Cleanup:NextStep"]"><MudButton Size="Size.Small" Variant="Variant.Outlined" EndIcon="@MoIcons.ChevronRight" OnClick="@(() => Inspect(item.Id))">@L["Cleanup:Inspect"]</MudButton></MudTd>
+                                <MudTd DataLabel="@L["Cleanup:NextStep"]"><button type="button" class="mo-button" data-variant="outlined" data-size="small" @onclick="@(() => Inspect(item.Id))">@L["Cleanup:Inspect"]<MoIcon Icon="@MoIcons.ChevronRight" /></button></MudTd>
                             </RowTemplate>
-                            <NoRecordsContent><div class="cleanup-empty"><MoIcon Icon="@MoIcons.Archive" Size="32px" /><h3>@L[snapshot.ScopeDefinitionCount == 0 ? "Cleanup:EmptyScope" : snapshot.Counts.Values.Sum() == 0 && Owner is null && string.IsNullOrEmpty(Search) ? "Cleanup:NoCandidates" : "Cleanup:NoMatches"]</h3><p>@L["Cleanup:EmptyBody"]</p><MudButton Variant="Variant.Outlined" OnClick="ResetFilters">@L["Cleanup:ResetFilters"]</MudButton></div></NoRecordsContent>
+                            <NoRecordsContent><div class="cleanup-empty"><MoIcon Icon="@MoIcons.Archive" Size="32px" /><h3>@L[snapshot.ScopeDefinitionCount == 0 ? "Cleanup:EmptyScope" : snapshot.Counts.Values.Sum() == 0 && Owner is null && string.IsNullOrEmpty(Search) ? "Cleanup:NoCandidates" : "Cleanup:NoMatches"]</h3><p>@L["Cleanup:EmptyBody"]</p><button type="button" class="mo-button" data-variant="outlined" @onclick="ResetFilters">@L["Cleanup:ResetFilters"]</button></div></NoRecordsContent>
                         </MudTable>
                         @if (snapshot.TotalCount > 20)
                         {

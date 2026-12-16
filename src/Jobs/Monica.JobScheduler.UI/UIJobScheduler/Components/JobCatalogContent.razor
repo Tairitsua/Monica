@@ -18,15 +18,15 @@
             <div class="catalog-page">
                 @if (_state.Error is not null)
                 {
-                    <MudAlert Severity="Severity.Error" Variant="Variant.Outlined" Icon="@MoIcons.Error">@_state.Error</MudAlert>
+                    <div class="mo-alert" role="alert" data-tone="error"><MoIcon Icon="@MoIcons.Error" />@_state.Error</div>
                 }
                 @if (_state.FacetsError is not null)
                 {
-                    <MudAlert Severity="Severity.Warning" Variant="Variant.Outlined" Icon="@MoIcons.Warning">@L["Catalog:FacetLoadFailed", _state.FacetsError]</MudAlert>
+                    <div class="mo-alert" role="status" data-tone="warning"><MoIcon Icon="@MoIcons.Warning" />@L["Catalog:FacetLoadFailed", _state.FacetsError]</div>
                 }
                 @if (_state.PresentFilter == false)
                 {
-                    <MudAlert Severity="Severity.Info" Variant="Variant.Outlined" Icon="@MoIcons.Info">@L["Catalog:AbsentViewNotice"] <a href="/job-scheduler/cleanup">@L["Cleanup:Title"] <MoIcon Icon="@MoIcons.ArrowRight" Size="14px" /></a></MudAlert>
+                    <div class="mo-alert" role="status" data-tone="info"><MoIcon Icon="@MoIcons.Info" />@L["Catalog:AbsentViewNotice"] <a href="/job-scheduler/cleanup">@L["Cleanup:Title"] <MoIcon Icon="@MoIcons.ArrowRight" Size="14px" /></a></div>
                 }
                 @if (_state.HasLoadedFacets)
                 {
@@ -192,11 +192,9 @@
             </div>
         </div>
         <div class="catalog-selection__actions">
-            <MudButton Variant="Variant.Text" Disabled="@state.IsMutating" OnClick="@(() => SetAllRecurringSelection(false))">@L["Catalog:Selection:Clear"]</MudButton>
-            <MudButton Variant="Variant.Outlined" Color="Color.Warning" StartIcon="@MoIcons.PauseCircle"
-                       Disabled="@state.IsMutating" OnClick="@(() => ApplyBatchDisabledAsync(true))">@L["Catalog:Actions:PauseSelected"]</MudButton>
-            <MudButton Variant="Variant.Filled" Color="Color.Success" StartIcon="@MoIcons.PlayCircle"
-                       Disabled="@state.IsMutating" OnClick="@(() => ApplyBatchDisabledAsync(false))">@L["Catalog:Actions:ResumeSelected"]</MudButton>
+            <button type="button" class="mo-button" data-variant="text" disabled="@state.IsMutating" @onclick="@(() => SetAllRecurringSelection(false))">@L["Catalog:Selection:Clear"]</button>
+            <button type="button" class="mo-button" data-variant="outlined" data-tone="warning" disabled="@state.IsMutating" @onclick="@(() => ApplyBatchDisabledAsync(true))"><MoIcon Icon="@MoIcons.PauseCircle" />@L["Catalog:Actions:PauseSelected"]</button>
+            <button type="button" class="mo-button" data-variant="filled" data-tone="success" disabled="@state.IsMutating" @onclick="@(() => ApplyBatchDisabledAsync(false))"><MoIcon Icon="@MoIcons.PlayCircle" />@L["Catalog:Actions:ResumeSelected"]</button>
         </div>
     </section>;
 

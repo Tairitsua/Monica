@@ -1,0 +1,18 @@
+.scheduler-info { display: inline-flex; align-items: center; }
+.scheduler-info button { color: inherit; padding: .25rem; }
+.scheduler-info__text {
+    width: max-content;
+    max-width: min(24rem, calc(100vw - 1rem));
+    max-height: min(24rem, calc(100dvh - 1rem));
+    box-sizing: border-box;
+    padding: .75rem 1rem;
+    color: var(--mo-color-text);
+    background: var(--mo-color-surface);
+    border: 1px solid var(--mo-color-border);
+    border-radius: var(--mo-radius-default);
+    box-shadow: var(--mo-shadow-1);
+    font: 400 .85rem/1.55 var(--mo-font-family-body);
+    overflow-wrap: anywhere;
+    white-space: normal;
+    text-align: start;
+}

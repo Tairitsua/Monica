@@ -22,9 +22,9 @@
         <div class="runtime-page">
             @if (state.IsQueryFailed)
             {
-                <MudAlert Severity="@(state.HasLoadedSnapshot ? Severity.Warning : Severity.Error)" Variant="Variant.Outlined" Dense="true" Icon="@(state.HasLoadedSnapshot ? MoIcons.Warning : MoIcons.Error)">
+                <div class="mo-alert" role="alert" data-tone="@(state.HasLoadedSnapshot ? "warning" : "error")"><MoIcon Icon="@(state.HasLoadedSnapshot ? MoIcons.Warning : MoIcons.Error)" />
                     @(state.HasLoadedSnapshot ? L["Runtime:RefreshFailed", state.Error ?? L["Runtime:Observation:NoDiagnostic"]] : state.Error ?? L["Runtime:Observation:UnavailableDescription"])
-                </MudAlert>
+                </div>
             }
             @if (!state.AccessChecked && state.IsQueryFailed && !state.IsLoading)
             {
@@ -32,7 +32,7 @@
                     <MoIcon Icon="@MoIcons.Server" aria-hidden="true" Size="1.5rem" />
                     <h2>@L["Runtime:Observation:Unavailable"]</h2>
                     <p>@L["Runtime:Observation:UnavailableDescription"]</p>
-                    <MudButton Variant="Variant.Outlined" OnClick="RefreshAsync">@L["Common:Retry"]</MudButton>
+                    <button type="button" class="mo-button" data-variant="outlined" @onclick="RefreshAsync">@L["Common:Retry"]</button>
                 </div>
             }
             else
@@ -42,7 +42,7 @@
 
                     @if (state.IsLoading)
                     {
-                        <MudProgressLinear Color="Color.Primary" Indeterminate="true" aria-label="@L["Common:Loading"]" />
+                        <progress class="mo-progress" aria-label="@L["Common:Loading"]"></progress>
                     }
                     @if (state.Overview is { } overview)
                     {

@@ -1,0 +1,8 @@
+.scheduler-access {
+    display: grid;
+    gap: .5rem;
+    justify-items: center;
+    padding: 2rem;
+    text-align: center;
+}
+.scheduler-access > * { margin: 0; }

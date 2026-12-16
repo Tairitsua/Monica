@@ -33,13 +33,13 @@
         @if (IsWorkerInsightFailed)
         {
             <div class="runtime-workers__failure" data-retained="@HasLoadedWorkerInsight.ToString().ToLowerInvariant()">
-                <MudAlert Severity="@(HasLoadedWorkerInsight ? Severity.Warning : Severity.Error)" Variant="Variant.Outlined" Dense="true" Icon="@(HasLoadedWorkerInsight ? MoIcons.Warning : MoIcons.Error)">
+                <div class="mo-alert" role="alert" data-tone="@(HasLoadedWorkerInsight ? "warning" : "error")"><MoIcon Icon="@(HasLoadedWorkerInsight ? MoIcons.Warning : MoIcons.Error)" />
                     <p>@L["Runtime:Workers:LoadFailed", FailureMessage]</p>
                     @if (HasLoadedWorkerInsight)
                     {
                         <p>@L["Runtime:Workers:Retained"]</p>
                     }
-                </MudAlert>
+                </div>
             </div>
         }
         @if (!HasLoadedWorkerInsight)

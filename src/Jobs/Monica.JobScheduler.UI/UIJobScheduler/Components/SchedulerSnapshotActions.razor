@@ -12,7 +12,7 @@
         {
             <button type="button" class="snapshot-actions__auto" aria-pressed="@((automatic).ToString().ToLowerInvariant())" @onclick="@(() => AutoRefreshChanged.InvokeAsync(!automatic))"><i class="@(automatic ? "is-live" : null)"></i>@L[automatic ? "Workspace:AutoRefresh" : "Workspace:AutoPaused"]</button>
         }
-        <MudButton Variant="@(PrimaryAction is null ? Variant.Filled : Variant.Outlined)" Color="Color.Primary" StartIcon="@MoIcons.Refresh" Disabled="@IsLoading" OnClick="RefreshRequested">@L["Common:Refresh"]</MudButton>
+        <button type="button" class="mo-button" data-variant="@(PrimaryAction is null ? "filled" : "outlined")" data-tone="primary" disabled="@IsLoading" @onclick="RefreshRequested"><MoIcon Icon="@MoIcons.Refresh" />@L["Common:Refresh"]</button>
         @PrimaryAction
     </div>
 </SectionContent>

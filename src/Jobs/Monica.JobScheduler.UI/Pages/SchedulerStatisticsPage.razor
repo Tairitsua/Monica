@@ -23,9 +23,9 @@
         <div class="statistics-page">
             @if (state.Error is not null)
             {
-                <MudAlert Severity="@(state.HasLoadedSnapshot ? Severity.Warning : Severity.Error)" Variant="Variant.Outlined" Dense="true" Icon="@(state.HasLoadedSnapshot ? MoIcons.Warning : MoIcons.Error)">
+                <div class="mo-alert" role="alert" data-tone="@(state.HasLoadedSnapshot ? "warning" : "error")"><MoIcon Icon="@(state.HasLoadedSnapshot ? MoIcons.Warning : MoIcons.Error)" />
                     @(state.HasLoadedSnapshot ? L["Analytics:RefreshFailed", state.Error] : state.Error)
-                </MudAlert>
+                </div>
             }
             @if (!state.AccessChecked && state.IsQueryFailed && !state.IsLoading)
             {
@@ -33,7 +33,7 @@
                     <MoIcon Icon="@MoIcons.ChartTrend" aria-hidden="true" Size="1.5rem" />
                     <h2>@L["Analytics:Window:Unavailable"]</h2>
                     <p>@L["Analytics:Window:UnavailableDescription"]</p>
-                    <MudButton Variant="Variant.Outlined" Color="Color.Primary" OnClick="RefreshAsync">@L["Common:Retry"]</MudButton>
+                    <button type="button" class="mo-button" data-variant="outlined" data-tone="primary" @onclick="RefreshAsync">@L["Common:Retry"]</button>
                 </div>
             }
             else
@@ -43,7 +43,7 @@
                     @if (state.IsLoading && !state.HasLoadedSnapshot)
                     {
                         <div class="statistics-page__loading" role="status">
-                            <MudProgressCircular Color="Color.Primary" Indeterminate="true" />
+                            <span class="mo-spinner" aria-hidden="true"></span>
                             <span>@L["Common:Loading"]</span>
                         </div>
                     }
@@ -53,14 +53,14 @@
                             <MoIcon Icon="@MoIcons.ChartTrend" aria-hidden="true" Size="1.5rem" />
                             <h2>@L["Analytics:Window:Unavailable"]</h2>
                             <p>@L["Analytics:Window:UnavailableDescription"]</p>
-                            <MudButton Variant="Variant.Outlined" Color="Color.Primary" OnClick="RefreshAsync">@L["Common:Retry"]</MudButton>
+                            <button type="button" class="mo-button" data-variant="outlined" data-tone="primary" @onclick="RefreshAsync">@L["Common:Retry"]</button>
                         </div>
                     }
                     else if (state.Snapshot is { } acceptedSnapshot)
                     {
                         @if (state.IsLoading)
                         {
-                            <MudProgressLinear Color="Color.Primary" Indeterminate="true" aria-label="@L["Common:Loading"]" />
+                            <progress class="mo-progress" aria-label="@L["Common:Loading"]"></progress>
                         }
                         @if (state.IsQueryFailed && state.LoadedTimeRange is { } loadedRange)
                         {
@@ -76,9 +76,7 @@
                                             aria-pressed="@((state.TimeRange == range ? "true" : "false").ToString().ToLowerInvariant())"
                                             @onclick="@(() => SelectRangeAsync(range))">@L[$"Analytics:Range:{range}"]</button>
                                 }
-                                <MudTooltip Text="@L["Analytics:Range:Description", TimePresentation.TimeZoneId]">
-                                    <MudIconButton Icon="@MoIcons.Info" Size="Size.Small" Color="Color.Inherit" aria-label="@L["Analytics:Range:Title"]" aria-description="@L["Analytics:Range:Description", TimePresentation.TimeZoneId]" />
-                                </MudTooltip>
+                                <SchedulerInfo Text="@L["Analytics:Range:Description", TimePresentation.TimeZoneId]" Label="@L["Analytics:Range:Title"]" />
                             </div>
 
                             <SchedulerAnalyticsScopeSelector Owner="@Owner" Job="@Job" OwnerChanged="SelectOwner" JobChanged="SelectJob" CapturedAtUtc="@state.ObservedAtUtc" />
