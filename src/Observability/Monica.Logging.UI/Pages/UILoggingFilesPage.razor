@@ -67,7 +67,7 @@
         {
             <MoContentState role="status">
                 <span class="mo-vl-tile mo-vl-role--neutral"><MoIcon Icon="@MoIcons.FolderOpen" Size="18px" /></span>
-                <h3>@L[_error is not null && _readAt is null ? "Workbench:DirectoryUnavailable" : _files.Count == 0 ? "Workbench:NoArtifacts" : "Workbench:NoFileMatches"]</h3>
+                <h2>@L[_error is not null && _readAt is null ? "Workbench:DirectoryUnavailable" : _files.Count == 0 ? "Workbench:NoArtifacts" : "Workbench:NoFileMatches"]</h2>
                 <p>@L[_error is not null && _readAt is null ? "Workbench:DirectoryRetry" : _files.Count == 0 ? "Workbench:NoArtifactsHelp" : "Workbench:NoFileMatchesHelp"]</p>
                 @if (_files.Count > 0) { <button type="button" class="mo-button" data-variant="outlined" data-size="small" @onclick="ClearFilters"><MoIcon Icon="@MoIcons.FilterOff" />@L["Design:ClearFilter"]</button> }
             </MoContentState>
