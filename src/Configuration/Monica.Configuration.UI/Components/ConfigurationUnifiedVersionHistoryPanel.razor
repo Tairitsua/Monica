@@ -26,65 +26,82 @@
         </div>
     </header>
     <div class="configuration-version-table">
-        <MudTable T="ConfigurationUnifiedVersionSummary" Items="@VisibleVersions" Hover="true" Elevation="0" Square="true" Breakpoint="Breakpoint.None" RowsPerPage="10" RowClassFunc="RowClass">
-            <ColGroup><col class="configuration-version-column-snapshot" /><col class="configuration-version-column-scope" /><col class="configuration-version-column-audit" /><col class="configuration-version-column-actions" /></ColGroup>
-            <HeaderContent><MudTh>@L["Versions:Workbench:Snapshot"]</MudTh><MudTh>@L["Console:Versions:ScopeAndTrigger"]</MudTh><MudTh>@L["Console:Versions:GroupAndOperator"]</MudTh><MudTh>@L["Versions:Workbench:Actions"]</MudTh></HeaderContent>
-            <RowTemplate>
-                <MudTd DataLabel="@L["Versions:Workbench:Snapshot"]">
-                    <div class="configuration-version-identity">
-                        <div class="cfg-snapshot-marks">
-                            <strong>@ConfigurationUnifiedVersionDisplayFormatter.VersionLabel(context)</strong>
-                            @if (context.Version == LatestVersion) { <ConfigurationBadge Role="MoVisualRole.Primary">@L["Console:Versions:LatestBadge"]</ConfigurationBadge> }
-                            @if (context.Version == OriginVersion) { <ConfigurationBadge Role="MoVisualRole.Info">@L["Console:Versions:OriginBadge"]</ConfigurationBadge> }
-                            @if (context.Version == TargetVersion && context.Version != LatestVersion) { <ConfigurationBadge Role="MoVisualRole.Primary">@L["Console:Versions:TargetBadge"]</ConfigurationBadge> }
-                        </div>
-                        <time datetime="@context.CreatedTime.ToString("O")">@TimeDisplay.Format(context.CreatedTime)</time>
-                    </div>
-                </MudTd>
-                <MudTd DataLabel="@L["Console:Versions:ScopeAndTrigger"]">
-                    <ConfigurationDefinitionScope @key="context.Version" DefinitionKeys="context.DefinitionKeys" DefinitionCount="context.DefinitionCount" Compact="true" />
-                    <div class="cfg-snapshot-triggers" aria-label="@L["Versions:Workbench:TriggeredBy"]">
-                        @foreach (var trigger in context.TriggerDefinitionKeys)
-                        {
-                            <a href="@Navigation.Inspect(trigger)">@trigger</a>
-                        }
-                    </div>
-                </MudTd>
-                <MudTd DataLabel="@L["Console:Versions:GroupAndOperator"]">
-                    <div class="configuration-version-audit">
-                        @if (!string.IsNullOrWhiteSpace(context.MutationGroupId))
-                        {
-                            <div class="cfg-snapshot-group">
-                                <a href="@GroupUrl(context.MutationGroupId)" title="@context.MutationGroupId">@context.MutationGroupId</a>
-                                <MoCopyButton Value="@context.MutationGroupId" Label="@L["Console:Versions:CopyGroup"]" />
-                            </div>
-                        }
-                        <strong title="@context.ModifierId">@ConfigurationUnifiedVersionDisplayFormatter.OperatorText(context, L["Common:States:Empty"])</strong>
-                        @if (!string.IsNullOrWhiteSpace(context.Reason))
-                        {
-                            <details class="cfg-snapshot-reason"><summary>@L["Group:Reason"]</summary><p>@context.Reason</p></details>
-                        }
-                    </div>
-                </MudTd>
-                <MudTd DataLabel="@L["Versions:Workbench:Actions"]">
-                    <div class="configuration-version-actions">
-                        @if (context.Version != LatestVersion)
-                        {
-                            <button type="button" class="mo-button mo-vl-button" data-variant="outlined" data-size="small" disabled="@(DeleteBusy || Loading)" @onclick="() => OnVersionSelected.InvokeAsync(context.Version)" aria-label="@L["Versions:Workbench:CompareSnapshot"]">@L["Console:Versions:VsLatest"]</button>
-                        }
-                        <button type="button" class="mo-button mo-vl-button" data-variant="text" data-size="small" disabled="@(!HasPreviousVersion(context) || DeleteBusy || Loading)" @onclick="() => OnComparePrevious.InvokeAsync(context)" aria-label="@L["Versions:Actions:ComparePrevious"]">@L["Console:Versions:VsPreceding"]</button>
-                        <MoAuthorize Permission="@ConfigurationPermissions.Edit" Context="access">
-                            <button type="button" class="mo-button mo-vl-button" data-variant="outlined" data-size="small" disabled="@(DeleteBusy || Loading)" @onclick="() => OnRollback.InvokeAsync(context)" aria-label="@L["Console:Versions:RestorePreview"]">@L["Console:Versions:RestorePreview"]</button>
-                        </MoAuthorize>
-                        <MoAuthorize Permission="@ConfigurationPermissions.Purge" Context="access">
-                            <button title="@(context.Version == LatestVersion ? L["Versions:Workbench:LatestProtected"] : L["Versions:Actions:Delete"])" type="button" class="mo-button mo-vl-button" data-variant="text" data-size="small" disabled="@(context.Version == LatestVersion || Facade.MaintenanceReadOnlyReason is not null)" @onclick="() => DeleteAsync(context)" aria-disabled="@(DeleteBusy || Loading ? "true" : "false")" aria-label="@L["Versions:Actions:Delete"]">@L["Console:Versions:Delete"]</button>
-                        </MoAuthorize>
-                    </div>
-                </MudTd>
-            </RowTemplate>
-            <NoRecordsContent><MoContentState><MoIcon Icon="@MoIcons.LayersRemove" Size="1.5rem" /><h3>@L["Versions:Workbench:NoMatches"]</h3><p>@L["Versions:Workbench:NoMatchesHelp"]</p></MoContentState></NoRecordsContent>
-            <PagerContent>@if (VisibleVersions.Count > 10) { <MudTablePager FirstIcon="@MoIcons.FirstPage" BeforeIcon="@MoIcons.ChevronLeft" NextIcon="@MoIcons.ChevronRight" LastIcon="@MoIcons.LastPage" PageSizeOptions="@PageSizes" RowsPerPageString="@L["Common:Pagination:RowsPerPage"]" InfoFormat="@L["Common:Pagination:InfoFormat"]" /> }</PagerContent>
-        </MudTable>
+        <ConfigurationPagedRows Items="@VisibleVersions" PageSizes="@PageSizes" Context="visibleRows" Filter="@Search"
+                                PageSizeLabel="@L["Common:Pagination:RowsPerPage"]">
+            <table class="mo-table">
+                <colgroup><col class="configuration-version-column-snapshot" /><col class="configuration-version-column-scope" /><col class="configuration-version-column-audit" /><col class="configuration-version-column-actions" /></colgroup>
+                <thead>
+                    <tr>
+                        <th scope="col">@L["Versions:Workbench:Snapshot"]</th>
+                        <th scope="col">@L["Console:Versions:ScopeAndTrigger"]</th>
+                        <th scope="col">@L["Console:Versions:GroupAndOperator"]</th>
+                        <th scope="col">@L["Versions:Workbench:Actions"]</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var context in visibleRows)
+                    {
+                        <tr @key="context.Version" class="@(SelectedVersion == context.Version ? "configuration-version-selected" : null)">
+                            <td data-label="@L["Versions:Workbench:Snapshot"]">
+                                <div class="configuration-version-identity">
+                                    <div class="cfg-snapshot-marks">
+                                        <strong>@ConfigurationUnifiedVersionDisplayFormatter.VersionLabel(context)</strong>
+                                        @if (context.Version == LatestVersion) { <ConfigurationBadge Role="MoVisualRole.Primary">@L["Console:Versions:LatestBadge"]</ConfigurationBadge> }
+                                        @if (context.Version == OriginVersion) { <ConfigurationBadge Role="MoVisualRole.Info">@L["Console:Versions:OriginBadge"]</ConfigurationBadge> }
+                                        @if (context.Version == TargetVersion && context.Version != LatestVersion) { <ConfigurationBadge Role="MoVisualRole.Primary">@L["Console:Versions:TargetBadge"]</ConfigurationBadge> }
+                                    </div>
+                                    <time datetime="@context.CreatedTime.ToString("O")">@TimeDisplay.Format(context.CreatedTime)</time>
+                                </div>
+                            </td>
+                            <td data-label="@L["Console:Versions:ScopeAndTrigger"]">
+                                <ConfigurationDefinitionScope @key="context.Version" DefinitionKeys="context.DefinitionKeys" DefinitionCount="context.DefinitionCount" Compact="true" />
+                                <div class="cfg-snapshot-triggers" aria-label="@L["Versions:Workbench:TriggeredBy"]">
+                                    @foreach (var trigger in context.TriggerDefinitionKeys)
+                                    {
+                                        <a href="@Navigation.Inspect(trigger)">@trigger</a>
+                                    }
+                                </div>
+                            </td>
+                            <td data-label="@L["Console:Versions:GroupAndOperator"]">
+                                <div class="configuration-version-audit">
+                                    @if (!string.IsNullOrWhiteSpace(context.MutationGroupId))
+                                    {
+                                        <div class="cfg-snapshot-group">
+                                            <a href="@GroupUrl(context.MutationGroupId)" title="@context.MutationGroupId">@context.MutationGroupId</a>
+                                            <MoCopyButton Value="@context.MutationGroupId" Label="@L["Console:Versions:CopyGroup"]" />
+                                        </div>
+                                    }
+                                    <strong title="@context.ModifierId">@ConfigurationUnifiedVersionDisplayFormatter.OperatorText(context, L["Common:States:Empty"])</strong>
+                                    @if (!string.IsNullOrWhiteSpace(context.Reason))
+                                    {
+                                        <details class="cfg-snapshot-reason"><summary>@L["Group:Reason"]</summary><p>@context.Reason</p></details>
+                                    }
+                                </div>
+                            </td>
+                            <td data-label="@L["Versions:Workbench:Actions"]">
+                                <div class="configuration-version-actions">
+                                    @if (context.Version != LatestVersion)
+                                    {
+                                        <button type="button" class="mo-button mo-vl-button" data-variant="outlined" data-size="small" disabled="@(DeleteBusy || Loading)" @onclick="() => OnVersionSelected.InvokeAsync(context.Version)" aria-label="@L["Versions:Workbench:CompareSnapshot"]">@L["Console:Versions:VsLatest"]</button>
+                                    }
+                                    <button type="button" class="mo-button mo-vl-button" data-variant="text" data-size="small" disabled="@(!HasPreviousVersion(context) || DeleteBusy || Loading)" @onclick="() => OnComparePrevious.InvokeAsync(context)" aria-label="@L["Versions:Actions:ComparePrevious"]">@L["Console:Versions:VsPreceding"]</button>
+                                    <MoAuthorize Permission="@ConfigurationPermissions.Edit" Context="access">
+                                        <button type="button" class="mo-button mo-vl-button" data-variant="outlined" data-size="small" disabled="@(DeleteBusy || Loading)" @onclick="() => OnRollback.InvokeAsync(context)" aria-label="@L["Console:Versions:RestorePreview"]">@L["Console:Versions:RestorePreview"]</button>
+                                    </MoAuthorize>
+                                    <MoAuthorize Permission="@ConfigurationPermissions.Purge" Context="access">
+                                        <button title="@(context.Version == LatestVersion ? L["Versions:Workbench:LatestProtected"] : L["Versions:Actions:Delete"])" type="button" class="mo-button mo-vl-button" data-variant="text" data-size="small" disabled="@(context.Version == LatestVersion || Facade.MaintenanceReadOnlyReason is not null)" @onclick="() => DeleteAsync(context)" aria-disabled="@(DeleteBusy || Loading ? "true" : "false")" aria-label="@L["Versions:Actions:Delete"]">@L["Console:Versions:Delete"]</button>
+                                    </MoAuthorize>
+                                </div>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+            @if (!visibleRows.Any())
+            {
+                <MoContentState><MoIcon Icon="@MoIcons.LayersRemove" Size="1.5rem" /><h3>@L["Versions:Workbench:NoMatches"]</h3><p>@L["Versions:Workbench:NoMatchesHelp"]</p></MoContentState>
+            }
+        </ConfigurationPagedRows>
     </div>
     <footer class="configuration-version-ledger-footer"><MoIcon Icon="@MoIcons.Info" Size="1.25rem" /><span>@L["Versions:Workbench:LoadedLimit"]</span></footer>
 </section>
@@ -172,7 +189,6 @@
     private bool HasPreviousVersion(ConfigurationUnifiedVersionSummary version) => Versions.SkipWhile(item => item.Version != version.Version).Skip(1).Any();
     private string GroupUrl(string groupId) => Navigation.GetUriWithQueryParameters(Navigation.ToAbsoluteUri(ConfigurationUiRoutes.HISTORY_ROUTE).ToString(),
         new Dictionary<string, object?> { ["groupId"] = groupId });
-    private string RowClass(ConfigurationUnifiedVersionSummary version, int _) => SelectedVersion == version.Version ? "configuration-version-selected" : string.Empty;
     /// <summary>Drains admitted confirmation, actual deletion, and parent reconciliation before teardown.</summary>
     public ValueTask DisposeAsync() => _lifetime.RetireAsync();
 }
