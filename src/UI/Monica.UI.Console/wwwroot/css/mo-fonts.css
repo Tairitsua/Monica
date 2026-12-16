@@ -79,18 +79,11 @@
     font-display: swap;
 }
 
+/* Use the same physical face for medium through bold identifiers. */
 @font-face {
     font-family: 'MoDefaultMono';
     src: url('../fonts/GeistMono-Medium.woff2') format('woff2');
-    font-weight: 500;
-    font-display: swap;
-}
-
-/* Keep emphasized identifiers at Medium without browser-synthesized bold. */
-@font-face {
-    font-family: 'MoDefaultMono';
-    src: url('../fonts/GeistMono-Medium.woff2') format('woff2');
-    font-weight: 700;
+    font-weight: 500 700;
     font-display: swap;
 }
 
@@ -227,7 +220,7 @@
 :root {
     --mo-font-family-body: 'MoDefaultBody', 'IBM Plex Sans', 'Noto Sans SC', 'Microsoft YaHei UI', 'PingFang SC', sans-serif;
     --mo-font-family-display: 'MoDefaultDisplay', Oxanium, 'MoDefaultBody', 'IBM Plex Sans', sans-serif;
-    --mo-font-family-mono: 'MoDefaultMono', 'Geist Mono', 'Cascadia Mono', 'Consolas', ui-monospace, monospace;
+    --mo-font-family-mono: 'MoDefaultMono', 'Cascadia Mono', 'Consolas', ui-monospace, monospace;
 }
 
 :where(code, kbd, samp, pre, .mo-font-mono) {

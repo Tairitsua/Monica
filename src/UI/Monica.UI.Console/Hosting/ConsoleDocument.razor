@@ -11,6 +11,9 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <base href="@Navigation.BaseUri" />
+    @* Diagnostic values appear after the circuit starts. Fetch their two shared faces with the document. *@
+    <link rel="preload" href="_content/Monica.UI.Console/fonts/GeistMono-Regular.woff2" as="font" type="font/woff2" crossorigin="anonymous" />
+    <link rel="preload" href="_content/Monica.UI.Console/fonts/GeistMono-Medium.woff2" as="font" type="font/woff2" crossorigin="anonymous" />
     <ThemeStartup />
     @* Resolve first-render imports before Blazor starts. A closing socket cannot acknowledge a pending import. *@
     <script type="module" src="@Assets["_content/Monica.UI.Console/js/console-document.js"]"></script>
