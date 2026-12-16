@@ -49,6 +49,35 @@ public sealed class SwaggerHttpInteropSessionTests
     }
 
     [Fact]
+    public async Task RetireAfterRelease_MissingFinalHandleAcknowledgementDoesNotFailTheRetiredPage()
+    {
+        var session = new ControlledJsReference(dispose: () => ValueTask.FromException(new TaskCanceledException()));
+        var module = new ControlledJsReference((_, _) => ValueTask.FromResult<object?>(session));
+        var runtime = new ControlledJsRuntime(() => ValueTask.FromResult<IJSObjectReference>(module));
+        var owner = new SwaggerHttpInteropSession(runtime, "./workspace.js");
+
+        await owner.InvokeVoidAsync("attachWorkspaceHelpers");
+        await owner.DisposeAsync();
+        Assert.Equal(["attachWorkspaceHelpers", "releaseAll"], session.InvocationIdentifiers);
+        Assert.Equal(1, session.DisposeCalls);
+    }
+
+    [Fact]
+    public async Task RetireWhenReleaseFails_DoesNotConcealAnActiveSessionError()
+    {
+        var session = new ControlledJsReference((method, _) => method == "releaseAll"
+            ? ValueTask.FromException<object?>(new JSException("release failed"))
+            : ValueTask.FromResult<object?>(null));
+        var module = new ControlledJsReference((_, _) => ValueTask.FromResult<object?>(session));
+        var runtime = new ControlledJsRuntime(() => ValueTask.FromResult<IJSObjectReference>(module));
+        var owner = new SwaggerHttpInteropSession(runtime, "./workspace.js");
+
+        await owner.InvokeVoidAsync("attachWorkspaceHelpers");
+        await Assert.ThrowsAsync<JSException>(() => owner.DisposeAsync().AsTask());
+        Assert.Equal(1, session.DisposeCalls);
+    }
+
+    [Fact]
     public async Task RetireDuringRequest_AbortsBrowserWorkBeforeDrainingAndReleasesOnlyOnce()
     {
         var response = new TaskCompletionSource<object?>(TaskCreationOptions.RunContinuationsAsynchronously);

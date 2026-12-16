@@ -3,7 +3,6 @@ const bound = new WeakSet();
 export function bind(workbench) {
     if (bound.has(workbench)) return;
     bound.add(workbench);
-    workbench.addEventListener("click", followDetail);
     workbench.addEventListener("focusin", event => {
         const mark = event.target.closest("[data-rp-mark]");
         const region = mark?.closest("[data-rp-keyboard]");
@@ -48,27 +47,6 @@ export function bind(workbench) {
         event.preventDefault();
         next?.focus();
     });
-}
-
-// A settled search can reach the address bar before the server has rendered updated links.
-// Keep the exact identity on the activated detail link and carry only the current search terms.
-function followDetail(event) {
-    if (event.defaultPrevented || event.button !== 0 || event.ctrlKey || event.shiftKey || event.altKey || event.metaKey) return;
-    const link = event.target.closest("a[data-rp-detail][href]");
-    if (!link || link.target || link.hasAttribute("download")) return;
-
-    const target = new URL(link.href);
-    if (target.origin !== location.origin || target.pathname !== location.pathname) return;
-    const search = new URLSearchParams(location.search);
-    for (const key of ["q", "optQ"]) {
-        if (target.searchParams.get(key) === search.get(key)) continue;
-        if (search.has(key)) target.searchParams.set(key, search.get(key));
-        else target.searchParams.delete(key);
-    }
-    if (target.href === link.href) return;
-
-    event.preventDefault();
-    Blazor.navigateTo(target.href);
 }
 
 export function revealOptions(workbench) {

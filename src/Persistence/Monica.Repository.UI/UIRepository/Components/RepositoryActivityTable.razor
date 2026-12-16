@@ -120,7 +120,7 @@ else if (Workbench.Get("inspectSession") is { } sessionId && activity is not nul
     private RenderFragment SessionMark(RepositoryActivityRow row, MoVisualRole role) => @<text>
         @if (row.BackendId is { } id)
         {
-            <a data-rp-detail href="@Workbench.Url(("inspectSession", id), ("guide", null))">
+            <a data-mo-preserve-query="q optQ" href="@Workbench.Url(("inspectSession", id), ("guide", null))">
                 <MoValueMark Role="role">#@id</MoValueMark>
             </a>
         }

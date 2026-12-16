@@ -1,4 +1,7 @@
-<mo-query-search data-query="@(Query ?? string.Empty)" data-mo-query-key="@QueryKey" data-mo-reset-keys="@ResetKeys"
+@inject NavigationManager Navigation
+
+<mo-query-search data-mo-query-path="@Navigation.ToAbsoluteUri(Navigation.Uri).AbsolutePath"
+                 data-query="@(Query ?? string.Empty)" data-mo-query-key="@QueryKey" data-mo-reset-keys="@ResetKeys"
                  class="@(ClearLabel is null ? null : "mo-vl-search-clearable")">
     <MoIcon Icon="@MoIcons.Search" Size="1rem" />
     <input @ref="InputElement" type="search" class="mo-input" value="@_initialQuery" spellcheck="false"

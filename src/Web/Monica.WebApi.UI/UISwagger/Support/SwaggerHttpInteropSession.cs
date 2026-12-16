@@ -86,7 +86,10 @@ internal sealed class SwaggerHttpInteropSession(IJSRuntime runtime, string modul
             {
                 // Each caller owns its result, including failures. This wait only protects the browser handle.
                 await Task.WhenAll(admitted).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
-                await session.DisposeAsync();
+                // The browser already owns cleanup on detach. A lost final reference acknowledgement
+                // during document replacement must not turn into a failure of the retired circuit.
+                try { await session.DisposeAsync(); }
+                catch (TaskCanceledException) { }
             }
         }
         catch (JSDisconnectedException) { }
