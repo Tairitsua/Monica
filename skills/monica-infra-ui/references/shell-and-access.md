@@ -34,6 +34,8 @@ app.Run();
 - `DefaultNavigationLayout` defaults to `ShellNavigationLayout.Sidebar` (`Topbar` is the alternative; `MaxVisibleCategories` defaults to `10`). Browser preferences saved under `mo:shell:preferences` override host defaults after interactive render.
 - `EnableNavBarSearch` defaults to `true` (Ctrl/Cmd+K registered-page palette). Set `false` to disable, or configure `NavBarSearchAction` to substitute a host-owned callback. Search is a navigation aid, never an authorization gate.
 
+- Assign `UserProfileAction`, `UserSettingsAction`, `UserLogoutAction` or `NavBarNotificationsAction` to expose each corresponding command. With no account commands, the Shell omits the account menu. Its label uses the authenticated name or a localized account label. The host owns each command and checks access when handling it.
+
 ## Runtime focus mode and home destination
 
 Alt+Shift+F or the toolbar toggles focus without remounting the page. Overrides are circuit-local, scoped per UI module contribution (all pages registered by one `ConfigureNavigation` owner share a scope, or pass an explicit `focusScope` to unify companion modules across one workbench or isolate a single page; unregistered host pages scope by component type), and not stored in Shell preferences. Register `defaultFocusMode: true` for a default-focus page. Read `[CascadingParameter] ShellState? Shell` and only show focus controls when present. Dispose the `ShellState.RegisterFocusModeExitOwner()` token when a page-owned exit retires. Use the optional `PagePresentation.ResolveHomeAsync` for a home link. `AddUIHost()` alone retains its body layout.

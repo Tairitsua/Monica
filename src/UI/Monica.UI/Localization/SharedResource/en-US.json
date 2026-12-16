@@ -91,6 +91,7 @@
     "NotificationsTooltip": "Notifications",
     "LanguageTooltip": "Language / 语言",
     "UserMenu": {
+      "Label": "Account",
       "Profile": "Profile",
       "Settings": "Settings",
       "Logout": "Logout"
