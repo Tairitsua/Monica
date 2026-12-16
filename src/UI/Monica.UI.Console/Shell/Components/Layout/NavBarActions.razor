@@ -38,56 +38,56 @@
     @if (HasUserActions)
     {
         <span class="user-divider" aria-hidden="true"></span>
-        <MoPopover Menu Context="menu">
-            <div @attributes="menu.Root" class="mo-menu user-menu-host">
-                <button @attributes="menu.Trigger" type="button" class="user-button" aria-label="@UserLabel">
-                    <span class="user-avatar" aria-hidden="true">
-                        @if (_initials.Length > 0)
-                        {
-                            @_initials
-                        }
-                        else
-                        {
-                            <MoIcon Icon="@MoIcons.User" Size="16px" />
-                        }
-                    </span>
-                    <span class="user-name">@UserLabel</span>
-                    <MoIcon Icon="@MoIcons.ChevronDown" Size="13px" Class="user-chevron" />
-                </button>
-                <div @attributes="menu.Popup" popover="manual" aria-label="@UserLabel"
-                     class="mo-menu-list mo-shell-action-popover mo-user-menu-popover mo-appbar-menu-list mo-shell-action-list">
-                    <div class="mo-shell-menu-header" role="presentation">
-                        <span class="mo-shell-menu-header__title">@UserLabel</span>
-                    </div>
-                    @if (Actions.UserProfileAction is { } profile)
+        <mo-shell-menu @attributes="Menu.Root" class="mo-menu user-menu-host">
+            <button @attributes="Menu.Trigger" type="button" class="user-button" aria-label="@UserLabel">
+                <span class="user-avatar" aria-hidden="true">
+                    @if (_initials.Length > 0)
                     {
-                        <button type="button" role="menuitem" tabindex="-1" @onclick="profile">
-                            <MoIcon Icon="@MoIcons.User" /> @L["Layout:UserMenu:Profile"]
-                        </button>
+                        @_initials
                     }
-                    @if (Actions.UserSettingsAction is { } settings)
+                    else
                     {
-                        <button type="button" role="menuitem" tabindex="-1" @onclick="settings">
-                            <MoIcon Icon="@MoIcons.Sliders" /> @L["Layout:UserMenu:Settings"]
-                        </button>
+                        <MoIcon Icon="@MoIcons.User" Size="16px" />
                     }
-                    @if (Actions.UserLogoutAction is { } logout)
-                    {
-                        @if (Actions.UserProfileAction is not null || Actions.UserSettingsAction is not null)
-                        {
-                            <hr class="mo-shell-menu-divider" />
-                        }
-                        <button type="button" role="menuitem" tabindex="-1" @onclick="logout">
-                            <MoIcon Icon="@MoIcons.Logout" /> @L["Layout:UserMenu:Logout"]
-                        </button>
-                    }
+                </span>
+                <span class="user-name">@UserLabel</span>
+                <MoIcon Icon="@MoIcons.ChevronDown" Size="13px" Class="user-chevron" />
+            </button>
+            <div @attributes="Menu.Popup" popover="manual" aria-label="@UserLabel"
+                 class="mo-menu-list mo-shell-action-popover mo-user-menu-popover mo-appbar-menu-list mo-shell-action-list">
+                <div class="mo-shell-menu-header" role="presentation">
+                    <span class="mo-shell-menu-header__title">@UserLabel</span>
                 </div>
+                @if (Actions.UserProfileAction is { } profile)
+                {
+                    <button type="button" role="menuitem" tabindex="-1" @onclick="profile">
+                        <MoIcon Icon="@MoIcons.User" /> @L["Layout:UserMenu:Profile"]
+                    </button>
+                }
+                @if (Actions.UserSettingsAction is { } settings)
+                {
+                    <button type="button" role="menuitem" tabindex="-1" @onclick="settings">
+                        <MoIcon Icon="@MoIcons.Sliders" /> @L["Layout:UserMenu:Settings"]
+                    </button>
+                }
+                @if (Actions.UserLogoutAction is { } logout)
+                {
+                    @if (Actions.UserProfileAction is not null || Actions.UserSettingsAction is not null)
+                    {
+                        <hr class="mo-shell-menu-divider" />
+                    }
+                    <button type="button" role="menuitem" tabindex="-1" @onclick="logout">
+                        <MoIcon Icon="@MoIcons.Logout" /> @L["Layout:UserMenu:Logout"]
+                    </button>
+                }
             </div>
-        </MoPopover>
+        </mo-shell-menu>
     }
 </div>
 
 @code {
+    private MoPopoverParts? _userMenu;
+    private MoPopoverParts Menu => _userMenu ??= MoPopoverParts.CreateMenu();
     [CascadingParameter] private Task<AuthenticationState> Authentication { get; set; } = null!;
 
     private string? _name;

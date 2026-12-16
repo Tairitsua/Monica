@@ -12,29 +12,27 @@
 @inject IStringLocalizer<SharedResource> L
 @implements IAsyncDisposable
 
-<MoPopover Menu Context="menu">
-    <div @attributes="menu.Root" class="mo-menu culture-selector">
-        <button @attributes="menu.Trigger" type="button" class="mo-icon-button culture-selector__menu"
-                aria-label="@L["Layout:LanguageTooltip"]" title="@L["Layout:LanguageTooltip"]">
-            <MoIcon Icon="@MoIcons.Globe" />
-        </button>
-        <div @attributes="menu.Popup" popover="manual" aria-label="@L["Layout:LanguageTooltip"]"
-             class="mo-menu-list mo-shell-action-popover mo-appbar-menu-list mo-shell-action-list">
-            <div class="mo-shell-menu-header" role="presentation">@L["Layout:LanguageTooltip"]</div>
-            @foreach (var culture in LocalizationProfile.SupportedCultures)
-            {
-                var selected = string.Equals(CultureInfo.CurrentUICulture.Name, culture, StringComparison.OrdinalIgnoreCase);
-                <button type="button" role="menuitemradio" tabindex="-1" aria-checked="@(selected ? "true" : "false")"
-                        @onclick="@(() => ChangeCultureAsync(culture))">
-                    <span class="mo-culture-option">
-                        <span class="mo-culture-option__code">@culture</span>
-                        <span class="mo-culture-option__name" lang="@culture">@LocalizationProfile.GetDisplayName(culture)</span>
-                    </span>
-                </button>
-            }
-        </div>
+<mo-shell-menu @attributes="Menu.Root" class="mo-menu culture-selector">
+    <button @attributes="Menu.Trigger" type="button" class="mo-icon-button culture-selector__menu"
+            aria-label="@L["Layout:LanguageTooltip"]" title="@L["Layout:LanguageTooltip"]">
+        <MoIcon Icon="@MoIcons.Globe" />
+    </button>
+    <div @attributes="Menu.Popup" popover="manual" aria-label="@L["Layout:LanguageTooltip"]"
+         class="mo-menu-list mo-shell-action-popover mo-appbar-menu-list mo-shell-action-list">
+        <div class="mo-shell-menu-header" role="presentation">@L["Layout:LanguageTooltip"]</div>
+        @foreach (var culture in LocalizationProfile.SupportedCultures)
+        {
+            var selected = string.Equals(CultureInfo.CurrentUICulture.Name, culture, StringComparison.OrdinalIgnoreCase);
+            <button type="button" role="menuitemradio" tabindex="-1" aria-checked="@(selected ? "true" : "false")"
+                    @onclick="@(() => ChangeCultureAsync(culture))">
+                <span class="mo-culture-option">
+                    <span class="mo-culture-option__code">@culture</span>
+                    <span class="mo-culture-option__name" lang="@culture">@LocalizationProfile.GetDisplayName(culture)</span>
+                </span>
+            </button>
+        }
     </div>
-</MoPopover>
+</mo-shell-menu>
 
 @if (_reload is not null)
 {
@@ -42,6 +40,7 @@
 }
 
 @code {
+    private MoPopoverParts Menu { get; } = MoPopoverParts.CreateMenu();
     private string? _reload;
     private int _change;
     private const string STORAGE_KEY = "culture:preference";

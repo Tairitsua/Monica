@@ -58,6 +58,16 @@ public sealed class MoPopoverParts : MoPopoverTarget
         _root["data-mo-y"] = point.PageY.ToString(CultureInfo.InvariantCulture);
     }
 
+    /// <summary>
+    /// Creates the bindings for an anchored menu mounted by a browser-owned element.
+    /// </summary>
+    /// <remarks>
+    /// Keep one set per menu. After the trigger and popup are attached, call <c>mount(root.id)</c>
+    /// from <c>_content/Monica.UI.Primitives/popover.js</c>. The module releases handlers on removal.
+    /// Use <see cref="MoPopover"/> instead when .NET needs to observe dismissal or own activation.
+    /// </remarks>
+    public static MoPopoverParts CreateMenu() => new(menu: true, at: null, interactive: true);
+
     internal string Id { get; }
 
     /// <summary>Apply to one stable ancestor containing all triggers and popovers.</summary>
