@@ -51,7 +51,7 @@ After a rejection or uncertain reply, review reads back the draft and requires a
 
 ## Popovers and keyboard navigation
 
-Use `MoPopover` with a stable ancestor bound to `parts.Root`, a type-button trigger bound to `parts.Trigger` and a descendant `popover="manual"` element bound to `parts.Popup`. The interactive outer trigger stays inert until the local listeners are attached. Use `disabled` for caller state. Do not replace the main trigger node after mounting. Submenu buttons can be added to an existing menu.
+Use `MoPopover` with a stable ancestor bound to `parts.Root`, a type-button trigger bound to `parts.Trigger` and a descendant `popover="manual"` element bound to `parts.Popup`. The interactive outer trigger stays inert until the local listeners are attached. Use `disabled` for caller state. When a pending operation needs to restore focus to its opener, use `aria-disabled="true"` on the trigger. This blocks local opening by click and arrow keys while retaining focusability. Guard any business callback separately because the browser still dispatches its events. Do not replace the main trigger node after mounting. Submenu buttons can be added to an existing menu.
 
 A button with `type="button" data-mo-popover-close` dismisses an anchored popup locally and restores focus to its trigger. Use it for an explicit close or for actions that always close. Keep rejection-sensitive actions separate. `Dismissed` also runs on explicit close, so avoid changing command data from that callback.
 
