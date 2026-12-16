@@ -26,11 +26,11 @@ This reference covers building and verifying a browser prototype once the [desig
 - Keep view state in the URL. A filter change replaces the history entry and a selection adds one; defaults are omitted and shipped parameter names keep working.
 - Model each action's real write and show its result where the operator looks next, as described under [actions](design-method.md#12-model-actions-with-their-real-semantics).
 - Give an overlay an accessible name, initial focus, focus containment while open and focus return on close, following the interaction contract (`$monica-ui-development` → `references/monica-workbench-design-language.md#preserve-interaction-and-runtime-state`).
-- A prototype may approximate a primitive's paint, but its handoff names the MudBlazor control and the keyboard and focus behavior to verify on the installed version.
+- Name the control that will carry the interaction into production. Native buttons, selects and date or time inputs are valid destinations. Specify labels, value semantics, keyboard behavior, focus return and states under latency. The platform owns native picker chrome.
 
 ## Inspectors and drawers
 
-Before designing a modal evidence inspector, inspect the existing JobScheduler execution-detail sheet and the target implementation's shared visual owners (`$monica-ui-components` → `references/visual-components.md`). Reuse `Monica.UI.Shared.Components.Dialogs.MoSideSheet`, the shared component built on native MudDialog. Keep native MudDrawer for navigation or intentionally bounded panels; its layout behavior is not a replacement for the modal inspector lifecycle. A new page owns its evidence and actions, not another drawer shell, overlay, focus trap, close control, viewport sizing or scrolling implementation. Navigation drawers and deliberately bounded page panels retain their distinct native owners.
+Compare the existing JobScheduler execution-detail sheet with the shared inspector. Console inspectors use `Monica.UI.Shared.Components.Dialogs.MoSideSheet`. It owns the modal dialog, focus, dismissal and viewport geometry. Design the evidence, actions and scroll owner inside it. A shell navigation panel may remain nonmodal to keep the rail reachable. A mobile navigation drawer opens as a modal. For a custom Product design, choose the headless behavior and specify the corresponding markup and labels. When available, consult `$monica-ui-components` for the visual and primitive contracts.
 
 The prototype may simulate the shared sheet's appearance and interaction, but its handoff must name `MoSideSheet` and map the design to its title, stationary header, scrolling body or native tab panels, and optional footer slots. Native tab labels and content stay together through `TabPanels`; do not build empty tabs disconnected from the visible evidence. Do not translate prototype overlay markup into a separate production drawer. Extend a shared owner only when a demonstrated requirement is missing, migrate equivalent callers, and remove the retired page-specific geometry.
 
@@ -45,7 +45,7 @@ Verify the panel at the viewport edge with full viewport height after scrolling 
 
 ## Color, type and assets
 
-- Map every color to a palette or approved token role and every font to the theme's interface, display or diagnostic role. Name prototype tokens after the `--mud-palette-*` and `--mo-*` variables they stand for.
+- Map Console colors to the actual `--mo-color-*` roles. Distinguish the unmodified hue of a swatch from its readable label and the paired foreground of a filled control. Map fonts to the theme's interface, display and diagnostic roles.
 - Measure each new text and mark pair in both modes. When a pair fails, adjust its ink mix and keep the accepted fill.
 - Follow selection and surface edge accents (`$monica-ui-development` → `references/monica-visual-language.md#selection-and-surface-edge-accents`): never combine a thickened left/inline-start border (`>= 2px`) or `inset 2px+ 0 0` shadow with rounded corners (or with first/last rows clipped by a rounded `overflow: hidden` container) on selected items, cards, callouts, or form rows; choose whichever corner-clean highlight or status treatment best fits the component rather than forcing one fixed recipe.
 - Keep assets local, vendoring libraries with their licenses and fonts as WOFF2, so the prototype runs offline.
@@ -66,7 +66,7 @@ Write one `design.md` per page family beside its code:
 3. **Roles and scale:** the role map and scale tiers as tables.
 4. **Definitions:** every judgment, threshold, scope note and refresh behavior the page relies on.
 5. **Implementation gaps and open decisions:** each missing facade query, each deviation from shipped behavior such as defaults, parameters or color mapping, and each assumption.
-6. **Handoff:** each prototype part mapped to its MudBlazor control or shared Monica component, and the shipped resource keys it reuses.
+6. Map each prototype part to native markup, a Monica component or a headless behavior, and list the shipped resource keys it reuses.
 7. **Fixture:** its provenance.
 8. **Verification:** the states captured, the contrast measured and the interactions exercised.
 

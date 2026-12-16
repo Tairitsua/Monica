@@ -1,4 +1,4 @@
 interface:
   display_name: "Monica UI Design"
   short_description: "Monica UI prototype and design workflow"
-  default_prompt: "Use $monica-ui-design to create an interactive UI prototype before implementing Monica MudBlazor components."
+  default_prompt: "Use $monica-ui-design to map domain evidence and interactions into a Monica UI prototype and its Blazor implementation plan."

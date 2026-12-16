@@ -1,6 +1,6 @@
 ---
 name: monica-ui-development
-description: Implement Monica Blazor and MudBlazor v9 components, faithfully replicate prototypes, and consolidate reusable UI assets. Covers pages, themes, CSS isolation, local assets, browser storage, and async lifecycle; consumers configuring UI modules use monica-infra-ui.
+description: Implement Blazor interfaces with Monica host surfaces, native Console controls and headless primitives. Covers pages, prototype handoff, themes, CSS isolation, offline assets, browser storage and async component lifetime. Use monica-infra-ui for host registration.
 ---
 
 # Monica UI Development
@@ -10,9 +10,10 @@ Use `$monica-architecture` for framework UI module boundaries, `$monica-applicat
 ## Core Rules
 
 - **Reuse before creating:** Check shared components in `$monica-ui-components` (`MoSideSheet`, `MoContentState`, `MoTimeFormatter`, `MoJson`, `MoIcons`, etc.) before creating local variants.
-- **Scoped CSS & MudBlazor v9:** Put layout/presentation in `.razor.css`; cross component boundaries from a real HTML wrapper with `::deep`. Use MudBlazor primitives for dialogs, menus, drawers, and popovers with v9 async APIs (`ShowAsync`, `ShowMessageBoxAsync`).
+- Choose the document first. A Product surface can own its markup and use `Monica.UI.Primitives` or `Monica.UI.Content` independently. Console controls and theme styles belong to `Monica.UI.Console`. Its public namespaces still start with `Monica.UI`. Adding a shell changes layout inside a document. A workbench can enter focus mode without moving to another document.
+- Prefer native HTML with the shared Console classes. For keyboard and overlay behavior, start with the [interaction primitives](../monica-ui-components/references/primitives.md) and [shared controls](../monica-ui-components/references/visual-components.md). Scope local presentation in `.razor.css`. Use `::deep` only from a rendered owner to public child markup.
 - Use the Console palette and public roles in component CSS. Run `python scripts/validate_ui_theme_tokens.py` from a Monica checkout. Ship local WOFF2 assets with their licenses.
-- **Safe async lifecycle:** Load data in `OnInitializedAsync`/`OnParametersSetAsync`, run DOM interop in `OnAfterRenderAsync`, cancel and drain owned tasks on retirement, observe late JS imports/dialog opens, and never mutate DOM from `DisposeAsync`. Persist UI state via `IBrowserStorage` (`mo:` prefix).
+- Load data during initialization or parameter changes. Start DOM interop after render. Stop admission, cancel and drain owned work during retirement. Let the browser retire detached DOM. Console preferences use `IBrowserStorage` and the `mo:` key prefix.
 
 ## Task Routing
 
@@ -25,16 +26,16 @@ Use `$monica-architecture` for framework UI module boundaries, `$monica-applicat
 | Replicating accepted prototypes & consolidating shared UI assets | [Prototype replication](references/prototype-replication.md) |
 | Selecting existing shared visual components, states, time, JSON, icons | [Visual components](../monica-ui-components/references/visual-components.md), [Content states](../monica-ui-components/references/content-states.md), [Time display](../monica-ui-components/references/time-display.md), [JSON](../monica-ui-components/references/json.md), [Icons](../monica-ui-components/references/icons.md) |
 
-### Blazor, MudBlazor v9 & State Mechanics
+### Blazor controls and state
 
 | Task | Read |
 | --- | --- |
 | Component bindings, dialogs, async lifetime, JS interop, ARIA, focus | [Blazor best practices](references/blazor-best-practices.md) |
 | Polling / auto-refresh page ownership | [Auto-refresh pattern](references/auto-refresh-page-pattern.md) |
 | Persisting UI preferences (`IBrowserStorage`, `mo:` keys) | [Browser storage guide](references/browser-storage-guide.md) |
-| Adaptive `MudTable`/`MudDataGrid` columns, ellipsis, responsive reflow | [Adaptive list/table pattern](references/adaptive-mudblazor-list-table-pattern.md) |
+| Adaptive native tables, server paging, sorting, selection and reflow | [Adaptive lists and tables](references/adaptive-list-table-pattern.md) |
 | Scoped `.razor.css` / `::deep` selectors not matching live DOM | [CSS isolation workflow](references/css-isolation-fix-workflow.md) |
-| MudBlazor input converters, selections, table attributes, and component methods | [MudBlazor component APIs](references/mudblazor-component-apis.md) |
+| Form drafts, date and time precision, URL-only filters, search and browser checks | [Native controls](references/native-controls.md) |
 
 ### Theming, Icons, Offline Assets & Tooling
 
