@@ -5,6 +5,10 @@
 @inject IJSRuntime JS
 @implements IAsyncDisposable
 
+@if (!RendererInfo.IsInteractive)
+{
+    <script type="module" src="@DataChannelBindings.ModulePath"></script>
+}
 <section class="mo-vl-surface dk-time" aria-label="@L["Timeline:Title"]" id="@_timelineId">
     <header class="dk-head">
         <div class="mo-vl-segment" role="group" aria-label="@L["Design:ExLedgerTitle"]">

@@ -17,6 +17,10 @@
          where model.MatrixCount(rows[rowIndex], columns[columnIndex]) > 0
          select (rowIndex, columnIndex)).FirstOrDefault();
 }
+@if (!RendererInfo.IsInteractive)
+{
+    <script type="module" src="@EventBusGridKeyboard.ModulePath"></script>
+}
 <div class="eb-mx">
     <div class="eb-mx-head">
         <div><h2>@L["Precision:MxTitle"]</h2><p>@L["Precision:MxSub"]</p></div>

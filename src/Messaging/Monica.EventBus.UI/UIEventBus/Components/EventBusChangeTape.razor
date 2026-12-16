@@ -11,6 +11,10 @@
     if (focus < 0) focus = tape.Length - 1;
     var point = tape.FirstOrDefault(entry => entry.ObservationId == _hover) ?? tape[focus];
 }
+@if (!RendererInfo.IsInteractive)
+{
+    <script type="module" src="@EventBusGridKeyboard.ModulePath"></script>
+}
 <div class="eb-tape-wrap">
     <div class="eb-tape-head">
         <div><h2>@L["Precision:ChTapeTitle"]</h2><p>@L["Precision:ChTapeSub"]</p></div>
