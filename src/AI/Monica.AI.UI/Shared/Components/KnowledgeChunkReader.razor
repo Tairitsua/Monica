@@ -3,6 +3,7 @@
 @using Monica.AI.UI.Localization
 @using Monica.AI.UI.Shared.Support
 @using Monica.UI.Shared.Components.Visual
+@using Monica.UI.Shell.Support
 @inject IStringLocalizer<AIResource> L
 @inject IJSRuntime JS
 @implements IAsyncDisposable
@@ -165,7 +166,8 @@
         {
             await _lifetime.RunAsync(async token =>
             {
-                _module = await (_loadModule ??= JS.InvokeAsync<IJSObjectReference>("import", "./_content/Monica.AI.UI/knowledge-retrieval.js").AsTask());
+                _module = await (_loadModule ??= JS.InvokeAsync<IJSObjectReference>(
+                    JsModuleSession.DocumentResolver, KnowledgeRetrievalWorkspace.KeyboardModule).AsTask());
                 if (!token.IsCancellationRequested) await _module.InvokeVoidAsync("reveal", token, _target);
             });
         }

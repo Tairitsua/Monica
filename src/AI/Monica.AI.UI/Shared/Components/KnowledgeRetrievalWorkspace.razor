@@ -13,7 +13,8 @@
 @inject Monica.UI.Hosting.UIBrowserLifetime BrowserLifetime
 @implements IAsyncDisposable
 
-@if ((HasRovingItems || !string.IsNullOrEmpty(Inspection)) && !RendererInfo.IsInteractive)
+@* Keep the module in the first streamed response. The initial snapshot can arrive in a later template. *@
+@if (!RendererInfo.IsInteractive)
 {
     <script type="module" data-mo-module src="@KeyboardModule"></script>
 }
@@ -78,7 +79,7 @@
     private bool ReadRaw => InspectionRaw == "1" || InspectionRaw is null
         && Inspection?.StartsWith("source:", StringComparison.Ordinal) == true;
 
-    private const string KeyboardModule = "./_content/Monica.AI.UI/knowledge-retrieval.js";
+    internal const string KeyboardModule = "./_content/Monica.AI.UI/knowledge-retrieval.js";
     private ElementReference _root;
     private MoElementModule? _effects;
     private Task? _binding;
