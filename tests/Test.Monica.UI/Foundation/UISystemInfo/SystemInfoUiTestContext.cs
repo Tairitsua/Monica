@@ -1,3 +1,4 @@
+using Monica.Core.Identity;
 using System.Globalization;
 using Bunit;
 using Microsoft.AspNetCore.Components;
@@ -34,6 +35,8 @@ internal sealed class SystemInfoUiTestContext : BunitContext
         pages.Seal();
         Services.AddSingleton<IPageCatalog>(pages);
         Services.AddSingleton(Substitute.For<ILocalizationCatalog>());
+        Services.AddCallerIdentity();
+        Services.AddAuthorizationCore();
         Services.AddScoped<PageAccessEvaluator>();
         Services.AddSingleton<global::Monica.UI.Shared.Services.MoTimeFormatter>();
         Services.AddSingleton(localizer ?? new EchoStringLocalizer<SystemInfoResource>());

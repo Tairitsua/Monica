@@ -53,7 +53,13 @@ Use independent grants for each surface. For example, `Utilities.TextTransform` 
 
 Give each protected page a declared `requiredPermission`. The example requires an authenticated caller and a host authentication scheme. See $monica-infra-web (`references/access-control.md`) for grants, static policies and resource checks. Registering the shell alone leaves pages without a declared permission under host control.
 
-`PageRouteView` first checks component admission. It evaluates all distinct permissions on aliases before creating the component or publishing its `RouteData`. Disabled components yield NotFound. Unauthenticated callers see a sign-in prompt and other denials show an access error. A Development host also shows setup instructions when missing rules alone explain the denial. Debug mode never grants access. Navigation, home selection and recovery links check the same combined set as direct navigation. Use separate route components for sections with independent grants. See $monica-infra-hosting (`references/host-composition.md`) for the Module System catalog example.
+`PageRouteView` checks admission before instantiating a page or publishing route data. Disabled components yield NotFound. The following rules apply with or without a Shell.
+
+- HTTP entry uses ASP.NET Core middleware. The interactive router combines inherited `[Authorize]`, `[RequirePermission]` and native requirement attributes against the live circuit principal. An unannotated route uses the host fallback policy. `[AllowAnonymous]` skips this policy layer. HTTP authentication schemes cannot be selected inside an existing circuit, so scheme-specific policies deny interactive entry.
+- A matched page provides [Blazor `RouteData`](https://learn.microsoft.com/en-us/aspnet/core/blazor/security/?view=aspnetcore-10.0#resource-authorization) to the policy. A navigation or recovery check has no matched route resource. Design policies to handle these contexts and the HTTP resource explicitly. Keep operation authorization on the server.
+- Every distinct catalog permission on a component's aliases still applies, even with `[AllowAnonymous]`. Use separate components for independent grants. Navigation, home selection and recovery links also check access. See `$monica-infra-hosting` (`references/host-composition.md`) for the Module System catalog example.
+
+A denied interactive visit shows a sign-in prompt for an unauthenticated caller or an access error for a forbidden operation. Development can also show missing configuration for catalog permissions. Debug mode never grants access.
 
 Import `Monica.UI.Authorization` for conditional content in an interactive component.
 

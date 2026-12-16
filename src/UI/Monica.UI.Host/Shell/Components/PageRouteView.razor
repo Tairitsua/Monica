@@ -135,7 +135,7 @@ else
 
         try
         {
-            var access = await PageAccess.EvaluateRouteAsync(pageType, evaluationCancellation.Token);
+            var access = await PageAccess.EvaluateRouteAsync(RouteData, evaluationCancellation.Token);
             if (access.Status == PageAccessStatus.NotFound)
             {
                 if (_disposed != 0 || evaluationCancellation.IsCancellationRequested || evaluationVersion != _evaluationVersion)

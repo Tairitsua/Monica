@@ -1,3 +1,4 @@
+using Monica.Core.Identity;
 using Test.Monica.UI.Shell.Support;
 using AwesomeAssertions;
 using Bunit;
@@ -235,6 +236,8 @@ public sealed class PageRouteViewTests
         var control = policy;
         context.Services.AddSingleton(TestPagePermissions.Create((_, ct) => control.IsAuthorizedAsync(ct)));
         context.Services.AddSingleton(tracker);
+        context.Services.AddCallerIdentity();
+        context.Services.AddAuthorizationCore();
         context.Services.AddScoped<PageAccessEvaluator>();
         context.Services.AddScoped<UIBrowserLifetime>();
         if (includeShellState)

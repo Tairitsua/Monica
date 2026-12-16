@@ -1,3 +1,7 @@
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.Extensions.Options;
+using Monica.Core.Identity;
+using Monica.UI.Shell.Support;
 using Microsoft.AspNetCore.Components.Authorization;
 using Microsoft.Extensions.DependencyInjection;
 using Monica.UI.Authorization;
@@ -20,6 +24,10 @@ internal static class TestPagePermissions
         services.AddSingleton(Substitute.For<AuthenticationStateProvider>());
         services.AddScoped<PermissionViewState>();
     }
+
+    public static PageAccessEvaluator Evaluator(IPageCatalog pages, IPermissionAuthorizer authorizer) =>
+        new(pages, authorizer, new DefaultAuthorizationPolicyProvider(Options.Create(new AuthorizationOptions())),
+            Substitute.For<IAuthorizationService>(), Substitute.For<ICallerPrincipalResolver>());
 
     public static IPermissionAuthorizer Create(bool allowed = true) =>
         Create((_, _) => Task.FromResult(allowed));

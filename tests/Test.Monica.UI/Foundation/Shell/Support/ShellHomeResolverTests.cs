@@ -112,7 +112,7 @@ public sealed class ShellHomeResolverTests
     private static ServiceProvider Services() => new ServiceCollection().AddSingleton(TestPagePermissions.Create(false)).BuildServiceProvider();
 
     private static ShellHomeResolver Resolve(PageRegistry registry, IServiceProvider provider, ModuleShellUIOption options, params EndpointDataSource[] endpoints) =>
-        new(Options.Create(options), registry, new PageAccessEvaluator(registry, provider.GetRequiredService<global::Monica.Core.Authorization.IPermissionAuthorizer>()), endpoints);
+        new(Options.Create(options), registry, TestPagePermissions.Evaluator(registry, provider.GetRequiredService<global::Monica.Core.Authorization.IPermissionAuthorizer>()), endpoints);
 
     private static EndpointDataSource Root(params object[] metadata) => new DefaultEndpointDataSource(
         new RouteEndpoint(_ => Task.CompletedTask, RoutePatternFactory.Parse("/"), 0, new EndpointMetadataCollection(metadata), "root"));

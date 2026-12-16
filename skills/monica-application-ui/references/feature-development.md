@@ -23,7 +23,7 @@ Use UI form models for partial input, selections, draft values and localized val
 
 Disable duplicate submissions while an owned write is pending. Do not write during initialization, prerendering or reconnect. Initialize reads deliberately, and account for prerender/interactive initialization. Retire owned loads when navigating away: cancel, observe completion, and avoid updating disposed UI. When requests can overlap, use cancellation/version ownership so stale reads cannot overwrite current selection. Cancellation cannot undo an already committed command; do not automatically replay it.
 
-Use native Blazor `@page` routes. Register the presentation assembly through `AddUIHost`; a route does not require a Shell menu entry or a module. Route-level presentation gating is independent of authoritative handler authorization. Hosts using attribute-based page authorization should compose `AuthorizeRouteView` in their own router; `PageRouteView` enforces Monica catalog policies, not arbitrary page `[Authorize]` attributes.
+Use native Blazor `@page` routes. Register the presentation assembly through `AddUIHost`. No Shell entry or UI module is required. For example, `@attribute [Authorize(Policy = "Editors")]` on a page uses the host's registered policy on direct and interactive entry. See `$monica-infra-ui` → `references/shell-and-access.md` for policy, alias and resource rules. Authorize each handler independently.
 
 Product layouts own viewport/scroll geometry and navigation. The neutral product document has no shared theme or dialog services. Use native HTML, product styles and local assets. Component CSS belongs in `.razor.css`; no implicit sidebar width or app-bar offset is assumed for product pages.
 

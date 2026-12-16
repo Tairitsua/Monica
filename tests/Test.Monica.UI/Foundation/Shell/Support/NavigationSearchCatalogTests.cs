@@ -168,7 +168,7 @@ public sealed class NavigationSearchCatalogTests
     {
         return new NavigationSearchCatalog(
             registry,
-            new PageAccessEvaluator(registry, services.GetService<global::Monica.Core.Authorization.IPermissionAuthorizer>() ?? TestPagePermissions.Create(false)),
+            TestPagePermissions.Evaluator(registry, services.GetService<global::Monica.Core.Authorization.IPermissionAuthorizer>() ?? TestPagePermissions.Create(false)),
             localization,
             fallback ?? new FallbackLocalizer());
     }

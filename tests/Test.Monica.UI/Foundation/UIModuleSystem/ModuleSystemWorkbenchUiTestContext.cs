@@ -1,3 +1,4 @@
+using Monica.Core.Identity;
 using Bunit;
 using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.DependencyInjection;
@@ -39,6 +40,8 @@ internal sealed class ModuleSystemWorkbenchUiTestContext : BunitContext
             requiredPermission: ModuleSystemPermissions.View);
         pages.Seal();
         Services.AddSingleton<IPageCatalog>(pages);
+        Services.AddCallerIdentity();
+        Services.AddAuthorizationCore();
         Services.AddScoped<PageAccessEvaluator>();
         SetRendererInfo(new RendererInfo("Server", true));
     }
