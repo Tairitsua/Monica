@@ -6,6 +6,7 @@ function connect(root, signal, receiver) {
     const atCursor = root.hasAttribute('data-mo-x');
     const opener = document.activeElement;
     let tracking;
+    let resizeObserver;
 
     function move() {
         for (const { popup, trigger } of levels) {
@@ -19,6 +20,7 @@ function connect(root, signal, receiver) {
         let target;
         while (levels.length > length) {
             const { popup, trigger } = levels.pop();
+            resizeObserver.unobserve(popup);
             if (popup.matches(':popover-open')) popup.hidePopover();
             trigger?.setAttribute('aria-expanded', 'false');
             target = trigger ?? opener;
@@ -56,10 +58,14 @@ function connect(root, signal, receiver) {
         if (levels.length === 0) {
             tracking = new AbortController();
             track(tracking, move, outside);
+            // Search results or expanded fields can change the height after placement.
+            resizeObserver = new ResizeObserver(move);
+            tracking.signal.addEventListener('abort', () => resizeObserver.disconnect(), { once: true });
         }
         levels.push({ popup, trigger });
         trigger?.setAttribute('aria-expanded', 'true');
         if (!popup.matches(':popover-open')) popup.showPopover();
+        resizeObserver.observe(popup);
         move();
         if (popup.getAttribute('role') === 'menu') {
             focus(items(popup).at(end ? -1 : 0) ?? popup);
