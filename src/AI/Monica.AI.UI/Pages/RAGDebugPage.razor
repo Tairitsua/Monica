@@ -17,7 +17,7 @@
             <section class="kr-panel"><MoContentState>
                 <MoIcon Icon="@MoIcons.TextSearch" Size="24px" />
                 <h2>@K("retEmptyKbsTitle")</h2><p>@K("retEmptyKbsDesc")</p>
-                <a href="@CORPUS" class="mo-button" data-tone="primary" data-variant="filled"><MoIcon Icon="@MoIcons.Library" />@K("goManageSources")</a>
+                <a href="@CORPUS.TrimStart('/')" class="mo-button" data-tone="primary" data-variant="filled"><MoIcon Icon="@MoIcons.Library" />@K("goManageSources")</a>
             </MoContentState></section>
         }
         else if (Workbench.Snapshot is { } snapshot)

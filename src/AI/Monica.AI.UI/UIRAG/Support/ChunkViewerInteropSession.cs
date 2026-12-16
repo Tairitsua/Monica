@@ -48,6 +48,10 @@ internal sealed class ChunkViewerInteropSession(IJSRuntime jsRuntime) : IAsyncDi
         {
             return false;
         }
+        catch (OperationCanceledException) when (_disposed)
+        {
+            return false;
+        }
         catch (JSException)
         {
             return false;
@@ -97,6 +101,9 @@ internal sealed class ChunkViewerInteropSession(IJSRuntime jsRuntime) : IAsyncDi
             await reference.DisposeAsync();
         }
         catch (JSDisconnectedException)
+        {
+        }
+        catch (OperationCanceledException)
         {
         }
         catch (JSException)

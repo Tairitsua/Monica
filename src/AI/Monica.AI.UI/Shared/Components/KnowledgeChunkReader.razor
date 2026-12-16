@@ -178,6 +178,7 @@
         if (_module is null) return;
         try { await _module.DisposeAsync(); }
         catch (JSDisconnectedException) { }
+        catch (OperationCanceledException) { }
     });
 
     private sealed record Segment(int Start, int Length, MoVisualRole? Role, bool Overlap, int? Chunk, ChunkHighlight? Head);

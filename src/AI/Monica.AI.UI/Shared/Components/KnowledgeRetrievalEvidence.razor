@@ -52,7 +52,7 @@
                                     data-size="small" @onclick="@(() => StartIndexing.InvokeAsync(doc))"><MoIcon Icon="@MoIcons.Play" />@K("sheetRetryIndex")</button>
                         </MoAuthorize>
                     }
-                    <a href="@CHUNKERS" class="mo-button" data-variant="outlined" data-size="small"><MoIcon Icon="@MoIcons.Split" />@K("sheetGoChunkers")</a>
+                    <a href="@CHUNKERS.TrimStart('/')" class="mo-button" data-variant="outlined" data-size="small"><MoIcon Icon="@MoIcons.Split" />@K("sheetGoChunkers")</a>
                     <a href="@Collection(failed.Id)" class="mo-button" data-variant="text" data-size="small"><MoIcon Icon="@MoIcons.FolderOpen" />@K("sheetOpenCollection")</a>
                 </div>
                 @if (Diagnose(doc) is { } diagnosis)

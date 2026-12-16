@@ -153,6 +153,10 @@
     public async ValueTask DisposeAsync()
     {
         _retired = true;
-        if (_interop is not null) await _interop.DisposeAsync();
+        if (_interop is null) return;
+        // The session reports cancellation to its callers. The renderer can no longer report it after teardown.
+        try { await _interop.DisposeAsync(); }
+        catch (OperationCanceledException) { }
+        catch (AggregateException ex) when (ex.InnerExceptions.All(error => error is OperationCanceledException)) { }
     }
 }

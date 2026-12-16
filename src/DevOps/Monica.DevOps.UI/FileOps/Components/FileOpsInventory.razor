@@ -259,6 +259,7 @@
             await (_rows.Count > 0 ? _selectAll : _search).FocusAsync(preventScroll: true);
         }
         catch (JSDisconnectedException) { }
+        catch (OperationCanceledException) when (_retired) { }
     }
 
     private static string? ColumnClass(FileOpsSortField field) => field switch
@@ -303,5 +304,6 @@
         if (_import is null) return;
         try { await (await _import).DisposeAsync(); }
         catch (JSDisconnectedException) { }
+        catch (OperationCanceledException) { }
     }
 }

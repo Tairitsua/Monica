@@ -69,8 +69,8 @@ public partial class KnowledgeBaseManagePage
     }
 
     private string CorpusLink(KnowledgeCollectionView collection) =>
-        Collection(collection.Id, new Uri(Nav.GetUriWithQueryParameters(new Dictionary<string, object?>
-        { ["inspect"] = null, ["chunk"] = null, ["raw"] = null })).PathAndQuery);
+        Collection(collection.Id, "/" + Nav.ToBaseRelativePath(Nav.GetUriWithQueryParameters(new Dictionary<string, object?>
+        { ["inspect"] = null, ["chunk"] = null, ["raw"] = null })));
 
     private static string? Clean(string? query) => string.IsNullOrEmpty(query) ? null : query;
 

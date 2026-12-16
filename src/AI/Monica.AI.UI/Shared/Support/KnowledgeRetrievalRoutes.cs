@@ -13,16 +13,20 @@ internal static class KnowledgeRetrievalRoutes
 
     internal static string Collection(string id, string? returnRoute = null)
     {
-        var path = $"{CORPUS}/{Uri.EscapeDataString(id)}";
+        var path = $"{CORPUS.TrimStart('/')}/{Uri.EscapeDataString(id)}";
         return returnRoute is null ? path : QueryHelpers.AddQueryString(path, "return", returnRoute);
     }
 
-    internal static string SafeReturn(string? url) =>
-        url is not null && new[] { CORPUS, QUEUE, LAB, CHUNKERS }.Any(route =>
-            url == route || url.StartsWith(route + "?", StringComparison.Ordinal)) ? url : CORPUS;
+    internal static string SafeReturn(string? url)
+    {
+        if (url is null) return CORPUS.TrimStart('/');
+        var split = url.AsSpan().IndexOfAny('?', '#');
+        var path = split < 0 ? url : url[..split];
+        return path is CORPUS or QUEUE or LAB or CHUNKERS ? url[1..] : CORPUS.TrimStart('/');
+    }
 
-    internal static string Indexing(string id) => QueryHelpers.AddQueryString(QUEUE, "kb", id);
-    internal static string Retrieve(string id) => QueryHelpers.AddQueryString(LAB, "kbs", id);
+    internal static string Indexing(string id) => QueryHelpers.AddQueryString(QUEUE.TrimStart('/'), "kb", id);
+    internal static string Retrieve(string id) => QueryHelpers.AddQueryString(LAB.TrimStart('/'), "kbs", id);
     internal static string Inspect(string type, string id, string? document = null) =>
         document is null ? $"{type}:{id}" : $"{type}:{id}::{document}";
 

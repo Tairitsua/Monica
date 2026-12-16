@@ -47,6 +47,7 @@ public partial class FileOpsWorkspace
     private bool _retired, _initializing = true, _accessDenied, _policyWorking, _uploadOpen, _createActive;
     private bool _legacyRedirect;
     private Task? _disposal;
+    private IDisposable? _navigationGuard;
 
     private FileOpsPolicyDraft? PolicyDraft => Session.PolicyDraft;
     private string FilesHref => Session.FilesQuery.Href();
@@ -63,6 +64,8 @@ public partial class FileOpsWorkspace
         _transfer = new(JS, $"./{Assets[FileOpsTransferInteropSession.MODULE_ASSET]}");
         Session.Changed += OnControllerChangedAsync;
         Navigation.LocationChanged += OnLocationChanged;
+        // Sibling routes can inherit a dirty draft before their first render is acknowledged.
+        _navigationGuard = Navigation.RegisterLocationChangingHandler(BeforeNavigationAsync);
         UpdateEvidence();
 
         await Track(async () =>
@@ -99,7 +102,7 @@ public partial class FileOpsWorkspace
         if (!_retired && !_initializing && _legacyRedirect)
         {
             _legacyRedirect = false;
-            Navigation.NavigateTo(UIFileOpsPolicyPage.PAGE_URL, replace: true);
+            Navigation.NavigateTo(UIFileOpsPolicyPage.Href, replace: true);
         }
         return Task.CompletedTask;
     }
@@ -118,7 +121,7 @@ public partial class FileOpsWorkspace
             if (!_retired && string.Equals(Navigation.Uri, args.Location, StringComparison.Ordinal))
             {
                 if (_query.LegacyPolicy && !_accessDenied)
-                    Navigation.NavigateTo(UIFileOpsPolicyPage.PAGE_URL, replace: true);
+                    Navigation.NavigateTo(UIFileOpsPolicyPage.Href, replace: true);
                 StateHasChanged();
             }
         }));
@@ -165,7 +168,7 @@ public partial class FileOpsWorkspace
         return entry is null ? _controller.OpenTextPathAsync(path, discard) : _controller.OpenEntryAsync(entry, discard);
     }
 
-    private async Task BeforeNavigationAsync(LocationChangingContext context)
+    private async ValueTask BeforeNavigationAsync(LocationChangingContext context)
     {
         if (_retired) return;
         var destination = Navigation.ToAbsoluteUri(context.TargetLocation);
@@ -458,6 +461,7 @@ public partial class FileOpsWorkspace
         _retired = true;
         Session.Changed -= OnControllerChangedAsync;
         Navigation.LocationChanged -= OnLocationChanged;
+        _navigationGuard?.Dispose();
         await _lifetime.CancelAsync();
         try
         {
@@ -475,7 +479,7 @@ public partial class FileOpsWorkspace
     private bool IsFilesRoute(string uri) => IsRoute(uri, UIFileOpsPage.PAGE_URL);
     private bool IsFamilyRoute(string uri) => IsFilesRoute(uri) || IsRoute(uri, UIFileOpsPolicyPage.PAGE_URL);
     private bool IsRoute(string uri, string route) => string.Equals(Navigation.ToAbsoluteUri(uri).AbsolutePath.TrimEnd('/'),
-        Navigation.ToAbsoluteUri(route).AbsolutePath.TrimEnd('/'), StringComparison.OrdinalIgnoreCase);
+        Navigation.ToAbsoluteUri(route.TrimStart('/')).AbsolutePath.TrimEnd('/'), StringComparison.OrdinalIgnoreCase);
     private static bool SamePath(string? left, string? right) => string.Equals(left, right,
         OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal);
 }

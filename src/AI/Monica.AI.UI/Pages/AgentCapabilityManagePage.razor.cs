@@ -85,7 +85,7 @@ public partial class AgentCapabilityManagePage : IAsyncDisposable
     private void InspectRelated(string key) => NavigationManager.NavigateTo(Route(("inspect", key), ("tab", null)));
     private string InspectHref(AgentCapabilityEntryInfo entry, string? tab = null) => Route(("inspect", entry.Key), ("tab", tab));
     private string Route(params (string Key, object? Value)[] values) => NavigationManager.GetUriWithQueryParameters(values.ToDictionary(item => item.Key, item => item.Value));
-    internal static string CapabilityLink(AgentCapabilityEntryInfo entry) => (entry.Kind == AgentCapabilityKind.Skill ? PAGE_URL : McpCapabilityManagePage.PAGE_URL)
+    internal static string CapabilityLink(AgentCapabilityEntryInfo entry) => (entry.Kind == AgentCapabilityKind.Skill ? PAGE_URL : McpCapabilityManagePage.PAGE_URL).TrimStart('/')
         + "?inspect=" + Uri.EscapeDataString(entry.Key);
 
     private AgentCapabilityEntryInfo? Related(AgentCapabilityEntryInfo? entry) => entry?.Kind switch
