@@ -17,11 +17,11 @@
                 <input type="text" @bind="_fileName" @bind:event="oninput" spellcheck="false" />
             </label>
             <div class="kr-upload-picker">
-                <MudFileUpload T="IBrowserFile" Accept=".md,.markdown,.txt,.pdf" MaximumFileCount="1" FilesChanged="ReadFileAsync">
-                    <CustomContent Context="upload">
-                        <button type="button" class="mo-button" data-variant="outlined" data-size="small" disabled="@_reading" @onclick="upload.OpenFilePickerAsync"><MoIcon Icon="@MoIcons.Upload" />@K("chooseFile")</button>
-                    </CustomContent>
-                </MudFileUpload>
+                <label class="mo-button ai-file-picker" data-variant="outlined" data-size="small">
+                    <MoIcon Icon="@MoIcons.Upload" />
+                    @K("chooseFile")
+                    <InputFile @key="_selection" accept=".md,.markdown,.txt,.pdf" disabled="@_reading" OnChange="ReadFileAsync" />
+                </label>
                 <small>@K("uploadLimitHint")</small>
             </div>
             @if (_error is not null) { <MoSemanticCallout Severity="MoVisualRole.Error" Icon="@MoIcons.Error" Title="@K("failedOperation")">@_error</MoSemanticCallout> }
@@ -52,6 +52,7 @@
     protected override void OnInitialized() => Dialog.TryRegisterRetirement(() => _lifetime.RetireAsync().AsTask());
 
     private bool _reading;
+    private int _selection;
     private string _fileName = "", _content = "";
     private string? _error;
     private string Extension => Path.GetExtension(_fileName.Trim()).ToLowerInvariant();
@@ -60,9 +61,10 @@
         && System.Text.Encoding.UTF8.GetByteCount(_content) <= MAX_BYTES;
     private string K(string key, params object[] args) => L[$"KnowledgeRetrieval:{key}", args].Value;
 
-    private async Task ReadFileAsync(IBrowserFile file)
+    private async Task ReadFileAsync(InputFileChangeEventArgs args)
     {
         if (_reading || _lifetime.IsRetired) return;
+        var file = args.File;
         _reading = true;
         _error = null;
         try
@@ -80,7 +82,11 @@
         {
             _error = file.Size > MAX_BYTES ? K("uploadLimitHint") : ex.Message;
         }
-        finally { _reading = false; }
+        finally
+        {
+            _reading = false;
+            _selection++;
+        }
     }
 
     private void Cancel() => Dialog.Cancel();

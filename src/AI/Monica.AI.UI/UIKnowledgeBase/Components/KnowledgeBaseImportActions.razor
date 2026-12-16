@@ -15,9 +15,13 @@
             </MoAuthorize>
         </div>
         <div class="file-import">
-            <MudFileUpload T="IBrowserFile" Accept=".txt,.md,.pdf" MaximumFileCount="1" FilesChanged="PageState.UploadFileAsync">
-                <CustomContent Context="upload"><MoAuthorize Permission="@KnowledgeBasePermissions.Manage" Context="access"><button type="button" class="mo-button" data-variant="outlined" @onclick="upload.OpenFilePickerAsync"><MoIcon Icon="@MoIcons.FileUpload" />@L["RAG:Indexing:UploadFile"]</button></MoAuthorize></CustomContent>
-            </MudFileUpload>
+            <MoAuthorize Permission="@KnowledgeBasePermissions.Manage" Context="access">
+                <label class="mo-button ai-file-picker" data-variant="outlined">
+                    <MoIcon Icon="@MoIcons.FileUpload" />
+                    @L["RAG:Indexing:UploadFile"]
+                    <InputFile @key="_selection" accept=".txt,.md,.pdf" disabled="@_uploading" OnChange="UploadAsync" />
+                </label>
+            </MoAuthorize>
             <span>@L["KnowledgeWorkbench:UploadHint"]</span>
         </div>
     </div>
@@ -27,4 +31,19 @@
     /// <summary>Gets or sets the page-owned state that captures the originating collection before imports or uploads.</summary>
     [Parameter, EditorRequired] public required KnowledgeBaseManagePageState PageState { get; set; }
     private string? SelectedMarkdownGroup { get => PageState.SelectedMarkdownGroup; set => PageState.SelectedMarkdownGroup = value; }
+
+    private bool _uploading;
+    private int _selection;
+
+    private async Task UploadAsync(InputFileChangeEventArgs args)
+    {
+        if (_uploading) return;
+        _uploading = true;
+        try { await PageState.UploadFileAsync(args.File); }
+        finally
+        {
+            _uploading = false;
+            _selection++;
+        }
+    }
 }

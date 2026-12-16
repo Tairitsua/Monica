@@ -28,11 +28,11 @@
                     @PageState.LoadingPhaseText
                 </p>
             </div>
-            <progress class="mo-progress loading-progress" data-tone="primary" max="100" value="@PageState.LoadingProgressValue"></progress>
-            <div class="loading-skeletons">
-                <MudSkeleton Height="64px" Width="100%" Animation="Animation.Wave" />
-                <MudSkeleton Height="64px" Width="100%" Animation="Animation.Wave" />
-                <MudSkeleton Height="64px" Width="100%" Animation="Animation.Wave" />
+            <progress class="mo-progress loading-progress" aria-label="@PageState.LoadingPhaseText" data-tone="primary" max="100" value="@PageState.LoadingProgressValue"></progress>
+            <div class="loading-skeletons" aria-hidden="true">
+                <span></span>
+                <span></span>
+                <span></span>
             </div>
         </div>
     }

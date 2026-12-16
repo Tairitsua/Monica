@@ -59,7 +59,7 @@ export function initAutoScroll(element) {
     };
 
     const markCitationLinks = () => {
-        for (const link of element.querySelectorAll('.message-prose a.mud-link[href]')) {
+        for (const link of element.querySelectorAll('.message-prose a[href]')) {
             link.toggleAttribute('data-chat-citation', link.textContent.trim().toLowerCase().endsWith('.md'));
         }
     };

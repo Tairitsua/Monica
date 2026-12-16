@@ -21,20 +21,36 @@
     background: var(--mo-color-surface);
     color: var(--mo-color-text);
 }
-.ai-chat-shell ::deep .ai-chat-layout { position: relative; width: 100%; height: 100%; min-width: 0; min-height: 0; overflow: hidden; isolation: isolate; }
-.ai-chat-shell ::deep .ai-session-drawer {
-    inset-block: 0;
-    height: auto;
-    border-inline-end: 1px solid var(--mo-color-divider);
-    background: color-mix(in srgb, var(--mo-color-text) 1.5%, var(--mo-color-surface));
-    transition: none;
+.ai-chat-layout {
+    display: flex;
+    width: 100%;
+    height: 100%;
+    min-width: 0;
+    min-height: 0;
+    overflow: hidden;
+    isolation: isolate;
 }
-.ai-chat-shell ::deep .mud-drawer-overlay { position: absolute; inset: 0; }
-.ai-chat-shell ::deep .ai-main { height: 100%; min-width: 0; min-height: 0; padding: 0; transition: none; }
+.ai-session-drawer {
+    flex: none;
+    width: 272px;
+    min-height: 0;
+    color: var(--mo-color-text);
+    background: color-mix(in srgb, var(--mo-color-text) 1.5%, var(--mo-color-surface));
+    border: none;
+    border-inline-end: 1px solid var(--mo-color-divider);
+}
+dialog.ai-session-drawer {
+    width: min(304px, calc(100dvw - 48px));
+    height: 100dvh;
+    max-height: none;
+    margin: 0;
+    padding: 0;
+    box-shadow: var(--mo-shadow-3);
+}
+dialog.ai-session-drawer::backdrop { background: rgb(0 0 0 / .35); }
+.ai-main { flex: 1; height: 100%; min-width: 0; min-height: 0; }
 .ai-main-surface { container: chat-main / inline-size; display: flex; flex-direction: column; height: 100%; min-width: 0; min-height: 0; }
-.history-panel,
-.ai-chat-shell ::deep .mud-focus-trap,
-.ai-chat-shell ::deep .mud-focus-trap-child-container { height: 100%; min-height: 0; }
+.history-panel { height: 100%; min-height: 0; }
 .ai-topbar {
     display: flex;
     flex-wrap: wrap;
@@ -92,7 +108,7 @@
 .ai-chat-shell[data-short="true"] .ai-topbar { padding-block: 6px; }
 @container chat-page (max-width: 900px) {
     .ai-chat-shell[data-view=chat] { flex: 0 0 auto; min-height: calc(100dvh - 140px); }
-    .ai-chat-shell[data-view=chat] ::deep :is(.ai-chat-layout, .ai-main),
+    .ai-chat-shell[data-view=chat] :is(.ai-chat-layout, .ai-main),
     .ai-chat-shell[data-view=chat] .ai-main-surface { height: auto; min-height: calc(100dvh - 142px); }
 }
 @media (max-width: 720px) {

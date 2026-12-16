@@ -21,20 +21,18 @@ h3 { font-size: 18px; font-weight: 500; margin: 0; }
 .batch-selection strong { font-size: 13px; font-weight: 500; margin-right: 8px; }
 .batch-selection small { color: var(--mo-color-text-muted); font-size: 12px; }
 .batch-hint { margin: 4px 0 0; color: var(--mo-color-text-muted); font-size: 12px; line-height: 1.6; }
-.batch-actions ::deep .parallel-input { width: 128px; flex: 0 0 128px; margin-block: 0; }
+.batch-actions .parallel-input { width: 128px; flex: 0 0 128px; margin-block: 0; }
 .row-progress { display: flex; flex-direction: column; gap: 5px; margin-top: 7px; }
 .row-progress span { color: var(--mo-color-text-muted); font-family: var(--mo-font-family-mono); font-size: 11px; }
-.queue-table-frame { border-top: 1px solid var(--mo-color-border); min-width: 0; }
-.queue-table-frame ::deep .mud-table { border-radius: 0; background: var(--mo-color-surface); box-shadow: none; }
-.queue-table-frame ::deep .mud-table-container { min-width: 0; border: 0; border-radius: 0; box-shadow: none; }
-.queue-table-frame ::deep table { table-layout: fixed; width: 100%; }
-.queue-table-frame ::deep .mud-table-head th { padding: 12px 18px; color: var(--mo-color-text-muted); background: color-mix(in srgb, var(--mo-color-accent) 3%, var(--mo-color-surface)); font-size: 12px; font-weight: 500; }
-.queue-table-frame ::deep .mud-table-head th:first-child { width: 72px; padding-left: 16px; }
-.queue-table-frame ::deep .mud-table-head th:nth-child(2) { width: 42%; }
-.queue-table-frame ::deep .mud-table-head th:last-child { width: 146px; }
-.queue-table-frame ::deep .mud-table-cell { padding: 18px; font-size: 13px; overflow-wrap: anywhere; }
-.queue-table-frame ::deep .mud-table-cell:first-child { padding-left: 24px; }
-.queue-table-frame ::deep .mud-table-pagination { padding: 8px 14px; min-width: 0; }
+.document-actions-menu {
+    max-width: calc(100dvw - 16px);
+    padding: 4px;
+    background: var(--mo-color-surface);
+    color: var(--mo-color-text);
+    border: 1px solid var(--mo-color-border);
+    border-radius: var(--mo-radius-default);
+    box-shadow: var(--mo-shadow-3);
+}
 .document-name-cell { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
 .document-name-cell strong { font-size: 14px; font-weight: 500; line-height: 1.5; }
 code, .chunk-count { font-family: var(--mo-font-family-mono); font-size: 12px; }
@@ -44,7 +42,5 @@ i { display: block; width: 5px; height: 5px; border-radius: 50%; background: cur
 .row-actions { display: flex; flex-wrap: wrap; gap: 2px; }
 .queue-message { font-size: 14px; color: var(--mo-color-text-muted); line-height: 1.6; }
 .queue-message p { margin: 0; overflow-wrap: anywhere; }
-@media (max-width: 960px) { .queue-table-frame ::deep .mud-table-cell, .queue-table-frame ::deep .mud-table-cell:first-child { padding: 14px 20px; min-width: 0; } .queue-table-frame ::deep .mud-table-cell::before { flex: 0 0 32%; padding-right: 12px; font-size: 12px; font-weight: 500; color: var(--mo-color-text-muted); } .queue-table-frame ::deep .mud-table-cell[data-label] > * { min-width: 0; max-width: 68%; } }
-@media (max-width: 600px) { .queue-table-frame ::deep .mud-table-pagination-toolbar { height: auto; min-height: 52px; flex-wrap: wrap; justify-content: flex-end; row-gap: 4px; } .queue-table-frame ::deep .mud-table-pagination-spacer { display: none; } }
 @container document-queue (max-width: 650px) { .queue-heading { grid-template-columns: minmax(0, 1fr) auto; gap: 4px 12px; } .queue-search { grid-column: 1 / -1; grid-row: 2; } .queue-actions { grid-column: 2; grid-row: 1; } }
-@media (max-width: 600px) { .queue-heading { padding: 12px 20px 8px; } .queue-filters { padding: 0 20px 12px; } .batch-toolbar { padding: 10px 20px; } .queue-table-frame ::deep .mud-table-cell { padding: 12px 20px; } .queue-table-frame ::deep .mud-table-cell::before { flex: 0 0 34%; padding-right: 12px; font-size: 12px; font-weight: 500; color: var(--mo-color-text-muted); } .queue-table-frame ::deep .mud-table-pagination { padding: 8px; flex-wrap: wrap; } }
+@media (max-width: 600px) { .queue-heading { padding: 12px 20px 8px; } .queue-filters { padding: 0 20px 12px; } .batch-toolbar { padding: 10px 20px; } }

@@ -9,8 +9,7 @@
 <PageTitle>@L["Pages:AIChat:Title"]</PageTitle>
 <HeadContent><link href="_content/Monica.AI.UI/css/ai-chat-page.css" rel="stylesheet" /></HeadContent>
 @{
-    RenderFragment history = @<div class="history-panel" role="@(_compactHistory && _sessionDrawerOpen ? "dialog" : "complementary")"
-                                  aria-label="@L["Session:Conversations"]" aria-modal="@(_compactHistory && _sessionDrawerOpen ? "true" : null)">
+    RenderFragment history = @<div class="history-panel">
         <SessionList Filter="@SessionFilter" FilterChanged="ChangeSessionFilter" Sessions="@PageState.Sessions" CurrentSessionId="@PageState.CurrentSessionId"
                      IsLoading="@PageState.IsHistoryLoading" OnNewSession="@CreateSessionAsync"
                      Disabled="@(PageState.IsHistoryBusy || PageState.HasHistoryConflict || PageState.HasHistoryLoadFailure)" ArchivedCount="@PageState.ArchivedSessions.Count"
@@ -22,23 +21,23 @@
 <div class="ai-chat-page">
 <AIWorkspaceRecordFocus Record="@(InspectInUrl ?? (!IsTrajectory ? StepInUrl : null))" />
 <AIWorkspaceNavigation Current="@PAGE_URL" ShowReadiness="true" SessionCount="@PageState.Sessions.Count" RefreshVersion="@_readinessVersion" />
-<div class="ai-chat-shell" @ref="_shellElement" data-view="@(IsTrajectory ? "trajectory" : "chat")" @onkeydown="HandleHistoryKeyDown" data-short="@(_layout.IsObserved && _layout.Height <= 600 ? "true" : "false")">
-    <MudDrawerContainer Class="ai-chat-layout">
-        @if (PageState.ShowSessionList)
+<div class="ai-chat-shell" @ref="_shellElement" data-view="@(IsTrajectory ? "trajectory" : "chat")" data-short="@(_layout.IsObserved && _layout.Height <= 600 ? "true" : "false")">
+    <div class="ai-chat-layout">
+        @if (PageState.ShowSessionList && _compactHistory && _sessionDrawerOpen)
         {
-            <MudDrawer @key="_compactHistory" Open="_sessionDrawerOpen" OpenChanged="SetSessionDrawerOpen" Variant="@(_compactHistory ? DrawerVariant.Temporary : DrawerVariant.Persistent)" Fixed="false"
-                       Width="@(_compactHistory ? "min(304px, calc(100% - 48px))" : "272px")" Elevation="0" Class="ai-session-drawer">
-                @if (_compactHistory && _sessionDrawerOpen)
-                {
-                    <MudFocusTrap>@history</MudFocusTrap>
-                }
-                else
-                {
+            <MoModal Context="historyModal" DismissRequested="CloseSessionDrawer">
+                <dialog @attributes="historyModal.Dialog" class="ai-session-drawer" closedby="none" aria-label="@L["Session:Conversations"]">
                     @history
-                }
-            </MudDrawer>
+                </dialog>
+            </MoModal>
         }
-        <MudMainContent Class="ai-main">
+        else if (PageState.ShowSessionList && !_compactHistory)
+        {
+            <aside class="ai-session-drawer" hidden="@(!_sessionDrawerOpen)" aria-label="@L["Session:Conversations"]">
+                @history
+            </aside>
+        }
+        <div class="ai-main">
           <div class="ai-main-surface" @ref="_mainElement">
             <header class="ai-topbar">
                 <div class="topbar-left">
@@ -73,8 +72,8 @@
                 </CascadingValue>
             }
           </div>
-        </MudMainContent>
-    </MudDrawerContainer>
+        </div>
+    </div>
 </div>
     @if (!string.IsNullOrWhiteSpace(InspectInUrl))
     {
