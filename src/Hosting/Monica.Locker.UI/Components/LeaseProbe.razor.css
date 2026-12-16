@@ -35,6 +35,7 @@
 }
 .ls-probe-input-wrap input {
     flex: 1;
+    border: 0;
     min-width: 0;
     padding: 0 10px;
     background: transparent;

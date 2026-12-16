@@ -49,6 +49,5 @@ else
             @if (provider.Target is { DatabaseIndex: null, Endpoint: var endpoint }) { <span> · @endpoint</span> }
             @if (provider.Target?.KeyPrefix is { Length: > 0 } prefix) { <span> · @prefix</span> }</small></span>
         @if (Inventory.HasOverlap(provider)) { <span class="provider-risk-mark" title="@L["Evidence:UnprefixedRisk"]"><MoIcon Icon="@MoIcons.Warning" Size="14px" /></span> }
-        @if (provider.UniqueId == Provider.UniqueId) { <span class="provider-selection-mark"><MoIcon Icon="@MoIcons.Check" Size="1.125rem" /></span> }
     </span>;
 }
