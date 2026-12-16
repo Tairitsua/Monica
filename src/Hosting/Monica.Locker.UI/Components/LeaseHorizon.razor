@@ -14,7 +14,9 @@
         </div>
     </header>
     <div class="lh-controls">
-        <label class="lh-search"><MoIcon Icon="@MoIcons.Search" Size="15px" /><input type="search" spellcheck="false" value="@Search" @oninput="@(e => Set("q", e.Value?.ToString()))" placeholder="@L["Design:Search"]" aria-label="@L["Design:Search"]" /></label>
+        <div class="lh-search">
+            <MoQuerySearch Query="@Search" QueryChanged="@(value => Set("q", value))" Label="@L["Design:Search"]" />
+        </div>
         <div class="lh-sort">
             <span>@L["Design:SortLabel"]</span>
             <select class="mo-input" aria-label="@L["Design:SortLabel"]" value="@(Sort ?? "urgency")"
