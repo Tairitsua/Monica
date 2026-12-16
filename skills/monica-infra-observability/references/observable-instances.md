@@ -25,7 +25,9 @@ var captured = tracker.CaptureSnapshot(cancellationToken);
 
 ## Observable instance workbench
 
-`monica.AddObservableInstanceUI()` (package `Monica.Core.UI`) exposes `/observable-instance-monitor` (inventory and retention horizon) and `/observable-instance-monitor/exceptions` (retained exception ledger, highlighting correlated bursts from ≥2 trackers within 30 s) under the shell access policy (`$monica-infra-ui`, `references/shell-and-access.md`).
+`monica.AddObservableInstanceUI()` (package `Monica.Core.UI`) exposes `/observable-instance-monitor` (inventory and retention horizon) and `/observable-instance-monitor/exceptions` (retained exception ledger, highlighting correlated bursts from ≥2 trackers within 30 s) on Console. `AddUIShell()` is optional. The page checks the configured permissions with either layout (`$monica-infra-ui`, `references/shell-and-access.md`).
 
+- Clearing filters resets only the URL query. Viewers can reset even an empty result set. Clearing retained history is a separate, permission-gated action. Confirm against the frozen registration shown in the dialog. A replacement with the same instance ID has a different registration identity.
+- Registration date and time filters use the deployment clock displayed by the workbench. Changing the date preserves the time of day.
 - Current mapped health (`Warning`/`Error`/`Critical` vs `Information`/`Debug`/`Trace`) is distinct from retained exceptions—a recovered tracker can still hold historical exceptions, and an empty ledger does not prove zero lifetime exceptions.
 - The monitor is diagnostic evidence, not a readiness probe. Stack traces use `$monica-ui-components` (`references/stack-trace.md`).

@@ -22,7 +22,9 @@
             <div class="oi-hz-controls">
                 @if (_from is not null || _to is not null)
                 {
-                    <MudButton Size="Size.Small" Variant="Variant.Outlined" StartIcon="@MoIcons.ZoomOut" OnClick="ResetWindow">@L["Design:ExZoomReset"]</MudButton>
+                    <button type="button" class="mo-button" data-size="small" data-variant="outlined" @onclick="ResetWindow">
+                        <MoIcon Icon="@MoIcons.ZoomOut" /> @L["Design:ExZoomReset"]
+                    </button>
                 }
                 <div class="mo-vl-segment" role="group" aria-label="@L["Design:ExLaneModeLabel"]">
                     <button type="button" aria-pressed="@On(!ByInstance)" @onclick='() => Change("lane", null)'>@L["Design:ExLaneModes:Type"]</button>
@@ -139,7 +141,12 @@
             <h2 id="oi-ex-list-title">@L["Design:ExceptionsTitle"]</h2>
             <span class="oi-count">@L["Design:ExResults", _matches.Length, Evidence.Exceptions.Length]</span>
         </div>
-        @if (HasFilters) { <MoAuthorize Permission="@ObservableInstancePermissions.ClearHistory" Context="access"><MudButton Size="Size.Small" OnClick="ClearAllAsync">@L["Design:ClearFilters"]</MudButton></MoAuthorize> }
+        @if (HasFilters)
+        {
+            <button type="button" class="mo-button" data-size="small" data-variant="text" @onclick="ClearAllAsync">
+                @L["Design:ClearFilters"]
+            </button>
+        }
     </header>
 
     <div class="oi-filters">
@@ -161,28 +168,28 @@
                        autocomplete="off" spellcheck="false" @oninput='args => Change("q", args.Value?.ToString())' />
             </label>
             <div class="oi-select">
-                <MudSelect T="string" Value="@(Query["exType"] ?? "")" ValueChanged='value => Change("exType", value)'
-                           Variant="Variant.Outlined" Margin="Margin.Dense" Dense="true" aria-label="@L["Design:AllExTypes"]">
-                    <MudSelectItem T="string" Value="@string.Empty">@L["Design:AllExTypes"]</MudSelectItem>
+                <select class="mo-input mo-select-compact" aria-label="@L["Design:AllExTypes"]" value="@(Query["exType"] ?? "")"
+                        @onchange='e => Change("exType", e.Value?.ToString())'>
+                    <option value="@string.Empty">@L["Design:AllExTypes"]</option>
                     @foreach (var type in Evidence.ExceptionTypes)
-                    { <MudSelectItem T="string" Value="@type.Key">@type.First().ShortType (@type.Count())</MudSelectItem> }
-                </MudSelect>
+                    { <option value="@type.Key">@type.First().ShortType (@type.Count())</option> }
+                </select>
             </div>
             <div class="oi-select">
-                <MudSelect T="string" Value="@(Query["source"] ?? "")" ValueChanged='value => Change("source", value)'
-                           Variant="Variant.Outlined" Margin="Margin.Dense" Dense="true" aria-label="@L["Design:AllSources"]">
-                    <MudSelectItem T="string" Value="@string.Empty">@L["Design:AllSources"]</MudSelectItem>
+                <select class="mo-input mo-select-compact" aria-label="@L["Design:AllSources"]" value="@(Query["source"] ?? "")"
+                        @onchange='e => Change("source", e.Value?.ToString())'>
+                    <option value="@string.Empty">@L["Design:AllSources"]</option>
                     @foreach (var tracker in Evidence.Trackers.Where(item => item.RetainedExceptions.Length > 0))
-                    { <MudSelectItem T="string" Value="@tracker.Id">@tracker.Name (@tracker.RetainedExceptions.Length)</MudSelectItem> }
-                </MudSelect>
+                    { <option value="@tracker.Id">@tracker.Name (@tracker.RetainedExceptions.Length)</option> }
+                </select>
             </div>
             <div class="oi-select">
-                <MudSelect T="string" Value="@(Query["group"] ?? "")" ValueChanged='value => Change("group", value)'
-                           Variant="Variant.Outlined" Margin="Margin.Dense" Dense="true" aria-label="@L["Design:AllGroups"]">
-                    <MudSelectItem T="string" Value="@string.Empty">@L["Design:AllGroups"]</MudSelectItem>
+                <select class="mo-input mo-select-compact" aria-label="@L["Design:AllGroups"]" value="@(Query["group"] ?? "")"
+                        @onchange='e => Change("group", e.Value?.ToString())'>
+                    <option value="@string.Empty">@L["Design:AllGroups"]</option>
                     @foreach (var group in Evidence.Groups.Where(group => group.Any(item => item.RetainedExceptions.Length > 0)))
-                    { <MudSelectItem T="string" Value="@group.Key">@GroupName(group.First()) (@group.Sum(item => item.RetainedExceptions.Length))</MudSelectItem> }
-                </MudSelect>
+                    { <option value="@group.Key">@GroupName(group.First()) (@group.Sum(item => item.RetainedExceptions.Length))</option> }
+                </select>
             </div>
         </div>
     </div>
@@ -193,7 +200,12 @@
             <div class="mo-vl-tile mo-vl-role--success"><MoIcon Icon="@MoIcons.Success" Size="18px" /></div>
             <h3>@L["Design:ExEmptyTitle"]</h3>
             <p>@L["Design:ExEmptyBody"]</p>
-            @if (HasFilters) { <MoAuthorize Permission="@ObservableInstancePermissions.ClearHistory" Context="access"><MudButton Variant="Variant.Outlined" Size="Size.Small" OnClick="ClearAllAsync">@L["Design:ClearFilters"]</MudButton></MoAuthorize> }
+            @if (HasFilters)
+            {
+                <button type="button" class="mo-button" data-size="small" data-variant="outlined" @onclick="ClearAllAsync">
+                    @L["Design:ClearFilters"]
+                </button>
+            }
         </MoContentState>
     }
     else
@@ -219,10 +231,10 @@
                         </div>
                     </div>
                     <div class="oi-ex-act">
-                        <MudButton Size="Size.Small" Variant="Variant.Outlined" EndIcon="@MoIcons.ArrowUpRight"
-                                   OnClick='() => Inspect.InvokeAsync(new(row.Tracker.Id, "exceptions", row.Entry.Sequence))'>
-                            @L["Design:InspectSeq", row.Entry.Sequence]
-                        </MudButton>
+                        <button type="button" class="mo-button" data-size="small" data-variant="outlined"
+                                @onclick='() => Inspect.InvokeAsync(new(row.Tracker.Id, "exceptions", row.Entry.Sequence))'>
+                            @L["Design:InspectSeq", row.Entry.Sequence] <MoIcon Icon="@MoIcons.ArrowUpRight" />
+                        </button>
                     </div>
                 </li>
             }

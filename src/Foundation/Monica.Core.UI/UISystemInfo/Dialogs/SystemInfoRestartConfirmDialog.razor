@@ -1,14 +1,15 @@
+@using Monica.UI.Shared.Components.Dialogs
 @using Microsoft.Extensions.Localization
 @using Monica.Core.UI.Localization
 @using Monica.Core.UI.UISystemInfo.Models
 @using Monica.Core.UI.UISystemInfo.Components
 @inject IStringLocalizer<SystemInfoResource> L
 
-<MudDialog DefaultFocus="DefaultFocus.FirstChild" Style="width:min(480px,calc(100vw - 32px)); max-width:calc(100vw - 32px); margin:16px;">
+<MoDialog FocusSelector=".system-info-restart-cancel">
     <TitleContent>
-        <SystemInfoDialogHeading Text="@L["Page:Dialogs:Restart:Title"]" Tone="MoVisualRole.Error" Icon="@MoIcons.Power" Close="Cancel" />
+        <SystemInfoDialogHeading Text="@L["Page:Dialogs:Restart:Title"]" Tone="MoVisualRole.Error" Icon="@MoIcons.Power" />
     </TitleContent>
-    <DialogContent>
+    <ChildContent>
         <div class="system-info-restart-dialog">
             <p>@L["Page:Dialogs:Restart:Summary"]</p>
             @if (Deployment is { } deployment)
@@ -26,25 +27,21 @@
                 <div><p>@L["Page:Dialogs:Restart:SupervisorNote"]</p><p>@L["Page:Dialogs:Restart:Fact"]</p></div>
             </div>
         </div>
-    </DialogContent>
-    <DialogActions>
-        <MudButton OnClick="Cancel" Variant="Variant.Text">@L["Page:Dialogs:Restart:Cancel"]</MudButton>
+    </ChildContent>
+    <FooterContent>
+        <button type="button" class="mo-button system-info-restart-cancel" data-variant="text" @onclick="Session.Cancel">
+            @L["Page:Dialogs:Restart:Cancel"]
+        </button>
         <MoAuthorize Permission="@SystemInfoPermissions.Restart" Context="access">
-            <MudButton OnClick="Confirm"
-                       Variant="Variant.Filled"
-                       Color="Color.Error"
-                       StartIcon="@MoIcons.Power">
-                @L["Page:Dialogs:Restart:Confirm"]
-            </MudButton>
+            <button type="button" class="mo-button" data-variant="filled" data-tone="error" @onclick="() => Session.Accept()">
+                <MoIcon Icon="@MoIcons.Power" /> @L["Page:Dialogs:Restart:Confirm"]
+            </button>
         </MoAuthorize>
-    </DialogActions>
-</MudDialog>
+    </FooterContent>
+</MoDialog>
 
 @code {
-    [CascadingParameter] private IMudDialogInstance? MudDialog { get; set; }
+    [CascadingParameter] private MoDialogSession Session { get; set; } = null!;
     [Parameter] public double DelaySeconds { get; set; }
     [Parameter] public SystemInfoRoleDeployment? Deployment { get; set; }
-
-    private void Cancel() => MudDialog?.Cancel();
-    private void Confirm() => MudDialog?.Close(DialogResult.Ok(true));
 }

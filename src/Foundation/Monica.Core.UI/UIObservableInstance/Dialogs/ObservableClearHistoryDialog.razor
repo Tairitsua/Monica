@@ -1,25 +1,29 @@
 @inject IStringLocalizer<ObservableInstanceResource> L
 
-<MudDialog DefaultFocus="DefaultFocus.FirstChild">
-    <TitleContent><MoDialogHeading Text="@L["Design:ClearTitle"]" /></TitleContent>
-    <DialogContent>
+<MoDialog FocusSelector=".observable-clear-cancel">
+    <ChildContent>
         <div class="observable-clear-scope">
             <p><strong>@L["Design:ClearMessage", Instance.InstanceName]</strong></p>
             <p>@L["Design:ClearScope"]</p>
             <p class="mo-vl-mono">@L["Design:ClearDetails", Instance.History.Count, Instance.History.Count(entry => entry.Exception is not null), Instance.Identity.RegistrationId[..Math.Min(12, Instance.Identity.RegistrationId.Length)]]</p>
         </div>
-    </DialogContent>
-    <DialogActions>
+    </ChildContent>
+    <FooterContent>
         <div class="observable-clear-actions">
-            <MudButton OnClick="() => MudDialog.Cancel()">@L["Design:Cancel"]</MudButton>
-            <MudButton Color="Color.Error" Variant="Variant.Filled" StartIcon="@MoIcons.Delete"
-                       OnClick="() => MudDialog.Close(DialogResult.Ok(true))">@L["Design:ConfirmClear"]</MudButton>
+            <button type="button" class="mo-button observable-clear-cancel" data-variant="text" @onclick="Session.Cancel">
+                @L["Design:Cancel"]
+            </button>
+            <MoAuthorize Permission="@ObservableInstancePermissions.ClearHistory" Context="access">
+                <button type="button" class="mo-button" data-tone="error" data-variant="filled" @onclick="() => Session.Accept()">
+                    <MoIcon Icon="@MoIcons.Delete" /> @L["Design:ConfirmClear"]
+                </button>
+            </MoAuthorize>
         </div>
-    </DialogActions>
-</MudDialog>
+    </FooterContent>
+</MoDialog>
 
 @code {
-    [CascadingParameter] private IMudDialogInstance MudDialog { get; set; } = default!;
+    [CascadingParameter] private MoDialogSession Session { get; set; } = null!;
 
     /// <summary>Gets or sets the frozen registration whose retained history may be cleared.</summary>
     [Parameter, EditorRequired] public ObservableInstanceSnapshot Instance { get; set; } = default!;

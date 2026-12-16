@@ -118,8 +118,8 @@
 </div>
 
 @code {
-    internal const string CompositionPath = "/dependency-injection";
-    internal const string ServicesPath = "/dependency-injection/services";
+    private static readonly string CompositionPath = UIDependencyInjectionPage.PAGE_URL.TrimStart('/');
+    private static readonly string ServicesPath = UIDependencyInjectionServicesPage.PAGE_URL.TrimStart('/');
     private static readonly RenderFragment[] UnavailableHint = [@<code>EnableAutoRegistrationDiagnostics()</code>];
     private static readonly JsonSerializerOptions ExportOptions = new(JsonSerializerDefaults.Web)
     {

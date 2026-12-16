@@ -8,8 +8,8 @@
 @inject IStringLocalizer<ObservableInstanceResource> L
 @inject Monica.Core.IMonicaApplicationOptions ApplicationIdentity
 @inject IJSRuntime JS
-@inject IDialogService Dialogs
-@inject ISnackbar Snackbar
+@inject MoDialogs Dialogs
+@inject MoNotifications Notifications
 
 <div class="mo-page-shell mo-page-shell--workbench mo-page-shell--full-width oi-page" @ref="_root">
     <MoPageMasthead Icon="@(IsExceptions ? MoIcons.Error : MoIcons.Pulse)" Title="@L[IsExceptions ? "Design:ExceptionsTitle" : "Design:MonitorTitle"]" Crumb="@L["Design:Eyebrow"]">
@@ -37,8 +37,10 @@
                     <b>@L["Design:NotCaptured"]</b>
                 }
             </div>
-            <MudButton Color="Color.Primary" Variant="Variant.Filled" Size="Size.Small" StartIcon="@MoIcons.Refresh" Class="oi-refresh"
-                       Disabled="@_busy" OnClick="RefreshAsync">@L["Design:Refresh"]</MudButton>
+            <button type="button" class="mo-button oi-refresh" data-tone="primary" data-variant="filled" data-size="small"
+                    disabled="@_busy" @onclick="RefreshAsync">
+                <MoIcon Icon="@MoIcons.Refresh" /> @L["Design:Refresh"]
+            </button>
         </Actions>
     </MoPageMasthead>
 
@@ -84,10 +86,10 @@
                 <p>@L[loading ? "Design:LoadingBody" : failed ? "Design:LoadFailedBody" : "Design:EmptyBody"]</p>
                 @if (!loading)
                 {
-                    <MudButton Color="Color.Primary" Variant="@(failed ? Variant.Filled : Variant.Outlined)"
-                               Size="Size.Small" StartIcon="@MoIcons.Refresh" Disabled="@_busy" OnClick="RefreshAsync">
-                        @L[failed ? "Design:Retry" : "Design:Refresh"]
-                    </MudButton>
+                    <button type="button" class="mo-button" data-tone="primary" data-variant="@(failed ? "filled" : "outlined")" data-size="small"
+                            disabled="@_busy" @onclick="RefreshAsync">
+                        <MoIcon Icon="@MoIcons.Refresh" /> @L[failed ? "Design:Retry" : "Design:Refresh"]
+                    </button>
                 }
             </MoContentState>
         </section>

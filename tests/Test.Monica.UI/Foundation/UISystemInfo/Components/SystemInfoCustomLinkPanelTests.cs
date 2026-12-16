@@ -47,37 +47,19 @@ public sealed class SystemInfoCustomLinkPanelTests
             .Split(' ', StringSplitOptions.RemoveEmptyEntries)
             .Should().BeEquivalentTo("noopener", "noreferrer");
 
-        await OpenAccessAsync();
-        var userNameItem = context.PopoverProvider
-            .FindAll(".mud-popover-open .mud-menu-item")
-            .Single(item => item.TextContent.Contains(
-                "CustomLinks:Actions:CopyUserName",
-                StringComparison.Ordinal));
-        await userNameItem.ClickAsync();
-        await context.PopoverProvider.WaitForAssertionAsync(() =>
-            context.PopoverProvider.FindAll(".mud-popover-open").Should().BeEmpty());
-
-        await OpenAccessAsync();
-        var passwordItem = context.PopoverProvider
-            .FindAll(".mud-popover-open .mud-menu-item")
-            .Single(item => item.TextContent.Contains(
-                "CustomLinks:Actions:CopyPassword",
-                StringComparison.Ordinal));
-        await passwordItem.ClickAsync();
+        cut.FindAll("[role=menuitem]").Should().HaveCount(2);
+        foreach (var action in new[] { "CopyUserName", "CopyPassword" })
+        {
+            await cut.FindAll("[role=menuitem]").Single(item => item.TextContent.Contains(
+                $"CustomLinks:Actions:{action}",
+                StringComparison.Ordinal)).ClickAsync();
+            cut.Markup.Should().NotContain("diagnostic-user");
+            cut.Markup.Should().NotContain("diagnostic-secret");
+        }
 
         clipboard.VerifyInvoke("MoClipboard.copyText", calledTimes: 2);
         var invocations = context.JSInterop.Invocations["MoClipboard.copyText"];
         invocations[0].Arguments.Should().BeEquivalentTo(new object?[] { "diagnostic-user" });
         invocations[1].Arguments.Should().BeEquivalentTo(new object?[] { "diagnostic-secret" });
-
-        async Task OpenAccessAsync()
-        {
-            await cut.Find(".system-info-link__access button.mud-button-root").ClickAsync();
-            await context.PopoverProvider.WaitForAssertionAsync(() =>
-                context.PopoverProvider.FindAll(".mud-popover-open .mud-menu-item")
-                    .Should().HaveCount(2));
-            context.PopoverProvider.Markup.Should().NotContain("diagnostic-user");
-            context.PopoverProvider.Markup.Should().NotContain("diagnostic-secret");
-        }
     }
 }

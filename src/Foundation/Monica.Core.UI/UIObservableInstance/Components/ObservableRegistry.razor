@@ -56,14 +56,14 @@
             <div class="oi-inv-head-actions">
                 @if (HasFilters)
                 {
-                    <MoAuthorize Permission="@ObservableInstancePermissions.ClearHistory" Context="access">
-                        <MudButton Size="Size.Small" OnClick="ClearAllAsync">@L["Design:ClearFilters"]</MudButton>
-                    </MoAuthorize>
+                    <button type="button" class="mo-button" data-size="small" data-variant="text" @onclick="ClearAllAsync">
+                        @L["Design:ClearFilters"]
+                    </button>
                 }
-                <MudButton Size="Size.Small" Variant="Variant.Outlined" StartIcon="@MoIcons.Grid" Class="oi-mx-btn"
-                           aria-expanded="@Pressed(_matrix)" aria-controls="oi-group-type-matrix" OnClick="() => _matrix = !_matrix">
-                    @L[_matrix ? "Design:MatrixHide" : "Design:MatrixShow"]
-                </MudButton>
+                <button type="button" class="mo-button oi-mx-btn" data-size="small" data-variant="outlined"
+                        aria-expanded="@Pressed(_matrix)" aria-controls="oi-group-type-matrix" @onclick="() => _matrix = !_matrix">
+                    <MoIcon Icon="@MoIcons.Grid" /> @L[_matrix ? "Design:MatrixHide" : "Design:MatrixShow"]
+                </button>
                 <div class="mo-vl-segment" role="group" aria-label="@L["Design:ViewModeLabel"]">
                     <button type="button" aria-pressed="@Pressed(!Grouped)" @onclick='() => Change("grouping", null)'>@L["Design:ViewModes:Flat"]</button>
                     <button type="button" aria-pressed="@Pressed(Grouped)" @onclick='() => Change("grouping", "group")'>@L["Design:ViewModes:Group"]</button>
@@ -161,20 +161,20 @@
                            autocomplete="off" spellcheck="false" @oninput='args => Change("q", args.Value?.ToString())' />
                 </label>
                 <div class="oi-select oi-evidence-select">
-                    <MudSelect T="string" Value="@(Query["evidence"] ?? "")" ValueChanged='value => Change("evidence", value)'
-                               aria-label="@L["Design:EvidenceFilter"]" Variant="Variant.Outlined" Margin="Margin.Dense" Dense="true">
-                        <MudSelectItem T="string" Value="@string.Empty">@L["Design:EvidenceFilter"]: @L["Design:EvidenceOpts:All"]</MudSelectItem>
+                    <select class="mo-input mo-select-compact" aria-label="@L["Design:EvidenceFilter"]" value="@(Query["evidence"] ?? "")"
+                            @onchange='e => Change("evidence", e.Value?.ToString())'>
+                        <option value="@string.Empty">@L["Design:EvidenceFilter"]: @L["Design:EvidenceOpts:All"]</option>
                         @foreach (var option in EvidenceOptions)
-                        { <MudSelectItem T="string" Value="@option">@L[$"Design:EvidenceOpts:{Capitalize(option)}"]</MudSelectItem> }
-                    </MudSelect>
+                        { <option value="@option">@L[$"Design:EvidenceOpts:{Capitalize(option)}"]</option> }
+                    </select>
                 </div>
                 <div class="oi-select oi-sort">
                     <span>@L["Design:SortBy"]</span>
-                    <MudSelect T="string" Value="@(Query["sort"] ?? "attention")" ValueChanged='value => Change("sort", value == "attention" ? null : value)'
-                               aria-label="@L["Design:SortBy"]" Variant="Variant.Outlined" Margin="Margin.Dense" Dense="true">
+                    <select class="mo-input mo-select-compact" aria-label="@L["Design:SortBy"]" value="@(Query["sort"] ?? "attention")"
+                            @onchange='e => Change("sort", e.Value is "attention" ? null : e.Value?.ToString())'>
                         @foreach (var option in SortOptions)
-                        { <MudSelectItem T="string" Value="@option">@L[$"Design:Sorts:{Capitalize(option)}"]</MudSelectItem> }
-                    </MudSelect>
+                        { <option value="@option">@L[$"Design:Sorts:{Capitalize(option)}"]</option> }
+                    </select>
                 </div>
             </div>
             <details class="oi-more-filters" open="@(_from is not null || _to is not null || Query["type"] is not null || Query["level"] is not null)">
@@ -182,21 +182,21 @@
                 <div class="oi-more-grid">
                     <div class="oi-field">
                         <span>@L["Design:TypeFilter"]</span>
-                        <MudSelect T="string" Value="@(Query["type"] ?? "")" ValueChanged='value => Change("type", value)'
-                                   aria-label="@L["Design:TypeFilter"]" Variant="Variant.Outlined" Margin="Margin.Dense" Dense="true">
-                            <MudSelectItem T="string" Value="@string.Empty">@L["Design:AllTypes"]</MudSelectItem>
+                        <select class="mo-input mo-select-compact" aria-label="@L["Design:TypeFilter"]" value="@(Query["type"] ?? "")"
+                                @onchange='e => Change("type", e.Value?.ToString())'>
+                            <option value="@string.Empty">@L["Design:AllTypes"]</option>
                             @foreach (var type in Evidence.Types)
-                            { <MudSelectItem T="string" Value="@type.Key">@(type.First().Snapshot.InstanceTypeName ?? L["Design:NoType"].Value)</MudSelectItem> }
-                        </MudSelect>
+                            { <option value="@type.Key">@(type.First().Snapshot.InstanceTypeName ?? L["Design:NoType"].Value)</option> }
+                        </select>
                     </div>
                     <div class="oi-field">
                         <span>@L["Design:LevelFilter"]</span>
-                        <MudSelect T="string" Value="@(Query["level"] ?? "")" ValueChanged='value => Change("level", value)'
-                                   aria-label="@L["Design:LevelFilter"]" Variant="Variant.Outlined" Margin="Margin.Dense" Dense="true">
-                            <MudSelectItem T="string" Value="@string.Empty">@L["Design:AllLevels"]</MudSelectItem>
+                        <select class="mo-input mo-select-compact" aria-label="@L["Design:LevelFilter"]" value="@(Query["level"] ?? "")"
+                                @onchange='e => Change("level", e.Value?.ToString())'>
+                            <option value="@string.Empty">@L["Design:AllLevels"]</option>
                             @foreach (var level in LevelOptions)
-                            { <MudSelectItem T="string" Value="@level">@L[$"Design:Levels:{level}"]</MudSelectItem> }
-                        </MudSelect>
+                            { <option value="@level">@L[$"Design:Levels:{level}"]</option> }
+                        </select>
                     </div>
                     <ObservableDateFilter Label="@L["Design:RegisteredFrom"]" Value="_from" ValueChanged='value => ChangeDate("from", value)' />
                     <ObservableDateFilter Label="@L["Design:RegisteredTo"]" Value="_to" ValueChanged='value => ChangeDate("to", value)' />
@@ -210,7 +210,12 @@
                 <div class="mo-vl-tile mo-vl-role--neutral"><MoIcon Icon="@MoIcons.Search" Size="18px" /></div>
                 <h3>@L["Design:NoMatchesTitle"]</h3>
                 <p>@L["Design:NoMatchesBody"]</p>
-                @if (HasFilters) { <MoAuthorize Permission="@ObservableInstancePermissions.ClearHistory" Context="access"><MudButton Variant="Variant.Outlined" Size="Size.Small" OnClick="ClearAllAsync">@L["Design:ClearFilters"]</MudButton></MoAuthorize> }
+                @if (HasFilters)
+                {
+                    <button type="button" class="mo-button" data-size="small" data-variant="outlined" @onclick="ClearAllAsync">
+                        @L["Design:ClearFilters"]
+                    </button>
+                }
             </MoContentState>
         }
         else if (Grouped)
@@ -301,9 +306,14 @@
                         </td>
                         <td class="oi-col-act" data-label="@L["Design:Cols:Actions"]">
                             <div class="oi-row-actions">
-                                <MudButton Size="Size.Small" Variant="Variant.Outlined" OnClick="() => Open(item)">@L["Design:Inspect"]</MudButton>
+                                <button type="button" class="mo-button" data-size="small" data-variant="outlined" @onclick="() => Open(item)">
+                                    @L["Design:Inspect"]
+                                </button>
                                 <MoAuthorize Permission="@ObservableInstancePermissions.ClearHistory" Context="access">
-                                    <MudButton Size="Size.Small" Disabled="@(Busy || item.Retained == 0)" OnClick="() => Clear.InvokeAsync(item.Snapshot)">@L["Design:ClearHistory"]</MudButton>
+                                    <button type="button" class="mo-button" data-size="small" data-variant="text"
+                                            disabled="@(Busy || item.Retained == 0)" @onclick="() => Clear.InvokeAsync(item.Snapshot)">
+                                        @L["Design:ClearHistory"]
+                                    </button>
                                 </MoAuthorize>
                             </div>
                         </td>

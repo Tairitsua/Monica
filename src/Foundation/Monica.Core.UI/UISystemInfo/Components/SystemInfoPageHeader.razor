@@ -45,16 +45,16 @@
         @if (EnableRestart)
         {
             <MoAuthorize Permission="@SystemInfoPermissions.Restart" Context="access">
-                <MudButton Variant="Variant.Outlined" Color="Color.Default" StartIcon="@MoIcons.Power"
-                           Disabled="@RestartRequested" OnClick="RestartRequestedCallback" Class="system-info-action">
-                    @L["Page:Actions:Restart"]
-                </MudButton>
+                <button type="button" class="mo-button system-info-action" data-variant="outlined"
+                        disabled="@RestartRequested" @onclick="RestartRequestedCallback">
+                    <MoIcon Icon="@MoIcons.Power" Size="15px" /> @L["Page:Actions:Restart"]
+                </button>
             </MoAuthorize>
         }
-        <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@MoIcons.Refresh"
-                   Disabled="@IsRefreshing" OnClick="RefreshRequested" Class="system-info-action">
-            @L["Page:Actions:Refresh"]
-        </MudButton>
+        <button type="button" class="mo-button system-info-action" data-variant="filled" data-tone="primary"
+                disabled="@IsRefreshing" @onclick="RefreshRequested">
+            <MoIcon Icon="@MoIcons.Refresh" Size="15px" /> @L["Page:Actions:Refresh"]
+        </button>
     </div>
 </header>
 
