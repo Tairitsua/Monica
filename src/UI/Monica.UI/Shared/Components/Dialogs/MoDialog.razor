@@ -20,11 +20,11 @@
                     </button>
                 </header>
                 <div class="mo-dialog-body">@ChildContent</div>
+                <MoNotificationOutlet />
                 @if (FooterContent is not null)
                 {
                     <footer class="mo-dialog-actions">@FooterContent</footer>
                 }
-                <MoNotificationOutlet />
             </CascadingValue>
         </dialog>
     </MoModal>

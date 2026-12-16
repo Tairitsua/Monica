@@ -5,7 +5,9 @@
     <dialog @attributes="modal.Dialog" class="mo-command-search-dialog" closedby="none"
             aria-label="@Session.Title" @ref="_root" data-mo-revision="@Revision">
         @ChildContent
-        <MoNotificationOutlet />
+        <CascadingValue Name="MoInsideDialog" Value="true" IsFixed="true">
+            <MoNotificationOutlet />
+        </CascadingValue>
     </dialog>
 </MoModal>
 
