@@ -33,7 +33,7 @@ public static class ModuleUIHostBuilderExtensions
             => builder.AddModule<ModuleUIHost, ModuleUIHostOption>(configure);
 
         /// <summary>Uses a host-owned document root and includes its assembly as a host product page assembly.</summary>
-        /// <remarks>Render AppRouter once in the product document. Console pages always use their own document.</remarks>
+        /// <remarks>Render AppRouter once in the product document and include DocumentRecovery before Blazor startup. Console pages always use their own document.</remarks>
         public ModuleRegistration<ModuleUIHost, ModuleUIHostOption> AddUIHost<TRoot>(Action<ModuleUIHostOption>? configure = null)
             where TRoot : IComponent
             => builder.AddUIHost(options =>
@@ -201,7 +201,7 @@ public class ModuleUIHostOption : ModuleOptions<ModuleUIHost>
     };
 
     /// <summary>Sets the static document for registered workbenches. Called by the Console module.</summary>
-    /// <remarks>Render AppRouter with the Console surface inside its interactive root.</remarks>
+    /// <remarks>Render AppRouter with the Console surface inside its interactive root. Include DocumentRecovery before Blazor startup.</remarks>
     public void UseConsoleDocument<TDocument>() where TDocument : IComponent
         => ConsoleDocument = typeof(TDocument);
 

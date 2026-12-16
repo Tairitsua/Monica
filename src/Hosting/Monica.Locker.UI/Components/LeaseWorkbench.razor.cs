@@ -33,6 +33,7 @@ public partial class LeaseWorkbench
     private readonly List<Task> _operations = [];
     private Task? _loop, _retirement;
     private ElementReference _root;
+    private string WorkbenchScript => Assets["_content/Monica.Locker.UI/lease-workbench.js"];
     private MoElementModule? _module;
     private DotNetObjectReference<LeaseWorkbench>? _callback;
     private bool _busy, _accessChecked, _retired, _visible = true;
@@ -72,7 +73,7 @@ public partial class LeaseWorkbench
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
         if (!firstRender || _retired) return;
-        _module = new MoElementModule(JS, "./_content/Monica.Locker.UI/lease-workbench.js");
+        _module = new MoElementModule(JS, $"./{WorkbenchScript}");
         _callback = DotNetObjectReference.Create(this);
         await _module.InvokeVoidAsync("watchVisibility", _callback, _root);
         if (!_retired) _loop = RefreshLoopAsync();
