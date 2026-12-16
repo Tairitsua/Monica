@@ -64,10 +64,9 @@
                         @L["Dialogs:ComplexEditor:Modes:Patch"] @if (_patches.Count > 0) { <span class="configuration-complex-count">@_patches.Count</span> }
                     </button>
                 </div>
-                <MudButton Class="mo-vl-button" Variant="Variant.Outlined" Size="Size.Small" StartIcon="@MoIcons.Braces"
-                           Ripple="false" Disabled="@(_validationErrors.Count > 0)" OnClick="SwitchToJson">
+                <button type="button" class="mo-button mo-vl-button" data-variant="outlined" data-size="small" disabled="@(_validationErrors.Count > 0)" @onclick="SwitchToJson"><MoIcon Icon="@MoIcons.Braces" />
                     @L["Dialogs:ComplexEditor:Actions:EditAsJson"]
-                </MudButton>
+                </button>
                 <button type="button" class="configuration-complex-icon" title="@L["Common:Actions:Close"]" aria-label="@L["Common:Actions:Close"]" @onclick="Cancel">
                     <MoIcon Icon="@MoIcons.Close" Size="17px" />
                 </button>
@@ -167,10 +166,9 @@
                         {
                             <div class="configuration-complex-empty">
                                 <p>@L["Dialogs:ComplexEditor:NullContainer"]</p>
-                                <MudButton Class="mo-vl-button" Size="Size.Small" Variant="Variant.Outlined" Ripple="false"
-                                           StartIcon="@MoIcons.Add" OnClick="InitializeEmptyFocusContainer">
+                                <button type="button" class="mo-button mo-vl-button" data-variant="outlined" data-size="small" @onclick="InitializeEmptyFocusContainer"><MoIcon Icon="@MoIcons.Add" />
                                     @L["Dialogs:ComplexEditor:InitializeEmpty"]
-                                </MudButton>
+                                </button>
                             </div>
                         }
                         else if (visible.Count == 0)
@@ -179,8 +177,7 @@
                                 <p>@L[entries.Count == 0 ? "Dialogs:ComplexEditor:EmptyCollection" : "Dialogs:ComplexEditor:NoEntryMatch"]</p>
                                 @if (entries.Count > 0)
                                 {
-                                    <MudButton Class="mo-vl-button" Size="Size.Small" Variant="Variant.Outlined" Ripple="false"
-                                               OnClick="ResetEntryFilter">@L["Console:State:All"]</MudButton>
+                                    <button type="button" class="mo-button mo-vl-button" data-variant="outlined" data-size="small" @onclick="ResetEntryFilter">@L["Console:State:All"]</button>
                                 }
                             </div>
                         }
@@ -323,12 +320,11 @@
                 }
             </div>
             <div>
-                <MudButton Class="mo-vl-button" Variant="Variant.Outlined" Ripple="false" OnClick="Cancel">@L["Common:Actions:Cancel"]</MudButton>
-                <MudButton Class="mo-vl-button" Variant="Variant.Outlined" StartIcon="@MoIcons.Restore" Ripple="false" Disabled="@(!CanReset)" OnClick="ResetVisualChanges">
+                <button type="button" class="mo-button mo-vl-button" data-variant="outlined" @onclick="Cancel">@L["Common:Actions:Cancel"]</button>
+                <button type="button" class="mo-button mo-vl-button" data-variant="outlined" disabled="@(!CanReset)" @onclick="ResetVisualChanges"><MoIcon Icon="@MoIcons.Restore" />
                     @L["Dialogs:ComplexEditor:Actions:Reset"]
-                </MudButton>
-                <MudButton Class="mo-vl-button" Color="Color.Primary" Variant="Variant.Filled" StartIcon="@MoIcons.Save"
-                           Ripple="false" Disabled="@(!CanStage)" OnClick="Apply">@StageButtonText</MudButton>
+                </button>
+                <button type="button" class="mo-button mo-vl-button" data-tone="primary" data-variant="filled" disabled="@(!CanStage)" @onclick="Apply"><MoIcon Icon="@MoIcons.Save" />@StageButtonText</button>
             </div>
         </div>
     </DialogActions>
@@ -429,10 +425,9 @@
                                 </div>
                             }
                         </div>
-                        <MudButton Class="mo-vl-button" Variant="Variant.Outlined" Size="Size.Small" EndIcon="@MoIcons.ChevronRight"
-                                   Ripple="false" OnClick="() => OpenNestedCollection(path, child)">
+                        <button type="button" class="mo-button mo-vl-button" data-variant="outlined" data-size="small" @onclick="() => OpenNestedCollection(path, child)">
                             @L["Dialogs:ComplexEditor:Actions:OpenNested"]
-                        </MudButton>
+                        <MoIcon Icon="@MoIcons.ChevronRight" /></button>
                     </div>
                 }
             </section>

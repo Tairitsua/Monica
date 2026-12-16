@@ -6,21 +6,21 @@
 <div class="configuration-unified-version-diff-panel" aria-busy="@((_session?.Loading ?? true) ? "true" : "false")">
     @if (_session?.Loading ?? true)
     {
-        <MudProgressLinear Indeterminate="true" />
+        <progress class="mo-progress"></progress>
     }
     else if (_session?.Prepared is not { } prepared)
     {
-        <MudAlert Severity="Severity.Error">@L["Common:Errors:LoadFailed"]</MudAlert>
+        <div class="mo-alert" data-tone="error" role="alert"><MoIcon Icon="@MoIcons.Error" /><div>@L["Common:Errors:LoadFailed"]</div></div>
     }
     else if (prepared.Rows.Count == 0)
     {
-        <MudAlert Severity="Severity.Info">@L["Versions:Diff:NoChanges"]</MudAlert>
+        <div class="mo-alert" data-tone="info" role="status"><MoIcon Icon="@MoIcons.Info" /><div>@L["Versions:Diff:NoChanges"]</div></div>
     }
     else
     {
         @if (ShowSummaryHeader)
         {
-            <MudText Typo="Typo.subtitle1">@L["Versions:Diff:Title", VersionLabel(prepared.OriginVersion), VersionLabel(prepared.TargetVersion)]</MudText>
+            <p class="mo-text mo-subtitle1">@L["Versions:Diff:Title", VersionLabel(prepared.OriginVersion), VersionLabel(prepared.TargetVersion)]</p>
         }
         <div class="cfg-diff-comparison-controls">
             <div class="cfg-diff-filters" role="group">
@@ -50,14 +50,13 @@
                         @if (pair.HasSensitiveFields)
                         {
                             <MoAuthorize Permission="@ConfigurationPermissions.ViewSensitive" Context="access">
-                                <MudIconButton Icon="@(reveal ? MoIcons.EyeOff : MoIcons.Eye)" Size="Size.Small" aria-label="@L[reveal ? "Sensitive:Actions:Hide" : "Sensitive:Actions:Reveal"]"
-                                               OnClick="() => Toggle(row.DefinitionKey)" />
+                                <button type="button" class="mo-icon-button" data-size="small" @onclick="() => Toggle(row.DefinitionKey)" aria-label="@L[reveal ? "Sensitive:Actions:Hide" : "Sensitive:Actions:Reveal"]"><MoIcon Icon="@(reveal ? MoIcons.EyeOff : MoIcons.Eye)" /></button>
                             </MoAuthorize>
                         }
                         <ConfigurationBadge>@KindText(row.ChangeKind)</ConfigurationBadge>
                     </div>
                 </header>
-                @if (pair.HasHiddenChanges) { <MudAlert Severity="Severity.Info" Dense="true">@L["State:Target:SensitiveMasked"]</MudAlert> }
+                @if (pair.HasHiddenChanges) { <div class="mo-alert" data-tone="info" role="status"><MoIcon Icon="@MoIcons.Info" /><div>@L["State:Target:SensitiveMasked"]</div></div> }
                 <ConfigurationJsonDiff OriginText="@pair.OriginText" NewText="@pair.TargetText" Structured="@(!DisplayJson)"
                                        ShowJson="() => SetJson(true)" MaxBodyHeight="340px" />
             </section>

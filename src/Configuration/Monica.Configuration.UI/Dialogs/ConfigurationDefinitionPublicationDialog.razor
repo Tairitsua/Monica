@@ -27,7 +27,7 @@
         <div class="cfg-publication-body">
             @if (_loading)
             {
-                <div role="status"><MudProgressLinear Indeterminate="true" /><p>@L["Common:States:Loading"]</p></div>
+                <div role="status"><progress class="mo-progress"></progress><p>@L["Common:States:Loading"]</p></div>
             }
             else if (_overview is null)
             {
@@ -41,7 +41,7 @@
                     @if (PurgeRequested.HasDelegate)
                     {
                         <MoAuthorize Permission="@ConfigurationPermissions.Purge" Context="access">
-                            <MudButton Variant="Variant.Outlined" Color="Color.Error" StartIcon="@MoIcons.Delete" OnClick="PurgeRequested">@L["DefinitionPurge:Actions:Preview"]</MudButton>
+                            <button type="button" class="mo-button" data-tone="error" data-variant="outlined" @onclick="PurgeRequested"><MoIcon Icon="@MoIcons.Delete" />@L["DefinitionPurge:Actions:Preview"]</button>
                         </MoAuthorize>
                     }
                 }
@@ -170,7 +170,7 @@
                                                             }
                                                         </th>
                                                         <td>
-                                                            <span class="@Pill(ObservationRole(publisher.ObservationKind))">@ConfigurationReloadBehaviorObservationFormatter.Label(publisher.ObservationKind, L)</span>
+                                                            <span class="@Pill(ConfigurationReloadBehaviorObservationFormatter.Role(publisher.ObservationKind))">@ConfigurationReloadBehaviorObservationFormatter.Label(publisher.ObservationKind, L)</span>
                                                             <p>@ConfigurationReloadBehaviorObservationFormatter.Description(publisher.ObservationKind, L)</p>
                                                         </td>
                                                         <td>
@@ -253,14 +253,6 @@
         ConfigurationDefinitionPublishChangeKind.SchemaChanged => MoVisualRole.Warning,
         _ => MoVisualRole.Neutral
     };
-
-    private static MoVisualRole ObservationRole(ConfigurationReloadBehaviorObservationKind kind) =>
-        ConfigurationReloadBehaviorObservationFormatter.Color(kind) switch
-        {
-            Color.Info => MoVisualRole.Info,
-            Color.Warning => MoVisualRole.Warning,
-            _ => MoVisualRole.Neutral
-        };
 
     private string ChangeLabel(ConfigurationDefinitionPublishChangeKind kind) => L[kind switch
     {

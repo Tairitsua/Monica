@@ -21,7 +21,7 @@
 }
 
 .configuration-definition-purge-identity > div:first-child,
-.configuration-definition-purge-impact-row ::deep .mud-typography {
+.configuration-definition-purge-impact-row ::deep .mo-text {
     min-width: 0;
     overflow-wrap: anywhere;
 }
@@ -46,7 +46,7 @@
     min-width: 0;
 }
 
-.configuration-definition-purge-impact-row ::deep .mud-chip {
+.configuration-definition-purge-impact-row ::deep .mo-chip {
     flex: 0 0 auto;
 }
 

@@ -16,59 +16,55 @@
 <MudDialog>
     <TitleContent><MoDialogHeading Text="@Title" /></TitleContent>
     <DialogContent>
-        <MudStack Spacing="3">
-            <MudText Typo="Typo.body2" Color="Color.Secondary">@L["ImportExport:Export:Subtitle"]</MudText>
+        <div class="mo-stack mo-gap-3">
+            <p class="mo-text mo-body2" data-tone="secondary">@L["ImportExport:Export:Subtitle"]</p>
 
             <MudSwitch T="bool"
                        @bind-Value="_includeSensitive"
                        Color="Color.Warning"
                        Label="@L["ImportExport:Export:IncludeSensitive"]" />
 
-            <MudGrid Spacing="2">
-                <MudItem xs="12" md="4">
+            <div class="mo-grid mo-gap-2">
+                <div class="mo-grid-item mo-xs-12 mo-md-4">
                     <MudTextField T="string"
                                   @bind-Value="_exportedBy"
                                   Disabled="@(_downloadInteropSession is null || _exporting)"
                                   Label="@L["ImportExport:Export:ExportedBy"]"
                                   Variant="Variant.Outlined"
                                   Margin="Margin.Dense" />
-                </MudItem>
-                <MudItem xs="12" md="4">
+                </div>
+                <div class="mo-grid-item mo-xs-12 mo-md-4">
                     <MudTextField T="string"
                                   @bind-Value="_environmentName"
                                   Label="@L["ImportExport:Export:EnvironmentName"]"
                                   Variant="Variant.Outlined"
                                   Margin="Margin.Dense" />
-                </MudItem>
-                <MudItem xs="12" md="4">
+                </div>
+                <div class="mo-grid-item mo-xs-12 mo-md-4">
                     <MudTextField T="string"
                                   @bind-Value="_systemVersion"
                                   Label="@L["ImportExport:Export:SystemVersion"]"
                                   Variant="Variant.Outlined"
                                   Margin="Margin.Dense" />
-                </MudItem>
-            </MudGrid>
+                </div>
+            </div>
 
             @if (!string.IsNullOrWhiteSpace(_error))
             {
-                <MudAlert Icon="@MoIcons.Error" Severity="Severity.Error">@_error</MudAlert>
+                <div class="mo-alert" data-tone="error" role="alert"><MoIcon Icon="@MoIcons.Error" /><div>@_error</div></div>
             }
 
             @if (_exporting)
             {
                 <ConfigurationPackageProgressPanel Progress="@_progress" />
             }
-        </MudStack>
+        </div>
     </DialogContent>
     <DialogActions>
-        <MudButton OnClick="Cancel">@L["Common:Actions:Cancel"]</MudButton>
-        <MudButton Color="Color.Primary"
-                   Variant="Variant.Filled"
-                   StartIcon="@MoIcons.Download"
-                   Disabled="@(_downloadInteropSession is null || _exporting)"
-                   OnClick="DownloadAsync">
+        <button type="button" class="mo-button" data-variant="text" @onclick="Cancel">@L["Common:Actions:Cancel"]</button>
+        <button type="button" class="mo-button" data-tone="primary" data-variant="filled" disabled="@(_downloadInteropSession is null || _exporting)" @onclick="DownloadAsync"><MoIcon Icon="@MoIcons.Download" />
             @(_exporting ? L["Common:States:Loading"] : L["Common:Actions:Download"])
-        </MudButton>
+        </button>
     </DialogActions>
 </MudDialog>
 

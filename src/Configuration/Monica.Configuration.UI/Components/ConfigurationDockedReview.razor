@@ -3,15 +3,15 @@
 <aside class="configuration-docked-review" aria-label="@L["Workbench:Pending"]">
     <header class="cfg-dock-heading">
         <h3>@L["Workbench:PendingCount", Changes.Count]</h3>
-        <MudIconButton Icon="@MoIcons.Close" Size="Size.Small" aria-label="@L["Common:Actions:Close"]" OnClick="Closed" />
+        <button type="button" class="mo-icon-button" data-size="small" @onclick="Closed" aria-label="@L["Common:Actions:Close"]"><MoIcon Icon="@MoIcons.Close" /></button>
     </header>
     <div class="cfg-dock-content">
         <ConfigurationPendingReviewList Changes="Changes" JumpChange="JumpChange" UndoRequested="Undo" />
         <ConfigurationValidationIssueList Issues="Issues" JumpRequested="JumpIssue" UndoRequested="Undo" />
     </div>
     <footer class="cfg-dock-actions">
-        <MudButton StartIcon="@MoIcons.Undo" Variant="Variant.Text" OnClick="UndoAll">@L["State:Actions:UndoAll"]</MudButton>
-        <MudButton StartIcon="@MoIcons.Save" Color="Color.Primary" Variant="Variant.Filled" Disabled="@(!CanReview)" OnClick="Review">@L["Workbench:Review"]</MudButton>
+        <button type="button" class="mo-button" data-variant="text" @onclick="UndoAll"><MoIcon Icon="@MoIcons.Undo" />@L["State:Actions:UndoAll"]</button>
+        <button type="button" class="mo-button" data-tone="primary" data-variant="filled" disabled="@(!CanReview)" @onclick="Review"><MoIcon Icon="@MoIcons.Save" />@L["Workbench:Review"]</button>
     </footer>
 </aside>
 

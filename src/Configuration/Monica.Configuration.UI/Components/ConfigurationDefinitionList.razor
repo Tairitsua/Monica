@@ -94,11 +94,11 @@
                                 <span class="cfg-cat-group-title">
                                     @if (separator >= 0)
                                     {
-                                        <span class="cfg-cat-group-prefix"><MudHighlighter Text="@group.Name[..(separator + 1)]" HighlightedTexts="@_searchTerms" /></span><span class="cfg-cat-group-leaf"><MudHighlighter Text="@group.Name[(separator + 1)..]" HighlightedTexts="@_searchTerms" /></span>
+                                        <span class="cfg-cat-group-prefix"><ConfigurationSearchHit Text="@group.Name[..(separator + 1)]" Terms="@_searchTerms" /></span><span class="cfg-cat-group-leaf"><ConfigurationSearchHit Text="@group.Name[(separator + 1)..]" Terms="@_searchTerms" /></span>
                                     }
                                     else
                                     {
-                                        <span class="cfg-cat-group-leaf"><MudHighlighter Text="@group.Name" HighlightedTexts="@_searchTerms" /></span>
+                                        <span class="cfg-cat-group-leaf"><ConfigurationSearchHit Text="@group.Name" Terms="@_searchTerms" /></span>
                                     }
                                 </span>
                             </span>
@@ -142,7 +142,7 @@
                                                 </span>
                                                 <span class="cfg-cat-item-body">
                                                     <span class="cfg-cat-item-top">
-                                                        <span class="cfg-cat-name" title="@definition.DisplayName"><b><MudHighlighter Text="@definition.DisplayName" HighlightedTexts="@_searchTerms" /></b></span>
+                                                        <span class="cfg-cat-name" title="@definition.DisplayName"><b><ConfigurationSearchHit Text="@definition.DisplayName" Terms="@_searchTerms" /></b></span>
                                                         <span class="cfg-cat-tags">
                                                             @if (runtimeIssueCount > 0)
                                                             {
@@ -167,7 +167,7 @@
                                                         </span>
                                                     </span>
                                                     <span class="cfg-cat-sub-row">
-                                                        <code class="cfg-cat-key" title="@definition.ClrTypeName"><MudHighlighter Text="@ConfigurationCatalogSearch.GetOptionsTypeName(definition)" HighlightedTexts="@_searchTerms" /></code>
+                                                        <code class="cfg-cat-key" title="@definition.ClrTypeName"><ConfigurationSearchHit Text="@ConfigurationCatalogSearch.GetOptionsTypeName(definition)" Terms="@_searchTerms" /></code>
                                                         @if (matches.Count > 0)
                                                         {
                                                             <span class="cfg-cat-hit-cnt">@matches.Count</span>
@@ -185,15 +185,15 @@
                                                                     @onclick="() => NodeSearchMatchSelected.InvokeAsync(match)">
                                                                 <span class="cfg-cat-branch"><MoIcon Icon="@MoIcons.CornerDownRight" Size="12px" /></span>
                                                                 <span class="cfg-cat-child-text">
-                                                                    <span class="cfg-cat-child-name"><MudHighlighter Text="@match.DisplayName" HighlightedTexts="@_searchTerms" /></span>
-                                                                    <code class="cfg-cat-child-path"><MudHighlighter Text="@match.PathLabel" HighlightedTexts="@_searchTerms" /></code>
+                                                                    <span class="cfg-cat-child-name"><ConfigurationSearchHit Text="@match.DisplayName" Terms="@_searchTerms" /></span>
+                                                                    <code class="cfg-cat-child-path"><ConfigurationSearchHit Text="@match.PathLabel" Terms="@_searchTerms" /></code>
                                                                     @if (match.MatchedInDescription && match.DescriptionSnippet is { } description)
                                                                     {
-                                                                        <span class="cfg-cat-desc-hit"><MudHighlighter Text="@description" HighlightedTexts="@_searchTerms" /></span>
+                                                                        <span class="cfg-cat-desc-hit"><ConfigurationSearchHit Text="@description" Terms="@_searchTerms" /></span>
                                                                     }
                                                                     @if (match.MatchedInValue && match.ValueSnippet is { } value)
                                                                     {
-                                                                        <span class="cfg-cat-val-hit">@L["Console:State:SearchValueMatch"]: <MudHighlighter Text="@value" HighlightedTexts="@_searchTerms" /></span>
+                                                                        <span class="cfg-cat-val-hit">@L["Console:State:SearchValueMatch"]: <ConfigurationSearchHit Text="@value" Terms="@_searchTerms" /></span>
                                                                     }
                                                                 </span>
                                                             </button>

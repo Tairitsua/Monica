@@ -1,7 +1,7 @@
 using Microsoft.Extensions.Localization;
 using Monica.Configuration.Models;
 using Monica.Configuration.UI.Localization;
-using MudBlazor;
+using Monica.UI.Shared.Components.Visual;
 
 namespace Monica.Configuration.UI.Support;
 
@@ -52,18 +52,11 @@ internal static class ConfigurationReloadBehaviorObservationFormatter
         };
     }
 
-    /// <summary>
-    /// Gets the semantic UI color for an observation kind.
-    /// </summary>
-    public static Color Color(ConfigurationReloadBehaviorObservationKind kind)
+    /// <summary>Gets the semantic role for the evidence badge.</summary>
+    public static MoVisualRole Role(ConfigurationReloadBehaviorObservationKind kind) => kind switch
     {
-        return kind switch
-        {
-            ConfigurationReloadBehaviorObservationKind.Declared => MudBlazor.Color.Primary,
-            ConfigurationReloadBehaviorObservationKind.Inferred => MudBlazor.Color.Info,
-            ConfigurationReloadBehaviorObservationKind.Unresolved => MudBlazor.Color.Warning,
-            ConfigurationReloadBehaviorObservationKind.NotConsumed => MudBlazor.Color.Default,
-            _ => MudBlazor.Color.Default
-        };
-    }
+        ConfigurationReloadBehaviorObservationKind.Inferred => MoVisualRole.Info,
+        ConfigurationReloadBehaviorObservationKind.Unresolved => MoVisualRole.Warning,
+        _ => MoVisualRole.Neutral
+    };
 }

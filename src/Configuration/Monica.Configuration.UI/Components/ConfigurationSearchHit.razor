@@ -1,0 +1,22 @@
+@if (!string.IsNullOrEmpty(Text))
+{
+    @foreach (var part in ConfigurationCatalogSearch.Highlight(Text, Terms))
+    {
+        if (part.Match)
+        {
+            <mark>@part.Text</mark>
+        }
+        else
+        {
+            @part.Text
+        }
+    }
+}
+
+@code {
+    /// <summary>Gets plain text already authorized for display. Razor encodes both matched and unmatched text.</summary>
+    [Parameter] public string? Text { get; set; }
+
+    /// <summary>Gets the non-empty catalog search tokens. Earlier matches win, then longer ones.</summary>
+    [Parameter, EditorRequired] public IReadOnlyList<string> Terms { get; set; } = [];
+}

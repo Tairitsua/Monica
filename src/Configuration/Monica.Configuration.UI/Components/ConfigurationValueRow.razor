@@ -74,12 +74,12 @@
                             <div class="configuration-value-complex-actions">
                                 @if (CanEdit && Node.NodeKind is ConfigurationNodeKind.List or ConfigurationNodeKind.Dictionary)
                                 {
-                                    <MudButton Size="Size.Small" Variant="Variant.Outlined" StartIcon="@MoIcons.Layers" OnClick="OpenComplexAsync">@L["State:Actions:EditComplex"]</MudButton>
+                                    <button type="button" class="mo-button" data-variant="outlined" data-size="small" @onclick="OpenComplexAsync"><MoIcon Icon="@MoIcons.Layers" />@L["State:Actions:EditComplex"]</button>
                                 }
-                                <MudButton Size="Size.Small" StartIcon="@MoIcons.Eye" OnClick="OpenPreviewAsync">@L["State:Actions:PreviewValue"]</MudButton>
+                                <button type="button" class="mo-button" data-variant="text" data-size="small" @onclick="OpenPreviewAsync"><MoIcon Icon="@MoIcons.Eye" />@L["State:Actions:PreviewValue"]</button>
                                 @if (CanEdit)
                                 {
-                                    <MudButton Size="Size.Small" StartIcon="@MoIcons.Braces" OnClick="OpenJsonAsync">@L["Common:Actions:EditJson"]</MudButton>
+                                    <button type="button" class="mo-button" data-variant="text" data-size="small" @onclick="OpenJsonAsync"><MoIcon Icon="@MoIcons.Braces" />@L["Common:Actions:EditJson"]</button>
                                 }
                             </div>
                         </div>
@@ -95,21 +95,21 @@
                 {
                     @if (Node.IsNullable)
                     {
-                        <MudTooltip Text="@L["State:Target:SetNull"]"><MudIconButton Icon="@MoIcons.Minus" Size="Size.Small" aria-label="@L["State:Target:SetNull"]" OnClick="SetNullAsync" /></MudTooltip>
+                        <button title="@L["State:Target:SetNull"]" type="button" class="mo-icon-button" data-size="small" @onclick="SetNullAsync" aria-label="@L["State:Target:SetNull"]"><MoIcon Icon="@MoIcons.Minus" /></button>
                     }
                     @if (TargetValue is not null || HasPending)
                     {
-                        <MudTooltip Text="@L["State:Target:Remove"]"><MudIconButton Icon="@MoIcons.Delete" Size="Size.Small" aria-label="@L["State:Target:Remove"]" OnClick="RemoveAsync" /></MudTooltip>
+                        <button title="@L["State:Target:Remove"]" type="button" class="mo-icon-button" data-size="small" @onclick="RemoveAsync" aria-label="@L["State:Target:Remove"]"><MoIcon Icon="@MoIcons.Delete" /></button>
                     }
                 }
-                <MudTooltip Text="@L["Sources:Chain:Title"]"><MudIconButton Icon="@MoIcons.Workflow" Size="Size.Small" aria-label="@L["Sources:Chain:Title"]" OnClick="OpenSourceChainAsync" /></MudTooltip>
+                <button title="@L["Sources:Chain:Title"]" type="button" class="mo-icon-button" data-size="small" @onclick="OpenSourceChainAsync" aria-label="@L["Sources:Chain:Title"]"><MoIcon Icon="@MoIcons.Workflow" /></button>
                 @if (Definition.Kind == ConfigurationKind.Managed)
                 {
-                    <MudTooltip Text="@L["History:Title"]"><MudIconButton Icon="@MoIcons.History" Size="Size.Small" aria-label="@L["History:Title"]" OnClick="OpenHistoryAsync" /></MudTooltip>
+                    <button title="@L["History:Title"]" type="button" class="mo-icon-button" data-size="small" @onclick="OpenHistoryAsync" aria-label="@L["History:Title"]"><MoIcon Icon="@MoIcons.History" /></button>
                 }
                 @if (HasPending || StateStore.GetValidationIssue(Definition.DefinitionKey, Node.RelativePath) is not null)
                 {
-                    <MudTooltip Text="@L["State:Actions:Undo"]"><MudIconButton Class="configuration-value-undo" Icon="@MoIcons.Undo" Size="Size.Small" OnClick="UndoAsync" aria-label="@L["State:Actions:Undo"]" /></MudTooltip>
+                    <button title="@L["State:Actions:Undo"]" type="button" class="mo-icon-button configuration-value-undo" data-size="small" @onclick="UndoAsync" aria-label="@L["State:Actions:Undo"]"><MoIcon Icon="@MoIcons.Undo" /></button>
                 }
             </div>
         </div>

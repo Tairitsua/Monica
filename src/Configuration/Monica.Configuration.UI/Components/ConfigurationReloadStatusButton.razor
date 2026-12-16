@@ -15,7 +15,7 @@
             <div class="configuration-reload-evidence" aria-busy="@(_loading ? "true" : "false")">
                 @if (_loading && _report is null)
                 {
-                    <div role="status"><MudProgressLinear Indeterminate="true" /><p>@L["Common:States:Loading"]</p></div>
+                    <div role="status"><progress class="mo-progress"></progress><p>@L["Common:States:Loading"]</p></div>
                 }
                 else if (_report is not { } report)
                 {
@@ -79,20 +79,18 @@
             <div class="configuration-reload-work">
                 <div>
                     <MoAuthorize Permission="@ConfigurationPermissions.Reload" Context="access">
-                        <MudButton Variant="Variant.Filled" Color="Color.Primary" Size="Size.Small" StartIcon="@MoIcons.Refresh"
-                                   Disabled="@(!CanReload)" OnClick="ReloadAsync">
+                        <button type="button" class="mo-button" data-tone="primary" data-variant="filled" data-size="small" disabled="@(!CanReload)" @onclick="ReloadAsync"><MoIcon Icon="@MoIcons.Refresh" />
                             @(_reloading ? L["State:ReloadStatus:Reloading"] : L["State:ReloadStatus:ManualReload"])
-                        </MudButton>
+                        </button>
                     </MoAuthorize>
                     <MoAuthorize Permission="@ConfigurationPermissions.Reload" Context="access">
-                        <MudButton Variant="Variant.Outlined" Size="Size.Small" StartIcon="@MoIcons.Megaphone"
-                                   Disabled="@(!CanReload || !_hasChangeNotifier)" OnClick="BroadcastReloadAllAsync">
+                        <button type="button" class="mo-button" data-variant="outlined" data-size="small" disabled="@(!CanReload || !_hasChangeNotifier)" @onclick="BroadcastReloadAllAsync"><MoIcon Icon="@MoIcons.Megaphone" />
                             @(_broadcasting ? L["State:ReloadStatus:Broadcasting"] : L["State:ReloadStatus:BroadcastReloadAll"])
-                        </MudButton>
+                        </button>
                     </MoAuthorize>
-                    <MudButton Variant="Variant.Text" Size="Size.Small" Disabled="@(_loading || _reloading || _broadcasting)" OnClick="RefreshAsync">
+                    <button type="button" class="mo-button" data-variant="text" data-size="small" disabled="@(_loading || _reloading || _broadcasting)" @onclick="RefreshAsync">
                         @L["State:ReloadStatus:RefreshStatus"]
-                    </MudButton>
+                    </button>
                 </div>
                 <p>@L[_hasChangeNotifier ? "State:ReloadStatus:BroadcastHelp" : "State:ReloadStatus:BroadcastUnavailable"]</p>
             </div>
