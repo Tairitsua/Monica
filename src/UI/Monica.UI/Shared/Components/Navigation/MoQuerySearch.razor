@@ -1,7 +1,7 @@
 <mo-query-search data-query="@(Query ?? string.Empty)" data-mo-query-key="@QueryKey" data-mo-reset-keys="@ResetKeys"
                  class="@(ClearLabel is null ? null : "mo-vl-search-clearable")">
     <MoIcon Icon="@MoIcons.Search" Size="1rem" />
-    <input type="search" class="mo-input" value="@_initialQuery" spellcheck="false"
+    <input @ref="InputElement" type="search" class="mo-input" value="@_initialQuery" spellcheck="false"
            aria-label="@Label" placeholder="@(Placeholder ?? Label)" />
     @if (ClearLabel is not null)
     {
@@ -29,6 +29,9 @@
 
     /// <summary>Localized name of an explicit clear button. Null keeps the native search control.</summary>
     [Parameter] public string? ClearLabel { get; set; }
+
+    /// <summary>The search input for owner-scoped keyboard handling and focus after rendering.</summary>
+    public ElementReference InputElement { get; private set; }
 
     private string? _initialQuery;
 
