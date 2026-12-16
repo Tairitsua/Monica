@@ -1,6 +1,7 @@
 @implements IAsyncDisposable
 @using System.Globalization
 @inject IJSRuntime JS
+@inject Monica.UI.Hosting.UIBrowserLifetime Browser
 @inject IStringLocalizer<ModuleSystemResource> L
 
 @if (!RendererInfo.IsInteractive)
@@ -100,7 +101,7 @@
         var identity = $"{Revision}:{CultureInfo.CurrentUICulture.Name}:{FocusId}:{Layout}:{SearchText}:{Capability}:{Impact}:{string.Join('|', Nodes.Select(module => module.ModuleKey.Id))}";
         if (_submitted == identity) return;
         _submitted = identity;
-        _interop ??= new(JS, $"./{Assets[MODULE_ASSET]}");
+        _interop ??= new(JS, $"./{Assets[MODULE_ASSET]}", Browser);
         _callback ??= DotNetObjectReference.Create(this);
         var outcome = await _interop.RenderAsync(_graphRoot, GraphModel(), identity, _callback);
         if (_disposed || _submitted != identity || outcome == ModuleDependencyGraphRenderOutcome.Cancelled) return;
@@ -176,8 +177,14 @@
     {
         if (_disposed) return;
         _disposed = true;
-        if (_interop is not null) await _interop.DisposeAsync();
-        _callback?.Dispose();
+        try
+        {
+            if (_interop is not null) await _interop.DisposeAsync();
+        }
+        finally
+        {
+            _callback?.Dispose();
+        }
     }
 
     private enum GraphState { Loading, Ready, Failed }

@@ -7,6 +7,7 @@ using Monica.Core.UI.Localization;
 using Monica.Core.UI.Pages;
 using Monica.Modules;
 using Monica.Testing.Localization;
+using Monica.UI.Hosting;
 using Monica.UI.Localization;
 using Monica.UI.Shared.Components.Dialogs;
 using Monica.UI.Shell.Support;
@@ -23,6 +24,7 @@ internal sealed class ModuleSystemWorkbenchUiTestContext : BunitContext
         Services.AddScoped<MoDialogs>();
         Services.AddScoped<MoNotifications>();
         Services.AddOptions();
+        Services.AddScoped<UIBrowserLifetime>();
         Services.AddSingleton<global::Monica.UI.Shared.Services.MoTimeFormatter>();
         Services.AddSingleton<IStringLocalizer<ModuleSystemResource>>(
             moduleSystemLocalizer ?? new EchoStringLocalizer<ModuleSystemResource>());

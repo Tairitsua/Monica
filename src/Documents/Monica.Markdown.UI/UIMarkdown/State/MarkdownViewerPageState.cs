@@ -7,15 +7,16 @@ using Microsoft.JSInterop;
 using Monica.Core.Localization.Models;
 using Monica.Core.Results;
 using Monica.Markdown.Facades;
-using Monica.Markdown.UI.Localization;
 using Monica.Markdown.Models;
+using Monica.Markdown.UI.Localization;
 using Monica.Markdown.UI.UIMarkdown.Dialogs;
 using Monica.Markdown.UI.UIMarkdown.Interop;
 using Monica.Markdown.UI.UIMarkdown.Models;
 using Monica.Modules;
+using Monica.Tool.Algorithms.Trees;
+using Monica.UI.Hosting;
 using Monica.UI.Shared.Components.Dialogs;
 using Monica.UI.Shared.Components.Markdown;
-using Monica.Tool.Algorithms.Trees;
 
 namespace Monica.Markdown.UI.UIMarkdown.State;
 
@@ -29,7 +30,8 @@ internal sealed class MarkdownViewerPageStateFactory(
     MoNotifications notifications,
     IJSRuntime jsRuntime,
     IStringLocalizer<MarkdownResource> localizer,
-    LocalizationProfile localizationProfile)
+    LocalizationProfile localizationProfile,
+    UIBrowserLifetime browser)
 {
     /// <summary>
     /// Creates and attaches a state instance to its owning component.
@@ -45,7 +47,7 @@ internal sealed class MarkdownViewerPageStateFactory(
             localizer,
             localizationProfile);
 
-        state.Attach(renderRequestedAsync);
+        state.Attach(renderRequestedAsync, browser);
         return state;
     }
 }
@@ -221,7 +223,7 @@ internal sealed class MarkdownViewerPageState(
     /// <summary>
     /// Attaches the page render callback and starts observing navigation changes.
     /// </summary>
-    public void Attach(Func<Task> renderRequestedAsync)
+    public void Attach(Func<Task> renderRequestedAsync, UIBrowserLifetime browser)
     {
         ObjectDisposedException.ThrowIf(IsDisposeRequested, this);
 
@@ -233,7 +235,7 @@ internal sealed class MarkdownViewerPageState(
         }
 
         navigationManager.LocationChanged += OnLocationChanged;
-        _interopSession = new MarkdownViewerInteropSession(jsRuntime, OnHashChangedAsync, OnViewportChangedAsync);
+        _interopSession = new MarkdownViewerInteropSession(jsRuntime, browser, OnHashChangedAsync, OnViewportChangedAsync);
         _dialogs = new MarkdownViewerDialogSession(dialogService, PrepareDialogAsync);
         _isAttached = true;
     }

@@ -1,9 +1,12 @@
-using Xunit;
 using AwesomeAssertions;
 using Microsoft.AspNetCore.Components;
+using Microsoft.AspNetCore.Components.Server;
+using Microsoft.Extensions.Options;
 using Microsoft.JSInterop;
 using Monica.Markdown.UI.UIMarkdown.Interop;
+using Monica.UI.Hosting;
 using Test.Monica.Markdown.Support;
+using Xunit;
 
 namespace Test.Monica.Markdown.UIMarkdown.Interop;
 
@@ -19,7 +22,8 @@ public sealed class MarkdownViewerInteropSessionTests
         var import = new ControlledJsOperation(eventLog, "runtime.import");
         var module = new ControlledJsObjectReference(eventLog, "module");
         var runtime = new ControlledJsRuntime(eventLog, import, MARKDOWN_LAYOUT_MODULE_PATH);
-        var session = new MarkdownViewerInteropSession(runtime, _ => Task.CompletedTask);
+        using var browser = new UIBrowserLifetime(Options.Create(new CircuitOptions()));
+        var session = new MarkdownViewerInteropSession(runtime, browser, _ => Task.CompletedTask);
 
         var initialization = session.InitializeAsync(default, MARKDOWN_LAYOUT_MODULE_PATH);
         await import.Started.WaitAsync(TestContext.Current.CancellationToken);
@@ -41,7 +45,7 @@ public sealed class MarkdownViewerInteropSessionTests
     [Fact]
     public async Task InitializeAsync_WhenDisposedDuringSessionCreation_ShouldShutdownAndDisposeLateSession()
     {
-        var fixture = new InteropFixture();
+        using var fixture = new InteropFixture();
         fixture.Import.Complete(fixture.Module);
         var createSession = fixture.Module.Plan("createMarkdownViewerSession");
         var shutdown = fixture.ViewerSession.Plan("shutdown");
@@ -72,7 +76,7 @@ public sealed class MarkdownViewerInteropSessionTests
     [Fact]
     public async Task InitializeAsync_WhenCircuitDisconnectsDuringSessionCreation_ShouldReleaseModule()
     {
-        var fixture = new InteropFixture();
+        using var fixture = new InteropFixture();
         fixture.Import.Complete(fixture.Module);
         var createSession = fixture.Module.Plan("createMarkdownViewerSession");
         createSession.Fail(new JSDisconnectedException("Circuit disconnected."));
@@ -88,7 +92,7 @@ public sealed class MarkdownViewerInteropSessionTests
     [Fact]
     public async Task ClearSearchHitAsync_WhenDisposedDuringInvocation_ShouldDrainInvocationBeforeTeardown()
     {
-        var fixture = await InteropFixture.CreateInitializedAsync();
+        using var fixture = await InteropFixture.CreateInitializedAsync();
         var clearSearchHit = fixture.ViewerSession.Plan("clearSearchHit");
         var shutdown = fixture.ViewerSession.Plan("shutdown");
         shutdown.Complete();
@@ -117,7 +121,7 @@ public sealed class MarkdownViewerInteropSessionTests
     [Fact]
     public async Task DisposeAsync_WhenCalledConcurrently_ShouldTeardownExactlyOnce()
     {
-        var fixture = await InteropFixture.CreateInitializedAsync();
+        using var fixture = await InteropFixture.CreateInitializedAsync();
         var shutdown = fixture.ViewerSession.Plan("shutdown");
         shutdown.Complete();
 
@@ -136,7 +140,7 @@ public sealed class MarkdownViewerInteropSessionTests
     [Fact]
     public async Task DisposeAsync_WhenShutdownFails_ShouldReleaseReferencesAndPropagateFailure()
     {
-        var fixture = await InteropFixture.CreateInitializedAsync();
+        using var fixture = await InteropFixture.CreateInitializedAsync();
         var shutdown = fixture.ViewerSession.Plan("shutdown");
         shutdown.Fail(new JSException("Viewer shutdown failed."));
 
@@ -151,7 +155,7 @@ public sealed class MarkdownViewerInteropSessionTests
     [Fact]
     public async Task Calls_WhenDisposalCompleted_ShouldNotUseDisposedReferences()
     {
-        var fixture = await InteropFixture.CreateInitializedAsync();
+        using var fixture = await InteropFixture.CreateInitializedAsync();
         var shutdown = fixture.ViewerSession.Plan("shutdown");
         shutdown.Complete();
         await fixture.Session.DisposeAsync();
@@ -172,7 +176,7 @@ public sealed class MarkdownViewerInteropSessionTests
     public async Task OnHashChangedAsync_WhenTrackerIsInvalidated_ShouldIgnorePreviousHeading()
     {
         var publishedHeadings = new List<string?>();
-        var fixture = await InteropFixture.CreateInitializedAsync(anchor =>
+        using var fixture = await InteropFixture.CreateInitializedAsync(anchor =>
         {
             publishedHeadings.Add(anchor);
             return Task.CompletedTask;
@@ -201,7 +205,7 @@ public sealed class MarkdownViewerInteropSessionTests
     public async Task OnHashChangedAsync_WhenDisposed_ShouldIgnoreLateCallback()
     {
         var callbackCount = 0;
-        var fixture = await InteropFixture.CreateInitializedAsync(_ =>
+        using var fixture = await InteropFixture.CreateInitializedAsync(_ =>
         {
             callbackCount++;
             return Task.CompletedTask;
@@ -228,7 +232,7 @@ public sealed class MarkdownViewerInteropSessionTests
     public async Task OnHashChangedAsync_WhenDisposalHasStarted_ShouldIgnoreCallbackBeforeShutdownCompletes()
     {
         var callbackCount = 0;
-        var fixture = await InteropFixture.CreateInitializedAsync(_ =>
+        using var fixture = await InteropFixture.CreateInitializedAsync(_ =>
         {
             callbackCount++;
             return Task.CompletedTask;
@@ -272,7 +276,7 @@ public sealed class MarkdownViewerInteropSessionTests
         var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var count = 0;
-        var fixture = await InteropFixture.CreateInitializedAsync(viewportChangedAsync: (_, _) =>
+        using var fixture = await InteropFixture.CreateInitializedAsync(viewportChangedAsync: (_, _) =>
         {
             count++;
             started.TrySetResult();
@@ -297,7 +301,7 @@ public sealed class MarkdownViewerInteropSessionTests
     [Fact]
     public async Task RevealDocumentHeadingAsync_WhenSourceIncludesCulture_ShouldForwardPhysicalSourceAndDrain()
     {
-        var fixture = await InteropFixture.CreateInitializedAsync();
+        using var fixture = await InteropFixture.CreateInitializedAsync();
         var reveal = fixture.ViewerSession.Plan("revealDocumentHeading");
         var invocation = fixture.Session.RevealDocumentHeadingAsync("docs", "zh-CN/guide.md", "zh-CN");
         await reveal.Started.WaitAsync(TestContext.Current.CancellationToken);
@@ -316,7 +320,7 @@ public sealed class MarkdownViewerInteropSessionTests
     [Fact]
     public async Task DisposeAsync_WhenShutdownFails_ShouldPropagateFailureToConcurrentRetirementCallers()
     {
-        var fixture = await InteropFixture.CreateInitializedAsync();
+        using var fixture = await InteropFixture.CreateInitializedAsync();
         var shutdown = fixture.ViewerSession.Plan("shutdown");
         var first = fixture.Session.DisposeAsync().AsTask();
         await shutdown.Started.WaitAsync(TestContext.Current.CancellationToken);
@@ -329,8 +333,41 @@ public sealed class MarkdownViewerInteropSessionTests
         fixture.ViewerSession.DisposeCount.Should().Be(1);
     }
 
-    private sealed class InteropFixture
+    [Fact]
+    public async Task DisposeAsync_WhenCircuitClosesDuringShutdown_ShouldRetireTheViewerWithoutFurtherCalls()
     {
+        using var fixture = await InteropFixture.CreateInitializedAsync();
+        var shutdown = fixture.ViewerSession.Plan("shutdown", observeCancellation: true);
+
+        var disposal = fixture.Session.DisposeAsync().AsTask();
+        await shutdown.Started.WaitAsync(TestContext.Current.CancellationToken);
+        await fixture.Browser.OnCircuitClosedAsync(null!, CancellationToken.None);
+        await disposal.WaitAsync(TestContext.Current.CancellationToken);
+
+        fixture.ViewerSession.DisposeCount.Should().Be(0);
+        fixture.Module.DisposeCount.Should().Be(0);
+    }
+
+    [Fact]
+    public async Task DisposeAsync_WhenShutdownIsCancelledOnALiveCircuit_ShouldStillReleaseBothReferences()
+    {
+        using var fixture = await InteropFixture.CreateInitializedAsync();
+        var shutdown = fixture.ViewerSession.Plan("shutdown");
+        shutdown.Fail(new OperationCanceledException());
+
+        Func<Task> dispose = () => fixture.Session.DisposeAsync().AsTask();
+        await dispose.Should().ThrowAsync<OperationCanceledException>();
+
+        fixture.ViewerSession.DisposeCount.Should().Be(1);
+        fixture.Module.DisposeCount.Should().Be(1);
+    }
+
+    private sealed class InteropFixture : IDisposable
+    {
+        internal UIBrowserLifetime Browser { get; } = new(Options.Create(new CircuitOptions()));
+
+        public void Dispose() => Browser.Dispose();
+
         internal InteropFixture(Func<string?, Task>? hashChangedAsync = null, Func<double, double, Task>? viewportChangedAsync = null)
         {
             EventLog = new JsInteropEventLog();
@@ -340,6 +377,7 @@ public sealed class MarkdownViewerInteropSessionTests
             ViewerSession = new ControlledJsObjectReference(EventLog, "viewer");
             Session = new MarkdownViewerInteropSession(
                 Runtime,
+                Browser,
                 hashChangedAsync ?? (_ => Task.CompletedTask), viewportChangedAsync);
         }
 
