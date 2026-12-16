@@ -119,10 +119,7 @@ else if (_id is { } id)
                                 }
                             </div>
                         }
-                        <section class="sv-sheet-danger">
-                            <div class="sv-sheet-danger-copy"><h4>@T("sheetForceDelete")</h4><p>@T("confirmForceBody", row.Id)</p></div>
-                            <div class="sv-sheet-danger-act"><DiscoveryLeaderAction AppId="@row.Id" Disabled="@(DeleteReason is not null)" DisabledReason="@DeleteReason" /></div>
-                        </section>
+                        <DiscoveryLeaderAction AppId="@row.Id" Disabled="@(DeleteReason is not null)" DisabledReason="@DeleteReason" />
                     </div>
                 </MoTab>
                 <MoTab Label="@T("sheetTabIdentity")">

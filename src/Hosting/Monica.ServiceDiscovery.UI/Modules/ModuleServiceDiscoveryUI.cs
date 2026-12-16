@@ -7,7 +7,6 @@ using Monica.ServiceDiscovery.UI.Pages;
 using Monica.ServiceDiscovery.UI.UIServiceDiscovery.State;
 using Monica.ServiceDiscovery.UI.UIServiceDiscovery.Support;
 using Monica.UI.Icons;
-using MudBlazor;
 
 // ReSharper disable once CheckNamespace
 namespace Monica.Modules;

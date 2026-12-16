@@ -1,22 +1,27 @@
-<MudDialog DefaultFocus="DefaultFocus.FirstChild">
-    <DialogContent>
-        <div class="d-flex flex-column gap-3">
-            <p>@Message</p>
-            <MudAlert Severity="Severity.Warning" Dense>@Warning</MudAlert>
-        </div>
-    </DialogContent>
-    <DialogActions>
-        <MudButton Variant="Variant.Text" OnClick="Cancel">@CancelText</MudButton>
-        <MudButton Variant="Variant.Filled" Color="Color.Error" OnClick="Confirm">@ConfirmText</MudButton>
-    </DialogActions>
-</MudDialog>
+<MoDialog FocusSelector="[data-mo-cancel]" Width="32rem">
+    <ChildContent>
+        <p>@Message</p>
+        <p class="mo-alert" data-tone="warning" role="alert">@Warning</p>
+    </ChildContent>
+    <FooterContent>
+        <button type="button" class="mo-button" data-mo-cancel autofocus @onclick="Session.Cancel">@CancelText</button>
+        <button type="button" class="mo-button" data-variant="filled" data-tone="error"
+                @onclick="() => Session.Accept()">@ConfirmText</button>
+    </FooterContent>
+</MoDialog>
 
 @code {
-    [CascadingParameter] private IMudDialogInstance Dialog { get; set; } = default!;
+    [CascadingParameter] private MoDialogSession Session { get; set; } = null!;
+
+    /// <summary>Localized request identifying the affected application or instance.</summary>
     [Parameter, EditorRequired] public string Message { get; set; } = "";
+
+    /// <summary>Localized consequences of the selected command.</summary>
     [Parameter, EditorRequired] public string Warning { get; set; } = "";
+
+    /// <summary>Safe action, focused when the confirmation opens.</summary>
     [Parameter, EditorRequired] public string CancelText { get; set; } = "";
+
+    /// <summary>Localized label for the command that requires explicit confirmation.</summary>
     [Parameter, EditorRequired] public string ConfirmText { get; set; } = "";
-    private void Cancel() => Dialog.Cancel();
-    private void Confirm() => Dialog.Close(DialogResult.Ok(true));
 }
