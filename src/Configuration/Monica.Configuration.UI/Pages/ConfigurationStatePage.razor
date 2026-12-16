@@ -17,13 +17,11 @@
                                  ObservedAt="@_observedAt" RefreshRequested="LoadCatalogAsync" Refreshing="@_loadingCatalog" RefreshIsSecondary="@(Pending.Count > 0)">
             <Actions>
                 <div class="configuration-state-actions">
-                    <MudButton Class="mo-vl-button cfg-dock-toggle" Variant="Variant.Outlined" StartIcon="@MoIcons.Columns"
-                               aria-pressed="@(Docked ? "true" : "false")" OnClick="ToggleDock">@L["Console:State:Dock"]</MudButton>
+                    <button type="button" class="mo-button mo-vl-button cfg-dock-toggle" data-variant="outlined" @onclick="ToggleDock" aria-pressed="@(Docked ? "true" : "false")"><MoIcon Icon="@MoIcons.Columns" />@L["Console:State:Dock"]</button>
                     @if (Pending.Count > 0)
                     {
                         <MoAuthorize Permission="@ConfigurationPermissions.Edit" Context="access">
-                            <MudButton Class="mo-vl-button cfg-review-save" Variant="Variant.Filled" Color="Color.Primary" StartIcon="@MoIcons.Save"
-                                       OnClick="ReviewAsync">@L["Console:State:ReviewCount", Pending.Count]</MudButton>
+                            <button type="button" class="mo-button mo-vl-button cfg-review-save" data-tone="primary" data-variant="filled" @onclick="ReviewAsync"><MoIcon Icon="@MoIcons.Save" />@L["Console:State:ReviewCount", Pending.Count]</button>
                         </MoAuthorize>
                     }
                 </div>
@@ -32,7 +30,7 @@
         <ConfigurationWorkbenchNavigation ActiveRoute="@ConfigurationUiRoutes.STATE_ROUTE" />
         @if (_catalogError is not null)
         {
-            <MudAlert Severity="Severity.Error">@_catalogError</MudAlert>
+            <div class="mo-alert" data-tone="error" role="alert"><MoIcon Icon="@MoIcons.Error" /><div>@_catalogError</div></div>
         }
         @if (_metadataDiagnostic is not null)
         {
@@ -69,7 +67,7 @@
         }
         @if (_loadingCatalog && _observedAt is null)
         {
-            <MoContentState Loading="true"><MudText>@L["Common:States:Loading"]</MudText></MoContentState>
+            <MoContentState Loading="true"><p class="mo-text mo-body1">@L["Common:States:Loading"]</p></MoContentState>
         }
         else
         {
@@ -86,7 +84,7 @@
                 <section class="configuration-state-editor" aria-label="@L["Workbench:Editor"]">
                     @if (_selected is null)
                     {
-                        <MudAlert Severity="Severity.Info">@(_selectionError ?? L["State:Definitions:SelectPrompt"].Value)</MudAlert>
+                        <div class="mo-alert" data-tone="info" role="status"><MoIcon Icon="@MoIcons.Info" /><div>@(_selectionError ?? L["State:Definitions:SelectPrompt"].Value)</div></div>
                     }
                     else
                     {
@@ -112,21 +110,20 @@
                                         <div class="cfg-editor-icons">
                                             @if (CanEdit)
                                             {
-                                                <MudTooltip Text="@L["Common:Actions:EditJson"]"><MoAuthorize Permission="@ConfigurationPermissions.ViewSensitive" Context="access"><MudIconButton Icon="@MoIcons.Braces" Size="Size.Small" aria-label="@L["Common:Actions:EditJson"]" OnClick="EditRootJsonAsync" /></MoAuthorize></MudTooltip>
-                                                <MudTooltip Text="@L["ImportExport:Export:DefinitionAction"]"><MoAuthorize Permission="@ConfigurationPermissions.ViewSensitive" Context="access"><MudIconButton Icon="@MoIcons.Download" Size="Size.Small" aria-label="@L["ImportExport:Export:DefinitionAction"]"
-                                                    OnClick="() => OpenExportAsync(_selected.DefinitionKey, _selected.DisplayName)" /></MoAuthorize></MudTooltip>
+                                                <MoAuthorize Permission="@ConfigurationPermissions.ViewSensitive" Context="access"><button title="@L["Common:Actions:EditJson"]" type="button" class="mo-icon-button" data-size="small" @onclick="EditRootJsonAsync" aria-label="@L["Common:Actions:EditJson"]"><MoIcon Icon="@MoIcons.Braces" /></button></MoAuthorize>
+                                                <MoAuthorize Permission="@ConfigurationPermissions.ViewSensitive" Context="access"><button title="@L["ImportExport:Export:DefinitionAction"]" type="button" class="mo-icon-button" data-size="small" @onclick="() => OpenExportAsync(_selected.DefinitionKey, _selected.DisplayName)" aria-label="@L["ImportExport:Export:DefinitionAction"]"><MoIcon Icon="@MoIcons.Download" /></button></MoAuthorize>
                                             }
                                             @if (_state is not null)
                                             {
                                                 @if (_selected.Kind == ConfigurationKind.Managed)
                                                 {
-                                                    <MudTooltip Text="@L["History:Title"]"><MudIconButton Icon="@MoIcons.History" Size="Size.Small" aria-label="@L["History:Title"]" OnClick='() => SetQuery("sheet", "history")' /></MudTooltip>
+                                                    <button title="@L["History:Title"]" type="button" class="mo-icon-button" data-size="small" @onclick="@(() => SetQuery("sheet", "history"))" aria-label="@L["History:Title"]"><MoIcon Icon="@MoIcons.History" /></button>
                                                 }
-                                                <MudTooltip Text="@L["Sources:Definition:Title"]"><MudIconButton Icon="@MoIcons.Workflow" Size="Size.Small" aria-label="@L["Sources:Definition:Title"]" OnClick='() => SetQuery("sheet", "sources")' /></MudTooltip>
+                                                <button title="@L["Sources:Definition:Title"]" type="button" class="mo-icon-button" data-size="small" @onclick="@(() => SetQuery("sheet", "sources"))" aria-label="@L["Sources:Definition:Title"]"><MoIcon Icon="@MoIcons.Workflow" /></button>
                                             }
                                             @if (_selected.LifecycleState == ConfigurationDefinitionLifecycleState.Retired)
                                             {
-                                                <MudTooltip Text="@L["DefinitionPurge:Actions:Preview"]"><MoAuthorize Permission="@ConfigurationPermissions.Purge" Context="access"><MudIconButton Icon="@MoIcons.Delete" Color="Color.Error" Size="Size.Small" aria-label="@L["DefinitionPurge:Actions:Preview"]" OnClick="OpenSelectedPurgeAsync" /></MoAuthorize></MudTooltip>
+                                                <MoAuthorize Permission="@ConfigurationPermissions.Purge" Context="access"><button title="@L["DefinitionPurge:Actions:Preview"]" type="button" class="mo-icon-button" data-tone="error" data-size="small" @onclick="OpenSelectedPurgeAsync" aria-label="@L["DefinitionPurge:Actions:Preview"]"><MoIcon Icon="@MoIcons.Delete" /></button></MoAuthorize>
                                             }
                                         </div>
                                     </div>
@@ -143,34 +140,33 @@
                                     <code class="cfg-type-name">@ConfigurationDefinitionSchemaCodec.ToCompactClrTypeName(_selected.ClrTypeName)</code>
                                 </div>
                                 @if (_selected.Description is { Length: > 0 } description) { <p class="configuration-definition-description">@description</p> }
-                                @if (_loadingDefinition) { <MudProgressLinear Indeterminate="true" Color="Color.Primary" /> }
+                                @if (_loadingDefinition) { <progress class="mo-progress" data-tone="primary"></progress> }
                             </header>
                             <div class="configuration-definition-content">
                                 @if (!_selected.CanManage)
                                 {
-                                    <MudAlert Severity="Severity.Error">
+                                    <div class="mo-alert" data-tone="error" role="alert"><MoIcon Icon="@MoIcons.Error" /><div>
                                         @ConfigurationDefinitionMetadataDiagnosticFormatter.AvailabilityLabel(_selected.Availability, L)
                                         @if (_selected.MetadataDiagnostic is { } diagnostic) { <p>@diagnostic.Message</p> }
-                                    </MudAlert>
+                                    </div></div>
                                 }
-                                else if (_selectionError is not null) { <MudAlert Severity="Severity.Error">@_selectionError</MudAlert> }
+                                else if (_selectionError is not null) { <div class="mo-alert" data-tone="error" role="alert"><MoIcon Icon="@MoIcons.Error" /><div>@_selectionError</div></div> }
                                 else if (_state is { } state)
                                 {
                                     @if (state.Definition.Kind == ConfigurationKind.Startup)
                                     { <ConfigurationStartupStatus Candidate="@state.StartupCandidate" Admission="@state.StartupStatus" /> }
                                     @if (_selected.LifecycleState == ConfigurationDefinitionLifecycleState.Retired)
-                                    { <MudAlert Severity="Severity.Warning">@L["State:Definitions:RetiredReadOnly"]</MudAlert> }
+                                    { <div class="mo-alert" data-tone="warning" role="status"><MoIcon Icon="@MoIcons.Warning" /><div>@L["State:Definitions:RetiredReadOnly"]</div></div> }
                                     @if (state.IsUnpersisted && state.Definition.Kind == ConfigurationKind.Managed)
-                                    { <MudAlert Severity="Severity.Info">@L["Manual:UnpersistedDescription"]</MudAlert> }
+                                    { <div class="mo-alert" data-tone="info" role="status"><MoIcon Icon="@MoIcons.Info" /><div>@L["Manual:UnpersistedDescription"]</div></div> }
                                     <nav class="configuration-section-navigation" aria-label="@L["State:Sections:Title"]">
                                         <div class="configuration-section-list">
                                             @foreach (var node in SectionNodes)
                                             {
                                                 var isSelected = _section?.RelativePath.Equals(node.RelativePath) == true;
-                                                <MudButton Class="@(isSelected ? "configuration-section-button is-selected" : "configuration-section-button")" Variant="Variant.Text"
-                                                    Color="@(isSelected ? Color.Primary : Color.Default)" OnClick="() => SelectPathAsync(node.RelativePath)" aria-pressed="@isSelected">
+                                                <button type="button" class="mo-button @(isSelected ? "configuration-section-button is-selected" : "configuration-section-button")" data-tone="@(isSelected ? "primary" : null)" data-variant="text" @onclick="() => SelectPathAsync(node.RelativePath)" aria-pressed="@isSelected">
                                                     <span class="configuration-section-title">@(node.RelativePath.Depth == 0 ? L["State:Tree:Root"].Value : node.DisplayName ?? node.Name)</span>
-                                                </MudButton>
+                                                </button>
                                             }
                                         </div>
                                     </nav>
@@ -200,10 +196,10 @@
             <section class="configuration-draft-dock" aria-label="@L["Workbench:Pending"]">
                 <div class="configuration-draft-summary"><MoIcon Icon="@MoIcons.NotebookEdit" Size="1.5rem" /><strong>@L["Workbench:PendingCount", Pending.Count]</strong></div>
                 <div class="configuration-draft-actions">
-                    <MudButton Variant="Variant.Outlined" StartIcon="@MoIcons.Columns" OnClick="ToggleDock">@L["Console:State:Dock"]</MudButton>
-                    <MudButton OnClick="UndoAllAsync" StartIcon="@MoIcons.Undo">@L["State:Actions:UndoAll"]</MudButton>
+                    <button type="button" class="mo-button" data-variant="outlined" @onclick="ToggleDock"><MoIcon Icon="@MoIcons.Columns" />@L["Console:State:Dock"]</button>
+                    <button type="button" class="mo-button" data-variant="text" @onclick="UndoAllAsync"><MoIcon Icon="@MoIcons.Undo" />@L["State:Actions:UndoAll"]</button>
                     <MoAuthorize Permission="@ConfigurationPermissions.Edit" Context="access">
-                        <MudButton Color="Color.Primary" Variant="Variant.Filled" StartIcon="@MoIcons.Save" OnClick="ReviewAsync">@L["Workbench:Review"]</MudButton>
+                        <button type="button" class="mo-button" data-tone="primary" data-variant="filled" @onclick="ReviewAsync"><MoIcon Icon="@MoIcons.Save" />@L["Workbench:Review"]</button>
                     </MoAuthorize>
                 </div>
             </section>

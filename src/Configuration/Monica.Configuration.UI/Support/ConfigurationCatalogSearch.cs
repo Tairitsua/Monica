@@ -12,6 +12,28 @@ internal static class ConfigurationCatalogSearch
         (query ?? string.Empty).Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries)
             .Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
 
+    internal static IEnumerable<(string Text, bool Match)> Highlight(string text, IReadOnlyList<string> terms)
+    {
+        var offset = 0;
+        while (offset < text.Length)
+        {
+            var next = text.Length;
+            var length = 0;
+            foreach (var term in terms)
+            {
+                if (term.Length == 0) continue;
+                var start = text.IndexOf(term, offset, StringComparison.OrdinalIgnoreCase);
+                if (start < 0 || start > next || (start == next && term.Length <= length)) continue;
+                next = start;
+                length = term.Length;
+            }
+
+            if (next > offset) yield return (text[offset..next], false);
+            if (length > 0) yield return (text.Substring(next, length), true);
+            offset = next + length;
+        }
+    }
+
     internal static string GetOptionsTypeName(ConfigurationDefinitionSummary definition)
     {
         var typeName = definition.ClrTypeName.Split(',', 2)[0];

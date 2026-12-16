@@ -52,7 +52,7 @@
     white-space: nowrap;
 }
 
-.configuration-editor-hint-badge ::deep :is(.mud-icon-root, .mo-icon) {
+.configuration-editor-hint-badge ::deep .mo-icon {
     display: block;
 }
 

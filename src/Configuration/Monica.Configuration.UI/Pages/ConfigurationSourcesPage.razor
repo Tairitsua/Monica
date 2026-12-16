@@ -10,8 +10,8 @@
     <ConfigurationPageHeader Icon="@MoIcons.Workflow" ObservedAt="@_sourceInventoriesObservedAtUtc" Title="@L["Sources:Runtime:Title"]" Subtitle="@L["Sources:Runtime:Subtitle"]"
                              RefreshRequested="LoadAsync" Refreshing="@_loading" />
     <ConfigurationWorkbenchNavigation ActiveRoute="@PAGE_URL" ObservedAt="@_sourceInventoriesObservedAtUtc" />
-    @if ((_state?.SourceInventories.StaleAt) is { } staleAt) { <MudAlert Severity="Severity.Warning" Variant="Variant.Outlined">@L["Console:Stale", TimeDisplay.Format(staleAt)]</MudAlert> }
-    @if (_loading) { <MudProgressLinear Indeterminate="true" Color="Color.Primary" /> }
+    @if ((_state?.SourceInventories.StaleAt) is { } staleAt) { <div class="mo-alert" data-tone="warning" data-variant="outlined" role="status"><MoIcon Icon="@MoIcons.Warning" /><div>@L["Console:Stale", TimeDisplay.Format(staleAt)]</div></div> }
+    @if (_loading) { <progress class="mo-progress" data-tone="primary"></progress> }
     <section class="configuration-source-workspace">
         <ConfigurationSignature Label="@L["Console:Sources:ScopeLabel"]" Value="@(_hasLoadedSourceInventories ? _sourceInventories.Count.ToString() : "—")" Unit="@L["Console:Sources:PostureUnit"]">
             <Finding>
@@ -83,7 +83,7 @@
         </div>
         @if (!string.IsNullOrWhiteSpace(_sourceInventoryLoadError))
         {
-            <div class="configuration-storage-feedback"><MudAlert Icon="@MoIcons.Error" Severity="Severity.Error">@_sourceInventoryLoadError</MudAlert></div>
+            <div class="configuration-storage-feedback"><div class="mo-alert" data-tone="error" role="alert"><MoIcon Icon="@MoIcons.Error" /><div>@_sourceInventoryLoadError</div></div></div>
         }
         @if (_hasLoadedSourceInventories && _sourceInventories.Count == 0)
         {
@@ -121,8 +121,7 @@
                                 @if (source.Kind == ConfigurationSourceKind.JsonFile)
                                 {
                                     <MoAuthorize Permission="@ConfigurationPermissions.ViewSensitive" Context="access">
-                                        <MudButton Class="mo-vl-button" Variant="Variant.Outlined" Size="Size.Small" StartIcon="@MoIcons.FileText"
-                                                   Ripple="false" OnClick="() => ShowFile(source.SourceKey)">@L["Sources:Actions:ViewFile"]</MudButton>
+                                        <button type="button" class="mo-button mo-vl-button" data-variant="outlined" data-size="small" @onclick="() => ShowFile(source.SourceKey)"><MoIcon Icon="@MoIcons.FileText" />@L["Sources:Actions:ViewFile"]</button>
                                     </MoAuthorize>
                                 }
                                 <button type="button" class="cfg-provider-expand" aria-expanded="@(expanded ? "true" : "false")" aria-controls="@(dossierId + "-inventory")"
@@ -180,11 +179,9 @@
                                                                         else
                                                                         {
                                                                             var overriddenExplanation = OverriddenTooltip(OverridingSourceFor(context, inventory.Source));
-                                                                            <MudTooltip Text="@overriddenExplanation" ShowOnFocus="true" ShowOnHover="true" Placement="Placement.Top">
-                                                                                <span class="configuration-source-state-detail mo-vl-status mo-vl-status--pill mo-vl-role--neutral" tabindex="0" role="note" aria-label="@($"{L["Sources:Inventory:Overridden"]}. {overriddenExplanation}")">
-                                                                                    @L["Sources:Inventory:Overridden"]<MoIcon Icon="@MoIcons.Info" Size="1.25rem" aria-hidden="true" />
-                                                                                </span>
-                                                                            </MudTooltip>
+                                                                            <span title="@overriddenExplanation" class="configuration-source-state-detail mo-vl-status mo-vl-status--pill mo-vl-role--neutral" tabindex="0" role="note" aria-label="@($"{L["Sources:Inventory:Overridden"]}. {overriddenExplanation}")">
+                                                                                @L["Sources:Inventory:Overridden"]<MoIcon Icon="@MoIcons.Info" Size="1.25rem" aria-hidden="true" />
+                                                                            </span>
                                                                         }
                                                                     </div>
                                                                 </MudTd>

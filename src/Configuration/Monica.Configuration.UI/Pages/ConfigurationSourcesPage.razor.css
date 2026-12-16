@@ -14,9 +14,9 @@
 .cfg-provider-badges [data-role="primary"] { color: color-mix(in srgb, var(--mo-color-accent) 70%, var(--mo-color-text)); background: var(--mo-color-accent-hover); }
 .cfg-provider-badges [data-role="success"] { color: color-mix(in srgb, var(--mo-color-success) 72%, var(--mo-color-text)); background: var(--mo-color-success-hover); }
 .configuration-source-toolbar { margin-inline-start: auto; justify-content: flex-end; }
-.configuration-source-toolbar ::deep .mud-button { min-height: 28px; padding: 2px 8px; font-size: 12px; border-color: var(--mo-color-divider); }
-.configuration-source-toolbar ::deep .mud-button-start-icon { margin-inline-end: 4px; }
-.configuration-source-toolbar ::deep .mud-button-start-icon svg { width: 14px; height: 14px; }
+.configuration-source-toolbar ::deep .mo-button { min-height: 28px; padding: 2px 8px; font-size: 12px; border-color: var(--mo-color-divider); }
+.configuration-source-toolbar ::deep .mo-button > .mo-icon:first-child { margin-inline-end: 4px; }
+.configuration-source-toolbar ::deep .mo-button > .mo-icon:first-child { width: 14px; height: 14px; }
 .cfg-provider-expand { display: inline-flex; align-items: center; gap: 4px; min-height: 28px; padding: 2px 6px; border-radius: 5px; color: var(--mo-color-text-muted); font-size: 12px; cursor: pointer; }
 .cfg-provider-expand:hover { background: var(--mo-color-hover); }
 .cfg-provider-count { color: var(--mo-color-text-muted); font: 500 11.5px/1.5 var(--mo-font-family-mono); }

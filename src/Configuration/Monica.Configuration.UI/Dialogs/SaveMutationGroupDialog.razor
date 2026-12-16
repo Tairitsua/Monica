@@ -13,23 +13,23 @@
                 <MudTextField T="string" @bind-Value="_reason" Label="@L["Dialogs:SaveGroup:AuditReason"]" Lines="3" Variant="Variant.Outlined" Disabled="@_saving" />
                 @if (_loading)
                 {
-                    <MudProgressLinear Indeterminate="true" Color="Color.Primary" />
+                    <progress class="mo-progress" data-tone="primary"></progress>
                 }
                 @if (_error is not null)
                 {
-                    <MudAlert Severity="Severity.Error">@_error</MudAlert>
+                    <div class="mo-alert" data-tone="error" role="alert"><MoIcon Icon="@MoIcons.Error" /><div>@_error</div></div>
                 }
                 @if (_conflict)
                 {
-                    <MudButton Color="Color.Warning" Variant="Variant.Outlined" StartIcon="@MoIcons.Refresh" OnClick="Reload">@L["State:Target:ReloadConflict"]</MudButton>
+                    <button type="button" class="mo-button" data-tone="warning" data-variant="outlined" @onclick="Reload"><MoIcon Icon="@MoIcons.Refresh" />@L["State:Target:ReloadConflict"]</button>
                 }
                 @if (_preview?.CanApply == true && _writeIssues.Count == 0)
                 {
-                    <MudAlert Severity="Severity.Success" Dense="true">@L["Validation:Valid"]</MudAlert>
+                    <div class="mo-alert" data-tone="success" role="status"><MoIcon Icon="@MoIcons.Success" /><div>@L["Validation:Valid"]</div></div>
                 }
             </section>
             <section class="configuration-save-group-preview">
-                <MudText Typo="Typo.subtitle2">@L["Workbench:PendingCount", Changes.Count]</MudText>
+                <p class="mo-text mo-subtitle2">@L["Workbench:PendingCount", Changes.Count]</p>
                 <ConfigurationPendingReviewList Changes="Changes" ActionsDisabled="@_saving" JumpChange="Jump" />
                 <ConfigurationValidationIssueList Issues="@Issues" ActionsDisabled="@_saving" JumpRequested="JumpIssue" />
                 @if (UIOptions.Value.EnableAffectedServiceConfirmation && (_impact is not null || _impactError is not null))
@@ -40,15 +40,15 @@
         </div>
     </DialogContent>
     <DialogActions>
-        <MudButton Disabled="@_saving" OnClick="() => MudDialog.Cancel()">@L["Common:Actions:Cancel"]</MudButton>
+        <button type="button" class="mo-button" data-variant="text" disabled="@_saving" @onclick="() => MudDialog.Cancel()">@L["Common:Actions:Cancel"]</button>
         @if (AllowDock)
         {
-            <MudButton Disabled="@_saving" OnClick="Dock">@L["Console:State:Dock"]</MudButton>
+            <button type="button" class="mo-button" data-variant="text" disabled="@_saving" @onclick="Dock">@L["Console:State:Dock"]</button>
         }
         <MoAuthorize Permission="@ConfigurationPermissions.Edit" Context="access">
-            <MudButton Color="Color.Primary" Variant="Variant.Filled" StartIcon="@MoIcons.Save" Disabled="@(!CanSave)" OnClick="SaveAsync">
+            <button type="button" class="mo-button" data-tone="primary" data-variant="filled" disabled="@(!CanSave)" @onclick="SaveAsync"><MoIcon Icon="@MoIcons.Save" />
                 @L[_saving ? "Dialogs:SaveGroup:Saving" : "Common:Actions:Save"]
-            </MudButton>
+            </button>
         </MoAuthorize>
     </DialogActions>
 </MudDialog>

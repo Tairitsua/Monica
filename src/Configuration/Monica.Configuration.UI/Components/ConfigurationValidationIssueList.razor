@@ -24,12 +24,11 @@
                 <div class="configuration-validation-issue-actions">
                     @if (ShowJump && JumpRequested.HasDelegate && issue.DefinitionKey is not null)
                     {
-                        <MudButton Size="Size.Small" Variant="Variant.Outlined" Disabled="ActionsDisabled" OnClick="() => JumpRequested.InvokeAsync(issue)">@L["Common:Actions:Jump"]</MudButton>
+                        <button type="button" class="mo-button" data-variant="outlined" data-size="small" disabled="@ActionsDisabled" @onclick="() => JumpRequested.InvokeAsync(issue)">@L["Common:Actions:Jump"]</button>
                     }
                     @if (UndoRequested.HasDelegate && issue.DefinitionKey is not null)
                     {
-                        <MudIconButton Icon="@MoIcons.Undo" Size="Size.Small" aria-label="@L["State:Actions:Undo"]" Disabled="ActionsDisabled"
-                                       OnClick="() => UndoRequested.InvokeAsync(ConfigurationPendingReviewUndoRequest.ForValidationIssue(issue))" />
+                        <button type="button" class="mo-icon-button" data-size="small" disabled="@ActionsDisabled" @onclick="() => UndoRequested.InvokeAsync(ConfigurationPendingReviewUndoRequest.ForValidationIssue(issue))" aria-label="@L["State:Actions:Undo"]"><MoIcon Icon="@MoIcons.Undo" /></button>
                     }
                 </div>
             </li>

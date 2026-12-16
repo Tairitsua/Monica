@@ -66,21 +66,18 @@
                                 AnchorOrigin="Origin.BottomRight"
                                 TransformOrigin="Origin.TopRight"
                                 Class="configuration-time-picker-popover">
-                        <MudStack Spacing="2" Class="configuration-time-picker-menu">
+                        <div class="mo-stack mo-gap-2 configuration-time-picker-menu">
                             <MudTimePicker AdornmentIcon="@MoIcons.Clock" PickerVariant="PickerVariant.Static"
                                            Time="@_pickerDraftTime"
                                            TimeChanged="OnTimePickerDraftChanged"
                                            TimeFormat="HH:mm"
                                            AmPm="false" />
-                            <MudStack Row="true" Justify="Justify.FlexEnd">
-                                <MudButton Size="Size.Small"
-                                           Color="Color.Primary"
-                                           Variant="Variant.Filled"
-                                           OnClick="ApplyTimePickerDraft">
+                            <div class="mo-stack mo-row mo-justify-flexend">
+                                <button type="button" class="mo-button" data-tone="primary" data-variant="filled" data-size="small" @onclick="ApplyTimePickerDraft">
                                     @L["Common:Actions:Apply"]
-                                </MudButton>
-                            </MudStack>
-                        </MudStack>
+                                </button>
+                            </div>
+                        </div>
                     </MudPopover>
                     <MudOverlay Visible="@_timePickerOpen"
                                 AutoClose="true"
@@ -89,9 +86,9 @@
                                 Modal="false" />
                     @if (HasError)
                     {
-                        <MudText Typo="Typo.caption" Color="Color.Error" Class="configuration-time-span-error">
+                        <span class="mo-text mo-caption configuration-time-span-error" data-tone="error">
                             @ActiveError
-                        </MudText>
+                        </span>
                     }
                 </div>
             </div>
@@ -152,12 +149,10 @@
     @if (IsStringLike && !string.IsNullOrWhiteSpace(Node.EditorHint))
     {
         <div class="configuration-editor-hint">
-            <MudTooltip Text="@L["State:Editor:EditorHintTooltip", Node.EditorHint]">
-                <span class="configuration-editor-hint-badge">
-                    <MoIcon Icon="@MoIcons.ToggleLeft" Size="1.25rem" />
-                    <span>@Node.EditorHint</span>
-                </span>
-            </MudTooltip>
+            <span title="@L["State:Editor:EditorHintTooltip", Node.EditorHint]" class="configuration-editor-hint-badge">
+                <MoIcon Icon="@MoIcons.ToggleLeft" Size="1.25rem" />
+                <span>@Node.EditorHint</span>
+            </span>
         </div>
     }
     @if (IsModified && Original is { } original)

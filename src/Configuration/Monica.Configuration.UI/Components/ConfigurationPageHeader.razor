@@ -16,11 +16,9 @@
         {
             <span class="cfg-capture">@L["Console:Captured"]<time datetime="@accepted.ToString("O")">@TimeDisplay.FormatTime(accepted)</time></span>
         }
-        <MudButton Class="mo-vl-button cfg-refresh" Variant="@(RefreshIsSecondary ? Variant.Outlined : Variant.Filled)"
-                   Color="@(RefreshIsSecondary ? Color.Default : Color.Primary)" StartIcon="@MoIcons.Refresh"
-                   Disabled="@Refreshing" Ripple="false" aria-busy="@(Refreshing ? "true" : "false")" OnClick="RefreshRequested">
+        <button type="button" class="mo-button mo-vl-button cfg-refresh" data-tone="@(RefreshIsSecondary ? null : "primary")" data-variant="@(RefreshIsSecondary ? "outlined" : "filled")" disabled="@Refreshing" @onclick="RefreshRequested" aria-busy="@(Refreshing ? "true" : "false")"><MoIcon Icon="@MoIcons.Refresh" />
             @L[Refreshing ? "Console:Refreshing" : "Common:Actions:Refresh"]
-        </MudButton>
+        </button>
         @Actions
     </Actions>
 </MoPageMasthead></div>

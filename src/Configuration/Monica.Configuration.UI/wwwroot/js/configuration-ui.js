@@ -31,7 +31,7 @@ export function registerCatalogSlashShortcut(ownerId, inputElement) {
             event.defaultPrevented || !inputElement.isConnected) return;
         const active = document.activeElement;
         if (active?.matches("input, textarea, select") || active?.isContentEditable ||
-            document.querySelector('.mud-dialog, .mud-overlay-dialog, [aria-modal="true"]')) return;
+            document.querySelector('dialog[open], [aria-modal="true"]')) return;
         event.preventDefault();
         inputElement.focus({ preventScroll: true });
         inputElement.select();
