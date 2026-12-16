@@ -1,7 +1,7 @@
 import { hasDraft, reloadDocument } from "./drafts.js";
 import { prepareModules, resolveModule } from "./document-modules.js";
 import { positionRecovery } from "./recovery-position.js";
-import { findMissedLocation } from "./document-navigation.js";
+import { findMissedLocation, focusDeniedHeading } from "./document-navigation.js";
 
 const panel = document.getElementById("components-reconnect-modal");
 const retry = panel.querySelector("[data-retry]");
@@ -89,4 +89,4 @@ retry.addEventListener("click", async () => {
     }
 });
 
-globalThis.MoHost = { findMissedLocation, reconnectionHandler, prepareModules, module: resolveModule };
+globalThis.MoHost = { findMissedLocation, focusDeniedHeading, reconnectionHandler, prepareModules, module: resolveModule };

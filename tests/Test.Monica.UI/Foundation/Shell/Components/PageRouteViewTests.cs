@@ -27,8 +27,7 @@ public sealed class PageRouteViewTests
     public void ProtectedRoute_WhenAuthorizationIsPendingOrDenied_ShouldNotInstantiatePage()
     {
         using var context = CreateContext(out var policy, out var tracker);
-        var focus = context.JSInterop.SetupModule("./_content/Monica.UI.Host/js/shell-page-focus.js")
-            .Setup<bool>("focusDeniedHeading", _ => true).SetResult(false);
+        var focus = context.JSInterop.Setup<bool>("MoHost.focusDeniedHeading", _ => true).SetResult(false);
         var cut = RenderRoute<ProtectedTestPage>(context);
 
         cut.Markup.Should().Contain("RouteAccess:Checking");
@@ -132,8 +131,7 @@ public sealed class PageRouteViewTests
         using var context = CreateContext(out var policy, out _, addProductAssembly: false, includeShellState: true);
         var shell = context.Services.GetRequiredService<ShellState>();
         var navigation = context.Services.GetRequiredService<NavigationManager>();
-        context.JSInterop.SetupModule("./_content/Monica.UI.Host/js/shell-page-focus.js")
-            .Setup<bool>("focusDeniedHeading", _ => true).SetResult(false);
+        context.JSInterop.Setup<bool>("MoHost.focusDeniedHeading", _ => true).SetResult(false);
 
         navigation.NavigateTo("/mod-a/primary");
         var cut = RenderRoute<ModuleAPrimaryPage>(context);

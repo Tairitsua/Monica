@@ -75,13 +75,10 @@ else
     private bool LoginRequired => _accessState == PageAccessStatus.Unauthenticated;
     private bool Denied => LoginRequired || _accessState == PageAccessStatus.Forbidden;
     private ShellPageState? _accessPageState;
-    private JsModuleSession? _focusInterop;
     private RouteData? _announcedRouteData;
     private string _denialAnnouncement = string.Empty;
     private string? _returnHref;
     private string? _homeHref;
-    private readonly object _disposeSync = new();
-    private Task? _disposeTask;
 
     /// <summary>
     /// Gets or sets the route selected by the Blazor router.
@@ -195,8 +192,8 @@ else
 
         try
         {
-            _focusInterop ??= new JsModuleSession(JSRuntime, "./_content/Monica.UI.Host/js/shell-page-focus.js", BrowserLifetime);
-            var focused = await _focusInterop.InvokeAsync<bool>("focusDeniedHeading", heading);
+            using var call = BrowserLifetime.StartCall();
+            var focused = await JSRuntime.InvokeAsync<bool>("MoHost.focusDeniedHeading", call.Token, heading);
             if (!focused && Volatile.Read(ref _disposed) == 0 &&
                 evaluationVersion == Volatile.Read(ref _evaluationVersion) &&
                 Denied)
@@ -218,59 +215,23 @@ else
         {
             // A disconnected browser cannot receive a route-focus request.
         }
-        catch (ObjectDisposedException) when (Volatile.Read(ref _disposed) != 0)
+        catch (OperationCanceledException) when (
+            BrowserLifetime.Closed.IsCancellationRequested || Volatile.Read(ref _disposed) != 0)
         {
-            // Retirement can win while a module import or focus call is waiting.
-        }
-        catch (OperationCanceledException) when (Volatile.Read(ref _disposed) != 0)
-        {
-            // Circuit retirement can cancel an admitted browser request after this owner retires.
+            // A retired heading no longer needs a focus acknowledgement.
         }
     }
 
-    /// <summary>Cancels the current access evaluation and drains owned heading interop before releasing its module.</summary>
+    /// <summary>Unsubscribes from identity changes and cancels the current access evaluation.</summary>
     public ValueTask DisposeAsync()
     {
-        TaskCompletionSource completion;
-        lock (_disposeSync)
+        if (Interlocked.Exchange(ref _disposed, 1) == 0)
         {
-            if (_disposeTask is { } disposal)
-            {
-                return new ValueTask(disposal);
-            }
-
-            Interlocked.Exchange(ref _disposed, 1);
             if (_authentication is not null) _authentication.AuthenticationStateChanged -= AuthenticationChanged;
             Interlocked.Increment(ref _evaluationVersion);
-            completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-            _disposeTask = completion.Task;
+            Interlocked.Exchange(ref _evaluationCancellation, null)?.Cancel();
         }
 
-        _ = CompleteDisposalAsync(completion);
-        return new ValueTask(completion.Task);
-    }
-
-    private async Task CompleteDisposalAsync(TaskCompletionSource completion)
-    {
-        try
-        {
-            try
-            {
-                Interlocked.Exchange(ref _evaluationCancellation, null)?.Cancel();
-            }
-            finally
-            {
-                if (_focusInterop is { } interop)
-                {
-                    await interop.DisposeAsync();
-                }
-            }
-
-            completion.SetResult();
-        }
-        catch (Exception exception)
-        {
-            completion.SetException(exception);
-        }
+        return ValueTask.CompletedTask;
     }
 }

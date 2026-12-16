@@ -13,7 +13,7 @@ globalThis.HTMLElement = class {
 globalThis.customElements = {
     define(name, type) { if (name === "mo-document-reload") Reload = type; }
 };
-const { findMissedLocation } = await import("../../../../src/UI/Monica.UI.Host/wwwroot/js/document-navigation.js");
+const { findMissedLocation, focusDeniedHeading } = await import("../../../../src/UI/Monica.UI.Host/wwwroot/js/document-navigation.js");
 
 test("startup reconciles a missed path or query but leaves anchors and other origins alone", () => {
     assert.equal(findMissedLocation("https://app.test/lab/orders?review=3#summary"), null);
@@ -41,4 +41,27 @@ test("navigation waits for the batch and skips a removed or superseded destinati
     location.hash = "different";
     await Promise.resolve();
     assert.equal(reloads, 1);
+});
+
+test("a denial focuses only its own live heading and respects existing focus", () => {
+    const heading = new HTMLElement();
+    let modal = null;
+    globalThis.document = { body: {}, documentElement: {}, querySelector: () => modal };
+    heading.focus = () => { document.activeElement = heading; };
+    const field = new HTMLElement();
+    document.activeElement = field;
+    assert.equal(focusDeniedHeading(heading), false);
+    assert.equal(document.activeElement, field);
+
+    document.activeElement = document.body;
+    modal = new HTMLElement();
+    assert.equal(focusDeniedHeading(heading), false);
+    modal = null;
+    heading.isConnected = false;
+    assert.equal(focusDeniedHeading(heading), false);
+    assert.equal(document.activeElement, document.body);
+
+    heading.isConnected = true;
+    assert.equal(focusDeniedHeading(heading), true);
+    assert.equal(document.activeElement, heading);
 });
