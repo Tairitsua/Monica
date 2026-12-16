@@ -4,13 +4,13 @@
 @using Microsoft.Extensions.Hosting
 @using Microsoft.JSInterop
 @using Monica.Configuration.UI.Localization
-@using Monica.UI.Shell.State
+@using Monica.Core.Identity
 @using Monica.UI.Shared.Components.Dialogs
 @implements IAsyncDisposable
 @inject ConfigurationParameterPackageService PackageService
 @inject IJSRuntime JSRuntime
 @inject IHostEnvironment HostEnvironment
-@inject UserContextState UserContext
+@inject ICallerPrincipalResolver Caller
 @inject IStringLocalizer<ConfigurationUIResource> L
 
 <MudDialog>
@@ -28,6 +28,7 @@
                 <MudItem xs="12" md="4">
                     <MudTextField T="string"
                                   @bind-Value="_exportedBy"
+                                  Disabled="@(_downloadInteropSession is null || _exporting)"
                                   Label="@L["ImportExport:Export:ExportedBy"]"
                                   Variant="Variant.Outlined"
                                   Margin="Margin.Dense" />
@@ -64,7 +65,7 @@
         <MudButton Color="Color.Primary"
                    Variant="Variant.Filled"
                    StartIcon="@MoIcons.Download"
-                   Disabled="@_exporting"
+                   Disabled="@(_downloadInteropSession is null || _exporting)"
                    OnClick="DownloadAsync">
             @(_exporting ? L["Common:States:Loading"] : L["Common:Actions:Download"])
         </MudButton>
@@ -104,13 +105,24 @@
         ? L["ImportExport:Export:AllTitle"]
         : L["ImportExport:Export:DefinitionTitle", DefinitionDisplayName];
 
-    protected override void OnInitialized()
+    protected override async Task OnInitializedAsync()
     {
-        _downloadInteropSession = new ConfigurationDownloadInteropSession(JSRuntime);
-        _exportedBy = UserContext.UserName;
         _environmentName = HostEnvironment.EnvironmentName;
         _systemVersion = Assembly.GetEntryAssembly()?.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion
                          ?? Assembly.GetEntryAssembly()?.GetName().Version?.ToString();
+        try
+        {
+            await _operations.RunAsync(async token =>
+            {
+                var principal = await Caller.GetPrincipalAsync(token);
+                _operations.TryApply(() =>
+                {
+                    _exportedBy = principal.Identity?.Name ?? string.Empty;
+                    _downloadInteropSession = new ConfigurationDownloadInteropSession(JSRuntime);
+                });
+            });
+        }
+        catch (OperationCanceledException) when (_operations.IsRetired) { }
     }
 
     private async Task DownloadAsync()
