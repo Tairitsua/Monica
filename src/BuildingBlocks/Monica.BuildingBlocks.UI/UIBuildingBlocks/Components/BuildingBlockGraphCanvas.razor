@@ -1,8 +1,13 @@
 @implements IAsyncDisposable
 @using System.Globalization
 @inject IJSRuntime JS
+@inject Monica.UI.Hosting.UIBrowserLifetime BrowserLifetime
 @inject Microsoft.Extensions.Logging.ILogger<BuildingBlockGraphCanvas> Logger
 
+@if (!RendererInfo.IsInteractive && Graph.HasCanvasContent)
+{
+    <script type="module" src="@GraphScript"></script>
+}
 <div class="bb-canvas-stage" @ref="_root">
     <div class="bb-d3-wrap" role="application" aria-label="@L["Workbench:graph:canvasLabel"]" tabindex="0" hidden="@(_failed || !Graph.HasCanvasContent)">
         <div class="bb-d3-host"></div>
@@ -36,7 +41,7 @@
     [Parameter] public EventCallback<(string Command, string? Key, double X, double Y)> OnCommand { get; set; }
     [Parameter] public EventCallback<(string? Source, string? Target, int Count)> OnHover { get; set; }
 
-    private const string MODULE_PATH = "./_content/Monica.BuildingBlocks.UI/UIBuildingBlocks/buildingBlockGraph.js";
+    private string GraphScript => Assets["_content/Monica.BuildingBlocks.UI/UIBuildingBlocks/buildingBlockGraph.js"];
     private static readonly string[] GroupDimensions = ["kind", "domain", "role", "tag", "owner", "structure"];
     private static readonly string[] CanvasLabels = ["entryTag", "focusBadge", "isolatedDockLabel", "chordCenterSub", "hopCenter", "hopUp", "hopDown",
         "unassignedCard", "extraTags", "crossMatches", "expandFallback", "collapseFallback", "fallbackCollapsedHint"];
@@ -49,7 +54,7 @@
     private readonly object _disposeSync = new();
     private Task? _disposeTask;
     private ElementReference _root;
-    private IJSObjectReference? _module;
+    private JsModuleSession? _module;
     private DotNetObjectReference<BuildingBlockGraphCanvas>? _receiver;
     private Task? _pending;
     private (long Version, string Culture)? _sentDataKey;
@@ -60,7 +65,7 @@
 
     protected override Task OnAfterRenderAsync(bool firstRender)
     {
-        if (_disposed || _failed || _pending is { IsCompleted: false } ||
+        if (_disposed || _failed || (_module is null && !Graph.HasCanvasContent) || _pending is { IsCompleted: false } ||
             (_sentDataKey == DataKey && _sentViewKey == CreateViewPayload()))
             return Task.CompletedTask;
 
@@ -97,13 +102,7 @@
         if (_disposed) return;
         if (_module is null)
         {
-            var module = await JS.InvokeAsync<IJSObjectReference>("import", MODULE_PATH);
-            if (_disposed)
-            {
-                await module.DisposeAsync();
-                return;
-            }
-            _module = module;
+            _module = new JsModuleSession(JS, $"./{GraphScript}", BrowserLifetime);
             _receiver = DotNetObjectReference.Create(this);
         }
         if (!_connected)
@@ -162,8 +161,8 @@
             await _interopGate.WaitAsync(_lifetimeCancellation.Token);
             try
             {
-                if (!_disposed && _module is not null)
-                    await _module.InvokeVoidAsync(identifier, _lifetimeCancellation.Token, arguments);
+                if (!_disposed && _connected && _module is not null)
+                    await _module.InvokeVoidAsync(identifier, arguments);
             }
             finally
             {
@@ -342,21 +341,22 @@
         await _interopGate.WaitAsync();
         try
         {
-            if (_module is not null)
+            if (_module is null) return;
+            try
             {
-                try { await _module.InvokeVoidAsync("stopNotifications", _root); }
-                catch (JSDisconnectedException) { }
-                catch (JSException) { }
-                try { await _module.DisposeAsync(); }
-                catch (JSDisconnectedException) { }
-                catch (JSException) { }
+                if (_connected && !BrowserLifetime.Closed.IsCancellationRequested)
+                    await _module.InvokeVoidAsync("stopNotifications", _root);
             }
-            _receiver?.Dispose();
+            catch (JSDisconnectedException) { }
+            finally
+            {
+                await _module.DisposeAsync();
+            }
         }
         finally
         {
+            _receiver?.Dispose();
             _interopGate.Release();
         }
-        // A queued caller may have seen the earlier lifetime state and still be approaching the gate.
     }
 }

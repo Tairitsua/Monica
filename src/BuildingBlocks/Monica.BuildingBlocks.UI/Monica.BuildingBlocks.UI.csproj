@@ -15,6 +15,9 @@
 
   <ItemGroup>
     <EmbeddedResource Include="Localization/**/*.json" />
+    <StaticWebAssetFingerprintPattern Include="BuildingBlockGraphModule"
+                                     Pattern="UIBuildingBlocks/buildingBlockGraph.js"
+                                     Expression="#[.{fingerprint}]" />
     <StaticWebAssetFingerprintPattern Include="EnumReferenceModule"
                                      Pattern="UIBuildingBlocks/enumInfoViewer.js"
                                      Expression="#[.{fingerprint}]" />
