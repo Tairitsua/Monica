@@ -265,10 +265,15 @@ public class ModuleSystemInfoUIOption : MinimalApiModuleOptions<ModuleSystemInfo
     public TimeSpan SelfRestartDelay { get; set; } = TimeSpan.FromSeconds(1);
 
     /// <summary>
-    /// Gets the custom shortcut links displayed on the system information page.
+    /// Gets or sets the ordered Shell navigation routes shown below the page header. Defaults to none.
+    /// Only registered, concrete navigation items authorized for the current caller are shown.
+    /// Labels and icons come from the Shell. Use <see cref="CustomLinks"/> for private destinations.
     /// </summary>
+    public IReadOnlyList<string> PageShortcuts { get; set; } = [];
+
+    /// <summary>Gets or sets private links requiring <see cref="SystemInfoPermissions.ViewSensitive"/>.</summary>
     public List<SystemInfoCustomLink> CustomLinks { get; set; } = new();
 
-    /// <summary>Resolves additional shortcut links when the system information page renders.</summary>
+    /// <summary>Resolves private links only for callers with <see cref="SystemInfoPermissions.ViewSensitive"/>.</summary>
     public Func<IServiceProvider, IEnumerable<SystemInfoCustomLink>>? ResolveCustomLinks { get; set; }
 }

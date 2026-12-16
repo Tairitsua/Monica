@@ -99,8 +99,8 @@ public sealed record SystemInfoProcess
     /// <summary>Gets the current process architecture.</summary>
     public required string Architecture { get; init; }
 
-    /// <summary>Gets the current process identifier.</summary>
-    public required int ProcessId { get; init; }
+    /// <summary>Gets the process identifier, or null in an ordinary summary.</summary>
+    public int? ProcessId { get; init; }
 
     /// <summary>Gets the process working-set size at capture time, in bytes.</summary>
     public required long WorkingSetBytes { get; init; }
@@ -129,20 +129,20 @@ public sealed record SystemInfoProcess
 /// </summary>
 public sealed record SystemInfoHost
 {
-    /// <summary>Gets the machine name.</summary>
-    public required string MachineName { get; init; }
+    /// <summary>Gets the machine name, or null in an ordinary summary.</summary>
+    public string? MachineName { get; init; }
 
-    /// <summary>Gets the current operating-system user name.</summary>
-    public required string UserName { get; init; }
+    /// <summary>Gets the operating-system user name, or null in an ordinary summary.</summary>
+    public string? UserName { get; init; }
 
-    /// <summary>Gets the current operating-system user domain.</summary>
-    public required string UserDomainName { get; init; }
+    /// <summary>Gets the operating-system user domain, or null in an ordinary summary.</summary>
+    public string? UserDomainName { get; init; }
 
     /// <summary>Gets the operating-system description.</summary>
     public required string OperatingSystem { get; init; }
 
-    /// <summary>Gets the process working directory at capture time.</summary>
-    public required string CurrentDirectory { get; init; }
+    /// <summary>Gets the process working directory at capture time, or null in an ordinary summary.</summary>
+    public string? CurrentDirectory { get; init; }
 
     /// <summary>Gets the configured Clock display timezone and its UTC offset at capture time.</summary>
     public required SystemTimeZone TimeZone { get; init; }

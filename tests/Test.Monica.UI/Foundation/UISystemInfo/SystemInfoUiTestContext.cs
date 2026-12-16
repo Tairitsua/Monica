@@ -3,12 +3,14 @@ using System.Globalization;
 using Bunit;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Localization;
+using Monica.Core.Localization.Abstractions;
 using Monica.Testing.Localization;
 using Monica.Core.UI.Localization;
 using Monica.UI.Localization;
 using Monica.UI.Shell.Support;
 using MudBlazor;
 using MudBlazor.Services;
+using NSubstitute;
 
 namespace Test.Monica.UI.UISystemInfo;
 
@@ -28,6 +30,7 @@ internal sealed class SystemInfoUiTestContext : BunitContext
         var pages = new PageRegistry();
         pages.Seal();
         Services.AddSingleton<IPageCatalog>(pages);
+        Services.AddSingleton(Substitute.For<ILocalizationCatalog>());
         Services.AddScoped<PageAccessEvaluator>();
         Services.AddSingleton<global::Monica.UI.Shared.Services.MoTimeFormatter>();
         Services.AddSingleton(localizer ?? new EchoStringLocalizer<SystemInfoResource>());

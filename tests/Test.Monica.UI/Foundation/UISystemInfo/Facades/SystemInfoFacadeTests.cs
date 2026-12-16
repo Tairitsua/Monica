@@ -27,6 +27,32 @@ namespace Test.Monica.UI.UISystemInfo.Facades;
 public sealed class SystemInfoFacadeTests
 {
     [Fact]
+    public async Task GetSnapshot_WhenAccessIsSensitive_ShouldStillOmitIdentifiersFromTheOrdinarySummary()
+    {
+        using var host = await StartHostAsync();
+        try
+        {
+            var facade = CreateFacade(host);
+            var summary = (await facade.GetSnapshotAsync()).Data!;
+            summary.Process.ProcessId.Should().BeNull();
+            summary.Process.ProcessPath.Should().BeNull();
+            summary.Host.MachineName.Should().BeNull();
+            summary.Host.UserName.Should().BeNull();
+            summary.Host.UserDomainName.Should().BeNull();
+            summary.Host.CurrentDirectory.Should().BeNull();
+            summary.Endpoints.Should().BeEmpty();
+            var full = (await facade.GetSensitiveSnapshotAsync()).Data!;
+            full.Process.ProcessId.Should().Be(Environment.ProcessId);
+            full.Host.MachineName.Should().Be(Environment.MachineName);
+            full.Host.CurrentDirectory.Should().Be(Environment.CurrentDirectory);
+        }
+        finally
+        {
+            await host.StopAsync(TestContext.Current.CancellationToken);
+        }
+    }
+
+    [Fact]
     public async Task GetSnapshot_WhenStartupTrackingCompletes_ShouldReturnExactOptInTiming()
     {
         var startup = MonicaStartup.Start();

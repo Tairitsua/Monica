@@ -6,7 +6,8 @@ Reference `Monica.Core.UI` and register `monica.AddSystemInfoUI()` inside `build
 
 ## Configure links and optional self-restart
 
-- **Custom links:** configure `ModuleSystemInfoUIOption.CustomLinks` (or `ResolveCustomLinks` for DI-supplied links) to display host shortcuts on `/system-info`.
+- For public navigation, set `monica.AddSystemInfoUI(o => o.PageShortcuts = ["/job-scheduler/executions"])`. The default is empty. The page shows registered, concrete Shell navigation items in the configured order, reusing their localized labels and icons. It checks route access on load and refresh.
+- Reserve `CustomLinks` and `ResolveCustomLinks` for private URLs. They require `SystemInfo.ViewSensitive`. Ordinary summaries leave process ID, machine name, user and directory fields null.
 - **Opt-in self-restart:** call `EnableSelfRestartAction(...)` only when an external supervisor (such as Kubernetes or systemd) restarts the process. It exposes a confirmation-gated delayed graceful shutdown; do not enable or trigger it merely to inspect the UI.
 
 ## Interpreting snapshot and role evidence

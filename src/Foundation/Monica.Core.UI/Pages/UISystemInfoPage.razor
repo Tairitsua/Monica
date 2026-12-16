@@ -2,6 +2,9 @@
 @implements IAsyncDisposable
 @using Microsoft.Extensions.Localization
 @using Microsoft.Extensions.Options
+@using Monica.Core.Localization.Abstractions
+@using Monica.UI.Shared.Components.Navigation
+@using Monica.UI.Shell.Models
 @using Monica.Core.Results
 @using Monica.Modules
 @using Monica.Core.UI.Localization
@@ -12,6 +15,8 @@
 @using Monica.Core.UI.UISystemInfo.State
 @inject IDialogService DialogService
 @inject PageAccessEvaluator PageAccess
+@inject IPageCatalog Pages
+@inject ILocalizationCatalog Localization
 @inject SystemInfoPageSessionFactory SessionFactory
 @inject ISnackbar Snackbar
 @inject IOptions<ModuleSystemInfoUIOption> SystemInfoUIOptions
@@ -27,6 +32,19 @@
                           RestartRequested="@(_session?.RestartRequested == true)"
                           RefreshRequested="RefreshAsync"
                           RestartRequestedCallback="RequestSelfRestartAsync" />
+
+    @if (_shortcuts.Count > 0)
+    {
+        <MoWorkbenchNavigation Label="@L["Page:Shortcuts"]" Compact="true">
+            @foreach (var item in _shortcuts)
+            {
+                <a href="@item.Href" title="@item.Page.ResolveDescription(Localization)">
+                    @if (item.Icon is { Length: > 0 } icon) { <MoIcon Icon="@icon" Size="15px" /> }
+                    @item.ResolveText(Localization)
+                </a>
+            }
+        </MoWorkbenchNavigation>
+    }
 
     @if (_session is null || (_session.Snapshot is null && _session.LoadState == SystemInfoPageLoadState.InitialLoading))
     {
@@ -52,12 +70,12 @@
 
         <div class="system-info-lower">
             <SystemInfoDossier Snapshot="@snapshot" RoleHealthUrl="@_roleHealthUrl" />
-            <div class="system-info-side">
-                <MoAuthorize Permission="@SystemInfoPermissions.ViewSensitive" Context="access">
+            <MoAuthorize Permission="@SystemInfoPermissions.ViewSensitive" Context="access">
+                <div class="system-info-side">
                     <SystemInfoCustomLinkPanel Links="@CustomLinks" />
                     <SystemInfoEndpoints Snapshot="@snapshot" />
-                </MoAuthorize>
-            </div>
+                </div>
+            </MoAuthorize>
         </div>
     }
 </div>
@@ -77,6 +95,7 @@
 
     [SupplyParameterFromQuery(Name = "restore")] public string? Restore { get; set; }
     private string? _roleHealthUrl;
+    private IReadOnlyList<NavigationItem> _shortcuts = [];
     private SystemInfoPageSession? _session;
     private int _disposed;
 
@@ -86,7 +105,7 @@
         _session = session;
         session.Changed += HandleSessionChanged;
         await session.InitializeAsync();
-        await UpdateRoleLinkAsync(session);
+        await UpdateLinksAsync(session);
     }
 
     private Task HandleSessionChanged() => IsDisposed
@@ -119,17 +138,27 @@
             return;
         }
 
-        await UpdateRoleLinkAsync(session);
+        await UpdateLinksAsync(session);
         if (!OwnsSession(session)) return;
         Snackbar.Add(L["Page:Messages:RefreshSucceeded"], Severity.Success);
     }
 
-    private async Task UpdateRoleLinkAsync(SystemInfoPageSession session)
+    private async Task UpdateLinksAsync(SystemInfoPageSession session)
     {
         if (!OwnsSession(session)) return;
         const string route = "health-checks/roles";
         var allowed = session.Snapshot?.ApplicationModel is not null && await PageAccess.IsAuthorizedAsync(route);
-        if (OwnsSession(session)) _roleHealthUrl = allowed ? route : null;
+        var shortcuts = new List<NavigationItem>();
+        foreach (var path in SystemInfoUIOptions.Value.PageShortcuts)
+        {
+            var normalized = path.Trim('/');
+            var item = Pages.GetNavItems().FirstOrDefault(page => page.Href.Equals(normalized, StringComparison.OrdinalIgnoreCase));
+            if (item is not null && !item.Href.Contains('{') && await PageAccess.IsAuthorizedAsync(item))
+                shortcuts.Add(item);
+        }
+        if (!OwnsSession(session)) return;
+        _roleHealthUrl = allowed ? route : null;
+        _shortcuts = shortcuts;
     }
 
     private async Task RequestSelfRestartAsync()

@@ -5,6 +5,7 @@
     }
   },
   "Page": {
+    "Shortcuts": "Workbench shortcuts",
     "Roles": {
       "Title": "Application model and role hosting",
       "Description": "Catalog placement and role availability on this instance.",
@@ -184,6 +185,7 @@
     },
     "Finding": {
       "Running": "The process on {0} has run for {1}.",
+      "Uptime": "The process has been running for {0}.",
       "Startup": "Host startup completed in {0}.",
       "Snapshot": "Evidence captured {0}; working set and process facts are a snapshot."
     },

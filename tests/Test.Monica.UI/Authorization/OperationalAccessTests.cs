@@ -70,7 +70,12 @@ public sealed class OperationalAccessTests
         var snapshot = await system.GetSnapshotAsync();
         Assert.Equal(read, snapshot.Status);
         Assert.Null(snapshot.Data?.MonicaHost);
-        if (inspect) Assert.Empty(snapshot.Data!.Endpoints);
+        if (inspect)
+        {
+            Assert.Empty(snapshot.Data!.Endpoints);
+            Assert.Null(snapshot.Data.Process.ProcessId);
+            Assert.Null(snapshot.Data.Host.MachineName);
+        }
         Assert.Equal(ResultStatus.Unauthorized, (await system.GetSensitiveSnapshotAsync()).Status);
         Assert.Equal(ResultStatus.Unauthorized, (await system.RequestSelfRestartAsync()).Status);
 

@@ -27,9 +27,18 @@
         <small>@SystemInfoDisplayFormatter.FormatByteCount(Snapshot.Process.WorkingSetBytes, CultureInfo.CurrentCulture)</small>
     </div>
     <div>
-        <dt><i></i>@L["Page:Pulse:ProcessId"]</dt>
-        <dd>@Snapshot.Process.ProcessId</dd>
-        <small>@Snapshot.Process.Architecture · @L[Snapshot.Process.Is64BitProcess ? "Page:Sections:Runtime:Values:Process64Bit" : "Page:Sections:Runtime:Values:Process32Bit"]</small>
+        @if (Snapshot.Process.ProcessId is { } processId)
+        {
+            <dt><i></i>@L["Page:Pulse:ProcessId"]</dt>
+            <dd>@processId</dd>
+            <small>@Snapshot.Process.Architecture · @Bitness</small>
+        }
+        else
+        {
+            <dt><i></i>@L["Page:Sections:Runtime:ProcessArchitecture"]</dt>
+            <dd>@Snapshot.Process.Architecture</dd>
+            <small>@Bitness</small>
+        }
     </div>
     <div class="pulse-age">
         <dt><i></i>@L["Page:Pulse:EvidenceAge"]</dt>
@@ -41,6 +50,7 @@
 @code {
     [Parameter, EditorRequired] public SystemInfoSnapshot Snapshot { get; set; } = null!;
     [Parameter] public DateTimeOffset NowUtc { get; set; }
+    private string Bitness => L[Snapshot.Process.Is64BitProcess ? "Page:Sections:Runtime:Values:Process64Bit" : "Page:Sections:Runtime:Values:Process32Bit"].Value;
     private string EvidenceAge => (NowUtc - Snapshot.CapturedAtUtc).TotalSeconds < 1
         ? L["Page:Status:JustNow"].Value
         : L["Page:Status:SecondsAgo", Math.Max(0, (int)(NowUtc - Snapshot.CapturedAtUtc).TotalSeconds)].Value;

@@ -47,8 +47,8 @@ public sealed class SystemInfoFacade
             var snapshot = _snapshotProvider.Capture();
             return Result.Success(sensitive ? snapshot : snapshot with
             {
-                Process = snapshot.Process with { ProcessPath = null, ProcessId = 0 },
-                Host = snapshot.Host with { MachineName = "", UserName = "", UserDomainName = "", CurrentDirectory = "" },
+                Process = snapshot.Process with { ProcessPath = null, ProcessId = null },
+                Host = snapshot.Host with { MachineName = null, UserName = null, UserDomainName = null, CurrentDirectory = null },
                 Endpoints = [],
                 ApplicationModel = null,
                 MonicaHost = null

@@ -18,9 +18,16 @@
             </div>
         </div>
         <p class="system-info-lede">
-            <MoRichFinding Template="@L["Page:Finding:Running"].Value"
-                           Values="@([ValueMark(Snapshot.Host.MachineName, MoVisualRole.Neutral),
-                                      ValueMark(SystemInfoDisplayFormatter.FormatDuration(Uptime), MoVisualRole.Info)])" />
+            @{ var duration = ValueMark(SystemInfoDisplayFormatter.FormatDuration(Uptime), MoVisualRole.Info); }
+            @if (Snapshot.Host.MachineName is { Length: > 0 } machine)
+            {
+                <MoRichFinding Template="@L["Page:Finding:Running"].Value"
+                               Values="@([ValueMark(machine, MoVisualRole.Neutral), duration])" />
+            }
+            else
+            {
+                <MoRichFinding Template="@L["Page:Finding:Uptime"].Value" Values="@([duration])" />
+            }
             @if (Snapshot.Startup is { } startup)
             {
                 @(" ")

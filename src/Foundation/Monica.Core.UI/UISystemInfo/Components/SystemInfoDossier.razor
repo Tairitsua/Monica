@@ -81,14 +81,20 @@
         <EvidenceHeader Icon="@MoIcons.Server" Tone="neutral" HeadingId="system-info-host-title" Title="@L["Page:Sections:Environment:Title"]" Description="@L["Page:Sections:Environment:Description"]" />
         <dl class="system-info-facts">
             <MoAuthorize Permission="@SystemInfoPermissions.ViewSensitive" Context="access">
-                <EvidenceRow Label="@L["Page:Sections:Environment:Machine"]"><SystemInfoCopyValue Value="@Snapshot.Host.MachineName" Class="is-path" /></EvidenceRow>
+                @if (Snapshot.Host.MachineName is { } machine)
+                {
+                    <EvidenceRow Label="@L["Page:Sections:Environment:Machine"]"><SystemInfoCopyValue Value="@machine" Class="is-path" /></EvidenceRow>
+                }
                 <EvidenceRow Label="@L["Page:Sections:Environment:ProcessUser"]" Value="@ProcessUser" />
             </MoAuthorize>
             <EvidenceRow Label="@L["Page:Sections:Environment:OperatingSystem"]" Value="@Snapshot.Host.OperatingSystem" Monospace="false" />
             <EvidenceRow Label="@L["Page:Sections:Environment:OperatingSystemBitness"]" Value="@OperatingSystemBitness" Monospace="false" />
             <EvidenceRow Label="@L["Page:Sections:Environment:TimeZone"]" Value="@Snapshot.Host.TimeZone.ToDisplayString()" Monospace="false" />
             <MoAuthorize Permission="@SystemInfoPermissions.ViewSensitive" Context="access">
-                <EvidenceRow Label="@L["Page:Sections:Environment:WorkingDirectory"]" Wide="true"><SystemInfoCopyValue Value="@Snapshot.Host.CurrentDirectory" Class="is-path" /></EvidenceRow>
+                @if (Snapshot.Host.CurrentDirectory is { } directory)
+                {
+                    <EvidenceRow Label="@L["Page:Sections:Environment:WorkingDirectory"]" Wide="true"><SystemInfoCopyValue Value="@directory" Class="is-path" /></EvidenceRow>
+                }
                 <EvidenceRow Label="@L["Page:Sections:Environment:ProcessPath"]" Wide="true">
                     @if (Snapshot.Process.ProcessPath is { Length: > 0 } path) { <SystemInfoCopyValue Value="@path" Class="is-path" /> } else { <span>—</span> }
                 </EvidenceRow>
@@ -123,7 +129,7 @@
     private string Privilege => L[Snapshot.Process.IsPrivileged ? "Page:Sections:Runtime:Values:Privileged" : "Page:Sections:Runtime:Values:NotPrivileged"].Value;
     private string Interactive => L[Snapshot.Process.IsInteractive ? "Page:Sections:Runtime:Values:Interactive" : "Page:Sections:Runtime:Values:NonInteractive"].Value;
     private string OperatingSystemBitness => L[Snapshot.Process.Is64BitOperatingSystem ? "Page:Sections:Environment:Values:System64Bit" : "Page:Sections:Environment:Values:System32Bit"].Value;
-    private string ProcessUser => string.IsNullOrWhiteSpace(Snapshot.Host.UserDomainName) ? Snapshot.Host.UserName : $"{Snapshot.Host.UserDomainName}\\{Snapshot.Host.UserName}";
+    private string ProcessUser => string.IsNullOrWhiteSpace(Snapshot.Host.UserDomainName) ? Display(Snapshot.Host.UserName) : $"{Snapshot.Host.UserDomainName}\\{Snapshot.Host.UserName}";
     private string ProductVersion => Display(Snapshot.Artifact.ProductVersion?.Split('+', 2)[0]);
     private string? BuildMetadata => Snapshot.Artifact.ProductVersion?.Split('+', 2) is [_, var metadata] ? metadata : null;
     private static string Display(string? value) => string.IsNullOrWhiteSpace(value) ? "—" : value;
