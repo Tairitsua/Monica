@@ -1,8 +1,26 @@
-.detail-panel ::deep .break-anywhere {
-    overflow-wrap: anywhere;
-    word-break: break-word;
+.instance-overview {
+    display: grid;
+    min-width: 0;
+    gap: .875rem;
+    padding-block: .875rem;
 }
 
-.detail-panel ::deep .detail-label {
-    min-width: 100px;
+.instance-overview section {
+    padding: .875rem;
+    border: 1px solid var(--mo-color-divider);
+    border-radius: var(--mo-radius-control);
 }
+
+.instance-overview h3 { font-size: .95rem; font-weight: 600; margin-bottom: .75rem; }
+
+.instance-overview dl {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
+    gap: .75rem;
+    margin: 0;
+}
+
+.instance-overview dt { font-size: .78rem; font-weight: 500; color: var(--mo-color-text-muted); }
+.instance-overview dd { font-size: .875rem; margin: .25rem 0 0; overflow-wrap: anywhere; }
+.instance-value { grid-column: 1 / -1; }
+.instance-value code { white-space: pre-wrap; }

@@ -4,7 +4,7 @@ using Microsoft.Extensions.Logging;
 using Monica.Core.UI.UIObservableInstance.Support;
 using Monica.Tool.Extensions;
 using Monica.UI.Icons;
-using MudBlazor;
+using Monica.UI.Shared.Components.Visual;
 
 namespace Monica.Core.UI.UIObservableInstance.Models;
 
@@ -111,9 +111,9 @@ public class ObservableStateHistoryViewModel
     }
 
     /// <summary>
-    /// Log level color
+    /// Console role for log level
     /// </summary>
-    public Color LogLevelColor => ObservableInstanceDisplayMapping.GetLogLevelColor(LogLevel);
+    public MoVisualRole LogLevelRole => ObservableInstanceDisplayMapping.GetLogLevelRole(LogLevel);
 
     /// <summary>
     /// Log level icon
@@ -122,26 +122,26 @@ public class ObservableStateHistoryViewModel
 
     #endregion
 
-    #region Color Properties
+    #region Visual Roles
 
     /// <summary>
-    /// Color based on log level (preferred) or entry type fallback
+    /// Console role based on log level (preferred) or entry type fallback
     /// </summary>
-    public Color HistoryEntryColor
+    public MoVisualRole HistoryEntryRole
     {
         get
         {
-            // Prefer log level color if available
+            // Prefer log level role if available
             if (LogLevel.HasValue)
-                return ObservableInstanceDisplayMapping.GetLogLevelColor(LogLevel);
+                return ObservableInstanceDisplayMapping.GetLogLevelRole(LogLevel);
 
             // Fallback to exception/transition logic
             return (IsException, IsStateTransition) switch
             {
-                (true, true) => Color.Warning,   // State change with exception
-                (true, false) => Color.Error,    // Exception without state change
-                (false, true) => Color.Info,     // Normal state change
-                (false, false) => Color.Default  // Message only
+                (true, true) => MoVisualRole.Warning,   // State change with exception
+                (true, false) => MoVisualRole.Error,    // Exception without state change
+                (false, true) => MoVisualRole.Info,     // Normal state change
+                (false, false) => MoVisualRole.Neutral  // Message only
             };
         }
     }

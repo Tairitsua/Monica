@@ -1,155 +1,164 @@
-@inject Monica.UI.Shared.Services.MoTimeFormatter UiTime
-@using Monica.Core.UI.Localization
-@using Monica.Core.UI.UIObservableInstance.Models
+@inject MoTimeFormatter UiTime
 @inject IStringLocalizer<ObservableInstanceResource> L
 
-<div class="instance-table @(Compact ? "compact" : null)">
-    <MudTable T="ObservableInstanceViewModel"
-             Items="@Instances"
-             Dense="@Compact"
-             Hover="true"
-             Breakpoint="Breakpoint.Sm"
-             Loading="@Loading"
-             LoadingProgressColor="Color.Info"
-             RowsPerPage="@(Compact ? 10 : 20)">
-        <HeaderContent>
-            <MudTh Class="id-header">@L["Shared:Fields:InstanceId"]</MudTh>
-            <MudTh>@L["Shared:Fields:Name"]</MudTh>
-            <MudTh>@L["Shared:Fields:Type"]</MudTh>
-            <MudTh>@L["Shared:Fields:Group"]</MudTh>
-            <MudTh>@L["Shared:Fields:CurrentState"]</MudTh>
-            <MudTh>@L["Shared:Fields:HealthState"]</MudTh>
-            <MudTh>@L["Shared:Fields:LogLevel"]</MudTh>
-            <MudTh>@L["Shared:Fields:Exceptions"]</MudTh>
-            <MudTh>@L["Shared:Fields:RegisteredAt"]</MudTh>
-            @if (!Compact)
-            {
-                <MudTh>@L["Shared:Fields:Actions"]</MudTh>
-            }
-        </HeaderContent>
-        <RowTemplate>
-            <MudTd DataLabel="@L["Shared:Fields:InstanceId"]" Class="id-cell">
-                <MudTooltip Text="@context.InstanceId" RootClass="id-tooltip">
-                    <span class="id-text" @onclick="() => OnRowClick.InvokeAsync(context)">
-                        @context.InstanceId
-                    </span>
-                </MudTooltip>
-            </MudTd>
-            <MudTd DataLabel="@L["Shared:Fields:Name"]">
-                <span class="cell-text">@context.InstanceName</span>
-            </MudTd>
-            <MudTd DataLabel="@L["Shared:Fields:Type"]">
-                <MudTooltip Text="@context.InstanceTypeFullName" RootClass="cell-tooltip">
-                    <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="1" Class="type-cell">
-                        <MoIcon Icon="@MoIcons.Shapes" Size="1.25rem" Style="color:var(--mo-color-text-muted)" />
-                        <span class="cell-text">@L.GetInstanceTypeText(context)</span>
-                    </MudStack>
-                </MudTooltip>
-            </MudTd>
-            <MudTd DataLabel="@L["Shared:Fields:Group"]">
-                @if (context.HasGroup)
-                {
-                    <MudTooltip Text="@context.GroupId" RootClass="cell-tooltip">
-                        <MudChip T="string" Color="Color.Tertiary" Size="Size.Small">
-                            @L.GetGroupIdText(context)
-                        </MudChip>
-                    </MudTooltip>
-                }
-                else
-                {
-                    <MudText Typo="Typo.body2" Color="Color.Secondary" Class="cell-text">
-                        @L.GetGroupIdText(context)
-                    </MudText>
-                }
-            </MudTd>
-            <MudTd DataLabel="@L["Shared:Fields:CurrentState"]">
-                <MudTooltip Text="@L["Shared:Labels:StateType", context.StateTypeDisplay]" RootClass="cell-tooltip">
-                    <span class="cell-text">
-                        @context.StateDisplayText
-                    </span>
-                </MudTooltip>
-            </MudTd>
-            <MudTd DataLabel="@L["Shared:Fields:HealthState"]">
-                <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="1">
-                    <MoIcon Icon="@MoIcons.Circle" Size="1.25rem" Style="@context.HealthStateIconStyle" />
-                    <MudText Typo="Typo.body2" Color="@context.HealthStateColor">
-                        @L.GetHealthStateText(context.HealthState)
-                    </MudText>
-                </MudStack>
-            </MudTd>
-            <MudTd DataLabel="@L["Shared:Fields:LogLevel"]">
-                @if (context.CurrentLogLevel.HasValue)
-                {
-                    <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="1">
-                        <MoIcon Icon="@context.LogLevelIcon" Size="1.25rem" Style="@context.LogLevelIconStyle" />
-                        <MudText Typo="Typo.body2" Color="@context.LogLevelColor" Class="cell-text">
-                            @L.GetLogLevelText(context.CurrentLogLevel)
-                        </MudText>
-                    </MudStack>
-                }
-                else
-                {
-                    <MudText Typo="Typo.body2" Color="Color.Secondary" Class="cell-text">-</MudText>
-                }
-            </MudTd>
-            <MudTd DataLabel="@L["Shared:Fields:Exceptions"]">
-                <MudChip T="string" Color="@context.ExceptionStatusColor" Size="Size.Small" Icon="@(context.HasExceptions ? MoIcons.Error : MoIcons.Success)">
-                    @L.GetExceptionStatusText(context)
-                </MudChip>
-            </MudTd>
-            <MudTd DataLabel="@L["Shared:Fields:RegisteredAt"]">
-                <MudStack Spacing="0">
-                    <span class="cell-text">@UiTime.Format(context.RegisteredAt)</span>
-                    <MudText Typo="Typo.caption" Color="Color.Secondary">
-                        @L["Shared:Labels:RunningDuration", L.FormatDuration(DateTime.UtcNow - context.RegisteredAt)]
-                    </MudText>
-                </MudStack>
-            </MudTd>
-            @if (!Compact)
-            {
-                <MudTd DataLabel="@L["Shared:Fields:Actions"]">
-                    <MudIconButton Icon="@MoIcons.Eye"
-                                  Size="Size.Small"
-                                  Color="Color.Info"
-                                  OnClick="() => OnRowClick.InvokeAsync(context)"
-                                  title="@L["Shared:Actions:ViewDetails"]"
-                                  aria-label="@L["Shared:Actions:ViewDetails"]" />
-                    <MoAuthorize Permission="@ObservableInstancePermissions.ClearHistory" Context="access">
-                        <MudIconButton Icon="@MoIcons.ClearList"
-                                      Size="Size.Small"
-                                      Color="Color.Warning"
-                                      OnClick="() => OnClearHistory.InvokeAsync(context)"
-                                      title="@L["Shared:Actions:ClearHistory"]"
-                                      aria-label="@L["Shared:Actions:ClearHistory"]" />
-                    </MoAuthorize>
-                </MudTd>
-            }
-        </RowTemplate>
-        <PagerContent>
-            <MudTablePager FirstIcon="@MoIcons.FirstPage" BeforeIcon="@MoIcons.ChevronLeft" NextIcon="@MoIcons.ChevronRight" LastIcon="@MoIcons.LastPage" PageSizeOptions="@(Compact ? new[] { 5, 10, 20 } : new[] { 10, 20, 50, 100 })" />
-        </PagerContent>
-        <NoRecordsContent>
-            <MudStack AlignItems="AlignItems.Center" Spacing="2" Class="pa-4">
-                <MoIcon Icon="@MoIcons.ClipboardList" Size="2.25rem" Style="color:var(--mo-color-secondary)" />
-                <MudText Typo="Typo.body1" Color="Color.Secondary">@L["Shared:States:NoInstances"]</MudText>
-            </MudStack>
-        </NoRecordsContent>
-    </MudTable>
-</div>
+<section class="instance-table" data-compact="@(Compact ? "true" : null)" aria-busy="@(Loading ? "true" : null)">
+    @if (Loading)
+    {
+        <progress class="mo-progress" aria-label="@L["Design:LoadingTitle"]"></progress>
+    }
+    @if (Instances is { Count: > 0 } rows)
+    {
+        var now = DateTime.UtcNow;
+        <div class="mo-table-scroll" tabindex="0" role="region" aria-label="@L["Workbench:InstancesTitle"]">
+            <table class="mo-table">
+                <thead>
+                    <tr>
+                        <th scope="col">@L["Shared:Fields:InstanceId"]</th>
+                        <th scope="col">@L["Shared:Fields:Name"]</th>
+                        <th scope="col">@L["Shared:Fields:Type"]</th>
+                        <th scope="col">@L["Shared:Fields:Group"]</th>
+                        <th scope="col">@L["Shared:Fields:CurrentState"]</th>
+                        <th scope="col">@L["Shared:Fields:HealthState"]</th>
+                        <th scope="col">@L["Shared:Fields:LogLevel"]</th>
+                        <th scope="col">@L["Shared:Fields:Exceptions"]</th>
+                        <th scope="col">@L["Shared:Fields:RegisteredAt"]</th>
+                        @if (ShowActions)
+                        {
+                            <th scope="col">@L["Shared:Fields:Actions"]</th>
+                        }
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var item in rows.Skip((_page - 1) * _pageSize).Take(_pageSize))
+                    {
+                        <tr @key="item.InstanceId">
+                            <td data-label="@L["Shared:Fields:InstanceId"]">
+                                @if (OnRowClick.HasDelegate)
+                                {
+                                    <button type="button" class="instance-id" @onclick="() => OnRowClick.InvokeAsync(item)">@item.InstanceId</button>
+                                }
+                                else
+                                {
+                                    <code>@item.InstanceId</code>
+                                }
+                            </td>
+                            <td data-label="@L["Shared:Fields:Name"]">@item.InstanceName</td>
+                            <td data-label="@L["Shared:Fields:Type"]">
+                                <span title="@item.InstanceTypeFullName">@L.GetInstanceTypeText(item)</span>
+                            </td>
+                            <td data-label="@L["Shared:Fields:Group"]">
+                                <span class="@(item.HasGroup ? "mo-vl-capsule mo-vl-role--third" : null)">@L.GetGroupIdText(item)</span>
+                            </td>
+                            <td data-label="@L["Shared:Fields:CurrentState"]">
+                                <code title="@L["Shared:Labels:StateType", item.StateTypeDisplay]">@item.StateDisplayText</code>
+                            </td>
+                            <td data-label="@L["Shared:Fields:HealthState"]">
+                                <span class="mo-vl-status @item.HealthStateRole.ToCssClass()">
+                                    <MoIcon Icon="@item.HealthStateIcon" Size="14px" /> @L.GetHealthStateText(item.HealthState)
+                                </span>
+                            </td>
+                            <td data-label="@L["Shared:Fields:LogLevel"]">
+                                <span class="mo-vl-status @item.LogLevelRole.ToCssClass()">
+                                    <MoIcon Icon="@item.LogLevelIcon" Size="14px" /> @L.GetLogLevelText(item.CurrentLogLevel)
+                                </span>
+                            </td>
+                            <td data-label="@L["Shared:Fields:Exceptions"]">
+                                <span class="mo-vl-capsule @item.ExceptionStatusRole.ToCssClass()">
+                                    <MoIcon Icon="@(item.HasExceptions ? MoIcons.Error : MoIcons.Success)" Size="14px" /> @L.GetExceptionStatusText(item)
+                                </span>
+                            </td>
+                            <td data-label="@L["Shared:Fields:RegisteredAt"]">
+                                <span>
+                                    <time datetime="@item.RegisteredAt.ToString("O", CultureInfo.InvariantCulture)">@UiTime.Format(item.RegisteredAt)</time>
+                                    <small>@L["Shared:Labels:RunningDuration", L.FormatDuration(now - item.RegisteredAt)]</small>
+                                </span>
+                            </td>
+                            @if (ShowActions)
+                            {
+                                <td data-label="@L["Shared:Fields:Actions"]">
+                                    <div class="instance-actions">
+                                        @if (OnRowClick.HasDelegate)
+                                        {
+                                            <button type="button" class="mo-icon-button" data-size="small" data-tone="info"
+                                                    title="@L["Shared:Actions:ViewDetails"]" aria-label="@L["Shared:Actions:ViewDetails"]"
+                                                    @onclick="() => OnRowClick.InvokeAsync(item)">
+                                                <MoIcon Icon="@MoIcons.Eye" />
+                                            </button>
+                                        }
+                                        @if (OnClearHistory.HasDelegate)
+                                        {
+                                            <MoAuthorize Permission="@ObservableInstancePermissions.ClearHistory" Context="access">
+                                                <button type="button" class="mo-icon-button" data-size="small" data-tone="warning" disabled="@Loading"
+                                                        title="@L["Shared:Actions:ClearHistory"]" aria-label="@L["Shared:Actions:ClearHistory"]"
+                                                        @onclick="() => OnClearHistory.InvokeAsync(item)">
+                                                    <MoIcon Icon="@MoIcons.ClearList" />
+                                                </button>
+                                            </MoAuthorize>
+                                        }
+                                    </div>
+                                </td>
+                            }
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+        <MoCompactPager Page="_page" PageSize="_pageSize" Total="rows.Count" PageChanged="page => _page = page"
+                        ShowSinglePage="true" ShowBoundaryButtons="true">
+            <PageSizeContent>
+                <select class="mo-input mo-select-compact" aria-label="@L["Shared:Fields:PageSize"]"
+                        @bind="_pageSize" @bind:after="ResetPage">
+                    @foreach (var size in Compact ? CompactSizes : RegularSizes)
+                    {
+                        <option value="@size">@size</option>
+                    }
+                </select>
+            </PageSizeContent>
+        </MoCompactPager>
+    }
+    else if (!Loading)
+    {
+        <MoContentState Compact="true" role="status">
+            <MoIcon Icon="@MoIcons.ClipboardList" Size="2rem" />
+            <p>@L["Shared:States:NoInstances"]</p>
+        </MoContentState>
+    }
+</section>
 
 @code {
-    [Parameter]
-    public List<ObservableInstanceViewModel>? Instances { get; set; }
+    /// <summary>Filtered registration rows with distinct instance IDs, in display order.</summary>
+    [Parameter] public List<ObservableInstanceViewModel>? Instances { get; set; }
 
-    [Parameter]
-    public bool Loading { get; set; }
+    /// <summary>Shows progress while keeping existing rows visible. Defaults to false.</summary>
+    [Parameter] public bool Loading { get; set; }
 
-    [Parameter]
-    public bool Compact { get; set; }
+    /// <summary>Hides the action column and starts at 10 rows per page instead of 20.</summary>
+    [Parameter] public bool Compact { get; set; }
 
-    [Parameter]
-    public EventCallback<ObservableInstanceViewModel> OnRowClick { get; set; }
+    /// <summary>Inspects the row selected through its ID or details button.</summary>
+    [Parameter] public EventCallback<ObservableInstanceViewModel> OnRowClick { get; set; }
 
-    [Parameter]
-    public EventCallback<ObservableInstanceViewModel> OnClearHistory { get; set; }
+    /// <summary>Requests clearing through the caller's confirmation and authorized command. Hidden in compact mode.</summary>
+    [Parameter] public EventCallback<ObservableInstanceViewModel> OnClearHistory { get; set; }
+
+    private static readonly int[] CompactSizes = [5, 10, 20];
+    private static readonly int[] RegularSizes = [10, 20, 50, 100];
+    private bool? _compact;
+    private int _page = 1;
+    private int _pageSize;
+    private bool ShowActions => !Compact && (OnRowClick.HasDelegate || OnClearHistory.HasDelegate);
+
+    protected override void OnParametersSet()
+    {
+        if (_compact != Compact)
+        {
+            _compact = Compact;
+            _pageSize = Compact ? 10 : 20;
+            ResetPage();
+        }
+
+        _page = Math.Min(_page, Math.Max(0, (Instances?.Count ?? 0) - 1) / _pageSize + 1);
+    }
+
+    private void ResetPage() => _page = 1;
 }

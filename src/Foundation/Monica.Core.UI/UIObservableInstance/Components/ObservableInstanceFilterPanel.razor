@@ -1,194 +1,111 @@
-@using Monica.Core.UI.Localization
-@using Monica.Core.UI.UIObservableInstance.Models
 @inject IStringLocalizer<ObservableInstanceResource> L
 
-<MudPaper Class="pa-4 mb-4" Elevation="2">
-    <MudStack Spacing="3">
-        <!-- Title with Active Filter Badge -->
-        <MudStack Row="true" Justify="Justify.SpaceBetween" AlignItems="AlignItems.Center">
-            <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2">
-                <MoIcon Icon="@MoIcons.ListFilter" Style="color:var(--mo-color-accent)" Size="1.5rem" />
-                <MudText Typo="Typo.h6">@L["Filter:Title"]</MudText>
-                @if (Filter?.HasAnyFilter == true)
-                {
-                    <MudChip T="string" Color="Color.Info" Size="Size.Small">
-                        @L["Filter:ActiveCount", Filter.ActiveFilterCount]
-                    </MudChip>
-                }
-            </MudStack>
-            @if (Filter?.HasAnyFilter == true)
-            {
-                <MudButton StartIcon="@MoIcons.Close"
-                          Size="Size.Small"
-                          Color="Color.Default"
-                          OnClick="ClearFilters">
-                    @L["Shared:Actions:ClearFilters"]
-                </MudButton>
-            }
-        </MudStack>
-
-        @if (Filter != null)
+<section class="mo-vl-surface instance-filters" aria-label="@L["Filter:Title"]">
+    <header>
+        <MoIcon Icon="@MoIcons.ListFilter" Size="1.2rem" />
+        <h3>@L["Filter:Title"]</h3>
+        @if (Filter is { HasAnyFilter: true } active)
         {
-            <MudGrid>
-                <!-- Search Text -->
-                <MudItem xs="12" md="6" lg="4">
-                    <MudTextField ClearIcon="@MoIcons.Close" T="string"
-                                 Label="@L["Filter:Fields:Search"]"
-                                 @bind-Value="Filter.SearchText"
-                                 Immediate="true"
-                                 Placeholder="@L["Filter:Fields:SearchPlaceholder"]"
-                                 Adornment="Adornment.Start"
-                                 AdornmentIcon="@MoIcons.Search"
-                                 Clearable="true"
-                                 OnClearButtonClick="OnFilterChanged" />
-                </MudItem>
-
-                <!-- Group ID Filter -->
-                <MudItem xs="12" md="6" lg="4">
-                    <MudTextField ClearIcon="@MoIcons.Close" T="string"
-                                 Label="@L["Filter:Fields:Group"]"
-                                 @bind-Value="Filter.GroupId"
-                                 Immediate="true"
-                                 Placeholder="@L["Filter:Fields:GroupPlaceholder"]"
-                                 Adornment="Adornment.Start"
-                                 AdornmentIcon="@MoIcons.Users"
-                                 Clearable="true"
-                                 OnClearButtonClick="OnFilterChanged" />
-                </MudItem>
-
-                <!-- Health State Filter -->
-                <MudItem xs="12" md="6" lg="4">
-                    <MudSelect OpenIcon="@MoIcons.ChevronDown" CloseIcon="@MoIcons.ChevronUp" CheckedIcon="@MoIcons.SquareCheck" UncheckedIcon="@MoIcons.Square" IndeterminateIcon="@MoIcons.SquareMinus" ClearIcon="@MoIcons.Close" T="HealthState?"
-                              Label="@L["Filter:Fields:HealthState"]"
-                              @bind-Value="Filter.HealthStateFilter"
-                              AnchorOrigin="Origin.BottomCenter"
-                              Clearable="true"
-                              OnClearButtonClick="OnFilterChanged">
-                        <MudSelectItem T="HealthState?" Value="@(null)">@L["Filter:Options:All"]</MudSelectItem>
-                        <MudSelectItem T="HealthState?" Value="@HealthState.Healthy">
-                            <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="1">
-                                <MoIcon Icon="@MoIcons.Circle" Size="1.25rem" Style="color:var(--mo-color-success)" />
-                                <span>@L.GetHealthStateText(HealthState.Healthy)</span>
-                            </MudStack>
-                        </MudSelectItem>
-                        <MudSelectItem T="HealthState?" Value="@HealthState.Unhealthy">
-                            <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="1">
-                                <MoIcon Icon="@MoIcons.Circle" Size="1.25rem" Style="color:var(--mo-color-error)" />
-                                <span>@L.GetHealthStateText(HealthState.Unhealthy)</span>
-                            </MudStack>
-                        </MudSelectItem>
-                        <MudSelectItem T="HealthState?" Value="@HealthState.Unknown">
-                            <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="1">
-                                <MoIcon Icon="@MoIcons.Circle" Size="1.25rem" Style="color:var(--mo-color-text-muted)" />
-                                <span>@L.GetHealthStateText(HealthState.Unknown)</span>
-                            </MudStack>
-                        </MudSelectItem>
-                    </MudSelect>
-                </MudItem>
-
-                <!-- Log Level Filter -->
-                <MudItem xs="12" md="6" lg="4">
-                    <MudSelect OpenIcon="@MoIcons.ChevronDown" CloseIcon="@MoIcons.ChevronUp" CheckedIcon="@MoIcons.SquareCheck" UncheckedIcon="@MoIcons.Square" IndeterminateIcon="@MoIcons.SquareMinus" ClearIcon="@MoIcons.Close" T="Microsoft.Extensions.Logging.LogLevel"
-                              Label="@L["Filter:Fields:LogLevel"]"
-                              MultiSelection="true"
-                              SelectedValues="@SelectedLogLevels"
-                              SelectedValuesChanged="HandleLogLevelsChanged"
-                              AnchorOrigin="Origin.BottomCenter"
-                              Clearable="true"
-                              OnClearButtonClick="HandleLogLevelClear">
-                        @foreach (var level in OrderedLogLevels)
-                        {
-                            <MudSelectItem T="Microsoft.Extensions.Logging.LogLevel" Value="@level">
-                                @L.GetLogLevelText(level)
-                            </MudSelectItem>
-                        }
-                    </MudSelect>
-                </MudItem>
-
-                <!-- Quick Filters -->
-                <MudItem xs="12" md="6" lg="8">
-                    <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2" Class="h-100">
-                        <MudText Typo="Typo.caption" Color="Color.Secondary">@L["Filter:Options:QuickFilters"]</MudText>
-                        <MudChip T="string"
-                                 Icon="@MoIcons.Error"
-                                 Color="@(Filter?.ShowCriticalErrorOnly == true ? Color.Error : Color.Default)"
-                                 Variant="@(Filter?.ShowCriticalErrorOnly == true ? Variant.Filled : Variant.Outlined)"
-                                 OnClick="ToggleCriticalErrorFilter">
-                            @L["Filter:Options:CriticalErrorOnly"]
-                        </MudChip>
-                        <MudChip T="string"
-                                 Icon="@MoIcons.Warning"
-                                 Color="@(Filter?.ShowUnhealthyOnly == true ? Color.Warning : Color.Default)"
-                                 Variant="@(Filter?.ShowUnhealthyOnly == true ? Variant.Filled : Variant.Outlined)"
-                                 OnClick="ToggleUnhealthyFilter">
-                            @L["Filter:Options:UnhealthyOnly"]
-                        </MudChip>
-                    </MudStack>
-                </MudItem>
-            </MudGrid>
+            <span class="mo-chip" data-size="small" data-tone="info" role="status">@L["Filter:ActiveCount", active.ActiveFilterCount]</span>
+            <button type="button" class="mo-button" data-size="small" @onclick="() => ResetAsync(active)">
+                <MoIcon Icon="@MoIcons.Close" /> @L["Shared:Actions:ClearFilters"]
+            </button>
         }
-    </MudStack>
-</MudPaper>
+    </header>
+    @if (Filter is { } filter)
+    {
+        <div class="instance-criteria">
+            <label class="mo-field">
+                <span>@L["Filter:Fields:Search"]</span>
+                <input type="search" class="mo-input" placeholder="@L["Filter:Fields:SearchPlaceholder"]"
+                       @bind="filter.SearchText" @bind:event="oninput" @bind:after="ChangedAsync" />
+            </label>
+            <label class="mo-field">
+                <span>@L["Filter:Fields:Group"]</span>
+                <input type="search" class="mo-input" placeholder="@L["Filter:Fields:GroupPlaceholder"]"
+                       @bind="filter.GroupId" @bind:event="oninput" @bind:after="ChangedAsync" />
+            </label>
+            <label class="mo-field">
+                <span>@L["Filter:Fields:HealthState"]</span>
+                <select class="mo-input" @bind="filter.HealthStateFilter" @bind:after="ChangedAsync">
+                    <option value="">@L["Filter:Options:All"]</option>
+                    @foreach (var health in HealthStates)
+                    {
+                        <option value="@health">@L.GetHealthStateText(health)</option>
+                    }
+                </select>
+            </label>
+        </div>
+        <fieldset>
+            <legend>@L["Filter:Fields:LogLevel"]</legend>
+            <div class="instance-options">
+                <button type="button" class="mo-button" data-size="small" data-variant="outlined"
+                        disabled="@(filter.LogLevels is not { Count: > 0 })" @onclick="() => ClearLevelsAsync(filter)">
+                    @L["Filter:Options:All"]
+                </button>
+                @foreach (var level in OrderedLogLevels)
+                {
+                    <label class="mo-check">
+                        <input type="checkbox" checked="@(filter.LogLevels?.Contains(level) == true)"
+                               @onchange="e => SetLevelAsync(filter, level, e.Value is true)" />
+                        @L.GetLogLevelText(level)
+                    </label>
+                }
+            </div>
+        </fieldset>
+        <fieldset>
+            <legend>@L["Filter:Options:QuickFilters"]</legend>
+            <div class="instance-options">
+                <label class="mo-check">
+                    <input type="checkbox" @bind="filter.ShowCriticalErrorOnly" @bind:after="ChangedAsync" />
+                    @L["Filter:Options:CriticalErrorOnly"]
+                </label>
+                <label class="mo-check">
+                    <input type="checkbox" @bind="filter.ShowUnhealthyOnly" @bind:after="ChangedAsync" />
+                    @L["Filter:Options:UnhealthyOnly"]
+                </label>
+            </div>
+        </fieldset>
+    }
+</section>
 
 @code {
-    [Parameter]
-    public ObservableInstanceFilter? Filter { get; set; }
+    /// <summary>Mutable criteria owned by the caller. A null model hides the filter fields.</summary>
+    [Parameter] public ObservableInstanceFilter? Filter { get; set; }
 
-    [Parameter]
-    public EventCallback OnFilterChanged { get; set; }
+    /// <summary>Invoked once after an edit or a reset. Read the updated criteria from Filter.</summary>
+    [Parameter] public EventCallback OnFilterChanged { get; set; }
 
-    private IReadOnlyCollection<Microsoft.Extensions.Logging.LogLevel> SelectedLogLevels =>
-        Filter?.LogLevels?.ToArray() ?? Array.Empty<Microsoft.Extensions.Logging.LogLevel>();
+    private static readonly HealthState[] HealthStates = [HealthState.Healthy, HealthState.Unhealthy, HealthState.Unknown];
+    private static readonly LogLevel[] OrderedLogLevels =
+        [LogLevel.Critical, LogLevel.Error, LogLevel.Warning, LogLevel.Information, LogLevel.Debug, LogLevel.Trace];
 
-    private static Microsoft.Extensions.Logging.LogLevel[] OrderedLogLevels { get; } =
-    [
-        Microsoft.Extensions.Logging.LogLevel.Critical,
-        Microsoft.Extensions.Logging.LogLevel.Error,
-        Microsoft.Extensions.Logging.LogLevel.Warning,
-        Microsoft.Extensions.Logging.LogLevel.Information,
-        Microsoft.Extensions.Logging.LogLevel.Debug,
-        Microsoft.Extensions.Logging.LogLevel.Trace
-    ];
+    private Task ChangedAsync() => OnFilterChanged.InvokeAsync();
 
-    private async Task ClearFilters()
+    private Task ResetAsync(ObservableInstanceFilter filter)
     {
-        Filter?.Clear();
-        await OnFilterChanged.InvokeAsync();
+        filter.Clear();
+        return ChangedAsync();
     }
 
-    private async Task ToggleCriticalErrorFilter()
+    private Task ClearLevelsAsync(ObservableInstanceFilter filter)
     {
-        if (Filter != null)
-        {
-            Filter.ShowCriticalErrorOnly = !Filter.ShowCriticalErrorOnly;
-            await OnFilterChanged.InvokeAsync();
-        }
+        filter.LogLevels = null;
+        return ChangedAsync();
     }
 
-    private async Task ToggleUnhealthyFilter()
+    private Task SetLevelAsync(ObservableInstanceFilter filter, LogLevel level, bool selected)
     {
-        if (Filter != null)
+        if (selected)
         {
-            Filter.ShowUnhealthyOnly = !Filter.ShowUnhealthyOnly;
-            await OnFilterChanged.InvokeAsync();
+            (filter.LogLevels ??= []).Add(level);
         }
-    }
+        else
+        {
+            filter.LogLevels?.Remove(level);
+            if (filter.LogLevels is { Count: 0 }) filter.LogLevels = null;
+        }
 
-    private async Task HandleLogLevelClear()
-    {
-        if (Filter != null)
-        {
-            Filter.LogLevels = null;
-            await OnFilterChanged.InvokeAsync();
-        }
-    }
-
-    private async Task HandleLogLevelsChanged(IEnumerable<Microsoft.Extensions.Logging.LogLevel>? values)
-    {
-        if (Filter != null)
-        {
-            Filter.LogLevels = values?.ToHashSet();
-            await OnFilterChanged.InvokeAsync();
-        }
+        return ChangedAsync();
     }
 }

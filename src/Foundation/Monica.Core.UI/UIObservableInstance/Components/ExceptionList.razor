@@ -1,121 +1,23 @@
-@using Monica.UI.Shared.Components.States
-@inject Monica.UI.Shared.Services.MoTimeFormatter UiTime
-@using Monica.Core.UI.Localization
-@using Monica.Core.UI.UIObservableInstance.Models
-@using Monica.UI.UIStackTrace.Components
 @inject IStringLocalizer<ObservableInstanceResource> L
 
-<div class="exception-list">
-    @if (Exceptions == null || !Exceptions.Any())
-    {
-        <MoContentState Compact="true"><MoIcon Icon="@MoIcons.Success" Size="1.5rem" /><p>@L["Shared:States:NoExceptions"]</p></MoContentState>
-    }
-    else
-    {
-        <MudStack Spacing="2">
-        <MudText Typo="Typo.body1">
-            @L["Shared:Counts:ExceptionRecords", Exceptions.Count]
-        </MudText>
-
-        <MudStack Spacing="3">
-            @foreach (var exception in Exceptions)
-            {
-                <MudExpansionPanels>
-                    <MudExpansionPanel Icon="@MoIcons.ChevronDown">
-                        <TitleContent>
-                            <div class="exception-summary">
-                                <span class="exception-summary-icon" aria-hidden="true">
-                                    <MoIcon Icon="@MoIcons.Error" Style="color:var(--mo-color-error)" Size="1.5rem" />
-                                </span>
-                                <div class="exception-summary-content">
-                                    <div class="exception-summary-identity">
-                                        <MudChip T="string" Color="Color.Error" Size="Size.Small" Class="exception-summary-type">
-                                            <span class="exception-summary-type-text">@exception.ExceptionType</span>
-                                        </MudChip>
-                                        <div class="exception-summary-meta">
-                                            <MudText Typo="Typo.caption" Color="Color.Secondary">
-                                                @L.FormatRelativeTime(exception.Timestamp, UiTime)
-                                            </MudText>
-                                        </div>
-                                    </div>
-                                    <div class="exception-summary-message">
-                                        <MudText Typo="Typo.body2">@exception.ExceptionMessage</MudText>
-                                    </div>
-                                </div>
-                            </div>
-                        </TitleContent>
-                        <ChildContent>
-                            <MudPaper Class="pa-3" Elevation="0" Outlined="true">
-                                <MudStack Spacing="3">
-                                    <!-- Exception Details -->
-                                    <div>
-                                        <MudText Typo="Typo.subtitle2">@L["Shared:Fields:ExceptionDetails"]</MudText>
-                                        <MudStack Spacing="2" Class="mt-2">
-                                            <div>
-                                                <MudText Typo="Typo.caption" Color="Color.Secondary">@L["Shared:Fields:ExceptionType"]:</MudText>
-                                                <MudText Typo="Typo.body2">@exception.ExceptionType</MudText>
-                                            </div>
-                                            <div>
-                                                <MudText Typo="Typo.caption" Color="Color.Secondary">@L["Shared:Fields:ExceptionMessage"]:</MudText>
-                                                <MudText Typo="Typo.body2">@exception.ExceptionMessage</MudText>
-                                            </div>
-                                            <div>
-                                                <MudText Typo="Typo.caption" Color="Color.Secondary">@L["Shared:Fields:ExceptionTime"]:</MudText>
-                                                <MudText Typo="Typo.body2">@UiTime.Format(exception.Timestamp)</MudText>
-                                            </div>
-                                        </MudStack>
-                                    </div>
-
-                                    <!-- Stack Trace -->
-                                    @if (!string.IsNullOrEmpty(exception.ExceptionStackTrace))
-                                    {
-                                        <div>
-                                            <MudText Typo="Typo.subtitle2" Class="mb-2">@L["Shared:Fields:StackTrace"]</MudText>
-                                            <div class="exception-evidence">
-                                                <StackTraceViewer Message="@exception.ExceptionStackTrace" />
-                                            </div>
-                                        </div>
-                                    }
-
-                                    <!-- Context Information (if available) -->
-                                    @if (!string.IsNullOrEmpty(exception.Message))
-                                    {
-                                        <div>
-                                            <MudText Typo="Typo.caption" Color="Color.Secondary">@L["Shared:Fields:Context"]:</MudText>
-                                            <MudText Typo="Typo.body2">@exception.Message</MudText>
-                                        </div>
-                                    }
-
-                                    <!-- State Change Info (if applicable) -->
-                                    @if (exception.IsStateTransition)
-                                    {
-                                        <div>
-                                            <MudText Typo="Typo.caption" Color="Color.Secondary" Class="mb-1">@L["Shared:Fields:StateChange"]:</MudText>
-                                            <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2">
-                                                <MudPaper Class="pa-2 flex-grow-1" Elevation="0" Outlined="true">
-                                                    <MudText Typo="Typo.caption" Color="Color.Secondary">@L["Shared:Fields:Previous"]:</MudText>
-                                                    <MudText Typo="Typo.caption">@exception.PreviousStateDisplay</MudText>
-                                                </MudPaper>
-                                                <MoIcon Icon="@MoIcons.ArrowRight" Size="1.25rem" />
-                                                <MudPaper Class="pa-2 flex-grow-1" Elevation="0" Outlined="true">
-                                                    <MudText Typo="Typo.caption" Color="Color.Secondary">@L["Shared:Fields:After"]:</MudText>
-                                                    <MudText Typo="Typo.caption">@exception.CurrentStateDisplay</MudText>
-                                                </MudPaper>
-                                            </MudStack>
-                                        </div>
-                                    }
-                                </MudStack>
-                            </MudPaper>
-                        </ChildContent>
-                    </MudExpansionPanel>
-                </MudExpansionPanels>
-            }
-        </MudStack>
-        </MudStack>
-    }
-</div>
+@if (Exceptions is not { Count: > 0 } entries)
+{
+    <MoContentState Compact="true" role="status">
+        <MoIcon Icon="@MoIcons.Success" Size="1.5rem" /> <p>@L["Shared:States:NoExceptions"]</p>
+    </MoContentState>
+}
+else
+{
+    <div class="exception-list">
+        <p>@L["Shared:Counts:ExceptionRecords", entries.Count]</p>
+        @foreach (var entry in entries)
+        {
+            <ObservableExceptionEvidence @key="entry" Entry="entry" ShowContext="true" />
+        }
+    </div>
+}
 
 @code {
-    [Parameter]
-    public List<ObservableStateHistoryViewModel>? Exceptions { get; set; }
+    /// <summary>Retained exception entries in the order provided by the caller.</summary>
+    [Parameter] public List<ObservableStateHistoryViewModel>? Exceptions { get; set; }
 }
