@@ -29,8 +29,8 @@ public partial class UIOpenTelemetryDashboardPage : IAsyncDisposable
     private int _revisions;
     private string? _instrumentId;
     private string? _encodedSeries;
-    private string _overviewUrl = PAGE_URL;
-    private string _seriesUrl = SERIES_URL;
+    private string _overviewUrl = TelemetryRoute.OVERVIEW;
+    private string _seriesUrl = TelemetryRoute.SERIES;
     private (bool SeriesPage, string? Instrument, string? Series)? _routeSelection;
     private (string? Instrument, string? Series)? _appliedSelection;
 
@@ -95,15 +95,16 @@ public partial class UIOpenTelemetryDashboardPage : IAsyncDisposable
     {
         if (_disposed) return;
         var uri = new Uri(location);
-        var path = uri.AbsolutePath.TrimEnd('/');
-        if (!path.Equals(PAGE_URL, StringComparison.OrdinalIgnoreCase) &&
-            !path.Equals(SERIES_URL, StringComparison.OrdinalIgnoreCase)) return;
+        var path = Navigation.ToBaseRelativePath(location).Split('?', '#')[0].TrimEnd('/');
+        if (!path.Equals(TelemetryRoute.OVERVIEW, StringComparison.OrdinalIgnoreCase) &&
+            !path.Equals(TelemetryRoute.SERIES, StringComparison.OrdinalIgnoreCase)) return;
 
-        _seriesPage = path.Equals(SERIES_URL, StringComparison.OrdinalIgnoreCase);
+        _seriesPage = path.Equals(TelemetryRoute.SERIES, StringComparison.OrdinalIgnoreCase);
         Query = TelemetryRoute.Read(uri);
         if (!_seriesPage) _overviewUrl = TelemetryRoute.Update(uri, ("export", null));
-        else if (Query.ContainsKey("return"))
-            _overviewUrl = TelemetryRoute.OverviewReturn(Query["return"]);
+        else
+            _overviewUrl = TelemetryRoute.OverviewReturn(Query.GetValueOrDefault("return"),
+                Navigation.ToAbsoluteUri(TelemetryRoute.OVERVIEW).AbsolutePath);
 
         var selection = (_seriesPage, Query.GetValueOrDefault("instrument"), Query.GetValueOrDefault("series"));
         if (_state is null || _routeSelection == selection)

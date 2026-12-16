@@ -1,28 +1,8 @@
 @using Monica.Configuration.UI.Localization
 @inject IStringLocalizer<ConfigurationUIResource> L
 
-<style>
-    .mud-dialog.configuration-complex-modal {
-        width: min(1220px, 95vw);
-        height: min(860px, 90dvh);
-        max-height: 90dvh;
-        overflow: hidden;
-    }
-    .configuration-complex-modal .configuration-complex-titlebar,
-    .configuration-complex-modal .configuration-complex-footer { flex: none; padding: 0; }
-    .configuration-complex-modal .configuration-complex-content {
-        display: flex;
-        flex-direction: column;
-        min-height: 0;
-        padding: 0;
-        overflow: hidden;
-    }
-    @@media (max-width: 760px) {
-        .mud-dialog.configuration-complex-modal { width: 100%; height: 100dvh; max-height: 100dvh; margin: 0; border-radius: 0; }
-    }
-</style>
-
-<MudDialog Class="configuration-complex-modal" TitleClass="configuration-complex-titlebar" ContentClass="configuration-complex-content" ActionsClass="configuration-complex-footer">
+<div class="configuration-complex-shell">
+<MoDialog Class="configuration-complex-modal" Width="1220px" DismissRequested="Cancel" DismissOnBackdrop="false">
     <TitleContent>
         <div class="configuration-complex-heading">
             <div class="configuration-complex-identity">
@@ -67,13 +47,10 @@
                 <button type="button" class="mo-button mo-vl-button" data-variant="outlined" data-size="small" disabled="@(_validationErrors.Count > 0)" @onclick="SwitchToJson"><MoIcon Icon="@MoIcons.Braces" />
                     @L["Dialogs:ComplexEditor:Actions:EditAsJson"]
                 </button>
-                <button type="button" class="configuration-complex-icon" title="@L["Common:Actions:Close"]" aria-label="@L["Common:Actions:Close"]" @onclick="Cancel">
-                    <MoIcon Icon="@MoIcons.Close" Size="17px" />
-                </button>
             </div>
         </div>
     </TitleContent>
-    <DialogContent>
+    <ChildContent>
         <div class="configuration-complex-editor">
             @if (_mode == EditorMode.Visual)
             {
@@ -310,8 +287,8 @@
                 </div>
             }
         </div>
-    </DialogContent>
-    <DialogActions>
+    </ChildContent>
+    <FooterContent>
         <div class="configuration-complex-actions">
             <div role="status">
                 @if (_validationErrors.Count > 0)
@@ -327,8 +304,9 @@
                 <button type="button" class="mo-button mo-vl-button" data-tone="primary" data-variant="filled" disabled="@(!CanStage)" @onclick="Apply"><MoIcon Icon="@MoIcons.Save" />@StageButtonText</button>
             </div>
         </div>
-    </DialogActions>
-</MudDialog>
+    </FooterContent>
+</MoDialog>
+</div>
 
 @code {
     private RenderFragment EntryAdder => @<div class="configuration-complex-adder">
@@ -369,7 +347,7 @@
                                            IsModified="@modified"
                                            ValidationIssue="@error"
                                            ValueChanged="result => OnScalarFieldChanged(field, ownerPath, schema, result)" />
-                @if (error is not null && !ScalarEditorShowsInlineError(field)) { <p class="configuration-complex-field-error">@error.Message</p> }
+                @if (error is not null) { <p class="configuration-complex-field-error" role="alert">@error.Message</p> }
             </div>
         }
         @foreach (var field in schema.Children.Where(child => child.IsScalarCollection()))

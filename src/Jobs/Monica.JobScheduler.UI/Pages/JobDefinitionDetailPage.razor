@@ -58,7 +58,7 @@
                                     <button type="button" aria-pressed="@((SelectedView == view).ToString().ToLowerInvariant())" @onclick="@(() => SelectView(view))">@L[$"Workspace:Views:{view}"]</button>
                                 }
                             </div>
-                            <a href="@($"/job-scheduler/statistics?owner={Uri.EscapeDataString(summary.Definition.OwnerKey)}&job={Uri.EscapeDataString(summary.Definition.Declaration.JobKey)}")">@L["Workspace:Navigation:Statistics"] <MoIcon Icon="@MoIcons.ArrowUpRight" Size="1rem" /></a>
+                            <a href="@($"job-scheduler/statistics?owner={Uri.EscapeDataString(summary.Definition.OwnerKey)}&job={Uri.EscapeDataString(summary.Definition.Declaration.JobKey)}")">@L["Workspace:Navigation:Statistics"] <MoIcon Icon="@MoIcons.ArrowUpRight" Size="1rem" /></a>
                         </div>
                         @if (SelectedView == "schedule")
                         {
@@ -98,7 +98,7 @@
                                     @if (state.AnalyticsError is {} analyticsError) { <div class="mo-alert" role="status" data-tone="warning">@analyticsError</div> }
                                 </section>
                                 <section class="job-detail-page__reading"><p>@L["Workspace:RetainedHistory"]</p><b>@state.RecentActivity.TotalCount.ToString("N0") @L["Workspace:RecordsUnit"]</b><small>@L["Workspace:RetainedHistoryDescription"]</small><div><span>@L["Policy:Fields:MaxRecords"]</span><b>@(summary.Definition.EffectiveConfiguration.MaxRetainedHistoryRecords == 0 ? L["Policy:Values:NoLimit"] : summary.Definition.EffectiveConfiguration.MaxRetainedHistoryRecords.ToString())</b></div><div><span>@L["Policy:Fields:MaxDays"]</span><b>@(summary.Definition.EffectiveConfiguration.MaxRetentionDays is {} days ? L["Policy:Values:Days",days] : L["Policy:Values:NoLimit"])</b></div></section>
-                                <section class="job-detail-page__reading"><p>@L["JobDetail:Contract:DefinitionObserved"]</p><b>@TimePresentation.FormatTimestamp(summary.Definition.LastObservedAtUtc)</b><small>@L["Workspace:DefinitionObservationNote"]</small><a href="@($"/job-scheduler/runtime?q={Uri.EscapeDataString(summary.Definition.OwnerKey)}")">@L["Workspace:Navigation:Runtime"] <MoIcon Icon="@MoIcons.ArrowRight" Size="14px"/></a></section>
+                                <section class="job-detail-page__reading"><p>@L["JobDetail:Contract:DefinitionObserved"]</p><b>@TimePresentation.FormatTimestamp(summary.Definition.LastObservedAtUtc)</b><small>@L["Workspace:DefinitionObservationNote"]</small><a href="@($"job-scheduler/runtime?q={Uri.EscapeDataString(summary.Definition.OwnerKey)}")">@L["Workspace:Navigation:Runtime"] <MoIcon Icon="@MoIcons.ArrowRight" Size="14px"/></a></section>
                             </aside>
                         </div>
                         }

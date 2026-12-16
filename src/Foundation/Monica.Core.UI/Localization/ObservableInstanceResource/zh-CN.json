@@ -16,6 +16,7 @@
       "LoadMore": "加载更多 (剩余 {0} 条)"
     },
     "Fields": {
+      "PageSize": "每页行数",
       "InstanceId": "实例ID",
       "Name": "名称",
       "Type": "类型",
@@ -47,8 +48,8 @@
       "StateChangedAt": "状态变更时间",
       "RunningDuration": "运行时长",
       "AverageHistory": "平均历史记录",
-      "HealthRate": "健康率",
-      "HealthyInstanceRatio": "无异常实例占比",
+      "HealthRate": "健康或未知",
+      "HealthyInstanceRatio": "健康及状态未知的实例占全部注册实例的比例",
       "TopTypeDistribution": "Top 类型分布",
       "TopGroupDistribution": "Top 组分布",
       "PerInstance": "{0} 条/实例"
@@ -482,8 +483,7 @@
     "ClearRejectedToast": "已捕获的注册代次不再有效（实例已重新注册或注销）。请先刷新后再清除。",
     "CopyHost": "复制主机名 {0}",
     "HealthFilter": "当前映射健康状态",
-    "DatePlaceholder": "日期",
-    "TimePlaceholder": "时间",
+    "ClearDate": "清除{0}",
     "TimePart": "{0}的时间",
     "BucketMax": "峰值 {0}",
     "BucketInterval": "时间区间",

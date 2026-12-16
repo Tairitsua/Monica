@@ -69,8 +69,7 @@
     "Details": "详情",
     "Inspect": "查看 {0}",
     "NoMatches": "没有匹配的证据。",
-    "NoMatchesHelp": "修改或清除查询以查看已捕获记录。",
-    "PageRange": "第 {0}–{1} 条，共 {2} 条"
+    "NoMatchesHelp": "修改或清除查询以查看已捕获记录。"
   },
   "Navigation": {
     "Category": "执行计时"

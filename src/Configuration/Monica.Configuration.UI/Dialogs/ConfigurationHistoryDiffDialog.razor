@@ -1,11 +1,11 @@
 @inject ConfigurationFacade Facade
-@inject IDialogService DialogService
+@inject MoDialogs Dialogs
 @inject IStringLocalizer<ConfigurationUIResource> L
 @implements IAsyncDisposable
 
-<MudDialog Class="configuration-history-dialog" Style="width:min(1200px,95vw);max-height:92dvh">
+<MoDialog Class="configuration-history-dialog" Width="1200px">
     <TitleContent><MoDialogHeading Text="@(Title ?? L["History:Dialog:Title"].Value)" /></TitleContent>
-    <DialogContent>
+    <ChildContent>
         <div class="mo-grid mo-gap-2">
             <div class="mo-grid-item mo-xs-12 mo-md-4">
                 <div class="mo-stack mo-gap-1">
@@ -48,20 +48,20 @@
                 }
             </div>
         </div>
-    </DialogContent>
-    <DialogActions>
-        <button type="button" class="mo-button" data-variant="text" @onclick="() => MudDialog.Cancel()">@L["Common:Actions:Close"]</button>
+    </ChildContent>
+    <FooterContent>
+        <button type="button" class="mo-button" data-variant="text" @onclick="() => Dialog.Cancel()">@L["Common:Actions:Close"]</button>
         @if (AllowRollback)
         {
             <MoAuthorize Permission="@ConfigurationPermissions.Edit" Context="access">
                 <button type="button" class="mo-button" data-tone="warning" data-variant="filled" disabled="@(_rollingBack || _selected.Count == 0)" @onclick="OpenRollbackAsync">@L["Rollback:Confirm"]</button>
             </MoAuthorize>
         }
-    </DialogActions>
-</MudDialog>
+    </FooterContent>
+</MoDialog>
 
 @code {
-    [CascadingParameter] private IMudDialogInstance MudDialog { get; set; } = null!;
+    [CascadingParameter] private MoDialogSession Dialog { get; set; } = null!;
     [Parameter] public IReadOnlyList<ConfigurationValueHistory> Rows { get; set; } = [];
     [Parameter] public IReadOnlyList<ConfigurationDefinitionSummary> Definitions { get; set; } = [];
     [Parameter] public ConfigurationDefinition? Definition { get; set; }
@@ -83,6 +83,7 @@
 
     protected override async Task OnInitializedAsync()
     {
+        if (!Dialog.TryRegisterRetirement(() => RetireAsync().AsTask())) return;
         if (Definition is { } definition) _schemas[definition.DefinitionKey] = definition;
         _rows.AddRange(InitialPage?.Items ?? Rows);
         _nextCursor = InitialPage?.NextCursor;
@@ -140,14 +141,14 @@
         {
             await RunAsync(async _ =>
             {
-                var parameters = new DialogParameters<RollbackConfirmationDialog>
+                var parameters = new Dictionary<string, object?>
                 {
-                    { dialog => dialog.GroupRows, rows }, { dialog => dialog.Group, _nextCursor is null && rows.Length == _rows.Count ? Group : null }
+                    [nameof(RollbackConfirmationDialog.GroupRows)] = rows,
+                    [nameof(RollbackConfirmationDialog.Group)] = _nextCursor is null && rows.Length == _rows.Count ? Group : null
                 };
-                var result = await _operations.ShowDialogAsync(() => DialogService.ShowAsync<RollbackConfirmationDialog>(L["Rollback:SelectionTitle"], parameters,
-                    new DialogOptions { MaxWidth = MaxWidth.ExtraLarge, FullWidth = true, CloseOnEscapeKey = true }));
-                if (!_operations.IsRetired && result is { Canceled: false, Data: ConfigurationMutationGroupApplyResult applied })
-                    MudDialog.Close(DialogResult.Ok(applied));
+                var result = await _operations.ShowDialogAsync(() => Dialogs.Open<RollbackConfirmationDialog>(L["Rollback:SelectionTitle"], parameters));
+                if (!_operations.IsRetired && result is { Accepted: true, Value: ConfigurationMutationGroupApplyResult applied })
+                    Dialog.Accept(applied);
             });
         }
         finally { if (!_operations.IsRetired) _rollingBack = false; }
@@ -163,5 +164,7 @@
         catch (OperationCanceledException) when (_operations.IsRetired) { }
     }
 
-    public ValueTask DisposeAsync() => _operations.RetireAsync();
+    public ValueTask DisposeAsync() => RetireAsync();
+
+    private ValueTask RetireAsync() => _operations.RetireAsync();
 }

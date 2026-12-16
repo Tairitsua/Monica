@@ -165,17 +165,19 @@
     color: var(--mo-color-text-muted); padding: 3px 7px; font: 400 11.5px/1.1 var(--mo-font-family-mono);
 }
 ::deep .oi-inv-title h2, ::deep .oi-hz-title h2 { font-size: 15.5px; font-weight: 600; line-height: 1.4; color: var(--mo-color-text); }
-::deep .oi-tools .mud-input-control, ::deep .oi-field .mud-input-control { margin: 0; }
-::deep .oi-tools .mud-select, ::deep .oi-field .mud-select { min-width: 0; width: 100%; }
-::deep .oi-select .mud-input, ::deep .oi-field .mud-input { height: 34px; margin: 0; font-size: 12.5px; }
-::deep .oi-select .mud-input-slot, ::deep .oi-field .mud-input-slot { padding: 7px 11px; }
-::deep .oi-select .mud-input-adornment, ::deep .oi-field .mud-input-adornment { margin: 0 8px 0 2px; }
-::deep .oi-select .mud-input-adornment .mud-icon-root, ::deep .oi-field .mud-input-adornment .mud-icon-root { font-size: 16px; }
+::deep :is(.oi-select, .oi-field) select.mo-input {
+    width: 100%;
+    min-width: 0;
+    height: 34px;
+    margin: 0;
+    padding: 6px 9px;
+    font-size: 12.5px;
+    font-weight: 400;
+}
 ::deep .oi-search > :is(.mo-icon, svg) { position: absolute; inset-inline-start: 11px; color: var(--mo-color-text-muted); pointer-events: none; }
 ::deep .oi-tools .oi-select { flex: 0 1 200px; }
 ::deep .oi-tools .oi-select.oi-sort { flex-basis: 190px; }
 ::deep .oi-tools .oi-evidence-select { flex-basis: 218px; }
-::deep .oi-tools .oi-evidence-select .mud-input-slot { padding-inline-end: 4px; }
 ::deep .oi-filters .mo-vl-chip { min-height: 30px; }
 ::deep .oi-inv-head .mo-vl-segment button, ::deep .oi-hz-controls .mo-vl-segment button { min-height: 28px; padding-inline: 11px; font-size: 12.5px; }
 ::deep .oi-hz-controls { max-width: 100%; }
@@ -202,10 +204,8 @@
 
 
 .oi-page ::deep .oi-refresh { min-height: 34px; padding-inline: 15px; }
-.oi-page ::deep .oi-refresh:hover:not(:disabled) { background: color-mix(in srgb, var(--mo-color-accent) 86%, var(--mo-color-text)); }
-.oi-page ::deep :is(.oi-inv, .oi-hz, .oi-exstrip) .mud-button-outlined { border-color: var(--mo-color-input-border); }
-.oi-page ::deep :is(.oi-inv, .oi-hz, .oi-exstrip) .mud-button-outlined:hover { border-color: var(--mo-color-accent); }
-.oi-page ::deep :is(.oi-select, .oi-field) .mud-input-slot { font-weight: 400; }
+.oi-page ::deep :is(.oi-inv, .oi-hz, .oi-exstrip) .mo-button[data-variant="outlined"] { border-color: var(--mo-color-input-border); }
+.oi-page ::deep :is(.oi-inv, .oi-hz, .oi-exstrip) .mo-button[data-variant="outlined"]:hover { border-color: var(--mo-color-accent); }
 
 @container oi-page (max-width: 560px) {
     .oi-page ::deep .mo-vl-masthead__identity { gap: 16px; }

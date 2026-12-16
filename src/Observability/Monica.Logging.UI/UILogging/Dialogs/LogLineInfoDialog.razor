@@ -3,17 +3,20 @@
 @using Monica.UI.Shared.Components.Dialogs
 @inject IStringLocalizer<LoggingResource> L
 
-<MudDialog>
-    <TitleContent><MoDialogHeading Text="@L["Workbench:Inspector:Title"]" /></TitleContent>
-    <DialogContent>
+<MoDialog>
+    <ChildContent>
         <LogLineEvidenceContent Evidence="@_evidence" CopyRawRequested="@CopyRawRequested" />
-    </DialogContent>
-    <DialogActions><div class="log-inspector-actions"><MudButton OnClick="Close" Color="Color.Primary" Variant="Variant.Text">@L["Workbench:Inspector:Close"]</MudButton></div></DialogActions>
-</MudDialog>
+    </ChildContent>
+    <FooterContent>
+        <button type="button" class="mo-button" data-tone="primary" data-variant="text" @onclick="Dialog.Cancel">
+            @L["Workbench:Inspector:Close"]
+        </button>
+    </FooterContent>
+</MoDialog>
 
 @code {
-    [CascadingParameter] private IMudDialogInstance MudDialog { get; set; } = default!;
-    /// <summary>Gets or sets a legacy line. Its initial value is frozen when no explicit evidence is supplied.</summary>
+    [CascadingParameter] private MoDialogSession Dialog { get; set; } = default!;
+    /// <summary>Gets or sets a single line. Its initial value is frozen when no explicit evidence is supplied.</summary>
     [Parameter] public LogLineViewModel? Line { get; set; }
     /// <summary>Gets or sets detached source-qualified evidence captured before opening the native dialog.</summary>
     [Parameter] public LogLineEvidence? Evidence { get; set; }
@@ -21,5 +24,4 @@
     [Parameter] public EventCallback<string> CopyRawRequested { get; set; }
     private LogLineEvidence? _evidence;
     protected override void OnParametersSet() => _evidence ??= Evidence ?? (Line is null ? null : LogLineEvidence.Capture(Line, null, null, 0));
-    private void Close() => MudDialog.Close();
 }

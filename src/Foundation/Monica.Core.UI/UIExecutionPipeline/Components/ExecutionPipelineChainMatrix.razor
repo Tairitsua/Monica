@@ -180,7 +180,6 @@
     private IJSObjectReference? _controller;
     private string? _focusKey, _tabKey, _reading;
     private int? _hotColumn;
-    private (int Index, bool Compact)? _openMenu;
     private bool _retired;
     private PipelineRow[] _menuRows = [];
     private HashSet<string> _repeatedNames = [];
@@ -241,13 +240,6 @@
     private void ReadCell(PipelineRow row, PipelineRegistration reg) => SetReading(!row.Applies(reg)
         ? L["Pipeline:ReadoutCellWithout", reg.Name, row.Name] : row.Joins(reg)
             ? L["Pipeline:ReadoutCellJoin", reg.Name, row.Name] : L["Pipeline:ReadoutCellWith", reg.Name, row.Name], reg.Index);
-    private void MenuChanged(int index, bool compact, bool open)
-    {
-        if (open) _openMenu = (index, compact);
-        else if (_openMenu == (index, compact)) _openMenu = null;
-    }
-    private static Task HandleMenuKey(MenuContext menu, KeyboardEventArgs args) =>
-        args.Key == "Escape" ? menu.CloseAllAsync() : Task.CompletedTask;
     private Task FilterBehavior(PipelineRegistration reg, bool applied) => ChangeQuery.InvokeAsync(Query with
         { Behavior = reg.Key, Applied = applied ? null : "0", Open = null });
 
@@ -262,40 +254,43 @@
         @{
             var matched = _menuRows.Count(row => row.Applies(reg));
         }
-        <div class="@(compact ? "ep-compact-menu" : "ep-col-menu")" style="@(compact ? null : Column(reg))">
-            <MudMenu AnchorOrigin="Origin.BottomLeft" TransformOrigin="Origin.TopLeft" Dense="true" Modal="false"
-                     Open="@(_openMenu == (reg.Index, compact))" OpenChanged="@(open => MenuChanged(reg.Index, compact, open))"
-                     PopoverClass="ep-menu-popover" aria-label="@L["Pipeline:HeadMenu", reg.Name]">
-                <ActivatorContent Context="menu">
-                    @if (compact)
-                    {
-                        <button type="button" class="ep-chip is-head @reg.Band.Role.ToCssClass()" aria-haspopup="menu"
-                                aria-expanded="@PipelineDisplay.Aria(_openMenu == (reg.Index, compact))"
-                                @onkeydown="@(args => HandleMenuKey(menu, args))" @onclick="@(args => menu.ToggleAsync(args))">
-                            <i class="ep-node" aria-hidden="true"></i>@PipelineDisplay.BreakName(reg.Label)<b class="mo-vl-mono">@reg.Applied</b>
-                        </button>
-                    }
-                    else
-                    {
-                        <button type="button" class="ep-col @reg.Band.Role.ToCssClass() @Hot(reg)" aria-haspopup="menu"
-                                aria-expanded="@PipelineDisplay.Aria(_openMenu == (reg.Index, compact))"
-                                aria-label="@L["Pipeline:ReadoutColumn", reg.Name, reg.Applied, View.Plans.Length]"
-                                @onfocus="@(() => ReadColumn(reg, reg.Applied, View.Plans.Length))"
-                                @onpointerenter="@(() => ReadColumn(reg, reg.Applied, View.Plans.Length))"
-                                @onkeydown="@(args => HandleMenuKey(menu, args))" @onclick="@(args => menu.ToggleAsync(args))">
-                            <span class="ep-col-name">@PipelineDisplay.BreakName(reg.Label)</span>
-                            <span class="ep-col-meta mo-vl-mono"><span>@reg.Registration.Order</span><b>@reg.Applied</b></span>
-                        </button>
-                    }
-                </ActivatorContent>
-                <ChildContent>
-                    <div class="ep-menu-title"><b>@reg.Name</b><small class="mo-vl-mono">@L["Pipeline:Order", reg.Registration.Order]</small></div>
-                    <MudMenuItem Icon="@MoIcons.Filter" Disabled="@(matched == 0)" OnClick="@(() => FilterBehavior(reg, true))">@L["Pipeline:HeadWith", matched]</MudMenuItem>
-                    <MudMenuItem Icon="@MoIcons.FilterOff" Disabled="@(matched == _menuRows.Length)" OnClick="@(() => FilterBehavior(reg, false))">@L["Pipeline:HeadWithout", _menuRows.Length - matched]</MudMenuItem>
-                    <MudMenuItem Icon="@MoIcons.Info" OnClick="@(() => InspectBehavior.InvokeAsync(reg.Key))">@L["Pipeline:HeadDetails"]</MudMenuItem>
-                </ChildContent>
-            </MudMenu>
-        </div>
+        <MoPopover @key="reg.Key" Menu="true" Context="menu">
+            <div @attributes="menu.Root" class="mo-menu @(compact ? "ep-compact-menu" : "ep-col-menu")"
+                 style="@(compact ? null : Column(reg))">
+                @if (compact)
+                {
+                    <button @attributes="menu.Trigger" type="button" class="ep-chip is-head @reg.Band.Role.ToCssClass()"
+                            aria-label="@L["Pipeline:HeadMenu", reg.Name]">
+                        <i class="ep-node" aria-hidden="true"></i>@PipelineDisplay.BreakName(reg.Label)<b class="mo-vl-mono">@reg.Applied</b>
+                    </button>
+                }
+                else
+                {
+                    <button @attributes="menu.Trigger" type="button" class="ep-col @reg.Band.Role.ToCssClass() @Hot(reg)"
+                            aria-label="@L["Pipeline:ReadoutColumn", reg.Name, reg.Applied, View.Plans.Length]"
+                            @onfocus="@(() => ReadColumn(reg, reg.Applied, View.Plans.Length))"
+                            @onpointerenter="@(() => ReadColumn(reg, reg.Applied, View.Plans.Length))">
+                        <span class="ep-col-name">@PipelineDisplay.BreakName(reg.Label)</span>
+                        <span class="ep-col-meta mo-vl-mono"><span>@reg.Registration.Order</span><b>@reg.Applied</b></span>
+                    </button>
+                }
+                <div @attributes="menu.Popup" class="mo-menu-list" popover="manual" tabindex="-1"
+                     aria-label="@L["Pipeline:HeadMenu", reg.Name]">
+                    <div class="ep-menu-title" role="presentation"><b>@reg.Name</b><small class="mo-vl-mono">@L["Pipeline:Order", reg.Registration.Order]</small></div>
+                    <button type="button" role="menuitem" tabindex="-1" disabled="@(matched == 0)"
+                            @onclick="() => FilterBehavior(reg, true)">
+                        <MoIcon Icon="@MoIcons.Filter" /> @L["Pipeline:HeadWith", matched]
+                    </button>
+                    <button type="button" role="menuitem" tabindex="-1" disabled="@(matched == _menuRows.Length)"
+                            @onclick="() => FilterBehavior(reg, false)">
+                        <MoIcon Icon="@MoIcons.FilterOff" /> @L["Pipeline:HeadWithout", _menuRows.Length - matched]
+                    </button>
+                    <button type="button" role="menuitem" tabindex="-1" @onclick="() => InspectBehavior.InvokeAsync(reg.Key)">
+                        <MoIcon Icon="@MoIcons.Info" /> @L["Pipeline:HeadDetails"]
+                    </button>
+                </div>
+            </div>
+        </MoPopover>
     </text>;
 
     /// <summary>Removes the browser-side keyboard listener after any admitted attachment.</summary>

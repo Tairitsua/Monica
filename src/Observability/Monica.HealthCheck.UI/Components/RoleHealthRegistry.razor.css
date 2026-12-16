@@ -6,12 +6,7 @@
 .rh-search input { flex:1; min-width:0; border:0; background:transparent; color:var(--mo-color-text); font-size:13px; outline:0; }
 .rh-search:focus-within,.rh-select:focus-within { box-shadow:inset 0 0 0 1px var(--mo-color-accent); }
 .rh-select { display:inline-flex; align-items:center; gap:7px; min-width:0; height:34px; padding-inline-start:10px; box-shadow:inset 0 0 0 1px var(--mo-color-input-border); border-radius:6px; color:var(--mo-color-text-muted); font-size:12.5px; }
-.rh-select ::deep .mud-input-control { min-width:96px; max-width:210px; margin:0; }
-.rh-select ::deep .mud-input-outlined { height:34px; }
-.rh-select ::deep .mud-input-slot { padding:0 5px; font-size:12.5px; }
-.rh-select ::deep .mud-input-outlined-border { border-color:transparent; }
-.rh-select ::deep .mud-input-adornment-end { margin:0 5px; }
-.rh-select ::deep .mud-input-adornment-end svg { width:16px; height:16px; }
+.rh-select select.mo-input { min-height:34px; border-color:transparent; padding:4px 5px; font-size:12.5px; min-width:96px; max-width:210px; margin:0; }
 .rh-inspect { display:inline-grid; place-items:center; width:30px; height:30px; border-radius:6px; color:var(--mo-color-text-muted); }
 .rh-inspect:hover,.rh-inspect:focus-visible { background:var(--mo-color-hover); color:var(--mo-color-accent); }
 .rh-inspect:active { background:var(--mo-color-hover); }
@@ -24,8 +19,19 @@
 .rh-toggle { display:flex; align-items:center; gap:7px; margin-inline-start:auto; font-size:12px; }
 .rh-id { font-family:var(--mo-font-family-mono); font-weight:600; color:var(--mo-color-text); overflow-wrap:anywhere; }
 .rh-id:hover { text-decoration:underline; }
-.rh-registry ::deep .mud-table-cell { padding:11px 18px; font-size:13px; overflow-wrap:anywhere; }
-.rh-registry ::deep thead { background:var(--mo-color-surface-muted); }
-.rh-registry ::deep .mud-table-cell small { display:block; margin-top:4px; color:var(--mo-color-text-muted); }
+.rh-table :is(th, td) { padding:11px 18px; font-size:13px; overflow-wrap:anywhere; }
+.rh-table thead { background:var(--mo-color-surface-muted); }
+.rh-table :is(th, td) small { display:block; margin-top:4px; color:var(--mo-color-text-muted); }
 .rh-registry footer { border-top:1px solid var(--mo-color-divider); padding:9px 18px; font-size:12px; color:var(--mo-color-text-muted); }
-@container page (max-width:640px) { .rh-toolbar {padding:10px;} .rh-inputs {align-items:stretch;} .rh-select {flex:1 1 140px; justify-content:space-between;} .rh-select ::deep .mud-input-control {min-width:0;} .rh-toggle {margin-inline-start:0;} }
+@container page (max-width:640px) { .rh-toolbar {padding:10px;} .rh-inputs {align-items:stretch;} .rh-select {flex:1 1 140px; justify-content:space-between;} .rh-select select.mo-input {min-width:0;} .rh-toggle {margin-inline-start:0;} }
+
+.rh-table .is-selected { background: color-mix(in srgb, var(--mo-color-accent) 8%, transparent); }
+.rh-table .is-faulted { background: color-mix(in srgb, var(--mo-color-error) 5%, transparent); }
+.rh-table .is-remote { color: var(--mo-color-text-muted); }
+
+@container page (max-width: 640px) {
+    .rh-table thead { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); }
+    .rh-table :is(tbody, tr) { display: block; }
+    .rh-table tbody td { display: grid; grid-template-columns: minmax(5rem, 32%) 1fr; justify-items: start; gap: 6px; white-space: normal; }
+    .rh-table td::before { content: attr(data-label); color: var(--mo-color-text-muted); grid-row: 1 / span 3; }
+}

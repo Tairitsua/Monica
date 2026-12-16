@@ -2,7 +2,7 @@
 @using Monica.Core.UI.UIExecutionPipeline.Support
 @inject IStringLocalizer<ExecutionPipelineResource> L
 
-<span class="@("execution-pipeline-status execution-pipeline-status--" + Size.ToString().ToLowerInvariant())" data-status="@Status">
+<span class="execution-pipeline-status" data-size="@Size" data-status="@Status" title="@L["Page:Help:Concepts:PlanStatus"]">
     <MoIcon Icon="@ExecutionPipelinePresentation.GetStatusIcon(Status)" Size="1.25rem" />
     <span>@L[$"Page:Statuses:{Status}"]</span>
 </span>
@@ -11,6 +11,7 @@
     [Parameter]
     public ExecutionPipelinePlanStatus Status { get; set; }
 
+    /// <summary>Badge size. Use small, medium or large. Defaults to medium.</summary>
     [Parameter]
-    public Size Size { get; set; } = Size.Medium;
+    public string Size { get; set; } = "medium";
 }

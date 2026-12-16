@@ -13,9 +13,9 @@
 @inject ICallerPrincipalResolver Caller
 @inject IStringLocalizer<ConfigurationUIResource> L
 
-<MudDialog>
+<MoDialog Width="58rem">
     <TitleContent><MoDialogHeading Text="@Title" /></TitleContent>
-    <DialogContent>
+    <ChildContent>
         <div class="mo-stack mo-gap-3">
             <p class="mo-text mo-body2" data-tone="secondary">@L["ImportExport:Export:Subtitle"]</p>
 
@@ -55,14 +55,14 @@
                 <ConfigurationPackageProgressPanel Progress="@_progress" />
             }
         </div>
-    </DialogContent>
-    <DialogActions>
+    </ChildContent>
+    <FooterContent>
         <button type="button" class="mo-button" data-variant="text" @onclick="Cancel">@L["Common:Actions:Cancel"]</button>
         <button type="button" class="mo-button" data-tone="primary" data-variant="filled" disabled="@(_downloadInteropSession is null || _exporting)" @onclick="DownloadAsync"><MoIcon Icon="@MoIcons.Download" />
             @(_exporting ? L["Common:States:Loading"] : L["Common:Actions:Download"])
         </button>
-    </DialogActions>
-</MudDialog>
+    </FooterContent>
+</MoDialog>
 
 @code {
     private const string PACKAGE_CONTENT_TYPE = "application/json;charset=utf-8";
@@ -73,7 +73,7 @@
         DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull
     };
 
-    [CascadingParameter] private IMudDialogInstance MudDialog { get; set; } = null!;
+    [CascadingParameter] private MoDialogSession Dialog { get; set; } = null!;
     [Parameter] public string? DefinitionKey { get; set; }
     [Parameter] public string? DefinitionDisplayName { get; set; }
 
@@ -99,6 +99,7 @@
 
     protected override async Task OnInitializedAsync()
     {
+        if (!Dialog.TryRegisterRetirement(() => RetireAsync().AsTask())) return;
         _environmentName = HostEnvironment.EnvironmentName;
         _systemVersion = Assembly.GetEntryAssembly()?.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion
                          ?? Assembly.GetEntryAssembly()?.GetName().Version?.ToString();
@@ -161,7 +162,7 @@
                 json);
             if (!_disposed && downloaded)
             {
-                MudDialog.Close(DialogResult.Ok(true));
+                Dialog.Accept(true);
             }
         }
         catch (Exception ex) when (!_disposed)
@@ -208,10 +209,12 @@
 
     private void Cancel()
     {
-        MudDialog.Cancel();
+        Dialog.Cancel();
     }
 
-    public ValueTask DisposeAsync()
+    public ValueTask DisposeAsync() => RetireAsync();
+
+    private ValueTask RetireAsync()
     {
         _disposed = true;
         return _operations.RetireAsync(async () =>

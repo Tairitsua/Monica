@@ -48,7 +48,7 @@
                                 <div class="catalog-table__identity-line"><i data-tone="@RowTone(context)"></i><a class="catalog-table__identity-name" href="@GetDetailHref(context)">@effective.JobName <MoIcon Icon="@MoIcons.ArrowUpRight" Size="12px" /></a>
                                 </div>
                                 <div class="catalog-table__identity-meta">
-                                    <a class="catalog-table__owner" href="@($"/job-scheduler/catalog?owner={Uri.EscapeDataString(definition.OwnerKey)}")">@definition.OwnerKey</a>
+                                    <a class="catalog-table__owner" href="@($"job-scheduler/catalog?owner={Uri.EscapeDataString(definition.OwnerKey)}")">@definition.OwnerKey</a>
                                     @if (overrideCount > 0)
                                     {
                                         <span class="catalog-table__override">@L[overrideCount == 1 ? "Workspace:OverrideCountSingle" : "Workspace:OverrideCount", overrideCount]</span>

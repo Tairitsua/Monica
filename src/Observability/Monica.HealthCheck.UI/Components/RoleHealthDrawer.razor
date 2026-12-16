@@ -7,7 +7,7 @@
 @inject NavigationManager Nav
 @inject Monica.UI.Shared.Services.MoTimeFormatter Time
 @inject IJSRuntime JS
-@inject ISnackbar Notifications
+@inject MoNotifications Notifications
 
 @if (!string.IsNullOrWhiteSpace(RoleId))
 {
@@ -16,7 +16,7 @@
         <TitleContent>
             <div class="rh-sheet-head"><span class="mo-vl-tile @(role is null ? "mo-vl-role--neutral" : RoleHealthDisplay.Color(role.Status).ToCssClass())"><MoIcon Icon="@(role?.Status switch { RoleHealthStatus.Faulted => MoIcons.Error, RoleHealthStatus.Degraded => MoIcons.Warning, RoleHealthStatus.Healthy => MoIcons.Success, _ => MoIcons.Shield })" Size="18px" /></span>
                 <div><small>@L["Roles:Inspector"] · @Time.FormatTime(Snapshot.CheckedAt)</small>
-                    <div class="rh-sheet-name"><h2>@(role?.RoleId ?? RoleId)</h2>@if (role is not null) { <MudIconButton Icon="@MoIcons.Copy" Size="Size.Small" aria-label="@L["Details:CopyValue"]" OnClick="@(() => CopyValueAsync(role.RoleId))" /> }</div>
+                    <div class="rh-sheet-name"><h2>@(role?.RoleId ?? RoleId)</h2>@if (role is not null) { <button type="button" class="mo-icon-button" data-size="small" @onclick="@(() => CopyValueAsync(role.RoleId))" aria-label="@L["Details:CopyValue"]"><MoIcon Icon="@MoIcons.Copy" /></button> }</div>
                 @if (role is not null) { <span class="mo-vl-status mo-vl-status--pill @RoleHealthDisplay.Color(role.Status).ToCssClass()"><i class="mo-vl-status-dot"></i>@L[$"Roles:States:{role.Status}"]</span>
                     @if (role.Status == RoleHealthStatus.Faulted) { <span class="mo-vl-capsule mo-vl-role--error">HTTP 503</span> }
                     <span class="mo-vl-capsule @(role.EffectiveCriticality == RoleCriticality.Required ? "mo-vl-role--primary" : "mo-vl-role--info")">@L[$"Roles:Criticalities:{role.EffectiveCriticality}"]</span> }
@@ -57,12 +57,12 @@
                             {
                                 @foreach (var key in issues.Select(issue => issue.DefinitionKey).Distinct(StringComparer.OrdinalIgnoreCase))
                                 {
-                                    <MudButton Variant="Variant.Outlined" StartIcon="@MoIcons.Sliders" Size="Size.Small" title="@key" Href="@($"/configuration/state?definitionKey={Uri.EscapeDataString(key)}")">@L["Roles:InspectConfig"]</MudButton>
+                                    <a href="@($"configuration/state?definitionKey={Uri.EscapeDataString(key)}")" class="mo-button" data-variant="outlined" data-size="small" title="@key"><MoIcon Icon="@MoIcons.Sliders" />@L["Roles:InspectConfig"]</a>
                                 }
                             }
                             @if (CanInspectSystem && role.Status == RoleHealthStatus.Faulted)
                             {
-                                <MudButton Href="@($"/system-info?restore={Uri.EscapeDataString(role.RoleId)}")" Variant="@(ready ? Variant.Filled : Variant.Outlined)" Color="@(ready ? Color.Primary : Color.Default)" Size="Size.Small" StartIcon="@MoIcons.Power">@L["Roles:InspectRecovery"]</MudButton>
+                                <a href="@($"system-info?restore={Uri.EscapeDataString(role.RoleId)}")" class="mo-button" data-tone="@(ready ? "primary" : null)" data-variant="@(ready ? "filled" : "outlined")" data-size="small"><MoIcon Icon="@MoIcons.Power" />@L["Roles:InspectRecovery"]</a>
                             }
                         </div>
                     </section>
@@ -73,7 +73,7 @@
                 }
                 else if (role.Status == RoleHealthStatus.Degraded && role.Faults.Count == 0)
                 {
-                    <MoSemanticCallout Severity="MoVisualRole.Warning" Title="@L["Roles:ProbeEvidence"]"><a href="/health-checks">@L["Roles:HostHealth"]</a></MoSemanticCallout>
+                    <MoSemanticCallout Severity="MoVisualRole.Warning" Title="@L["Roles:ProbeEvidence"]"><a href="health-checks">@L["Roles:HostHealth"]</a></MoSemanticCallout>
                 }
                 <section><h3>@L["Roles:Placement"]</h3><dl>
                     <div><dt>@L["Roles:Role"]</dt><dd>@role.RoleId</dd></div>
@@ -106,8 +106,8 @@
         </ChildContent>
         <FooterContent>
             <div class="rh-footer">
-                @if (role is not null) { <MudButton Variant="Variant.Outlined" StartIcon="@MoIcons.Copy" Size="Size.Small" OnClick="@(() => CopyAsync(role))">@L["Design:CopyJson"]</MudButton> }
-                <MudButton Href="/health-checks?entry=monica.application.roles" StartIcon="@MoIcons.HeartPulse" Size="Size.Small">@L["Roles:InspectGate"]</MudButton>
+                @if (role is not null) { <button type="button" class="mo-button" data-variant="outlined" data-size="small" @onclick="@(() => CopyAsync(role))"><MoIcon Icon="@MoIcons.Copy" />@L["Design:CopyJson"]</button> }
+                <a href="health-checks?entry=monica.application.roles" class="mo-button" data-variant="text" data-size="small"><MoIcon Icon="@MoIcons.HeartPulse" />@L["Roles:InspectGate"]</a>
             </div>
         </FooterContent>
     </MoSideSheet>
@@ -137,6 +137,6 @@
     private async Task CopyValueAsync(string value)
     {
         await JS.InvokeVoidAsync("navigator.clipboard.writeText", value);
-        Notifications.Add(L["Design:Copied"], Severity.Success);
+        Notifications.Publish(L["Design:Copied"], MoNoticeKind.Success);
     }
 }

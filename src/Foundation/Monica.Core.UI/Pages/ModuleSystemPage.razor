@@ -16,8 +16,8 @@
 @inject PageAccessEvaluator PageAccess
 @inject NavigationManager Navigation
 @inject IJSRuntime JSRuntime
-@inject IDialogService Dialogs
-@inject ISnackbar Snackbar
+@inject MoDialogs Dialogs
+@inject MoNotifications Notifications
 @inject IStringLocalizer<ModuleSystemResource> L
 
 <PageTitle>@L[$"Workbench:Titles:{_route.Section}"]</PageTitle>
@@ -25,7 +25,7 @@
 <div class="module-workbench-page">
     @if (!_accessChecked)
     {
-        <MoContentState Loading="true"><MudProgressCircular Indeterminate="true" /> <strong>@L["Load:Loading"]</strong></MoContentState>
+        <MoContentState Loading="true"><span class="mo-spinner" data-tone="primary" aria-hidden="true"></span> <strong>@L["Load:Loading"]</strong></MoContentState>
     }
     else if (_session is null && _canReadCatalog && IsCatalog(_route.Section))
     {
@@ -41,7 +41,7 @@
                                SectionIcon="@SectionIcon(_route.Section)"
                                RefreshRequested="Refresh" ExportRequested="ExportAsync"
                                BaselineSelected="ImportBaselineAsync" CaptureBaselineRequested="CaptureBaselineAsync"
-                               HelpRequested="OpenHelpAsync" />
+                               HelpRequested="OpenHelp" />
 
         <MoWorkbenchNavigation Compact="true" Label="@L["Aria:SectionNavigation"]">
             @foreach (var section in Sections)
@@ -72,7 +72,9 @@
                     <MoIcon Icon="@MoIcons.Package" Size="32px" />
                     <strong>@L["Workbench:EmptyTitle"]</strong>
                     <p>@L["Workbench:EmptyBody"]</p>
-                    <MudButton StartIcon="@MoIcons.Refresh" Variant="Variant.Outlined" OnClick="Refresh">@L["Actions:Refresh"]</MudButton>
+                    <button type="button" class="mo-button" data-variant="outlined" @onclick="Refresh">
+                        <MoIcon Icon="@MoIcons.Refresh" /> @L["Actions:Refresh"]
+                    </button>
                 </MoContentState>
             }
             else
@@ -200,21 +202,13 @@
     private void CloseDrawer() =>
         Navigation.NavigateTo(_route.With(("module", null), ("tab", null), ("optionQ", null)));
 
-    private async Task OpenHelpAsync()
-    {
-        await Dialogs.ShowAsync<ModuleWorkbenchGlossary>(L["Help:Title"], new DialogOptions
-        {
-            FullWidth = true,
-            MaxWidth = MaxWidth.ExtraSmall,
-            CloseButton = false,
-            CloseOnEscapeKey = true
-        });
-    }
+    private void OpenHelp() =>
+        Dialogs.Open<ModuleWorkbenchGlossary>(L["Help:Title"], options: new MoDialogOptions { Width = "28rem" });
 
     private async Task CaptureBaselineAsync()
     {
         if (_session is not null && !await _session.UseCurrentBaselineAsync() && !_disposed)
-            Snackbar.Add(L["Export:Failed"], Severity.Error);
+            Notifications.Publish(L["Export:Failed"], MoNoticeKind.Error);
     }
 
     private static (string? Value, MoVisualRole Role) SectionBadge(ModuleSystemWorkbenchSection section, ModuleSystemWorkbenchSession session)
@@ -260,7 +254,7 @@
         var export = result.Data;
         if (result.IsFailure() || export is null)
         {
-            Snackbar.Add(L["Export:Failed"], Severity.Error);
+            Notifications.Publish(L["Export:Failed"], MoNoticeKind.Error);
             return;
         }
 
@@ -287,7 +281,7 @@
         {
             if (!_disposed)
             {
-                Snackbar.Add(L["Export:Failed"], Severity.Error);
+                Notifications.Publish(L["Export:Failed"], MoNoticeKind.Error);
             }
         }
         finally
@@ -327,7 +321,7 @@
         {
             if (!_disposed && ReferenceEquals(session, _session))
             {
-                Snackbar.Add(L["Comparison:FileTooLarge"], Severity.Error);
+                Notifications.Publish(L["Comparison:FileTooLarge"], MoNoticeKind.Error);
             }
         }
     }

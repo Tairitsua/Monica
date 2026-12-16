@@ -63,7 +63,7 @@
     private IReadOnlyList<JobExecutionAnalyticsJobRank> Ranking => _volume ? Snapshot.TopJobsByVolume : Snapshot.TopJobsByFailures;
     protected override void OnParametersSet() => _volume = Microsoft.AspNetCore.WebUtilities.QueryHelpers.ParseQuery(Navigation.ToAbsoluteUri(Navigation.Uri).Query).TryGetValue("rank",out var rank) && rank == "volume";
     private void SetRank(bool volume) { _volume=volume; _expanded=false; Navigation.NavigateTo(Navigation.GetUriWithQueryParameter("rank",volume ? "volume" : null),replace:true); }
-    private string JobUrl(JobExecutionAnalyticsJobRank job) => JobSchedulerUiUrls.JobDefinition(new JobId(job.OwnerKey,job.JobKey),Navigation.ToAbsoluteUri(Navigation.Uri).PathAndQuery);
+    private string JobUrl(JobExecutionAnalyticsJobRank job) => JobSchedulerUiUrls.JobDefinition(new JobId(job.OwnerKey,job.JobKey),Navigation);
     private RenderFragment CountMark(long value, MoVisualRole role) =>
         @<MoValueMark Role="@(value == 0 ? MoVisualRole.Neutral : role)">@value.ToString("N0")</MoValueMark>;
     private RenderFragment JobMark(JobExecutionAnalyticsJobRank job) =>

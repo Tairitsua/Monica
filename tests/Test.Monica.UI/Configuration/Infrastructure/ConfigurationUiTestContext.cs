@@ -8,14 +8,13 @@ using Monica.Configuration.UI.Localization;
 using Monica.Configuration.UI.Support;
 using Monica.Testing.Localization;
 using Monica.Modules;
-using MudBlazor;
-using MudBlazor.Services;
+using Monica.UI.Shared.Components.Dialogs;
 
 namespace Test.Monica.Configuration.UI.Infrastructure;
 
 internal sealed class ConfigurationUiTestContext : BunitContext
 {
-    internal IRenderedComponent<MudDialogProvider> DialogProvider { get; }
+    internal IRenderedComponent<MoDialogOutlet> DialogOutlet { get; }
 
     internal ConfigurationUiTestContext(
         ConfigurationFacade? facade = null,
@@ -23,8 +22,9 @@ internal sealed class ConfigurationUiTestContext : BunitContext
         Action<IServiceCollection>? configureServices = null)
     {
         JSInterop.Mode = JSRuntimeMode.Loose;
-        Services.AddMudServices();
-        Services.AddScoped<global::Monica.UI.Shared.Components.Dialogs.MoNotifications>();
+        JSInterop.SetupModule("./_content/Monica.UI.Primitives/modal.js").Mode = JSRuntimeMode.Loose;
+        Services.AddScoped<MoDialogs>();
+        Services.AddScoped<MoNotifications>();
         Services.AddPagePermissions();
         Services.AddOptions<ModuleUIConsoleOption>();
         Services.AddOptions<ModuleClockOption>();
@@ -38,7 +38,6 @@ internal sealed class ConfigurationUiTestContext : BunitContext
         }
 
         configureServices?.Invoke(Services);
-        _ = Render<MudPopoverProvider>();
-        DialogProvider = Render<MudDialogProvider>();
+        DialogOutlet = Render<MoDialogOutlet>();
     }
 }

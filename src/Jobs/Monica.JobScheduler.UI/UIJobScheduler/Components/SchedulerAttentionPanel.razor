@@ -35,7 +35,7 @@
         <div class="attention-panel__items">
             @if (failedCount > 0)
             {
-                <a href="/job-scheduler/executions?states=Failed" class="attention-panel__item" data-tone="error">
+                <a href="job-scheduler/executions?states=Failed" class="attention-panel__item" data-tone="error">
                     <span class="attention-panel__item-icon" aria-hidden="true"><MoIcon Icon="@MoIcons.Error" Size="1.25rem" /></span>
                     <span class="attention-panel__item-copy">
                         <strong>@L["Overview:Attention:Failed"]</strong>
@@ -47,7 +47,7 @@
             }
             @if (skippedCount > 0)
             {
-                <a href="/job-scheduler/executions?states=Skipped" class="attention-panel__item" data-tone="warning">
+                <a href="job-scheduler/executions?states=Skipped" class="attention-panel__item" data-tone="warning">
                     <span class="attention-panel__item-icon" aria-hidden="true"><MoIcon Icon="@MoIcons.SkipNext" Size="1.25rem" /></span>
                     <span class="attention-panel__item-copy">
                         <strong>@L["Overview:Attention:Skipped"]</strong>
@@ -59,7 +59,7 @@
             }
             @if (absentCount > 0)
             {
-                <a href="/job-scheduler/catalog?present=false" class="attention-panel__item" data-tone="info">
+                <a href="job-scheduler/catalog?present=false" class="attention-panel__item" data-tone="info">
                     <span class="attention-panel__item-icon" aria-hidden="true"><MoIcon Icon="@MoIcons.CloudOff" Size="1.25rem" /></span>
                     <span class="attention-panel__item-copy">
                         <strong>@L["Overview:Attention:Absent"]</strong>

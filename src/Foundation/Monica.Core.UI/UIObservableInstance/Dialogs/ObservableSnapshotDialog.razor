@@ -1,14 +1,8 @@
-@using Monica.UI.Shared.Components.Json
-@inject Monica.UI.Shared.Services.MoTimeFormatter UiTime
-@using Monica.Core.ObservableInstance.Models
-@using Monica.Core.UI.UIObservableInstance.Models
-@using Monica.UI.Shared.Components.Dialogs
-@using Monica.UI.UIStackTrace.Components
+@inject MoTimeFormatter UiTime
 @inject IStringLocalizer<ObservableInstanceResource> L
 
-<MudDialog>
-    <TitleContent><MoDialogHeading Text="@L["Workbench:InspectorTitle"]" /></TitleContent>
-    <DialogContent>
+<MoDialog Title="@L["Workbench:InspectorTitle"]">
+    <ChildContent>
         @if (_instance is { } instance)
         {
             <div class="observable-inspector" data-registration-id="@instance.Identity.RegistrationId">
@@ -33,16 +27,19 @@
                         <details><summary>@L["Workbench:StateEvidence"]</summary><div class="entry-values"><section><h4>@L["Shared:Fields:Previous"]</h4><small>@entry.PreviousState.TypeName</small><MoJson Value="@(entry.PreviousState.CaptureError ?? entry.PreviousState.Text ?? L["Workbench:NoState"].Value)" AllowPlainText="true" ShowLineNumbers="false" /></section><section><h4>@L["Shared:Fields:After"]</h4><small>@entry.CurrentState.TypeName</small><MoJson Value="@(entry.CurrentState.CaptureError ?? entry.CurrentState.Text ?? L["Workbench:NoState"].Value)" AllowPlainText="true" ShowLineNumbers="false" /></section></div></details>
                         </article>
                     }
-                    <footer class="inspector-pager"><span role="status">@L["Workbench:PageCount", _page + 1, PageCount, Entries.Count]</span><div><button type="button" aria-disabled="@(_page == 0)" @onclick="PreviousPage" aria-label="@L["Workbench:Previous"]"><MoIcon Icon="@MoIcons.ChevronLeft" Size="1.5rem" /></button><button type="button" aria-disabled="@(_page + 1 >= PageCount)" @onclick="NextPage" aria-label="@L["Workbench:Next"]"><MoIcon Icon="@MoIcons.ChevronRight" Size="1.5rem" /></button></div></footer>
+                    <footer class="inspector-pager"><span role="status">@L["Workbench:PageCount", _page + 1, PageCount, Entries.Count]</span><div><button type="button" disabled="@(_page == 0)" @onclick="PreviousPage" aria-label="@L["Workbench:Previous"]"><MoIcon Icon="@MoIcons.ChevronLeft" Size="1.5rem" /></button><button type="button" disabled="@(_page + 1 >= PageCount)" @onclick="NextPage" aria-label="@L["Workbench:Next"]"><MoIcon Icon="@MoIcons.ChevronRight" Size="1.5rem" /></button></div></footer>
                 }
             </div>
         }
-    </DialogContent>
-    <DialogActions><MudButton OnClick="Close" Color="Color.Default">@L["Shared:Actions:Close"]</MudButton></DialogActions>
-</MudDialog>
+    </ChildContent>
+    <FooterContent>
+        <button type="button" class="mo-button" data-variant="text" @onclick="Session.Cancel">@L["Shared:Actions:Close"]</button>
+    </FooterContent>
+</MoDialog>
 
 @code {
-    [CascadingParameter] private IMudDialogInstance MudDialog { get; set; } = default!;
+    [CascadingParameter] private MoDialogSession Session { get; set; } = null!;
+
     /// <summary>Gets or sets the full frozen tracker read, including every retained record.</summary>
     [Parameter, EditorRequired] public ObservableInstanceSnapshot Instance { get; set; } = default!;
     /// <summary>Gets or sets the initial Current, History, or Exceptions section.</summary>
@@ -54,21 +51,32 @@
     private ObservableInstanceSnapshot? _instance;
     private string _section = "Current";
     private int _page;
-    private IReadOnlyList<ObservableStateEntrySnapshot> Entries => (_section == "Exceptions" ? _instance?.History.Where(e => e.Exception is not null) : _instance?.History)?.OrderByDescending(e => e.Sequence).ToArray() ?? [];
+    private IReadOnlyList<ObservableStateEntrySnapshot> Entries { get; set; } = [];
     private int PageCount => Math.Max(1, (Entries.Count + PageSize - 1) / PageSize);
-    protected override void OnParametersSet()
+
+    protected override void OnInitialized()
     {
-        if (_instance is not null) return;
         _instance = Instance;
-        _section = Sections.Contains(InitialSection) ? InitialSection : "Current";
-        if (SelectedSequence is { } sequence)
+        SelectSection(Sections.Contains(InitialSection) ? InitialSection : "Current");
+        if (SelectedSequence is not { } sequence) return;
+        for (var index = 0; index < Entries.Count; index++)
         {
-            var index = Entries.ToList().FindIndex(e => e.Sequence == sequence);
-            if (index >= 0) _page = index / PageSize;
+            if (Entries[index].Sequence != sequence) continue;
+            _page = index / PageSize;
+            break;
         }
     }
-    private void SelectSection(string section) { _section = section; _page = 0; }
+
+    private void SelectSection(string section)
+    {
+        _section = section;
+        _page = 0;
+        Entries = section == "Current" || _instance is null
+            ? []
+            : _instance.History.Where(entry => section != "Exceptions" || entry.Exception is not null)
+                .OrderByDescending(entry => entry.Sequence).ToArray();
+    }
+
     private void PreviousPage() { if (_page > 0) _page--; }
     private void NextPage() { if (_page + 1 < PageCount) _page++; }
-    private void Close() => MudDialog.Close();
 }

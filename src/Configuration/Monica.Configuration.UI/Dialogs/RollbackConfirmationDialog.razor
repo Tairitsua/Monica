@@ -2,9 +2,9 @@
 @inject IStringLocalizer<ConfigurationUIResource> L
 @implements IAsyncDisposable
 
-<MudDialog Style="width:min(1000px,95vw);max-height:90dvh">
+<MoDialog Width="1000px" Dismissible="@(!_saving)">
     <TitleContent><MoDialogHeading Text="@L[Group is not null ? "Rollback:GroupTitle" : Rows.Count == 1 ? "Rollback:SingleTitle" : "Rollback:SelectionTitle"]" /></TitleContent>
-    <DialogContent>
+    <ChildContent>
         <div class="mo-stack mo-gap-2">
             @if (_loading)
             {
@@ -24,9 +24,9 @@
                 <textarea class="mo-input" rows="2" @bind="_reason" @bind:event="oninput" disabled="@_saving"></textarea>
             </label>
         </div>
-    </DialogContent>
-    <DialogActions>
-        <button type="button" class="mo-button" data-variant="text" disabled="@_saving" @onclick="() => MudDialog.Cancel()">@L["Common:Actions:Cancel"]</button>
+    </ChildContent>
+    <FooterContent>
+        <button type="button" class="mo-button" data-variant="text" disabled="@_saving" @onclick="() => Dialog.Cancel()">@L["Common:Actions:Cancel"]</button>
         @if (_conflict)
         {
             <button type="button" class="mo-button" data-variant="outlined" @onclick="PreviewAsync">@L["Common:Actions:Refresh"]</button>
@@ -34,11 +34,11 @@
         <MoAuthorize Permission="@ConfigurationPermissions.Edit" Context="access">
             <button type="button" class="mo-button" data-tone="warning" data-variant="filled" disabled="@(!CanApply)" @onclick="RollbackAsync">@L["Rollback:Confirm"]</button>
         </MoAuthorize>
-    </DialogActions>
-</MudDialog>
+    </FooterContent>
+</MoDialog>
 
 @code {
-    [CascadingParameter] private IMudDialogInstance MudDialog { get; set; } = null!;
+    [CascadingParameter] private MoDialogSession Dialog { get; set; } = null!;
     [Parameter] public ConfigurationValueHistory? HistoryRow { get; set; }
     [Parameter] public IReadOnlyList<ConfigurationValueHistory> GroupRows { get; set; } = [];
     [Parameter] public ConfigurationMutationGroup? Group { get; set; }
@@ -53,6 +53,7 @@
 
     protected override async Task OnInitializedAsync()
     {
+        if (!Dialog.TryRegisterRetirement(() => RetireAsync().AsTask())) return;
         try
         {
             await _operations.RunAsync(async _ =>
@@ -101,7 +102,7 @@
                 var result = Group is { } group ? await Facade.RollbackGroupAsync(group.GroupId, _reason)
                     : await Facade.RollbackHistoriesAsync(Rows.Select(row => row.HistoryId).ToArray(), _reason);
                 if (_operations.IsRetired) return;
-                if (result.IsSuccess() && result.Data is { } applied) MudDialog.Close(DialogResult.Ok(applied));
+                if (result.IsSuccess() && result.Data is { } applied) Dialog.Accept(applied);
                 else
                 {
                     _error = result.Message ?? L["Common:Errors:LoadFailed"];
@@ -115,5 +116,7 @@
         finally { if (!_operations.IsRetired) _saving = false; }
     }
 
-    public ValueTask DisposeAsync() => _operations.RetireAsync();
+    public ValueTask DisposeAsync() => RetireAsync();
+
+    private ValueTask RetireAsync() => _operations.RetireAsync();
 }

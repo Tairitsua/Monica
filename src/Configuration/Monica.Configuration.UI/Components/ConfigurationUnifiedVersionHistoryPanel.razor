@@ -2,7 +2,7 @@
 @implements IAsyncDisposable
 @using Microsoft.Extensions.Logging
 @inject ConfigurationFacade Facade
-@inject IDialogService DialogService
+@inject MoDialogs Dialogs
 @inject MoNotifications Notifications
 @inject IStringLocalizer<ConfigurationUIResource> L
 @inject ILogger<ConfigurationUnifiedVersionHistoryPanel> Logger
@@ -152,13 +152,12 @@
         {
             await _lifetime.RunAsync(async token =>
             {
-                var parameters = new DialogParameters<ConfigurationSavedVersionDeleteDialog>();
-                parameters.Add(dialog => dialog.Version, captured);
+                var parameters = new Dictionary<string, object?>();
+                parameters[nameof(ConfigurationSavedVersionDeleteDialog.Version)] = captured;
                 var label = ConfigurationUnifiedVersionDisplayFormatter.VersionLabel(captured.Version);
-                var result = await _lifetime.ShowDialogAsync(() => DialogService.ShowAsync<ConfigurationSavedVersionDeleteDialog>(
-                    L["Versions:Delete:ConfirmTitle", label], parameters,
-                    new DialogOptions { MaxWidth = MaxWidth.Small, FullWidth = true, CloseButton = true, CloseOnEscapeKey = true }));
-                if (_lifetime.IsRetired || result is not { Canceled: false, Data: long accepted } || accepted != captured.Version) return;
+                var result = await _lifetime.ShowDialogAsync(() => Dialogs.Open<ConfigurationSavedVersionDeleteDialog>(
+                    L["Versions:Delete:ConfirmTitle", label], parameters));
+                if (_lifetime.IsRetired || result is not { Accepted: true, Value: long accepted } || accepted != captured.Version) return;
                 token.ThrowIfCancellationRequested();
                 var deletion = await Facade.DeleteUnifiedVersionAsync(accepted);
                 if (_lifetime.IsRetired) return;
@@ -187,7 +186,7 @@
     }
 
     private bool HasPreviousVersion(ConfigurationUnifiedVersionSummary version) => Versions.SkipWhile(item => item.Version != version.Version).Skip(1).Any();
-    private string GroupUrl(string groupId) => Navigation.GetUriWithQueryParameters(Navigation.ToAbsoluteUri(ConfigurationUiRoutes.HISTORY_ROUTE).ToString(),
+    private string GroupUrl(string groupId) => Navigation.GetUriWithQueryParameters(Navigation.ToAbsoluteUri(ConfigurationUiRoutes.HISTORY_ROUTE.TrimStart('/')).ToString(),
         new Dictionary<string, object?> { ["groupId"] = groupId });
     /// <summary>Drains admitted confirmation, actual deletion, and parent reconciliation before teardown.</summary>
     public ValueTask DisposeAsync() => _lifetime.RetireAsync();

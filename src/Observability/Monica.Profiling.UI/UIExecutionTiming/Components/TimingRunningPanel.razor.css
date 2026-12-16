@@ -13,7 +13,7 @@
 .timing-active-name span { color: var(--mo-color-text-muted); font-size: 12px; }
 .timing-active-name strong { font-size: 13.5px; font-weight: 600; }
 .timing-active-name:hover strong { color: var(--mo-color-accent); text-decoration: underline; text-underline-offset: 2px; }
-.timing-active-key, .timing-invocation-id, .timing-active-age, .timing-running-range { font-family: var(--mo-font-family-mono); font-variant-numeric: tabular-nums; }
+.timing-active-key, .timing-invocation-id, .timing-active-age { font-family: var(--mo-font-family-mono); font-variant-numeric: tabular-nums; }
 .timing-active-key { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--mo-color-text-muted); font-size: 11.5px; }
 .timing-invocation-id { padding: 2px 5px; border-radius: 4px; background: var(--mo-color-surface-muted); font-size: 10.5px; }
 .timing-active-meta { align-items: baseline; color: var(--mo-color-text-muted); font-size: 12px; overflow-wrap: anywhere; }

@@ -79,8 +79,8 @@
     </ChildContent>
     <FooterContent>
         <div class="mo-stack mo-row mo-wrap">
-            <a href="@ConfigurationUiRoutes.State(DefinitionKey, _focusedPath)" class="mo-button" data-tone="primary" data-variant="filled">@L["Console:QuickView:OpenEditor"]</a>
-            <a href="@ConfigurationUiRoutes.History(DefinitionKey, _focusedPath)" class="mo-button" data-variant="outlined">@L["Console:QuickView:OpenHistory"]</a>
+            <a href="@ConfigurationUiRoutes.State(DefinitionKey, _focusedPath).TrimStart('/')" class="mo-button" data-tone="primary" data-variant="filled">@L["Console:QuickView:OpenEditor"]</a>
+            <a href="@ConfigurationUiRoutes.History(DefinitionKey, _focusedPath).TrimStart('/')" class="mo-button" data-variant="outlined">@L["Console:QuickView:OpenHistory"]</a>
         </div>
     </FooterContent>
 </MoSideSheet>

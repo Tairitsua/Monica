@@ -112,7 +112,7 @@
     min-width: 0;
 }
 
-.execution-pipeline-plan-list__badges ::deep .mud-tooltip-root {
+.execution-pipeline-plan-list__badges > * {
     min-width: 0;
     max-width: 100%;
 }
@@ -139,7 +139,7 @@
     color: var(--execution-muted-text, var(--mo-color-text-muted));
 }
 
-.execution-pipeline-plan-list__chevron ::deep :is(.mud-icon-root, .mo-icon) {
+.execution-pipeline-plan-list__chevron ::deep .mo-icon {
     width: 14px;
     height: 14px;
 }

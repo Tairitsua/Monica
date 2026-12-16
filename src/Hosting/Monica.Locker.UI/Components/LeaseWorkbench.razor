@@ -1,6 +1,7 @@
 @inject LeaseWorkbenchState State
 @inject LeaseDiagnosticsFacade Facade
-@inject Monica.UI.Shell.Support.IPageCatalog Pages
+@using Monica.UI.Primitives
+@inject Monica.UI.Shell.Support.PageAccessEvaluator PageAccess
 @inject IStringLocalizer<LockerResource> L
 @inject MoTimeFormatter Time
 @inject NavigationManager Navigation
@@ -37,23 +38,37 @@
                     <span>@L["Common:Captured"]</span>
                     <time datetime="@State.OldestObservation?.ToString("O")" title="@Time.Format(State.OldestObservation)">@Time.FormatTime(State.OldestObservation)</time>
                 </div>
-                <MudMenu Class="ls-interval" Label="@(State.RefreshSeconds == 0 ? L["Refresh:Off"] : L["Refresh:Every", State.RefreshSeconds])"
-                         Variant="Variant.Outlined" StartIcon="@MoIcons.Timer" EndIcon="@MoIcons.ChevronDown" aria-label="@L["Refresh:Title"]">
-                    @foreach (var seconds in LeaseWorkbenchState.RefreshIntervals)
-                    {
-                        <MudMenuItem OnClick="@(() => SetInterval(seconds))" Icon="@(State.RefreshSeconds == seconds ? MoIcons.Check : null)">@(seconds == 0 ? L["Refresh:Off"] : L["Refresh:Every", seconds])</MudMenuItem>
-                    }
-                    <p class="ls-refresh-note">@L["Refresh:Note"]</p>
-                </MudMenu>
-                <MudButton Variant="Variant.Outlined" StartIcon="@MoIcons.ScanSearch" OnClick="FocusProbeAsync">@L["Design:ProbeAction"]</MudButton>
-                <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@MoIcons.Refresh" OnClick="ManualRefreshAsync" Disabled="@_busy">@L["Common:Refresh"]</MudButton>
+                <MoPopover Menu Context="interval">
+                    <div @attributes="interval.Root" class="ls-interval">
+                        <button @attributes="interval.Trigger" class="mo-button" type="button" data-variant="outlined"
+                                title="@L["Refresh:Title"]">
+                            <MoIcon Icon="@MoIcons.Timer" />
+                            @(State.RefreshSeconds == 0 ? L["Refresh:Off"] : L["Refresh:Every", State.RefreshSeconds])
+                            <MoIcon Icon="@MoIcons.ChevronDown" />
+                        </button>
+                        <div @attributes="interval.Popup" class="mo-menu-list" popover="manual" aria-label="@L["Refresh:Title"]">
+                            @foreach (var seconds in LeaseWorkbenchState.RefreshIntervals)
+                            {
+                                <button type="button" role="menuitemradio" tabindex="-1"
+                                        aria-checked="@(State.RefreshSeconds == seconds ? "true" : "false")"
+                                        @onclick="() => SetInterval(seconds)">
+                                    @if (State.RefreshSeconds == seconds) { <MoIcon Icon="@MoIcons.Check" /> }
+                                    @(seconds == 0 ? L["Refresh:Off"] : L["Refresh:Every", seconds])
+                                </button>
+                            }
+                            <p class="ls-refresh-note">@L["Refresh:Note"]</p>
+                        </div>
+                    </div>
+                </MoPopover>
+                <button type="button" class="mo-button" data-variant="outlined" @onclick="FocusProbeAsync"><MoIcon Icon="@MoIcons.ScanSearch" />@L["Design:ProbeAction"]</button>
+                <button type="button" class="mo-button" data-tone="primary" data-variant="filled" disabled="@_busy" @onclick="ManualRefreshAsync"><MoIcon Icon="@MoIcons.Refresh" />@L["Common:Refresh"]</button>
             </div>
         }
     </Actions>
     <ChildContent>
         @if (!_accessChecked)
         {
-            <MoContentState Loading="true"><MudProgressCircular Indeterminate="true" /><p>@L["Common:Loading"]</p></MoContentState>
+            <MoContentState Loading="true"><span class="mo-spinner" aria-hidden="true"></span><p>@L["Common:Loading"]</p></MoContentState>
         }
         else if (State.AccessDenied)
         {
@@ -63,7 +78,7 @@
         {
             @if (State.Failed || State.Authorities.Any(item => item.RefreshFailed))
             {
-                <MudAlert Severity="Severity.Warning" Variant="Variant.Outlined" Dense="true">@L["Evidence:Stale"]</MudAlert>
+                <div class="mo-alert" data-tone="warning" data-variant="outlined" role="status"><MoIcon Icon="@MoIcons.Warning" /><div>@L["Evidence:Stale"]</div></div>
             }
             @if (!State.HasLoaded)
             {
@@ -82,9 +97,9 @@
                 <LeaseProbe @ref="_probe" Authorities="@State.Authorities" Rows="@State.Rows" />
             }
             <HostLockerPanel Highlighted="@(Section == "locker")" Provider="@Provider" />
-            @if (Pages.GetRegisteredPages().Any(p => p.Route == "/job-scheduler/runtime"))
+            @if (_canOpenScheduler)
             {
-                <footer class="ls-footer"><a class="mo-vl-link" href="@Navigation.ToAbsoluteUri("job-scheduler/runtime")">@L["Horizon:Scheduler"] <MoIcon Icon="@MoIcons.ArrowUpRight" Size="14px" /></a></footer>
+                <footer class="ls-footer"><a class="mo-vl-link" href="@SchedulerRoute">@L["Horizon:Scheduler"] <MoIcon Icon="@MoIcons.ArrowUpRight" Size="14px" /></a></footer>
             }
             @if (!string.IsNullOrEmpty(ResourceName) && !string.IsNullOrEmpty(ResourceAuthority))
             {

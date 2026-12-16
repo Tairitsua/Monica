@@ -6,7 +6,7 @@
 .log-inspector-text-heading { display: flex; align-items: center; justify-content: space-between; gap: 6px 10px; flex-wrap: wrap; min-width: 0; }
 .log-inspector-text-heading h3 { margin: 0; }
 .log-inspector-formats { display: flex; flex-wrap: wrap; gap: 2px; }
-.log-inspector-text-heading ::deep .mud-button-root { min-height: 28px; padding: 0 7px; color: var(--mo-color-text-muted); font-size: 12px; }
+.log-inspector-text-heading ::deep .mo-button { min-height: 28px; padding: 0 7px; color: var(--mo-color-text-muted); font-size: 12px; }
 .log-inspector-raw, .log-inspector-message {
     min-width: 0; margin: 0; padding: 12px 14px; overflow-wrap: anywhere; white-space: pre-wrap; tab-size: 4;
     border: 1px solid var(--mo-color-divider); border-radius: 8px; background: var(--mo-color-surface-muted);

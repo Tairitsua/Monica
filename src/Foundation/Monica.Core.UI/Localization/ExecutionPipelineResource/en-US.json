@@ -86,8 +86,6 @@
       "Title": "Developer diagnostics",
       "Description": "Exact identities for support and correlation. Copy the plan and operation keys, assembly-qualified types, and method signature together.",
       "Copy": "Copy diagnostics",
-      "CopySucceeded": "Execution diagnostics copied.",
-      "CopyFailed": "Could not copy execution diagnostics.",
       "PlanId": "Plan ID",
       "OperationId": "Operation ID",
       "PlanKey": "Canonical plan key",

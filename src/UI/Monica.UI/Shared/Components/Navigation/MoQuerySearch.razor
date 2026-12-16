@@ -1,0 +1,49 @@
+@inject IJSRuntime JS
+
+<mo-query-search data-query="@(Query ?? string.Empty)">
+    <MoIcon Icon="@MoIcons.Search" Size="1rem" />
+    <input type="search" class="mo-input" value="@_initialQuery" spellcheck="false"
+           aria-label="@Label" placeholder="@(Placeholder ?? Label)" @onchange="ApplyAsync" />
+</mo-query-search>
+
+@code {
+    /// <summary>The applied query from the current route. Echo each committed value unchanged.</summary>
+    [Parameter] public string? Query { get; set; }
+
+    /// <summary>
+    /// Receives a settled search after 180 ms of inactivity or a native change.
+    /// Blank searches produce null. The caller owns URL updates and pagination.
+    /// </summary>
+    [Parameter] public EventCallback<string?> QueryChanged { get; set; }
+
+    /// <summary>Accessible name identifying the set of records being searched.</summary>
+    [Parameter, EditorRequired] public string Label { get; set; } = default!;
+
+    /// <summary>Optional search hint. Defaults to the accessible label.</summary>
+    [Parameter] public string? Placeholder { get; set; }
+
+    private string? _initialQuery;
+
+    // Updating the input's value on each render would overwrite newer, unacknowledged edits.
+    protected override void OnInitialized() => _initialQuery = Query;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender) return;
+
+        try
+        {
+            await JS.InvokeVoidAsync("import", "./_content/Monica.UI/Shared/Components/Navigation/MoQuerySearch.razor.js");
+        }
+        catch (JSDisconnectedException)
+        {
+            // The document left while the browser was loading the element.
+        }
+    }
+
+    private Task ApplyAsync(ChangeEventArgs args)
+    {
+        var value = args.Value?.ToString();
+        return QueryChanged.InvokeAsync(string.IsNullOrWhiteSpace(value) ? null : value);
+    }
+}

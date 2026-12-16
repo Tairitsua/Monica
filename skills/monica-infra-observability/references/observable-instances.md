@@ -25,7 +25,15 @@ var captured = tracker.CaptureSnapshot(cancellationToken);
 
 ## Observable instance workbench
 
-`monica.AddObservableInstanceUI()` (package `Monica.Core.UI`) exposes `/observable-instance-monitor` (inventory and retention horizon) and `/observable-instance-monitor/exceptions` (retained exception ledger, highlighting correlated bursts from ≥2 trackers within 30 s) under the shell access policy (`$monica-infra-ui`, `references/shell-and-access.md`).
+`monica.AddObservableInstanceUI()` (package `Monica.Core.UI`) exposes `/observable-instance-monitor` (inventory and retention horizon) and `/observable-instance-monitor/exceptions` (retained exception ledger, highlighting correlated bursts from ≥2 trackers within 30 s) on Console. `AddUIShell()` is optional. The page checks the configured permissions with either layout (`$monica-infra-ui`, `references/shell-and-access.md`).
 
-- Current mapped health (`Warning`/`Error`/`Critical` vs `Information`/`Debug`/`Trace`) is distinct from retained exceptions—a recovered tracker can still hold historical exceptions, and an empty ledger does not prove zero lifetime exceptions.
-- The monitor is diagnostic evidence, not a readiness probe. Stack traces use `$monica-ui-components` (`references/stack-trace.md`).
+- Viewers can reset filters even on empty results. Clearing history requires separate permission and confirmation against the frozen registration identity.
+- Registration filters use deployment time. Changing the date preserves time of day.
+- `ObservableInstanceViewModel.IsUnhealthy` derives from `CurrentLogLevel` (state mapping or default). `Warning`/`Error`/`Critical` mean unhealthy. Missing or `None` levels mean unknown. An explicit entry level affects only that record. Recovered trackers can retain exceptions.
+- For diagnostics only. Stack traces use `$monica-ui-components` (`references/stack-trace.md`).
+
+## Embedding observable diagnostics
+
+- `ObservableInstanceFilterPanel.OnFilterChanged` fires after each edit or reset. Pass filtered rows to `ObservableInstanceTable`. `OnRowClick` requests inspection. `OnClearHistory` delegates confirmation and authorization to the caller.
+- Use `MoDialogs.Open` with `ObservableInstanceDetailDialog` for live history (latest 100) or `ObservableSnapshotDialog` for detached evidence. Set `InitialSection` and `SelectedSequence` to reveal a retained record.
+- `ObservableInstanceDisplayMapping.GetHealthStateRole` and `GetLogLevelRole` return `MoVisualRole`. Use `ToCssClass()` for Console styling.

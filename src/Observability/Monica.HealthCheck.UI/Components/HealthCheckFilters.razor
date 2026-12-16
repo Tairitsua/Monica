@@ -17,18 +17,18 @@
         <div class="hc-selects">
             <div class="hc-select-wrap">
                 <span>@L["Filters:TagLabel"]</span>
-                <MudSelect T="string" Value="@(Session.TagFilter ?? string.Empty)" ValueChanged="@(value => Set("tag", value))" aria-label="@L["Filters:TagLabel"]" Variant="Variant.Outlined" Margin="Margin.Dense">
-                    <MudSelectItem Value="@string.Empty">@L["Filters:AllTags"]</MudSelectItem>
-                    @foreach (var tag in Session.AvailableTags) { <MudSelectItem Value="@tag">@tag</MudSelectItem> }
-                </MudSelect>
+                <select class="mo-input" aria-label="@L["Filters:TagLabel"]" @bind:get="@(Session.TagFilter ?? string.Empty)" @bind:set="@(value => Set("tag", value))">
+                    <option value="@string.Empty">@L["Filters:AllTags"]</option>
+                    @foreach (var tag in Session.AvailableTags) { <option value="@tag">@tag</option> }
+                </select>
             </div>
             <div class="hc-select-wrap">
                 <span>@L["Design:SortLabel"]</span>
-                <MudSelect T="string" Value="@(Session.Sort ?? "severity")" ValueChanged="@(value => Set("sort", value == "severity" ? null : value))" aria-label="@L["Design:SortLabel"]" Variant="Variant.Outlined" Margin="Margin.Dense">
-                    <MudSelectItem Value="@("severity")">@L["Design:Sorts:Severity"]</MudSelectItem>
-                    <MudSelectItem Value="@("duration")">@L["Design:Sorts:Duration"]</MudSelectItem>
-                    <MudSelectItem Value="@("name")">@L["Design:Sorts:Name"]</MudSelectItem>
-                </MudSelect>
+                <select class="mo-input" aria-label="@L["Design:SortLabel"]" @bind:get="@(Session.Sort ?? "severity")" @bind:set="@(value => Set("sort", value == "severity" ? null : value))">
+                    <option value="@("severity")">@L["Design:Sorts:Severity"]</option>
+                    <option value="@("duration")">@L["Design:Sorts:Duration"]</option>
+                    <option value="@("name")">@L["Design:Sorts:Name"]</option>
+                </select>
             </div>
         </div>
     </div>
@@ -62,7 +62,7 @@
             }
             @if (Session.Probe is not null || Session.StatusFilter is not null || Session.TagFilter is not null || Session.NameFilter.Length > 0)
             {
-                <MudButton Variant="Variant.Text" Size="Size.Small" Href="@ClearUrl">@L["Actions:ClearFilters"]</MudButton>
+                <a href="@ClearUrl" class="mo-button" data-variant="text" data-size="small">@L["Actions:ClearFilters"]</a>
             }
         </div>
     </div>

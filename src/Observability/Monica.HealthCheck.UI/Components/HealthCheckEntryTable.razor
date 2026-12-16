@@ -23,7 +23,7 @@
         <MoContentState>
             <span class="mo-vl-tile mo-vl-role--neutral"><MoIcon Icon="@MoIcons.Search" Size="18px" /></span>
             <h3>@L["Design:NoMatchTitle"]</h3><p>@L["Design:NoMatchDesc"]</p>
-            <MudButton Variant="Variant.Outlined" Href="@HealthCheckFilters.Clear(Nav)">@L["Actions:ClearFilters"]</MudButton>
+            <a href="@HealthCheckFilters.Clear(Nav)" class="mo-button" data-variant="outlined">@L["Actions:ClearFilters"]</a>
         </MoContentState>
     }
     else

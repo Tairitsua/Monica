@@ -4,12 +4,12 @@
 
 @inject NavigationManager Navigation
 @implements IAsyncDisposable
-<ConfigurationGate Label="@L["Console:State:GateReload"]" Summary="@GateSummary" Icon="@StatusIcon" Role="@VisualRole(StatusColor)" OnClick="TogglePopover" />
+<ConfigurationGate Label="@L["Console:State:GateReload"]" Summary="@GateSummary" Icon="@StatusIcon" Role="@StatusRole" OnClick="TogglePopover" />
 @if (_popoverOpen)
 {
     <MoSideSheet Open="true" OpenChanged="SheetChanged" Width="640px" Compact="true" FocusHeadingOnOpen="true">
         <TitleContent>
-            <ConfigurationEvidenceHeading Title="@L["Console:State:GateReload"]" Icon="@MoIcons.Refresh" Role="@VisualRole(StatusColor)" />
+            <ConfigurationEvidenceHeading Title="@L["Console:State:GateReload"]" Icon="@MoIcons.Refresh" Role="@StatusRole" />
         </TitleContent>
         <ChildContent>
             <div class="configuration-reload-evidence" aria-busy="@(_loading ? "true" : "false")">
@@ -38,7 +38,7 @@
                     }
                     @if (!report.IsCurrent && HasManagedStore)
                     {
-                        <MoSemanticCallout Compact="true" Severity="@VisualRole(StatusColor)">@StatusSummary</MoSemanticCallout>
+                        <MoSemanticCallout Compact="true" Severity="@StatusRole">@StatusSummary</MoSemanticCallout>
                     }
 
                     <section class="configuration-reload-versions">
@@ -120,16 +120,16 @@
     private bool CanReload => !_loading && !_reloading && !_broadcasting
         && HasManagedStore && _report?.Runtime.IsProviderActive == true;
 
-    private Color StatusColor =>
+    private MoVisualRole StatusRole =>
         _report is null
-            ? Color.Warning
+            ? MoVisualRole.Warning
             : !HasManagedStore
-                ? Color.Info
+                ? MoVisualRole.Info
             : !_report.Runtime.IsProviderActive
-                ? Color.Warning
+                ? MoVisualRole.Warning
                 : _report.IsCurrent
-                    ? Color.Success
-                    : Color.Error;
+                    ? MoVisualRole.Success
+                    : MoVisualRole.Error;
 
     private string StatusIcon =>
         _report is null
@@ -305,11 +305,6 @@
             _ => MoVisualRole.Neutral
         };
     }
-    private static MoVisualRole VisualRole(Color color) => color switch
-    {
-        Color.Success => MoVisualRole.Success, Color.Error => MoVisualRole.Error, Color.Warning => MoVisualRole.Warning,
-        Color.Primary => MoVisualRole.Primary, Color.Info => MoVisualRole.Info, _ => MoVisualRole.Neutral
-    };
 
     private async Task RunAsync(Func<Task> action)
     {

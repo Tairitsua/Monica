@@ -1,23 +1,42 @@
-@using MudBlazor.Services
 @using Microsoft.JSInterop
 @implements IAsyncDisposable
-@inject IKeyInterceptorService Keys
+@inject IJSRuntime JS
 
 @code {
+    /// <summary>Id of the adjacent listbox. Render a keyed button per option and a sibling live readout.</summary>
     [Parameter, EditorRequired] public string ElementId { get; set; } = default!;
-    [Parameter, EditorRequired] public string TargetClass { get; set; } = default!;
+
+    /// <summary>Also accept Left and Right for a board of cells. Vertical lists leave them to the browser.</summary>
+    [Parameter] public bool Horizontal { get; set; }
+
+    private JsModuleSession? _module;
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
         if (!firstRender) return;
-        string[] navigation = ["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Home", "End"];
-        var options = navigation.Select(key => new KeyOptions { Key = key, PreventDown = "key+none" }).ToArray();
-        await Keys.SubscribeAsync(ElementId, new KeyInterceptorOptions(TargetClass, options), (Action<KeyboardEventArgs>?)null, null);
+
+        _module = new JsModuleSession(JS, "./_content/Monica.HealthCheck.UI/Components/HealthListKeyPolicy.razor.js");
+        try
+        {
+            await _module.InvokeVoidAsync("attach", ElementId, Horizontal);
+        }
+        catch (JSDisconnectedException) { }
     }
 
+    /// <summary>Retires the list's keyboard, pointer and snapshot observers together.</summary>
     public async ValueTask DisposeAsync()
     {
-        try { await Keys.UnsubscribeAsync(ElementId); }
+        if (_module is not { } module) return;
+        _module = null;
+        try
+        {
+            await module.InvokeVoidAsync("detach", ElementId);
+        }
         catch (JSDisconnectedException) { }
+        catch (OperationCanceledException) { }
+        finally
+        {
+            await module.DisposeAsync();
+        }
     }
 }

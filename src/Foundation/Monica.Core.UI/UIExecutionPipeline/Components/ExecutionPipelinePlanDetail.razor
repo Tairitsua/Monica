@@ -14,16 +14,12 @@ else
         <header class="execution-pipeline-plan-detail__header">
             <div class="execution-pipeline-plan-detail__identity">
                 <span class="execution-pipeline-plan-detail__eyebrow">@L["Page:Plans:SelectedOperation"]</span>
-                <MudTooltip Text="@L["Page:Help:Concepts:ExecutionPoint"]" Arrow="true" Placement="Placement.Top">
-                    <code class="execution-pipeline-plan-detail__point">@Plan.Descriptor.Point.Value</code>
-                </MudTooltip>
+                <code title="@L["Page:Help:Concepts:ExecutionPoint"]" class="execution-pipeline-plan-detail__point">@Plan.Descriptor.Point.Value</code>
                 <h2 title="@Plan.Descriptor.FullName">@Plan.Descriptor.Name</h2>
                 <p>@Plan.Descriptor.ComponentType.FullName</p>
             </div>
             <div class="execution-pipeline-plan-detail__status">
-                <MudTooltip Text="@L["Page:Help:Concepts:PlanStatus"]" Arrow="true" Placement="Placement.Top">
-                    <ExecutionPipelineStatusBadge Status="@Plan.Status" />
-                </MudTooltip>
+                <ExecutionPipelineStatusBadge Status="@Plan.Status" />
                 <small>@L["Page:Plans:MaterializationStatus"]</small>
             </div>
         </header>
@@ -56,7 +52,7 @@ else
         }
 
         <ExecutionPipelinePlanOverview Plan="@Plan" />
-        <ExecutionPipelineTechnicalIdentity Plan="@Plan" />
+        <ExecutionPipelineTechnicalIdentity @key="Plan.Id" Plan="@Plan" />
     </article>
 }
 

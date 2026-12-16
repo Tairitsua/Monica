@@ -115,7 +115,7 @@
                             </div>
                             @if (_ages.Length > FlightLimit)
                             {
-                                <a class="et-inline-link" href="#et-running-register">@L["Design:FlightMore", FlightLimit, _ages.Length]<MoIcon Icon="@MoIcons.ArrowDown" Size=".8rem" /></a>
+                                <a class="et-inline-link" href="@RunningRegisterUrl">@L["Design:FlightMore", FlightLimit, _ages.Length]<MoIcon Icon="@MoIcons.ArrowDown" Size=".8rem" /></a>
                             }
                         </div>
                     </header>
@@ -174,7 +174,6 @@
             var focus = _lanes[active];
             var point = TimingAssessment.Point(focus.OperationKey);
             var refRatio = _mean / _driftAxis.Ceiling;
-            <ProfilingLaneKeyboard />
             <div class="et-drift" role="region" aria-label="@L["Design:BenchTitle"]">
                 <header class="et-band-head">
                     <div class="et-band-title"><MoIcon Icon="@MoIcons.ChartTrend" Size="1rem" /><h3>@L["Design:BenchTitle"]</h3>
@@ -265,6 +264,7 @@
     [Parameter, EditorRequired] public DateTimeOffset CapturedAt { get; set; }
 
     private const int FlightLimit = 4;
+    private string RunningRegisterUrl => new UriBuilder(Nav.Uri) { Fragment = "et-running-register" }.Uri.AbsoluteUri;
     private sealed record Flight(RunningExecutionTimingInfo Item, double Age, ExecutionTimingStatistics? Baseline)
     {
         public bool Lingering => TimingAssessment.Lingering(Age, Baseline);

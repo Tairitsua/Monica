@@ -16,6 +16,7 @@
       "LoadMore": "Load more ({0} remaining)"
     },
     "Fields": {
+      "PageSize": "Rows per page",
       "InstanceId": "Instance ID",
       "Name": "Name",
       "Type": "Type",
@@ -47,8 +48,8 @@
       "StateChangedAt": "State Changed At",
       "RunningDuration": "Running Duration",
       "AverageHistory": "Average History",
-      "HealthRate": "Health Rate",
-      "HealthyInstanceRatio": "Ratio of instances without exceptions",
+      "HealthRate": "Healthy or unknown",
+      "HealthyInstanceRatio": "Share of registrations mapped to healthy or unknown",
       "TopTypeDistribution": "Top Type Distribution",
       "TopGroupDistribution": "Top Group Distribution",
       "PerInstance": "{0} entries/instance"
@@ -482,8 +483,7 @@
     "ClearRejectedToast": "The captured registration is no longer available. Refresh before clearing history.",
     "CopyHost": "Copy host name {0}",
     "HealthFilter": "Mapped health",
-    "DatePlaceholder": "Date",
-    "TimePlaceholder": "Time",
+    "ClearDate": "Clear {0}",
     "TimePart": "Time for {0}",
     "BucketMax": "max {0}",
     "BucketInterval": "Interval",

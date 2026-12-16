@@ -1,7 +1,7 @@
 @inject IStringLocalizer<ModuleSystemResource> L
 
-<MudDialog>
-    <DialogContent>
+<MoDialog>
+    <ChildContent>
         <dl class="ms-glossary">
             @foreach (var key in Topics)
             {
@@ -11,14 +11,13 @@
                 </div>
             }
         </dl>
-    </DialogContent>
-    <DialogActions>
-        <MudButton OnClick="Close">@L["Workbench:Close"]</MudButton>
-    </DialogActions>
-</MudDialog>
+    </ChildContent>
+    <FooterContent>
+        <button type="button" class="mo-button" @onclick="Session.Cancel">@L["Workbench:Close"]</button>
+    </FooterContent>
+</MoDialog>
 
 @code {
-    [CascadingParameter] private IMudDialogInstance Dialog { get; set; } = default!;
+    [CascadingParameter] private MoDialogSession Session { get; set; } = default!;
     private static readonly string[] Topics = ["Clock", "Roles", "Depth", "Impact", "Baseline", "Privacy"];
-    private void Close() => Dialog.Close();
 }

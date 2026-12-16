@@ -11,7 +11,8 @@
 @inject IStringLocalizer<MemoryAnalysisResource> L
 @inject IStringLocalizer<ProfilingResource> ProfilingL
 @inject MoTimeFormatter UiTime
-@inject ISnackbar Snackbar
+@using Monica.UI.Shared.Components.Dialogs
+@inject MoNotifications Notifications
 @implements IDisposable
 
 <PageTitle>@(_state is null ? ProfilingL["Unavailable:MemoryAnalysis:PageTitle"] : L["Page:Title"])</PageTitle>
@@ -43,17 +44,15 @@
                                 @UiTime.FormatTime(snapshot.CapturedAt)
                             </time>
                         </div>
-                        <MudButton Class="mo-vl-button" Ripple="false" Variant="Variant.Outlined" StartIcon="@MoIcons.Code"
-                                   OnClick="@(() => Navigation.NavigateTo(MemoryAnalysisEvidence.Route(Navigation, "raw")))">
+                        <button type="button" class="mo-button mo-vl-button" data-variant="outlined" @onclick="@(() => Navigation.NavigateTo(MemoryAnalysisEvidence.Route(Navigation, "raw")))"><MoIcon Icon="@MoIcons.Code" />
                             @L["Page:Actions:Raw"]
-                        </MudButton>
+                        </button>
                     }
                     @if (snapshot is not null || _state.Failure is null)
                     {
-                        <MudButton Class="mo-vl-button" Ripple="false" Variant="Variant.Filled" Color="Color.Primary"
-                                   StartIcon="@MoIcons.Refresh" Disabled="_reading" OnClick="RefreshAsync">
+                        <button type="button" class="mo-button mo-vl-button" data-tone="primary" data-variant="filled" disabled="@_reading" @onclick="RefreshAsync"><MoIcon Icon="@MoIcons.Refresh" />
                             @(_reading ? L["Page:Actions:Refreshing"] : L["Page:Actions:Refresh"])
-                        </MudButton>
+                        </button>
                     }
                 </Actions>
             </MoPageMasthead>
@@ -67,10 +66,9 @@
                             <p>@L["Page:Messages:NoSnapshot"]</p>
                             <code>@failure.Status</code>
                         </MoSemanticCallout>
-                        <MudButton Class="mo-vl-button" Ripple="false" Variant="Variant.Filled" Color="Color.Primary"
-                                   StartIcon="@MoIcons.Refresh" Disabled="_reading" OnClick="RefreshAsync">
+                        <button type="button" class="mo-button mo-vl-button" data-tone="primary" data-variant="filled" disabled="@_reading" @onclick="RefreshAsync"><MoIcon Icon="@MoIcons.Refresh" />
                             @(_reading ? L["Page:Actions:Refreshing"] : L["Page:Actions:Retry"])
-                        </MudButton>
+                        </button>
                     </section>
                 }
                 else
@@ -100,7 +98,7 @@
             {
                 <section class="mo-vl-surface">
                     <MoContentState Loading="true">
-                        <MudProgressCircular Color="Color.Primary" Size="Size.Small" Indeterminate="true" />
+                        <span class="mo-spinner" data-tone="primary" data-size="small" aria-hidden="true"></span>
                         <p>@L["Page:Loading"]</p>
                     </MoContentState>
                 </section>
@@ -168,7 +166,7 @@
         try
         {
             await Task.Yield();
-            if (!_retired && await _state.RefreshAsync() && !_retired) Snackbar.Add(L["Page:Messages:Refreshed"], Severity.Success);
+            if (!_retired && await _state.RefreshAsync() && !_retired) Notifications.Publish(L["Page:Messages:Refreshed"], MoNoticeKind.Success);
         }
         finally { _reading = false; }
     }
@@ -176,7 +174,7 @@
     private void PinBaseline()
     {
         _state!.PinBaseline();
-        Snackbar.Add(L["Comparison:Pinned"], Severity.Success);
+        Notifications.Publish(L["Comparison:Pinned"], MoNoticeKind.Success);
     }
 
     /// <summary>Prevents pending refreshes from updating a retired view.</summary>

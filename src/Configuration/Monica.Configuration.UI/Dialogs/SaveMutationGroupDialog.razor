@@ -3,9 +3,9 @@
 @inject Microsoft.Extensions.Options.IOptions<ModuleConfigurationUIOption> UIOptions
 @implements IAsyncDisposable
 
-<MudDialog Class="configuration-save-group-dialog" Style="width:min(1160px,95vw);max-height:90dvh">
+<MoDialog Class="configuration-save-group-dialog" Width="1160px" Dismissible="@(!_saving)" DismissOnBackdrop="false">
     <TitleContent><MoDialogHeading Text="@L["Dialogs:SaveGroup:Title"]" /></TitleContent>
-    <DialogContent>
+    <ChildContent>
         <div class="configuration-save-group-dialog-body">
             <section class="configuration-save-group-form">
                 <label class="mo-field">
@@ -44,9 +44,9 @@
                 }
             </section>
         </div>
-    </DialogContent>
-    <DialogActions>
-        <button type="button" class="mo-button" data-variant="text" disabled="@_saving" @onclick="() => MudDialog.Cancel()">@L["Common:Actions:Cancel"]</button>
+    </ChildContent>
+    <FooterContent>
+        <button type="button" class="mo-button" data-variant="text" disabled="@_saving" @onclick="() => Dialog.Cancel()">@L["Common:Actions:Cancel"]</button>
         @if (AllowDock)
         {
             <button type="button" class="mo-button" data-variant="text" disabled="@_saving" @onclick="Dock">@L["Console:State:Dock"]</button>
@@ -56,11 +56,11 @@
                 @L[_saving ? "Dialogs:SaveGroup:Saving" : "Common:Actions:Save"]
             </button>
         </MoAuthorize>
-    </DialogActions>
-</MudDialog>
+    </FooterContent>
+</MoDialog>
 
 @code {
-    [CascadingParameter] private IMudDialogInstance MudDialog { get; set; } = null!;
+    [CascadingParameter] private MoDialogSession Dialog { get; set; } = null!;
     [Parameter] public IReadOnlyList<PendingChange> Changes { get; set; } = [];
     [Parameter] public IReadOnlyList<ConfigurationValidationIssue> ValidationIssues { get; set; } = [];
     [Parameter] public bool AllowDock { get; set; }
@@ -84,6 +84,7 @@
 
     protected override async Task OnInitializedAsync()
     {
+        if (!Dialog.TryRegisterRetirement(() => RetireAsync().AsTask())) return;
         _label = L["Group:DefaultLabel", TimeDisplay.Format(DateTimeOffset.UtcNow)];
         try
         {
@@ -131,16 +132,18 @@
                     return;
                 }
                 if (result.Data is { } applied)
-                    MudDialog.Close(DialogResult.Ok(new SaveMutationGroupDialogResult { ApplyResult = applied }));
+                    Dialog.Accept(new SaveMutationGroupDialogResult { ApplyResult = applied });
             });
         }
         catch (OperationCanceledException) when (_operations.IsRetired) { }
         finally { if (!_operations.IsRetired) _saving = false; }
     }
 
-    private void Reload() => MudDialog.Close(DialogResult.Ok(new SaveMutationGroupDialogResult { ReloadRequested = true }));
-    private void Dock() => MudDialog.Close(DialogResult.Ok(new SaveMutationGroupDialogResult { DockReviewRequested = true }));
-    private void Jump(PendingChange change) => MudDialog.Close(DialogResult.Ok(new SaveMutationGroupDialogResult { JumpChangeTarget = change }));
-    private void JumpIssue(ConfigurationValidationIssue issue) => MudDialog.Close(DialogResult.Ok(new SaveMutationGroupDialogResult { JumpTarget = issue }));
-    public ValueTask DisposeAsync() => _operations.RetireAsync();
+    private void Reload() => Dialog.Accept(new SaveMutationGroupDialogResult { ReloadRequested = true });
+    private void Dock() => Dialog.Accept(new SaveMutationGroupDialogResult { DockReviewRequested = true });
+    private void Jump(PendingChange change) => Dialog.Accept(new SaveMutationGroupDialogResult { JumpChangeTarget = change });
+    private void JumpIssue(ConfigurationValidationIssue issue) => Dialog.Accept(new SaveMutationGroupDialogResult { JumpTarget = issue });
+    public ValueTask DisposeAsync() => RetireAsync();
+
+    private ValueTask RetireAsync() => _operations.RetireAsync();
 }

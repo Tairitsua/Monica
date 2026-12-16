@@ -5,7 +5,6 @@ using Monica.Configuration.UI.Dialogs;
 using Monica.Configuration.UI.State;
 using Monica.Configuration.UI.Support;
 using Monica.UI.Shared.Components.Dialogs;
-using MudBlazor;
 
 namespace Monica.Configuration.UI.Pages;
 
@@ -129,12 +128,11 @@ public partial class ConfigurationVersionsPage
         {
             await _operations.RunAsync(async token =>
             {
-                var parameters = new DialogParameters<ConfigurationUnifiedVersionRollbackDialog>();
-                parameters.Add(dialog => dialog.Version, version);
-                var result = await _operations.ShowDialogAsync(() => DialogService.ShowAsync<ConfigurationUnifiedVersionRollbackDialog>(
-                    L["Versions:Rollback:Title", ConfigurationUnifiedVersionDisplayFormatter.VersionLabel(version)], parameters,
-                    new DialogOptions { MaxWidth = MaxWidth.ExtraLarge, FullWidth = true, CloseButton = true, CloseOnEscapeKey = true }));
-                if (_operations.IsRetired || result is not { Canceled: false, Data: ConfigurationUnifiedVersionRollbackResult rollback }) return;
+                var parameters = new Dictionary<string, object?>();
+                parameters[nameof(ConfigurationUnifiedVersionRollbackDialog.Version)] = version;
+                var result = await _operations.ShowDialogAsync(() => Dialogs.Open<ConfigurationUnifiedVersionRollbackDialog>(
+                    L["Versions:Rollback:Title", ConfigurationUnifiedVersionDisplayFormatter.VersionLabel(version)], parameters));
+                if (_operations.IsRetired || result is not { Accepted: true, Value: ConfigurationUnifiedVersionRollbackResult rollback }) return;
                 ConfigurationMutationFeedback.Show(rollback.ApplyResult, Notifications, L);
                 if (rollback.SkippedDefinitionKeys.Count > 0)
                     Notifications.Publish(L["Versions:Rollback:Messages:Skipped", rollback.SkippedDefinitionKeys.Count], MoNoticeKind.Warning);

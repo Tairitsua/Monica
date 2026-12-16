@@ -13,7 +13,7 @@
     </header>
     @if (_ordered.Length > 0)
     {
-        <HealthListKeyPolicy ElementId="@_boardId" TargetClass="rh-cell" />
+        <HealthListKeyPolicy ElementId="@_boardId" Horizontal="true" />
         <div id="@_boardId" class="rh-chambers @(_ordered.Length == 1 ? "is-single" : null)" role="listbox" aria-label="@L["Roles:Board"]">
             @foreach (var criticality in Enum.GetValues<RoleCriticality>())
             {
@@ -31,12 +31,11 @@
                             <div class="rh-domain-row"><span class="rh-domain-label" title="@domain.Key">@domain.Key</span><div class="rh-domain-cells">
                                 @foreach (var role in domain)
                                 {
-                                    var index = Array.IndexOf(_ordered, role);
                                     var inspected = string.Equals(Role, role.RoleId, StringComparison.OrdinalIgnoreCase);
-                                    <button @key="role.RoleId" @ref="_buttons[index]" type="button" role="option" aria-label="@($"{role.RoleId} · {L[$"Roles:States:{role.Status}"]}")" title="@(role.Faults.FirstOrDefault()?.Summary ?? role.RoleId)" aria-selected="@inspected.ToString().ToLowerInvariant()"
-                                        tabindex="@(index == _selected ? 0 : -1)" class="rh-cell @(inspected ? "is-selected" : null) @RoleHealthDisplay.Color(role.Status).ToCssClass() is-@role.Status.ToString().ToLowerInvariant()"
-                                        @onfocus="@(() => { _selected = index; _hover = null; })" @onmouseenter="@(() => _hover = index)" @onmouseleave="@(() => _hover = null)"
-                                        @onkeydown="@(key => MoveAsync(key, index))" @onclick="@(() => Nav.NavigateTo(Nav.GetUriWithQueryParameter("role", role.RoleId)))">
+                                    <button @key="role.RoleId" type="button" role="option" aria-label="@($"{role.RoleId} · {L[$"Roles:States:{role.Status}"]}")" title="@(role.Faults.FirstOrDefault()?.Summary ?? role.RoleId)" aria-selected="@inspected.ToString().ToLowerInvariant()"
+                                        tabindex="@(role == _ordered[0] ? 0 : -1)" data-item="@role.RoleId" data-summary="@Readout(role)"
+                                        data-tone="@RoleHealthDisplay.Color(role.Status).ToCssClass()" class="rh-cell @(inspected ? "is-selected" : null) @RoleHealthDisplay.Color(role.Status).ToCssClass() is-@role.Status.ToString().ToLowerInvariant()"
+                                        @onclick="@(() => Nav.NavigateTo(Nav.GetUriWithQueryParameter("role", role.RoleId)))">
                                         <span class="rh-cell-top"><i class="rh-cell-mark @(role.Status == RoleHealthStatus.Degraded ? "is-diamond" : null)"></i><b class="rh-cell-id">@role.RoleId</b>
                                         @if (role.OverrideCriticality.HasValue) { <i class="rh-cell-ov mo-vl-role--secondary" title="@L["Roles:Override"]"></i> }</span>
                                         @if (role.Faults.FirstOrDefault() is { } fault) { <span class="rh-cell-sub">@if (role.Status == RoleHealthStatus.Faulted) { <span class="rh-micro-badge">503</span> }<small class="rh-micro-stage">@L[$"Roles:Stages:{fault.Stage}"]</small>
@@ -49,8 +48,13 @@
                 </div>
             }
         </div>
-        var readout = _ordered[_hover ?? _selected];
-        <div class="rh-readout" aria-live="polite"><span class="rh-readout-text"><i class="rh-cell-mark @RoleHealthDisplay.Color(readout.Status).ToCssClass()"></i><span><b>@readout.RoleId</b> · @L[$"Roles:Criticalities:{readout.EffectiveCriticality}"] · @L[$"Roles:States:{readout.Status}"] · @(readout.Faults.FirstOrDefault()?.Summary ?? L["Roles:InventoryCount", Resources.GetValueOrDefault(readout.RoleId)?.Count ?? 0].Value)</span></span><span class="rh-readout-hint">@L["Roles:KeyHint"]</span></div>
+        <div class="rh-readout" aria-live="polite">
+            <span class="rh-readout-text">
+                <i data-health-mark="rh-cell-mark" aria-hidden="true"></i>
+                <span data-health-text></span>
+            </span>
+            <span class="rh-readout-hint">@L["Roles:KeyHint"]</span>
+        </div>
     }
     @if (Roles.Where(r => !r.IsActiveOnCurrentHost).ToArray() is { Length: > 0 } remote)
     {
@@ -64,27 +68,20 @@
     [SupplyParameterFromQuery] public string? Role { get; set; }
     [SupplyParameterFromQuery] public string? Inactive { get; set; }
     private RoleHealthEntrySnapshot[] _ordered = [];
-    private ElementReference[] _buttons = [];
     private readonly string _boardId = $"role-board-{Guid.NewGuid():N}";
-    private int _selected;
-    private int? _hover;
 
     protected override void OnParametersSet()
     {
-        var selected = _ordered.ElementAtOrDefault(_selected)?.RoleId;
         _ordered = Roles.Where(role => role.IsActiveOnCurrentHost).OrderBy(role => role.EffectiveCriticality)
             .ThenBy(role => role.DomainId, StringComparer.OrdinalIgnoreCase).ThenBy(RoleHealthDisplay.Severity)
             .ThenBy(role => role.RoleId, StringComparer.OrdinalIgnoreCase).ToArray();
-        _selected = Math.Max(0, Array.FindIndex(_ordered, role => role.RoleId == selected));
-        _hover = null;
-        if (_buttons.Length != _ordered.Length) _buttons = new ElementReference[_ordered.Length];
     }
 
-    private async Task MoveAsync(KeyboardEventArgs key, int index)
+    private string Readout(RoleHealthEntrySnapshot role)
     {
-        var next = key.Key switch { "Home" => 0, "End" => _buttons.Length - 1,
-            "ArrowRight" or "ArrowDown" => Math.Min(index + 1, _buttons.Length - 1),
-            "ArrowLeft" or "ArrowUp" => Math.Max(0, index - 1), _ => index };
-        if (next != index) { _selected = next; await _buttons[next].FocusAsync(preventScroll: false); }
+        var detail = role.Faults.FirstOrDefault()?.Summary
+            ?? L["Roles:InventoryCount", Resources.GetValueOrDefault(role.RoleId)?.Count ?? 0].Value;
+        var criticality = L[$"Roles:Criticalities:{role.EffectiveCriticality}"];
+        return $"{role.RoleId} · {criticality} · {L[$"Roles:States:{role.Status}"]} · {detail}";
     }
 }

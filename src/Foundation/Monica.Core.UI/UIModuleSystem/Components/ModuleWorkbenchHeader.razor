@@ -37,25 +37,43 @@
             </div>
             @if (Snapshot is not null)
             {
-                <div @onkeydown="HandleBaselineKey">
-                    <MudMenu @ref="_menu" @bind-Open="_menuOpen" Variant="Variant.Outlined" Size="Size.Small" StartIcon="@MoIcons.ArrowLeftRight"
-                             Label="@L["Workbench:Baseline:Compare"]" Dense="true" Class="ms-baseline-menu">
-                        <MudMenuItem Icon="@MoIcons.Clock" OnClick="CaptureBaselineRequested">@L["Workbench:Baseline:Capture"]</MudMenuItem>
-                        <MudMenuItem Icon="@MoIcons.Upload" OnClick="ImportBaseline">@L["Actions:ImportBaseline"]</MudMenuItem>
-                        @if (Session.Comparison is not null)
-                        {
-                            <MudMenuItem Icon="@MoIcons.Close" OnClick="ClearBaseline">@L["Actions:RemoveBaseline"]</MudMenuItem>
-                        }
-                    </MudMenu>
-                </div>
+                <MoPopover Menu="true" Context="comparison">
+                    <div @attributes="comparison.Root" class="mo-menu">
+                        <button @attributes="comparison.Trigger" type="button" class="mo-button" data-variant="outlined" data-size="small">
+                            <MoIcon Icon="@MoIcons.ArrowLeftRight" /> @L["Workbench:Baseline:Compare"]
+                        </button>
+                        <div @attributes="comparison.Popup" class="mo-menu-list" popover="manual" tabindex="-1"
+                             aria-label="@L["Workbench:Baseline:Compare"]">
+                            <button type="button" role="menuitem" tabindex="-1" @onclick="CaptureBaselineRequested">
+                                <MoIcon Icon="@MoIcons.Clock" /> @L["Workbench:Baseline:Capture"]
+                            </button>
+                            <button type="button" role="menuitem" tabindex="-1" @onclick="ImportBaseline">
+                                <MoIcon Icon="@MoIcons.Upload" /> @L["Actions:ImportBaseline"]
+                            </button>
+                            @if (Session.Comparison is not null)
+                            {
+                                <button type="button" role="menuitem" tabindex="-1" @onclick="ClearBaseline">
+                                    <MoIcon Icon="@MoIcons.Close" /> @L["Actions:RemoveBaseline"]
+                                </button>
+                            }
+                        </div>
+                    </div>
+                </MoPopover>
                 <label for="@_fileId" class="ms-file-input">
                     <InputFile id="@_fileId" OnChange="BaselineSelected" accept="application/json,.json" @ref="_baselineFile" tabindex="-1" />
                 </label>
-                <MudButton StartIcon="@MoIcons.Download" Variant="Variant.Outlined" OnClick="ExportRequested" Size="Size.Small">@L["Actions:Export"]</MudButton>
+                <button type="button" class="mo-button" data-variant="outlined" data-size="small" @onclick="ExportRequested">
+                    <MoIcon Icon="@MoIcons.Download" /> @L["Actions:Export"]
+                </button>
             }
-            <MudButton StartIcon="@MoIcons.Refresh" Color="Color.Primary" Variant="Variant.Filled" OnClick="RefreshRequested"
-                       Disabled="@(Session.LoadState == ModuleSystemWorkbenchLoadState.Refreshing)" Size="Size.Small">@L["Actions:Refresh"]</MudButton>
-            <MudIconButton Icon="@MoIcons.Help" OnClick="HelpRequested" aria-label="@L["Aria:OpenHelp"]" title="@L["Aria:OpenHelp"]" Size="Size.Small" />
+            <button type="button" class="mo-button" data-variant="filled" data-tone="primary" data-size="small"
+                    disabled="@(Session.LoadState == ModuleSystemWorkbenchLoadState.Refreshing)" @onclick="RefreshRequested">
+                <MoIcon Icon="@MoIcons.Refresh" /> @L["Actions:Refresh"]
+            </button>
+            <button type="button" class="mo-icon-button" data-size="small" @onclick="HelpRequested"
+                    aria-label="@L["Aria:OpenHelp"]" title="@L["Aria:OpenHelp"]">
+                <MoIcon Icon="@MoIcons.Help" />
+            </button>
         </Actions>
     </MoPageMasthead>
 </div>
@@ -73,12 +91,7 @@
 
     private readonly string _fileId = $"module-baseline-{Guid.NewGuid():N}";
     private InputFile? _baselineFile;
-    private MudMenu? _menu;
-    private bool _menuOpen;
     private ModuleDiagnosticsSnapshot? Snapshot => Session.Snapshot;
-
-    private Task HandleBaselineKey(KeyboardEventArgs args) =>
-        args.Key == "Escape" && _menuOpen && _menu is { } menu ? menu.CloseAllMenusAsync() : Task.CompletedTask;
 
     private async Task ImportBaseline()
     {

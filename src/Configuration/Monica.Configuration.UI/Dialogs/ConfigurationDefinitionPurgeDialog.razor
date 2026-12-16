@@ -1,7 +1,7 @@
 @inject IStringLocalizer<ConfigurationUIResource> L
 
-<MudDialog>
-    <DialogContent>
+<MoDialog Width="48rem">
+    <ChildContent>
         <div class="configuration-definition-purge-content">
             <div class="mo-alert" data-tone="warning" data-variant="outlined" role="status"><MoIcon Icon="@MoIcons.Warning" /><div>
                 @L["DefinitionPurge:Warning"]
@@ -92,19 +92,19 @@
                 <span>@L["DefinitionPurge:Confirmation"]</span>
             </label>
         </div>
-    </DialogContent>
-    <DialogActions>
+    </ChildContent>
+    <FooterContent>
         <button type="button" class="mo-button" data-variant="text" @onclick="Cancel">@L["Common:Actions:Cancel"]</button>
         <MoAuthorize Permission="@ConfigurationPermissions.Purge" Context="access">
             <button type="button" class="mo-button" data-tone="error" data-variant="filled" disabled="@(!Preview.CanPurge || !_confirmed)" @onclick="Confirm"><MoIcon Icon="@MoIcons.Delete" />
                 @L["DefinitionPurge:Actions:Purge"]
             </button>
         </MoAuthorize>
-    </DialogActions>
-</MudDialog>
+    </FooterContent>
+</MoDialog>
 
 @code {
-    [CascadingParameter] private IMudDialogInstance MudDialog { get; set; } = null!;
+    [CascadingParameter] private MoDialogSession Dialog { get; set; } = null!;
 
     [Parameter, EditorRequired] public ConfigurationDefinitionPurgePreview Preview { get; set; } = null!;
 
@@ -135,7 +135,7 @@
 
     private void Cancel()
     {
-        MudDialog.Cancel();
+        Dialog.Cancel();
     }
 
     private void Confirm()
@@ -145,10 +145,10 @@
             return;
         }
 
-        MudDialog.Close(DialogResult.Ok(new ConfigurationDefinitionPurgeRequest
+        Dialog.Accept(new ConfigurationDefinitionPurgeRequest
         {
             DefinitionKey = Preview.DefinitionKey,
             ExpectedDefinitionRevision = Preview.DefinitionRevision
-        }));
+        });
     }
 }

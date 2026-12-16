@@ -1,46 +1,29 @@
 @inject IStringLocalizer<LoggingResource> L
 
-<div class="logging-toolbar-shell">
-<MudPaper Class="logging-toolbar pa-3" Elevation="0" Outlined="true">
-    <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2" Justify="Justify.SpaceBetween">
-        <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2">
-            <MudButton Variant="Variant.Filled"
-                       Color="Color.Primary"
-                       StartIcon="@MoIcons.Play"
-                       Disabled="@IsRunning"
-                       OnClick="HandleStart">@L["Page:Components:Toolbar:Start"]</MudButton>
-
-            <MudButton Variant="Variant.Outlined"
-                       Color="Color.Secondary"
-                       StartIcon="@MoIcons.Pause"
-                       Disabled="@(!IsRunning)"
-                       OnClick="HandlePause">@L["Page:Components:Toolbar:Pause"]</MudButton>
-
-            <MudButton Variant="Variant.Text"
-                       StartIcon="@MoIcons.Refresh"
-                       OnClick="HandleRefresh">@L["Page:Components:Toolbar:Refresh"]</MudButton>
-
-            <MoAuthorize Permission="@LoggingPermissions.Download" Context="access">
-                <MudButton Variant="Variant.Text"
-                           StartIcon="@MoIcons.Download"
-                           OnClick="HandleExport">@L["Page:Components:Toolbar:Export"]</MudButton>
-            </MoAuthorize>
-        </MudStack>
-
-        <MudStack Row="true" AlignItems="AlignItems.Center" Spacing="2">
-            <div class="logging-toolbar__line-limit">
-            <MudSelect OpenIcon="@MoIcons.ChevronDown" CloseIcon="@MoIcons.ChevronUp" CheckedIcon="@MoIcons.SquareCheck" UncheckedIcon="@MoIcons.Square" IndeterminateIcon="@MoIcons.SquareMinus" T="int" Value="@SelectedLineLimit" ValueChanged="HandleLineLimitChanged" Dense="true" Label="@L["Page:Components:Toolbar:LineLimit"]">
+<div class="logging-toolbar">
+    <div class="toolbar-actions">
+        <button type="button" class="mo-button" data-tone="primary" data-variant="filled" disabled="@IsRunning" @onclick="HandleStart"><MoIcon Icon="@MoIcons.Play" />@L["Page:Components:Toolbar:Start"]</button>
+        <button type="button" class="mo-button" data-tone="secondary" data-variant="outlined" disabled="@(!IsRunning)" @onclick="HandlePause"><MoIcon Icon="@MoIcons.Pause" />@L["Page:Components:Toolbar:Pause"]</button>
+        <button type="button" class="mo-button" data-variant="text" @onclick="HandleRefresh"><MoIcon Icon="@MoIcons.Refresh" />@L["Page:Components:Toolbar:Refresh"]</button>
+        <MoAuthorize Permission="@LoggingPermissions.Download" Context="access">
+            <button type="button" class="mo-button" data-variant="text" @onclick="HandleExport"><MoIcon Icon="@MoIcons.Download" />@L["Page:Components:Toolbar:Export"]</button>
+        </MoAuthorize>
+    </div>
+    <div class="toolbar-settings">
+        <label>
+            @L["Page:Components:Toolbar:LineLimit"]
+            <select class="mo-input" @bind:get="SelectedLineLimit" @bind:set="HandleLineLimitChanged">
                 @foreach (var option in PresetLineCounts)
                 {
-                    <MudSelectItem Value="@option">@option</MudSelectItem>
+                    <option value="@option">@option</option>
                 }
-            </MudSelect>
-            </div>
-
-            <MudSwitch T="bool" Value="@_autoScroll" ValueChanged="OnAutoScrollChanged" Color="Color.Primary">@L["Page:Components:Toolbar:AutoScroll"]</MudSwitch>
-        </MudStack>
-    </MudStack>
-</MudPaper>
+            </select>
+        </label>
+        <label class="mo-check">
+            <input type="checkbox" role="switch" @bind:get="_autoScroll" @bind:set="OnAutoScrollChanged" />
+            @L["Page:Components:Toolbar:AutoScroll"]
+        </label>
+    </div>
 </div>
 
 @code {

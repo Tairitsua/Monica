@@ -93,7 +93,7 @@
     public JobSchedulerOverview Overview { get; set; } = null!;
 
     private static string GetExecutionHref(JobExecutionState state) =>
-        $"/job-scheduler/executions?states={Uri.EscapeDataString(state.ToString())}";
+        $"job-scheduler/executions?states={Uri.EscapeDataString(state.ToString())}";
 
     private static string FormatSuccessRate(int succeededCount, long completedCount) => completedCount == 0
         ? "—"

@@ -12,5 +12,5 @@
 .recovery-copy small b { padding:3px 7px; font-family:var(--mo-font-family-body); }
 .recovery-copy h2 { font-size:16px; font-weight:600; }
 .recovery-copy p { max-width:72ch; font-size:13px; line-height:1.65; }
-.recovery-actions ::deep .mud-button-root { min-height:32px; border-radius:6px; font-size:12.5px; }
+.recovery-actions .mo-button { min-height:32px; border-radius:6px; font-size:12.5px; }
 @container page (max-width:720px) { .role-recovery header { padding:14px 16px; } }

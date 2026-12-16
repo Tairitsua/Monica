@@ -26,7 +26,7 @@
                 }
                 @if (_state.PresentFilter == false)
                 {
-                    <div class="mo-alert" role="status" data-tone="info"><MoIcon Icon="@MoIcons.Info" />@L["Catalog:AbsentViewNotice"] <a href="/job-scheduler/cleanup">@L["Cleanup:Title"] <MoIcon Icon="@MoIcons.ArrowRight" Size="14px" /></a></div>
+                    <div class="mo-alert" role="status" data-tone="info"><MoIcon Icon="@MoIcons.Info" />@L["Catalog:AbsentViewNotice"] <a href="job-scheduler/cleanup">@L["Cleanup:Title"] <MoIcon Icon="@MoIcons.ArrowRight" Size="14px" /></a></div>
                 }
                 @if (_state.HasLoadedFacets)
                 {
@@ -34,7 +34,7 @@
                 }
                 @if (_state.StandingCounts.GetValueOrDefault("unknown") > 0)
                 {
-                    <div class="catalog-evidence-notice"><MoIcon Icon="@MoIcons.Info" Size="17px" /><div><b>@L["Architecture:EvidenceTitle"]</b><p>@L["Architecture:EvidenceBody", _state.StandingCounts.GetValueOrDefault("unknown")]</p><a href="/job-scheduler/catalog?standing=unknown">@L["Architecture:InspectUnknown"] <MoIcon Icon="@MoIcons.ArrowRight" Size="13px" /></a></div></div>
+                    <div class="catalog-evidence-notice"><MoIcon Icon="@MoIcons.Info" Size="17px" /><div><b>@L["Architecture:EvidenceTitle"]</b><p>@L["Architecture:EvidenceBody", _state.StandingCounts.GetValueOrDefault("unknown")]</p><a href="job-scheduler/catalog?standing=unknown">@L["Architecture:InspectUnknown"] <MoIcon Icon="@MoIcons.ArrowRight" Size="13px" /></a></div></div>
                 }
                 <JobCatalogOperationalTable @ref="_catalogTable"
                                             ServerData="@_state.LoadTableAsync"
@@ -223,7 +223,7 @@
 
     private async Task ResetAsync()
     {
-        if (Navigation.ToAbsoluteUri(Navigation.Uri).Query.Length > 0) { Navigation.NavigateTo(JobCatalogPage.PAGE_URL); return; }
+        if (Navigation.ToAbsoluteUri(Navigation.Uri).Query.Length > 0) { Navigation.NavigateTo(JobCatalogPage.PAGE_URL.TrimStart('/')); return; }
         _state?.Reset();
         await ReloadFromFirstPageAsync();
     }

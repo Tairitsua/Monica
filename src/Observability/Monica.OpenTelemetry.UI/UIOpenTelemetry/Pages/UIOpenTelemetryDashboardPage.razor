@@ -8,7 +8,6 @@
 @{
     var view = _state?.ReadView() ?? default;
     var snapshot = view.Snapshot;
-    var back = _seriesPage ? TelemetryRoute.OverviewReturn(Query.GetValueOrDefault("return") ?? _overviewUrl) : _overviewUrl;
     var title = _seriesPage ? L["Pages:SeriesWorkbench:Title"] : L["Pages:OpenTelemetryMetrics:Title"];
 }
 <PageTitle>@title</PageTitle>
@@ -22,7 +21,7 @@
 
         <div class="telemetry-nav">
             <MoWorkbenchNavigation Joined="true" Compact="true" Label="@L["Navigation:Category"]">
-                <a href="@back" aria-current="@(!_seriesPage ? "page" : null)">
+                <a href="@_overviewUrl" aria-current="@(!_seriesPage ? "page" : null)">
                     <MoIcon Icon="@MoIcons.Radio" Size="1rem" />@L["Pages:OpenTelemetryMetrics:Title"]
                     @if (snapshot is not null)
                     {
@@ -83,7 +82,7 @@
         else if (_seriesPage)
         {
             <TelemetryInstrumentDossier Snapshot="snapshot" CapturedAt="view.CapturedAt!.Value" Loading="@(view.Loading || _routing)"
-                                        InstrumentId="@_instrumentId" EncodedSeries="@_encodedSeries" BackHref="@back"
+                                        InstrumentId="@_instrumentId" EncodedSeries="@_encodedSeries" BackHref="@_overviewUrl"
                                         Query="Query" QueryChanged="ApplyQueryChanges" />
         }
         else

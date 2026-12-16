@@ -5,12 +5,11 @@
 .health-host { min-width: 0; font: 500 11.5px var(--mo-font-family-mono); }
 .health-host > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .health-host ::deep .mo-icon { flex: none; }
-.health-workspace ::deep .mo-vl-actions .mud-button-root { min-height: 34px; padding: 0 13px; border-radius: 6px; font-size: 13px; }
-.health-workspace ::deep .mo-vl-actions .mud-button-outlined { background: var(--mo-color-surface); border-color: var(--mo-color-input-border); }
-.health-workspace ::deep .mo-vl-actions .mud-button-icon-start svg { width: 15px; height: 15px; }
+.health-workspace ::deep .mo-vl-actions .mo-button { min-height: 34px; padding: 0 13px; border-radius: 6px; font-size: 13px; }
+.health-workspace ::deep .mo-vl-actions .mo-button[data-variant="outlined"] { background: var(--mo-color-surface); border-color: var(--mo-color-input-border); }
+.health-workspace ::deep .mo-vl-actions .mo-button .mo-icon { width: 15px; height: 15px; }
 @container page (max-width: 720px) {
     .health-workspace, .health-page-content { gap: 18px; }
     .health-workspace ::deep .hc-pause-button { min-width: 34px; padding: 0; }
-    .health-workspace ::deep .hc-pause-button .mud-button-icon-start { margin: 0; }
-    .health-workspace ::deep .hc-pause-button .mud-button-label > span:not(.mud-button-icon-start) { display: none; }
+    .health-workspace ::deep .hc-pause-button > span { display: none; }
 }

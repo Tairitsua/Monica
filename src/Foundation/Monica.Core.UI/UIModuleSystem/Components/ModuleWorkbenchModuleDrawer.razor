@@ -173,7 +173,7 @@
                         {
                             case ModuleSystemLazyLoadState.NotRequested:
                             case ModuleSystemLazyLoadState.Loading:
-                                <MoContentState Loading="true" Compact="true"><MudProgressCircular Indeterminate="true" Size="Size.Small" />@L["ModuleDrawer:Options:Loading"]</MoContentState>
+                                <MoContentState Loading="true" Compact="true"><span class="mo-spinner" data-tone="primary" data-size="small" aria-hidden="true"></span>@L["ModuleDrawer:Options:Loading"]</MoContentState>
                                 break;
                             case ModuleSystemLazyLoadState.Failed:
                                 <MoSemanticCallout Severity="MoVisualRole.Error" Title="@L["ModuleDrawer:Options:Failed"]">

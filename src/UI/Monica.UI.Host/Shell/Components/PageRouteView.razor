@@ -22,7 +22,8 @@
     <CascadingValue Value="@renderedRoute">
         <RouteView RouteData="@renderedRoute" DefaultLayout="@DefaultLayout" />
     </CascadingValue>
-    <FocusOnNavigate RouteData="@renderedRoute" Selector="h1" />
+    @* The browser may already have focused a control before the first interactive batch is acknowledged. *@
+    <FocusOnNavigate RouteData="@renderedRoute" Selector="body:not(:has(:focus)) h1" />
 }
 else
 {
