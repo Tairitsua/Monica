@@ -1,8 +1,11 @@
-// Preserve the current history entry when the browser moved before the circuit could observe it.
-export function reconcileInitialLocation(circuitUri) {
+// A fragment change alone does not require new route data.
+export function findMissedLocation(circuitUri) {
     const route = new URL(circuitUri);
-    if (route.origin === location.origin &&
-        (route.pathname !== location.pathname || route.search !== location.search)) {
-        location.reload();
-    }
+    return route.origin === location.origin &&
+        (route.pathname !== location.pathname || route.search !== location.search)
+        ? location.href : null;
+}
+
+export function reloadIfCurrent(missed) {
+    if (location.href === missed) location.reload();
 }
