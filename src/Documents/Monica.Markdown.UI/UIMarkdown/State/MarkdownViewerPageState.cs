@@ -815,7 +815,7 @@ internal sealed class MarkdownViewerPageState(
             SearchHit = selection.Query,
             TreeFilter = string.Equals(SelectedGroupKey, group.Key, StringComparison.Ordinal) ? TreeFilter : null
         };
-        if (string.Equals(location.ToRelativeUri(), "/" + navigationManager.ToBaseRelativePath(navigationManager.Uri),
+        if (string.Equals(location.ToRelativeUri(), navigationManager.ToBaseRelativePath(navigationManager.Uri),
                 StringComparison.Ordinal))
             return QueueLocation(location);
 
@@ -1278,7 +1278,7 @@ internal sealed class MarkdownViewerPageState(
         }
 
         var targetUri = location.ToRelativeUri();
-        var currentUri = "/" + navigationManager.ToBaseRelativePath(navigationManager.Uri);
+        var currentUri = navigationManager.ToBaseRelativePath(navigationManager.Uri);
 
         if (string.Equals(targetUri, currentUri, StringComparison.Ordinal))
         {

@@ -80,6 +80,7 @@ var href = new MarkdownViewerLocation(
     "handbook", "getting-started.md", "installation", "en-US").ToRelativeUri();
 ```
 
+- Use the URI as a base-relative href or pass it directly to `NavigationManager.NavigateTo`. Resolve an absolute URL against the application base URI. The route template keeps its leading slash for registration. Viewer links, heading links and generated local image URLs retain a mounted base path such as `/lab/`.
 - The bare route opens the first scanner-ordered document in the first library without a blocking fault. Use `view=atlas` for the library inventory, folders, recent documents, and translation parity across detected languages.
 - The URL stores the tree filter in `q`, the section in the fragment (including authored {#id} anchors), and the selected search match in `hit`. Changing document language keeps the logical path and offers translations that exist.
 - Open search with `Ctrl+K`, `Cmd+K` or `/`. Typing invalidates results immediately and waits `ModuleMarkdownUIOption.DocumentSearchDebounceMilliseconds` (250 by default). Scope changes search immediately. Arrow keys move locally. Enter opens the focused or first result. Escape restores focus.
