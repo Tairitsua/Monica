@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Components;
 using Microsoft.JSInterop;
+using Monica.UI.Shell.Support;
 
 namespace Monica.EventBus.UI.UIEventBus.Support;
 
@@ -12,7 +13,7 @@ internal static class EventBusGridKeyboard
     {
         try
         {
-            await using var module = await js.InvokeAsync<IJSObjectReference>("import", ModulePath);
+            await using var module = await js.InvokeAsync<IJSObjectReference>(JsModuleSession.DocumentResolver, ModulePath);
             await module.InvokeVoidAsync("attach", grid, wrap);
         }
         catch (JSDisconnectedException) { }

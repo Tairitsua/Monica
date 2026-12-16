@@ -1,3 +1,4 @@
+@using Monica.UI.Shell.Support
 @using Microsoft.JSInterop
 @using Monica.DevOps.UI.FileOps.Support
 @implements IAsyncDisposable
@@ -248,7 +249,7 @@
         {
             if (_rows.Count > 0)
             {
-                _import ??= JS.InvokeAsync<IJSObjectReference>("import",
+                _import ??= JS.InvokeAsync<IJSObjectReference>(JsModuleSession.DocumentResolver,
                     $"./{Assets[FileOpsTransferInteropSession.MODULE_ASSET]}").AsTask();
                 var module = await _import;
                 if (!_retired && _rows.Count > 0)

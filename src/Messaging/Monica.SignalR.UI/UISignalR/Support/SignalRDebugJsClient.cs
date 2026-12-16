@@ -1,3 +1,4 @@
+using Monica.UI.Shell.Support;
 using System.Text.Json;
 using Microsoft.Extensions.Localization;
 using Microsoft.JSInterop;
@@ -77,7 +78,7 @@ public sealed class SignalRDebugJsClient(
             }
 
             var module = await jsRuntime.InvokeAsync<IJSObjectReference>(
-                "import",
+                JsModuleSession.DocumentResolver,
                 "./_content/Monica.SignalR.UI/UISignalR/signalr-debug.js");
             if (_disposed)
             {

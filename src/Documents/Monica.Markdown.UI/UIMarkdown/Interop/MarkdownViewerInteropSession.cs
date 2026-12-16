@@ -4,6 +4,7 @@ using Microsoft.JSInterop.Infrastructure;
 using Monica.Markdown.Models;
 using Monica.UI.Hosting;
 using Monica.UI.Shared.Components.Markdown;
+using Monica.UI.Shell.Support;
 
 namespace Monica.Markdown.UI.UIMarkdown.Interop;
 
@@ -50,7 +51,7 @@ internal sealed class MarkdownViewerInteropSession(
             IJSObjectReference module;
             using (var call = browser.StartCall())
             {
-                module = await jsRuntime.InvokeAsync<IJSObjectReference>("import", call.Token, modulePath);
+                module = await jsRuntime.InvokeAsync<IJSObjectReference>(JsModuleSession.DocumentResolver, call.Token, modulePath);
             }
 
             DotNetObjectReference<MarkdownViewerInteropSession>? callbackReference = null;

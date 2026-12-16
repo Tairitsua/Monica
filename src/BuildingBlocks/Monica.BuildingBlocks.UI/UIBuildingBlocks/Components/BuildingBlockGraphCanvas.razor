@@ -1,3 +1,4 @@
+@using Monica.UI.Shell.Support
 @implements IAsyncDisposable
 @using System.Globalization
 @inject IJSRuntime JS
@@ -6,7 +7,7 @@
 
 @if (!RendererInfo.IsInteractive && Graph.HasCanvasContent)
 {
-    <script type="module" src="@GraphScript"></script>
+    <script type="module" data-mo-module src="@GraphScript"></script>
 }
 <div class="bb-canvas-stage" @ref="_root">
     <div class="bb-d3-wrap" role="application" aria-label="@L["Workbench:graph:canvasLabel"]" tabindex="0" hidden="@(_failed || !Graph.HasCanvasContent)">
@@ -102,7 +103,7 @@
         if (_disposed) return;
         if (_module is null)
         {
-            _module = new JsModuleSession(JS, $"./{GraphScript}", BrowserLifetime);
+            _module = new JsModuleSession(JS, $"./{GraphScript}", BrowserLifetime, JsModuleSession.DocumentResolver);
             _receiver = DotNetObjectReference.Create(this);
         }
         if (!_connected)

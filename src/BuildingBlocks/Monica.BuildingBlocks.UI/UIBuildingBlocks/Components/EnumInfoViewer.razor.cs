@@ -1,3 +1,4 @@
+using Monica.UI.Shell.Support;
 using System.Globalization;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Routing;
@@ -253,7 +254,7 @@ public partial class EnumInfoViewer : IAsyncDisposable
         {
             if (_module is null)
             {
-                _module = new MoElementModule(JS, $"./{Assets[SCRIPT_PATH]}", BrowserLifetime.Closed);
+                _module = new MoElementModule(JS, $"./{Assets[SCRIPT_PATH]}", BrowserLifetime.Closed, JsModuleSession.DocumentResolver);
                 await _module.InvokeVoidAsync("attachSearchKeys", _root);
             }
 

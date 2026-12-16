@@ -11,7 +11,7 @@
 
 @if (!RendererInfo.IsInteractive)
 {
-    <script type="module" src="@ChatComposerInteropSession.MODULE_PATH"></script>
+    <script type="module" data-mo-module src="@ChatComposerInteropSession.MODULE_PATH"></script>
 }
 <div class="input-area" data-short="@(Layout is { IsObserved: true, Height: <= 600 } ? "true" : "false")">
     <div class="composer-column" @ref="_composerRoot">

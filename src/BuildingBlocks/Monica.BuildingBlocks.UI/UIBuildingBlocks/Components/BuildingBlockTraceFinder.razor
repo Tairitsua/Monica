@@ -1,9 +1,10 @@
+@using Monica.UI.Shell.Support
 @inject IJSRuntime JS
 @inject Monica.UI.Hosting.UIBrowserLifetime BrowserLifetime
 
 @if (!RendererInfo.IsInteractive)
 {
-    <script type="module" src="@SearchScript"></script>
+    <script type="module" data-mo-module src="@SearchScript"></script>
 }
 
 <div class="bb-finder @(Compact ? "is-compact" : null)" @ref="_root" data-mo-revision="@_search">
@@ -54,7 +55,7 @@
         if (!firstRender) return;
         try
         {
-            await using var module = new JsModuleSession(JS, $"./{SearchScript}", BrowserLifetime);
+            await using var module = new JsModuleSession(JS, $"./{SearchScript}", BrowserLifetime, JsModuleSession.DocumentResolver);
             await module.InvokeVoidAsync("bindPalette", _root, true);
         }
         catch (JSDisconnectedException) { }

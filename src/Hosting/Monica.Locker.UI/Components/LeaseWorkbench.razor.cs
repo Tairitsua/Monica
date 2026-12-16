@@ -6,6 +6,7 @@ using Monica.Locker.Leases.Diagnostics;
 using Monica.Locker.UI.State;
 using Monica.UI.Primitives;
 using Monica.UI.Shared.Services;
+using Monica.UI.Shell.Support;
 
 namespace Monica.Locker.UI.Components;
 
@@ -73,7 +74,7 @@ public partial class LeaseWorkbench
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
         if (!firstRender || _retired) return;
-        _module = new MoElementModule(JS, $"./{WorkbenchScript}", BrowserLifetime.Closed);
+        _module = new MoElementModule(JS, $"./{WorkbenchScript}", BrowserLifetime.Closed, JsModuleSession.DocumentResolver);
         _callback = DotNetObjectReference.Create(this);
         await _module.InvokeVoidAsync("watchVisibility", _callback, _root);
         if (!_retired) _loop = RefreshLoopAsync();

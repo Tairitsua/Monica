@@ -2,7 +2,7 @@
 
 @if (State.Contexts.Count > 0 && !RendererInfo.IsInteractive)
 {
-    <script type="module" src="@WorkbenchModule"></script>
+    <script type="module" data-mo-module src="@WorkbenchModule"></script>
 }
 <div class="rp-page" @ref="_root" aria-busy="@(_busy ? "true" : "false")">
     <MoPageMasthead Icon="@ViewIcon" Title="@L[TitleKey]" Crumb="@L["Workbench:Eyebrow"]" Class="rp-mh">

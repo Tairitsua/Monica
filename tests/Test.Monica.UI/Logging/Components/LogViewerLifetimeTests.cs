@@ -15,7 +15,7 @@ namespace Test.Monica.UI.Logging.Components;
 public sealed class LogViewerLifetimeTests
 {
     [Theory]
-    [InlineData("import")]
+    [InlineData("MoHost.module")]
     [InlineData("getViewerPosition")]
     [InlineData("release")]
     public async Task Permanent_closure_drains_pending_interop_while_transport_loss_keeps_it_alive(string stage)
@@ -44,7 +44,7 @@ public sealed class LogViewerLifetimeTests
     public async Task A_late_import_is_released_once_and_never_dispatches_to_the_retired_viewer()
     {
         using var lifetime = new UIBrowserLifetime(Options.Create(new CircuitOptions()));
-        var runtime = new BlockedRuntime("import");
+        var runtime = new BlockedRuntime("MoHost.module");
         var viewer = new Viewer(runtime, lifetime);
         var first = viewer.CapturePositionAsync();
         var queued = viewer.CapturePositionAsync();
@@ -121,7 +121,7 @@ public sealed class LogViewerLifetimeTests
             Assert.True(token.CanBeCanceled);
             if (identifier == "getViewerPosition") Reads++;
             if (stage == identifier) await Resume.Task.WaitAsync(token);
-            return identifier == "import" ? (T)(object)this : default!;
+            return identifier == "MoHost.module" ? (T)(object)this : default!;
         }
 
         public ValueTask DisposeAsync()

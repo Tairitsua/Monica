@@ -1,3 +1,4 @@
+@using Monica.UI.Shell.Support
 @using System.Globalization
 @using Microsoft.JSInterop
 @using Monica.DevOps.UI.FileOps.Support
@@ -66,7 +67,7 @@
         if (_retired || !firstRender) return;
         try
         {
-            _import = JS.InvokeAsync<IJSObjectReference>("import",
+            _import = JS.InvokeAsync<IJSObjectReference>(JsModuleSession.DocumentResolver,
                 $"./{Assets[FileOpsTransferInteropSession.MODULE_ASSET]}").AsTask();
             var module = await _import;
             if (!_retired) await module.InvokeVoidAsync("bindTape", _bar);

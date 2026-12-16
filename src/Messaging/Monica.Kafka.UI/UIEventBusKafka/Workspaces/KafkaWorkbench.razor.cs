@@ -106,7 +106,7 @@ public partial class KafkaWorkbench
             }
             if (firstRender)
             {
-                _inspectorFocus = JS.InvokeAsync<IJSObjectReference>("import", InspectorFocusModule).AsTask();
+                _inspectorFocus = JS.InvokeAsync<IJSObjectReference>(JsModuleSession.DocumentResolver, InspectorFocusModule).AsTask();
                 var module = await _inspectorFocus;
                 if (_retired) return;
                 await module.InvokeVoidAsync("watch", _workbenchRoot);

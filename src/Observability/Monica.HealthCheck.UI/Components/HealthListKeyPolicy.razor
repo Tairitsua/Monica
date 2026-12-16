@@ -6,7 +6,7 @@
 
 @if (!RendererInfo.IsInteractive)
 {
-    <script type="module" src="@Script"></script>
+    <script type="module" data-mo-module src="@Script"></script>
 }
 
 @code {
@@ -22,7 +22,7 @@
     protected override Task OnAfterRenderAsync(bool firstRender)
     {
         if (!firstRender) return Task.CompletedTask;
-        _module = new MoElementModule(JS, $"./{Script}", BrowserLifetime.Closed);
+        _module = new MoElementModule(JS, $"./{Script}", BrowserLifetime.Closed, JsModuleSession.DocumentResolver);
         return _module.InvokeVoidAsync("attach", ElementId, Horizontal);
     }
 

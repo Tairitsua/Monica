@@ -1,3 +1,4 @@
+@using Monica.UI.Shell.Support
 @using Monica.UI.Primitives
 @implements IAsyncDisposable
 @inject IStringLocalizer<K8SUIResource> L
@@ -9,7 +10,7 @@
 
 @if (HasInventory && !RendererInfo.IsInteractive)
 {
-    <script type="module" src="@InventoryModule"></script>
+    <script type="module" data-mo-module src="@InventoryModule"></script>
 }
 <div class="k8-page" @ref="_root" aria-busy="@Busy.ToString().ToLowerInvariant()">
     <MoPageMasthead Title="@Title" Crumb="@L["Workspace:Eyebrow"]" Icon="@Icon" Class="k8-mh">
@@ -99,7 +100,7 @@
     protected override Task OnAfterRenderAsync(bool firstRender)
     {
         if (!HasInventory) return Task.CompletedTask;
-        _interactionModule ??= new(JS, InventoryModule, BrowserLifetime.Closed);
+        _interactionModule ??= new(JS, InventoryModule, BrowserLifetime.Closed, JsModuleSession.DocumentResolver);
         return _interactionModule.InvokeVoidAsync("connect", _root);
     }
 

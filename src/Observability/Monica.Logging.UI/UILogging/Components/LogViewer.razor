@@ -22,7 +22,7 @@
 
 @if (!RendererInfo.IsInteractive)
 {
-    <script type="module" src="@JsModulePath"></script>
+    <script type="module" data-mo-module src="@JsModulePath"></script>
 }
 
 <section class="log-viewer-wrapper @(Workbench ? "log-workbench-viewer" : null)" aria-label="@L["Workbench:Viewer:Heading"]" data-source-generation="@Source?.Generation" data-position-revision="@_positionRevision.ToString(CultureInfo.InvariantCulture)">
@@ -217,7 +217,7 @@
     private int PageEnd => Math.Min(CurrentLines.Count, PageStart + RowsPerPage);
     private bool CanLoadEarlier => LoadMoreRequested is not null && (FirstRetainedLineNumber ?? CurrentLines.FirstOrDefault()?.AbsoluteLineNumber) is > 1;
     protected override void OnInitialized()
-        => _jsModule = new JsModuleSession(JsRuntime, JsModulePath, BrowserLifetime);
+        => _jsModule = new JsModuleSession(JsRuntime, JsModulePath, BrowserLifetime, JsModuleSession.DocumentResolver);
 
     protected override void OnParametersSet()
     {

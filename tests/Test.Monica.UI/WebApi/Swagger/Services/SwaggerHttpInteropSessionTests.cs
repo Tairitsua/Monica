@@ -12,7 +12,7 @@ public sealed class SwaggerHttpInteropSessionTests
     {
         var import = new TaskCompletionSource<IJSObjectReference>(TaskCreationOptions.RunContinuationsAsynchronously);
         var module = new ControlledJsReference();
-        var owner = new SwaggerHttpInteropSession(new ControlledJsRuntime(() => new(import.Task)), "./workspace.js");
+        var owner = new SwaggerHttpInteropSession(ControlledJsRuntime.ForDocument(() => new(import.Task)), "./workspace.js");
 
         var attach = owner.InvokeVoidAsync("attachWorkspaceHelpers");
         var retirement = owner.DisposeAsync().AsTask();
@@ -33,7 +33,7 @@ public sealed class SwaggerHttpInteropSessionTests
         var session = new ControlledJsReference();
         var module = new ControlledJsReference((_, _) => new(creation.Task));
         var owner = new SwaggerHttpInteropSession(
-            new ControlledJsRuntime(() => ValueTask.FromResult<IJSObjectReference>(module)), "./workspace.js");
+            ControlledJsRuntime.ForDocument(() => ValueTask.FromResult<IJSObjectReference>(module)), "./workspace.js");
 
         var attach = owner.InvokeVoidAsync("attachWorkspaceHelpers");
         var retirement = owner.DisposeAsync().AsTask();
@@ -57,7 +57,7 @@ public sealed class SwaggerHttpInteropSessionTests
         var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var session = new ControlledJsReference(dispose: () => new(release.Task));
         var module = new ControlledJsReference((_, _) => ValueTask.FromResult<object?>(session));
-        var runtime = new ControlledJsRuntime(() => ValueTask.FromResult<IJSObjectReference>(module));
+        var runtime = ControlledJsRuntime.ForDocument(() => ValueTask.FromResult<IJSObjectReference>(module));
         var owner = new SwaggerHttpInteropSession(runtime, "./workspace.js", circuit.Token);
 
         await owner.InvokeVoidAsync("attachWorkspaceHelpers");
@@ -85,7 +85,7 @@ public sealed class SwaggerHttpInteropSessionTests
             ? ValueTask.FromException<object?>(new JSException("release failed"))
             : ValueTask.FromResult<object?>(null));
         var module = new ControlledJsReference((_, _) => ValueTask.FromResult<object?>(session));
-        var runtime = new ControlledJsRuntime(() => ValueTask.FromResult<IJSObjectReference>(module));
+        var runtime = ControlledJsRuntime.ForDocument(() => ValueTask.FromResult<IJSObjectReference>(module));
         var owner = new SwaggerHttpInteropSession(runtime, "./workspace.js");
 
         await owner.InvokeVoidAsync("attachWorkspaceHelpers");
@@ -100,7 +100,7 @@ public sealed class SwaggerHttpInteropSessionTests
         var session = new ControlledJsReference((method, _) =>
             method == "execute" ? new ValueTask<object?>(response.Task) : ValueTask.FromResult<object?>(null));
         var module = new ControlledJsReference((_, _) => ValueTask.FromResult<object?>(session));
-        var runtime = new ControlledJsRuntime(() => ValueTask.FromResult<IJSObjectReference>(module));
+        var runtime = ControlledJsRuntime.ForDocument(() => ValueTask.FromResult<IJSObjectReference>(module));
         var owner = new SwaggerHttpInteropSession(runtime, "./workspace.js");
 
         var request = owner.InvokeAsync<string>("execute");

@@ -11,7 +11,7 @@
 @inject IBrowserStorage BrowserStorage
 @if (!RendererInfo.IsInteractive)
 {
-    <script type="module" src="@ChatReadingWidthSession.MODULE_PATH"></script>
+    <script type="module" data-mo-module src="@ChatReadingWidthSession.MODULE_PATH"></script>
 }
 <div class="chat-container" @ref="_root">
     <div class="reading-resize-guides" hidden="@ShowTrajectory">

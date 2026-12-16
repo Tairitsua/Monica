@@ -5,7 +5,7 @@
 <PageTitle>@L["Page:Title"]</PageTitle>
 @if (!RendererInfo.IsInteractive)
 {
-    <script type="module" src="@Assets["_content/Monica.WebApi.UI/UISwagger/swagger-workbench.js"]"></script>
+    <script type="module" data-mo-module src="@Assets["_content/Monica.WebApi.UI/UISwagger/swagger-workbench.js"]"></script>
 }
 <CascadingValue Value="@this">
     <div class="sw-root" @ref="_root" data-drawer-open="@DrawerOpen.ToString().ToLowerInvariant()">

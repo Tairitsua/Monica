@@ -1,3 +1,4 @@
+using Monica.UI.Shell.Support;
 using System.Text.Json;
 using Microsoft.AspNetCore.Components;
 using Microsoft.JSInterop;
@@ -20,7 +21,7 @@ internal sealed class SwaggerHttpInteropSession(
 
     private async Task<IJSObjectReference> OpenAsync()
     {
-        await using var module = await runtime.InvokeAsync<IJSObjectReference>("import", modulePath);
+        await using var module = await runtime.InvokeAsync<IJSObjectReference>(JsModuleSession.DocumentResolver, modulePath);
         ObjectDisposedException.ThrowIf(_disposed, this);
         var session = await module.InvokeAsync<IJSObjectReference>("createSession");
         lock (_sync)

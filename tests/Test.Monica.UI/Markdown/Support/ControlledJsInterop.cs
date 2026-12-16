@@ -74,7 +74,7 @@ internal sealed class ControlledJsRuntime(
         CancellationToken cancellationToken,
         object?[]? args)
     {
-        if (!string.Equals(identifier, "import", StringComparison.Ordinal))
+        if (!string.Equals(identifier, "MoHost.module", StringComparison.Ordinal))
         {
             throw new InvalidOperationException($"Unexpected runtime invocation '{identifier}'.");
         }

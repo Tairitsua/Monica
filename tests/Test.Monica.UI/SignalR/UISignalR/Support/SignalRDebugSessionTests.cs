@@ -367,7 +367,7 @@ public sealed class SignalRDebugSessionTests
         public ValueTask<TValue> InvokeAsync<TValue>(string identifier, object?[]? args) => InvokeAsync<TValue>(identifier, CancellationToken.None, args);
         public async ValueTask<TValue> InvokeAsync<TValue>(string identifier, CancellationToken cancellationToken, object?[]? args)
         {
-            identifier.Should().Be("import");
+            identifier.Should().Be("MoHost.module");
             var imported = import is null ? module : await import;
             return (TValue)(object)imported;
         }

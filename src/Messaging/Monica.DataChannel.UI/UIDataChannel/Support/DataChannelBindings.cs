@@ -14,7 +14,7 @@ internal static class DataChannelBindings
     {
         try
         {
-            await using var module = new JsModuleSession(js, ModulePath, lifetime);
+            await using var module = new JsModuleSession(js, ModulePath, lifetime, JsModuleSession.DocumentResolver);
             await module.InvokeVoidAsync(method, root);
         }
         catch (JSDisconnectedException) { }

@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Components;
 using Microsoft.JSInterop;
+using Monica.UI.Shell.Support;
 
 namespace Monica.AI.UI.UIChat.Support;
 
@@ -21,7 +22,7 @@ internal sealed class ChatLayoutInteropSession(IJSRuntime jsRuntime, Func<ChatWo
     {
         try
         {
-            _module = await jsRuntime.InvokeAsync<IJSObjectReference>("import", MODULE_PATH);
+            _module = await jsRuntime.InvokeAsync<IJSObjectReference>(JsModuleSession.DocumentResolver, MODULE_PATH);
             if (_disposed) return;
             _callback = DotNetObjectReference.Create(this);
             _controller = await _module.InvokeAsync<IJSObjectReference>("createLayoutObserver", root, main, _callback);

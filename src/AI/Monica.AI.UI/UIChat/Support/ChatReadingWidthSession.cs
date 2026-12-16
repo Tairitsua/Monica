@@ -30,7 +30,7 @@ internal sealed class ChatReadingWidthSession(IJSRuntime jsRuntime, IBrowserStor
             var width = await storage.GetAsync(STORAGE_KEY, DEFAULT_WIDTH);
             if (_disposed) return;
             // Imports create owned resources, so always observe them even when disposal starts meanwhile.
-            _module = await jsRuntime.InvokeAsync<IJSObjectReference>("import", MODULE_PATH);
+            _module = await jsRuntime.InvokeAsync<IJSObjectReference>(JsModuleSession.DocumentResolver, MODULE_PATH);
             if (_disposed) return;
             _preferredWidth = Math.Clamp(width, MIN_WIDTH, MAX_WIDTH);
             _callback = DotNetObjectReference.Create(this);

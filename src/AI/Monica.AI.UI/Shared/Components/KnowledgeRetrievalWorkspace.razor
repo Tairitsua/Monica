@@ -1,3 +1,4 @@
+@using Monica.UI.Shell.Support
 @using Microsoft.Extensions.Localization
 @using Monica.AI.UI.Localization
 @using Monica.AI.KnowledgeBase.Models
@@ -14,7 +15,7 @@
 
 @if ((HasRovingItems || !string.IsNullOrEmpty(Inspection)) && !RendererInfo.IsInteractive)
 {
-    <script type="module" src="@KeyboardModule"></script>
+    <script type="module" data-mo-module src="@KeyboardModule"></script>
 }
 <div class="kr-page" @ref="_root">
     <KnowledgeRetrievalHeader Title="@Title" CurrentRoute="@Route" Collection="@Collection"
@@ -91,7 +92,7 @@
         if (!evidenceChanged && (!HasRovingItems || _binding is not null)) return;
 
         _evidenceOpen = open;
-        var effects = _effects ??= new(JS, KeyboardModule, BrowserLifetime.Closed);
+        var effects = _effects ??= new(JS, KeyboardModule, BrowserLifetime.Closed, JsModuleSession.DocumentResolver);
         await (_binding ??= effects.InvokeVoidAsync("bindRoving", _root));
         if (evidenceChanged && open == _evidenceOpen)
             await effects.InvokeVoidAsync("trackEvidenceFocus", _root, open);

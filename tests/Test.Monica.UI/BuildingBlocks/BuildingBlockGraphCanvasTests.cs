@@ -23,7 +23,8 @@ public sealed class BuildingBlockGraphCanvasTests
         };
         await using var context = new BuildingBlocksUiTestContext(
             new StubBuildingBlocksUiDataSource(Result.Success(Snapshot(blocks))));
-        var module = context.JSInterop.SetupModule("./_content/Monica.BuildingBlocks.UI/UIBuildingBlocks/buildingBlockGraph.js");
+        var module = context.JSInterop.SetupModule("MoHost.module",
+            ["./_content/Monica.BuildingBlocks.UI/UIBuildingBlocks/buildingBlockGraph.js"]);
         module.Mode = JSRuntimeMode.Loose;
         var cut = RenderWorkbench(context, "/building-blocks/graph");
         await cut.WaitForAssertionAsync(() =>
@@ -61,7 +62,8 @@ public sealed class BuildingBlockGraphCanvasTests
         };
         await using var context = new BuildingBlocksUiTestContext(
             new StubBuildingBlocksUiDataSource(Result.Success(Snapshot(blocks))));
-        var module = context.JSInterop.SetupModule("./_content/Monica.BuildingBlocks.UI/UIBuildingBlocks/buildingBlockGraph.js");
+        var module = context.JSInterop.SetupModule("MoHost.module",
+            ["./_content/Monica.BuildingBlocks.UI/UIBuildingBlocks/buildingBlockGraph.js"]);
         module.Mode = JSRuntimeMode.Loose;
         var cut = RenderWorkbench(context, "/building-blocks/graph");
         await cut.WaitForAssertionAsync(() => module.Invocations["setView"].Should().ContainSingle(), ObservationTimeout);

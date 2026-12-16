@@ -14,6 +14,7 @@ using Monica.UI.Icons;
 using Monica.UI.Shared.Components.Dialogs;
 using Monica.UI.Shared.Components.Visual;
 using Monica.UI.Shared.Services;
+using Monica.UI.Shell.Support;
 
 namespace Monica.Repository.UI.UIRepository.Components;
 
@@ -217,7 +218,7 @@ public partial class RepositoryWorkbench : IAsyncDisposable
         {
             if (_module is null)
             {
-                _module = await JS.InvokeAsync<IJSObjectReference>("import", WorkbenchModule);
+                _module = await JS.InvokeAsync<IJSObjectReference>(JsModuleSession.DocumentResolver, WorkbenchModule);
                 if (!_retired) await _module.InvokeVoidAsync("bind", _root);
             }
             if (!_retired && _revealOptions && _module is not null)
