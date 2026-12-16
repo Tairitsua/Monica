@@ -60,6 +60,7 @@
                     </div>
                 </MoPopover>
                 <label for="@_fileId" class="ms-file-input">
+                    @L["Actions:ImportBaseline"]
                     <InputFile id="@_fileId" OnChange="BaselineSelected" accept="application/json,.json" @ref="_baselineFile" tabindex="-1" />
                 </label>
                 <button type="button" class="mo-button" data-variant="outlined" data-size="small" @onclick="ExportRequested">
