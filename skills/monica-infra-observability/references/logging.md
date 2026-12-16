@@ -1,48 +1,54 @@
 # Logging and local inspection
 
-Register `monica.AddLogging()` inside `builder.AddMonica(...)` to install Monica's Serilog provider during builder composition. It clears existing logging providers.
+Inside `builder.AddMonica(...)`, register Serilog and optional [OpenTelemetry](opentelemetry-metrics.md) in either order.
 
 ```csharp
-monica.AddLogging(options =>
+monica.AddLogging(options => options.EnableFileSink = false)
+    .AddHttpLogging();
+monica.AddOpenTelemetry().UseLogging();
+```
+
+The native `ILoggerFactory` delivers events independently to each provider. Set shared runtime thresholds in `Logging:LogLevel`. Serilog starts at `Verbose` to accept Trace and Debug. `Serilog:MinimumLevel` and sink filters restrict only Serilog. OpenTelemetry receives native scopes and needs its own exporter.
+
+## HTTP summaries
+
+`AddHttpLogging()` runs after routing in `app.UseMonica()`. Call `app.MapMonica()` next. Each combined Information event contains method, path, status and duration. The middleware category permits summaries under `Microsoft.AspNetCore: Warning`. Query, headers and bodies are excluded by default. Streaming responses pass through without full buffering.
+
+Monica web hosts enforce at least Warning for `Microsoft.AspNetCore.Hosting.Diagnostics` across providers, preserving stricter thresholds. This suppresses built-in request events containing raw queries. Keep credentials out of application messages and logged paths.
+
+Header allow lists start empty. For reviewed endpoints, import `Microsoft.AspNetCore.HttpLogging` and opt in to individual values or bounded body prefixes. Exclude sensitive routes with `.WithHttpLogging(HttpLoggingFields.None)`.
+
+```csharp
+monica.AddLogging().AddHttpLogging(options =>
 {
-    options.EnableFileSink = false;
-    options.EnableTraceIdEnricher = true;
+    options.LoggingFields |= HttpLoggingFields.RequestHeaders | HttpLoggingFields.RequestBody;
+    options.RequestHeaders.Add("X-Correlation-Id");
+    options.RequestBodyLogLimit = 1024;
 });
 ```
 
-## Sink configuration and forwarding
+## Serilog sinks
 
-- **Console & file sinks:** both default to enabled (`EnableFileSink = false` for console-only deployments). `ConfigureLogger` adds enrichers/filters/sinks without owning logger disposal; `CustomLoggerFactory` replaces the default Serilog setup and bypasses `ConfigureLogger`.
-- **File location & rolling:** `LogFileLocation.Resolve(ModuleLoggingOption)` uses `LogFilePath` if nonblank, otherwise `<LogDirectory>/Logs/<LogFileName>` (`AppContext.BaseDirectory` and `<EntryAssembly>.log` by default). Defaults: `FileSizeLimitBytes = 1 GiB`, `RollOnFileSizeLimit = false`, `RollingInterval = Infinite`, `RetainedFileCountLimit = 31`, `RetainedFileTimeLimit = null`. Retention is enforced on file open/roll only.
-- **Request/response logging:** opt in via `AddRequestResponseLoggingMiddleware(disableRequest?, disableResponse?)` (runs before routing and can capture bodies). Operator exception logs always capture full exceptions regardless of [response diagnostic visibility](../../monica-infra-execution/references/exception-diagnostics.md).
-- **Sensitive query paths:** `SensitiveQueryStringPathPrefixes` (empty by default) drops ASP.NET Core hosting events carrying non-empty query strings under matching path prefixes.
-- **OpenTelemetry forwarding:** `ForwardToProviders` defaults to `false`; set `true` when forwarding Serilog events to `AddOpenTelemetry().UseLogging()` (avoid duplicate console exporters).
-- **Repeated messages:** `UniqueOverSpan` in `Monica.Logging.Extensions` deduplicates rendered messages matching its predicate for a fixed span from the first emission. Repeated hits do not extend the window. When 16,384 distinct active messages are tracked, new keys pass through untracked while existing keys remain deduplicated.
+- Console and file sinks default on. Their asynchronous queues may drop events when full. `EnableConsoleSink` removes only Microsoft's console provider. Debug, EventSource and custom providers remain.
+- `ConfigureLogger` extends the default setup. `CustomLoggerFactory` replaces it and bypasses that callback. The host owns logger disposal.
+- The template includes `SourceContext` and native `[{TraceId}/{SpanId}]`. Read `LogEvent.TraceId` and `LogEvent.SpanId`. Building Block enrichment adds `BuildingBlockName` without replacing the category.
+- `UniqueOverSpan` in `Monica.Logging.Extensions` filters Serilog sinks only. Matching rendered messages share a fixed window from first emission. At 16,384 active keys, new keys pass through untracked.
+- Operator logs retain full exceptions independently of [response diagnostics](../../monica-infra-execution/references/exception-diagnostics.md).
 
-## Local log-file workbench (`AddLoggingUI`)
+## Rolling files and local inspection
 
-`monica.AddLoggingUI()` (package `Monica.Logging.UI`) exposes `/logging-monitor` (file reader) and `/logging-monitor/files` (directory catalog) under the host's shell access policy (`$monica-infra-ui`, `references/shell-and-access.md`). It reads local files only—it does not subscribe to `ILogger` or external log aggregators.
+`LogFileLocation.Resolve(options)` uses `LogFilePath` or `<LogDirectory>/Logs/<LogFileName>`, defaulting to `AppContext.BaseDirectory` and `<EntryAssembly>.log` (`Monica.log` without an entry assembly). Defaults are `RollOnFileSizeLimit = true`, `FileSizeLimitBytes` of 1 GiB, `RollingInterval.Infinite`, `RetainedFileCountLimit = 31` and `RetainedFileTimeLimit = null`. Retention runs on open or roll. Disabling size rolling stops writes at the cap until another roll occurs.
 
-```csharp
-monica.AddLoggingUI(options =>
-{
-    options.DefaultFetchLines = 500;
-    options.MaxDisplayLines = 5000;
-    options.PollingInterval = TimeSpan.FromSeconds(1);
-});
-```
+Register `monica.AddLoggingUI()` from `Monica.Logging.UI` under the shell access policy (`$monica-infra-ui`, `references/shell-and-access.md`). The local reader at `/logging-monitor` follows the latest matching period and numeric sequence, such as `app20261216_001.log`. Rotation resets the window and generation. Selecting a file under `/logging-monitor/files` pins it across polls. Reopen the reader without `?file=` or call `LogReadingSession.SwitchToFileAsync(null, initialLines)` to resume automatic selection.
 
-| Option | Default | Effect |
+| UI option | Default | Effect |
 | --- | --- | --- |
-| `DefaultFetchLines` | `500` | Initial tail window of complete physical lines |
-| `MaxDisplayLines` | `5,000` | Visible line cap (raw buffer retains `2 × MaxDisplayLines`, default 10,000) |
-| `PollingInterval` | `1 s` | Follow polling cadence |
-| `DefaultOnlyCapture` | `true` | Keyword filter hides non-matching rows initially |
-| `LogDirectory` | Unset (resolved sink dir) | Overrides allowed UI inspection root without moving the writer (symlinks and parent traversal rejected) |
+| `DefaultFetchLines` | 500 | Initial complete lines |
+| `MaxDisplayLines` | 5,000 | Visible cap, raw retention twice this |
+| `PollingInterval` | 1 s | Follow cadence |
+| `DefaultOnlyCapture` | true | Hide nonmatching rows |
+| `LogDirectory` | Sink directory | Override inspection root without moving writer |
 
-## Reader semantics and export endpoints
+Only LF-terminated UTF-8 lines appear. Stack continuations have Unknown severity. Keyword searches cover the full line, ignoring case. For empty views check the selected path, file sink, incomplete lines, filters and read errors. `ReadContextAsync` checks generation and target text against immutable snapshots.
 
-- **UTF-8 physical lines:** readers emit LF-terminated physical lines; multi-line stack continuations stay separate lines (`Unknown` severity). Keyword matching is ordinal case-insensitive across the full line.
-- **Detached snapshots & context:** `LogReadingSession` returns immutable `ScreenLogSnapshot` records with monotonic view versions; `ReadContextAsync(LogLineRequest)` validates source generation and target text before returning surrounding lines.
-- **Endpoints:** `GET /logging-ui/files/{*filePath}` streams original file bytes (required UI endpoint, subject to host authorization); `GET /logging-ui/files` follows `EnableMinimalApi`; `LogReadingSession.ExportBufferAsync()` / `ExportSnapshot(...)` produce UTF-8/LF normalized exports; `GET /logging-ui/current/export` serves the host buffer.
-- **Troubleshooting empty reader:** distinguish missing file, empty/unfinished line, active filter, and read failure; verify `EnableFileSink`, resolved path, and any `ModuleLoggingUIOption.LogDirectory` override.
+`GET /logging-ui/files/{*filePath}` streams original bytes subject to host authorization and rejects symlinks and traversal. Listing at `GET /logging-ui/files` follows `EnableMinimalApi`. `ExportBufferAsync()` and `ExportSnapshot(...)` normalize to UTF-8/LF. `GET /logging-ui/current/export` serves the separate host buffer.

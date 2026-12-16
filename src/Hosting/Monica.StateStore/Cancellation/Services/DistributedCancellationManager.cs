@@ -1,7 +1,6 @@
 using System.Collections.Concurrent;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
-using Monica.Core.Extensions;
 using Monica.Modules;
 using Monica.StateStore.Abstractions;
 using Monica.StateStore.Cancellation.Abstractions;
@@ -140,7 +139,8 @@ public class DistributedCancellationManager(
         }
         catch (Exception ex)
         {
-            throw ex.CreateException(logger, "Failed to cancel distributed cancellation token for key: {0}", key);
+            logger.LogError(ex, "Failed to cancel distributed cancellation token for key: {Key}", key);
+            throw new InvalidOperationException($"Failed to cancel distributed cancellation token for key: {key}", ex);
         }
     }
 
@@ -192,7 +192,8 @@ public class DistributedCancellationManager(
         }
         catch (Exception ex)
         {
-            throw ex.CreateException(logger, "Failed to reset distributed cancellation token for key: {0}", key);
+            logger.LogError(ex, "Failed to reset distributed cancellation token for key: {Key}", key);
+            throw new InvalidOperationException($"Failed to reset distributed cancellation token for key: {key}", ex);
         }
     }
 
@@ -221,7 +222,8 @@ public class DistributedCancellationManager(
         }
         catch (Exception ex)
         {
-            throw ex.CreateException(logger, "Failed to delete distributed cancellation token for key: {0}", key);
+            logger.LogError(ex, "Failed to delete distributed cancellation token for key: {Key}", key);
+            throw new InvalidOperationException($"Failed to delete distributed cancellation token for key: {key}", ex);
         }
     }
 
@@ -261,7 +263,8 @@ public class DistributedCancellationManager(
         }
         catch (Exception ex)
         {
-            throw ex.CreateException(logger, "Failed to get active token keys");
+            logger.LogError(ex, "Failed to get active token keys");
+            throw new InvalidOperationException("Failed to get active token keys", ex);
         }
     }
 

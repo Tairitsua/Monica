@@ -24,7 +24,7 @@ public sealed class MonicaApplication : IDisposable
     private readonly MonicaApplicationOptions _applicationOptions = new();
     private readonly MonicaModuleSystemOptions _moduleSystemOptions = new();
     private readonly List<ILoggerFactory> _ownedCompositionLoggerFactories = [];
-    private ILoggerFactory _compositionLoggerFactory;
+    private ILoggerFactory _loggerFactory;
     private bool _disposed;
     private TypeFinderOptions _typeFinderOptions = new();
     private ITypeDependencyOrderer? _typeDependencyOrderer;
@@ -39,8 +39,8 @@ public sealed class MonicaApplication : IDisposable
 
     internal MonicaApplication(MonicaStartupOrigin? startupOrigin = null)
     {
-        _compositionLoggerFactory = CreateBootstrapLoggerFactory();
-        _ownedCompositionLoggerFactories.Add(_compositionLoggerFactory);
+        _loggerFactory = CreateBootstrapLoggerFactory();
+        _ownedCompositionLoggerFactories.Add(_loggerFactory);
         Dependencies = new ModuleDependencyAnalyzer(this);
         Profiling = new ModuleInitializationProfiler(startupOrigin);
         Modules = new ModuleRegistry(this);
@@ -281,14 +281,14 @@ public sealed class MonicaApplication : IDisposable
     internal ILogger<T> CreateLogger<T>()
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
-        return _compositionLoggerFactory.CreateLogger<T>();
+        return _loggerFactory.CreateLogger<T>();
     }
 
     internal ILogger CreateLogger(Type categoryType)
     {
         ArgumentNullException.ThrowIfNull(categoryType);
         ObjectDisposedException.ThrowIf(_disposed, this);
-        return _compositionLoggerFactory.CreateLogger(categoryType);
+        return _loggerFactory.CreateLogger(categoryType);
     }
 
     internal ILogger<T> CreateLogger<T>(LogLevel minimumLevel)
@@ -296,17 +296,20 @@ public sealed class MonicaApplication : IDisposable
         return new MinimumLevelLogger<T>(CreateLogger<T>(), minimumLevel);
     }
 
+    // The root container owns the runtime factory. Only the pre-build factories belong to this application.
+    internal void UseHostLoggerFactory(ILoggerFactory factory) => _loggerFactory = factory;
+
     internal void ReplaceCompositionLoggerFactory(ILoggerFactory factory)
     {
         ArgumentNullException.ThrowIfNull(factory);
         ObjectDisposedException.ThrowIf(_disposed, this);
 
-        if (ReferenceEquals(_compositionLoggerFactory, factory))
+        if (ReferenceEquals(_loggerFactory, factory))
         {
             return;
         }
 
-        _compositionLoggerFactory = factory;
+        _loggerFactory = factory;
         if (!_ownedCompositionLoggerFactories.Any(ownedFactory =>
                 ReferenceEquals(ownedFactory, factory)))
         {

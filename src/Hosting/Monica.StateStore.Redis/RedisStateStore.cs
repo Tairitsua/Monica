@@ -1,7 +1,6 @@
 using System.Text.Json;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
-using Monica.Core.Extensions;
 using Monica.Core.JsonSerialization.Abstractions;
 using Monica.Modules;
 using Monica.StateStore.Abstractions;
@@ -141,7 +140,8 @@ public class RedisStateStore(
         }
         catch (Exception ex)
         {
-            throw ex.CreateException(Logger, "ERROR scanning keys with pattern {0}", pattern);
+            Logger.LogError(ex, "Failed to scan Redis keys with pattern {Pattern}", pattern);
+            throw new InvalidOperationException($"Failed to scan Redis keys with pattern {pattern}", ex);
         }
     }
 
@@ -206,7 +206,8 @@ public class RedisStateStore(
         }
         catch (Exception ex)
         {
-            throw ex.CreateException(Logger, "ERROR getting bulk state with keys: {0}", string.Join(", ", keys));
+            Logger.LogError(ex, "Failed to get Redis bulk state for {Count} keys", keys.Count);
+            throw new InvalidOperationException($"Failed to get Redis bulk state for {keys.Count} keys", ex);
         }
     }
 
@@ -254,7 +255,8 @@ public class RedisStateStore(
         }
         catch (Exception ex)
         {
-            throw ex.CreateException(Logger, "ERROR getting bulk state with keys: {0}", string.Join(", ", keys));
+            Logger.LogError(ex, "Failed to get Redis bulk state for {Count} keys", keys.Count);
+            throw new InvalidOperationException($"Failed to get Redis bulk state for {keys.Count} keys", ex);
         }
     }
 
@@ -273,7 +275,8 @@ public class RedisStateStore(
         }
         catch (Exception ex)
         {
-            throw ex.CreateException(Logger, "ERROR checking state existence with key: {0}", key);
+            Logger.LogError(ex, "Failed to check Redis state existence with key: {Key}", key);
+            throw new InvalidOperationException($"Failed to check Redis state existence with key: {key}", ex);
         }
     }
 
@@ -296,7 +299,8 @@ public class RedisStateStore(
         }
         catch (Exception ex)
         {
-            throw ex.CreateException(Logger, "ERROR getting state with key: {0}", key);
+            Logger.LogError(ex, "Failed to get Redis state with key: {Key}", key);
+            throw new InvalidOperationException($"Failed to get Redis state with key: {key}", ex);
         }
     }
 
@@ -319,7 +323,8 @@ public class RedisStateStore(
         }
         catch (Exception ex)
         {
-            throw ex.CreateException(Logger, "ERROR getting state with key: {0}", key);
+            Logger.LogError(ex, "Failed to get Redis state with key: {Key}", key);
+            throw new InvalidOperationException($"Failed to get Redis state with key: {key}", ex);
         }
     }
 
@@ -350,7 +355,8 @@ public class RedisStateStore(
         }
         catch (Exception ex)
         {
-            throw ex.CreateException(Logger, "ERROR getting TTL for key: {0}", key);
+            Logger.LogError(ex, "Failed to get Redis TTL for key: {Key}", key);
+            throw new InvalidOperationException($"Failed to get Redis TTL for key: {key}", ex);
         }
     }
 
@@ -380,7 +386,8 @@ public class RedisStateStore(
         }
         catch (Exception ex)
         {
-            throw ex.CreateException(Logger, "ERROR saving state with key: {0}", key);
+            Logger.LogError(ex, "Failed to save Redis state with key: {Key}", key);
+            throw new InvalidOperationException($"Failed to save Redis state with key: {key}", ex);
         }
     }
 
@@ -399,7 +406,8 @@ public class RedisStateStore(
         }
         catch (Exception ex)
         {
-            throw ex.CreateException(Logger, "ERROR deleting state with key: {0}", key);
+            Logger.LogError(ex, "Failed to delete Redis state with key: {Key}", key);
+            throw new InvalidOperationException($"Failed to delete Redis state with key: {key}", ex);
         }
     }
 
@@ -422,7 +430,8 @@ public class RedisStateStore(
         }
         catch (Exception ex)
         {
-            throw ex.CreateException(Logger, "ERROR deleting bulk state with keys: {0}", string.Join(", ", keys));
+            Logger.LogError(ex, "Failed to delete Redis bulk state for {Count} keys", keys.Count);
+            throw new InvalidOperationException($"Failed to delete Redis bulk state for {keys.Count} keys", ex);
         }
     }
 
@@ -453,7 +462,8 @@ public class RedisStateStore(
         }
         catch (Exception ex)
         {
-            throw ex.CreateException(Logger, "ERROR getting state and ETag with key: {0}", key);
+            Logger.LogError(ex, "Failed to get Redis state and ETag with key: {Key}", key);
+            throw new InvalidOperationException($"Failed to get Redis state and ETag with key: {key}", ex);
         }
     }
 
@@ -498,7 +508,8 @@ public class RedisStateStore(
         }
         catch (Exception ex)
         {
-            throw ex.CreateException(Logger, "ERROR saving state with ETag for key: {0}", key);
+            Logger.LogError(ex, "Failed to save Redis state with ETag for key: {Key}", key);
+            throw new InvalidOperationException($"Failed to save Redis state with ETag for key: {key}", ex);
         }
     }
 
@@ -545,7 +556,8 @@ public class RedisStateStore(
         }
         catch (Exception ex)
         {
-            throw ex.CreateException(Logger, "ERROR saving state if not exists for key: {0}", key);
+            Logger.LogError(ex, "Failed to save Redis state if not exists for key: {Key}", key);
+            throw new InvalidOperationException($"Failed to save Redis state if not exists for key: {key}", ex);
         }
     }
 
@@ -615,7 +627,8 @@ public class RedisStateStore(
         }
         catch (Exception ex)
         {
-            throw ex.CreateException(Logger, "ERROR saving bulk state with {0} items", items.Count);
+            Logger.LogError(ex, "Failed to save Redis bulk state with {Count} items", items.Count);
+            throw new InvalidOperationException($"Failed to save Redis bulk state with {items.Count} items", ex);
         }
     }
 
@@ -656,7 +669,8 @@ public class RedisStateStore(
         }
         catch (Exception ex)
         {
-            throw ex.CreateException(Logger, "ERROR deleting state with ETag for key: {0}", key);
+            Logger.LogError(ex, "Failed to delete Redis state with ETag for key: {Key}", key);
+            throw new InvalidOperationException($"Failed to delete Redis state with ETag for key: {key}", ex);
         }
     }
 }

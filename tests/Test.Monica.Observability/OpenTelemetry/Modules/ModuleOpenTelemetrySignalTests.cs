@@ -2,13 +2,17 @@ using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.Net;
 using AwesomeAssertions;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Hosting.Server;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.HttpLogging;
+using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
-using Microsoft.AspNetCore.Builder;
 using Monica.Core;
-using Monica.Core.TypeDiscovery.Abstractions;
 using Monica.Core.Modularity.Abstractions;
+using Monica.Core.TypeDiscovery.Abstractions;
 using Monica.Modules;
 using Monica.Testing.Hosting;
 using OpenTelemetry;
@@ -16,6 +20,9 @@ using OpenTelemetry.Exporter;
 using OpenTelemetry.Logs;
 using OpenTelemetry.Metrics;
 using OpenTelemetry.Trace;
+using Serilog.Core;
+using Serilog.Events;
+using Serilog.Extensions.Logging;
 using Xunit;
 
 namespace Test.Monica.OpenTelemetry.Modules;
@@ -68,20 +75,87 @@ public sealed class ModuleOpenTelemetrySignalTests
         resource.Attributes.Should().Contain(item => item.Key == "service.name" && Equals(item.Value, "signal-test-host"));
     }
 
-    [Fact]
-    public async Task Logging_WhenSerilogForwardsProviders_ShouldExportOnceAfterSensitiveQueryFiltering()
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Logging_WhenProvidersCoexist_ShouldKeepNativeScopesTraceAndIndependentFilters(bool serilogFirst)
     {
-        var factory = new SignalFactory(enableSignals: true, useSerilog: true);
-        await using var app = await factory.CreateAsync(cancellationToken: TestContext.Current.CancellationToken);
-        var logger = app.Services.GetRequiredService<ILoggerFactory>()
-            .CreateLogger("Microsoft.AspNetCore.Hosting.Diagnostics");
+        var factory = new SignalFactory(enableSignals: true, serilogFirst: serilogFirst);
+        await using (var app = await factory.CreateAsync(cancellationToken: TestContext.Current.CancellationToken))
+        {
+            var providers = app.Services.GetServices<ILoggerProvider>().ToArray();
+            Assert.Single(providers.OfType<SerilogLoggerProvider>());
+            Assert.Single(providers.OfType<OpenTelemetryLoggerProvider>());
+            using var activity = new Activity("native-scope").Start();
+            var logger = app.Services.GetRequiredService<ILoggerFactory>().CreateLogger("SignalCase");
+            using (logger.BeginScope(new Dictionary<string, object> { ["scope-marker"] = "native" }))
+            {
+                logger.LogDebug("shared {Marker}", "event");
+                logger.LogInformation("otel-only");
+            }
 
-        logger.LogWarning("request {RequestPath} {QueryString}", "/signalr/negotiate", "?access%5Ftoken=secret");
-        logger.LogWarning("request {RequestPath} {QueryString}", "/api/visible", "?page=1");
+            app.Application.Modules.Logger.LogWarning("runtime module event");
+            Assert.Single(factory.Logs.Records, item => item.Message == "runtime module event");
+            Assert.Single(factory.Sink.Events, item => item.RenderMessage() == "runtime module event");
+            var serilog = Assert.Single(factory.Sink.Events, item => item.Properties.ContainsKey("Marker"));
+            Assert.Equal(activity.TraceId, serilog.TraceId);
+            Assert.Equal(activity.SpanId, serilog.SpanId);
+            Assert.Equal("SignalCase", Assert.IsType<ScalarValue>(serilog.Properties["SourceContext"]).Value);
+            Assert.DoesNotContain(factory.Sink.Events, item => item.RenderMessage() == "otel-only");
+            var record = Assert.Single(factory.Logs.Records, item => item.Message == "shared event");
+            Assert.Equal("SignalCase", record.Category);
+            Assert.Equal(activity.TraceId, record.TraceId);
+            Assert.Equal(activity.SpanId, record.SpanId);
+            Assert.Contains("scope-marker=native", record.Scopes);
+            Assert.Single(factory.Logs.Records, item => item.Message == "otel-only");
+        }
+        Assert.Equal(1, factory.Sink.DisposeCount);
+        Assert.Equal(1, factory.Logs.DisposeCount);
+    }
 
-        var records = factory.Logs.Records.Where(item => item.Category == "Microsoft.AspNetCore.Hosting.Diagnostics").ToArray();
-        records.Should().ContainSingle().Which.Message.Should().Contain("/api/visible");
-        records.Should().NotContain(item => item.Message.Contains("secret", StringComparison.Ordinal));
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    [InlineData(null)]
+    public async Task Logging_WhenRequestContainsSecrets_ShouldOmitThemFromAllHostProviders(bool? serilogFirst)
+    {
+        var token = TestContext.Current.CancellationToken;
+        var factory = new SignalFactory(enableSignals: true, serilogFirst: serilogFirst);
+        await using var app = await factory.CreateAsync(cancellationToken: token);
+        using var client = ((TestServer)app.Services.GetRequiredService<IServer>()).CreateClient();
+        client.DefaultRequestHeaders.Add("X-Secret", "header-secret");
+        using var content = new StringContent("body-secret");
+        using var response = await client.PostAsync("/sample?access_token=query-secret", content, token);
+        Assert.Equal("response-secret", await response.Content.ReadAsStringAsync(token));
+        using var excluded = await client.GetAsync("/excluded?access_token=query-secret", token);
+        excluded.EnsureSuccessStatusCode();
+
+        const string category = "Microsoft.AspNetCore.HttpLogging.HttpLoggingMiddleware";
+        var records = factory.Logs.Records.ToArray();
+        var events = factory.Sink.Events.ToArray();
+        Assert.DoesNotContain(records, record => record.Category == "Microsoft.AspNetCore.Hosting.Diagnostics");
+        foreach (var secret in new[] { "access_token", "query-secret", "header-secret", "body-secret", "response-secret" })
+        {
+            Assert.DoesNotContain(records, record => record.Message.Contains(secret) ||
+                record.Attributes.Contains(secret) || record.Scopes.Any(scope => scope.Contains(secret)));
+            Assert.DoesNotContain(events, item => item.RenderMessage().Contains(secret) ||
+                item.Properties.Any(pair => pair.Value.ToString().Contains(secret)));
+        }
+        if (serilogFirst is null)
+        {
+            Assert.Empty(app.Services.GetServices<ILoggerProvider>().OfType<SerilogLoggerProvider>());
+            Assert.DoesNotContain(records, record => record.Category == category);
+            return;
+        }
+
+        var summary = Assert.Single(records, record => record.Category == category);
+        var sinkSummary = Assert.Single(events, item => item.Properties.TryGetValue("SourceContext", out var source)
+            && source is ScalarValue { Value: category });
+        foreach (var field in new[] { "POST", "/sample", "200", "Duration" })
+        {
+            Assert.Contains(field, summary.Message);
+            Assert.Contains(field, sinkSummary.RenderMessage());
+        }
     }
 
     [Theory]
@@ -118,7 +192,7 @@ public sealed class ModuleOpenTelemetrySignalTests
         options.EnableTracing.Should().BeTrue();
     }
 
-    private sealed class SignalFactory(bool enableSignals = false, bool useSerilog = false,
+    private sealed class SignalFactory(bool enableSignals = false, bool? serilogFirst = null,
         bool useEnvironmentOtlp = false,
         Action<ModuleRegistration<ModuleOpenTelemetry, ModuleOpenTelemetryOption>>? configure = null,
         bool manual = false)
@@ -127,10 +201,14 @@ public sealed class ModuleOpenTelemetrySignalTests
         public string SourceName { get; } = "Monica.SignalTests." + Guid.NewGuid().ToString("N");
         public ActivityExporter Activities { get; } = new();
         public LogExporter Logs { get; } = new();
+        public RecordingSink Sink { get; } = new();
 
         protected override void ConfigureHost(WebApplicationBuilder builder)
         {
             base.ConfigureHost(builder);
+            builder.Configuration["Logging:LogLevel:SignalCase"] = "Debug";
+            builder.Configuration["Logging:LogLevel:Microsoft.AspNetCore"] = "Warning";
+            builder.Configuration["Logging:LogLevel:Microsoft.AspNetCore.Hosting.Diagnostics"] = "Information";
             builder.Configuration["Application:AutonomousWork"] = manual ? "false" : "true";
             builder.Configuration["Deployment:Scope"] = "shared-uat";
         }
@@ -139,14 +217,16 @@ public sealed class ModuleOpenTelemetrySignalTests
         {
             builder.ConfigureTypeDiscovery(options => options.ExcludeDefault());
             builder.ConfigureModuleSystem(options => options.AutoAddMonicaHttpListener = false);
-            if (useSerilog)
-                builder.AddLogging(options =>
-                {
-                    options.EnableFileSink = false;
-                    options.EnableConsoleSink = false;
-                    options.ForwardToProviders = true;
-                    options.SensitiveQueryStringPathPrefixes = ["/signalr"];
-                });
+            void AddSerilogProvider() => builder.AddLogging(options =>
+            {
+                options.EnableFileSink = false;
+                options.EnableConsoleSink = false;
+                options.ConfigureLogger = logger => logger
+                    .Filter.ByExcluding(item => item.MessageTemplate.Text == "otel-only")
+                    .WriteTo.Sink(Sink);
+            }).AddHttpLogging();
+
+            if (serilogFirst == true) AddSerilogProvider();
             var registration = builder.AddOpenTelemetry(options =>
             {
                 options.ResourceServiceName = "signal-test-host";
@@ -155,6 +235,17 @@ public sealed class ModuleOpenTelemetrySignalTests
                 options.IncludeRuntimeInstrumentation = false;
                 options.MeterPatterns = [SourceName];
             });
+            if (serilogFirst == false) AddSerilogProvider();
+            registration.ConfigureEndpoints(context => context.ApplicationBuilder.UseEndpoints(endpoints =>
+            {
+                endpoints.MapPost("/sample", async (HttpContext http) =>
+                {
+                    await http.Request.Body.CopyToAsync(Stream.Null, http.RequestAborted);
+                    http.Response.Headers["X-Secret"] = "header-secret";
+                    return "response-secret";
+                });
+                endpoints.MapGet("/excluded", () => "ok").WithHttpLogging(HttpLoggingFields.None);
+            }));
             if (enableSignals)
             {
                 registration.UseTracing(SourceName).UseLogging();
@@ -169,9 +260,12 @@ public sealed class ModuleOpenTelemetrySignalTests
         {
             base.ConfigureServices(services);
             if (enableSignals)
+            {
                 services.AddOpenTelemetry()
-                    .WithTracing(tracing => tracing.AddProcessor(new SimpleActivityExportProcessor(Activities)))
-                    .WithLogging(logging => logging.AddProcessor(new SimpleLogRecordExportProcessor(Logs)));
+                    .WithTracing(tracing => tracing.AddProcessor(new SimpleActivityExportProcessor(Activities)));
+                services.Configure<OpenTelemetryLoggerOptions>(logging =>
+                    logging.AddProcessor(new SimpleLogRecordExportProcessor(Logs)));
+            }
             if (useEnvironmentOtlp)
                 services.ConfigureAll<OtlpExporterOptions>(options =>
                 {
@@ -192,8 +286,23 @@ public sealed class ModuleOpenTelemetrySignalTests
         }
     }
 
+    private sealed class RecordingSink : ILogEventSink, IDisposable
+    {
+        public ConcurrentQueue<LogEvent> Events { get; } = new();
+        public int DisposeCount { get; private set; }
+        public void Emit(LogEvent logEvent) => Events.Enqueue(logEvent);
+        public void Dispose() => DisposeCount++;
+    }
+
     private sealed class LogExporter : BaseExporter<LogRecord>
     {
+        public int DisposeCount { get; private set; }
+        protected override void Dispose(bool disposing)
+        {
+            if (disposing) DisposeCount++;
+            base.Dispose(disposing);
+        }
+
         public ConcurrentQueue<LogSnapshot> Records { get; } = new();
         public override ExportResult Export(in Batch<LogRecord> batch)
         {
@@ -206,13 +315,15 @@ public sealed class ModuleOpenTelemetrySignalTests
                         values.Add(pair.Key + "=" + pair.Value);
                 }, scopes);
                 Records.Enqueue(new LogSnapshot(record.CategoryName ?? string.Empty,
-                    record.FormattedMessage ?? string.Empty, scopes));
+                    record.FormattedMessage ?? string.Empty, scopes, record.TraceId, record.SpanId,
+                    string.Join(" ", record.Attributes ?? [])));
             }
             return ExportResult.Success;
         }
     }
 
-    private sealed record LogSnapshot(string Category, string Message, IReadOnlyList<string> Scopes);
+    private sealed record LogSnapshot(string Category, string Message, IReadOnlyList<string> Scopes,
+        ActivityTraceId TraceId, ActivitySpanId SpanId, string Attributes);
 
     private sealed class CollectorBoundary : HttpMessageHandler
     {

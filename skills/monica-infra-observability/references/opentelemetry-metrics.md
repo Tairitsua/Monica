@@ -9,7 +9,7 @@ Use SDK exporters for telemetry leaving the process, and Monica's in-process col
 ```csharp
 builder.AddMonica(monica =>
 {
-    monica.AddLogging(options => options.ForwardToProviders = true);
+    monica.AddLogging();
     monica.AddOpenTelemetry()
         .UseTracing("Orders.Application")
         .UseLogging()
@@ -19,7 +19,7 @@ builder.AddMonica(monica =>
 
 - **OTLP and console** exporters use `UseOtlpExporter(endpoint?)` (gRPC by default, for enabled signals), `UseOtlpExporterFromEnvironment()` (all three signals via `OTEL_EXPORTER_OTLP_*`), or `UseConsoleExporter()`. The two OTLP modes are mutually exclusive.
 - `UsePrometheusEndpoint(path: "/metrics")` registers the **Prometheus metrics exporter**. To map the scrape route with `app.MapMonica()`, set `EnableMinimalApi = true` in `AddOpenTelemetry`. Only an unset module option inherits the host's `EnableMinimalApiByDefault` (default `false`).
-- **Traces & logs are opt-in:** call `UseTracing("SourceName")` and `UseLogging()`. Pair with `AddLogging(options => options.ForwardToProviders = true)` when using Monica's Serilog provider.
+- **Traces & logs are opt-in:** call `UseTracing("SourceName")` and `UseLogging()`. The host logger factory supplies formatted messages and native scopes by default. Optional [Serilog logging](logging.md) can be registered in either order. Configure shared category levels with `Logging:LogLevel`. Serilog sink filters do not affect OpenTelemetry export.
 - **Manual mode** (`Application:AutonomousWork = false`) holds Monica-configured OTLP export. It leaves in-process collection, console output, and Prometheus settings unchanged.
 - **Resource defaults:** `ResourceServiceName` / `ResourceServiceVersion` default to the application assembly, and `DeploymentEnvironment` defaults to `Deployment:Scope`.
 

@@ -26,13 +26,4 @@ public static class SerilogLoggerConfigurationExtensions
         ArgumentNullException.ThrowIfNull(enrichmentConfiguration);
         return enrichmentConfiguration.With<ThreadNameEnricher>();
     }
-
-    /// <summary>
-    /// Enriches log events with the current activity trace id when available.
-    /// </summary>
-    public static LoggerConfiguration WithTraceId(this LoggerEnrichmentConfiguration enrichmentConfiguration)
-    {
-        ArgumentNullException.ThrowIfNull(enrichmentConfiguration);
-        return enrichmentConfiguration.With<TraceIdEnricher>();
-    }
 }

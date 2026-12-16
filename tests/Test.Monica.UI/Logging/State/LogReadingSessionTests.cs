@@ -5,6 +5,7 @@ using Monica.Core.Results;
 using Monica.Logging.UI.UILogging.Models;
 using Monica.Logging.UI.UILogging.State;
 using Monica.Testing.Results;
+using Serilog;
 using Test.Monica.UI.Logging.Support;
 using Xunit;
 
@@ -13,6 +14,53 @@ namespace Test.Monica.UI.Logging.State;
 /// <summary>Exercises independent readers against real, scenario-owned files through the production module graph.</summary>
 public sealed class LogReadingSessionTests
 {
+    [Theory]
+    [InlineData(RollingInterval.Infinite, "host.log", "host_999.log", "host_1000.log")]
+    [InlineData(RollingInterval.Day, "host20260101.log", "host20260101_031.log", "host20260102.log")]
+    [InlineData(RollingInterval.Hour, "host2026010123.log", "host2026010123_001.log", "host2026010200.log")]
+    public async Task RefreshAsync_WhenTheSinkRolls_ShouldFollowTheLatestGenerationAndKeepExplicitSelectionsPinned(
+        RollingInterval interval, string original, string previous, string latest)
+    {
+        var token = TestContext.Current.CancellationToken;
+        using var factory = new LoggingUITestApplicationFactory(configureLogging: options =>
+        {
+            options.LogFileName = "host.log";
+            options.RollingInterval = interval;
+        });
+        await WriteAsync(factory, previous, "same\n");
+        await WriteAsync(factory, original, "original\n");
+        await WriteAsync(factory, "host20261399.log", "invalid period\n");
+        await WriteAsync(factory, "host_99.log", "invalid sequence\n");
+        await WriteAsync(factory, "host-other_9000.log", "unrelated\n");
+        await using var app = await factory.CreateAsync(cancellationToken: token);
+        var service = app.Services.GetRequiredService<LoggingService>();
+        await using var live = service.CreateSession();
+        await using var pinned = service.CreateSession();
+        var before = Value(await live.InitializeAsync(10, token));
+        Assert.Equal(previous, before.Source!.RelativePath);
+        Assert.False(before.Source.IsPinned);
+        var history = Value(await pinned.SwitchToFileAsync(previous, 10, token));
+        Assert.True(history.Source!.IsPinned);
+        var evidence = live.CreateLineRequest(1)!;
+
+        // An identical prefix and a later write to the old file must not obscure a rotation.
+        await WriteAsync(factory, latest, "same\nnew\n");
+        await File.AppendAllTextAsync(Path.Combine(factory.LogDirectory, previous), "old\n", token);
+        var after = Value(await live.RefreshAsync(token));
+        Assert.Equal(latest, after.Source!.RelativePath);
+        Assert.NotEqual(before.Source.Generation, after.Source.Generation);
+        Assert.Equal(["same", "new"], after.Lines.Select(line => line.Raw));
+        Assert.Equal(1, after.FirstRetainedLineNumber);
+        Assert.True((await live.ReadContextAsync(evidence, cancellationToken: token)).IsFailure());
+
+        var locked = Value(await pinned.RefreshAsync(token));
+        Assert.Equal(history.Source, locked.Source);
+        Assert.Equal(["same", "old"], locked.Lines.Select(line => line.Raw));
+        var resumed = Value(await pinned.SwitchToFileAsync(null, 10, token));
+        Assert.False(resumed.Source!.IsPinned);
+        Assert.Equal(latest, resumed.Source.RelativePath);
+    }
+
     [Fact]
     public async Task CreateSession_WhenReadersChooseDifferentFiles_ShouldKeepTheirSourceFilterAndLifecycleIndependent()
     {

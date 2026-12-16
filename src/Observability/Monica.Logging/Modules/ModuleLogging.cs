@@ -1,29 +1,27 @@
 using System.Reflection;
 using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.HttpLogging;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Console;
 using Monica.Core;
-using Monica.Core.Extensions;
 using Monica.Core.Modularity;
 using Monica.Core.Modularity.Abstractions;
 using Monica.Core.Modularity.Models;
 using Monica.Logging.Providers.Serilog;
-using Monica.Logging.Services;
-using Monica.Tool.Diagnostics;
 using Serilog;
 using Serilog.Core;
-using Serilog.Extensions.Logging;
 
 // ReSharper disable once CheckNamespace
 namespace Monica.Modules;
 
+/// <summary>Registers the host's Serilog provider and optional ASP.NET Core HTTP logging.</summary>
 public static class ModuleLoggingBuilderExtensions
 {
     extension(IMonicaBuilder builder)
     {
         /// <summary>
-        /// Configure Logging module
+        /// Adds Serilog alongside the host's existing logging providers. Configure shared levels under Logging:LogLevel.
         /// </summary>
         public ModuleRegistration<ModuleLogging, ModuleLoggingOption> AddLogging(
             Action<ModuleLoggingOption>? action = null)
@@ -34,56 +32,65 @@ public static class ModuleLoggingBuilderExtensions
 
     extension(ModuleRegistration<ModuleLogging, ModuleLoggingOption> registration)
     {
-        public ModuleRegistration<ModuleLogging, ModuleLoggingOption> AddRequestResponseLoggingMiddleware(
-            bool disableResponse = false,
-            bool disableRequest = false)
+        /// <summary>
+        /// Adds a single post-routing HTTP summary at Information level. Only the method, path, status and
+        /// duration are collected by default. Explicitly allow header values and bound any body capture
+        /// in <paramref name="configure"/>. Endpoint metadata can further restrict collection.
+        /// </summary>
+        public ModuleRegistration<ModuleLogging, ModuleLoggingOption> AddHttpLogging(
+            Action<HttpLoggingOptions>? configure = null)
         {
             return registration
-                .RequireWebHost("Request/response logging middleware must run in an ASP.NET Core request pipeline.")
-                .ConfigureServices(context =>
+                .RequireWebHost("HTTP logging requires the ASP.NET Core request pipeline.")
+                .ConfigureBuilder(context => context.HostApplicationBuilder.Logging.AddFilter(
+                    "Microsoft.AspNetCore.HttpLogging.HttpLoggingMiddleware", LogLevel.Information))
+                .ConfigureServices(context => context.Services.AddHttpLogging(options =>
                 {
-                    context.Services.AddTransient<HttpRequestLoggingMiddleware>();
-                    context.Services.AddTransient<HttpResponseLoggingMiddleware>();
-                })
-                .ConfigureApplicationBuilder(context =>
-                {
-                    if (!disableRequest)
-                    {
-                        context.ApplicationBuilder.UseMiddleware<HttpRequestLoggingMiddleware>();
-                    }
-
-                    if (!disableResponse)
-                    {
-                        context.ApplicationBuilder.UseMiddleware<HttpResponseLoggingMiddleware>();
-                    }
-                }, ModuleWebStage.BeforeRouting);
+                    options.CombineLogs = true;
+                    options.LoggingFields = HttpLoggingFields.RequestMethod | HttpLoggingFields.RequestPath
+                        | HttpLoggingFields.ResponseStatusCode | HttpLoggingFields.Duration;
+                    options.RequestHeaders.Clear();
+                    options.ResponseHeaders.Clear();
+                    configure?.Invoke(options);
+                }))
+                .ConfigureApplicationBuilder(context => context.ApplicationBuilder.UseHttpLogging(),
+                    ModuleWebStage.AfterRouting);
         }
     }
 }
 
+/// <summary>Contributes Serilog to the native host logger factory without replacing other providers.</summary>
 public class ModuleLogging : MonicaModule<ModuleLoggingOption>, IWebModule
 {
+    /// <inheritdoc />
     public override void ConfigureBuilder(ModuleBuilderContext<ModuleLoggingOption> context)
     {
         var builder = context.HostApplicationBuilder;
-        var providers = Option.ForwardToProviders ? new LoggerProviderCollection() : null;
-        var serilogLogger = SerilogLoggingBootstrapper.CreateLogger(builder.Configuration, Option, providers);
+        if (Option.EnableConsoleSink)
+        {
+            var console = builder.Services.FirstOrDefault(descriptor =>
+                descriptor.ServiceType == typeof(ILoggerProvider) && !descriptor.IsKeyedService &&
+                descriptor.ImplementationType == typeof(ConsoleLoggerProvider));
+            if (console is not null)
+                builder.Services.Remove(console);
+        }
 
-        builder.Logging.ClearProviders();
-        builder.Services.AddSerilog(serilogLogger, dispose: true, providers: providers);
-
-        UseCompositionLoggerFactory(new SerilogLoggerFactory(serilogLogger, dispose: false));
-
-        var level =
-            builder.Configuration.GetSectionRecursively("Serilog:MinimumLevel").Select(p => new { p.Key, p.Value }).ToList().ToJsonString();
-        Logger.LogInformation("Set logging level: {LoggingLevel}", level);
+        var composition = new SerilogCompositionLoggerFactory(
+            SerilogLoggingBootstrapper.CreateLogger(builder.Configuration, Option));
+        UseCompositionLoggerFactory(composition);
+        builder.Services.AddSingleton<ILoggerProvider>(_ => composition.CreateHostProvider());
     }
 }
 
+/// <summary>
+/// Configures the host-owned Serilog provider. The default asynchronous sinks may drop events when
+/// their queues fill. Use Logging:LogLevel for shared category levels and Serilog for sink-side restrictions.
+/// </summary>
 public class ModuleLoggingOption : ModuleOptions<ModuleLogging>
 {
     /// <summary>
-    /// Replaces the default Monica Serilog setup with a custom logger factory.
+    /// Replaces the default enrichers, sinks and ConfigureLogger hook. The host owns the returned logger.
+    /// Set EnableConsoleSink to false to retain the built-in Microsoft console provider.
     /// </summary>
     public Func<LoggerConfiguration, Logger>? CustomLoggerFactory { get; set; }
 
@@ -94,27 +101,14 @@ public class ModuleLoggingOption : ModuleOptions<ModuleLogging>
     /// </summary>
     public Action<LoggerConfiguration>? ConfigureLogger { get; set; }
 
-    /// <summary>
-    /// Forwards filtered Serilog events to other host-registered <see cref="ILoggerProvider"/> instances,
-    /// such as OpenTelemetry. Defaults to <see langword="false"/>. Register those providers after this module's
-    /// builder phase; the host owns their lifetime. Avoid adding a second sink for the same destination.
-    /// </summary>
-    public bool ForwardToProviders { get; set; }
+    /// <summary>Default text layout with the original category and the current activity's trace and span IDs.</summary>
+    public string OutputTemplate { get; set; } =
+        "[{Timestamp:yyyy-MM-dd HH:mm:ss.fff zzz} {Level:u3} TID{ThreadId}] [{TraceId}/{SpanId}] {SourceContext} {Message:lj}{NewLine}{Exception}";
 
-    /// <summary>
-    /// Gets paths whose ASP.NET Core hosting diagnostics containing a non-empty query string are excluded.
-    /// Defaults to empty. Paths match exactly or below a slash-delimited prefix, ignoring case and trailing
-    /// slashes. The entire hosting event is excluded; ordinary request logs without a query remain available.
-    /// Use explicit paths for transports that carry credentials in queries; no parameter name is assumed.
-    /// </summary>
-    public List<string> SensitiveQueryStringPathPrefixes { get; set; } = [];
-
-    /// <summary>
-    /// <a href="https://github.com/serilog/serilog/wiki/Formatting-Output">Serilog output template documentation</a>
-    /// </summary>
-    public string OutputTemplate { get; set; } = "[{Timestamp:yyyy-MM-dd HH:mm:ss.fff zzz} {Level:u3} {ThreadName}TID{ThreadId}] {Message:lj}{Exception}{NewLine}";
-
+    /// <summary>Enables the asynchronous console sink by default, replacing the built-in console provider.</summary>
     public bool EnableConsoleSink { get; set; } = true;
+
+    /// <summary>Enables the asynchronous rolling file sink by default.</summary>
     public bool EnableFileSink { get; set; } = true;
 
     /// <summary>
@@ -125,14 +119,15 @@ public class ModuleLoggingOption : ModuleOptions<ModuleLogging>
 
     /// <summary>Base directory for the default file sink. Logs is appended before LogFileName; defaults to AppContext.BaseDirectory.</summary>
     public string? LogDirectory { get; set; }
-    /// <summary>File name beneath the Logs child directory; defaults to the entry assembly name with a .log extension.</summary>
-    public string LogFileName { get; set; } = $"{Assembly.GetEntryAssembly()!.GetName().Name}.log";
+
+    /// <summary>File name beneath the Logs child directory; defaults to the entry assembly name with a .log extension, or Monica.log without an entry assembly.</summary>
+    public string LogFileName { get; set; } = $"{Assembly.GetEntryAssembly()?.GetName().Name ?? "Monica"}.log";
 
     /// <summary>Maximum file size before writes stop or roll. Defaults to one GiB; null removes the size limit.</summary>
     public long? FileSizeLimitBytes { get; set; } = 1024L * 1024 * 1024;
 
-    /// <summary>Whether reaching the size limit starts another file. Defaults to false.</summary>
-    public bool RollOnFileSizeLimit { get; set; }
+    /// <summary>Whether reaching the size limit starts another file. Defaults to true to continue writing at the limit.</summary>
+    public bool RollOnFileSizeLimit { get; set; } = true;
 
     /// <summary>Time-based file rolling interval. Defaults to Infinite, which disables time-based rolling.</summary>
     public RollingInterval RollingInterval { get; set; } = RollingInterval.Infinite;
@@ -143,7 +138,9 @@ public class ModuleLoggingOption : ModuleOptions<ModuleLogging>
     /// <summary>Optional age limit for retained files. Defaults to null. The file sink enforces retention when opening or rolling files.</summary>
     public TimeSpan? RetainedFileTimeLimit { get; set; }
 
+    /// <summary>Includes the managed thread name when available. Disabled by default.</summary>
     public bool EnableThreadNameEnricher { get; set; }
+
+    /// <summary>Includes the managed thread ID by default.</summary>
     public bool EnableThreadIdEnricher { get; set; } = true;
-    public bool EnableTraceIdEnricher { get; set; }
 }

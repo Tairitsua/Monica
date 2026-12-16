@@ -155,20 +155,9 @@ taskProgress.Completed += (sender, e) =>
 
 ## 异常处理
 
-模块使用统一的异常处理机制，所有错误都会通过 `CreateException()` 方法包装，提供详细的错误信息和日志记录。
+创建、读取、保存、结束或取消任务进度失败时，服务通过结构化日志记录 `TaskId`，并在 `InvalidOperationException.InnerException` 中保留原始异常。调用方可据此排查存储或取消令牌服务的错误。
 
-```csharp
-try
-{
-    var taskProgress = await _taskProgressService.CreateTaskProgressAsync("test");
-    await taskProgress.UpdateStatusAsync(50);
-}
-catch (Exception ex)
-{
-    // 异常会包含详细的上下文信息
-    _logger.LogError(ex, "进度条操作失败");
-}
-```
+`CreateOrResumeTaskProgressAsync` 为新任务重置取消令牌失败时会记录错误并继续创建任务。定时自动保存失败也会记录错误，后续周期仍可再次保存。
 
 ## 高级用法
 

@@ -51,7 +51,7 @@ public sealed class RedisStateStoreTests
         database.HashGetAsync("test:key", "data").Returns(Task.FromException<RedisValue>(failure));
         var provider = CreateProvider(database);
 
-        var error = await Assert.ThrowsAsync<Exception>(() =>
+        var error = await Assert.ThrowsAsync<InvalidOperationException>(() =>
             provider.GetRawStateAsync("key", TestContext.Current.CancellationToken));
 
         Assert.Same(failure, error.InnerException);
@@ -244,7 +244,7 @@ public sealed class RedisStateStoreTests
         var database = Substitute.For<IDatabase>();
         var provider = CreateProvider(database, options => options.DefaultTTL = TimeSpan.FromSeconds(-1));
 
-        var error = await Assert.ThrowsAsync<Exception>(() =>
+        var error = await Assert.ThrowsAsync<InvalidOperationException>(() =>
             provider.SaveStateAsync("key", "value", TestContext.Current.CancellationToken));
 
         Assert.IsType<ArgumentOutOfRangeException>(error.InnerException);
@@ -330,7 +330,7 @@ public sealed class RedisStateStoreTests
         connection.GetServers().Returns([available, unavailable]);
         var provider = CreateProvider(database, connection: connection);
 
-        var error = await Assert.ThrowsAsync<Exception>(() =>
+        var error = await Assert.ThrowsAsync<InvalidOperationException>(() =>
             provider.ScanKeysAsync("*", TestContext.Current.CancellationToken));
 
         Assert.IsType<InvalidOperationException>(error.InnerException);

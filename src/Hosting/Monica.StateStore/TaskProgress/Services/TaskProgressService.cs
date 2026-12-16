@@ -1,7 +1,6 @@
 using System.Reflection;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
-using Monica.Core.Extensions;
 using Monica.Modules;
 using Monica.StateStore.Abstractions;
 using Monica.StateStore.Cancellation.Abstractions;
@@ -83,7 +82,8 @@ public class TaskProgressService(
         }
         catch (Exception e)
         {
-            throw e.CreateException(logger, "Failed to create task progress: {0}", taskId);
+            logger.LogError(e, "Failed to create task progress: {TaskId}", taskId);
+            throw new InvalidOperationException($"Failed to create task progress: {taskId}", e);
         }
     }
 
@@ -112,7 +112,7 @@ public class TaskProgressService(
         }
         catch (Exception e)
         {
-            e.CreateException(logger, "Failed to reset task progress cancellation token: {0}", taskId);
+            logger.LogError(e, "Failed to reset task progress cancellation token: {TaskId}", taskId);
         }
 
         return await CreateTaskProgressAsync(taskId, settingAction);
@@ -140,7 +140,8 @@ public class TaskProgressService(
         }
         catch (Exception e)
         {
-            throw e.CreateException(logger, "Failed to get task progress status: {0}", id);
+            logger.LogError(e, "Failed to get task progress status: {TaskId}", id);
+            throw new InvalidOperationException($"Failed to get task progress status: {id}", e);
         }
     }
 
@@ -159,7 +160,8 @@ public class TaskProgressService(
         }
         catch (Exception e)
         {
-            throw e.CreateException(logger, "Failed to get custom task progress status: {0}", id);
+            logger.LogError(e, "Failed to get custom task progress status: {TaskId}", id);
+            throw new InvalidOperationException($"Failed to get custom task progress status: {id}", e);
         }
     }
 
@@ -188,7 +190,8 @@ public class TaskProgressService(
         }
         catch (Exception e)
         {
-            throw e.CreateException(logger, "Failed to save task progress state: {0}", taskProgress.TaskId);
+            logger.LogError(e, "Failed to save task progress state: {TaskId}", taskProgress.TaskId);
+            throw new InvalidOperationException($"Failed to save task progress state: {taskProgress.TaskId}", e);
         }
     }
 
@@ -209,7 +212,8 @@ public class TaskProgressService(
         }
         catch (Exception e)
         {
-            throw e.CreateException(logger, "Failed to finish task progress: {0}", taskProgress.TaskId);
+            logger.LogError(e, "Failed to finish task progress: {TaskId}", taskProgress.TaskId);
+            throw new InvalidOperationException($"Failed to finish task progress: {taskProgress.TaskId}", e);
         }
     }
 
@@ -229,7 +233,8 @@ public class TaskProgressService(
         }
         catch (Exception e)
         {
-            throw e.CreateException(logger, "Failed to cancel task progress: {0}, Reason: {1}", taskProgress.TaskId, reason);
+            logger.LogError(e, "Failed to cancel task progress: {TaskId}, Reason: {Reason}", taskProgress.TaskId, reason);
+            throw new InvalidOperationException($"Failed to cancel task progress: {taskProgress.TaskId}, Reason: {reason}", e);
         }
     }
 
@@ -271,7 +276,7 @@ public class TaskProgressService(
                 }
                 catch (Exception e)
                 {
-                    e.CreateException(logger, "Auto update failed for task progress: {0}", progress.TaskId);
+                    logger.LogError(e, "Auto update failed for task progress: {TaskId}", progress.TaskId);
                 }
             }
         }

@@ -463,6 +463,8 @@ public sealed class ModuleRegistry(MonicaApplication application)
             typeDiscovery = CompileTypeDiscovery(registrations);
             _hasMutatedHost = true;
             RegisterCoreServices(services);
+            if (builder is WebApplicationBuilder)
+                services.PostConfigure<LoggerFilterOptions>(HostingDiagnosticsLogging.Apply);
             var snapshots = ExecuteBuilderAndServiceConfiguration(builder, services, registrations);
             ReachStartupWorkBarrier(ModuleStartupWorkBarrier.BeforeTypeDiscovery);
             application.FreezeTypeActivation();
@@ -729,9 +731,12 @@ public sealed class ModuleRegistry(MonicaApplication application)
                 }
                 catch (Exception exception)
                 {
-                    throw exception.CreateException(
-                        Logger,
-                        $"Module {info.ModuleType.GetCleanFullName()} failed during option finalization.");
+                    var moduleName = info.ModuleType.GetCleanFullName();
+                    Logger.LogError(exception, "Module {ModuleType} failed during option finalization.", moduleName);
+                    throw new ModuleRegistrationException($"Module {moduleName} failed during option finalization.", exception)
+                    {
+                        ModuleType = info.ModuleType
+                    };
                 }
                 finally
                 {
@@ -809,10 +814,10 @@ public sealed class ModuleRegistry(MonicaApplication application)
     private void RegisterCoreServices(IServiceCollection services)
     {
         services.AddSingleton<MonicaApplication>(_ => application);
-        // Generic Host resolves HostOptions while it builds IHost. Make the host-owned Monica application an options
-        // dependency so the container materializes and owns it even when the host is disposed without being started.
+        // HostOptions is resolved during Build, even if the host never starts. Materialize the application
+        // for container disposal and switch subsequent module diagnostics to the host provider pipeline.
         services.AddOptions<HostOptions>()
-            .Configure<MonicaApplication>(static (_, _) => { });
+            .Configure<MonicaApplication, ILoggerFactory>(static (_, app, factory) => app.UseHostLoggerFactory(factory));
         services.AddSingleton<IMonicaApplicationOptions>(application.Application);
         services.AddSingleton<IMonicaModuleSystemOptions>(application.ModuleSystem);
         RegisterStartupValidation(services);
@@ -1022,9 +1027,9 @@ public sealed class ModuleRegistry(MonicaApplication application)
             }
 
             compilation?.Release();
-            throw exception.CreateException(
-                Logger,
-                "Type-discovery plan compilation failed before host mutation.");
+            const string message = "Type-discovery plan compilation failed before host mutation.";
+            Logger.LogError(exception, message);
+            throw new ModuleRegistrationException(message, exception);
         }
     }
 
@@ -1070,7 +1075,9 @@ public sealed class ModuleRegistry(MonicaApplication application)
         }
         catch (Exception exception)
         {
-            throw exception.CreateException(Logger, "Type-discovery commit failed during Monica module registration.");
+            const string message = "Type-discovery commit failed during Monica module registration.";
+            Logger.LogError(exception, message);
+            throw new ModuleRegistrationException(message, exception);
         }
         finally
         {

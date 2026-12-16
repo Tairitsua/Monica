@@ -51,7 +51,7 @@ Apply metadata directly to every application-authored [discovered class or recor
 - Missing annotations are coverage debt, not startup failures.
 - Coverage diagnostics describe metadata completeness; discovery and coverage do not approve a role, extension family, or local deviation.
 - Explicit but empty titles, owners, tags, or requirement IDs produce catalog warnings.
-- Keep titles concise because Serilog source enrichment and management UI use the normalized title.
+- Keep titles concise. The management UI and the optional Serilog `BuildingBlockName` property display the normalized title. The logger category stays unchanged.
 
 The status dashboard measures four independent dimensions. Explicit metadata counts for **metadata**; a description or XML summary counts for **description**. A non-empty owner counts for **ownership**; at least one requirement annotation counts for **requirements**. An empty catalog has no percentage. A summary can close a description gap without supplying the missing annotation. See `$monica-infra-web` → `references/building-block-catalog.md` for inspection.
 

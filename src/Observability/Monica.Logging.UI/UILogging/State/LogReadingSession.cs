@@ -125,19 +125,20 @@ public sealed class LogReadingSession : IAsyncDisposable
         => ExecuteAsync(async _ => { await StopFollowingAsync().ConfigureAwait(false); Publish(); return Result.Success(); }, cancellationToken);
 
     /// <summary>
+    /// Pins a relative path until the next selection. Pass null to resume following the active rolling file.
     /// Prepares a new independent cursor and adopts it only after a successful read. Missing sources are
     /// an explicit successful missing state. A canceled or failed read preserves the previous evidence.
     /// The previous following loop is drained before the new source is adopted; the new source starts paused.
     /// </summary>
-    public Task<Result<ScreenLogSnapshot>> SwitchToFileAsync(string relativePath, int initialLines, CancellationToken cancellationToken = default)
+    public Task<Result<ScreenLogSnapshot>> SwitchToFileAsync(string? relativePath, int initialLines, CancellationToken cancellationToken = default)
         => ExecuteAsync(async token =>
         {
             LogTailService candidate;
             try
             {
-                var path = _files.ResolveFilePath(relativePath);
                 candidate = _tail.CreateReader();
-                candidate.SwitchToFile(path);
+                if (relativePath is not null)
+                    candidate.SwitchToFile(_files.ResolveFilePath(relativePath));
             }
             catch (Exception ex) when (ex is ArgumentException or InvalidOperationException or IOException or UnauthorizedAccessException)
             { RecordFailure(ex.Message); return Result.Failure<ScreenLogSnapshot>($"Failed to select log file: {ex.Message}"); }
@@ -391,7 +392,7 @@ public sealed class LogReadingSession : IAsyncDisposable
         => buffer with
         {
             Source = new LogSourceIdentity(_tail.LogFilePath, Path.GetRelativePath(_files.LogDirectory, _tail.LogFilePath)
-                .Replace(Path.DirectorySeparatorChar, '/'), _tail.Generation),
+                .Replace(Path.DirectorySeparatorChar, '/'), _tail.Generation) { IsPinned = _tail.IsPinned },
             IsRunning = _running, FileExists = _fileExists, TotalFileLineCount = _tail.TotalFileLineCount,
             GeneratedAt = _readAt, Error = _error
         };

@@ -74,7 +74,8 @@ public abstract class MonicaModule : IModule
     }
 
     /// <summary>
-    /// Replaces the logger factory used by later composition callbacks for this host.
+    /// Sets the application-owned factory for pre-build callbacks. After build, module loggers use the host's
+    /// DI-owned factory. A composition factory must not dispose resources transferred to the host.
     /// </summary>
     /// <param name="factory">The host-owned logger factory.</param>
     protected void UseCompositionLoggerFactory(ILoggerFactory factory)
