@@ -11,7 +11,7 @@ function connect(root, signal, receiver) {
         for (const { popup, trigger } of levels) {
             const anchor = trigger ?? { left: Number(root.dataset.moX) - scrollX, top: Number(root.dataset.moY) - scrollY };
             if (!trigger) anchor.bottom = anchor.top;
-            position(popup, anchor, !!trigger?.matches('[role="menuitem"]'));
+            position(popup, anchor, !!trigger?.matches('[role^="menuitem"]'));
         }
     }
 
@@ -43,7 +43,7 @@ function connect(root, signal, receiver) {
     }
 
     function items(popup) {
-        return [...popup.querySelectorAll('[role="menuitem"]:not([disabled]):not([aria-disabled="true"])')]
+        return [...popup.querySelectorAll('[role^="menuitem"]:not([disabled]):not([aria-disabled="true"])')]
             .filter(node => node.closest('[role="menu"]') === popup && node.getClientRects().length);
     }
 
@@ -68,7 +68,7 @@ function connect(root, signal, receiver) {
 
     root.addEventListener('click', event => {
         if (event.target.closest('[data-mo-popover]') !== root) return;
-        const action = event.target.closest('[role="menuitem"], [data-mo-trigger], [data-mo-popover-close]');
+        const action = event.target.closest('[role^="menuitem"], [data-mo-trigger], [data-mo-popover-close]');
         if (!action || action.matches('[aria-disabled="true"], [disabled]')) return;
         if (action.hasAttribute('data-mo-trigger')) {
             const index = levels.findIndex(level => level.trigger === action);
@@ -98,7 +98,7 @@ function connect(root, signal, receiver) {
             dismiss(true);
             return;
         }
-        const item = event.target.closest('[role="menuitem"]');
+        const item = event.target.closest('[role^="menuitem"]');
         if (!item) {
             if (trigger?.getAttribute('aria-haspopup') === 'menu' && ['ArrowDown', 'ArrowUp'].includes(key)) {
                 event.preventDefault();

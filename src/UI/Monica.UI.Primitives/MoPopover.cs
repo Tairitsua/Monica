@@ -68,7 +68,8 @@ public sealed class MoPopoverParts : MoPopoverTarget
 }
 
 /// <summary>
-/// Binds caller-rendered popovers. Use type="button" with role="menuitem" and tabindex="-1" for menu commands.
+/// Binds caller-rendered popovers. Use type="button", tabindex="-1" and a menuitem, menuitemcheckbox or menuitemradio role for menu commands.
+/// The caller owns aria-checked and selection state for checkable items.
 /// Arrow navigation and transient open state stay in the browser. Keep the popup and trigger nodes stable.
 /// </summary>
 public sealed class MoPopover : ComponentBase, IAsyncDisposable
