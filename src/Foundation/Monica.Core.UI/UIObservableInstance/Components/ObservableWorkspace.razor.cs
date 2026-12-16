@@ -1,8 +1,5 @@
-using System.Globalization;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Routing;
-using Microsoft.JSInterop;
-using Monica.UI.Primitives;
 using Monica.Core.ObservableInstance.Models;
 using Monica.Core.Results;
 using Monica.Core.UI.UIObservableInstance.Dialogs;
@@ -16,24 +13,21 @@ namespace Monica.Core.UI.UIObservableInstance.Components;
 
 public partial class ObservableWorkspace
 {
-    private const string ChartModule = "./_content/Monica.Core.UI/js/observable-instance.js";
+    internal const string CHART_ASSET = "_content/Monica.Core.UI/js/observable-instance.js";
     private readonly CancellationTokenSource _lifetime = new();
     private Task? _operation;
     private Task? _retirement;
-    private MoElementModule? _browser;
-    private DotNetObjectReference<ObservableWorkspace>? _receiver;
     private MoDialogSession? _confirmation;
-    private ElementReference _root;
     private MoQueryNavigation _locations = null!;
     private ObservableViewQuery _query = default!;
     private bool _retired;
     private bool _busy;
-    private bool _registryRevealed;
 
     /// <summary>Gets or sets the shell-selected diagnostic view.</summary>
     [Parameter, EditorRequired] public string View { get; set; } = "Overview";
 
     private bool HasTrackers => Workspace.Evidence?.Trackers.Length > 0;
+    private bool RevealRegistry => RendererInfo.IsInteractive && HasTrackers && !IsExceptions && _query["section"] == "registry";
     private bool IsExceptions => View == "Exceptions";
     private MoVisualRole StatusRole => Workspace.ReadError is not null
         ? Workspace.Evidence is null ? MoVisualRole.Error : MoVisualRole.Warning
@@ -60,44 +54,9 @@ public partial class ObservableWorkspace
             if (_retired) return;
             if (!_locations.Observe(args.Location)) return;
             _query = new(Navigation);
-            if (_query["section"] != "registry") _registryRevealed = false;
             StateHasChanged();
         });
     }
-
-    protected override async Task OnAfterRenderAsync(bool firstRender)
-    {
-        if (_retired || !HasTrackers) return;
-        if (_browser is null)
-        {
-            _receiver = DotNetObjectReference.Create(this);
-            _browser = new MoElementModule(JS, ChartModule);
-            await _browser.InvokeVoidAsync("initialize", _root, _receiver);
-        }
-
-        if (_retired || IsExceptions || _query["section"] != "registry" || _registryRevealed || Workspace.Evidence is null)
-            return;
-
-        _registryRevealed = true;
-        await _browser.InvokeVoidAsync("revealRegistry", _root);
-    }
-
-    /// <summary>Opens the source and sequence selected by a retention horizon input.</summary>
-    [JSInvokable]
-    public Task OpenChartEvidence(string id, string? tab, string? sequence) => InvokeAsync(() =>
-    {
-        if (_retired || IsExceptions) return;
-        var seq = long.TryParse(sequence, NumberStyles.None, CultureInfo.InvariantCulture, out var number) ? number : (long?)null;
-        OpenInspection(new ObservableInspection(id, tab, seq));
-    });
-
-    /// <summary>Applies or clears both retained-exception time bounds in one navigation.</summary>
-    [JSInvokable]
-    public Task SetChartWindow(string? from, string? to) => InvokeAsync(() =>
-    {
-        if (!_retired && IsExceptions)
-            SetFilters(new Dictionary<string, string?> { ["from"] = from, ["to"] = to });
-    });
 
     private string Link(string path) => ObservableViewQuery.Link(Navigation, path);
 
@@ -203,12 +162,10 @@ public partial class ObservableWorkspace
         await _lifetime.CancelAsync();
         try
         {
-            if (_browser is not null) await _browser.DisposeAsync();
             if (_operation is { } operation) await operation;
         }
         finally
         {
-            _receiver?.Dispose();
             _lifetime.Dispose();
         }
     }
