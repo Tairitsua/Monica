@@ -1,5 +1,5 @@
 using Monica.EventBus.Kafka.Models;
-using MudBlazor;
+using Monica.UI.Shared.Components.Visual;
 
 namespace Monica.Kafka.UI.UIEventBusKafka.Support;
 
@@ -52,22 +52,22 @@ internal sealed class KafkaConsumerGroupMetricsView
     /// <summary>
     /// Gets the semantic color used by the group member-count summary.
     /// </summary>
-    public Color MemberCountAccentColor => HasMembers ? Color.Secondary : Color.Warning;
+    public MoVisualRole MemberCountAccentRole => HasMembers ? MoVisualRole.Secondary : MoVisualRole.Warning;
 
     /// <summary>
     /// Gets the semantic color used by the group assignment-count summary.
     /// </summary>
-    public Color AssignmentCountAccentColor => AssignmentCount > 0 ? Color.Info : Color.Warning;
+    public MoVisualRole AssignmentCountAccentRole => AssignmentCount > 0 ? MoVisualRole.Info : MoVisualRole.Warning;
 
     /// <summary>
     /// Gets the semantic color used by the group lag summary.
     /// </summary>
-    public Color LagAccentColor => KafkaConsumerPartitionMetricsRow.GetLagColor(TotalLag);
+    public MoVisualRole LagAccentRole => KafkaConsumerPartitionMetricsRow.GetLagRole(TotalLag);
 
     /// <summary>
     /// Gets the semantic color used by the group consume-rate summary.
     /// </summary>
-    public Color ConsumeRateAccentColor => ConsumeRatePerSecond.HasValue ? Color.Success : Color.Warning;
+    public MoVisualRole ConsumeRateAccentRole => ConsumeRatePerSecond.HasValue ? MoVisualRole.Success : MoVisualRole.Warning;
 
     /// <summary>
     /// Gets the partition rows in topic and partition order.
@@ -176,22 +176,22 @@ internal sealed record KafkaConsumerMemberMetricsView(
     /// <summary>
     /// Gets the semantic color used by the member identity card.
     /// </summary>
-    public Color MemberAccentColor => Color.Secondary;
+    public MoVisualRole MemberAccentRole => MoVisualRole.Secondary;
 
     /// <summary>
     /// Gets the semantic color used by the assignment-count card.
     /// </summary>
-    public Color AssignmentAccentColor => AssignmentCount > 0 ? Color.Info : Color.Warning;
+    public MoVisualRole AssignmentAccentRole => AssignmentCount > 0 ? MoVisualRole.Info : MoVisualRole.Warning;
 
     /// <summary>
     /// Gets the semantic color used by the lag card.
     /// </summary>
-    public Color LagAccentColor => KafkaConsumerPartitionMetricsRow.GetLagColor(TotalLag);
+    public MoVisualRole LagAccentRole => KafkaConsumerPartitionMetricsRow.GetLagRole(TotalLag);
 
     /// <summary>
     /// Gets the semantic color used by the consume-rate card.
     /// </summary>
-    public Color ConsumeRateAccentColor => ConsumeRatePerSecond.HasValue ? Color.Success : Color.Warning;
+    public MoVisualRole ConsumeRateAccentRole => ConsumeRatePerSecond.HasValue ? MoVisualRole.Success : MoVisualRole.Warning;
 }
 
 /// <summary>
@@ -205,15 +205,15 @@ internal sealed record KafkaConsumerPartitionMetricsRow(
     /// <summary>
     /// Gets the semantic color used by the partition lag chip.
     /// </summary>
-    public Color LagColor => GetLagColor(Partition.Lag);
+    public MoVisualRole LagRole => GetLagRole(Partition.Lag);
 
     /// <summary>
-    /// Resolves a lag value to its semantic MudBlazor color.
+    /// Resolves a lag value to its semantic visual role.
     /// </summary>
-    public static Color GetLagColor(long? lag) => lag switch
+    public static MoVisualRole GetLagRole(long? lag) => lag switch
     {
-        0 => Color.Success,
-        > 0 => Color.Warning,
-        _ => Color.Secondary
+        0 => MoVisualRole.Success,
+        > 0 => MoVisualRole.Warning,
+        _ => MoVisualRole.Secondary
     };
 }

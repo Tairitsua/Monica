@@ -36,8 +36,8 @@ internal static class KafkaWorkbenchQuery
     public const string EVENT_BUS_ROUTE = "/event-bus-monitor/subscriptions";
 
     public static string DataChannels(string? channel = null) => channel is null
-        ? QueryHelpers.AddQueryString(DATA_CHANNEL_ROUTE, "transport", "Kafka")
-        : QueryHelpers.AddQueryString(DATA_CHANNEL_ROUTE, new Dictionary<string, string?> { ["inspect"] = channel, ["tab"] = "endpoints" });
+        ? QueryHelpers.AddQueryString(DATA_CHANNEL_ROUTE.TrimStart('/'), "transport", "Kafka")
+        : QueryHelpers.AddQueryString(DATA_CHANNEL_ROUTE.TrimStart('/'), new Dictionary<string, string?> { ["inspect"] = channel, ["tab"] = "endpoints" });
 
     public static string? Get(NavigationManager navigation, string key) =>
         QueryHelpers.ParseQuery(new Uri(navigation.Uri).Query).TryGetValue(key, out var value) ? value.ToString() : null;

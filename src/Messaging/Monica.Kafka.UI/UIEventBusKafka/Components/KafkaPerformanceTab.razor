@@ -27,17 +27,14 @@
     <div class="kf-sampling">
         <div class="kf-sampling-copy"><MoIcon Icon="@MoIcons.Info" Size="15px" /><span>@L["Replica:SamplingScope"]</span></div>
         <div class="kf-sampling-controls">
-            <MudSwitch T="bool" Size="Size.Small" Color="Color.Primary" Value="@State.IsPerformanceAutoRefreshEnabled"
-                       ValueChanged="StateAutoRefreshAsync" Disabled="@Busy">@L["Replica:AutoCapture"]</MudSwitch>
+            <label class="mo-check"><input type="checkbox" role="switch" @bind:get="@State.IsPerformanceAutoRefreshEnabled" @bind:set="StateAutoRefreshAsync" disabled="@Busy" />@L["Replica:AutoCapture"]</label>
             <span class="kf-interval-label">@L["Performance:Live:IntervalSeconds"]</span>
-            <MudSelect T="int" Class="mo-select-compact mo-select-compact--surface" PopoverClass="mo-select-compact-popover" Dense="true" Margin="Margin.Dense" Variant="Variant.Outlined" aria-label="@L["Performance:Live:IntervalSeconds"]"
-                       Value="State.PerformanceRefreshIntervalSeconds" ValueChanged="UpdateIntervalAsync" Disabled="@Busy"
-                       OpenIcon="@MoIcons.ChevronDown" CloseIcon="@MoIcons.ChevronUp">
+            <select class="mo-input mo-select-compact mo-select-compact--surface" aria-label="@L["Performance:Live:IntervalSeconds"]" @bind:get="State.PerformanceRefreshIntervalSeconds" @bind:set="UpdateIntervalAsync" disabled="@Busy">
                 @foreach (var seconds in new[] { 5, 10, 15, 30, 60, State.PerformanceRefreshIntervalSeconds }.Distinct().Order())
                 {
-                    <MudSelectItem T="int" Value="seconds">@L["Replica:Seconds", seconds]</MudSelectItem>
+                    <option value="@seconds">@L["Replica:Seconds", seconds]</option>
                 }
-            </MudSelect>
+            </select>
             <small class="mo-vl-mono">@(State.IsPerformanceAutoRefreshEnabled ? L["Replica:LastAttempt", UiTime.FormatTime(State.LastPerformanceAttemptedAt)] : L["Replica:Paused"])</small>
         </div>
     </div>
@@ -101,8 +98,7 @@
         <MoContentState><h2>@L[q.Length > 0 ? "Replica:NoMatches" : "Replica:NoPaceRecords"]</h2>
             @if (q.Length > 0)
             {
-                <MudButton Class="mo-vl-button" Variant="Variant.Outlined" Size="Size.Small" Ripple="false"
-                           OnClick='() => Set("q", null)'>@L["Replica:ClearFilters"]</MudButton>
+                <button type="button" class="mo-button mo-vl-button" data-variant="outlined" data-size="small" @onclick='() => Set("q", null)'>@L["Replica:ClearFilters"]</button>
             }
         </MoContentState>
     }
@@ -161,8 +157,7 @@
     private RenderFragment PairLink(KafkaConsumerGroupTopicMetrics pair) =>
         @<MoValueMark Role="MoVisualRole.Warning" Href="@Inspect("group", pair.GroupId, topic: pair.TopicName)">@pair.TopicName · @pair.GroupId</MoValueMark>;
     private RenderFragment DetailsCell(string url) => @<td data-label="@L["Replica:Commands"]"><div class="kf-row-actions">
-        <MudButton Class="mo-vl-button" Variant="Variant.Outlined" Size="Size.Small" Ripple="false"
-                   StartIcon="@MoIcons.ChartTrend" Href="@url">@L["Common:Actions:Details"]</MudButton>
+        <a href="@url" class="mo-button mo-vl-button" data-variant="outlined" data-size="small"><MoIcon Icon="@MoIcons.ChartTrend" />@L["Common:Actions:Details"]</a>
     </div></td>;
 
     private RenderFragment PaceCells(double? write, double? consume, long? lag, double max) =>
