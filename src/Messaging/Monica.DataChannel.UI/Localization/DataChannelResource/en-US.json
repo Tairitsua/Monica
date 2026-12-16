@@ -158,6 +158,7 @@
     "Fields": {
       "FilterKeyword": "Filter keyword",
       "FilterPlaceholder": "Match formatted message content",
+      "InvalidQueueLength": "Enter a whole number from 1 through 1000.",
       "QueueLength": "Capture depth (1–1000)"
     },
     "SettingsHelp": "Keyword matching is case-insensitive. Settings apply when capture starts; pause capture to change them.",

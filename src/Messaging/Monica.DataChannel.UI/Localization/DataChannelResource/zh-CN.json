@@ -158,6 +158,7 @@
     "Fields": {
       "FilterKeyword": "筛选关键字",
       "FilterPlaceholder": "匹配格式化消息内容",
+      "InvalidQueueLength": "请输入 1 至 1000 之间的整数。",
       "QueueLength": "捕获容量（1–1000）"
     },
     "SettingsHelp": "关键字匹配不区分大小写。设置在开始捕获时生效；暂停捕获后可修改。",

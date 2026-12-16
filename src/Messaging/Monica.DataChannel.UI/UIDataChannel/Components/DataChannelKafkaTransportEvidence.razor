@@ -202,7 +202,7 @@
 
     private RenderFragment Jump(string href, string title, bool scoped, string? hint = null) => @<a
         class="btn btn-sm @(scoped ? "btn-soft mo-vl-role--info" : "btn-outline") dc-kf-jump"
-        href="@href" title="@hint"><span>@title</span><MoIcon Icon="@MoIcons.ArrowRight" Size="13px" /></a>;
+        href="@href.TrimStart('/')" title="@hint"><span>@title</span><MoIcon Icon="@MoIcons.ArrowRight" Size="13px" /></a>;
 
     private RenderFragment Meter(string title, string text, long value, long limit, MoVisualRole role) => @<text>
         <div class="dc-kf-meter-row"><span>@title</span><b class="mono">@text</b></div>

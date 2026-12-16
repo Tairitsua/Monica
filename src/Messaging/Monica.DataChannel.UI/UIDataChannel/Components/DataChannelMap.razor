@@ -45,14 +45,13 @@
                 @onclick='() => Change(Query with { State = attention ? null : "Attention" })'>
             <MoIcon Icon="@(attention ? MoIcons.Close : MoIcons.Warning)" Size="15px" />@L["Map:Attention", Attention]
         </button>
-        <MudSelect T="string" Value="@(Query.Transport ?? string.Empty)" Class="dc-select" Margin="Margin.Dense" Dense="true"
-                   Variant="Variant.Outlined" aria-label="@L["Design:TransportScope"]" ValueChanged="FilterPort">
-            <MudSelectItem Value="@string.Empty">@L["Map:AllPorts"]</MudSelectItem>
+        <select class="mo-input dc-select" aria-label="@L["Design:TransportScope"]" @bind:get="@(Query.Transport ?? string.Empty)" @bind:set="FilterPort">
+            <option value="@string.Empty">@L["Map:AllPorts"]</option>
             @foreach (var group in View.DirectoryRows(Query with { Transport = null }).GroupBy(channel => channel.Transport))
             {
-                <MudSelectItem Value="@group.Key">@group.Key · @group.Count()</MudSelectItem>
+                <option value="@group.Key">@group.Key · @group.Count()</option>
             }
-        </MudSelect>
+        </select>
     </div>
     <div class="dk-board" style="--n:@Rows.Length">
         <div class="dk-labels" role="group" aria-label="@L["Map:Title"]">

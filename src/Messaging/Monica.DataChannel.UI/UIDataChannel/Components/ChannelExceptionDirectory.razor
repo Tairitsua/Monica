@@ -42,13 +42,12 @@
                 </button>
             }
         </div>
-        <MudSelect T="string" Class="dc-select" Value="@(Query.Sort ?? string.Empty)" ValueChanged="value => Change(Query with { Sort = Filter(value) })"
-                   Variant="Variant.Outlined" Margin="Margin.Dense" Dense="true" aria-label="@L["Design:SortLabel"]">
-            <MudSelectItem Value="@string.Empty">@L["Design:ExSorts:Retained"]</MudSelectItem>
-            <MudSelectItem Value="@("lifetime")">@L["Design:ExSorts:Lifetime"]</MudSelectItem>
-            <MudSelectItem Value="@("latest")">@L["Design:ExSorts:Latest"]</MudSelectItem>
-            <MudSelectItem Value="@("name")">@L["Design:ExSorts:Name"]</MudSelectItem>
-        </MudSelect>
+        <select class="mo-input dc-select" aria-label="@L["Design:SortLabel"]" @bind:get="@(Query.Sort ?? string.Empty)" @bind:set="value => Change(Query with { Sort = Filter(value) })">
+            <option value="@string.Empty">@L["Design:ExSorts:Retained"]</option>
+            <option value="lifetime">@L["Design:ExSorts:Lifetime"]</option>
+            <option value="latest">@L["Design:ExSorts:Latest"]</option>
+            <option value="name">@L["Design:ExSorts:Name"]</option>
+        </select>
         @if (Query.Evidence is not null || !string.IsNullOrWhiteSpace(Query.Search))
         {
             <button type="button" class="btn btn-ghost btn-sm" @onclick="Reset">@L["Design:ResetFilters"]</button>

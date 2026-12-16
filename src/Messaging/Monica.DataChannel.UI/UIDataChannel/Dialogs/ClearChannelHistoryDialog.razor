@@ -1,6 +1,6 @@
 @inject IStringLocalizer<DataChannelResource> L
 
-<MudDialog DefaultFocus="DefaultFocus.None" Gutters="false">
+<MoDialog Width="32rem" CloseLabel="@L["Design:Close"]" FocusSelector=".history-cancel">
     <TitleContent>
         <div class="history-confirmation__intro">
             <span class="mo-vl-tile mo-vl-role--warning"><MoIcon Icon="@MoIcons.ClearList" Size="16px" /></span>
@@ -8,42 +8,32 @@
                 <h2>@L["Workbench:ClearHistoryTitle"]</h2>
                 <p>@L["ClearHistory:Description"]</p>
             </div>
-            <MudIconButton Icon="@MoIcons.Close" Size="Size.Small" OnClick="Cancel" aria-label="@L["Design:Close"]" />
         </div>
     </TitleContent>
-    <DialogContent>
+    <ChildContent>
         <div class="history-confirmation">
             <div class="history-confirmation__identity">
                 <span>@L["Exceptions:Columns:ChannelId"]</span>
                 <code>@ChannelId</code>
             </div>
-            <MudAlert Severity="Severity.Warning" Variant="Variant.Outlined" Icon="@MoIcons.Warning">@L["ClearHistory:Scope"]</MudAlert>
+            <div class="mo-alert" data-tone="warning" data-variant="outlined" role="status"><MoIcon Icon="@MoIcons.Warning" /><div>@L["ClearHistory:Scope"]</div></div>
             <p class="history-confirmation__help">@L["ClearHistory:LifetimeHelp"]</p>
         </div>
-    </DialogContent>
-    <DialogActions>
+    </ChildContent>
+    <FooterContent>
         <div class="history-confirmation-actions">
-            <MudButton @ref="_cancel" Variant="Variant.Outlined" OnClick="Cancel">@L["Common:Actions:Cancel"]</MudButton>
-            <MudButton Color="Color.Error" Variant="Variant.Filled" StartIcon="@MoIcons.ClearList" OnClick="Confirm">@L["ClearHistory:Confirm"]</MudButton>
+            <button type="button" class="mo-button history-cancel" data-variant="outlined" @onclick="Cancel">@L["Common:Actions:Cancel"]</button>
+            <button type="button" class="mo-button" data-tone="error" data-variant="filled" @onclick="Confirm"><MoIcon Icon="@MoIcons.ClearList" />@L["ClearHistory:Confirm"]</button>
         </div>
-    </DialogActions>
-</MudDialog>
+    </FooterContent>
+</MoDialog>
 
 @code {
-    [CascadingParameter] private IMudDialogInstance Dialog { get; set; } = null!;
+    [CascadingParameter] private MoDialogSession Dialog { get; set; } = null!;
     /// <summary>Gets or sets the exact channel identity being confirmed; this dialog does not mutate host history.</summary>
     [Parameter, EditorRequired]
     public string ChannelId { get; set; } = string.Empty;
 
-    private MudButton? _cancel;
-
-    protected override async Task OnAfterRenderAsync(bool firstRender)
-    {
-        if (!firstRender || _cancel is null) return;
-        try { await _cancel.FocusAsync(); }
-        catch (JSDisconnectedException) { }
-    }
-
     private void Cancel() => Dialog.Cancel();
-    private void Confirm() => Dialog.Close(DialogResult.Ok(true));
+    private void Confirm() => Dialog.Accept(true);
 }

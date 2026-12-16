@@ -76,7 +76,7 @@ Pass `cancellationToken` into `SendDataFromInnerAsync`; custom inner endpoints m
 
 Grant `DataChannel.View` for status and history, `DataChannel.Operate` for setup lifecycle and reinitialization, and `DataChannel.Manage` for clearing retained exception history. `DataChannel.Debug` permits live middleware access and control of payload capture. Limit it to operators trusted with the full message. The scoped `DataChannelFacade` checks each operation, including debugger lookups after a channel rebuild.
 
-Register `monica.AddDataChannelUI()` for `/datachannel-manage` and `/datachannel-manage/exceptions`, or inject `DataChannelFacade`:
+Register `monica.AddDataChannelUI()` for `/datachannel-manage` and `/datachannel-manage/exceptions` on the Console surface. Shared Shell navigation is optional. For untyped capture, pause the listener to edit the keyword and queue depth (1 to 1000). Invalid edits survive polling and block restart. Typed capture keeps its configured capacity. To inspect channels from code, inject `DataChannelFacade`.
 - `GetManagementSnapshotAsync()` returns consistent per-channel status and exception summaries; `ModuleDataChannelOption.RecentExceptionToKeep` (default 10) bounds each channel's shared observable history pool (lifetime counts survive trimming and `ClearChannelExceptionsAsync(id)`).
 - Check `IsNotAvailable` alongside `IsInitialized`. Initialization can complete after an endpoint has already reported a failure. The next attempt clears the previous flag before starting endpoints.
 - `ClearChannelExceptionsAsync(id)` clears retained observable records only—it never resolves or recovers a blocked/failed channel.
