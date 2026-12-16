@@ -1,7 +1,8 @@
 namespace Monica.UI.Shared.Components.Markdown;
 
 /// <summary>
-/// Resolves markdown URLs to runtime-safe locations.
+/// Optionally resolves Markdown URLs for the current scope. Register the service in DI for
+/// <see cref="MoMarkdown"/> or omit it to keep the original URLs. The renderer validates the final destination.
 /// </summary>
 public interface IMoMarkdownAssetResolver
 {
@@ -16,7 +17,7 @@ public interface IMoMarkdownAssetResolver
     /// The culture root that owns the current markdown document when the
     /// document participates in a multilingual markdown group.
     /// </param>
-    /// <returns>The URL to render.</returns>
+    /// <returns>The URL to render, or null to keep only the label or alt text.</returns>
     string? ResolveUrl(
         string? originalUrl,
         bool isImage,

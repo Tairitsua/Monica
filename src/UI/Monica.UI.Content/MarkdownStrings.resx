@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms</value></resheader>
+  <data name="CopyHint" xml:space="preserve"><value>Click to copy</value></data>
+  <data name="CopyCode" xml:space="preserve"><value>Copy {0}</value></data>
+  <data name="Copied" xml:space="preserve"><value>Copied</value></data>
+  <data name="CopyFailed" xml:space="preserve"><value>Could not copy. Select the code and copy it manually.</value></data>
+  <data name="Mermaid:Rendering" xml:space="preserve"><value>Rendering diagram…</value></data>
+  <data name="Mermaid:Legend" xml:space="preserve"><value>Diagram legend</value></data>
+  <data name="Mermaid:Roles:persistent" xml:space="preserve"><value>Persistent state</value></data>
+  <data name="Mermaid:Roles:process" xml:space="preserve"><value>Processing</value></data>
+  <data name="Mermaid:Roles:external" xml:space="preserve"><value>External participant</value></data>
+  <data name="Mermaid:Views:Label" xml:space="preserve"><value>Diagram views</value></data>
+  <data name="Mermaid:Views:StructureError" xml:space="preserve"><value>Start each view with a plain ## title, followed by a Mermaid diagram and optional explanation.</value></data>
+  <data name="Mermaid:Views:DiagramError" xml:space="preserve"><value>Each view must contain exactly one nonempty Mermaid code block immediately after its title.</value></data>
+  <data name="Mermaid:Views:DuplicateTitle" xml:space="preserve"><value>Give each diagram view a unique title.</value></data>
+  <data name="Mermaid:Open" xml:space="preserve"><value>Open diagram in immersive reader</value></data>
+  <data name="Mermaid:Expand" xml:space="preserve"><value>Expand</value></data>
+  <data name="Mermaid:Inspect" xml:space="preserve"><value>Inspect diagram</value></data>
+  <data name="Mermaid:DiagramLabel" xml:space="preserve"><value>Mermaid diagram</value></data>
+  <data name="Mermaid:Title" xml:space="preserve"><value>Diagram reader</value></data>
+  <data name="Mermaid:FramedTitle" xml:space="preserve"><value>Immersive diagram reader</value></data>
+  <data name="Mermaid:Layout" xml:space="preserve"><value>Strict mode · Local ELK flowchart layout</value></data>
+  <data name="Mermaid:Controls" xml:space="preserve"><value>Diagram view controls</value></data>
+  <data name="Mermaid:ZoomOut" xml:space="preserve"><value>Zoom out (−)</value></data>
+  <data name="Mermaid:SelectedNode" xml:space="preserve"><value>Selected diagram node</value></data>
+  <data name="Mermaid:ZoomLevel" xml:space="preserve"><value>Zoom</value></data>
+  <data name="Mermaid:ZoomIn" xml:space="preserve"><value>Zoom in (+)</value></data>
+  <data name="Mermaid:Reset" xml:space="preserve"><value>Actual size: 100% (0)</value></data>
+  <data name="Mermaid:FitHint" xml:space="preserve"><value>Fit diagram to window (F)</value></data>
+  <data name="Mermaid:Fit" xml:space="preserve"><value>Fit to window</value></data>
+  <data name="Mermaid:FitToView" xml:space="preserve"><value>Fit to view (F)</value></data>
+  <data name="Mermaid:Close" xml:space="preserve"><value>Close diagram reader (Escape)</value></data>
+  <data name="Mermaid:Canvas" xml:space="preserve"><value>Diagram canvas; drag to pan</value></data>
+  <data name="Mermaid:Hint" xml:space="preserve"><value>Scroll to zoom · Drag to pan · Arrow keys to move · F to fit · 0 for 100% · Esc to close</value></data>
+  <data name="Mermaid:FramedHint" xml:space="preserve"><value>Drag or arrow keys to pan · Wheel or +/− to zoom · F fit · 0 reset · Esc close</value></data>
+</root>

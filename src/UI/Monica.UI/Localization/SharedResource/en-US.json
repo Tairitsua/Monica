@@ -236,47 +236,6 @@
       "PlainText": "Plain text"
     }
   },
-  "Markdown": {
-    "CopyHint": "Click to copy",
-    "CopyCode": "Copy {0}",
-    "Copied": "Copied",
-    "CopyFailed": "Could not copy. Select the code and copy it manually.",
-    "Mermaid": {
-      "Rendering": "Rendering diagram…",
-      "Legend": "Diagram legend",
-      "Roles": {
-        "persistent": "Persistent state",
-        "process": "Processing",
-        "external": "External participant"
-      },
-      "Views": {
-        "Label": "Diagram views",
-        "StructureError": "Start each view with a plain ## title, followed by a Mermaid diagram and optional explanation.",
-        "DiagramError": "Each view must contain exactly one nonempty Mermaid code block immediately after its title.",
-        "DuplicateTitle": "Give each diagram view a unique title."
-      },
-      "Open": "Open diagram in immersive reader",
-      "Expand": "Expand",
-      "Inspect": "Inspect diagram",
-      "DiagramLabel": "Mermaid diagram",
-      "Title": "Diagram reader",
-      "FramedTitle": "Immersive diagram reader",
-      "Layout": "securityLevel: strict · Flowcharts: ELK",
-      "Controls": "Diagram view controls",
-      "ZoomOut": "Zoom out (−)",
-      "SelectedNode": "Selected diagram node",
-      "ZoomLevel": "Zoom",
-      "ZoomIn": "Zoom in (+)",
-      "Reset": "Actual size: 100% (0)",
-      "FitHint": "Fit diagram to window (F)",
-      "Fit": "Fit to window",
-      "FitToView": "Fit to view (F)",
-      "Close": "Close diagram reader (Escape)",
-      "Canvas": "Diagram canvas; drag to pan",
-      "Hint": "Scroll to zoom · Drag to pan · Arrow keys to move · F to fit · 0 for 100% · Esc to close",
-      "FramedHint": "Drag or arrow keys to pan · Wheel or +/− to zoom · F fit · 0 reset · Esc close"
-    }
-  },
   "StackTrace": {
     "Highlighted": "Highlighted",
     "Raw": "Raw",

@@ -1,11 +1,9 @@
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.DependencyInjection.Extensions;
 using Monica.Core;
 using Monica.Core.Modularity;
 using Monica.Core.Modularity.Abstractions;
 using Monica.UI.Icons;
 using Monica.UI.Localization;
-using Monica.UI.Shared.Components.Markdown;
 using Monica.UI.Shared.Components.Dialogs;
 using Monica.UI.Shell.State;
 using Monica.UI.Shell.Support;
@@ -20,7 +18,7 @@ public static class ModuleUIBuilderExtensions
 {
     extension(IMonicaBuilder builder)
     {
-        /// <summary>Configures shared themes, MudBlazor services, browser preferences, and Markdown support.</summary>
+        /// <summary>Configures shared themes, MudBlazor services, and browser preferences.</summary>
         public ModuleRegistration<ModuleUI, ModuleUIOption> AddUI(Action<ModuleUIOption>? configure = null)
             => builder.AddModule<ModuleUI, ModuleUIOption>(configure);
     }
@@ -51,7 +49,6 @@ public class ModuleUI : MonicaModule<ModuleUIOption>
         services.AddScoped<IBrowserStorage, BrowserStorage>();
         services.AddScoped<ThemeState>();
         services.AddScoped<IThemeState>(provider => provider.GetRequiredService<ThemeState>());
-        services.TryAddScoped<IMoMarkdownAssetResolver, PassThroughMarkdownAssetResolver>();
     }
 }
 

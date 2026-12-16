@@ -9,14 +9,12 @@ using Markdig.Syntax.Inlines;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Rendering;
 using Microsoft.AspNetCore.Components.Web;
-using Monica.UI.Shared.Components.Visual;
-using MudBlazor;
 using Block = Markdig.Syntax.Block;
 
 namespace Monica.UI.Shared.Components.Markdown;
 
 /// <summary>
-/// Renders a cached, read-only Markdig document as Blazor elements and shared Monica components.
+/// Renders a cached, read-only Markdig document as semantic HTML and Blazor components.
 /// </summary>
 public class MoMarkdownRenderer : ComponentBase
 {
@@ -142,26 +140,26 @@ public class MoMarkdownRenderer : ComponentBase
         builder.OpenElement(0, "div");
         builder.AddAttribute(1, "class", "mo-markdown-body");
         builder.OpenRegion(2);
-        RenderChildBlocks(builder, container, Props?.Body.OverrideTypo ?? Typo.body1);
+        RenderChildBlocks(builder, container, Props?.Body.OverrideTypo ?? MoMarkdownTypography.Body);
         builder.CloseRegion();
         builder.CloseElement();
     }
 
     /// <summary>Traverses children of the root, a quote, a list item, or an extension container without modifying the AST.</summary>
-    protected virtual void RenderChildBlocks(RenderTreeBuilder builder, ContainerBlock container, Typo bodyTypo)
+    protected virtual void RenderChildBlocks(RenderTreeBuilder builder, ContainerBlock container, MoMarkdownTypography bodyTypo)
     {
         foreach (var block in container)
             RenderBlock(builder, block, bodyTypo);
     }
 
     /// <summary>Renders one parsed block using the shared Markdown dispatch.</summary>
-    protected void RenderBlock(RenderTreeBuilder builder, Block block, Typo bodyTypo)
+    protected void RenderBlock(RenderTreeBuilder builder, Block block, MoMarkdownTypography bodyTypo)
     {
         builder.OpenRegion(0);
         switch (block)
         {
             case HeadingBlock heading:
-                var typo = (Typo)heading.Level;
+                var typo = (MoMarkdownTypography)heading.Level;
                 RenderTextBlock(builder, heading, $"h{heading.Level}",
                     Props?.Heading.OverrideTypo?.Invoke(typo) ?? typo, _resolvedIds.GetValueOrDefault(heading));
                 break;
@@ -182,8 +180,8 @@ public class MoMarkdownRenderer : ComponentBase
                 RenderTable(builder, table, bodyTypo);
                 break;
             case ThematicBreakBlock:
-                builder.OpenComponent<MudDivider>(0);
-                builder.CloseComponent();
+                builder.OpenElement(0, "hr");
+                builder.CloseElement();
                 break;
             case CodeBlock code:
                 RenderCodeBlock(builder, code, (code as FencedCodeBlock)?.Info);
@@ -207,11 +205,11 @@ public class MoMarkdownRenderer : ComponentBase
         builder.CloseRegion();
     }
 
-    private void RenderTextBlock(RenderTreeBuilder builder, LeafBlock block, string tag, Typo typo, string? id = null)
+    private void RenderTextBlock(RenderTreeBuilder builder, LeafBlock block, string tag, MoMarkdownTypography typo, string? id = null)
     {
         builder.OpenElement(0, tag);
         builder.AddAttribute(1, "id", id);
-        builder.AddAttribute(2, "class", $"mud-typography mud-typography-{typo}");
+        builder.AddAttribute(2, "data-mo-typography", typo.ToString());
         if (block.Inline is not null)
         {
             builder.OpenRegion(3);
@@ -221,7 +219,7 @@ public class MoMarkdownRenderer : ComponentBase
         builder.CloseElement();
     }
 
-    private void RenderList(RenderTreeBuilder builder, ListBlock list, Typo bodyTypo)
+    private void RenderList(RenderTreeBuilder builder, ListBlock list, MoMarkdownTypography bodyTypo)
     {
         builder.OpenElement(0, list.IsOrdered ? "ol" : "ul");
         if (list.IsOrdered && int.TryParse(list.OrderedStart, CultureInfo.InvariantCulture, out var start) && start != 1)
@@ -238,39 +236,45 @@ public class MoMarkdownRenderer : ComponentBase
         builder.CloseElement();
     }
 
-    private void RenderTable(RenderTreeBuilder builder, Table table, Typo bodyTypo)
+    private void RenderTable(RenderTreeBuilder builder, Table table, MoMarkdownTypography bodyTypo)
     {
         var styling = EffectiveStyling.Table;
-        builder.OpenComponent<MudSimpleTable>(0);
-        builder.AddComponentParameter(1, nameof(MudSimpleTable.Striped), styling.IsStriped);
-        builder.AddComponentParameter(2, nameof(MudSimpleTable.Bordered), styling.IsBordered);
-        builder.AddComponentParameter(3, nameof(MudSimpleTable.Elevation), styling.Elevation);
-        builder.AddComponentParameter(4, nameof(MudSimpleTable.Dense), styling.Dense);
-        builder.AddComponentParameter(5, nameof(MudSimpleTable.ChildContent), (RenderFragment)(content =>
+        builder.OpenElement(0, "div");
+        builder.AddAttribute(1, "class", "mo-markdown-table");
+        builder.AddAttribute(2, "data-raised", styling.Elevation > 0 ? "true" : null);
+        if (styling.Elevation > 0)
+            builder.AddAttribute(3, "style", $"--mo-markdown-table-elevation:{Math.Min(styling.Elevation, 24)}");
+        builder.OpenElement(4, "table");
+        builder.AddAttribute(5, "data-striped", styling.IsStriped ? "true" : null);
+        builder.AddAttribute(6, "data-bordered", styling.IsBordered ? "true" : null);
+        builder.AddAttribute(7, "data-dense", styling.Dense ? "true" : null);
+        if (table.Count > 0 && table[0] is TableRow { IsHeader: true })
         {
-            if (table.Count > 0 && table[0] is TableRow { IsHeader: true })
-            {
-                content.OpenElement(0, "thead");
-                foreach (TableRow row in table)
-                {
-                    if (!row.IsHeader) break;
-                    RenderTableRow(content, table, row, bodyTypo);
-                }
-                content.CloseElement();
-            }
-
-            content.OpenElement(1, "tbody");
+            builder.OpenElement(8, "thead");
+            builder.OpenRegion(9);
             foreach (TableRow row in table)
             {
-                if (!row.IsHeader)
-                    RenderTableRow(content, table, row, bodyTypo);
+                if (!row.IsHeader) break;
+                RenderTableRow(builder, table, row, bodyTypo);
             }
-            content.CloseElement();
-        }));
-        builder.CloseComponent();
+            builder.CloseRegion();
+            builder.CloseElement();
+        }
+
+        builder.OpenElement(10, "tbody");
+        builder.OpenRegion(11);
+        foreach (TableRow row in table)
+        {
+            if (!row.IsHeader)
+                RenderTableRow(builder, table, row, bodyTypo);
+        }
+        builder.CloseRegion();
+        builder.CloseElement();
+        builder.CloseElement();
+        builder.CloseElement();
     }
 
-    private void RenderTableRow(RenderTreeBuilder builder, Table table, TableRow row, Typo bodyTypo)
+    private void RenderTableRow(RenderTreeBuilder builder, Table table, TableRow row, MoMarkdownTypography bodyTypo)
     {
         builder.OpenRegion(0);
         builder.OpenElement(0, "tr");
@@ -287,7 +291,8 @@ public class MoMarkdownRenderer : ComponentBase
             if (style.Length != 0) builder.AddAttribute(2, "style", style);
             if (cell.ColumnSpan > 1) builder.AddAttribute(3, "colspan", cell.ColumnSpan);
             if (cell.RowSpan > 1) builder.AddAttribute(4, "rowspan", cell.RowSpan);
-            builder.OpenRegion(5);
+            if (row.IsHeader) builder.AddAttribute(5, "scope", "col");
+            builder.OpenRegion(6);
             foreach (var block in cell)
                 RenderBlock(builder, block, bodyTypo);
             builder.CloseRegion();
@@ -340,20 +345,18 @@ public class MoMarkdownRenderer : ComponentBase
             builder.OpenElement(22, "span");
             builder.AddContent(23, info);
             builder.CloseElement();
-            builder.OpenComponent<MoCopyButton>(24);
-            builder.AddComponentParameter(25, nameof(MoCopyButton.Value), text);
-            builder.AddComponentParameter(26, nameof(MoCopyButton.Label), FencedCodeCopyLabel);
-            builder.AddComponentParameter(27, nameof(MoCopyButton.AsCommand), true);
-            builder.AddComponentParameter(28, nameof(MoCopyButton.CommandVariant), "text");
+            builder.OpenComponent<MoMarkdownCopyButton>(24);
+            builder.AddComponentParameter(25, nameof(MoMarkdownCopyButton.Text), text);
+            builder.AddComponentParameter(26, nameof(MoMarkdownCopyButton.Label), FencedCodeCopyLabel);
             builder.CloseComponent();
             builder.CloseElement();
         }
 
-        builder.OpenComponent<MoMarkdownCodeBlock>(29);
-        builder.AddComponentParameter(30, nameof(MoMarkdownCodeBlock.Text), text);
-        builder.AddComponentParameter(31, nameof(MoMarkdownCodeBlock.Language), info);
-        builder.AddComponentParameter(32, nameof(MoMarkdownCodeBlock.ShowCopyButton), !hasFenceCommand && EffectiveStyling.CodeBlock.CopyButton);
-        builder.AddComponentParameter(33, nameof(MoMarkdownCodeBlock.CopyButtonText), EffectiveStyling.CodeBlock.CopyButtonText);
+        builder.OpenComponent<MoMarkdownCodeBlock>(27);
+        builder.AddComponentParameter(28, nameof(MoMarkdownCodeBlock.Text), text);
+        builder.AddComponentParameter(29, nameof(MoMarkdownCodeBlock.Language), info);
+        builder.AddComponentParameter(30, nameof(MoMarkdownCodeBlock.ShowCopyButton), !hasFenceCommand && EffectiveStyling.CodeBlock.CopyButton);
+        builder.AddComponentParameter(31, nameof(MoMarkdownCodeBlock.CopyButtonText), EffectiveStyling.CodeBlock.CopyButtonText);
         builder.CloseComponent();
 
         if (hasFenceCommand) builder.CloseElement();
@@ -545,30 +548,23 @@ public class MoMarkdownRenderer : ComponentBase
             return;
         }
 
-        var underline = EffectiveStyling.Link.Underline;
+        builder.OpenElement(1, "a");
+        builder.AddAttribute(2, "href", url);
+        builder.AddAttribute(3, "data-mo-underline", EffectiveStyling.Link.Underline.ToString());
+        builder.AddAttribute(4, "title", title);
         if (OnLinkClick.HasDelegate)
         {
-            builder.OpenElement(1, "a");
-            builder.AddAttribute(2, "href", url);
-            builder.AddAttribute(3, "class", $"mud-typography mud-link mud-link-underline-{underline.ToString().ToLowerInvariant()}");
-            builder.AddAttribute(4, "title", title);
             builder.AddEventPreventDefaultAttribute(5, "onclick", true);
             builder.AddAttribute(6, "onclick", EventCallback.Factory.Create<MouseEventArgs>(this, () => OnLinkClick.InvokeAsync(url)));
-            builder.AddContent(7, label);
-            builder.CloseElement();
-            return;
         }
-
-        var external = Props?.Link.DisableTargetBlank != true && Uri.TryCreate(url, UriKind.Absolute, out var uri)
-            && uri.Scheme is "http" or "https";
-        builder.OpenComponent<MudLink>(8);
-        builder.AddComponentParameter(9, nameof(MudLink.Href), url);
-        builder.AddComponentParameter(10, nameof(MudLink.Target), external ? "_blank" : null);
-        builder.AddComponentParameter(11, nameof(MudLink.Underline), underline);
-        builder.AddAttribute(12, "rel", external ? "noopener noreferrer" : null);
-        builder.AddAttribute(13, "title", title);
-        builder.AddComponentParameter(14, nameof(MudLink.ChildContent), label);
-        builder.CloseComponent();
+        else if (Props?.Link.DisableTargetBlank != true && Uri.TryCreate(url, UriKind.Absolute, out var uri)
+                 && uri.Scheme is "http" or "https")
+        {
+            builder.AddAttribute(7, "target", "_blank");
+            builder.AddAttribute(8, "rel", "noopener noreferrer");
+        }
+        builder.AddContent(9, label);
+        builder.CloseElement();
     }
 
     private string? ResolveLinkUrl(LinkInline link)

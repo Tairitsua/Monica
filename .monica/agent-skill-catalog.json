@@ -850,8 +850,7 @@
           "src/Documents/Monica.Markdown",
           "src/Documents/Monica.Markdown.UI",
           "src/UI/Monica.UI/wwwroot/css/components",
-          "src/UI/Monica.UI/wwwroot/css/markdown",
-          "src/UI/Monica.UI/wwwroot/lib/mermaid",
+          "src/UI/Monica.UI.Content",
           "src/UI/Monica.UI/wwwroot/js/diff-reader.js"
         ]
       }

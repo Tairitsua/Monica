@@ -13,6 +13,6 @@
     scroll-margin-top: 5rem;
 }
 
-.mo-markdown-host ::deep .mo-markdown-body :where(img, table, pre, .mud-simple-table, .mo-markdown-code-block) {
+.mo-markdown-host ::deep .mo-markdown-body :where(img, table, pre, .mo-markdown-table, .mo-markdown-code-block) {
     max-width: 100%;
 }
