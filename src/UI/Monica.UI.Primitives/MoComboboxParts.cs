@@ -15,9 +15,10 @@ public sealed class MoComboboxParts<T>
 
     internal string Id { get; } = BrowserBinding.NewId();
 
-    internal MoComboboxParts()
+    internal MoComboboxParts(bool interactive)
     {
         _root = new() { ["id"] = Id, ["data-mo-combo"] = "" };
+        if (interactive) _root["inert"] = true;
         var listId = Id + "-list";
         Input = new Dictionary<string, object>
         {
@@ -28,7 +29,10 @@ public sealed class MoComboboxParts<T>
         Toggle = new Dictionary<string, object> { ["aria-controls"] = listId, ["aria-expanded"] = "false", ["data-mo-toggle"] = "" };
     }
 
-    /// <summary>Bind to the stable ancestor of all parts, including the optional guarded action.</summary>
+    /// <summary>
+    /// Bind to the stable ancestor of the selection and its optional guarded action.
+    /// This root owns inert until its handlers are ready. Use disabled for business state.
+    /// </summary>
     public Attributes Root => _root;
 
     /// <summary>Apply to a labeled text input. The browser owns the current filter text.</summary>
@@ -46,7 +50,11 @@ public sealed class MoComboboxParts<T>
     /// <summary>Optional initially hidden description for an empty filter result.</summary>
     public Attributes Empty { get; } = new Dictionary<string, object> { ["data-mo-empty"] = "" };
 
-    /// <summary>Apply to a type="button" whose write runs exclusively via CommitRequested.</summary>
+    /// <summary>
+    /// Apply to a type="button" whose write runs exclusively via CommitRequested.
+    /// The controller makes it inert for an empty, unavailable, or unconfirmed selection.
+    /// Guard any additional write conditions with disabled and recheck them in the callback.
+    /// </summary>
     public Attributes Commit { get; } = new Dictionary<string, object> { ["data-mo-commit"] = "" };
 
     /// <summary>Bind to an initially hidden notice containing localized reconciliation instructions.</summary>

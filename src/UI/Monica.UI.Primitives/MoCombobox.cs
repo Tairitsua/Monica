@@ -14,7 +14,7 @@ public sealed record MoSelectionReply(bool Accepted, string? Key, string Label, 
 public sealed class MoCombobox<T> : ComponentBase, IAsyncDisposable
 {
     private readonly BrowserBinding _binding = new();
-    private readonly MoComboboxParts<T> _parts = new();
+    private MoComboboxParts<T> _parts = null!;
     private MoSelection<T>? _owner;
     private bool _processing;
 
@@ -35,8 +35,15 @@ public sealed class MoCombobox<T> : ComponentBase, IAsyncDisposable
     /// </summary>
     [Parameter] public EventCallback<MoChoice<T>> CommitRequested { get; set; }
 
-    /// <summary>Optional read-only reconciliation before returning the current draft after a rejection or unknown reply.</summary>
+    /// <summary>
+    /// Optional read-only reconciliation after a rejection or unknown reply. Losing the connection
+    /// or waiting 15 seconds without acknowledgement can require review even when a write succeeds.
+    /// Check durable operation status here. An interrupted call is never automatically retried.
+    /// </summary>
     [Parameter] public EventCallback ReviewRequested { get; set; }
+
+    /// <inheritdoc />
+    protected override void OnInitialized() => _parts = new(RendererInfo.IsInteractive);
 
     /// <inheritdoc />
     protected override void BuildRenderTree(RenderTreeBuilder builder)

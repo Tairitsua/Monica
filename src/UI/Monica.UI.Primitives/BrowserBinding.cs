@@ -9,6 +9,7 @@ internal sealed class BrowserBinding : IAsyncDisposable
 
     private IDisposable? _receiver;
     private IJSObjectReference? _module;
+    private CancellationTokenSource? _attaching;
     private Task _connecting = Task.CompletedTask;
     public bool Retired { get; private set; }
 
@@ -20,18 +21,36 @@ internal sealed class BrowserBinding : IAsyncDisposable
 
     private async Task ConnectAsync(IJSRuntime js, string file, string id)
     {
-        try
+        // A connection can drop after rendering the root but before import or mount replies.
+        // Only retry setup. The browser installs handlers once per live element.
+        var timeout = TimeSpan.FromSeconds(4);
+        while (!Retired)
         {
-            _module = await js.InvokeAsync<IJSObjectReference>("import", $"./_content/Monica.UI.Primitives/{file}.js");
-            if (!Retired) await _module.InvokeVoidAsync("mount", id, _receiver);
+            using var attempt = new CancellationTokenSource(timeout);
+            _attaching = attempt;
+            try
+            {
+                _module ??= await js.InvokeAsync<IJSObjectReference>("import", attempt.Token,
+                    $"./_content/Monica.UI.Primitives/{file}.js");
+                if (!Retired) await _module.InvokeVoidAsync("mount", attempt.Token, id, _receiver);
+                return;
+            }
+            catch (JSDisconnectedException) { return; }
+            catch (OperationCanceledException) when (attempt.IsCancellationRequested)
+            {
+                timeout = TimeSpan.FromSeconds(15);
+            }
+            finally
+            {
+                _attaching = null;
+            }
         }
-        catch (JSDisconnectedException) { }
-        catch (OperationCanceledException) when (Retired) { }
     }
 
     public async ValueTask DisposeAsync()
     {
         Retired = true;
+        _attaching?.Cancel();
         try { await _connecting; }
         finally
         {

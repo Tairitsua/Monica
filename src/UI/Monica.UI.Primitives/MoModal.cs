@@ -48,10 +48,18 @@ public sealed class MoModal : ComponentBase, IAsyncDisposable
     /// <summary>Allow a backdrop click to request dismissal by default. Dismissible still gates every request.</summary>
     [Parameter] public bool DismissOnBackdrop { get; set; } = true;
 
-    /// <summary>Optional selector within the dialog for initial focus, otherwise native autofocus applies.</summary>
+    /// <summary>
+    /// Optional selector within the dialog for initial focus, otherwise native autofocus applies.
+    /// If the target is a mounting combobox or popover trigger, focus waits for it to become
+    /// interactive unless the user has moved focus elsewhere in the meantime.
+    /// </summary>
     [Parameter] public string? FocusSelector { get; set; }
 
-    /// <summary>The owner removes the modal to accept a request, or leaves it mounted to decline.</summary>
+    /// <summary>
+    /// The owner removes the modal to accept a request, or leaves it mounted to decline.
+    /// The browser releases the request lock after a disconnect or 15 seconds without a reply.
+    /// No close request is replayed. Concurrent requests are ignored while this callback runs.
+    /// </summary>
     [Parameter, EditorRequired] public EventCallback DismissRequested { get; set; }
 
     /// <inheritdoc />
