@@ -93,7 +93,8 @@
             <span class="sw-vsep sw-hide-md" aria-hidden="true"></span>
             @if (Work.Shell is { } shell)
             {
-                <button type="button" class="sw-top-action sw-top-action--ghost sw-show-shell" title="@L["Top:ShowNavigation"]" aria-label="@L["Top:ShowNavigation"]" @onclick="shell.ToggleFocusMode">
+                <button type="button" class="sw-top-action sw-top-action--ghost sw-show-shell"
+                        data-mo-toggle-focus aria-keyshortcuts="Alt+Shift+F" title="@L["Top:ShowNavigation"]" aria-label="@L["Top:ShowNavigation"]" @onclick="shell.ToggleFocusMode">
                     <MoIcon Icon="@MoIcons.Minimize" Size="14px" />
                     <span class="sw-action-label">@L["Top:ShowNavigation"]</span>
                 </button>
