@@ -22,8 +22,8 @@
                     @if (ReferenceEquals(_editing, entry) && !Disabled)
                     {
                         <div class="configuration-scalar-list-inline">
-                            <MudTextField T="string" Value="@entry.Text" ValueChanged="value => EditAsync(entry, value)" Margin="Margin.Dense"
-                                          InputType="@InputTypeForValue" aria-label="@L["State:Collections:Value"]" Variant="Variant.Outlined" />
+                            <input class="mo-input" type="@InputTypeForValue" @bind:get="@entry.Text" @bind:set="value => EditAsync(entry, value)" aria-label="@L["State:Collections:Value"]" disabled="@Disabled"
+                           oncopy="@(Sensitive && !_revealed ? "return false" : null)" oncut="@(Sensitive && !_revealed ? "return false" : null)" />
                         </div>
                         <button type="button" class="mo-icon-button" data-size="small" @onclick="() => _editing = null" aria-label="@L["Common:Actions:Apply"]"><MoIcon Icon="@MoIcons.Check" /></button>
                     }
@@ -50,10 +50,10 @@
             {
                 var path = Node.RelativePath.Append(new DictionaryKeySegment(entry.Key));
                 <div class="configuration-scalar-dictionary-row" @key="entry" data-invalid="@HasIssue(path)">
-                    <MudTextField T="string" Value="@entry.Key" ValueChanged="value => EditKeyAsync(entry, value)" Disabled="Disabled" Margin="Margin.Dense"
-                                  InputType="@InputTypeForValue" aria-label="@L["State:Collections:Key"]" Variant="Variant.Outlined" />
-                    <MudTextField T="string" Value="@entry.Text" ValueChanged="value => EditAsync(entry, value)" Disabled="Disabled" Margin="Margin.Dense"
-                                  InputType="@InputTypeForValue" aria-label="@L["State:Collections:Value"]" Variant="Variant.Outlined" />
+                    <input class="mo-input" type="@InputTypeForValue" @bind:get="@entry.Key" @bind:set="value => EditKeyAsync(entry, value)" aria-label="@L["State:Collections:Key"]" disabled="@Disabled"
+                           oncopy="@(Sensitive && !_revealed ? "return false" : null)" oncut="@(Sensitive && !_revealed ? "return false" : null)" />
+                    <input class="mo-input" type="@InputTypeForValue" @bind:get="@entry.Text" @bind:set="value => EditAsync(entry, value)" aria-label="@L["State:Collections:Value"]" disabled="@Disabled"
+                           oncopy="@(Sensitive && !_revealed ? "return false" : null)" oncut="@(Sensitive && !_revealed ? "return false" : null)" />
                     @if (!Disabled)
                     {
                         <button type="button" class="mo-icon-button" data-size="small" @onclick="() => RemoveAsync(entry)" aria-label="@L["Common:Actions:Delete"]"><MoIcon Icon="@MoIcons.Close" /></button>
@@ -67,11 +67,11 @@
         <div class="@(Node.IsScalarList() ? "configuration-scalar-collection-draft" : "configuration-scalar-dictionary-add-row")">
             @if (!Node.IsScalarList())
             {
-                <MudTextField T="string" @bind-Value="_newKey" Margin="Margin.Dense" Variant="Variant.Outlined" InputType="@InputTypeForValue"
-                              Placeholder="@L["State:Collections:Key"]" aria-label="@L["State:Collections:Key"]" />
+                <input class="mo-input" type="@InputTypeForValue" @bind="_newKey" @bind:event="oninput" aria-label="@L["State:Collections:Key"]" placeholder="@L["State:Collections:Key"]" disabled="@Disabled"
+                           oncopy="@(Sensitive && !_revealed ? "return false" : null)" oncut="@(Sensitive && !_revealed ? "return false" : null)" />
             }
-            <MudTextField T="string" @bind-Value="_newValue" Margin="Margin.Dense" Variant="Variant.Outlined" InputType="@InputTypeForValue"
-                          Placeholder="@L["State:Collections:Value"]" aria-label="@L["State:Collections:Value"]" />
+            <input class="mo-input" type="@InputTypeForValue" @bind="_newValue" @bind:event="oninput" aria-label="@L["State:Collections:Value"]" placeholder="@L["State:Collections:Value"]" disabled="@Disabled"
+                           oncopy="@(Sensitive && !_revealed ? "return false" : null)" oncut="@(Sensitive && !_revealed ? "return false" : null)" />
             <button type="button" class="mo-button" data-variant="outlined" data-size="small" @onclick="AddAsync"><MoIcon Icon="@MoIcons.Add" />@L[Node.IsScalarList() ? "State:Collections:AddItem" : "State:Collections:AddEntry"]</button>
         </div>
         @if (!Sensitive || _revealed)
@@ -113,7 +113,7 @@
     private bool _hadIssue;
     private ConfigurationNodeDefinition ItemNode => Node.ListTemplate?.ItemTemplate ?? Node.DictionaryTemplate!.ValueTemplate;
     private bool Sensitive => IsSensitive || Node.IsSensitive || ItemNode.IsSensitive;
-    private InputType InputTypeForValue => Sensitive && !_revealed ? InputType.Password : InputType.Text;
+    private string InputTypeForValue => Sensitive && !_revealed ? "password" : "text";
 
     protected override void OnParametersSet()
     {
