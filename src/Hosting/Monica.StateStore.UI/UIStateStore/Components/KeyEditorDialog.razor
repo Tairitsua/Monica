@@ -12,7 +12,7 @@
 <StateStoreKeyDialog Title="@(ReadOnly ? L["KeyExplorer:Dialogs:ViewKeyTitle"] : L["KeyExplorer:Dialogs:EditKeyTitle"])"
                      Description="@(ReadOnly ? originalKey.Key : L["KeyEditor:Dialogs:Description"].Value)"
                      Icon="@(ReadOnly ? MoIcons.Eye : MoIcons.Edit)"
-                     Provider="@Provider" ServiceKey="@dialogServiceKey" Submit="SaveAsync" Cancel="Cancel">
+                     Provider="@Provider" ServiceKey="@dialogServiceKey" Submit="SaveAsync" Busy="isSaving" Cancel="Cancel">
     <ChildContent>
         <dl class="key-dialog-identity">
             <div class="key-dialog-key">
@@ -40,9 +40,9 @@
         }
         else if (!string.IsNullOrWhiteSpace(originalKey.Error))
         {
-            <MudAlert Severity="@(originalKey.RawValue is null ? Severity.Error : Severity.Warning)" Icon="@(originalKey.RawValue is null ? MoIcons.Error : MoIcons.Warning)">
+            <div class="mo-alert" data-tone="@(originalKey.RawValue is null ? "error" : "warning")" role="status"><MoIcon Icon="@(originalKey.RawValue is null ? MoIcons.Error : MoIcons.Warning)" /><div>
                 @(originalKey.RawValue is null ? originalKey.Error : L["KeyExplorer:Messages:ValueRefreshFailed", originalKey.Error])
-            </MudAlert>
+            </div></div>
             @if (originalKey.RawValue is not null)
             {
                 <p>@L["KeyExplorer:Messages:PreviewRetainedTitle"]</p>
@@ -55,7 +55,7 @@
         }
         @if (errorMessage is not null)
         {
-            <MudAlert Severity="Severity.Error" Icon="@MoIcons.Error">@errorMessage</MudAlert>
+            <div class="mo-alert" data-tone="error" role="alert"><MoIcon Icon="@MoIcons.Error" /><div>@errorMessage</div></div>
         }
     </ChildContent>
     <Actions Context="formId">
@@ -69,11 +69,11 @@
             {
                 <span class="key-dialog-dirty-note" role="status">@L["KeyEditor:Labels:NoChanges"]</span>
             }
-            <button type="button" class="key-dialog-button" @onclick="Cancel">@L["KeyEditor:Actions:Cancel"]</button>
+            <button type="button" class="key-dialog-button" disabled="@isSaving" @onclick="Cancel">@L["KeyEditor:Actions:Cancel"]</button>
             <button type="submit" form="@formId" class="key-dialog-button key-dialog-button--primary" disabled="@(!CanSave)">
                 @if (isSaving)
                 {
-                    <MudProgressCircular Size="Size.Small" Indeterminate="true" />
+                    <span class="mo-spinner" data-size="small" aria-hidden="true"></span>
                 }
                 else
                 {
@@ -86,7 +86,7 @@
 </StateStoreKeyDialog>
 
 @code {
-    [CascadingParameter] private IMudDialogInstance MudDialog { get; set; } = null!;
+    [CascadingParameter] private MoDialogSession Dialog { get; set; } = null!;
     /// <summary>
     /// Initial provider evidence. The dialog edits a detached draft and never mutates this borrowed instance.
     /// </summary>
@@ -98,6 +98,10 @@
     /// <summary>Supplies the active provider's TTL guidance.</summary>
     [Parameter] public StateStoreProviderInfo? Provider { get; set; }
     [Parameter] public bool ReadOnly { get; set; }
+    /// <summary>
+    /// Runs after a successful save and before the dialog accepts the same key as its result.
+    /// Do not await session retirement from this callback.
+    /// </summary>
     [Parameter] public EventCallback<StateStoreKeyInfo> OnSaved { get; set; }
 
     /// <summary>
@@ -143,6 +147,7 @@
         dialogServiceKey = ServiceKey;
         lifetimeCancellation = CancellationTokenSource.CreateLinkedTokenSource(ScopeCancellationToken);
         lifetimeToken = lifetimeCancellation.Token;
+        if (!Dialog.TryRegisterRetirement(() => DisposeAsync().AsTask())) isDisposed = true;
         originalKey = new StateStoreKeyInfo
         {
             Key = KeyInfo.Key,
@@ -248,7 +253,7 @@
                     return;
                 }
 
-                MudDialog.Close(DialogResult.Ok(true));
+                Dialog.Accept(savedKey);
             }
         }
         catch (Exception ex)
@@ -275,11 +280,9 @@
         }
     }
 
-    private async Task Cancel()
+    private void Cancel()
     {
-        var retirement = DisposeAsync().AsTask();
-        MudDialog.Cancel();
-        await retirement;
+        if (!isSaving) Dialog.Cancel();
     }
 
     /// <summary>

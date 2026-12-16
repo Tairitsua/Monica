@@ -24,8 +24,7 @@
         {
             <div class="ss-mh-stamp"><span>@L["Evidence:Snapshot"]</span><time class="mo-vl-mono" datetime="@capturedAt.ToString("O")">@Time.FormatTime(capturedAt)</time></div>
         }
-        <MudButton Variant="Variant.Outlined" Class="mo-vl-button" Ripple="false" StartIcon="@MoIcons.Refresh" OnClick="Workspace.RefreshAsync"
-                   Disabled="@Workspace.IsLoading">@L["KeyExplorer:Actions:RefreshProviders"]</MudButton>
+        <button type="button" class="mo-button mo-vl-button" data-variant="outlined" disabled="@Workspace.IsLoading" @onclick="Workspace.RefreshAsync"><MoIcon Icon="@MoIcons.Refresh" />@L["KeyExplorer:Actions:RefreshProviders"]</button>
         @PrimaryAction
     </Actions>
 </MoPageMasthead>

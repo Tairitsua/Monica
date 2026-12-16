@@ -2,12 +2,11 @@
 @using Monica.StateStore.UI.Models
 @using Monica.StateStore.UI.Facades
 @using Monica.StateStore.UI.Support
-@using Monica.UI.Shared.Components.Dialogs
 @using Monica.UI.Shared.Components.States
 @using Monica.UI.Shared.Components.Visual
 @inject StateStoreFacade StateStoreService
-@inject ISnackbar Snackbar
-@inject IDialogService DialogService
+@inject MoNotifications Notifications
+@inject MoDialogs Dialogs
 @inject IStringLocalizer<StateStoreResource> L
 @inject IJSRuntime JS
 @inject NavigationManager Navigation
@@ -48,7 +47,7 @@
                     </div>
                     <label class="ss-query-input">
                         <MoIcon Icon="@MoIcons.Search" Size="15px" />
-                        <input class="mo-vl-mono" value="@searchQuery" @oninput="OnDraftInput" aria-label="@GetSearchLabel()" placeholder="@GetSearchPlaceholder()"
+                        <input class="mo-vl-mono" @bind:get="searchQuery" @bind:set="ChangeQuery" @bind:event="oninput" aria-label="@GetSearchLabel()" placeholder="@GetSearchPlaceholder()"
                                autocomplete="off" spellcheck="false" />
                         @if (IsSearchMode(EStateStoreKeySearchMode.PatternScan))
                         {
@@ -96,7 +95,7 @@
         }
         @if (isSearching && browseResult is not null)
         {
-            <MudProgressLinear Indeterminate="true" Color="Color.Info" aria-label="@L["Evidence:QueryLoading"]" />
+            <progress class="mo-progress" data-tone="info" aria-label="@L["Evidence:QueryLoading"]"></progress>
         }
         @if (browseResult is null && (isSearching || browseError is null))
         {
@@ -104,7 +103,7 @@
                 <MoContentState Loading="@isSearching">
                     @if (isSearching)
                     {
-                        <MudProgressCircular Indeterminate="true" Size="Size.Small" />
+                        <span class="mo-spinner" data-size="small" aria-hidden="true"></span>
                         <h2>@L["Evidence:QueryLoading"]</h2>
                     }
                     else
@@ -149,10 +148,7 @@
                             </div>
                         </header>
                         <div class="ss-inv-filter-row">
-                            <label class="ss-local-filter">
-                                <MoIcon Icon="@MoIcons.Filter" Size="14px" />
-                                <input type="search" value="@Route.Filter" @oninput="SetLocalFilter" aria-label="@L["Evidence:LocalFilter"]" placeholder="@L["Evidence:LocalFilter"]" />
-                            </label>
+                            <MoQuerySearch Query="@Route.Filter" QueryKey="filter" Label="@L["Evidence:LocalFilter"]" />
                         </div>
                         @if (CanShowRowSelection() && selectedKeyNames.Count != 0)
                         {
@@ -245,7 +241,7 @@
                             <div class="ss-detail-body">
                                 @if (loadingKeyName == item.Key)
                                 {
-                                    <MoContentState Loading="true" Compact="true"><MudProgressCircular Indeterminate="true" Size="Size.Small" />@L["KeyExplorer:Statuses:Loading"]</MoContentState>
+                                    <MoContentState Loading="true" Compact="true"><span class="mo-spinner" data-size="small" aria-hidden="true"></span>@L["KeyExplorer:Statuses:Loading"]</MoContentState>
                                 }
                                 @if (item.Error is not null)
                                 {
@@ -302,21 +298,28 @@
         <ChildContent><code class="mo-vl-mono ss-detail-scope">@viewKey.Key</code><StateStoreValueViewer Value="@viewed" Identity="@viewKey.Key" /></ChildContent>
     </MoSideSheet>
 }
-<MudDialog Visible="@(_confirmation is not null)" VisibleChanged="OnConfirmationVisibilityChanged"
-           Options="@_confirmationOptions" DefaultFocus="DefaultFocus.FirstChild">
-    <TitleContent>@_confirmation?.Title</TitleContent>
-    <DialogContent>
-        @if (_confirmation is { } confirmation)
-        {
-            <p>@confirmation.Message</p><p class="mo-vl-mono">@confirmation.Provider</p>
-            <ul class="ss-delete-list">@foreach (var key in confirmation.Keys) { <li><code class="mo-vl-mono">@key</code></li> }</ul>
-        }
-    </DialogContent>
-    <DialogActions>
-        <MudButton OnClick="() => CompleteConfirmation(false)">@L["KeyExplorer:Dialogs:DeleteKeyCancel"]</MudButton>
-        <MudButton Color="Color.Error" Variant="Variant.Filled" OnClick="() => CompleteConfirmation(true)">@_confirmation?.ConfirmLabel</MudButton>
-    </DialogActions>
-</MudDialog>
+@if (_confirmation is { } confirmation)
+{
+    <MoDialog @key="confirmation" Open Title="@confirmation.Title" FocusSelector="[data-cancel]"
+              DismissRequested="() => Decide(confirmation, false)">
+        <ChildContent>
+            <p>@confirmation.Message</p>
+            <p class="mo-vl-mono">@confirmation.Provider</p>
+            <ul class="ss-delete-list">
+                @foreach (var key in confirmation.Keys)
+                {
+                    <li><code class="mo-vl-mono">@key</code></li>
+                }
+            </ul>
+        </ChildContent>
+        <FooterContent>
+            <button type="button" class="mo-button" data-variant="text" data-cancel
+                    @onclick="() => Decide(confirmation, false)">@L["KeyExplorer:Dialogs:DeleteKeyCancel"]</button>
+            <button type="button" class="mo-button" data-tone="error" data-variant="filled"
+                    @onclick="() => Decide(confirmation, true)">@confirmation.ConfirmLabel</button>
+        </FooterContent>
+    </MoDialog>
+}
 
 @code {
     private RenderFragment KeyRow(StateStoreKeyInfo item) => @<div class="ss-key-row @(selectedKey?.Key == item.Key ? "is-selected" : null) @(item.Error is not null ? "has-error" : null)" @key="item.Key">

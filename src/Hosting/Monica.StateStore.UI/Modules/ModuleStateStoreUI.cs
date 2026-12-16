@@ -10,7 +10,6 @@ using Monica.StateStore.UI.Services.Browser;
 using Monica.UI.Shell.Models;
 using Monica.UI.Localization;
 using Monica.UI.Icons;
-using MudBlazor;
 
 // ReSharper disable once CheckNamespace
 namespace Monica.Modules;

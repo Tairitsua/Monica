@@ -3,22 +3,18 @@
 @using Monica.UI.Shared.Components.Visual
 @inject IStringLocalizer<StateStoreResource> L
 
-<MudDialog DefaultFocus="@(FocusFirstField ? DefaultFocus.FirstChild : DefaultFocus.Element)" Gutters="false" TitleClass="pa-0" ContentClass="pa-0" ActionsClass="pa-0"
-           AriaLabelledBy="@_titleId"
-           Style="width: min(760px, calc(100vw - 32px)); max-width: none; max-height: calc(100dvh - 32px);">
+<MoDialog Width="760px" CloseLabel="@L["Evidence:Close"]" Dismissible="@(!Busy)" DismissRequested="Cancel"
+          FocusSelector="@(FocusFirstField ? ".key-dialog-body input:not(:disabled)" : null)">
     <TitleContent>
         <header class="key-dialog-heading">
             <span class="mo-vl-tile mo-vl-role--primary"><MoIcon Icon="@Icon" Size="16px" /></span>
             <div class="key-dialog-title">
-                <h2 id="@_titleId">@Title</h2>
+                <h2>@Title</h2>
                 <p>@Description</p>
             </div>
-            <button type="button" class="key-dialog-close" aria-label="@L["Evidence:Close"]" @onclick="Cancel">
-                <MoIcon Icon="@MoIcons.Close" Size="16px" />
-            </button>
         </header>
     </TitleContent>
-    <DialogContent>
+    <ChildContent>
         <form id="@_formId" class="key-dialog-body" @onsubmit="Submit" @onsubmit:preventDefault>
             <div class="key-dialog-provider">
                 <span>@L["KeyEditor:Labels:TargetProvider"]</span>
@@ -36,24 +32,28 @@
             </div>
             @ChildContent
         </form>
-    </DialogContent>
-    <DialogActions>
+    </ChildContent>
+    <FooterContent>
         <div class="key-dialog-actions">@Actions(_formId)</div>
-    </DialogActions>
-</MudDialog>
+    </FooterContent>
+</MoDialog>
 
 @code {
     [Parameter, EditorRequired] public string Title { get; set; } = "";
     [Parameter, EditorRequired] public string Description { get; set; } = "";
     [Parameter, EditorRequired] public string Icon { get; set; } = "";
     [Parameter] public StateStoreProviderInfo? Provider { get; set; }
+    /// <summary>Focus the first enabled input on open. Defaults to the standard dialog focus.</summary>
     [Parameter] public bool FocusFirstField { get; set; }
     [Parameter] public string? ServiceKey { get; set; }
     [Parameter, EditorRequired] public RenderFragment ChildContent { get; set; } = default!;
+    /// <summary>Receives the form ID for the stationary submit button outside the scrollable body.</summary>
     [Parameter, EditorRequired] public RenderFragment<string> Actions { get; set; } = default!;
     [Parameter] public EventCallback Submit { get; set; }
     [Parameter] public EventCallback Cancel { get; set; }
 
-    private readonly string _titleId = $"ss-key-dialog-{Guid.NewGuid():N}";
+    /// <summary>Prevents user dismissal while the owner is saving. Navigation still retires the session.</summary>
+    [Parameter] public bool Busy { get; set; }
+
     private readonly string _formId = $"ss-key-form-{Guid.NewGuid():N}";
 }

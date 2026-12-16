@@ -3,33 +3,21 @@
 
 @if (!KeyInfo.IsValueLoaded)
 {
-    <MudButton Size="Size.Small"
-               Variant="Variant.Text"
-               Color="Color.Primary"
-               OnClick="OnLoadValue">
+    <button type="button" class="mo-button" data-tone="primary" data-variant="text" data-size="small" @onclick="OnLoadValue">
         @L["KeyValuePreview:Actions:LoadValue"]
-    </MudButton>
+    </button>
 }
 else if (KeyInfo.Error != null)
 {
-    <MudText Typo="Typo.body2" Color="Color.Error">
-        @KeyInfo.Error
-    </MudText>
+    <span class="preview-error" role="alert">@KeyInfo.Error</span>
 }
 else if (KeyInfo.RawValue == null)
 {
-    <MudText Typo="Typo.body2" Color="Color.Secondary">
-        @L["KeyValuePreview:Labels:Empty"]
-    </MudText>
+    <span class="preview-empty">@L["KeyValuePreview:Labels:Empty"]</span>
 }
 else
 {
-    <MudTooltip Text="@KeyInfo.RawValue" Placement="Placement.Top">
-        <MudText Typo="Typo.body2"
-                 Class="key-value-preview">
-            @GetPreviewValue()
-        </MudText>
-    </MudTooltip>
+    <span class="key-value-preview" title="@KeyInfo.RawValue">@GetPreviewValue()</span>
 }
 
 @code {

@@ -8,7 +8,7 @@ using Monica.StateStore.UI.Models;
 using Monica.StateStore.UI.Support;
 using Monica.UI.Shared.Components.Visual;
 using System.Text;
-using MudBlazor;
+using Monica.UI.Shared.Components.Dialogs;
 
 namespace Monica.StateStore.UI.UIStateStore.Components;
 
@@ -21,10 +21,9 @@ public partial class StateStoreKeyExplorer
     private readonly HashSet<string> selectedKeyNames = new(StringComparer.Ordinal);
     private readonly List<Task> _operations = [];
     private readonly List<CancellationTokenSource> _retiredScopes = [];
-    private readonly List<IDialogReference> _dialogs = [];
+    private MoDialogSession? _editor;
     private readonly Dictionary<(long Provider, long Result, long Selection, string Key), Task<bool>> _loads = [];
     private readonly string _visit = "state-store-" + Guid.NewGuid().ToString("N");
-    private readonly DialogOptions _confirmationOptions = new() { FullWidth = true, MaxWidth = MaxWidth.Small, CloseOnEscapeKey = true };
     private CancellationTokenSource _providerCancellation = new();
     private CancellationTokenSource _queryCancellation = new();
     private CancellationTokenSource _selectionCancellation = new();
@@ -107,7 +106,7 @@ public partial class StateStoreKeyExplorer
         _providerCancellation = new();
         RenewCancellation(ref _queryCancellation, _providerCancellation.Token, cleanupErrors);
         RenewCancellation(ref _selectionCancellation, _queryCancellation.Token, cleanupErrors);
-        foreach (var dialog in _dialogs.ToArray()) CloseOwnedDialog(dialog, cleanupErrors);
+        CancelEditor(cleanupErrors);
         CompleteConfirmation(false);
         selectedProvider = provider;
         browseResult = null; selectedKey = null; keys = []; selectedKeyNames.Clear();
@@ -128,16 +127,12 @@ public partial class StateStoreKeyExplorer
         try { previous.Cancel(); }
         catch (Exception error) when (errors is not null) { errors.Add(error); }
     }
-    private static void CloseOwnedDialog(IDialogReference dialog, List<Exception> errors)
+    private void CancelEditor(List<Exception> errors)
     {
-        try { dialog.Close(DialogResult.Cancel()); }
-        catch (Exception error)
-        {
-            errors.Add(error);
-            try { dialog.Dismiss(DialogResult.Cancel()); }
-            catch (Exception dismissalError) { errors.Add(dismissalError); }
-        }
+        try { _editor?.Cancel(); }
+        catch (Exception error) { errors.Add(error); }
     }
+
     private Scope CaptureScope() => new(_providerGeneration, selectedProvider!.UniqueId, selectedProvider.ServiceKey, _providerCancellation.Token);
     private bool Current(Scope scope) => !isDisposed && !scope.Token.IsCancellationRequested
         && scope.Generation == _providerGeneration && scope.Identity == selectedProvider?.UniqueId && scope.ServiceKey == selectedProvider?.ServiceKey;
@@ -160,7 +155,7 @@ public partial class StateStoreKeyExplorer
         catch (Exception error) { completion.TrySetException(error); }
     }
     private void CancelFocusIntent() { _focusVersion++; _pendingReveal = null; _pendingBack = null; }
-    private void ChangeQuery(string value) { CancelFocusIntent(); searchQuery = value; }
+    private void ChangeQuery(string? value) { CancelFocusIntent(); searchQuery = value ?? ""; }
     private void SetSearchMode(EStateStoreKeySearchMode mode)
     {
         if (selectedProvider is null || isDisposed) return;
@@ -322,60 +317,65 @@ public partial class StateStoreKeyExplorer
     private void OpenValueSheet() => _viewValue = true;
     private void CloseValueSheet() => _viewValue = false;
 
-    private Task EditKeyAsync(StateStoreKeyInfo key) => Track(() => OpenEditorAsync(key, false));
-    private async Task OpenEditorAsync(StateStoreKeyInfo key, bool readOnly)
+    private Task EditKeyAsync(StateStoreKeyInfo key) => Track(async () =>
     {
-        if (selectedProvider is null || (readOnly ? !CanViewKeys() : !CanEditSelectedProviderKeys())) return;
+        if (_editor is not null || !CanEditSelectedProviderKeys() || selectedKey != key) return;
         CancelFocusIntent();
-        var scope = CaptureScope(); var result = _resultGeneration;
-        if (!await LoadCoreAsync(key, scope, result, _selectionGeneration, explicitLoad: true) || !Current(scope) || result != _resultGeneration) return;
-        if (!readOnly && (!key.IsValueLoaded || !string.IsNullOrWhiteSpace(key.Error))) return;
-        var parameters = new DialogParameters<KeyEditorDialog>
+        var scope = CaptureScope();
+        var result = _resultGeneration;
+        var selection = _selectionGeneration;
+        if (!await LoadCoreAsync(key, scope, result, selection, explicitLoad: true) ||
+            !Current(scope) || result != _resultGeneration || selection != _selectionGeneration ||
+            !CanEditSelectedProviderKeys() || !key.IsValueLoaded || !string.IsNullOrWhiteSpace(key.Error)) return;
+
+        var saved = await ShowEditorAsync<KeyEditorDialog>(L["KeyExplorer:Dialogs:EditKeyTitle"], new()
         {
-            { item => item.KeyInfo, Copy(key) }, { item => item.ServiceKey, scope.ServiceKey }, { item => item.ReadOnly, readOnly },
-            { item => item.ScopeCancellationToken, scope.Token }, { item => item.Provider, selectedProvider },
-            { item => item.OnSaved, EventCallback.Factory.Create<StateStoreKeyInfo>(this, updated => PublishSaved(scope, result, updated)) }
-        };
-        await ShowOwnedAsync<KeyEditorDialog>(scope, parameters, L[readOnly ? "KeyExplorer:Dialogs:ViewKeyTitle" : "KeyExplorer:Dialogs:EditKeyTitle"]);
-    }
+            [nameof(KeyEditorDialog.KeyInfo)] = Copy(key),
+            [nameof(KeyEditorDialog.ServiceKey)] = scope.ServiceKey,
+            [nameof(KeyEditorDialog.ScopeCancellationToken)] = scope.Token,
+            [nameof(KeyEditorDialog.Provider)] = selectedProvider
+        });
+        if (saved is not null) PublishSaved(scope, result, saved);
+    });
+
     internal Task OpenCreateKeyDialog() => OpenCreateAsync(null);
 
     private Task OpenCreateAsync(string? initialKey) => Track(async () =>
-
     {
-        if (!CanCreateSelectedProviderKeys()) return;
+        if (_editor is not null || !CanCreateSelectedProviderKeys()) return;
         CancelFocusIntent();
-        var scope = CaptureScope(); var result = _resultGeneration;
-        var parameters = new DialogParameters<KeyCreateDialog>
+        var scope = CaptureScope();
+        var result = _resultGeneration;
+        var created = await ShowEditorAsync<KeyCreateDialog>(L["KeyCreate:Dialogs:Title"], new()
         {
-            { item => item.ServiceKey, scope.ServiceKey }, { item => item.ScopeCancellationToken, scope.Token },
-            { item => item.InitialKey, initialKey }, { item => item.Provider, selectedProvider },
-            { item => item.OnCreated, EventCallback.Factory.Create<StateStoreKeyInfo>(this, created => PublishCreated(scope, result, created)) }
-        };
-        await ShowOwnedAsync<KeyCreateDialog>(scope, parameters, L["KeyCreate:Dialogs:Title"]);
-        if (Current(scope) && result != _resultGeneration && selectedKey is { } createdKey && browseResult?.Query == createdKey.Key)
-        {
-            // The compact layout hides the Create trigger. Reveal only after its dialog has retired.
-            _pendingReveal = new(_providerGeneration, _resultGeneration, _selectionGeneration, _focusVersion, createdKey.Key);
-            RequestRender();
-        }
+            [nameof(KeyCreateDialog.ServiceKey)] = scope.ServiceKey,
+            [nameof(KeyCreateDialog.ScopeCancellationToken)] = scope.Token,
+            [nameof(KeyCreateDialog.InitialKey)] = initialKey,
+            [nameof(KeyCreateDialog.Provider)] = selectedProvider
+        });
+        if (created is null || !Current(scope) || result != _resultGeneration) return;
+
+        PublishCreated(scope, result, created);
+        // The compact layout hides the Create trigger. Reveal only after its dialog has retired.
+        _pendingReveal = new(_providerGeneration, _resultGeneration, _selectionGeneration, _focusVersion, created.Key);
+        RequestRender();
     });
-    private async Task ShowOwnedAsync<T>(Scope scope, DialogParameters<T> parameters, string title) where T : IComponent
+
+    private async Task<StateStoreKeyInfo?> ShowEditorAsync<T>(string title, Dictionary<string, object?> parameters)
+        where T : IComponent
     {
-        var dialog = await DialogService.ShowAsync<T>(title, parameters, new DialogOptions { MaxWidth = MaxWidth.False, CloseOnEscapeKey = true });
-        var ownedComponent = dialog.Dialog as IAsyncDisposable;
-        _dialogs.Add(dialog);
+        // Two activations can share the same in-flight read. Admit only one editor after it completes.
+        if (_editor is not null) return null;
+        var session = _editor = Dialogs.Open<T>(title, parameters);
         try
         {
-            if (!Current(scope)) dialog.Close(DialogResult.Cancel());
-            await dialog.Result;
+            var decision = await session.Completion;
+            await session.Retirement;
+            return decision.Accepted ? decision.Value as StateStoreKeyInfo : null;
         }
-        finally
-        {
-            try { if (ownedComponent is not null) await ownedComponent.DisposeAsync(); }
-            finally { _dialogs.Remove(dialog); }
-        }
+        finally { _editor = null; }
     }
+
     private void PublishSaved(Scope scope, long result, StateStoreKeyInfo updated)
     {
         if (!Current(scope) || result != _resultGeneration) return;
@@ -383,7 +383,7 @@ public partial class StateStoreKeyExplorer
         var existing = keys.FirstOrDefault(item => item.Key == updated.Key);
         if (existing is not null) CopyInto(existing, updated);
         if (selectedKey?.Key == updated.Key) selectedKey = existing ?? Copy(updated);
-        Snackbar.Add(L["KeyExplorer:Messages:KeySaveSuccess"], Severity.Success); RequestRender();
+        Notifications.Publish(L["KeyExplorer:Messages:KeySaveSuccess"], MoNoticeKind.Success); RequestRender();
     }
     private void PublishCreated(Scope scope, long result, StateStoreKeyInfo created)
     {
@@ -398,7 +398,7 @@ public partial class StateStoreKeyExplorer
         _showDetail = true;
         Navigate(true, ("q", copy.Key), ("mode", "exact"), ("key", copy.Key), ("ns", null), ("filter", null));
 
-        Snackbar.Add(L["KeyExplorer:Messages:KeyCreateSuccess"], Severity.Success); RequestRender();
+        Notifications.Publish(L["KeyExplorer:Messages:KeyCreateSuccess"], MoNoticeKind.Success); RequestRender();
     }
     private Task ReloadSelectedKeyAsync() => Track(async () =>
     {
@@ -409,7 +409,9 @@ public partial class StateStoreKeyExplorer
         RenewCancellation(ref _selectionCancellation, _queryCancellation.Token);
         await LoadCoreAsync(key, scope, result, selection);
     });
-    private Task DeleteKeyAsync(StateStoreKeyInfo key) => Track(() => DeleteCoreAsync([key.Key], key.ETag, false));
+    private Task DeleteKeyAsync(StateStoreKeyInfo key) => selectedKey == key
+        ? Track(() => DeleteCoreAsync([key.Key], key.ETag, false))
+        : Task.CompletedTask;
     private Task DeleteSelectedKeysAsync() => Track(() => DeleteCoreAsync(selectedKeyNames.Order(StringComparer.Ordinal).ToArray(), null, true));
     private async Task DeleteCoreAsync(string[] names, string? etag, bool batch)
     {
@@ -425,7 +427,7 @@ public partial class StateStoreKeyExplorer
                 : await StateStoreService.DeleteKeyAsync(scope.ServiceKey, names[0], etag, scope.Token);
             if (!Current(scope) || result != _resultGeneration) return;
             var error = response;
-            if (response.IsFailure()) { Snackbar.Add(L["KeyExplorer:Messages:KeyDeleteFailed", error.Message ?? string.Empty], Severity.Error); return; }
+            if (response.IsFailure()) { Notifications.Publish(L["KeyExplorer:Messages:KeyDeleteFailed", error.Message ?? string.Empty], MoNoticeKind.Error); return; }
             var captured = names.ToHashSet(StringComparer.Ordinal); var removed = keys.RemoveAll(item => captured.Contains(item.Key));
             selectedKeyNames.ExceptWith(captured);
             var accepted = browseResult!;
@@ -445,7 +447,7 @@ public partial class StateStoreKeyExplorer
                 if (keys.Count > 0) await SelectCoreAsync(keys[0], false);
             }
 
-            if (Current(scope) && result == _resultGeneration) { Snackbar.Add(response.Message ?? L["KeyExplorer:Messages:KeyDeleteSuccess"], Severity.Success); RequestRender(); }
+            if (Current(scope) && result == _resultGeneration) { Notifications.Publish(response.Message ?? L["KeyExplorer:Messages:KeyDeleteSuccess"], MoNoticeKind.Success); RequestRender(); }
         }
         finally { if (Current(scope) && mutation == _mutationGeneration) { _isMutating = false; RequestRender(); } }
     }
@@ -458,7 +460,10 @@ public partial class StateStoreKeyExplorer
         RequestRender(); return completion.Task;
     }
     private void CompleteConfirmation(bool confirmed) { var current = _confirmation; _confirmation = null; current?.Completion.TrySetResult(confirmed); RequestRender(); }
-    private Task OnConfirmationVisibilityChanged(bool visible) { if (!visible) CompleteConfirmation(false); return Task.CompletedTask; }
+    private void Decide(Confirmation confirmation, bool confirmed)
+    {
+        if (ReferenceEquals(_confirmation, confirmation)) CompleteConfirmation(confirmed);
+    }
     private void ToggleKeySelection(StateStoreKeyInfo key, bool selected) { if (selected) selectedKeyNames.Add(key.Key); else selectedKeyNames.Remove(key.Key); }
     private IReadOnlyList<StateStoreKeyInfo> VisibleKeys => keys.Where(item =>
         (Route.Namespace is null || StateStoreUi.SplitKey(item.Key).Prefix == Route.Namespace)
@@ -498,8 +503,6 @@ public partial class StateStoreKeyExplorer
         searchMode = accepted.AppliedMode;
     }
 
-    private void OnDraftInput(ChangeEventArgs args) => ChangeQuery(args.Value?.ToString() ?? string.Empty);
-    private void SetLocalFilter(ChangeEventArgs args) => Navigate(true, ("filter", StateStoreUi.Optional(args.Value?.ToString())));
     private void SelectNamespace(string? value) => Navigate(true, ("ns", value));
     private void ShowList() => Navigate(true, ("view", null));
     private void ShowTree() => Navigate(true, ("view", "tree"));
@@ -576,7 +579,7 @@ public partial class StateStoreKeyExplorer
             catch (Exception error) { errors.Add(error); }
         }
         _confirmation?.Completion.TrySetResult(false); _confirmation = null;
-        foreach (var dialog in _dialogs.ToArray()) CloseOwnedDialog(dialog, errors);
+        CancelEditor(errors);
         if (_moduleImport is not null)
         {
             try { await (await _moduleImport).InvokeVoidAsync("stop", _workspace, _visit); }
@@ -597,7 +600,6 @@ public partial class StateStoreKeyExplorer
     }
 
     private bool CanSearch() => !isDisposed && selectedProvider is not null && !isSearching && !string.IsNullOrWhiteSpace(searchQuery);
-    private bool CanViewKeys() => selectedProvider?.SupportsExactLookup == true;
     private bool CanCreateSelectedProviderKeys() => !isDisposed && Inventory.CanWrite && selectedProvider?.SupportsKeyCreation == true;
     private bool CanEditSelectedProviderKeys() => !isDisposed && Inventory.CanWrite && selectedProvider?.SupportsKeyUpdate == true;
     private bool CanDeleteSelectedProviderKey() => !isDisposed && Inventory.CanDelete && selectedProvider?.SupportsKeyDeletion == true;
