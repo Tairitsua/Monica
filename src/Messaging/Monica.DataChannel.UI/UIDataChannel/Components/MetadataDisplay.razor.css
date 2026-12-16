@@ -11,7 +11,7 @@
     gap: 20px;
     min-width: 0;
     padding: 12px 0;
-    border-top: 1px solid var(--mud-palette-lines-default);
+    border-top: 1px solid var(--mo-color-border);
 }
 
 .metadata-row:first-child {
@@ -20,7 +20,7 @@
 
 .metadata-row dt {
     min-width: 0;
-    color: color-mix(in srgb, var(--mud-palette-text-secondary) 80%, var(--mud-palette-text-primary));
+    color: color-mix(in srgb, var(--mo-color-text-muted) 80%, var(--mo-color-text));
     font-size: 12px;
     line-height: 1.6;
     overflow-wrap: anywhere;
@@ -33,7 +33,7 @@
 
 .metadata-value {
     display: block;
-    color: var(--mud-palette-text-primary);
+    color: var(--mo-color-text);
     font-family: var(--mo-font-family-mono);
     font-size: 12px;
     line-height: 1.65;
@@ -47,9 +47,9 @@
 
 .metadata-structured ::deep .mud-expansion-panel {
     overflow: hidden;
-    border: 1px solid var(--mud-palette-lines-default);
+    border: 1px solid var(--mo-color-border);
     border-radius: 6px;
-    background: var(--mud-palette-background-gray);
+    background: var(--mo-color-surface-muted);
 }
 
 .metadata-structured ::deep .mud-expand-panel-header {
@@ -65,7 +65,7 @@
 .metadata-empty {
     margin: 0;
     padding: 12px 0;
-    color: color-mix(in srgb, var(--mud-palette-text-secondary) 80%, var(--mud-palette-text-primary));
+    color: color-mix(in srgb, var(--mo-color-text-muted) 80%, var(--mo-color-text));
     font-size: 13px;
 }
 

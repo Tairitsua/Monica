@@ -24,7 +24,7 @@
 .execution-pipeline-plan-detail__eyebrow {
     display: block;
     margin-bottom: 12px;
-    font-family: var(--mud-typography-default-family);
+    font-family: var(--mo-font-family-body);
     font-size: 10px;
     font-weight: 600;
     letter-spacing: .11em;
@@ -45,7 +45,7 @@
 
 .execution-pipeline-plan-detail__identity h2 {
     margin: 16px 0 10px;
-    font-family: var(--mud-typography-h2-family);
+    font-family: var(--mo-font-family-heading);
     font-size: clamp(22px, 2.6cqi, 30px);
     font-weight: 600;
     line-height: 1.3;
@@ -76,16 +76,16 @@
 .execution-pipeline-plan-detail__error {
     min-width: 0;
     padding: 20px;
-    border: 1px solid color-mix(in srgb, var(--mud-palette-error) 38%, var(--mud-palette-divider));
+    border: 1px solid color-mix(in srgb, var(--mo-color-error) 38%, var(--mo-color-divider));
     border-radius: 6px;
-    background: color-mix(in srgb, var(--mud-palette-error) 5%, var(--mud-palette-surface));
+    background: color-mix(in srgb, var(--mo-color-error) 5%, var(--mo-color-surface));
 }
 
 .execution-pipeline-plan-detail__error-heading {
     display: flex;
     align-items: center;
     gap: 8px;
-    color: color-mix(in srgb, var(--mo-color-state-error-soft-text, var(--mud-palette-error)) 80%, var(--mud-palette-text-primary));
+    color: color-mix(in srgb, var(--mo-color-state-error-soft-text, var(--mo-color-error)) 80%, var(--mo-color-text));
     font-size: 13px;
     font-weight: 600;
 }
@@ -95,13 +95,13 @@
     flex-wrap: wrap;
     gap: 6px 12px;
     margin-top: 14px;
-    color: var(--execution-muted-text, var(--mud-palette-text-secondary));
+    color: var(--execution-muted-text, var(--mo-color-text-muted));
     font-size: 11px;
 }
 
 .execution-pipeline-plan-detail__error-type code {
     max-width: 100%;
-    color: var(--mud-palette-text-primary);
+    color: var(--mo-color-text);
     font-family: var(--mo-font-family-mono);
     font-size: 11px;
     overflow-wrap: anywhere;
@@ -110,7 +110,7 @@
 .execution-pipeline-plan-detail__error p,
 .execution-pipeline-plan-detail__building {
     margin: 10px 0 0;
-    color: var(--execution-muted-text, var(--mud-palette-text-secondary));
+    color: var(--execution-muted-text, var(--mo-color-text-muted));
     font-size: 12px;
     line-height: 1.75;
     white-space: pre-wrap;
@@ -120,8 +120,8 @@
 .execution-pipeline-plan-detail__building {
     margin: 0;
     padding: 16px 20px;
-    border-left: 2px solid var(--mud-palette-info);
-    background: color-mix(in srgb, var(--mud-palette-info) 4%, var(--mud-palette-surface));
+    border-left: 2px solid var(--mo-color-info);
+    background: color-mix(in srgb, var(--mo-color-info) 4%, var(--mo-color-surface));
 }
 
 .execution-pipeline-plan-detail__empty {
@@ -132,7 +132,7 @@
     align-items: center;
     gap: 14px;
     padding: 32px;
-    color: var(--execution-muted-text, var(--mud-palette-text-secondary));
+    color: var(--execution-muted-text, var(--mo-color-text-muted));
     text-align: center;
 }
 

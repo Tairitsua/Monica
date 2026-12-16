@@ -47,7 +47,7 @@
                 </div>
             </TitleContent>
             <TabPanels>
-                <MudTabPanel Text="@L["Evidence:OverviewTab"]">
+                <MoTab Label="@L["Evidence:OverviewTab"]">
                     <div class="ss-sheet-pane" @key="provider.UniqueId">
                         @if (Inventory.HasOverlap(provider))
                         {
@@ -115,8 +115,8 @@
                             <p>@L["Evidence:Sheet:SerializationBody"]</p>
                         </MoSemanticCallout>
                     </div>
-                </MudTabPanel>
-                <MudTabPanel Text="@L["Evidence:CapabilitiesTab"]">
+                </MoTab>
+                <MoTab Label="@L["Evidence:CapabilitiesTab"]">
                     <div class="ss-sheet-pane" @key="provider.UniqueId">
                         <section class="ss-sheet-sec">
                             <h3>@L["Evidence:Sheet:BrowserCapabilities"]</h3>
@@ -138,12 +138,12 @@
                             </ul>
                         </section>
                     </div>
-                </MudTabPanel>
-                <MudTabPanel Text="@L["Evidence:OptionsCol"]">
+                </MoTab>
+                <MoTab Label="@L["Evidence:OptionsCol"]">
                     <div class="ss-sheet-pane" @key="provider.UniqueId">
                         <StateStoreProviderOptions Provider="provider" />
                     </div>
-                </MudTabPanel>
+                </MoTab>
             </TabPanels>
             <FooterContent>
                 <MudButton Href="@StateStoreUi.Browser(provider.UniqueId)" Variant="Variant.Filled" Color="Color.Primary" Class="mo-vl-button"

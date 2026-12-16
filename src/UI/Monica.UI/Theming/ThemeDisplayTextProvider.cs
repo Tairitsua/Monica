@@ -4,27 +4,35 @@ using Monica.UI.Localization;
 
 namespace Monica.UI.Theming;
 
+/// <summary>Localizes the built-in Console themes without instantiating their palettes.</summary>
 public static class ThemeDisplayTextProvider
 {
+    /// <summary>Returns every built-in theme in stable numeric order.</summary>
     public static IReadOnlyList<(MonicaThemeKind Kind, string DisplayName, string Description)> GetThemeOptions(IStringLocalizer<SharedResource> localizer)
     {
-        return ThemeCatalog.GetAvailableThemes()
+        return Enum.GetValues<MonicaThemeKind>()
             .Select(theme =>
             {
-                var displayName = GetLocalizedThemeValue(localizer, theme.Kind, "Name", CreateNameFallback(theme.Kind));
-                var description = GetLocalizedThemeValue(localizer, theme.Kind, "Description", string.Empty);
-                return (theme.Kind, displayName, description);
+                var displayName = GetLocalizedThemeValue(localizer, theme, "Name", CreateNameFallback(theme));
+                var description = GetLocalizedThemeValue(localizer, theme, "Description", string.Empty);
+                return (theme, displayName, description);
             })
             .ToArray();
     }
 
+    /// <summary>Summarizes a theme and its selected light, dark or system mode.</summary>
     public static string GetCurrentThemeSummary(
         IStringLocalizer<SharedResource> localizer,
         MonicaThemeKind themeKind,
-        bool isDarkMode)
+        bool? isDarkMode)
     {
         var displayName = GetLocalizedThemeValue(localizer, themeKind, "Name", CreateNameFallback(themeKind));
-        var mode = isDarkMode ? localizer["Theme:Dark"] : localizer["Theme:Light"];
+        var mode = isDarkMode switch
+        {
+            true => localizer["Theme:Dark"],
+            false => localizer["Theme:Light"],
+            null => localizer["Theme:System"]
+        };
         return $"{displayName} - {mode}";
     }
 

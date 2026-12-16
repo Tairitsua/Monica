@@ -1,3 +1,4 @@
+using Monica.UI.Shared.Components.Dialogs;
 using Bunit;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Localization;
@@ -13,12 +14,11 @@ namespace Test.Monica.UI.BuildingBlocks;
 
 internal sealed class BuildingBlocksUiTestContext : BunitContext
 {
-    internal IRenderedComponent<MudDialogProvider> DialogProvider { get; }
-
     internal BuildingBlocksUiTestContext(IBuildingBlocksUiDataSource dataSource)
     {
         JSInterop.Mode = JSRuntimeMode.Loose;
         Services.AddMudServices();
+        Services.AddScoped<MoNotifications>();
         Services.AddOptions<global::Monica.Modules.ModuleShellUIOption>();
         Services.AddOptions<global::Monica.Modules.ModuleClockOption>();
         Services.AddSingleton<global::Monica.UI.Shared.Services.MoTimeFormatter>();
@@ -27,7 +27,6 @@ internal sealed class BuildingBlocksUiTestContext : BunitContext
         Services.AddScoped<BuildingBlocksSession>();
         Services.AddSingleton<IStringLocalizer<global::Monica.UI.Localization.SharedResource>, EchoStringLocalizer<global::Monica.UI.Localization.SharedResource>>();
         _ = Render<MudPopoverProvider>();
-        DialogProvider = Render<MudDialogProvider>();
     }
 }
 

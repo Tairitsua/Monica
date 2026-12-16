@@ -138,6 +138,8 @@
   </Folder>
   <Folder Name="/src/UI/">
     <Project Path="src/UI/Monica.UI/Monica.UI.csproj" />
+    <Project Path="src/UI/Monica.UI.Host/Monica.UI.Host.csproj" />
+    <Project Path="src/UI/Monica.UI.Primitives/Monica.UI.Primitives.csproj" />
     <Project Path="src/UI/Monica.Utilities.UI/Monica.Utilities.UI.csproj" />
   </Folder>
   <Folder Name="/src/Testing/">

@@ -1,13 +1,13 @@
 .ep-page { display:flex; flex-direction:column; gap:18px; min-width:0; padding:24px 32px 32px; container:epPage / inline-size; }
-.ep-stamp { display:flex; flex-direction:column; align-items:flex-end; margin-right:10px; color:var(--mud-palette-text-secondary);
+.ep-stamp { display:flex; flex-direction:column; align-items:flex-end; margin-right:10px; color:var(--mo-color-text-muted);
     font-size:11.5px; line-height:1.35; }
-.ep-stamp time { color:var(--mud-palette-text-primary); font:500 13px var(--mo-font-family-mono); }
+.ep-stamp time { color:var(--mo-color-text); font:500 13px var(--mo-font-family-mono); }
 .ep-spin { display:inline-flex; animation:ep-spin .9s linear infinite; }
 @keyframes ep-spin { to { transform:rotate(360deg); } }
 .ep-skeleton { display:flex; flex-direction:column; padding:24px; }
 .ep-failed { display:grid; justify-items:center; gap:10px; padding:38px 22px; text-align:center; }
 .ep-failed h2 { font-size:16px; font-weight:600; }
-.ep-failed p { max-width:62ch; font-size:13px; color:var(--mud-palette-text-secondary); }
+.ep-failed p { max-width:62ch; font-size:13px; color:var(--mo-color-text-muted); }
 @container epPage (max-width:520px) {
     .ep-stamp { align-items:flex-start; margin-right:0; }
 }
@@ -16,18 +16,18 @@
 .ep-action { display:inline-flex; align-items:center; justify-content:center; gap:7px; min-height:34px;
     max-width:100%; padding:0 12px; border-radius:var(--mo-radius-control, 6px); font-size:13px; font-weight:600; line-height:1.35; }
 .ep-action:disabled { opacity:.5; }
-.ep-action-primary { background:var(--mud-palette-primary); color:var(--mud-palette-primary-text); }
-.ep-action-primary:hover:not(:disabled) { background:var(--mud-palette-primary-darken); }
-.ep-action-outline { box-shadow:inset 0 0 0 1px var(--mud-palette-lines-inputs); background:var(--mud-palette-surface); }
-.ep-action-ghost { color:var(--mud-palette-text-secondary); }
-:is(.ep-action-outline,.ep-action-ghost):hover:not(:disabled) { background:var(--mud-palette-action-default-hover); }
+.ep-action-primary { background:var(--mo-color-accent); color:var(--mo-color-on-accent); }
+.ep-action-primary:hover:not(:disabled) { background:var(--mo-color-accent-strong); }
+.ep-action-outline { box-shadow:inset 0 0 0 1px var(--mo-color-input-border); background:var(--mo-color-surface); }
+.ep-action-ghost { color:var(--mo-color-text-muted); }
+:is(.ep-action-outline,.ep-action-ghost):hover:not(:disabled) { background:var(--mo-color-hover); }
 /* Skeleton and failure. */
 .ep-skeleton { gap: 12px; }
-.ep-skel { display: block; height: 12px; width: 62%; border-radius: 6px; background: var(--mud-palette-background-gray); animation: ep-pulse 1.4s var(--mo-ease, ease) infinite alternate; }
+.ep-skel { display: block; height: 12px; width: 62%; border-radius: 6px; background: var(--mo-color-surface-muted); animation: ep-pulse 1.4s var(--mo-ease, ease) infinite alternate; }
 .ep-skel.is-short { width: 22%; }
 .ep-skel.is-display { width: 160px; height: 56px; }
 .ep-skel.is-row { width: 100%; height: 30px; }
-.ep-skeleton p { color: var(--mud-palette-text-secondary); font-size: 12.5px; }
+.ep-skeleton p { color: var(--mo-color-text-muted); font-size: 12.5px; }
 @keyframes ep-pulse { to { opacity: .45; } }
 
 @media (max-width: 768px) { .ep-page { padding:18px 16px 24px; } }

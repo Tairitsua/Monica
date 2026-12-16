@@ -1,30 +1,20 @@
 using System.Runtime.CompilerServices;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Components;
-using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.DependencyInjection.Extensions;
-using Microsoft.Extensions.Hosting;
-using Microsoft.Extensions.Logging;
 using Monica.Core;
 using Monica.Core.Localization.Abstractions;
 using Monica.Core.Modularity;
 using Monica.Core.Modularity.Abstractions;
 using Monica.Core.Modularity.Extensions;
 using Monica.Core.Modularity.Models;
+using Monica.UI.Hosting;
 using Monica.UI.Localization;
-using Monica.UI.Icons;
-using Monica.UI.Pages;
-using Monica.UI.Shell.Components;
-using Monica.UI.Shared.Components.Markdown;
 using Monica.UI.Shared.Services;
-using Monica.UI.Shell.State;
 using Monica.UI.Shell.Models;
+using Monica.UI.Shell.State;
 using Monica.UI.Shell.Support;
-using Monica.UI.Theming;
-using MudBlazor;
-using MudBlazor.Services;
 
 // ReSharper disable once CheckNamespace
 namespace Monica.Modules;
@@ -77,10 +67,11 @@ public class ModuleShellUI : MonicaModule<ModuleShellUIOption>, IWebHostRequired
     /// </summary>
     public override void Describe(ModuleDescriptor module)
     {
+        module.Require<ModuleUI>();
         module.Require<ModuleUIHost, ModuleUIHostOption>(options =>
         {
-            options.CatalogPageLayout = typeof(Monica.UI.Shell.Components.Layout.MainLayout);
-            options.DefaultLayout = typeof(Monica.UI.Shell.Components.Layout.MainLayout);
+            options.UseConsoleDocument<ConsoleDocument>();
+            options.AddStyleSheet(UISurface.Console, "_content/Monica.UI/Monica.UI.bundle.scp.css");
         });
         module.Require<ModuleClock>();
         module.Require<ModuleLocalization, ModuleLocalizationOption>(
@@ -99,7 +90,11 @@ public class ModuleShellUI : MonicaModule<ModuleShellUIOption>, IWebHostRequired
 
     /// <inheritdoc />
     public override void ConfigureApplicationBuilder(WebModuleContext<ModuleShellUIOption> context)
-        => Option.ApplyNavigation(context.ApplicationBuilder.ApplicationServices.GetRequiredService<INavigationRegistryBuilder>());
+    {
+        var navigation = context.ApplicationBuilder.ApplicationServices.GetRequiredService<INavigationRegistryBuilder>();
+        ConsoleCategories.Register(navigation);
+        Option.ApplyNavigation(navigation);
+    }
 
     /// <inheritdoc />
     public override void ConfigureEndpoints(WebModuleContext<ModuleShellUIOption> context)
@@ -266,7 +261,7 @@ public class ModuleShellUIOption : ModuleOptions<ModuleShellUI>
     public void ConfigureNavigation(Action<INavigationRegistryBuilder> contribution, string? focusScope = null)
     {
         ArgumentNullException.ThrowIfNull(contribution);
-        _navigationContributions.Add((contribution, PageRegistry.NormalizeFocusScope(focusScope)));
+        _navigationContributions.Add((contribution, PageDefinition.NormalizeFocusScope(focusScope)));
     }
 
     internal void ApplyNavigation(INavigationRegistryBuilder navigation)

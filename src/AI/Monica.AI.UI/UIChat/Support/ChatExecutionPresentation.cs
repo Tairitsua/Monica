@@ -36,10 +36,10 @@ internal static class ChatExecutionPresentation
 
     internal static string StatusIconStyle(ChatExecutionStatus status) => StatusColor(status) switch
     {
-        Color.Success => "color:var(--mud-palette-success)",
-        Color.Error => "color:var(--mud-palette-error)",
-        Color.Warning => "color:var(--mud-palette-warning)",
-        _ => "color:var(--mud-palette-info)"
+        Color.Success => "color:var(--mo-color-success)",
+        Color.Error => "color:var(--mo-color-error)",
+        Color.Warning => "color:var(--mo-color-warning)",
+        _ => "color:var(--mo-color-info)"
     };
 
     internal static string Icon(ChatExecutionStepKind kind) => kind switch

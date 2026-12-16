@@ -1,5 +1,5 @@
 .subscription-remove-heading { display: flex; gap: 14px; align-items: flex-start; }
-.subscription-remove-heading p { margin-top: 3px; color: var(--mud-palette-text-secondary); font-size: 13px; overflow-wrap: anywhere; }
+.subscription-remove-heading p { margin-top: 3px; color: var(--mo-color-text-muted); font-size: 13px; overflow-wrap: anywhere; }
 .subscription-remove-icon {
     display: grid;
     place-items: center;
@@ -7,22 +7,22 @@
     width: 36px;
     height: 36px;
     border-radius: 8px;
-    background: color-mix(in srgb, var(--mud-palette-error) 13%, var(--mud-palette-surface));
-    color: var(--mud-palette-error);
+    background: color-mix(in srgb, var(--mo-color-error) 13%, var(--mo-color-surface));
+    color: var(--mo-color-error);
 }
 .subscription-remove { min-width: 0; font-size: 13px; line-height: 1.55; }
-.subscription-remove > p { color: var(--mud-palette-text-secondary); }
-.subscription-remove dl { margin: 14px 0 0; border-top: 1px solid var(--mud-palette-divider); }
+.subscription-remove > p { color: var(--mo-color-text-muted); }
+.subscription-remove dl { margin: 14px 0 0; border-top: 1px solid var(--mo-color-divider); }
 .subscription-remove dl > div {
     display: grid;
     grid-template-columns: minmax(90px, 35%) minmax(0, 1fr);
     gap: 12px;
     align-items: baseline;
     padding: 8px 0;
-    border-bottom: 1px dashed var(--mud-palette-divider);
+    border-bottom: 1px dashed var(--mo-color-divider);
     font-size: 12.5px;
 }
-.subscription-remove dt { color: var(--mud-palette-text-secondary); }
+.subscription-remove dt { color: var(--mo-color-text-muted); }
 .subscription-remove dd { min-width: 0; margin: 0; overflow-wrap: anywhere; }
 .subscription-remove code { font: 12px var(--mo-font-family-mono); }
 .subscription-remove .subscription-remove-warning {
@@ -32,6 +32,6 @@
     margin-top: 14px;
     padding: 9px 12px;
     border-radius: 8px;
-    background: color-mix(in srgb, var(--mud-palette-warning) 12%, var(--mud-palette-surface));
-    color: color-mix(in srgb, var(--mud-palette-warning) 70%, var(--mud-palette-text-primary));
+    background: color-mix(in srgb, var(--mo-color-warning) 12%, var(--mo-color-surface));
+    color: color-mix(in srgb, var(--mo-color-warning) 70%, var(--mo-color-text));
 }

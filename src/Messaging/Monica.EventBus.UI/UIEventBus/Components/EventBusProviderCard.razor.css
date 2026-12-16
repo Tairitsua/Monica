@@ -1,10 +1,10 @@
-.provider-card { padding: 24px; min-width: 0; border: 1px solid var(--mud-palette-divider); border-radius: var(--mud-default-borderradius); background: var(--mud-palette-surface); }
+.provider-card { padding: 24px; min-width: 0; border: 1px solid var(--mo-color-divider); border-radius: var(--mo-radius-default); background: var(--mo-color-surface); }
 .provider-card h3 { font-size: 1rem; font-weight: 600; margin: 12px 0 8px; }
 .provider-card code { font-family: var(--mo-font-family-mono); font-size: .78rem; line-height: 1.7; overflow-wrap: anywhere; }
 .provider-card dl { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; padding: 20px 0; }
-.provider-card dt { font-size: .72rem; color: color-mix(in srgb, var(--mud-palette-text-secondary) 80%, var(--mud-palette-text-primary)); }
+.provider-card dt { font-size: .72rem; color: color-mix(in srgb, var(--mo-color-text-muted) 80%, var(--mo-color-text)); }
 .provider-card dd { margin-top: 6px; font-family: var(--mo-font-family-mono); font-size: 1.25rem; }
 .provider-card-capabilities { display: flex; flex-wrap: wrap; gap: 8px; font-size: .73rem; }
-.provider-card-capabilities span { padding: 5px 8px; border: 1px solid var(--mud-palette-divider); border-radius: 4px; }
+.provider-card-capabilities span { padding: 5px 8px; border: 1px solid var(--mo-color-divider); border-radius: 4px; }
 .provider-card ::deep .mud-button { text-transform: none; margin-top: 12px; }
 @media (max-width: 600px) { .provider-card { padding: 16px; } }

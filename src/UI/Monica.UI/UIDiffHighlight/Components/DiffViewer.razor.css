@@ -3,16 +3,16 @@
 .diff-viewer__uncomputed {
     margin: 0;
     padding: .75rem 1rem;
-    color: var(--mud-palette-text-primary);
-    background: var(--mud-palette-surface);
+    color: var(--mo-color-text);
+    background: var(--mo-color-surface);
     font-size: .875rem;
 }
 .diff-viewer__error {
     margin-block-end: .75rem;
     padding: .75rem 1rem;
-    border: 1px solid color-mix(in srgb, var(--mud-palette-error) 35%, var(--mud-palette-lines-default));
-    border-radius: var(--mud-default-borderradius);
-    color: var(--mud-palette-text-primary);
-    background: color-mix(in srgb, var(--mud-palette-error) 8%, var(--mud-palette-surface) 92%);
+    border: 1px solid color-mix(in srgb, var(--mo-color-error) 35%, var(--mo-color-border));
+    border-radius: var(--mo-radius-default);
+    color: var(--mo-color-text);
+    background: color-mix(in srgb, var(--mo-color-error) 8%, var(--mo-color-surface) 92%);
 }
 .diff-viewer__error p { margin: .25rem 0 0; overflow-wrap: anywhere; }

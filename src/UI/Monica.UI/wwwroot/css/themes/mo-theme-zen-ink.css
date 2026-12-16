@@ -5,9 +5,9 @@
 .mo-theme-zen-ink-light,
 .mo-theme-zen-ink-dark {
     --mo-scrollbar-radius: 1px;
-    --mo-color-scrollbar-thumb: color-mix(in srgb, var(--mud-palette-primary) 34%, transparent);
-    --mo-color-scrollbar-thumb-hover: color-mix(in srgb, var(--mud-palette-primary) 58%, transparent);
-    --mo-color-scrollbar-thumb-active: color-mix(in srgb, var(--mud-palette-primary) 80%, transparent);
+    --mo-color-scrollbar-thumb: color-mix(in srgb, var(--mo-color-accent) 34%, transparent);
+    --mo-color-scrollbar-thumb-hover: color-mix(in srgb, var(--mo-color-accent) 58%, transparent);
+    --mo-color-scrollbar-thumb-active: color-mix(in srgb, var(--mo-color-accent) 80%, transparent);
     /* Fonts: traditional serif with elegant spacing */
     --mo-zen-font: 'Noto Serif SC', 'Source Han Serif SC', STZhongsong, serif;
     
@@ -54,10 +54,10 @@
     --mo-appbar-menu-item-hover-text: var(--mo-zen-text);
     --mo-appbar-menu-item-hover-icon: var(--mo-zen-text);
     --mo-appbar-menu-item-active-background: var(--mo-zen-selected);
-    --mo-appbar-menu-item-active-text: var(--mud-palette-primary);
-    --mo-appbar-menu-item-active-icon: var(--mud-palette-primary);
+    --mo-appbar-menu-item-active-text: var(--mo-color-accent);
+    --mo-appbar-menu-item-active-icon: var(--mo-color-accent);
     
-    --mo-zen-shadow: var(--mud-elevation-2);
+    --mo-zen-shadow: var(--mo-shadow-2);
     
     /* Ink fade gradient for dividers */
     --mo-zen-ink-fade: linear-gradient(to right, transparent, rgba(0, 0, 0, 0.4) 20%, rgba(0, 0, 0, 0.4) 80%, transparent);
@@ -86,10 +86,10 @@
     --mo-appbar-menu-item-hover-text: var(--mo-zen-text);
     --mo-appbar-menu-item-hover-icon: var(--mo-zen-text);
     --mo-appbar-menu-item-active-background: var(--mo-zen-selected);
-    --mo-appbar-menu-item-active-text: var(--mud-palette-primary);
-    --mo-appbar-menu-item-active-icon: var(--mud-palette-primary);
+    --mo-appbar-menu-item-active-text: var(--mo-color-accent);
+    --mo-appbar-menu-item-active-icon: var(--mo-color-accent);
     
-    --mo-zen-shadow: var(--mud-elevation-2);
+    --mo-zen-shadow: var(--mo-shadow-2);
     
     /* Ink fade gradient for dividers */
     --mo-zen-ink-fade: linear-gradient(to right, transparent, rgba(255, 255, 255, 0.3) 20%, rgba(255, 255, 255, 0.3) 80%, transparent);
@@ -99,7 +99,7 @@
 .mo-theme-zen-ink-light,
 .mo-theme-zen-ink-dark {
     background: var(--mo-zen-bg);
-    color: var(--mud-palette-text-primary);
+    color: var(--mo-color-text);
     font-family: var(--mo-zen-font);
 }
 
@@ -134,8 +134,8 @@
 
 .mo-theme-zen-ink-light .mud-button-filled-primary,
 .mo-theme-zen-ink-dark .mud-button-filled-primary {
-    background: var(--mud-palette-primary);
-    color: var(--mud-palette-primary-text);
+    background: var(--mo-color-accent);
+    color: var(--mo-color-on-accent);
     border: none;
 }
 
@@ -196,7 +196,7 @@
 .mo-theme-zen-ink-light .mud-navmenu .mud-nav-link.active,
 .mo-theme-zen-ink-dark .mud-navmenu .mud-nav-link.active {
     background: var(--mo-zen-selected);
-    color: var(--mud-palette-primary);
+    color: var(--mo-color-accent);
     font-weight: 600;
 }
 
@@ -244,7 +244,7 @@
 
 .mo-theme-zen-ink-light :is(.mud-input-outlined:hover .mud-input-outlined-border, .mud-input-outlined.mud-input-focused .mud-input-outlined-border, .mud-input-outlined:focus-within .mud-input-outlined-border),
 .mo-theme-zen-ink-dark :is(.mud-input-outlined:hover .mud-input-outlined-border, .mud-input-outlined.mud-input-focused .mud-input-outlined-border, .mud-input-outlined:focus-within .mud-input-outlined-border) {
-    border-color: var(--mud-palette-primary);
+    border-color: var(--mo-color-accent);
     border-width: 2px;
 }
 

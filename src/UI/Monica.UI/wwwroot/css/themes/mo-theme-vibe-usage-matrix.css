@@ -33,9 +33,9 @@
 .mo-theme-vibe-usage-matrix-light,
 .mo-theme-vibe-usage-matrix-dark {
     --mo-scrollbar-radius: 0;
-    --mo-color-scrollbar-thumb: color-mix(in srgb, var(--mud-palette-primary) 38%, transparent);
-    --mo-color-scrollbar-thumb-hover: color-mix(in srgb, var(--mud-palette-primary) 66%, transparent);
-    --mo-color-scrollbar-thumb-active: color-mix(in srgb, var(--mud-palette-primary) 88%, transparent);
+    --mo-color-scrollbar-thumb: color-mix(in srgb, var(--mo-color-accent) 38%, transparent);
+    --mo-color-scrollbar-thumb-hover: color-mix(in srgb, var(--mo-color-accent) 66%, transparent);
+    --mo-color-scrollbar-thumb-active: color-mix(in srgb, var(--mo-color-accent) 88%, transparent);
     --mo-vibe-font: 'Geist Mono', 'Microsoft YaHei UI', 'PingFang SC', 'SFMono-Regular', Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace;
     --mo-vibe-panel-blur: 10px;
     --mo-card-border-radius: 0px;
@@ -48,7 +48,7 @@
     --mo-appbar-menu-item-border-radius: 0px;
     --mo-appbar-menu-item-border: 1px solid transparent;
     --mo-appbar-menu-item-hover-border: 1px solid var(--mo-vibe-ghost);
-    --mo-appbar-menu-item-active-border: 1px solid var(--mud-palette-primary);
+    --mo-appbar-menu-item-active-border: 1px solid var(--mo-color-accent);
     --mo-appbar-menu-item-font-family: var(--mo-vibe-font);
     --mo-appbar-menu-item-font-size: 0.72rem;
     --mo-appbar-menu-item-font-weight: 700;
@@ -57,7 +57,7 @@
     --mo-appbar-menu-item-active-font-weight: 700;
     --mo-appbar-menu-item-hover-shadow: 0 0 8px rgba(0, 255, 65, 0.06);
     --mo-appbar-menu-item-hover-transform: translateX(1px);
-    --mo-appbar-menu-item-active-shadow: inset 2px 0 0 var(--mud-palette-primary);
+    --mo-appbar-menu-item-active-shadow: inset 2px 0 0 var(--mo-color-accent);
     --mo-appbar-menu-item-transition:
         border-color 180ms ease,
         background-color 180ms ease,
@@ -79,7 +79,7 @@
     --mo-vibe-ink-dim: rgba(0, 179, 54, 0.42);
     --mo-vibe-ghost: rgba(0, 179, 54, 0.18);
     --mo-vibe-glow: rgba(0, 179, 54, 0.10);
-    --mo-vibe-panel-shadow: var(--mud-elevation-2);
+    --mo-vibe-panel-shadow: var(--mo-shadow-2);
     --mo-vibe-scanline-opacity: 0.06;
     --mo-vibe-selection-text: #041206;
     --mo-vibe-corner-ink: rgba(0, 179, 54, 0.34);
@@ -109,7 +109,7 @@
     --mo-vibe-ink-dim: rgba(0, 255, 65, 0.38);
     --mo-vibe-ghost: rgba(0, 255, 65, 0.18);
     --mo-vibe-glow: rgba(0, 255, 65, 0.18);
-    --mo-vibe-panel-shadow: var(--mud-elevation-2);
+    --mo-vibe-panel-shadow: var(--mo-shadow-2);
     --mo-vibe-scanline-opacity: 0.12;
     --mo-vibe-selection-text: #050505;
     --mo-vibe-corner-ink: rgba(0, 255, 65, 0.40);
@@ -133,7 +133,7 @@
     position: relative;
     isolation: isolate;
     background: var(--mo-vibe-bg);
-    color: var(--mud-palette-text-primary);
+    color: var(--mo-color-text);
     font-family: var(--mo-vibe-font);
 }
 
@@ -152,7 +152,7 @@
 
 .mo-theme-vibe-usage-matrix-light ::selection,
 .mo-theme-vibe-usage-matrix-dark ::selection {
-    background: var(--mud-palette-primary);
+    background: var(--mo-color-accent);
     color: var(--mo-vibe-selection-text);
 }
 
@@ -237,23 +237,23 @@
 
 .mo-theme-vibe-usage-matrix-light .mud-button-filled-primary:not(:disabled),
 .mo-theme-vibe-usage-matrix-dark .mud-button-filled-primary:not(:disabled) {
-    background: var(--mud-palette-primary);
-    border-color: var(--mud-palette-primary);
-    color: var(--mud-palette-primary-text);
-    box-shadow: var(--mud-elevation-2);
+    background: var(--mo-color-accent);
+    border-color: var(--mo-color-accent);
+    color: var(--mo-color-on-accent);
+    box-shadow: var(--mo-shadow-2);
 }
 
 .mo-theme-vibe-usage-matrix-light .mud-button-filled-primary:not(:disabled):hover,
 .mo-theme-vibe-usage-matrix-dark .mud-button-filled-primary:not(:disabled):hover {
-    background: color-mix(in srgb, var(--mud-palette-primary) 84%, white);
-    border-color: color-mix(in srgb, var(--mud-palette-primary) 84%, white);
-    box-shadow: var(--mud-elevation-2);
+    background: color-mix(in srgb, var(--mo-color-accent) 84%, white);
+    border-color: color-mix(in srgb, var(--mo-color-accent) 84%, white);
+    box-shadow: var(--mo-shadow-2);
     transform: translateY(-1px);
 }
 
 .mo-theme-vibe-usage-matrix-light .mud-button-filled-primary:not(:disabled):hover {
-    background: var(--mud-palette-primary-darken);
-    border-color: var(--mud-palette-primary-darken);
+    background: var(--mo-color-accent-strong);
+    border-color: var(--mo-color-accent-strong);
 }
 
 .mo-theme-vibe-usage-matrix-light .mud-button-outlined,
@@ -265,7 +265,7 @@
 .mo-theme-vibe-usage-matrix-dark :is(.mud-button-text:hover, .mud-button-outlined:hover) {
     background: var(--mo-vibe-panel-strong);
     border-color: var(--mo-vibe-ink-dim);
-    box-shadow: var(--mud-elevation-2);
+    box-shadow: var(--mo-shadow-2);
     transform: translateY(-1px);
 }
 
@@ -320,22 +320,22 @@
 
 .mo-theme-vibe-usage-matrix-light .mud-snackbar.mud-alert-filled-success,
 .mo-theme-vibe-usage-matrix-dark .mud-snackbar.mud-alert-filled-success {
-    border-inline-start: 3px solid var(--mud-palette-success);
+    border-inline-start: 3px solid var(--mo-color-success);
 }
 
 .mo-theme-vibe-usage-matrix-light .mud-snackbar.mud-alert-filled-info,
 .mo-theme-vibe-usage-matrix-dark .mud-snackbar.mud-alert-filled-info {
-    border-inline-start: 3px solid var(--mud-palette-info);
+    border-inline-start: 3px solid var(--mo-color-info);
 }
 
 .mo-theme-vibe-usage-matrix-light .mud-snackbar.mud-alert-filled-warning,
 .mo-theme-vibe-usage-matrix-dark .mud-snackbar.mud-alert-filled-warning {
-    border-inline-start: 3px solid var(--mud-palette-warning);
+    border-inline-start: 3px solid var(--mo-color-warning);
 }
 
 .mo-theme-vibe-usage-matrix-light .mud-snackbar.mud-alert-filled-error,
 .mo-theme-vibe-usage-matrix-dark .mud-snackbar.mud-alert-filled-error {
-    border-inline-start: 3px solid var(--mud-palette-error);
+    border-inline-start: 3px solid var(--mo-color-error);
 }
 
 .mo-theme-vibe-usage-matrix-light :is(.mud-tabs.mud-tabs-rounded, .mud-tabs.mud-paper-outlined, .mud-tabs[class*="mud-elevation-"]),
@@ -375,8 +375,8 @@
 
 .mo-theme-vibe-usage-matrix-light .mud-tab-slider,
 .mo-theme-vibe-usage-matrix-dark .mud-tab-slider {
-    background: var(--mud-palette-primary);
-    box-shadow: var(--mud-elevation-2);
+    background: var(--mo-color-accent);
+    box-shadow: var(--mo-shadow-2);
 }
 
 .mo-theme-vibe-usage-matrix-light :is(.mud-input-outlined, .mud-select),
@@ -407,7 +407,7 @@
 
 .mo-theme-vibe-usage-matrix-light :is(.mud-input-outlined:hover .mud-input-outlined-border, .mud-input-outlined.mud-input-focused .mud-input-outlined-border, .mud-input-outlined:focus-within .mud-input-outlined-border),
 .mo-theme-vibe-usage-matrix-dark :is(.mud-input-outlined:hover .mud-input-outlined-border, .mud-input-outlined.mud-input-focused .mud-input-outlined-border, .mud-input-outlined:focus-within .mud-input-outlined-border) {
-    border-color: var(--mud-palette-primary);
+    border-color: var(--mo-color-accent);
     box-shadow: 0 0 0 1px rgba(0, 255, 65, 0.18);
 }
 
@@ -430,15 +430,15 @@
     background: var(--mo-vibe-panel-strong);
     border-color: var(--mo-vibe-ghost);
     color: var(--mo-vibe-ink-bright);
-    box-shadow: var(--mud-elevation-2);
+    box-shadow: var(--mo-shadow-2);
     transform: translateX(1px);
 }
 
 .mo-theme-vibe-usage-matrix-light .mud-navmenu .mud-nav-link.active,
 .mo-theme-vibe-usage-matrix-dark .mud-navmenu .mud-nav-link.active {
     background: var(--mo-vibe-panel-strong);
-    border-color: var(--mud-palette-primary);
-    box-shadow: inset 2px 0 0 var(--mud-palette-primary);
+    border-color: var(--mo-color-accent);
+    box-shadow: inset 2px 0 0 var(--mo-color-accent);
     color: var(--mo-vibe-ink-bright);
 }
 
@@ -485,8 +485,8 @@
 
 .mo-theme-vibe-usage-matrix-light :is(.mud-card:not(.mo-self-painted):hover, .mud-paper[class*="mud-elevation-"]:not(.mo-self-painted):not(.mud-popover):hover),
 .mo-theme-vibe-usage-matrix-dark :is(.mud-card:not(.mo-self-painted):hover, .mud-paper[class*="mud-elevation-"]:not(.mo-self-painted):not(.mud-popover):hover) {
-    border-color: color-mix(in srgb, var(--mud-palette-primary) 58%, var(--mo-vibe-ghost));
-    box-shadow: var(--mud-elevation-2);
+    border-color: color-mix(in srgb, var(--mo-color-accent) 58%, var(--mo-vibe-ghost));
+    box-shadow: var(--mo-shadow-2);
 }
 
 .mo-theme-vibe-usage-matrix-light :is(.mud-table, .mud-data-grid),

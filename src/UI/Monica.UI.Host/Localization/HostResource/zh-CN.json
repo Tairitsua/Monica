@@ -1,0 +1,44 @@
+{
+  "RouteAccess": {
+    "LoginTitle": "请登录",
+    "LoginDescription": "请登录后再访问此页面。",
+    "Unconfigured": "此权限尚未配置，默认拒绝访问。请在主机中添加授权规则。",
+    "ReturnToWorkspace": "返回工作区",
+    "CheckingPageTitle": "正在检查访问权限",
+    "Checking": "正在检查你是否可以访问此页面。",
+    "DeniedPageTitle": "访问被拒绝",
+    "DeniedTitle": "访问被拒绝",
+    "DeniedDescription": "未获准访问此页面。",
+    "DeniedRecovery": "请通过应用导航选择其他页面。"
+  },
+  "Error": {
+    "PageTitle": "请求处理失败",
+    "Title": "请求处理失败",
+    "Message": "应用未能完成此请求。",
+    "RequestId": "请求 ID",
+    "DevelopmentHeading": "本地诊断",
+    "DevelopmentGuidance": "复现问题时请查看宿主日志。宿主当前运行于 Development 环境，因此显示此提示。"
+  },
+  "PageNotFound": {
+    "PageTitle": "页面未找到",
+    "Title": "页面未找到",
+    "Message": "此地址没有可用页面。",
+    "Recovery": "请检查地址，或选择其他页面。"
+  },
+  "Common": {
+    "GoHome": "返回首页"
+  },
+  "Layout": {
+    "Error": "此页面发生了错误。",
+    "ErrorRecovery": "请重新加载页面以继续。",
+    "Reload": "重新加载页面",
+    "DismissError": "关闭错误提示"
+  },
+  "Connection": {
+    "Interrupted": "连接已中断",
+    "Retry": "重新连接",
+    "Expired": "会话已结束。重新加载前请先复制未保存的内容。",
+    "Reconnecting": "正在重新连接…",
+    "Offline": "未能恢复连接，请检查网络后重试。"
+  }
+}

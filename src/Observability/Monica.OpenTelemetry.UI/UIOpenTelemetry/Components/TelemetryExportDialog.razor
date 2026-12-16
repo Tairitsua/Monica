@@ -63,7 +63,7 @@
         <MudButton Class="mo-vl-button" Ripple="false" Variant="Variant.Outlined" StartIcon="@MoIcons.Refresh" OnClick="ReadAsync"
                    Disabled="_busy">@L["Export:Read"]</MudButton>
         <MudButton Class="mo-vl-button" Ripple="false" Variant="Variant.Text" OnClick="@(() => TabChanged.InvokeAsync(null))">@L["Action:Close"]</MudButton>
-        <MoCopyButton AsCommand="true" CommandVariant="Variant.Filled" CommandColor="Color.Primary" Value="@_payload" Label="@L["Export:Copy"]" />
+        <MoCopyButton AsCommand="true" CommandVariant="filled" CommandTone="primary" Value="@_payload" Label="@L["Export:Copy"]" />
     </DialogActions>
 </MudDialog>
 

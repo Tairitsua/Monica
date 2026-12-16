@@ -1,16 +1,16 @@
-.external-mcp-heading, .external-mcp-form, .external-mcp-actions { min-width: 0; color: var(--mud-palette-text-primary); box-sizing: border-box; }
-.external-mcp-heading { padding: 24px 64px 20px 24px; border-bottom: 1px solid var(--mud-palette-lines-default); }
+.external-mcp-heading, .external-mcp-form, .external-mcp-actions { min-width: 0; color: var(--mo-color-text); box-sizing: border-box; }
+.external-mcp-heading { padding: 24px 64px 20px 24px; border-bottom: 1px solid var(--mo-color-border); }
 .external-mcp-heading ::deep .mo-dialog-heading { font-size: 1.25rem; font-weight: 500; line-height: 1.3; }
 .external-mcp-form { container: mcp-editor / inline-size; padding: 24px; width: 100%; }
 .profile-fields { margin: 0; padding: 0; border: 0; min-width: 0; }
 .profile-groups { display: grid; gap: 24px; min-width: 0; }
 .profile-section { display: grid; gap: 18px; min-width: 0; }
-.profile-section + .profile-section { border-top: 1px solid var(--mud-palette-lines-default); padding-top: 24px; }
+.profile-section + .profile-section { border-top: 1px solid var(--mo-color-border); padding-top: 24px; }
 .profile-section h3 { margin: 0; font-size: 1rem; font-weight: 500; line-height: 1.4; }
-.form-help { margin: 0; font-size: .8125rem; line-height: 1.5; color: color-mix(in srgb, var(--mud-palette-text-secondary) 75%, var(--mud-palette-text-primary)); }
+.form-help { margin: 0; font-size: .8125rem; line-height: 1.5; color: color-mix(in srgb, var(--mo-color-text-muted) 75%, var(--mo-color-text)); }
 .headers-title-row, .header-row-heading { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; min-width: 0; }
 .headers-list { display: grid; gap: 16px; min-width: 0; }
-.header-row { display: grid; gap: 12px; padding: 18px; border: 1px solid var(--mud-palette-lines-default); border-radius: 10px; background: var(--mud-palette-background-gray); min-width: 0; }
+.header-row { display: grid; gap: 12px; padding: 18px; border: 1px solid var(--mo-color-border); border-radius: 10px; background: var(--mo-color-surface-muted); min-width: 0; }
 .header-row-heading > span { font-size: .8125rem; font-weight: 500; }
 .connection-grid, .header-fields { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 18px; min-width: 0; }
 .test-result { display: grid; gap: 8px; min-width: 0; overflow-wrap: anywhere; }
@@ -21,11 +21,11 @@
 .external-mcp-form ::deep .mud-input { font-size: .875rem; }
 .external-mcp-form ::deep .mud-input-helper-text { font-size: .75rem; line-height: 1.5; overflow-wrap: anywhere; }
 .external-mcp-form ::deep .mud-button-label, .external-mcp-actions ::deep .mud-button-label { white-space: normal; }
-.external-mcp-actions { display: flex; justify-content: flex-end; flex-wrap: wrap; align-items: center; gap: 8px; padding: 24px; width: 100%; border-top: 1px solid var(--mud-palette-lines-default); }
-.external-mcp-actions ::deep .mud-button-root[aria-disabled="true"] { color: var(--mud-palette-action-disabled); }
-.external-mcp-actions ::deep .mud-button-filled[aria-disabled="true"] { background: var(--mud-palette-action-disabled-background); }
+.external-mcp-actions { display: flex; justify-content: flex-end; flex-wrap: wrap; align-items: center; gap: 8px; padding: 24px; width: 100%; border-top: 1px solid var(--mo-color-border); }
+.external-mcp-actions ::deep .mud-button-root[aria-disabled="true"] { color: var(--mo-color-disabled); }
+.external-mcp-actions ::deep .mud-button-filled[aria-disabled="true"] { background: var(--mo-color-disabled-background); }
 .profile-final-actions { display:flex; align-items:center; gap:8px; }
 @container mcp-editor (max-width: 520px) { .connection-grid, .header-fields { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 600px) { .external-mcp-heading { padding: 16px 56px 16px 16px; } .external-mcp-form, .external-mcp-actions { padding: 16px; } .external-mcp-actions { justify-content:space-between; } .profile-final-actions { margin-inline-start:auto; } }
 
-.external-mcp-actions ::deep .mud-button-filled-primary:not(.mud-disabled):not(:disabled):not([aria-disabled="true"]) { color: var(--mud-palette-text-primary); background: color-mix(in srgb, var(--mud-palette-primary) 8%, var(--mud-palette-surface)); border: 1px solid var(--mud-palette-primary); }
+.external-mcp-actions ::deep .mud-button-filled-primary:not(.mud-disabled):not(:disabled):not([aria-disabled="true"]) { color: var(--mo-color-text); background: color-mix(in srgb, var(--mo-color-accent) 8%, var(--mo-color-surface)); border: 1px solid var(--mo-color-accent); }

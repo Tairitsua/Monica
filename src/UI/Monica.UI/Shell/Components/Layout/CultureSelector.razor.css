@@ -33,8 +33,8 @@
 }
 
 .culture-selector.is-open ::deep .mud-menu-icon-button-activator {
-    color: var(--mud-palette-primary);
-    background: var(--mud-palette-surface);
+    color: var(--mo-color-accent);
+    background: var(--mo-color-surface);
     box-shadow: var(--mo-shell-selected-shadow);
 }
 

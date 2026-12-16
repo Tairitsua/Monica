@@ -5,9 +5,6 @@ using Monica.UI.Shell.Models;
 
 namespace Monica.UI.Shell.Support;
 
-/// <summary>Identifies a Shell-owned HTTP redirect; null denotes the dynamic root-to-home mapping.</summary>
-internal sealed record ShellRouteRedirect(string? Target);
-
 /// <summary>Resolves Shell home and recovery destinations for the current user.</summary>
 public sealed class ShellHomeResolver(
     IOptions<ModuleShellUIOption> options,

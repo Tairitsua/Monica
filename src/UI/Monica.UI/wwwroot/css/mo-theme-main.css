@@ -1,22 +1,24 @@
 /* Monica Theme Main Entry Point */
 /* This is the main CSS file that pulls in all theme-related CSS */
-/* Color is managed by the MudBlazor theme system, CSS is only responsible for component styles */
 
 /* Offline typography defaults are available to every theme. */
 @import url('./mo-fonts.css');
+@import url('./themes/mo-palette.css');
+@import url('./themes/mo-legacy-controls.css');
 
 /* Shared shell layout primitives */
 @import url('./layout/mo-navbar.css');
 @import url('./layout/mo-page-shell.css');
 
 /* Shared component primitives */
+@import url('./components/mo-controls.css');
 @import url('./components/mo-card-surface.css');
 @import url('./components/mo-context-menu.css');
 @import url('./components/mo-navigation-search.css');
 @import url('./components/mo-scrollbar.css');
 
-/* 0. Introduce the baseline MudBlazor-compatible theme hook */
-@import url('./themes/mo-theme-mud-blazor.css');
+/* Classic Material surfaces */
+@import url('./themes/mo-theme-classic.css');
 
 /* 1. Introduce Material Design theme styles */
 @import url('./themes/mo-theme-material-design-3.css');
@@ -40,7 +42,7 @@
 /* Shared component density and adaptive identity, after individual theme treatments. */
 @import url('./themes/mo-theme-components.css');
 
-/* Shared component contracts that respect explicit MudBlazor parameters. */
+/* Shared component density and table presentation. */
 @import url('./components/mo-table.css');
 
 /* Shared visual-language roles for operational pages. */
@@ -57,13 +59,13 @@
 
 /*
  * Shared semantic color contract for first-party Monica UI.
- * Use these only when --mud-palette-* does not express the scenario.
+ * Derive shell and component roles from the document palette.
  * Theme files may override this small contract for their own visual language.
  */
 :root {
-    --mo-appbar-background: color-mix(in srgb, var(--mud-palette-surface) 94%, transparent);
-    --mo-appbar-dark-background: color-mix(in srgb, var(--mud-palette-background) 94%, transparent);
-    --mo-appbar-border-bottom: 1px solid var(--mud-palette-divider);
+    --mo-appbar-background: color-mix(in srgb, var(--mo-color-surface) 94%, transparent);
+    --mo-appbar-dark-background: color-mix(in srgb, var(--mo-color-background) 94%, transparent);
+    --mo-appbar-border-bottom: 1px solid var(--mo-color-divider);
     --mo-appbar-box-shadow: none;
     --mo-appbar-backdrop-filter: blur(10px);
     --mo-appbar-padding-inline: 24px;
@@ -71,59 +73,59 @@
 
     --mo-navbar-brand-gap: 12px;
     --mo-navbar-brand-padding: 0;
-    --mo-navbar-brand-radius: var(--mud-default-borderradius);
+    --mo-navbar-brand-radius: var(--mo-radius-default);
     --mo-navbar-brand-hover-background: transparent;
     --mo-navbar-brand-hover-opacity: 0.8;
     --mo-navbar-brand-logo-size: 40px;
     --mo-navbar-brand-name-size: 20px;
     --mo-navbar-brand-name-weight: 700;
-    --mo-navbar-control-radius: var(--mud-default-borderradius);
-    --mo-navbar-action-color: var(--mud-palette-text-secondary);
-    --mo-navbar-action-hover-color: var(--mud-palette-text-primary);
-    --mo-navbar-action-hover-background: var(--mud-palette-action-default-hover);
-    --mo-navbar-divider-color: var(--mud-palette-divider);
+    --mo-navbar-control-radius: var(--mo-radius-default);
+    --mo-navbar-action-color: var(--mo-color-text-muted);
+    --mo-navbar-action-hover-color: var(--mo-color-text);
+    --mo-navbar-action-hover-background: var(--mo-color-hover);
+    --mo-navbar-divider-color: var(--mo-color-divider);
 
-    --mo-color-brand-background: var(--mud-palette-primary);
-    --mo-color-brand-foreground: var(--mud-palette-primary-text);
-    --mo-color-brand-accent: var(--mud-palette-primary-text);
-    --mo-color-navigation-rail-background: var(--mud-palette-background-gray);
-    --mo-color-navigation-rail-text: var(--mud-palette-text-secondary);
-    --mo-color-navigation-context-background: var(--mud-palette-drawer-background);
+    --mo-color-brand-background: var(--mo-color-accent);
+    --mo-color-brand-foreground: var(--mo-color-on-accent);
+    --mo-color-brand-accent: var(--mo-color-on-accent);
+    --mo-color-navigation-rail-background: var(--mo-color-surface-muted);
+    --mo-color-navigation-rail-text: var(--mo-color-text-muted);
+    --mo-color-navigation-context-background: var(--mo-color-sidebar);
     --mo-color-shell-frame: var(--mo-color-navigation-context-background);
-    --mo-color-shell-frame-text: var(--mud-palette-text-primary);
-    --mo-color-shell-frame-muted: var(--mud-palette-text-secondary);
-    --mo-color-shell-frame-hover: var(--mud-palette-action-default-hover);
-    --mo-color-role-third: var(--mud-palette-secondary);
-    --mo-shell-selected-shadow: 0 0 0 1px color-mix(in srgb, var(--mud-palette-text-primary) 7%, transparent), 0 1px 2px color-mix(in srgb, var(--mud-palette-text-primary) 7%, transparent);
+    --mo-color-shell-frame-text: var(--mo-color-text);
+    --mo-color-shell-frame-muted: var(--mo-color-text-muted);
+    --mo-color-shell-frame-hover: var(--mo-color-hover);
+    --mo-color-role-third: var(--mo-color-secondary);
+    --mo-shell-selected-shadow: 0 0 0 1px color-mix(in srgb, var(--mo-color-text) 7%, transparent), 0 1px 2px color-mix(in srgb, var(--mo-color-text) 7%, transparent);
 
-    --mo-color-page-hero-background: color-mix(in srgb, var(--mud-palette-primary) 12%, var(--mud-palette-surface));
-    --mo-color-page-hero-text: var(--mud-palette-text-primary);
-    --mo-color-page-hero-action: var(--mud-palette-primary);
+    --mo-color-page-hero-background: color-mix(in srgb, var(--mo-color-accent) 12%, var(--mo-color-surface));
+    --mo-color-page-hero-text: var(--mo-color-text);
+    --mo-color-page-hero-action: var(--mo-color-accent);
 
-    --mo-color-highlight-background: rgba(var(--mud-palette-warning-rgb), 0.26);
-    --mo-color-highlight-text: var(--mud-palette-text-primary);
+    --mo-color-highlight-background: rgba(var(--mo-color-warning-rgb), 0.26);
+    --mo-color-highlight-text: var(--mo-color-text);
 
-    --mo-color-code-key: var(--mud-palette-primary);
-    --mo-color-code-string: var(--mud-palette-success);
-    --mo-color-code-number: var(--mud-palette-info);
-    --mo-color-code-boolean: var(--mud-palette-secondary);
-    --mo-color-code-null: var(--mud-palette-text-secondary);
+    --mo-color-code-key: var(--mo-color-accent);
+    --mo-color-code-string: var(--mo-color-success);
+    --mo-color-code-number: var(--mo-color-info);
+    --mo-color-code-boolean: var(--mo-color-secondary);
+    --mo-color-code-null: var(--mo-color-text-muted);
 
-    --mo-color-state-info-soft-background: rgba(var(--mud-palette-info-rgb), 0.12);
-    --mo-color-state-info-soft-text: var(--mud-palette-info);
-    --mo-color-state-info-soft-border: rgba(var(--mud-palette-info-rgb), 0.26);
+    --mo-color-state-info-soft-background: rgba(var(--mo-color-info-rgb), 0.12);
+    --mo-color-state-info-soft-text: var(--mo-color-info-solid);
+    --mo-color-state-info-soft-border: rgba(var(--mo-color-info-rgb), 0.26);
 
-    --mo-color-state-success-soft-background: rgba(var(--mud-palette-success-rgb), 0.12);
-    --mo-color-state-success-soft-text: var(--mud-palette-success);
-    --mo-color-state-success-soft-border: rgba(var(--mud-palette-success-rgb), 0.26);
+    --mo-color-state-success-soft-background: rgba(var(--mo-color-success-rgb), 0.12);
+    --mo-color-state-success-soft-text: var(--mo-color-success-solid);
+    --mo-color-state-success-soft-border: rgba(var(--mo-color-success-rgb), 0.26);
 
-    --mo-color-state-warning-soft-background: rgba(var(--mud-palette-warning-rgb), 0.16);
-    --mo-color-state-warning-soft-text: var(--mud-palette-warning);
-    --mo-color-state-warning-soft-border: rgba(var(--mud-palette-warning-rgb), 0.28);
+    --mo-color-state-warning-soft-background: rgba(var(--mo-color-warning-rgb), 0.16);
+    --mo-color-state-warning-soft-text: var(--mo-color-warning-solid);
+    --mo-color-state-warning-soft-border: rgba(var(--mo-color-warning-rgb), 0.28);
 
-    --mo-color-state-error-soft-background: rgba(var(--mud-palette-error-rgb), 0.12);
-    --mo-color-state-error-soft-text: var(--mud-palette-error);
-    --mo-color-state-error-soft-border: rgba(var(--mud-palette-error-rgb), 0.26);
+    --mo-color-state-error-soft-background: rgba(var(--mo-color-error-rgb), 0.12);
+    --mo-color-state-error-soft-text: var(--mo-color-error-solid);
+    --mo-color-state-error-soft-border: rgba(var(--mo-color-error-rgb), 0.26);
 
     --mo-appbar-menu-item-background: transparent;
     --mo-appbar-menu-item-border: 1px solid transparent;
@@ -134,8 +136,8 @@
     --mo-appbar-menu-item-padding-inline: 16px;
     --mo-appbar-menu-item-min-height: 42px;
     --mo-appbar-menu-item-gap: 12px;
-    --mo-appbar-menu-item-text: var(--mud-palette-text-primary);
-    --mo-appbar-menu-item-icon: var(--mud-palette-text-secondary);
+    --mo-appbar-menu-item-text: var(--mo-color-text);
+    --mo-appbar-menu-item-icon: var(--mo-color-text-muted);
     --mo-appbar-menu-item-font-family: inherit;
     --mo-appbar-menu-item-font-size: 0.875rem;
     --mo-appbar-menu-item-font-weight: 400;
@@ -143,16 +145,16 @@
     --mo-appbar-menu-item-text-transform: none;
     --mo-appbar-menu-item-shadow: none;
     --mo-appbar-menu-item-transform: none;
-    --mo-appbar-menu-item-hover-background: var(--mud-palette-action-default-hover);
+    --mo-appbar-menu-item-hover-background: var(--mo-color-hover);
     --mo-appbar-menu-item-hover-border: var(--mo-appbar-menu-item-border);
-    --mo-appbar-menu-item-hover-text: var(--mud-palette-primary);
-    --mo-appbar-menu-item-hover-icon: var(--mud-palette-primary);
+    --mo-appbar-menu-item-hover-text: var(--mo-color-accent);
+    --mo-appbar-menu-item-hover-icon: var(--mo-color-accent);
     --mo-appbar-menu-item-hover-shadow: var(--mo-appbar-menu-item-shadow);
     --mo-appbar-menu-item-hover-transform: var(--mo-appbar-menu-item-transform);
-    --mo-appbar-menu-item-active-background: rgba(var(--mud-palette-primary-rgb), 0.12);
+    --mo-appbar-menu-item-active-background: rgba(var(--mo-color-accent-rgb), 0.12);
     --mo-appbar-menu-item-active-border: var(--mo-appbar-menu-item-border);
-    --mo-appbar-menu-item-active-text: var(--mud-palette-primary);
-    --mo-appbar-menu-item-active-icon: var(--mud-palette-primary);
+    --mo-appbar-menu-item-active-text: var(--mo-color-accent);
+    --mo-appbar-menu-item-active-icon: var(--mo-color-accent);
     --mo-appbar-menu-item-active-font-weight: 500;
     --mo-appbar-menu-item-active-shadow: var(--mo-appbar-menu-item-shadow);
     --mo-appbar-menu-item-active-transform: var(--mo-appbar-menu-item-transform);
@@ -285,7 +287,7 @@ html {
     .drag-icon-options,
     .mud-menu .mud-icon-button-label
 ) {
-    color: var(--mud-palette-text-secondary);
+    color: var(--mo-color-text-muted);
     opacity: 0.64;
     transition: color 140ms ease-out, opacity 140ms ease-out;
 }
@@ -300,7 +302,7 @@ html {
     .sort-direction-icon.mud-direction-asc,
     .sort-direction-icon.mud-direction-desc
 ) {
-    color: var(--mud-palette-text-primary);
+    color: var(--mo-color-text);
     opacity: 1;
 }
 

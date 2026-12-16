@@ -27,7 +27,7 @@
     <TabPanels>
         @if (IsTextPage)
         {
-            <MudTabPanel Text="@L["Sheet:Provenance"]" Icon="@MoIcons.FileSearch">
+            <MoTab Label="@L["Sheet:Provenance"]" Icon="@MoIcons.FileSearch">
                 <div class="ut-sheet-section">
                     <div class="ut-sheet-bar">
                         <h3>@L["Sheet:Accepted"]</h3>
@@ -72,11 +72,11 @@
                         <p class="ut-sheet-note">@L["Sheet:NoAttempted"]</p>
                     }
                 </div>
-            </MudTabPanel>
+            </MoTab>
         }
         else
         {
-            <MudTabPanel Text="@L["Sheet:Evidence"]" Icon="@MoIcons.FileCode">
+            <MoTab Label="@L["Sheet:Evidence"]" Icon="@MoIcons.FileCode">
                 <div class="ut-sheet-section">
                     @if (!string.IsNullOrEmpty(RunId) && InspectedRun is null)
                     {
@@ -125,15 +125,15 @@
                         </MoContentState>
                     }
                 </div>
-            </MudTabPanel>
-            <MudTabPanel Text="@L["Trail:Title"]" Icon="@MoIcons.History" BadgeData="@ProbeTrail.Count" BadgeColor="Color.Default">
+            </MoTab>
+            <MoTab Label="@L["Trail:Title"]" Icon="@MoIcons.History" Count="@ProbeTrail.Count">
                 <div class="ut-sheet-section">
                     <p class="ut-sheet-note">@L["Trail:Scope"]</p>
                     <ConnectivityProbeTrail Runs="@ProbeTrail" LatestRunId="@LatestProbe?.Id" IsBusy="@ProbeBusy" SelectedRun="@(InspectedRun?.Id)" OnInspect="InspectRunAsync" OnLoad="OnLoadProbe" />
                 </div>
-            </MudTabPanel>
+            </MoTab>
         }
-        <MudTabPanel Text="@L["Sheet:Options"]" Icon="@MoIcons.Sliders">
+        <MoTab Label="@L["Sheet:Options"]" Icon="@MoIcons.Sliders">
             <div class="ut-sheet-section">
                 <h3>@L[IsTextPage ? "Sheet:TextLimits" : "Sheet:EffectiveOptions"]</h3>
                 <p class="ut-sheet-note">@L[IsTextPage ? "Sheet:TextOptionsNote" : "Sheet:OptionsNote"]</p>
@@ -177,7 +177,7 @@
                     }
                 </ul>
             </div>
-        </MudTabPanel>
+        </MoTab>
     </TabPanels>
 </MoSideSheet>
 

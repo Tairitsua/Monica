@@ -6,23 +6,23 @@
 .execution-filter__field ::deep .mud-select { min-width: 0; width: 100%; }
 .execution-filter__actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; padding-block-start: 4px; }
 .execution-filter__actions ::deep .mo-button { min-height: 40px; border-radius: 6px !important; font-size: 13px; }
-.execution-filter__actions ::deep .mo-button[data-variant="outlined"]:not(:disabled) { color: var(--mud-palette-text-primary); }
-.execution-filter__actions ::deep .mo-button[data-variant="filled"][data-tone="primary"]:not(:disabled) { background: color-mix(in srgb, var(--mud-palette-primary) 45%, var(--mud-palette-text-primary)) !important; color: var(--mud-palette-surface) !important; }
-.execution-filter__actions ::deep .mo-button:disabled { color: var(--mud-palette-action-disabled) !important; }
-.execution-filter__actions ::deep .mo-button[data-variant="filled"][data-tone="primary"]:disabled { background: var(--mud-palette-action-disabled-background) !important; }
+.execution-filter__actions ::deep .mo-button[data-variant="outlined"]:not(:disabled) { color: var(--mo-color-text); }
+.execution-filter__actions ::deep .mo-button[data-variant="filled"][data-tone="primary"]:not(:disabled) { background: color-mix(in srgb, var(--mo-color-accent) 45%, var(--mo-color-text)) !important; color: var(--mo-color-surface) !important; }
+.execution-filter__actions ::deep .mo-button:disabled { color: var(--mo-color-disabled) !important; }
+.execution-filter__actions ::deep .mo-button[data-variant="filled"][data-tone="primary"]:disabled { background: var(--mo-color-disabled-background) !important; }
 .execution-filter__states { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; min-width: 0; }
-.execution-filter__label { margin-inline-end: 4px; color: color-mix(in srgb, var(--mud-palette-text-secondary) 25%, var(--mud-palette-text-primary)); font-size: 12px; line-height: 1.5; }
-.execution-filter__state { --state-tone: var(--mud-palette-info); display: inline-flex; align-items: center; gap: 7px; max-width: 100%; min-height: 34px; padding: 6px 11px; border: 1px solid color-mix(in srgb, var(--state-tone) 35%, var(--mud-palette-lines-default)); border-radius: 6px; background: var(--mud-palette-surface); color: color-mix(in srgb, var(--state-tone) 25%, var(--mud-palette-text-primary)); font: inherit; font-size: 13px; font-weight: 400; line-height: 1.5; cursor: pointer; }
-.execution-filter__state[data-state="all"] { --state-tone: var(--mud-palette-text-secondary); }
-.execution-filter__state[data-state="running"] { --state-tone: var(--mud-palette-info); }
-.execution-filter__state[data-state="succeeded"] { --state-tone: var(--mud-palette-success); }
-.execution-filter__state[data-state="failed"] { --state-tone: var(--mud-palette-error); }
-.execution-filter__state[data-state="cancelled"] { --state-tone: var(--mud-palette-text-secondary); }
-.execution-filter__state[data-state="skipped"] { --state-tone: var(--mud-palette-warning); }
-.execution-filter__state[aria-pressed="true"] { border-color: color-mix(in srgb, var(--state-tone) 55%, var(--mud-palette-text-primary)); background-color: color-mix(in srgb, var(--state-tone) 12%, var(--mud-palette-surface)); font-weight: 500; }
-.execution-filter__state:hover:not(:disabled) { border-color: color-mix(in srgb, var(--state-tone) 45%, var(--mud-palette-text-primary)); background-color: color-mix(in srgb, var(--state-tone) 8%, var(--mud-palette-surface)); }
-.execution-filter__state:focus-visible { outline: 2px solid color-mix(in srgb, var(--mud-palette-primary) 55%, var(--mud-palette-text-primary)); outline-offset: 2px; }
-.execution-filter__state:disabled { cursor: progress; color: var(--mud-palette-action-disabled); }
+.execution-filter__label { margin-inline-end: 4px; color: color-mix(in srgb, var(--mo-color-text-muted) 25%, var(--mo-color-text)); font-size: 12px; line-height: 1.5; }
+.execution-filter__state { --state-tone: var(--mo-color-info); display: inline-flex; align-items: center; gap: 7px; max-width: 100%; min-height: 34px; padding: 6px 11px; border: 1px solid color-mix(in srgb, var(--state-tone) 35%, var(--mo-color-border)); border-radius: 6px; background: var(--mo-color-surface); color: color-mix(in srgb, var(--state-tone) 25%, var(--mo-color-text)); font: inherit; font-size: 13px; font-weight: 400; line-height: 1.5; cursor: pointer; }
+.execution-filter__state[data-state="all"] { --state-tone: var(--mo-color-text-muted); }
+.execution-filter__state[data-state="running"] { --state-tone: var(--mo-color-info); }
+.execution-filter__state[data-state="succeeded"] { --state-tone: var(--mo-color-success); }
+.execution-filter__state[data-state="failed"] { --state-tone: var(--mo-color-error); }
+.execution-filter__state[data-state="cancelled"] { --state-tone: var(--mo-color-text-muted); }
+.execution-filter__state[data-state="skipped"] { --state-tone: var(--mo-color-warning); }
+.execution-filter__state[aria-pressed="true"] { border-color: color-mix(in srgb, var(--state-tone) 55%, var(--mo-color-text)); background-color: color-mix(in srgb, var(--state-tone) 12%, var(--mo-color-surface)); font-weight: 500; }
+.execution-filter__state:hover:not(:disabled) { border-color: color-mix(in srgb, var(--state-tone) 45%, var(--mo-color-text)); background-color: color-mix(in srgb, var(--state-tone) 8%, var(--mo-color-surface)); }
+.execution-filter__state:focus-visible { outline: 2px solid color-mix(in srgb, var(--mo-color-accent) 55%, var(--mo-color-text)); outline-offset: 2px; }
+.execution-filter__state:disabled { cursor: progress; color: var(--mo-color-disabled); }
 .execution-filter__state ::deep .mo-icon { flex: none; width: 17px; height: 17px; }
 
 @container execution-filter (max-width: 850px) {

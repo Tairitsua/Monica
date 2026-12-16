@@ -3,6 +3,7 @@
 @using Monica.AI.UI.Localization
 @using Monica.AI.UI.Shared.Components
 @using Monica.AI.UI.UIAgentCapabilities.State
+@using Monica.UI.Shared.Components.Dialogs
 @using Monica.UI.Shared.Components.Json
 @using Monica.UI.Shared.Components.Visual
 @using Monica.UI.Shared.Services
@@ -33,7 +34,7 @@ else
             </span>
         </Subtitle>
         <TabPanels>
-            <MudTabPanel Text="@L["Workspace:Overview"]">
+            <MoTab Label="@L["Workspace:Overview"]">
                 <div class="capability-evidence">
                     <div class="capability-evidence-toolbar">
                         @if (entry.Kind == AgentCapabilityKind.Mcp && OnProbe.HasDelegate)
@@ -152,8 +153,8 @@ else
                         </section>
                     }
                 </div>
-            </MudTabPanel>
-            <MudTabPanel Text="@L["Workspace:ToolsAndSchema", entry.Tools.Count]">
+            </MoTab>
+            <MoTab Label="@L["Workspace:ToolsAndSchema", entry.Tools.Count]">
                 <div class="capability-evidence">
                     @if (entry.DiscoveryError is { } failure)
                     {
@@ -210,10 +211,10 @@ else
                         </article>
                     }
                 </div>
-            </MudTabPanel>
+            </MoTab>
             @if (entry.Kind == AgentCapabilityKind.Skill)
             {
-                <MudTabPanel Text="@L["Workspace:InstructionsResources"]">
+                <MoTab Label="@L["Workspace:InstructionsResources"]">
                     <div class="capability-evidence">
                         @if (!string.IsNullOrWhiteSpace(entry.Content))
                         {
@@ -239,7 +240,7 @@ else
                             <MoContentState Compact="true">@L["Workspace:NoResources"]</MoContentState>
                         }
                     </div>
-                </MudTabPanel>
+                </MoTab>
             }
         </TabPanels>
     </AIWorkspaceRecordSheet>

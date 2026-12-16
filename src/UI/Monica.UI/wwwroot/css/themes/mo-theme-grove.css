@@ -4,16 +4,16 @@
 .mo-theme-grove-light,
 .mo-theme-grove-dark {
     --mo-scrollbar-radius: 999px;
-    --mo-color-scrollbar-thumb: color-mix(in srgb, var(--mud-palette-primary) 34%, transparent);
-    --mo-color-scrollbar-thumb-hover: color-mix(in srgb, var(--mud-palette-primary) 60%, transparent);
-    --mo-color-scrollbar-thumb-active: color-mix(in srgb, var(--mud-palette-primary) 84%, transparent);
-    --mo-grove-font-body: var(--mud-typography-default-family, var(--mo-font-family-body));
-    --mo-grove-font-display: var(--mud-typography-h1-family, var(--mo-font-family-display));
+    --mo-color-scrollbar-thumb: color-mix(in srgb, var(--mo-color-accent) 34%, transparent);
+    --mo-color-scrollbar-thumb-hover: color-mix(in srgb, var(--mo-color-accent) 60%, transparent);
+    --mo-color-scrollbar-thumb-active: color-mix(in srgb, var(--mo-color-accent) 84%, transparent);
+    --mo-grove-font-body: var(--mo-font-family-body);
+    --mo-grove-font-display: var(--mo-font-family-display);
     --mo-grove-font-mono: var(--mo-font-family-mono);
     --mo-grove-radius-control: 6px;
     --mo-grove-radius-surface: 8px;
     --mo-grove-radius-overlay: 12px;
-    --mo-grove-focus-ring: color-mix(in srgb, var(--mud-palette-primary) 20%, transparent);
+    --mo-grove-focus-ring: color-mix(in srgb, var(--mo-color-accent) 20%, transparent);
     --mo-button-border-radius: var(--mo-grove-radius-control);
     --mo-card-border-radius: var(--mo-grove-radius-surface);
     --mo-card-padding: 20px;
@@ -21,31 +21,31 @@
     --mo-input-border-radius: var(--mo-grove-radius-control);
     --mo-chip-border-radius: 4px;
     --mo-nav-menu-border-radius: var(--mo-grove-radius-surface);
-    --mo-tooltip-bg: var(--mud-palette-dark);
-    --mo-tooltip-text: var(--mud-palette-dark-text);
-    --mo-tooltip-border: var(--mud-palette-divider);
-    --mo-color-page-hero-background: var(--mud-palette-dark);
-    --mo-color-page-hero-text: var(--mud-palette-dark-text);
-    --mo-color-page-hero-action: var(--mud-palette-dark-text);
-    --mo-color-navigation-context-background: var(--mud-palette-drawer-background);
+    --mo-tooltip-bg: var(--mo-color-inverse);
+    --mo-tooltip-text: var(--mo-color-on-inverse);
+    --mo-tooltip-border: var(--mo-color-divider);
+    --mo-color-page-hero-background: var(--mo-color-inverse);
+    --mo-color-page-hero-text: var(--mo-color-on-inverse);
+    --mo-color-page-hero-action: var(--mo-color-on-inverse);
+    --mo-color-navigation-context-background: var(--mo-color-sidebar);
 }
 
 :root[data-theme="grove-light"],
 .mo-theme-grove-light {
-    --mo-color-navigation-rail-background: var(--mud-palette-dark);
-    --mo-color-navigation-rail-text: var(--mud-palette-dark-text);
+    --mo-color-navigation-rail-background: var(--mo-color-inverse);
+    --mo-color-navigation-rail-text: var(--mo-color-on-inverse);
 }
 
 :root[data-theme="grove-dark"],
 .mo-theme-grove-dark {
-    --mo-color-navigation-rail-background: color-mix(in srgb, var(--mud-palette-background) 92%, var(--mud-palette-dark));
-    --mo-color-navigation-rail-text: var(--mud-palette-dark-text);
+    --mo-color-navigation-rail-background: color-mix(in srgb, var(--mo-color-background) 92%, var(--mo-color-inverse));
+    --mo-color-navigation-rail-text: var(--mo-color-on-inverse);
 }
 
 .mo-theme-grove-light,
 .mo-theme-grove-dark {
-    color: var(--mud-palette-text-primary);
-    background: var(--mud-palette-background);
+    color: var(--mo-color-text);
+    background: var(--mo-color-background);
     font-family: var(--mo-grove-font-body);
 }
 
@@ -76,14 +76,14 @@
 
 .mo-theme-grove-light .mud-input-outlined:focus-within .mud-input-outlined-border,
 .mo-theme-grove-dark .mud-input-outlined:focus-within .mud-input-outlined-border {
-    border-color: var(--mud-palette-primary) !important;
+    border-color: var(--mo-color-accent) !important;
     box-shadow: 0 0 0 3px var(--mo-grove-focus-ring);
 }
 
 .mo-theme-grove-light .mud-card:not(.mo-self-painted),
 .mo-theme-grove-dark .mud-card:not(.mo-self-painted) {
-    background: var(--mud-palette-surface);
-    border: 1px solid var(--mud-palette-lines-default) !important;
+    background: var(--mo-color-surface);
+    border: 1px solid var(--mo-color-border) !important;
     border-radius: var(--mo-card-border-radius) !important;
 }
 
@@ -94,9 +94,9 @@
 
 .mo-theme-grove-light :is(.mud-table-container, .mud-data-grid),
 .mo-theme-grove-dark :is(.mud-table-container, .mud-data-grid) {
-    border: 1px solid var(--mud-palette-lines-default);
+    border: 1px solid var(--mo-color-border);
     border-radius: var(--mo-grove-radius-surface);
-    background: var(--mud-palette-surface);
+    background: var(--mo-color-surface);
 }
 
 .mo-theme-grove-light .mud-chip,
@@ -114,21 +114,21 @@
 
 .mo-theme-grove-light :is(.mud-tabs.mud-tabs-rounded, .mud-tabs.mud-paper-outlined, .mud-tabs[class*="mud-elevation-"]),
 .mo-theme-grove-dark :is(.mud-tabs.mud-tabs-rounded, .mud-tabs.mud-paper-outlined, .mud-tabs[class*="mud-elevation-"]) {
-    border: 1px solid var(--mud-palette-lines-default);
+    border: 1px solid var(--mo-color-border);
     border-radius: var(--mo-grove-radius-surface);
-    background: var(--mud-palette-surface);
+    background: var(--mo-color-surface);
     box-shadow: none;
 }
 
 .mo-theme-grove-light .mud-tabs > .mud-tabs-tabbar,
 .mo-theme-grove-dark .mud-tabs > .mud-tabs-tabbar {
-    border-bottom: 1px solid var(--mud-palette-lines-default);
-    background: var(--mud-palette-surface);
+    border-bottom: 1px solid var(--mo-color-border);
+    background: var(--mo-color-surface);
 }
 
 .mo-theme-grove-light .mud-tabs > .mud-tabs-panels,
 .mo-theme-grove-dark .mud-tabs > .mud-tabs-panels {
-    background: var(--mud-palette-surface);
+    background: var(--mo-color-surface);
 }
 
 .mo-theme-grove-light .mud-dialog,

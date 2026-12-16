@@ -1,10 +1,10 @@
 .ls-locker-surface > header { flex-wrap: wrap; gap: 8px 10px; }
 .ls-locker-surface > header > .mo-vl-status { margin-inline-start: auto; }
-.ls-locker-surface.is-highlighted { outline: 1px solid var(--mud-palette-info); outline-offset: -1px; }
+.ls-locker-surface.is-highlighted { outline: 1px solid var(--mo-color-info); outline-offset: -1px; }
 .ls-locker-body { display: flex; flex-direction: column; gap: 16px; }
 .ls-consolidated-banner { display: flex; align-items: flex-start; gap: 10px; }
 .ls-consolidated-banner ::deep .mo-vl-callout { flex: 1; }
-.ls-locker-absent { color: var(--mud-palette-text-secondary); font-size: 13px; max-width: 72ch; }
+.ls-locker-absent { color: var(--mo-color-text-muted); font-size: 13px; max-width: 72ch; }
 
 .ls-locker-grid {
     display: grid;
@@ -25,12 +25,12 @@
     min-width: 0;
     padding: 12px 13px;
     border-radius: 8px;
-    background: color-mix(in srgb, var(--mo-vl-role) 6%, var(--mud-palette-background));
-    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--mo-vl-role) 20%, var(--mud-palette-divider));
+    background: color-mix(in srgb, var(--mo-vl-role) 6%, var(--mo-color-background));
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--mo-vl-role) 20%, var(--mo-color-divider));
 }
-.ls-g-label { color: var(--mud-palette-text-secondary); font-size: 11.5px; font-weight: 500; }
-.ls-guarantee-status { display: flex; align-items: center; gap: 8px; color: color-mix(in srgb, var(--mo-vl-role) 72%, var(--mud-palette-text-primary)); font-size: 12.5px; font-weight: 500; }
-.ls-guarantee p { color: var(--mud-palette-text-secondary); font-size: 11.5px; line-height: 1.45; }
+.ls-g-label { color: var(--mo-color-text-muted); font-size: 11.5px; font-weight: 500; }
+.ls-guarantee-status { display: flex; align-items: center; gap: 8px; color: color-mix(in srgb, var(--mo-vl-role) 72%, var(--mo-color-text)); font-size: 12.5px; font-weight: 500; }
+.ls-guarantee p { color: var(--mo-color-text-muted); font-size: 11.5px; line-height: 1.45; }
 
 /* LockKeyNormalizer live preview */
 .ls-normalizer {
@@ -39,10 +39,10 @@
     gap: 8px;
     padding: 12px 14px;
     border-radius: 8px;
-    background: var(--mud-palette-background-gray);
+    background: var(--mo-color-surface-muted);
 }
-.ls-normalizer-head { display: flex; align-items: center; gap: 7px; color: var(--mud-palette-text-secondary); }
-.ls-normalizer-head h3 { font-size: 12.5px; font-weight: 600; color: var(--mud-palette-text-primary); }
+.ls-normalizer-head { display: flex; align-items: center; gap: 7px; color: var(--mo-color-text-muted); }
+.ls-normalizer-head h3 { font-size: 12.5px; font-weight: 600; color: var(--mo-color-text); }
 .ls-normalizer-row {
     display: grid;
     grid-template-columns: minmax(180px, 1fr) auto minmax(220px, 1.35fr);
@@ -53,13 +53,13 @@
     width: 100%;
     height: 34px;
     padding: 0 10px;
-    border: 1px solid var(--mud-palette-lines-inputs);
+    border: 1px solid var(--mo-color-input-border);
     border-radius: 6px;
-    background: var(--mud-palette-surface);
-    color: var(--mud-palette-text-primary);
+    background: var(--mo-color-surface);
+    color: var(--mo-color-text);
     font: 12.5px var(--mo-font-family-mono);
 }
-.ls-normalizer-arrow { color: var(--mud-palette-text-secondary); display: inline-flex; }
+.ls-normalizer-arrow { color: var(--mo-color-text-muted); display: inline-flex; }
 .ls-normalizer-out {
     display: flex;
     flex-wrap: wrap;
@@ -69,14 +69,14 @@
     min-height: 34px;
     padding: 5px 8px 5px 10px;
     border-radius: 6px;
-    background: var(--mud-palette-surface);
-    box-shadow: inset 0 0 0 1px var(--mud-palette-divider);
+    background: var(--mo-color-surface);
+    box-shadow: inset 0 0 0 1px var(--mo-color-divider);
 }
-.ls-normalizer-out-label { flex: none; color: var(--mud-palette-text-secondary); font-size: 11.5px; }
+.ls-normalizer-out-label { flex: none; color: var(--mo-color-text-muted); font-size: 11.5px; }
 .ls-normalizer-out code {
     flex: 1;
     min-width: 0;
-    color: var(--mud-palette-text-primary);
+    color: var(--mo-color-text);
     font-size: 12.5px;
     font-weight: 500;
     overflow-wrap: anywhere;
@@ -86,18 +86,18 @@
     display: flex;
     align-items: flex-start;
     gap: 8px;
-    color: var(--mud-palette-text-secondary);
+    color: var(--mo-color-text-muted);
     font-size: 12px;
     line-height: 1.55;
 }
-.ls-locker-boundary ::deep .mo-icon { flex: none; margin-top: 2px; color: var(--mud-palette-text-secondary); }
+.ls-locker-boundary ::deep .mo-icon { flex: none; margin-top: 2px; color: var(--mo-color-text-muted); }
 
 .ls-locker-compare summary {
     display: inline-flex;
     align-items: center;
     gap: 6px;
     cursor: pointer;
-    color: var(--mud-palette-text-secondary);
+    color: var(--mo-color-text-muted);
     font-size: 12.5px;
     font-weight: 500;
     list-style: none;
@@ -111,16 +111,16 @@
     align-items: center;
     gap: 7px;
     background: transparent;
-    color: var(--mud-palette-text-primary);
+    color: var(--mo-color-text);
     font-weight: 600;
     white-space: normal;
 }
 .ls-compare-table tr.is-current > * {
-    background: color-mix(in srgb, var(--mud-palette-primary) 5%, var(--mud-palette-surface));
+    background: color-mix(in srgb, var(--mo-color-accent) 5%, var(--mo-color-surface));
 }
 .ls-compare-table tr.is-highlighted-row td,
 .ls-compare-table tr.is-highlighted-row th[scope="row"] {
-    background: color-mix(in srgb, var(--mud-palette-info) 8%, var(--mud-palette-surface));
+    background: color-mix(in srgb, var(--mo-color-info) 8%, var(--mo-color-surface));
 }
 
 /* ---------- Footer ---------- */
@@ -133,21 +133,21 @@
     gap: 6px 12px;
     min-height: 38px;
     padding: 8px 0;
-    border-bottom: 1px dashed var(--mud-palette-divider);
+    border-bottom: 1px dashed var(--mo-color-divider);
     font-size: 12.5px;
 }
-.ls-locker-facts dt { min-width: 0; color: var(--mud-palette-text-secondary); overflow-wrap: anywhere; }
+.ls-locker-facts dt { min-width: 0; color: var(--mo-color-text-muted); overflow-wrap: anywhere; }
 .ls-locker-facts dd { display: flex; align-items: center; gap: 4px; margin: 0; overflow-wrap: anywhere; }
 .ls-locker-facts code { font: 12.5px var(--mo-font-family-mono); }
 .ls-locker-body ::deep .mud-icon-button { padding: 4px; }
 .ls-locker-body ::deep .mud-icon-button svg { width: 14px; height: 14px; }
 .ls-normalizer-in { outline: none; }
-.ls-normalizer-in:focus-visible { box-shadow: inset 0 0 0 1.5px var(--mud-palette-primary); }
+.ls-normalizer-in:focus-visible { box-shadow: inset 0 0 0 1.5px var(--mo-color-accent); }
 .ls-compare-table { width: 100%; border-spacing: 0; font-size: 13px; }
-.ls-compare-table thead th { padding: 9px 14px; background: var(--mud-palette-background-gray); color: var(--mud-palette-text-secondary); font-size: 12px; font-weight: 500; }
+.ls-compare-table thead th { padding: 9px 14px; background: var(--mo-color-surface-muted); color: var(--mo-color-text-muted); font-size: 12px; font-weight: 500; }
 .ls-compare-table thead th:first-child { border-start-start-radius: 8px; }
 .ls-compare-table thead th:last-child { border-start-end-radius: 8px; }
-.ls-compare-table :is(td, th) { text-align: start; border-bottom: 1px solid var(--mud-palette-divider); }
+.ls-compare-table :is(td, th) { text-align: start; border-bottom: 1px solid var(--mo-color-divider); }
 .ls-compare-table tbody td { padding: 11px 14px; }
 .ls-compare-table th > .mo-vl-capsule { display: table; margin-block-start: 5px; }
 @container page (max-width: 960px) {
@@ -163,8 +163,8 @@
     .ls-locker-guarantees { grid-template-columns: minmax(0, 1fr); }
     .ls-locker-facts > div { grid-template-columns: minmax(0, 1fr); gap: 3px; }
     .ls-compare-table thead { display: none; }
-    .ls-compare-table tr { display: block; padding: 10px 0; border-bottom: 1px solid var(--mud-palette-divider); }
+    .ls-compare-table tr { display: block; padding: 10px 0; border-bottom: 1px solid var(--mo-color-divider); }
     .ls-compare-table th[scope="row"], .ls-compare-table tbody td { display: flex; justify-content: space-between; gap: 12px; padding: 4px 8px; border: 0; text-align: end; }
     .ls-compare-table th[scope="row"] { justify-content: flex-start; text-align: start; }
-    .ls-compare-table td::before { content: attr(data-label); color: var(--mud-palette-text-secondary); font-size: 12px; text-align: start; flex: 0 0 37%; }
+    .ls-compare-table td::before { content: attr(data-label); color: var(--mo-color-text-muted); font-size: 12px; text-align: start; flex: 0 0 37%; }
 }

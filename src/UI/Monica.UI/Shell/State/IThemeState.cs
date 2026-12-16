@@ -1,59 +1,39 @@
-using MudBlazor;
 using Monica.UI.Theming;
 
 namespace Monica.UI.Shell.State;
 
 /// <summary>
-/// Theme service interface - provides theme management and color conversion functions
+/// The current Console circuit's user preference and resolved appearance.
+/// Colors are inherited from the document palette, including by overlays and charts.
 /// </summary>
 public interface IThemeState
 {
     /// <summary>
-    /// theme change event
+    /// Raised after a preference change or a change to the effective system color mode.
+    /// Subscribers should detach when their owner is disposed.
     /// </summary>
     event Action? OnThemeChanged;
 
-    /// <summary>
-    /// Whether it is dark mode
-    /// </summary>
+    /// <summary>The selected theme and color mode, independent of the current system appearance.</summary>
+    ThemePreference Preference { get; }
+
+    /// <summary>Gets the effective mode. Setting a value explicitly leaves system mode.</summary>
     bool IsDarkMode { get; set; }
 
-    /// <summary>
-    /// Current MudBlazor theme
-    /// </summary>
-    MudTheme CurrentTheme { get; }
-
-    /// <summary>
-    /// Current theme identity.
-    /// </summary>
+    /// <summary>Gets or selects a theme without changing the color mode preference.</summary>
     MonicaThemeKind CurrentThemeKind { get; set; }
 
-    /// <summary>
-    /// Applies the selected theme and mode as one state transition.
-    /// </summary>
-    /// <param name="themeKind">Selected theme identity.</param>
-    /// <param name="isDarkMode">Whether the theme should use the dark palette.</param>
-    void SetTheme(MonicaThemeKind themeKind, bool isDarkMode);
+    /// <summary>Applies one preference and raises at most one notification.</summary>
+    /// <param name="themeKind">Built-in identity. Unknown values resolve to the default theme.</param>
+    /// <param name="isDarkMode">Explicit dark or light mode, or <see langword="null"/> to follow the system.</param>
+    void SetTheme(MonicaThemeKind themeKind, bool? isDarkMode);
 
-    /// <summary>
-    /// Switch theme mode (light and dark switching)
-    /// </summary>
+    /// <summary>Selects the opposite of the effective color mode explicitly.</summary>
     void ToggleTheme();
 
-    /// <summary>
-    /// Get the CSS class name of the current theme
-    /// </summary>
+    /// <summary>Gets the CSS class applied to the Console document root.</summary>
     string GetThemeCssClass();
 
-    /// <summary>
-    /// Get the data-theme attribute value of the theme
-    /// </summary>
+    /// <summary>Gets the resolved document <c>data-theme</c> token.</summary>
     string GetThemeDataAttribute();
-
-    /// <summary>
-    /// Get the hexadecimal color value corresponding to the current theme according to the MudBlazor Color enumeration
-    /// </summary>
-    /// <param name="color">MudBlazor color enumeration</param>
-    /// <returns>Hex color value (format: #rrggbb)</returns>
-    string GetColorHex(Color color);
 }

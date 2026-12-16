@@ -12,9 +12,9 @@
 .mo-theme-material-design-3-light,
 .mo-theme-material-design-3-dark {
     --mo-scrollbar-radius: 999px;
-    --mo-color-scrollbar-thumb: color-mix(in srgb, var(--mud-palette-secondary) 34%, transparent);
-    --mo-color-scrollbar-thumb-hover: color-mix(in srgb, var(--mud-palette-secondary) 58%, transparent);
-    --mo-color-scrollbar-thumb-active: color-mix(in srgb, var(--mud-palette-secondary) 82%, transparent);
+    --mo-color-scrollbar-thumb: color-mix(in srgb, var(--mo-color-secondary) 34%, transparent);
+    --mo-color-scrollbar-thumb-hover: color-mix(in srgb, var(--mo-color-secondary) 58%, transparent);
+    --mo-color-scrollbar-thumb-active: color-mix(in srgb, var(--mo-color-secondary) 82%, transparent);
     --mo-m3-font-text: 'MoM3Text', Roboto, sans-serif;
     --mo-m3-font-display: 'MoM3Display', 'MoM3Text', Roboto, sans-serif;
     --mo-m3-font-mono: 'MoM3Mono', 'Geist Mono', monospace;
@@ -136,7 +136,7 @@
 .mo-theme-material-design-3-light :is(.mud-card:not(.mo-self-painted)):hover,
 .mo-theme-material-design-3-dark :is(.mud-card:not(.mo-self-painted)):hover {
     background: var(--mo-m3-card-hover);
-    box-shadow: var(--mud-elevation-1) !important;
+    box-shadow: var(--mo-shadow-1) !important;
     transform: none;
 }
 
@@ -151,7 +151,7 @@
 .mo-theme-material-design-3-light :is(.mud-dialog, .mud-snackbar),
 .mo-theme-material-design-3-dark :is(.mud-dialog, .mud-snackbar) {
     border-radius: var(--mo-m3-shape-extra-large) !important;
-    box-shadow: var(--mud-elevation-3) !important;
+    box-shadow: var(--mo-shadow-3) !important;
 }
 
 .mo-theme-material-design-3-light .mud-dialog,
@@ -186,13 +186,12 @@
 .mo-theme-material-design-3-dark .mud-button-filled-primary:not(:disabled, [disabled], .mud-disabled, [aria-disabled="true"]) {
     background: var(--mo-m3-primary) !important;
     color: var(--mo-m3-on-primary) !important;
-    --mud-ripple-opacity: 0.06 !important;
 }
 
 .mo-theme-material-design-3-light .mud-button-filled-primary:not(:disabled, [disabled], .mud-disabled, [aria-disabled="true"]):hover,
 .mo-theme-material-design-3-dark .mud-button-filled-primary:not(:disabled, [disabled], .mud-disabled, [aria-disabled="true"]):hover {
     background: color-mix(in srgb, var(--mo-m3-primary) 92%, var(--mo-m3-on-primary)) !important;
-    box-shadow: var(--mud-elevation-1) !important;
+    box-shadow: var(--mo-shadow-1) !important;
 }
 
 .mo-theme-material-design-3-light .mud-button-outlined:not(:disabled, [disabled], .mud-disabled, [aria-disabled="true"]),

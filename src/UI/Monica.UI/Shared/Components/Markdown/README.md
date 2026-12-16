@@ -66,14 +66,14 @@ Both normal and chunk Markdown rendering share the native body structure so comp
 }
 
 .mo-markdown-style-editorial .mo-markdown-body blockquote {
-    border-inline-start-color: var(--mud-palette-primary);
+    border-inline-start-color: var(--mo-color-accent);
 }
 
 :root[data-theme="hermes-teal-light"] .mo-markdown-style-editorial,
 :root[data-theme="hermes-teal-dark"] .mo-markdown-style-editorial,
 .mo-theme-hermes-teal-light .mo-markdown-style-editorial,
 .mo-theme-hermes-teal-dark .mo-markdown-style-editorial {
-    --mo-markdown-accent: var(--mud-palette-primary);
+    --mo-markdown-accent: var(--mo-color-accent);
 }
 ```
 

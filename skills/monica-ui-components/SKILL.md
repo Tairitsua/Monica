@@ -11,6 +11,7 @@ Select an existing `Monica.UI` or `Monica.Markdown` component by semantic meanin
 
 | Task | Read |
 | --- | --- |
+| Own native dialog, popover, tab and combobox behavior without a Console theme | [Interaction primitives](references/primitives.md) |
 | Reuse findings, fact grids, filter chips, meters, side sheets (`MoSideSheet`), or cursor menus (`MoContextMenu`) | [Visual components](references/visual-components.md) |
 | Render `MoIcons` SVGs or bind icons to MudBlazor control slots | [Icons](references/icons.md) |
 | Center loading or empty content regions (`MoContentState`) | [Content states](references/content-states.md) |

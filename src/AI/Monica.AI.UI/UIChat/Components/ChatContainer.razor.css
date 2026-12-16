@@ -47,7 +47,7 @@
 .reading-resize-line {
     inset-block: 0;
     width: 1px;
-    background: var(--mud-palette-lines-inputs);
+    background: var(--mo-color-input-border);
 }
 
 .reading-resize-thumb {
@@ -55,7 +55,7 @@
     width: 3px;
     height: 48px;
     border-radius: 999px;
-    background: color-mix(in srgb, var(--mud-palette-primary) 72%, var(--mud-palette-text-secondary));
+    background: color-mix(in srgb, var(--mo-color-accent) 72%, var(--mo-color-text-muted));
 }
 
 .reading-resize-handle:focus-visible { outline: none; }
@@ -63,15 +63,15 @@
 
 @media (hover: hover) {
     .chat-container:hover .reading-resize-line { opacity: .35; }
-    .reading-resize-handle:hover .reading-resize-line { opacity: .75; background: var(--mud-palette-primary); }
+    .reading-resize-handle:hover .reading-resize-line { opacity: .75; background: var(--mo-color-accent); }
     .reading-resize-handle:hover .reading-resize-thumb { opacity: .88; }
 }
 
-.reading-resize-handle:focus-visible .reading-resize-line { opacity: .75; background: var(--mud-palette-primary); }
+.reading-resize-handle:focus-visible .reading-resize-line { opacity: .75; background: var(--mo-color-accent); }
 .reading-resize-handle:focus-visible .reading-resize-thumb { opacity: .88; }
 .reading-resize-handle[data-dragging] :is(.reading-resize-line, .reading-resize-thumb) {
     opacity: 1;
-    background: var(--mud-palette-primary);
+    background: var(--mo-color-accent);
 }
 
 .reading-resize-badge {
@@ -79,8 +79,8 @@
     top: clamp(4px, calc(var(--mo-chat-reading-pointer-y, 50%) - 13px), calc(100% - 28px));
     padding: 2px 7px;
     border-radius: 999px;
-    background: var(--mud-palette-primary);
-    color: var(--mud-palette-primary-text);
+    background: var(--mo-color-accent);
+    color: var(--mo-color-on-accent);
     font: 600 11px / 1.5 var(--mo-font-family-mono, monospace);
     white-space: nowrap;
     box-shadow: var(--mo-shadow-overlay);
@@ -109,12 +109,12 @@
 }
 .chat-stage-notice ::deep .mo-vl-callout-mark {
     border-radius: 8px;
-    background: color-mix(in srgb, var(--mo-vl-role) 16%, var(--mud-palette-surface));
+    background: color-mix(in srgb, var(--mo-vl-role) 16%, var(--mo-color-surface));
 }
 .chat-stage-notice ::deep .mo-vl-callout-title { font-size: 13px; font-weight: 600; line-height: 1.5; }
-.chat-stage-notice ::deep .mo-vl-callout-body { margin-top: 2px; color: var(--mud-palette-text-secondary); line-height: 1.5; }
+.chat-stage-notice ::deep .mo-vl-callout-body { margin-top: 2px; color: var(--mo-color-text-muted); line-height: 1.5; }
 .chat-stage-action {
-    color: color-mix(in srgb, var(--mud-palette-primary) 80%, var(--mud-palette-text-primary));
+    color: color-mix(in srgb, var(--mo-color-accent) 80%, var(--mo-color-text));
     font-weight: 600;
     text-decoration-color: currentColor;
     text-underline-offset: 2px;

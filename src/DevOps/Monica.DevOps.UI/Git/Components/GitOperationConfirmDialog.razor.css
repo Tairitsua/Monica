@@ -1,9 +1,9 @@
-.git-confirmation { min-width: 0; padding: 3px; color: var(--mud-palette-text-primary); font-size: 13px; line-height: 1.7; }
+.git-confirmation { min-width: 0; padding: 3px; color: var(--mo-color-text); font-size: 13px; line-height: 1.7; }
 .git-confirmation p { margin: 0 0 16px; overflow-wrap: anywhere; }
 .batch-scope { font-weight: 600; }
-.evidence-note, .confirmation-target dt { color: color-mix(in srgb, var(--mud-palette-text-secondary) 65%, var(--mud-palette-text-primary)); }
+.evidence-note, .confirmation-target dt { color: color-mix(in srgb, var(--mo-color-text-muted) 65%, var(--mo-color-text)); }
 .target-ledger { display: grid; gap: 20px; min-width: 0; }
-.confirmation-target { border-top: 1px solid var(--mud-palette-lines-default); padding-top: 16px; min-width: 0; }
+.confirmation-target { border-top: 1px solid var(--mo-color-border); padding-top: 16px; min-width: 0; }
 .confirmation-target h3 { font-size: 14px; line-height: 1.6; font-weight: 500; margin: 0 0 12px; overflow-wrap: anywhere; }
 .confirmation-target h3 { display: flex; align-items: center; flex-wrap: wrap; gap: 7px 12px; }
 .confirmation-target dl { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 24px; margin: 0; }
@@ -13,6 +13,6 @@
 .confirmation-target dd { margin: 0; overflow-wrap: anywhere; }
 .technical { font-family: var(--mo-font-family-mono); text-transform: none; }
 .git-confirmation-actions { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 8px; width: 100%; padding: 0 19px 12px; }
-.git-confirmation-actions ::deep .mud-button-outlined-primary:not(.mud-disabled):not(:disabled) { color: color-mix(in srgb, var(--mud-palette-primary) 40%, var(--mud-palette-text-primary)); border-color: color-mix(in srgb, var(--mud-palette-primary) 55%, var(--mud-palette-text-primary)); }
-.git-confirmation-actions ::deep .mud-button-outlined-error:not(.mud-disabled):not(:disabled) { color: color-mix(in srgb, var(--mud-palette-error) 35%, var(--mud-palette-text-primary)); border-color: color-mix(in srgb, var(--mud-palette-error) 55%, var(--mud-palette-text-primary)); }
+.git-confirmation-actions ::deep .mud-button-outlined-primary:not(.mud-disabled):not(:disabled) { color: color-mix(in srgb, var(--mo-color-accent) 40%, var(--mo-color-text)); border-color: color-mix(in srgb, var(--mo-color-accent) 55%, var(--mo-color-text)); }
+.git-confirmation-actions ::deep .mud-button-outlined-error:not(.mud-disabled):not(:disabled) { color: color-mix(in srgb, var(--mo-color-error) 35%, var(--mo-color-text)); border-color: color-mix(in srgb, var(--mo-color-error) 55%, var(--mo-color-text)); }
 @media(max-width: 600px) { .git-confirmation { padding: 0; } .confirmation-target dl { grid-template-columns: minmax(0, 1fr); } .git-confirmation-actions { padding: 0 8px 8px; } }

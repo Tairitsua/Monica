@@ -10,7 +10,7 @@
 }
 .runtime-observation dl { display: flex; flex: 1; flex-wrap: wrap; gap: 16px 32px; min-width: 0; margin: 0; }
 .runtime-observation dl > div { display: grid; gap: 5px; min-width: 0; }
-.runtime-observation dt { font-size: .75rem; color: color-mix(in srgb, var(--mud-palette-text-secondary) 25%, var(--mud-palette-text-primary)); }
+.runtime-observation dt { font-size: .75rem; color: color-mix(in srgb, var(--mo-color-text-muted) 25%, var(--mo-color-text)); }
 .runtime-observation dd { margin: 0; font-family: var(--mo-font-family-mono); font-size: .8125rem; line-height: 1.5; overflow-wrap: anywhere; }
 .runtime-observation ::deep .mo-button { min-height: 36px; }
 
@@ -19,15 +19,15 @@
     grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
     min-width: 0;
     overflow: clip;
-    border: 1px solid var(--mud-palette-lines-default);
-    border-radius: var(--mud-default-borderradius);
-    background: var(--mud-palette-surface);
+    border: 1px solid var(--mo-color-border);
+    border-radius: var(--mo-radius-default);
+    background: var(--mo-color-surface);
 }
 .runtime-page__host-grid ::deep .runtime-plane,
 .runtime-page__host-grid ::deep .runtime-identity { min-width: 0; height: 100%; }
-.runtime-page__unavailable { display: grid; justify-items: start; align-content: start; gap: 12px; padding: 24px; min-width: 0; border: 1px solid var(--mud-palette-lines-default); border-radius: var(--mud-default-borderradius); background: var(--mud-palette-surface); }
+.runtime-page__unavailable { display: grid; justify-items: start; align-content: start; gap: 12px; padding: 24px; min-width: 0; border: 1px solid var(--mo-color-border); border-radius: var(--mo-radius-default); background: var(--mo-color-surface); }
 .runtime-page__unavailable h2 { margin: 0; font-size: 1.125rem; font-weight: 500; }
-.runtime-page__unavailable p { margin: 0; color: var(--mud-palette-text-secondary); line-height: 1.65; }
+.runtime-page__unavailable p { margin: 0; color: var(--mo-color-text-muted); line-height: 1.65; }
 
 @media (max-width: 1050px) {
     .runtime-page__host-grid { grid-template-columns: minmax(0, 1fr); }
@@ -36,5 +36,5 @@
     .runtime-observation dl { flex-basis: 100%; gap: 12px 20px; }
     .runtime-page__unavailable { padding: 20px 16px; }
 }
-.runtime-page__identity { min-width: 0; border: 1px solid var(--mud-palette-lines-default); border-radius: 10px; background: var(--mud-palette-surface); overflow: hidden; }
-.runtime-page__identity summary { padding: 16px 24px; color: var(--mud-palette-text-secondary); font-size: 12px; cursor: pointer; }
+.runtime-page__identity { min-width: 0; border: 1px solid var(--mo-color-border); border-radius: 10px; background: var(--mo-color-surface); overflow: hidden; }
+.runtime-page__identity summary { padding: 16px 24px; color: var(--mo-color-text-muted); font-size: 12px; cursor: pointer; }

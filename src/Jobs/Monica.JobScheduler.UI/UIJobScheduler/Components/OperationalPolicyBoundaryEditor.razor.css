@@ -1,26 +1,26 @@
-.boundary-editor { --boundary-muted: color-mix(in srgb, var(--mud-palette-text-secondary) 25%, var(--mud-palette-text-primary)); container: policy-boundary / inline-size; display: grid; gap: 16px; min-width: 0; padding: 20px; border: 1px solid var(--mud-palette-lines-default); border-radius: var(--mud-default-borderradius); background: var(--mud-palette-surface); color: var(--mud-palette-text-primary); }
+.boundary-editor { --boundary-muted: color-mix(in srgb, var(--mo-color-text-muted) 25%, var(--mo-color-text)); container: policy-boundary / inline-size; display: grid; gap: 16px; min-width: 0; padding: 20px; border: 1px solid var(--mo-color-border); border-radius: var(--mo-radius-default); background: var(--mo-color-surface); color: var(--mo-color-text); }
 .boundary-editor__heading { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-width: 0; }
 .boundary-editor__heading h5 { font-size: 1rem; font-weight: 500; }
-.boundary-editor .mo-icon-button { color: color-mix(in srgb, var(--mud-palette-primary) 25%, var(--mud-palette-text-primary)); }
+.boundary-editor .mo-icon-button { color: color-mix(in srgb, var(--mo-color-accent) 25%, var(--mo-color-text)); }
 .boundary-editor__provenance { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr) minmax(0, 1fr); gap: 16px; min-width: 0; }
 .boundary-editor__provenance > div { display: grid; align-content: start; gap: 6px; min-width: 0; }
 .boundary-editor__provenance > div > span { color: var(--boundary-muted); font-size: .78rem; font-weight: 500; }
 .boundary-editor__provenance strong, .boundary-editor__provenance code { overflow-wrap: anywhere; white-space: pre-wrap; font-family: var(--mo-font-family-mono); font-size: .8rem; line-height: 1.5; }
 .boundary-editor__provenance strong { font-weight: 500; }
 .boundary-editor__provenance code { color: var(--boundary-muted); }
-.boundary-editor__operator { padding: 16px; border-radius: 6px; background: color-mix(in srgb, var(--mud-palette-primary) 5%, var(--mud-palette-surface)); }
+.boundary-editor__operator { padding: 16px; border-radius: 6px; background: color-mix(in srgb, var(--mo-color-accent) 5%, var(--mo-color-surface)); }
 .boundary-editor__date-time { display: grid; gap: 8px; min-width: 0; }
 .boundary-editor__inputs { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr)); gap: 12px; min-width: 0; }
 .boundary-editor__inputs label { min-width: 0; }
 .boundary-editor__inputs input { font-family: var(--mo-font-family-mono); }
 .boundary-editor__date-time p { margin: 0; font-size: 12px; line-height: 1.6; }
-.boundary-editor__time-hint { color: var(--mud-palette-text-secondary); }
-.boundary-editor__error { color: var(--mud-palette-error); }
-.boundary-editor__warning { color: color-mix(in srgb, var(--mud-palette-warning) 78%, var(--mud-palette-text-primary)); }
+.boundary-editor__time-hint { color: var(--mo-color-text-muted); }
+.boundary-editor__error { color: var(--mo-color-error); }
+.boundary-editor__warning { color: color-mix(in srgb, var(--mo-color-warning) 78%, var(--mo-color-text)); }
 @container policy-boundary (max-width: 640px) { .boundary-editor__provenance { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 600px) { .boundary-editor { padding: 16px; } }
 
-.boundary-compact { display: grid; gap: 12px; min-width: 0; color: var(--mud-palette-text-secondary); font-size: 12px; }
+.boundary-compact { display: grid; gap: 12px; min-width: 0; color: var(--mo-color-text-muted); font-size: 12px; }
 .boundary-compact__heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
 .boundary-compact__heading > span { flex: 1 1 8rem; }
 .boundary-compact__mode { flex: 1 1 12rem; min-width: 0; }

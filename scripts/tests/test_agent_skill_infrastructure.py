@@ -253,8 +253,8 @@ class AgentSkillInfrastructureTests(unittest.TestCase):
                 "src/Application/Monica.ApplicationModel/Repository/Persistence/",
             ],
             "monica-infra-ui": [
-                "src/UI/Monica.UI/Hosting/CircuitPrincipalAccessor.cs",
-                "src/UI/Monica.UI/Authorization/MoAuthorize.razor",
+                "src/UI/Monica.UI.Host/Hosting/CircuitPrincipalAccessor.cs",
+                "src/UI/Monica.UI.Host/Authorization/MoAuthorize.razor",
             ],
             "monica-infra-web": [
                 "src/Foundation/Monica.Core/Authorization/",

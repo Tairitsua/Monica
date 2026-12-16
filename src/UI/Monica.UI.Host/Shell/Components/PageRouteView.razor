@@ -1,0 +1,274 @@
+@using Monica.Core.Authorization
+@using Monica.Core.Authorization.Models
+@using Microsoft.Extensions.Hosting
+@using Microsoft.AspNetCore.Components.Authorization
+@using System.Reflection
+@using Microsoft.Extensions.DependencyInjection
+@using Monica.UI.Localization
+@using Monica.UI.Shell.Support
+
+@inject IStringLocalizer<HostResource> L
+@inject IPageCatalog PageCatalog
+@inject PageAccessEvaluator PageAccess
+@inject IJSRuntime JSRuntime
+@inject IServiceProvider Services
+@inject NavigationManager Navigation
+
+@implements IAsyncDisposable
+
+@if (_accessState is PageAccessStatus.Allowed or PageAccessStatus.NotFound)
+{
+    var renderedRoute = _accessState == PageAccessStatus.NotFound ? NOT_FOUND_ROUTE : RouteData;
+    <CascadingValue Value="@renderedRoute">
+        <RouteView RouteData="@renderedRoute" DefaultLayout="@DefaultLayout" />
+    </CascadingValue>
+    <FocusOnNavigate RouteData="@renderedRoute" Selector="h1" />
+}
+else
+{
+    <LayoutView Layout="@DefaultLayout">
+        @if (_accessState == null)
+        {
+            <PageTitle>@L["RouteAccess:CheckingPageTitle"]</PageTitle>
+            <ShellPageState @key="_evaluationVersion" @ref="_accessPageState"
+                            HeadingId="route-access-checking-title"
+                            Title="@L["RouteAccess:CheckingPageTitle"]"
+                            Description="@L["RouteAccess:Checking"]"
+                            Tone="info" IsChecking="true" />
+        }
+        else
+        {
+            <PageTitle>@L[LoginRequired ? "RouteAccess:LoginTitle" : "RouteAccess:DeniedPageTitle"]</PageTitle>
+            <ShellPageState @key="_evaluationVersion" @ref="_accessPageState"
+                            HeadingId="route-access-denied-title"
+                            Title="@L[LoginRequired ? "RouteAccess:LoginTitle" : "RouteAccess:DeniedTitle"]"
+                            Description="@L[LoginRequired ? "RouteAccess:LoginDescription" : "RouteAccess:DeniedDescription"]"
+                            RecoveryHint="@L["RouteAccess:DeniedRecovery"]"
+                            Tone="warning"
+                            IsChecking="false"
+                            HomeHref="@_homeHref"
+                            HomeLabel="@L[_returnHref is null ? "Common:GoHome" : "RouteAccess:ReturnToWorkspace"]" />
+        }
+        @if (_setupPermission is not null)
+        {
+            <aside class="mo-host-setup">
+                @L["RouteAccess:Unconfigured"]
+                <pre class="permission-setup"><code>@($"monica.AddAuthorization(a => a.For(\"{_setupPermission}\").RequireAuthenticated());")</code></pre>
+            </aside>
+        }
+        <span class="mo-host-status" role="status">@_denialAnnouncement</span>
+    </LayoutView>
+}
+
+@code {
+    [CascadingParameter] private PagePresentation? Presentation { get; set; }
+
+    private static readonly RouteData NOT_FOUND_ROUTE = new(typeof(NotFoundPage), new Dictionary<string, object?>());
+    private CancellationTokenSource? _evaluationCancellation;
+    private long _evaluationVersion;
+    private int _disposed;
+    private PageAccessStatus? _accessState;
+    private AuthenticationStateProvider? _authentication;
+    private string? _setupPermission;
+    private bool LoginRequired => _accessState == PageAccessStatus.Unauthenticated;
+    private bool Denied => LoginRequired || _accessState == PageAccessStatus.Forbidden;
+    private ShellPageState? _accessPageState;
+    private JsModuleSession? _focusInterop;
+    private RouteData? _announcedRouteData;
+    private string _denialAnnouncement = string.Empty;
+    private string? _returnHref;
+    private string? _homeHref;
+    private readonly object _disposeSync = new();
+    private Task? _disposeTask;
+
+    /// <summary>
+    /// Gets or sets the route selected by the Blazor router.
+    /// </summary>
+    [Parameter, EditorRequired]
+    public RouteData RouteData { get; set; } = null!;
+
+    /// <summary>
+    /// Gets or sets the layout used for access-checking and denial states and as the routed page's default layout.
+    /// </summary>
+    [Parameter, EditorRequired]
+    public Type DefaultLayout { get; set; } = null!;
+
+    protected override void OnInitialized()
+    {
+        _authentication = Services.GetService<AuthenticationStateProvider>();
+        if (_authentication is not null) _authentication.AuthenticationStateChanged += AuthenticationChanged;
+    }
+
+    private void AuthenticationChanged(Task<AuthenticationState> state) => _ = InvokeAsync(async () =>
+    {
+        if (_disposed != 0) return;
+        var evaluation = EvaluateRouteAsync();
+        StateHasChanged();
+        await evaluation;
+        if (_disposed == 0) StateHasChanged();
+    });
+
+    protected override Task OnParametersSetAsync() => EvaluateRouteAsync();
+
+    private async Task EvaluateRouteAsync()
+    {
+        var evaluationVersion = Interlocked.Increment(ref _evaluationVersion);
+        var pageType = RouteData.PageType;
+        var currentRoute = Navigation.ToBaseRelativePath(Navigation.Uri).Split('?', '#')[0].Trim('/');
+        var registration = PageCatalog.GetRegisteredPages()
+            .Where(page => page.ComponentType == pageType)
+            .OrderByDescending(page => string.Equals(page.Route, currentRoute, StringComparison.OrdinalIgnoreCase))
+            .ThenBy(page => page.Route.Contains('{'))
+            .ThenBy(page => page.Route.Length)
+            .FirstOrDefault();
+        _accessState = null;
+        _setupPermission = null;
+        _denialAnnouncement = string.Empty;
+        _returnHref = null;
+        _homeHref = null;
+
+        using var evaluationCancellation = new CancellationTokenSource();
+        var previousEvaluation = Interlocked.Exchange(ref _evaluationCancellation, evaluationCancellation);
+        previousEvaluation?.Cancel();
+
+        try
+        {
+            var access = await PageAccess.EvaluateRouteAsync(pageType, evaluationCancellation.Token);
+            if (access.Status == PageAccessStatus.NotFound)
+            {
+                if (_disposed != 0 || evaluationCancellation.IsCancellationRequested || evaluationVersion != _evaluationVersion)
+                    return;
+                Presentation?.RouteChanged(typeof(NotFoundPage), null, access.Status);
+                _accessState = PageAccessStatus.NotFound;
+                return;
+            }
+            var isAuthorized = access.Status == PageAccessStatus.Allowed;
+            string? returnHref = null;
+            if (!isAuthorized && pageType.GetCustomAttribute<RouteAccessReturnAttribute>() is { Route.Length: > 0 } recovery &&
+                await PageAccess.IsAuthorizedAsync(recovery.Route, evaluationCancellation.Token))
+            {
+                returnHref = "/" + recovery.Route;
+            }
+
+            var homeHref = !isAuthorized
+                ? returnHref ?? (Presentation?.ResolveHomeAsync is { } resolveHome
+                    ? await resolveHome(currentRoute.Length == 0 ? "/" : currentRoute, evaluationCancellation.Token)
+                    : null)
+                : null;
+
+            if (Volatile.Read(ref _disposed) == 0 &&
+                !evaluationCancellation.IsCancellationRequested &&
+                evaluationVersion == Volatile.Read(ref _evaluationVersion))
+            {
+                _returnHref = returnHref;
+                _homeHref = homeHref is null ? null : new Uri(new Uri(Navigation.BaseUri), homeHref.TrimStart('/')).PathAndQuery;
+                Presentation?.RouteChanged(pageType, registration, access.Status);
+                _accessState = access.Status;
+                if (access is { IsUnconfigured: true, Permission: { } permission } &&
+                    Services.GetService<IHostEnvironment>()?.IsDevelopment() == true &&
+                    Services.GetRequiredService<IPermissionCatalog>().GetPolicy(permission).RuleKind == PermissionRuleKind.Unconfigured)
+                    _setupPermission = permission;
+            }
+        }
+        catch (OperationCanceledException) when (evaluationCancellation.IsCancellationRequested)
+        {
+        }
+        finally
+        {
+            Interlocked.CompareExchange(ref _evaluationCancellation, null, evaluationCancellation);
+        }
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (Volatile.Read(ref _disposed) != 0 || !Denied ||
+            ReferenceEquals(_announcedRouteData, RouteData) || _accessPageState is not { } accessPageState)
+        {
+            return;
+        }
+
+        var evaluationVersion = Volatile.Read(ref _evaluationVersion);
+        _announcedRouteData = RouteData;
+        var heading = accessPageState.HeadingReference;
+
+        try
+        {
+            _focusInterop ??= new JsModuleSession(JSRuntime, "./_content/Monica.UI.Host/js/shell-page-focus.js");
+            var focused = await _focusInterop.InvokeAsync<bool>("focusDeniedHeading", heading);
+            if (!focused && Volatile.Read(ref _disposed) == 0 &&
+                evaluationVersion == Volatile.Read(ref _evaluationVersion) &&
+                Denied)
+            {
+                // Keep a persistent control's focus and announce only the concise transition.
+                await InvokeAsync(() =>
+                {
+                    if (Volatile.Read(ref _disposed) == 0 &&
+                        evaluationVersion == Volatile.Read(ref _evaluationVersion) &&
+                        Denied)
+                    {
+                        _denialAnnouncement = L[LoginRequired ? "RouteAccess:LoginTitle" : "RouteAccess:DeniedTitle"];
+                        StateHasChanged();
+                    }
+                });
+            }
+        }
+        catch (JSDisconnectedException)
+        {
+            // A disconnected browser cannot receive a route-focus request.
+        }
+        catch (ObjectDisposedException) when (Volatile.Read(ref _disposed) != 0)
+        {
+            // Retirement can win while a module import or focus call is waiting.
+        }
+        catch (OperationCanceledException) when (Volatile.Read(ref _disposed) != 0)
+        {
+            // Circuit retirement can cancel an admitted browser request after this owner retires.
+        }
+    }
+
+    /// <summary>Cancels the current access evaluation and drains owned heading interop before releasing its module.</summary>
+    public ValueTask DisposeAsync()
+    {
+        TaskCompletionSource completion;
+        lock (_disposeSync)
+        {
+            if (_disposeTask is { } disposal)
+            {
+                return new ValueTask(disposal);
+            }
+
+            Interlocked.Exchange(ref _disposed, 1);
+            if (_authentication is not null) _authentication.AuthenticationStateChanged -= AuthenticationChanged;
+            Interlocked.Increment(ref _evaluationVersion);
+            completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            _disposeTask = completion.Task;
+        }
+
+        _ = CompleteDisposalAsync(completion);
+        return new ValueTask(completion.Task);
+    }
+
+    private async Task CompleteDisposalAsync(TaskCompletionSource completion)
+    {
+        try
+        {
+            try
+            {
+                Interlocked.Exchange(ref _evaluationCancellation, null)?.Cancel();
+            }
+            finally
+            {
+                if (_focusInterop is { } interop)
+                {
+                    await interop.DisposeAsync();
+                }
+            }
+
+            completion.SetResult();
+        }
+        catch (Exception exception)
+        {
+            completion.SetException(exception);
+        }
+    }
+}

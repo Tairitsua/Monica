@@ -2,6 +2,8 @@
 
   <PropertyGroup>
     <IsPackable>false</IsPackable>
+    <IncludeDiagnostics Condition="'$(IncludeDiagnostics)' == ''">true</IncludeDiagnostics>
+    <DefineConstants Condition="'$(IncludeDiagnostics)' == 'true'">$(DefineConstants);REFERENCE_DIAGNOSTICS</DefineConstants>
     <!-- The document and pages live in Razor libraries, so explicitly include the Blazor runtime. -->
     <RequiresAspNetWebAssets>true</RequiresAspNetWebAssets>
   </PropertyGroup>
@@ -10,7 +12,6 @@
     <ProjectReference Include="../../../../../src/Application/Monica.Application.UI/Monica.Application.UI.csproj" />
     <ProjectReference Include="../../../../../src/Application/Monica.ApplicationModel/Monica.ApplicationModel.csproj" />
     <ProjectReference Include="../../../../../src/Configuration/Monica.Configuration/Monica.Configuration.csproj" />
-    <ProjectReference Include="../../../../../src/Configuration/Monica.Configuration.UI/Monica.Configuration.UI.csproj" />
     <ProjectReference Include="../../../../../src/Foundation/Monica.Core/Monica.Core.csproj" />
     <ProjectReference Include="../../../../../src/Messaging/Monica.EventBus/Monica.EventBus.csproj" />
     <ProjectReference Include="../../../../../src/Tooling/Monica.Generators/Monica.Generators.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
@@ -22,10 +23,14 @@
     <ProjectReference Include="../../../../../src/Observability/Monica.OpenTelemetry/Monica.OpenTelemetry.csproj" />
     <ProjectReference Include="../../../../../src/BuildingBlocks/Monica.BuildingBlocks/Monica.BuildingBlocks.csproj" />
     <ProjectReference Include="../../../../../src/Persistence/Monica.Repository/Monica.Repository.csproj" />
-    <ProjectReference Include="../../../../../src/UI/Monica.UI/Monica.UI.csproj" />
-    <ProjectReference Include="../../../../../src/Foundation/Monica.Core.UI/Monica.Core.UI.csproj" />
     <ProjectReference Include="../../../../../src/Web/Monica.WebApi/Monica.WebApi.csproj" />
     <ProjectReference Include="../../Presentation/Monica.Reference.UI/Monica.Reference.UI.csproj" />
   </ItemGroup>
 
+  <ItemGroup Condition="'$(IncludeDiagnostics)' == 'true'">
+    <ProjectReference Include="../../../../../src/Configuration/Monica.Configuration.UI/Monica.Configuration.UI.csproj" />
+    <ProjectReference Include="../../../../../src/UI/Monica.UI/Monica.UI.csproj" />
+    <ProjectReference Include="../../../../../src/Foundation/Monica.Core.UI/Monica.Core.UI.csproj" />
+    <ProjectReference Include="../../../../../src/Web/Monica.WebApi.UI/Monica.WebApi.UI.csproj" />
+  </ItemGroup>
 </Project>

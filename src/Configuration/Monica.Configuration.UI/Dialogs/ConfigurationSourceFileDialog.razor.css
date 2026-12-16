@@ -1,11 +1,11 @@
 .configuration-source-file { display: grid; gap: 14px; min-width: 0; padding: 18px 22px 24px; }
 .configuration-source-file-badges { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 5px; }
 .configuration-source-file-facts { display: grid; gap: 0 16px; min-width: 0; margin: 0; }
-.configuration-source-file-facts > div { display: grid; grid-template-columns: minmax(104px,.38fr) minmax(0,1fr); align-items: baseline; gap: 6px 10px; padding: 7px 0; border-bottom: 1px solid var(--mud-palette-divider); }
-.configuration-source-file-facts dt { color: var(--mud-palette-text-secondary); font-size: 12px; }
+.configuration-source-file-facts > div { display: grid; grid-template-columns: minmax(104px,.38fr) minmax(0,1fr); align-items: baseline; gap: 6px 10px; padding: 7px 0; border-bottom: 1px solid var(--mo-color-divider); }
+.configuration-source-file-facts dt { color: var(--mo-color-text-muted); font-size: 12px; }
 .configuration-source-file-facts dd { margin: 0; font-size: 12px; line-height: 1.55; white-space: pre-wrap; overflow-wrap: anywhere; }
 .configuration-source-file-facts dd code { font-family: var(--mo-font-family-mono); }
-.configuration-source-file-redaction { margin: 0; color: var(--mud-palette-text-secondary); font-size: 12px; line-height: 1.55; }
+.configuration-source-file-redaction { margin: 0; color: var(--mo-color-text-muted); font-size: 12px; line-height: 1.55; }
 .configuration-source-file-content { min-width: 0; }
 .configuration-source-file-content h4 { margin: 0 0 6px; font-size: 13px; font-weight: 600; }
 .configuration-source-file-actions { display: flex; justify-content: flex-end; padding: 8px 14px; }

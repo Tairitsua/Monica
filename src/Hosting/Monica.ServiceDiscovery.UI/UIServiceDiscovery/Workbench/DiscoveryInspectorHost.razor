@@ -52,7 +52,7 @@ else if (_id is { } id)
         <TabPanels>
             @if (_frozen is { } row)
             {
-                <MudTabPanel Text="@T("sheetTabInstances", row.Instances.Count + row.State.EvictedInstances.Count)">
+                <MoTab Label="@T("sheetTabInstances", row.Instances.Count + row.State.EvictedInstances.Count)">
                     <div class="sv-inspector-scope sv-sheet-tab-content">
                         <p class="sv-sheet-note">@T("sheetInstanceNote")</p>
                         @if (row.Instances.Count == 0 && row.State.EvictedInstances.Count == 0)
@@ -124,8 +124,8 @@ else if (_id is { } id)
                             <div class="sv-sheet-danger-act"><DiscoveryLeaderAction AppId="@row.Id" Disabled="@(DeleteReason is not null)" DisabledReason="@DeleteReason" /></div>
                         </section>
                     </div>
-                </MudTabPanel>
-                <MudTabPanel Text="@T("sheetTabIdentity")">
+                </MoTab>
+                <MoTab Label="@T("sheetTabIdentity")">
                     <div class="sv-inspector-scope sv-sheet-tab-content">
                         <section class="sv-sheet-sec">
                             <h3>@T("colService")</h3>
@@ -166,8 +166,8 @@ else if (_id is { } id)
                             <DiscoveryElectionPolicy Policy="@_snapshot!.Election" Settings="@(Workbench.Settings!)" Compact />
                         </section>
                     </div>
-                </MudTabPanel>
-                <MudTabPanel Text="@T("sheetTabMetadata")">
+                </MoTab>
+                <MoTab Label="@T("sheetTabMetadata")">
                     <div class="sv-inspector-scope sv-sheet-tab-content">
                         @if (row.Instances.Count == 0) { <p class="sv-empty-inline">@T("sheetNoInstances")</p> }
                         @foreach (var instance in row.Instances)
@@ -178,7 +178,7 @@ else if (_id is { } id)
                             </section>
                         }
                     </div>
-                </MudTabPanel>
+                </MoTab>
             }
         </TabPanels>
     </MoSideSheet>

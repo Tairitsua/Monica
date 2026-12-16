@@ -1,9 +1,9 @@
 .attention-panel {
     min-width: 0;
     overflow: hidden;
-    border: 1px solid var(--mud-palette-lines-default);
+    border: 1px solid var(--mo-color-border);
     border-radius: 12px;
-    background: var(--mud-palette-surface);
+    background: var(--mo-color-surface);
 }
 
 .attention-panel__heading {
@@ -14,7 +14,7 @@
     gap: 14px;
     min-width: 0;
     padding: 20px;
-    border-bottom: 1px solid var(--mud-palette-lines-default);
+    border-bottom: 1px solid var(--mo-color-border);
 }
 
 .attention-panel__heading > div {
@@ -24,8 +24,8 @@
 
 .attention-panel__heading h2 {
     margin: 0;
-    color: var(--mud-palette-text-primary);
-    font-family: var(--mud-typography-default-family);
+    color: var(--mo-color-text);
+    font-family: var(--mo-font-family-body);
     font-size: 18px;
     font-weight: 500;
     line-height: 1.4;
@@ -34,7 +34,7 @@
 
 .attention-panel__heading p {
     margin: 6px 0 0;
-    color: color-mix(in srgb, var(--mud-palette-text-secondary) 80%, var(--mud-palette-text-primary));
+    color: color-mix(in srgb, var(--mo-color-text-muted) 80%, var(--mo-color-text));
     font-size: 13px;
     line-height: 1.55;
     overflow-wrap: anywhere;
@@ -43,10 +43,10 @@
 .attention-panel__count {
     max-width: 100%;
     padding: 5px 9px;
-    border: 1px solid var(--mud-palette-lines-default);
+    border: 1px solid var(--mo-color-border);
     border-radius: 6px;
-    color: var(--mud-palette-text-primary);
-    background: var(--mud-palette-background);
+    color: var(--mo-color-text);
+    background: var(--mo-color-background);
     font-size: 12px;
     font-variant-numeric: tabular-nums;
     line-height: 1.5;
@@ -61,33 +61,33 @@
 }
 
 .attention-panel__item {
-    --attention-tone: var(--mud-palette-info);
-    --attention-ink: color-mix(in srgb, var(--attention-tone) 30%, var(--mud-palette-text-primary));
+    --attention-tone: var(--mo-color-info);
+    --attention-ink: color-mix(in srgb, var(--attention-tone) 30%, var(--mo-color-text));
     display: grid;
     grid-template-columns: auto minmax(0, 1fr) auto auto;
     align-items: center;
     gap: 12px;
     min-width: 0;
     padding: 16px;
-    border: 1px solid color-mix(in srgb, var(--attention-tone) 35%, var(--mud-palette-lines-default));
+    border: 1px solid color-mix(in srgb, var(--attention-tone) 35%, var(--mo-color-border));
     border-radius: 8px;
-    color: var(--mud-palette-text-primary);
-    background: color-mix(in srgb, var(--attention-tone) 5%, var(--mud-palette-surface));
+    color: var(--mo-color-text);
+    background: color-mix(in srgb, var(--attention-tone) 5%, var(--mo-color-surface));
     text-decoration: none;
     transition: border-color 140ms ease, background-color 140ms ease;
 }
 
 .attention-panel__item[data-tone="error"] {
-    --attention-tone: var(--mud-palette-error);
+    --attention-tone: var(--mo-color-error);
 }
 
 .attention-panel__item[data-tone="warning"] {
-    --attention-tone: var(--mud-palette-warning);
+    --attention-tone: var(--mo-color-warning);
 }
 
 .attention-panel__item:hover {
     border-color: var(--attention-ink);
-    background: color-mix(in srgb, var(--attention-tone) 9%, var(--mud-palette-surface));
+    background: color-mix(in srgb, var(--attention-tone) 9%, var(--mo-color-surface));
 }
 
 .attention-panel__item:focus-visible {
@@ -101,7 +101,7 @@
     height: 30px;
     place-items: center;
     border-radius: 7px;
-    background: color-mix(in srgb, var(--attention-tone) 9%, var(--mud-palette-surface));
+    background: color-mix(in srgb, var(--attention-tone) 9%, var(--mo-color-surface));
 }
 
 .attention-panel__item-icon ::deep .mo-icon,
@@ -118,7 +118,7 @@
 
 .attention-panel__item strong,
 .attention-panel__clear strong {
-    color: var(--mud-palette-text-primary);
+    color: var(--mo-color-text);
     font-size: 14px;
     font-weight: 500;
     line-height: 1.5;
@@ -127,7 +127,7 @@
 
 .attention-panel__item small,
 .attention-panel__clear small {
-    color: color-mix(in srgb, var(--mud-palette-text-secondary) 75%, var(--mud-palette-text-primary));
+    color: color-mix(in srgb, var(--mo-color-text-muted) 75%, var(--mo-color-text));
     font-size: 13px;
     line-height: 1.55;
     overflow-wrap: anywhere;
@@ -157,11 +157,11 @@
     height: 38px;
     place-items: center;
     border-radius: 8px;
-    background: var(--mud-palette-action-default-hover);
+    background: var(--mo-color-hover);
 }
 
 .attention-panel__clear-icon ::deep .mo-icon {
-    color: color-mix(in srgb, var(--mud-palette-info) 30%, var(--mud-palette-text-primary));
+    color: color-mix(in srgb, var(--mo-color-info) 30%, var(--mo-color-text));
 }
 
 @media (max-width: 600px) {

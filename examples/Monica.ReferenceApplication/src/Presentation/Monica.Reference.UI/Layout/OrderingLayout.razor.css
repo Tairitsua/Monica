@@ -1,7 +1,52 @@
-.product-layout { display: grid; grid-template-columns: 230px minmax(0, 1fr); min-height: 100dvh; background: var(--mud-palette-background); color: var(--mud-palette-text-primary); }
-aside { padding: 28px 20px; display: flex; flex-direction: column; align-items: stretch; gap: 20px; background: var(--mud-palette-surface); border-right: 1px solid var(--mud-palette-divider); }
-aside strong { font-size: 1.2rem; }
-aside a, aside ::deep a { color: var(--mud-palette-primary); text-decoration: none; }
-aside button { border: 1px solid var(--mud-palette-divider); border-radius: 6px; background: var(--mud-palette-surface); color: var(--mud-palette-text-primary); min-height: 44px; padding: 8px; cursor: pointer; }
-main { padding: clamp(20px, 4vw, 56px); min-width: 0; }
-@media (max-width: 700px) { .product-layout { grid-template-columns: 1fr; } aside { flex-direction: row; flex-wrap: wrap; align-items: center; border-right: 0; border-bottom: 1px solid var(--mud-palette-divider); } }
+.product-layout {
+    color: var(--ink);
+    background: var(--background);
+    min-height: 100dvh;
+    font: 1rem/1.5 "Segoe UI", system-ui, sans-serif;
+}
+
+.product-layout ::deep * { box-sizing: border-box; }
+.product-layout ::deep :focus-visible { outline: 3px solid var(--focus-ring); outline-offset: 3px; }
+header, nav, .brand { display: flex; align-items: center; flex-wrap: wrap; }
+header {
+    justify-content: space-between;
+    padding: 1.25rem max(5%, calc((100% - 68rem) / 2));
+    background: var(--paper);
+    border-bottom: 1px solid var(--line);
+    gap: 1rem;
+}
+
+header ::deep a { color: var(--brand); text-decoration: none; }
+header ::deep a:hover { text-decoration: underline; text-underline-offset: .25rem; }
+.brand { gap: .7rem; font-size: 1.125rem; font-weight: 700; }
+.brand span {
+    display: grid;
+    place-items: center;
+    width: 2rem;
+    height: 2rem;
+    background: var(--brand);
+    border-radius: .5rem;
+    color: var(--inverse);
+}
+
+nav { gap: .75rem 1.2rem; font-size: .91rem; font-weight: 500; }
+button {
+    padding: .5rem .75rem;
+    background: var(--paper);
+    color: var(--ink);
+    border-radius: .5rem;
+    border: 1px solid var(--line);
+    font: inherit;
+    cursor: pointer;
+}
+button:hover { border-color: var(--brand); }
+main { width: min(68rem, 90%); margin-inline: auto; padding-block: clamp(1.5rem, 5vw, 3.5rem); }
+aside {
+    max-width: min(28rem, 85vw);
+    padding: 2rem;
+    background: var(--paper);
+    color: var(--ink);
+    border: 1px solid var(--line);
+    border-radius: 1rem;
+    box-shadow: 0 1.5rem 4rem var(--popover-shadow);
+}

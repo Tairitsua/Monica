@@ -21,7 +21,7 @@
     min-width: 0;
 }
 .tm-sheet-dir {
-    color: var(--mud-palette-text-secondary);
+    color: var(--mo-color-text-muted);
     font-size: 12px;
     overflow-wrap: anywhere;
 }
@@ -34,7 +34,7 @@
     margin-bottom: 8px;
     font-size: 13.5px;
     font-weight: 600;
-    color: var(--mud-palette-text-primary);
+    color: var(--mo-color-text);
 }
 .tm-sheet-section-head {
     display: flex;
@@ -48,7 +48,7 @@
 }
 .tm-sheet-caveat {
     margin-top: 8px;
-    color: var(--mud-palette-text-secondary);
+    color: var(--mo-color-text-muted);
     font-size: 12px;
     line-height: 1.5;
 }
@@ -61,8 +61,8 @@
 }
 .tm-sheet-cmd-card {
     border-radius: 8px;
-    background: var(--mud-palette-background-gray);
-    box-shadow: inset 0 0 0 1px var(--mud-palette-lines-default);
+    background: var(--mo-color-surface-muted);
+    box-shadow: inset 0 0 0 1px var(--mo-color-border);
     overflow: hidden;
 }
 .tm-sheet-cmd-head {
@@ -71,8 +71,8 @@
     justify-content: space-between;
     gap: 8px;
     padding: 7px 12px;
-    border-bottom: 1px solid var(--mud-palette-divider);
-    color: var(--mud-palette-text-secondary);
+    border-bottom: 1px solid var(--mo-color-divider);
+    color: var(--mo-color-text-muted);
     font-size: 12px;
     font-weight: 500;
 }
@@ -88,15 +88,15 @@
     line-height: 1.55;
     white-space: pre-wrap;
     overflow-wrap: anywhere;
-    color: var(--mud-palette-text-primary);
+    color: var(--mo-color-text);
 }
 .tm-sheet-output {
     max-height: 280px;
     overflow: auto;
     padding: 8px 0;
     border-radius: 8px;
-    background: color-mix(in srgb, var(--mud-palette-background) 74%, var(--mud-palette-surface));
-    box-shadow: inset 0 0 0 1px var(--mud-palette-lines-default);
+    background: color-mix(in srgb, var(--mo-color-background) 74%, var(--mo-color-surface));
+    box-shadow: inset 0 0 0 1px var(--mo-color-border);
     font-size: 12px;
     line-height: 1.6;
 }
@@ -107,14 +107,14 @@
     padding: 1px 12px;
 }
 .tm-sheet-out-line.is-stderr {
-    background: color-mix(in srgb, var(--mud-palette-error) 8%, var(--mud-palette-surface));
-    color: color-mix(in srgb, var(--mud-palette-error) 70%, var(--mud-palette-text-primary));
+    background: color-mix(in srgb, var(--mo-color-error) 8%, var(--mo-color-surface));
+    color: color-mix(in srgb, var(--mo-color-error) 70%, var(--mo-color-text));
 }
 .tm-sheet-out-line.is-system {
-    color: color-mix(in srgb, var(--mo-color-role-third) 72%, var(--mud-palette-text-primary));
+    color: color-mix(in srgb, var(--mo-color-role-third) 72%, var(--mo-color-text));
 }
-.tm-out-cue { flex: 0 0 10px; font-weight: 700; color: var(--mud-palette-text-secondary); }
-.tm-out-time { flex: 0 0 58px; color: var(--mud-palette-text-secondary); font-size: 11px; }
+.tm-out-cue { flex: 0 0 10px; font-weight: 700; color: var(--mo-color-text-muted); }
+.tm-out-time { flex: 0 0 58px; color: var(--mo-color-text-muted); font-size: 11px; }
 .tm-out-text { flex: 1; min-width: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
 
 .tm-rules-list {
@@ -125,20 +125,20 @@
 .tm-rule-item {
     padding: 10px 12px;
     border-radius: 8px;
-    background: var(--mud-palette-background-gray);
-    box-shadow: inset 0 0 0 1px var(--mud-palette-lines-default);
+    background: var(--mo-color-surface-muted);
+    box-shadow: inset 0 0 0 1px var(--mo-color-border);
 }
 .tm-rule-item b {
     display: block;
     font-size: 12.5px;
     font-weight: 600;
-    color: var(--mud-palette-text-primary);
+    color: var(--mo-color-text);
     margin-bottom: 3px;
 }
 .tm-rule-item p {
     font-size: 12px;
     line-height: 1.55;
-    color: var(--mud-palette-text-secondary);
+    color: var(--mo-color-text-muted);
 }
 .tm-key-values { margin: 0; }
 .tm-key-row {
@@ -147,11 +147,11 @@
     align-items: baseline;
     gap: 12px;
     padding-block: 9px;
-    border-bottom: 1px dashed var(--mud-palette-divider);
+    border-bottom: 1px dashed var(--mo-color-divider);
 }
 .tm-key-row dt {
     min-width: 0;
-    color: var(--mud-palette-text-secondary);
+    color: var(--mo-color-text-muted);
     font-size: 12.5px;
     overflow-wrap: anywhere;
 }
@@ -162,18 +162,18 @@
     align-items: baseline;
     gap: 6px 8px;
     margin: 0;
-    color: var(--mud-palette-text-primary);
+    color: var(--mo-color-text);
     font-size: 13px;
     overflow-wrap: anywhere;
 }
 .tm-key-row dd ::deep .mo-copy-button { margin-block: -4px; }
-.tm-key-note { flex-basis: 100%; color: var(--mud-palette-text-secondary); font-size: 12px; }
+.tm-key-note { flex-basis: 100%; color: var(--mo-color-text-muted); font-size: 12px; }
 .tm-sheet-heading .mo-vl-capsule {
     height: 24px;
     padding-block: 0;
     line-height: 1.5;
 }
-.tm-muted, .tm-inline-empty { color: var(--mud-palette-text-secondary); }
+.tm-muted, .tm-inline-empty { color: var(--mo-color-text-muted); }
 .tm-inline-empty { display: flex; align-items: center; gap: 8px; font-size: 13px; }
 
 .tm-sheet-tab-label { display: inline-flex; align-items: center; gap: 6px; }
@@ -184,8 +184,8 @@
     flex: none;
     padding: 1px 7px;
     border-radius: 999px;
-    color: var(--mud-palette-text-secondary);
-    background: var(--mud-palette-background-gray);
+    color: var(--mo-color-text-muted);
+    background: var(--mo-color-surface-muted);
     font: 500 11px/1.6 var(--mo-font-family-mono);
     letter-spacing: normal;
 }

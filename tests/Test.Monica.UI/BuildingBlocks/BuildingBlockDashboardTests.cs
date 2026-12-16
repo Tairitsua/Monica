@@ -54,13 +54,13 @@ public sealed class BuildingBlockDashboardTests
             ]
         };
         await using var context = new BuildingBlocksUiTestContext(new StubBuildingBlocksUiDataSource(Result.Success(Snapshot([summary])), Result.Success(detail)));
-        _ = RenderWorkbench(context, "/building-blocks?inspect=" + Uri.EscapeDataString(summary.Key));
+        var cut = RenderWorkbench(context, "/building-blocks?inspect=" + Uri.EscapeDataString(summary.Key));
 
-        var link = await context.DialogProvider.WaitForElementAsync(
+        var link = await cut.WaitForElementAsync(
             "a[href='https://example.com/requirements/ORD-REQ-001']", ObservationTimeout);
         link.GetAttribute("target").Should().Be("_blank");
         link.GetAttribute("rel").Should().Be("noopener noreferrer");
-        context.DialogProvider.Markup.Should().Contain("ORD-REQ-002").And.Contain("Workbench:sheet:reqUnresolved");
+        cut.Markup.Should().Contain("ORD-REQ-002").And.Contain("Workbench:sheet:reqUnresolved");
     }
 
     internal static IRenderedComponent<BuildingBlocksWorkspace> RenderWorkbench(BuildingBlocksUiTestContext context, string path)

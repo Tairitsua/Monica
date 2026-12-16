@@ -6,6 +6,7 @@ using Monica.Core.Modularity.Abstractions;
 using Monica.UI.Icons;
 using Monica.UI.Localization;
 using Monica.UI.Shared.Components.Markdown;
+using Monica.UI.Shared.Components.Dialogs;
 using Monica.UI.Shell.State;
 using Monica.UI.Shell.Support;
 using Monica.UI.Theming;
@@ -45,6 +46,8 @@ public class ModuleUI : MonicaModule<ModuleUIOption>
             options.SnackbarConfiguration.ErrorIcon = MoIcons.Error;
         });
 
+        services.AddScoped<MoDialogs>();
+        services.AddScoped<MoNotifications>();
         services.AddScoped<IBrowserStorage, BrowserStorage>();
         services.AddScoped<ThemeState>();
         services.AddScoped<IThemeState>(provider => provider.GetRequiredService<ThemeState>());

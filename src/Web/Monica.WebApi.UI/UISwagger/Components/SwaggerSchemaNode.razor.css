@@ -1,6 +1,6 @@
 .sw-schema-row {
     padding: 8px 4px;
-    border-bottom: 1px solid var(--mud-palette-divider-light);
+    border-bottom: 1px solid var(--mo-color-divider-light);
     min-width: 0;
 }
 
@@ -27,7 +27,7 @@
     width: 4px;
     height: 4px;
     border-radius: 50%;
-    background: var(--mud-palette-lines-inputs);
+    background: var(--mo-color-input-border);
 }
 
 .sw-schema-toggle {
@@ -36,7 +36,7 @@
     border: 1px solid transparent;
     border-radius: 4px;
     background: transparent;
-    color: var(--mud-palette-text-secondary);
+    color: var(--mo-color-text-muted);
     display: flex;
     align-items: center;
     justify-content: center;
@@ -47,8 +47,8 @@
 
 .sw-schema-toggle:hover,
 .sw-schema-toggle[aria-expanded="true"] {
-    color: var(--mud-palette-primary);
-    background: color-mix(in srgb, var(--mud-palette-primary) 9%, var(--mud-palette-surface));
+    color: var(--mo-color-accent);
+    background: color-mix(in srgb, var(--mo-color-accent) 9%, var(--mo-color-surface));
 }
 
 .sw-schema-content {
@@ -82,7 +82,7 @@
 
 .sw-schema-name {
     font: 500 12.5px var(--mo-font-family-mono, monospace);
-    color: var(--mud-palette-text-primary);
+    color: var(--mo-color-text);
     overflow-wrap: anywhere;
 }
 
@@ -100,7 +100,7 @@
 
 .sw-schema-type-pill {
     font-family: var(--mo-font-family-mono, monospace);
-    color: color-mix(in srgb, var(--mud-palette-info) 82%, var(--mud-palette-text-primary));
+    color: color-mix(in srgb, var(--mo-color-info) 82%, var(--mo-color-text));
     background: transparent;
     padding-inline: 2px;
 }
@@ -114,9 +114,9 @@
     padding: 1px 6px;
     height: 21px;
     border-radius: 4px;
-    border: 1px solid color-mix(in srgb, var(--mud-palette-primary) 22%, var(--mud-palette-divider));
-    color: var(--mud-palette-primary);
-    background: color-mix(in srgb, var(--mud-palette-primary) 8%, var(--mud-palette-surface));
+    border: 1px solid color-mix(in srgb, var(--mo-color-accent) 22%, var(--mo-color-divider));
+    color: var(--mo-color-accent);
+    background: color-mix(in srgb, var(--mo-color-accent) 8%, var(--mo-color-surface));
     font: 500 11.5px var(--mo-font-family-mono, monospace);
     cursor: pointer;
     overflow-wrap: anywhere;
@@ -125,8 +125,8 @@
 }
 
 .sw-schema-ref:hover {
-    background: color-mix(in srgb, var(--mud-palette-primary) 15%, var(--mud-palette-surface));
-    border-color: color-mix(in srgb, var(--mud-palette-primary) 42%, var(--mud-palette-divider));
+    background: color-mix(in srgb, var(--mo-color-accent) 15%, var(--mo-color-surface));
+    border-color: color-mix(in srgb, var(--mo-color-accent) 42%, var(--mo-color-divider));
 }
 
 .sw-schema-ref > span {
@@ -139,28 +139,28 @@
 }
 
 .sw-constraint {
-    color: var(--mud-palette-text-secondary);
-    background: var(--mud-palette-background-gray);
+    color: var(--mo-color-text-muted);
+    background: var(--mo-color-surface-muted);
     font-family: var(--mo-font-family-mono, monospace);
-    border: 1px solid var(--mud-palette-divider-light);
+    border: 1px solid var(--mo-color-divider-light);
 }
 
 .sw-req-mark {
-    background: color-mix(in srgb, var(--mud-palette-error) 9%, var(--mud-palette-surface));
-    color: color-mix(in srgb, var(--mud-palette-error) 84%, var(--mud-palette-text-primary));
-    border: 1px solid color-mix(in srgb, var(--mud-palette-error) 22%, transparent);
+    background: color-mix(in srgb, var(--mo-color-error) 9%, var(--mo-color-surface));
+    color: color-mix(in srgb, var(--mo-color-error) 84%, var(--mo-color-text));
+    border: 1px solid color-mix(in srgb, var(--mo-color-error) 22%, transparent);
     font-weight: 500;
 }
 
 .sw-circular {
-    color: var(--mud-palette-warning);
-    background: color-mix(in srgb, var(--mud-palette-warning) 9%, var(--mud-palette-surface));
+    color: var(--mo-color-warning);
+    background: color-mix(in srgb, var(--mo-color-warning) 9%, var(--mo-color-surface));
 }
 
 .sw-schema-desc {
     font-size: 12.4px;
     line-height: 1.5;
-    color: var(--mud-palette-text-secondary);
+    color: var(--mo-color-text-muted);
 }
 
 .sw-schema-desc ::deep .mo-markdown-body,
@@ -182,12 +182,12 @@
 .sw-schema-children {
     margin: 7px 0 4px 9px;
     padding: 4px 0 4px 15px;
-    border-left: 1px solid color-mix(in srgb, var(--mud-palette-primary) 24%, var(--mud-palette-divider));
+    border-left: 1px solid color-mix(in srgb, var(--mo-color-accent) 24%, var(--mo-color-divider));
     min-width: 0;
 }
 
 .sw-schema-children--tinted {
-    background: color-mix(in srgb, var(--mud-palette-background-gray) 44%, transparent);
+    background: color-mix(in srgb, var(--mo-color-surface-muted) 44%, transparent);
     border-radius: 0 6px 6px 0;
     padding-right: 8px;
 }
@@ -205,32 +205,32 @@
     align-items: center;
     flex-wrap: wrap;
     gap: 5px;
-    border: 1px solid var(--mud-palette-divider-light);
-    background: var(--mud-palette-background-gray);
+    border: 1px solid var(--mo-color-divider-light);
+    background: var(--mo-color-surface-muted);
     border-radius: 4px;
     padding: 2px 7px;
     min-width: 0;
     max-width: 100%;
     font-size: 11.5px;
     line-height: 1.45;
-    color: var(--mud-palette-text-secondary);
+    color: var(--mo-color-text-muted);
     overflow-wrap: anywhere;
 }
 
 .sw-schema-enum-item code {
     font: 500 11.5px var(--mo-font-family-mono, monospace);
-    color: var(--mud-palette-text-primary);
+    color: var(--mo-color-text);
     min-width: 0;
 }
 
 .sw-schema-enum-item span {
-    color: var(--mud-palette-text-primary);
+    color: var(--mo-color-text);
     min-width: 0;
     overflow-wrap: anywhere;
 }
 
 .sw-schema-enum-item small {
-    color: var(--mud-palette-text-secondary);
+    color: var(--mo-color-text-muted);
     min-width: 0;
     overflow-wrap: anywhere;
 }

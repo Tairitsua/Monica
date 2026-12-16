@@ -1,0 +1,36 @@
+.mo-host-document { margin: 0; }
+
+.mo-host-status {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+}
+
+.mo-host-recovery {
+    display: none;
+    position: fixed;
+    z-index: 10000;
+    inset: auto 1rem calc(1rem + env(safe-area-inset-bottom, 0px));
+    max-inline-size: 36rem;
+    padding: 1rem;
+    margin-inline: auto;
+    border: 1px solid color-mix(in srgb, CanvasText 24%, transparent);
+    border-radius: .7rem;
+    box-shadow: 0 .5rem 2rem color-mix(in srgb, CanvasText 14%, transparent);
+    background: Canvas;
+    color: CanvasText;
+    font: 1rem/1.5 system-ui, sans-serif;
+}
+
+.mo-host-recovery strong { display: block; }
+.mo-host-recovery button { margin-inline-start: .5rem; cursor: pointer; font: inherit; }
+#components-reconnect-modal[data-connection]:not([data-connection="hide"]) { display: block; }
+#components-reconnect-modal :is([data-state], [data-retry], [data-reload]) { display: none; }
+#components-reconnect-modal:is([data-connection="show"], [data-connection="retrying"]) [data-state="waiting"],
+#components-reconnect-modal:is([data-connection="failed"], [data-connection="paused"]) :is([data-state="offline"], [data-retry]),
+#components-reconnect-modal:is([data-connection="rejected"], [data-connection="resume-failed"]) [data-state="expired"],
+#components-reconnect-modal:is([data-connection="rejected"], [data-connection="resume-failed"], [data-connection="failed"]) [data-reload] {
+    display: inline-block;
+}

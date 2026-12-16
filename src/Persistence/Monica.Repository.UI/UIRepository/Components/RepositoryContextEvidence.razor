@@ -36,7 +36,7 @@
             }
         </HeaderContent>
         <TabPanels>
-            <MudTabPanel Text="@L["Persistence:ConnectionTab"]">
+            <MoTab Label="@L["Persistence:ConnectionTab"]">
                 <RepositoryEvidenceLayout ContextDossier="true">
                     <div class="rp-evidence-content">
                         @if (context is null)
@@ -108,8 +108,8 @@
                         }
                     </div>
                 </RepositoryEvidenceLayout>
-            </MudTabPanel>
-            <MudTabPanel Text="@L["Persistence:OptionsTab"]" Disabled="@(context is null)">
+            </MoTab>
+            <MoTab Label="@L["Persistence:OptionsTab"]" Disabled="@(context is null)">
                 <RepositoryEvidenceLayout ContextDossier="true">
                     @if (context is not null)
                     {
@@ -134,8 +134,8 @@
                         </div>
                     }
                 </RepositoryEvidenceLayout>
-            </MudTabPanel>
-            <MudTabPanel Text="@L["Persistence:SchemaTab"]" Disabled="@(context is null)">
+            </MoTab>
+            <MoTab Label="@L["Persistence:SchemaTab"]" Disabled="@(context is null)">
                 <RepositoryEvidenceLayout ContextDossier="true">
                     @if (context is not null)
                     {
@@ -181,7 +181,7 @@
                         </div>
                     }
                 </RepositoryEvidenceLayout>
-            </MudTabPanel>
+            </MoTab>
         </TabPanels>
     </MoSideSheet>
 }

@@ -16,4 +16,6 @@
       <Analyzer Remove="@(Analyzer)" Condition="'%(Analyzer.NuGetPackageId)' == 'Microsoft.AspNetCore.OpenApi'" />
     </ItemGroup>
   </Target>
+  <Import Project="$(MSBuildThisFileDirectory)src/UI/Monica.UI.Host/buildTransitive/Monica.UI.Host.targets"
+          Condition="'$(UsingMicrosoftNETSdkRazor)' == 'true'" />
 </Project>

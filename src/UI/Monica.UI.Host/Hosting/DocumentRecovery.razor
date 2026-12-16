@@ -1,0 +1,17 @@
+@inject IStringLocalizer<HostResource> L
+
+<div id="components-reconnect-modal" class="mo-host-recovery" role="status" data-nosnippet>
+    <strong>@L["Connection:Interrupted"]</strong>
+    <span data-state="waiting">@L["Connection:Reconnecting"]</span>
+    <span data-state="offline">@L["Connection:Offline"]</span>
+    <span data-state="expired">@L["Connection:Expired"]</span>
+    <button type="button" data-retry>@L["Connection:Retry"]</button>
+    <button type="button" data-reload>@L["Layout:Reload"]</button>
+</div>
+<div id="blazor-error-ui" class="mo-host-recovery" data-nosnippet role="alert">
+    <strong>@L["Layout:Error"]</strong>
+    <span>@L["Layout:ErrorRecovery"]</span>
+    <button type="button" data-reload>@L["Layout:Reload"]</button>
+    <button type="button" class="dismiss" aria-label="@L["Layout:DismissError"]">×</button>
+</div>
+<script type="module" src="@Assets["_content/Monica.UI.Host/js/recovery.js"]"></script>

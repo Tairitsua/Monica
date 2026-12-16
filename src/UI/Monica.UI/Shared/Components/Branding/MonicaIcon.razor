@@ -33,31 +33,7 @@
     /// </summary>
     [Parameter] public string? Class { get; set; }
 
-    private string? PreviewTheme => ThemeKind is { } kind
-        ? $"{kind.ToCssToken()}-{(IsDarkMode == true ? "dark" : "light")}" : null;
-
+    private string? PreviewTheme => ThemeKind?.ToDataAttribute(IsDarkMode == true);
     private string IconClass => $"mo-brand-icon {Class}";
-
-    private string PreviewStyle
-    {
-        get
-        {
-            var size = $"--mo-brand-icon-size:{Size};";
-            if (ThemeKind is not { } kind)
-            {
-                return size;
-            }
-
-            var theme = ThemeCatalog.GetTheme(kind).CreateTheme();
-            Palette palette = IsDarkMode == true ? theme.PaletteDark : theme.PaletteLight;
-            return size +
-                $"--mud-palette-primary:{palette.Primary};--mud-palette-primary-text:{palette.PrimaryContrastText};" +
-                $"--mud-palette-secondary:{palette.Secondary};--mud-palette-secondary-text:{palette.SecondaryContrastText};" +
-                $"--mud-palette-tertiary:{palette.Tertiary};--mud-palette-tertiary-text:{palette.TertiaryContrastText};" +
-                $"--mud-palette-error:{palette.Error};--mud-palette-error-text:{palette.ErrorContrastText};" +
-                $"--mud-palette-surface:{palette.Surface};--mud-palette-background:{palette.Background};" +
-                $"--mud-palette-text-primary:{palette.TextPrimary};--mud-palette-divider:{palette.Divider};" +
-                $"--mud-palette-dark:{palette.Dark};--mud-palette-dark-text:{palette.DarkContrastText};";
-        }
-    }
+    private string PreviewStyle => $"--mo-brand-icon-size:{Size};";
 }

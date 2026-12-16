@@ -17,6 +17,7 @@ internal sealed class ThemeProviderHostSession : IAsyncDisposable
     private readonly IBrowserStorage _storage;
     private readonly Func<Task> _render;
     private readonly JsModuleSession _module;
+    private DotNetObjectReference<ThemeProviderHostSession>? _systemObserver;
     private readonly ComponentRenderTracker _renders = new();
     private readonly SemaphoreSlim _gate = new(1, 1);
     private readonly object _sync = new();
@@ -37,7 +38,7 @@ internal sealed class ThemeProviderHostSession : IAsyncDisposable
         _storage = storage;
         _render = render;
         _module = new JsModuleSession(runtime, THEME_MODULE_PATH);
-        _theme.OnThemeChanged += OnThemeChanged;
+        _theme.PreferenceChanged += OnPreferenceChanged;
     }
 
     /// <summary>Restores browser preferences once, after the host's first interactive render.</summary>
@@ -56,7 +57,7 @@ internal sealed class ThemeProviderHostSession : IAsyncDisposable
         return completion.Task;
     }
 
-    private void OnThemeChanged()
+    private void OnPreferenceChanged()
     {
         TaskCompletionSource completion;
         Task initialization;
@@ -140,8 +141,21 @@ internal sealed class ThemeProviderHostSession : IAsyncDisposable
 
         try
         {
-            var mode = preference.IsDarkMode ? "dark" : "light";
-            await _module.InvokeVoidAsync("setDocumentTheme", $"{preference.ThemeKind.ToCssToken()}-{mode}");
+            if (preference.IsDarkMode is { } dark)
+            {
+                var systemDark = await _module.InvokeAsync<bool>(
+                    "setDocumentTheme", preference.ThemeKind.ToDataAttribute(dark));
+                if (!_disposed)
+                    _theme.SetSystemDarkMode(systemDark);
+            }
+            else
+            {
+                _systemObserver ??= DotNetObjectReference.Create(this);
+                var systemDark = await _module.InvokeAsync<bool>(
+                    "followSystemTheme", preference.ThemeKind.ToCssToken(), _systemObserver);
+                if (!_disposed)
+                    _theme.SetSystemDarkMode(systemDark);
+            }
         }
         catch (JSDisconnectedException)
         {
@@ -155,7 +169,16 @@ internal sealed class ThemeProviderHostSession : IAsyncDisposable
         if (!_disposed) _renders.Queue(_render);
     }
 
-    private ThemePreference CapturePreference() => new(_theme.CurrentThemeKind, _theme.IsDarkMode);
+    /// <summary>Mirrors a browser media query change without overwriting the saved system preference.</summary>
+    [JSInvokable]
+    public void OnSystemModeChanged(bool dark)
+    {
+        if (_disposed || _theme.Preference.IsDarkMode is not null) return;
+        _theme.SetSystemDarkMode(dark);
+        _renders.Queue(_render);
+    }
+
+    private ThemePreference CapturePreference() => _theme.Preference;
 
     /// <summary>Stops admission and shares one completion for initialization, updates, rendering and module release.</summary>
     public ValueTask DisposeAsync()
@@ -173,15 +196,15 @@ internal sealed class ThemeProviderHostSession : IAsyncDisposable
                 : [];
         }
 
-        _theme.OnThemeChanged -= OnThemeChanged;
+        _theme.PreferenceChanged -= OnPreferenceChanged;
         _ = CompleteAsync(completion, () => DisposeCoreAsync(operations));
         return new ValueTask(completion.Task);
     }
 
     private async Task DisposeCoreAsync(Task[] operations)
     {
-        // Seal JS immediately so a pending import cannot issue a document call after retirement.
-        var moduleDisposal = _module.DisposeAsync().AsTask();
+        // Seal pending imports immediately unless an active system listener needs to be detached.
+        var moduleDisposal = DisposeModuleAsync();
         try
         {
             await Task.WhenAll(operations.Append(moduleDisposal));
@@ -189,6 +212,24 @@ internal sealed class ThemeProviderHostSession : IAsyncDisposable
         finally
         {
             await _renders.CompleteAsync();
+        }
+    }
+
+    private async Task DisposeModuleAsync()
+    {
+        try
+        {
+            if (_systemObserver is not null)
+                await _module.InvokeVoidAsync("stopSystemTheme");
+        }
+        catch (JSDisconnectedException)
+        {
+            // The document has already released its observer.
+        }
+        finally
+        {
+            _systemObserver?.Dispose();
+            await _module.DisposeAsync();
         }
     }
 

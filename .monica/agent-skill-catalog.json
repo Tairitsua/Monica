@@ -796,6 +796,7 @@
         ],
         "sourcePaths": [
           "src/UI/Monica.UI",
+          "src/UI/Monica.UI.Host",
           "src/UI/Monica.UI/wwwroot/css/components/mo-navigation-search.css",
           "src/Application/Monica.Application.UI"
         ]
@@ -839,6 +840,7 @@
           "stack-trace"
         ],
         "sourcePaths": [
+          "src/UI/Monica.UI.Primitives",
           "src/UI/Monica.UI/Shared",
           "src/UI/Monica.UI/Icons",
           "src/UI/Monica.UI/UIDiffHighlight",

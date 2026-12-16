@@ -5,13 +5,13 @@
     width: 100%;
     padding: 7px 10px;
     border-radius: 6px;
-    background: var(--mud-palette-background);
-    box-shadow: inset 0 0 0 1px var(--mud-palette-lines-default);
-    color: var(--mud-palette-text-secondary);
+    background: var(--mo-color-background);
+    box-shadow: inset 0 0 0 1px var(--mo-color-border);
+    color: var(--mo-color-text-muted);
     font-size: 12px;
     text-align: start;
 }
-.record-inherited:hover { background: var(--mud-palette-action-default-hover); color: var(--mud-palette-text-primary); }
-.record-inherited:focus-visible { outline: 2px solid var(--mud-palette-primary); outline-offset: -2px; }
+.record-inherited:hover { background: var(--mo-color-hover); color: var(--mo-color-text); }
+.record-inherited:focus-visible { outline: 2px solid var(--mo-color-accent); outline-offset: -2px; }
 .record-inherited > span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .record-inherited ::deep .mo-icon { flex: none; }

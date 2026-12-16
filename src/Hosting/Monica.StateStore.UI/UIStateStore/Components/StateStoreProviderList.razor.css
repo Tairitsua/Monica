@@ -14,7 +14,7 @@
 .provider-list-panel__rows {
     display: flex;
     flex-direction: column;
-    border: 1px solid var(--mud-palette-lines-default);
+    border: 1px solid var(--mo-color-border);
     border-radius: 12px;
     overflow: hidden;
 }

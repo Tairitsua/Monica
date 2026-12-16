@@ -1,9 +1,9 @@
-.system-info-evidence-tile { display: grid; min-width: 0; align-content: start; gap: 7px; padding: 15px 0; border-bottom: 1px solid var(--mud-palette-divider); }
+.system-info-evidence-tile { display: grid; min-width: 0; align-content: start; gap: 7px; padding: 15px 0; border-bottom: 1px solid var(--mo-color-divider); }
 .system-info-evidence-tile:nth-child(-n + 2) { padding-top: 0; }
 .system-info-evidence-tile:last-child { border-bottom: 0; }
 .system-info-evidence-tile--wide { grid-column: 1 / -1; }
-.system-info-evidence-tile dt { color: var(--mud-palette-text-secondary); font-size: 12px; line-height: 1.65; }
-.system-info-evidence-tile dd { min-width: 0; margin: 0; color: var(--mud-palette-text-primary); font-family: var(--mo-font-family-mono); font-size: 12px; font-weight: 400; line-height: 1.65; overflow-wrap: anywhere; }
+.system-info-evidence-tile dt { color: var(--mo-color-text-muted); font-size: 12px; line-height: 1.65; }
+.system-info-evidence-tile dd { min-width: 0; margin: 0; color: var(--mo-color-text); font-family: var(--mo-font-family-mono); font-size: 12px; font-weight: 400; line-height: 1.65; overflow-wrap: anywhere; }
 @media (max-width: 600px) {
     .system-info-evidence-tile:nth-child(2) { padding-top: 15px; }
 }

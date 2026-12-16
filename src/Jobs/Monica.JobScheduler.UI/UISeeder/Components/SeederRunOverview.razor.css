@@ -16,7 +16,7 @@
 }
 .seeder-readiness h2 {
     margin: 0;
-    color: var(--mud-palette-text-secondary);
+    color: var(--mo-color-text-muted);
     font-size: .8125rem;
     font-weight: 500;
 }
@@ -31,7 +31,7 @@
 .seeder-finding {
     margin: 0;
     padding-bottom: 3px;
-    color: var(--mud-palette-text-secondary);
+    color: var(--mo-color-text-muted);
     font-size: .875rem;
     line-height: 1.85;
     overflow-wrap: anywhere;
@@ -42,9 +42,9 @@
 .seeder-run-strip {
     justify-content: space-between;
     padding: 9px clamp(16px, 2vw, 28px);
-    border-block: 1px solid var(--mud-palette-divider);
-    background: color-mix(in srgb, var(--mud-palette-background) 45%, var(--mud-palette-surface));
-    color: var(--mud-palette-text-secondary);
+    border-block: 1px solid var(--mo-color-divider);
+    background: color-mix(in srgb, var(--mo-color-background) 45%, var(--mo-color-surface));
+    color: var(--mo-color-text-muted);
     font-size: .75rem;
 }
 .seeder-run-strip strong,
@@ -53,7 +53,7 @@
     font-variant-numeric: tabular-nums;
 }
 .seeder-run-strip strong {
-    color: var(--mud-palette-text-primary);
+    color: var(--mo-color-text);
     font-weight: 600;
 }
 .seeder-defaults-link {
@@ -62,8 +62,8 @@
     gap: 4px;
     padding: 4px 8px;
     border-radius: 6px;
-    background: color-mix(in srgb, var(--mud-palette-primary) 8%, var(--mud-palette-surface));
-    color: var(--mud-palette-primary);
+    background: color-mix(in srgb, var(--mo-color-accent) 8%, var(--mo-color-surface));
+    color: var(--mo-color-accent);
     font-weight: 500;
 }
 .seeder-defaults-link:hover {
