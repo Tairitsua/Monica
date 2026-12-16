@@ -2,7 +2,7 @@ using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.Localization;
 using Monica.DevOps.UI.Git.State;
 using Monica.DevOps.UI.Localization;
-using MudBlazor;
+using Monica.UI.Shared.Components.Dialogs;
 
 namespace Monica.DevOps.UI.Git.Components;
 
@@ -10,7 +10,7 @@ namespace Monica.DevOps.UI.Git.Components;
 public partial class GitOperationConfirmDialog
 {
     [Inject] private IStringLocalizer<GitResource> L { get; set; } = null!;
-    [CascadingParameter] private IMudDialogInstance Dialog { get; set; } = null!;
+    [CascadingParameter] private MoDialogSession Dialog { get; set; } = null!;
     /// <summary>Gets or sets the reserved action; the default is one working-copy synchronization.</summary>
     [Parameter] public GitCommandKind Kind { get; set; }
     /// <summary>Gets or sets the frozen encoded-safe target ledger captured before dialog admission.</summary>

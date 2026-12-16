@@ -18,8 +18,8 @@
 .git-workspace ::deep .git-observation time,
 .git-workspace ::deep .git-observation b { color: var(--mo-color-text); font-size: 13px; font-weight: 600; }
 .git-workspace ::deep :is(.git-header-action, .git-history-link) { min-height: 34px; text-transform: none; }
-.git-workspace ::deep :is(.git-header-action, .git-history-link) .mud-button-label { gap: 7px; }
-.git-workspace ::deep :is(.git-header-action, .git-history-link).mud-button-outlined-default:not(.mud-disabled) {
+.git-workspace ::deep :is(.git-header-action, .git-history-link) { gap: 7px; }
+.git-workspace ::deep :is(.git-header-action, .git-history-link)[data-variant="outlined"]:not([data-tone], :disabled) {
     border-color: var(--mo-color-input-border);
     color: var(--mo-color-text);
 }
@@ -193,10 +193,13 @@
 .git-workspace ::deep .git-filters { display: flex; align-items: center; flex-wrap: wrap; gap: 5px; max-width: 100%; }
 .git-workspace ::deep .git-history-filters { flex-basis: 100%; }
 .git-workspace ::deep .git-selection { display: flex; align-items: center; gap: 7px; min-width: 0; max-width: min(240px, 100%); color: var(--mo-color-text-muted); font-size: 12px; }
-.git-workspace ::deep .git-selection .mud-input-control { margin: 0; min-width: 0; }
-.git-workspace ::deep .git-selection .mud-input-outlined { margin: 0; background: var(--mo-color-surface); }
-.git-workspace ::deep .git-selection .mud-input-slot { min-height: 0; padding: 6px 9px; font-size: 12.5px; }
-.git-workspace ::deep .git-selection .mud-input-adornment { margin-inline-end: 7px; }
+.git-workspace ::deep .git-selection select {
+    margin: 0;
+    min-width: 0;
+    padding: 6px 9px;
+    font-size: 12.5px;
+    background: var(--mo-color-surface);
+}
 
 .git-workspace ::deep .git-table-wrap { width: 100%; min-width: 0; }
 .git-workspace ::deep .git-table { width: 100%; border-spacing: 0; color: var(--mo-color-text); font-size: 13px; table-layout: fixed; }
@@ -252,7 +255,7 @@
 .git-workspace ::deep .git-icon-link { display: inline-grid; place-items: center; min-width: 28px; min-height: 27px; border-radius: 6px; color: var(--mo-color-text-muted); }
 .git-workspace ::deep .git-icon-link:hover { background: var(--mo-color-hover); color: var(--mo-color-accent); }
 .git-workspace ::deep .git-stage-progress { display: grid; width: 100%; gap: 4px; color: var(--mo-color-text-muted); font-size: 12px; }
-.git-workspace ::deep .git-stage-progress .mud-progress-linear { height: 4px; }
+.git-workspace ::deep .git-stage-progress .mo-progress { height: 4px; }
 .git-workspace ::deep .git-hatched-tag { display: inline-flex; align-items: center; gap: 6px; }
 .git-workspace ::deep .git-reference-dot { width: 6px; height: 6px; flex: none; border-radius: 50%; background: var(--mo-vl-role); }
 .git-workspace ::deep .git-reference-chips a { min-height: 22px; text-decoration: none; }

@@ -1,7 +1,7 @@
 <div class="git-stage-progress">
     <span>@Text.Stage(Repository.ProgressStage) @(Repository.ProgressPercent is { } percent ? $" · {percent:0}%" : null)</span>
-    <MudProgressLinear Color="Color.Info" Rounded="true" Size="Size.Small" Value="@(Repository.ProgressPercent ?? 0)"
-                       Indeterminate="@(!Repository.ProgressPercent.HasValue)" aria-label="@Text.T("GitWorkbench:StageProgressHint")" />
+    <progress class="mo-progress" data-tone="info" max="100" value="@Repository.ProgressPercent?.ToString(System.Globalization.CultureInfo.InvariantCulture)"
+              aria-label="@Text.T("GitWorkbench:StageProgressHint")"></progress>
 </div>
 
 @code {
