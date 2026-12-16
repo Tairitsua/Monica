@@ -13,7 +13,7 @@
 @inject ISnackbar Snackbar
 
 <MudDialog DefaultFocus="DefaultFocus.Element">
-    <TitleContent><MoDialogHeading @ref="_heading" Text="@L["DescribeDialog:Title", GetResourceDisplayName(Details.Summary.Kind, Details.Summary.Name), Details.Summary.Namespace]" /></TitleContent>
+    <TitleContent><MoDialogHeading Text="@L["DescribeDialog:Title", GetResourceDisplayName(Details.Summary.Kind, Details.Summary.Name), Details.Summary.Namespace]" /></TitleContent>
     <DialogContent>
         <div class="k8s-inspector">
             <MudTabs Elevation="0" Rounded="false" KeepPanelsAlive="true" PrevIcon="@MoIcons.ChevronLeft" NextIcon="@MoIcons.ChevronRight">
@@ -111,7 +111,6 @@
     [Parameter] public K8SResourceDetails Details { get; set; } = new();
     /// <summary>Gets or sets the originating visit token. Actual reads are still drained after cancellation.</summary>
     [Parameter] public CancellationToken LifetimeToken { get; set; }
-    private MoDialogHeading? _heading;
     private readonly object _sync = new();
     private CancellationTokenSource? _lifetime;
     private CancellationToken _token;
@@ -222,7 +221,6 @@
                 {
                     try { await task; } catch (Exception exception) { failures.Add(exception); }
                 }
-                try { if (_heading is not null) await _heading.DisposeAsync(); } catch (Exception exception) { failures.Add(exception); }
             }
             finally { _lifetime?.Dispose(); }
             if (failures.Count == 0) completion.TrySetResult();

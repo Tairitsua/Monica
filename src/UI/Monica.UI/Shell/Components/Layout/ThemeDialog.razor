@@ -1,5 +1,3 @@
-@using Microsoft.Extensions.Localization
-@using Monica.UI.Localization
 @using Monica.UI.Shared.Components.Branding
 @using Monica.UI.Shared.Components.Dialogs
 @using Monica.UI.Shell.Models
@@ -10,40 +8,41 @@
 @inject IStringLocalizer<SharedResource> L
 @implements IAsyncDisposable
 
-<MudDialog Class="mo-theme-dialog">
+<MoDialog Class="mo-theme-dialog" Dismissible="@(!SelectionDisabled)" FocusSelector=".theme-dialog__mode[aria-pressed='true']">
     <TitleContent>
         <header class="theme-dialog__header">
             <span class="theme-dialog__mark" aria-hidden="true"><MonicaIcon Size="46px" /></span>
             <div>
                 <MoDialogHeading Text="@L["Theme:Settings"]" />
-                <MudText Typo="Typo.body2" Class="theme-dialog__intro">@L["Theme:Introduction"]</MudText>
+                <p class="theme-dialog__intro">@L["Theme:Introduction"]</p>
             </div>
         </header>
     </TitleContent>
-    <DialogContent>
+    <ChildContent>
         <div class="theme-dialog">
             <section class="theme-dialog__section" aria-labelledby="appearance-mode-heading">
                 <div class="theme-dialog__section-heading">
-                    <MudText Typo="Typo.subtitle2" HtmlTag="h3" id="appearance-mode-heading">@L["Theme:ColorMode"]</MudText>
-                    <div class="theme-dialog__modes" aria-labelledby="appearance-mode-heading">
-                        <MudButton Variant="Variant.Text" Class="@GetModeClass(null)" StartIcon="@MoIcons.Monitor"
-                                   Disabled="@SelectionDisabled" aria-pressed="@(_isDarkMode is null ? "true" : "false")" OnClick="() => SetMode(null)">@L["Theme:System"]</MudButton>
-                        <MudButton Variant="Variant.Text" Class="@GetModeClass(false)" StartIcon="@MoIcons.Sun"
-                                   Disabled="@SelectionDisabled" aria-pressed="@(_isDarkMode == false ? "true" : "false")" OnClick="() => SetMode(false)">@L["Theme:Light"]</MudButton>
-                        <MudButton Variant="Variant.Text" Class="@GetModeClass(true)" StartIcon="@MoIcons.Moon"
-                                   Disabled="@SelectionDisabled" aria-pressed="@(_isDarkMode == true ? "true" : "false")" OnClick="() => SetMode(true)">@L["Theme:Dark"]</MudButton>
+                    <h3 id="appearance-mode-heading">@L["Theme:ColorMode"]</h3>
+                    <div class="theme-dialog__modes" role="group" aria-labelledby="appearance-mode-heading">
+                        @foreach (var mode in Modes)
+                        {
+                            <button type="button" class="@GetModeClass(mode.Dark)" disabled="@SelectionDisabled"
+                                    aria-pressed="@(_isDarkMode == mode.Dark ? "true" : "false")" @onclick="() => SetMode(mode.Dark)">
+                                <MoIcon Icon="@mode.Icon" Size="16px" /> @L[mode.Key]
+                            </button>
+                        }
                     </div>
                 </div>
             </section>
 
             <section class="theme-dialog__section" aria-labelledby="appearance-navigation-heading">
-                <MudText Typo="Typo.subtitle2" HtmlTag="h3" id="appearance-navigation-heading">@L["Theme:NavigationLayout"]</MudText>
-                <div class="theme-dialog__layouts" aria-labelledby="appearance-navigation-heading">
+                <h3 id="appearance-navigation-heading">@L["Theme:NavigationLayout"]</h3>
+                <div class="theme-dialog__layouts" role="group" aria-labelledby="appearance-navigation-heading">
                     <div class="theme-dialog__layout-wrapper">
-                        <MudButton Variant="Variant.Text" Class="@GetLayoutClass(ShellNavigationLayout.Sidebar)"
-                                   Disabled="@SelectionDisabled"
+                        <button type="button" class="@GetLayoutClass(ShellNavigationLayout.Sidebar)"
+                                   disabled="@SelectionDisabled"
                                    aria-pressed="@(_layout == ShellNavigationLayout.Sidebar ? "true" : "false")"
-                                   OnClick="() => SetLayout(ShellNavigationLayout.Sidebar)">
+                                   @onclick="() => SetLayout(ShellNavigationLayout.Sidebar)">
                             <span class="theme-dialog__layout-illustration theme-dialog__layout-illustration--sidebar" aria-hidden="true">
                                 <span class="theme-dialog__layout-header"></span><span class="theme-dialog__layout-navigation"></span><span class="theme-dialog__layout-body"></span>
                             </span>
@@ -52,13 +51,13 @@
                             {
                                 <MoIcon Icon="@MoIcons.Success" Size="20px" Class="theme-dialog__layout-check" />
                             }
-                        </MudButton>
+                        </button>
                     </div>
                     <div class="theme-dialog__layout-wrapper">
-                        <MudButton Variant="Variant.Text" Class="@GetLayoutClass(ShellNavigationLayout.Topbar)"
-                                   Disabled="@SelectionDisabled"
+                        <button type="button" class="@GetLayoutClass(ShellNavigationLayout.Topbar)"
+                                   disabled="@SelectionDisabled"
                                    aria-pressed="@(_layout == ShellNavigationLayout.Topbar ? "true" : "false")"
-                                   OnClick="() => SetLayout(ShellNavigationLayout.Topbar)">
+                                   @onclick="() => SetLayout(ShellNavigationLayout.Topbar)">
                             <span class="theme-dialog__layout-illustration theme-dialog__layout-illustration--topbar" aria-hidden="true">
                                 <span class="theme-dialog__layout-header"></span><span class="theme-dialog__layout-navigation"></span><span class="theme-dialog__layout-body"></span>
                             </span>
@@ -67,23 +66,23 @@
                             {
                                 <MoIcon Icon="@MoIcons.Success" Size="20px" Class="theme-dialog__layout-check" />
                             }
-                        </MudButton>
+                        </button>
                     </div>
                 </div>
             </section>
 
             <section class="theme-dialog__section theme-dialog__section--catalog" aria-labelledby="appearance-theme-heading">
                 <div class="theme-dialog__section-heading">
-                    <MudText Typo="Typo.subtitle2" HtmlTag="h3" id="appearance-theme-heading">@L["Theme:SelectStyle"]</MudText>
-                    <MudText Typo="Typo.caption" Class="theme-dialog__selection">@ThemeDisplayTextProvider.GetCurrentThemeSummary(L, _themeKind, _isDarkMode)</MudText>
+                    <h3 id="appearance-theme-heading">@L["Theme:SelectStyle"]</h3>
+                    <span class="theme-dialog__selection" aria-live="polite">@ThemeDisplayTextProvider.GetCurrentThemeSummary(L, _themeKind, _isDarkMode)</span>
                 </div>
-                <div class="theme-dialog__themes" aria-labelledby="appearance-theme-heading">
+                <div class="theme-dialog__themes" role="group" aria-labelledby="appearance-theme-heading">
                     @foreach (var option in _themeOptions)
                     {
                         var selected = _themeKind == option.Kind;
                         <div class="theme-dialog__theme-wrapper">
-                            <MudButton Variant="Variant.Text" Class="@(selected ? "theme-dialog__theme is-selected" : "theme-dialog__theme")"
-                                       Disabled="@SelectionDisabled" aria-pressed="@(selected ? "true" : "false")" OnClick="() => SetTheme(option.Kind)">
+                            <button type="button" class="@(selected ? "theme-dialog__theme is-selected" : "theme-dialog__theme")"
+                                       disabled="@SelectionDisabled" aria-pressed="@(selected ? "true" : "false")" @onclick="() => SetTheme(option.Kind)">
                                 <span class="theme-dialog__preview" data-mo-palette-preview="" data-theme="@option.Kind.ToDataAttribute(PreviewDark)" aria-hidden="true">
                                     <span class="theme-dialog__preview-top">
                                         <MonicaIcon ThemeKind="@option.Kind" IsDarkMode="@PreviewDark" Size="18px" />
@@ -103,22 +102,31 @@
                                     </span>
                                     <small>@option.Description</small>
                                 </span>
-                            </MudButton>
+                            </button>
                         </div>
                     }
                 </div>
             </section>
         </div>
-    </DialogContent>
-    <DialogActions>
+    </ChildContent>
+    <FooterContent>
         <div class="theme-dialog__actions">
-            <MudButton OnClick="Cancel" Disabled="@_retired" Variant="Variant.Text">@L["Theme:Cancel"]</MudButton>
-            <MudButton OnClick="ApplyAsync" Disabled="@(!_applying && !HasChanges)" aria-disabled="@(_applying || _retired || !HasChanges ? "true" : "false")" Color="Color.Primary" Variant="Variant.Filled">@L["Theme:Apply"]</MudButton>
+            <button type="button" class="mo-button" data-variant="text" disabled="@SelectionDisabled"
+                    @onclick="Session.Cancel">@L["Theme:Cancel"]</button>
+            <button type="button" class="mo-button" data-tone="primary" data-variant="filled"
+                    disabled="@(SelectionDisabled || !HasChanges)" @onclick="ApplyAsync">@L["Theme:Apply"]</button>
         </div>
-    </DialogActions>
-</MudDialog>
+    </FooterContent>
+</MoDialog>
 
 @code {
+    private static readonly (bool? Dark, string Key, string Icon)[] Modes =
+    [
+        (null, "Theme:System", MoIcons.Monitor),
+        (false, "Theme:Light", MoIcons.Sun),
+        (true, "Theme:Dark", MoIcons.Moon)
+    ];
+
     private IReadOnlyList<(MonicaThemeKind Kind, string DisplayName, string Description)> _themeOptions = [];
     private MonicaThemeKind _themeKind;
     private ShellNavigationLayout _layout;
@@ -127,17 +135,13 @@
     private bool _applying;
     private bool _retired;
     private readonly object _lifetimeGate = new();
-    private Task<DialogResult?>? _dialogResult;
     private TaskCompletionSource? _applyCompletion;
 
     [CascadingParameter]
-    private IMudDialogInstance MudDialog { get; set; } = null!;
+    private MoDialogSession Session { get; set; } = null!;
 
     private bool HasChanges => _themeKind != ThemeService.CurrentThemeKind || _isDarkMode != ThemeService.Preference.IsDarkMode || _layout != Shell.Layout;
-    private bool SelectionDisabled => _applying || _retired || _dialogResult?.IsCompleted == true;
-
-    // Native Escape, X and backdrop dismissal can finish this task before renderer disposal.
-    internal void AttachDialogResult(Task<DialogResult?> result) => _dialogResult = result;
+    private bool SelectionDisabled => _applying || _retired || Session.Completion.IsCompleted;
 
     protected override void OnInitialized()
     {
@@ -168,17 +172,6 @@
             _themeKind = theme;
     }
 
-    private void Cancel()
-    {
-        lock (_lifetimeGate)
-        {
-            if (_retired || _dialogResult?.IsCompleted == true)
-                return;
-            _retired = true;
-        }
-        MudDialog.Cancel();
-    }
-
     private Task ApplyAsync()
     {
         TaskCompletionSource completion;
@@ -203,15 +196,15 @@
         {
             ThemeService.SetTheme(submitted.Theme, submitted.Dark);
             await Shell.SetLayoutAsync(submitted.Layout);
-            // Drain the admitted mutation, not this handler: native Close can resume its owner inline.
+            // Complete the owned mutation before the outlet can dispose this component.
             completion.TrySetResult();
             lock (_lifetimeGate)
             {
-                if (_retired || _dialogResult?.IsCompleted == true)
+                if (_retired || Session.Completion.IsCompleted)
                     return;
                 _retired = true;
             }
-            MudDialog.Close();
+            Session.Accept();
         }
         catch (Exception exception)
         {

@@ -55,7 +55,7 @@
                 </div>
             </HeaderContent>
             <TabPanels>
-                <MudTabPanel Text="@L["ModuleDrawer:Tabs:Summary"]">
+                <MoTab Label="@L["ModuleDrawer:Tabs:Summary"]">
                     <div class="ms-sheet-stack" @key="module.ModuleKey">
                         @if (module.DisabledReason is not null)
                         {
@@ -113,8 +113,8 @@
                         <ModuleWorkbenchRelationList Title="@L["Dependencies:Selected:Requires"]" Items="@Session.Evidence.Requires(module.ModuleKey)" Href="id => Route.Inspect(id)" Chips="true" />
                         <ModuleWorkbenchRelationList Title="@L["Dependencies:Selected:RequiredBy"]" Items="@Session.Evidence.Dependents(module.ModuleKey)" Href="id => Route.Inspect(id)" Chips="true" />
                     </div>
-                </MudTabPanel>
-                <MudTabPanel Text="@L["ModuleDrawer:Tabs:Timing"]">
+                </MoTab>
+                <MoTab Label="@L["ModuleDrawer:Tabs:Timing"]">
                     <div class="ms-sheet-stack" @key="module.ModuleKey">
                         @{ var spans = snapshot.TraceSpans.Where(span => span.ModuleKey == module.ModuleKey).ToArray();
                            var maximum = spans.Select(Duration).DefaultIfEmpty().Max(); }
@@ -150,8 +150,8 @@
                             </div>
                         }
                     </div>
-                </MudTabPanel>
-                <MudTabPanel Text="@L["ModuleDrawer:Tabs:Dependencies"]">
+                </MoTab>
+                <MoTab Label="@L["ModuleDrawer:Tabs:Dependencies"]">
                     <div class="ms-sheet-stack" @key="module.ModuleKey">
                         <dl class="ms-impact-stats">
                             <div><dt>@L["Dependencies:Selected:Requires"]</dt><dd>@module.DirectDependencyCount</dd></div>
@@ -166,8 +166,8 @@
                             <div class="ms-sheet-actions"><a class="ms-action ms-primary" href="@GraphLink(module)"><MoIcon Icon="@MoIcons.Workflow" Size="14px" /> @L["ModuleDrawer:Dependencies:OpenExplorer"]</a></div>
                         }
                     </div>
-                </MudTabPanel>
-                <MudTabPanel Text="@L["ModuleDrawer:Tabs:Configuration"]">
+                </MoTab>
+                <MoTab Label="@L["ModuleDrawer:Tabs:Configuration"]">
                     <div class="ms-sheet-stack" @key="module.ModuleKey">
                         @switch (Session.SelectedModuleOptionsState)
                         {
@@ -185,15 +185,15 @@
                                 break;
                         }
                     </div>
-                </MudTabPanel>
-                <MudTabPanel Text="@L["ModuleDrawer:Tabs:Errors"]">
-                    <TabContent>
+                </MoTab>
+                <MoTab Label="@L["ModuleDrawer:Tabs:Errors"]">
+                    <LabelContent>
                         <span>@L["ModuleDrawer:Tabs:Errors"]</span>
                         @if (findings.Length > 0)
                         {
                             <span class="ms-tab-badge @MoVisualRole.Error.ToCssClass()" aria-label="@L["Workbench:Drawer:FindingCount", findings.Length]">@findings.Length</span>
                         }
-                    </TabContent>
+                    </LabelContent>
                     <ChildContent><div class="ms-sheet-stack" @key="module.ModuleKey">
                         @foreach (var finding in findings)
                         {
@@ -214,7 +214,7 @@
                             <MoContentState Compact="true"><MoIcon Size="20px" Icon="@MoIcons.ClipboardCheck" />@L["ModuleDrawer:Errors:Empty"]</MoContentState>
                         }
                     </div></ChildContent>
-                </MudTabPanel>
+                </MoTab>
             </TabPanels>
         </MoSideSheet>
     }

@@ -187,7 +187,7 @@
                         </button>
                     </MoAuthorize>
                 }
-                <MoCopyButton AsCommand="true" CommandVariant="Variant.Text" Label="@L["Replica:CopyIdentity"]" Value="@Name">@L["Replica:Copy"]</MoCopyButton>
+                <MoCopyButton AsCommand="true" CommandVariant="text" Label="@L["Replica:CopyIdentity"]" Value="@Name">@L["Replica:Copy"]</MoCopyButton>
             </div>
             <div class="kf-evidence-fact-grid"><MoFactGrid Class="mo-vl-facts--sheet" Facts="@([
                 new(L["Replica:TopologyLabel"], topic.IsMetadataAvailable ? $"{topic.Partitions}P / RF {topic.ReplicationFactor}" : Number(null)) { Role = MoVisualRole.Third },
@@ -279,7 +279,7 @@
                 <MudButton Class="mo-vl-button" Ripple="false" Variant="Variant.Filled" Color="Color.Primary" Size="Size.Small" StartIcon="@MoIcons.Cable" Disabled="@(Busy || !cluster.Config.HasDirectKafkaAccess)"
                            OnClick="@(() => OnTest.InvokeAsync(cluster))">@L["Clusters:Actions:Test"]</MudButton>
             </MoAuthorize>
-            <MoCopyButton AsCommand="true" CommandVariant="Variant.Text" Label="@L["Replica:CopyIdentity"]" Value="@cluster.Config.ClusterId">@L["Replica:Copy"]</MoCopyButton>
+            <MoCopyButton AsCommand="true" CommandVariant="text" Label="@L["Replica:CopyIdentity"]" Value="@cluster.Config.ClusterId">@L["Replica:Copy"]</MoCopyButton>
         </div>
         <MoFactGrid Class="mo-vl-facts--sheet" Facts="@([
             new(L["Common:Labels:ClusterId"], cluster.Config.ClusterId),

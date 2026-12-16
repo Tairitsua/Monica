@@ -57,7 +57,7 @@
                                Disabled="@(evidence.SourceIndex >= series.Samples.Count - 1)"
                                OnClick="@(() => Step.InvokeAsync(evidence.SourceIndex + 1))">@L["Inspector:Next"]</MudButton>
                     <span class="telemetry-evidence-copy mo-vl-role--primary">
-                        <MoCopyButton AsCommand="true" CommandVariant="Variant.Text" Value="@SampleJson(evidence, encoded)" Label="@L["Inspector:CopySample"]" />
+                        <MoCopyButton AsCommand="true" CommandVariant="text" Value="@SampleJson(evidence, encoded)" Label="@L["Inspector:CopySample"]" />
                     </span>
                 </div>
                 <section class="telemetry-evidence-primary">

@@ -3,12 +3,11 @@
 @using Monica.DevOps.UI.Localization
 @using Monica.DevOps.K8S.Models
 @using Monica.UI.Shared.Components.Dialogs
-@implements IAsyncDisposable
 @inject IStringLocalizer<K8SUIResource> L
 @inject IStringLocalizer<K8SResource> RuntimeLocalizer
 
 <MudDialog DefaultFocus="DefaultFocus.Element">
-    <TitleContent><MoDialogHeading @ref="_heading" Text="@L["PodDialog:Title", PodName, NamespaceName]" /></TitleContent>
+    <TitleContent><MoDialogHeading Text="@L["PodDialog:Title", PodName, NamespaceName]" /></TitleContent>
     <DialogContent>
         <div class="k8s-pod-inspector">
             <MudTabs Elevation="0" Rounded="false" KeepPanelsAlive="true" PrevIcon="@MoIcons.ChevronLeft" NextIcon="@MoIcons.ChevronRight">
@@ -52,12 +51,9 @@
     [Parameter] public string CapturedNamespace { get; set; } = string.Empty;
     /// <summary>Gets or sets the Pod name captured before the Pod read.</summary>
     [Parameter] public string CapturedPodName { get; set; } = string.Empty;
-    private MoDialogHeading? _heading;
     private string PodName => string.IsNullOrWhiteSpace(CapturedPodName) ? Details.Summary.Name : CapturedPodName;
     private string NamespaceName => string.IsNullOrWhiteSpace(CapturedNamespace) ? Details.Summary.Namespace : CapturedNamespace;
     private void Close() => MudDialog?.Close();
-    /// <summary>Drains the accessible heading's actual interop before the owned native result escapes.</summary>
-    public ValueTask DisposeAsync() => _heading?.DisposeAsync() ?? ValueTask.CompletedTask;
     private Color GetPhaseColor() => Details.Summary.Phase.ToLowerInvariant() switch
     {
         "running" => Color.Info, "succeeded" => Color.Success, "pending" => Color.Warning, "failed" => Color.Error, _ => Color.Default

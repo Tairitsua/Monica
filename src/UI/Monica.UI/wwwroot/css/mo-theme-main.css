@@ -11,6 +11,7 @@
 @import url('./layout/mo-page-shell.css');
 
 /* Shared component primitives */
+@import url('./components/mo-controls.css');
 @import url('./components/mo-card-surface.css');
 @import url('./components/mo-context-menu.css');
 @import url('./components/mo-navigation-search.css');

@@ -17,6 +17,7 @@ using Monica.Core.Results;
 using Monica.Modules;
 using Monica.Core.UI.Localization;
 using Monica.Core.UI.Pages;
+using Monica.UI.Primitives;
 using Monica.UI.Shell.Support;
 using Monica.Core.UI.UIModuleSystem.Components;
 using Monica.UI.Shared.Components.Diagnostics;
@@ -92,7 +93,8 @@ public sealed class ModuleSystemWorkbenchComponentTests
         cut.WaitForAssertion(() => cut.FindComponent<ModuleWorkbenchModuleDrawer>()
             .Instance.Session.IsModuleDrawerOpen.Should().BeTrue());
         var session = cut.FindComponent<ModuleWorkbenchModuleDrawer>().Instance.Session;
-        await context.DialogProvider.WaitForElement("button[aria-label='Aria:CloseModuleDrawer']").ClickAsync();
+        cut.WaitForElement("button[aria-label='Aria:CloseModuleDrawer']");
+        await cut.InvokeAsync(cut.FindComponent<MoModal>().Instance.RequestDismissAsync);
 
         cut.WaitForAssertion(() =>
         {
@@ -239,8 +241,8 @@ public sealed class ModuleSystemWorkbenchComponentTests
             .Add(component => component.Session, session)
             .Add(component => component.Route, CreateRoute(context, $"?module={Uri.EscapeDataString(ModuleSystemWorkbenchTestData.BetaKey.Id)}")));
 
-        context.DialogProvider.WaitForAssertion(() =>
-            context.DialogProvider.Find("[role='dialog'] h2").TextContent.Should().Be("BetaModule"));
+        cut.WaitForAssertion(() =>
+            cut.Find("dialog h2").TextContent.Should().Be("BetaModule"));
         session.SelectedModule!.ModuleKey.Should().Be(ModuleSystemWorkbenchTestData.BetaKey);
         session.IsModuleDrawerOpen.Should().BeTrue();
     }

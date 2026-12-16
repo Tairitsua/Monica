@@ -1,3 +1,4 @@
+using Monica.UI.Shared.Components.Dialogs;
 using Monica.Core.Authorization;
 using Bunit;
 using Microsoft.Extensions.DependencyInjection;
@@ -15,14 +16,13 @@ namespace Test.Monica.UI.UIModuleSystem;
 
 internal sealed class ModuleSystemWorkbenchUiTestContext : BunitContext
 {
-    internal IRenderedComponent<MudDialogProvider> DialogProvider { get; }
-
     internal ModuleSystemWorkbenchUiTestContext(
         IStringLocalizer<ModuleSystemResource>? moduleSystemLocalizer = null,
         Action<IServiceCollection>? configureServices = null)
     {
         JSInterop.Mode = JSRuntimeMode.Loose;
         Services.AddMudServices();
+        Services.AddScoped<MoNotifications>();
         Services.AddOptions();
         Services.AddSingleton<global::Monica.UI.Shared.Services.MoTimeFormatter>();
         Services.AddSingleton<IStringLocalizer<ModuleSystemResource>>(
@@ -41,6 +41,5 @@ internal sealed class ModuleSystemWorkbenchUiTestContext : BunitContext
         Services.AddScoped<PageAccessEvaluator>();
 
         _ = Render<MudPopoverProvider>();
-        DialogProvider = Render<MudDialogProvider>();
     }
 }

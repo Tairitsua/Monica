@@ -344,7 +344,7 @@ public class MoMarkdownRenderer : ComponentBase
             builder.AddComponentParameter(25, nameof(MoCopyButton.Value), text);
             builder.AddComponentParameter(26, nameof(MoCopyButton.Label), FencedCodeCopyLabel);
             builder.AddComponentParameter(27, nameof(MoCopyButton.AsCommand), true);
-            builder.AddComponentParameter(28, nameof(MoCopyButton.CommandVariant), Variant.Text);
+            builder.AddComponentParameter(28, nameof(MoCopyButton.CommandVariant), "text");
             builder.CloseComponent();
             builder.CloseElement();
         }
