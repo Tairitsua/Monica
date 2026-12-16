@@ -4,7 +4,6 @@
 /* Offline typography defaults are available to every theme. */
 @import url('./mo-fonts.css');
 @import url('./themes/mo-palette.css');
-@import url('./themes/mo-legacy-controls.css');
 
 /* Shared shell layout primitives */
 @import url('./layout/mo-navbar.css');

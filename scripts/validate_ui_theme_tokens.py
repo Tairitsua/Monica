@@ -34,7 +34,6 @@ THEME_DEFINITION_FILES = {
 }
 PALETTE_FILE = REPO_ROOT / "src/UI/Monica.UI/wwwroot/css/themes/mo-palette.css"
 PALETTE_SOURCE = PALETTE_FILE.read_text(encoding="utf-8")
-CONTROL_ADAPTER = PALETTE_FILE.with_name("mo-legacy-controls.css")
 # The palette owns its public roles. Other files may only use these or approved component roles.
 ALLOWED_SEMANTIC_TOKENS = set(re.findall(r"^\s*(--mo-color-[\w-]+):", PALETTE_SOURCE, re.M)) | {
     "--mo-color-scrollbar-thumb",
@@ -195,8 +194,8 @@ def scan_file(path: Path) -> list[str]:
     lines = text.splitlines()
 
     for line_number, line in enumerate(lines, start=1):
-        if "--mud-" in line and path != CONTROL_ADAPTER and path.is_relative_to(REPO_ROOT / "src"):
-            issues.append(f"{path.relative_to(REPO_ROOT)}:{line_number}: legacy theme variable outside the control adapter")
+        if "--mud-" in line and path.is_relative_to(REPO_ROOT / "src"):
+            issues.append(f"{path.relative_to(REPO_ROOT)}:{line_number}: legacy theme variable is not allowed")
 
         has_raw_color = (
             HEX_COLOR_PATTERN.search(line)
