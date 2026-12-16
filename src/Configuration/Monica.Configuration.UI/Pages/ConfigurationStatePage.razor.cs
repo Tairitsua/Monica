@@ -5,6 +5,7 @@ using Monica.Configuration.UI.Models;
 using Monica.Configuration.UI.State;
 using Monica.Configuration.UI.Support;
 using Monica.Core.Results;
+using Monica.UI.Shared.Components.Dialogs;
 using MudBlazor;
 
 namespace Monica.Configuration.UI.Pages;
@@ -280,7 +281,7 @@ public partial class ConfigurationStatePage
         if (review.ApplyResult is { } applied)
         {
             StateStore.AcceptApplied(submitted, applied);
-            ConfigurationMutationFeedback.Show(applied, Snackbar, L);
+            ConfigurationMutationFeedback.Show(applied, Notifications, L);
             await ReloadSelectionAsync();
         }
         else if (review.ReloadRequested)
@@ -312,9 +313,9 @@ public partial class ConfigurationStatePage
         var result = await ShowAsync<ConfigurationImportDialog>(L["ImportExport:Import:Title"], new DialogParameters<ConfigurationImportDialog>());
         if (_operations.IsRetired || result is not { Canceled: false, Data: ConfigurationImportReport report }) return;
         var count = report.Drafts.Sum(StateStore.MergeImportDraft);
-        Snackbar.Add(L["ImportExport:Import:Staged", count, report.ValidationIssues.Count], Severity.Success);
+        Notifications.Publish(L["ImportExport:Import:Staged", count, report.ValidationIssues.Count], MoNoticeKind.Success);
         if (count < report.Changes.Count)
-            Snackbar.Add(L["ImportExport:Import:AncestorDraftConflict", report.Changes.Count - count], Severity.Warning);
+            Notifications.Publish(L["ImportExport:Import:AncestorDraftConflict", report.Changes.Count - count], MoNoticeKind.Warning);
     });
 
     private Task OpenExportAsync(string? key, string? name) => RunDialogAsync(async () =>
@@ -328,14 +329,14 @@ public partial class ConfigurationStatePage
     {
         var preview = await Facade.PreviewDefinitionPurgeAsync(summary.DefinitionKey);
         if (_operations.IsRetired) return;
-        if (preview.IsFailure() || preview.Data is null) { Snackbar.Add(preview.Message ?? L["Common:Errors:LoadFailed"], Severity.Error); return; }
+        if (preview.IsFailure() || preview.Data is null) { Notifications.Publish(preview.Message ?? L["Common:Errors:LoadFailed"], MoNoticeKind.Error); return; }
         var result = await ShowAsync<ConfigurationDefinitionPurgeDialog>(L["DefinitionPurge:Title", preview.Data.DisplayName], new() { { dialog => dialog.Preview, preview.Data } });
         if (_operations.IsRetired || result is not { Canceled: false, Data: ConfigurationDefinitionPurgeRequest request }) return;
         var applied = await Facade.PurgeDefinitionAsync(request);
         if (applied.IsSuccess()) StateStore.UndoScope(request.DefinitionKey, LogicalPath.Root);
         if (_operations.IsRetired) return;
-        if (applied.IsFailure()) Snackbar.Add(applied.Message ?? L["Common:Errors:LoadFailed"], Severity.Error);
-        else { Snackbar.Add(L["DefinitionPurge:Messages:Succeeded", preview.Data.DisplayName], Severity.Success); ClosePublication(); await LoadCatalogAsync(); }
+        if (applied.IsFailure()) Notifications.Publish(applied.Message ?? L["Common:Errors:LoadFailed"], MoNoticeKind.Error);
+        else { Notifications.Publish(L["DefinitionPurge:Messages:Succeeded", preview.Data.DisplayName], MoNoticeKind.Success); ClosePublication(); await LoadCatalogAsync(); }
     });
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
@@ -351,14 +352,14 @@ public partial class ConfigurationStatePage
                 var request = new ConfigurationHistoryPageRequest { DefinitionKey = state.Definition.DefinitionKey };
                 var page = await Facade.QueryHistoryPageAsync(request);
                 if (_operations.IsRetired) return;
-                if (page.IsFailure() || page.Data is null) { Snackbar.Add(page.Message ?? L["Common:Errors:LoadFailed"], Severity.Error); return; }
+                if (page.IsFailure() || page.Data is null) { Notifications.Publish(page.Message ?? L["Common:Errors:LoadFailed"], MoNoticeKind.Error); return; }
                 var result = await ShowAsync<ConfigurationHistoryDiffDialog>(L["History:Dialog:Title"], new()
                 {
                     { dialog => dialog.HistoryRequest, request }, { dialog => dialog.InitialPage, page.Data },
                     { dialog => dialog.Definition, state.Definition }, { dialog => dialog.AllowRollback, _selected?.CanMutate == true }
                 });
                 if (!_operations.IsRetired && result is { Canceled: false, Data: ConfigurationMutationGroupApplyResult applied })
-                { ConfigurationMutationFeedback.Show(applied, Snackbar, L); await ReloadSelectionAsync(); }
+                { ConfigurationMutationFeedback.Show(applied, Notifications, L); await ReloadSelectionAsync(); }
             }
         });
         if (!_operations.IsRetired && Sheet == sheet) SetQuery("sheet", null);

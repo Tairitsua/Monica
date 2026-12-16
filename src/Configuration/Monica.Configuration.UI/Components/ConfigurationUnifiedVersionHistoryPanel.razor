@@ -3,7 +3,7 @@
 @using Microsoft.Extensions.Logging
 @inject ConfigurationFacade Facade
 @inject IDialogService DialogService
-@inject ISnackbar Snackbar
+@inject MoNotifications Notifications
 @inject IStringLocalizer<ConfigurationUIResource> L
 @inject ILogger<ConfigurationUnifiedVersionHistoryPanel> Logger
 
@@ -165,10 +165,10 @@
                 var error = deletion;
                 if (deletion.IsFailure())
                 {
-                    Snackbar.Add(L["Versions:Delete:Messages:Failed", label, error.Message ?? string.Empty], Severity.Error);
+                    Notifications.Publish(L["Versions:Delete:Messages:Failed", label, error.Message ?? string.Empty], MoNoticeKind.Error);
                     return;
                 }
-                Snackbar.Add(L["Versions:Delete:Messages:Succeeded", label], Severity.Success);
+                Notifications.Publish(L["Versions:Delete:Messages:Succeeded", label], MoNoticeKind.Success);
                 if (_filterField is not null)
                 {
                     try { await _filterField.FocusAsync(); }

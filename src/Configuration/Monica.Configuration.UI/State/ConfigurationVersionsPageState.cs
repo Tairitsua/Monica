@@ -4,7 +4,7 @@ using Monica.Configuration.Models;
 using Monica.Configuration.UI.Localization;
 using Monica.Configuration.UI.Support;
 using Monica.Core.Results;
-using MudBlazor;
+using Monica.UI.Shared.Components.Dialogs;
 
 namespace Monica.Configuration.UI.State;
 
@@ -29,11 +29,11 @@ internal sealed class ConfigurationVersionsPageState : IAsyncDisposable
     private long _loadRequestId;
     private ConfigurationVersionComparisonMode _comparisonMode;
 
-    public ConfigurationVersionsPageState(ConfigurationFacade facade, ISnackbar snackbar,
+    public ConfigurationVersionsPageState(ConfigurationFacade facade, MoNotifications notifications,
         IStringLocalizer<ConfigurationUIResource> localizer)
         : this(() => facade.HasManagedStore ? facade.GetUnifiedVersionsAsync(limit: 200)
             : Task.FromResult(Result.Success<IReadOnlyList<ConfigurationUnifiedVersionSummary>>([])), facade.CompareUnifiedVersionsAsync,
-            message => snackbar.Add(message, Severity.Error), localizer) { }
+            message => notifications.Publish(message, MoNoticeKind.Error), localizer) { }
 
     internal ConfigurationVersionsPageState(
         Func<Task<Result<IReadOnlyList<ConfigurationUnifiedVersionSummary>>>> loadVersions,
