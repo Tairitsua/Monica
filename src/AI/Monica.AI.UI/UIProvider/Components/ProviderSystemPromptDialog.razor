@@ -1,16 +1,15 @@
 @using Microsoft.Extensions.Localization
 @using Monica.AI.UI.Localization
-@using Monica.UI.Shared.Components.Dialogs
 @inject IStringLocalizer<AIResource> L
 
-<MudDialog Class="aiw-compact-dialog" Style="width:calc(100vw - 24px);max-height:calc(100dvh - 24px);margin:12px" Gutters="false" TitleClass="pa-0" ContentClass="pa-0" ActionsClass="pa-0">
+<MoDialog Class="aiw-compact-dialog">
     <TitleContent>
         <div class="prompt-dialog-heading">
             <MoDialogHeading Text="@L["Provider:Settings:SystemPrompt"]" />
             <p>@ProviderName</p>
         </div>
     </TitleContent>
-    <DialogContent>
+    <ChildContent>
         <div class="prompt-form">
 
         <MudTextField T="string"
@@ -36,19 +35,19 @@
             </MudText>
         }
         </div>
-    </DialogContent>
-    <DialogActions>
+    </ChildContent>
+    <FooterContent>
         <div class="prompt-dialog-actions">
         <MudButton Class="mo-vl-button" Ripple="false" Variant="Variant.Text" OnClick="Cancel">@L["Common:Actions:Close"]</MudButton>
         <MudButton Class="mo-vl-button" Ripple="false" Variant="Variant.Filled" Color="Color.Primary" OnClick="Save" Disabled="@IsReadOnly">
             @L["Common:Actions:Save"]
         </MudButton>
         </div>
-    </DialogActions>
-</MudDialog>
+    </FooterContent>
+</MoDialog>
 
 @code {
-    [CascadingParameter] private IMudDialogInstance Dialog { get; set; } = null!;
+    [CascadingParameter] private MoDialogSession Dialog { get; set; } = null!;
     [Parameter] public string ProviderName { get; set; } = string.Empty;
     [Parameter] public string? SystemPrompt { get; set; }
     [Parameter] public bool IsReadOnly { get; set; }
@@ -65,7 +64,7 @@
 
     private void Save()
     {
-        if (!IsReadOnly) Dialog.Close(DialogResult.Ok(_prompt));
+        if (!IsReadOnly) Dialog.Accept(_prompt);
     }
 
     private void Cancel()

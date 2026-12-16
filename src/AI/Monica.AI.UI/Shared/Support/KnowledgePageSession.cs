@@ -1,14 +1,15 @@
-using MudBlazor;
 using Microsoft.AspNetCore.Components;
+using Monica.AI.UI.Shared.Components;
+using Monica.UI.Shared.Components.Dialogs;
 
 namespace Monica.AI.UI.Shared.Support;
 
 /// <summary>Owns a knowledge page's producers, selection generation, renderer dispatch and native dialogs.</summary>
-internal sealed class KnowledgePageSession(Func<string?> selectedId, IDialogService dialogs, Func<Action, Task> dispatch)
+internal sealed class KnowledgePageSession(Func<string?> selectedId, MoDialogs dialogs, Func<Action, Task> dispatch)
     : IAsyncDisposable
 {
     private readonly AIAdministrationOperationLifetime _lifetime = new();
-    private readonly AIAdministrationDialogSession _dialogs = new(dialogs, dispatch);
+    private readonly AIAdministrationDialogSession _dialogs = new(dialogs);
     private readonly AsyncLocal<Origin?> _origin = new();
     private readonly List<Task> _background = [];
     private long _generation;
@@ -68,15 +69,26 @@ internal sealed class KnowledgePageSession(Func<string?> selectedId, IDialogServ
         await dispatch(() => { CheckCurrent(); update(); });
     });
 
-    internal Task<DialogResult?> ShowAsync<T>(string title, DialogParameters parameters, DialogOptions? options = null)
+    internal Task<MoDialogOutcome?> ShowAsync<T>(string title, Dictionary<string, object?> parameters, MoDialogOptions? options = null)
         where T : IComponent => _dialogs.ShowAsync<T>(title, parameters, options);
 
-    internal async Task<bool?> ShowMessageBoxAsync(string title, string message, string yesText, string? cancelText = null)
+    internal async Task<bool> ConfirmAsync(string title, string message, string confirmLabel)
     {
         CheckCurrent();
-        var confirmed = await _dialogs.ConfirmAsync(title, message, yesText);
+        var confirmed = await _dialogs.ConfirmAsync(title, message, confirmLabel);
         CheckCurrent();
         return confirmed;
+    }
+
+    internal async Task ShowErrorAsync(string title, string message)
+    {
+        CheckCurrent();
+        await _dialogs.ShowAsync<AIAdministrationConfirmation>(title, new()
+        {
+            [nameof(AIAdministrationConfirmation.Title)] = title,
+            [nameof(AIAdministrationConfirmation.Description)] = message
+        }, new() { Width = "36rem" });
+        CheckCurrent();
     }
 
     public ValueTask DisposeAsync()

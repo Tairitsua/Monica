@@ -5,13 +5,12 @@
 @using Monica.Markdown.Models
 @inject IStringLocalizer<AIResource> L
 
-<MudDialog DefaultFocus="DefaultFocus.FirstChild" TitleClass="pa-0" ContentClass="pa-0" ActionsClass="pa-0"
-           Style="width:min(760px,calc(100vw - 24px));max-height:calc(100dvh - 24px);margin:12px">
+<MoDialog Class="kr-dialog">
     <TitleContent>
         <KnowledgeOverlayHeading Title="@L["KnowledgeBase:DocumentImport:Title"]" Caption="@(AvailableDocuments.FirstOrDefault() is { } source ? L["KnowledgeDialogs:SourceGroup", source.GroupKey].Value : null)"
-                                 Icon="@MoIcons.FolderOpen" Role="MoVisualRole.Info" Close="Cancel" />
+                                 Icon="@MoIcons.FolderOpen" Role="MoVisualRole.Info" />
     </TitleContent>
-    <DialogContent>
+    <ChildContent>
         <div class="document-selection-content">
             <div class="selection-header">
                 <label class="source-search">
@@ -48,8 +47,8 @@
                 }
             </div>
         </div>
-    </DialogContent>
-    <DialogActions>
+    </ChildContent>
+    <FooterContent>
         <div class="dialog-actions">
             <MudButton Size="Size.Small" OnClick="Cancel">@L["Common:Cancel"]</MudButton>
             <MudButton Size="Size.Small" Color="Color.Primary" Variant="Variant.Filled" StartIcon="@MoIcons.FilePlus"
@@ -57,12 +56,12 @@
                 @L["KnowledgeDialogs:AddSelected", SelectedDocuments.Count]
             </MudButton>
         </div>
-    </DialogActions>
-</MudDialog>
+    </FooterContent>
+</MoDialog>
 
 @code {
     [CascadingParameter]
-    private IMudDialogInstance MudDialog { get; set; } = null!;
+    private MoDialogSession Dialog { get; set; } = null!;
 
     [Parameter]
     public List<MarkdownDocument> AvailableDocuments { get; set; } = new();
@@ -102,12 +101,12 @@
 
     private void Cancel()
     {
-        MudDialog.Cancel();
+        Dialog.Cancel();
     }
 
     private void Submit()
     {
         if (SelectedDocuments.Count == 0) return;
-        MudDialog.Close(DialogResult.Ok(SelectedDocuments.ToList()));
+        Dialog.Accept(SelectedDocuments.ToList());
     }
 }

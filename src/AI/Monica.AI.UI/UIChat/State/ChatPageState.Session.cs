@@ -1,7 +1,6 @@
 using Monica.AI.Models;
 using Monica.Core.Results;
 using Monica.AI.UI.Shared.Components;
-using MudBlazor;
 
 namespace Monica.AI.UI.UIChat.State;
 
@@ -67,8 +66,8 @@ public sealed partial class ChatPageState
             [nameof(AIAdministrationConfirmation.Title)] = localizer["Workbench:ReloadHistory"].Value,
             [nameof(AIAdministrationConfirmation.Description)] = localizer["Workbench:ReloadHistoryConfirm"].Value,
             [nameof(AIAdministrationConfirmation.ConfirmText)] = localizer["Workbench:ReloadHistory"].Value
-        }, new() { MaxWidth = MaxWidth.Small, FullWidth = true, CloseButton = true }, _lifetime.Token);
-        if (_disposed || confirmed is not { Canceled: false, Data: true }) return false;
+        }, new() { Width = "36rem" }, _lifetime.Token);
+        if (_disposed || confirmed is not { Accepted: true, Value: true }) return false;
         if (!await DiscardAttachmentsAsync()) return false;
         await workspace.ReloadAsync(_lifetime.Token);
         InspectedStep = null;

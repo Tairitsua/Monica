@@ -3,13 +3,12 @@
 @using Monica.AI.UI.Localization
 @using Monica.AI.UI.Shared.Support
 @using Monica.Core.Results
-@using Monica.UI.Shared.Components.Dialogs
 @inject IStringLocalizer<AIResource> L
 @implements IAsyncDisposable
 
-<MudDialog Class="aiw-compact-dialog">
+<MoDialog Class="aiw-compact-dialog" Dismissible="@(!_saving)">
     <TitleContent><MoDialogHeading Text="@L["Workspace:DiscoverModels"]" /></TitleContent>
-    <DialogContent>
+    <ChildContent>
         <div class="discover-models">
             <p>@L["Workspace:DiscoveryScope"]</p>
             @if (_loading)
@@ -51,8 +50,8 @@
                 @if (_error is not null) { <MudAlert Severity="Severity.Error">@_error</MudAlert> }
             }
         </div>
-    </DialogContent>
-    <DialogActions>
+    </ChildContent>
+    <FooterContent>
         @if (!_loading && !_failed)
         {
             <span class="discover-diff" role="status"><span class="mo-vl-capsule mo-vl-role--success">@L["Workspace:AddedCount", Added]</span>
@@ -60,11 +59,11 @@
         }
         <MudButton Class="mo-vl-button" Ripple="false" Disabled="@_saving" OnClick="@(() => Dialog.Cancel())">@L["Common:Cancel"]</MudButton>
         <MudButton Class="mo-vl-button" Ripple="false" Disabled="@(_loading || _failed || _saving || Added + Removed == 0)" Color="Color.Primary" Variant="Variant.Filled" OnClick="SaveAsync">@L["Workspace:UpdateList"]</MudButton>
-    </DialogActions>
-</MudDialog>
+    </FooterContent>
+</MoDialog>
 
 @code {
-    [CascadingParameter] private IMudDialogInstance Dialog { get; set; } = null!;
+    [CascadingParameter] private MoDialogSession Dialog { get; set; } = null!;
     [Parameter, EditorRequired] public IReadOnlyList<AIModelConfiguration> Configured { get; set; } = [];
     [Parameter, EditorRequired] public Func<CancellationToken, Task<Result<IReadOnlyList<AIModelConfiguration>>>> Discover { get; set; } = default!;
     [Parameter, EditorRequired] public Func<IReadOnlyList<AIModelConfiguration>, CancellationToken, Task<string?>> Save { get; set; } = default!;
@@ -83,7 +82,8 @@
         && (string.IsNullOrWhiteSpace(_query) || model.ModelName.Contains(_query, StringComparison.OrdinalIgnoreCase)
             || model.DisplayName?.Contains(_query, StringComparison.OrdinalIgnoreCase) == true));
 
-    protected override Task OnInitializedAsync() => LoadAsync();
+    protected override Task OnInitializedAsync() =>
+        Dialog.TryRegisterRetirement(() => _lifetime.RetireAsync().AsTask()) ? LoadAsync() : Task.CompletedTask;
     private Task LoadAsync() => _lifetime.RunAsync(async token =>
     {
         _loading = true;
@@ -112,7 +112,7 @@
         {
             var diagnostic = await Save(models, token);
             if (!_lifetime.TryApply(() => { _error = diagnostic; _saving = false; })) return;
-            if (diagnostic is null) Dialog.Close(DialogResult.Ok(true));
+            if (diagnostic is null) Dialog.Accept(true);
         });
     }
 

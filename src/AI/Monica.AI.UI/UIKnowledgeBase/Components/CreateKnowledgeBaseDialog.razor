@@ -4,13 +4,12 @@
 @using Monica.AI.UI.Shared.Components
 @inject IStringLocalizer<AIResource> L
 
-<MudDialog DefaultFocus="DefaultFocus.FirstChild" TitleClass="pa-0" ContentClass="pa-0" ActionsClass="pa-0"
-           Style="width:min(480px,calc(100vw - 24px));max-height:calc(100dvh - 24px);margin:12px">
+<MoDialog Class="kr-dialog" FocusSelector="input:not([readonly])">
     <TitleContent>
         <KnowledgeOverlayHeading Title="@(IsIdReadOnly ? L["RAG:Manage:EditDialog:Title"] : L["RAG:Manage:CreateDialog:Title"])"
-                                 Icon="@(IsIdReadOnly ? MoIcons.Edit : MoIcons.BookSearch)" Close="Cancel" />
+                                 Icon="@(IsIdReadOnly ? MoIcons.Edit : MoIcons.BookSearch)" />
     </TitleContent>
-    <DialogContent>
+    <ChildContent>
         <form id="@_formId" class="knowledge-base-fields" @onsubmit="Submit" @onsubmit:preventDefault>
             <div class="knowledge-form-field">
                 <label for="@($"{_formId}-name")">@L["RAG:Manage:CreateDialog:Name"]</label>
@@ -38,8 +37,8 @@
                           placeholder="@L["RAG:Manage:CreateDialog:DescPlaceholder"]"></textarea>
             </div>
         </form>
-    </DialogContent>
-    <DialogActions>
+    </ChildContent>
+    <FooterContent>
         <div class="knowledge-dialog-actions">
             <MudButton Size="Size.Small" OnClick="Cancel">@L["Common:Cancel"]</MudButton>
             <MudButton Size="Size.Small" Color="Color.Primary" Variant="Variant.Filled" ButtonType="ButtonType.Submit" form="@_formId"
@@ -47,12 +46,12 @@
                 @(SubmitText ?? L["Common:Create"].Value)
             </MudButton>
         </div>
-    </DialogActions>
-</MudDialog>
+    </FooterContent>
+</MoDialog>
 
 @code {
     [CascadingParameter]
-    private IMudDialogInstance MudDialog { get; set; } = null!;
+    private MoDialogSession Dialog { get; set; } = null!;
 
     [Parameter] public string? InitialId { get; set; }
     [Parameter] public string? InitialName { get; set; }
@@ -124,7 +123,7 @@
 
     private void Cancel()
     {
-        MudDialog.Cancel();
+        Dialog.Cancel();
     }
 
     private void OnNameChanged(string value)
@@ -149,11 +148,11 @@
             return;
         }
 
-        MudDialog.Close(DialogResult.Ok(new KnowledgeBaseDialogResult
+        Dialog.Accept(new KnowledgeBaseDialogResult
         {
             Id = Id.Trim(),
             Name = Name.Trim(),
             Description = string.IsNullOrWhiteSpace(Description) ? null : Description.Trim()
-        }));
+        });
     }
 }

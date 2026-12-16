@@ -5,11 +5,11 @@
 @inject IStringLocalizer<AIResource> L
 @implements IAsyncDisposable
 
-<MudDialog Class="aiw-compact-dialog aiw-editor aiw-conversation-editor" Gutters="false" TitleClass="pa-0" ContentClass="pa-0" ActionsClass="pa-0">
+<MoDialog Class="aiw-compact-dialog aiw-editor aiw-conversation-editor">
     <TitleContent>
         <AIWorkspaceEditorHeading Title="@L["Workbench:ConversationSettings"]" Caption="@L["Workspace:ConversationSettingsHint"]" Icon="@MoIcons.Settings" />
     </TitleContent>
-    <DialogContent>
+    <ChildContent>
         <MudForm @ref="_form">
             <div class="aiw-editor-fields conversation-settings">
                 <section class="settings-section">
@@ -82,18 +82,18 @@
                 else { <p class="settings-hint">@L["Workspace:NoConversation"]</p> }
             </div>
         </MudForm>
-    </DialogContent>
-    <DialogActions>
+    </ChildContent>
+    <FooterContent>
         <div class="aiw-editor-actions">
             <MudButton Class="mo-vl-button" Ripple="false" OnClick="@(() => Dialog.Cancel())">@L["Common:Actions:Cancel"]</MudButton>
             <MudButton Class="mo-vl-button" Ripple="false" Color="Color.Primary" Variant="Variant.Filled" StartIcon="@MoIcons.Save" Disabled="@(_compaction is not null)"
                        OnClick="SaveAsync">@L["Workspace:SaveConversationSettings"]</MudButton>
         </div>
-    </DialogActions>
-</MudDialog>
+    </FooterContent>
+</MoDialog>
 
 @code {
-    [CascadingParameter] private IMudDialogInstance Dialog { get; set; } = null!;
+    [CascadingParameter] private MoDialogSession Dialog { get; set; } = null!;
     /// <summary>The conversation's saved request preferences, absent when editing width alone.</summary>
     [Parameter] public ChatSessionSettings? Settings { get; set; }
     /// <summary>The browser's preferred reading width, which may exceed the current viewport.</summary>
@@ -126,6 +126,7 @@
 
     protected override void OnInitialized()
     {
+        if (!Dialog.TryRegisterRetirement(RetireAsync)) return;
         _width = Math.Clamp(Width, MinWidth, MaxWidth);
         _usage = ContextUsage;
         if (Settings is not { } settings) return;
@@ -169,7 +170,7 @@
             RetainedTurns = _retained,
             MaxOutputTokens = _output
         };
-        Dialog.Close(DialogResult.Ok(new ConversationSettingsEdit(_width, updated)));
+        Dialog.Accept(new ConversationSettingsEdit(_width, updated));
     }
 
     private static string CompactTokens(int? count) => count switch
@@ -179,9 +180,11 @@
         _ => ChatExecutionPresentation.Tokens(count)
     };
 
-    public async ValueTask DisposeAsync()
+    public ValueTask DisposeAsync() => new(RetireAsync());
+
+    private Task RetireAsync()
     {
         _disposed = true;
-        if (_compaction is { } compaction) await compaction;
+        return _compaction ?? Task.CompletedTask;
     }
 }

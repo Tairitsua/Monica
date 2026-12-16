@@ -2,20 +2,19 @@
 @using Monica.AI.UI.Localization
 @inject IStringLocalizer<AIResource> L
 
-<MudButton Class="mo-vl-button" Ripple="false" @ref="_button" Disabled="@Disabled" OnClick="@OnClick">@L["Common:Actions:Close"]</MudButton>
+<button type="button" class="mo-button" @ref="_button" disabled="@Disabled" @onclick="@OnClick">@L["Common:Actions:Close"]</button>
 
 @code {
     [Parameter] public bool Disabled { get; set; }
     [Parameter] public int FocusRequest { get; set; }
     [Parameter] public EventCallback OnClick { get; set; }
-    private MudButton? _button;
+    private ElementReference _button;
     private int _focusedRequest;
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        // The button owns its post-render focus because MudDialog renders actions in a portal.
-        if (Disabled || FocusRequest == 0 || FocusRequest == _focusedRequest || _button is not { } button) return;
+        if (Disabled || FocusRequest == 0 || FocusRequest == _focusedRequest) return;
         _focusedRequest = FocusRequest;
-        await button.FocusAsync();
+        await _button.FocusAsync();
     }
 }

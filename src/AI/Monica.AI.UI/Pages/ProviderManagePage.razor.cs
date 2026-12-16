@@ -7,7 +7,6 @@ using Monica.AI.UI.UIProvider.Components;
 using Monica.AI.UI.UIProvider.State;
 using Monica.Core.Results;
 using Monica.UI.Shared.Components.Visual;
-using MudBlazor;
 
 namespace Monica.AI.UI.Pages;
 
@@ -48,7 +47,7 @@ public partial class ProviderManagePage
     protected override Task OnInitializedAsync()
     {
         State = new(Configuration, L, Observations);
-        _dialogs = new(DialogService, action => InvokeAsync(action));
+        _dialogs = new(Dialogs);
         return RefreshAsync();
     }
 

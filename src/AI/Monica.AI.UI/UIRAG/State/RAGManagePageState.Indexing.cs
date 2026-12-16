@@ -3,8 +3,8 @@ using Monica.AI.RAG.Facades;
 using Monica.AI.RAG.Models;
 using Monica.AI.UI.UIRAG.Components;
 using Monica.Core.Results;
-using MudBlazor;
 using KnowledgeBaseModel = Monica.AI.KnowledgeBase.Models.KnowledgeBase;
+using Monica.UI.Shared.Components.Dialogs;
 
 namespace Monica.AI.UI.UIRAG.State;
 
@@ -55,7 +55,7 @@ public sealed partial class RAGManagePageState
 
         if (!EmbeddingModelOption.TryParseModelKey(CurrentEmbeddingModelKey, out var providerId, out var modelName))
         {
-            _snackbar.Add($"{_localizer["Common:Error"]}: invalid embedding model key.", Severity.Error);
+            _notices.Publish($"{_localizer["Common:Error"]}: invalid embedding model key.", MoNoticeKind.Error);
             return;
         }
 
@@ -70,14 +70,13 @@ public sealed partial class RAGManagePageState
             && !string.IsNullOrWhiteSpace(previousModelKey);
         if (requiresReindexWarning)
         {
-            var confirmed = await _session.ShowMessageBoxAsync(
+            var confirmed = await _session.ConfirmAsync(
                 _localizer["RAG:EmbeddingModel:ReindexConfirm:Title"],
                 _localizer["RAG:EmbeddingModel:ReindexConfirm:Message", originKnowledgeBase.Name],
-                yesText: _localizer["RAG:EmbeddingModel:ReindexConfirm:Continue"],
-                cancelText: _localizer["Common:Cancel"]);
+                confirmLabel: _localizer["RAG:EmbeddingModel:ReindexConfirm:Continue"]);
             _session.CheckCurrent();
 
-            if (confirmed != true)
+            if (!confirmed)
             {
                 CurrentEmbeddingModelKey = previousModelKey;
                 NotifyStateChanged();
@@ -108,7 +107,7 @@ public sealed partial class RAGManagePageState
             if (bindingResult.IsFailure())
             {
                 CurrentEmbeddingModelKey = previousModelKey;
-                _snackbar.Add($"{_localizer["Common:Error"]}: {error.Message}", Severity.Error);
+                _notices.Publish($"{_localizer["Common:Error"]}: {error.Message}", MoNoticeKind.Error);
                 NotifyStateChanged();
                 return;
             }
@@ -118,11 +117,11 @@ public sealed partial class RAGManagePageState
             await LoadDocumentQueueAsync();
             _session.CheckCurrent();
 
-            _snackbar.Add(
+            _notices.Publish(
                 requiresReindexWarning
                     ? _localizer["RAG:EmbeddingModel:ReindexRequired"]
                     : _localizer["RAG:RagSupport:Enabled"],
-                requiresReindexWarning ? Severity.Warning : Severity.Success);
+                requiresReindexWarning ? MoNoticeKind.Warning : MoNoticeKind.Success);
         }
         finally
         {
@@ -149,14 +148,13 @@ public sealed partial class RAGManagePageState
         }
 
         var selectedKnowledgeBaseId = originKnowledgeBase.Id;
-        var confirmed = await _session.ShowMessageBoxAsync(
+        var confirmed = await _session.ConfirmAsync(
             _localizer["RAG:RagSupport:RemoveConfirm:Title"],
             _localizer["RAG:RagSupport:RemoveConfirm:Message", originKnowledgeBase.Name],
-            yesText: _localizer["RAG:RagSupport:RemoveConfirm:Confirm"],
-            cancelText: _localizer["Common:Cancel"]);
+            confirmLabel: _localizer["RAG:RagSupport:RemoveConfirm:Confirm"]);
         _session.CheckCurrent();
 
-        if (confirmed != true)
+        if (!confirmed)
         {
             return;
         }
@@ -182,7 +180,7 @@ public sealed partial class RAGManagePageState
                     return;
                 }
 
-                _snackbar.Add($"{_localizer["Common:Error"]}: {error.Message}", Severity.Error);
+                _notices.Publish($"{_localizer["Common:Error"]}: {error.Message}", MoNoticeKind.Error);
                 return;
             }
 
@@ -209,8 +207,8 @@ public sealed partial class RAGManagePageState
         _session.CheckCurrent();
         await _session.ShowAsync<EmbeddingDiagnosticsDialog>(
             _localizer["RAG:EmbeddingDiagnostics:Title"],
-            new DialogParameters(),
-            new DialogOptions { MaxWidth = MaxWidth.Large, FullWidth = true });
+            new Dictionary<string, object?>(),
+            new MoDialogOptions { Width = "76rem" });
         _session.CheckCurrent();
     }
 
@@ -225,8 +223,8 @@ public sealed partial class RAGManagePageState
         _session.CheckCurrent();
         await _session.ShowAsync<VectorStoreDiagnosticsDialog>(
             _localizer["RAG:VectorDiagnostics:Title"],
-            new DialogParameters(),
-            new DialogOptions { MaxWidth = MaxWidth.Medium, FullWidth = true });
+            new Dictionary<string, object?>(),
+            new MoDialogOptions { Width = "58rem" });
         _session.CheckCurrent();
     }
 
@@ -267,7 +265,7 @@ public sealed partial class RAGManagePageState
             .ToList();
         if (selectedDocuments.Count == 0)
         {
-            _snackbar.Add(_localizer["RAG:ParallelIndexing:NoPendingDocuments"], Severity.Warning);
+            _notices.Publish(_localizer["RAG:ParallelIndexing:NoPendingDocuments"], MoNoticeKind.Warning);
             return;
         }
 
@@ -294,21 +292,20 @@ public sealed partial class RAGManagePageState
             {
                 if (IsCancellationMessage(error.Message))
                 {
-                    _snackbar.Add(_localizer["Error:RequestCancelled"], Severity.Warning);
+                    _notices.Publish(_localizer["Error:RequestCancelled"], MoNoticeKind.Warning);
                 }
                 else
                 {
-                    _snackbar.Add($"{_localizer["Common:Error"]}: {error.Message}", Severity.Error);
-                    await _session.ShowMessageBoxAsync(
+                    _notices.Publish($"{_localizer["Common:Error"]}: {error.Message}", MoNoticeKind.Error);
+                    await _session.ShowErrorAsync(
                         _localizer["Common:Error"],
-                        error.Message ?? _localizer["Common:Error"].Value,
-                        yesText: _localizer["Common:Close"]);
+                        error.Message ?? _localizer["Common:Error"].Value);
                     _session.CheckCurrent();
                 }
             }
             else
             {
-                _snackbar.Add(_localizer["Common:Success"], Severity.Success);
+                _notices.Publish(_localizer["Common:Success"], MoNoticeKind.Success);
             }
         }
         finally
@@ -377,11 +374,11 @@ public sealed partial class RAGManagePageState
             var error = result;
             if (result.IsFailure())
             {
-                _snackbar.Add($"{_localizer["Common:Error"]}: {error.Message}", Severity.Error);
+                _notices.Publish($"{_localizer["Common:Error"]}: {error.Message}", MoNoticeKind.Error);
                 return;
             }
 
-            _snackbar.Add(_localizer["Common:Success"], Severity.Success);
+            _notices.Publish(_localizer["Common:Success"], MoNoticeKind.Success);
         }
         finally
         {
@@ -418,13 +415,13 @@ public sealed partial class RAGManagePageState
         var error = cancelResult;
         if (cancelResult.IsFailure())
         {
-            _snackbar.Add($"{_localizer["Common:Error"]}: {error.Message}", Severity.Error);
+            _notices.Publish($"{_localizer["Common:Error"]}: {error.Message}", MoNoticeKind.Error);
             return;
         }
 
         ClearBatchStartInFlight();
         EnsureQueuePolling();
-        _snackbar.Add(cancelResult.Message ?? _localizer["Error:RequestCancelled"].Value, Severity.Warning);
+        _notices.Publish(cancelResult.Message ?? _localizer["Error:RequestCancelled"].Value, MoNoticeKind.Warning);
         await LoadDocumentQueueAsync();
         _session.CheckCurrent();
         await RefreshSelectedKnowledgeBaseAsync();
@@ -447,14 +444,13 @@ public sealed partial class RAGManagePageState
             return;
         }
 
-        var confirmed = await _session.ShowMessageBoxAsync(
+        var confirmed = await _session.ConfirmAsync(
             _localizer["Common:Confirm"],
             _localizer["RAG:DocumentQueue:ClearQueueConfirm", originKnowledgeBase.Name],
-            yesText: _localizer["RAG:DocumentQueue:Actions:ClearQueue"],
-            cancelText: _localizer["Common:Cancel"]);
+            confirmLabel: _localizer["RAG:DocumentQueue:Actions:ClearQueue"]);
         _session.CheckCurrent();
 
-        if (confirmed != true)
+        if (!confirmed)
         {
             return;
         }
@@ -465,11 +461,11 @@ public sealed partial class RAGManagePageState
         var removedCount = result.Data;
         if (result.IsFailure())
         {
-            _snackbar.Add($"{_localizer["Common:Error"]}: {error.Message}", Severity.Error);
+            _notices.Publish($"{_localizer["Common:Error"]}: {error.Message}", MoNoticeKind.Error);
             return;
         }
 
-        _snackbar.Add(_localizer["RAG:DocumentQueue:Messages:QueueCleared", removedCount], Severity.Success);
+        _notices.Publish(_localizer["RAG:DocumentQueue:Messages:QueueCleared", removedCount], MoNoticeKind.Success);
         await RefreshSelectedKnowledgeBaseAsync();
         _session.CheckCurrent();
         await LoadDocumentQueueAsync();
@@ -497,11 +493,11 @@ public sealed partial class RAGManagePageState
         var queuedCount = result.Data;
         if (result.IsFailure())
         {
-            _snackbar.Add($"{_localizer["Common:Error"]}: {error.Message}", Severity.Error);
+            _notices.Publish($"{_localizer["Common:Error"]}: {error.Message}", MoNoticeKind.Error);
             return;
         }
 
-        _snackbar.Add(_localizer["RAG:VectorValidation:Messages:ReindexQueued", queuedCount], Severity.Success);
+        _notices.Publish(_localizer["RAG:VectorValidation:Messages:ReindexQueued", queuedCount], MoNoticeKind.Success);
         await RefreshSelectedKnowledgeBaseAsync();
         _session.CheckCurrent();
         await LoadDocumentQueueAsync();
@@ -538,13 +534,13 @@ public sealed partial class RAGManagePageState
         var status = statusResult.Data;
         if (statusResult.IsFailure() || status is null)
         {
-            _snackbar.Add($"{_localizer["Common:Error"]}: {statusError.Message}", Severity.Error);
+            _notices.Publish($"{_localizer["Common:Error"]}: {statusError.Message}", MoNoticeKind.Error);
             return false;
         }
 
         if (!status.WasChecked)
         {
-            _snackbar.Add(_localizer["RAG:VectorCollection:CheckUnavailable"], Severity.Warning);
+            _notices.Publish(_localizer["RAG:VectorCollection:CheckUnavailable"], MoNoticeKind.Warning);
             return true;
         }
 
@@ -553,14 +549,13 @@ public sealed partial class RAGManagePageState
             return true;
         }
 
-        var confirmed = await _session.ShowMessageBoxAsync(
+        var confirmed = await _session.ConfirmAsync(
             _localizer["RAG:VectorCollection:OverwriteConfirm:Title"],
             _localizer["RAG:VectorCollection:OverwriteConfirm:Message", status.CollectionName],
-            yesText: _localizer["RAG:VectorCollection:OverwriteConfirm:Confirm"],
-            cancelText: _localizer["Common:Cancel"]);
+            confirmLabel: _localizer["RAG:VectorCollection:OverwriteConfirm:Confirm"]);
         _session.CheckCurrent();
 
-        if (confirmed != true)
+        if (!confirmed)
         {
             return false;
         }
@@ -571,18 +566,18 @@ public sealed partial class RAGManagePageState
         var overwrite = overwriteResult.Data;
         if (overwriteResult.IsFailure() || overwrite is null)
         {
-            _snackbar.Add($"{_localizer["Common:Error"]}: {overwriteError.Message}", Severity.Error);
+            _notices.Publish($"{_localizer["Common:Error"]}: {overwriteError.Message}", MoNoticeKind.Error);
             return false;
         }
 
         SelectedKnowledgeBaseVectorValidation = null;
-        _snackbar.Add(
+        _notices.Publish(
             _localizer[
                 "RAG:VectorCollection:Overwritten",
                 overwrite.CollectionName,
                 overwrite.ResetDocumentCount,
                 overwrite.ClearedChunkCount],
-            Severity.Warning);
+            MoNoticeKind.Warning);
         await RefreshSelectedKnowledgeBaseAsync();
         _session.CheckCurrent();
         await LoadDocumentQueueAsync();
@@ -593,11 +588,10 @@ public sealed partial class RAGManagePageState
     private async Task<bool> ConfirmForceRemoveRagSupportAsync()
     {
         _session.CheckCurrent();
-        var confirmed = await _session.ShowMessageBoxAsync(
+        var confirmed = await _session.ConfirmAsync(
             _localizer["RAG:RagSupport:ForceRemoveConfirm:Title"],
             _localizer["RAG:RagSupport:ForceRemoveConfirm:Message"],
-            yesText: _localizer["RAG:RagSupport:ForceRemoveConfirm:Confirm"],
-            cancelText: _localizer["Common:Cancel"]);
+            confirmLabel: _localizer["RAG:RagSupport:ForceRemoveConfirm:Confirm"]);
         _session.CheckCurrent();
 
         return confirmed == true;
@@ -614,7 +608,7 @@ public sealed partial class RAGManagePageState
         var forcedRemoval = forcedResult.Data;
         if (forcedResult.IsFailure() || forcedRemoval is null)
         {
-            _snackbar.Add($"{_localizer["Common:Error"]}: {forceError.Message}", Severity.Error);
+            _notices.Publish($"{_localizer["Common:Error"]}: {forceError.Message}", MoNoticeKind.Error);
             return;
         }
 
@@ -627,14 +621,14 @@ public sealed partial class RAGManagePageState
         _session.CheckCurrent();
         CurrentEmbeddingModelKey = string.Empty;
         SelectedKnowledgeBaseVectorValidation = null;
-        _snackbar.Add(
+        _notices.Publish(
             _localizer[
                 removal.WasForced
                     ? "RAG:RagSupport:ForceRemoved"
                     : "RAG:RagSupport:Removed",
                 removal.ResetDocumentCount,
                 removal.ClearedChunkCount],
-            removal.WasForced ? Severity.Warning : Severity.Success);
+            removal.WasForced ? MoNoticeKind.Warning : MoNoticeKind.Success);
 
         await RefreshSelectedKnowledgeBaseAsync();
         _session.CheckCurrent();

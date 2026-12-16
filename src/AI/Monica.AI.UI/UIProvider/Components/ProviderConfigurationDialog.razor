@@ -6,15 +6,15 @@
 @using Monica.Core.Results
 @using Monica.AI.UI.Shared.Components
 @inject IStringLocalizer<AIResource> L
-@inject IDialogService DialogService
+@inject MoDialogs Dialogs
 @implements IAsyncDisposable
 
-<MudDialog Class="aiw-compact-dialog aiw-editor" Gutters="false" TitleClass="pa-0" ContentClass="pa-0" ActionsClass="pa-0">
+<MoDialog Class="aiw-compact-dialog aiw-editor" Dismissible="@(!_saving)">
     <TitleContent>
         <AIWorkspaceEditorHeading Title="@(Provider is null ? L["Settings:AddProvider"] : L["Settings:EditProvider"])"
                                   Caption="@L["Settings:ProviderHelp"]" Icon="@MoIcons.Network" />
     </TitleContent>
-    <DialogContent>
+    <ChildContent>
         @{ var keyHelp = L[Provider?.HasApiKey == true ? "Settings:KeyPresent" : "Settings:KeyHelp"]; }
         <div class="aiw-editor-fields provider-form">
             <fieldset class="connection-fields" disabled="@(_saving || _editingModel)">
@@ -126,6 +126,6 @@
             </details>
             @if (_error is not null) { <MudAlert Icon="@MoIcons.Error" Severity="Severity.Error" Dense="true">@_error</MudAlert> }
         </div>
-    </DialogContent>
-    <DialogActions><div class="aiw-editor-actions"><MudButton Class="mo-vl-button" Ripple="false" OnClick="Cancel">@L["Common:Actions:Cancel"]</MudButton><MudButton Class="mo-vl-button" Ripple="false" Variant="Variant.Filled" Color="Color.Primary" StartIcon="@MoIcons.Save" OnClick="SaveAsync" aria-disabled="@((_saving || _discovering || _editingModel).ToString().ToLowerInvariant())">@L["Settings:Dialog:SaveProvider"]</MudButton></div></DialogActions>
-</MudDialog>
+    </ChildContent>
+    <FooterContent><div class="aiw-editor-actions"><MudButton Class="mo-vl-button" Ripple="false" OnClick="Cancel">@L["Common:Actions:Cancel"]</MudButton><MudButton Class="mo-vl-button" Ripple="false" Variant="Variant.Filled" Color="Color.Primary" StartIcon="@MoIcons.Save" OnClick="SaveAsync" aria-disabled="@((_saving || _discovering || _editingModel).ToString().ToLowerInvariant())">@L["Settings:Dialog:SaveProvider"]</MudButton></div></FooterContent>
+</MoDialog>

@@ -7,6 +7,7 @@ using Monica.AI.Providers;
 using Monica.Core.Results;
 using Monica.AI.UI.Shared.Support;
 using MudBlazor;
+using Monica.UI.Shared.Components.Dialogs;
 
 namespace Monica.AI.UI.UIProvider.Components;
 
@@ -14,7 +15,7 @@ namespace Monica.AI.UI.UIProvider.Components;
 public partial class ProviderConfigurationDialog
 {
     /// <summary>The containing MudBlazor dialog.</summary>
-    [CascadingParameter] public IMudDialogInstance Dialog { get; set; } = null!;
+    [CascadingParameter] public MoDialogSession Dialog { get; set; } = null!;
     /// <summary>Saved values to edit, or null for a new provider.</summary>
     [Parameter] public AIProviderSettings? Provider { get; set; }
     /// <summary>Persists the complete draft; return a safe diagnostic to keep the dialog open on failure.</summary>
@@ -48,7 +49,8 @@ public partial class ProviderConfigurationDialog
     private int _timeout = 120;
     protected override void OnInitialized()
     {
-        _modelDialogs = new(DialogService, action => InvokeAsync(action));
+        _modelDialogs = new(Dialogs);
+        if (!Dialog.TryRegisterRetirement(RetireAsync)) return;
         _initialConfiguration = Provider?.Configuration;
         if (_initialConfiguration is not { } value) return;
         _id = value.ProviderId; _name = value.DisplayName; _url = value.BaseUrl; _prompt = value.SystemPrompt;
@@ -56,12 +58,7 @@ public partial class ProviderConfigurationDialog
         _default = value.IsDefault; _timeout = value.TimeoutSeconds;
         _models = value.Models.ToList(); _defaultModel = value.DefaultModel;
     }
-    private async Task Cancel()
-    {
-        var retirement = DisposeAsync();
-        Dialog.Cancel();
-        await retirement;
-    }
+    private void Cancel() => Dialog.Cancel();
     private Task SaveAsync() => _lifetime.RunAsync(SaveCoreAsync);
     private async Task SaveCoreAsync(CancellationToken cancellationToken)
     {
@@ -76,7 +73,7 @@ public partial class ProviderConfigurationDialog
             var error = await OnSave(new ProviderConfigurationEdit(configuration, _key, _clearKey), cancellationToken);
             if (_lifetime.IsRetired) return;
             _error = error;
-            if (error is null) { _key = null; Dialog.Close(DialogResult.Ok(true)); }
+            if (error is null) { _key = null; Dialog.Accept(true); }
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { }
         catch (Exception) { if (!_lifetime.IsRetired) _error = L["Error:Generic"]; }
@@ -150,7 +147,7 @@ public partial class ProviderConfigurationDialog
         try
         {
             var result = await _modelDialogs.ShowAsync<ModelConfigurationDialog>(model is null ? L["Settings:AddModel"] : L["Settings:EditModel"],
-                new DialogParameters
+                new Dictionary<string, object?>
                 {
                     [nameof(ModelConfigurationDialog.Model)] = model,
                     [nameof(ModelConfigurationDialog.ProviderType)] = _type,
@@ -172,8 +169,8 @@ public partial class ProviderConfigurationDialog
                         ct.ThrowIfCancellationRequested();
                         return _lifetime.RunAsync(_ => SaveModelDraftAsync(model, saved));
                     })
-                }, new DialogOptions { FullWidth = true, MaxWidth = MaxWidth.Medium, CloseButton = true, CloseOnEscapeKey = true });
-            if (!_lifetime.IsRetired && result is { Canceled: false } && model is not null
+                }, new MoDialogOptions { Width = "58rem" });
+            if (!_lifetime.IsRetired && result is { Accepted: true } && model is not null
                 && !_models.Any(current => string.Equals(current.ModelName, model.ModelName, StringComparison.OrdinalIgnoreCase)))
                 _restoreModelsFocus = true;
         }
@@ -223,8 +220,18 @@ public partial class ProviderConfigurationDialog
             : L[model.SupportsImage == false && model.SupportsDocuments == false && model.SupportsTools == false && model.SupportsReasoning == false
                 ? "Settings:TextOnly" : "Settings:CapabilitiesUnknown"]);
     }
+    private readonly Lock _retireGate = new();
+    private Task? _retirement;
+
     /// <summary>Cancels and drains draft work, closes the owned nested editor, and clears transient credentials.</summary>
-    public async ValueTask DisposeAsync()
+    public ValueTask DisposeAsync() => new(RetireAsync());
+
+    private Task RetireAsync()
+    {
+        lock (_retireGate) return _retirement ??= RetireCoreAsync();
+    }
+
+    private async Task RetireCoreAsync()
     {
         var retirement = _lifetime.RetireAsync(() =>
         {
