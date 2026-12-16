@@ -1,4 +1,5 @@
 .mo-dialog {
+    --mo-dialog-width: 34rem;
     width: min(var(--mo-dialog-width), 100vw - 2rem);
     max-width: calc(100vw - 2rem);
     max-height: calc(100dvh - 2rem);
@@ -6,10 +7,10 @@
     box-sizing: border-box;
     padding: 0;
     border: 1px solid var(--mo-color-border);
-    border-radius: var(--mo-radius-default);
+    border-radius: var(--mo-dialog-border-radius, var(--mo-radius-default));
     background: var(--mo-color-surface);
     color: var(--mo-color-text);
-    box-shadow: var(--mo-shadow-1);
+    box-shadow: var(--mo-shadow-24);
     overscroll-behavior: contain;
 }
 .mo-dialog[open] { display: flex; flex-direction: column; }
