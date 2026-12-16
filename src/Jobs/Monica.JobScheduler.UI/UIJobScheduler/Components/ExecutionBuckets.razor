@@ -1,18 +1,9 @@
-@using Microsoft.JSInterop
-@inject IJSRuntime JS
-@implements IDisposable
-
-@if (!RendererInfo.IsInteractive)
-{
-    <script type="module" src="@ModulePath"></script>
-}
 <mo-execution-buckets style="--bucket-count:@Count" data-select-range="@RangeSelected.HasDelegate" @onchange="SelectRangeAsync">
     @ChildContent
 </mo-execution-buckets>
 
 @code {
-    private const string ModulePath = "./_content/Monica.JobScheduler.UI/js/execution-buckets.js";
-    private bool _retired;
+    internal const string Script = "_content/Monica.JobScheduler.UI/js/execution-buckets.js";
 
     /// <summary>Gets the number of intervals in each outcome lane of this snapshot.</summary>
     [Parameter, EditorRequired] public int Count { get; set; }
@@ -33,16 +24,4 @@
             ? RangeSelected.InvokeAsync((first, last))
             : Task.CompletedTask;
     }
-
-    protected override async Task OnAfterRenderAsync(bool firstRender)
-    {
-        if (!firstRender || _retired) return;
-        // Interactive navigation can enter a chart without a server-rendered module tag.
-        try { await JS.InvokeVoidAsync("import", ModulePath); }
-        catch (JSDisconnectedException) { }
-        catch (OperationCanceledException) when (_retired) { }
-    }
-
-    /// <inheritdoc />
-    public void Dispose() => _retired = true;
 }
