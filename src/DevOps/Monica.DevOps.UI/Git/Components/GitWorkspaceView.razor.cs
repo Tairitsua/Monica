@@ -12,7 +12,7 @@ using Monica.DevOps.UI.Git.State;
 using Monica.DevOps.UI.Git.Support;
 using Monica.DevOps.UI.Localization;
 using Monica.UI.Shared.Services;
-using MudBlazor;
+using Monica.UI.Shared.Components.Dialogs;
 
 namespace Monica.DevOps.UI.Git.Components;
 
@@ -26,8 +26,8 @@ public partial class GitWorkspaceView
     [Inject] private IJSRuntime JS { get; set; } = default!;
     [Inject] private IStringLocalizer<GitResource> L { get; set; } = default!;
     [Inject] private MoTimeFormatter Clock { get; set; } = default!;
-    [Inject] private IDialogService Dialogs { get; set; } = default!;
-    [Inject] private ISnackbar Snackbar { get; set; } = default!;
+    [Inject] private MoDialogs Dialogs { get; set; } = default!;
+    [Inject] private MoNotifications Notifications { get; set; } = default!;
     [Inject] private ILogger<GitWorkspaceView> Logger { get; set; } = default!;
 
     /// <summary>Identifies the active Git workspace route.</summary>
@@ -51,7 +51,7 @@ public partial class GitWorkspaceView
     private Task? _confirmation;
     private Task? _retirement;
     private GitCommandScope? _commandScope;
-    private IDialogReference? _dialog;
+    private DevOpsDialogOwner _decisions = null!;
 
     private string Heading => L[Kind switch
     {
@@ -79,6 +79,7 @@ public partial class GitWorkspaceView
 
     protected override async Task OnInitializedAsync()
     {
+        _decisions = new(Dialogs);
         Route = new(Navigation, Kind);
         Text = new(L, Workspace.Privacy);
         Model = new(Workspace, Kind);
@@ -226,23 +227,19 @@ public partial class GitWorkspaceView
                 GitCommandKind.DeleteLocal => "Workspace:Confirm:DeleteTitle",
                 _ => "Workspace:Confirm:SyncTitle"
             }];
-            var dialog = await Dialogs.ShowAsync<GitOperationConfirmDialog>(title, new DialogParameters
+            var result = await _decisions.ShowAsync<GitOperationConfirmDialog>(title, new()
             {
                 [nameof(GitOperationConfirmDialog.Kind)] = scope.Kind,
                 [nameof(GitOperationConfirmDialog.Targets)] = targets
-            }, new DialogOptions { FullWidth = true, MaxWidth = MaxWidth.Medium, CloseOnEscapeKey = true });
-            _dialog = dialog;
-            if (_retired) dialog.Close(DialogResult.Cancel());
-            var result = await dialog.Result;
-            _dialog = null;
-            if (_retired || result is not { Canceled: false, Data: true }) return;
+            }, new() { Width = "60rem" });
+            if (_retired || result is not { Accepted: true, Value: true }) return;
 
             await Workspace.ExecuteAsync(scope);
             if (_retired || Workspace.Outcome is not { } outcome) return;
             var failures = outcome.SyncResults.Count(item => !item.Success)
                 + (outcome.DeleteResult?.Success == false || outcome.FacadeError is not null ? 1 : 0);
             var successes = outcome.SyncResults.Count(item => item.Success) + (outcome.DeleteResult?.Success == true ? 1 : 0);
-            Snackbar.Add(Text.T("GitWorkbench:OperationCounts", successes, failures), failures == 0 ? Severity.Success : Severity.Error);
+            Notifications.Publish(Text.T("GitWorkbench:OperationCounts", successes, failures), failures == 0 ? MoNoticeKind.Success : MoNoticeKind.Error);
             if (Kind != GitWorkspacePageKind.Repositories && Route.Repository is not null)
                 await UpdateDetailAsync(force: true);
         }
@@ -250,11 +247,10 @@ public partial class GitWorkspaceView
         {
             Logger.LogError("Git workspace command failed: {Detail}", Text.Safe(exception.Message));
             if (!_retired)
-                Snackbar.Add(L["Workspace:Repositories:OperationFailed", Text.Safe(exception.Message)], Severity.Error);
+                Notifications.Publish(L["Workspace:Repositories:OperationFailed", Text.Safe(exception.Message)], MoNoticeKind.Error);
         }
         finally
         {
-            _dialog = null;
             _commandScope = null;
             if (!scope.HasStarted) Workspace.CancelCommand(scope);
         }
@@ -300,7 +296,7 @@ public partial class GitWorkspaceView
         Navigation.LocationChanged -= OnLocationChanged;
         Workspace.Changed -= OnWorkspaceChanged;
         if (_commandScope is { HasStarted: false } scope) Workspace.CancelCommand(scope);
-        _dialog?.Close(DialogResult.Cancel());
-        await Task.WhenAll(_detailTasks.Append(_confirmation ?? Task.CompletedTask).ToArray());
+        var decisions = _decisions.DisposeAsync().AsTask();
+        await Task.WhenAll(_detailTasks.Append(_confirmation ?? Task.CompletedTask).Append(decisions));
     }
 }

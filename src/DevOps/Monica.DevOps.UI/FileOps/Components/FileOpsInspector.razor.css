@@ -21,7 +21,7 @@
 .fo-sheet-win .fo-icon:hover:not(:disabled) { background: var(--mo-color-hover); color: var(--mo-color-text); }
 .fo-sheet-win .fo-icon:disabled { opacity: .45; }
 
-.fo-sheet-tools { display: grid; gap: 10px; margin: 0 22px 16px; }
+.fo-sheet-tools { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; margin: 0 22px 16px; }
 .fo-sheet-path {
     display: flex;
     align-items: center;
@@ -34,7 +34,7 @@
 }
 .fo-sheet-path code { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .fo-sheet-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-.fo-sheet-actions ::deep .mud-button { min-height: 29px; padding: 3px 10px; font-size: 12.5px; }
+.fo-sheet-actions .mo-button { min-height: 29px; padding: 3px 10px; font-size: 12.5px; }
 .fo-sheet-actions .fo-outline, .fo-sheet-body .fo-outline {
     display: inline-flex;
     align-items: center;

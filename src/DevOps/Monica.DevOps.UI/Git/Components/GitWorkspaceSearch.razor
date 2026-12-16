@@ -4,7 +4,8 @@
            @oninput="e => Changed.InvokeAsync(e.Value?.ToString())" />
     @if (!string.IsNullOrEmpty(Value))
     {
-        <button type="button" class="mo-vl-search-clear" title="@ClearLabel" aria-label="@ClearLabel" @onclick="() => Changed.InvokeAsync(null)">
+        <button type="button" class="mo-vl-search-clear" title="@ClearLabel"
+                aria-label="@ClearLabel" @onclick="() => Changed.InvokeAsync(null)">
             <MoIcon Icon="@MoIcons.Close" Size="14px" />
         </button>
     }

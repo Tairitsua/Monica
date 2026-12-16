@@ -19,7 +19,7 @@ builder.AddMonica(monica =>
 });
 ```
 
-`AddFileOpsUI` requires FileOps, contributes `FileOpsResource` localization and registers both Files routes. Web hosts use `app.UseMonica()` and `app.MapMonica()`.
+`AddFileOpsUI` requires FileOps, contributes `FileOpsResource` localization and registers both Files routes. It uses the Console document. Add `AddUIShell()` for shared navigation. Web hosts use `app.UseMonica()` and `app.MapMonica()`.
 
 The Files workspace, text inspection and runtime policy reads require `FileOps.View`. Grant `FileOps.Download` separately for file and archive transfers, `FileOps.Write` for text saves, directory creation and uploads, and `FileOps.Delete` for removals. The policy page and policy updates require `FileOps.ManagePolicy`. Grant policy editors `FileOps.View` so they can load the current policy. Endpoint authorization and the scoped facade enforce these permissions independently of filesystem restrictions. See $monica-infra-web (`references/access-control.md`).
 
@@ -57,7 +57,7 @@ Path and read-only checks use lexical paths and OS-specific identity. They do no
 
 ## Transfers and destructive results
 
-The UI uploads one file at a time. Confirming an upload replaces an existing same-name file. Current policy checks the final target and declared length. Copy failure or cancellation can leave partial content. Successful metadata is sampled after the destination stream closes.
+The UI uploads one file at a time. The file input stays mounted through a nested discard decision and the actual transfer. Cancelling a discard leaves the dirty draft intact. Confirming an upload replaces an existing same-name file. Current policy checks the final target and declared length. Copy failure or cancellation can leave partial content. Successful metadata is sampled after the destination stream closes.
 
 Single downloads return caller-owned streams. ZIP downloads include visible descendants, preserve empty folders and disambiguate duplicate archive names. Policy limits individual files. The temporary archive is removed when the stream closes. The browser retains the descriptor through interop and a successful UI outcome confirms initiation.
 
@@ -67,4 +67,4 @@ Deletion confirms the exact frozen targets and indicates whether an open draft i
 
 `IFileOpsWorkspaceService` and `IFileOpsTransferService` are scoped filesystem boundaries. The module aliases its concrete scoped services to those interfaces. Controlled tests can replace these boundaries and keep the actual facade.
 
-`FileOpsNavigationState` owns the controller and drafts for the Files family. The composed `FileOpsWorkspace` is the entry point for the route family. The two routes borrow the controller and own their dialog and interop sessions. Retire dialog owners before draining work that awaits their results. Mutation admission freezes the target and draft revision. A started mutation is drained even when the route retires. The browser transfer session owns the JS stream reference and the invoking operation owns the descriptor stream.
+`FileOpsNavigationState` owns the controller and drafts for the Files family. The composed `FileOpsWorkspace` is the entry point for the route family. The two routes borrow the controller and own their dialog and interop sessions. Each `DevOpsDialogOwner` admits one Console session. Use distinct owners for the upload dialog and its nested discard prompt. Retire these owners before draining work that awaits their results. Mutation admission freezes the target and draft revision. A started mutation is drained even when the route retires. The browser transfer session owns the JS stream reference and the invoking operation owns the descriptor stream.

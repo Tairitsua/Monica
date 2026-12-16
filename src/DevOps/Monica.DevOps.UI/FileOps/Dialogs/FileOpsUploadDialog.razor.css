@@ -1,0 +1,6 @@
+.upload-content { display: grid; gap: 14px; overflow-wrap: anywhere; }
+.upload-content p, .upload-content dl, .upload-content dd { margin: 0; }
+.upload-content dl { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 6px 16px; }
+.upload-content dt { color: var(--mo-color-text-muted); }
+.upload-content code { font-family: var(--mo-font-family-mono); }
+.upload-content ::deep input[type="file"] { max-width: 100%; font: inherit; }

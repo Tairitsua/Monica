@@ -8,7 +8,6 @@ using Monica.DevOps.UI.Git.State;
 using Monica.DevOps.UI.Localization;
 using Monica.UI.Shell.Models;
 using Monica.UI.Icons;
-using MudBlazor;
 
 // ReSharper disable once CheckNamespace
 namespace Monica.Modules;
@@ -82,11 +81,6 @@ public class ModuleGitUI : MonicaModule<ModuleGitUIOption>, IUIModule
         context.Services.TryAddScoped<GitWorkspaceController>();
     }
 }
-
-/// <summary>
-/// Registration extensions for the Git dashboard UI module.
-/// </summary>
-
 
 /// <summary>
 /// Options for the Git dashboard UI module.

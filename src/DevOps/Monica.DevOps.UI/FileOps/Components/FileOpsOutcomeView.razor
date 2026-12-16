@@ -3,13 +3,15 @@
 @inject IStringLocalizer<FileOpsUIResource> L
 @if (Outcome is { } outcome && (!outcome.Succeeded || ShowSuccess))
 {
-    <div class="outcome" role="@(outcome.Succeeded ? "status" : null)" aria-live="polite">
-        <MudAlert Severity="@(outcome.Succeeded ? Severity.Success : Severity.Error)" Variant="Variant.Outlined" Icon="@(outcome.Succeeded ? MoIcons.Success : MoIcons.Error)">
+    <div class="outcome mo-alert" role="@(outcome.Succeeded ? "status" : "alert")"
+         data-tone="@(outcome.Succeeded ? "success" : "error")" data-variant="outlined">
+        <MoIcon Icon="@(outcome.Succeeded ? MoIcons.Success : MoIcons.Error)" />
+        <div>
             <strong>@Title(outcome)</strong>
             @if (!string.IsNullOrWhiteSpace(Target)) { <code>@Target</code> }
             @if (!outcome.Succeeded && !string.IsNullOrWhiteSpace(outcome.Message)) { <p>@outcome.Message</p> }
             @if (!outcome.Succeeded && outcome.Kind == FileOpsOperationKind.DeleteSelection) { <p>@L["Outcome:PartialDelete"]</p> }
-        </MudAlert>
+        </div>
     </div>
 }
 @code {
