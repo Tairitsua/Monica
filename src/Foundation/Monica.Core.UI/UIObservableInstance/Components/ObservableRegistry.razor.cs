@@ -13,6 +13,7 @@ public partial class ObservableRegistry
 {
     private const int PageSize = 15;
     private static readonly string[] FilterKeys = ["health", "group", "type", "level", "evidence", "q", "from", "to"];
+    private static readonly string ResetKeys = string.Join(' ', FilterKeys) + " section";
     private static readonly string[] EvidenceOptions = ["retainedEx", "evictedEx", "full", "critErr"];
     private static readonly string[] SortOptions = ["attention", "lastRecorded", "retainedEx", "churn", "name"];
     private static readonly string[] LevelOptions = ["Critical", "Error", "Warning", "Information", "Debug", "Trace", "None", "Unknown"];
@@ -28,7 +29,7 @@ public partial class ObservableRegistry
     [Parameter, EditorRequired] public ObservableEvidence Evidence { get; set; } = default!;
     /// <summary>Gets the route's current filters and inspector selection.</summary>
     [Parameter, EditorRequired] public ObservableViewQuery Query { get; set; } = default!;
-    /// <summary>Publishes registry filter changes to the workspace URL owner.</summary>
+    /// <summary>Publishes parsed registration time bounds to the workspace URL owner.</summary>
     [Parameter] public EventCallback<IReadOnlyDictionary<string, string?>> ChangeFilters { get; set; }
     /// <summary>Opens the requested frozen tracker evidence.</summary>
     [Parameter] public EventCallback<ObservableInspection> Inspect { get; set; }
@@ -90,10 +91,11 @@ public partial class ObservableRegistry
     private DateTime? ReadWallTime(string key) => DateTime.TryParseExact(Query[key], ["yyyy-MM-ddTHH:mm", "yyyy-MM-ddTHH:mm:ss"],
         CultureInfo.InvariantCulture, DateTimeStyles.None, out var value) ? value : null;
 
-    private Task ChangeDate(string key, DateTime? value) => Change(key, value?.ToString("yyyy-MM-ddTHH:mm:ss", CultureInfo.InvariantCulture));
-    private Task Change(string key, string? value) => ChangeFilters.InvokeAsync(new Dictionary<string, string?> { [key] = string.IsNullOrWhiteSpace(value) ? null : value });
-    private Task Toggle(string key, string value) => Change(key, Query[key] == value ? null : value);
-    private Task ClearAllAsync() => ChangeFilters.InvokeAsync(FilterKeys.ToDictionary(key => key, _ => (string?)null));
+    private Task ChangeDate(string key, DateTime? value) => ChangeFilters.InvokeAsync(new Dictionary<string, string?>
+    {
+        [key] = value?.ToString("yyyy-MM-ddTHH:mm:ss", CultureInfo.InvariantCulture)
+    });
+
     private Task Open(TrackerEvidence item, string? tab = null, long? seq = null) => Inspect.InvokeAsync(new ObservableInspection(item.Id, tab, seq));
     private string GroupLabel(TrackerEvidence item) => item.Group ?? L["Design:Ungrouped"].Value;
     private string MatrixLabel(TrackerEvidence item) => $"{item.Name} · {GroupLabel(item)} · {L[$"Design:Standings:{Capitalize(item.Standing)}"]}";
