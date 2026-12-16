@@ -4,7 +4,7 @@
 
 Indicators:
 - Inline `Style=` / `style=` attributes for layout or visuals
-- Hardcoded color, shadow paint, or background values instead of MudBlazor parameters, `var(--mud-palette-*)`, or approved `var(--mo-color-*)` tokens; deliberate component-owned spacing and shape measurements are valid
+- Hardcoded foreground, shadow or background colors bypass the native palette. Deliberate component-owned spacing and shape measurements remain valid.
 - Semantically distinct statuses, severities, categories, or progress states collapse into visually identical neutral surfaces when scanability requires differentiation
 - Multiple hierarchy levels and semantic states rely on the same neutral surface plus one accent, producing a flat or monotonous page
 - The page has no task-specific information hierarchy, or copies an accepted page's regions without a corresponding decision, evidence, or action
@@ -13,7 +13,7 @@ Indicators:
 - Knowledge/RAG source preview, indexing, or chunk inspection uses a global document-path match instead of the recorded source kind/group; duplicate Markdown paths or an uploaded ID collision can silently borrow another source
 - Retrieval results show the edited controls as their submitted scope, hybrid ranking as similarity percentage, or representative vector validation as exhaustive coverage; stale selected-base aggregates disagree with the latest persisted metadata after queue finalization
 - Light or dark mode is excessively dark, low-contrast, or monotone, so canvas, structural surfaces, borders, text hierarchy, or semantic states collapse together
-- Supporting prose or captions select MudBlazor's Secondary accent, whose native important color utility overrides the intended text role; inspect the actual computed cascade using the owning [theme guidance](../../monica-ui-development/references/theme-css-guide.md#2-keep-palette-ownership-in-c)
+- Supporting copy uses a categorical accent instead of `--mo-color-text-muted`. Inspect the actual glyph owner against the [role contract](../../monica-ui-development/references/theme-css-guide.md#color-roles).
 - Success, warning, error, information, selection, and runtime states are not meaningfully differentiated when the task requires rapid scanning
 - Every selected status filter is repainted Primary, losing the distinct semantic meanings visible before selection
 - A row status, badge, or filter derives paint from record presence, registration count, or another state axis instead of the actual displayed status
@@ -43,7 +43,7 @@ Indicators:
 - Interface, hierarchy, and diagnostic text have no deliberate font-role separation, or monospace is used broadly as decoration
 - A font declared by the prototype/source is missing from local WOFF2 assets, lacks `@font-face`, fails offline, has no explicit fallback stack/CJK coverage, or is silently replaced by a fallback
 - Native text looks heavier at the same computed weight because a static face is synthesized. At native scale compare the declared weight range and synthesis for the actual faces on body copy, diagnostic identifiers, and portaled controls, alongside font size and line height.
-- Component CSS repainting global MudBlazor behavior that should be consistent across modules
+- Component styles override the shared interaction state of unrelated controls.
 - Each new operational page family introduces another contextual route-tab perimeter, category palette, underline, or phone-tile layout instead of reusing the shared workbench navigation language
 - Peer destinations are split between a family route rail and a second full-width tab rail, creating unnecessary navigation depth
 - A tab frame or structural panel borrows translucent hover paint without an intentional opaque surface, producing mismatched bar/body backgrounds in a selectable theme
@@ -52,7 +52,7 @@ Indicators:
 
 Fix: use the shared [working-interface language](../../monica-ui-development/references/monica-workbench-design-language.md) to rebuild the page around its actual decision, evidence, and actions. Restore readable text, honest summary scope, intentional surface roles, and appropriate list/fact structures. Apply the selected theme's palette and font roles while preserving accepted component geometry and useful interaction feedback. A signature region, a multi-role color map, and scale contrast strengthen identity and hierarchy; remove off-policy gradients and unsupported decorative evidence. Follow the owning [semantic-filter contract](../../monica-ui-development/references/monica-workbench-design-language.md#preserve-semantic-color-in-status-filters), then measure actual default, selected, zero-count, hover, and focus states in light and dark modes. Verify simultaneous semantic selections remain distinguishable rather than merely checking a single Primary option. Audit visible normal-sized text throughout expanded details, validation messages, and both diff panes, including line numbers; a small sample of headings or selected element types can miss low-contrast labels.
 
-For native filled actions, inspect the actual foreground/background pair at rest, hover, focus, and press: a passing base palette pair does not prove the rendered interaction passes. Include dynamic ripple descendants, state layers and pseudo-elements in held-state paint; computed button/ancestor backgrounds alone can miss an opaque label over a low-contrast composite. Retain unchanged native screenshots and inspect solid interior/label pixels separately from the base-color sample; see the [held ripple contract](../../monica-ui-development/references/theme-authoring-pitfalls.md#13-a-held-ripple-changes-the-rendered-action-background). Verify compiled selector specificity when a local correction competes with a child component or theme rule, and retain native disabled and focus behavior. Use short purposeful motion, test reduced motion, verify local fonts and fallbacks, and compare the prototype with real browser states. Keep component-owned layout and token-based presentation in component CSS; move only shared MudBlazor behavior to theme CSS.
+For filled actions, check the actual foreground and background at rest, hover, focus and press. Include pseudo-elements, translucent layers and ancestor opacity in held-state paint. Compare rendered pixels with computed colors and inspect the winning isolated selector. Follow the [interaction contrast checks](../../monica-ui-development/references/theme-authoring-pitfalls.md#text-and-interaction-contrast). Preserve native disabled and focus behavior. Verify reduced motion, local fonts and fallback coverage against the reference design.
 
 ## P4 — Private component classes that force theme coupling
 

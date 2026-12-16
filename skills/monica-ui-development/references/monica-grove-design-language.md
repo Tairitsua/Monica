@@ -8,7 +8,7 @@ Use the shared [working-interface language](monica-workbench-design-language.md)
 
 - Use a warm stone canvas, a light ordinary surface, a distinct contextual navigation surface, and forest primary/focus accents. Keep the inverse forest identity surface distinct from ordinary working panels.
 - Dark mode uses distinguishable green-black canvas and structural surfaces with a softer light primary accent. Retain separate information, success, warning, and error roles and reinforce their meaning with labels or icons.
-- Source all component paint from MudBlazor palettes or approved semantic tokens. Grove-specific colors belong in its C# palette and theme-owned CSS.
+- Use shared semantic roles in components. Keep Grove-specific values in the Grove light and dark blocks of `themes/mo-palette.css` and visual treatments in `themes/mo-theme-grove.css`.
 - Grove paints the shared [visual language](monica-visual-language.md) with forest Primary, its info and secondary roles, and warm stone surfaces. It may add inverse forest identity surfaces, an editorial display face for page titles, and botanical or vector detail. The signature region, role map, and scale tiers stay the same as in every other theme.
 
 ## Typography and identity
