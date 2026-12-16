@@ -11,7 +11,7 @@
     <div class="configuration-value-row">
         <header class="configuration-value-identity">
             <div class="configuration-value-name">
-                <h4>@(Node.DisplayName ?? Node.Name)</h4>
+                <h3>@(Node.DisplayName ?? Node.Name)</h3>
                 @if (Node.ValidationRules.OfType<RequiredRule>().Any()) { <ConfigurationBadge>@L["State:Value:Required"]</ConfigurationBadge> }
                 @if (Node.IsSensitive) { <ConfigurationBadge Role="MoVisualRole.Warning">@L["State:Value:Sensitive"]</ConfigurationBadge> }
                 @if (Definition.Kind == ConfigurationKind.Managed && Node.ResolveEffectiveReloadBehavior(Definition).RequiresProcessRestart())

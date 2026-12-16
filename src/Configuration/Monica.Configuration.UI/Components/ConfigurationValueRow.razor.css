@@ -42,7 +42,7 @@
     gap: 6px;
     min-width: 0;
 }
-.configuration-value-name h4 {
+.configuration-value-name h3 {
     margin: 0;
     color: var(--mo-color-text);
     font-size: 13.5px;

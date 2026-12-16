@@ -82,7 +82,7 @@
             @foreach (var group in filtered.GroupBy(provider => provider.ServiceKey is not null).OrderBy(group => group.Key))
             {
                 <div class="eb-pv-group">
-                    <header class="eb-pv-group-head"><h3>@L[group.Key ? "Precision:PvGroupKeyed" : "Precision:PvGroupDefault"]</h3><span class="count">@group.Count()</span></header>
+                    <header class="eb-pv-group-head"><h2>@L[group.Key ? "Precision:PvGroupKeyed" : "Precision:PvGroupDefault"]</h2><span class="count">@group.Count()</span></header>
                     <div class="eb-pv-rows">
                         @foreach (var provider in group)
                         {

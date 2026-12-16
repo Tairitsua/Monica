@@ -72,10 +72,10 @@
     </EventBusDecision>
     <div class="eb-facts-band">
         <dl class="facts" aria-label="@L["Precision:OvLabel"]">
-            <div class="fact"><dt><span class="sw mo-vl-role--primary"></span>@L["Precision:OvFactHandlers"]</dt><dd>@subscriptions.Count</dd><span class="fact-sub">@L["Precision:OvFactHandlersSub", automatic, subscriptions.Count - automatic]</span></div>
-            <div class="fact"><dt><span class="sw mo-vl-role--success"></span>@L["Precision:OvFactActive"]</dt><dd>@model.Active <small>/ @subscriptions.Count</small></dd><span class="fact-sub">@L["Precision:OvFactActiveSub", held, disabled]</span></div>
-            <div class="fact"><dt><span class="sw @(model.ActiveGaps > 0 ? "mo-vl-role--warning" : "mo-vl-role--third") @(model.Reported == 0 ? "is-hatch" : null)"></span>@L["Precision:OvFactCoverage"]</dt><dd>@model.Reported <small>/ @model.Topics.Count</small></dd><span class="fact-sub">@L["Precision:OvFactCoverageSub", model.Reported, model.Topics.Count]</span></div>
-            <div class="fact"><dt><span class="sw mo-vl-role--info"></span>@L["Precision:OvFactProviders"]</dt><dd>@providers.Count</dd><span class="fact-sub">@L["Precision:OvFactProvidersSub", distProviders, providers.Count - distProviders]</span></div>
+            <div class="fact"><dt><span class="sw mo-vl-role--primary"></span>@L["Precision:OvFactHandlers"]</dt><dd>@subscriptions.Count</dd><dd class="fact-sub">@L["Precision:OvFactHandlersSub", automatic, subscriptions.Count - automatic]</dd></div>
+            <div class="fact"><dt><span class="sw mo-vl-role--success"></span>@L["Precision:OvFactActive"]</dt><dd>@model.Active <small>/ @subscriptions.Count</small></dd><dd class="fact-sub">@L["Precision:OvFactActiveSub", held, disabled]</dd></div>
+            <div class="fact"><dt><span class="sw @(model.ActiveGaps > 0 ? "mo-vl-role--warning" : "mo-vl-role--third") @(model.Reported == 0 ? "is-hatch" : null)"></span>@L["Precision:OvFactCoverage"]</dt><dd>@model.Reported <small>/ @model.Topics.Count</small></dd><dd class="fact-sub">@L["Precision:OvFactCoverageSub", model.Reported, model.Topics.Count]</dd></div>
+            <div class="fact"><dt><span class="sw mo-vl-role--info"></span>@L["Precision:OvFactProviders"]</dt><dd>@providers.Count</dd><dd class="fact-sub">@L["Precision:OvFactProvidersSub", distProviders, providers.Count - distProviders]</dd></div>
         </dl>
     </div>
     <EventBusCirculationMatrix />
@@ -107,7 +107,11 @@
         </div>
         @if (rows.Length == 0)
         {
-            <MoContentState Compact="true"><p>@L[model.Topics.Count == 0 ? "Precision:NoReportedTopics" : "Precision:NoTopicsMatch"]</p></MoContentState>
+            <div role="row">
+                <div role="cell" aria-colspan="7">
+                    <MoContentState Compact="true"><p>@L[model.Topics.Count == 0 ? "Precision:NoReportedTopics" : "Precision:NoTopicsMatch"]</p></MoContentState>
+                </div>
+            </div>
         }
         @foreach (var row in rows)
         {
@@ -120,7 +124,7 @@
                 EventBusCoverage.Recovering => "is-warn",
                 _ => ""
             };
-            <article class="eb-tl-item @rowTone" role="row" @key="row.Id">
+            <div class="eb-tl-item @rowTone" role="row" @key="row.Id">
                 <div class="eb-tl-main">
                     <div role="cell" class="eb-tl-cell eb-tl-topic" data-label="@L["Precision:ColTopic"]">
                         <a class="eb-link-btn mono eb-break" href="@href">@row.Topic</a>
@@ -161,7 +165,7 @@
                 {
                     <div class="eb-tl-diag mo-vl-role--neutral" role="cell" aria-colspan="7"><MoIcon Class="i" Icon="@MoIcons.RadioOff" Size="14px" /><span>@L["Precision:MxUnreportedNote"]</span></div>
                 }
-            </article>
+            </div>
         }
     </div>
     <footer class="eb-surface-foot"><MoIcon Icon="@MoIcons.Info" Size="14px" />@L["Precision:TopicLedgerFoot"]</footer>

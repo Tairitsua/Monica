@@ -38,7 +38,7 @@
                     <header class="configuration-store-identity">
                         <span class="cfg-storage-tile mo-vl-role--primary"><MoIcon Icon="@MoIcons.Database" Size="16px" /></span>
                         <div>
-                            <h3>@(Store?.DisplayName ?? LatestOperation?.StoreKey)</h3>
+                            <h2>@(Store?.DisplayName ?? LatestOperation?.StoreKey)</h2>
                             @if (Store is { } store)
                             {
                                 <p><code>@store.StoreKey</code><MoCopyButton Value="@store.StoreKey" Label="@L["Console:Storage:CopyKey"]" /><span aria-hidden="true">·</span><span>@store.Kind</span></p>
@@ -52,7 +52,7 @@
                     @if (Store is { } capabilities)
                     {
                         <div class="cfg-storage-section">
-                            <h4>@L["Console:Storage:Capabilities"]</h4>
+                            <h3>@L["Console:Storage:Capabilities"]</h3>
                             <dl class="configuration-store-capabilities">
                                 @foreach (var capability in new[] { (Label: L["Storage:Capabilities:EffectiveValues"].Value, Supported: capabilities.SupportsEffectiveValues), (Label: L["Storage:Capabilities:History"].Value, Supported: capabilities.SupportsHistory), (Label: L["Storage:Capabilities:Metadata"].Value, Supported: capabilities.SupportsMetadata) })
                                 {
@@ -62,7 +62,7 @@
                         </div>
                     }
                     <section class="configuration-store-operation" data-outcome="@(LatestOperation is not { } latest ? "unknown" : latest.LastOperationSucceeded ? "success" : "error")">
-                        <header><h4>@L["Storage:Workbench:LatestOperation"]</h4>
+                        <header><h3>@L["Storage:Workbench:LatestOperation"]</h3>
                             @if (LatestOperation is { } recorded)
                             {
                                 <span class="mo-vl-status mo-vl-status--pill @(recorded.LastOperationSucceeded ? MoVisualRole.Success.ToCssClass() : MoVisualRole.Error.ToCssClass())">
@@ -85,7 +85,7 @@
                     <section class="configuration-store-notifier">
                         <header>
                             <span class="cfg-storage-tile mo-vl-role--info"><MoIcon Icon="@MoIcons.Radio" Size="16px" /></span>
-                            <div><h3>@L["Storage:Notifications:Title"]</h3><p>@L["Storage:Notifications:Subtitle"]</p></div>
+                            <div><h2>@L["Storage:Notifications:Title"]</h2><p>@L["Storage:Notifications:Subtitle"]</p></div>
                             <ConfigurationBadge>@L[available.HasChangeNotifier ? "Storage:Notifications:Registered" : "Storage:Notifications:NotRegistered"]</ConfigurationBadge>
                         </header>
                         <dl class="cfg-notifier-facts">

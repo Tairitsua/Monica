@@ -135,7 +135,7 @@
     "PlanNotice": "计划按声明时区计算；暂停、调度边界与容量仍可能影响实际准入。",
     "Next": "下次",
     "Planned": "计划",
-    "Inventory": "作业定义",
+    "Inventory": "作业定义概览",
     "PublishedDefinitions": "个已发布定义",
     "DefinitionBreakdown": "{0} 个周期作业 · {1} 个触发作业 · 另有 {2} 个未发布",
     "OwnerCadence": "目录构成",

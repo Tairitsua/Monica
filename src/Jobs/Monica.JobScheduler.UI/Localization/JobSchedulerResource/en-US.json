@@ -135,7 +135,7 @@
     "PlanNotice": "Plans use the declared schedule timezone. Suspension, boundaries and capacity can still affect admission.",
     "Next": "Next",
     "Planned": "Planned",
-    "Inventory": "Job definitions",
+    "Inventory": "Job definition overview",
     "PublishedDefinitions": "present definitions",
     "DefinitionBreakdown": "{0} recurring · {1} triggered · {2} more unpublished",
     "OwnerCadence": "Catalog composition",

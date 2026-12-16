@@ -51,10 +51,10 @@
         </div>
     </div>
     <dl class="scheduler-pulse__facts">
-        <div data-tone="success"><dt><i></i>@L["ExecutionStates:Succeeded"]</dt><dd>@Count(JobExecutionState.Succeeded).ToString("N0")</dd><small>@L["Workspace:DecidedReliability",Reliability]</small></div>
-        <div data-tone="error"><dt><i></i>@L["ExecutionStates:Failed"]</dt><dd>@Count(JobExecutionState.Failed).ToString("N0")</dd><small>@L["Workspace:FailureJobs",_analytics?.TopJobsByFailures.Count ?? 0]</small></div>
-        <div data-tone="warning"><dt><i></i>@L["ExecutionStates:Skipped"]</dt><dd>@Count(JobExecutionState.Skipped).ToString("N0")</dd><small>@L["Workspace:SkipFact"]</small></div>
-        <div data-tone="info"><dt><i></i>@L["ExecutionStates:Running"]</dt><dd>@StateCounts.GetValueOrDefault(JobExecutionState.Running)</dd><small>@L["Workspace:LiveFact",StateCounts.GetValueOrDefault(JobExecutionState.Queued),Active.Where(record => record.State == JobExecutionState.Running).Select(record => record.RunningWorkerInstanceId).Distinct().Count()]</small></div>
+        <div data-tone="success"><dt><i></i>@L["ExecutionStates:Succeeded"]</dt><dd>@Count(JobExecutionState.Succeeded).ToString("N0")</dd><dd class="scheduler-pulse__note">@L["Workspace:DecidedReliability",Reliability]</dd></div>
+        <div data-tone="error"><dt><i></i>@L["ExecutionStates:Failed"]</dt><dd>@Count(JobExecutionState.Failed).ToString("N0")</dd><dd class="scheduler-pulse__note">@L["Workspace:FailureJobs",_analytics?.TopJobsByFailures.Count ?? 0]</dd></div>
+        <div data-tone="warning"><dt><i></i>@L["ExecutionStates:Skipped"]</dt><dd>@Count(JobExecutionState.Skipped).ToString("N0")</dd><dd class="scheduler-pulse__note">@L["Workspace:SkipFact"]</dd></div>
+        <div data-tone="info"><dt><i></i>@L["ExecutionStates:Running"]</dt><dd>@StateCounts.GetValueOrDefault(JobExecutionState.Running)</dd><dd class="scheduler-pulse__note">@L["Workspace:LiveFact",StateCounts.GetValueOrDefault(JobExecutionState.Queued),Active.Where(record => record.State == JobExecutionState.Running).Select(record => record.RunningWorkerInstanceId).Distinct().Count()]</dd></div>
     </dl>
     <div class="scheduler-pulse__instrument">
         <header>

@@ -24,9 +24,9 @@
         </p>
         <SchedulerCompletionTrend Snapshot="@Snapshot" Owner="@Owner" Job="@Job" />
         <dl class="an-facts">
-            <div data-tone="success"><dt><i></i>@L["Analytics:Metrics:Reliability"]</dt><dd>@FormatRatio(Snapshot.Reliability,DecidedCount)</dd>@if (DecidedCount > 0) { <span class="an-kpi-bar" aria-hidden="true"><i style="@KpiWidth(Snapshot.Reliability)"></i></span> }<small>@L["Analytics:Metrics:DecidedRuns",DecidedCount]</small></div>
-            <div data-tone="warning"><dt><i></i>@L["Analytics:Metrics:ScheduleFulfillment"]</dt><dd>@FormatRatio(Snapshot.RecurringScheduleFulfillment,Snapshot.RecurringScheduleDispositionCount)</dd>@if (Snapshot.RecurringScheduleDispositionCount > 0) { <span class="an-kpi-bar" aria-hidden="true"><i style="@KpiWidth(Snapshot.RecurringScheduleFulfillment)"></i></span> }<small>@L["Analytics:Metrics:ScheduledDispositions",Snapshot.RecurringScheduleDispositionCount]</small></div>
-            <div data-tone="info"><dt><i></i>@L["Analytics:Metrics:Throughput"]</dt><dd>@Snapshot.ExecutedThroughputPerHour.ToString("N1")<small>@L["Workspace:PerHour"]</small></dd><small>@L["Analytics:Metrics:ExecutionSample",Snapshot.ExecutedTerminalCount,WindowHours]</small></div>
+            <div data-tone="success"><dt><i></i>@L["Analytics:Metrics:Reliability"]</dt><dd>@FormatRatio(Snapshot.Reliability,DecidedCount)</dd><dd>@if (DecidedCount > 0) { <span class="an-kpi-bar" aria-hidden="true"><i style="@KpiWidth(Snapshot.Reliability)"></i></span> }<small>@L["Analytics:Metrics:DecidedRuns",DecidedCount]</small></dd></div>
+            <div data-tone="warning"><dt><i></i>@L["Analytics:Metrics:ScheduleFulfillment"]</dt><dd>@FormatRatio(Snapshot.RecurringScheduleFulfillment,Snapshot.RecurringScheduleDispositionCount)</dd><dd>@if (Snapshot.RecurringScheduleDispositionCount > 0) { <span class="an-kpi-bar" aria-hidden="true"><i style="@KpiWidth(Snapshot.RecurringScheduleFulfillment)"></i></span> }<small>@L["Analytics:Metrics:ScheduledDispositions",Snapshot.RecurringScheduleDispositionCount]</small></dd></div>
+            <div data-tone="info"><dt><i></i>@L["Analytics:Metrics:Throughput"]</dt><dd>@Snapshot.ExecutedThroughputPerHour.ToString("N1")<small>@L["Workspace:PerHour"]</small></dd><dd><small>@L["Analytics:Metrics:ExecutionSample",Snapshot.ExecutedTerminalCount,WindowHours]</small></dd></div>
         </dl>
         <SchedulerHistoryCoverage Embedded="true" />
     </section>
