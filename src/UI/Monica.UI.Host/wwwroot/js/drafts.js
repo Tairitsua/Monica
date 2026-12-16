@@ -1,7 +1,7 @@
 // Keep this guard independent of circuit availability and the order of server navigation handlers.
 const dirty = new Set();
 let confirmedReload = false;
-let prompted = false;
+let reloadAttempted = false;
 
 export function hasDraft() {
     for (const owner of dirty) {
@@ -11,12 +11,12 @@ export function hasDraft() {
 }
 
 function beforeUnload(event) {
+    reloadAttempted = true;
     if (confirmedReload) {
         confirmedReload = false;
         return;
     }
     if (!hasDraft()) return;
-    prompted = true;
     event.preventDefault();
     event.returnValue = true;
 }
@@ -52,11 +52,20 @@ export function reloadDocument() {
     if (!confirmDiscard()) return;
     // The recovery action already asked once. An unrelated beforeunload listener still gets its vote.
     confirmedReload = hasDraft();
-    if (!prompted) {
-        location.reload();
-        return;
+    try {
+        if (reloadAttempted) {
+            replaceDocument();
+        } else {
+            reloadAttempted = true;
+            location.reload();
+        }
+    } finally {
+        // A prior handler can cancel and stop propagation before our listener runs.
+        confirmedReload = false;
     }
+}
 
+function replaceDocument() {
     // Firefox can ignore reload() after a canceled native reload. Replace the same history
     // entry and force a document request even when the original URL has a fragment.
     const target = location.href;

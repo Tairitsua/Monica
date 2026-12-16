@@ -107,15 +107,16 @@ test("a recovery reload confirms discard once and leaves later native departures
     reload.dispatchEvent(new Event("click"));
     assert.equal(reloadCount, 0);
     confirmed = true;
+    location.reload = () => {
+        ++reloadCount;
+        beforeUnload({ preventDefault: assert.fail });
+    };
     reload.dispatchEvent(new Event("click"));
     assert.equal(reloadCount, 1);
 
-    let prevented = 0;
-    const event = { preventDefault() { ++prevented; } };
-    beforeUnload(event);
-    assert.equal(prevented, 0);
-    beforeUnload(event);
-    assert.equal(prevented, 1);
+    let prevented = false;
+    beforeUnload({ preventDefault() { prevented = true; } });
+    assert.equal(prevented, true);
 });
 
 test("a canceled native reload can be retried without changing the URL or history state", () => {
@@ -144,6 +145,14 @@ test("a canceled native reload can be retried without changing the URL or histor
     assert.equal(reloadCount, 0);
     assert.equal(changes.length, 2);
     assert.equal(location.href, original);
+
+    // An earlier listener vetoes the next replacement and stops event propagation.
+    location.replace = () => {};
+    reload.dispatchEvent(new Event("click"));
+    assert.equal(location.href, original);
+    prevented = false;
+    beforeUnload({ preventDefault() { prevented = true; } });
+    assert.equal(prevented, true);
 });
 
 test("documents with no draft region delegate reconnection to Blazor", () => {
