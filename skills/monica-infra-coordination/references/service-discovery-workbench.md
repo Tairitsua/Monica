@@ -24,4 +24,5 @@ Search uses `MoQuerySearch` with URL replacement after composition and a short p
 - `Running` reflects unexpired registrations. Check HTTP readiness separately. `Offline` marks predefined services with no active registration.
 - A registration's `IsLeader` badge is heartbeat-reported and can lag the authoritative `service-discovery:<AppId>` lease shown on Current Host. Resignation stops local renewal. Force-delete revokes the **current** application lease, even if its holder changed after capture.
 - HTTP observations end at response headers and omit credentials, paths, queries and bodies. A 2xx response alone cannot establish business completion.
-- Use `ModuleServiceDiscoveryUIOption.DisplayMetadataKeys` to surface custom metadata in the roster and `DisableListeningAddressDisplay` to hide bound address links.
+- Use `ModuleServiceDiscoveryUIOption.DisplayMetadataKeys` to surface custom metadata in the roster. Reserved `LISTENING_ADDRESS` and `K8S_LISTENING_ADDRESSES` values display only HTTP(S) addresses without user information.
+- `DisableListeningAddressDisplay` defaults to false. Enable it to hide those two keys throughout the workbench, including inspector copy actions. Authorized facades retain full metadata. Configure `IncludeListeningAddresses` and `MetadataEnvironmentVariables` on each publisher to control registration.
