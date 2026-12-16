@@ -18,7 +18,6 @@ using Monica.Logging.UI.UILogging.Support;
 using Monica.Logging.UI.Localization;
 using Monica.UI.Shell.Models;
 using Monica.UI.Icons;
-using MudBlazor;
 
 // ReSharper disable once CheckNamespace
 namespace Monica.Modules;

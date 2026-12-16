@@ -248,6 +248,7 @@
     "StripPer": "~{0} lines / bucket",
     "StripShowTable": "Bucket table",
     "StripTitle": "Retained physical-line severity strip",
+    "UseLatestFile": "Use latest file",
     "SwitchFile": "Switch file",
     "TapeRetained": "Retained L{0}–L{1} ({2} lines)",
     "TapeTitle": "Complete file extent & memory retention window",

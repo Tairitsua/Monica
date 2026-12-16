@@ -1,40 +1,23 @@
-.logging-toolbar-shell {
-    width: 100%;
+.logging-toolbar, .toolbar-actions, .toolbar-settings, .toolbar-settings label {
+    display: flex;
     min-width: 0;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .75rem;
 }
 
-.logging-toolbar-shell ::deep .logging-toolbar {
+.logging-toolbar {
     width: 100%;
-    min-width: 0;
-    border-radius: 8px;
+    padding: .75rem;
+    justify-content: space-between;
+    border: 1px solid var(--mo-color-divider);
+    border-radius: var(--mo-radius-default);
     background: var(--mo-color-surface);
 }
 
-.logging-toolbar-shell ::deep .mud-stack-row {
-    min-width: 0;
-    flex-wrap: wrap;
-}
-
-.logging-toolbar__line-limit {
-    width: 10rem;
-    min-width: 0;
-}
+.toolbar-settings select { width: auto; }
+.toolbar-settings label { font-size: .875rem; }
 
 @media (max-width: 600px) {
-    .logging-toolbar-shell ::deep .logging-toolbar > .mud-stack {
-        align-items: stretch !important;
-        flex-direction: column !important;
-    }
-
-    .logging-toolbar-shell ::deep .mud-button-root,
-    .logging-toolbar__line-limit {
-        width: 100%;
-    }
-}
-
-@media (prefers-reduced-motion: reduce) {
-    .logging-toolbar-shell ::deep .mud-button-root,
-    .logging-toolbar-shell ::deep .mud-switch-button {
-        transition: none !important;
-    }
+    .logging-toolbar .mo-button { flex: 1 1 8rem; }
 }

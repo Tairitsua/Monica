@@ -1,40 +1,22 @@
-.log-filter-shell {
-    width: 100%;
+.log-filter-panel {
+    display: flex;
     min-width: 0;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .75rem;
 }
 
-.log-filter-shell ::deep .log-filter-panel {
+.log-filter-panel {
     width: 100%;
-    min-width: 0;
-    border-radius: 8px;
+    padding: .75rem;
+    justify-content: space-between;
+    border: 1px solid var(--mo-color-divider);
+    border-radius: var(--mo-radius-default);
     background: var(--mo-color-surface);
 }
 
-.log-filter-shell ::deep .mud-stack-row {
-    min-width: 0;
-    flex-wrap: wrap;
-}
-
-.log-filter-shell ::deep .log-filter-panel__input {
-    flex: 1 1 18rem;
-    min-width: 0;
-}
+.log-filter-panel input[type=search] { flex: 1 1 18rem; min-width: 0; }
 
 @media (max-width: 600px) {
-    .log-filter-shell ::deep .log-filter-panel > .mud-stack {
-        align-items: stretch !important;
-        flex-direction: column !important;
-    }
-
-    .log-filter-shell ::deep .mud-button-root,
-    .log-filter-shell ::deep .log-filter-panel__input {
-        width: 100%;
-    }
-}
-
-@media (prefers-reduced-motion: reduce) {
-    .log-filter-shell ::deep .mud-button-root,
-    .log-filter-shell ::deep .mud-switch-button {
-        transition: none !important;
-    }
+    .log-filter-panel .mo-button { flex: 1 1 8rem; }
 }

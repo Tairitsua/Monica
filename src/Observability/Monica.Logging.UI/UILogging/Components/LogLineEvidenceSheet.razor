@@ -16,8 +16,8 @@
         <div class="lm-insp-heading">
             <span class="mo-vl-tile @role.ToCssClass()"><MoIcon Icon="@icon" Size="16px" /></span>
             <div class="lm-insp-id">
-                <p>@L["Design:InspEyebrow", Number]</p>
-                <h2>@(_evidence is null ? L["Design:InspNotFoundTitle"].Value : $"L{Number} · {L["Design:InspTitle"]}")</h2>
+                <p>@L["Design:InspEyebrow", DisplayNumber]</p>
+                <h2>@(_evidence is null ? L["Design:InspNotFoundTitle"].Value : $"L{DisplayNumber} · {L["Design:InspTitle"]}")</h2>
                 @if (_evidence is { } record)
                 {
                     <div class="lm-insp-flags">
@@ -29,8 +29,8 @@
             @if (_evidence is not null)
             {
                 <div class="lm-insp-step">
-                    <MudIconButton Icon="@MoIcons.ChevronUp" Size="Size.Small" aria-label="@L["Design:InspPrevLine"]" title="@L["Design:InspPrevLine"]" Disabled="@(_index <= 0)" OnClick="@(() => Step(-1))" />
-                    <MudIconButton Icon="@MoIcons.ChevronDown" Size="Size.Small" aria-label="@L["Design:InspNextLine"]" title="@L["Design:InspNextLine"]" Disabled="@(_index < 0 || _index >= _frozen.Count - 1)" OnClick="@(() => Step(1))" />
+                    <button type="button" class="mo-icon-button" data-size="small" disabled="@(_index <= 0)" @onclick="@(() => Step(-1))" aria-label="@L["Design:InspPrevLine"]" title="@L["Design:InspPrevLine"]"><MoIcon Icon="@MoIcons.ChevronUp" /></button>
+                    <button type="button" class="mo-icon-button" data-size="small" disabled="@(_index < 0 || _index >= _frozen.Count - 1)" @onclick="@(() => Step(1))" aria-label="@L["Design:InspNextLine"]" title="@L["Design:InspNextLine"]"><MoIcon Icon="@MoIcons.ChevronDown" /></button>
                 </div>
             }
         </div>
@@ -41,11 +41,10 @@
             <div class="lm-insp-work">
                 <p class="lm-insp-frozen"><MoIcon Icon="@MoIcons.Lock" Size="16px" />@L["Workbench:Inspector:Frozen"]</p>
                 <div class="lm-insp-actions">
-                    <MudButton Variant="Variant.Filled" Color="Color.Primary" Size="Size.Small" StartIcon="@MoIcons.Copy" OnClick="@(() => Copy(evidence.Line.Raw))">@L["Design:CopyRaw"]</MudButton>
-                    <MudButton Variant="Variant.Outlined" Size="Size.Small" StartIcon="@MoIcons.UnfoldVertical" Disabled="@(evidence.Source is null || evidence.Line.AbsoluteLineNumber is null)"
-                               OnClick="@(() => ShowContext.InvokeAsync(evidence))">@L["LogChart:ShowContextWindow"]</MudButton>
+                    <button type="button" class="mo-button" data-tone="primary" data-variant="filled" data-size="small" @onclick="CopyRaw"><MoIcon Icon="@MoIcons.Copy" />@L["Design:CopyRaw"]</button>
+                    <button type="button" class="mo-button" data-variant="outlined" data-size="small" disabled="@(evidence.Source is null || evidence.Line.AbsoluteLineNumber is null)" @onclick="ShowCurrentContext"><MoIcon Icon="@MoIcons.UnfoldVertical" />@L["LogChart:ShowContextWindow"]</button>
                     <button type="button" class="mo-vl-soft-action @LogSeverityStrip.Role(evidence.Line.Severity).ToCssClass()"
-                            @onclick="@(() => FilterSeverity.InvokeAsync(evidence.Line.Severity))">
+                            @onclick="UseCurrentSeverity">
                         <MoIcon Icon="@MoIcons.Filter" Size="15px" />@L["Page:Components:Viewer:ContextMenu:FilterSeverity"]
                     </button>
                 </div>
@@ -77,6 +76,7 @@
     private LogLineEvidence? _evidence;
     private string? _previous;
     private int _index;
+    private string DisplayNumber => _evidence?.Line.AbsoluteLineNumber?.ToString() ?? Number;
 
     protected override void OnInitialized()
     {
@@ -103,7 +103,20 @@
             _evidence = Initial;
     }
 
-    private Task Step(int offset) => Navigate.InvokeAsync(_frozen[_index + offset].AbsoluteLineNumber);
+    private Task Step(int offset)
+    {
+        var next = _index + offset;
+        if (_index < 0 || next < 0 || next >= _frozen.Count) return Task.CompletedTask;
+
+        // A second action can arrive before the URL change makes a round trip.
+        _index = next;
+        _evidence = LogLineEvidence.Capture(_frozen[next], _source, _readAt, next);
+        return Navigate.InvokeAsync(_evidence.Line.AbsoluteLineNumber);
+    }
+
+    private Task CopyRaw() => _evidence is { } item ? Copy(item.Line.Raw) : Task.CompletedTask;
+    private Task ShowCurrentContext() => _evidence is { } item ? ShowContext.InvokeAsync(item) : Task.CompletedTask;
+    private Task UseCurrentSeverity() => _evidence is { } item ? FilterSeverity.InvokeAsync(item.Line.Severity) : Task.CompletedTask;
     private Task Close(bool open) => open ? Task.CompletedTask : Navigate.InvokeAsync(null);
     private Task CopyFormat(LogCopyFormat format) => _evidence is { } evidence ? Copy(evidence.Line.GetCopyText(format)) : Task.CompletedTask;
     private Task Copy(string raw) => JS.InvokeVoidAsync("navigator.clipboard.writeText",raw).AsTask();

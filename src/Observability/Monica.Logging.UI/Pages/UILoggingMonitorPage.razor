@@ -1,3 +1,4 @@
+@using Monica.UI.Primitives
 @inject Monica.Core.Authorization.IPermissionAuthorizer Authorizer
 @inject Monica.UI.Shared.Services.MoTimeFormatter UiTime
 @attribute [Route(PAGE_URL)]
@@ -20,14 +21,32 @@
     <LoggingWorkspaceHeader Identity="@(Source?.FilePath ?? LoggingService.CurrentLogFilePath)" IdentityLabel="@(Source?.RelativePath ?? Path.GetFileName(LoggingService.CurrentLogFilePath))"
                             Failed="@(_error is not null || _snapshot?.Error is not null)" FilesUrl="@FilesUrl" ReaderUrl="@ReaderUrl" Following="@IsRunning" ReadAt="@_snapshot?.GeneratedAt" Count="@_fileCount">
         <Commands>
-            <MudButton Variant="Variant.Outlined" StartIcon="@MoIcons.Refresh" Disabled="@(_busy || _initializing)" OnClick="ReadLatestAsync">@L["Workbench:ReadLatest"]</MudButton>
+            @if (!string.IsNullOrEmpty(File))
+            {
+                <button type="button" class="mo-button reader-use-latest" data-variant="text" disabled="@_busy" @onclick="UseLatestFile">
+                    <MoIcon Icon="@MoIcons.FileText" /> @L["Design:UseLatestFile"]
+                </button>
+            }
+            <button type="button" class="mo-button" data-variant="outlined" disabled="@(_busy || _initializing)" @onclick="ReadLatestAsync"><MoIcon Icon="@MoIcons.Refresh" />@L["Workbench:ReadLatest"]</button>
             <MoAuthorize Permission="@LoggingPermissions.Download" Context="access">
-                <MudMenu Label="@L["Design:ExportShort"]" StartIcon="@MoIcons.Download" EndIcon="@MoIcons.ChevronDown" Variant="Variant.Outlined" Disabled="@(_busy || _snapshot is null)">
-                    <MudMenuItem Icon="@MoIcons.Archive" OnClick="ExportRetainedAsync">@L["LogChart:ExportCount", L["Design:ExportRetained"], _snapshot?.RetainedLines.Count ?? 0]</MudMenuItem>
-                    <MudMenuItem Icon="@MoIcons.Filter" OnClick="ExportVisibleAsync">@L["LogChart:ExportCount", L["Design:ExportVisible"], ViewLines.Count]</MudMenuItem>
-                </MudMenu>
+                <MoPopover Menu Context="menu">
+                    <div @attributes="menu.Root">
+                        <button @attributes="menu.Trigger" class="mo-button" type="button" data-variant="outlined"
+                                disabled="@(_busy || _snapshot is null)">
+                            <MoIcon Icon="@MoIcons.Download" /> @L["Design:ExportShort"] <MoIcon Icon="@MoIcons.ChevronDown" />
+                        </button>
+                        <div @attributes="menu.Popup" popover="manual" class="mo-menu-list" aria-label="@L["Design:ExportShort"]">
+                            <button type="button" role="menuitem" tabindex="-1" @onclick="ExportRetainedAsync" disabled="@(_busy || _snapshot is null)">
+                                <MoIcon Icon="@MoIcons.Archive" /> @L["LogChart:ExportCount", L["Design:ExportRetained"], _snapshot?.RetainedLines.Count ?? 0]
+                            </button>
+                            <button type="button" role="menuitem" tabindex="-1" @onclick="ExportVisibleAsync" disabled="@(_busy || _snapshot is null)">
+                                <MoIcon Icon="@MoIcons.Filter" /> @L["LogChart:ExportCount", L["Design:ExportVisible"], ViewLines.Count]
+                            </button>
+                        </div>
+                    </div>
+                </MoPopover>
             </MoAuthorize>
-            <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@(IsRunning ? MoIcons.Pause : MoIcons.Play)" Disabled="@(_busy || _initializing)" OnClick="ToggleFollowingAsync">@L[IsRunning ? "Workbench:Pause" : "Workbench:Follow"]</MudButton>
+            <button type="button" class="mo-button" data-tone="primary" data-variant="filled" disabled="@(_busy || _initializing)" @onclick="ToggleFollowingAsync"><MoIcon Icon="@(IsRunning ? MoIcons.Pause : MoIcons.Play)" />@L[IsRunning ? "Workbench:Pause" : "Workbench:Follow"]</button>
         </Commands>
     </LoggingWorkspaceHeader>
     @if (!_initializing && (_error is not null || _snapshot?.Error is not null))
@@ -58,29 +77,29 @@
                 }
                 <button type="submit" class="reader-apply mo-vl-soft-action mo-vl-role--primary" disabled="@(!CanChangeFilters)">@L["Design:Apply"]</button>
             </form>
-            <MudCheckBox T="bool" Color="Color.Primary" Value="@_onlyMatches" ValueChanged="ChangeMatchMode" Label="@L["Design:OnlyMatches"]" Dense="true" />
+            <label class="mo-check"><input type="checkbox" @bind:get="@_onlyMatches" @bind:set="ChangeMatchMode" /><span>@L["Design:OnlyMatches"]</span></label>
             <div class="reader-window">
                 <span>@L["Design:ReadWindow"]</span>
-                <MudSelect T="int" Value="@_lineLimit" ValueChanged="ChangeLineLimitAsync" aria-label="@L["Design:ReadWindow"]" Margin="Margin.Dense" Variant="Variant.Outlined" Disabled="@_busy">
-                    @foreach (var count in LineCounts) { <MudSelectItem Value="@count">@count.ToString("N0")</MudSelectItem> }
-                </MudSelect>
+                <select class="mo-input" @bind:get="_lineLimit" @bind:set="ChangeLineLimitAsync" aria-label="@L["Design:ReadWindow"]" disabled="@_busy">
+                    @foreach (var count in LineCounts) { <option value="@count">@count.ToString("N0")</option> }
+                </select>
             </div>
-            <MudCheckBox T="bool" Color="Color.Primary" @bind-Value="_autoScroll" Label="@L["Design:KeepNewest"]" Dense="true" />
+            <label class="mo-check"><input type="checkbox" @bind="_autoScroll" /><span>@L["Design:KeepNewest"]</span></label>
         </div>
         <div class="reader-levels">
             @{ var levels = FacetLines.CountBy(l => l.Severity).ToDictionary(); }
             <MoFilterChip Label="@L["Design:StripAllLevels"]" Count="@levels.Values.Sum()" Role="MoVisualRole.Primary" Selected="@(!_severity.HasValue)" SelectedChanged="@(() => { _severity = null; ApplyFilter(); })" Pill="true" Class="mo-vl-chip--instrument" />
             @foreach (var level in LogSeverityStrip.Levels) { <MoFilterChip Label="@L[$"Workbench:Levels:{level}"]" Count="@levels.GetValueOrDefault(level)" ShowDot="true" Selected="@(_severity == level)" Role="@LogSeverityStrip.Role(level)" SelectedChanged="@(() => FilterSeverity(level))" Pill="true"
                               Class="@(level == LogSeverity.Critical ? "mo-vl-chip--instrument mo-vl-chip--diamond" : "mo-vl-chip--instrument")" /> }
-            @if (_range is { } range) { <MudButton Size="Size.Small" StartIcon="@MoIcons.Close" OnClick="@(() => SetSpan(null))" title="@L["Design:ClearSpan"]">@L["Design:SpanLensLabel",range.From,range.To]</MudButton> }
+            @if (_range is { } range) { <button type="button" class="mo-button" data-variant="text" data-size="small" @onclick="@(() => SetSpan(null))" title="@L["Design:ClearSpan"]"><MoIcon Icon="@MoIcons.Close" />@L["Design:SpanLensLabel",range.From,range.To]</button> }
         </div>
         @if (_context is { } context)
         {
-            <div class="logging-context-banner" role="status"><span class="mo-vl-tile mo-vl-role--info"><MoIcon Icon="@MoIcons.Lock" Size="16px" /></span><div><strong>@L["Workbench:FrozenContext", context.TargetLineNumber]</strong><span>@L["Workbench:ContextScope", context.StartLineNumber, context.EndLineNumber]</span><code>@context.Source?.RelativePath</code></div><MudButton Variant="Variant.Outlined" Color="Color.Primary" StartIcon="@MoIcons.ArrowLeft" OnClick="ExitContext">@L["Workbench:BackToReader"]</MudButton></div>
+            <div class="logging-context-banner" role="status"><span class="mo-vl-tile mo-vl-role--info"><MoIcon Icon="@MoIcons.Lock" Size="16px" /></span><div><strong>@L["Workbench:FrozenContext", context.TargetLineNumber]</strong><span>@L["Workbench:ContextScope", context.StartLineNumber, context.EndLineNumber]</span><code>@context.Source?.RelativePath</code></div><button type="button" class="mo-button" data-tone="primary" data-variant="outlined" @onclick="ExitContext"><MoIcon Icon="@MoIcons.ArrowLeft" />@L["Workbench:BackToReader"]</button></div>
         }
         @if (_initializing)
         {
-            <div class="logging-loading" role="status"><MudProgressCircular Indeterminate="true" Size="Size.Small" Color="Color.Primary" /><span>@L["Workbench:Loading"]</span></div>
+            <div class="logging-loading" role="status"><span class="mo-spinner" data-tone="primary" data-size="small" aria-hidden="true"></span><span>@L["Workbench:Loading"]</span></div>
         }
         else
         {

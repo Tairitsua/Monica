@@ -7,8 +7,9 @@
 @using Monica.Logging.UI.UILogging.Models
 @using Monica.Logging.UI.UILogging.Support
 @using Monica.UI.Shared.Components.ContextMenu
-@inject IDialogService DialogService
-@inject ISnackbar Snackbar
+@using Monica.UI.Shared.Components.Dialogs
+@inject MoDialogs Dialogs
+@inject MoNotifications Notifications
 @inject IStringLocalizer<LoggingResource> L
 @inject Monica.UI.Shared.Services.MoTimeFormatter UiTime
 @inject IJSRuntime JsRuntime
@@ -19,20 +20,20 @@
     <header class="log-viewer-header">
         <div class="log-viewer-heading"><h2>@L["Workbench:Viewer:Heading"]</h2><span>@L["Workbench:Viewer:Scope", PageStartDisplay, PageEnd, CurrentLines.Count]</span></div>
         <div class="log-viewer-commands">
-            <MudButton Variant="Variant.Text" Size="Size.Small" StartIcon="@MoIcons.ChevronUp" OnClick="LoadEarlierAsync" Disabled="@(!CanLoadEarlier || _isLoadingMore)">@L["Workbench:Viewer:Earlier"]</MudButton>
-            <MudButton @ref="_newestButton" Variant="Variant.Text" Size="Size.Small" StartIcon="@MoIcons.ChevronDown" OnClick="GoToNewestAsync">@L["Workbench:Viewer:Newest"]</MudButton>
+            <button type="button" class="mo-button" data-variant="text" data-size="small" disabled="@(!CanLoadEarlier || _isLoadingMore)" @onclick="LoadEarlierAsync"><MoIcon Icon="@MoIcons.ChevronUp" />@L["Workbench:Viewer:Earlier"]</button>
+            <button type="button" class="mo-button" data-variant="text" data-size="small" @onclick="GoToNewestAsync" @ref="_newestButton"><MoIcon Icon="@MoIcons.ChevronDown" />@L["Workbench:Viewer:Newest"]</button>
         </div>
     </header>
     @if (_isLoadingMore)
     {
-        <div class="load-more-indicator" role="status"><MudProgressLinear Color="Color.Primary" Indeterminate="true" /><span>@L["Page:Components:Viewer:LoadingMore"]</span></div>
+        <div class="load-more-indicator" role="status"><progress class="mo-progress" data-tone="primary"></progress><span>@L["Page:Components:Viewer:LoadingMore"]</span></div>
     }
     @if (HasKeyword && _matchedLineIndices.Count > 0)
     {
         <div class="match-navigation-bar"><span>@L["Workbench:Viewer:Match", _currentMatchIndex + 1, _matchedLineIndices.Count]</span>
             <div class="match-navigation-actions">
-                <MudIconButton Icon="@MoIcons.ChevronUp" Size="Size.Small" OnClick="GoToPreviousMatchAsync" title="@L["Workbench:Viewer:PreviousMatch"]" aria-label="@L["Workbench:Viewer:PreviousMatch"]" />
-                <MudIconButton Icon="@MoIcons.ChevronDown" Size="Size.Small" OnClick="GoToNextMatchAsync" title="@L["Workbench:Viewer:NextMatch"]" aria-label="@L["Workbench:Viewer:NextMatch"]" />
+                <button type="button" class="mo-icon-button" data-size="small" @onclick="GoToPreviousMatchAsync" title="@L["Workbench:Viewer:PreviousMatch"]" aria-label="@L["Workbench:Viewer:PreviousMatch"]"><MoIcon Icon="@MoIcons.ChevronUp" /></button>
+                <button type="button" class="mo-icon-button" data-size="small" @onclick="GoToNextMatchAsync" title="@L["Workbench:Viewer:NextMatch"]" aria-label="@L["Workbench:Viewer:NextMatch"]"><MoIcon Icon="@MoIcons.ChevronDown" /></button>
             </div>
         </div>
     }
@@ -92,28 +93,12 @@
                         </div>
                     }
                     <div class="log-entry__actions">
-                        <MudIconButton Icon="@MoIcons.ExternalLink" Size="Size.Small" OnClick="@(() => InspectAsync(reference))" title="@InspectLabel(line)" aria-label="@InspectLabel(line)" />
-                        @if (Workbench)
-                        {
-                            <MudIconButton Class="log-row-menu-trigger" Icon="@MoIcons.MoreHorizontal" Size="Size.Small"
-                                           aria-label="@L["Workbench:Viewer:Actions"]" aria-haspopup="menu"
-                                           aria-expanded="@(_contextMenuVisible && _contextReference == reference ? "true" : "false")"
-                                           OnClick="@(() => OpenContextMenuAsync(null, reference))" />
-                        }
-                        else
-                        {
-                            <MudMenu Icon="@MoIcons.MoreHorizontal" Size="Size.Small" AriaLabel="@L["Workbench:Viewer:Actions"]" Dense="true" DropShadow="false">
-                                <MudMenuItem Icon="@MoIcons.FileText" OnClick="@(() => ShowContextAsync(reference))" Disabled="@(!OnShowContext.HasDelegate || !line.AbsoluteLineNumber.HasValue)">@L["Page:Components:Viewer:ContextMenu:ShowContext"]</MudMenuItem>
-                                <MudMenuItem Icon="@MoIcons.Filter" OnClick="@(() => FilterSeverityAsync(reference))" Disabled="@(!OnFilterSeverity.HasDelegate)">@L["Page:Components:Viewer:ContextMenu:FilterSeverity"]</MudMenuItem>
-                                <MudMenuItem Icon="@MoIcons.Search" OnClick="@(() => FindSelectionAsync(reference))" Disabled="@(!OnApplyFilter.HasDelegate)">@L["Page:Components:Viewer:ContextMenu:FindSelection"]</MudMenuItem>
-                                <MudMenu Label="@L["Page:Components:Viewer:ContextMenu:Copy"]" AriaLabel="@L["Page:Components:Viewer:ContextMenu:Copy"]" StartIcon="@MoIcons.Copy" Dense="true" DropShadow="false">
-                                    <MudMenuItem OnClick="@(() => CopyLineAsync(reference, LogCopyFormat.Raw))">@L["Page:Components:Viewer:ContextMenu:CopyRaw"]</MudMenuItem>
-                                    <MudMenuItem OnClick="@(() => CopyLineAsync(reference, LogCopyFormat.MessageOnly))">@L["Page:Components:Viewer:ContextMenu:CopyMessage"]</MudMenuItem>
-                                    <MudMenuItem OnClick="@(() => CopyLineAsync(reference, LogCopyFormat.WithTimestamp))">@L["Page:Components:Viewer:ContextMenu:CopyTimestamp"]</MudMenuItem>
-                                    <MudMenuItem OnClick="@(() => CopyLineAsync(reference, LogCopyFormat.WithLineNumber))">@L["Page:Components:Viewer:ContextMenu:CopyLineNumber"]</MudMenuItem>
-                                </MudMenu>
-                            </MudMenu>
-                        }
+                        <button type="button" class="mo-icon-button" data-size="small" @onclick="@(() => InspectAsync(reference))" title="@InspectLabel(line)" aria-label="@InspectLabel(line)"><MoIcon Icon="@MoIcons.ExternalLink" /></button>
+                        <button type="button" class="mo-icon-button log-row-menu-trigger" data-size="small"
+                                @onclick="@(() => OpenContextMenuAsync(null, reference))" aria-label="@L["Workbench:Viewer:Actions"]"
+                                aria-haspopup="menu" aria-expanded="@(_contextMenuVisible && _contextReference == reference ? "true" : "false")">
+                            <MoIcon Icon="@MoIcons.MoreHorizontal" />
+                        </button>
                     </div>
                 </article>
             }
@@ -121,8 +106,8 @@
     </div>
     <footer class="log-viewer-footer"><span>@L["Workbench:Viewer:Page", _page + 1, PageCount]@if (_browsingEarlier) { <span class="log-viewer-browse-hint"> · @L["Workbench:Viewer:BrowseHint"]</span> }</span>
         <div class="log-viewer-pager">
-            <MudIconButton Icon="@MoIcons.ChevronLeft" Size="Size.Small" OnClick="PreviousPageAsync" Disabled="@(_page == 0)" title="@L["Workbench:Viewer:PreviousPage"]" aria-label="@L["Workbench:Viewer:PreviousPage"]" />
-            <MudIconButton Icon="@MoIcons.ChevronRight" Size="Size.Small" OnClick="NextPageAsync" Disabled="@(_page >= PageCount - 1)" title="@L["Workbench:Viewer:NextPage"]" aria-label="@L["Workbench:Viewer:NextPage"]" />
+            <button type="button" class="mo-icon-button" data-size="small" disabled="@(_page == 0)" @onclick="PreviousPageAsync" title="@L["Workbench:Viewer:PreviousPage"]" aria-label="@L["Workbench:Viewer:PreviousPage"]"><MoIcon Icon="@MoIcons.ChevronLeft" /></button>
+            <button type="button" class="mo-icon-button" data-size="small" disabled="@(_page >= PageCount - 1)" @onclick="NextPageAsync" title="@L["Workbench:Viewer:NextPage"]" aria-label="@L["Workbench:Viewer:NextPage"]"><MoIcon Icon="@MoIcons.ChevronRight" /></button>
         </div>
     </footer>
 </section>
@@ -163,9 +148,9 @@
     private readonly HashSet<Task> _operations = [];
     private readonly List<int> _matchedLineIndices = [];
     private ElementReference _scrollContainer;
-    private MudButton? _newestButton;
+    private ElementReference _newestButton;
     private IJSObjectReference? _jsModule;
-    private IDialogReference? _dialog;
+    private MoDialogSession? _dialog;
     private ViewerLineReference? _inspectedReference;
     private Task? _disposeTask;
     private volatile bool _disposed;
@@ -293,7 +278,7 @@
     protected override Task OnAfterRenderAsync(bool firstRender) => RunOwned(async () =>
     {
         if (_disposed) return;
-        if (_focusHeaderAfterDialog && _newestButton is not null) { _focusHeaderAfterDialog = false; await _newestButton.FocusAsync(); }
+        if (_focusHeaderAfterDialog) { _focusHeaderAfterDialog = false; await _newestButton.FocusAsync(); }
         if (_disposed) return;
         var moved = false;
         if (_pendingPositionRestore is { } position)
@@ -360,7 +345,7 @@
         catch (Exception exception) when (!_disposed)
         {
             Logger.LogError(exception, "Earlier log lines could not be loaded.");
-            Snackbar.Add(L["Page:Components:Viewer:Messages:LoadMoreFailed", exception.Message], Severity.Error); _pendingHistoryAnchor = null; return false;
+            Notifications.Publish(L["Page:Components:Viewer:Messages:LoadMoreFailed", exception.Message], MoNoticeKind.Error); _pendingHistoryAnchor = null; return false;
         }
         finally { _isLoadingMore = false; if (!_disposed) StateHasChanged(); }
     }
@@ -550,18 +535,19 @@
                 await OnInspect.InvokeAsync(evidence);
                 return;
             }
-            var dialog = await DialogService.ShowAsync<LogLineInfoDialog>(L["Workbench:Inspector:Title"], new DialogParameters<LogLineInfoDialog>
-            {
-                { item => item.Evidence, evidence },
-                { item => item.CopyRawRequested, EventCallback.Factory.Create<string>(this, CopyRawTextAsync) }
-            }, new DialogOptions { CloseButton = true, MaxWidth = MaxWidth.Medium, FullWidth = true, CloseOnEscapeKey = true, BackdropClick = true });
-            lock (_ownershipLock) { if (_disposed) Retire(dialog); else _dialog = dialog; }
-            await dialog.Result;
+            var dialog = Dialogs.Open<LogLineInfoDialog>(L["Workbench:Inspector:Title"],
+                new Dictionary<string, object?>
+                {
+                    [nameof(LogLineInfoDialog.Evidence)] = evidence,
+                    [nameof(LogLineInfoDialog.CopyRawRequested)] = EventCallback.Factory.Create<string>(this, CopyRawTextAsync)
+                }, new MoDialogOptions { Width = "48rem" });
+            lock (_ownershipLock) { if (_disposed) dialog.Cancel(); else _dialog = dialog; }
+            await dialog.Completion;
             lock (_ownershipLock) { if (ReferenceEquals(_dialog, dialog)) _dialog = null; }
         }
         catch (Exception exception) when (!_disposed)
         {
-            Logger.LogError(exception, "The physical log line inspector could not be opened."); Snackbar.Add(L["Workbench:Viewer:OpenFailed"], Severity.Error);
+            Logger.LogError(exception, "The physical log line inspector could not be opened."); Notifications.Publish(L["Workbench:Viewer:OpenFailed"], MoNoticeKind.Error);
         }
         finally
         {
@@ -570,12 +556,12 @@
         }
     });
 
-    private List<ContextMenuItem<ViewerLineReference>> BuildLegacyContextMenu() =>
+    private List<ContextMenuItem<ViewerLineReference>> BuildStandaloneContextMenu(LogLineViewModel line, string? selection) =>
         ContextMenuBuilder<ViewerLineReference>.Create()
             .AddItem(L["Page:Components:Viewer:ContextMenu:LineInfo"], MoIcons.Info, InspectAsync)
-            .AddItem(L["Page:Components:Viewer:ContextMenu:FilterSeverity"], MoIcons.Filter, FilterSeverityAsync)
-            .AddItem(L["Page:Components:Viewer:ContextMenu:FindSelection"], MoIcons.Search, item => FindSelectionAsync(item))
-            .AddItem(L["Page:Components:Viewer:ContextMenu:ShowContext"], MoIcons.FileText, ShowContextAsync)
+            .AddItemIf(OnFilterSeverity.HasDelegate, L["Page:Components:Viewer:ContextMenu:FilterSeverity"], MoIcons.Filter, FilterSeverityAsync)
+            .AddItemIf(OnApplyFilter.HasDelegate, L["Page:Components:Viewer:ContextMenu:FindSelection"], MoIcons.Search, item => FindSelectionAsync(item, selection))
+            .AddItemIf(OnShowContext.HasDelegate && line.AbsoluteLineNumber.HasValue, L["Page:Components:Viewer:ContextMenu:ShowContext"], MoIcons.FileText, ShowContextAsync)
             .AddDivider()
             .AddSubMenu(L["Page:Components:Viewer:ContextMenu:Copy"], MoIcons.Copy, builder => builder
                 .AddItem(L["Page:Components:Viewer:ContextMenu:CopyRaw"], onClick: item => CopyLineAsync(item, LogCopyFormat.Raw))
@@ -612,13 +598,13 @@
     private Task OpenContextMenuAsync(MouseEventArgs? cursor, ViewerLineReference reference) => RunOwned(async () =>
     {
         var request = ++_menuRequest;
-        var row = Workbench
-            ? await InvokeJsAsync<RowMenuContext>("getRowMenuContext", _scrollContainer, reference.Index)
-            : null;
+        var row = await InvokeJsAsync<RowMenuContext>("getRowMenuContext", _scrollContainer, reference.Index);
         if (_disposed || request != _menuRequest || FindCurrentIndex(reference) != reference.Index ||
             (cursor is null && row is null)) return;
 
-        _contextMenuItems = Workbench ? BuildWorkbenchContextMenu(reference.Line, row?.Selection) : BuildLegacyContextMenu();
+        _contextMenuItems = Workbench
+            ? BuildWorkbenchContextMenu(reference.Line, row?.Selection)
+            : BuildStandaloneContextMenu(reference.Line, row?.Selection);
         _contextReference = reference;
         _selectedReference = reference;
         _selectedLineIndex = reference.Index;
@@ -642,7 +628,7 @@
     {
         if (reference is null || !OnShowContext.HasDelegate || !reference.Line.AbsoluteLineNumber.HasValue) return;
         var index = FindCurrentIndex(reference);
-        if (index < 0) { Snackbar.Add(L["Workbench:Viewer:ContextStale"], Severity.Info); return; }
+        if (index < 0) { Notifications.Publish(L["Workbench:Viewer:ContextStale"], MoNoticeKind.Info); return; }
         _selectedReference = reference; _selectedLineIndex = index;
         var menuRequest = _menuRequest;
         await CapturePositionCoreAsync();
@@ -655,7 +641,7 @@
     private Task FilterSeverityAsync(ViewerLineReference? reference) => RunOwned(async () =>
     {
         if (reference is null || !OnFilterSeverity.HasDelegate) return;
-        if (FindCurrentIndex(reference) < 0) { Snackbar.Add(L["Workbench:Viewer:ContextStale"], Severity.Info); return; }
+        if (FindCurrentIndex(reference) < 0) { Notifications.Publish(L["Workbench:Viewer:ContextStale"], MoNoticeKind.Info); return; }
         CloseContextMenu(); await OnFilterSeverity.InvokeAsync(reference.Line.Severity);
     });
     private Task FindSelectionAsync(ViewerLineReference? reference, string? selection = null) => RunOwned(async () =>
@@ -664,8 +650,8 @@
         var menuRequest = _menuRequest;
         var text = selection ?? await InvokeJsAsync<string>("getSelectedText");
         if (_disposed) return;
-        if (string.IsNullOrWhiteSpace(text)) { Snackbar.Add(L["Page:Components:Viewer:Messages:SelectText"], Severity.Info); return; }
-        if (FindCurrentIndex(reference) < 0) { Snackbar.Add(L["Workbench:Viewer:ContextStale"], Severity.Info); return; }
+        if (string.IsNullOrWhiteSpace(text)) { Notifications.Publish(L["Page:Components:Viewer:Messages:SelectText"], MoNoticeKind.Info); return; }
+        if (FindCurrentIndex(reference) < 0) { Notifications.Publish(L["Workbench:Viewer:ContextStale"], MoNoticeKind.Info); return; }
         if (_menuRequest == menuRequest) CloseContextMenu();
         await OnApplyFilter.InvokeAsync((reference.Line, text));
     });
@@ -673,7 +659,7 @@
     private Task CopyRawTextAsync(string text) => RunOwned(async () =>
     {
         var copied = await InvokeJsAsync<bool>("copyToClipboard", text);
-        if (!_disposed) Snackbar.Add(copied ? L["Page:Components:Viewer:Messages:Copied", text[..Math.Min(50, text.Length)]] : L["Workbench:Viewer:CopyFailed"], copied ? Severity.Success : Severity.Error);
+        if (!_disposed) Notifications.Publish(copied ? L["Page:Components:Viewer:Messages:Copied", text[..Math.Min(50, text.Length)]] : L["Workbench:Viewer:CopyFailed"], copied ? MoNoticeKind.Success : MoNoticeKind.Error);
     });
     private int FindCurrentIndex(ViewerLineReference reference)
     {
@@ -760,7 +746,7 @@
     }
     private async Task DisposeCoreAsync()
     {
-        Retire(_dialog);
+        _dialog?.Cancel();
         Task[] operations; lock (_ownershipLock) operations = _operations.ToArray();
         try { await Task.WhenAll(operations); }
         finally
@@ -772,7 +758,6 @@
             await DisposeJsModuleAsync(module);
         }
     }
-    private static void Retire(IDialogReference? dialog) { if (dialog is null) return; dialog.Close(DialogResult.Cancel()); dialog.Dismiss(DialogResult.Cancel()); }
     private static async ValueTask DisposeJsModuleAsync(IJSObjectReference? module)
     {
         if (module is null) return;
