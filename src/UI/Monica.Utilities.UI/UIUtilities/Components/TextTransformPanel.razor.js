@@ -1,17 +1,5 @@
-export function focusDraftAfterDismissal(heading, draft) {
-    const dialog = heading?.closest('[role="dialog"]');
-    if (!dialog || !draft?.isConnected) return;
-
-    const observer = new MutationObserver(() => {
-        if (!draft.isConnected) {
-            observer.disconnect();
-        } else if (!dialog.isConnected) {
-            observer.disconnect();
-            // Let the native dialog restore its opener before focusing the draft requested by the action.
-            requestAnimationFrame(() => {
-                if (draft.isConnected) draft.focus();
-            });
-        }
-    });
-    observer.observe(dialog.ownerDocument.body, { childList: true, subtree: true });
+// Move to the result only when the responsive layout places it below the editor.
+export function focusStackedOutput(input, heading) {
+    if (!input?.isConnected || !heading?.isConnected) return;
+    if (heading.getBoundingClientRect().top >= input.getBoundingClientRect().bottom) heading.focus();
 }

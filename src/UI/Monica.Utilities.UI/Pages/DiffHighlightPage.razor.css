@@ -56,10 +56,9 @@
 .diff-rules:last-child { border-radius: 0 0 12px 12px; }
 .diff-rule-fields, .diff-cap-field { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 20px; }
 .diff-cap-field { gap: 8px; }
-.diff-cap-field ::deep .mo-vl-number-compact { width: 82px; }
+.diff-cap-field .mo-vl-number-compact { width: 82px; }
 .diff-rules-help { max-width: 90ch; margin: 8px 0 0; color: var(--mo-color-text-muted); }
-.diff-draft-surface ::deep .mud-switch { margin: 0; }
-.diff-draft-surface ::deep .mud-switch .mud-typography { font-size: 12.5px; }
+.diff-draft-surface .mo-check { font-size: 12.5px; }
 
 .diff-drafts-panel { border-top: 1px solid var(--mo-color-divider); }
 .diff-drafts-summary, .diff-draft-footer {
@@ -96,6 +95,7 @@
 .diff-draft-editor textarea:focus { border-color: var(--mo-color-accent); box-shadow: 0 0 0 1px var(--mo-color-accent); }
 .diff-draft-footer { border-top: 1px solid var(--mo-color-divider); border-radius: 0 0 12px 12px; background: var(--mo-color-background); }
 
+.diff-highlight-page ::deep #diff-accepted-heading { scroll-margin-block-start: 12px; }
 .diff-embedded-host { padding: 0 14px 14px; }
 .diff-embedded-host header { display: flex; align-items: center; gap: 10px; padding-block: 12px; }
 .diff-embedded-host h2 { margin: 0; font-size: 14px; font-weight: 600; }
@@ -106,7 +106,7 @@
 
 @container diff-page (max-width: 1056px) {
     .diff-highlight-page ::deep .diff-swap-drafts { min-width: 34px; width: 34px; padding-inline: 0; }
-    .diff-highlight-page ::deep .diff-swap-drafts .mud-button-label { font-size: 0; gap: 0; }
+    .diff-highlight-page ::deep .diff-swap-drafts > span { display: none; }
 }
 @container diff-page (max-width: 760px) {
     .diff-draft-pair { grid-template-columns: minmax(0, 1fr); }

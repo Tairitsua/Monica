@@ -27,16 +27,21 @@
                     <time class="mo-vl-mono" datetime="@accepted.ReceivedAt.ToString("O")">@UiTime.FormatTime(accepted.ReceivedAt)</time>
                 </div>
             }
-            <MudButton Class="mo-vl-button diff-swap-drafts" Ripple="false" Variant="Variant.Outlined" StartIcon="@MoIcons.ArrowLeftRight"
-                       aria-label="@L["DiffHighlightPage:Swap"]" title="@L["DiffHighlightPage:Swap"]" OnClick="SwapDraftsAsync">@L["DiffHighlightPage:Swap"]</MudButton>
-            <MudButton Class="@(_draftsOpen ? "mo-vl-button diff-edit-drafts is-open" : "mo-vl-button diff-edit-drafts")" Ripple="false"
-                       Variant="Variant.Outlined" StartIcon="@MoIcons.Edit" aria-expanded="@Pressed(_draftsOpen)" aria-controls="diff-drafts" OnClick="ToggleDrafts">
+            <button type="button" class="mo-button mo-vl-button diff-swap-drafts" data-variant="outlined"
+                    @onclick="SwapDraftsAsync"
+                    aria-label="@L["DiffHighlightPage:Swap"]" title="@L["DiffHighlightPage:Swap"]">
+                <MoIcon Icon="@MoIcons.ArrowLeftRight" /><span>@L["DiffHighlightPage:Swap"]</span>
+            </button>
+            <button type="button" class="mo-button mo-vl-button diff-edit-drafts @(_draftsOpen ? "is-open" : null)" data-variant="outlined"
+                    @onclick="ToggleDrafts"
+                    aria-expanded="@Pressed(_draftsOpen)" aria-controls="diff-drafts">
+                <MoIcon Icon="@MoIcons.Edit" />
                 @L[_draftsOpen ? "DiffHighlightPage:HideDrafts" : "DiffHighlightPage:EditDrafts"]
                 @if (!comparison.IsAcceptedCurrent && _accepted is not null)
                 {
                     <span class="diff-draft-indicator" aria-hidden="true"></span>
                 }
-            </MudButton>
+            </button>
             @CompareButton
         </Actions>
     </MoPageMasthead>
@@ -64,11 +69,13 @@
                         <button type="button" aria-pressed="@Pressed(_state.Options.OutputFormat == format)" @onclick="() => SetFormatAsync(format)">@SharedL[$"DiffHighlightPage:Formats:{format}"]</button>
                     }
                 </div>
-                <MudButton Class="@(_rulesOpen || ActiveRules > 0 ? "mo-vl-button diff-rules-toggle is-open" : "mo-vl-button diff-rules-toggle")" Ripple="false"
-                           Variant="Variant.Outlined" StartIcon="@MoIcons.Sliders" Size="Size.Small" aria-expanded="@Pressed(_rulesOpen)" aria-controls="diff-rules" OnClick="ToggleRules">
+                <button type="button" class="mo-button mo-vl-button diff-rules-toggle @(_rulesOpen || ActiveRules > 0 ? "is-open" : null)" data-variant="outlined" data-size="small"
+                        @onclick="ToggleRules"
+                        aria-expanded="@Pressed(_rulesOpen)" aria-controls="diff-rules">
+                    <MoIcon Icon="@MoIcons.Sliders" />
                     @L["DiffHighlightPage:ConfigOptions"]
                     @if (ActiveRules > 0) { <span class="diff-rules-count mo-vl-mono">@ActiveRules</span> }
-                </MudButton>
+                </button>
                 <div class="mo-vl-segment" role="group" aria-label="@L["DiffHighlightPage:Frame"]">
                     <button type="button" aria-pressed="@Pressed(!_embedded)" @onclick="() => SetFrame(false)">@L["DiffHighlightPage:Continuous"]</button>
                     <button type="button" aria-pressed="@Pressed(_embedded)" @onclick="() => SetFrame(true)">@L["DiffHighlightPage:Embedded"]</button>
@@ -78,12 +85,18 @@
 
         <div class="diff-rules" id="diff-rules" hidden="@(!_rulesOpen)">
             <div class="diff-rule-fields">
-                <MudSwitch T="bool" Size="Size.Small" Value="_state.Options.IgnoreWhitespace" ValueChanged="SetWhitespaceAsync" Color="Color.Primary">@L["DiffHighlightPage:IgnoreWhitespace"]</MudSwitch>
-                <MudSwitch T="bool" Size="Size.Small" Value="_state.Options.IgnoreCase" ValueChanged="SetCaseAsync" Color="Color.Primary">@L["DiffHighlightPage:IgnoreCase"]</MudSwitch>
+                <label class="mo-check">
+                    <input type="checkbox" role="switch" @bind:get="_state.Options.IgnoreWhitespace" @bind:set="SetWhitespaceAsync" />
+                    @L["DiffHighlightPage:IgnoreWhitespace"]
+                </label>
+                <label class="mo-check">
+                    <input type="checkbox" role="switch" @bind:get="_state.Options.IgnoreCase" @bind:set="SetCaseAsync" />
+                    @L["DiffHighlightPage:IgnoreCase"]
+                </label>
                 <label class="diff-cap-field">
                     <span>@L["DiffHighlightPage:MaxCharacterDiffLength"]</span>
-                    <MudNumericField T="int" Class="mo-vl-number-compact" Value="_state.Options.MaxCharacterDiffLength" ValueChanged="SetLimitAsync"
-                                     aria-label="@L["DiffHighlightPage:MaxCharacterDiffLength"]" Min="100" Max="1000" Variant="Variant.Outlined" Margin="Margin.Dense" />
+                    <input type="number" class="mo-input mo-vl-number-compact" min="100" max="1000"
+                           @bind:get="@((int?)_state.Options.MaxCharacterDiffLength)" @bind:set="SetLimitAsync" />
                 </label>
                 @AutoSwitch
             </div>
@@ -110,9 +123,18 @@
             <footer class="diff-draft-footer">
                 @AutoSwitch
                 <div class="diff-draft-actions">
-                    <MudButton Class="mo-vl-button" Ripple="false" Variant="Variant.Outlined" Size="Size.Small" StartIcon="@MoIcons.ArrowLeftRight" OnClick="SwapDraftsAsync">@L["DiffHighlightPage:Swap"]</MudButton>
-                    <MudButton Class="mo-vl-button" Ripple="false" Variant="Variant.Outlined" Size="Size.Small" StartIcon="@MoIcons.Refresh" OnClick="ReloadSpecimenAsync">@L["DiffHighlightPage:LoadSample"]</MudButton>
-                    <MudButton Class="mo-vl-button" Ripple="false" Variant="Variant.Outlined" Size="Size.Small" StartIcon="@MoIcons.ClearList" OnClick="ClearDraftsAsync">@L["DiffHighlightPage:Clear"]</MudButton>
+                    <button type="button" class="mo-button mo-vl-button" data-variant="outlined" data-size="small"
+                            @onclick="SwapDraftsAsync">
+                        <MoIcon Icon="@MoIcons.ArrowLeftRight" />@L["DiffHighlightPage:Swap"]
+                    </button>
+                    <button type="button" class="mo-button mo-vl-button" data-variant="outlined" data-size="small"
+                            @onclick="ReloadSpecimenAsync">
+                        <MoIcon Icon="@MoIcons.Refresh" />@L["DiffHighlightPage:LoadSample"]
+                    </button>
+                    <button type="button" class="mo-button mo-vl-button" data-variant="outlined" data-size="small"
+                            @onclick="ClearDraftsAsync">
+                        <MoIcon Icon="@MoIcons.ClearList" />@L["DiffHighlightPage:Clear"]
+                    </button>
                     @CompareButton
                 </div>
             </footer>
@@ -121,7 +143,12 @@
 
     @if (comparison.IsFailureCurrent && comparison.Failure is { } failure)
     {
-        <div class="diff-failure"><MudAlert Severity="Severity.Error" Icon="@MoIcons.Error"><strong>@L["DiffHighlightPage:ComparisonFailed"]</strong> @failure.Message</MudAlert></div>
+        <div class="diff-failure">
+            <div class="mo-alert" data-tone="error" role="alert">
+                <MoIcon Icon="@MoIcons.Error" />
+                <div><strong>@L["DiffHighlightPage:ComparisonFailed"]</strong> @failure.Message</div>
+            </div>
+        </div>
     }
     @if (_embedded)
     {
@@ -137,11 +164,15 @@
 </div>
 
 @code {
-    private RenderFragment CompareButton => @<MudButton Class="mo-vl-button" Ripple="false" Variant="Variant.Filled" Color="Color.Primary"
-        StartIcon="@MoIcons.Columns" OnClick="CompareAsync" Disabled="@Comparison.IsBusy">@L[Comparison.IsBusy ? "DiffHighlightPage:Comparing" : "DiffHighlightPage:ManualRefresh"]</MudButton>;
+    private RenderFragment CompareButton => @<button type="button" class="mo-button mo-vl-button" data-tone="primary" data-variant="filled"
+        disabled="@Comparison.IsBusy" @onclick="CompareAsync">
+        <MoIcon Icon="@MoIcons.Columns" />@L[Comparison.IsBusy ? "DiffHighlightPage:Comparing" : "DiffHighlightPage:ManualRefresh"]
+    </button>;
 
-    private RenderFragment AutoSwitch => @<MudSwitch T="bool" Size="Size.Small" Value="_state.AutoRefresh"
-        ValueChanged="SetAutoAsync" Color="Color.Primary">@L["DiffHighlightPage:AutoRefresh"]</MudSwitch>;
+    private RenderFragment AutoSwitch => @<label class="mo-check">
+        <input type="checkbox" role="switch" @bind:get="_state.AutoRefresh" @bind:set="SetAutoAsync" />
+        @L["DiffHighlightPage:AutoRefresh"]
+    </label>;
 
     private RenderFragment Reader => @<text>
         @if (_accepted is { } accepted && _result is { } result)

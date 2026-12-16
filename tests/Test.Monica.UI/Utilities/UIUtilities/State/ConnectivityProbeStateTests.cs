@@ -220,6 +220,25 @@ public sealed class ConnectivityProbeStateTests
         state.LastResult!.TimeoutMilliseconds.Should().Be(9000);
     }
 
+    [Theory]
+    [InlineData(ConnectivityProbeKind.Http, 80)]
+    [InlineData(ConnectivityProbeKind.Https, 443)]
+    public void Draft_WhenOptionalNumbersAreCleared_ShouldResolveDefaultsWithoutChangingTheDraft(
+        ConnectivityProbeKind kind, int expectedPort)
+    {
+        var state = UtilitiesTestServices.CreateConnectivityState();
+        state.LoadDraft(new ConnectivityProbeRequest { Host = "127.0.0.1", ProbeKind = kind, Port = 8123 });
+        state.Port = null;
+        state.TimeoutMilliseconds = 0;
+
+        var effective = state.Draft.Normalize(state.DefaultTimeoutMilliseconds, state.MaximumTimeoutMilliseconds, state.DefaultHttpPath);
+
+        effective.Port.Should().Be(expectedPort);
+        effective.TimeoutMilliseconds.Should().Be(state.DefaultTimeoutMilliseconds);
+        state.Draft.Port.Should().BeNull();
+        state.Draft.TimeoutMilliseconds.Should().Be(0);
+    }
+
     [Fact]
     public void MaximumTimeoutMilliseconds_WhenConfiguredBelowServiceMinimum_ShouldExposeEffectiveLowerBound()
     {

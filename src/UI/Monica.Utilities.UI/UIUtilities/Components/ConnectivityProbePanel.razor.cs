@@ -20,12 +20,6 @@ public partial class ConnectivityProbePanel
 
     protected override void OnInitialized() => State.Changed += OnStateChangedAsync;
 
-    private int? TimeoutInput
-    {
-        get => State.TimeoutMilliseconds == 0 ? null : State.TimeoutMilliseconds;
-        set => State.TimeoutMilliseconds = value ?? 0;
-    }
-
     private string PortPlaceholder => State.ProbeKind switch
     {
         ConnectivityProbeKind.Http => L["Connectivity:DefaultPort", 80],
@@ -35,6 +29,7 @@ public partial class ConnectivityProbePanel
 
     private string PreviewEndpoint(ConnectivityProbeRequest draft)
     {
+        if (State.InvalidPort) return L["Connectivity:InvalidTarget"];
         try
         {
             return State.Normalize(draft).FormatEndpoint();
@@ -146,7 +141,7 @@ public partial class ConnectivityProbePanel
 
     private Task RunProbeAsync()
     {
-        if (_disposed || State.IsBusy || !_probeTask.IsCompleted) return Task.CompletedTask;
+        if (_disposed || State.IsBusy || State.HasInvalidNumbers || !_probeTask.IsCompleted) return Task.CompletedTask;
         _errorFocusRevision = null;
         _probeTask = RunOwnedAsync();
         return _probeTask;

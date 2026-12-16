@@ -8,13 +8,12 @@ using Monica.Utilities.UI.Localization;
 using Monica.Utilities.UI.Pages;
 using Monica.Utilities.UI.UIUtilities.State;
 using Monica.UI.Icons;
-using MudBlazor;
 
 // ReSharper disable once CheckNamespace
 namespace Monica.Modules;
 
 /// <summary>
-/// Registers the connectivity and text transformation workspaces inside the Monica shell.
+/// Registers the connectivity and text transformation workspaces for the Monica Console.
 /// </summary>
 public class ModuleUtilitiesUI : MonicaModule<ModuleUtilitiesUIOption>, IUIModule
 {

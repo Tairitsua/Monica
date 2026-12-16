@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using System.Globalization;
 using Microsoft.Extensions.Options;
 using Monica.Core.Results;
 using Monica.Modules;
@@ -65,9 +66,18 @@ public sealed class ConnectivityProbeState(
     public string Host { get; set; } = string.Empty;
 
     /// <summary>
-    /// Gets or sets the target port. The protocol default is used when this value is left empty for HTTP or HTTPS probes.
+    /// Gets or sets the target port. An empty HTTP or HTTPS field selects the protocol default.
+    /// Incomplete, nonnumeric drafts report zero so they cannot be mistaken for an omitted port.
     /// </summary>
-    public int? Port { get; set; }
+    public int? Port
+    {
+        get => PortInput.Length == 0 ? null : ParseNumber(PortInput) ?? 0;
+        set => PortInput = value?.ToString(CultureInfo.InvariantCulture) ?? string.Empty;
+    }
+
+    // Keep incomplete edits across tool visits. Only an empty HTTP port can select a default.
+    internal string PortInput { get; set; } = string.Empty;
+    internal bool InvalidPort => RequiresPort && (PortInput.Length == 0 ? !RequiresHttpPath : Port is not (>= 1 and <= 65535));
 
     /// <summary>
     /// Gets or sets the selected probe kind.
@@ -81,8 +91,20 @@ public sealed class ConnectivityProbeState(
 
     /// <summary>
     /// Gets or sets the timeout applied to the next probe, in milliseconds.
+    /// Zero requests the configured default. The panel blocks submission while the draft is invalid.
     /// </summary>
-    public int TimeoutMilliseconds { get; set; } = moduleOptions.Value.DefaultProbeTimeoutMilliseconds;
+    public int TimeoutMilliseconds
+    {
+        get => ParseNumber(TimeoutInput) ?? 0;
+        set => TimeoutInput = value == 0 ? string.Empty : value.ToString(CultureInfo.InvariantCulture);
+    }
+
+    internal string TimeoutInput { get; set; } = moduleOptions.Value.DefaultProbeTimeoutMilliseconds.ToString(CultureInfo.InvariantCulture);
+    internal bool InvalidTimeout => TimeoutInput.Length != 0 && ParseNumber(TimeoutInput) is not >= 0;
+    internal bool HasInvalidNumbers => InvalidPort || InvalidTimeout;
+
+    private static int? ParseNumber(string input) =>
+        int.TryParse(input, NumberStyles.Integer, CultureInfo.InvariantCulture, out var value) ? value : null;
 
     /// <summary>
     /// Gets or sets whether HTTPS certificate validation should be bypassed.
