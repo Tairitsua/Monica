@@ -28,6 +28,10 @@
     var attention = Query.State == "Attention";
     var endpoints = Query.Open(selected.Id, "endpoints");
 }
+@if (!RendererInfo.IsInteractive)
+{
+    <script type="module" src="@DataChannelBindings.ModulePath"></script>
+}
 <section class="mo-vl-surface dk-map" aria-labelledby="dc-map-title" @ref="_root">
     <header class="dk-head">
         <h2 id="dc-map-title">@L["Map:Title"]</h2>

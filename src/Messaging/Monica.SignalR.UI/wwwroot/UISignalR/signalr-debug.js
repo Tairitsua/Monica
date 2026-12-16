@@ -14,12 +14,8 @@ const DEFAULT_MESSAGES = {
     UnregisteredListener: "Unregistered listener for: {0}"
 };
 
-export async function createSession(callback, localizedMessages) {
-    if (!globalThis.signalR) {
-        await import("./signalr.min.js");
-    }
-
-    const signalRApi = globalThis.signalR;
+export function createSession(callback, localizedMessages) {
+    let signalRApi;
     let connection = null;
     let callbackReference = callback;
     let isShuttingDown = false;
@@ -124,10 +120,11 @@ export async function createSession(callback, localizedMessages) {
         connectionGeneration = activeGeneration;
         try {
             await disconnectCore(false);
-            if (isShuttingDown) {
-                return closedResult();
-            }
+            // Catalog and server-send inspection do not require a second hub client.
+            if (!isShuttingDown && !globalThis.signalR) await import("./signalr.min.js");
+            if (isShuttingDown || activeGeneration !== connectionGeneration) return closedResult();
 
+            signalRApi = globalThis.signalR;
             activeConnection = new signalRApi.HubConnectionBuilder()
                 .withUrl(hubUrl, { accessTokenFactory: () => accessToken || "" })
                 .configureLogging(signalRApi.LogLevel.Information)

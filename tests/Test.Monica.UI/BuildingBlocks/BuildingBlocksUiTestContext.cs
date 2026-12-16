@@ -1,3 +1,4 @@
+using Monica.UI.Hosting;
 using Monica.UI.Shared.Components.Dialogs;
 using Bunit;
 using Microsoft.Extensions.DependencyInjection;
@@ -15,6 +16,7 @@ internal sealed class BuildingBlocksUiTestContext : BunitContext
     internal BuildingBlocksUiTestContext(IBuildingBlocksUiDataSource dataSource)
     {
         JSInterop.Mode = JSRuntimeMode.Loose;
+        Services.AddScoped<UIBrowserLifetime>();
         Services.AddScoped<MoNotifications>();
         Services.AddOptions<global::Monica.Modules.ModuleUIConsoleOption>();
         Services.AddOptions<global::Monica.Modules.ModuleClockOption>();
@@ -23,6 +25,7 @@ internal sealed class BuildingBlocksUiTestContext : BunitContext
         Services.AddSingleton(dataSource);
         Services.AddScoped<BuildingBlocksSession>();
         Services.AddSingleton<IStringLocalizer<global::Monica.UI.Localization.SharedResource>, EchoStringLocalizer<global::Monica.UI.Localization.SharedResource>>();
+        SetRendererInfo(new Microsoft.AspNetCore.Components.RendererInfo("Server", true));
     }
 }
 

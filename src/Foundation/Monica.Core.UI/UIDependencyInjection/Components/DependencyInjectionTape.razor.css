@@ -13,7 +13,7 @@
     gap: 8px 24px;
 }
 
-.di-tape-head h3 { font-size: 14px; font-weight: 600; }
+.di-tape-head h2 { font-size: 14px; font-weight: 600; }
 .di-tape-head p { max-width: 70ch; color: var(--mo-color-text-muted); font-size: 12.5px; }
 .di-tape-head .legend { gap: 6px 14px; font-size: 11.5px; }
 .di-sw-other { display: inline-block; width: 10px; height: 10px; border-radius: 3px; background: color-mix(in srgb, var(--mo-color-text-muted) 18%, var(--mo-color-surface)); }

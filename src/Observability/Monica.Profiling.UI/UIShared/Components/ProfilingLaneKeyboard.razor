@@ -3,7 +3,13 @@
 @inject NavigationManager Navigation
 @implements IAsyncDisposable
 
+@if (!RendererInfo.IsInteractive)
+{
+    <script type="module" src="@Script"></script>
+}
+
 @code {
+    private string Script => Assets["_content/Monica.Profiling.UI/js/profiling-lanes.js"];
     private readonly CancellationTokenSource _lifetime = new();
     private Task? _import;
 
@@ -17,8 +23,7 @@
     {
         try
         {
-            var asset = Assets["_content/Monica.Profiling.UI/js/profiling-lanes.js"];
-            await Js.InvokeVoidAsync("import", cancellationToken, new Uri(new Uri(Navigation.BaseUri), asset).AbsoluteUri);
+            await Js.InvokeVoidAsync("import", cancellationToken, new Uri(new Uri(Navigation.BaseUri), Script).AbsoluteUri);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { }
         catch (JSDisconnectedException) { }

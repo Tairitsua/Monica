@@ -12,38 +12,38 @@
         {
             <dt><i></i>@L["Page:Startup:DurationLabel"]</dt>
             <dd>@((startup.DurationMs / 1000d).ToString("N2", CultureInfo.CurrentCulture))<small>s</small></dd>
-            <small>@L["Page:Startup:DurationValue", startup.DurationMs]</small>
+            <dd>@L["Page:Startup:DurationValue", startup.DurationMs]</dd>
         }
         else
         {
             <dt><i></i>@L["Page:ServiceIdentity:ProcessStarted"]</dt>
             <dd class="is-time">@UiTime.FormatTime(Snapshot.Process.StartedAtUtc)</dd>
-            <small>@UiTime.FormatDate(Snapshot.Process.StartedAtUtc)</small>
+            <dd>@UiTime.FormatDate(Snapshot.Process.StartedAtUtc)</dd>
         }
     </div>
     <div>
         <dt><i></i>@L["Page:Pulse:WorkingSet"] · @L["Page:Status:Snapshot"]</dt>
         <dd class="system-info-working-set" title="@L["Page:Sections:Runtime:WorkingSetAtCapture"]">@( (Math.Max(0, Snapshot.Process.WorkingSetBytes) / 1048576d).ToString("N1", CultureInfo.CurrentCulture))<small>MiB</small></dd>
-        <small>@SystemInfoDisplayFormatter.FormatByteCount(Snapshot.Process.WorkingSetBytes, CultureInfo.CurrentCulture)</small>
+        <dd>@SystemInfoDisplayFormatter.FormatByteCount(Snapshot.Process.WorkingSetBytes, CultureInfo.CurrentCulture)</dd>
     </div>
     <div>
         @if (Snapshot.Process.ProcessId is { } processId)
         {
             <dt><i></i>@L["Page:Pulse:ProcessId"]</dt>
             <dd>@processId</dd>
-            <small>@Snapshot.Process.Architecture · @Bitness</small>
+            <dd>@Snapshot.Process.Architecture · @Bitness</dd>
         }
         else
         {
             <dt><i></i>@L["Page:Sections:Runtime:ProcessArchitecture"]</dt>
             <dd>@Snapshot.Process.Architecture</dd>
-            <small>@Bitness</small>
+            <dd>@Bitness</dd>
         }
     </div>
     <div class="pulse-age">
         <dt><i></i>@L["Page:Pulse:EvidenceAge"]</dt>
         <dd class="system-info-evidence-age">@EvidenceAge</dd>
-        <small>@L["Page:Pulse:CapturedAt"] @UiTime.FormatTime(Snapshot.CapturedAtUtc)</small>
+        <dd>@L["Page:Pulse:CapturedAt"] @UiTime.FormatTime(Snapshot.CapturedAtUtc)</dd>
     </div>
 </dl>
 

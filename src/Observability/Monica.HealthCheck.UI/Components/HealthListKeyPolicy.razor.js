@@ -1,4 +1,4 @@
-const lists = new Map();
+import { onDetach } from "../../Monica.UI.Primitives/element-lifetime.js";
 
 // Focus, hover and the live readout belong to the current document. Only activating an
 // option opens a workbench route. The server supplies labels with its redaction policy.
@@ -67,12 +67,9 @@ export function attach(id, horizontal) {
 
     const updates = new MutationObserver(sync);
     updates.observe(list, { subtree: true, childList: true, attributeFilter: ["data-item", "data-summary", "data-tone"] });
-    signal.addEventListener("abort", () => updates.disconnect());
-    lists.set(id, lifetime);
+    onDetach(list, () => {
+        lifetime.abort();
+        updates.disconnect();
+    });
     sync();
-}
-
-export function detach(id) {
-    lists.get(id)?.abort();
-    lists.delete(id);
 }

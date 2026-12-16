@@ -118,6 +118,7 @@
 
 /* The inherited foreground also supports an inverse feature field. */
 .mo-vl-display { display: flex; align-items: baseline; gap: 9px; margin: 12px 0 0; color: var(--mo-color-text); font-family: var(--mo-font-family-body); font-variant-numeric: tabular-nums; }
+.mo-vl-display__reading { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .mo-vl-display__value { color: inherit; font-size: clamp(3.5rem, 5vw, 5rem); font-weight: 450; line-height: 1; letter-spacing: -.065em; }
 .mo-vl-display__unit { color: inherit; font-size: 1.5rem; font-weight: 400; }
 .mo-vl-display--compact { margin: 0; flex-wrap: wrap; gap: 0 .1em; font-size: var(--mo-vl-display-size, clamp(46px, 5vw, 64px)); line-height: .95; }

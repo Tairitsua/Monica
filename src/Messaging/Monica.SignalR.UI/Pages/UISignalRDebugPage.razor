@@ -18,6 +18,11 @@
 @implements IAsyncDisposable
 
 <PageTitle>@T(TitleKey)</PageTitle>
+@if (!RendererInfo.IsInteractive)
+{
+    <script type="module" src="_content/Monica.SignalR.UI/UISignalR/signalr-debug.js"></script>
+    <script type="module" src="_content/Monica.SignalR.UI/UISignalR/signalr-workspace.js"></script>
+}
 
 <div class="signalr-family mo-workbench-container">
     <CascadingValue Value="Context">

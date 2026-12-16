@@ -43,7 +43,7 @@
     </div>
 
     <div class="bb-cov-strip" role="group" aria-labelledby="bb-coverage-heading">
-        <div class="bb-cov-strip-head"><h3 id="bb-coverage-heading">@T("ov:coverageHeading")</h3><span class="bb-cov-scope">@T("ov:coverageScope")</span></div>
+        <div class="bb-cov-strip-head"><h2 id="bb-coverage-heading">@T("ov:coverageHeading")</h2><span class="bb-cov-scope">@T("ov:coverageScope")</span></div>
         <div class="bb-cov-grid">
             @foreach (var metric in View.Snapshot.Coverage)
             {
@@ -64,7 +64,7 @@
 
     <div class="bb-struct-strip" role="region" aria-labelledby="bb-structure-heading">
         <div class="bb-struct-strip-head">
-            <div><h3 id="bb-structure-heading">@T("structure:heading")</h3><p>@T("structure:sub")</p></div>
+            <div><h2 id="bb-structure-heading">@T("structure:heading")</h2><p>@T("structure:sub")</p></div>
             <div class="bb-struct-strip-actions">
                 <a class="btn btn-outline btn-sm" href="@View.Link(UIBuildingBlocksGraphPage.PAGE_URL, ("mode", "structure"))"><MoIcon Icon="@MoIcons.Network" Size="14px" />@T("graph:modes:structure")</a>
                 @if (View.Snapshot.Roles.Count > 0)
@@ -118,7 +118,7 @@
     </div>
     <div class="bb-strat" role="region" aria-labelledby="bb-strat-heading">
         <div class="bb-strat-head">
-            <div><h3 id="bb-strat-heading">@T("ov:stratHeading")</h3><p>@T("ov:stratSub")</p></div>
+            <div><h2 id="bb-strat-heading">@T("ov:stratHeading")</h2><p>@T("ov:stratSub")</p></div>
             <div class="bb-strat-controls">
                 <div class="bb-inline-seg" role="group" aria-label="@T("ov:stratHeading")">
                     @foreach (var dim in Dimensions)
@@ -244,7 +244,7 @@
     ];
 
     private RenderFragment Fact(string title, int? value, string detail, string role) => @<div class="bb-fact role-@role">
-        <dt>@T(title)</dt><dd class="mo-vl-mono">@(value?.ToString() ?? "—")</dd><small>@detail</small>
+        <dt>@T(title)</dt><dd class="mo-vl-mono">@(value?.ToString() ?? "—")</dd><dd class="bb-fact-detail">@detail</dd>
     </div>;
 
     private sealed record DistributionRow(string Key, string Label, string Role, string Icon, int Count, int Alerted, int Full);

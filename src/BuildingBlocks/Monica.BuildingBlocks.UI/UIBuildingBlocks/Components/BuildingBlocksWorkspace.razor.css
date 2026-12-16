@@ -289,7 +289,7 @@
     margin-bottom: 12px;
 }
 
-.bb-frame ::deep .bb-cov-strip-head h3 { font-size: 13.5px; font-weight: 600; }
+.bb-frame ::deep .bb-cov-strip-head h2 { font-size: 13.5px; font-weight: 600; }
 
 .bb-frame ::deep .bb-cov-scope { color: var(--mo-color-text-muted); font-size: 12px; }
 
@@ -349,7 +349,7 @@
     margin-bottom: 12px;
 }
 
-.bb-frame ::deep .bb-struct-strip-head h3 { font-size: 13.5px; font-weight: 600; }
+.bb-frame ::deep .bb-struct-strip-head h2 { font-size: 13.5px; font-weight: 600; }
 
 .bb-frame ::deep .bb-struct-strip-head p { margin-top: 2px; font-size: 12px; color: var(--mo-color-text-muted); max-width: 72ch; }
 
@@ -427,7 +427,7 @@
     margin-bottom: 12px;
 }
 
-.bb-frame ::deep .bb-strat-head h3 { font-size: 14px; font-weight: 600; }
+.bb-frame ::deep .bb-strat-head h2 { font-size: 14px; font-weight: 600; }
 
 .bb-frame ::deep .bb-strat-head p { margin-top: 2px; color: var(--mo-color-text-muted); font-size: 12px; max-width: 72ch; }
 
@@ -491,7 +491,7 @@
     border-top: 1px solid var(--mo-color-divider);
 }
 
-.bb-frame ::deep .bb-layer-strip-heading h3 { font-size: 13.5px; font-weight: 600; }
+.bb-frame ::deep .bb-layer-strip-heading h2 { font-size: 13.5px; font-weight: 600; }
 
 .bb-frame ::deep .bb-layer-strip-heading p { margin-top: 2px; color: var(--mo-color-text-muted); font-size: 12px; }
 
@@ -1464,9 +1464,9 @@
 .bb-frame ::deep .bb-facts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .bb-frame ::deep .bb-fact { padding: 12px 20px 14px; min-width: 0; }
 .bb-frame ::deep .bb-fact + .bb-fact { border-inline-start: 1px solid var(--mo-color-divider); }
-.bb-frame ::deep .bb-fact dt, .bb-frame ::deep .bb-fact small { color: var(--mo-color-text-muted); font-size: 12px; }
-.bb-frame ::deep .bb-fact dd { color: color-mix(in srgb, var(--vl-role) 72%, var(--mo-color-text)); font-size: 24px; font-weight: 550; }
-.bb-frame ::deep .bb-fact small { overflow-wrap: anywhere; }
+.bb-frame ::deep .bb-fact dt, .bb-frame ::deep .bb-fact .bb-fact-detail { color: var(--mo-color-text-muted); font-size: 12px; }
+.bb-frame ::deep .bb-fact .mo-vl-mono { color: color-mix(in srgb, var(--vl-role) 72%, var(--mo-color-text)); font-size: 24px; font-weight: 550; }
+.bb-frame ::deep .bb-fact .bb-fact-detail { overflow-wrap: anywhere; }
 
 .bb-frame ::deep .bb-layer-card-head { justify-content: space-between; }
 .bb-frame ::deep .bb-layer-card-head > span:first-child { display: inline-flex; align-items: center; gap: 7px; }
