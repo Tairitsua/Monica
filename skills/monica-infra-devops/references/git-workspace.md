@@ -8,6 +8,8 @@ Register `AddGit()` and `AddGitUI()` inside `builder.AddMonica(...)` to expose `
 
 Use `MoQuerySearch` for the Git search draft and `q` for the applied text. Opening repository evidence retains the current filters. For example, a host mounted at `/lab/` can open `/lab/git-repositories?sort=size&repo=alpha`. Closing the evidence sheet should retain `sort=size`. On the history page, `repo` filters the list and `inspectRepo` selects evidence independently.
 
+The repository and history documents load the activity module for keyboard navigation on the timeline and hourly strip. Opening Credentials alone does not load those charts.
+
 ## Register repositories and sync triggers
 
 ```csharp

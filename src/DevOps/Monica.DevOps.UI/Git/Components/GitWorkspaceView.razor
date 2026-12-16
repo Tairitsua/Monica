@@ -1,6 +1,10 @@
 @implements IAsyncDisposable
 
 <PageTitle>@Heading</PageTitle>
+@if (Kind != GitWorkspacePageKind.Credentials && !RendererInfo.IsInteractive)
+{
+    <script type="module" src="@ActivityModule"></script>
+}
 <div class="mo-workbench-container git-workbench-container">
     <div class="mo-page-shell mo-page-shell--workbench git-workspace" aria-labelledby="git-workspace-heading" aria-busy="@(Workspace.IsLoading ? "true" : "false")">
         <GitWorkspaceHeader Kind="Kind" Heading="@Heading" Workspace="Workspace" Model="Model" Text="Text"

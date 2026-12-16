@@ -198,7 +198,7 @@
         if (!wasOpen || !Route.HasEvidence) return;
         try
         {
-            await using var module = await JS.InvokeAsync<IJSObjectReference>("import", "./_content/Monica.DevOps.UI/Git/git-activity.js");
+            await using var module = await JS.InvokeAsync<IJSObjectReference>("import", GitWorkspaceView.ActivityModule);
             await module.InvokeVoidAsync("resetEvidenceBody", _body);
         }
         catch (JSDisconnectedException)

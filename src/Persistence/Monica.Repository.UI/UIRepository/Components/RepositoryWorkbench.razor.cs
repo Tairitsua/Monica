@@ -33,6 +33,7 @@ public partial class RepositoryWorkbench : IAsyncDisposable
     private readonly CancellationToken _token;
     private Task? _operation;
     private Task? _navigation;
+    private const string WorkbenchModule = "./_content/Monica.Repository.UI/js/repository-workbench.js";
     private Task? _afterRender;
     private Task? _retirement;
     private MoDialogSession? _confirmation;
@@ -206,17 +207,17 @@ public partial class RepositoryWorkbench : IAsyncDisposable
             failed > 0 ? MoNoticeKind.Warning : MoNoticeKind.Success);
     });
 
-    protected override Task OnAfterRenderAsync(bool firstRender) => _afterRender = BindAsync(_afterRender, firstRender);
+    protected override Task OnAfterRenderAsync(bool firstRender) => _afterRender = BindAsync(_afterRender);
 
-    private async Task BindAsync(Task? previous, bool firstRender)
+    private async Task BindAsync(Task? previous)
     {
         if (previous is not null) await previous;
-        if (_retired) return;
+        if (_retired || State.Contexts.Count == 0) return;
         try
         {
-            if (firstRender)
+            if (_module is null)
             {
-                _module = await JS.InvokeAsync<IJSObjectReference>("import", "./_content/Monica.Repository.UI/js/repository-workbench.js");
+                _module = await JS.InvokeAsync<IJSObjectReference>("import", WorkbenchModule);
                 if (!_retired) await _module.InvokeVoidAsync("bind", _root);
             }
             if (!_retired && _revealOptions && _module is not null)

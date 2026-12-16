@@ -131,6 +131,8 @@ On a narrow workbench, the related-route links wrap to the available width. To i
 
 ## Preserve UI lifetime ownership
 
+The workbench binds chart navigation and option scrolling when the snapshot has registered contexts. An empty snapshot needs no chart module.
+
 `RepositoryDashboardState` is scoped to the circuit and borrowed by the three workbenches. It serializes selection, reads, and commands through one gate and rechecks the caller's token before adopting results. This coordination applies within one circuit.
 
 A workbench admits one operation at a time including confirmation. Leaving the route cancels the pending `MoDialogSession` and operation token. Drain the operation, parameter synchronization and focus tasks before disposing the component lifetime. A failure while draining one task does not excuse abandoning another. Session/guide dialogs own and drain their clipboard work. Do not dispose injected state during route retirement. The backend diagnostics service owns its separate async scopes and DbContexts; UI code does not retain or dispose those contexts. See page-state ownership in `$monica-architecture` (`references/page-state-pattern.md`) and Blazor lifecycle mechanics in `$monica-ui-development` (`references/blazor-best-practices.md`).
