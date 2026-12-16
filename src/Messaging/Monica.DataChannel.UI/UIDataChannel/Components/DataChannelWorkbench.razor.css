@@ -331,22 +331,7 @@
     gap: 8px 10px;
     padding: 0 20px 12px;
 }
-.dc-page ::deep .dc-search {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    flex: 1 1 200px;
-    min-width: 0;
-    height: 34px;
-    padding: 0 10px;
-    border-radius: 7px;
-    background: var(--mo-color-surface);
-    box-shadow: inset 0 0 0 1px var(--mo-color-input-border);
-}
-.dc-page ::deep .dc-search:focus-within { box-shadow: inset 0 0 0 1.5px var(--mo-color-accent); }
-.dc-page ::deep .dc-search .mo-icon { width: 15px; height: 15px; color: color-mix(in srgb, var(--mo-color-text-muted) 82%, var(--mo-color-surface)); flex: none; }
-.dc-page ::deep .dc-search input { flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; color: var(--mo-color-text); font-size: 13px; }
-.dc-page ::deep .dc-search input::placeholder { color: color-mix(in srgb, var(--mo-color-text-muted) 82%, var(--mo-color-surface)); }
+.dc-page ::deep .dc-toolbar mo-query-search { flex: 1 1 200px; }
 
 .dc-page ::deep .dc-state-chips {
     display: flex;

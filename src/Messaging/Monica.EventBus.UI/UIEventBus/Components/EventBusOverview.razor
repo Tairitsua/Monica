@@ -90,13 +90,10 @@
             {
                 <MoFilterChip Label="@label" Role="@tone" Count="@model.Topics.Count(topic => MatchesCoverage(topic, id))"
                               Pill="true" Class="mo-vl-chip--instrument" Selected="@(filter == id)"
-                              SelectedChanged='() => Workbench.EditQuery(("coverage", id == "all" ? null : id))' />
+                              data-mo-query-key="coverage" value="@(id == "all" ? null : id)" data-mo-replace />
             }
         </div>
-        <div class="eb-toolbar-end"><label class="eb-search"><MoIcon Class="i" Icon="@MoIcons.Search" Size="15px" />
-            <input type="search" value="@search" placeholder="@L["Precision:TopicSearchPh"]" aria-label="@L["Precision:TopicSearchPh"]"
-                   @oninput='args => Workbench.EditQuery(("q", EmptyToNull(args.Value?.ToString())))' />
-        </label></div>
+        <div class="eb-toolbar-end"><MoQuerySearch Label="@L["Precision:TopicSearchPh"]" Query="@search" /></div>
     </div>
     <div class="eb-tl" role="table" aria-label="@L["Precision:TopicLedgerTitle"]">
         <div class="eb-tl-head" role="row">
@@ -174,10 +171,10 @@
     <EventBusSurfaceHeading Icon="@MoIcons.ChartColumn" Title="@L["Precision:DistTitle"]" Description="@L["Precision:DistSub"]" />
     <div class="eb-dist-controls">
         <div class="eb-seg" role="group" aria-label="@L["Precision:DistTitle"]">
-            <button type="button" aria-pressed="@(ReferenceEquals(dist, model.EventKinds) ? "true" : "false")" @onclick='() => Workbench.EditQuery(("dist", null))'>
+            <button type="button" aria-pressed="@(ReferenceEquals(dist, model.EventKinds) ? "true" : "false")" data-mo-query-key="dist" data-mo-replace>
                 <span>@L["Precision:DistTabEvents"]</span><span class="eb-seg-n mono">@model.EventKinds.Count</span>
             </button>
-            <button type="button" aria-pressed="@(ReferenceEquals(dist, model.TopicKinds) ? "true" : "false")" @onclick='() => Workbench.EditQuery(("dist", "topics"))'>
+            <button type="button" aria-pressed="@(ReferenceEquals(dist, model.TopicKinds) ? "true" : "false")" data-mo-query-key="dist" value="topics" data-mo-replace>
                 <span>@L["Precision:DistTabTopics"]</span><span class="eb-seg-n mono">@model.TopicKinds.Count</span>
             </button>
         </div>
@@ -233,7 +230,6 @@
             (row.Status?.Provider ?? row.Provider?.ProviderType)?.ToString() }.Any(value => value?.Contains(search, StringComparison.OrdinalIgnoreCase) == true);
     }
 
-    private static string? EmptyToNull(string? value) => value is { Length: > 0 } ? value : null;
     private static string Width(int numerator, int total) => FormattableString.Invariant($"width:{100d * numerator / total:0.##}%");
     private static string SubscriptionDistributionLink(bool events, string key) =>
         EventBusRouteQuery.To(UIEventBusSubscriptionsPage.PAGE_URL, (events ? "event" : "topic", key));

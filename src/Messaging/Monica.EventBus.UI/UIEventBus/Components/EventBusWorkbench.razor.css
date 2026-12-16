@@ -452,23 +452,7 @@
 :is(.eb-page, .eb-overlay) ::deep .eb-mx-dot.is-hatch { background: var(--eb-unreported); box-shadow: inset 0 0 0 1px var(--mo-color-text-muted); }
 :is(.eb-page, .eb-overlay) ::deep .eb-toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; padding: 12px 20px; box-shadow: inset 0 1px 0 var(--mo-color-divider); }
 :is(.eb-page, .eb-overlay) ::deep .eb-toolbar-end { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; margin-left: auto; min-width: 0; }
-:is(.eb-page, .eb-overlay) ::deep .eb-search { position: relative; display: flex; align-items: center; min-width: 0; }
-:is(.eb-page, .eb-overlay) ::deep .eb-search .i { position: absolute; left: 10px; color: var(--eb-tertiary); pointer-events: none; }
-:is(.eb-page, .eb-overlay) ::deep .eb-search input {
-    width: 296px;
-    max-width: 100%;
-    height: 34px;
-    padding: 0 10px 0 32px;
-    border: 0;
-    border-radius: 6px;
-    background: var(--mo-color-surface);
-    box-shadow: inset 0 0 0 1px var(--mo-color-input-border);
-    color: var(--mo-color-text);
-    font-size: 13px;
-}
-:is(.eb-page, .eb-overlay) ::deep .eb-search input:focus-visible { outline: none; box-shadow: inset 0 0 0 1.5px var(--mo-color-accent); }
-:is(.eb-page, .eb-overlay) ::deep .eb-search-grow { flex: 1 1 260px; }
-:is(.eb-page, .eb-overlay) ::deep .eb-search-grow input { width: 100%; }
+.eb-page ::deep .eb-toolbar-end mo-query-search { flex: 1 1 296px; }
 :is(.eb-page, .eb-overlay) ::deep .eb-shown { color: var(--mo-color-text-muted); font-size: 12px; font-family: var(--mo-font-family-mono); white-space: nowrap; }
 :is(.eb-page, .eb-overlay) ::deep .eb-tl { display: flex; flex-direction: column; min-width: 0; box-shadow: inset 0 1px 0 var(--mo-color-divider); }
 :is(.eb-page, .eb-overlay) ::deep .eb-tl-head,
@@ -701,7 +685,7 @@
 .eb-page ::deep .eb-reg-row1 { display: grid; grid-template-columns: minmax(0, 1fr) repeat(3, 144px) 184px; align-items: center; gap: 8px; }
 @container page (max-width: 960px) {
     .eb-page ::deep .eb-reg-row1 { grid-template-columns: repeat(3, minmax(0, 1fr)) minmax(0, 1.22fr); }
-    .eb-page ::deep .eb-reg-row1 .eb-search { grid-column: 1 / -1; }
+    .eb-page ::deep .eb-reg-row1 mo-query-search { grid-column: 1 / -1; }
 }
 @container page (max-width: 680px) {
     .eb-page ::deep .eb-reg-row1 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -711,17 +695,7 @@
 }
 :is(.eb-page, .eb-overlay) ::deep .eb-reg-row2 { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; }
 :is(.eb-page, .eb-overlay) ::deep .eb-reg-toggles { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
-:is(.eb-page, .eb-overlay) ::deep .eb-exact-input {
-    width: 196px;
-    height: 30px;
-    padding: 0 9px;
-    border: 0;
-    border-radius: 6px;
-    background: var(--mo-color-surface);
-    box-shadow: inset 0 0 0 1px var(--mo-color-input-border);
-    color: var(--mo-color-text);
-    font-size: 12px;
-}
+.eb-page ::deep .eb-reg-toggles mo-query-search { flex: 1 1 196px; }
 :is(.eb-page, .eb-overlay) ::deep .eb-check { display: inline-flex; align-items: center; gap: 7px; color: var(--mo-color-text-muted); font-size: 12.5px; cursor: pointer; }
 :is(.eb-page, .eb-overlay) ::deep .eb-check input { accent-color: var(--mo-color-accent); width: 15px; height: 15px; }
 :is(.eb-page, .eb-overlay) ::deep .eb-route-pin { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 12px; border-radius: 8px; background: color-mix(in srgb, var(--mo-color-accent) 6%, var(--mo-color-surface)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--mo-color-accent) 20%, transparent); }
@@ -971,9 +945,6 @@
     :is(.eb-page, .eb-overlay) ::deep .eb-pv-group-head,
     :is(.eb-page, .eb-overlay) ::deep .eb-retained-row { padding-inline: 16px; }
     :is(.eb-page, .eb-overlay) ::deep .eb-toolbar-end { width: 100%; margin-left: 0; }
-    :is(.eb-page, .eb-overlay) ::deep .eb-search { width: 100%; }
-    :is(.eb-page, .eb-overlay) ::deep .eb-search input { width: 100%; }
-    :is(.eb-page, .eb-overlay) ::deep .eb-exact-input { width: 100%; }
     :is(.eb-page, .eb-overlay) ::deep .eb-dist-surface .surface-head .aside { margin-left: 0; width: 100%; }
     :is(.eb-page, .eb-overlay) ::deep .eb-seg { width: 100%; }
     :is(.eb-page, .eb-overlay) ::deep .eb-seg button { flex: 1 1 auto; justify-content: center; padding: 0 8px; font-size: 12px; }

@@ -42,10 +42,11 @@
     </header>
     <div class="dk-scope @(Query.Transport is not null || attention ? "is-scoped" : null)">
         <button type="button" class="dk-alert" aria-pressed="@Pressed(attention)" disabled="@(Attention == 0 && !attention)"
-                @onclick='() => Change(Query with { State = attention ? null : "Attention" })'>
+                data-mo-query-key="state" value="Attention" data-mo-toggle data-mo-replace>
             <MoIcon Icon="@(attention ? MoIcons.Close : MoIcons.Warning)" Size="15px" />@L["Map:Attention", Attention]
         </button>
-        <select class="mo-input dc-select" aria-label="@L["Design:TransportScope"]" @bind:get="@(Query.Transport ?? string.Empty)" @bind:set="FilterPort">
+        <select class="mo-input dc-select" aria-label="@L["Design:TransportScope"]" value="@(Query.Transport ?? string.Empty)"
+                data-mo-query-key="transport" data-mo-replace>
             <option value="@string.Empty">@L["Map:AllPorts"]</option>
             @foreach (var group in View.DirectoryRows(Query with { Transport = null }).GroupBy(channel => channel.Transport))
             {
@@ -225,6 +226,13 @@
 
     private ElementReference _root;
     private string? _port;
+    private string? _transport;
+
+    protected override void OnParametersSet()
+    {
+        if (_transport != Query.Transport) _port = null;
+        _transport = Query.Transport;
+    }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
@@ -239,12 +247,6 @@
     {
         _port = null;
         return Change(Query with { Path = channel.Id });
-    }
-
-    private Task FilterPort(string? port)
-    {
-        _port = null;
-        return Change(Query with { Transport = string.IsNullOrEmpty(port) ? null : port });
     }
 
     private Task Highlight(IGrouping<string, ChannelEvidence> port, ChannelEvidence selected)

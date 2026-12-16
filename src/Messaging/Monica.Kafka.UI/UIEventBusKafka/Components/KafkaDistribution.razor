@@ -18,7 +18,7 @@
                     tabindex="@(Keyboard ? (index == Current ? 0 : -1) : null)"
                     aria-pressed="@(Selected == item.Key ? "true" : "false")"
                     @onfocus="() => _current = index" @onkeydown="e => StepAsync(e, index)"
-                    @onclick="() => SelectedChanged.InvokeAsync(item.Key)">
+                    data-mo-query-key="@QueryKey" value="@(QueryValue?.Invoke(item.Key) ?? item.Key)" data-mo-toggle data-mo-replace>
                 <span class="kf-dist-label"><span class="mo-vl-swatch mo-vl-swatch--instrument @item.Role.ToCssClass() @(item.Count == 0 ? "mo-vl-swatch--empty" : null)" aria-hidden="true"></span><span title="@item.Label">@item.Label</span></span>
                 <span class="kf-mini-track" aria-hidden="true">
                     <span class="kf-mini-fill @(item.Unobserved ? "kf-unobserved" : null)" style="@($"width:{KafkaWorkspaceEvidence.Proportion(item.Count, Maximum)}")"></span>
@@ -44,7 +44,10 @@
     [Parameter] public string? Subtitle { get; set; }
     [Parameter, EditorRequired] public IReadOnlyList<KafkaFacetItem> Items { get; set; } = [];
     [Parameter] public string? Selected { get; set; }
-    [Parameter] public EventCallback<string> SelectedChanged { get; set; }
+    /// <summary>The URL filter toggled by a distribution row.</summary>
+    [Parameter, EditorRequired] public string QueryKey { get; set; } = "";
+    /// <summary>Maps a category key to its URL value. By default the key itself is used.</summary>
+    [Parameter] public Func<string, string>? QueryValue { get; set; }
     [Parameter] public bool Keyboard { get; set; }
     [Parameter] public bool Stacked { get; set; }
     [Parameter] public RenderFragment? Footer { get; set; }

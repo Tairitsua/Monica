@@ -30,6 +30,8 @@ Use topic inventory, consumer-group lag and write-rate samples for drift audits 
 
 The overview distinguishes native EventBus, local Kafka DataChannels, both transports, management only and no configuration. Cluster and group provenance comes from live registrations on this host. A DataChannel can set `KafkaOptions.ClusterId` for an explicit management identity. Otherwise the console requires a unique full bootstrap endpoint set and security protocol match. Identical group names in different clusters are independent.
 
+A workspace link can combine the selected `cluster` with a search term and filters. For example, `/eventbus-kafka/workspaces/topics?cluster=orders&q=invoice&scope=application&sort=name` lists matching application topics. Clearing filters preserves the cluster.
+
 The consumer-group table shows current members and the partitions observed by the latest offset sample, including unassigned partitions. The inspector reports assigned partitions separately. For a group owned by the local Kafka EventBus runtime, the inspector offers **View EventBus subscriptions** when this host registers `AddEventBusUI()` and its page-access policy admits `/event-bus-monitor/subscriptions`.
 
 Cluster configuration opens without broker reads. Other workspaces load their own inventory and reuse verified results for up to 30 seconds within the same circuit. Refresh rechecks the selected direct cluster. Topic definitions and group membership appear before offset enrichment. With `EnablePerformanceAutoRefresh` enabled (default), overview and groups refresh missing or stale metrics once after rendering. Only the performance workspace polls cluster-wide metrics periodically; group inspectors sample their selected group.

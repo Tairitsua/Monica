@@ -88,17 +88,17 @@
     </header>
     <div class="kf-toolbar">
         <div class="mo-vl-segment" role="group" aria-label="@L["Replica:PaceLedger"]">
-            <button type="button" aria-pressed="@(!topicsView ? "true" : "false")" @onclick='() => Set("view", null)'><span>@L["Replica:PairsView"]</span><span class="mo-vl-mono kf-muted" aria-hidden="true">@Number(perf is null ? null : allGroups.Count)</span></button>
-            <button type="button" aria-pressed="@(topicsView ? "true" : "false")" @onclick='() => Set("view", "topics")'><span>@L["Replica:TopicsView"]</span><span class="mo-vl-mono kf-muted" aria-hidden="true">@Number(State.HasLoadedTopics ? allTopics.Count() : null)</span></button>
+            <button type="button" aria-pressed="@(!topicsView ? "true" : "false")" data-mo-query-key="view" data-mo-replace><span>@L["Replica:PairsView"]</span><span class="mo-vl-mono kf-muted" aria-hidden="true">@Number(perf is null ? null : allGroups.Count)</span></button>
+            <button type="button" aria-pressed="@(topicsView ? "true" : "false")" data-mo-query-key="view" value="topics" data-mo-replace><span>@L["Replica:TopicsView"]</span><span class="mo-vl-mono kf-muted" aria-hidden="true">@Number(State.HasLoadedTopics ? allTopics.Count() : null)</span></button>
         </div>
-        <KafkaSearch Label="@L["Replica:SearchPace"]" Value="@q" ValueChanged='value => Set("q", value)' />
+        <MoQuerySearch Label="@L["Replica:SearchPace"]" Query="@q" ClearLabel="@L["Replica:ClearSearch"]" />
     </div>
     @if (count == 0)
     {
         <MoContentState><h2>@L[q.Length > 0 ? "Replica:NoMatches" : "Replica:NoPaceRecords"]</h2>
             @if (q.Length > 0)
             {
-                <button type="button" class="mo-button mo-vl-button" data-variant="outlined" data-size="small" @onclick='() => Set("q", null)'>@L["Replica:ClearFilters"]</button>
+                <button type="button" class="mo-button mo-vl-button" data-variant="outlined" data-size="small" data-mo-query-key="q" data-mo-replace>@L["Replica:ClearFilters"]</button>
             }
         </MoContentState>
     }

@@ -23,6 +23,8 @@ builder.AddMonica(monica =>
 | `/event-bus-monitor/changes` | Circuit-local observed registry changes (newest 100 retained) and dropped-notification counts. |
 | `/event-bus-monitor/test-tools` | Standalone publish/listen tests and targeted local handler delivery. |
 
+Use `q` for a subscription search and `exactKey=1&key=orders` to restrict it to the `orders` service key. With `exactKey=1`, an omitted or empty `key` matches the empty key. Changing a filter resets the page. Clearing filters keeps the chosen sort order.
+
 ## Separate registration state from transport health
 
 Identify targets by `EventSubscriptionId` (not display names), and read registration state and topic runtime state separately:

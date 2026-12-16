@@ -18,8 +18,6 @@ public abstract class KafkaWorkspaceView : ComponentBase
 
     internal string Q(string key) => KafkaWorkbenchQuery.Get(Navigation, key) ?? "";
     internal void Set(string key, string? value) => KafkaWorkbenchQuery.Set(Navigation, (key, value));
-    internal void Toggle(string key, string choice) => Set(key, Q(key) == choice ? null : choice);
-    internal void Clear(params string[] keys) => KafkaWorkbenchQuery.Set(Navigation, keys.Select(key => (key, (string?)null)).ToArray());
 
     internal string Inspect(string kind, string name, string? tab = null, string? topic = null) =>
         KafkaWorkbenchQuery.Inspect(Navigation, State.SelectedClusterId, kind, name, tab, topic);
