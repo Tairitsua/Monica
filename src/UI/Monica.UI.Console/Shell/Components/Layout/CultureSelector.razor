@@ -7,14 +7,10 @@
 @inject NavigationManager NavigationManager
 @inject LocalizationProfile LocalizationProfile
 @inject IJSRuntime JSRuntime
+@inject Monica.UI.Hosting.UIBrowserLifetime Lifetime
 @inject IBrowserStorage BrowserStorage
 @inject IStringLocalizer<SharedResource> L
 @implements IAsyncDisposable
-
-@if (!RendererInfo.IsInteractive)
-{
-    <script type="module" src="_content/Monica.UI.Console/js/culture-helper.js"></script>
-}
 
 <MoPopover Menu Context="menu">
     <div @attributes="menu.Root" class="mo-menu culture-selector">
@@ -49,13 +45,12 @@
     private string? _reload;
     private int _change;
     private const string STORAGE_KEY = "culture:preference";
-    private const string CULTURE_MODULE_PATH = "./_content/Monica.UI.Console/js/culture-helper.js";
     private JsModuleSession? _cultureInterop;
     private bool _disposed;
 
     protected override void OnInitialized()
     {
-        _cultureInterop = new JsModuleSession(JSRuntime, CULTURE_MODULE_PATH);
+        _cultureInterop = new JsModuleSession(JSRuntime, "culture", Lifetime, "MoConsole.module");
     }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)

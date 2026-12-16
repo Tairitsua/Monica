@@ -1,16 +1,17 @@
 using System.Text.Json;
 using Microsoft.Extensions.Logging;
 using Microsoft.JSInterop;
+using Monica.UI.Hosting;
 
 namespace Monica.UI.Shell.Support;
 
 /// <summary>
-/// Browser storage implementation using JS interop with lazy module loading.
+/// Borrows the Console document’s storage module and the host’s browser lifetime.
 /// All keys are auto-prefixed with "mo:" to avoid collisions.
 /// </summary>
-public class BrowserStorage(IJSRuntime jsRuntime, ILogger<BrowserStorage> logger) : IBrowserStorage
+/// <remarks>Resolve IBrowserStorage from AddUIConsole. The owning document supplies the module resolver.</remarks>
+public class BrowserStorage(IJSRuntime jsRuntime, ILogger<BrowserStorage> logger, UIBrowserLifetime lifetime) : IBrowserStorage
 {
-    private const string MODULE_PATH = "./_content/Monica.UI.Console/js/mo-browser-storage.js";
     private const string QUOTA_EXCEEDED_ERROR = "quota-exceeded";
     private const string STORAGE_UNAVAILABLE_ERROR = "storage-unavailable";
 
@@ -19,7 +20,7 @@ public class BrowserStorage(IJSRuntime jsRuntime, ILogger<BrowserStorage> logger
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase
     };
 
-    private readonly JsModuleSession _module = new(jsRuntime, MODULE_PATH);
+    private readonly JsModuleSession _module = new(jsRuntime, "storage", lifetime, "MoConsole.module");
 
     public async Task<T> GetAsync<T>(string key, T defaultValue, BrowserStorageType storageType = BrowserStorageType.Local)
     {

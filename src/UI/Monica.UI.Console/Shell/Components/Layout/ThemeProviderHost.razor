@@ -1,6 +1,7 @@
 @inject ThemeState ThemeService
 @inject IBrowserStorage BrowserStorage
 @inject IJSRuntime JSRuntime
+@inject Monica.UI.Hosting.UIBrowserLifetime Lifetime
 @using Monica.UI.Shell.State
 @using Monica.UI.Shell.Support
 @implements IAsyncDisposable
@@ -19,7 +20,8 @@
             ThemeService,
             BrowserStorage,
             JSRuntime,
-            () => InvokeAsync(StateHasChanged));
+            () => InvokeAsync(StateHasChanged),
+            Lifetime);
     }
 
     protected override Task OnAfterRenderAsync(bool firstRender) =>

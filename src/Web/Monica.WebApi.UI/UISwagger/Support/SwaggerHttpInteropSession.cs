@@ -6,7 +6,8 @@ using Monica.WebApi.UI.UISwagger.Models;
 namespace Monica.WebApi.UI.UISwagger.Support;
 
 /// <summary>Releases late imports at the caller and drains admitted HTTP operations before releasing a live session.</summary>
-internal sealed class SwaggerHttpInteropSession(IJSRuntime runtime, string modulePath) : IAsyncDisposable
+internal sealed class SwaggerHttpInteropSession(
+    IJSRuntime runtime, string modulePath, CancellationToken circuitClosed = default) : IAsyncDisposable
 {
     private IJSObjectReference? _session;
     private readonly HashSet<Task> _active = [];
@@ -77,21 +78,24 @@ internal sealed class SwaggerHttpInteropSession(IJSRuntime runtime, string modul
         }
     }
 
-    private static async Task CloseAsync(IJSObjectReference session, Task[] admitted)
+    private async Task CloseAsync(IJSObjectReference session, Task[] admitted)
     {
+        if (circuitClosed.IsCancellationRequested) return;
         try
         {
-            try { await session.InvokeVoidAsync("releaseAll"); }
+            try { await session.InvokeVoidAsync("releaseAll").AsTask().WaitAsync(circuitClosed); }
             finally
             {
                 // Each caller owns its result, including failures. This wait only protects the browser handle.
                 await Task.WhenAll(admitted).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
-                // The browser already owns cleanup on detach. A lost final reference acknowledgement
-                // during document replacement must not turn into a failure of the retired circuit.
-                try { await session.DisposeAsync(); }
-                catch (TaskCanceledException) { }
+                if (!circuitClosed.IsCancellationRequested)
+                    await session.DisposeAsync().AsTask().WaitAsync(circuitClosed);
             }
         }
         catch (JSDisconnectedException) { }
+        catch (OperationCanceledException) when (circuitClosed.IsCancellationRequested)
+        {
+            // The browser owns request and blob cleanup on detach. A closed circuit cannot acknowledge it.
+        }
     }
 }

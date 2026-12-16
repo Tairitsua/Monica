@@ -28,6 +28,7 @@ public partial class UISwaggerPage
     [Inject] public NavigationManager Navigation { get; set; } = null!;
     [Inject] private MoDialogs Dialogs { get; set; } = null!;
     [Inject] private IOptions<ModuleSwaggerUIOption> Options { get; set; } = null!;
+    [Inject] private UIBrowserLifetime Browser { get; set; } = null!;
     [Inject] private IJSRuntime JS { get; set; } = null!;
 
     [Parameter] public string? DocumentName { get; set; }
@@ -126,7 +127,7 @@ public partial class UISwaggerPage
         if (firstRender && !_disposed)
         {
             var asset = Assets["_content/Monica.WebApi.UI/UISwagger/swagger-workbench.js"];
-            _http = new SwaggerHttpInteropSession(JS, $"./{asset}");
+            _http = new SwaggerHttpInteropSession(JS, $"./{asset}", Browser.Closed);
             _callback = DotNetObjectReference.Create(this);
             await InitializeInteropAsync();
         }
