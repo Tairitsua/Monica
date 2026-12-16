@@ -36,6 +36,11 @@
         cursor: pointer;
     }
 
+    & :where(button:disabled, input:disabled, select:disabled, textarea:disabled) {
+        color: var(--mo-color-text-disabled);
+        cursor: not-allowed;
+    }
+
     & :where(a[href]) {
         color: var(--mo-color-accent-solid);
         text-underline-offset: .15em;
@@ -46,7 +51,7 @@
         outline-offset: 2px;
     }
 
-    & :where([hidden]:not([hidden="until-found"])) {
+    & :where([hidden]:not([hidden="until-found" i])) {
         /* Author display rules for buttons and flex containers otherwise defeat the native hidden state. */
         display: none !important;
     }

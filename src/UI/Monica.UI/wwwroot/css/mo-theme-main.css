@@ -155,6 +155,7 @@ html {
     }
 
     .mo-layout,
+    .mo-standalone,
     .mo-main-content,
     .mo-body-content {
         display: block !important;
