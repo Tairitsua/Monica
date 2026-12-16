@@ -1,0 +1,28 @@
+.mo-dialog {
+    width: min(var(--mo-dialog-width), 100vw - 2rem);
+    max-width: calc(100vw - 2rem);
+    max-height: calc(100dvh - 2rem);
+    margin: auto;
+    box-sizing: border-box;
+    padding: 0;
+    border: 1px solid var(--mo-color-border);
+    border-radius: var(--mo-radius-default);
+    background: var(--mo-color-surface);
+    color: var(--mo-color-text);
+    box-shadow: var(--mo-shadow-1);
+    overscroll-behavior: contain;
+}
+.mo-dialog[open] { display: flex; flex-direction: column; }
+.mo-dialog::backdrop { background: color-mix(in srgb, var(--mo-color-text) 38%, transparent); }
+.mo-dialog-header {
+    display: flex;
+    align-items: flex-start;
+    gap: 1rem;
+    flex: none;
+    padding: 1rem 1.25rem;
+    border-bottom: 1px solid var(--mo-color-divider);
+}
+.mo-dialog-title { flex: 1; min-width: 0; }
+.mo-dialog-close { flex: none; }
+.mo-dialog-body { min-height: 0; overflow: auto; overscroll-behavior: contain; }
+.mo-dialog-actions { flex: none; }

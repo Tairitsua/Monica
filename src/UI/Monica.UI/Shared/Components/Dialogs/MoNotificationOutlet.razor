@@ -1,0 +1,21 @@
+@inject MoNotifications Notifications
+@implements IDisposable
+
+<div class="mo-notifications">
+    @foreach (var notice in Notifications.For(Refresh))
+    {
+        <MoNotificationItem @key="notice" Notice="notice" />
+    }
+</div>
+
+@code {
+    [CascadingParameter(Name = "MoInsideDialog")] private bool InsideDialog { get; set; }
+
+    /// <inheritdoc />
+    protected override void OnInitialized() => Notifications.Attach(Refresh, InsideDialog);
+
+    private void Refresh() => _ = InvokeAsync(StateHasChanged);
+
+    /// <summary>Restores notification ownership to the next active surface.</summary>
+    public void Dispose() => Notifications.Detach(Refresh);
+}

@@ -3,7 +3,6 @@
 @using Monica.DevOps.UI.Localization
 @using Monica.DevOps.K8S.Models
 @using Monica.UI.Shared.Components.Dialogs
-@implements IAsyncDisposable
 @inject IStringLocalizer<K8SUIResource> L
 @inject IStringLocalizer<K8SResource> RuntimeLocalizer
 
@@ -12,7 +11,7 @@
         <div class="review-heading review--restart">
             <span class="review-icon"><MoIcon Icon="@MoIcons.Restart" Size="1.25rem" /></span>
             <div>
-                <MoDialogHeading @ref="_heading" Text="@L["RestartDialog:Title", Preview.ScopeName, Preview.Namespace]" />
+                <MoDialogHeading Text="@L["RestartDialog:Title", Preview.ScopeName, Preview.Namespace]" />
                 <p>@L["OperationReview:GeneratedAt", UiTime.Format(Preview.GeneratedAtUtc)]</p>
             </div>
         </div>
@@ -111,12 +110,9 @@
     [Parameter] public K8SRestartPreview Preview { get; set; } = new();
     /// <summary>Retained for source compatibility. The native confirmation label uses the preview's concrete workload count and does not display this value.</summary>
     [Parameter] public string ConfirmButtonText { get; set; } = string.Empty;
-    private MoDialogHeading? _heading;
     private bool _showAllWorkloads;
     private void Cancel() => MudDialog?.Cancel();
     private void Confirm() { if (Preview.HasRestartableTargets) MudDialog?.Close(DialogResult.Ok(true)); }
-    /// <summary>Drains the owned accessible heading before returning the native result.</summary>
-    public ValueTask DisposeAsync() => _heading?.DisposeAsync() ?? ValueTask.CompletedTask;
     private static string GetKindClass(string kind) => kind switch
     {
         "Service" => "kind--service", "Deployment" => "kind--deployment",
