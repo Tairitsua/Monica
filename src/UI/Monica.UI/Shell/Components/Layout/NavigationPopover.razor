@@ -1,63 +1,60 @@
 @using Microsoft.AspNetCore.Components.Routing
-@using MudBlazor.Interfaces
 @using Monica.UI.Shell.Models
 @using Monica.UI.Shell.Support
 @inject NavigationManager Navigation
 @inject IStringLocalizer<SharedResource> L
 @inject IJSRuntime JSRuntime
-@implements INavigationEventReceiver
 @implements IAsyncDisposable
 
-<div class="mo-navigation-popover @Class" @ref="_activatorRef" @onkeydown="HandleActivatorKeyDown">
-    @if (string.IsNullOrEmpty(Icon))
-    {
-        <MudButton Variant="Variant.Text" Color="Color.Inherit" Class="mud-menu-button-activator"
-                   StartIcon="@StartIcon" EndIcon="@MoIcons.ChevronDown" OnClick="Toggle"
-                   aria-label="@Label" aria-expanded="@(_open ? "true" : "false")" aria-controls="@_popupId">
-            @Label
-        </MudButton>
-    }
-    else
-    {
-        <MudIconButton Icon="@Icon" Color="Color.Inherit" Class="mud-menu-icon-button-activator"
-                       OnClick="Toggle" title="@Label"
-                       aria-label="@Label" aria-expanded="@(_open ? "true" : "false")" aria-controls="@_popupId" />
-    }
-
-    <MudPopover Open="@_open" Class="@PopoverClass" AnchorOrigin="@AnchorOrigin" TransformOrigin="@TransformOrigin"
-                OverflowBehavior="OverflowBehavior.FlipAlways" Elevation="8" Duration="0">
-        @if (_open)
+<div class="mo-navigation-popover @Class">
+    <button type="button" @ref="_activatorRef" class="@(string.IsNullOrEmpty(Icon) ? "mo-button" : "mo-icon-button")"
+            aria-label="@Label" aria-expanded="@(_open ? "true" : "false")" aria-controls="@(_open ? _popupId : null)"
+            title="@(string.IsNullOrEmpty(Icon) ? null : Label)" @onclick="Toggle">
+        @if (string.IsNullOrEmpty(Icon))
         {
-            <MudFocusTrap DefaultFocus="DefaultFocus.FirstChild" Disabled="@OpenOnHover">
-                <div id="@_popupId" class="@SurfaceClass" @onkeydown="HandlePopoverKeyDown">
+            @if (!string.IsNullOrEmpty(StartIcon))
+            {
+                <MoIcon Icon="@StartIcon" Size="16px" />
+            }
+            @Label
+            <MoIcon Icon="@MoIcons.ChevronDown" Size="13px" />
+        }
+        else
+        {
+            <MoIcon Icon="@Icon" />
+        }
+    </button>
+
+    @if (_open)
+    {
+        <div id="@_popupId" popover="manual" class="@PopoverClass" data-align="@(Group is null ? "end" : "center")">
+            <CascadingValue Name="NavigationSelected" Value="@EventCallback.Factory.Create(this, Close)" IsFixed="true">
+                <div class="@SurfaceClass">
                     @if (ShowOverview && Group is { } overviewGroup)
                     {
-                        <CascadingValue Value="@((INavigationEventReceiver)this)" IsFixed="true">
-                            <NavigationMegaMenu Group="@overviewGroup" ActiveItem="@ActiveItem" />
-                        </CascadingValue>
+                        <NavigationMegaMenu Group="@overviewGroup" ActiveItem="@ActiveItem" />
                     }
                     else
                     {
-                    @if (!string.IsNullOrWhiteSpace(Header))
-                    {
-                        @if (ShowOverview)
+                        @if (!string.IsNullOrWhiteSpace(Header))
                         {
-                            <div class="mo-navigation-popover__overview">
-                                <span class="mo-navigation-popover__eyebrow">@L["NavBar:Explore"]</span>
-                                <h2>@Header</h2>
-                                @if (!string.IsNullOrWhiteSpace(HeaderDescription))
-                                {
-                                    <p>@HeaderDescription</p>
-                                }
-                            </div>
+                            @if (ShowOverview)
+                            {
+                                <div class="mo-navigation-popover__overview">
+                                    <span class="mo-navigation-popover__eyebrow">@L["NavBar:Explore"]</span>
+                                    <h2>@Header</h2>
+                                    @if (!string.IsNullOrWhiteSpace(HeaderDescription))
+                                    {
+                                        <p>@HeaderDescription</p>
+                                    }
+                                </div>
+                            }
+                            else
+                            {
+                                <div class="mo-navigation-popover__header">@Header</div>
+                            }
                         }
-                        else
-                        {
-                            <div class="mo-navigation-popover__header">@Header</div>
-                        }
-                    }
-                    <CascadingValue Value="@((INavigationEventReceiver)this)" IsFixed="true">
-                        <MudNavMenu Class="mo-navigation-popover__pages" aria-label="@Label">
+                        <nav class="mo-navigation-popover__pages" aria-label="@Label">
                             @if (Group is { } group)
                             {
                                 <NavigationTree Group="@group" ActiveItem="@ActiveItem" ShowPageIcons="@(!ShowOverview)" />
@@ -71,14 +68,12 @@
                                                        ShowPageIcons="@(!ShowOverview)" />
                                 }
                             }
-                        </MudNavMenu>
-                    </CascadingValue>
+                        </nav>
                     }
                 </div>
-            </MudFocusTrap>
-        }
-    </MudPopover>
-    <MudOverlay Visible="@(_open && !OpenOnHover)" AutoClose="true" OnClosed="Close" Class="mud-overlay-popover" LockScroll="false" />
+            </CascadingValue>
+        </div>
+    }
 </div>
 
 @code {
@@ -131,12 +126,6 @@
     /// <summary>Gets or sets additional presentation classes on the activator wrapper.</summary>
     [Parameter] public string? Class { get; set; }
 
-    /// <summary>Gets or sets the activator's anchor point. Defaults to its bottom-left corner.</summary>
-    [Parameter] public Origin AnchorOrigin { get; set; } = Origin.BottomLeft;
-
-    /// <summary>Gets or sets the popover's transform origin. Defaults to its top-left corner.</summary>
-    [Parameter] public Origin TransformOrigin { get; set; } = Origin.TopLeft;
-
     protected override void OnInitialized()
     {
         _hoverInterop = new NavigationPopoverInteropSession(JSRuntime, this);
@@ -178,7 +167,7 @@
     {
         _open = true;
         _openedByHover = false;
-        _focusFirst = OpenOnHover;
+        _focusFirst = true;
         _restoreFocus = false;
     }
 
@@ -186,30 +175,10 @@
 
     private void Close(bool restoreFocus)
     {
-        _restoreFocus = OpenOnHover && _open && restoreFocus;
+        _restoreFocus = _open && restoreFocus;
         _open = false;
         _openedByHover = false;
         _focusFirst = false;
-    }
-
-    private void HandleActivatorKeyDown(KeyboardEventArgs args)
-    {
-        if (!_disposed && args.Key == "ArrowDown")
-        {
-            OpenWithFocus();
-        }
-        else if (!_disposed && args.Key == "Escape")
-        {
-            Close(restoreFocus: true);
-        }
-    }
-
-    private void HandlePopoverKeyDown(KeyboardEventArgs args)
-    {
-        if (args.Key == "Escape")
-        {
-            Close(restoreFocus: true);
-        }
     }
 
     /// <summary>Receives ordered pointer and outside-dismissal notifications from this menu's browser observer.</summary>
@@ -219,7 +188,7 @@
     [JSInvokable]
     public Task UpdatePointerNavigationAsync(bool open, long interactionVersion) => InvokeAsync(() =>
     {
-        if (_disposed || !OpenOnHover || interactionVersion <= _pointerVersion)
+        if (_disposed || (open && !OpenOnHover) || interactionVersion <= _pointerVersion)
         {
             return;
         }
@@ -240,16 +209,6 @@
         }
 
         StateHasChanged();
-    });
-
-    /// <summary>Closes the popover after any native navigation link click, including the current destination.</summary>
-    public Task OnNavigation() => InvokeAsync(() =>
-    {
-        if (!_disposed && _open)
-        {
-            Close();
-            StateHasChanged();
-        }
     });
 
     private void HandleLocationChanged(object? sender, LocationChangedEventArgs args)

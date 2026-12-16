@@ -17,11 +17,20 @@
         }
         else
         {
-            <MudChip CloseIcon="@MoIcons.Close" T="string" Variant="Variant.Outlined" Size="Size.Small" Disabled="@Disabled"
-                     Icon="@MoIcons.FileText" OnClick="@(() => PreviewAsync(originSession, attachment))"
-                     OnClose="@(Removable ? EventCallback.Factory.Create<MudChip<string>>(this, () => OnRemove.InvokeAsync(attachment)) : default)">
-                @attachment.FileName <span class="attachment-size">@($"{attachment.Size / 1024d:0.#} KB")</span>
-            </MudChip>
+            <span class="mo-chip attachment-document" data-variant="outlined" data-size="small">
+                <button type="button" class="attachment-preview" disabled="@Disabled" @onclick="() => PreviewAsync(originSession, attachment)">
+                    <MoIcon Icon="@MoIcons.FileText" Size="16px" />
+                    <span>@attachment.FileName</span>
+                    <span class="attachment-size">@($"{attachment.Size / 1024d:0.#} KB")</span>
+                </button>
+                @if (Removable)
+                {
+                    <button type="button" class="mo-icon-button" data-size="small" disabled="@Disabled"
+                            aria-label="@L["Workbench:RemoveAttachment", attachment.FileName]" @onclick="() => OnRemove.InvokeAsync(attachment)">
+                        <MoIcon Icon="@MoIcons.Close" Size="14px" />
+                    </button>
+                }
+            </span>
         }
     }
 </div>

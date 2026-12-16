@@ -10,9 +10,9 @@
                 <div class="sw-finding"><MoRichFinding Template="@L["Overview:DocumentFinding"].Value" Values="@Finding" /></div>
             </div>
             <div class="sw-hero__actions">
-                <MudButton Class="mo-vl-button" Variant="Variant.Outlined" StartIcon="@MoIcons.Refresh" OnClick="@(() => Work.RetryAsync(Document.Name))">@L["Overview:Refresh"]</MudButton>
-                <MudButton Class="mo-vl-button" Variant="Variant.Outlined" StartIcon="@MoIcons.Code" OnClick="@(() => Work.OpenRawJson(Document))">JSON</MudButton>
-                <MudButton Class="mo-vl-button" Variant="Variant.Filled" Color="Color.Primary" StartIcon="@MoIcons.Lock" OnClick="@(() => Work.OpenAuth(Document.Name))">@L["Top:Authorize"]</MudButton>
+                <button type="button" class="mo-button mo-vl-button" data-variant="outlined" @onclick="@(() => Work.RetryAsync(Document.Name))"><MoIcon Icon="@MoIcons.Refresh" />@L["Overview:Refresh"]</button>
+                <button type="button" class="mo-button mo-vl-button" data-variant="outlined" @onclick="@(() => Work.OpenRawJson(Document))"><MoIcon Icon="@MoIcons.Code" />JSON</button>
+                <button type="button" class="mo-button mo-vl-button" data-tone="primary" data-variant="filled" @onclick="@(() => Work.OpenAuth(Document.Name))"><MoIcon Icon="@MoIcons.Lock" />@L["Top:Authorize"]</button>
             </div>
         </div>
         <MoFactGrid Facts="@Facts" Class="mo-vl-facts--strip sw-facts-4" />

@@ -37,11 +37,11 @@ public sealed class MarkdownDocumentSearchStateTests
                 searcher,
                 NullLogger<MarkdownFacade>.Instance),
             Options.Create(new ModuleMarkdownOption()),
-            Options.Create(new ModuleMarkdownUIOption()),
+            Options.Create(new ModuleMarkdownUIOption { DocumentSearchDebounceMilliseconds = 0 }),
             currentGroup: null,
             currentCulture: null);
 
-        var search = state.OnQueryDebouncedAsync("lifetime");
+        var search = state.OnQueryChangedAsync("lifetime");
         await searchStarted.Task.WaitAsync(TestContext.Current.CancellationToken);
         state.IsSearching.Should().BeTrue();
 
@@ -58,12 +58,41 @@ public sealed class MarkdownDocumentSearchStateTests
         state.Results.Should().BeEmpty();
         state.IsSearching.Should().BeFalse();
 
-        state.OnQueryChanged("late query");
+        await state.OnQueryChangedAsync("late query");
         await state.OnIncludeAllKnowledgeBasesChangedAsync(true);
 
         state.Query.Should().Be("lifetime");
         state.IncludeAllKnowledgeBases.Should().BeFalse();
         state.Results.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task ScopeChange_ShouldBypassDebounceAndCancelSupersededInputBeforeProviderAdmission()
+    {
+        var searcher = Substitute.For<IMarkdownDocumentSearcher>();
+        var queries = new List<string>();
+        searcher.SearchAsync(Arg.Any<MarkdownDocumentSearchRequest>(), Arg.Any<CancellationToken>()).Returns(call =>
+        {
+            queries.Add(call.Arg<MarkdownDocumentSearchRequest>().Query);
+            return Task.FromResult<IReadOnlyList<MarkdownDocumentSearchResult>>([CreateResult()]);
+        });
+        await using var state = new MarkdownDocumentSearchState(
+            new MarkdownFacade(TestPermissions.AllowAll(), Substitute.For<IMarkdownDocumentCatalog>(), searcher, NullLogger<MarkdownFacade>.Instance),
+            Options.Create(new ModuleMarkdownOption()),
+            Options.Create(new ModuleMarkdownUIOption { DocumentSearchDebounceMilliseconds = 60_000 }), null, "en-US");
+
+        var first = state.OnQueryChangedAsync("old");
+        var latest = state.OnQueryChangedAsync("latest");
+        await state.OnIncludeAllKnowledgeBasesChangedAsync(true);
+        await Task.WhenAll(first, latest).WaitAsync(TestContext.Current.CancellationToken);
+        state.Results.Should().ContainSingle();
+        var draft = state.OnQueryChangedAsync("uncommitted");
+        state.Results.Should().BeEmpty();
+        await state.DisposeAsync();
+        await draft;
+
+        queries.Should().Equal("latest");
+        state.IsSearching.Should().BeFalse();
     }
 
     private static MarkdownDocumentSearchResult CreateResult()
@@ -112,8 +141,8 @@ public sealed class MarkdownDocumentSearchStateTests
         };
         var state = new MarkdownDocumentSearchState(
             new MarkdownFacade(TestPermissions.AllowAll(), catalog, searcher, NullLogger<MarkdownFacade>.Instance),
-            Options.Create(new ModuleMarkdownOption()), Options.Create(new ModuleMarkdownUIOption()), originalGroup, "zh-CN");
-        var search = state.OnQueryDebouncedAsync("lifetime");
+            Options.Create(new ModuleMarkdownOption()), Options.Create(new ModuleMarkdownUIOption { DocumentSearchDebounceMilliseconds = 0 }), originalGroup, "zh-CN");
+        var search = state.OnQueryChangedAsync("lifetime");
         await started.Task.WaitAsync(TestContext.Current.CancellationToken);
         // A new group snapshot invalidates results even when the requested culture remains the same.
         var nextGroup = nextCulture == "en-US" ? originalGroup : new MarkdownDocumentGroup
@@ -153,12 +182,11 @@ public sealed class MarkdownDocumentSearchStateTests
         });
         await using var state = new MarkdownDocumentSearchState(
             new MarkdownFacade(TestPermissions.AllowAll(), Substitute.For<IMarkdownDocumentCatalog>(), searcher, NullLogger<MarkdownFacade>.Instance),
-            Options.Create(new ModuleMarkdownOption()), Options.Create(new ModuleMarkdownUIOption()), null, "zh-CN");
-        var first = state.OnQueryDebouncedAsync("first");
+            Options.Create(new ModuleMarkdownOption()), Options.Create(new ModuleMarkdownUIOption { DocumentSearchDebounceMilliseconds = 0 }), null, "zh-CN");
+        var first = state.OnQueryChangedAsync("first");
         await firstStarted.Task.WaitAsync(TestContext.Current.CancellationToken);
 
-        state.OnQueryChanged("latest");
-        await state.OnQueryDebouncedAsync("latest");
+        await state.OnQueryChangedAsync("latest");
         firstCompletion.TrySetResult([CreateResult()]);
         await first;
 

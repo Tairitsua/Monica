@@ -48,23 +48,15 @@ function calculateVisibleCategoryCount(desktopNav, measurementRail, maxVisibleCa
     return 0;
 }
 
-export async function focusContextNavigation(tree) {
-    const previousFocus = document.activeElement;
-    // Inherited visibility can remain hidden until the drawer's opening transition resolves.
-    while (tree.isConnected && document.activeElement === previousFocus &&
-        tree.closest(".mo-context-navigation.mud-drawer--open") &&
-        !window.matchMedia("(max-width: 929px)").matches) {
-        const target = window.getTabbableElements(tree)[0];
-        if (!target) {
-            return;
-        }
+export function focusFirstNavigation(root) {
+    const target = Array.from(root.querySelectorAll('a[href],button:not(:disabled)'))
+        .find(element => element.getClientRects().length && getComputedStyle(element).visibility === 'visible');
+    target?.focus({ preventScroll: true });
+}
 
-        if (window.getComputedStyle(target).visibility === "visible" && target.getClientRects().length > 0) {
-            target.focus({ preventScroll: true });
-            return;
-        }
-
-        await new Promise(resolve => window.requestAnimationFrame(resolve));
+export function focusContextNavigation(tree) {
+    if (tree?.isConnected && !window.matchMedia("(max-width: 929px)").matches) {
+        focusFirstNavigation(tree);
     }
 }
 
@@ -117,7 +109,7 @@ export function createNavBarLayoutObserver(
         }
 
         const layout = desktopNav.closest(".mo-layout");
-        const context = layout?.querySelector(".mo-context-navigation.mud-drawer--open");
+        const context = layout?.querySelector(".mo-context-navigation");
         if (!context || context.getClientRects().length === 0) {
             return;
         }

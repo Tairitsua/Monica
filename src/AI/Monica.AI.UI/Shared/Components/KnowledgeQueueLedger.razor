@@ -38,8 +38,8 @@
         <div class="kr-batch-bar">
             <div class="kr-button-row">
                 <b>@K("selectedCount", Selected.Length)</b>
-                <MudButton Size="Size.Small" Disabled="@(!Visible.Any(CanSelect))" OnClick="SelectEligibleAsync">@K("selectEligible")</MudButton>
-                <MudButton Size="Size.Small" Disabled="@(Selected.Length == 0)" OnClick="@(() => SetSelection.InvokeAsync([]))">@K("clearSelection")</MudButton>
+                <button type="button" class="mo-button" data-variant="text" data-size="small" disabled="@(!Visible.Any(CanSelect))" @onclick="SelectEligibleAsync">@K("selectEligible")</button>
+                <button type="button" class="mo-button" data-variant="text" data-size="small" disabled="@(Selected.Length == 0)" @onclick="@(() => SetSelection.InvokeAsync([]))">@K("clearSelection")</button>
                 @if (HiddenCount > 0) { <MoValueMark Role="MoVisualRole.Warning">@K("hiddenSelected", HiddenCount)</MoValueMark> }
                 @if (Selected.Select(d => d.KnowledgeBaseId).Distinct().Count() is > 1 and var targetCount)
                 {
@@ -51,8 +51,7 @@
                     <input type="number" min="1" max="10" value="@Concurrency" @onchange="ChangeConcurrencyAsync" />
                 </label>
                 <MoAuthorize Permission="@RAGPermissions.Manage" Context="access">
-                    <MudButton Size="Size.Small" Variant="Variant.Filled" Color="Color.Primary" StartIcon="@MoIcons.Play"
-                               Disabled="@(Busy || Selected.Length == 0)" OnClick="@(() => StartBatches.InvokeAsync(Selected))">@K("indexSelected")</MudButton>
+                    <button type="button" class="mo-button" data-tone="primary" data-variant="filled" data-size="small" disabled="@(Busy || Selected.Length == 0)" @onclick="@(() => StartBatches.InvokeAsync(Selected))"><MoIcon Icon="@MoIcons.Play" />@K("indexSelected")</button>
                 </MoAuthorize>
             </div>
         </div>
@@ -63,7 +62,7 @@
             <MoIcon Icon="@MoIcons.FileText" Size="24px" />
             <h3>@K(Documents.Count == 0 ? "emptyDocsTitle" : "noMatchDocs")</h3>
             @if (Documents.Count == 0) { <p>@K(IsCollection ? "emptyDocsDesc" : "noRagDocuments")</p> }
-            <MudButton Variant="Variant.Outlined" Size="Size.Small" OnClick="@ClearFilters">@K("clearFilters")</MudButton>
+            <button type="button" class="mo-button" data-variant="outlined" data-size="small" @onclick="@ClearFilters">@K("clearFilters")</button>
         </MoContentState>
     }
     else

@@ -51,14 +51,13 @@
 .trajectory-summary > span + span::before { content: ""; width: 3px; height: 3px; border-radius: 50%; background: var(--mo-color-input-border); }
 .trace-failure-count { color: color-mix(in srgb, var(--mo-color-error) 78%, var(--mo-color-text)); font-weight: 600; }
 .trajectory-toolbar-right ::deep .trajectory-search { width: clamp(116px, 24cqi, 186px); max-width: 100%; margin: 0; }
-.trajectory-toolbar-right ::deep .trajectory-search .mud-input { min-height: 28px; margin: 0; padding-inline-start: 8px; border-radius: 7px; }
-.trajectory-toolbar-right ::deep .trajectory-search input { height: 26px; padding: 0 6px; font-size: 12px; }
-.trajectory-toolbar-right ::deep .trajectory-search .mud-input-adornment { margin: 0; }
-.trajectory-toolbar-right ::deep .trajectory-search .mud-icon-root,
-.timeline-actions ::deep .mud-icon-root { width: 14px; height: 14px; font-size: 14px; }
+.trajectory-toolbar-right .trajectory-search { min-height: 28px; margin: 0; padding: 3px 8px; font-size: 12px; border-radius: 7px; }
+
+.trajectory-toolbar-right ::deep .trajectory-search .mo-icon,
+.timeline-actions ::deep .mo-icon { width: 14px; height: 14px; font-size: 14px; }
 .timeline-actions { display: flex; align-items: center; gap: 2px; flex: none; }
-.timeline-actions ::deep .mud-icon-button { width: 25px; height: 25px; padding: 4px; }
-.timeline-actions ::deep .mud-button { min-width: 0; min-height: 25px; padding: 0 6px; font-size: 11.5px; text-transform: none; }
+.timeline-actions ::deep .mo-icon-button { width: 25px; height: 25px; padding: 4px; }
+.timeline-actions .mo-button { min-width: 0; min-height: 25px; padding: 0 6px; font-size: 11.5px; text-transform: none; }
 
 .trajectory-strip { flex: none; padding: 8px 14px 6px; border-bottom: 1px solid var(--mo-color-divider); background: var(--mo-color-background); }
 .trajectory-timeline { display: grid; grid-template-columns: 44px minmax(0, 1fr); align-items: start; gap: 8px; }

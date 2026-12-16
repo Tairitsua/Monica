@@ -93,6 +93,7 @@
     "NotificationsTooltip": "通知",
     "LanguageTooltip": "Language / 语言",
     "UserMenu": {
+      "Label": "账户",
       "Profile": "个人资料",
       "Settings": "设置",
       "Logout": "退出登录"

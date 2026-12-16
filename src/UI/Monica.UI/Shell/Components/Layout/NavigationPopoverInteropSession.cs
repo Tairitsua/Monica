@@ -27,7 +27,7 @@ internal sealed class NavigationPopoverInteropSession : IAsyncDisposable
         _lifetimeToken = _lifetimeCancellation.Token;
     }
 
-    /// <summary>Connects the rendered trigger to its portaled popup and publishes the current interaction mode.</summary>
+    /// <summary>Connects the rendered trigger to its top-layer popup and publishes the current interaction mode.</summary>
     internal async Task SynchronizeAsync(
         ElementReference activator,
         string popupId,

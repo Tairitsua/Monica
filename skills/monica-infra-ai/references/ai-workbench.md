@@ -1,12 +1,12 @@
 # AI operator workbench
 
-`monica.AddAIUI()` adds the packaged AI Assistant chat interface and administration pages along with knowledge-base inventory, skill, MCP, localization, and shell dependencies. Complete a Web host with `app.UseMonica()` and `app.MapMonica()`, and configure at least one provider via [chat and providers](chat-and-providers.md).
+`monica.AddAIUI()` adds the AI Assistant chat interface and administration pages to the Console document with knowledge-base, skill, MCP and localization services. Add `monica.AddUIShell()` only when the host needs shared navigation. Complete a Web host with `app.UseMonica()` and `app.MapMonica()`, and configure at least one provider via [chat and providers](chat-and-providers.md).
 
 ## Routes and authorization
 
 | Route | Purpose |
 | --- | --- |
-| AI Assistant (chat page) | Interactive streaming chat, trajectory inspection, attachments, and per-conversation settings. |
+| `/ai-chat` | Interactive streaming chat, trajectory inspection, attachments, and per-conversation settings. |
 | `/ai-providers` | Runtime provider & model overrides, model discovery, and explicit connection/inference probes. |
 | `/ai/capabilities` | Runtime skills catalog, gate status, and file-root diagnostics. |
 | `/ai/capabilities/mcp` | Inbound/outbound MCP servers, external profiles, connectivity tests, and skill-pack export. |

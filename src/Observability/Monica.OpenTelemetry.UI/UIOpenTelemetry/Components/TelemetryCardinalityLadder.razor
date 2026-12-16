@@ -78,11 +78,9 @@
         <div class="telemetry-ladder-tail">
             <span><i class="telemetry-kind-mark histogram mo-vl-role--success" aria-hidden="true"></i>@L["Ladder:Tail", _tail.Length,
                 _tail.Max(item => item.SeriesCount), Capacity, _tail.Count(item => item.Unmeasured)]</span>
-            <MudButton Class="mo-vl-button" Ripple="false" Variant="Variant.Outlined" Size="Size.Small"
-                       StartIcon="@(_expanded ? MoIcons.ChevronUp : MoIcons.ChevronDown)"
-                       OnClick="@(() => _expanded = !_expanded)" aria-expanded="@(_expanded ? "true" : "false")">
+            <button type="button" class="mo-button mo-vl-button" data-variant="outlined" data-size="small" @onclick="@(() => _expanded = !_expanded)" aria-expanded="@(_expanded ? "true" : "false")"><MoIcon Icon="@(_expanded ? MoIcons.ChevronUp : MoIcons.ChevronDown)" />
                 @(_expanded ? L["Ladder:Collapse"] : L["Ladder:Expand", _ordered.Length])
-            </MudButton>
+            </button>
         </div>
     }
     <div class="telemetry-ladder-readout" aria-live="polite">

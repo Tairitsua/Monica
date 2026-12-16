@@ -1,8 +1,14 @@
 <div class="setting-label">
     <span>@Label</span>
-    <MudTooltip Text="@Help" Placement="Placement.Top">
-        <MudIconButton Class="mo-vl-icon-button" Ripple="false" Icon="@MoIcons.Info" Size="Size.Small" aria-label="@Label" />
-    </MudTooltip>
+    <MoPopover Context="help">
+        <span @attributes="help.Root">
+            <button type="button" class="mo-icon-button" data-size="small" aria-label="@Label" title="@Help"
+                    aria-describedby="@help.Popup["id"]" @attributes="help.Trigger">
+                <MoIcon Icon="@MoIcons.Info" Size="15px" />
+            </button>
+            <span popover="manual" @attributes="help.Popup" class="setting-guidance">@Help</span>
+        </span>
+    </MoPopover>
 </div>
 
 @code {

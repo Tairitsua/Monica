@@ -5,9 +5,9 @@ h3 { margin: 0; font-size: 17px; font-weight: 500; }
 p { margin: 5px 0 0; font-size: 13px; color: var(--mo-color-text-muted); line-height: 1.6; }
 .import-methods { display: grid; grid-template-columns: minmax(0, 1fr) minmax(170px, .45fr); align-items: center; gap: 24px; }
 .markdown-import { display: flex; align-items: center; gap: 12px; min-width: 0; }
-.markdown-import ::deep .mud-input-control { flex: 1; min-width: 0; }
-.markdown-import ::deep .mud-button-root { flex-shrink: 0; }
+.markdown-import .mo-field { flex: 1; min-width: 0; }
+.markdown-import .mo-button { flex-shrink: 0; }
 .file-import { border-left: 1px solid var(--mo-color-border); padding-left: 24px; display: flex; flex-direction: column; align-items: flex-start; gap: 4px; min-width: 0; }
 .file-import > span { color: var(--mo-color-text-muted); font-size: 12px; line-height: 1.6; }
 @container import-shelf (max-width: 720px) { .import-methods { grid-template-columns: 1fr; gap: 12px; } .file-import { border-left: 0; border-top: 1px solid var(--mo-color-border); padding: 12px 0 0; flex-direction: row; align-items: center; gap: 14px; flex-wrap: wrap; } }
-@media (max-width: 600px) { .import-shelf { padding: 16px 20px; } .markdown-import { align-items: stretch; flex-direction: column; } .markdown-import ::deep .mud-button-root { align-self: flex-start; } }
+@media (max-width: 600px) { .import-shelf { padding: 16px 20px; } .markdown-import { align-items: stretch; flex-direction: column; } .markdown-import .mo-button { align-self: flex-start; } }

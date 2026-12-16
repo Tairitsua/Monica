@@ -124,8 +124,35 @@
     border-bottom: 1px solid var(--mo-color-border);
 }
 
-.doc-pane-content { min-width: 0; max-height: 100dvh; }
-.doc-pane-content ::deep :is(.sidebar, .toc-panel) { max-height: 100dvh; }
+.doc-temporary-pane {
+    position: fixed;
+    inset: 0;
+    box-sizing: border-box;
+    width: min(330px, 88vw);
+    max-width: 100vw;
+    height: 100dvh;
+    max-height: 100dvh;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: var(--mo-color-surface);
+    color: var(--mo-color-text);
+    overscroll-behavior: contain;
+}
+
+.doc-temporary-pane[data-markdown-drawer="tree"] { margin-inline-end: auto; }
+.doc-temporary-pane[data-markdown-drawer="outline"] { margin-inline-start: auto; }
+.doc-temporary-pane::backdrop { background: var(--mo-color-overlay); }
+.doc-temporary-pane ::deep :is(.sidebar, .toc-panel) { max-height: 100dvh; }
+
+.doc-copy-feedback {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+}
 
 @container page (max-width: 720px) {
     .doc-page { --mo-vl-masthead-seal-size: 48px; padding: 16px 14px 32px; gap: 12px; }

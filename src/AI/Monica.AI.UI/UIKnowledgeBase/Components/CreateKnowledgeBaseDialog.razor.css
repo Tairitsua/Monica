@@ -18,11 +18,7 @@ textarea.knowledge-form-input { padding: 8px 10px; resize: vertical; }
 .knowledge-form-help { color: var(--mo-color-text-muted); }
 .knowledge-form-error { color: color-mix(in srgb,var(--mo-color-error) 84%,var(--mo-color-text)); }
 .knowledge-dialog-actions { display: flex; justify-content: flex-end; align-items: center; flex-wrap: wrap; gap: 8px; width: 100%; padding: 18px 22px; }
-.knowledge-dialog-actions ::deep .mud-button-root { min-height: 34px; padding-inline: 14px; font-size: 13px; line-height: 1.35; }
-.knowledge-dialog-actions ::deep .mud-button-filled-primary:disabled {
-    background: color-mix(in srgb,var(--mo-color-accent) 50%,var(--mo-color-surface)) !important;
-    color: var(--mo-color-on-accent) !important;
-}
-.knowledge-dialog-actions ::deep .mud-button-icon-start { margin-inline: 0 6px; }
-.knowledge-dialog-actions ::deep .mud-button-icon-start .mud-icon-root { width: 14px; height: 14px; }
+.knowledge-dialog-actions .mo-button { min-height: 34px; padding-inline: 14px; font-size: 13px; line-height: 1.35; }
+
+.knowledge-dialog-actions ::deep .mo-button > .mo-icon { width: 14px; height: 14px; }
 @media (max-width: 600px) { .knowledge-base-fields, .knowledge-dialog-actions { padding-inline: 16px; } }

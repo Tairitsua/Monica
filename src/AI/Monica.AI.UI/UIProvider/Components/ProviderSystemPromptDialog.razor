@@ -12,36 +12,28 @@
     <ChildContent>
         <div class="prompt-form">
 
-        <MudTextField T="string"
-                      @bind-Value="_prompt"
-                      Variant="Variant.Outlined"
-                      Lines="6"
-                      Sizing="InputSizing.Auto"
-                      MaxLines="12"
-                      Label="@L["Provider:Settings:SystemPrompt"]"
-                      ReadOnly="@IsReadOnly"
-                      Class="prompt-input" />
+        <label class="mo-field"><span>@L["Provider:Settings:SystemPrompt"]</span><textarea class="mo-input prompt-input" aria-label="@L["Provider:Settings:SystemPrompt"]" @bind="_prompt" rows="6" readonly="@IsReadOnly"></textarea></label>
 
         @if (IsReadOnly)
         {
-            <MudText Typo="Typo.body2">
+            <p class="mo-text mo-body2">
                 @L["Provider:Settings:ReadOnlyMessage"]
-            </MudText>
+            </p>
         }
         else
         {
-            <MudText Typo="Typo.body2">
+            <p class="mo-text mo-body2">
                 @L["Provider:Settings:NewSessionMessage"]
-            </MudText>
+            </p>
         }
         </div>
     </ChildContent>
     <FooterContent>
         <div class="prompt-dialog-actions">
-        <MudButton Class="mo-vl-button" Ripple="false" Variant="Variant.Text" OnClick="Cancel">@L["Common:Actions:Close"]</MudButton>
-        <MudButton Class="mo-vl-button" Ripple="false" Variant="Variant.Filled" Color="Color.Primary" OnClick="Save" Disabled="@IsReadOnly">
+        <button type="button" class="mo-button" data-variant="text" @onclick="Cancel">@L["Common:Actions:Close"]</button>
+        <button type="button" class="mo-button" data-tone="primary" data-variant="filled" disabled="@IsReadOnly" @onclick="Save">
             @L["Common:Actions:Save"]
-        </MudButton>
+        </button>
         </div>
     </FooterContent>
 </MoDialog>

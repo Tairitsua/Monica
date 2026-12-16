@@ -1,0 +1,80 @@
+@using Microsoft.Extensions.Localization
+@using Monica.AI.KnowledgeBase.Models
+@using Monica.AI.UI.Localization
+@using Monica.UI.Localization
+@inject IStringLocalizer<AIResource> L
+@inject IStringLocalizer<SharedResource> Shared
+
+<div class="document-table">
+    @if (Items.Count == 0)
+    {
+        @EmptyContent
+    }
+    else
+    {
+        <table class="mo-table" aria-label="@Label">
+            <thead>
+                <tr>@HeaderContent</tr>
+            </thead>
+            <tbody>
+                @foreach (var item in Items.Skip((_page - 1) * _pageSize).Take(_pageSize))
+                {
+                    <tr @key="item.Id">@RowContent(item)</tr>
+                }
+            </tbody>
+        </table>
+        <nav class="mo-pager" aria-label="@Shared["Pager:Navigation"]">
+            <span class="document-range" role="status">@Shared["Pager:Range", (_page - 1) * _pageSize + 1, Math.Min(_page * _pageSize, Items.Count), Items.Count]</span>
+            <select class="mo-input" aria-label="@L["KnowledgeWorkbench:RowsPerPage"]" @bind="_pageSize" @bind:after="ResetPage">
+                <option value="10">10</option>
+                <option value="25">25</option>
+                <option value="50">50</option>
+            </select>
+            <button type="button" class="mo-icon-button" data-size="small" disabled="@(_page == 1)"
+                    aria-label="@L["KnowledgeWorkbench:FirstPage"]" @onclick="ResetPage">
+                <MoIcon Icon="@MoIcons.FirstPage" />
+            </button>
+            <button type="button" class="mo-icon-button" data-size="small" disabled="@(_page == 1)"
+                    aria-label="@Shared["Pager:Previous"]" @onclick="() => _page = Math.Max(_page - 1, 1)">
+                <MoIcon Icon="@MoIcons.ChevronLeft" />
+            </button>
+            <span>@Shared["Pager:Position", _page, PageCount]</span>
+            <button type="button" class="mo-icon-button" data-size="small" disabled="@(_page == PageCount)"
+                    aria-label="@Shared["Pager:Next"]" @onclick="() => _page = Math.Min(_page + 1, PageCount)">
+                <MoIcon Icon="@MoIcons.ChevronRight" />
+            </button>
+            <button type="button" class="mo-icon-button" data-size="small" disabled="@(_page == PageCount)"
+                    aria-label="@L["KnowledgeWorkbench:LastPage"]" @onclick="() => _page = PageCount">
+                <MoIcon Icon="@MoIcons.LastPage" />
+            </button>
+        </nav>
+    }
+</div>
+
+@code {
+    /// <summary>Localized accessible name of the document collection.</summary>
+    [Parameter, EditorRequired] public required string Label { get; set; }
+    /// <summary>Filtered documents. The owner retains selection across pages and filters.</summary>
+    [Parameter, EditorRequired] public required IReadOnlyList<DocumentQueueItem> Items { get; set; }
+    /// <summary>Changes reset the page while retaining the selected page size.</summary>
+    [Parameter, EditorRequired] public (string Search, DocumentStatus? Status) Filter { get; set; }
+    /// <summary>Column headers, each with scope="col".</summary>
+    [Parameter, EditorRequired] public required RenderFragment HeaderContent { get; set; }
+    /// <summary>Cells for one visible document. Supply localized data-label attributes for compact layouts.</summary>
+    [Parameter, EditorRequired] public required RenderFragment<DocumentQueueItem> RowContent { get; set; }
+    /// <summary>Empty collection or filter feedback.</summary>
+    [Parameter, EditorRequired] public required RenderFragment EmptyContent { get; set; }
+
+    private (string Search, DocumentStatus? Status) _lastFilter;
+    private int _page = 1;
+    private int _pageSize = 10;
+    private int PageCount => 1 + (Items.Count - 1) / _pageSize;
+
+    protected override void OnParametersSet()
+    {
+        _page = _lastFilter == Filter ? Math.Min(_page, PageCount) : 1;
+        _lastFilter = Filter;
+    }
+
+    private void ResetPage() => _page = 1;
+}

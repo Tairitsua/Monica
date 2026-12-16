@@ -20,14 +20,14 @@
     transition: background-color 120ms ease, color 120ms ease, box-shadow 120ms ease;
 }
 
-.navbar-actions ::deep .action-button :is(.mud-icon-root, .mo-icon) {
+.navbar-actions ::deep .action-button .mo-icon {
     width: 17px;
     height: 17px;
     font-size: 17px;
 }
 
 /* Square corner-bracket silhouettes carry more optical area than circular icons at the same box size. */
-.navbar-actions ::deep .action-button--focus :is(.mud-icon-root, .mo-icon) {
+.navbar-actions ::deep .action-button--focus .mo-icon {
     width: 15px;
     height: 15px;
     font-size: 15px;
@@ -44,23 +44,15 @@
     box-shadow: var(--mo-shell-selected-shadow);
 }
 
-.user-menu-host,
-.user-menu-host ::deep .mud-menu,
-.user-menu-host ::deep .mud-menu-activator {
-    display: inline-flex;
-    align-items: center;
-}
-
-.user-menu-host ::deep .mud-menu-activator {
-    border-radius: 8px;
-}
-
-.user-menu-host ::deep .mud-menu-activator:focus-visible {
+.user-button:focus-visible {
     outline: 2px solid var(--mo-color-accent);
     outline-offset: 2px;
 }
 
 .user-button {
+    border: 0;
+    background: transparent;
+    font: inherit;
     display: inline-flex;
     align-items: center;
     gap: 8px;
@@ -78,7 +70,7 @@
     background: var(--mo-color-shell-frame-hover);
 }
 
-.user-button.is-open {
+.user-button[aria-expanded="true"] {
     background: var(--mo-color-surface);
     box-shadow: var(--mo-shell-selected-shadow);
 }
@@ -89,7 +81,7 @@
     transition: transform 140ms ease, color 120ms ease;
 }
 
-.user-button.is-open ::deep .user-chevron {
+.user-button[aria-expanded="true"] ::deep .user-chevron {
     color: var(--mo-color-accent);
     transform: rotate(180deg);
 }

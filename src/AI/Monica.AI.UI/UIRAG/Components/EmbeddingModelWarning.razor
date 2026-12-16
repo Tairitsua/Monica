@@ -5,27 +5,27 @@
 @if (ShouldShow)
 {
     <div class="embedding-warning-wrapper">
-        <MudAlert Icon="@MoIcons.Warning" Severity="Severity.Warning" Variant="Variant.Filled" Dense="true" Class="warning-alert">
+        <div class="mo-alert warning-alert" data-tone="warning" data-variant="filled" role="status"><MoIcon Icon="@MoIcons.Warning" /><div>
             <div class="warning-content">
                 <div class="warning-header">
-                    <MudText Typo="Typo.body2" Class="warning-title">@L["RAG:EmbeddingModel:Warning:Title"]</MudText>
+                    <p class="mo-text mo-body2 warning-title">@L["RAG:EmbeddingModel:Warning:Title"]</p>
                 </div>
                 <div class="warning-details">
-                    <MudText Typo="Typo.caption">
+                    <span class="mo-text mo-caption">
                         @L["RAG:EmbeddingModel:Warning:CurrentModel", CurrentModelId]
-                    </MudText>
-                    <MudText Typo="Typo.caption">
+                    </span>
+                    <span class="mo-text mo-caption">
                         @L["RAG:EmbeddingModel:Warning:KBModel", KnowledgeBaseModelId]
-                    </MudText>
+                    </span>
                     @if (!string.IsNullOrEmpty(AdditionalMessage))
                     {
-                        <MudText Typo="Typo.caption" Class="warning-message">
+                        <span class="mo-text mo-caption warning-message">
                             @AdditionalMessage
-                        </MudText>
+                        </span>
                     }
                 </div>
             </div>
-        </MudAlert>
+        </div></div>
     </div>
 }
 

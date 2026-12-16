@@ -10,9 +10,11 @@
     }
     else
     {
-        <MudCheckBox CheckedIcon="@MoIcons.Check" UncheckedIcon="@MoIcons.Close" IndeterminateIcon="@MoIcons.Help"
-                     T="bool?" Value="@Value" ValueChanged="@ValueChanged" TriState="true" Dense="true" Disabled="@Disabled"
-                     Label="@L["Workspace:PipLabel", Label, L[StatusKey].Value]" />
+        <button type="button" role="checkbox" aria-checked="@(Value switch { true => "true", false => "false", _ => "mixed" })"
+                class="capability-toggle" disabled="@Disabled" @onclick="Toggle">
+            <MoIcon Icon="@(Value switch { true => MoIcons.Check, false => MoIcons.Close, _ => MoIcons.Help })" Size="13px" />
+            <span>@L["Workspace:PipLabel", Label, L[StatusKey].Value]</span>
+        </button>
     }
 </span>
 
@@ -27,6 +29,8 @@
     [Parameter] public bool Disabled { get; set; }
     /// <summary>Shows the required capability as an informational mark.</summary>
     [Parameter] public bool Locked { get; set; }
+
+    private Task Toggle() => ValueChanged.InvokeAsync(Value switch { null => true, true => false, false => null });
 
     private string Tone => Value switch { true => "mo-vl-role--success", false => "mo-vl-role--neutral", _ => "mo-vl-role--warning" };
     private string StatusKey => Value switch { true => "Workspace:Confirmed", false => "Workspace:Unsupported", _ => "Workspace:Unverified" };

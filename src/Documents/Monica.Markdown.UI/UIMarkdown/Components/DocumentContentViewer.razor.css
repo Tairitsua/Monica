@@ -73,7 +73,7 @@
 .empty-article { color: var(--mo-color-text-muted); font-style: italic; }
 .markdown-body ::deep .mo-markdown-body { font-size: var(--doc-prose-size); line-height: 1.78; }
 .markdown-body ::deep .mo-markdown-body > :is(p, ul, ol, blockquote) { max-width: 72ch; }
-.markdown-body ::deep p.mud-typography { font-size: var(--doc-prose-size); line-height: 1.78; color: var(--mo-color-text); }
+.markdown-body ::deep p { font-size: var(--doc-prose-size); line-height: 1.78; color: var(--mo-color-text); }
 .markdown-body ::deep .mo-markdown-host .mo-markdown-body > p { margin: 0 0 16px; }
 .markdown-body ::deep .mo-markdown-host .mo-markdown-body > :is(ul, ol) { margin: 0 0 18px; padding-inline-start: 22px; }
 .markdown-body ::deep .mo-markdown-body li { margin-bottom: 6px; }
@@ -156,15 +156,14 @@
 }
 .markdown-body ::deep .mo-markdown-body blockquote p { font: inherit; }
 .markdown-body ::deep .mo-markdown-body blockquote > :last-child { margin-bottom: 0; }
-.markdown-body ::deep .mo-markdown-body .mud-simple-table {
+.markdown-body ::deep .mo-markdown-body .mo-markdown-table {
     margin: 18px 0 22px;
     border-radius: 9px;
     background: var(--mo-color-surface);
     box-shadow: 0 0 0 1px var(--mo-color-border);
 }
-.markdown-body ::deep .mud-simple-table .mud-table-container { overflow: visible; }
-.markdown-body ::deep .mud-simple-table table { border-collapse: collapse; }
-.markdown-body ::deep .mud-simple-table .mud-table-container :is(th, td) {
+.markdown-body ::deep .mo-markdown-table table { border-collapse: collapse; }
+.markdown-body ::deep .mo-markdown-table :is(th, td) {
     padding: 10px 14px;
     border-inline: 0;
     border-bottom: 1px solid var(--mo-color-divider);
@@ -174,16 +173,16 @@
     font-size: 13.5px;
     line-height: 1.55;
 }
-.markdown-body ::deep .mud-simple-table .mud-table-container p.mud-typography { font: inherit; color: inherit; }
-.markdown-body ::deep .mud-simple-table .mud-table-container th {
+.markdown-body ::deep .mo-markdown-table p { font: inherit; color: inherit; }
+.markdown-body ::deep .mo-markdown-table th {
     background: color-mix(in srgb, var(--mo-color-accent) 4.5%, var(--mo-color-surface-muted));
     color: var(--mo-color-text);
     font-size: 12.5px;
     font-weight: 600;
     white-space: nowrap;
 }
-.markdown-body ::deep .mud-simple-table tbody tr:last-child td { border-bottom: 0; }
-.markdown-body ::deep .mud-simple-table tbody tr:hover { background: color-mix(in srgb, var(--mo-color-text) 2%, var(--mo-color-surface)); }
+.markdown-body ::deep .mo-markdown-table tbody tr:last-child td { border-bottom: 0; }
+.markdown-body ::deep .mo-markdown-table tbody tr:hover { background: color-mix(in srgb, var(--mo-color-text) 2%, var(--mo-color-surface)); }
 .markdown-body ::deep .mo-markdown-search-hit {
     color: var(--mo-color-text);
     background: color-mix(in srgb, var(--mo-color-warning) 28%, var(--mo-color-surface));

@@ -13,12 +13,10 @@
         </div>
         @if (OnClose.HasDelegate)
         {
-            <MudIconButton Icon="@MoIcons.Close"
-                           Size="Size.Small"
-                           OnClick="OnClose"
-                           title="@L["MarkdownViewer:Toolbar:HideOutline"]"
-                           aria-label="@L["MarkdownViewer:Toolbar:HideOutline"]"
-                           Class="mo-vl-icon-button" data-markdown-close-pane="true" />
+            <button type="button" class="mo-icon-button" data-size="small" @onclick="OnClose"
+                    title="@L["MarkdownViewer:Toolbar:HideOutline"]" aria-label="@L["MarkdownViewer:Toolbar:HideOutline"]" data-markdown-close-pane="true">
+                <MoIcon Icon="@MoIcons.Close" Size="16px" />
+            </button>
         }
     </div>
 

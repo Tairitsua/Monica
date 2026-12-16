@@ -23,7 +23,6 @@ using Monica.Core.UI.UIModuleSystem.Components;
 using Monica.UI.Shared.Components.Diagnostics;
 using Monica.Core.UI.UIModuleSystem.State;
 using Monica.Core.UI.UIModuleSystem.Support;
-using MudBlazor;
 using Test.Monica.UI.Shell.Support;
 using Xunit;
 
@@ -368,9 +367,8 @@ public sealed class ModuleSystemWorkbenchComponentTests
         {
             group.QuerySelector(":scope > summary")!.TextContent
                 .Should().Contain("ModuleDrawer:Options:SensitiveRevealed")
-                .And.NotContain("ModuleDrawer:Options:SensitiveProtected");
-            group.QuerySelector(":scope > summary .mud-chip")!.ClassList
-                .Should().Contain("mud-chip-color-error");
+                .And.NotContain("ModuleDrawer:Options:SensitiveProtected")
+                .And.NotContain("nested-debug-secret");
         }
 
         cut.Markup.Should().Contain("nested-debug-secret");

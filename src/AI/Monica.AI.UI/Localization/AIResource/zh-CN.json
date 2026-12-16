@@ -60,6 +60,12 @@
     }
   },
   "Chat": {
+    "Connection": {
+      "Connecting": "正在连接…",
+      "Lost": "连接已断开",
+      "Failed": "连接出错",
+      "Reconnect": "重新连接"
+    },
     "History": {
       "Loading": "正在加载会话历史...",
       "Warnings": {
@@ -156,6 +162,9 @@
     "Confirm": "确认",
     "Close": "关闭",
     "Validation": {
+      "IntegerMinimum": "请输入不小于 {0} 的整数。",
+      "IntegerRange": "请输入 {0} 到 {1} 之间的整数。",
+      "Percentage": "请输入 1 到 99 之间的百分比。",
       "Required": "此字段为必填项"
     },
     "Actions": {
@@ -591,6 +600,7 @@
     "RetainedTurns": "原样保留的最近轮次",
     "CompactionSettingsHelp": "达到此占用比例时总结较早的上下文，完整原始对话始终保留。",
     "OutputBudget": "输出 Token 预算",
+    "InvalidOutputBudget": "请输入小于上下文容量的正整数，或留空使用默认值。",
     "OutputBudgetHelp": "留空时使用服务商默认值。设置上限后会为回答预留相应空间。",
     "Effort": "推理强度",
     "SearchModels": "搜索模型或提供商…",
@@ -685,6 +695,7 @@
     "NoDiscoveredModels": "端点未返回可用模型。",
     "DiscoveredModelCount": "共 {0} 个可用模型",
     "ImportSelectedModels": "导入所选模型（{0}）",
+    "NoDefaultChatModel": "无默认模型",
     "DefaultChatModel": "默认聊天模型",
     "DraftConnectionChanged": "获取期间连接设置已更改，请使用当前设置重新获取。",
     "DuplicateModelId": "此提供商中已存在相同标识的模型。",
@@ -752,6 +763,9 @@
     "DocumentCount": "{0} 个来源文档",
     "ModelBound": "已绑定嵌入模型",
     "NoCollectionsMatch": "没有符合筛选条件的知识库。",
+    "RowsPerPage": "每页行数",
+    "FirstPage": "首页",
+    "LastPage": "末页",
     "DocumentActions": "文档操作",
     "SearchDocuments": "查找来源文档",
     "AllDocuments": "全部文档",

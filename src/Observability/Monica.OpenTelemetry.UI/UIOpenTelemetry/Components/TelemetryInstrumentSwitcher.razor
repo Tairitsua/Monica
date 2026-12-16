@@ -1,15 +1,14 @@
 @inject IStringLocalizer<OpenTelemetryUIResource> L
 
 <div class="telemetry-switcher">
-    <MudButton Class="mo-vl-button" Ripple="false" Variant="Variant.Outlined" Size="Size.Small" StartIcon="@MoIcons.ArrowLeftRight"
-               EndIcon="@(_open ? MoIcons.ChevronUp : MoIcons.ChevronDown)" aria-haspopup="dialog"
-               aria-expanded="@(_open ? "true" : "false")" @ref="_trigger" OnClick="ToggleAsync">
-        @L["Series:SwitchInstrument"]
-    </MudButton>
-    <MudPopover Open="_open" Paper="false" OverflowBehavior="OverflowBehavior.FlipAlways"
-                AnchorOrigin="Origin.BottomRight" TransformOrigin="Origin.TopRight">
-        <div class="telemetry-switcher-panel" role="dialog" aria-label="@L["Series:SwitchInstrument"]" @onkeydown="DismissAsync">
-            <TelemetrySearch @ref="_searchInput" Flush="true" Label="@L["Series:SearchInstruments"]" @bind-Value="_search" />
+    <button type="button" class="mo-button mo-vl-button" data-variant="outlined" data-size="small"
+            aria-haspopup="dialog" aria-expanded="@(_open ? "true" : "false")" @onclick="Open">
+        <MoIcon Icon="@MoIcons.ArrowLeftRight" /> @L["Series:SwitchInstrument"]
+        <MoIcon Icon="@(_open ? MoIcons.ChevronUp : MoIcons.ChevronDown)" />
+    </button>
+    <MoDialog @bind-Open="_open" Width="30rem" Title="@L["Series:SwitchInstrument"]" FocusSelector="input">
+        <div class="telemetry-switcher-panel">
+            <TelemetrySearch Flush="true" Label="@L["Series:SearchInstruments"]" @bind-Value="_search" />
             <div class="telemetry-switcher-results">
                 @{
                     var search = _search.Trim();
@@ -44,8 +43,7 @@
                 }
             </div>
         </div>
-    </MudPopover>
-    <MudOverlay Visible="_open" AutoClose="true" OnClosed="CloseAsync" LockScroll="false" Modal="false" />
+    </MoDialog>
 </div>
 
 @code {
@@ -54,41 +52,18 @@
     [Parameter] public string? CurrentId { get; set; }
     [Parameter] public EventCallback<InstrumentSnapshot> InstrumentPicked { get; set; }
 
-    private bool _open, _needFocus;
+    private bool _open;
     private string _search = string.Empty;
-    private MudButton _trigger = null!;
-    private TelemetrySearch? _searchInput;
 
-    private async Task ToggleAsync()
+    private void Open()
     {
-        if (_open)
-        {
-            await CloseAsync();
-            return;
-        }
-        _open = _needFocus = true;
         _search = string.Empty;
+        _open = true;
     }
 
-    protected override async Task OnAfterRenderAsync(bool firstRender)
-    {
-        if (!_needFocus || _searchInput is null) return;
-        _needFocus = false;
-        await _searchInput.FocusAsync();
-    }
-
-    private Task DismissAsync(KeyboardEventArgs args) => args.Key == "Escape" ? CloseAsync() : Task.CompletedTask;
-
-    private async Task CloseAsync()
+    private Task PickAsync(InstrumentSnapshot item)
     {
         _open = false;
-        _needFocus = false;
-        await _trigger.FocusAsync();
-    }
-
-    private async Task PickAsync(InstrumentSnapshot item)
-    {
-        await CloseAsync();
-        await InstrumentPicked.InvokeAsync(item);
+        return InstrumentPicked.InvokeAsync(item);
     }
 }

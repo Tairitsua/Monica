@@ -1,11 +1,7 @@
 .tree-container { display: flex; flex: 1; flex-direction: column; gap: 10px; min-width: 0; min-height: 0; }
 .tree-header { flex: none; }
-.tree-header ::deep .tree-search .mud-input-control,
-.tree-header ::deep .tree-search.mud-input-control { margin: 0; }
-.tree-header ::deep .tree-search input { height: 32px; padding-block: 0; font-size: 12.5px; }
-.tree-header ::deep .tree-search .mud-input-adornment svg { width: 14px; height: 14px; }
 .tree-content { min-width: 0; min-height: 0; overflow-y: auto; padding-inline-end: 2px; overscroll-behavior: contain; }
-.tree-content ::deep .tree-empty-text { font-size: 12.5px; }
+.tree-content .tree-empty-text { font-size: 12.5px; }
 .doc-tree-items { list-style: none; margin: 0; padding: 0; }
 .doc-tree-items.is-nested { position: relative; margin-block-start: 1px; margin-inline-start: 13px; padding-inline-start: 9px; }
 .doc-tree-items.is-nested::before {

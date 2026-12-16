@@ -1,254 +1,171 @@
+import { focusFirstNavigation } from "./navbar-layout.js";
+
 const navigationMenus = new Set();
 const POINTER_LEAVE_GRACE_MS = 180;
 
 function isVisible(element) {
-    if (!element || element.getClientRects().length === 0) {
-        return false;
-    }
-
-    const styles = window.getComputedStyle(element);
-    return styles.display !== "none" && styles.visibility !== "hidden";
+    return element?.getClientRects().length && getComputedStyle(element).visibility === "visible";
 }
 
-/**
- * Coordinates pointer travel between one trigger and its portaled MudPopover.
- * Native links and Tab behavior remain owned by MudBlazor and the browser.
- */
-export function createNavigationPopoverObserver(activator, popupId, dotNetRef) {
-    let disposed = false;
-    let enabled = false;
-    let open = false;
-    let openedByHover = false;
-    let suppressHover = false;
-    let closeTimer = 0;
-    let focusFrame = 0;
-    let pointerVersion = 0;
-    const hoverPointer = window.matchMedia("(hover: hover) and (pointer: fine)");
-    const pendingNotifications = new Set();
-    const navigationRow = activator.closest(".navbar-nav") ?? activator.parentElement;
+// The server renders an authorized branch on demand. Keep placement, transient pointer motion
+// and keyboard focus local while that render is pending.
+export function createNavigationPopoverObserver(trigger, popupId, dotNetRef) {
+    const listeners = new AbortController();
+    const { signal } = listeners;
+    const navigationRow = trigger.closest(".navbar-nav") ?? trigger.parentElement;
+    const finePointer = matchMedia("(hover: hover) and (pointer: fine)");
+    const pending = new Set();
     const popup = () => document.getElementById(popupId);
-    const contains = (target) => target instanceof Node && (activator.contains(target) || popup()?.contains(target));
+    const contains = target => target instanceof Node && (trigger.contains(target) || popup()?.contains(target));
+    const size = new ResizeObserver(place);
+    let initialized = false;
+    let hoverEnabled = false;
+    let openedByHover = false;
+    let open = false;
+    let suppressed = false;
+    let pointerVersion = 0;
+    let closeTimer;
 
-    const notify = (requestedOpen) => {
-        const version = ++pointerVersion;
-        const notification = dotNetRef.invokeMethodAsync("UpdatePointerNavigationAsync", requestedOpen, version).catch(() => {
-            // A callback already queued can be rejected when its server circuit disconnects.
-        }).finally(() => {
-            pendingNotifications.delete(notification);
-        });
-        pendingNotifications.add(notification);
-    };
-
-    const cancelClose = () => {
-        if (closeTimer !== 0) {
-            window.clearTimeout(closeTimer);
-            closeTimer = 0;
-        }
-    };
-
-    const cancelFocus = () => {
-        if (focusFrame !== 0) {
-            window.cancelAnimationFrame(focusFrame);
-            focusFrame = 0;
-        }
-    };
-
-    const requestClose = () => {
-        cancelClose();
-        cancelFocus();
-        if (disposed || !open) {
+    function place() {
+        const surface = popup();
+        if (!open || !surface?.matches(":popover-open")) return;
+        if (!isVisible(trigger)) {
+            close();
             return;
         }
 
+        const bounds = trigger.getBoundingClientRect();
+        const width = surface.offsetWidth;
+        const desired = surface.dataset.align === "end" ? bounds.right - width : bounds.left + (bounds.width - width) / 2;
+        const maxLeft = document.documentElement.clientWidth - width - 10;
+        surface.style.left = Math.max(10, Math.min(maxLeft, desired)) + "px";
+        surface.style.top = bounds.bottom + 8 + "px";
+    }
+
+    function notify(value) {
+        const request = dotNetRef.invokeMethodAsync("UpdatePointerNavigationAsync", value, ++pointerVersion)
+            .catch(() => {
+                // An already dispatched message can be rejected when the circuit retires.
+            }).finally(() => pending.delete(request));
+        pending.add(request);
+    }
+
+    function close() {
+        clearTimeout(closeTimer);
+        if (!open) return;
         open = false;
-        openedByHover = false;
+        size.disconnect();
+        const surface = popup();
+        if (surface?.matches(":popover-open")) surface.hidePopover();
         notify(false);
-    };
+    }
 
-    const closeNeighbors = () => {
+    function closeNeighbors() {
         for (const menu of navigationMenus) {
-            if (menu !== controller && menu.navigationRow === navigationRow) {
-                menu.close();
-            }
+            if (menu !== controller && menu.navigationRow === navigationRow) menu.close();
         }
-    };
+    }
 
-    const requestOpen = () => {
-        cancelClose();
-        if (disposed || !enabled || !isVisible(activator)) {
-            return;
-        }
+    function hover() {
+        return trigger.matches(":hover") || popup()?.matches(":hover");
+    }
 
-        closeNeighbors();
-        if (!open) {
-            open = true;
-            openedByHover = true;
-            notify(true);
-        }
-    };
-
-    const scheduleClose = () => {
-        cancelClose();
-        if (!open || !openedByHover) {
-            return;
-        }
-
-        closeTimer = window.setTimeout(() => {
-            closeTimer = 0;
-            // The popup can appear beneath a stationary pointer after a server render.
-            if (!activator.matches(":hover") && !popup()?.matches(":hover") && !popup()?.contains(document.activeElement)) {
-                requestClose();
-            }
+    function scheduleClose() {
+        clearTimeout(closeTimer);
+        if (!open || !openedByHover) return;
+        closeTimer = setTimeout(() => {
+            if (!hover() && !popup()?.contains(document.activeElement)) close();
         }, POINTER_LEAVE_GRACE_MS);
-    };
+    }
 
-    const handlePointerOver = (event) => {
-        if (disposed || !enabled || event.pointerType !== "mouse" || !hoverPointer.matches) {
-            return;
-        }
+    function openOnHover() {
+        clearTimeout(closeTimer);
+        if (!hoverEnabled || suppressed || open || !finePointer.matches) return;
+        closeNeighbors();
+        open = true;
+        openedByHover = true;
+        notify(true);
+    }
 
-        if (activator.contains(event.target) && !suppressHover) {
-            requestOpen();
-        }
-        else if (popup()?.contains(event.target)) {
-            cancelClose();
-        }
-    };
-
-    const handlePointerOut = (event) => {
-        if (activator.contains(event.target) && !activator.contains(event.relatedTarget)) {
-            suppressHover = false;
-        }
-
-        if (disposed || !enabled || event.pointerType !== "mouse" || !contains(event.target) || contains(event.relatedTarget)) {
-            return;
-        }
-
+    trigger.addEventListener("pointerenter", event => {
+        if (event.pointerType === "mouse") openOnHover();
+    }, { signal });
+    trigger.addEventListener("pointerleave", () => {
+        suppressed = false;
         scheduleClose();
-    };
+    }, { signal });
+    trigger.addEventListener("keydown", event => {
+        if (event.key !== "ArrowDown" || event.isComposing || event.repeat) return;
+        event.preventDefault();
+        if (open && !openedByHover && popup()) focusFirstNavigation(popup());
+        else trigger.click();
+    }, { signal });
 
-    const handlePointerDown = (event) => {
-        if (enabled && open && !contains(event.target)) {
-            requestClose();
-        }
-    };
+    function closeOutside(event) {
+        if (open && !contains(event.target)) close();
+    }
 
-    const handleFocusIn = (event) => {
-        if (enabled && open && !contains(event.target)) {
-            requestClose();
-        }
-    };
+    document.addEventListener("pointerdown", closeOutside, { capture: true, signal });
+    document.addEventListener("focusin", closeOutside, { signal });
+    document.addEventListener("keydown", event => {
+        if (!open || event.key !== "Escape" || event.defaultPrevented || event.isComposing) return;
+        const restore = contains(event.target);
+        if (restore) event.preventDefault();
+        suppressed = trigger.matches(":hover");
+        close();
+        if (restore && isVisible(trigger)) trigger.focus({ preventScroll: true });
+    }, { signal });
+    window.addEventListener("resize", place, { signal });
 
-    const handleKeyDown = (event) => {
-        if (enabled && event.key === "ArrowDown" && activator.contains(event.target)) {
-            event.preventDefault();
-        }
-
-        if (enabled && open && event.key === "Escape") {
-            suppressHover = activator.matches(":hover");
-        }
-
-        if (enabled && open && event.key === "Escape" && !contains(event.target)) {
-            // A hover opening can be dismissed while focus remains elsewhere on the page.
-            requestClose();
-        }
-    };
-
-    const handleResize = () => {
-        if (enabled && open && !isVisible(activator)) {
-            requestClose();
-        }
-    };
-
-    const focusFirstWhenVisible = () => {
-        cancelFocus();
-        let remainingFrames = 120;
-        const focus = () => {
-            focusFrame = 0;
-            if (disposed || !enabled || !open || !activator.isConnected) {
+    const controller = {
+        navigationRow,
+        close,
+        synchronize(enabled, renderedOpen, hoverOpening, focusFirst, restoreFocus, acknowledgedVersion) {
+            if (signal.aborted) return;
+            hoverEnabled = enabled;
+            if (!initialized) {
+                initialized = true;
+                // The first hover can precede the observer on a slow interactive connection.
+                if (!renderedOpen && trigger.matches(":hover")) openOnHover();
+            }
+            if (acknowledgedVersion < pointerVersion && !focusFirst && !restoreFocus) return;
+            clearTimeout(closeTimer);
+            open = renderedOpen;
+            openedByHover = hoverOpening;
+            if (!open) {
+                size.disconnect();
+                if (restoreFocus && isVisible(trigger)) {
+                    suppressed = trigger.matches(":hover");
+                    trigger.focus({ preventScroll: true });
+                }
                 return;
             }
 
             const surface = popup();
-            const first = surface && Array.from(window.getTabbableElements(surface)).find(isVisible);
-            if (isVisible(surface) && first) {
-                first.focus({ preventScroll: true });
+            if (!surface || !isVisible(trigger)) {
+                close();
                 return;
             }
 
-            // MudPopover's provider may render the portaled surface after its trigger owner.
-            if (--remainingFrames > 0) {
-                focusFrame = window.requestAnimationFrame(focus);
+            closeNeighbors();
+            if (!surface.matches(":popover-open")) {
+                surface.showPopover();
+                surface.addEventListener("pointerleave", scheduleClose);
+                size.observe(surface);
+                size.observe(trigger);
             }
-        };
-        focusFrame = window.requestAnimationFrame(focus);
-    };
-
-    const controller = {
-        navigationRow,
-        close: requestClose,
-        synchronize(isEnabled, renderedOpen, hoverOpening, focusFirst, restoreFocus, acknowledgedVersion) {
-            if (disposed) {
-                return;
-            }
-
-            enabled = isEnabled;
-            // A render started before a neighbor's close request must not reopen this menu.
-            if (acknowledgedVersion >= pointerVersion || !renderedOpen || focusFirst || restoreFocus) {
-                open = enabled && renderedOpen;
-                openedByHover = hoverOpening;
-            }
-
-            if (!open) {
-                cancelClose();
-                cancelFocus();
-            }
-            else {
-                closeNeighbors();
-                if (!openedByHover) {
-                    cancelClose();
-                }
-                if (!isVisible(activator)) {
-                    requestClose();
-                }
-                else if (openedByHover && !activator.matches(":hover") && !popup()?.matches(":hover")) {
-                    scheduleClose();
-                }
-                if (focusFirst) {
-                    focusFirstWhenVisible();
-                }
-            }
-
-            if (enabled && restoreFocus && isVisible(activator)) {
-                suppressHover = activator.matches(":hover");
-                activator.querySelector("button")?.focus({ preventScroll: true });
-            }
+            place();
+            if (focusFirst) focusFirstNavigation(surface);
+            if (openedByHover && !hover()) scheduleClose();
         },
         async dispose() {
-            if (disposed) {
-                return;
-            }
-
-            disposed = true;
-            cancelClose();
-            cancelFocus();
+            listeners.abort();
+            clearTimeout(closeTimer);
+            size.disconnect();
             navigationMenus.delete(controller);
-            document.removeEventListener("pointerover", handlePointerOver);
-            document.removeEventListener("pointerout", handlePointerOut);
-            document.removeEventListener("pointerdown", handlePointerDown, true);
-            document.removeEventListener("focusin", handleFocusIn);
-            document.removeEventListener("keydown", handleKeyDown);
-            window.removeEventListener("resize", handleResize);
-            await Promise.allSettled(Array.from(pendingNotifications));
+            await Promise.allSettled(pending);
         }
     };
-
     navigationMenus.add(controller);
-    document.addEventListener("pointerover", handlePointerOver);
-    document.addEventListener("pointerout", handlePointerOut);
-    document.addEventListener("pointerdown", handlePointerDown, true);
-    document.addEventListener("focusin", handleFocusIn);
-    document.addEventListener("keydown", handleKeyDown);
-    window.addEventListener("resize", handleResize);
     return controller;
 }

@@ -7,7 +7,7 @@
     <MoModal Dismissible="CanDismiss" DismissOnBackdrop="DismissOnBackdrop"
              DismissRequested="RequestCloseAsync" FocusSelector="@FocusSelector" Context="modal">
         <dialog @attributes="modal.Dialog" aria-labelledby="@HeadingId" closedby="none"
-                class="mo-dialog @Class" style="@($"--mo-dialog-width:{RequestedWidth ?? "34rem"}")">
+                class="mo-dialog @Class" style="@(RequestedWidth is { } width ? $"--mo-dialog-width:{width}" : null)">
             <CascadingValue Name="MoInsideDialog" Value="true" IsFixed="true">
                 <header class="mo-dialog-header">
                     <div id="@HeadingId" class="mo-dialog-title">

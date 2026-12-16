@@ -17,20 +17,20 @@
             }
             else if (_failed)
             {
-                <MudAlert Severity="Severity.Error">@_error</MudAlert>
-                <MudButton Class="mo-vl-button" Ripple="false" OnClick="LoadAsync">@L["Capabilities:Administration:Retry"]</MudButton>
+                <div class="mo-alert" data-tone="error" role="alert"><MoIcon Icon="@MoIcons.Error" /><div>@_error</div></div>
+                <button type="button" class="mo-button" data-variant="text" @onclick="LoadAsync">@L["Capabilities:Administration:Retry"]</button>
             }
             else
             {
                 <div class="discover-controls">
-                    <MudTextField T="string" @bind-Value="_query" Immediate="true" Label="@L["Administration:SearchModels"]" Variant="Variant.Outlined" Margin="Margin.Dense" />
-                    <MudSelect T="AIModelKind?" @bind-Value="_kind" Label="@L["Workspace:ModelKind"]" Variant="Variant.Outlined" Margin="Margin.Dense">
-                        <MudSelectItem T="AIModelKind?" Value="@((AIModelKind?)null)">@L["Workspace:AllModels"]</MudSelectItem>
-                        <MudSelectItem T="AIModelKind?" Value="@((AIModelKind?)AIModelKind.Chat)">@L["Workspace:ChatModels"]</MudSelectItem>
-                        <MudSelectItem T="AIModelKind?" Value="@((AIModelKind?)AIModelKind.Embedding)">@L["Workspace:EmbeddingModels"]</MudSelectItem>
-                    </MudSelect>
-                    <MudButton Class="mo-vl-button" Ripple="false" Disabled="@_saving" OnClick="@(() => SelectVisible(true))">@L["Workspace:SelectVisible"]</MudButton>
-                    <MudButton Class="mo-vl-button" Ripple="false" Disabled="@_saving" OnClick="@(() => SelectVisible(false))">@L["Workspace:DeselectVisible"]</MudButton>
+                    <label class="mo-field"><span>@L["Administration:SearchModels"]</span><input class="mo-input" aria-label="@L["Administration:SearchModels"]" type="text" @bind="_query" @bind:event="oninput" /></label>
+                    <label class="mo-field"><span>@L["Workspace:ModelKind"]</span><select class="mo-input" @bind="_kind">
+                        <option value="@string.Empty">@L["Workspace:AllModels"]</option>
+                        <option value="@((AIModelKind?)AIModelKind.Chat)">@L["Workspace:ChatModels"]</option>
+                        <option value="@((AIModelKind?)AIModelKind.Embedding)">@L["Workspace:EmbeddingModels"]</option>
+                    </select></label>
+                    <button type="button" class="mo-button" data-variant="text" disabled="@_saving" @onclick="@(() => SelectVisible(true))">@L["Workspace:SelectVisible"]</button>
+                    <button type="button" class="mo-button" data-variant="text" disabled="@_saving" @onclick="@(() => SelectVisible(false))">@L["Workspace:DeselectVisible"]</button>
                 </div>
                 @if (!Visible.Any()) { <MoContentState Compact="true">@L["Capabilities:Administration:NoMatches"]</MoContentState> }
                 <div class="discover-inventory">
@@ -39,15 +39,14 @@
                         var configured = _configured.Contains(model.ModelName);
                         var selected = _selected.Contains(model.ModelName);
                         <div class="discover-row" @key="model.ModelName">
-                            <MudCheckBox T="bool" Value="@selected" ValueChanged="@((bool value) => Select(model.ModelName, value))" Disabled="@_saving"
-                                         Label="@model.ModelName" Color="Color.Primary" Size="Size.Small" />
+                            <label class="mo-check"><input type="checkbox" @bind:get="@selected" @bind:set="@((bool value) => Select(model.ModelName, value))" disabled="@_saving" /><span>@model.ModelName</span></label>
                             <span>@L[model.Kind == AIModelKind.Chat ? "Workspace:ChatKind" : "Settings:Embedding"]</span>
                             @if (!_remote.Contains(model.ModelName)) { <span class="mo-vl-capsule mo-vl-role--warning">@L["Workspace:LocalOnly"]</span> }
                             @if (selected != configured) { <span class="mo-vl-capsule @(selected ? "mo-vl-role--success" : "mo-vl-role--error")">@L[selected ? "Workspace:WillAdd" : "Workspace:WillRemove"]</span> }
                         </div>
                     }
                 </div>
-                @if (_error is not null) { <MudAlert Severity="Severity.Error">@_error</MudAlert> }
+                @if (_error is not null) { <div class="mo-alert" data-tone="error" role="alert"><MoIcon Icon="@MoIcons.Error" /><div>@_error</div></div> }
             }
         </div>
     </ChildContent>
@@ -57,8 +56,8 @@
             <span class="discover-diff" role="status"><span class="mo-vl-capsule mo-vl-role--success">@L["Workspace:AddedCount", Added]</span>
                 <span class="mo-vl-capsule mo-vl-role--error">@L["Workspace:RemovedCount", Removed]</span></span>
         }
-        <MudButton Class="mo-vl-button" Ripple="false" Disabled="@_saving" OnClick="@(() => Dialog.Cancel())">@L["Common:Cancel"]</MudButton>
-        <MudButton Class="mo-vl-button" Ripple="false" Disabled="@(_loading || _failed || _saving || Added + Removed == 0)" Color="Color.Primary" Variant="Variant.Filled" OnClick="SaveAsync">@L["Workspace:UpdateList"]</MudButton>
+        <button type="button" class="mo-button" data-variant="text" disabled="@_saving" @onclick="@(() => Dialog.Cancel())">@L["Common:Cancel"]</button>
+        <button type="button" class="mo-button" data-tone="primary" data-variant="filled" disabled="@(_loading || _failed || _saving || Added + Removed == 0)" @onclick="SaveAsync">@L["Workspace:UpdateList"]</button>
     </FooterContent>
 </MoDialog>
 

@@ -17,7 +17,7 @@
         @if (Model.SupportsReasoning == true) { <span class="capability-badge reasoning"><MoIcon Icon="@MoIcons.Brain" Size="1.5rem" />@L["Workbench:Reasoning"]</span> }
         @if (Model.SupportsImage is null || Model.SupportsDocuments is null || Model.SupportsTools is null || Model.SupportsReasoning is null)
         {
-            <MudTooltip Text="@L["Settings:UnknownCapabilitiesHelp"]"><span class="unknown-capabilities"><MoIcon Icon="@MoIcons.Info" Size="1.5rem" />@L["Settings:PartiallyKnown"]</span></MudTooltip>
+            <span title="@L["Settings:UnknownCapabilitiesHelp"]" aria-description="@L["Settings:UnknownCapabilitiesHelp"]" class="unknown-capabilities"><MoIcon Icon="@MoIcons.Info" Size="1.5rem" />@L["Settings:PartiallyKnown"]</span>
         }
     }
 </div>

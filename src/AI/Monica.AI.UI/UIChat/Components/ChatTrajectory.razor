@@ -30,19 +30,17 @@
             @if (IsDuration)
             {
                 <div class="timeline-actions">
-                    <MudIconButton Class="mo-vl-icon-button" Ripple="false" Icon="@MoIcons.ChevronLeft" Size="Size.Small" Disabled="@(_viewport.Start <= .01)" OnClick="@(() => ChangeViewport(() => _viewport.Pan(-.4)))" aria-label="@L["Workbench:PanEarlier"]" />
-                    <MudIconButton Class="mo-vl-icon-button" Ripple="false" Icon="@MoIcons.ChevronRight" Size="Size.Small" Disabled="@(_viewport.End >= _projection.ExtentSeconds - .01)" OnClick="@(() => ChangeViewport(() => _viewport.Pan(.4)))" aria-label="@L["Workbench:PanLater"]" />
-                    <MudIconButton Class="mo-vl-icon-button" Ripple="false" Icon="@MoIcons.Minus" Size="Size.Small" OnClick="@(() => ChangeViewport(() => _viewport.Zoom(2)))" aria-label="@L["Workbench:ZoomOut"]" />
-                    <MudIconButton Class="mo-vl-icon-button" Ripple="false" Icon="@MoIcons.Add" Size="Size.Small" OnClick="@(() => ChangeViewport(() => _viewport.Zoom(.5)))" aria-label="@L["Workbench:ZoomIn"]" />
-                    <MudButton Class="mo-vl-button" Ripple="false" Size="Size.Small" Variant="Variant.Text" OnClick="@(() => ChangeViewport(_viewport.Reset))">@L["Workbench:ResetZoom"]</MudButton>
+                    <button type="button" class="mo-icon-button" data-size="small" disabled="@(_viewport.Start <= .01)" @onclick="@(() => ChangeViewport(() => _viewport.Pan(-.4)))" aria-label="@L["Workbench:PanEarlier"]"><MoIcon Icon="@MoIcons.ChevronLeft" /></button>
+                    <button type="button" class="mo-icon-button" data-size="small" disabled="@(_viewport.End >= _projection.ExtentSeconds - .01)" @onclick="@(() => ChangeViewport(() => _viewport.Pan(.4)))" aria-label="@L["Workbench:PanLater"]"><MoIcon Icon="@MoIcons.ChevronRight" /></button>
+                    <button type="button" class="mo-icon-button" data-size="small" @onclick="@(() => ChangeViewport(() => _viewport.Zoom(2)))" aria-label="@L["Workbench:ZoomOut"]"><MoIcon Icon="@MoIcons.Minus" /></button>
+                    <button type="button" class="mo-icon-button" data-size="small" @onclick="@(() => ChangeViewport(() => _viewport.Zoom(.5)))" aria-label="@L["Workbench:ZoomIn"]"><MoIcon Icon="@MoIcons.Add" /></button>
+                    <button type="button" class="mo-button" data-variant="text" data-size="small" @onclick="@(() => ChangeViewport(_viewport.Reset))">@L["Workbench:ResetZoom"]</button>
                 </div>
             }
-            <MudTextField Class="trajectory-search" ClearIcon="@MoIcons.Close" T="string" Value="@_query" ValueChanged="Search"
-                          Placeholder="@L["Workspace:TrajectorySearchHint"]" aria-label="@L["Workbench:SearchTrajectory"]" Immediate="true"
-                          DebounceInterval="180" Adornment="Adornment.Start" AdornmentIcon="@MoIcons.Search" Margin="Margin.Dense" Variant="Variant.Outlined" Clearable="true" />
+            <input class="mo-input trajectory-search" aria-label="@L["Workbench:SearchTrajectory"]" type="search" @bind:get="@_query" @bind:set="value => Search(value ?? string.Empty)" @bind:event="oninput" placeholder="@L["Workspace:TrajectorySearchHint"]" />
             @if (Session.Turns.LastOrDefault()?.Status == ChatExecutionStatus.Running)
             {
-                <MudIconButton Class="mo-vl-icon-button" Ripple="false" Icon="@MoIcons.ArrowDownToLine" Size="Size.Small" OnClick="FollowTailAsync" aria-label="@L["Workbench:FollowTail"]" title="@L["Workbench:FollowTail"]" />
+                <button type="button" class="mo-icon-button" data-size="small" @onclick="FollowTailAsync" aria-label="@L["Workbench:FollowTail"]" title="@L["Workbench:FollowTail"]"><MoIcon Icon="@MoIcons.ArrowDownToLine" /></button>
             }
         </div>
     </div>

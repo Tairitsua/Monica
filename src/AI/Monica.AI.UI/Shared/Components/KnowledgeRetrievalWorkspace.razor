@@ -28,11 +28,11 @@
                 {
                     <MoIcon Icon="@MoIcons.Error" Size="24px" />
                     <h2>@K("loadFailed")</h2><p>@failure</p>
-                    <MudButton Variant="Variant.Outlined" StartIcon="@MoIcons.Refresh" OnClick="@Refresh">@K("refresh")</MudButton>
+                    <button type="button" class="mo-button" data-variant="outlined" @onclick="@Refresh"><MoIcon Icon="@MoIcons.Refresh" />@K("refresh")</button>
                 }
                 else
                 {
-                    <MudProgressCircular Size="Size.Small" Indeterminate="true" />
+                    <span class="mo-spinner" data-size="small" aria-hidden="true"></span>
                     <p>@K("loading")</p>
                 }
             </MoContentState>

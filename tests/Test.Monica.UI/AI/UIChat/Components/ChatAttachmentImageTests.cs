@@ -11,7 +11,6 @@ using Monica.AI.Chat.Models;
 using Monica.AI.UI.Localization;
 using Monica.AI.UI.UIChat.Components;
 using Monica.Testing.Localization;
-using MudBlazor.Services;
 
 namespace Test.Monica.AI.UI.UIChat.Components;
 
@@ -26,7 +25,6 @@ public sealed class ChatAttachmentImageTests : BunitContext
         var module = JSInterop.SetupModule("./_content/Monica.AI.UI/UIChat/Components/ChatAttachmentImage.razor.js");
         var thumbnail = module.SetupModule("observeThumbnail", _ => true);
         thumbnail.Setup<string?>("createSource", _ => true).SetResult("blob:thumbnail");
-        Services.AddMudServices();
         Services.AddOptions<global::Monica.Modules.ModuleUIConsoleOption>();
         Services.AddOptions<global::Monica.Modules.ModuleClockOption>();
         Services.AddSingleton<global::Monica.UI.Shared.Services.MoTimeFormatter>();

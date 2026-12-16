@@ -134,7 +134,7 @@
     overflow-wrap: anywhere;
 }
 
-.sw-schema-ref ::deep :is(.mud-icon-root, .mo-icon) {
+.sw-schema-ref ::deep .mo-icon {
     flex-shrink: 0;
 }
 

@@ -18,7 +18,7 @@
         </MoSemanticCallout>
     }
     <ChatAttachments Attachments="@Attachments" SessionId="@SessionId" Removable="true" Disabled="@(IsSending || IsUploading || Disabled)" OnRemove="@OnRemoveAttachment" />
-    <MudPaper Elevation="0" Class="input-container mo-self-painted">
+    <div class="mo-card input-container mo-self-painted">
         <div class="input-top">
             <div class="composer-editor"
                  contenteditable="@EditorContentEditable"
@@ -29,52 +29,53 @@
                  role="textbox"
                  aria-multiline="true"
                  aria-label="@_placeholderText"
-                 @onkeydown="@HandleKeyDown">
+                 aria-autocomplete="list" aria-controls="@(ShowReferencePicker ? _pickerId : null)"
+                 @onblur="CloseReferencePicker" @onkeydown="HandleKeyDown">
             </div>
-            <MudPopover Open="@ShowReferencePicker"
-                        AnchorOrigin="Origin.TopLeft"
-                        TransformOrigin="Origin.BottomLeft"
-                        Class="mo-ai-capability-popover"
-                        Paper="false">
-                <MudPaper Elevation="6" Class="capability-picker">
+            <div class="capability-picker" data-reference-picker popover="manual">
+                @if (ShowReferencePicker)
+                {
+                    var candidates = FilteredCapabilityCandidates;
+                    var query = _referenceQuery;
+                    var generation = _draftGeneration;
                     <div class="capability-picker-heading">
                         <strong>@L["Workspace:ComposerCapabilities"]</strong>
                         <kbd>↑↓ · Enter / Tab · Esc</kbd>
                     </div>
-                    @if (FilteredCapabilityCandidates.Count == 0)
+                    @if (candidates.Count == 0)
                     {
-                        <div class="capability-empty">
+                        <div class="capability-empty" role="status">
                             <MoIcon Icon="@MoIcons.SearchOff" Size="1.25rem" />
-                            <MudText Typo="Typo.body2">@L["Chat:CapabilityPicker:NoMatches"]</MudText>
+                            <p class="mo-text mo-body2">@L["Chat:CapabilityPicker:NoMatches"]</p>
                         </div>
                     }
-                    else
-                    {
-                        @foreach (var candidate in FilteredCapabilityCandidates.Select((candidate, index) => (candidate, index)))
+                    <div id="@_pickerId" role="listbox" aria-label="@L["Workspace:ComposerCapabilities"]">
+                        @for (var i = 0; i < candidates.Count; i++)
                         {
-                            <button type="button"
-                                    class="@GetCandidateClass(candidate.index)"
-                                    @onclick="@(() => CompleteCandidate(candidate.candidate))">
-                                <span class="candidate-icon @ReferenceRole(candidate.candidate.Kind)">
-                                    <MoIcon Icon="@GetReferenceIcon(candidate.candidate.Kind)" Size="1.25rem" />
+                            var candidate = candidates[i];
+                            <button @key="(candidate.Kind, candidate.Name)" type="button" id="@($"{_pickerId}-{i}")"
+                                    class="candidate-item" role="option" aria-selected="false" tabindex="-1"
+                                    @onclick="@(() => CompleteCandidateAsync(candidate, query, generation))">
+                                <span class="candidate-icon @ReferenceRole(candidate.Kind)">
+                                    <MoIcon Icon="@GetReferenceIcon(candidate.Kind)" Size="1.25rem" />
                                 </span>
                                 <span class="candidate-copy">
-                                    <span class="candidate-title">@candidate.candidate.Name</span>
-                                    <span class="candidate-description">@candidate.candidate.Description</span>
+                                    <span class="candidate-title">@candidate.Name</span>
+                                    <span class="candidate-description">@candidate.Description</span>
                                 </span>
-                                <span class="mo-vl-badge @ReferenceRole(candidate.candidate.Kind)">
-                                    @L[candidate.candidate.Kind == AgentCapabilityKind.Skill ? "Workspace:ComposerSkillTag" : "Administration:Mcp"]
+                                <span class="mo-vl-badge @ReferenceRole(candidate.Kind)">
+                                    @L[candidate.Kind == AgentCapabilityKind.Skill ? "Workspace:ComposerSkillTag" : "Administration:Mcp"]
                                 </span>
                             </button>
                         }
-                    }
-                </MudPaper>
-            </MudPopover>
+                    </div>
+                }
+            </div>
         </div>
         <div class="input-bottom">
             <div class="input-actions-left">
                 <InputFile id="@_uploadId" class="file-input" data-attachment-input="" aria-label="@L["Workbench:Attach"]" OnChange="@HandleUploadAsync" multiple accept="image/png,image/jpeg,image/webp,image/gif,.pdf,.docx,.txt,.md,.csv,.json,.xml,.html" disabled="@(IsSending || IsUploading || Disabled)" />
-                <MudIconButton Ripple="false" HtmlTag="label" for="@_uploadId" Icon="@MoIcons.Paperclip" Class="mo-vl-icon-button attachment-button" Disabled="@(IsSending || IsUploading || Disabled)" tabindex="-1" aria-hidden="true" title="@L["Workbench:Attach"]" />
+                <label class="mo-icon-button attachment-button" disabled="@(IsSending || IsUploading || Disabled)" for="@_uploadId" tabindex="-1" aria-hidden="true" title="@L["Workbench:Attach"]"><MoIcon Icon="@MoIcons.Paperclip" /></label>
                 @if (KnowledgeBases is { Count: > 0 })
                 {
                     <KnowledgeBaseSelector KnowledgeBases="@KnowledgeBases" SelectedIds="@SelectedKnowledgeBaseIds" SelectedIdsChanged="@SelectedKnowledgeBaseIdsChanged" Disabled="@(IsSending || IsUploading || Disabled)" />
@@ -90,17 +91,17 @@
             <div class="input-send">
                 @if (IsSending)
                 {
-                    <MudIconButton Ripple="false" Class="mo-vl-icon-button composer-stop" Icon="@MoIcons.Stop" Color="Color.Error" OnClick="HandleCancel" aria-label="@L["Chat:Input:Stop"]" />
+                    <button type="button" class="mo-icon-button composer-stop" data-tone="error" @onclick="HandleCancel" aria-label="@L["Chat:Input:Stop"]"><MoIcon Icon="@MoIcons.Stop" /></button>
                 }
                 else
                 {
-                    <MudButton Ripple="false" Class="mo-vl-button composer-send-label" StartIcon="@MoIcons.Send" Variant="Variant.Filled" Size="Size.Small" Color="Color.Primary" Disabled="@((string.IsNullOrWhiteSpace(InputText) && Attachments.Count == 0) || EditorDisabled || IsUploading || AttachmentIncompatible || ModelName is null || !CanSend)" OnClick="HandleSend" aria-label="@L["Chat:Input:Send"]">@L["Workspace:Send"]</MudButton>
+                    <button type="button" class="mo-button composer-send-label" data-tone="primary" data-variant="filled" data-size="small" disabled="@((string.IsNullOrWhiteSpace(InputText) && Attachments.Count == 0) || EditorDisabled || IsUploading || AttachmentIncompatible || ModelName is null || !CanSend)" @onclick="HandleSend" aria-label="@L["Chat:Input:Send"]"><MoIcon Icon="@MoIcons.Send" />@L["Workspace:Send"]</button>
                 }
             </div>
             </div>
         </div>
-        @if (IsUploading) { <MudProgressLinear Indeterminate="true" Color="Color.Primary" /> }
-    </MudPaper>
+        @if (IsUploading) { <progress class="mo-progress" data-tone="primary"></progress> }
+    </div>
     <p class="composer-hint">@L["Workbench:ComposerHint"]</p>
     </div>
 </div>
@@ -163,7 +164,7 @@
     private int _referenceStartIndex = -1;
     private int _referenceEndIndex = -1;
     private int _caretIndex;
-    private int _highlightedCandidateIndex;
+    private readonly string _pickerId = $"references-{Guid.NewGuid():N}";
     private bool ShowReferencePicker => _referencePickerOpen && !EditorDisabled;
     private bool EditorDisabled => IsSending || Disabled || _draftSynchronizationPending;
     private string EditorContentEditable => EditorDisabled ? "false" : "true";
@@ -294,38 +295,11 @@
 
         if (ShowReferencePicker)
         {
-            if (e.Key == "ArrowDown")
-            {
-                MoveHighlight(1);
-                StateHasChanged();
-                return;
-            }
-
-            if (e.Key == "ArrowUp")
-            {
-                MoveHighlight(-1);
-                StateHasChanged();
-                return;
-            }
-
-            if (e.Key == "Tab")
-            {
-                await CompleteHighlightedCandidate();
-                return;
-            }
-
-            if (e is { Key: "Enter", ShiftKey: false })
-            {
-                await CompleteHighlightedCandidate();
-                return;
-            }
-
             if (e.Key == "Escape")
             {
                 CloseReferencePicker();
-                StateHasChanged();
-                return;
             }
+            return;
         }
 
         // Enter to send, Shift+Enter for new line
@@ -399,7 +373,6 @@
         _referenceStartIndex = triggerIndex;
         _referenceEndIndex = searchEnd;
         _referencePickerOpen = true;
-        _highlightedCandidateIndex = Math.Clamp(_highlightedCandidateIndex, 0, Math.Max(FilteredCapabilityCandidates.Count - 1, 0));
     }
 
     private int FindReferenceTriggerIndex(int searchEnd)
@@ -428,32 +401,14 @@
                && InputText[triggerIndex - 1] == '[';
     }
 
-    private void MoveHighlight(int delta)
+    private async Task CompleteCandidateAsync(AgentCapabilityReferenceCandidate candidate, string query, long generation)
     {
-        var candidates = FilteredCapabilityCandidates;
-        if (candidates.Count == 0)
-        {
-            _highlightedCandidateIndex = 0;
-            return;
-        }
-
-        _highlightedCandidateIndex = (_highlightedCandidateIndex + delta + candidates.Count) % candidates.Count;
-    }
-
-    private async Task CompleteHighlightedCandidate()
-    {
-        var candidates = FilteredCapabilityCandidates;
-        if (candidates.Count == 0)
+        if (_disposed || !ShowReferencePicker || generation != _draftGeneration || query != _referenceQuery
+            || !FilteredCapabilityCandidates.Any(item => item.Kind == candidate.Kind && item.Name == candidate.Name))
         {
             return;
         }
 
-        await CompleteCandidate(candidates[Math.Clamp(_highlightedCandidateIndex, 0, candidates.Count - 1)]);
-    }
-
-    private async Task CompleteCandidate(AgentCapabilityReferenceCandidate candidate)
-    {
-        if (_disposed || EditorDisabled) return;
         InsertReferenceToken(candidate);
         _sessionDrafts[SessionId ?? string.Empty] = (InputText, _caretIndex, _draftGeneration);
         CloseReferencePicker();
@@ -489,7 +444,6 @@
         _referenceQuery = string.Empty;
         _referenceStartIndex = -1;
         _referenceEndIndex = -1;
-        _highlightedCandidateIndex = 0;
     }
 
     private bool MatchesReferenceQuery(AgentCapabilityReferenceCandidate candidate)
@@ -513,11 +467,6 @@
     private static bool Contains(string? text, string query)
     {
         return text?.Contains(query, StringComparison.OrdinalIgnoreCase) == true;
-    }
-
-    private string GetCandidateClass(int index)
-    {
-        return index == _highlightedCandidateIndex ? "candidate-item selected" : "candidate-item";
     }
 
     private static string ReferenceRole(AgentCapabilityKind kind) => kind == AgentCapabilityKind.Skill ? "mo-vl-role--primary" : "mo-vl-role--info";

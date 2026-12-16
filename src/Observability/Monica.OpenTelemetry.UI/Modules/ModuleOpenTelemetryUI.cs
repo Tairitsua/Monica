@@ -7,7 +7,6 @@ using Monica.OpenTelemetry.UI.UIOpenTelemetry.Pages;
 using Monica.OpenTelemetry.UI.UIOpenTelemetry.State;
 using Monica.UI.Shell.Models;
 using Monica.UI.Icons;
-using MudBlazor;
 
 // ReSharper disable once CheckNamespace
 namespace Monica.Modules;
