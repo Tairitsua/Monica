@@ -12,7 +12,7 @@
         <div><h2>@L["Running:Title"]</h2><p>@L["Design:RunningDescription"]</p></div>
         <span class="timing-result-count">@L["Common:VisibleCount", Matches.Count, Operations.Count]</span>
     </header>
-    <div class="timing-running-search"><MoQuerySearch Query="@Search" QueryChanged="SearchChanged" Label="@L["Running:Search"]"
+    <div class="timing-running-search"><MoQuerySearch Query="@Search" QueryKey="rq" ResetKeys="rpage" Label="@L["Running:Search"]"
                                 Placeholder="@L["Design:RunningSearchPlaceholder"]" ClearLabel="@L["Common:Clear"]" />
     </div>
     @if (Matches.Count != 0)
@@ -87,6 +87,5 @@
             || item.Description?.Contains(term, StringComparison.OrdinalIgnoreCase) == true)).ToArray();
         _page = Math.Clamp(int.TryParse(PageNumber, out var page) ? page : 1, 1, PageCount);
     }
-    private void SearchChanged(string? value) => Nav.NavigateTo(Nav.GetUriWithQueryParameters(new Dictionary<string,object?> { ["rq"] = value, ["rpage"]=null }), replace:true);
     private void ChangePage(int value) => Nav.NavigateTo(Nav.GetUriWithQueryParameter("rpage",value),replace:true);
 }

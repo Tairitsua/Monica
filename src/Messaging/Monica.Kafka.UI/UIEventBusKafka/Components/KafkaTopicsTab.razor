@@ -79,19 +79,17 @@ else
                 }
                 @if (q.Length + scope.Length + topology.Length + ret.Length + sort.Length != 0)
                 {
-                    <MudButton Class="mo-vl-button" Ripple="false" Variant="Variant.Outlined" Size="Size.Small" OnClick='() => Clear("q", "scope", "topo", "ret", "sort")'>@L["Replica:ClearFilters"]</MudButton>
+                    <button type="button" class="mo-button mo-vl-button" data-variant="outlined" data-size="small" @onclick='() => Clear("q", "scope", "topo", "ret", "sort")'>@L["Replica:ClearFilters"]</button>
                 }
             </div>
             <div class="kf-sort">
                 <span>@L["Replica:Sort"]</span>
-                <MudSelect T="string" Value="@(sort.Length == 0 ? "retained" : sort)" ValueChanged='value => Set("sort", value == "retained" ? null : value)'
-                           Class="mo-select-compact mo-select-compact--surface" PopoverClass="mo-select-compact-popover" Dense="true" Margin="Margin.Dense" Variant="Variant.Outlined" aria-label="@L["Replica:Sort"]"
-                           OpenIcon="@MoIcons.ChevronDown" CloseIcon="@MoIcons.ChevronUp">
+                <select class="mo-input mo-select-compact mo-select-compact--surface" aria-label="@L["Replica:Sort"]" @bind:get="@(sort.Length == 0 ? "retained" : sort)" @bind:set='value => Set("sort", value == "retained" ? null : value)'>
                     @foreach (var item in new[] { "retained", "name", "partitions", "attention" })
                     {
-                        <MudSelectItem T="string" Value="@item">@L[$"Replica:SortBy:{item}"]</MudSelectItem>
+                        <option value="@item">@L[$"Replica:SortBy:{item}"]</option>
                     }
-                </MudSelect>
+                </select>
             </div>
         </div>
         @if (topology.Length + ret.Length > 0 || scope is "healthy" or "skewed")
@@ -106,7 +104,7 @@ else
         {
             <MoContentState><h2>@L[topics.Count == 0 ? "Topics:Empty" : "Replica:NoMatches"]</h2>
                 <MoAuthorize Permission="@KafkaPermissions.Manage" Context="access">
-                    @if (topics.Count == 0) { <MudButton Class="mo-vl-button" Ripple="false" Variant="Variant.Outlined" Color="Color.Primary" Disabled="@Busy" OnClick="OnCreate">@L["Replica:CreateTopic"]</MudButton> }
+                    @if (topics.Count == 0) { <button type="button" class="mo-button mo-vl-button" data-tone="primary" data-variant="outlined" disabled="@Busy" @onclick="OnCreate">@L["Replica:CreateTopic"]</button> }
                 </MoAuthorize>
             </MoContentState>
         }
@@ -159,20 +157,18 @@ else
                             </td>
                             <td data-label="@L["Replica:Commands"]">
                                 <div class="kf-row-actions">
-                                    <MudButton Class="mo-vl-button" Ripple="false" Size="Size.Small" Variant="Variant.Outlined" StartIcon="@MoIcons.Database"
-                                               Href="@detailsUrl">@L["Replica:Inspect"]</MudButton>
-                                    <MudIconButton Class="mo-vl-icon-button mo-vl-icon-button--regular" Ripple="false" Icon="@MoIcons.Eye"
-                                                   Href="@(canInspect ? Inspect("topic", row.TopicName, "messages") : null)" Disabled="@(!canInspect)"
-                                                   title="@L["Replica:RecentMessages"]" aria-label="@L["Replica:RecentMessages"]" />
+                                    <a href="@detailsUrl" class="mo-button mo-vl-button" data-variant="outlined" data-size="small"><MoIcon Icon="@MoIcons.Database" />@L["Replica:Inspect"]</a>
+                                    <a class="mo-icon-button mo-vl-icon-button mo-vl-icon-button--regular"
+                                       href="@(canInspect ? Inspect("topic", row.TopicName, "messages") : null)"
+                                       aria-disabled="@(!canInspect ? "true" : null)"
+                                       title="@L["Replica:RecentMessages"]" aria-label="@L["Replica:RecentMessages"]">
+                                        <MoIcon Icon="@MoIcons.Eye" />
+                                    </a>
                                     <MoAuthorize Permission="@KafkaPermissions.Manage" Context="access">
-                                        <MudIconButton Class="mo-vl-icon-button mo-vl-icon-button--regular" Ripple="false" Icon="@MoIcons.Split" Disabled="@(!canMutate)"
-                                                       OnClick="@(() => OnIncreasePartitions.InvokeAsync(row))" title="@L["Replica:IncreasePartitions"]" aria-label="@L["Replica:IncreasePartitions"]" />
-                                        <MudIconButton Class="mo-vl-icon-button mo-vl-icon-button--regular" Ripple="false" Icon="@MoIcons.Clock" Disabled="@(!canMutate)"
-                                                       OnClick="@(() => OnUpdateRetention.InvokeAsync(row))" title="@L["Replica:EditRetention"]" aria-label="@L["Replica:EditRetention"]" />
-                                        <MudIconButton Class="mo-vl-icon-button mo-vl-icon-button--regular" Ripple="false" Icon="@MoIcons.ClearList" Color="Color.Error" Disabled="@(!canMutate)"
-                                                       OnClick="@(() => OnClearMessages.InvokeAsync(row))" title="@L["Topics:Actions:ClearMessages"]" aria-label="@L["Topics:Actions:ClearMessages"]" />
-                                        <MudIconButton Class="mo-vl-icon-button mo-vl-icon-button--regular" Ripple="false" Icon="@MoIcons.Delete" Color="Color.Error" Disabled="@(!canMutate)"
-                                                       OnClick="@(() => OnDelete.InvokeAsync(row))" title="@L["Common:Actions:Delete"]" aria-label="@L["Common:Actions:Delete"]" />
+                                        <button type="button" class="mo-icon-button mo-vl-icon-button mo-vl-icon-button--regular" disabled="@(!canMutate)" @onclick="@(() => OnIncreasePartitions.InvokeAsync(row))" title="@L["Replica:IncreasePartitions"]" aria-label="@L["Replica:IncreasePartitions"]"><MoIcon Icon="@MoIcons.Split" /></button>
+                                        <button type="button" class="mo-icon-button mo-vl-icon-button mo-vl-icon-button--regular" disabled="@(!canMutate)" @onclick="@(() => OnUpdateRetention.InvokeAsync(row))" title="@L["Replica:EditRetention"]" aria-label="@L["Replica:EditRetention"]"><MoIcon Icon="@MoIcons.Clock" /></button>
+                                        <button type="button" class="mo-icon-button mo-vl-icon-button mo-vl-icon-button--regular" data-tone="error" disabled="@(!canMutate)" @onclick="@(() => OnClearMessages.InvokeAsync(row))" title="@L["Topics:Actions:ClearMessages"]" aria-label="@L["Topics:Actions:ClearMessages"]"><MoIcon Icon="@MoIcons.ClearList" /></button>
+                                        <button type="button" class="mo-icon-button mo-vl-icon-button mo-vl-icon-button--regular" data-tone="error" disabled="@(!canMutate)" @onclick="@(() => OnDelete.InvokeAsync(row))" title="@L["Common:Actions:Delete"]" aria-label="@L["Common:Actions:Delete"]"><MoIcon Icon="@MoIcons.Delete" /></button>
                                     </MoAuthorize>
                                 </div>
                             </td>

@@ -113,20 +113,17 @@ else
                         <MoFilterChip Class="mo-vl-chip--instrument" Label="@L[$"Replica:LagTier:{lagTier}"]" Role="MoVisualRole.Warning"
                                       Icon="@MoIcons.Close" Selected="true" SelectedChanged='() => Set("lag", null)' />
                     }
-                    <MudButton Class="mo-vl-button" Ripple="false" Variant="Variant.Text" Size="Size.Small"
-                               OnClick='() => Clear("q", "state", "lag", "origin", "sort")'>@L["Replica:ClearFilters"]</MudButton>
+                    <button type="button" class="mo-button mo-vl-button" data-variant="text" data-size="small" @onclick='() => Clear("q", "state", "lag", "origin", "sort")'>@L["Replica:ClearFilters"]</button>
                 </div>
             }
             <div class="kf-sort">
                 <span>@L["Replica:Sort"]</span>
-                <MudSelect T="string" Value="@(sort.Length == 0 ? "attention" : sort)" ValueChanged='value => Set("sort", value == "attention" ? null : value)'
-                           Class="mo-select-compact mo-select-compact--surface" PopoverClass="mo-select-compact-popover" Dense="true" Margin="Margin.Dense" Variant="Variant.Outlined" aria-label="@L["Replica:Sort"]"
-                           OpenIcon="@MoIcons.ChevronDown" CloseIcon="@MoIcons.ChevronUp">
+                <select class="mo-input mo-select-compact mo-select-compact--surface" aria-label="@L["Replica:Sort"]" @bind:get="@(sort.Length == 0 ? "attention" : sort)" @bind:set='value => Set("sort", value == "attention" ? null : value)'>
                     @foreach (var item in new[] { "attention", "name", "lag", "members" })
                     {
-                        <MudSelectItem T="string" Value="@item">@L[$"Replica:SortBy:{item}"]</MudSelectItem>
+                        <option value="@item">@L[$"Replica:SortBy:{item}"]</option>
                     }
-                </MudSelect>
+                </select>
             </div>
         </div>
         @if (rows.Length == 0)
@@ -199,8 +196,7 @@ else
                                 }
                             </td>
                             <td data-label="@L["Replica:Commands"]"><div class="kf-row-actions">
-                                <MudButton Class="mo-vl-button" Ripple="false" Variant="Variant.Outlined" Size="Size.Small" StartIcon="@MoIcons.ChartTrend"
-                                           Href="@url">@L["Common:Actions:Details"]</MudButton>
+                                <a href="@url" class="mo-button mo-vl-button" data-variant="outlined" data-size="small"><MoIcon Icon="@MoIcons.ChartTrend" />@L["Common:Actions:Details"]</a>
                             </div></td>
                         </tr>
                     }

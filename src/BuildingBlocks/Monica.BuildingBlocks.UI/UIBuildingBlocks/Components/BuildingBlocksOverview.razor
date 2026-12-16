@@ -35,7 +35,7 @@
                     }
                     @if (View.Faulted + View.Degraded + View.Inactive > 0)
                     {
-                        <a class="bb-inline-link" href="/health-checks/roles">@T("ov:factRoleIssuesSub", View.Faulted, View.Degraded, View.Inactive)</a>
+                        <a class="bb-inline-link" href="health-checks/roles">@T("ov:factRoleIssuesSub", View.Faulted, View.Degraded, View.Inactive)</a>
                     }
                 }
             </p>
@@ -69,7 +69,7 @@
                 <a class="btn btn-outline btn-sm" href="@View.Link(UIBuildingBlocksGraphPage.PAGE_URL, ("mode", "structure"))"><MoIcon Icon="@MoIcons.Network" Size="14px" />@T("graph:modes:structure")</a>
                 @if (View.Snapshot.Roles.Count > 0)
                 {
-                    <a class="btn btn-ghost btn-sm" href="/health-checks/roles"><MoIcon Icon="@MoIcons.ShieldCheck" Size="14px" />@T("structure:openRoleHealth")<MoIcon Icon="@MoIcons.ExternalLink" Size="12px" /></a>
+                    <a class="btn btn-ghost btn-sm" href="health-checks/roles"><MoIcon Icon="@MoIcons.ShieldCheck" Size="14px" />@T("structure:openRoleHealth")<MoIcon Icon="@MoIcons.ExternalLink" Size="12px" /></a>
                 }
             </div>
         </div>

@@ -1,19 +1,10 @@
 using Monica.BuildingBlocks.Models;
-using MudBlazor;
 
 namespace Monica.BuildingBlocks.UI.UIBuildingBlocks.Models;
 
 /// <summary>Provides the Building Blocks catalog's shared kind and diagnostic appearance.</summary>
 public static class BuildingBlockVisualizationConfig
 {
-    /// <summary>Gets the closest MudBlazor color for the kind's architectural layer.</summary>
-    public static Color GetKindMudColor(BuildingBlockKind kind) => BuildingBlockPresentation.Kind(kind).Layer switch
-    {
-        "app" => Color.Primary,
-        "messaging" => Color.Info,
-        _ => Color.Secondary
-    };
-
     /// <summary>Gets whether the kind uses a full architecture card.</summary>
     public static bool IsComplexKind(BuildingBlockKind kind) => BuildingBlockPresentation.Kind(kind).Complex;
 

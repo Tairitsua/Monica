@@ -1,65 +1,63 @@
-@using Monica.UI.Shared.Components.Dialogs
 @inject IStringLocalizer<EventBusKafkaResource> L
 
-<MudDialog Gutters="false" Class="mo-vl-dialog mo-vl-dialog--compact">
+<MoDialog Class="mo-vl-dialog mo-vl-dialog--compact" FocusSelector="input:not([readonly])">
     <TitleContent><MoDialogHeading Text="@L["Topics:Dialog:PartitionsTitle"]" /></TitleContent>
-    <DialogContent>
-        <div class="kafka-dialog-body">
-            <MudStack Spacing="3">
+    <ChildContent>
+        <form id="@_formId" class="kafka-dialog-body" @onsubmit="Save" @onsubmit:preventDefault novalidate>
+            <div class="mo-stack mo-gap-3">
                 <KafkaDialogContext ClusterId="@ClusterId" TopicName="@Topic.TopicName" />
                 @if (!string.IsNullOrWhiteSpace(_errorMessage))
                 {
-                    <MudAlert Severity="Severity.Error" Variant="Variant.Outlined" Icon="@MoIcons.Error">
+                    <div class="mo-alert" data-tone="error" data-variant="outlined" role="alert"><MoIcon Icon="@MoIcons.Error" /><div>
                         @_errorMessage
-                    </MudAlert>
+                    </div></div>
                 }
 
-                <MudText Typo="Typo.body2" Color="Color.Secondary">
+                <p class="mo-text mo-body2" data-tone="secondary">
                     @L["Topics:Dialog:PartitionsMessage", Topic.TopicName, Topic.Partitions]
-                </MudText>
-                <MudNumericField T="int" Variant="Variant.Outlined" Margin="Margin.Dense" @bind-Value="_increaseTo" Label="@L["Topics:Fields:IncreaseTo"]" Min="@MinimumValue" />
-            </MudStack>
-        </div>
-    </DialogContent>
-    <DialogActions>
-        <MudButton Class="mo-vl-button" Ripple="false" Variant="Variant.Text" OnClick="Cancel">@L["Common:Actions:Cancel"]</MudButton>
-        <KafkaPrimaryButton StartIcon="@MoIcons.Split" OnClick="Save">@L["Common:Actions:Save"]</KafkaPrimaryButton>
-    </DialogActions>
-</MudDialog>
+                </p>
+                <label class="mo-field">
+                    <span>@L["Topics:Fields:IncreaseTo"]</span>
+                    <input class="mo-input" type="text" inputmode="numeric" @bind="_increaseTo" @bind:event="oninput" required />
+                </label>
+            </div>
+        </form>
+    </ChildContent>
+    <FooterContent>
+        <button type="button" class="mo-button mo-vl-button" data-variant="text" @onclick="Dialog.Cancel">@L["Common:Actions:Cancel"]</button>
+        <KafkaPrimaryButton StartIcon="@MoIcons.Split" Form="@_formId">@L["Common:Actions:Save"]</KafkaPrimaryButton>
+    </FooterContent>
+</MoDialog>
 
 @code {
-    [CascadingParameter] private IMudDialogInstance? MudDialog { get; set; }
+    private readonly string _formId = $"kf-form-{Guid.NewGuid():N}";
 
+    [CascadingParameter] private MoDialogSession Dialog { get; set; } = null!;
+
+    /// <summary>Topic and current broker settings captured when this editor opened.</summary>
     [Parameter, EditorRequired] public KafkaTopicSummary Topic { get; set; } = new();
 
     /// <summary>Gets or sets the exact cluster identity frozen when the editor was opened.</summary>
     [Parameter] public string? ClusterId { get; set; }
 
-    private int _increaseTo;
+    private string _increaseTo = string.Empty;
 
     private string? _errorMessage;
 
-    private int MinimumValue => Math.Max(Topic.Partitions + 1, 1);
-
     protected override void OnInitialized()
     {
-        _increaseTo = MinimumValue;
+        _increaseTo = (Topic.Partitions + 1L).ToString(CultureInfo.InvariantCulture);
     }
 
     private void Save()
     {
         _errorMessage = null;
-        if (_increaseTo <= Topic.Partitions)
+        if (!KafkaTopicValues.TryPartitions(_increaseTo, Topic.Partitions, out var count))
         {
             _errorMessage = L["Topics:Validation:PartitionIncreaseRequired"];
             return;
         }
 
-        MudDialog?.Close(DialogResult.Ok(_increaseTo));
-    }
-
-    private void Cancel()
-    {
-        MudDialog?.Cancel();
+        Dialog.Accept(count);
     }
 }

@@ -1,22 +1,21 @@
-@using Monica.UI.Shared.Components.Dialogs
 @inject IStringLocalizer<EventBusKafkaResource> L
 
-<MudDialog Gutters="false" Class="mo-vl-dialog mo-vl-dialog--wide">
+<MoDialog Class="mo-vl-dialog mo-vl-dialog--wide" FocusSelector="input:not([readonly])">
     <TitleContent><MoDialogHeading Text="@(Cluster is null ? L["Clusters:Dialog:CreateTitle"] : L["Clusters:Dialog:EditTitle"])" /></TitleContent>
-    <DialogContent>
-        <div class="cluster-editor">
-            <MudStack Spacing="3">
+    <ChildContent>
+        <form id="@_formId" class="cluster-editor" @onsubmit="Save" @onsubmit:preventDefault novalidate>
+            <div class="mo-stack mo-gap-3">
                 @if (Cluster is not null) { <KafkaDialogContext ClusterId="@Cluster.ClusterId" /> }
                 @if (!string.IsNullOrWhiteSpace(_errorMessage))
                 {
-                    <MudAlert Severity="Severity.Error" Variant="Variant.Outlined" Icon="@MoIcons.Error">
+                    <div class="mo-alert" data-tone="error" data-variant="outlined" role="alert"><MoIcon Icon="@MoIcons.Error" /><div>
                         @_errorMessage
-                    </MudAlert>
+                    </div></div>
                 }
 
                 <section class="cluster-editor-section cluster-identity-section"
                          aria-labelledby="cluster-identity-heading">
-                    <MudPaper Outlined="true" Elevation="0" Class="cluster-section-surface">
+                    <div class="mo-card cluster-section-surface">
                         <div class="cluster-section-header">
                             <div class="cluster-section-copy">
                                 <h2 id="cluster-identity-heading" class="cluster-section-title">
@@ -29,31 +28,33 @@
                         </div>
 
                         <div class="cluster-section-content">
-                            <MudGrid Spacing="2">
-                                <MudItem xs="12" md="6">
-                                    <MudTextField T="string" Variant="Variant.Outlined" Margin="Margin.Dense"
-                                                  @bind-Value="_model.DisplayName"
-                                                  Label="@L["Clusters:Fields:DisplayName"]"
-                                                  Required="true" RequiredError="@L["Clusters:Validation:DisplayNameRequired"]" />
-                                </MudItem>
-                                <MudItem xs="12" md="6">
-                                    <MudTextField T="string" Variant="Variant.Outlined" Margin="Margin.Dense"
-                                                  @bind-Value="_model.ClusterId"
-                                                  Label="@L["Clusters:Fields:ClusterId"]" ReadOnly="@(Cluster is not null)" />
-                                </MudItem>
-                                <MudItem xs="12">
-                                    <MudTextField T="string" Variant="Variant.Outlined" Margin="Margin.Dense"
-                                                  @bind-Value="_model.ClientId"
-                                                  Label="@L["Clusters:Fields:ClientId"]" />
-                                </MudItem>
-                            </MudGrid>
+                            <div class="mo-grid mo-gap-2">
+                                <div class="mo-grid-item mo-xs-12 mo-md-6">
+                                    <label class="mo-field">
+                                        <span>@L["Clusters:Fields:DisplayName"]</span>
+                                        <input class="mo-input" type="text" @bind="_model.DisplayName" @bind:event="oninput" required />
+                                    </label>
+                                </div>
+                                <div class="mo-grid-item mo-xs-12 mo-md-6">
+                                    <label class="mo-field">
+                                        <span>@L["Clusters:Fields:ClusterId"]</span>
+                                        <input class="mo-input" type="text" @bind="_model.ClusterId" @bind:event="oninput" readonly="@(Cluster is not null)" />
+                                    </label>
+                                </div>
+                                <div class="mo-grid-item mo-xs-12">
+                                    <label class="mo-field">
+                                        <span>@L["Clusters:Fields:ClientId"]</span>
+                                        <input class="mo-input" type="text" @bind="_model.ClientId" @bind:event="oninput" />
+                                    </label>
+                                </div>
+                            </div>
                         </div>
-                    </MudPaper>
+                    </div>
                 </section>
 
                 <section class="cluster-editor-section cluster-connection-section"
                          aria-labelledby="cluster-connection-heading">
-                    <MudPaper Outlined="true" Elevation="0" Class="cluster-section-surface">
+                    <div class="mo-card cluster-section-surface">
                         <div class="cluster-section-header">
                             <div class="cluster-section-copy">
                                 <h2 id="cluster-connection-heading" class="cluster-section-title">
@@ -66,25 +67,28 @@
                         </div>
 
                         <div class="cluster-section-content">
-                            <MudGrid Spacing="2">
-                                <MudItem xs="12">
-                                    <MudTextField T="string" Variant="Variant.Outlined" Margin="Margin.Dense"
-                                                  @bind-Value="_model.BootstrapServers"
-                                                  Label="@L["Clusters:Fields:BootstrapServers"]" />
-                                </MudItem>
-                                <MudItem xs="12" md="6">
-                                    <MudTextField T="string" Variant="Variant.Outlined" Margin="Margin.Dense"
-                                                  @bind-Value="_model.JmxEndpoint"
-                                                  Label="@L["Clusters:Fields:JmxEndpoint"]" HelperText="@L["Clusters:Fields:JmxHint"]" />
-                                </MudItem>
-                            </MudGrid>
+                            <div class="mo-grid mo-gap-2">
+                                <div class="mo-grid-item mo-xs-12">
+                                    <label class="mo-field">
+                                        <span>@L["Clusters:Fields:BootstrapServers"]</span>
+                                        <input class="mo-input" type="text" @bind="_model.BootstrapServers" @bind:event="oninput" />
+                                    </label>
+                                </div>
+                                <div class="mo-grid-item mo-xs-12 mo-md-6">
+                                    <label class="mo-field">
+                                        <span>@L["Clusters:Fields:JmxEndpoint"]</span>
+                                        <input class="mo-input" type="text" @bind="_model.JmxEndpoint" @bind:event="oninput" />
+                                        <small>@L["Clusters:Fields:JmxHint"]</small>
+                                    </label>
+                                </div>
+                            </div>
                         </div>
-                    </MudPaper>
+                    </div>
                 </section>
 
                 <section class="cluster-editor-section cluster-security-section"
                          aria-labelledby="cluster-security-heading">
-                    <MudPaper Outlined="true" Elevation="0" Class="cluster-section-surface">
+                    <div class="mo-card cluster-section-surface">
                         <div class="cluster-section-header">
                             <div class="cluster-section-copy">
                                 <h2 id="cluster-security-heading" class="cluster-section-title">
@@ -97,50 +101,61 @@
                         </div>
 
                         <div class="cluster-section-content">
-                            <MudGrid Spacing="2">
-                                <MudItem xs="12" md="6">
-                                    <MudTextField T="string" Variant="Variant.Outlined" Margin="Margin.Dense"
-                                                  @bind-Value="_model.SecurityProtocol"
-                                                  Label="@L["Clusters:Fields:SecurityProtocol"]" />
-                                </MudItem>
-                                <MudItem xs="12" md="6">
-                                    <MudTextField T="string" Variant="Variant.Outlined" Margin="Margin.Dense"
-                                                  @bind-Value="_model.SaslMechanism"
-                                                  Label="@L["Clusters:Fields:SaslMechanism"]" />
-                                </MudItem>
-                                <MudItem xs="12" md="6">
-                                    <MudTextField T="string" Variant="Variant.Outlined" Margin="Margin.Dense"
-                                                  @bind-Value="_model.SaslUsername"
-                                                  Label="@L["Clusters:Fields:SaslUsername"]" />
-                                </MudItem>
-                                <MudItem xs="12" md="6">
-                                    <MudTextField T="string" Variant="Variant.Outlined" Margin="Margin.Dense"
-                                                  @bind-Value="_model.SaslPassword"
-                                                  Label="@L["Clusters:Fields:SaslPassword"]"
-                                                  InputType="InputType.Password" />
-                                </MudItem>
-                                <MudItem xs="12">
-                                    <MudTextField T="string" Variant="Variant.Outlined" Margin="Margin.Dense"
-                                                  @bind-Value="_model.SslCaLocation"
-                                                  Label="@L["Clusters:Fields:SslCaLocation"]" />
-                                </MudItem>
-                            </MudGrid>
+                            <div class="mo-grid mo-gap-2">
+                                <div class="mo-grid-item mo-xs-12 mo-md-6">
+                                    <label class="mo-field">
+                                        <span>@L["Clusters:Fields:SecurityProtocol"]</span>
+                                        <input class="mo-input" type="text" @bind="_model.SecurityProtocol" @bind:event="oninput" />
+                                    </label>
+                                </div>
+                                <div class="mo-grid-item mo-xs-12 mo-md-6">
+                                    <label class="mo-field">
+                                        <span>@L["Clusters:Fields:SaslMechanism"]</span>
+                                        <input class="mo-input" type="text" @bind="_model.SaslMechanism" @bind:event="oninput" />
+                                    </label>
+                                </div>
+                                <div class="mo-grid-item mo-xs-12 mo-md-6">
+                                    <label class="mo-field">
+                                        <span>@L["Clusters:Fields:SaslUsername"]</span>
+                                        <input class="mo-input" type="text" @bind="_model.SaslUsername" @bind:event="oninput" />
+                                    </label>
+                                </div>
+                                <div class="mo-grid-item mo-xs-12 mo-md-6">
+                                    <label class="mo-field">
+                                        <span>@L["Clusters:Fields:SaslPassword"]</span>
+                                        <input class="mo-input" type="password" autocomplete="new-password" @bind="_model.SaslPassword" @bind:event="oninput" />
+                                        @if (Cluster is not null)
+                                        {
+                                            <small>@L["Clusters:Fields:KeepSaslPassword"]</small>
+                                        }
+                                    </label>
+                                </div>
+                                <div class="mo-grid-item mo-xs-12">
+                                    <label class="mo-field">
+                                        <span>@L["Clusters:Fields:SslCaLocation"]</span>
+                                        <input class="mo-input" type="text" @bind="_model.SslCaLocation" @bind:event="oninput" />
+                                    </label>
+                                </div>
+                            </div>
                         </div>
-                    </MudPaper>
+                    </div>
                 </section>
 
-            </MudStack>
-        </div>
-    </DialogContent>
-    <DialogActions>
-        <MudButton Class="mo-vl-button" Ripple="false" Variant="Variant.Text" OnClick="Cancel">@L["Common:Actions:Cancel"]</MudButton>
-        <KafkaPrimaryButton StartIcon="@MoIcons.Save" OnClick="Save">@L["Common:Actions:Save"]</KafkaPrimaryButton>
-    </DialogActions>
-</MudDialog>
+            </div>
+        </form>
+    </ChildContent>
+    <FooterContent>
+        <button type="button" class="mo-button mo-vl-button" data-variant="text" @onclick="Dialog.Cancel">@L["Common:Actions:Cancel"]</button>
+        <KafkaPrimaryButton StartIcon="@MoIcons.Save" Form="@_formId">@L["Common:Actions:Save"]</KafkaPrimaryButton>
+    </FooterContent>
+</MoDialog>
 
 @code {
-    [CascadingParameter] private IMudDialogInstance? MudDialog { get; set; }
+    private readonly string _formId = $"kf-form-{Guid.NewGuid():N}";
 
+    [CascadingParameter] private MoDialogSession Dialog { get; set; } = null!;
+
+    /// <summary>Existing cluster summary, or null to create a cluster. Stored passwords are never rendered.</summary>
     [Parameter] public KafkaClusterConfig? Cluster { get; set; }
 
     private KafkaClusterConfig _model = new();
@@ -153,6 +168,7 @@
         {
             CredentialsManagedExternally = false
         };
+        _model.SaslPassword = null;
     }
 
     private void Save()
@@ -170,11 +186,6 @@
             return;
         }
 
-        MudDialog?.Close(DialogResult.Ok(_model.Clone().Normalize()));
-    }
-
-    private void Cancel()
-    {
-        MudDialog?.Cancel();
+        Dialog.Accept(_model.Clone().Normalize());
     }
 }

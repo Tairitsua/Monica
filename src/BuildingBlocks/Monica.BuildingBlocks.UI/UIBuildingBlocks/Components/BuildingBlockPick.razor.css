@@ -1,7 +1,16 @@
-.bb-pick-option {
-    display: block;
-    max-inline-size: calc(100vw - 56px);
-    overflow: hidden;
+.bb-pick-box {
+    flex: 0 1 auto;
+    inline-size: auto;
+    min-inline-size: 0;
+    max-inline-size: min(100%, 276px);
+    block-size: 34px;
+    min-block-size: 0;
+    padding-block: 0;
+    font-size: 12.5px;
     text-overflow: ellipsis;
-    white-space: nowrap;
+}
+
+.bb-pick-box.is-sm {
+    block-size: 28px;
+    font-size: 12px;
 }

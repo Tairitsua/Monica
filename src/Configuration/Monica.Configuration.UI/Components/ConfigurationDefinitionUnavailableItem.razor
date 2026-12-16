@@ -8,15 +8,15 @@
         </span>
         <span class="configuration-definition-unavailable-content">
             <span class="configuration-definition-unavailable-title-row">
-                <strong title="@Definition.DisplayName"><ConfigurationSearchHit Text="@Definition.DisplayName" Terms="@SearchTerms" /></strong>
+                <strong title="@Definition.DisplayName"><MoSearchHit Text="@Definition.DisplayName" Terms="@SearchTerms" /></strong>
                 <ConfigurationBadge Role="MoVisualRole.Error">@StatusText</ConfigurationBadge>
                 @if (Definition.LifecycleState == ConfigurationDefinitionLifecycleState.Retired)
                 {
                     <ConfigurationBadge>@L["State:Definitions:Retired"]</ConfigurationBadge>
                 }
             </span>
-            <code class="cfg-fault-key" title="@Definition.DefinitionKey"><ConfigurationSearchHit Text="@Definition.DefinitionKey" Terms="@SearchTerms" /></code>
-            <span class="configuration-definition-unavailable-problem"><ConfigurationSearchHit Text="@ProblemText" Terms="@SearchTerms" /></span>
+            <code class="cfg-fault-key" title="@Definition.DefinitionKey"><MoSearchHit Text="@Definition.DefinitionKey" Terms="@SearchTerms" /></code>
+            <span class="configuration-definition-unavailable-problem"><MoSearchHit Text="@ProblemText" Terms="@SearchTerms" /></span>
         </span>
     </button>
     @if (Definition.MetadataDiagnostic is not null || Definition.LifecycleState == ConfigurationDefinitionLifecycleState.Retired)

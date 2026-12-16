@@ -2,7 +2,7 @@
 class QuerySearch extends HTMLElement {
     static observedAttributes = ["data-query"];
     #timer;
-    #sent = [];
+    #requested;
     #composing = false;
 
     constructor() {
@@ -37,11 +37,19 @@ class QuerySearch extends HTMLElement {
     #submit(input) {
         clearTimeout(this.#timer);
         const value = input.value.trim() ? input.value : "";
-        if (this.#composing || value === (this.#sent.at(-1) ?? this.dataset.query ?? "")) return;
-        this.#sent.push(value);
-        const commit = this.querySelector("input[type=hidden]");
-        commit.value = value;
-        commit.dispatchEvent(new Event("change", { bubbles: true }));
+        if (this.#composing) return;
+        // Update history before the next click. A delayed server navigation could undo that click.
+        const url = new URL(location.href);
+        const key = this.dataset.queryKey;
+        // Location-changing handlers may decline a visit. A rejected value may be tried again.
+        if (value === (url.searchParams.get(key) ?? "")) return;
+        this.#requested = value;
+        if (value) url.searchParams.set(key, value);
+        else url.searchParams.delete(key);
+        for (const reset of this.dataset.resetKeys?.split(/\s+/) ?? []) {
+            if (reset) url.searchParams.delete(reset);
+        }
+        Blazor.navigateTo(url.href, { replaceHistoryEntry: true });
     }
 
     connectedCallback() {
@@ -52,23 +60,25 @@ class QuerySearch extends HTMLElement {
 
     #schedule(input) {
         clearTimeout(this.#timer);
-        this.#timer = setTimeout(() => this.#submit(input), 180);
+        const path = location.pathname;
+        this.#timer = setTimeout(() => {
+            if (path === location.pathname) this.#submit(input);
+        }, 180);
     }
 
     attributeChangedCallback(_, previous, current) {
         if (previous === null) return;
         const value = current ?? "";
-        const index = this.#sent.indexOf(value);
-        if (index >= 0) {
-            this.#sent.splice(0, index + 1);
-            return;
-        }
+        const applied = new URL(location.href).searchParams.get(this.dataset.queryKey) ?? "";
+        if (value !== applied) return;
+        const acknowledged = value === this.#requested;
+        this.#requested = undefined;
+        if (acknowledged || this.#composing) return;
 
         // Clear filters and history navigation supply an independent query.
         const input = this.querySelector("input");
         if (!input) return;
         clearTimeout(this.#timer);
-        this.#sent.length = 0;
         input.value = value;
     }
 

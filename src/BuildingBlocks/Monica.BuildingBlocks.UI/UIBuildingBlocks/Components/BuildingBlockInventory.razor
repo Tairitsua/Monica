@@ -17,16 +17,10 @@
         </a>
     </header>
     <div class="bb-toolbar">
-        <label class="bb-search-box mo-vl-search-clearable">
-            <MoIcon Icon="@MoIcons.Search" Size="14px" />
-            <input type="search" value="@View.Query["q"]" @oninput="e => View.Search(e.Value?.ToString())" aria-label="@searchLabel" placeholder="@searchLabel" />
-            @if (View.Query["q"].Length > 0)
-            {
-                <button type="button" class="mo-vl-search-clear" aria-label="@T("clear")" @onclick="() => View.Search(null)">
-                    <MoIcon Icon="@MoIcons.Close" Size="13px" />
-                </button>
-            }
-        </label>
+        <div class="bb-query">
+            <MoQuerySearch Query="@View.Query["q"]" ResetKeys="page connected"
+                           Label="@searchLabel" ClearLabel="@T("clear")" />
+        </div>
         @if (Backlog)
         {
             <button type="button" class="btn btn-outline btn-sm" aria-expanded="@(_kindsOpen ? "true" : "false")" @onclick="() => _kindsOpen = !_kindsOpen">

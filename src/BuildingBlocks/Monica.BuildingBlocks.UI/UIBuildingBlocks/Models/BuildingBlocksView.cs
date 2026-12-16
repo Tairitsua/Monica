@@ -12,7 +12,7 @@ internal sealed class BuildingBlocksView(NavigationManager navigation, string pa
 
     internal const string Unassigned = "__unassigned__";
     internal const string Untagged = "__untagged__";
-    internal const string RoleDependenciesUrl = "/service-discovery-manage/dependencies?granularity=role";
+    internal const string RoleDependenciesUrl = "service-discovery-manage/dependencies?granularity=role";
     internal const string DependenciesUrl = RoleDependenciesUrl + "&routing=remote";
 
     internal BuildingBlockDashboardSnapshot Snapshot { get; } = snapshot;
@@ -35,7 +35,7 @@ internal sealed class BuildingBlocksView(NavigationManager navigation, string pa
     internal IEnumerable<BuildingBlockKindStatistics> LayerKinds(string layer) => Kinds.Where(kind => Kind(kind.Kind).Layer == layer);
 
     internal string Link(string route, params (string Key, string? Value)[] changes)
-        => Query.Link(route, route == path, changes);
+        => Query.Link(route.TrimStart('/'), route == path, changes);
 
     internal string Here(params (string Key, string? Value)[] changes) => Link(path, changes);
     internal void Change(params (string Key, string? Value)[] changes) => Go(false, changes);
@@ -52,7 +52,6 @@ internal sealed class BuildingBlocksView(NavigationManager navigation, string pa
         else Change((key, value));
     }
     internal void ToggleFacet(string key, string value) => SetFilter(key, Query[key] == value ? null : value);
-    internal void Search(string? text) => Replace(("q", text), ("page", null), ("connected", null));
 
     internal void SelectKinds(string? value) => Change(("kinds", value), ("layer", null), ("page", null), ("connected", null));
 

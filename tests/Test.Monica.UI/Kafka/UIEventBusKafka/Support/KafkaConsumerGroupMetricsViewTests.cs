@@ -1,7 +1,7 @@
 using AwesomeAssertions;
 using Monica.EventBus.Kafka.Models;
 using Monica.Kafka.UI.UIEventBusKafka.Support;
-using MudBlazor;
+using Monica.UI.Shared.Components.Visual;
 using Xunit;
 
 namespace Test.Monica.Kafka.UI.UIEventBusKafka.Support;
@@ -46,19 +46,19 @@ public class KafkaConsumerGroupMetricsViewTests
         view.AssignmentCount.Should().Be(2);
         view.TotalLag.Should().BeNull();
         view.ConsumeRatePerSecond.Should().BeNull();
-        view.MemberCountAccentColor.Should().Be(Color.Secondary);
-        view.AssignmentCountAccentColor.Should().Be(Color.Info);
-        view.LagAccentColor.Should().Be(Color.Secondary);
-        view.ConsumeRateAccentColor.Should().Be(Color.Warning);
+        view.MemberCountAccentRole.Should().Be(MoVisualRole.Secondary);
+        view.AssignmentCountAccentRole.Should().Be(MoVisualRole.Info);
+        view.LagAccentRole.Should().Be(MoVisualRole.Secondary);
+        view.ConsumeRateAccentRole.Should().Be(MoVisualRole.Warning);
         var members = view.Members.ToDictionary(member => member.Member.ConsumerId);
         members["member-unknown"].AssignmentCount.Should().Be(1);
         members["member-unknown"].TotalLag.Should().BeNull();
         members["member-unknown"].ConsumeRatePerSecond.Should().BeNull();
-        members["member-unknown"].ConsumeRateAccentColor.Should().Be(Color.Warning);
+        members["member-unknown"].ConsumeRateAccentRole.Should().Be(MoVisualRole.Warning);
         members["member-active"].AssignmentCount.Should().Be(1);
         members["member-active"].TotalLag.Should().Be(0);
         members["member-active"].ConsumeRatePerSecond.Should().Be(2.5);
-        members["member-active"].ConsumeRateAccentColor.Should().Be(Color.Success);
+        members["member-active"].ConsumeRateAccentRole.Should().Be(MoVisualRole.Success);
         view.PartitionRows.Should().HaveCount(2);
     }
 
