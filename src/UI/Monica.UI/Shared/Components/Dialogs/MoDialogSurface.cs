@@ -44,6 +44,9 @@ public abstract class MoDialogSurface : ComponentBase
     /// <summary>Allows user dismissal by default. Disable while submitting a guarded action.</summary>
     [Parameter] public bool Dismissible { get; set; } = true;
 
+    /// <summary>Allow a backdrop click to request dismissal by default. Dismissible still gates every request.</summary>
+    [Parameter] public bool DismissOnBackdrop { get; set; } = true;
+
     /// <summary>
     /// When present, the owner decides all Escape, backdrop and title-bar requests.
     /// To accept, set Open to false or cancel the hosted session. Disposal bypasses this callback.

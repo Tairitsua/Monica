@@ -18,9 +18,10 @@ public sealed class MoModalParts
     /// <summary>Spread on a type="button" control to request the same decision as Escape and backdrop clicks.</summary>
     public IReadOnlyDictionary<string, object> Close { get; } = new Dictionary<string, object> { ["data-mo-close"] = "" };
 
-    internal void Configure(bool dismissible, string? selector)
+    internal void Configure(bool dismissible, bool dismissOnBackdrop, string? selector)
     {
         _dialog["data-mo-dismissible"] = dismissible ? "true" : "false";
+        _dialog["data-mo-dismiss-backdrop"] = dismissOnBackdrop ? "true" : "false";
         if (selector is null) _dialog.Remove("data-mo-focus");
         else _dialog["data-mo-focus"] = selector;
     }
@@ -44,6 +45,9 @@ public sealed class MoModal : ComponentBase, IAsyncDisposable
     /// <summary>Allows user dismissal requests by default. Owner-initiated removal always closes the dialog.</summary>
     [Parameter] public bool Dismissible { get; set; } = true;
 
+    /// <summary>Allow a backdrop click to request dismissal by default. Dismissible still gates every request.</summary>
+    [Parameter] public bool DismissOnBackdrop { get; set; } = true;
+
     /// <summary>Optional selector within the dialog for initial focus, otherwise native autofocus applies.</summary>
     [Parameter] public string? FocusSelector { get; set; }
 
@@ -53,7 +57,7 @@ public sealed class MoModal : ComponentBase, IAsyncDisposable
     /// <inheritdoc />
     protected override void BuildRenderTree(RenderTreeBuilder builder)
     {
-        _parts.Configure(Dismissible, FocusSelector);
+        _parts.Configure(Dismissible, DismissOnBackdrop, FocusSelector);
         builder.AddContent(0, ChildContent, _parts);
     }
 
@@ -64,9 +68,9 @@ public sealed class MoModal : ComponentBase, IAsyncDisposable
 
     /// <summary>Receives an explicit user dismissal request for this mounted dialog.</summary>
     [JSInvokable]
-    public async Task RequestDismissAsync()
+    public async Task RequestDismissAsync(bool backdrop)
     {
-        if (_binding.Retired || _requesting || !Dismissible) return;
+        if (_binding.Retired || _requesting || !Dismissible || (backdrop && !DismissOnBackdrop)) return;
         _requesting = true;
         try { await DismissRequested.InvokeAsync(); }
         finally { _requesting = false; }

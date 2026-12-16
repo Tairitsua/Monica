@@ -5,9 +5,13 @@ namespace Monica.UI.Shared.Components.Dialogs;
 /// <summary>Declares one tab and its panel for MoTabs or MoSideSheet.TabPanels.</summary>
 public sealed class MoTab : ComponentBase
 {
-    internal string Id { get; } = $"mo-tab-{Guid.NewGuid():N}";
-
     [CascadingParameter(Name = "MoTabDeclarations")] private List<MoTab> Declarations { get; set; } = null!;
+
+    /// <summary>
+    /// Stable panel identity for a dynamic list. Use a unique key to preserve component state when
+    /// inserting or reordering panels. Without a key, the renderer retains panels by position.
+    /// </summary>
+    [Parameter] public object? PanelKey { get; set; }
 
     /// <summary>Localized accessible tab name and default label.</summary>
     [Parameter, EditorRequired] public string Label { get; set; } = string.Empty;
@@ -27,13 +31,6 @@ public sealed class MoTab : ComponentBase
     /// <summary>Content displayed in the associated panel.</summary>
     [Parameter] public RenderFragment? ChildContent { get; set; }
 
-    private List<MoTab>? _registered;
-
     /// <inheritdoc />
-    protected override void OnParametersSet()
-    {
-        if (ReferenceEquals(_registered, Declarations)) return;
-        _registered = Declarations;
-        Declarations.Add(this);
-    }
+    protected override void OnInitialized() => Declarations.Add(this);
 }

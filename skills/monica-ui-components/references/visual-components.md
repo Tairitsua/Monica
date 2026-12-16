@@ -31,32 +31,56 @@ Shared workbench CSS helpers (applied directly on native MudBlazor/HTML controls
 - `mo-select-compact` + `PopoverClass="mo-select-compact-popover"` with `Dense="true"` and `MoIcons.ChevronDown` / `MoIcons.ChevronUp` style dense outlined `MudSelect` controls; `mo-vl-number-compact` styles compact numeric fields.
 - `mo-vl-soft-action`, `mo-vl-search-clearable` / `mo-vl-search-clear`, and `mo-vl-dialog` (`--compact` / `--wide`) cover inline actions, search clear controls, and decision dialogs.
 
-Related shared owners: `MoContentState` ([content states](content-states.md)), `MoTimeFormatter` ([page time display](time-display.md)), `MoJson` ([JSON](json.md)), `MoIcon` ([icons](icons.md)), and `MoDialogHeading` (localized accessible heading inside `MudDialog` `TitleContent`).
+Related shared owners: `MoContentState` ([content states](content-states.md)), `MoTimeFormatter` ([page time display](time-display.md)), `MoJson` ([JSON](json.md)), `MoIcon` ([icons](icons.md)), and `MoDialogHeading` (localized accessible heading inside `MoDialog` or `MoSideSheet` `TitleContent`).
+
+## Console dialogs and announcements
+
+Use `Monica.UI.Shared.Components.Dialogs`. The interactive Console root registers scoped `MoDialogs` and `MoNotifications` and renders one `MoDialogOutlet` and one `MoNotificationOutlet`. A root outside that host needs the same registrations and outlets. Content components render their own `MoDialog` or `MoSideSheet`.
+
+For an inline editor, bind `Open` and supply a localized `Title` or `TitleContent` containing a visible heading. `ChildContent` scrolls. `FooterContent` stays visible. The same owner decides all title-bar, Escape and backdrop requests. With `DismissRequested`, explicitly set `Open` to false or cancel the session after approval. Decline by leaving the surface open. Use `DismissOnBackdrop="false"` to ignore backdrop clicks or `Dismissible="false"` to block all user dismissal while working. The [headless modal contract](primitives.md) covers browser-local submission locks.
+
+For service-owned editors, inject `MoDialogs`. Opening returns a session immediately. The editor receives it as a cascading parameter and completes it with `Session.Accept(value)` or `Session.Cancel()`. The owner can cancel its own pending session on retirement.
+
+```csharp
+var editor = Dialogs.Open<PolicyEditor>(title, new Dictionary<string, object?>
+{
+    [nameof(PolicyEditor.Policy)] = policy
+}, new MoDialogOptions { Width = "42rem" });
+var result = await editor.Completion;
+if (result.Accepted && result.Value is Policy updated)
+    await SaveAsync(updated);
+```
+
+A session captures its opening parameters. Keep draft state inside the editor and supply owner-managed cancellation to long-running operations. Completion reports the first decision and does not wait for renderer disposal. Successful navigation cancels pending sessions by default. Use `CloseOnNavigation = false` only when the caller outlives that navigation.
+
+- Ask a localized, plain-text question with `await Dialogs.ConfirmAsync(title, message, confirmLabel, cancelLabel, danger: true)`. Cancel receives initial focus. Use `OpenConfirmation` when the owner needs the handle.
+- Announce localized text with `Notifications.Publish(message, MoNoticeKind.Success)`. The active modal temporarily owns the presentation so notices remain accessible. The queue retains at most five items. Info and Success expire after six seconds on screen. Warning and Error stay until dismissed or evicted.
 
 ## Modal evidence side sheets
 
-Use `Monica.UI.Shared.Components.Dialogs.MoSideSheet` for modal evidence inspectors. It composes native `MudDialog`, stays outside page scroll/container bounds, and owns focus, Escape/backdrop dismissal, viewport geometry, and body scrolling.
+Use `MoSideSheet` for a modal inspector. `HeaderContent` places a stationary toolbar below the heading. `InsetHeader` aligns its gutters with the body. `Width` defaults to 480px and is capped by the viewport. `Expanded` applies `ExpandedWidth` without replacing the dialog. Use `FocusHeadingOnOpen` or `FocusCloseOnOpen` for read-only evidence. Otherwise `FocusSelector` targets an initial field.
 
 ```razor
-@using Monica.UI.Shared.Components.Dialogs
-
-<MoSideSheet @bind-Open="_open" Title="@L["Inspector:Title"]">
-    <ChildContent>@EvidenceContent</ChildContent>
+<MoSideSheet @bind-Open="_open" Title="@L["Inspector:Title"]"
+             @bind-ActiveTabIndex="_index" Compact InsetHeader WrapTabs>
+    <TabPanels>
+        <MoTab Label="@L["Inspector:Summary"]">@Summary</MoTab>
+        <MoTab Label="@L["Inspector:Events"]" Count="@Events.Count">@Log</MoTab>
+    </TabPanels>
 </MoSideSheet>
 ```
 
-Key contract points:
-- **Inline vs service-opened:** bind `Open`/`OpenChanged` for inline sheets (accept `false` before reopening) or open via `IDialogService.ShowAsync<T>(title, parameters)` (in which case `Open` is ignored and the caller owns/closes the dialog reference on route retirement).
-- **Regions:** `TitleContent` replaces the text heading; `HeaderContent` renders a stationary toolbar (`InsetHeader="true"` aligns gutters with `Compact="true"` and `mo-side-sheet--separated-header`); `ChildContent` scrolls; `FooterContent` holds stationary decisions.
-- **Tabbed evidence:** supply `MudTabPanel` children via `TabPanels` and bind `ActiveTabIndex`; combine `InsetHeader` with `TabAccessory`, `WrapTabs="true"` (for narrow viewports), or `TonalTabs="true"` as needed.
-- **Sizing & dismissal:** `Width` defaults to `480px` (capped at viewport); `Expanded` + `ExpandedWidth` toggles wider layout. Set `Dismissible="false"` while admitted work runs, or handle `DismissRequested` to intercept Close/Escape/backdrop (e.g., draft discard confirmation or URL cleanup).
-- **Initial focus:** `FocusCloseOnOpen="true"` focuses Close for read-only sheets; `FocusHeadingOnOpen="true"` focuses the heading programmatically. Use `FocusSelector` when a field should receive initial focus.
+## Tabs
+
+Declare `MoTab` directly in `MoTabs` or a side sheet's `TabPanels`. Use `Label` for the localized name, `LabelContent` for a custom label, and `Accessory` on `MoTabs` or `TabAccessory` on the sheet for adjacent controls. Give each dynamic panel a stable, unique `PanelKey` to preserve its component identity across insertions and reordering.
+
+Bind `ActiveIndex` on `MoTabs` or `ActiveTabIndex` on a sheet for a controlled zero-based selection. Without a change callback the index initializes local state. Disabled or missing selections fall back to the first enabled tab. Arrow keys, Home and End move focus locally. Enter or Space activates the focused tab. Inactive content unmounts by default. Use `KeepAlive` on `MoTabs` to retain all panel drafts.
 
 ## Shared cursor menus
 
-Use `MoContextMenu<TItem>` for right-click context menus over MudBlazor menu/popover primitives. Supply page coordinates via `InitialX`/`InitialY` (`PageX`/`PageY`), retain `ContextItem`, clear `Visible` in `OnClose`, and increment `OpeningRevision` on every accepted right click so repeated clicks on the same record reopen reliably.
+Use `Monica.UI.Shared.Components.ContextMenu.MoContextMenu<TItem>`. Pass `PageX` and `PageY` through `InitialX` and `InitialY`, retain `ContextItem`, clear `Visible` in `OnClose`, and increment `OpeningRevision` on every accepted right click. `Label` supplies the localized accessible menu name. Retain a keyboard-accessible alternative for important actions.
 
-Always keep a keyboard-accessible alternative for important actions. Preserve the menu anchor's measurable box (never `display: contents`) so MudBlazor's viewport check does not push the popover offscreen.
+A leaf runs its captured action, then `OnItemClick`, then `OnClose` if the opening remains current. Faults propagate. A dismissal or replacement suppresses stale completion callbacks. Arrow keys navigate enabled commands and branches. Escape closes one layer at a time. Shortcut text is descriptive only.
 
 ## Compose a localized finding
 

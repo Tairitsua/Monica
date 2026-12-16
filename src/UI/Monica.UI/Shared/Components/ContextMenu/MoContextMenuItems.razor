@@ -1,81 +1,51 @@
 @typeparam TItem
+@using Monica.UI.Primitives
+@attribute [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
 
-@foreach (var item in Items)
+@for (var index = 0; index < Items.Count; index++)
 {
+    var item = Items[index];
     if (item.IsDivider)
     {
-        <MudDivider Class="mo-context-menu-divider" />
+        <hr class="mo-context-menu-divider" />
     }
-    else if (item.HasSubMenu)
+    else if (item.SubItems is { Count: > 0 } children)
     {
-        <MudMenu Label="@item.Text"
-                 AriaLabel="@item.Text"
-                 StartIcon="@item.Icon"
-                 Disabled="@item.Disabled"
-                 Dense="true"
-                 DropShadow="false"
-                 PopoverClass="mo-context-menu-popover"
-                 ListClass="mo-context-menu-list">
-            <MoContextMenuItems TItem="TItem"
-                                Items="@GetSubItems(item)"
-                                ContextItem="ContextItem"
-                                OnItemRequested="OnItemRequested"
-                                OnItemSelected="OnItemSelected" />
-        </MudMenu>
+        var path = $"{Path}-{index}";
+        var branch = Menu.Submenu(path);
+        <button @attributes="branch.Trigger" type="button" class="mo-context-menu-item" disabled="@item.Disabled" tabindex="-1">
+            <MoIcon Icon="@item.Icon" Size="15px" />
+            <span class="mo-context-menu-label">@item.Text</span>
+            <MoIcon Icon="@MoIcons.ChevronRight" Size="15px" />
+        </button>
+        <div @attributes="branch.Popup" popover="manual" class="mo-context-menu-popover" tabindex="-1" aria-label="@item.Text">
+            <MoContextMenuItems TItem="TItem" Menu="Menu" Path="@path" Items="children" OnItemRequested="OnItemRequested" />
+        </div>
     }
     else
     {
-        <MudMenuItem Icon="@item.Icon"
-                     Disabled="@item.Disabled"
-                     AutoClose="false"
-                     Class="mo-context-menu-item"
-                     OnClick="@(() => SelectAsync(item))">
+        <button type="button" role="menuitem" class="mo-context-menu-item" disabled="@item.Disabled"
+                tabindex="-1" @onclick="() => OnItemRequested.InvokeAsync(item)">
+            <MoIcon Icon="@item.Icon" Size="15px" />
             <span class="mo-context-menu-label">@item.Text</span>
             @if (!string.IsNullOrWhiteSpace(item.ShortcutText))
             {
                 <kbd class="mo-context-menu-shortcut">@item.ShortcutText</kbd>
             }
-        </MudMenuItem>
+        </button>
     }
 }
 
 @code {
-    [Parameter, EditorRequired]
-    public IReadOnlyList<ContextMenuItem<TItem>> Items { get; set; } = [];
+    /// <summary>Bindings owned by the outer menu.</summary>
+    [Parameter, EditorRequired] public MoPopoverParts Menu { get; set; } = null!;
 
-    /// <summary>The retained context used by the default leaf-action pipeline.</summary>
-    [Parameter]
-    public TItem? ContextItem { get; set; }
+    /// <summary>Structural branch path within the current menu presentation.</summary>
+    [Parameter] public string Path { get; set; } = string.Empty;
 
-    /// <summary>Optionally owns selection instead of the default leaf action and selected notification.</summary>
-    /// <remarks>
-    /// When supplied, this callback is responsible for executing the action and any completion notifications.
-    /// MoContextMenu uses it to bind selection to the exact rendered opening. Without it, the existing
-    /// OnClick(ContextItem), then OnItemSelected order and fault propagation are preserved.
-    /// </remarks>
-    [Parameter]
-    public EventCallback<ContextMenuItem<TItem>> OnItemRequested { get; set; }
+    /// <summary>Items at this menu level.</summary>
+    [Parameter, EditorRequired] public IReadOnlyList<ContextMenuItem<TItem>> Items { get; set; } = [];
 
-    [Parameter]
-    public EventCallback<ContextMenuItem<TItem>> OnItemSelected { get; set; }
-
-    private static IReadOnlyList<ContextMenuItem<TItem>> GetSubItems(ContextMenuItem<TItem> item)
-        => item.SubItems ?? [];
-
-    private async Task SelectAsync(ContextMenuItem<TItem> item)
-    {
-        if (item.Disabled || item.IsDivider || item.HasSubMenu) return;
-        var requested = OnItemRequested;
-        if (requested.HasDelegate)
-        {
-            await requested.InvokeAsync(item);
-            return;
-        }
-
-        var context = ContextItem;
-        var action = item.OnClick;
-        var callback = OnItemSelected;
-        if (action is not null) await action(context);
-        await callback.InvokeAsync(item);
-    }
+    /// <summary>Requests a leaf action for the exact opening that supplied these items.</summary>
+    [Parameter, EditorRequired] public EventCallback<ContextMenuItem<TItem>> OnItemRequested { get; set; }
 }
