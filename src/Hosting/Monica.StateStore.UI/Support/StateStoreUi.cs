@@ -11,8 +11,12 @@ internal static class StateStoreUi
 
     public static string Browser(string? identity) => WithProvider(UIStateStoreDashboardPage.PAGE_URL, identity);
     public static string Providers(string? identity) => WithProvider(UIStateStoreProvidersPage.PAGE_URL, identity);
-    private static string WithProvider(string route, string? identity) =>
-        identity is null ? route : $"{route}?provider={Uri.EscapeDataString(identity)}";
+
+    private static string WithProvider(string route, string? identity)
+    {
+        var path = route.TrimStart('/');
+        return identity is null ? path : $"{path}?provider={Uri.EscapeDataString(identity)}";
+    }
 
     public static string Tone(StateStoreProviderInfo provider) => provider.ProviderType switch
     {

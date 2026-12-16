@@ -1,7 +1,9 @@
+import { onDetach } from "../Monica.UI.Primitives/element-lifetime.js";
+
 export function watchVisibility(target, root) {
-    let disposed = false;
+    if (!root?.isConnected) return;
     const changed = () => {
-        if (!disposed) target.invokeMethodAsync("VisibilityChanged", !document.hidden).catch(() => {});
+        if (root.isConnected) target.invokeMethodAsync("VisibilityChanged", !document.hidden).catch(() => {});
     };
 
     const events = new AbortController();
@@ -42,14 +44,11 @@ export function watchVisibility(target, root) {
         if (current && !event.relatedTarget?.closest?.(".lh-board"))
             display(root.querySelector("[data-lease-row]:focus-visible"));
     }, { signal });
+    onDetach(root, () => {
+        events.abort();
+        refresh.disconnect();
+    });
     changed();
-    return {
-        dispose() {
-            disposed = true;
-            events.abort();
-            refresh.disconnect();
-        }
-    };
 }
 
 function moveBetweenRows(event) {

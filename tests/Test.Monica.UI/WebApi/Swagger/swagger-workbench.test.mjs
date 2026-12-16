@@ -74,3 +74,36 @@ test("a smaller configured threshold also bounds the truncated preview", async t
     assert.equal(result.bodyText, '"abcdef');
     assert.ok(result.downloadToken);
 });
+
+test("retiring the workspace aborts pending fetches and revokes retained images without replay", async t => {
+    globalThis.window = { location: new URL("https://workbench.test/swagger") };
+    t.after(() => { delete globalThis.window; });
+    const session = createSession();
+    let calls = 0;
+    const pending = [];
+    t.mock.method(globalThis, "fetch", async (url, { signal }) => {
+        calls++;
+        if (url.endsWith("thumbnail"))
+            return new Response("sample", { headers: { "content-type": "image/png" } });
+        pending.push(signal);
+        return new Promise((_, reject) => signal.addEventListener("abort", () => reject(signal.reason)));
+    });
+    const send = async name => {
+        const stream = await session.executeRequest(name, {
+            url: "https://workbench.test/" + name, method: "GET", headers: {}, contentType: "",
+            allowedOrigins: [], credentials: "same-origin", maxInlineResponseBytes: defaultLimit
+        }, {});
+        return JSON.parse(await stream.text());
+    };
+
+    const image = await send("thumbnail");
+    assert.ok(resolveObjectURL(image.imageObjectUrl));
+    const first = send("first");
+    const second = send("second");
+    await session.releaseAll();
+    assert.equal(resolveObjectURL(image.imageObjectUrl), undefined);
+    assert.equal(pending.length, 2);
+    assert.ok(pending.every(signal => signal.aborted));
+    for (const result of await Promise.all([first, second, send("late")])) assert.equal(result.aborted, true);
+    assert.equal(calls, 3);
+});

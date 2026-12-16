@@ -1,7 +1,7 @@
 @using Microsoft.AspNetCore.Components.Routing
 @implements IAsyncDisposable
 
-<NavigationLock OnBeforeInternalNavigation="BeforeNavigationAsync" ConfirmExternalNavigation="@IsDirty" />
+<NavigationLock ConfirmExternalNavigation="@IsDirty" />
 <div class="mo-workbench-container">
 <div class="fo-page mo-page-shell mo-page-shell--workbench">
     <FileOpsFamilyHeader Controller="_controller" Browse="_browse" Config="_config" IsPolicy="IsPolicy"
@@ -58,7 +58,7 @@
         {
             <MoSemanticCallout Severity="MoVisualRole.Warning" Title="@L["Design:InvTruncatedTitle", capped.EntryLimit]">
                 @L["Design:InvTruncatedBanner", capped.EntryLimit]
-                @if (!_accessDenied) { <a class="fo-inline-link" href="@UIFileOpsPolicyPage.PAGE_URL">@L["Design:InvAdjustCap"]</a> }
+                @if (!_accessDenied) { <a class="fo-inline-link" href="@UIFileOpsPolicyPage.Href">@L["Design:InvAdjustCap"]</a> }
             </MoSemanticCallout>
         }
         <FileOpsInventory Controller="_controller" Browse="_browse" View="_inventory" Query="_query" Filter="SetFiltersAsync"

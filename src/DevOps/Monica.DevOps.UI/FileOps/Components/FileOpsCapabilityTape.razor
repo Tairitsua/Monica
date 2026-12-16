@@ -72,6 +72,7 @@
             if (!_retired) await module.InvokeVoidAsync("bindTape", _bar);
         }
         catch (JSDisconnectedException) { }
+        catch (OperationCanceledException) when (_retired) { }
     }
 
     private async Task ClearAsync()
@@ -86,5 +87,6 @@
         if (_import is null) return;
         try { await (await _import).DisposeAsync(); }
         catch (JSDisconnectedException) { }
+        catch (OperationCanceledException) { }
     }
 }

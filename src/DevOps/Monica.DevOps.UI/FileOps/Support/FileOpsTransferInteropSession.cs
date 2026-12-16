@@ -102,6 +102,7 @@ public sealed class FileOpsTransferInteropSession(IJSRuntime runtime) : IAsyncDi
                 {
                     try { await _module.DisposeAsync(); }
                     catch (JSDisconnectedException) { }
+                    catch (OperationCanceledException) { }
                     _module = null;
                 }
             }

@@ -129,8 +129,10 @@ public partial class GitWorkspaceView
 
     private void OnLocationChanged(object? sender, LocationChangedEventArgs args)
     {
-        if (_retired || !string.Equals(Navigation.ToAbsoluteUri(args.Location).AbsolutePath.TrimEnd('/'), Route.Path, StringComparison.OrdinalIgnoreCase))
-            return;
+        if (_retired) return;
+        var path = Navigation.ToAbsoluteUri(args.Location).AbsolutePath.TrimEnd('/');
+        var expected = Navigation.ToAbsoluteUri(GitWorkspaceRoute.Href(Kind)).AbsolutePath;
+        if (!string.Equals(path, expected, StringComparison.OrdinalIgnoreCase)) return;
 
         var query = Microsoft.AspNetCore.WebUtilities.QueryHelpers.ParseQuery(Navigation.ToAbsoluteUri(_previousUrl ?? args.Location).Query);
         var wasOpen = query.ContainsKey("event") || query.ContainsKey("inspectCred")
@@ -274,6 +276,7 @@ public partial class GitWorkspaceView
             {
                 // The circuit is no longer serving this component.
             }
+            catch (OperationCanceledException) when (_retired) { }
             catch (Exception exception)
             {
                 Logger.LogError("Git workspace evidence could not be updated: {Detail}", Text.Safe(exception.Message));

@@ -62,3 +62,9 @@ Keyboard focus leaving an anchored non-menu popup and its trigger dismisses it. 
 For a command list enable `Menu` and use labeled menu popovers. Render native buttons with `role="menuitem" tabindex="-1"` and normal click callbacks. For checkable commands use `menuitemcheckbox` or `menuitemradio` with caller-owned `aria-checked`. All three roles share arrow navigation and close the anchored menu on activation. Bind each nested trigger and popup to the pair returned by `parts.Submenu(stableKey)`. Escape steps back one level and restores trigger focus. For a cursor menu, supply `At`, omit the outer trigger, and retire the keyed instance after dismissal or successful action.
 
 For manual-activation tabs bind the attributes of `MoTabList` to the tablist. Supply button tabs, a single selected tab stop, the associated panels and activation handlers. Arrow keys, Home and End move focus locally. Enter and Space activate the focused button.
+
+## Retire element effects
+
+Use `MoElementModule` for a component-local module that only decorates its DOM. Construct it once with the injected `IJSRuntime` and the module URL. Await `InvokeVoidAsync("attach", root)` from the component lifecycle and dispose the owner when the component retires. The owner shares one import, releases late references and preserves script failures. Calls can overlap. Serialize updates in the caller if order matters.
+
+Check `root?.isConnected` before installing listeners. A handler attached only to the element needs no explicit browser teardown. For window listeners, timers or observers, import `onDetach` from `_content/Monica.UI.Primitives/element-lifetime.js` using the relative ES module path from your asset. Call `onDetach(root, cleanup)` once per stable root. The cleanup runs when the root leaves the document. Keep writes, response bodies and callback handles with their operation owner. Their lifetime may extend beyond a visual update.

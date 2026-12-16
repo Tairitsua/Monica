@@ -12,6 +12,7 @@ using Monica.UI.Shell.Support;
 using Monica.ServiceDiscovery.Facades;
 using Monica.ServiceDiscovery.Models;
 using Monica.ServiceDiscovery.UI.UIServiceDiscovery.State;
+using Monica.UI.Primitives;
 using Monica.UI.Shared.Services;
 
 namespace Monica.ServiceDiscovery.UI.UIServiceDiscovery.Workbench;
@@ -38,8 +39,7 @@ public partial class DiscoveryWorkbench : IAsyncDisposable
     private readonly CancellationTokenSource _lifetime = new();
     private MoQueryNavigation _locations = null!;
     private ElementReference _root;
-    private Task? _keyboard;
-    private IJSObjectReference? _keys;
+    private MoElementModule? _keyboard;
     private Task? _polling;
     private Task? _refresh;
     private bool _busy;
@@ -126,17 +126,11 @@ public partial class DiscoveryWorkbench : IAsyncDisposable
         if (!_disposed && CanPoll) _polling = PollAsync();
     }
 
-    protected override Task OnAfterRenderAsync(bool firstRender) =>
-        firstRender && !_disposed ? _keyboard = AttachKeyboardAsync() : Task.CompletedTask;
-
-    private async Task AttachKeyboardAsync()
+    protected override Task OnAfterRenderAsync(bool firstRender)
     {
-        try
-        {
-            await using var module = await JS.InvokeAsync<IJSObjectReference>("import", "./_content/Monica.ServiceDiscovery.UI/UIServiceDiscovery/workbenchKeys.js");
-            if (!_disposed) _keys = await module.InvokeAsync<IJSObjectReference>("attach", _root);
-        }
-        catch (JSDisconnectedException) { }
+        if (!firstRender || _disposed) return Task.CompletedTask;
+        _keyboard = new MoElementModule(JS, "./_content/Monica.ServiceDiscovery.UI/UIServiceDiscovery/workbenchKeys.js");
+        return _keyboard.InvokeVoidAsync("attach", _root);
     }
 
     private void OnLocationChanged(object? sender, LocationChangedEventArgs args)
@@ -239,16 +233,7 @@ public partial class DiscoveryWorkbench : IAsyncDisposable
         await _lifetime.CancelAsync();
         if (_polling is not null) await _polling;
         if (_refresh is not null) await _refresh;
-        if (_keyboard is not null) await _keyboard;
-        if (_keys is not null)
-        {
-            try
-            {
-                await _keys.InvokeVoidAsync("dispose");
-                await _keys.DisposeAsync();
-            }
-            catch (JSDisconnectedException) { }
-        }
+        if (_keyboard is not null) await _keyboard.DisposeAsync();
         _lifetime.Dispose();
     }
 

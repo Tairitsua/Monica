@@ -95,6 +95,7 @@ internal sealed class ChatTrajectoryInteropSession(IJSRuntime jsRuntime) : IAsyn
         if (controller is null) return;
         try { await controller.InvokeVoidAsync("shutdown"); }
         catch (JSDisconnectedException) { }
+        catch (OperationCanceledException) { }
         finally { await DisposeReferenceAsync(controller); }
     }
 
@@ -103,5 +104,6 @@ internal sealed class ChatTrajectoryInteropSession(IJSRuntime jsRuntime) : IAsyn
         if (reference is null) return;
         try { await reference.DisposeAsync(); }
         catch (JSDisconnectedException) { }
+        catch (OperationCanceledException) { }
     }
 }

@@ -49,7 +49,7 @@
     @foreach (var route in Routes.Where(route => _allowed.Contains(route.Url)))
     {
         var count = GetCount(route.Index);
-        <a href="@route.Url" aria-current="@(Collection is null && CurrentRoute == route.Url ? "page" : null)">
+        <a href="@route.Url.TrimStart('/')" aria-current="@(Collection is null && CurrentRoute == route.Url ? "page" : null)">
             <MoIcon Icon="@route.NavIcon" Size="15px" />@K($"nav.{route.Index}")
             @if (count.Value > 0)
             {
