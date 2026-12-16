@@ -283,9 +283,16 @@ class RepositorySkillTests(unittest.TestCase):
                 ui_text,
             )
             self.assertIn(
-                "module.Require<global::Monica.Modules.ModuleShellUI,",
+                "module.Require<global::Monica.Modules.ModuleUIConsole,",
                 ui_text,
             )
+            ui_project = output / "src/Acme.Monica.AI.OCR.UI"
+            self.assertIn(
+                '<PackageReference Include="Monica.UI.Console" />',
+                (ui_project / "Acme.Monica.AI.OCR.UI.csproj").read_text(encoding="utf-8"),
+            )
+            self.assertIn("MoIcons.Puzzle", ui_text)
+            self.assertNotIn("ModuleShellUI", ui_text)
             self.assertIn("option.AddResource<OcrResource>()", ui_text)
             self.assertIn("option.ConfigureNavigation(registry =>", ui_text)
             self.assertNotIn("registration.Require", ui_text)
@@ -655,7 +662,7 @@ class RepositorySkillTests(unittest.TestCase):
                 "            registry.RegisterLocalizedPage<UIOcrPage, OcrResource>(\n"
                 '                "/settings",\n'
                 '                "Navigation:Title",\n'
-                "                Icons.Material.Filled.Extension,\n"
+                "                MoIcons.Puzzle,\n"
                 "                categoryId: category,\n"
                 "                addToNav: true,\n"
                 "                navOrder: 81);\n",
