@@ -1,3 +1,4 @@
+using Monica.JobScheduler.UI.UIJobScheduler.Support;
 using AwesomeAssertions;
 using Bunit;
 using Microsoft.AspNetCore.Components;
@@ -39,12 +40,7 @@ public sealed class SchedulerOperationalPagesTests
         await using var context = new JobSchedulerUiTestContext();
         await using var state = context.Services.GetRequiredService<JobCatalogPageStateFactory>().Create(20);
         await state.InitializeAsync();
-        await state.LoadTableAsync(new TableState
-        {
-            PageSize = 20,
-            SortLabel = nameof(JobDefinitionSortField.JobName),
-            SortDirection = SortDirection.Ascending
-        }, Xunit.TestContext.Current.CancellationToken);
+        await state.LoadTableAsync(new SchedulerPage(1, 20), Xunit.TestContext.Current.CancellationToken);
         var recurring = state.Summaries.Single(summary =>
             summary.Definition.Declaration.JobType == JobType.Recurring);
 
@@ -68,12 +64,7 @@ public sealed class SchedulerOperationalPagesTests
         await using var context = new JobSchedulerUiTestContext();
         await using var state = context.Services.GetRequiredService<JobCatalogPageStateFactory>().Create(20);
         await state.InitializeAsync();
-        await state.LoadTableAsync(new TableState
-        {
-            PageSize = 20,
-            SortLabel = nameof(JobDefinitionSortField.JobName),
-            SortDirection = SortDirection.Ascending
-        }, Xunit.TestContext.Current.CancellationToken);
+        await state.LoadTableAsync(new SchedulerPage(1, 20), Xunit.TestContext.Current.CancellationToken);
         var recurring = state.Summaries.Single(row => row.Definition.Id == context.RecurringDefinition.Id);
         (await state.SetDisabledAsync(recurring, true)).Status.Should().Be(ResultStatus.Ok);
         recurring = state.Summaries.Single(row => row.Definition.Id == context.RecurringDefinition.Id);
@@ -93,12 +84,7 @@ public sealed class SchedulerOperationalPagesTests
         await SetManualSuppressionAsync(context);
         await using var state = context.Services.GetRequiredService<JobCatalogPageStateFactory>().Create(20);
         await state.InitializeAsync();
-        await state.LoadTableAsync(new TableState
-        {
-            PageSize = 20,
-            SortLabel = nameof(JobDefinitionSortField.JobName),
-            SortDirection = SortDirection.Ascending
-        }, Xunit.TestContext.Current.CancellationToken);
+        await state.LoadTableAsync(new SchedulerPage(1, 20), Xunit.TestContext.Current.CancellationToken);
         var recurring = state.Summaries.Single(row => row.Definition.Id == context.RecurringDefinition.Id);
         recurring.SuspensionReasons.Should().Be(JobRecurringScheduleSuspensionReason.Manual);
 
@@ -152,21 +138,11 @@ public sealed class SchedulerOperationalPagesTests
         await using var context = new JobSchedulerUiTestContext();
         await using var state = context.Services.GetRequiredService<JobCatalogPageStateFactory>().Create(20);
         await state.InitializeAsync();
-        await state.LoadTableAsync(new TableState
-        {
-            PageSize = 20,
-            SortLabel = nameof(JobDefinitionSortField.JobName),
-            SortDirection = SortDirection.Ascending
-        }, Xunit.TestContext.Current.CancellationToken);
+        await state.LoadTableAsync(new SchedulerPage(1, 20), Xunit.TestContext.Current.CancellationToken);
         var recurring = state.Summaries.Single(row => row.Definition.Id == context.RecurringDefinition.Id);
         (await state.SetDisabledAsync(recurring, true)).Status.Should().Be(ResultStatus.Ok);
         await SetManualSuppressionAsync(context);
-        await state.LoadTableAsync(new TableState
-        {
-            PageSize = 20,
-            SortLabel = nameof(JobDefinitionSortField.JobName),
-            SortDirection = SortDirection.Ascending
-        }, Xunit.TestContext.Current.CancellationToken);
+        await state.LoadTableAsync(new SchedulerPage(1, 20), Xunit.TestContext.Current.CancellationToken);
         recurring = state.Summaries.Single(row => row.Definition.Id == context.RecurringDefinition.Id);
         recurring.SuspensionReasons.Should().Be(
             JobRecurringScheduleSuspensionReason.OperatorPolicy | JobRecurringScheduleSuspensionReason.Manual);
@@ -543,12 +519,7 @@ public sealed class SchedulerOperationalPagesTests
         await using var state = context.Services.GetRequiredService<JobExecutionsStateFactory>().CreatePageState();
         state.ApplyInitialQuery("queued,Running,invalid", execution.InstanceId);
         await state.InitializeAsync();
-        await state.LoadTableAsync(new TableState
-        {
-            PageSize = 20,
-            SortLabel = nameof(JobExecutionSortField.CreatedAtUtc),
-            SortDirection = SortDirection.Descending
-        }, Xunit.TestContext.Current.CancellationToken);
+        await state.LoadTableAsync(new ExecutionPageRequest(1, 20), Xunit.TestContext.Current.CancellationToken);
 
         state.SelectedStates.Should().BeEquivalentTo(
             [JobExecutionState.Queued, JobExecutionState.Running]);
@@ -584,12 +555,7 @@ public sealed class SchedulerOperationalPagesTests
         context.Access.IsAuthorized = true;
         var applied = await state.RequestCancellationAsync(execution.InstanceId);
         applied.Status.Should().Be(JobCancellationStatus.Cancelled);
-        await state.LoadTableAsync(new TableState
-        {
-            PageSize = 20,
-            SortLabel = nameof(JobExecutionSortField.CreatedAtUtc),
-            SortDirection = SortDirection.Descending
-        }, Xunit.TestContext.Current.CancellationToken);
+        await state.LoadTableAsync(new ExecutionPageRequest(1, 20), Xunit.TestContext.Current.CancellationToken);
         state.Executions.Should().ContainSingle(item =>
             item.InstanceId == execution.InstanceId && item.State == JobExecutionState.Cancelled);
     }

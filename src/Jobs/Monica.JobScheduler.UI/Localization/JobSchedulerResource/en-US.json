@@ -581,9 +581,13 @@
     "QueryUnavailable": "Definition results are unavailable. Review the query error and refresh.",
     "AbsentDefinition": "No longer published",
     "FacetLoadFailed": "Type and owner facets could not be refreshed: {0}",
-    "SortLabel": "Sort definitions",
     "Pagination": {
-      "Range": "{first_item}–{last_item} of {all_items}"
+      "Pages": "Pages",
+      "First": "First page",
+      "Previous": "Previous page",
+      "Next": "Next page",
+      "Last": "Last page",
+      "Range": "{0}–{1} of {2}"
     }
   },
   "Policy": {

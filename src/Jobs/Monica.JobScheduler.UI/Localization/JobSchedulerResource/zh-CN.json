@@ -581,9 +581,13 @@
     "QueryUnavailable": "暂时无法获取作业定义结果，请查看查询错误并刷新。",
     "AbsentDefinition": "已停止发布",
     "FacetLoadFailed": "类型与所有者筛选项未能刷新：{0}",
-    "SortLabel": "作业排序",
     "Pagination": {
-      "Range": "第 {first_item}–{last_item} 项，共 {all_items} 项"
+      "Pages": "页码",
+      "First": "首页",
+      "Previous": "上一页",
+      "Next": "下一页",
+      "Last": "末页",
+      "Range": "第 {0}–{1} 项，共 {2} 项"
     }
   },
   "Policy": {

@@ -1,3 +1,4 @@
+using Monica.JobScheduler.UI.UIJobScheduler.Support;
 using Bunit;
 using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.DependencyInjection;
@@ -77,7 +78,7 @@ public sealed class JobSchedulerPermissionTests
         context.Permissions.RequireTargets = true;
         context.Permissions.Allow = Demo;
         await using var state = context.Services.GetRequiredService<JobCatalogPageStateFactory>().Create(20);
-        var table = new TableState { PageSize = 20 };
+        var table = new SchedulerPage(1, 20);
         await state.LoadTableAsync(table, Xunit.TestContext.Current.CancellationToken);
         state.SelectAllRecurring(true);
         Assert.Empty(state.SelectedJobIds);

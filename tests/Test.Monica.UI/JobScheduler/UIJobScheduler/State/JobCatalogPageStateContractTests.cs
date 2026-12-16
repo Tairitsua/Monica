@@ -1,8 +1,8 @@
+using Monica.JobScheduler.UI.UIJobScheduler.Support;
 using Monica.Core.Results;
 using Monica.JobScheduler.Models;
 using Monica.JobScheduler.Models.Definitions;
 using Monica.JobScheduler.Models.Operations;
-using MudBlazor;
 using NSubstitute;
 using Test.Monica.JobScheduler.UI.Infrastructure;
 using Xunit;
@@ -52,7 +52,7 @@ public sealed class JobCatalogPageStateContractTests
         Assert.NotNull(items);
 
         Assert.Equal(SchedulerStateTestBoundary.Owner, state.OwnerId);
-        Assert.Equal(2, page.TotalItems);
+        Assert.Equal(2, page.TotalCount);
         Assert.All(items, item => Assert.Equal(SchedulerStateTestBoundary.Owner, item.Definition.OwnerKey));
         Assert.Contains(state.Catalog, item => item.Definition.OwnerKey == SchedulerStateTestBoundary.Owner.Trim());
     }
@@ -88,8 +88,8 @@ public sealed class JobCatalogPageStateContractTests
             Assert.NotNull(firstItems);
             Assert.NotNull(secondItems);
 
-            Assert.Equal(2, firstPage.TotalItems);
-            Assert.Equal(2, secondPage.TotalItems);
+            Assert.Equal(2, firstPage.TotalCount);
+            Assert.Equal(2, secondPage.TotalCount);
             Assert.All(firstItems, item => Assert.Equal(SchedulerStateTestBoundary.Job, item.Definition.Declaration.JobKey));
             Assert.All(secondItems, item => Assert.Equal("another-job", item.Definition.Declaration.JobKey));
             Assert.Equal([otherOwner, SchedulerStateTestBoundary.Owner], firstItems.Select(item => item.Definition.OwnerKey));
@@ -281,7 +281,7 @@ public sealed class JobCatalogPageStateContractTests
             var oldRows = oldState.Summaries;
             var acceptedItems = accepted.Items;
             Assert.NotNull(acceptedItems);
-            Assert.Equal(2, accepted.TotalItems);
+            Assert.Equal(2, accepted.TotalCount);
             var confirmed = acceptedItems.ToArray();
             Assert.All(confirmed, item =>
             {
@@ -306,7 +306,7 @@ public sealed class JobCatalogPageStateContractTests
             var replacementPage = await replacement.LoadTableAsync(Table(), TestContext.Current.CancellationToken);
             var replacementItems = replacementPage.Items;
             Assert.NotNull(replacementItems);
-            Assert.Equal(2, replacementPage.TotalItems);
+            Assert.Equal(2, replacementPage.TotalCount);
             Assert.All(replacementItems, item => Assert.False(item.Definition.IsPresent));
             Assert.Null(replacement.SelectedJobType);
             Assert.Equal(SchedulerStateTestBoundary.Owner, replacement.OwnerId);
@@ -316,7 +316,7 @@ public sealed class JobCatalogPageStateContractTests
 
             await Assert.ThrowsAnyAsync<OperationCanceledException>(
                 () => oldState.SetSelectedDisabledAsync(true, confirmed));
-            pending.TrySetResult(new([.. confirmed], accepted.TotalItems));
+            pending.TrySetResult(new([.. confirmed], accepted.TotalCount));
             // Linked cancellation may race the caller's result; retired owners must never adopt that result.
             try { await ObserveAsync(oldLoad); }
             catch (OperationCanceledException) { }
@@ -450,8 +450,7 @@ public sealed class JobCatalogPageStateContractTests
         Assert.Single(boundary.CatalogQueries);
     }
 
-    private static TableState Table(JobDefinitionSortField field = JobDefinitionSortField.JobName, SortDirection direction = SortDirection.Ascending) =>
-        new() { Page = 0, PageSize = 20, SortLabel = field.ToString(), SortDirection = direction };
+    private static SchedulerPage Table() => new(1, 20);
     private static Task ObserveAsync(Task task) => task.WaitAsync(ObservationTimeout, TestContext.Current.CancellationToken);
     private static TaskCompletionSource<T> Signal<T>() => new(TaskCreationOptions.RunContinuationsAsynchronously);
 }

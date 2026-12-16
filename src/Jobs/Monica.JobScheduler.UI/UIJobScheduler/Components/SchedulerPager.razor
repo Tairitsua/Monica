@@ -1,0 +1,55 @@
+@inject IStringLocalizer<JobSchedulerResource> L
+
+<div class="mo-pager scheduler-pager">
+    <span aria-live="polite">@L["Catalog:Pagination:Range", First, Last, Total]</span>
+    <label>
+        @SizeLabel
+        <select class="mo-input mo-select" value="@Page.Size" disabled="@Disabled" @onchange="ResizeAsync">
+            @foreach (var size in Sizes)
+            {
+                <option value="@size">@size</option>
+            }
+        </select>
+    </label>
+    <div role="group" aria-label="@L["Catalog:Pagination:Pages"]">
+        <button type="button" class="mo-icon-button" aria-label="@L["Catalog:Pagination:First"]"
+                disabled="@(Disabled || Page.Number == 1)" @onclick="() => NavigateAsync(1)">
+            <MoIcon Icon="@MoIcons.FirstPage" />
+        </button>
+        <button type="button" class="mo-icon-button" aria-label="@L["Catalog:Pagination:Previous"]"
+                disabled="@(Disabled || Page.Number == 1)" @onclick="() => NavigateAsync(Page.Number - 1)">
+            <MoIcon Icon="@MoIcons.ChevronLeft" />
+        </button>
+        <span>@Page.Number / @PageCount</span>
+        <button type="button" class="mo-icon-button" aria-label="@L["Catalog:Pagination:Next"]"
+                disabled="@(Disabled || Page.Number >= PageCount)" @onclick="() => NavigateAsync(Page.Number + 1)">
+            <MoIcon Icon="@MoIcons.ChevronRight" />
+        </button>
+        <button type="button" class="mo-icon-button" aria-label="@L["Catalog:Pagination:Last"]"
+                disabled="@(Disabled || Page.Number >= PageCount)" @onclick="() => NavigateAsync(PageCount)">
+            <MoIcon Icon="@MoIcons.LastPage" />
+        </button>
+    </div>
+</div>
+
+@code {
+    /// <summary>The one-based requested page.</summary>
+    [Parameter, EditorRequired] public SchedulerPage Page { get; set; }
+    /// <summary>The available page sizes, including the current size.</summary>
+    [Parameter, EditorRequired] public int[] Sizes { get; set; } = [];
+    /// <summary>The localized page-size label.</summary>
+    [Parameter, EditorRequired] public string SizeLabel { get; set; } = string.Empty;
+    /// <summary>The total number of records in the accepted query.</summary>
+    [Parameter] public int Total { get; set; }
+    /// <summary>Whether to suspend page navigation and resizing.</summary>
+    [Parameter] public bool Disabled { get; set; }
+    /// <summary>Requests the selected page, or the first page on resize.</summary>
+    [Parameter] public EventCallback<SchedulerPage> PageChanged { get; set; }
+
+    private int First => Total == 0 ? 0 : (Page.Number - 1) * Page.Size + 1;
+    private long Last => Math.Min(Total, (long)Page.Number * Page.Size);
+    private int PageCount => Total == 0 ? 1 : 1 + (Total - 1) / Page.Size;
+    private Task NavigateAsync(int number) => PageChanged.InvokeAsync(new(number, Page.Size));
+    private Task ResizeAsync(ChangeEventArgs e) => PageChanged.InvokeAsync(new(1,
+        int.Parse((string)e.Value!, System.Globalization.CultureInfo.InvariantCulture)));
+}
