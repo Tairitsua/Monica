@@ -6,6 +6,7 @@ using Microsoft.Extensions.Localization;
 using Monica.Core.Localization.Abstractions;
 using Monica.Core.UI.Localization;
 using Monica.Testing.Localization;
+using Monica.UI.Hosting;
 using Monica.UI.Localization;
 using Monica.UI.Shared.Components.Dialogs;
 using Monica.UI.Shell.Support;
@@ -24,6 +25,7 @@ internal sealed class SystemInfoUiTestContext : BunitContext
     {
         JSInterop.Mode = JSRuntimeMode.Loose;
         Services.AddScoped<MoDialogs>();
+        Services.AddScoped<UIBrowserLifetime>();
         Services.AddScoped<MoNotifications>();
         Services.AddPagePermissions();
         Services.AddOptions();

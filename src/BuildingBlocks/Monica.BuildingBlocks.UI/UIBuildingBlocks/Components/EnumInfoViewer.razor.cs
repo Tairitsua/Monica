@@ -10,6 +10,7 @@ using Monica.Core.Results;
 using Monica.BuildingBlocks.UI.Localization;
 using Monica.BuildingBlocks.UI.Pages;
 using Monica.BuildingBlocks.UI.UIBuildingBlocks.State;
+using Monica.UI.Hosting;
 using Monica.UI.Primitives;
 using Monica.UI.Shared.Components.Visual;
 using Monica.UI.Shared.Services;
@@ -24,6 +25,7 @@ public partial class EnumInfoViewer : IAsyncDisposable
     [Inject] private NavigationManager Navigation { get; set; } = default!;
     [Inject] private MoTimeFormatter Time { get; set; } = default!;
     [Inject] private IJSRuntime JS { get; set; } = default!;
+    [Inject] private UIBrowserLifetime BrowserLifetime { get; set; } = default!;
     [Inject] private ILogger<EnumInfoViewer> Logger { get; set; } = default!;
 
     private readonly CancellationTokenSource _lifetime = new();
@@ -251,7 +253,7 @@ public partial class EnumInfoViewer : IAsyncDisposable
         {
             if (_module is null)
             {
-                _module = new MoElementModule(JS, $"./{Assets[SCRIPT_PATH]}");
+                _module = new MoElementModule(JS, $"./{Assets[SCRIPT_PATH]}", BrowserLifetime.Closed);
                 await _module.InvokeVoidAsync("attachSearchKeys", _root);
             }
 

@@ -6,6 +6,7 @@
 @inject MoTimeFormatter Time
 @inject NavigationManager Navigation
 @inject Microsoft.JSInterop.IJSRuntime JS
+@inject Monica.UI.Hosting.UIBrowserLifetime BrowserLifetime
 @implements IAsyncDisposable
 
 @if (!RendererInfo.IsInteractive)

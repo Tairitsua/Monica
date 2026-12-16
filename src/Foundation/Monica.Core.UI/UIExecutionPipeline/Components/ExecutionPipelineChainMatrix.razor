@@ -7,6 +7,7 @@
 @inject IStringLocalizer<ExecutionPipelineResource> L
 @inject MoTimeFormatter UiTime
 @inject IJSRuntime JS
+@inject Monica.UI.Hosting.UIBrowserLifetime BrowserLifetime
 
 <div class="ep-mx @(View.Registrations.Length == 0 ? "is-direct" : null)" style="@($"--ep-cols:{Math.Max(1, View.Registrations.Length)}")"
      @ref="_matrix" @onpointerleave="ClearReading">
@@ -199,7 +200,7 @@
     protected override Task OnAfterRenderAsync(bool firstRender)
     {
         if (!firstRender) return Task.CompletedTask;
-        _module = new MoElementModule(JS, GetModulePath(Assets));
+        _module = new MoElementModule(JS, GetModulePath(Assets), BrowserLifetime.Closed);
         return _module.InvokeVoidAsync("attachMatrix", _matrix);
     }
 

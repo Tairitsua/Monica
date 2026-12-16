@@ -73,7 +73,7 @@ public partial class LeaseWorkbench
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
         if (!firstRender || _retired) return;
-        _module = new MoElementModule(JS, $"./{WorkbenchScript}");
+        _module = new MoElementModule(JS, $"./{WorkbenchScript}", BrowserLifetime.Closed);
         _callback = DotNetObjectReference.Create(this);
         await _module.InvokeVoidAsync("watchVisibility", _callback, _root);
         if (!_retired) _loop = RefreshLoopAsync();

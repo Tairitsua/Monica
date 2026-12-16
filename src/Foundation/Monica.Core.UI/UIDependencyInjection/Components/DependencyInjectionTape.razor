@@ -1,5 +1,6 @@
 @inject IStringLocalizer<DependencyInjectionResource> L
 @inject IJSRuntime JS
+@inject Monica.UI.Hosting.UIBrowserLifetime BrowserLifetime
 @implements IAsyncDisposable
 
 <div class="di-tape" @ref="_root" data-count="@Model.Descriptors.Length">
@@ -216,7 +217,7 @@
     protected override Task OnAfterRenderAsync(bool firstRender)
     {
         if (!firstRender || Model.Descriptors.Length == 0 || _disposed) return Task.CompletedTask;
-        _module = new MoElementModule(JS, GetModulePath(Assets));
+        _module = new MoElementModule(JS, GetModulePath(Assets), BrowserLifetime.Closed);
         _reference = DotNetObjectReference.Create(this);
         return _module.InvokeVoidAsync("bindTape", _root, _reference);
     }
