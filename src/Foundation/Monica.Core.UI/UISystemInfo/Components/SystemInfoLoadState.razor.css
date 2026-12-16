@@ -46,8 +46,8 @@
     animation: system-info-skeleton 1.2s ease-in-out infinite alternate;
 }
 
-.system-info-load-state ::deep .mud-progress-linear {
-    width: min(680px, 86vw);
+.system-info-load-state .mo-progress {
+    width: min(680px, 100%);
 }
 
 @keyframes system-info-skeleton {

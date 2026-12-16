@@ -2,12 +2,12 @@
 
 Grant `SystemInfo.View` for the workbench and the ordinary `GET /system/info` summary. The scoped `SystemInfoFacade.GetSensitiveSnapshotAsync()`, `GET /system/info/sensitive`, machine identity, paths, addresses and private shortcuts require `SystemInfo.ViewSensitive`. Grant `SystemInfo.Restart` separately for the self-restart action and `POST /system/restart`. The endpoint also requires host opt-in. Configure the optional Minimal APIs independently of page registration.
 
-Reference `Monica.Core.UI` and register `monica.AddSystemInfoUI()` inside `builder.AddMonica(...)` to expose `/system-info` in the shell. Secure this workbench at the host boundary (`$monica-infra-ui`, `references/shell-and-access.md`).
+Reference `Monica.Core.UI` and register `monica.AddSystemInfoUI()` inside `builder.AddMonica(...)` to expose `/system-info` in Console. `monica.AddUIShell()` is optional. Secure this workbench at the host boundary (`$monica-infra-ui`, `references/shell-and-access.md`).
 
 ## Configure links and optional self-restart
 
-- For public navigation, set `monica.AddSystemInfoUI(o => o.PageShortcuts = ["/job-scheduler/executions"])`. The default is empty. The page shows registered, concrete Shell navigation items in the configured order, reusing their localized labels and icons. It checks route access on load and refresh.
-- Reserve `CustomLinks` and `ResolveCustomLinks` for private URLs. They require `SystemInfo.ViewSensitive`. Ordinary summaries leave process ID, machine name, user and directory fields null.
+- For public navigation, set `monica.AddSystemInfoUI(o => o.PageShortcuts = ["/job-scheduler/executions"])`. The default is empty. The page shows registered, concrete Console navigation items in the configured order, reusing their localized labels and icons. It checks route access on load and refresh.
+- Reserve `CustomLinks` and `ResolveCustomLinks` for private URLs. They require `SystemInfo.ViewSensitive`. A shortcut with a user name or password offers explicit copy actions. The values stay out of page markup and are sent to the browser on copy. Ordinary summaries leave process ID, machine name, user and directory fields null.
 - **Opt-in self-restart:** call `EnableSelfRestartAction(...)` only when an external supervisor (such as Kubernetes or systemd) restarts the process. It exposes a confirmation-gated delayed graceful shutdown; do not enable or trigger it merely to inspect the UI.
 
 ## Interpreting snapshot and role evidence

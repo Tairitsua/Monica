@@ -21,7 +21,6 @@ using Monica.UI.Shell.Models;
 using Monica.Core.UI.UISystemInfo.Facades;
 using Monica.Core.UI.UISystemInfo.Models;
 using Monica.Core.UI.UISystemInfo.State;
-using MudBlazor;
 
 // ReSharper disable once CheckNamespace
 namespace Monica.Modules;
@@ -47,12 +46,12 @@ public static class ModuleSystemInfoUIBuilderExtensions
         /// </summary>
         /// <param name="name">Display name of the link.</param>
         /// <param name="url">Link URL. Supports relative paths such as "/swagger" and absolute URLs.</param>
-        /// <param name="icon">MudBlazor Material icon string. Defaults to the generic link icon.</param>
+        /// <param name="icon">Trusted SVG fragment, such as a value from <see cref="MoIcons"/>. Defaults to the generic link icon.</param>
         /// <param name="description">Optional description shown under the link.</param>
         /// <param name="category">Optional grouping label used to organize shortcuts.</param>
         /// <param name="order">Display order. Smaller values are shown first.</param>
         /// <param name="target">Target behavior used by the generated anchor element.</param>
-        /// <param name="userName">Optional user name shown for quick copy.</param>
+        /// <param name="userName">Optional user name exposed only through a copy action.</param>
         /// <param name="password">Optional password exposed only through a copy action.</param>
         public ModuleRegistration<ModuleSystemInfoUI, ModuleSystemInfoUIOption> AddCustomLink(
             string name,
