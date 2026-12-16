@@ -16,16 +16,12 @@
             <div class="mo-stack mo-gap-3">
 
 
-            <MudFileUpload T="IBrowserFile"
-                           Accept=".json,application/json"
-                           FilesChanged="OnFileSelected"
-                           MaximumFileCount="1">
-                <CustomContent Context="upload">
-                    <button type="button" class="mo-button configuration-import-upload" data-tone="primary" data-variant="outlined" disabled="@_loading" @onclick="upload.OpenFilePickerAsync"><MoIcon Icon="@MoIcons.FileUpload" />
-                        <span>@L["ImportExport:Import:Upload"]<small>.json · 10 MB</small></span>
-                    </button>
-                </CustomContent>
-            </MudFileUpload>
+            <label class="mo-button configuration-import-upload" data-tone="primary" data-variant="outlined">
+                <MoIcon Icon="@MoIcons.FileUpload" />
+                <span>@L["ImportExport:Import:Upload"]<small>.json · 10 MB</small></span>
+                <InputFile @key="_fileVersion" OnChange="OnFileSelected" accept=".json,application/json"
+                           aria-label="@L["ImportExport:Import:Upload"]" disabled="@_loading" />
+            </label>
 
             @if (_loading)
             {
@@ -119,11 +115,14 @@
     private Task _pendingProgressRender = Task.CompletedTask;
     private string? _error;
 
-    private async Task OnFileSelected(IBrowserFile? file)
+    private int _fileVersion;
+
+    private async Task OnFileSelected(InputFileChangeEventArgs args)
     {
-        if (_disposed || _loading || file is null) return;
-        try { await _operations.RunAsync(token => AnalyzeFileAsync(file, token)); }
+        if (_disposed || _loading || args.FileCount == 0) return;
+        try { await _operations.RunAsync(token => AnalyzeFileAsync(args.File, token)); }
         catch (OperationCanceledException) when (_operations.IsRetired) { }
+        finally { _fileVersion++; }
     }
 
     private async Task AnalyzeFileAsync(IBrowserFile file, CancellationToken cancellationToken)

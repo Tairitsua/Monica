@@ -8,9 +8,15 @@
     <DialogContent>
         <div class="configuration-save-group-dialog-body">
             <section class="configuration-save-group-form">
-                <MudTextField T="string" @bind-Value="_label" Label="@L["Dialogs:SaveGroup:AuditLabel"]" Required="true"
-                              RequiredError="@L["State:Editor:Required"]" Variant="Variant.Outlined" Disabled="@_saving" />
-                <MudTextField T="string" @bind-Value="_reason" Label="@L["Dialogs:SaveGroup:AuditReason"]" Lines="3" Variant="Variant.Outlined" Disabled="@_saving" />
+                <label class="mo-field">
+                    <span>@L["Dialogs:SaveGroup:AuditLabel"]</span>
+                    <input class="mo-input" type="text" @bind="_label" @bind:event="oninput" required aria-invalid="@(string.IsNullOrWhiteSpace(_label) ? "true" : "false")" disabled="@_saving" />
+                    @if (string.IsNullOrWhiteSpace(_label)) { <small class="mo-text" data-tone="error" role="alert">@L["State:Editor:Required"]</small> }
+                </label>
+                <label class="mo-field">
+                    <span>@L["Dialogs:SaveGroup:AuditReason"]</span>
+                    <textarea class="mo-input" rows="3" @bind="_reason" @bind:event="oninput" disabled="@_saving"></textarea>
+                </label>
                 @if (_loading)
                 {
                     <progress class="mo-progress" data-tone="primary"></progress>

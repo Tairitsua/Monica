@@ -25,13 +25,7 @@
 .configuration-history-filter-grid > div { min-width: 0; }
 .cfg-filter-field { display: grid; align-content: end; gap: 5px; }
 .cfg-filter-field > label { color: var(--configuration-history-muted); font-size: 12px; }
-.cfg-filter-field ::deep .mud-input-control { margin-top: 0; }
 
-.configuration-history-filter-grid ::deep .mud-input-control { min-width: 0; }
-.configuration-history-filter-grid ::deep :is(input.mud-input-root,.mud-select-input) { min-width: 0; height: 34px; padding-block: 5px; font-size: 12.5px; }
-.configuration-history-filter-grid ::deep .mud-input-label { font-size: 12px; }
-.configuration-history-filter-grid ::deep .mud-input-adornment svg { width: 16px; height: 16px; }
-.configuration-history-filter-grid ::deep .mud-input-outlined-border { border-color: var(--mo-color-divider); }
 
 .cfg-history-meter { padding: 12px 28px 15px; border-top: 1px solid var(--mo-color-divider); }
 .cfg-history-meter ::deep .cfg-target-meter { height: 8px; }
@@ -103,4 +97,12 @@
 @container page (max-width: 495px) {
     .configuration-history-filter-grid { grid-template-columns: minmax(0, 1fr); }
     .configuration-history-identity { flex-basis: 100%; max-width: 100%; }
+}
+
+.configuration-history-filter-grid .mo-input {
+    min-width: 0;
+    height: 34px;
+    padding-block: 5px;
+    font-size: 12.5px;
+    border-color: var(--mo-color-divider);
 }

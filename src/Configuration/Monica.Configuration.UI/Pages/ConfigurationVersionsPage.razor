@@ -85,13 +85,27 @@
                             </div>
                         </header>
                         <div class="configuration-versions-pair">
-                            <div><MudSelect OpenIcon="@MoIcons.ChevronDown" CloseIcon="@MoIcons.ChevronUp" CheckedIcon="@MoIcons.SquareCheck" UncheckedIcon="@MoIcons.Square" IndeterminateIcon="@MoIcons.SquareMinus" T="long?" Value="@_originVersion" ValueChanged="ChangeOriginAsync" Label="@L["Versions:Diff:Origin"]" Variant="Variant.Outlined" Margin="Margin.Dense" Dense="true" Class="mo-select-compact" PopoverClass="mo-select-compact-popover" Disabled="@State.ComparisonLoading">
-                                @foreach (var snapshot in State.Versions) { <MudSelectItem T="long?" Value="@((long?)snapshot.Version)">@SnapshotOption(snapshot)</MudSelectItem> }
-                            </MudSelect></div>
+                            <label class="mo-field mo-select-compact">
+                                <span>@L["Versions:Diff:Origin"]</span>
+                                <select class="mo-input" @bind:get="_originVersion" @bind:set="ChangeOriginAsync" disabled="@State.ComparisonLoading">
+                                    <option value="" disabled>—</option>
+                                    @foreach (var snapshot in State.Versions)
+                                    {
+                                        <option value="@snapshot.Version">@SnapshotOption(snapshot)</option>
+                                    }
+                                </select>
+                            </label>
                             <button type="button" class="mo-button mo-vl-button cfg-snapshot-swap" data-variant="outlined" disabled="@(State.ComparisonLoading || _originVersion is null || _targetVersion is null)" @onclick="SwapAsync"><MoIcon Icon="@MoIcons.ArrowLeftRight" />@L["Console:Versions:SwapPair"]</button>
-                            <div><MudSelect OpenIcon="@MoIcons.ChevronDown" CloseIcon="@MoIcons.ChevronUp" CheckedIcon="@MoIcons.SquareCheck" UncheckedIcon="@MoIcons.Square" IndeterminateIcon="@MoIcons.SquareMinus" T="long?" Value="@_targetVersion" ValueChanged="ChangeTargetAsync" Label="@L["Versions:Diff:Target"]" Variant="Variant.Outlined" Margin="Margin.Dense" Dense="true" Class="mo-select-compact" PopoverClass="mo-select-compact-popover" Disabled="@State.ComparisonLoading">
-                                @foreach (var snapshot in State.Versions) { <MudSelectItem T="long?" Value="@((long?)snapshot.Version)">@SnapshotOption(snapshot)</MudSelectItem> }
-                            </MudSelect></div>
+                            <label class="mo-field mo-select-compact">
+                                <span>@L["Versions:Diff:Target"]</span>
+                                <select class="mo-input" @bind:get="_targetVersion" @bind:set="ChangeTargetAsync" disabled="@State.ComparisonLoading">
+                                    <option value="" disabled>—</option>
+                                    @foreach (var snapshot in State.Versions)
+                                    {
+                                        <option value="@snapshot.Version">@SnapshotOption(snapshot)</option>
+                                    }
+                                </select>
+                            </label>
                         </div>
                         <ConfigurationUnifiedVersionComparisonPanel ChangeFilter="@ChangeFilter" ShowJson="@(ComparisonView == "json")" Subtitle="@L["Versions:Workbench:PairHelp"]" HasSelection="@(State.OriginVersion is not null && State.TargetVersion is not null)" Loading="@State.ComparisonLoading" ErrorText="@State.ComparisonError" Comparison="@State.SelectedComparison" />
                     </section>

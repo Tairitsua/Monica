@@ -19,33 +19,29 @@
         <div class="mo-stack mo-gap-3">
             <p class="mo-text mo-body2" data-tone="secondary">@L["ImportExport:Export:Subtitle"]</p>
 
-            <MudSwitch T="bool"
-                       @bind-Value="_includeSensitive"
-                       Color="Color.Warning"
-                       Label="@L["ImportExport:Export:IncludeSensitive"]" />
+            <label class="mo-check">
+                <input type="checkbox" role="switch" @bind="_includeSensitive" disabled="@_exporting" />
+                <span>@L["ImportExport:Export:IncludeSensitive"]</span>
+            </label>
 
             <div class="mo-grid mo-gap-2">
                 <div class="mo-grid-item mo-xs-12 mo-md-4">
-                    <MudTextField T="string"
-                                  @bind-Value="_exportedBy"
-                                  Disabled="@(_downloadInteropSession is null || _exporting)"
-                                  Label="@L["ImportExport:Export:ExportedBy"]"
-                                  Variant="Variant.Outlined"
-                                  Margin="Margin.Dense" />
+                    <label class="mo-field">
+                        <span>@L["ImportExport:Export:ExportedBy"]</span>
+                        <input class="mo-input" type="text" @bind="_exportedBy" @bind:event="oninput" disabled="@(_downloadInteropSession is null || _exporting)" />
+                    </label>
                 </div>
                 <div class="mo-grid-item mo-xs-12 mo-md-4">
-                    <MudTextField T="string"
-                                  @bind-Value="_environmentName"
-                                  Label="@L["ImportExport:Export:EnvironmentName"]"
-                                  Variant="Variant.Outlined"
-                                  Margin="Margin.Dense" />
+                    <label class="mo-field">
+                        <span>@L["ImportExport:Export:EnvironmentName"]</span>
+                        <input class="mo-input" type="text" @bind="_environmentName" @bind:event="oninput" disabled="@_exporting" />
+                    </label>
                 </div>
                 <div class="mo-grid-item mo-xs-12 mo-md-4">
-                    <MudTextField T="string"
-                                  @bind-Value="_systemVersion"
-                                  Label="@L["ImportExport:Export:SystemVersion"]"
-                                  Variant="Variant.Outlined"
-                                  Margin="Margin.Dense" />
+                    <label class="mo-field">
+                        <span>@L["ImportExport:Export:SystemVersion"]</span>
+                        <input class="mo-input" type="text" @bind="_systemVersion" @bind:event="oninput" disabled="@_exporting" />
+                    </label>
                 </div>
             </div>
 

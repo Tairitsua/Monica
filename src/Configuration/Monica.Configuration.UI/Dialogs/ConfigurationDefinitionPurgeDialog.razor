@@ -87,11 +87,10 @@
                 @L["DefinitionPurge:AuditNotice"]
             </div></div>
 
-            <MudCheckBox CheckedIcon="@MoIcons.SquareCheck" UncheckedIcon="@MoIcons.Square" IndeterminateIcon="@MoIcons.SquareMinus" T="bool"
-                         @bind-Value="_confirmed"
-                         Color="Color.Error"
-                         Disabled="@(!Preview.CanPurge)"
-                         Label="@L["DefinitionPurge:Confirmation"]" />
+            <label class="mo-check">
+                <input type="checkbox" @bind="_confirmed" disabled="@(!Preview.CanPurge)" />
+                <span>@L["DefinitionPurge:Confirmation"]</span>
+            </label>
         </div>
     </DialogContent>
     <DialogActions>

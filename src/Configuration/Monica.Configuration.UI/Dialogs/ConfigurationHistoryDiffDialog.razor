@@ -20,7 +20,7 @@
                             <div class="mo-stack mo-row mo-align-center mo-gap-1">
                                 @if (AllowRollback)
                                 {
-                                    <MudCheckBox T="bool" Value="@_selected.Contains(row.HistoryId)" ValueChanged="value => Toggle(row, value)" aria-label="@row.LogicalPath.ToCanonicalString()" />
+                                    <input type="checkbox" checked="@_selected.Contains(row.HistoryId)" @onchange="e => Toggle(row, e.Value is true)" aria-label="@row.LogicalPath.ToCanonicalString()" />
                                 }
                                 <button type="button" class="cfg-history-select" aria-pressed="@(_focused?.HistoryId == row.HistoryId ? "true" : "false")" @onclick="() => _focused = row">
                                     <strong>@DefinitionName(row.DefinitionKey)</strong><br /><code>@row.LogicalPath</code><br />

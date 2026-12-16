@@ -19,7 +19,10 @@
                 <ConfigurationHistoryDiffPreview Rows="Rows" Definitions="_definitions" RollbackPreview="preview" />
                 <ConfigurationValidationIssueList Issues="@(_writeIssues.Count > 0 ? _writeIssues : preview.Issues)" />
             }
-            <MudTextField T="string" @bind-Value="_reason" Label="@L["Dialogs:SaveGroup:AuditReason"]" Lines="2" Disabled="@_saving" Variant="Variant.Outlined" />
+            <label class="mo-field">
+                <span>@L["Dialogs:SaveGroup:AuditReason"]</span>
+                <textarea class="mo-input" rows="2" @bind="_reason" @bind:event="oninput" disabled="@_saving"></textarea>
+            </label>
         </div>
     </DialogContent>
     <DialogActions>

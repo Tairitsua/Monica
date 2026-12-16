@@ -403,9 +403,7 @@
       "DateRange": "{0} — {1}",
       "OpenStart": "起始",
       "OpenEnd": "至今",
-      "Actions": "操作",
-      "OpenFrom": "选择开始日期",
-      "OpenTo": "选择结束日期"
+      "Actions": "操作"
     },
     "Table": {
       "Empty": "暂无变更历史。"
