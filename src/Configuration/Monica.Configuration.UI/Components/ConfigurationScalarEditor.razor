@@ -45,8 +45,8 @@
                             <MoIcon Icon="@MoIcons.Clock" />
                         </button>
                         <div @attributes="picker.Popup" popover="manual" class="configuration-time-picker-menu">
-                            <input class="mo-input" type="time" value="@_pickerDraftTime" aria-label="@EditorLabel"
-                                   @onchange="e => _pickerDraftTime = e.Value as string" disabled="@Disabled" />
+                            <input class="mo-input" type="time" step="1" @bind="_pickerDraftTime"
+                                   aria-label="@EditorLabel" disabled="@Disabled" />
                             <button type="button" data-mo-popover-close class="mo-button" data-tone="primary"
                                     data-variant="filled" data-size="small" @onclick="ApplyTimePickerDraft" disabled="@Disabled">
                                 @L["Common:Actions:Apply"]
@@ -140,7 +140,7 @@
     private string _textValue = string.Empty;
     private bool _boolValue;
     private DateTime? _dateValue;
-    private string? _pickerDraftTime;
+    private TimeOnly? _pickerDraftTime;
     private bool _showSensitive;
     private string? _error;
     private string? _lastValue;
@@ -211,16 +211,13 @@
     {
         _pickerDraftTime = ConfigurationScalarTextCodec.TryParseTimeSpan(_textValue, out var time)
             && time >= TimeSpan.Zero && time.TotalDays < 1
-            ? time.ToString(@"hh\:mm", CultureInfo.InvariantCulture)
+            ? TimeOnly.FromTimeSpan(time)
             : null;
     }
 
-    private Task ApplyTimePickerDraft()
-    {
-        if (!TimeOnly.TryParseExact(_pickerDraftTime, "HH:mm", CultureInfo.InvariantCulture, DateTimeStyles.None, out var value))
-            return Task.CompletedTask;
-        return OnTextChanged(ConfigurationScalarTextCodec.FormatTimeSpan(value.ToTimeSpan()));
-    }
+    private Task ApplyTimePickerDraft() => _pickerDraftTime is { } time
+        ? OnTextChanged(ConfigurationScalarTextCodec.FormatTimeSpan(time.ToTimeSpan()))
+        : Task.CompletedTask;
 
     private Task EmitAsync(string displayValue, string? rawJson = null)
     {

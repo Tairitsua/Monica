@@ -13,7 +13,7 @@ using Monica.Configuration.UI.State;
 using Monica.Core.Modularity.Abstractions;
 using Monica.Modules;
 using Monica.Testing.Hosting;
-using MudBlazor;
+using Monica.UI.Shared.Components.Dialogs;
 using Test.Monica.Configuration.UI.Infrastructure;
 using Xunit;
 using TestContext = Xunit.TestContext;
@@ -37,11 +37,11 @@ public sealed class SaveMutationGroupDialogTests : IDisposable
         var state = (await facade.GetDefinitionStateAsync(KEY)).Data!;
         await using var context = new ConfigurationUiTestContext(facade, new ModuleConfigurationUIOption { EnableAffectedServiceConfirmation = false });
         var dialog = await OpenAsync(context, Change(state, "\"new\""));
-        var surface = context.DialogProvider;
+        var surface = context.DialogOutlet;
         await WaitForSaveAsync(surface);
         Assert.Empty(surface.FindComponents<ConfigurationAffectedServiceConfirmationDialog>());
         await surface.InvokeAsync(() => FindButton(surface, "Common:Actions:Save").ClickAsync());
-        var result = Assert.IsType<SaveMutationGroupDialogResult>((await dialog.Result)!.Data);
+        var result = Assert.IsType<SaveMutationGroupDialogResult>((await dialog.Completion.WaitAsync(RenderTimeout, Token)).Value);
         Assert.Equal(ConfigurationMutationGroupApplyStatus.Applied, result.ApplyResult!.Status);
         Assert.Contains("\"new\"", (await store.GetAsync(KEY, Token))!.Json);
     }
@@ -56,12 +56,12 @@ public sealed class SaveMutationGroupDialogTests : IDisposable
         var state = (await facade.GetDefinitionStateAsync(KEY)).Data!;
         await using var context = new ConfigurationUiTestContext(facade);
         var dialog = await OpenAsync(context, Change(state, "\"new\""));
-        var surface = context.DialogProvider;
+        var surface = context.DialogOutlet;
         await surface.WaitForAssertionAsync(() =>
             Assert.NotNull(surface.FindComponent<ConfigurationAffectedServiceConfirmationDialog>().Instance.Impact),
             RenderTimeout);
         await surface.InvokeAsync(() => FindButton(surface, "Common:Actions:Cancel").ClickAsync());
-        Assert.True((await dialog.Result)!.Canceled);
+        Assert.False((await dialog.Completion.WaitAsync(RenderTimeout, Token)).Accepted);
         Assert.Equal(state.EffectiveValueVersion, (await store.GetAsync(KEY, Token))!.Version);
     }
 
@@ -74,7 +74,7 @@ public sealed class SaveMutationGroupDialogTests : IDisposable
         var state = (await facade.GetDefinitionStateAsync(KEY)).Data!;
         await using var context = new ConfigurationUiTestContext(facade, new ModuleConfigurationUIOption { EnableAffectedServiceConfirmation = false });
         _ = await OpenAsync(context, Change(state, "\"\""));
-        var surface = context.DialogProvider;
+        var surface = context.DialogOutlet;
         await surface.WaitForAssertionAsync(() =>
         {
             var issue = Assert.Single(surface.FindComponent<ConfigurationValidationIssueList>().Instance.Issues);
@@ -94,13 +94,13 @@ public sealed class SaveMutationGroupDialogTests : IDisposable
         var state = (await facade.GetDefinitionStateAsync(KEY)).Data!;
         await using var context = new ConfigurationUiTestContext(facade, new ModuleConfigurationUIOption { EnableAffectedServiceConfirmation = false });
         var dialog = await OpenAsync(context, Change(state, "\"new\"") with { ExpectedVersion = state.EffectiveValueVersion + 1 });
-        var surface = context.DialogProvider;
+        var surface = context.DialogOutlet;
         await WaitForSaveAsync(surface);
         await surface.InvokeAsync(() => FindButton(surface, "Common:Actions:Save").ClickAsync());
         await surface.WaitForAssertionAsync(() => Assert.NotNull(FindButton(surface, "State:Target:ReloadConflict")), RenderTimeout);
         Assert.Equal(state.EffectiveValueVersion, (await store.GetAsync(KEY, Token))!.Version);
         await surface.InvokeAsync(() => FindButton(surface, "State:Target:ReloadConflict").ClickAsync());
-        Assert.True(Assert.IsType<SaveMutationGroupDialogResult>((await dialog.Result)!.Data).ReloadRequested);
+        Assert.True(Assert.IsType<SaveMutationGroupDialogResult>((await dialog.Completion.WaitAsync(RenderTimeout, Token)).Value).ReloadRequested);
     }
 
     [Fact]
@@ -113,7 +113,7 @@ public sealed class SaveMutationGroupDialogTests : IDisposable
         var state = (await facade.GetDefinitionStateAsync(KEY)).Data!;
         await using var context = new ConfigurationUiTestContext(facade, new ModuleConfigurationUIOption { EnableAffectedServiceConfirmation = false });
         _ = await OpenAsync(context, Change(state, "\"new\""));
-        var surface = context.DialogProvider;
+        var surface = context.DialogOutlet;
         await WaitForSaveAsync(surface);
         await store.SaveAsync(new()
         {
@@ -132,11 +132,9 @@ public sealed class SaveMutationGroupDialogTests : IDisposable
 
     private Task<MonicaTestApplication> CreateApplicationAsync() => new ScenarioFactory(_directory).CreateAsync(cancellationToken: Token);
 
-    private static async Task<IDialogReference> OpenAsync(ConfigurationUiTestContext context, PendingChange change)
-    {
-        var parameters = new DialogParameters<SaveMutationGroupDialog> { { dialog => dialog.Changes, new[] { change } } };
-        return await context.Services.GetRequiredService<IDialogService>().ShowAsync<SaveMutationGroupDialog>("Save group", parameters);
-    }
+    private static Task<MoDialogSession> OpenAsync(ConfigurationUiTestContext context, PendingChange change) =>
+        context.DialogOutlet.InvokeAsync(() => context.Services.GetRequiredService<MoDialogs>().Open<SaveMutationGroupDialog>(
+            "Save group", new Dictionary<string, object?> { [nameof(SaveMutationGroupDialog.Changes)] = new[] { change } }));
 
     private static PendingChange Change(ConfigurationDefinitionState state, string json) => new()
     {
@@ -148,10 +146,10 @@ public sealed class SaveMutationGroupDialogTests : IDisposable
         NodeKind = ConfigurationNodeKind.Scalar, ValueKind = ConfigurationValueKind.String
     };
 
-    private static Task WaitForSaveAsync(IRenderedComponent<MudDialogProvider> surface) =>
+    private static Task WaitForSaveAsync(IRenderedComponent<MoDialogOutlet> surface) =>
         surface.WaitForAssertionAsync(() => Assert.False(FindButton(surface, "Common:Actions:Save").HasAttribute("disabled")), RenderTimeout);
 
-    private static AngleSharp.Dom.IElement FindButton(IRenderedComponent<MudDialogProvider> surface, string key) =>
+    private static AngleSharp.Dom.IElement FindButton(IRenderedComponent<MoDialogOutlet> surface, string key) =>
         surface.FindAll("button").Single(button => button.TextContent.Contains(key, StringComparison.Ordinal));
 
     public void Dispose()

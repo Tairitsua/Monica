@@ -2,7 +2,7 @@
 @using Microsoft.JSInterop
 @inject ConfigurationFacade Facade
 @inject ConfigurationStateStore StateStore
-@inject IDialogService DialogService
+@inject MoDialogs Dialogs
 @inject MoNotifications Notifications
 @inject IStringLocalizer<ConfigurationUIResource> L
 @implements IAsyncDisposable
@@ -204,13 +204,14 @@
 
     private async Task OpenJsonCoreAsync(ConfigurationDefinitionState state, ConfigurationNodeDefinition node)
     {
-        var parameters = new DialogParameters<ConfigurationJsonEditDialog>
+        var parameters = new Dictionary<string, object?>
         {
-            { dialog => dialog.DefinitionState, state }, { dialog => dialog.Node, node },
-            { dialog => dialog.PendingChanges, StateStore.GetScope(state.Definition.DefinitionKey, node.RelativePath) }
+            [nameof(ConfigurationJsonEditDialog.DefinitionState)] = state,
+            [nameof(ConfigurationJsonEditDialog.Node)] = node,
+            [nameof(ConfigurationJsonEditDialog.PendingChanges)] = StateStore.GetScope(state.Definition.DefinitionKey, node.RelativePath)
         };
-        var result = await _operations.ShowDialogAsync(() => DialogService.ShowAsync<ConfigurationJsonEditDialog>(L["ImportExport:JsonEditor:Title"], parameters, ConfigurationJsonEditDialog.Options));
-        if (Current(state, node) && result is { Canceled: false, Data: ConfigurationJsonDraftResult draft })
+        var result = await _operations.ShowDialogAsync(() => Dialogs.Open<ConfigurationJsonEditDialog>(L["ImportExport:JsonEditor:Title"], parameters));
+        if (Current(state, node) && result is { Accepted: true, Value: ConfigurationJsonDraftResult draft })
         {
             StateStore.ReplaceScope(draft.DefinitionKey, draft.ScopePath, draft.Changes, draft.ValidationIssues);
             await Changed.InvokeAsync();
@@ -219,14 +220,16 @@
 
     private Task OpenComplexAsync() => RunDialogAsync(async (state, node) =>
     {
-        var parameters = new DialogParameters<ComplexValueEditorDialog>
+        var parameters = new Dictionary<string, object?>
         {
-            { dialog => dialog.DefinitionState, state }, { dialog => dialog.Node, node },
-            { dialog => dialog.PendingChanges, ScopeChanges }, { dialog => dialog.FocusPath, HighlightedPath },
-            { dialog => dialog.Issues, FieldIssues }
+            [nameof(ComplexValueEditorDialog.DefinitionState)] = state,
+            [nameof(ComplexValueEditorDialog.Node)] = node,
+            [nameof(ComplexValueEditorDialog.PendingChanges)] = ScopeChanges,
+            [nameof(ComplexValueEditorDialog.FocusPath)] = HighlightedPath,
+            [nameof(ComplexValueEditorDialog.Issues)] = FieldIssues
         };
-        var result = await _operations.ShowDialogAsync(() => DialogService.ShowAsync<ComplexValueEditorDialog>(L["Dialogs:ComplexEditor:Title"], parameters, ComplexValueEditorDialog.Options));
-        if (!Current(state, node) || result is not { Canceled: false, Data: ConfigurationComplexEditorResult draft }) return;
+        var result = await _operations.ShowDialogAsync(() => Dialogs.Open<ComplexValueEditorDialog>(L["Dialogs:ComplexEditor:Title"], parameters));
+        if (!Current(state, node) || result is not { Accepted: true, Value: ConfigurationComplexEditorResult draft }) return;
         StateStore.ReplaceScope(state.Definition.DefinitionKey, node.RelativePath, draft.Changes);
         await Changed.InvokeAsync();
         if (draft.EditJson && Current(state, node)) await OpenJsonCoreAsync(state, node);
@@ -234,25 +237,28 @@
 
     private Task OpenPreviewAsync() => RunDialogAsync(async (state, node) =>
     {
-        var parameters = new DialogParameters<ConfigurationCurrentValuePreviewDialog>
+        var parameters = new Dictionary<string, object?>
         {
-            { dialog => dialog.DefinitionState, state }, { dialog => dialog.Node, node },
-            { dialog => dialog.EffectiveValue, EffectiveValue }, { dialog => dialog.PendingChanges, ScopeChanges },
-            { dialog => dialog.AllowJsonEdit, CanEdit }
+            [nameof(ConfigurationCurrentValuePreviewDialog.DefinitionState)] = state,
+            [nameof(ConfigurationCurrentValuePreviewDialog.Node)] = node,
+            [nameof(ConfigurationCurrentValuePreviewDialog.EffectiveValue)] = EffectiveValue,
+            [nameof(ConfigurationCurrentValuePreviewDialog.PendingChanges)] = ScopeChanges,
+            [nameof(ConfigurationCurrentValuePreviewDialog.AllowJsonEdit)] = CanEdit
         };
-        var result = await _operations.ShowDialogAsync(() => DialogService.ShowAsync<ConfigurationCurrentValuePreviewDialog>(
-            L["State:Actions:PreviewValue"], parameters, ConfigurationCurrentValuePreviewDialog.Options));
-        if (Current(state, node) && result is { Canceled: false, Data: ConfigurationCurrentValuePreviewResult.EditJson })
+        var result = await _operations.ShowDialogAsync(() => Dialogs.Open<ConfigurationCurrentValuePreviewDialog>(
+            L["State:Actions:PreviewValue"], parameters));
+        if (Current(state, node) && result is { Accepted: true, Value: ConfigurationCurrentValuePreviewResult.EditJson })
             await OpenJsonCoreAsync(state, node);
     });
 
     private Task OpenSourceChainAsync() => RunDialogAsync(async (state, node) =>
     {
-        var parameters = new DialogParameters<ConfigurationSourceChainDialog>
+        var parameters = new Dictionary<string, object?>
         {
-            { dialog => dialog.Definition, state.Definition }, { dialog => dialog.Node, node }
+            [nameof(ConfigurationSourceChainDialog.Definition)] = state.Definition,
+            [nameof(ConfigurationSourceChainDialog.Node)] = node
         };
-        await _operations.ShowDialogAsync(() => DialogService.ShowAsync<ConfigurationSourceChainDialog>(L["Sources:Chain:Title"], parameters, DialogOptions));
+        await _operations.ShowDialogAsync(() => Dialogs.Open<ConfigurationSourceChainDialog>(L["Sources:Chain:Title"], parameters));
     });
 
     private Task OpenHistoryAsync() => RunDialogAsync(async (state, node) =>
@@ -261,21 +267,22 @@
         var page = await Facade.QueryHistoryPageAsync(request);
         if (!Current(state, node)) return;
         if (page.IsFailure() || page.Data is null) { Notifications.Publish(page.Message ?? L["Common:Errors:LoadFailed"], MoNoticeKind.Error); return; }
-        var parameters = new DialogParameters<ConfigurationHistoryDiffDialog>
+        var parameters = new Dictionary<string, object?>
         {
-            { dialog => dialog.HistoryRequest, request }, { dialog => dialog.InitialPage, page.Data },
-            { dialog => dialog.Definition, state.Definition }, { dialog => dialog.AllowRollback, !ReadOnly },
-            { dialog => dialog.Title, L["History:Dialog:FieldTimelineTitle", node.DisplayName ?? node.Name].Value }
+            [nameof(ConfigurationHistoryDiffDialog.HistoryRequest)] = request,
+            [nameof(ConfigurationHistoryDiffDialog.InitialPage)] = page.Data,
+            [nameof(ConfigurationHistoryDiffDialog.Definition)] = state.Definition,
+            [nameof(ConfigurationHistoryDiffDialog.AllowRollback)] = !ReadOnly,
+            [nameof(ConfigurationHistoryDiffDialog.Title)] = L["History:Dialog:FieldTimelineTitle", node.DisplayName ?? node.Name].Value
         };
-        var result = await _operations.ShowDialogAsync(() => DialogService.ShowAsync<ConfigurationHistoryDiffDialog>(L["History:Dialog:Title"], parameters, DialogOptions));
-        if (Current(state, node) && result is { Canceled: false, Data: ConfigurationMutationGroupApplyResult applied })
+        var result = await _operations.ShowDialogAsync(() => Dialogs.Open<ConfigurationHistoryDiffDialog>(L["History:Dialog:Title"], parameters));
+        if (Current(state, node) && result is { Accepted: true, Value: ConfigurationMutationGroupApplyResult applied })
         {
             ConfigurationMutationFeedback.Show(applied, Notifications, L);
             await CommittedChanged.InvokeAsync();
         }
     });
 
-    private static DialogOptions DialogOptions => new() { MaxWidth = MaxWidth.ExtraLarge, FullWidth = true, CloseOnEscapeKey = true };
     private bool Current(ConfigurationDefinitionState state, ConfigurationNodeDefinition node) =>
         !_operations.IsRetired && ReferenceEquals(DefinitionState, state) && ReferenceEquals(Node, node);
 

@@ -2,9 +2,9 @@
 @inject IStringLocalizer<ConfigurationUIResource> L
 @implements IAsyncDisposable
 
-<MudDialog Style="width:min(840px,95vw)">
+<MoDialog Width="840px">
     <TitleContent><MoDialogHeading Text="@L["Sources:Chain:Title"]" /></TitleContent>
-    <DialogContent>
+    <ChildContent>
         <div class="configuration-source-chain">
             <div><strong>@(Node.DisplayName ?? Node.Name)</strong> · <code>@(LogicalPath ?? Node.RelativePath)</code></div>
             <div class="mo-alert" data-tone="info" role="status"><MoIcon Icon="@MoIcons.Info" /><div>@L["Sources:Chain:PrecedenceHelp"]</div></div>
@@ -51,12 +51,12 @@
                 }
             }
         </div>
-    </DialogContent>
-    <DialogActions><button type="button" class="mo-button" data-variant="text" @onclick="() => MudDialog.Cancel()">@L["Common:Actions:Close"]</button></DialogActions>
-</MudDialog>
+    </ChildContent>
+    <FooterContent><button type="button" class="mo-button" data-variant="text" @onclick="() => Dialog.Cancel()">@L["Common:Actions:Close"]</button></FooterContent>
+</MoDialog>
 
 @code {
-    [CascadingParameter] private IMudDialogInstance MudDialog { get; set; } = null!;
+    [CascadingParameter] private MoDialogSession Dialog { get; set; } = null!;
     [Parameter, EditorRequired] public ConfigurationDefinition Definition { get; set; } = null!;
     [Parameter, EditorRequired] public ConfigurationNodeDefinition Node { get; set; } = null!;
     [Parameter] public LogicalPath? LogicalPath { get; set; }
@@ -67,6 +67,7 @@
 
     protected override async Task OnInitializedAsync()
     {
+        if (!Dialog.TryRegisterRetirement(() => RetireAsync().AsTask())) return;
         try
         {
             await _operations.RunAsync(async _ =>
@@ -81,5 +82,7 @@
         catch (OperationCanceledException) when (_operations.IsRetired) { }
     }
 
-    public ValueTask DisposeAsync() => _operations.RetireAsync();
+    public ValueTask DisposeAsync() => RetireAsync();
+
+    private ValueTask RetireAsync() => _operations.RetireAsync();
 }
