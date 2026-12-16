@@ -76,6 +76,7 @@ public sealed class OperationalAccessTests
 
         var diagnostics = scope.Resolve<ModuleDiagnosticsFacade>();
         Assert.Equal(read, (await diagnostics.GetSnapshotAsync()).Status);
+        Assert.Equal(ResultStatus.Unauthorized, (await diagnostics.GetCatalogAsync(Token)).Status);
         var policies = await diagnostics.GetPermissionsAsync(Token);
         Assert.Equal(read, policies.Status);
         if (inspect)

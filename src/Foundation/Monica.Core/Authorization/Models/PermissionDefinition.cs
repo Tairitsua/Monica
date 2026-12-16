@@ -56,4 +56,9 @@ public enum PermissionRuleKind { Unconfigured, Deny, AllowAnonymous, Authenticat
 /// <summary>Host diagnostics from policy compilation. Never send rule details to an untrusted caller.</summary>
 public sealed record PermissionPolicySnapshot(string Permission, PermissionRuleKind RuleKind, string PolicyName,
     PermissionResourceMode EffectiveResourceMode, Type? ResourceType, string? ReasonCode, string Source,
-    string OwnerGroup, PermissionScope Scope, PermissionEffect Effect, PermissionTraits Traits);
+    string OwnerGroup, PermissionScope Scope, PermissionEffect Effect, PermissionTraits Traits)
+{
+    /// <summary>Whether the decision must wait for a resource. A denied or unconfigured rule never grants access.</summary>
+    public bool NeedsResourceForDecision() => EffectiveResourceMode == PermissionResourceMode.Required
+        && RuleKind is not (PermissionRuleKind.Deny or PermissionRuleKind.Unconfigured);
+}

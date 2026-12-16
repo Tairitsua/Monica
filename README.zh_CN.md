@@ -72,7 +72,9 @@ dotnet test tests/Test.Monica.Reference.Api --filter FullyQualifiedName~Internal
 
 [![观看 54 秒的 Monica 运维工作台演示](https://raw.githubusercontent.com/Tairitsua/Monica/dda9bd982a0aa48e862eb37b39abc1316d6cb39a/.github/media/tour-poster.webp)](https://monica.dpdns.org/demo/media/tour.html?film=readme&lang=zh)
 
-沿着[模块依赖图](https://monica.dpdns.org/zh-CN/workbench?view=graph)查依赖，在[构件目录](https://monica.dpdns.org/zh-CN/workbench?view=catalog)找到请求处理器，或追查[一次失败的任务](https://monica.dpdns.org/zh-CN/workbench?view=jobs)。浏览器演示使用示例数据。在自己的宿主中按需启用诊断模块，并在开放页面前配置访问权限。
+打开正在运行的 Monica 应用，沿着[模块依赖图](https://monica.dpdns.org/demo?view=/module-system-dashboard/dependencies&lang=zh)查依赖，在[构件目录](https://monica.dpdns.org/demo?view=/building-blocks/catalog&lang=zh)找到请求处理器，或查看[任务执行记录](https://monica.dpdns.org/demo?view=/job-scheduler/executions&lang=zh)。
+
+公开运维工作台只读。你可以在自己的会话中[创建并批准订单](https://monica.dpdns.org/demo?view=/showcase/orders&lang=zh)，定时检查只处理共享示例订单。在自己的宿主中启用工作台时，请先配置访问权限。
 
 ## 把团队约定留在项目里
 

@@ -61,7 +61,7 @@
 </div>
 
 @code {
-    [Parameter, EditorRequired] public ModuleSystemWorkbenchSession Session { get; set; } = default!;
+    [Parameter, EditorRequired] public long Revision { get; set; }
     [Parameter, EditorRequired] public IReadOnlyList<ModuleDiagnosticsModule> Nodes { get; set; } = [];
     [Parameter, EditorRequired] public IReadOnlyList<ModuleDiagnosticsDependencyEdge> Edges { get; set; } = [];
     [Parameter] public string? FocusId { get; set; }
@@ -91,7 +91,7 @@
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
         if (_disposed) return;
-        var identity = $"{Session.Snapshot!.Revision}:{CultureInfo.CurrentUICulture.Name}:{FocusId}:{Layout}:{SearchText}:{Capability}:{Impact}:{string.Join('|', Nodes.Select(module => module.ModuleKey.Id))}";
+        var identity = $"{Revision}:{CultureInfo.CurrentUICulture.Name}:{FocusId}:{Layout}:{SearchText}:{Capability}:{Impact}:{string.Join('|', Nodes.Select(module => module.ModuleKey.Id))}";
         if (_submitted == identity) return;
         _submitted = identity;
         _interop ??= new(JS);

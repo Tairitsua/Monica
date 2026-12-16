@@ -1,0 +1,48 @@
+@using Monica.Core.Modularity.Diagnostics.Facades
+@using Monica.UI.Shared.Components.Navigation
+@inject ModuleDiagnosticsFacade Diagnostics
+@inject IStringLocalizer<ModuleSystemResource> L
+
+@if (_snapshot is null)
+{
+    <MoContentState Loading="@(!_failed)" role="status">
+        @L[_failed ? "Access:DeniedTitle" : "Load:Loading"]
+    </MoContentState>
+}
+else
+{
+    <MoWorkbenchNavigation Compact="true" Label="@L["Aria:SectionNavigation"]">
+        @foreach (var section in Sections)
+        {
+            <a href="@Route.To(section)" aria-current="@(section == Route.Section ? "page" : null)">
+                <MoIcon Icon="@(section == ModuleSystemWorkbenchSection.Dependencies ? MoIcons.Workflow : MoIcons.ShieldCheck)" Size="15px" />
+                @L[$"Sections:{section}"]
+            </a>
+        }
+    </MoWorkbenchNavigation>
+    <div id="module-workbench-content" class="ms-content">
+        @if (Route.Section == ModuleSystemWorkbenchSection.Dependencies)
+        {
+            <ModuleWorkbenchDependencies Catalog="_snapshot" Route="Route" />
+        }
+        else
+        {
+            <ModuleWorkbenchPermissions Catalog="_snapshot.Permissions" />
+        }
+    </div>
+}
+
+@code {
+    [Parameter, EditorRequired] public ModuleWorkbenchRoute Route { get; set; } = default!;
+
+    private static readonly ModuleSystemWorkbenchSection[] Sections =
+        [ModuleSystemWorkbenchSection.Dependencies, ModuleSystemWorkbenchSection.Permissions];
+    private ModuleCatalogSnapshot? _snapshot;
+    private bool _failed;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _snapshot = (await Diagnostics.GetCatalogAsync()).Data;
+        _failed = _snapshot is null;
+    }
+}

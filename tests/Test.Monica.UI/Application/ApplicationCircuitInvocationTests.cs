@@ -26,6 +26,26 @@ namespace Test.Monica.Application.UI;
 public sealed class ApplicationCircuitInvocationTests
 {
     [Fact]
+    public async Task PermissionViewState_ShouldDeferOnlyDecisionsThatCanChangeWithTheResource()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var app = await new CircuitInvocationTestApplicationFactory().CreateAsync(cancellationToken: ct);
+        await using var scope = app.CreateScope(ct);
+        var view = scope.Resolve<PermissionViewState>();
+        var batch = await view.EvaluateBatchAsync(["Item.Change", "Item.Delete", "Item.Transfer"], ct);
+        Assert.Equal(PermissionAvailability.RequiresResource, batch["Item.Change"].Availability);
+        Assert.Null(batch["Item.Change"].Decision);
+        Assert.True((await view.EvaluateAsync("Item.Change", "mine", ct)).IsAllowed);
+        foreach (var (name, code) in new[] { ("Item.Delete", "ReadOnly"), ("Item.Transfer", "Unconfigured") })
+        {
+            var single = await view.EvaluateAsync(name, ct: ct);
+            Assert.Equal(PermissionAvailability.Denied, single.Availability);
+            Assert.Equal(code, single.Decision?.ReasonCode);
+            Assert.Equal(single, batch[name]);
+        }
+    }
+
+    [Fact]
     public async Task EvaluateBatch_WhenCircuitIdentityChanges_ShouldReadLiveCallerAndHonorExplicitAnonymousScope()
     {
         var ct = TestContext.Current.CancellationToken;
@@ -141,6 +161,17 @@ internal sealed class CircuitInvocationTestApplicationFactory : InvocationTestAp
     protected override void ConfigureMonica(IMonicaBuilder builder)
     {
         base.ConfigureMonica(builder);
+        builder.AddAuthorization(auth =>
+        {
+            auth.AddPermissions("Item", PermissionScope.Application, permissions =>
+            {
+                permissions.Write("Item.Change").RequiresResource<string>();
+                permissions.Write("Item.Delete").RequiresResource<string>();
+                permissions.Write("Item.Transfer").RequiresResource<string>();
+            });
+            auth.For("Item.Change").AllowAnonymous();
+            auth.For("Item.Delete").Deny("ReadOnly");
+        });
         builder.AddApplicationUI();
     }
 

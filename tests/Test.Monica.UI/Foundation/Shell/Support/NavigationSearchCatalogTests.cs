@@ -22,12 +22,12 @@ public sealed class NavigationSearchCatalogTests
         var deniedBranch = registry.RegisterLocalizedCategory<DeniedResource>(
             "package.denied", "Category:Title", parentId: root, descriptionKey: "Category:Description");
         registry.RegisterPage<TestPage>("public", "Public", categoryId: root, addToNav: true);
-        registry.RegisterPage<TestPage>(
+        registry.RegisterPage<PermittedPage>(
             "permitted", "Permitted", categoryId: root, addToNav: true, requiredPermission: "Allow");
-        registry.RegisterLocalizedPage<TestPage, DeniedResource>(
+        registry.RegisterLocalizedPage<DeniedPage, DeniedResource>(
             "denied", "Page:Title", categoryId: deniedBranch, addToNav: true,
             requiredPermission: "Deny", descriptionKey: "Page:Description");
-        registry.RegisterLocalizedPage<TestPage, DeniedResource>(
+        registry.RegisterLocalizedPage<UnconfiguredPage, DeniedResource>(
             "missing-policy", "Page:Title", categoryId: deniedBranch, addToNav: true,
             requiredPermission: "Missing", descriptionKey: "Page:Description");
         registry.RegisterPage<TestPage>("unlisted", "Unlisted", categoryId: root, addToNav: false);
@@ -55,7 +55,7 @@ public sealed class NavigationSearchCatalogTests
         var registry = new PageRegistry();
         var category = registry.RegisterCategory("package.records", "Records", description: "Inspect stored records.");
         registry.RegisterPage<TestPage>("records", "Record list", categoryId: category, addToNav: true);
-        registry.RegisterLocalizedPage<TestPage, TemplateResource>(
+        registry.RegisterLocalizedPage<ParameterizedPage, TemplateResource>(
             route, "Page:Title", categoryId: category, addToNav: true,
             requiredPermission: "Counting", descriptionKey: "Page:Description");
         registry.Seal();
@@ -170,6 +170,10 @@ public sealed class NavigationSearchCatalogTests
     }
 
     private sealed class TestPage : ComponentBase;
+    private sealed class PermittedPage : ComponentBase;
+    private sealed class DeniedPage : ComponentBase;
+    private sealed class UnconfiguredPage : ComponentBase;
+    private sealed class ParameterizedPage : ComponentBase;
 
     private sealed class DeniedResource : ILocalizationResource;
 

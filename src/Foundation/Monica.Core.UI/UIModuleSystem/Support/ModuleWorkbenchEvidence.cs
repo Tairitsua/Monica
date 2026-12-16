@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using System.Globalization;
 using Microsoft.AspNetCore.Components;
 using Monica.Core.Modularity.Diagnostics.Models;
@@ -6,18 +7,20 @@ using Monica.UI.Shared.Components.Visual;
 
 namespace Monica.Core.UI.UIModuleSystem.Support;
 
-internal sealed class ModuleWorkbenchEvidence(ModuleDiagnosticsSnapshot snapshot)
+internal sealed class ModuleWorkbenchEvidence(ImmutableArray<ModuleDiagnosticsModule> modules, ModuleDiagnosticsTopology topology)
 {
-    internal ModuleDiagnosticsModule[] Active { get; } = snapshot.Modules.Where(module => module.IsActive).ToArray();
+    internal ModuleWorkbenchEvidence(ModuleDiagnosticsSnapshot snapshot) : this(snapshot.Modules, snapshot.Topology) { }
+
+    internal ModuleDiagnosticsModule[] Active { get; } = modules.Where(module => module.IsActive).ToArray();
 
     internal IReadOnlyDictionary<ModuleKey, ModuleDiagnosticsModule> Modules { get; } =
-        snapshot.Modules.ToDictionary(module => module.ModuleKey);
+        modules.ToDictionary(module => module.ModuleKey);
 
     private readonly ILookup<ModuleKey, ModuleKey> _requires =
-        snapshot.Topology.Edges.ToLookup(edge => edge.SourceModule, edge => edge.TargetModule);
+        topology.Edges.ToLookup(edge => edge.SourceModule, edge => edge.TargetModule);
 
     private readonly ILookup<ModuleKey, ModuleKey> _dependents =
-        snapshot.Topology.Edges.ToLookup(edge => edge.TargetModule, edge => edge.SourceModule);
+        topology.Edges.ToLookup(edge => edge.TargetModule, edge => edge.SourceModule);
 
     internal IEnumerable<ModuleDiagnosticsModule> Requires(ModuleKey key) =>
         _requires[key].Select(required => Modules[required]);

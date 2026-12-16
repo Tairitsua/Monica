@@ -3,7 +3,7 @@ using Monica.Core.Authorization.Models;
 
 namespace Monica.UI.Authorization;
 
-/// <summary>Presentation state for one interaction. A missing resource has no authorization decision.</summary>
+/// <summary>Presentation state for one interaction. Only a decision awaiting a resource has no result.</summary>
 public sealed record MoAuthorizeContext(PermissionAvailability Availability, PermissionDecision? Decision)
 {
     public bool IsAllowed => Availability == PermissionAvailability.Allowed;
@@ -16,7 +16,7 @@ public sealed class PermissionViewState(IPermissionAuthorizer authorizer, IPermi
     public async Task<MoAuthorizeContext> EvaluateAsync(string permission, object? resource = null, CancellationToken ct = default)
     {
         ct.ThrowIfCancellationRequested();
-        if (resource is null && catalog.GetPolicy(permission).EffectiveResourceMode == PermissionResourceMode.Required)
+        if (resource is null && catalog.GetPolicy(permission).NeedsResourceForDecision())
             return new(PermissionAvailability.RequiresResource, null);
         var decision = await authorizer.AuthorizeAsync(permission, resource, ct);
         return new(decision.IsAllowed ? PermissionAvailability.Allowed : PermissionAvailability.Denied, decision);
@@ -28,7 +28,7 @@ public sealed class PermissionViewState(IPermissionAuthorizer authorizer, IPermi
     {
         var decisions = await authorizer.AuthorizeBatchAsync(permissions, ct);
         return decisions.ToDictionary(pair => pair.Key, pair =>
-            catalog.GetPolicy(pair.Key).EffectiveResourceMode == PermissionResourceMode.Required
+            catalog.GetPolicy(pair.Key).NeedsResourceForDecision()
                 ? new MoAuthorizeContext(PermissionAvailability.RequiresResource, null)
                 : new MoAuthorizeContext(pair.Value.IsAllowed ? PermissionAvailability.Allowed : PermissionAvailability.Denied,
                     pair.Value), StringComparer.OrdinalIgnoreCase);

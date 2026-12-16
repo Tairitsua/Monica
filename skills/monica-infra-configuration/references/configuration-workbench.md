@@ -6,7 +6,7 @@
 builder.AddMonica(monica => monica.AddConfigurationUI());
 ```
 
-Configure host rules for the scoped `ConfigurationFacade` and Shell pages. `Configuration.View` permits state, history, version, source inventory, validation and storage inspection. Sensitive values and raw historical documents are withheld server-side. Add `Configuration.ViewSensitive` for unmasked evidence, debug output and source files. It is the admission permission for the debug page.
+Configure host rules for the scoped `ConfigurationFacade` and Shell pages. `Configuration.View` permits state, history, version, source inventory, validation and storage inspection. The server withholds sensitive values, raw historical documents and source file paths, including nested source descriptors. Keep source keys and display names safe to share. Add `Configuration.ViewSensitive` for unmasked evidence, debug output, file paths and contents. It is the admission permission for the debug page.
 
 Grant `Configuration.Edit` for mutation previews, writes and rollbacks, `Configuration.Reload` for local and broadcast reloads, and `Configuration.Purge` for permanent definition or version deletion. Grant the page read permission separately to operators using the workbench. Programmatic configuration stores and binding remain independent of operator permissions.
 

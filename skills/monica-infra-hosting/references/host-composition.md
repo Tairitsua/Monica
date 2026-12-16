@@ -1,6 +1,6 @@
 # Compose a Monica host
 
-Grant `ModuleSystem.View` for module pages, scoped diagnostic reads and export. Option inspectors in other workbenches use the same permission. The optional XML documentation cache endpoints require `XmlDocumentation.View` to inspect and `XmlDocumentation.ClearCache` to evict. Unconfigured operational permissions fail closed.
+Unconfigured operational permissions fail closed. The optional XML documentation cache endpoints require `XmlDocumentation.View` to inspect and `XmlDocumentation.ClearCache` to evict.
 
 `AddJsonSerialization()` writes `long` values as invariant decimal strings to preserve precision. It accepts JSON integers and invariant integer strings. `Guid?` accepts JSON `null` or a valid UUID string and writes lowercase D format. A cleared selector should send `null`. Empty strings, numbers and malformed UUIDs raise `JsonException`.
 
@@ -75,9 +75,16 @@ The selected file list comes entirely from its highest-priority contributing pro
 
 ## Module System workbench
 
-Open `/module-system-dashboard/permissions` with `ModuleSystem.View` to search by permission, owner group or rule source. The read-only table shows scope, effect, traits, winning rule kind and effective resource mode. `ModuleDiagnosticsFacade.GetPermissionsAsync()` returns the compiled `IPermissionCatalog.Policies` snapshot. This describes host policy at startup. To check a particular caller, use the [permission authorizer](../../monica-infra-web/references/access-control.md).
+Register `monica.AddModuleSystemUI()` from `Monica.Core.UI` in a Shell host. Grant either permission independently or both for the complete workbench.
 
-In a Shell host, `monica.AddModuleSystemUI()` from `Monica.Core.UI` exposes five sections under `/module-system-dashboard` (Overview, Performance, Modules, Dependencies, Discovery) protected by the operational page access policy:
+| Grant | Pages and evidence |
+| --- | --- |
+| `ModuleSystem.ViewCatalog` | `/module-system-dashboard/dependencies` and `/module-system-dashboard/permissions`. `ModuleDiagnosticsFacade.GetCatalogAsync()` returns module identities, capabilities, direct edges, counts, timings and compiled permission metadata. Catalog readers see reason codes without policy sources, raw diagnostic messages, option values or exports. |
+| `ModuleSystem.View` | Overview, Performance, Modules and Discovery. Allows raw snapshots, cross-workbench option inspection, assembly inventory, activation records and exports. With both grants the graph opens the module drawer and the permission table shows rule sources. |
+
+The permission table shows scope, effect, traits, winning rule kind and effective resource mode. `GetPermissionsAsync()` requires the sensitive grant and returns the compiled `IPermissionCatalog.Policies` snapshot. To check a particular caller, use the [permission authorizer](../../monica-infra-web/references/access-control.md).
+
+Full diagnostics support these operations.
 
 - Refresh reads the startup composition snapshot and `ModuleDiagnosticsFacade.GetResourceActivationsAsync()` without rerunning callbacks or rescanning assemblies.
 - Resource activation records show `Manual`/`Disabled` resources by default (toggle `All` for `Automatic`) and describe startup admission only, not runtime readiness.

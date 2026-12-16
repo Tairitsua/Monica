@@ -72,7 +72,9 @@ The transport is a host decision. Monica currently ships HTTP for remote calls. 
 
 [![Watch the 54-second Monica workbench tour](https://raw.githubusercontent.com/Tairitsua/Monica/dda9bd982a0aa48e862eb37b39abc1316d6cb39a/.github/media/tour-poster.webp)](https://monica.dpdns.org/demo/media/tour.html?film=readme&lang=en)
 
-Follow a [module dependency](https://monica.dpdns.org/workbench?view=graph), find a [request handler](https://monica.dpdns.org/workbench?view=catalog), or inspect a [failed job](https://monica.dpdns.org/workbench?view=jobs). The browser demo uses sample data. In your own host, enable the corresponding diagnostic modules and configure access before exposing their pages.
+Explore a running Monica app. Follow a [module dependency](https://monica.dpdns.org/demo?view=/module-system-dashboard/dependencies&lang=en), find a [request handler](https://monica.dpdns.org/demo?view=/building-blocks/catalog&lang=en), or inspect [job executions](https://monica.dpdns.org/demo?view=/job-scheduler/executions&lang=en).
+
+The public workbenches are read-only. You can [create and approve an order](https://monica.dpdns.org/demo?view=/showcase/orders&lang=en) in your own session. Scheduled checks use shared sample orders. In your own host, grant access to each workbench before exposing it.
 
 ## Keep the team’s conventions in the project
 

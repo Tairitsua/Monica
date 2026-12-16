@@ -73,6 +73,24 @@ public sealed class PermissionKernelTests
     }
 
     [Fact]
+    public async Task EvaluateAvailabilityAsync_WhenResourceCannotChangeDenial_ShouldKeepThePolicyReason()
+    {
+        await using var app = await new PermissionFactory(a =>
+        {
+            a.For("Required").Deny("DemoReadOnly");
+            a.AddPermissions("Other", PermissionScope.Application, p => p.Write("Owned").RequiresResource<string>());
+        }).CreateAsync(cancellationToken: Token);
+        await using var scope = app.CreateScope(Token);
+        var authorizer = scope.Resolve<IPermissionAuthorizer>();
+        foreach (var (permission, reason) in new[] { ("Required", "DemoReadOnly"), ("Owned", "Unconfigured") })
+        {
+            Assert.Equal(PermissionAvailability.Denied, await authorizer.EvaluateAvailabilityAsync(permission, ct: Token));
+            Assert.Equal(reason, (await authorizer.AuthorizeAsync(permission, ct: Token)).ReasonCode);
+            Assert.Equal(reason, (await authorizer.AuthorizeAsync(permission, "mine", Token)).ReasonCode);
+        }
+    }
+
+    [Fact]
     public async Task Compile_WhenSeveralTiersMatch_ShouldUseOneWinnerAndKeepDenialsAbsolute()
     {
         var evaluations = 0;

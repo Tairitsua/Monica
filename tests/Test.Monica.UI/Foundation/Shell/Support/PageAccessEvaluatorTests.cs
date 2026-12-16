@@ -36,7 +36,7 @@ public sealed class PageAccessEvaluatorTests
     public async Task EvaluateRouteAsync_WhenMultipleAliasesExist_ShouldCheckEveryDistinctPermission()
     {
         var registry = new PageRegistry();
-        registry.RegisterPage<TestPage>("open", "Open");
+        registry.RegisterPage<TestPage>("open", "Open", addToNav: true);
         registry.RegisterPage<TestPage>("a", "A", requiredPermission: "Allowed");
         registry.RegisterPage<TestPage>("b", "B", requiredPermission: "allowed");
         registry.RegisterPage<TestPage>("c", "C", requiredPermission: "Denied");
@@ -49,6 +49,12 @@ public sealed class PageAccessEvaluatorTests
         }));
         Assert.Equal(PageAccessStatus.Forbidden, (await evaluator.EvaluateRouteAsync(typeof(TestPage), TestContext.Current.CancellationToken)).Status);
         Assert.Equal(["Allowed", "Denied"], calls);
+        calls.Clear();
+        var ct = TestContext.Current.CancellationToken;
+        Assert.False(await evaluator.IsAuthorizedAsync(registry.GetNavItems().Single(), ct));
+        Assert.Equal(["Allowed", "Denied"], calls);
+        Assert.False(await evaluator.IsAuthorizedAsync("a", ct));
+        Assert.False(await evaluator.IsAuthorizedAsync("open", ct));
     }
 
     [Fact]

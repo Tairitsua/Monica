@@ -43,11 +43,9 @@ public sealed class ModuleDependencyGraphInteropSessionTests
         context.Services.AddSingleton<IStringLocalizer<ModuleSystemResource>, EchoStringLocalizer<ModuleSystemResource>>();
         context.Services.AddSingleton<IJSRuntime>(new TestJsModuleRuntime(context.JSInterop.JSRuntime,
             ModuleDependencyGraphInteropSession.GRAPH_MODULE_PATH, module));
-        await using var session = new ModuleSystemWorkbenchSession(ModuleSystemWorkbenchTestData.Calls());
-        await session.InitializeAsync();
-        var snapshot = session.Snapshot!;
+        var snapshot = ModuleSystemWorkbenchTestData.Snapshot();
         var cut = context.Render<ModuleDependencyGraphCanvas>(parameters => parameters
-            .Add(canvas => canvas.Session, session)
+            .Add(canvas => canvas.Revision, snapshot.Revision)
             .Add(canvas => canvas.Nodes, snapshot.Modules));
         cut.WaitForAssertion(() => module.InvocationIdentifiers.Should().ContainSingle().Which.Should().Be("createGraph"));
         var canvas = cut.Instance;

@@ -38,6 +38,8 @@ module.Require<ModuleAuthorization, ModuleAuthorizationOption>(auth =>
 
 Names are case-insensitive across the host. Conflicting declarations fail startup. Inspect `IPermissionCatalog.Permissions` and `Policies` for declarations and immutable compiled diagnostics. A host can elevate a supported resource to required with `AddResourceRequirement<Order>(...)`. A missing or incompatible resource fails the native policy as well as the authorizer.
 
+`EvaluateAvailabilityAsync` returns `RequiresResource` only when the caller still needs to supply a resource for the decision. A denied or unconfigured rule already has a final outcome. It returns `Denied` even when a mandatory resource is missing. The compiled resource mode still applies to endpoint validation.
+
 Use `[RequirePermission("Orders.View")]` on a handler, MVC controller or action, or `.RequirePermission("Orders.View")` on a Minimal API. MVC authorization runs in middleware. Generated HTTP receivers and local calls enforce the handler's attributes in the execution pipeline. Do not combine a permission attribute with `[AllowAnonymous]` or apply a resource-free permission gate when the effective policy requires an object.
 
 For resource checks, map the endpoint with `.AuthorizeInFacade("Orders.Delete")`. This records ownership only. In the facade or handler, load the resource and enforce access before returning protected data or mutating state.

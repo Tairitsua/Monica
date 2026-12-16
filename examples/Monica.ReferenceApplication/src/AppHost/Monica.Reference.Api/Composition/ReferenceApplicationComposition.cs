@@ -46,7 +46,7 @@ public static class ReferenceApplicationComposition
             auth.AddPermissions("Ordering", PermissionScope.Application, p => p.Read("Ordering.ReadBacklog"));
             auth.For("Ordering.ReadBacklog").RequirePolicy("ReadOrderBacklog");
             if (diagnostics.EnableDiagnostics)
-                auth.For(ModuleSystemPermissions.View, SwaggerPermissions.View).AllowAnonymous();
+                auth.For(ModuleSystemPermissions.View, ModuleSystemPermissions.ViewCatalog, SwaggerPermissions.View).AllowAnonymous();
         }).ConfigureServices(context => context.Services.AddAuthorization(options =>
             options.AddPolicy("ReadOrderBacklog", policy => policy.RequireAuthenticatedUser().RequireUserName("System"))));
         monica.AddHealthCheck();

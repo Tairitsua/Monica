@@ -18,8 +18,7 @@ public sealed class PageAccessEvaluator(IPageCatalog pageCatalog, IPermissionAut
     {
         cancellationToken.ThrowIfCancellationRequested();
         if (!pageCatalog.IsComponentEnabled(pageComponentType)) return new(PageAccessStatus.NotFound);
-        var permissions = pageCatalog.GetRegisteredPages().Where(p => p.ComponentType == pageComponentType)
-            .Select(p => p.RequiredPermission).OfType<string>().Distinct(StringComparer.OrdinalIgnoreCase);
+        var permissions = pageCatalog.GetRequiredPermissions(pageComponentType);
         PageAccessResult result = new(PageAccessStatus.Allowed);
         foreach (var permission in permissions)
         {
@@ -42,11 +41,7 @@ public sealed class PageAccessEvaluator(IPageCatalog pageCatalog, IPermissionAut
 
     /// <summary>Checks a registered page before starting protected work.</summary>
     public async Task<bool> IsAuthorizedAsync(PageDefinition page, CancellationToken cancellationToken = default)
-    {
-        cancellationToken.ThrowIfCancellationRequested();
-        return page.RequiredPermission is null ||
-               (await EvaluateAsync(page.RequiredPermission, cancellationToken)).Status == PageAccessStatus.Allowed;
-    }
+        => (await EvaluateRouteAsync(page.ComponentType, cancellationToken)).Status == PageAccessStatus.Allowed;
 
     /// <summary>Checks whether a navigation item may be displayed.</summary>
     public Task<bool> IsAuthorizedAsync(NavigationItem navigationItem, CancellationToken cancellationToken = default)

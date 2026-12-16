@@ -27,7 +27,11 @@
     {
         <MoContentState Loading="true"><MudProgressCircular Indeterminate="true" /> <strong>@L["Load:Loading"]</strong></MoContentState>
     }
-    else if (_session is null || _session.IsAccessDenied)
+    else if (_session is null && _canReadCatalog && IsCatalog(_route.Section))
+    {
+        <ModuleWorkbenchCatalog Route="_route" />
+    }
+    else if (_session is null || _session.IsAccessDenied || (!_canReadCatalog && IsCatalog(_route.Section)))
     {
         <MoContentState role="alert"><MoIcon Icon="@MoIcons.Lock" Size="32px" /> <strong>@L["Access:DeniedTitle"]</strong><p>@L["Access:DeniedDescription"]</p></MoContentState>
     }
@@ -42,6 +46,7 @@
         <MoWorkbenchNavigation Compact="true" Label="@L["Aria:SectionNavigation"]">
             @foreach (var section in Sections)
             {
+                if (!_canReadCatalog && IsCatalog(section)) continue;
                 var (badge, role) = SectionBadge(section, _session);
                 <a href="@_route.To(section)" aria-current="@(section == _route.Section ? "page" : null)">
                     <MoIcon Icon="@SectionIcon(section)" Size="15px" />
@@ -113,13 +118,18 @@
     private ModuleWorkbenchRoute _route = default!;
     private Task _pendingRender = Task.CompletedTask;
     private bool _accessChecked;
+    private bool _canReadCatalog;
     private bool _disposed;
+
+    private static bool IsCatalog(ModuleSystemWorkbenchSection section) =>
+        section is ModuleSystemWorkbenchSection.Dependencies or ModuleSystemWorkbenchSection.Permissions;
 
     protected override async Task OnInitializedAsync()
     {
         _route = new(Navigation);
         Navigation.LocationChanged += UpdateRoute;
         var authorized = await PageAccess.IsAuthorizedAsync(MODULE_SYSTEM_DASHBOARD_URL);
+        _canReadCatalog = await PageAccess.IsAuthorizedAsync(MODULE_SYSTEM_DASHBOARD_URL + "/dependencies");
         if (_disposed) return;
 
         _accessChecked = true;

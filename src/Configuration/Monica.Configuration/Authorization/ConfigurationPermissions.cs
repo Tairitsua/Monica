@@ -7,7 +7,7 @@ public static class ConfigurationPermissions
     public const string Group = "Configuration";
     /// <summary>Inspect definitions, non-sensitive state, validation, history, versions and storage.</summary>
     public const string View = "Configuration.View";
-    /// <summary>Read raw configuration, debug output, source files and protected values.</summary>
+    /// <summary>Read raw configuration, debug output, source file paths and contents, and protected values.</summary>
     public const string ViewSensitive = "Configuration.ViewSensitive";
     /// <summary>Reload runtime configuration locally or broadcast a reload.</summary>
     public const string Reload = "Configuration.Reload";

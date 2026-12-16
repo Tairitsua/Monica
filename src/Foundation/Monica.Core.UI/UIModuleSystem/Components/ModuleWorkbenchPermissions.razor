@@ -35,7 +35,7 @@ else
                             <th scope="col">@L["Permissions:Traits"]</th>
                             <th scope="col">@L["Permissions:Rule"]</th>
                             <th scope="col">@L["Permissions:Resource"]</th>
-                            <th scope="col">@L["Permissions:Source"]</th>
+                            <th scope="col">@DetailsLabel</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -49,7 +49,7 @@ else
                                 <td data-label="@L["Permissions:Traits"]">@Traits(policy.Traits)</td>
                                 <td data-label="@L["Permissions:Rule"]"><span class="mo-vl-capsule @RuleRole(policy.RuleKind).ToCssClass()">@L[$"Permissions:Rules:{policy.RuleKind}"]</span></td>
                                 <td data-label="@L["Permissions:Resource"]">@L[$"Permissions:Modes:{policy.EffectiveResourceMode}"]</td>
-                                <td data-label="@L["Permissions:Source"]"><code>@policy.Source</code></td>
+                                <td data-label="@DetailsLabel"><code>@Details(policy)</code></td>
                             </tr>
                         }
                     </tbody>
@@ -60,21 +60,32 @@ else
 }
 
 @code {
-    private IReadOnlyList<PermissionPolicySnapshot>? _policies;
+    [Parameter] public IReadOnlyList<ModuleCatalogPermission>? Catalog { get; set; }
+    private IReadOnlyList<ModuleCatalogPermission>? _policies;
+    private Dictionary<string, string>? _sources;
+    private string DetailsLabel => L[Catalog is null ? "Permissions:Source" : "Permissions:Reason"];
+    private string Details(ModuleCatalogPermission policy) =>
+        _sources?[policy.Permission] ?? policy.ReasonCode ?? "—";
     private bool _failed;
     private string _search = string.Empty;
 
     protected override async Task OnInitializedAsync()
     {
+        if (Catalog is not null)
+        {
+            _policies = Catalog;
+            return;
+        }
         var result = await Diagnostics.GetPermissionsAsync();
-        _policies = result.Data;
+        _sources = result.Data?.ToDictionary(policy => policy.Permission, policy => policy.Source);
+        _policies = result.Data?.Select(policy => new ModuleCatalogPermission(policy)).ToArray();
         _failed = _policies is null;
     }
 
-    private bool Matches(PermissionPolicySnapshot policy) =>
+    private bool Matches(ModuleCatalogPermission policy) =>
         policy.Permission.Contains(_search, StringComparison.OrdinalIgnoreCase) ||
         policy.OwnerGroup.Contains(_search, StringComparison.OrdinalIgnoreCase) ||
-        policy.Source.Contains(_search, StringComparison.OrdinalIgnoreCase);
+        Details(policy).Contains(_search, StringComparison.OrdinalIgnoreCase);
 
     private string Traits(PermissionTraits traits) => traits == PermissionTraits.None
         ? L["Permissions:Flags:None"]

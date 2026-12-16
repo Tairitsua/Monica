@@ -36,6 +36,12 @@ public sealed class ModuleDiagnosticsFacade
         _logger = logger;
     }
 
+    /// <summary>Returns topology and rule metadata for callers granted <see cref="ModuleSystemPermissions.ViewCatalog"/>.</summary>
+    /// <remarks>This read does not grant access to full diagnostics, policy sources, options or exports.</remarks>
+    public Task<Result<ModuleCatalogSnapshot>> GetCatalogAsync(CancellationToken cancellationToken = default)
+        => ExecuteAsync(() => ModuleCatalogSnapshot.Create(_diagnostics.GetSnapshot(), _catalog.Policies),
+            "Failed to read the module catalog.", ModuleSystemPermissions.ViewCatalog, cancellationToken);
+
     /// <summary>Reads the host's compiled policies without resolving rules or evaluating grants for other callers.</summary>
     public async Task<Result<IReadOnlyList<PermissionPolicySnapshot>>> GetPermissionsAsync(CancellationToken cancellationToken = default)
     {
@@ -111,9 +117,10 @@ public sealed class ModuleDiagnosticsFacade
             "Failed to create the module diagnostics export.");
     }
 
-    private async Task<Result<T>> ExecuteAsync<T>(Func<T> action, string publicFailureMessage)
+    private async Task<Result<T>> ExecuteAsync<T>(Func<T> action, string publicFailureMessage,
+        string permission = ModuleSystemPermissions.View, CancellationToken cancellationToken = default)
     {
-        var decision = await _authorizer.AuthorizeAsync(ModuleSystemPermissions.View);
+        var decision = await _authorizer.AuthorizeAsync(permission, ct: cancellationToken);
         if (!decision.IsAllowed) return decision.ToFailure<T>();
 
         try

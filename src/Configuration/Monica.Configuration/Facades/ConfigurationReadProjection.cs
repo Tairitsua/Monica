@@ -1,12 +1,18 @@
+using System.Diagnostics.CodeAnalysis;
 using Monica.Configuration.Abstractions;
 using Monica.Configuration.Models;
 using static Monica.Configuration.Models.ConfigurationSensitivity;
 
 namespace Monica.Configuration.Facades;
 
-/// <summary>Projects detached evidence for a caller without access to raw configuration values.</summary>
+/// <summary>Projects detached evidence without exposing protected values or deployment paths.</summary>
 internal static class ConfigurationReadProjection
 {
+    [return: NotNullIfNotNull(nameof(source))]
+    internal static ConfigurationSourceDescriptor? Descriptor(ConfigurationSourceDescriptor? source)
+        => source is null or { SourcePath: null, PhysicalPath: null }
+            ? source : source with { SourcePath = null, PhysicalPath = null };
+
     internal static ConfigurationDefinitionState State(ConfigurationDefinitionState state)
     {
         var root = state.Definition.Root;
@@ -29,6 +35,7 @@ internal static class ConfigurationReadProjection
         return value with
         {
             IsSensitive = sensitive,
+            EffectiveSource = Descriptor(value.EffectiveSource),
             DisplayValue = sensitive ? null : value.DisplayValue,
             SnapshotValue = sensitive ? null : value.SnapshotValue,
             StartupCandidate = Candidate(value.StartupCandidate, sensitive)
@@ -38,6 +45,7 @@ internal static class ConfigurationReadProjection
     private static ConfigurationStartupCandidate? Candidate(ConfigurationStartupCandidate? candidate, bool sensitive)
         => candidate is null ? null : candidate with
         {
+            EffectiveSource = Descriptor(candidate.EffectiveSource),
             DisplayValue = sensitive || IsSensitiveValue(candidate.DisplayValue ?? "") ? null : candidate.DisplayValue,
             ValidationReport = Report(candidate.ValidationReport)
         };
@@ -63,20 +71,39 @@ internal static class ConfigurationReadProjection
     internal static ConfigurationSourceInventory Inventory(ConfigurationSourceInventory inventory)
         => inventory with
         {
-            Items = inventory.Items.Select(item => item.IsSensitive || !item.IsManagedByMonica
-                || IsSensitiveKey(item.ConfigurationPath) || IsSensitiveValue(item.DisplayValue ?? "")
-                ? item with { IsSensitive = true, DisplayValue = null } : item).ToArray()
+            Source = Descriptor(inventory.Source),
+            Items = inventory.Items.Select(InventoryItem).ToArray()
         };
+
+    private static ConfigurationSourceInventoryItem InventoryItem(ConfigurationSourceInventoryItem item)
+    {
+        var sensitive = item.IsSensitive || !item.IsManagedByMonica
+            || IsSensitiveKey(item.ConfigurationPath) || IsSensitiveValue(item.DisplayValue ?? "");
+        return item with
+        {
+            OverridingSource = Descriptor(item.OverridingSource),
+            IsSensitive = sensitive,
+            DisplayValue = sensitive ? null : item.DisplayValue
+        };
+    }
 
     internal static ConfigurationSourceChain Chain(ConfigurationSourceChain chain, IConfigurationDefinitionRegistry registry)
     {
         var root = registry.TryGet(chain.DefinitionKey, out var definition) ? definition!.Root : null;
         var restricted = Restricted(root, chain.LogicalPath, chain.ConfigurationPath);
         ConfigurationSourceValue Source(ConfigurationSourceValue source)
-            => restricted || source.IsSensitive || IsSensitiveValue(source.DisplayValue ?? "")
-                ? source with { DisplayValue = null, IsSensitive = true } : source;
+        {
+            var sensitive = restricted || source.IsSensitive || IsSensitiveValue(source.DisplayValue ?? "");
+            return source with
+            {
+                Source = Descriptor(source.Source),
+                IsSensitive = sensitive,
+                DisplayValue = sensitive ? null : source.DisplayValue
+            };
+        }
         return chain with
         {
+            AncestorBarrierSource = Descriptor(chain.AncestorBarrierSource),
             StartupActualValue = chain.StartupActualValue is { } actual ? Project(actual, root) : null,
             StartupValues = chain.StartupValues.Select(Source).ToArray(),
             Values = chain.Values.Select(Source).ToArray()

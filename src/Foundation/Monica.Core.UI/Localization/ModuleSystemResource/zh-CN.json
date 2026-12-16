@@ -55,6 +55,7 @@
     "Rule": "生效规则",
     "Resource": "资源模式",
     "Source": "规则来源",
+    "Reason": "原因代码",
     "Scopes": {
       "Application": "应用",
       "Operational": "运维"

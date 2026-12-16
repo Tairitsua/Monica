@@ -35,6 +35,10 @@ public interface IPageCatalog
     /// </exception>
     bool IsComponentEnabled(Type pageComponentType);
 
+    /// <summary>Gets every distinct permission declared by the component's registered route aliases.</summary>
+    /// <remarks>Available after the Shell seals registrations. Component enablement is evaluated separately.</remarks>
+    IReadOnlyList<string> GetRequiredPermissions(Type pageComponentType);
+
     /// <summary>
     /// Gets all registered pages in deterministic route order.
     /// </summary>

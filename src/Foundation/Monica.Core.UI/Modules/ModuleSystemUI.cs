@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Components;
 using Monica.UI.Icons;
 using Monica.Core;
 using Monica.Core.Modularity;
@@ -61,23 +62,26 @@ public class ModuleSystemUI : MonicaModule<ModuleSystemUIOption>, IUIModule
             navOrder: 10,
             requiredPermission: ModuleSystemPermissions.View,
             descriptionKey: "Navigation:Descriptions:Overview");
-        RegisterSection("overview", "Sections:Overview", "Navigation:Descriptions:Overview", MoIcons.Dashboard, 10, addToNav: false);
-        RegisterSection("performance", "Sections:Performance", "Navigation:Descriptions:Performance", MoIcons.ChartLine, 20);
-        RegisterSection("modules", "Sections:Modules", "Navigation:Descriptions:Modules", MoIcons.Grid, 30);
-        RegisterSection("dependencies", "Sections:Dependencies", "Navigation:Descriptions:Dependencies", MoIcons.Workflow, 40);
-        RegisterSection("discovery", "Sections:Discovery", "Navigation:Descriptions:Discovery", MoIcons.FileSearch, 50);
-        RegisterSection("permissions", "Sections:Permissions", "Navigation:Descriptions:Permissions", MoIcons.ShieldCheck, 60);
+        RegisterSection<ModuleSystemPage>("overview", "Sections:Overview", "Navigation:Descriptions:Overview", MoIcons.Dashboard, 10, addToNav: false);
+        RegisterSection<ModuleSystemPage>("performance", "Sections:Performance", "Navigation:Descriptions:Performance", MoIcons.ChartLine, 20);
+        RegisterSection<ModuleSystemPage>("modules", "Sections:Modules", "Navigation:Descriptions:Modules", MoIcons.Grid, 30);
+        RegisterSection<ModuleSystemCatalogPage>("dependencies", "Sections:Dependencies", "Navigation:Descriptions:Dependencies",
+            MoIcons.Workflow, 40, ModuleSystemPermissions.ViewCatalog);
+        RegisterSection<ModuleSystemPage>("discovery", "Sections:Discovery", "Navigation:Descriptions:Discovery", MoIcons.FileSearch, 50);
+        RegisterSection<ModuleSystemCatalogPage>("permissions", "Sections:Permissions", "Navigation:Descriptions:Permissions",
+            MoIcons.ShieldCheck, 60, ModuleSystemPermissions.ViewCatalog);
 
-        void RegisterSection(string segment, string labelKey, string descriptionKey, string icon, int order, bool addToNav = true)
+        void RegisterSection<TPage>(string segment, string labelKey, string descriptionKey, string icon, int order,
+            string permission = ModuleSystemPermissions.View, bool addToNav = true) where TPage : ComponentBase
         {
-            registry.RegisterLocalizedPage<ModuleSystemPage, ModuleSystemResource>(
+            registry.RegisterLocalizedPage<TPage, ModuleSystemResource>(
                 $"{ModuleSystemPage.MODULE_SYSTEM_DASHBOARD_URL}/{segment}",
                 labelKey,
                 icon,
                 BuiltInNavigationCategoryIds.Module,
                 addToNav,
                 order,
-                requiredPermission: ModuleSystemPermissions.View,
+                requiredPermission: permission,
                 descriptionKey: descriptionKey);
         }
     }

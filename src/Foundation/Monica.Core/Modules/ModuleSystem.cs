@@ -40,6 +40,7 @@ public class ModuleSystem : MonicaModule<ModuleSystemOption>
         module.Require<ModuleAuthorization, ModuleAuthorizationOption>(static auth =>
             auth.AddPermissions(ModuleSystemPermissions.Group, PermissionScope.Operational, permissions =>
             {
+                permissions.Read(ModuleSystemPermissions.ViewCatalog);
                 permissions.Read(ModuleSystemPermissions.View, PermissionTraits.Sensitive);
             }, typeof(ModuleSystem)));
     }

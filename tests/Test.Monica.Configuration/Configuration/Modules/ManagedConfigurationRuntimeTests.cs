@@ -34,6 +34,41 @@ public sealed class ManagedConfigurationRuntimeTests : IDisposable
     private string StoreDirectory => Path.Combine(_directory, "store");
 
     [Fact]
+    public async Task GetSources_WhenSensitiveAccessChanges_ShouldProtectPathsAcrossRelatedViews()
+    {
+        Directory.CreateDirectory(_directory);
+        var path = Path.Combine(_directory, "shared.json");
+        await File.WriteAllTextAsync(path, """{"Phase1Runtime":{"Timeout":10}}""", Token);
+        var grants = new HashSet<string> { ConfigurationPermissions.View };
+        var factory = CreateFactory([typeof(RuntimeOptions)], plan: inputs => inputs
+            .AddManagedJsonFile(path, reloadOnChange: false)
+            .UseManagedJsonMetadataDirectory(StoreDirectory),
+            servicesSetup: services => services.AddScoped(_ => TestPermissions.Create(grants.Contains)));
+        await using var app = await factory.CreateAsync(cancellationToken: Token);
+        await using var scope = app.CreateScope(Token);
+        var facade = scope.Resolve<ConfigurationFacade>();
+        var timeout = LogicalPath.FromProperties("Timeout");
+        var source = Require(await facade.GetConfigurationSourcesAsync()).Single(row => row.DisplayName == "shared.json");
+        source.PhysicalPath.Should().BeNull();
+        source.SourcePath.Should().BeNull();
+        Require(await facade.GetConfigurationSourceInventoriesAsync()).Single(row => row.Source.SourceKey == source.SourceKey)
+            .Source.Should().Be(source);
+        Require(await facade.GetDefinitionSourceContributionsAsync(RUNTIME_KEY)).Single(row => row.Source.SourceKey == source.SourceKey)
+            .Source.Should().Be(source);
+        Require(await facade.GetSourceChainAsync(RUNTIME_KEY, timeout)).Values.Single(row => row.Source.SourceKey == source.SourceKey)
+            .Source.Should().Be(source);
+        var value = Require(await facade.GetEffectiveValueAsync(RUNTIME_KEY, timeout));
+        value.EffectiveSource.Should().Be(source);
+        value.DisplayValue.Should().Be("10");
+
+        grants.Add(ConfigurationPermissions.ViewSensitive);
+        var privileged = Require(await facade.GetConfigurationSourcesAsync()).Single(row => row.SourceKey == source.SourceKey);
+        privileged.PhysicalPath.Should().Be(path);
+        privileged.SourcePath.Should().NotBeNullOrEmpty();
+        Require(await facade.GetEffectiveValueAsync(RUNTIME_KEY, timeout)).EffectiveSource.Should().Be(privileged);
+    }
+
+    [Fact]
     public async Task GetDefinitionState_WhenCallerChanges_ShouldWithholdEverySensitiveRepresentationAndReauthorizeCommands()
     {
         const string secret = "private-value-1937";

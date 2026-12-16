@@ -55,6 +55,7 @@
     "Rule": "Effective rule",
     "Resource": "Resource mode",
     "Source": "Rule source",
+    "Reason": "Reason code",
     "Scopes": {
       "Application": "Application",
       "Operational": "Operational"

@@ -211,8 +211,12 @@ internal sealed class PageRegistry : INavigationRegistryBuilder, IPageCatalog
         return pageComponentType == typeof(ErrorPage)
                || pageComponentType == typeof(NotFoundPage)
                || snapshot.HostPageAssemblies.Contains(pageComponentType.Assembly)
-               || snapshot.RegisteredComponents.Contains(pageComponentType);
+               || snapshot.ComponentPermissions.ContainsKey(pageComponentType);
     }
+
+    /// <inheritdoc />
+    public IReadOnlyList<string> GetRequiredPermissions(Type pageComponentType) =>
+        GetSnapshot().ComponentPermissions.GetValueOrDefault(pageComponentType) ?? [];
 
     internal void Seal()
     {
@@ -239,6 +243,14 @@ internal sealed class PageRegistry : INavigationRegistryBuilder, IPageCatalog
 
             ValidateCategoryHierarchy();
 
+            var pages = _pages
+                .OrderBy(static page => page.Route, StringComparer.OrdinalIgnoreCase)
+                .ThenBy(static page => page.ComponentType.FullName, StringComparer.Ordinal)
+                .ToList().AsReadOnly();
+            var permissions = pages.GroupBy(page => page.ComponentType).ToDictionary(
+                group => group.Key,
+                group => (IReadOnlyList<string>)group.Select(page => page.RequiredPermission).OfType<string>()
+                    .Distinct(StringComparer.OrdinalIgnoreCase).ToList().AsReadOnly());
             _snapshot = new Snapshot(
                 _hostPageAssemblies.Concat(_components.Values.Select(static component => component.Assembly))
                     .Where(static assembly => assembly != typeof(AppRouter).Assembly)
@@ -246,12 +258,8 @@ internal sealed class PageRegistry : INavigationRegistryBuilder, IPageCatalog
                     .OrderBy(static assembly => assembly.FullName, StringComparer.Ordinal)
                     .ToArray(),
                 _hostPageAssemblies.ToHashSet(),
-                _components.Values.ToHashSet(),
-                _pages
-                    .OrderBy(static page => page.Route, StringComparer.OrdinalIgnoreCase)
-                    .ThenBy(static page => page.ComponentType.FullName, StringComparer.Ordinal)
-                    .ToList()
-                    .AsReadOnly(),
+                permissions,
+                pages,
                 _navItems
                     .OrderBy(static item => item.Order)
                     .ThenBy(static item => item.Href, StringComparer.OrdinalIgnoreCase)
@@ -430,7 +438,7 @@ internal sealed class PageRegistry : INavigationRegistryBuilder, IPageCatalog
     private sealed record Snapshot(
         IReadOnlyList<Assembly> Assemblies,
         IReadOnlySet<Assembly> HostPageAssemblies,
-        IReadOnlySet<Type> RegisteredComponents,
+        IReadOnlyDictionary<Type, IReadOnlyList<string>> ComponentPermissions,
         IReadOnlyList<PageDefinition> Pages,
         IReadOnlyList<NavigationItem> NavigationItems,
         IReadOnlyList<NavigationCategoryDefinition> Categories);

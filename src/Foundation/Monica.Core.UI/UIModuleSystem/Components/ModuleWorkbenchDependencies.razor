@@ -1,8 +1,9 @@
 @inject IStringLocalizer<ModuleSystemResource> L
 
 @{
-    var evidence = Session.Evidence;
-    var edges = Snapshot.Topology.Edges;
+    var evidence = Session?.Evidence ?? _catalogEvidence!;
+    var topology = Session?.Snapshot?.Topology ?? Catalog!.Topology;
+    var edges = topology.Edges;
     var active = evidence.Active;
     var roots = active.Count(module => module.DependencyDepth == 0);
     var leaves = active.Count(module => module.DirectDependentCount == 0);
@@ -37,7 +38,7 @@
 }
 <section class="ms-sig ms-sig-compact">
     <ModuleWorkbenchDecision Label="@L["Workbench:Topology:DirectEdges"]" Value="@edges.Length.ToString("N0")"
-                             Population="@L["Workbench:Topology:Population", connected, Snapshot.Topology.MaximumDepth]">
+                             Population="@L["Workbench:Topology:Population", connected, topology.MaximumDepth]">
         <Reasons>
             <ModuleWorkbenchReason Zero="@(roots == 0)">@L["Workbench:Topology:Roots", roots]</ModuleWorkbenchReason>
             <ModuleWorkbenchReason Role="MoVisualRole.Info" Zero="@(hub is null || hub.DirectDependentCount < HUB_SIZE)">@L["Workbench:Topology:Hubs", ranked.Count(module => module.DirectDependentCount >= HUB_SIZE), HUB_SIZE]</ModuleWorkbenchReason>
@@ -122,7 +123,7 @@
         }
         else
         {
-            <ModuleDependencyGraphCanvas Session="Session" Nodes="visible" Edges="links" FocusId="@focus?.ModuleKey.Id"
+            <ModuleDependencyGraphCanvas Revision="@(Session?.Snapshot?.Revision ?? Catalog!.Revision)" Nodes="visible" Edges="links" FocusId="@focus?.ModuleKey.Id"
                                          Layout="@(layout)" SearchText="@search" Capability="@capability" Impact="@mode"
                                          Upstream="upstream" Downstream="downstream" FocusRequested="Focus" InspectRequested="Inspect" />
         }
@@ -160,7 +161,10 @@
                 <div class="ms-dock-identity">
                     <div class="ms-dock-badges"><span class="ms-layer-tag mo-vl-mono">D@(focus.DependencyDepth)</span><ModuleWorkbenchCapabilityPills Module="focus" />
                         <span class="ms-dim mo-vl-mono">@ModuleDiagnosticsDisplay.Duration(Cost(focus))</span></div>
-                    <a class="ms-action ms-primary" href="@Route.Inspect(focus.ModuleKey.Id, "dependencies")">@L["Workbench:InspectModule"]</a>
+                    @if (Session is not null)
+                    {
+                        <a class="ms-action ms-primary" href="@Route.Inspect(focus.ModuleKey.Id, "dependencies")">@L["Workbench:InspectModule"]</a>
+                    }
                 </div>
                 <dl class="ms-impact-stats">
                     <div><dt>@L["Dependencies:Selected:Requires"]</dt><dd class="mo-vl-mono">@focus.DirectDependencyCount</dd></div>
@@ -217,10 +221,11 @@
 </section>
 
 @code {
-    [Parameter, EditorRequired] public ModuleSystemWorkbenchSession Session { get; set; } = default!;
+    [Parameter] public ModuleSystemWorkbenchSession? Session { get; set; }
+    [Parameter] public ModuleCatalogSnapshot? Catalog { get; set; }
     [Parameter, EditorRequired] public ModuleWorkbenchRoute Route { get; set; } = default!;
     [Inject] private NavigationManager Navigation { get; set; } = default!;
-    private ModuleDiagnosticsSnapshot Snapshot => Session.Snapshot!;
+    private ModuleWorkbenchEvidence? _catalogEvidence;
     private const int LARGE_HOST_SIZE = 60;
     private const int HUB_SIZE = 5;
     private const int EDGE_PAGE_SIZE = 25;
@@ -230,6 +235,11 @@
     private static readonly string[] Capabilities = ["all", "core", "web", "ui"];
     private static readonly int[] HopOptions = [1, 2, 3];
 
+    protected override void OnInitialized()
+    {
+        if (Catalog is not null) _catalogEvidence = new(Catalog.Modules, Catalog.Topology);
+    }
+
     private void Focus(string? id)
     {
         if (id is null)
@@ -238,7 +248,11 @@
             Route.Replace(("focus", id));
     }
 
-    private void Inspect(string id) => Navigation.NavigateTo(Route.Inspect(id, "dependencies"));
+    private void Inspect(string id)
+    {
+        if (Session is null) Focus(id);
+        else Navigation.NavigateTo(Route.Inspect(id, "dependencies"));
+    }
 
     private bool MatchesEdge(ModuleDiagnosticsDependencyEdge edge, string search) =>
         edge.SourceModule.Value.Contains(search.Trim(), StringComparison.OrdinalIgnoreCase) ||

@@ -133,14 +133,16 @@ public sealed class ConfigurationFacade(IServiceProvider services, IPermissionAu
             redact: states => states.Select(state => state with { LastError = null }).ToArray());
 
     public Task<Result<IReadOnlyList<ConfigurationSourceDescriptor>>> GetConfigurationSourcesAsync() =>
-        ReadAsync(() => Task.FromResult(sourceInspector.GetSources()));
+        ReadAsync(() => Task.FromResult(sourceInspector.GetSources()),
+            redact: rows => rows.Select(source => ConfigurationReadProjection.Descriptor(source)).ToArray());
 
     public Task<Result<IReadOnlyList<ConfigurationSourceInventory>>> GetConfigurationSourceInventoriesAsync() =>
         ReadAsync(() => sourceInspector.GetSourceInventoriesAsync(CancellationToken.None),
             redact: rows => rows.Select(ConfigurationReadProjection.Inventory).ToArray());
 
     public Task<Result<IReadOnlyList<ConfigurationDefinitionSourceContribution>>> GetDefinitionSourceContributionsAsync(string definitionKey) =>
-        ReadAsync(async () => sourceInspector.GetDefinitionContributions(await Resolver.GetRequiredForReadAsync(definitionKey, CancellationToken.None)));
+        ReadAsync(async () => sourceInspector.GetDefinitionContributions(await Resolver.GetRequiredForReadAsync(definitionKey, CancellationToken.None)),
+            redact: rows => rows.Select(row => row with { Source = ConfigurationReadProjection.Descriptor(row.Source) }).ToArray());
 
     public Task<Result<ConfigurationSourceChain>> GetSourceChainAsync(string definitionKey, LogicalPath logicalPath) =>
         ReadAsync(async () => sourceInspector.GetSourceChain(await Resolver.GetRequiredForReadAsync(definitionKey, CancellationToken.None), logicalPath),

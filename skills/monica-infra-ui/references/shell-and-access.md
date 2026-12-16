@@ -19,7 +19,8 @@ builder.AddMonica(monica =>
         options.DefaultNavigationLayout = ShellNavigationLayout.Sidebar;
     });
     monica.AddModuleSystemUI();
-    monica.AddAuthorization(a => a.For(ModuleSystemPermissions.View).RequireAuthenticated());
+    monica.AddAuthorization(a => a.For(ModuleSystemPermissions.View, ModuleSystemPermissions.ViewCatalog)
+        .RequireAuthenticated());
 });
 
 var app = builder.Build();
@@ -49,7 +50,7 @@ Use independent grants for each surface. For example, `Utilities.TextTransform` 
 
 Give each protected page a declared `requiredPermission`. The example requires an authenticated caller and a host authentication scheme. See $monica-infra-web (`references/access-control.md`) for grants, static policies and resource checks. Registering the shell alone leaves pages without a declared permission under host control.
 
-`PageRouteView` first checks component admission. It evaluates all distinct permissions on aliases before creating the component or publishing its `RouteData`. Disabled components yield NotFound. Unauthenticated callers see a sign-in prompt and other denials show an access error. A Development host also shows setup instructions when missing rules alone explain the denial. Debug mode never grants access. Navigation and recovery links use page access checks.
+`PageRouteView` first checks component admission. It evaluates all distinct permissions on aliases before creating the component or publishing its `RouteData`. Disabled components yield NotFound. Unauthenticated callers see a sign-in prompt and other denials show an access error. A Development host also shows setup instructions when missing rules alone explain the denial. Debug mode never grants access. Navigation, home selection and recovery links check the same combined set as direct navigation. Use separate route components for sections with independent grants. See $monica-infra-hosting (`references/host-composition.md`) for the Module System catalog example.
 
 Import `Monica.UI.Authorization` for conditional content in an interactive component.
 
@@ -61,7 +62,7 @@ Import `Monica.UI.Authorization` for conditional content in an interactive compo
 </MoAuthorize>
 ```
 
-The default child fragment also renders on success. The component reevaluates when parameters or authentication state change. `MoAuthorizeContext` exposes `IsAllowed`, `Availability` and nullable `Decision`. A missing mandatory resource yields `RequiresResource` with no decision. Use scoped `PermissionViewState.EvaluateBatchAsync` for multiple controls with one caller snapshot. Refresh after changes and enforce each server operation independently.
+The default child fragment also renders on success. The component reevaluates when parameters or authentication state change. `MoAuthorizeContext` exposes `IsAllowed`, `Availability` and nullable `Decision`. A decision awaiting a mandatory resource yields `RequiresResource` with no decision. An explicit denial or an unconfigured permission yields `Denied` with its reason even before selection. Use scoped `PermissionViewState.EvaluateBatchAsync` for multiple controls with one caller snapshot. Refresh after changes and enforce each server operation independently.
 
 ## Contribute module navigation and routes
 

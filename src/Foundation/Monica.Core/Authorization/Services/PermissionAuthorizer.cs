@@ -18,8 +18,7 @@ internal sealed class PermissionAuthorizer(ICallerPrincipalResolver caller, IAut
         var policy = catalog.GetPolicy(permission);
         if (policy.RuleKind == PermissionRuleKind.Deny)
             return new(false, PermissionFailureKind.Forbidden, policy.ReasonCode);
-        if (policy.EffectiveResourceMode == PermissionResourceMode.Required &&
-            !policy.ResourceType!.IsInstanceOfType(resource))
+        if (policy.NeedsResourceForDecision() && !policy.ResourceType!.IsInstanceOfType(resource))
             return new(false, PermissionFailureKind.Forbidden, "ResourceRequired");
 
         var result = await authorization.AuthorizeAsync(principal, resource, policy.PolicyName);
@@ -34,7 +33,7 @@ internal sealed class PermissionAuthorizer(ICallerPrincipalResolver caller, IAut
         CancellationToken ct = default)
     {
         ct.ThrowIfCancellationRequested();
-        if (resource is null && catalog.GetPolicy(permission).EffectiveResourceMode == PermissionResourceMode.Required)
+        if (resource is null && catalog.GetPolicy(permission).NeedsResourceForDecision())
             return PermissionAvailability.RequiresResource;
         return (await AuthorizeAsync(permission, resource, ct)).IsAllowed
             ? PermissionAvailability.Allowed : PermissionAvailability.Denied;
