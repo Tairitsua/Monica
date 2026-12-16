@@ -15,7 +15,7 @@
 - The chat route, streaming operations, attachments and history require `AI.Chat`. The authenticated circuit principal partitions history. Unauthenticated callers share a workspace partition.
 - The MCP page requires `Mcp.View`. Grant `Mcp.Manage` for connection profiles, probes and skill pack export. [HTTP invocation](mcp.md) has its own permission. The scoped facades recheck caller access for each operation.
 
-The first chat document loads the composer module for keyboard input. Transcript scrolling and citation tracking attach only when a conversation has turns. New turns reuse that session's controller.
+The first chat document loads its keyboard and layout modules. Record sheets track their opener in the browser and release that tracking when the workbench leaves the document. Transcript scrolling and citation tracking attach only when a conversation has turns. New turns reuse that session's controller.
 
 ## Dialogs and route lifetime
 

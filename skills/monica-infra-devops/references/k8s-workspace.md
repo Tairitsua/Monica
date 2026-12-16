@@ -57,6 +57,8 @@ For cluster acceptance, start without a prefilled output environment variable: p
 
 ## Inventory and runtime configuration
 
+Inventory views load their keyboard and mixed-checkbox behavior with the document. The standalone runtime configuration view has no inventory listeners.
+
 The three peer routes require `K8S.View` and share the deploy-time Clock timezone. Grant this sensitive host permission for cluster inspection, logs, operation previews and connection summaries. Runtime connection updates require `K8S.ManageConfig`. Restart and scale commands require `K8S.Operate`. The HTTP routes and scoped facade enforce these checks even when the workbench is absent.
 
 - `/ui/k8s` shows namespace readiness and name guardrails, Service exposure composition, and rollout/start groups spanning at most two minutes. The atlas folds clean ready items by kind when a capture exceeds 20 workloads. Operators can expand groups during the visit. Exposure and wave controls filter the inventory.
