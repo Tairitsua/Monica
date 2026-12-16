@@ -4,7 +4,6 @@
       "Title": "K8S 运维"
     }
   },
-  "Common:Cancel": "取消",
   "Common:Close": "关闭",
   "Common:Loading": "加载中...",
   "DescribeDialog": {
@@ -56,31 +55,6 @@
     "ReportedOwner": "直接报告的属主",
     "Attention": "此 Pod 存在需要关注的证据。阶段与就绪状态是不同的观测结果。"
   },
-  "RestartDialog": {
-    "SummaryWithWorkloads": "当前预览：{1} 个符合条件的目标对应 {0} 个工作负载。",
-    "SummaryWithoutWorkloads": "本次请求未解析到可执行的重启目标。",
-    "ServiceExplanation": "Service 仅用于定位其背后的 Workloads。实际重启的是这些 Workloads，而不是 Service 对象本身。",
-    "NoEligibleTargets": "没有可执行目标。",
-    "NoIgnoredTargets": "没有被忽略的目标。",
-    "WorkloadsToRestart": "待重启 Workloads",
-    "NoWorkloads": "没有 Workloads 会被重启。",
-    "Title": "审阅重启操作 · {0} · {1}",
-    "ConfirmWorkloads": "重启 {0} 个工作负载"
-  },
-  "ScaleDialog": {
-    "SummaryScaleDownWithWorkloads": "记录先前副本数，并将 {1} 个符合条件的目标所对应的 {0} 个工作负载缩容至零。",
-    "SummaryScaleUpWithWorkloads": "使用已记录的正副本数（无有效记录时使用 1），恢复 {1} 个符合条件的目标所对应的 {0} 个工作负载。已超过目标副本数的工作负载不会被缩容。",
-    "SummaryWithoutWorkloads": "本次请求未解析到可执行的伸缩目标。",
-    "ServiceExplanation": "Service 仅用于定位其背后的 Workloads。实际伸缩的是这些 Workloads，而不是 Service 对象本身。",
-    "NoEligibleTargets": "没有可执行目标。",
-    "NoIgnoredTargets": "没有被忽略的目标。",
-    "WorkloadsToScale": "待伸缩 Workloads",
-    "NoWorkloads": "没有 Workloads 会被伸缩。",
-    "TitleScaleDown": "审阅缩容至零 · {0} · {1}",
-    "TitleScaleUp": "审阅恢复副本 · {0} · {1}",
-    "ConfirmScaleDown": "将 {0} 个工作负载缩容至零",
-    "ConfirmScaleUp": "恢复 {0} 个工作负载的副本"
-  },
   "Common:Empty": "-",
   "Workbench": {
     "Inventory": {
@@ -100,29 +74,8 @@
     "RestartsStarted": "重启次数 / 启动时间",
     "Placement": "部署位置"
   },
-  "OperationReview": {
-    "TargetCounts": "请求目标：{0} · 符合条件：{1} · 已忽略：{2}",
-    "AllowedKeywords": "允许操作的名称关键字：{0}",
-    "RequestedTargets": "请求目标（{0}）",
-    "NoRequestedTargets": "未请求任何目标。",
-    "EligibleTargets": "符合条件的目标（{0}）",
-    "IgnoredTargets": "已忽略的目标（{0}）",
-    "CommandArguments": "命令参数",
-    "CommandArgumentsHelp": "此处保留预览中的原始参数，不包含已配置的可执行命令前缀。",
-    "GeneratedAt": "预览生成时间：{0}",
-    "ExecutionRechecks": "执行时将使用当时的运行时配置，并重新检查目标是否符合条件。此预览不保证配置或集群状态保持不变。命令完成不代表 Pod 已就绪或发布已收敛。",
-    "ReplicaChange": "当前 → 目标副本数",
-    "RecordedReplicas": "已记录的先前副本数"
-  },
   "Navigation": {
     "Category": "Kubernetes"
-  },
-  "ReviewDesign": {
-    "Requested": "请求目标",
-    "Eligible": "符合条件的目标",
-    "Ignored": "已忽略的目标",
-    "ShowRemaining": "显示其余 {0} 个工作负载",
-    "ShowFewer": "收起工作负载"
   },
   "Workspace": {
     "ActInspect": "查看",

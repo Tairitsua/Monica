@@ -45,7 +45,7 @@
     box-shadow: 0 0 0 2px color-mix(in srgb, var(--mo-color-success) 17%, transparent);
 }
 .k8-page ::deep .k8-button,
-.k8-page ::deep .k8-namespace-menu .mud-menu-button-activator {
+.k8-page ::deep .k8-namespace-menu .mo-button {
     min-height: 34px;
     border-radius: 6px;
     padding-inline: 13px;
@@ -54,15 +54,11 @@
     letter-spacing: normal;
     text-transform: none;
 }
-.k8-page ::deep .k8-button :is(.mud-button-icon-start, .mud-button-icon-end),
-.k8-page ::deep .k8-namespace-menu :is(.mud-button-icon-start, .mud-button-icon-end) { margin-inline-start: 0; }
-.k8-page ::deep .k8-button .mud-icon-root,
-.k8-page ::deep .k8-namespace-menu .mud-icon-root { width: 15px; height: 15px; }
-.k8-page ::deep .k8-namespace-menu .mud-menu-button-activator {
+.k8-page ::deep .k8-namespace-menu .mo-button {
     border-color: var(--mo-color-input-border);
     background: var(--mo-color-surface);
 }
-.k8-page ::deep .k8-row-menu .mud-menu-icon-button-activator { width: 30px; height: 28px; border-radius: 6px; }
+.k8-page ::deep .k8-row-menu .mo-icon-button { width: 30px; height: 28px; border-radius: 6px; }
 .k8-page ::deep .k8-surface {
     min-width: 0;
     border-radius: 12px;
@@ -280,9 +276,6 @@
     width: 228px;
     min-width: 0;
     max-width: 100%;
-}
-
-.k8-page ::deep .k8-namespace-select [role="combobox"] {
     font-family: var(--mo-font-family-mono);
 }
 
@@ -327,7 +320,7 @@
     flex: none;
 }
 
-.k8-page ::deep .k8-inv-controls > .mud-select {
+.k8-page ::deep .k8-inv-controls > select.mo-input {
     min-width: 0;
     max-width: 100%;
 }
@@ -1840,7 +1833,7 @@
         flex: 1 1 12rem;
     }
 
-    .k8-page ::deep .k8-inv-controls > .mud-select {
+    .k8-page ::deep .k8-inv-controls > select.mo-input {
         flex: 1 1 8rem;
     }
 
@@ -1968,7 +1961,7 @@
 }
 .k8-page ::deep .mo-vl-callout-title { font-weight: 600; line-height: 1.45; }
 .k8-page ::deep .mo-vl-callout-body { margin-top: 2px; line-height: 1.5; }
-.k8-page ::deep .k8-button.mud-button-filled-primary:disabled {
+.k8-page ::deep .k8-button[data-variant="filled"][data-tone="primary"]:disabled {
     background-color: var(--mo-color-accent) !important;
     color: var(--mo-color-on-accent) !important;
     opacity: .5;

@@ -41,15 +41,13 @@
                 <input value="@search" @ref="_searchInput" type="search" aria-label="@L["Workspace:SearchPlaceholder"]" placeholder="@L["Workspace:SearchPlaceholder"]"
                        spellcheck="false" autocomplete="off" @oninput='@(e => Filter("q", e.Value?.ToString()))' />
             </div>
-            <MudSelect T="string" Value="@sort" ValueChanged='value => Filter("sort", value == "attention" ? null : value)'
-                       aria-label="@L["Workspace:SortLabel"]" Variant="Variant.Outlined" Margin="Margin.Dense" Dense="true"
-                       OuterClass="k8-sort-select" Class="mo-select-compact" PopoverClass="mo-select-compact-popover"
-                       OpenIcon="@MoIcons.ChevronDown" CloseIcon="@MoIcons.ChevronUp">
+            <select class="mo-input mo-select-compact k8-sort-select" value="@sort"
+                    aria-label="@L["Workspace:SortLabel"]" @onchange='e => Filter("sort", e.Value is "attention" ? null : e.Value)'>
                 @foreach (var entry in Sorts)
                 {
-                    <MudSelectItem T="string" Value="@entry">@L[$"Workspace:SortFields:{char.ToUpperInvariant(entry[0]) + entry[1..]}"]</MudSelectItem>
+                    <option value="@entry">@L[$"Workspace:SortFields:{char.ToUpperInvariant(entry[0]) + entry[1..]}"]</option>
                 }
-            </MudSelect>
+            </select>
         </div>
     </div>
     @if (evidence is not null)
@@ -208,7 +206,7 @@
                                 <div class="k8-row-acts">
                                     <button type="button" class="k8-native-button is-small is-plain" @onclick="() => Workspace.OpenResource(key)">@L["Workspace:ActInspect"]</button>
                                     <MoAuthorize Permission="@K8SPermissions.Operate" Context="access">
-                                        <K8SOperationMenu Service="@service" Daemon="@(kind == K8SResourceType.DaemonSet)"
+                                        <K8SOperationMenu TargetName="@row.Name" Service="@service" Daemon="@(kind == K8SResourceType.DaemonSet)"
                                                           Disabled="@(!Workspace.Visit.CanOperate)" Unavailable="@(!Workspace.CanUse(row))"
                                                           Requested="action => Workspace.OperateAsync((K8SInventoryOperation)action, K8SOperationScope.Single, row)" />
                                     </MoAuthorize>
@@ -335,6 +333,12 @@
     }];
 
     private RenderFragment BatchButton(K8SInventoryOperation operation, MoVisualRole role, string icon, string label, bool unsupported) =>
-        @<MoAuthorize Permission="@K8SPermissions.Operate" Context="access"><button type="button" class="k8-native-button is-small is-soft @role.ToCssClass()" disabled="@(!Workspace.Visit.CanOperate || unsupported)"
-                 @onclick="() => Workspace.OperateAsync(operation, K8SOperationScope.Selected)"><MoIcon Icon="@icon" Size="14px" />@label</button></MoAuthorize>;
+        @<MoAuthorize Permission="@K8SPermissions.Operate" Context="access">
+            <button type="button" class="k8-native-button is-small is-soft @role.ToCssClass()"
+                    disabled="@(unsupported || (!Workspace.Visit.IsBusy && !Workspace.Visit.CanOperate))"
+                    aria-disabled="@(Workspace.Visit.IsBusy ? "true" : null)"
+                    @onclick="() => Workspace.OperateAsync(operation, K8SOperationScope.Selected)">
+                <MoIcon Icon="@icon" Size="14px" />@label
+            </button>
+        </MoAuthorize>;
 }

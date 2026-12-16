@@ -1,10 +1,4 @@
 .k8s-pod-inspector { min-width: 0; font-family: var(--mo-font-family-body); }
-.k8s-pod-inspector ::deep .mud-tabs, .k8s-pod-inspector ::deep .mud-tabs-panels { min-width: 0; }
-.k8s-pod-inspector ::deep .mud-tab { font-family: var(--mo-font-family-body); }
-.k8s-pod-inspector ::deep .mud-chip-outlined.mud-chip-color-info { color: color-mix(in srgb, var(--mo-color-info) 45%, var(--mo-color-text)); }
-.k8s-pod-inspector ::deep .mud-chip-outlined.mud-chip-color-success { color: color-mix(in srgb, var(--mo-color-success) 45%, var(--mo-color-text)); }
-.k8s-pod-inspector ::deep .mud-chip-outlined.mud-chip-color-warning { color: color-mix(in srgb, var(--mo-color-warning) 45%, var(--mo-color-text)); }
-.k8s-pod-inspector ::deep .mud-chip-outlined.mud-chip-color-error { color: color-mix(in srgb, var(--mo-color-error) 45%, var(--mo-color-text)); }
 .tab-body { padding: 24px 20px; min-width: 0; border: 1px solid var(--mo-color-border); border-top: 0; background: var(--mo-color-surface); overflow-wrap: anywhere; }
 .facts { display: grid; grid-template-columns: minmax(120px, .4fr) minmax(0, 1fr); gap: 12px 24px; margin: 0 0 24px; font-size: .875rem; }
 .facts dt { color: var(--mo-color-text-muted); }

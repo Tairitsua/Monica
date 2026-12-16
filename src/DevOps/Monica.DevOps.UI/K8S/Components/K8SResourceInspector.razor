@@ -9,7 +9,9 @@
         <div class="k8-sheet-title">
             @if (PodName.Length > 0 && Resource is not null)
             {
-                <MudIconButton Icon="@MoIcons.ArrowLeft" Size="Size.Small" aria-label="@L["Workspace:InspBack"]" OnClick="Back" />
+                <button type="button" class="mo-icon-button" data-size="small" @onclick="Back" aria-label="@L["Workspace:InspBack"]">
+                    <MoIcon Icon="@MoIcons.ArrowLeft" />
+                </button>
             }
             <div class="k8-sheet-id">
                 <span class="k8-sheet-kind @(PodName.Length > 0 ? MoVisualRole.Info.ToCssClass() : KindRole(Resource?.ResourceType ?? K8SResourceType.Service).ToCssClass())">
@@ -55,7 +57,7 @@
         Resource is { } resource ? ResourcePanels(resource) : null;
 
     private RenderFragment PodPanels(K8SPodSummary pod) => @<text>
-        <MudTabPanel Text="@L["Workspace:InspPodTabs:Summary"]">
+        <MoTab Label="@L["Workspace:InspPodTabs:Summary"]">
             <div class="k8-sheet-sec-stack">
                 @if (pod.HasIssue)
                 {
@@ -94,21 +96,21 @@
                     </div>
                 }
             </div>
-        </MudTabPanel>
-        <MudTabPanel Text="@L["Workspace:InspPodTabs:Describe"]">@Describe(L["Workspace:InspPodTabs:Describe"])</MudTabPanel>
+        </MoTab>
+        <MoTab Label="@L["Workspace:InspPodTabs:Describe"]">@Describe(L["Workspace:InspPodTabs:Describe"])</MoTab>
     </text>;
 
     private RenderFragment ResourcePanels(K8SResourceSummary row) => @<text>
-        <MudTabPanel Text="@L["Workspace:InspTabs:Summary"]">@ResourceSummary(row)</MudTabPanel>
-        <MudTabPanel>
-            <TabContent>
+        <MoTab Label="@L["Workspace:InspTabs:Summary"]">@ResourceSummary(row)</MoTab>
+        <MoTab Label="@L["Workspace:InspectPods", row.RelatedPods.Count]">
+            <LabelContent>
                 <span>@L["Workspace:InspectPods", row.RelatedPods.Count]</span>
                 @if (row.RelatedPods.Count(pod => pod.HasIssue) is > 0 and var issues)
                 { <span class="k8-sheet-badge @MoVisualRole.Warning.ToCssClass()">@issues</span> }
-            </TabContent>
+            </LabelContent>
             <ChildContent>@ResourcePods(row)</ChildContent>
-        </MudTabPanel>
-        <MudTabPanel Text="@L["Workspace:InspTabs:Describe"]">@Describe(L["Workspace:InspDescribeTitle"])</MudTabPanel>
+        </MoTab>
+        <MoTab Label="@L["Workspace:InspTabs:Describe"]">@Describe(L["Workspace:InspDescribeTitle"])</MoTab>
     </text>;
 
     private RenderFragment ResourceSummary(K8SResourceSummary row) => @<div class="k8-sheet-sec-stack">
