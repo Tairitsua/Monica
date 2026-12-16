@@ -59,8 +59,10 @@ function connect(node, signal, receiver) {
 
     node.addEventListener('compositionstart', () => inComposition = true, { signal });
     node.addEventListener('compositionend', () => inComposition = false, { signal });
-    node.addEventListener('keydown', event => {
+    // Disabling or removing the focused field can leave focus on the document body.
+    document.addEventListener('keydown', event => {
         if (event.key !== 'Escape' || event.defaultPrevented || composing(event) || inComposition) return;
+        if (stack.at(-1) !== entry || (event.target !== document.body && !node.contains(event.target))) return;
         event.preventDefault();
         if (!event.repeat) dismiss();
     }, { signal });
