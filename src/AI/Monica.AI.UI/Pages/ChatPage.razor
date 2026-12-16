@@ -22,6 +22,10 @@
                      ShowClose="@_compactHistory" OnClose="CloseSessionDrawer" PendingApprovalSessionId="@(PageState.PendingExternalApproval is not null ? PageState.CurrentSessionId : null)" />
     </div>;
 }
+@if (_layout.IsObserved && _initialSession is { } initial)
+{
+    <mo-chat-session-link hidden data-entry="@initial.Location" data-session="@initial.Id"></mo-chat-session-link>
+}
 <div class="ai-chat-page">
 <AIWorkspaceRecordFocus Record="@(InspectInUrl ?? (!IsTrajectory ? StepInUrl : null))" />
 <AIWorkspaceNavigation Current="@PAGE_URL" ShowReadiness="true" SessionCount="@PageState.Sessions.Count" RefreshVersion="@_readinessVersion" />
