@@ -38,7 +38,7 @@ public class ModuleDependencyInjectionUI : MonicaModule<ModuleDependencyInjectio
         module.Require<ModuleHostedService>();
         module.Require<ModuleLocalization, ModuleLocalizationOption>(
             static option => option.AddResource<DependencyInjectionResource>());
-        module.Require<ModuleShellUI, ModuleShellUIOption>(static option =>
+        module.Require<ModuleUIConsole, ModuleUIConsoleOption>(static option =>
             option.ConfigureNavigation(static registry =>
             {
                 var category = registry.RegisterLocalizedCategory<DependencyInjectionResource>(

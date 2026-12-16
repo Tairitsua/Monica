@@ -7,7 +7,7 @@
 @using Monica.Utilities.UI.Connectivity.Services
 @using Monica.Utilities.UI.Text.Services
 @inject IStringLocalizer<UtilitiesResource> L
-@inject IOptions<ModuleShellUIOption> ShellOptions
+@inject Monica.Core.IMonicaApplicationOptions ApplicationIdentity
 @inject IHostEnvironment HostEnvironment
 @inject ConnectivityProbeState Probe
 @inject TextTransformState Text
@@ -145,7 +145,7 @@
                     }
                     else
                     {
-                        <UtilitiesKeyValue Label="@L["Pipeline:Origin"]" Value="@($"{ShellOptions.Value.GetAppId()} ({HostEnvironment.EnvironmentName})")" />
+                        <UtilitiesKeyValue Label="@L["Pipeline:Origin"]" Value="@($"{ApplicationIdentity.ResolveAppId()} ({HostEnvironment.EnvironmentName})")" />
                         <UtilitiesKeyValue Label="@L["Sheet:DefaultTimeout"]" Value="@ConnectivityProbeView.Milliseconds(L, Probe.DefaultTimeoutMilliseconds)" />
                         <UtilitiesKeyValue Label="@L["Sheet:MaximumTimeout"]" Value="@ConnectivityProbeView.Milliseconds(L, Probe.MaximumTimeoutMilliseconds)" />
                         <UtilitiesKeyValue Label="@L["Sheet:MinimumTimeout"]" Value="@ConnectivityProbeView.Milliseconds(L, ConnectivityProbeRequest.MINIMUM_TIMEOUT_MILLISECONDS)" />

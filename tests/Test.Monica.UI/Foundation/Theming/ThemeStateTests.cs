@@ -62,5 +62,5 @@ public sealed class ThemeStateTests
             .Should().OnlyHaveUniqueItems();
     }
 
-    private static ThemeState CreateState() => new(Options.Create(new ModuleUIOption()));
+    private static ThemeState CreateState() => new(Options.Create(new ModuleUIConsoleOption()));
 }

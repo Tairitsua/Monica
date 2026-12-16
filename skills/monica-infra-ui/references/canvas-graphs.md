@@ -1,6 +1,6 @@
 # Compose Canvas 2D graphs
 
-Monica.UI ships browser ES modules under `_content/Monica.UI/js/graph/`. Normal `AddUI()` and static-asset hosting are sufficient; no additional module or CDN is required. Use these primitives for custom graph workbenches that need a camera, spatial lookup and separate resting/interactive drawing layers. The feature owns its graph model, layouts, accessible controls and export format.
+Monica.UI ships browser ES modules under `_content/Monica.UI/js/graph/`. Normal `AddUIConsole()` and static-asset hosting are sufficient; no additional module or CDN is required. Use these primitives for custom graph workbenches that need a camera, spatial lookup and separate resting/interactive drawing layers. The feature owns its graph model, layouts, accessible controls and export format.
 
 ```js
 import { createCanvasGraphStage } from "../../Monica.UI/js/graph/canvas-graph-stage.js";

@@ -43,7 +43,7 @@ public sealed class ModuleRepositoryUI : MonicaModule<ModuleRepositoryUIOption>,
         module.Require<ModuleRepository>();
         module.Require<ModuleLocalization, ModuleLocalizationOption>(
             static option => option.AddResource<RepositoryUIResource>());
-        module.Require<ModuleShellUI, ModuleShellUIOption>(static option =>
+        module.Require<ModuleUIConsole, ModuleUIConsoleOption>(static option =>
             option.ConfigureNavigation(static registry =>
             {
                 var category = registry.RegisterLocalizedCategory<RepositoryUIResource>(

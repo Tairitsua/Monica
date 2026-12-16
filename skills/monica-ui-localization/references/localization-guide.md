@@ -141,7 +141,7 @@ Every localized page declares its owning resource type from the UI module's `Des
 module.Require<ModuleLocalization, ModuleLocalizationOption>(
     static option => option.AddResource<StateStoreResource>());
 
-module.Require<ModuleShellUI, ModuleShellUIOption>(
+module.Require<ModuleUIConsole, ModuleUIConsoleOption>(
     static option => option.ConfigureNavigation(registry =>
         registry.RegisterLocalizedPage<UIStateStorePage, StateStoreResource>(
             UIStateStorePage.PAGE_URL,
@@ -155,7 +155,7 @@ module.Require<ModuleShellUI, ModuleShellUIOption>(
 A package-owned category registers its stable identity and localized label once, then passes the returned ID to pages:
 
 ```csharp
-module.Require<ModuleShellUI, ModuleShellUIOption>(
+module.Require<ModuleUIConsole, ModuleUIConsoleOption>(
     static option => option.ConfigureNavigation(registry =>
     {
         var categoryId = registry.RegisterLocalizedCategory<ExampleResource>(

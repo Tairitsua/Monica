@@ -3,7 +3,7 @@
 @using Monica.Modules
 @using Monica.Utilities.UI.Pages
 @inject IStringLocalizer<UtilitiesResource> L
-@inject IOptions<ModuleShellUIOption> ShellOptions
+@inject Monica.Core.IMonicaApplicationOptions ApplicationIdentity
 @inject ConnectivityProbeState Probe
 @inject TextTransformState Text
 
@@ -19,7 +19,7 @@
             else
             {
                 <span class="mo-vl-status mo-vl-status--pill mo-vl-role--info @(Probe.IsBusy ? "mo-vl-status--live" : null)">
-                    <span class="mo-vl-status-dot" aria-hidden="true"></span>@L["Connectivity:Origin", ShellOptions.Value.GetAppId()]
+                    <span class="mo-vl-status-dot" aria-hidden="true"></span>@L["Connectivity:Origin", ApplicationIdentity.ResolveAppId()]
                 </span>
                 <span class="mo-vl-capsule mo-vl-capsule--outline mo-vl-mono">@L["Connectivity:Maximum", Probe.MaximumTimeoutMilliseconds]</span>
             }

@@ -50,6 +50,7 @@ public sealed class WorkbenchCompositionTests
         await using var host = await new Factory(builder =>
         {
             builder.AddAuthorization(auth => auth.For(SystemInfoPermissions.View).AllowAnonymous());
+            builder.AddUIShell();
             builder.AddSystemInfoUI();
         }).CreateAsync(cancellationToken: token);
         await using var scope = host.CreateScope(token);

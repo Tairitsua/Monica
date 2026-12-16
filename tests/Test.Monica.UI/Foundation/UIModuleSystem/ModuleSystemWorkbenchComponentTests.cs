@@ -622,7 +622,7 @@ public sealed class ModuleSystemWorkbenchComponentTests
 
     private static void AddOperationalAccess(IServiceCollection services, bool allow)
     {
-        services.AddSingleton<IOptions<ModuleShellUIOption>>(Options.Create(new ModuleShellUIOption()));
+        services.AddSingleton<IOptions<ModuleUIConsoleOption>>(Options.Create(new ModuleUIConsoleOption()));
         services.AddSingleton<IOptions<ModuleSystemUIOption>>(Options.Create(new ModuleSystemUIOption()));
         services.AddSingleton(TestPagePermissions.Create(allow));
     }

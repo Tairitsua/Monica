@@ -47,7 +47,7 @@ public sealed class ModuleConfigurationUI : MonicaModule<ModuleConfigurationUIOp
         module.Require<ModuleDiffHighlight>();
         module.Require<ModuleLocalization, ModuleLocalizationOption>(
             static option => option.AddResource<ConfigurationUIResource>());
-        module.Require<ModuleShellUI, ModuleShellUIOption>(
+        module.Require<ModuleUIConsole, ModuleUIConsoleOption>(
             static option => option.ConfigureNavigation(RegisterNavigation));
     }
 

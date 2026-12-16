@@ -103,7 +103,7 @@ Configure localization and shell contributions intrinsically from the UI module'
 ```csharp
 module.Require<ModuleLocalization, ModuleLocalizationOption>(
     static option => option.AddResource<AuditResource>());
-module.Require<ModuleShellUI, ModuleShellUIOption>(
+module.Require<ModuleUIConsole, ModuleUIConsoleOption>(
     static option => option.ConfigureNavigation(registry =>
 {
     var category = registry.RegisterLocalizedCategory<AuditResource>(

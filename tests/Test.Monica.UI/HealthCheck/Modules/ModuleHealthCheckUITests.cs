@@ -72,7 +72,7 @@ public sealed class ModuleHealthCheckUITests
                 options.Add(
                     typeof(ModuleHealthCheckUI).Assembly,
                     typeof(ModuleHealthCheck).Assembly,
-                    typeof(ModuleShellUI).Assembly);
+                    typeof(ModuleUIConsole).Assembly);
             });
             if (useConvenienceEntry)
             {

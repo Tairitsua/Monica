@@ -4,7 +4,7 @@
 @using Monica.UI.Shared.Services
 @inject IStringLocalizer<DependencyInjectionResource> L
 @inject MoTimeFormatter Time
-@inject IOptions<ModuleShellUIOption> Shell
+@inject Monica.Core.IMonicaApplicationOptions ApplicationIdentity
 @inject ISnackbar Snackbar
 @inject IJSRuntime JS
 @inject NavigationManager Navigation
@@ -31,7 +31,7 @@
                             _ => L["Workbench:Status:Attention", attention]
                         })
                     </span>
-                    <span class="di-chip is-outline mono">@L["Workbench:Host", Shell.Value.GetAppId()]</span>
+                    <span class="di-chip is-outline mono">@L["Workbench:Host", ApplicationIdentity.ResolveAppId()]</span>
                     <span class="di-chip is-outline di-tip" tabindex="0" title="@L["Workbench:FixedTip"]"><MoIcon Icon="@MoIcons.Lock" Size="12px" />@L["Workbench:Fixed"]</span>
                 }
             </Meta>

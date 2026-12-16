@@ -5,7 +5,6 @@ using System.Runtime.InteropServices;
 using Microsoft.AspNetCore.Hosting.Server;
 using Microsoft.AspNetCore.Hosting.Server.Features;
 using Microsoft.Extensions.Hosting;
-using Microsoft.Extensions.Options;
 using Monica.Core;
 using Monica.Core.ApplicationRoles;
 using Monica.Core.Modularity.Models;
@@ -31,7 +30,6 @@ internal sealed class SystemInfoUnavailableException(
 internal sealed class SystemInfoSnapshotProvider(
     IServer server,
     MonicaApplication monicaApplication,
-    IOptions<ModuleShellUIOption> shellOptions,
     MoTimeFormatter timeFormatter,
     IHostEnvironment hostEnvironment,
     IRoleHealthStateProvider? roleHealth = null)
@@ -55,7 +53,7 @@ internal sealed class SystemInfoSnapshotProvider(
         var artifactPath = ResolveArtifactPath(entryAssembly);
         var artifactVersion = artifactPath is null ? null : FileVersionInfo.GetVersionInfo(artifactPath);
         var startup = CaptureCompletedStartup(monicaApplication.StartupTiming);
-        var identity = shellOptions.Value;
+        var identity = monicaApplication.Application;
 
         return new SystemInfoSnapshot
         {
@@ -68,9 +66,9 @@ internal sealed class SystemInfoSnapshotProvider(
             ApplicationModel = roleHealth is null ? null : SystemInfoRoleDeployment.Capture(roleHealth.GetSnapshot(includeCandidateValidation: true)),
             Application = new SystemInfoApplication
             {
-                Name = identity.GetAppName(),
-                Id = identity.GetAppId(),
-                Version = identity.GetAppVersion(),
+                Name = identity.ResolveAppName(fallback: nameof(Monica)),
+                Id = identity.ResolveAppId(),
+                Version = identity.ResolveAppVersion(fallback: "v1.0")!,
                 EnvironmentName = hostEnvironment.EnvironmentName
             },
             Process = new SystemInfoProcess

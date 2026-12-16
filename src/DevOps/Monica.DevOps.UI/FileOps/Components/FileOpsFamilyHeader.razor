@@ -4,7 +4,7 @@
 @using Monica.UI.Shared.Components.Navigation
 @inject IStringLocalizer<FileOpsUIResource> L
 @inject MoTimeFormatter UiTime
-@inject IOptions<ModuleShellUIOption> Shell
+@inject Monica.Core.IMonicaApplicationOptions ApplicationIdentity
 
 <MoPageMasthead Icon="@(IsPolicy ? MoIcons.Sliders : MoIcons.Folder)" Crumb="@L["Design:Eyebrow"]"
                 Title="@L[IsPolicy ? "Pages:FileOpsPolicy:Title" : "Pages:FileOps:Title"]">
@@ -22,7 +22,7 @@
         <span class="mo-vl-capsule mo-vl-capsule--outline mo-vl-role--info" title="@L["Design:MemoryTip"]">
             <MoIcon Icon="@MoIcons.Info" Size="13px" />@L["Design:MemoryBadge"]
         </span>
-        <span class="mo-vl-capsule mo-vl-capsule--outline mo-vl-mono">@Shell.Value.GetAppId() · @RuntimeInformation.RuntimeIdentifier</span>
+        <span class="mo-vl-capsule mo-vl-capsule--outline mo-vl-mono">@ApplicationIdentity.ResolveAppId() · @RuntimeInformation.RuntimeIdentifier</span>
         <span class="mo-vl-capsule mo-vl-role--secondary">@L["Design:LiveHost"]</span>
     </Meta>
     <Actions>

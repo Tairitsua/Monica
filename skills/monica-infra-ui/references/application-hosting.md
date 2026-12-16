@@ -2,10 +2,12 @@
 
 | Registration | Responsibility |
 | --- | --- |
-| `AddUI()` | Themes, browser preferences, MudBlazor services, native Markdown; no document, router, or navigation |
+| `AddUIConsole()` | Enables the Console document on the shared host, with page contributions, time display, browser preferences and theme services |
 | `AddUIHost()` | Neutral Interactive Server hosting, documents, static assets and page discovery from `Monica.UI.Host` |
-| `AddUIShell()` | Requires UI host; adds default navigation, operational access and Shell state |
+| `AddUIShell()` | Requires Console and adds navigation, search, home resolution and Shell state |
 | `AddApplicationUI()` from Monica.Application.UI | Requires UI host and application execution; adds trusted circuit identity for generated Local API invocation |
+
+A module such as `AddSwaggerUI()` composes Console automatically. Authorization and page admission apply equally with or without Shell. Call `AddUIConsole(...)` to configure workbench defaults. Register `AddUIShell()` explicitly for shared navigation.
 
 Use a Web SDK host and a Razor presentation library. For a .NET 10 executable whose components all come from referenced Razor class libraries, including Monica's shared document, set `RequiresAspNetWebAssets` in the executable's `.csproj`. This includes the Blazor startup script during publish even when the executable has no `.razor` file. See the [ASP.NET Core host requirement](https://learn.microsoft.com/aspnet/core/blazor/project-structure?view=aspnetcore-10.0#location-of-the-blazor-script).
 

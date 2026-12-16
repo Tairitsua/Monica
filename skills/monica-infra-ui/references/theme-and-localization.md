@@ -8,7 +8,7 @@ using Monica.UI.Theming;
 
 builder.AddMonica(monica =>
 {
-    monica.AddUI(options =>
+    monica.AddUIConsole(options =>
     {
         options.DefaultTheme = MonicaThemeKind.Default;
         options.DefaultDarkMode = false;

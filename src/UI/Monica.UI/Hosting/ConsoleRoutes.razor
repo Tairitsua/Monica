@@ -1,16 +1,14 @@
-@using Monica.UI.Shell.State
-@using Monica.UI.Shell.Support
-@inject ShellState Shell
-@inject ShellHomeResolver Home
+@using Microsoft.Extensions.Options
+@using Monica.Modules
+@inject IOptions<ModuleUIConsoleOption> ConsoleOptions
 
-<UIProviders>
-    <CascadingValue Value="_presentation" IsFixed="true">
-        <AppRouter Surface="UISurface.Console" DefaultLayout="@typeof(MainLayout)" />
-    </CascadingValue>
-</UIProviders>
-
-@code {
-    private PagePresentation _presentation = null!;
-
-    protected override void OnInitialized() => _presentation = new(Shell.SyncRoute, Home.ResolveHrefAsync);
+@if (ConsoleOptions.Value.EnableShell)
+{
+    <ShellRoutes />
+}
+else
+{
+    <UIProviders>
+        <AppRouter Surface="UISurface.Console" DefaultLayout="@typeof(BodyLayout)" />
+    </UIProviders>
 }

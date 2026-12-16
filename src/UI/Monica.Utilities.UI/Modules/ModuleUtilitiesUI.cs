@@ -24,7 +24,7 @@ public class ModuleUtilitiesUI : MonicaModule<ModuleUtilitiesUIOption>, IUIModul
         module.Require<ModuleUtilities>();
         module.Require<ModuleLocalization, ModuleLocalizationOption>(
             static option => option.AddResource<UtilitiesResource>());
-        module.Require<ModuleShellUI, ModuleShellUIOption>(static option =>
+        module.Require<ModuleUIConsole, ModuleUIConsoleOption>(static option =>
             option.ConfigureNavigation(static registry =>
             {
                 var category = registry.RegisterLocalizedCategory<UtilitiesResource>(

@@ -36,7 +36,7 @@ public sealed class ModuleSeederUITests
 
         dependencies.Should().Contain(typeof(ModuleSeeder));
         dependencies.Should().Contain(typeof(ModuleLocalization));
-        dependencies.Should().Contain(typeof(ModuleShellUI));
+        dependencies.Should().Contain(typeof(ModuleUIConsole));
     }
 
     [Fact]
@@ -106,7 +106,7 @@ public sealed class ModuleSeederUITests
                 options.Add(
                     typeof(ModuleSeederUI).Assembly,
                     typeof(ModuleSeeder).Assembly,
-                    typeof(ModuleShellUI).Assembly);
+                    typeof(ModuleUIConsole).Assembly);
             });
             if (useConvenienceEntry)
             {

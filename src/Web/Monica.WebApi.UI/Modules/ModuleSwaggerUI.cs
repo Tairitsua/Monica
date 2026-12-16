@@ -30,7 +30,7 @@ public static class ModuleSwaggerUIBuilderExtensions
         /// Adds the controlled Blazor OpenAPI workbench. Standalone focus mode is the default.
         /// </summary>
         /// <remarks>
-        /// Composes Swagger generation, localization, interactive UI hosting and the Shell. Non-Development hosts
+        /// Composes Swagger generation, localization, and the Console document. AddUIShell optionally enables navigation. Non-Development hosts
         /// must configure operational authorization. Executables need RequiresAspNetWebAssets enabled.
         /// </remarks>
         public ModuleRegistration<ModuleSwaggerUI, ModuleSwaggerUIOption> AddSwaggerUI(
@@ -43,12 +43,12 @@ public static class ModuleSwaggerUIBuilderExtensions
     extension(ModuleRegistration<ModuleSwaggerUI, ModuleSwaggerUIOption> registration)
     {
         /// <summary>
-        /// Redirects the application root route to the default <c>/swagger</c> UI path through the shell.
+        /// Redirects the application root route to the default <c>/swagger</c> UI path through the host.
         /// </summary>
         /// <returns>The same host-bound registration.</returns>
         public ModuleRegistration<ModuleSwaggerUI, ModuleSwaggerUIOption> SetAsRootRoute()
         {
-            registration.Require<ModuleShellUI, ModuleShellUIOption>()
+            registration.Require<ModuleUIHost, ModuleUIHostOption>()
                 .AddRouteRedirect("/", SwaggerRoutes.DEFAULT_ROUTE);
             return registration;
         }
@@ -95,7 +95,7 @@ public class ModuleSwaggerUI : MonicaModule<ModuleSwaggerUIOption>, IWebHostRequ
         module.Require<ModuleSwagger>();
         module.Require<ModuleLocalization, ModuleLocalizationOption>(
             static options => options.AddResource<SwaggerUiResource>());
-        module.Require<ModuleShellUI, ModuleShellUIOption>(options => options.ConfigureNavigation(registry =>
+        module.Require<ModuleUIConsole, ModuleUIConsoleOption>(options => options.ConfigureNavigation(registry =>
         {
             var focus = Option.ChromeMode == SwaggerUiChromeMode.Standalone;
             registry.RegisterLocalizedPage<UISwaggerPage, SwaggerUiResource>(SwaggerRoutes.DEFAULT_ROUTE, "Page:Title",

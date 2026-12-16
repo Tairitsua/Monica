@@ -41,7 +41,7 @@ public sealed class ModuleJobSchedulerUI : MonicaModule<ModuleJobSchedulerUIOpti
         module.Require<ModuleJobScheduler>();
         module.Require<ModuleLocalization, ModuleLocalizationOption>(
             static option => option.AddResource<JobSchedulerResource>());
-        module.Require<ModuleShellUI, ModuleShellUIOption>(
+        module.Require<ModuleUIConsole, ModuleUIConsoleOption>(
             static option => option.ConfigureNavigation(RegisterNavigation));
     }
 

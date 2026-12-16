@@ -45,7 +45,7 @@ public class ModuleMemoryAnalysisUI : MonicaModule<ModuleMemoryAnalysisUIOption>
             option.AddResource<ProfilingResource>();
             option.AddResource<MemoryAnalysisResource>();
         });
-        module.Require<ModuleShellUI, ModuleShellUIOption>(static option =>
+        module.Require<ModuleUIConsole, ModuleUIConsoleOption>(static option =>
             option.ConfigureNavigation(static registry =>
                 registry.RegisterLocalizedPage<UIMemoryAnalysisPage, MemoryAnalysisResource>(
                     UIMemoryAnalysisPage.PAGE_URL,

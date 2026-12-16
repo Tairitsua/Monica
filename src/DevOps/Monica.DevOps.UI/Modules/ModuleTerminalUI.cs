@@ -41,7 +41,7 @@ public sealed class ModuleTerminalUI : MonicaModule<ModuleTerminalUIOption>, IUI
         module.Require<ModuleTerminal>();
         module.Require<ModuleLocalization, ModuleLocalizationOption>(
             static option => option.AddResource<TerminalUIResource>());
-        module.Require<ModuleShellUI, ModuleShellUIOption>(static option =>
+        module.Require<ModuleUIConsole, ModuleUIConsoleOption>(static option =>
             option.ConfigureNavigation(static registry =>
             {
                 var category = registry.RegisterLocalizedCategory<TerminalUIResource>(

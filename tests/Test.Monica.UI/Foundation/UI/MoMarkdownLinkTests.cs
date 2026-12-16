@@ -21,7 +21,7 @@ public sealed class MoMarkdownLinkTests
         await using var context = new BunitContext();
         context.JSInterop.Mode = JSRuntimeMode.Loose;
         context.Services.AddMudServices();
-        context.Services.AddSingleton(new ThemeState(Options.Create(new ModuleUIOption())));
+        context.Services.AddSingleton(new ThemeState(Options.Create(new ModuleUIConsoleOption())));
         context.Services.AddSingleton<IMoMarkdownAssetResolver, TestResolver>();
         string? activated = null;
         Func<MoMarkdownLink, RenderFragment?> template = link => link.Url == "topic.md#section"

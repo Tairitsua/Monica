@@ -41,7 +41,7 @@ public class ModuleGitUI : MonicaModule<ModuleGitUIOption>, IUIModule
         module.Require<ModuleGit>();
         module.Require<ModuleLocalization, ModuleLocalizationOption>(
             static option => option.AddResource<GitResource>());
-        module.Require<ModuleShellUI, ModuleShellUIOption>(static option =>
+        module.Require<ModuleUIConsole, ModuleUIConsoleOption>(static option =>
             option.ConfigureNavigation(static registry =>
             {
                 var category = registry.RegisterLocalizedCategory<GitResource>(

@@ -23,6 +23,9 @@ public sealed class ShellState(IOptions<ModuleShellUIOption> options, IBrowserSt
     private bool _routeDefault;
     private bool _focusSuppressed;
 
+    /// <summary>Whether the Shell owns the global search shortcut while its navigation is visible.</summary>
+    public bool EnableNavBarSearch { get; } = options.Value.EnableNavBarSearch;
+
     /// <summary>Gets whether Shell chrome is currently hidden. This state is never persisted to browser preferences.</summary>
     public bool IsFocusMode { get; private set; }
 
