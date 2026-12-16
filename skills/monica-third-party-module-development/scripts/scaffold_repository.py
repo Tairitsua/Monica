@@ -890,7 +890,7 @@ def create_directory_build_props(root: Path, manifest: Manifest) -> None:
 def create_directory_packages_props(root: Path, manifest: Manifest) -> None:
     versions = [
         ("Monica.Core", manifest.monica_version),
-        *(([("Monica.UI", manifest.monica_version)]) if manifest.has_ui else []),
+        *(([("Monica.UI.Console", manifest.monica_version)]) if manifest.has_ui else []),
         ("Monica.Testing", manifest.monica_version),
         ("AwesomeAssertions", "9.4.0"),
         ("coverlet.collector", "8.0.1"),
@@ -919,7 +919,7 @@ def create_project(root: Path, manifest: Manifest, package: PackageSpec) -> Path
     project_path = root / package.project_path
     project_dir = project_path.parent
     sdk = "Microsoft.NET.Sdk.Razor" if package.has_ui else "Microsoft.NET.Sdk"
-    monica_reference = "Monica.UI" if package.has_ui else "Monica.Core"
+    monica_reference = "Monica.UI.Console" if package.has_ui else "Monica.Core"
     license_property = (
         f"<PackageLicenseExpression>{xml_escape(manifest.license_expression or '')}</PackageLicenseExpression>"
         if manifest.license_expression

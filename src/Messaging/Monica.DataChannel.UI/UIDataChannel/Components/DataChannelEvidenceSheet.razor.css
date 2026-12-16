@@ -275,23 +275,6 @@
     transition: background-color 120ms ease, color 120ms ease;
 }
 .dc-sheet-body ::deep .icon-btn:hover { background: var(--mo-color-hover); color: var(--mo-color-text); }
-.dc-sheet-body ::deep .dc-search {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    flex: 1 1 200px;
-    min-width: 0;
-    height: 34px;
-    padding: 0 10px;
-    border-radius: 7px;
-    background: var(--mo-color-surface);
-    box-shadow: inset 0 0 0 1px var(--mo-color-input-border);
-}
-.dc-sheet-body ::deep .dc-search:focus-within { box-shadow: inset 0 0 0 1.5px var(--mo-color-accent); }
-.dc-sheet-body ::deep .dc-search .mo-icon { width: 15px; height: 15px; color: color-mix(in srgb, var(--mo-color-text-muted) 82%, var(--mo-color-surface)); flex: none; }
-.dc-sheet-body ::deep .dc-search input { flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; color: var(--mo-color-text); font-size: 13px; }
-.dc-sheet-body ::deep .dc-search input::placeholder { color: color-mix(in srgb, var(--mo-color-text-muted) 82%, var(--mo-color-surface)); }
-
 .dc-sheet-body ::deep .dc-tab-stack { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
 .dc-sheet-body ::deep .dc-tab-help { color: var(--mo-color-text-muted); font-size: 12.5px; line-height: 1.6; }
 .dc-sheet-body ::deep .dc-inline-action {
@@ -800,7 +783,7 @@
 }
 .dc-sheet-body ::deep .dc-pipe-strip span { color: var(--mo-color-text-muted); }
 .dc-sheet-body ::deep .dc-pipe-strip code { color: var(--mo-color-text); overflow-wrap: anywhere; }
-.dc-sheet-body ::deep .dc-sheet-search { flex: none; }
+.dc-sheet-body ::deep mo-query-search { flex: none; }
 
 .dc-sheet-body ::deep .dc-ex-records {
     max-height: 240px;

@@ -30,7 +30,7 @@
     @if (Snapshot is null && _error is null)
     {
         <MoContentState Loading="true">
-            <MudProgressCircular Indeterminate="true" Size="Size.Small" />
+            <span class="mo-spinner" data-size="small" aria-hidden="true"></span>
             <p>@L["Evidence:Discovering"]</p>
         </MoContentState>
     }
@@ -41,7 +41,7 @@
                 <span class="mo-vl-tile mo-vl-role--primary"><MoIcon Icon="@MoIcons.Database" Size="18px" /></span>
                 <h2>@L["Dashboard:Messages:NoProviders"]</h2>
                 <p>@L["Dashboard:Messages:NoProvidersDescription"]</p>
-                <MudButton Variant="Variant.Outlined" Class="mo-vl-button" Ripple="false" OnClick="RefreshAsync" Disabled="@_loading">@L["KeyExplorer:Actions:RefreshProviders"]</MudButton>
+                <button type="button" class="mo-button mo-vl-button" data-variant="outlined" disabled="@_loading" @onclick="RefreshAsync">@L["KeyExplorer:Actions:RefreshProviders"]</button>
             </MoContentState>
         </section>
     }

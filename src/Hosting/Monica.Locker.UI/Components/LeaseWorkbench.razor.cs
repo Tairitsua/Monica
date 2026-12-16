@@ -176,14 +176,9 @@ public partial class LeaseWorkbench
 
     private Task FocusProbeAsync() => _probe?.FocusResourceAsync() ?? Task.CompletedTask;
 
-    private void ClearFilters() => _locations.Set(new Dictionary<string, object?>
-    {
-        ["authority"] = null, ["holder"] = null, ["state"] = null, ["q"] = null
-    }, replace: true);
+    private void SetAuthority(string id) =>
+        _locations.Set(new Dictionary<string, object?> { ["authority"] = Authority == id ? null : id }, replace: true);
 
-    private void SetAuthority(string id) => SetFilter(("authority", Authority == id ? null : id));
-    private void SetFilter((string Key, string? Value) filter) =>
-        _locations.Set(new Dictionary<string, object?> { [filter.Key] = filter.Value }, replace: true);
     private void OpenResource(LeaseRow row) => _locations.Set(new Dictionary<string, object?>
     {
         ["targetAuthority"] = row.Authority.Id, ["source"] = null, ["resource"] = row.Record.Resource.Name

@@ -53,7 +53,7 @@
         "Monica.Testing.Persistence",
         "Monica.Testing.UI",
         "Monica.Tool",
-        "Monica.UI",
+        "Monica.UI.Console",
         "Monica.UI.Content",
         "Monica.UI.Host",
         "Monica.UI.Primitives",

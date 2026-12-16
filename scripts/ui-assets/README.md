@@ -9,7 +9,7 @@ npm ci --ignore-scripts
 npm run build
 ```
 
-- D3 builds the graph APIs Monica uses into `Monica.UI/wwwroot/lib/d3.min.mjs`.
+- D3 builds the graph APIs Monica uses into `Monica.UI.Console/wwwroot/lib/d3.min.mjs`.
 - Mermaid builds into `Monica.UI.Content/wwwroot/lib/mermaid/`. Browser imports load the diagram-specific chunks and the built-in ELK layout on demand.
 - SignalR uses its published browser build in Monica.SignalR.UI. The rebuild removes source-map references because the maps are outside the deployed assets.
 

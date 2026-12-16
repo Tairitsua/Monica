@@ -2,7 +2,9 @@
 
 ## Document ownership
 
-The Console document imports `_content/Monica.UI/css/mo-theme-main.css` once. Render `<ThemeStartup />` in its static head before the first stylesheet. The script receives host defaults and the numeric theme allowlist from the server, then sets `data-theme` and the corresponding class on `<html>` before paint. For example, `data-theme="grove-dark"` and `mo-theme-grove-dark` describe the same resolved selection. The body and overlays inherit their values from the document root.
+The Console document is marked `data-mo-surface="console"`. Its low-specificity reset covers native markup including headings, fields, keyboard focus, disabled controls and hidden elements. The Product document owns its own baseline styles.
+
+The Console document imports `_content/Monica.UI.Console/css/mo-theme-main.css` once. Render `<ThemeStartup />` in its static head before the first stylesheet. The script receives host defaults and the numeric theme allowlist from the server, then sets `data-theme` and the corresponding class on `<html>` before paint. For example, `data-theme="grove-dark"` and `mo-theme-grove-dark` describe the same resolved selection. The body and overlays inherit their values from the document root.
 
 Inside the interactive root, use one `ThemeProviderHost`. Its circuit-scoped `IThemeState` exposes the selected `Preference` and resolved `IsDarkMode`. Select both values together with `SetTheme(MonicaThemeKind.Grove, null)` to follow system changes. Use explicit `true` for dark and `false` for light. Keep theme and navigation layout drafts private until Apply. See [preference storage](browser-storage-guide.md#theme-persistence-pattern).
 
@@ -12,7 +14,7 @@ Product documents own their styles independently. Keep Console fonts, stylesheet
 
 ## Color roles
 
-The native source is `src/UI/Monica.UI/wwwroot/css/themes/mo-palette.css`. Shared component roles derive from it in `mo-theme-main.css` and the theme stylesheets. Feature CSS consumes those roles. Local spacing, layout and geometry belong in the component's isolated stylesheet.
+The native source is `src/UI/Monica.UI.Console/wwwroot/css/themes/mo-palette.css`. Shared component roles derive from it in `mo-theme-main.css` and the theme stylesheets. Feature CSS consumes those roles. Local spacing, layout and geometry belong in the component's isolated stylesheet.
 
 | Purpose | Roles |
 | --- | --- |

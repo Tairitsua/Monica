@@ -49,13 +49,6 @@ internal sealed class BuildingBlocksView(MoQueryNavigation navigation, string pa
     }
 
     internal void SetFilter(string key, string? value) => Change((key, value), ("page", null), ("connected", null));
-    internal void Toggle(string key)
-    {
-        var value = Query.IsOn(key) ? null : "1";
-        if (key is "deps" or "alerts") SetFilter(key, value);
-        else Change((key, value));
-    }
-    internal void ToggleFacet(string key, string value) => SetFilter(key, Query[key] == value ? null : value);
 
     internal void SelectKinds(string? value) => Change(("kinds", value), ("layer", null), ("page", null), ("connected", null));
 

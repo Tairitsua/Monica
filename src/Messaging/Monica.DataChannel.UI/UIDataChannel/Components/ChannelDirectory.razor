@@ -9,7 +9,7 @@
     var bySetup = rows.ToLookup(c => c.Setup?.Id, StringComparer.Ordinal);
     var setups = View.Setups.Where(s => bySetup.Contains(s.Id) || DataChannelView.ShowEmptySetup(s, Query)).ToArray();
     var facet = View.DirectoryRows(Query, ignoreState: true).ToArray();
-    var hasFilters = Query.Transport is not null || Query.Setup is not null || Query.Group is not null || Query.State is not null || Query.Evidence is not null || !string.IsNullOrWhiteSpace(Query.Search);
+    var hasFilters = Query.Transport is not null || Query.Setup is not null || Query.Group is not null || Query.State is not null || Query.Evidence is not null || Query.Sort is not null || !string.IsNullOrWhiteSpace(Query.Search);
     var missingExact = Query.Channel is not null && !View.ById.ContainsKey(Query.Channel);
 }
 @if (rows.Length > 0)
@@ -26,10 +26,10 @@
         <div class="dc-dir-head-end">
             <span class="count mono">@L["Design:DirShown", rows.Length, View.Total]</span>
             <div class="mo-vl-segment dc-view-seg" role="group" aria-label="@L["Design:ViewModeLabel"]">
-                <button type="button" aria-pressed="@Pressed(!Query.Flat)" @onclick="() => Change(Query with { Flat = false })">
+                <button type="button" aria-pressed="@Pressed(!Query.Flat)" data-mo-query-key="view" data-mo-replace>
                     <MoIcon Icon="@MoIcons.Layers" Size="14px" />@L["Design:ViewBySetup"]
                 </button>
-                <button type="button" aria-pressed="@Pressed(Query.Flat)" @onclick="() => Change(Query with { Flat = true })">
+                <button type="button" aria-pressed="@Pressed(Query.Flat)" data-mo-query-key="view" value="flat" data-mo-replace>
                     <MoIcon Icon="@MoIcons.List" Size="14px" />@L["Design:ViewFlat"]
                 </button>
             </div>
@@ -40,7 +40,7 @@
     {
         <div class="dc-exact">
             <MoIcon Icon="@MoIcons.Crosshair" Size="15px" /><span>@L["Design:ExactChannel"]</span><code class="mono">@exact</code>
-            <button type="button" class="btn btn-soft btn-sm mo-vl-role--primary" @onclick="ClearScope">@L["Design:ShowAllChannels"]</button>
+            <button type="button" class="btn btn-soft btn-sm mo-vl-role--primary" data-mo-query-key="channel" data-mo-replace>@L["Design:ShowAllChannels"]</button>
         </div>
     }
 
@@ -48,73 +48,64 @@
     {
         <div class="dc-exact">
             <MoIcon Icon="@MoIcons.Layers" Size="15px" /><span>@L["Design:TransportScope"]</span><code class="mono">@transport</code>
-            <button type="button" class="btn btn-soft btn-sm mo-vl-role--primary" @onclick="ClearTransport">@L["Design:ShowAllChannels"]</button>
+            <button type="button" class="btn btn-soft btn-sm mo-vl-role--primary" data-mo-query-key="transport" data-mo-replace>@L["Design:ShowAllChannels"]</button>
         </div>
     }
 
     <div class="dc-toolbar">
-        <div class="dc-search">
-            <MoIcon Icon="@MoIcons.Search" Size="15px" />
-            <input type="search" value="@Query.Search" placeholder="@L["Design:SearchPlaceholder"]" aria-label="@L["Design:SearchLabel"]"
-                   @oninput="e => Change(Query with { Search = Filter(e.Value?.ToString()) })" />
-            @if (!string.IsNullOrEmpty(Query.Search))
-            {
-                <button type="button" class="icon-btn" aria-label="@L["Design:ClearSearch"]" @onclick="() => Change(Query with { Search = null })">
-                    <MoIcon Icon="@MoIcons.Close" Size="14px" />
-                </button>
-            }
-        </div>
-        <MudSelect T="string" Class="dc-select dc-select-setup" Value="@(Query.Setup ?? string.Empty)" ValueChanged="value => Change(Query with { Setup = Filter(value) })"
-                   Variant="Variant.Outlined" Margin="Margin.Dense" Dense="true" aria-label="@L["Design:SetupFilterLabel"]">
-            <MudSelectItem Value="@string.Empty">@L["Design:AllSetups"]</MudSelectItem>
+        <MoQuerySearch Query="@Query.Search" Label="@L["Design:SearchLabel"]" Placeholder="@L["Design:SearchPlaceholder"]"
+                       ClearLabel="@L["Design:ClearSearch"]" />
+        <select class="mo-input dc-select dc-select-setup" aria-label="@L["Design:SetupFilterLabel"]" value="@(Query.Setup ?? string.Empty)"
+                data-mo-query-key="setup" data-mo-replace>
+            <option value="@string.Empty">@L["Design:AllSetups"]</option>
             @foreach (var setup in View.Setups)
             {
-                <MudSelectItem Value="@setup.Id">@(setup.Owner is { } owner ? DataChannelVisual.ShortOwner(owner) : L["Design:HostInfra"].Value)</MudSelectItem>
+                <option value="@setup.Id">@(setup.Owner is { } owner ? DataChannelVisual.ShortOwner(owner) : L["Design:HostInfra"].Value)</option>
             }
-        </MudSelect>
-        <MudSelect T="string" Class="dc-select dc-select-group" Value="@(Query.Group ?? string.Empty)" ValueChanged="value => Change(Query with { Group = Filter(value) })"
-                   Variant="Variant.Outlined" Margin="Margin.Dense" Dense="true" aria-label="@L["Design:GroupLabel"]">
-            <MudSelectItem Value="@string.Empty">@L["Design:AllGroups"]</MudSelectItem>
+        </select>
+        <select class="mo-input dc-select dc-select-group" aria-label="@L["Design:GroupLabel"]" value="@(Query.Group ?? string.Empty)"
+                data-mo-query-key="group" data-mo-replace>
+            <option value="@string.Empty">@L["Design:AllGroups"]</option>
             @if (View.Channels.Any(c => c.Group is null))
             {
-                <MudSelectItem Value="@("ungrouped")">@L["Workbench:Ungrouped"]</MudSelectItem>
+                <option value="ungrouped">@L["Workbench:Ungrouped"]</option>
             }
             @foreach (var group in View.Channels.Select(c => c.Group).OfType<string>().Distinct().Order())
             {
-                <MudSelectItem Value="@group">@group</MudSelectItem>
+                <option value="@group">@group</option>
             }
-        </MudSelect>
-        <MudSelect T="string" Class="dc-select dc-select-evidence" Value="@(Query.Evidence ?? string.Empty)" ValueChanged="value => Change(Query with { Evidence = Filter(value) })"
-                   Variant="Variant.Outlined" Margin="Margin.Dense" Dense="true" aria-label="@L["Design:EvidenceLabel"]">
-            <MudSelectItem Value="@string.Empty">@L["Design:EvidenceAll"]</MudSelectItem>
-            <MudSelectItem Value="@("retained")">@L["Design:EvidenceRetained"]</MudSelectItem>
-            <MudSelectItem Value="@("historical")">@L["Design:EvidenceHistorical"]</MudSelectItem>
-            <MudSelectItem Value="@("clean")">@L["Design:EvidenceClean"]</MudSelectItem>
-        </MudSelect>
-        <MudSelect T="string" Class="dc-select dc-select-order" Value="@(Query.Sort ?? string.Empty)" ValueChanged="value => Change(Query with { Sort = Filter(value) })"
-                   Variant="Variant.Outlined" Margin="Margin.Dense" Dense="true" aria-label="@L["Design:SortLabel"]">
-            <MudSelectItem Value="@string.Empty">@L["Design:Sorts:Attention"]</MudSelectItem>
-            <MudSelectItem Value="@("retained")">@L["Design:Sorts:Retained"]</MudSelectItem>
-            <MudSelectItem Value="@("lifetime")">@L["Design:Sorts:Lifetime"]</MudSelectItem>
-            <MudSelectItem Value="@("name")">@L["Design:Sorts:Name"]</MudSelectItem>
-        </MudSelect>
+        </select>
+        <select class="mo-input dc-select dc-select-evidence" aria-label="@L["Design:EvidenceLabel"]" value="@(Query.Evidence ?? string.Empty)"
+                data-mo-query-key="evidence" data-mo-replace>
+            <option value="@string.Empty">@L["Design:EvidenceAll"]</option>
+            <option value="retained">@L["Design:EvidenceRetained"]</option>
+            <option value="historical">@L["Design:EvidenceHistorical"]</option>
+            <option value="clean">@L["Design:EvidenceClean"]</option>
+        </select>
+        <select class="mo-input dc-select dc-select-order" aria-label="@L["Design:SortLabel"]" value="@(Query.Sort ?? string.Empty)"
+                data-mo-query-key="sort" data-mo-replace>
+            <option value="@string.Empty">@L["Design:Sorts:Attention"]</option>
+            <option value="retained">@L["Design:Sorts:Retained"]</option>
+            <option value="lifetime">@L["Design:Sorts:Lifetime"]</option>
+            <option value="name">@L["Design:Sorts:Name"]</option>
+        </select>
         @if (hasFilters)
         {
-            <button type="button" class="btn btn-ghost btn-sm" @onclick="Reset">@L["Design:ResetFilters"]</button>
+            <button type="button" class="btn btn-ghost btn-sm" data-mo-reset-keys="@FilterKeys" data-mo-replace>@L["Design:ResetFilters"]</button>
         }
     </div>
 
     <div class="dc-state-chips fchips" role="group" aria-label="@L["Design:Cols:Init"]">
         <MoFilterChip Pill="true" Label="@L["Design:AllStates"]" Count="@facet.Length" Role="MoVisualRole.Primary"
-                      Selected="@(Query.State is null)" SelectedChanged="@(_ => SelectState(null))" />
+                      Selected="@(Query.State is null)" data-mo-query-key="state" data-mo-replace />
         <MoFilterChip Pill="true" ShowDot="true" Class="dc-chip-mark" Label="@L["Design:NeedsAttentionChip"]"
                       Count="@facet.Count(c => c.NeedsAttention)" Role="MoVisualRole.Error"
-                      Selected="@(Query.State == "Attention")" SelectedChanged="@(_ => SelectState("Attention"))" />
+                      Selected="@(Query.State == "Attention")" data-mo-query-key="state" value="Attention" data-mo-toggle data-mo-replace />
         @foreach (var state in INIT_STATES)
         {
             <MoFilterChip Pill="true" ShowDot="true" Class="dc-chip-mark" Label="@L[$"Channel:States:{state}"]"
                           Count="@facet.Count(c => c.Initialization == state)" Role="@DataChannelVisual.InitRole(state)"
-                          Selected="@(Query.State == state)" SelectedChanged="@(_ => SelectState(state))" />
+                          Selected="@(Query.State == state)" data-mo-query-key="state" value="@state" data-mo-toggle data-mo-replace />
         }
     </div>
 
@@ -124,7 +115,7 @@
             <span class="mo-vl-tile mo-vl-role--neutral"><MoIcon Icon="@(missingExact ? MoIcons.SearchOff : MoIcons.FilterOff)" Size="18px" /></span>
             <h2>@L[missingExact ? "Design:MissingChannelTitle" : "Design:NoMatchesTitle"]</h2>
             <p>@L[missingExact ? "Design:MissingChannelBody" : "Design:NoMatchesBody"]</p>
-            <button type="button" class="btn btn-outline btn-sm" @onclick="@(missingExact ? ClearScope : Reset)">
+            <button type="button" class="btn btn-outline btn-sm" data-mo-reset-keys="@(missingExact ? "channel" : FilterKeys)" data-mo-replace>
                 @L[missingExact ? "Design:ShowAllChannels" : "Design:ResetFilters"]
             </button>
         </MoContentState>
@@ -236,6 +227,7 @@
 </section>
 
 @code {
+    private const string FilterKeys = "transport setup group state evidence q sort";
     private static readonly string[] INIT_STATES = ["Initialized", "Initializing", "Unavailable", "NotInitialized"];
 
     /// <summary>Gets or sets the captured channels and owning setups.</summary>
@@ -259,12 +251,6 @@
     /// <summary>Disables setup commands while work is admitted.</summary>
     [Parameter] public bool SetupBusy { get; set; }
 
-    private Task Change(DataChannelQuery query) => OnQuery.InvokeAsync(query);
-    private Task SelectState(string? state) => Change(Query with { State = state == Query.State ? null : state });
-    private Task ClearScope() => Change(Query with { Channel = null });
-    private Task ClearTransport() => Change(Query with { Transport = null });
-    private Task Reset() => Change(Query with { Transport = null, Setup = null, Group = null, State = null, Evidence = null, Search = null, Sort = null });
-    private static string? Filter(string? value) => string.IsNullOrEmpty(value) ? null : value;
     private static string Pressed(bool value) => value ? "true" : "false";
 
     private RenderFragment Row(ChannelEvidence channel) => @<DataChannelDirectoryRow @key="channel.Id" Channel="channel" Query="Query"

@@ -34,8 +34,8 @@
                 <MoQuerySearch Query="@Workbench.Param("q")" Label="@T("searchPlaceholder")" ClearLabel="@T("clearSearch")" />
                 <div class="sv-atlas-bar-ctrl">
                     <div class="seg" role="group" aria-label="@T("atlasTitle")">
-                        <button type="button" aria-pressed="@DiscoveryWorkbench.Bool(!GroupingDomains)" @onclick='() => Workbench.Pick("group", null)'>@T("atlasGroupApp")</button>
-                        <button type="button" aria-pressed="@DiscoveryWorkbench.Bool(GroupingDomains)" @onclick='() => Workbench.Pick("group", "domain")'>@T("atlasGroupDomain")</button>
+                        <button type="button" aria-pressed="@DiscoveryWorkbench.Bool(!GroupingDomains)" data-mo-query-key="group">@T("atlasGroupApp")</button>
+                        <button type="button" aria-pressed="@DiscoveryWorkbench.Bool(GroupingDomains)" data-mo-query-key="group" value="domain">@T("atlasGroupDomain")</button>
                     </div>
                     @if (Workbench.CanOpenRoleHealth)
                     {
@@ -48,19 +48,19 @@
                 @foreach (var filter in Filters)
                 {
                     <MoFilterChip Role="@filter.Role" Pill ShowDot="@(filter.Key != "all")" Class="mo-vl-chip--instrument" Label="@T(filter.Label)" Count="@_roles.Count(role => Matches(role, filter.Key))"
-                                  Selected="@(Filter == filter.Key)" SelectedChanged='selected => Workbench.Pick("roleFilter", selected && filter.Key != "all" ? filter.Key : null)' />
+                                  Selected="@(Filter == filter.Key)" data-mo-query-key="roleFilter" value="@(filter.Key == "all" ? null : filter.Key)" data-mo-toggle />
                 }
                 @if (SelectedRole is { } active)
                 {
                     <span class="sv-atlas-hl role-primary">@T("atlasHighlightRole", active.Id)
-                        <button type="button" class="icon-btn is-quiet" aria-label="@T("atlasClearHighlight")" @onclick='() => Workbench.Pick("role", null)'><MoIcon Icon="@MoIcons.Close" Size="13px" /></button>
+                        <button type="button" class="icon-btn is-quiet" aria-label="@T("atlasClearHighlight")" data-mo-query-key="role"><MoIcon Icon="@MoIcons.Close" Size="13px" /></button>
                     </span>
                 }
             </div>
             @if (_apps.Count == 0)
             {
                 <MoContentState Compact><h3>@T("noMatchTitle")</h3><p>@T("noMatchBody")</p>
-                    <button type="button" class="btn btn-outline btn-sm" @onclick="ResetFilters">@T("resetFilters")</button>
+                    <button type="button" class="btn btn-outline btn-sm" data-mo-reset-keys="q status domain registered roleFilter">@T("resetFilters")</button>
                 </MoContentState>
             }
             else
@@ -262,7 +262,7 @@
                                     <div class="seg sv-deploy-call-seg">
                                         @foreach (var direction in Directions)
                                         {
-                                            <button type="button" aria-pressed="@DiscoveryWorkbench.Bool(Direction == direction)" @onclick='() => Workbench.Pick("direction", direction)'>@T("directions:" + direction, Related.Count(call => InBucket(call, direction)))</button>
+                                            <button type="button" aria-pressed="@DiscoveryWorkbench.Bool(Direction == direction)" data-mo-query-key="direction" value="@direction">@T("directions:" + direction, Related.Count(call => InBucket(call, direction)))</button>
                                         }
                                     </div>
                                 </div>
@@ -350,7 +350,6 @@
         "remote" => call.Remote, "localrun" => call.Route == "local-runonrole", _ => call.Route is "local-ordinary" or "unknown"
     };
 
-    private void ResetFilters() => Workbench.SetQuery(false, ("q", null), ("status", null), ("domain", null), ("registered", null), ("roleFilter", null));
 
     private bool Matches(RoleRow role, string filter) => filter switch
     {
@@ -365,7 +364,7 @@
 
     private RenderFragment RolePill(RoleRow role, bool domainGroup) => @<button type="button"
         class="sv-role-pill role-@HealthRole(role.Status) @(SelectedRole?.Id == role.Id ? "is-selected" : _peers.GetValueOrDefault(role.Id, SelectedRole is null ? "" : "is-peer-dim"))"
-        aria-pressed="@DiscoveryWorkbench.Bool(SelectedRole?.Id == role.Id)" @onclick='() => Workbench.SetQuery(false, ("role", SelectedRole?.Id == role.Id ? null : role.Id), ("app", null), ("direction", null))'>
+        aria-pressed="@DiscoveryWorkbench.Bool(SelectedRole?.Id == role.Id)" data-mo-query-key="role" value="@role.Id" data-mo-toggle data-mo-reset-keys="app direction">
         <span class="sw"></span><span class="sv-role-pill-id mono">@role.Id</span>
         @if (domainGroup) { <span class="sv-role-app-sub mono">@role.App</span> }
         else { <span class="sv-role-crit mono @(role.Criticality == RoleCriticality.Required ? "is-req" : "is-opt")">@T("criticalityShort:" + role.Criticality)</span> }

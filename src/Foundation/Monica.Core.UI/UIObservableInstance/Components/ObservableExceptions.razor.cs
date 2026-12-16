@@ -11,6 +11,7 @@ public partial class ObservableExceptions
 {
     private const int PageSize = 12;
     private static readonly string[] FilterKeys = ["exType", "source", "group", "level", "q", "from", "to"];
+    private static readonly string ResetKeys = string.Join(' ', FilterKeys) + " section";
     private static readonly string[] MainLevels = ["Critical", "Error", "Warning", "Information"];
     private ExceptionEvidence[] _levelBase = [], _matches = [];
     private Bucket[] _buckets = [];
@@ -24,8 +25,6 @@ public partial class ObservableExceptions
     [Parameter, EditorRequired] public ObservableEvidence Evidence { get; set; } = default!;
     /// <summary>Gets the route's exception filters and evidence selection.</summary>
     [Parameter, EditorRequired] public ObservableViewQuery Query { get; set; } = default!;
-    /// <summary>Publishes filter changes, including both brushed time bounds, to the URL owner.</summary>
-    [Parameter] public EventCallback<IReadOnlyDictionary<string, string?>> ChangeFilters { get; set; }
     /// <summary>Opens evidence at the sequence within its original registration.</summary>
     [Parameter] public EventCallback<ObservableInspection> Inspect { get; set; }
 
@@ -105,11 +104,6 @@ public partial class ObservableExceptions
     private string GroupName(TrackerEvidence item) => item.Group ?? L["Design:Ungrouped"].Value;
     private static string On(bool value) => value ? "true" : "false";
 
-    private Task Change(string key, string? value) => ChangeFilters.InvokeAsync(new Dictionary<string, string?> { [key] = string.IsNullOrWhiteSpace(value) ? null : value });
-    private Task Toggle(string key, string value) => Change(key, Query[key] == value ? null : value);
-    private Task ResetWindow() => ChangeFilters.InvokeAsync(new Dictionary<string, string?> { ["from"] = null, ["to"] = null });
-    private Task ClearAllAsync() => ChangeFilters.InvokeAsync(FilterKeys.ToDictionary(key => key, _ => (string?)null));
-
     private RenderFragment Finding() => builder =>
     {
         void Add(LocalizedString message, params RenderFragment[] values)
@@ -131,8 +125,7 @@ public partial class ObservableExceptions
         Add(L["Design:ExLedeShown"], ObservableMarkup.Mark(_matches.Length, MoVisualRole.Error),
             ObservableMarkup.Mark(_matches.DistinctBy(item => item.Tracker.Id).Count(), MoVisualRole.Neutral));
         var type = _matches.GroupBy(item => item.Type).MaxBy(group => group.Count())!;
-        Add(L["Design:ExLedeType"], ObservableMarkup.Mark(type.First().ShortType, MoVisualRole.Error,
-            EventCallback.Factory.Create(this, () => Toggle("exType", type.Key))), ObservableMarkup.Mark(type.Count(), MoVisualRole.Error));
+        Add(L["Design:ExLedeType"], TypeFilter(type.Key, type.First().ShortType), ObservableMarkup.Mark(type.Count(), MoVisualRole.Error));
         if (Evidence.Bursts.FirstOrDefault(burst => burst.Entries.Count(_matches.Contains) >= 2) is { } burst)
             Add(L["Design:ExLedeBurst"], ObservableMarkup.Mark(Time.FormatTime(burst.Start), MoVisualRole.Error), ObservableMarkup.Mark(burst.Entries.Length, MoVisualRole.Error));
         if (Evidence.Evicted.FirstOrDefault() is { } evicted)

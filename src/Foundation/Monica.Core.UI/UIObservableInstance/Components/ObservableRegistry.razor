@@ -56,7 +56,7 @@
             <div class="oi-inv-head-actions">
                 @if (HasFilters)
                 {
-                    <button type="button" class="mo-button" data-size="small" data-variant="text" @onclick="ClearAllAsync">
+                    <button type="button" class="mo-button" data-size="small" data-variant="text" data-mo-reset-keys="@ResetKeys" data-mo-replace>
                         @L["Design:ClearFilters"]
                     </button>
                 }
@@ -65,20 +65,24 @@
                     <MoIcon Icon="@MoIcons.Grid" /> @L[_matrix ? "Design:MatrixHide" : "Design:MatrixShow"]
                 </button>
                 <div class="mo-vl-segment" role="group" aria-label="@L["Design:ViewModeLabel"]">
-                    <button type="button" aria-pressed="@Pressed(!Grouped)" @onclick='() => Change("grouping", null)'>@L["Design:ViewModes:Flat"]</button>
-                    <button type="button" aria-pressed="@Pressed(Grouped)" @onclick='() => Change("grouping", "group")'>@L["Design:ViewModes:Group"]</button>
+                    <button type="button" aria-pressed="@Pressed(!Grouped)"
+                            data-mo-query-key="grouping" data-mo-reset-keys="section" data-mo-replace>@L["Design:ViewModes:Flat"]</button>
+                    <button type="button" aria-pressed="@Pressed(Grouped)"
+                            data-mo-query-key="grouping" value="group" data-mo-reset-keys="section" data-mo-replace>@L["Design:ViewModes:Group"]</button>
                 </div>
             </div>
         </header>
 
         <div class="oi-group-bar" role="group" aria-label="@L["Design:AllGroups"]">
-            <button type="button" class="oi-gpill" aria-pressed="@Pressed(Query["group"] is null)" @onclick='() => Change("group", null)'>
+            <button type="button" class="oi-gpill" aria-pressed="@Pressed(Query["group"] is null)"
+                    data-mo-query-key="group" data-mo-reset-keys="section" data-mo-replace>
                 <span class="oi-gpill-name">@L["Design:AllGroups"]</span>
                 <span class="oi-gpill-n mo-vl-mono">@Evidence.Trackers.Length</span>
             </button>
             @foreach (var group in Evidence.Groups)
             {
-                <button type="button" class="oi-gpill" aria-pressed="@Pressed(Query["group"] == group.Key)" @onclick='() => Toggle("group", group.Key)'>
+                <button type="button" class="oi-gpill" aria-pressed="@Pressed(Query["group"] == group.Key)"
+                        data-mo-query-key="group" value="@group.Key" data-mo-toggle data-mo-reset-keys="section" data-mo-replace>
                     <span class="oi-gpill-name">@GroupLabel(group.First())</span>
                     <span class="oi-gpill-marks" aria-hidden="true">
                         @foreach (var item in group) { <i class="oi-mark is-mini is-@item.Standing"></i> }
@@ -102,7 +106,8 @@
                                 {
                                     <th scope="col">
                                         <button type="button" class="oi-mx-col" title="@type.First().Snapshot.InstanceTypeName"
-                                                aria-pressed="@Pressed(Query["type"] == type.Key)" @onclick='() => Toggle("type", type.Key)'>
+                                                aria-pressed="@Pressed(Query["type"] == type.Key)"
+                                                data-mo-query-key="type" value="@type.Key" data-mo-toggle data-mo-reset-keys="section" data-mo-replace>
                                             @(type.First().Snapshot.InstanceTypeShortName ?? L["Design:NoType"].Value)
                                         </button>
                                     </th>
@@ -116,7 +121,8 @@
                             {
                                 <tr>
                                     <th scope="row">
-                                        <button type="button" class="oi-mx-row" aria-pressed="@Pressed(Query["group"] == group.Key)" @onclick='() => Toggle("group", group.Key)'>
+                                        <button type="button" class="oi-mx-row" aria-pressed="@Pressed(Query["group"] == group.Key)"
+                                                data-mo-query-key="group" value="@group.Key" data-mo-toggle data-mo-reset-keys="section" data-mo-replace>
                                             <span>@GroupLabel(group.First())</span>
                                             @if (group.Count(item => item.NeedsReview) is var review && review > 0)
                                             { <span class="oi-mx-flag">@review</span> }
@@ -145,24 +151,22 @@
         <div class="oi-filters">
             <div class="mo-vl-chips" role="group" aria-label="@L["Design:HealthFilter"]">
                 <MoFilterChip Label="@L["Design:AllRegistrations"]" Count="@_healthBase.Length" Role="MoVisualRole.Primary" Pill="true"
-                              Class="mo-vl-chip--instrument" Selected="@(Query["health"] is null)" SelectedChanged='() => Change("health", null)' />
+                              Class="mo-vl-chip--instrument" Selected="@(Query["health"] is null)"
+                              data-mo-query-key="health" data-mo-reset-keys="section" data-mo-replace />
                 @foreach (var facet in HealthFacets)
                 {
                     var count = _healthBase.Count(item => item.Health.ToString() == facet.Name);
                     <MoFilterChip Label="@L[$"Design:Health:{facet.Name}"]" Count="@count" Role="facet.Role" Pill="true" ShowDot="true"
-                              Class="mo-vl-chip--instrument" Selected="@(Query["health"] == facet.Name)" SelectedChanged='() => Toggle("health", facet.Name)' />
+                              Class="mo-vl-chip--instrument" Selected="@(Query["health"] == facet.Name)"
+                              data-mo-query-key="health" value="@facet.Name" data-mo-toggle data-mo-reset-keys="section" data-mo-replace />
                 }
             </div>
 
             <div class="oi-tools">
-                <label class="oi-search">
-                    <MoIcon Icon="@MoIcons.Search" Size="15px" />
-                    <input type="search" aria-label="@L["Design:SearchInstances"]" value="@Query["q"]" placeholder="@L["Design:SearchInstances"]"
-                           autocomplete="off" spellcheck="false" @oninput='args => Change("q", args.Value?.ToString())' />
-                </label>
+                <MoQuerySearch Query="@Query["q"]" ResetKeys="section" Label="@L["Design:SearchInstances"]" ClearLabel="@L["Design:ClearSearch"]" />
                 <div class="oi-select oi-evidence-select">
                     <select class="mo-input mo-select-compact" aria-label="@L["Design:EvidenceFilter"]" value="@(Query["evidence"] ?? "")"
-                            @onchange='e => Change("evidence", e.Value?.ToString())'>
+                            data-mo-query-key="evidence" data-mo-reset-keys="section" data-mo-replace>
                         <option value="@string.Empty">@L["Design:EvidenceFilter"]: @L["Design:EvidenceOpts:All"]</option>
                         @foreach (var option in EvidenceOptions)
                         { <option value="@option">@L[$"Design:EvidenceOpts:{Capitalize(option)}"]</option> }
@@ -171,7 +175,7 @@
                 <div class="oi-select oi-sort">
                     <span>@L["Design:SortBy"]</span>
                     <select class="mo-input mo-select-compact" aria-label="@L["Design:SortBy"]" value="@(Query["sort"] ?? "attention")"
-                            @onchange='e => Change("sort", e.Value is "attention" ? null : e.Value?.ToString())'>
+                            data-mo-query-key="sort" data-mo-default="attention" data-mo-reset-keys="section" data-mo-replace>
                         @foreach (var option in SortOptions)
                         { <option value="@option">@L[$"Design:Sorts:{Capitalize(option)}"]</option> }
                     </select>
@@ -183,7 +187,7 @@
                     <div class="oi-field">
                         <span>@L["Design:TypeFilter"]</span>
                         <select class="mo-input mo-select-compact" aria-label="@L["Design:TypeFilter"]" value="@(Query["type"] ?? "")"
-                                @onchange='e => Change("type", e.Value?.ToString())'>
+                                data-mo-query-key="type" data-mo-reset-keys="section" data-mo-replace>
                             <option value="@string.Empty">@L["Design:AllTypes"]</option>
                             @foreach (var type in Evidence.Types)
                             { <option value="@type.Key">@(type.First().Snapshot.InstanceTypeName ?? L["Design:NoType"].Value)</option> }
@@ -192,7 +196,7 @@
                     <div class="oi-field">
                         <span>@L["Design:LevelFilter"]</span>
                         <select class="mo-input mo-select-compact" aria-label="@L["Design:LevelFilter"]" value="@(Query["level"] ?? "")"
-                                @onchange='e => Change("level", e.Value?.ToString())'>
+                                data-mo-query-key="level" data-mo-reset-keys="section" data-mo-replace>
                             <option value="@string.Empty">@L["Design:AllLevels"]</option>
                             @foreach (var level in LevelOptions)
                             { <option value="@level">@L[$"Design:Levels:{level}"]</option> }
@@ -212,7 +216,7 @@
                 <p>@L["Design:NoMatchesBody"]</p>
                 @if (HasFilters)
                 {
-                    <button type="button" class="mo-button" data-size="small" data-variant="outlined" @onclick="ClearAllAsync">
+                    <button type="button" class="mo-button" data-size="small" data-variant="outlined" data-mo-reset-keys="@ResetKeys" data-mo-replace>
                         @L["Design:ClearFilters"]
                     </button>
                 }

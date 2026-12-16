@@ -585,7 +585,7 @@ public sealed class ThemeProviderHostSessionTests
         public async ValueTask<TValue> InvokeAsync<TValue>(string identifier, CancellationToken cancellationToken, object?[]? args)
         {
             identifier.Should().Be("import");
-            args.Should().Equal("./_content/Monica.UI/js/theme-helper.js");
+            args.Should().Equal("./_content/Monica.UI.Console/js/theme-helper.js");
             ImportCount++;
             _importStarted.TrySetResult();
             var reference = ImportAsync is { } import ? await import() : module;

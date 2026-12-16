@@ -42,9 +42,6 @@ public partial class ConfigurationDebugPage
             _ => MoVisualRole.Neutral
         })).ToArray();
     private string SafeOutput => string.Join(Environment.NewLine, FilteredLines.Select(line => line.GetDisplayText(revealed: false) + (line.Source is null ? string.Empty : $" ({line.Source.DisplayName})")));
-    private void SetSearch(string? text) => Navigation.NavigateTo(Navigation.GetUriWithQueryParameter("q", string.IsNullOrWhiteSpace(text) ? null : text), replace: true);
-    private void SetProvider(string? key) => Navigation.NavigateTo(Navigation.GetUriWithQueryParameter("provider", Provider == key ? null : key), replace: true);
-    private void ToggleSensitiveFilter() => Navigation.NavigateTo(Navigation.GetUriWithQueryParameter("sensitive", Sensitive == true ? null : (bool?)true), replace: true);
     private ApplicationDebugModeState? _debugModeState;
     private string? _debugModeError;
 

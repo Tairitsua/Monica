@@ -1,0 +1,40 @@
+<mo-query-search data-query="@(Query ?? string.Empty)" data-mo-query-key="@QueryKey" data-mo-reset-keys="@ResetKeys"
+                 class="@(ClearLabel is null ? null : "mo-vl-search-clearable")">
+    <MoIcon Icon="@MoIcons.Search" Size="1rem" />
+    <input @ref="InputElement" type="search" class="mo-input" value="@_initialQuery" spellcheck="false"
+           aria-label="@Label" placeholder="@(Placeholder ?? Label)" />
+    @if (ClearLabel is not null)
+    {
+        <button type="button" class="mo-vl-search-clear" aria-label="@ClearLabel">
+            <MoIcon Icon="@MoIcons.Close" Size="14px" />
+        </button>
+    }
+</mo-query-search>
+
+@code {
+    /// <summary>The applied search text from the current route, including Back and Forward navigation.</summary>
+    [Parameter] public string? Query { get; set; }
+
+    /// <summary>The URL query key to update in place. Defaults to <c>q</c>.</summary>
+    [Parameter] public string QueryKey { get; set; } = "q";
+
+    /// <summary>Space-separated query keys to remove on a search change, such as the current page. Defaults to none.</summary>
+    [Parameter] public string? ResetKeys { get; set; }
+
+    /// <summary>Accessible name identifying the set of records being searched.</summary>
+    [Parameter, EditorRequired] public string Label { get; set; } = default!;
+
+    /// <summary>Optional search hint. Defaults to the accessible label.</summary>
+    [Parameter] public string? Placeholder { get; set; }
+
+    /// <summary>Localized name of an explicit clear button. Null keeps the native search control.</summary>
+    [Parameter] public string? ClearLabel { get; set; }
+
+    /// <summary>The search input for owner-scoped keyboard handling and focus after rendering.</summary>
+    public ElementReference InputElement { get; private set; }
+
+    private string? _initialQuery;
+
+    // Updating the input's value on each render would overwrite newer, unacknowledged edits.
+    protected override void OnInitialized() => _initialQuery = Query;
+}

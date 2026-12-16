@@ -206,7 +206,7 @@ def build_action_prompt(changed: list[dict[str, Any]], all_scoped: list[dict[str
         "- Do NOT make broad product/design decisions silently.\n"
         "- Do NOT touch unrelated untracked files such as examples/README.md unless the feedback explicitly requires it.\n"
         "- Before editing Monica code, read AGENTS.md and invoke the relevant Monica skills.\n"
-        "- For Blazor/MudBlazor UI changes, invoke $monica-ui-development.\n"
+        "- For Blazor UI changes, invoke $monica-ui-development.\n"
         "- For UI visual verification/testing, invoke $monica-ui-bridge-debug and start Monica.Docs as the bridge project when practical.\n"
         "- Prefer delegating non-trivial Monica development fixes to Codex; explicitly tell Codex to load AGENTS.md and the relevant Monica skills, including $monica-ui-bridge-debug for UI testing through the Monica.Docs bridge.\n"
         "- Keep responses concise but include PR URL, actions taken, commits, verification, and anything needing the user's decision.\n\n"

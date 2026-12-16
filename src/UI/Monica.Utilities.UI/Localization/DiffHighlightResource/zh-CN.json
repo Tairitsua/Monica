@@ -10,7 +10,7 @@
   "DiffHighlightPage": {
     "PageTitle": "文本比较",
     "Title": "文本比较",
-    "Description": "Monica.UI 可复用差异组件与实时诊断工作台",
+    "Description": "Monica.UI.Console 可复用差异组件与实时诊断工作台",
     "Drafts": "比较草稿",
     "ConfigOptions": "比较规则",
     "MaxCharacterDiffLength": "字符细节上限",

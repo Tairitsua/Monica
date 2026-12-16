@@ -4,7 +4,7 @@ The default Shell is optional. For foundation-only or business-application compo
 
 ## Register the shell and feature UI modules
 
-Use `Monica.UI` for the Console and optional Shell. The example also references `Monica.Core.UI` for its diagnostic page. Register `AddUIShell()` and feature UI modules inside `builder.AddMonica(...)`, then complete the web host lifecycle with `app.UseMonica()` and `app.MapMonica()`:
+Use `Monica.UI.Console` for the Console and optional Shell. The example also references `Monica.Core.UI` for its diagnostic page. Register `AddUIShell()` and feature UI modules inside `builder.AddMonica(...)`, then complete the web host lifecycle with `app.UseMonica()` and `app.MapMonica()`:
 
 ```csharp
 using Monica.Core.Modularity.Extensions;
@@ -41,7 +41,7 @@ Desktop category panels are non-modal. Escape returns to the rail, and moving fo
 
 Alt+Shift+F or the toolbar toggles focus without remounting the page. Overrides are circuit-local, scoped per UI module contribution (all pages registered by one `ConfigureNavigation` owner share a scope, or pass an explicit `focusScope` to unify companion modules across one workbench or isolate a single page; unregistered host pages scope by component type), and not stored in Shell preferences. Register `defaultFocusMode: true` for a default-focus page. Read `[CascadingParameter] ShellState? Shell` and only show focus controls when present. Dispose the `ShellState.RegisterFocusModeExitOwner()` token when a page-owned exit retires. Use the optional `PagePresentation.ResolveHomeAsync` for a home link. `AddUIHost()` alone retains its body layout.
 
-`AddUIShell()` needs only `Monica.UI`. Reference `Monica.Core.UI` for the optional module system, dependency injection, execution pipeline, observable instance and system information workbenches.
+`AddUIShell()` needs only `Monica.UI.Console`. Reference `Monica.Core.UI` for the optional module system, dependency injection, execution pipeline, observable instance and system information workbenches.
 
 `ShellHomeResolver` prefers an explicit `ModuleShellUIOption.HomeRoute`, then the first authorized concrete registered page in ascending `PageDefinition.HomePriority` order, then an active GET `/` endpoint. Supply `homePriority` through `RegisterPage` or `RegisterLocalizedPage`; `null` opts out and parameterized routes are skipped. `AddSystemInfoUI()` registers `/system-info` with priority `0`. A host without any of these displays a static brand. Page navigation uses the same home link, including on the home page itself.
 

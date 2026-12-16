@@ -14,9 +14,9 @@
             <PrimaryAction>
                 @if (active?.SupportsKeyCreation == true && work.Inventory.CanWrite)
                 {
-                    <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@MoIcons.Add" Class="mo-vl-button" Ripple="false" OnClick="CreateAsync">
+                    <button type="button" class="mo-button mo-vl-button" data-tone="primary" data-variant="filled" @onclick="CreateAsync"><MoIcon Icon="@MoIcons.Add" />
                         @L["KeyExplorer:Actions:Create"]
-                    </MudButton>
+                    </button>
                 }
             </PrimaryAction>
         </StateStoreWorkbenchHeader>

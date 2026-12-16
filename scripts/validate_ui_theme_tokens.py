@@ -25,18 +25,17 @@ EXCLUDED_DIR_NAMES = {
     "obj",
 }
 THEME_DEFINITION_DIRS = {
-    REPO_ROOT / "src" / "UI" / "Monica.UI" / "wwwroot" / "css" / "themes",
+    REPO_ROOT / "src" / "UI" / "Monica.UI.Console" / "wwwroot" / "css" / "themes",
     REPO_ROOT / "src" / "UI" / "Monica.UI.Content" / "wwwroot" / "css" / "markdown",
-    # Guide is a standalone wizard with its own two-mode theme and no Monica.UI dependency.
+    # Guide is a standalone wizard with its own two-mode theme and no Monica.UI.Console dependency.
 }
 THEME_DEFINITION_FILES = {
     REPO_ROOT / "src/UI/Monica.UI.Content/wwwroot/css/mo-content.css",
     REPO_ROOT / "examples/Monica.ReferenceApplication/src/Presentation/Monica.Reference.UI/wwwroot/ordering-palette.css",
-    REPO_ROOT / "src" / "UI" / "Monica.UI" / "wwwroot" / "css" / "mo-theme-main.css",
+    REPO_ROOT / "src" / "UI" / "Monica.UI.Console" / "wwwroot" / "css" / "mo-theme-main.css",
 }
-PALETTE_FILE = REPO_ROOT / "src/UI/Monica.UI/wwwroot/css/themes/mo-palette.css"
+PALETTE_FILE = REPO_ROOT / "src/UI/Monica.UI.Console/wwwroot/css/themes/mo-palette.css"
 PALETTE_SOURCE = PALETTE_FILE.read_text(encoding="utf-8")
-CONTROL_ADAPTER = PALETTE_FILE.with_name("mo-legacy-controls.css")
 # The palette owns its public roles. Other files may only use these or approved component roles.
 ALLOWED_SEMANTIC_TOKENS = set(re.findall(r"^\s*(--mo-color-[\w-]+):", PALETTE_SOURCE, re.M)) | {
     "--mo-color-scrollbar-thumb",
@@ -94,7 +93,7 @@ SHADOW_LINE_PATTERN = re.compile(r"\b(?:box-shadow|text-shadow|drop-shadow|filte
 
 def builtin_themes() -> list[str]:
     """Match MonicaThemeKind.ToCssToken for the built-in numeric theme identities."""
-    enum = (REPO_ROOT / "src/UI/Monica.UI/Theming/MonicaThemeKind.cs").read_text(encoding="utf-8")
+    enum = (REPO_ROOT / "src/UI/Monica.UI.Console/Theming/MonicaThemeKind.cs").read_text(encoding="utf-8")
     names = re.findall(r"^\s*(\w+)\s*=\s*\d+", enum, re.M)
     return [re.sub(r"(?<=[a-z])(?=[A-Z])|(?<=[A-Za-z])(?=\d)|(?<=[A-Z])(?=[A-Z][a-z])", "-", name).lower()
             for name in names]
@@ -197,8 +196,8 @@ def scan_file(path: Path) -> list[str]:
     lines = text.splitlines()
 
     for line_number, line in enumerate(lines, start=1):
-        if "--mud-" in line and path != CONTROL_ADAPTER and path.is_relative_to(REPO_ROOT / "src"):
-            issues.append(f"{path.relative_to(REPO_ROOT)}:{line_number}: legacy theme variable outside the control adapter")
+        if "--mud-" in line and path.is_relative_to(REPO_ROOT / "src"):
+            issues.append(f"{path.relative_to(REPO_ROOT)}:{line_number}: legacy theme variable is not allowed")
 
         has_raw_color = (
             HEX_COLOR_PATTERN.search(line)

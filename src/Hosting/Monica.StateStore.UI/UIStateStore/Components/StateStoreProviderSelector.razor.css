@@ -1,14 +1,24 @@
 .provider-picker { min-width: 0; flex: 1; }
-.provider-picker ::deep .provider-select { margin: 0; min-width: 0; }
-.provider-picker ::deep .mud-input {
-    padding: 6px 10px; min-height: 44px; border: 1px solid color-mix(in srgb, var(--mo-vl-role) 28%, var(--mo-color-input-border));
-    border-radius: 8px; background: color-mix(in srgb, var(--mo-vl-role) 6%, var(--mo-color-surface)); font-family: var(--mo-font-family-body);
+
+.provider-select {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+    padding: 6px 10px;
+    min-height: 44px;
+    color: var(--mo-color-text-muted);
+    border: 1px solid color-mix(in srgb, var(--mo-vl-role) 28%, var(--mo-color-input-border));
+    border-radius: 8px;
+    background: color-mix(in srgb, var(--mo-vl-role) 6%, var(--mo-color-surface));
 }
-.provider-picker ::deep .mud-input-slot { padding: 0; min-width: 0; }
-.provider-picker ::deep div[role="combobox"].mud-input-slot { height: auto; overflow: visible; }
-.provider-picker ::deep .mud-input-adornment { margin-inline-start: 8px; color: var(--mo-color-text-muted); }
-.provider-picker ::deep .mud-input:hover, .provider-picker ::deep .mud-input:focus-within, .provider-picker[data-open="true"] ::deep .mud-input { border-color: var(--mo-vl-role); }
-.provider-picker ::deep [role="combobox"]:focus-visible { outline-offset: 3px; }
+button.provider-select:is(:hover, :focus-visible, [aria-expanded="true"]) { border-color: var(--mo-vl-role); }
+.provider-select:focus-visible { outline-offset: 3px; }
+.provider-menu { width: min(320px, calc(100vw - 40px)); max-height: min(420px, 80dvh); }
+.provider-menu button { width: 100%; min-width: 0; }
+.provider-menu .provider-selection-mark { display: inline-flex; }
+.provider-menu .provider-caption :is(strong, small) { white-space: normal; overflow-wrap: anywhere; }
+
 .provider-option { display: flex; align-items: center; gap: 10px; min-width: 0; width: 100%; text-align: start; color: var(--mo-color-text); --provider-role: var(--mo-color-accent); }
 .provider-option[data-tone="info"] { --provider-role: var(--mo-color-info); }
 .provider-option[data-tone="neutral"] { --provider-role: var(--mo-color-text-muted); }

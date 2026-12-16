@@ -1,12 +1,9 @@
 @using Monica.UI.Shared.Components.States
 @using Monica.StateStore.Abstractions
 @using Monica.StateStore.UI.Models
-@using Monica.UI.Shared.Components.Dialogs
-@implements IDisposable
 @inject IStringLocalizer<StateStoreResource> L
 
-<MudDialog Visible="IsVisible" VisibleChanged="OnVisibleChanged" Options="DialogOptions"
-           DefaultFocus="DefaultFocus.FirstChild" Gutters="false" TitleClass="pa-0" ContentClass="pa-0" ActionsClass="pa-0">
+<MoDialog Open="IsVisible" OpenChanged="SetVisibilityAsync" Width="62rem">
     <TitleContent>
         @if (Provider is not null)
         {
@@ -16,16 +13,12 @@
             </div>
         }
     </TitleContent>
-    <DialogContent>
+    <ChildContent>
         @if (Provider != null)
         {
             <div class="provider-dialog">
-                <MudTabs Class="state-provider-tabs" Elevation="0"
-                         ApplyEffectsToContainer="false"
-                         MinimumTabWidth="0px"
-                         ActivePanelIndex="@_activeTabIndex"
-                         ActivePanelIndexChanged="OnActiveTabChanged" PrevIcon="@MoIcons.ChevronLeft" NextIcon="@MoIcons.ChevronRight">
-                    <MudTabPanel Text="@L["ProviderDetail:Tabs:Overview"]" Icon="@MoIcons.Info">
+                <MoTabs ActiveIndex="@_activeTabIndex" ActiveIndexChanged="OnActiveTabChanged">
+                    <MoTab Label="@L["ProviderDetail:Tabs:Overview"]" Icon="@MoIcons.Info">
                         <div class="provider-dialog__tab-content">
                             <dl class="provider-dialog__overview">
                                 <div class="provider-dialog__stat">
@@ -51,39 +44,39 @@
 
                             <div class="provider-dialog__section">
                                 <div class="provider-dialog__section-header">
-                                    <MudText Typo="Typo.subtitle1">@L["ProviderDetail:Labels:SupportedCapabilities"]</MudText>
+                                    <h3>@L["ProviderDetail:Labels:SupportedCapabilities"]</h3>
                                 </div>
 
                                 <div class="provider-dialog__chips">
                                     @foreach (var capability in GetCapabilityLabels(Provider))
                                     {
-                                        <MudChip T="string" Size="Size.Small" Variant="Variant.Outlined" CheckedIcon="@MoIcons.Check" CloseIcon="@MoIcons.Close">@capability</MudChip>
+                                        <span class="mo-chip" data-variant="outlined" data-size="small">@capability</span>
                                     }
                                 </div>
                             </div>
                         </div>
-                    </MudTabPanel>
+                    </MoTab>
 
-                    <MudTabPanel Text="@L["ProviderDetail:Tabs:Options"]" Icon="@MoIcons.Settings">
+                    <MoTab Label="@L["ProviderDetail:Tabs:Options"]" Icon="@MoIcons.Settings">
                         <div class="provider-dialog__tab-content">
                             <h3>@L["ProviderDetail:Tabs:ConfigOptions"]</h3>
                             <p>@L["ProviderDetail:Messages:ConfigurationDescription"]</p>
                             @if (IsVisible && _activeTabIndex == 1)
                             {
-                                <StateStoreProviderOptions Provider="Provider" />
+                                <StateStoreProviderOptions @key="Provider.UniqueId" Provider="Provider" />
                             }
                         </div>
-                    </MudTabPanel>
-                </MudTabs>
+                    </MoTab>
+                </MoTabs>
             </div>
         }
-    </DialogContent>
-    <DialogActions>
+    </ChildContent>
+    <FooterContent>
         <div class="provider-dialog__actions">
-            <MudButton Class="state-dialog-primary-text" Color="Color.Primary" OnClick="OnClose">@L["ProviderDetail:Actions:Close"]</MudButton>
+            <button type="button" class="mo-button" data-tone="primary" data-variant="text" @onclick="OnClose">@L["ProviderDetail:Actions:Close"]</button>
         </div>
-    </DialogActions>
-</MudDialog>
+    </FooterContent>
+</MoDialog>
 
 @code {
     [Parameter] public bool IsVisible { get; set; }
@@ -91,14 +84,6 @@
     [Parameter] public EventCallback<bool> IsVisibleChanged { get; set; }
 
     [Parameter] public StateStoreProviderInfo? Provider { get; set; }
-
-    private DialogOptions DialogOptions { get; } = new()
-    {
-        CloseButton = true,
-        CloseOnEscapeKey = true,
-        FullWidth = true,
-        MaxWidth = MaxWidth.Large
-    };
 
     private string? _providerIdentity;
     private int _activeTabIndex;
@@ -120,8 +105,6 @@
 
     private Task OnClose() => SetVisibilityAsync(false);
 
-    private Task OnVisibleChanged(bool isVisible) => SetVisibilityAsync(isVisible);
-
     private async Task SetVisibilityAsync(bool isVisible)
     {
         if (IsVisible == isVisible)
@@ -141,11 +124,6 @@
     private void OnActiveTabChanged(int tabIndex) => _activeTabIndex = tabIndex;
 
     private void ResetTab() => _activeTabIndex = 0;
-
-    public void Dispose()
-    {
-        ResetTab();
-    }
 
     private string GetServiceKeyText(StateStoreProviderInfo provider)
     {

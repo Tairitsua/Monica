@@ -25,10 +25,12 @@ Indicators:
 - Color, depth, or illustration obscures evidence, lowers contrast, or makes semantic states hard to distinguish; a decorative chart or graphic implies unsupported data, history, or coverage
 - A rate, score, trend, or percentile has no domain definition, population, or window, or a judgment such as "overrunning" has no written rule; see the design method (`$monica-ui-design` → `references/design-method.md#3-define-every-judgment`)
 - A uniformly neutral composition erases useful identity and hierarchy even though its geometry and token usage are correct
-- Actionable controls, rows, or cards lack visible hover, focus, pressed, or selected feedback
+- Actionable controls, rows or cards lack visible hover, focus, pressed or selected feedback.
+- A keyboard ring uses the same hue as the surface it overlays. Compare an inset ring with the actual fill and an outer ring with its surrounding surface. Check filled and outlined variants, including small icon buttons on muted panels.
+- A transparent hover layer leaves small labels below the text contrast target. Composite foreground and background over the actual parent before checking contrast. Keep indicator hue separate from label ink.
 - A compound search exposes Clear in an empty field, puts it beyond Apply, or clears unrelated filters when the user clears its text
 - Equal-role swatches have unequal dimensions or sit off the visible text center, or a severity marker changes shape between a legend, filter and evidence badge
-- An expected glyph appears bare or a structural card becomes transparent because prototype class names lack a production style owner. Check the icon backing and card surface in the actual page and portal DOM.
+- An expected glyph appears bare or a structural card becomes transparent because prototype class names lack a production style owner. Check the icon backing and card surface in the page and any dialog outlet that hosts the component.
 - A shared cursor menu retains a different row height, icon scale or separator layout when opened through right click and the row action button
 - Informational surfaces translate, scale, change the cursor, or use strong lift on hover, falsely implying an unavailable action; subtle border, tonal, or low-shadow spatial-focus feedback is valid
 - Motion uses large travel, bouncing, repeated flourishes, continuous ambient effects, or ignores `prefers-reduced-motion`
@@ -39,10 +41,10 @@ Indicators:
 - The implementation loses the prototype's typography, density, spacing rhythm, composition, surface roles, width utilization, or responsive reflow
 - Prototype acceptance checks only wide and phone layouts or lack matched owner widths; intermediate native breakpoints silently change the layout, or small repeated markers, icon tiles, badges and selected segments differ without rendered measurements
 - A compact control's wrapper appears aligned while its painted input, adornment, minimum height, or native margin changes the toolbar geometry. Inspect wrapper and native focus paint together in both themes. Open the popup and check its alignment against the full visible trigger.
-- A table cell merges independent state and severity into one paint role, or a portaled inspector's title badges, actions and tabs drift onto different gutters; compare the actual combined state and the stationary-to-scrolling boundary in the adopted design
+- A table cell merges independent state and severity into one paint role, or an inspector's title badges, actions and tabs drift onto different gutters. Compare the actual combined state and the stationary-to-scrolling boundary in the adopted design.
 - Interface, hierarchy, and diagnostic text have no deliberate font-role separation, or monospace is used broadly as decoration
 - A font declared by the prototype/source is missing from local WOFF2 assets, lacks `@font-face`, fails offline, has no explicit fallback stack/CJK coverage, or is silently replaced by a fallback
-- Native text looks heavier at the same computed weight because a static face is synthesized. At native scale compare the declared weight range and synthesis for the actual faces on body copy, diagnostic identifiers, and portaled controls, alongside font size and line height.
+- Native text looks heavier at the same computed weight because a static face is synthesized. At native scale compare the declared weight range and synthesis for the actual faces on body copy, diagnostic identifiers, and controls rendered at a dialog outlet, alongside font size and line height.
 - Component styles override the shared interaction state of unrelated controls.
 - Each new operational page family introduces another contextual route-tab perimeter, category palette, underline, or phone-tile layout instead of reusing the shared workbench navigation language
 - Peer destinations are split between a family route rail and a second full-width tab rail, creating unnecessary navigation depth
@@ -68,12 +70,12 @@ Fix: remove theme coupling. If the class is only used by the owning component, k
 ## P5 — Duplicate utility or raw CLR type-display logic
 
 Indicators:
-- Text-resolution helpers like `GetItemText(NavigationItem)` duplicated across components instead of using `NavigationItem.ResolveDisplayText(localizer)`
+- Text-resolution helpers like `GetItemText(NavigationItem)` duplicated across components instead of using `NavigationItem.ResolveText(localizationCatalog)`
 - Manual route-matching wrappers instead of `NavigationRouteMatcher.GetActiveClass()`
 - Repeated localization key lookup patterns that could use shared model methods
 - Ordinary UI labels, tooltips, table cells, or drawer details receive type names from `Type.FullName`, `Type.AssemblyQualifiedName`, or `Type.ToString()`, exposing CLR generic backticks, `[[...]]` assembly-qualified arguments, version, culture, or public-key-token metadata
 - Razor components format `System.Type` locally instead of receiving one normalized display value from the producing diagnostics, facade, view-model, or state boundary
 
-Fix: use the shared utilities in `src/UI/Monica.UI/Shell/Support/` and methods on `src/UI/Monica.UI/Shell/Models/NavigationItem`. Format user-visible CLR type identities with `Monica.Tool.Extensions.GenericTypeExtensions.GetCleanFullName()` at the producing boundary, then pass the clean string to Razor. Include generic array parameters in the review: vectors, rectangular arrays and jagged arrays must retain their shape without assembly serialization syntax. Shared formatter behavior belongs in non-rendering tests of its owner, not duplicated Razor formatting. Do not expose assembly-qualified type identity in ordinary UI. Showing an assembly name or identity remains valid when assembly loading, binding, inventory, or module provenance is the explicit subject of the view.
+Fix: use the shared utilities in `src/UI/Monica.UI.Console/Shell/Support/` and the host navigation model in `src/UI/Monica.UI.Host/Shell/Models/UIModels.cs`. Format user-visible CLR type identities with `Monica.Tool.Extensions.GenericTypeExtensions.GetCleanFullName()` at the producing boundary, then pass the clean string to Razor. Include generic array parameters in the review: vectors, rectangular arrays and jagged arrays must retain their shape without assembly serialization syntax. Shared formatter behavior belongs in non-rendering tests of its owner, not duplicated Razor formatting. Do not expose assembly-qualified type identity in ordinary UI. Showing an assembly name or identity remains valid when assembly loading, binding, inventory, or module provenance is the explicit subject of the view.
 
 Captured source text has its own fidelity contract. In a stack trace, raw exception capture or code reader, preserve complete original identifiers, punctuation, whitespace and unknown syntax as encoded evidence. Type-display normalization and best-effort parser reconstruction must not rewrite that source. Check visible final text and exact admitted copy payload, and inspect native Copy focus and truthful failure in the reader's real calling dialog. Parsed row counts or flat inner-marker indices do not establish complete frame counts or exception causality.

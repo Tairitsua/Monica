@@ -1,0 +1,12 @@
+@using Monica.UI.Shared.Components.Dialogs
+
+<ThemeProviderHost>
+    <MoDialogOutlet />
+    <MoNotificationOutlet />
+    @ChildContent
+</ThemeProviderHost>
+
+@code {
+    /// <summary>The interactive Console content. Layouts must not duplicate these providers.</summary>
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+}

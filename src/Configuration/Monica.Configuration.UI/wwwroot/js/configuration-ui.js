@@ -20,7 +20,7 @@ export function releaseCatalogSlashShortcut(ownerId) {
     catalogShortcutOwners.delete(ownerId);
 }
 
-export function registerCatalogSlashShortcut(ownerId, inputElement) {
+export function registerCatalogSlashShortcut(ownerId, inputElement, results) {
     releaseCatalogSlashShortcut(ownerId);
     const controller = new AbortController();
     catalogShortcutOwners.set(ownerId, controller);
@@ -37,9 +37,65 @@ export function registerCatalogSlashShortcut(ownerId, inputElement) {
         inputElement.select();
     }, options);
 
+    // Keep keyboard movement local. Activate only a choice rendered for the current search.
+    let cursor;
+    let pending = [];
+    const reset = () => {
+        cursor?.removeAttribute("data-cfg-current");
+        cursor = null;
+        pending = [];
+    };
+    const move = key => {
+        const choices = Array.from(results.querySelectorAll("button[data-cfg-choice]:enabled"));
+        if (!choices.length) return;
+        const index = choices.indexOf(cursor);
+        if (key === "Enter") {
+            choices[Math.max(index, 0)].click();
+            return;
+        }
+        cursor?.removeAttribute("data-cfg-current");
+        const next = key === "ArrowDown" ? (index + 1) % choices.length
+            : index <= 0 ? choices.length - 1 : index - 1;
+        cursor = choices[next];
+        cursor.setAttribute("data-cfg-current", "");
+        scrollCatalogElementIntoView(results, "[data-cfg-current]");
+    };
+    const query = () => inputElement.value.trim() ? inputElement.value : "";
+    // A return to the same text can match old results while another URL is still in flight.
+    const ready = () => results.dataset.cfgQuery === query()
+        && (new URL(location.href).searchParams.get("q") ?? "") === query();
+    const observer = new MutationObserver(() => {
+        if (!ready()) return;
+        const commands = pending;
+        reset();
+        for (const key of commands) move(key);
+    });
+    observer.observe(results, { attributes: true, attributeFilter: ["data-cfg-query"] });
+    controller.signal.addEventListener("abort", () => observer.disconnect(), { once: true });
+
+    inputElement.addEventListener("input", reset, options);
+    inputElement.addEventListener("blur", () => { pending = []; }, options);
     inputElement.addEventListener("keydown", event => {
-        if (inputElement.dataset.preventArrowEnterDefault === "true" &&
-            ["ArrowUp", "ArrowDown", "Enter", "Escape"].includes(event.key)) event.preventDefault();
+        if (event.isComposing || event.defaultPrevented ||
+            !["ArrowUp", "ArrowDown", "Enter", "Escape"].includes(event.key)) return;
+        event.preventDefault();
+        if (event.key === "Escape") {
+            reset();
+            inputElement.value = "";
+        } else if (ready()) {
+            move(event.key);
+            return;
+        } else {
+            pending.push(event.key);
+        }
+        inputElement.dispatchEvent(new Event("change", { bubbles: true }));
+    }, options);
+
+    inputElement.closest(".configuration-catalog-heading")?.addEventListener("click", event => {
+        if (event.target.closest("[data-cfg-clear], mo-query-search button")) {
+            reset();
+            inputElement.focus({ preventScroll: true });
+        }
     }, options);
 }
 

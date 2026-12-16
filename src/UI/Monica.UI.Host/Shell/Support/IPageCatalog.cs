@@ -29,7 +29,7 @@ public interface IPageCatalog
     /// </summary>
     /// <remarks>
     /// Host system pages and routes from explicitly selected host product assemblies are enabled without registration.
-    /// Module pages, including optional pages in Monica.UI, require a component registration even when hidden from navigation.
+    /// Module pages, including optional pages in Monica.UI.Console, require a component registration even when hidden from navigation.
     /// </remarks>
     /// <exception cref="InvalidOperationException">
     /// Thrown when called before the UI host seals startup registrations during endpoint configuration.

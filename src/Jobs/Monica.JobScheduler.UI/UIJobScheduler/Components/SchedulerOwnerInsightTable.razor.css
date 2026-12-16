@@ -34,10 +34,7 @@ a{text-decoration:none;color:inherit}
 .rt-toolbar .seg { max-width: 100%; }
 .rt-toolbar .seg button { display: inline-flex; gap: 9px; align-items: center; padding-inline: 12px; }
 .rt-toolbar .seg button span { font-size: 11px; opacity: .8; }
-.rt-search { display: flex; align-items: center; gap: 9px; height: 34px; width: 270px; max-width: 100%; border-radius: 7px; background: var(--mo-color-surface); box-shadow: inset 0 0 0 1px var(--mo-color-input-border); color: var(--mo-color-text-muted); padding: 0 11px; }
-.rt-search:focus-within { outline: 2px solid var(--mo-color-accent); outline-offset: 2px; }
-.rt-search input { width: 100%; min-width: 0; border: 0; outline: 0; box-shadow: none; background: transparent; color: var(--mo-color-text); font-size: 12.5px; }
-.rt-search input::placeholder { color: var(--mo-color-text-muted); }
+.rt-toolbar ::deep mo-query-search { flex: 0 1 270px; max-width: 100%; }
 .rt-owner-table { border-collapse: collapse; width: 100%; table-layout: fixed; font-size: 12.5px; }
 .rt-owner-table th { padding: 10px 16px; text-align: start; font-weight: 500; color: var(--mo-color-text-muted); font-size: 11.5px; background: color-mix(in srgb,var(--mo-color-text) 2%,var(--mo-color-surface)); }
 .rt-owner-table th:first-child { width: 42%; padding-left: 22px; }
@@ -68,7 +65,7 @@ a{text-decoration:none;color:inherit}
 .rt-empty h3 { color: var(--mo-color-text); font-size: 14px; }
 .rt-empty p { max-width: 65ch; }
 @container scheduler (max-width:700px){.rt-toolbar{padding-inline:16px}
-.rt-search{width:100%}
+.rt-toolbar ::deep mo-query-search { flex-basis: 100%; }
 .rt-heading{padding-inline:16px}
 .rt-owner-intro{padding-inline:16px}
 .rt-owner-table thead{display:none}

@@ -1,9 +1,9 @@
 // Pure scene geometry for the six Building Blocks views.
 // The data and localized copy are supplied by the Blazor workbench.
 
-import * as d3 from "../../Monica.UI/lib/d3.min.mjs";
+import * as d3 from "../../Monica.UI.Console/lib/d3.min.mjs";
 import { describeGroup, groupKeyForBlock, computeDimensionFlowMatrix } from "./buildingBlockGraphModel.js";
-import { createSpatialGrid } from "../../Monica.UI/js/graph/canvas-graph-index.js";
+import { createSpatialGrid } from "../../Monica.UI.Console/js/graph/canvas-graph-index.js";
 
 const RUNTIME_STATUS_ROLE = {
     Healthy: "success", Degraded: "warning", Faulted: "error", Inactive: "neutral",

@@ -361,7 +361,7 @@ python skills/monica-ui-localization/scripts/validate_localization.py --root .ui
 
 [ERROR] Missing Keys (used but not defined):
   ✗ UserManagement:Title
-    Used in: src/UI/Monica.UI/Pages/UserManagement.razor:15
+    Used in: src/UI/Monica.UI.Console/Pages/UserManagement.razor:15
 
 [WARNING] Unused Keys (defined but not used):
   ⚠ Common:Import

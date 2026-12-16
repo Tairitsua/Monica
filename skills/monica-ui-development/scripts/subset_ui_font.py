@@ -19,7 +19,7 @@ DEFAULT_SOURCE_FONT = (
     if REPO_ROOT else None
 )
 DEFAULT_TARGET_FONT = (
-    REPO_ROOT / "src" / "UI" / "Monica.UI" / "wwwroot" / "fonts" / "Komi-ZCOOL-QingKe-HuangYou.woff2"
+    REPO_ROOT / "src" / "UI" / "Monica.UI.Console" / "wwwroot" / "fonts" / "Komi-ZCOOL-QingKe-HuangYou.woff2"
     if REPO_ROOT else None
 )
 EXCLUDED_DEFAULT_LOCALIZATION_PROJECTS = {
@@ -220,7 +220,7 @@ def main() -> int:
         print(
             f"Source font not found: {display_path(source_font)}. "
             "Pass --source-font <existing-TTF-or-OTF-path>. "
-            "Do not place source TTF/OTF files under Monica.UI because they can be packed into NuGet.",
+            "Do not place source TTF/OTF files under Monica.UI.Console because they can be packed into NuGet.",
             file=sys.stderr,
         )
         return 2

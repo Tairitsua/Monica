@@ -36,7 +36,7 @@
 .cfg-debug-masking { display: flex; align-items: center; gap: 8px; padding: 8px 12px; border: 1px solid color-mix(in srgb, var(--mo-color-warning) 26%, var(--mo-color-divider)); border-radius: 7px; background: color-mix(in srgb, var(--mo-color-warning) 8%, var(--mo-color-surface)); }
 .cfg-debug-masking p { margin: 0; font-size: 13px; line-height: 1.55; }
 .configuration-debug-filter { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 14px; min-width: 0; }
-.configuration-debug-filter ::deep .cfg-search-box { flex: 1 1 300px; }
+.configuration-debug-filter ::deep mo-query-search { flex: 1 1 300px; }
 .configuration-debug-filter small { color: var(--mo-color-text-muted); font-size: 12px; }
 
 .configuration-debug-lines { min-width: 0; overflow: clip; border: 1px solid var(--mo-color-divider); border-radius: 7px; }

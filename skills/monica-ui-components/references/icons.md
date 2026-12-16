@@ -1,6 +1,6 @@
 # Render icons and supply control glyphs
 
-Use `Monica.UI.Icons.MoIcon` for a standalone SVG and `MoIcons` for the shared catalog. Both ship in `Monica.UI`; there is no icon-specific module registration, provider, JavaScript, icon font, or runtime download. A host using the shell still follows normal UI shell setup in `$monica-infra-ui` (`references/shell-and-access.md`) for its application lifecycle and styles.
+Use `Monica.UI.Icons.MoIcon` for a standalone SVG and `MoIcons` for the shared catalog. Both ship in `Monica.UI.Console`; there is no icon-specific module registration, provider, JavaScript, icon font, or runtime download. A host using the shell still follows normal UI shell setup in `$monica-infra-ui` (`references/shell-and-access.md`) for its application lifecycle and styles.
 
 ```razor
 @using Monica.UI.Icons

@@ -1,7 +1,7 @@
 .configuration-source-workspace, .configuration-source-evidence, .configuration-source-panels { display: grid; gap: 16px; min-width: 0; }
 .configuration-source-workspace > .configuration-source-evidence { gap: 16px; }
 .configuration-source-filter { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; min-width: 0; padding: 11px 20px; border: 1px solid var(--mo-color-divider); border-radius: 12px; background: var(--mo-color-surface); }
-.configuration-source-filter ::deep .cfg-search-box { flex: 1 1 320px; }
+.configuration-source-filter ::deep mo-query-search { flex: 1 1 320px; }
 .configuration-source-filter p { flex-basis: 100%; margin: 0; color: var(--mo-color-text-muted); font-size: 12px; }
 .configuration-source-dossier { min-width: 0; border: 1px solid var(--mo-color-divider); border-radius: 12px; background: var(--mo-color-surface); }
 .configuration-source-dossier[data-selected="true"] { border-color: color-mix(in srgb, var(--mo-color-accent) 38%, var(--mo-color-divider)); }

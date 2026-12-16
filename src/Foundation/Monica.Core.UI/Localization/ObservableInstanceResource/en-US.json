@@ -364,6 +364,7 @@
       "Flat": "Table",
       "Group": "Grouped"
     },
+    "ClearSearch": "Clear search",
     "SearchInstances": "Search name, ID, type, key, group, or state",
     "ClearFilters": "Clear filters",
     "AllRegistrations": "All registrations",

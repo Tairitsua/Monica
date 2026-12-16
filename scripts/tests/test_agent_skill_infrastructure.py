@@ -270,8 +270,8 @@ class AgentSkillInfrastructureTests(unittest.TestCase):
                 "src/UI/Monica.Utilities.UI/Modules/ModuleDiffHighlightUI.cs",
             ],
             "monica-ui-components": [
-                "src/UI/Monica.UI/UIDiffHighlight/", "src/UI/Monica.UI/Modules/ModuleDiffHighlight.cs",
-                "src/UI/Monica.UI/Shared/",
+                "src/UI/Monica.UI.Console/UIDiffHighlight/", "src/UI/Monica.UI.Console/Modules/ModuleDiffHighlight.cs",
+                "src/UI/Monica.UI.Console/Shared/",
             ],
         }
         for expected, paths in boundaries.items():

@@ -9,15 +9,12 @@
 
 .provider-dialog {
     container: provider-dialog / inline-size;
-    padding: 0 24px;
 }
 
 .provider-dialog__title {
     display: flex;
     flex-direction: column;
     gap: 6px;
-    padding: 20px 56px 20px 24px;
-    border-bottom: 1px solid var(--mo-color-border);
 }
 
 .provider-dialog__title ::deep .mo-dialog-heading {
@@ -34,32 +31,6 @@
     font-size: .875rem;
     line-height: 1.5;
     overflow-wrap: anywhere;
-}
-
-.provider-dialog ::deep .mud-tabs,
-.provider-dialog ::deep .mud-tabs-panels {
-    min-width: 0;
-    background: var(--mo-color-surface);
-}
-
-.provider-dialog ::deep .mud-tabs-tabbar {
-    background: var(--mo-color-surface);
-    color: var(--mo-color-text);
-    border-bottom: 1px solid var(--mo-color-border);
-}
-
-.provider-dialog ::deep .mud-tab {
-    min-width: 0;
-    padding: 14px 16px;
-    color: var(--mo-color-text);
-    font-family: var(--mo-font-family-body);
-    font-size: .875rem;
-    white-space: normal;
-    line-height: 1.5;
-}
-
-.provider-dialog ::deep .mud-tab.mud-tab-active {
-    color: var(--mo-color-accent);
 }
 
 .provider-dialog__tab-content {
@@ -114,59 +85,13 @@
     overflow-wrap: anywhere;
 }
 
-.provider-dialog__section-header ::deep .mud-typography-subtitle1 {
-    font-family: var(--mo-font-family-body);
-    font-weight: 600;
-}
-
-.provider-dialog__section-header ::deep .mud-secondary-text {
-    color: var(--mo-color-text-muted) !important;
-}
-
 .provider-dialog__chips {
     display: flex;
     flex-wrap: wrap;
     gap: 8px;
 }
 
-.provider-dialog__chips ::deep .mud-chip {
-    max-width: 100%;
-    height: auto;
-    min-height: 28px;
-    white-space: normal;
-}
-
-.provider-dialog__actions {
-    display: flex;
-    justify-content: flex-end;
-    width: 100%;
-    padding: 16px 24px 20px;
-    border-top: 1px solid var(--mo-color-border);
-}
-
-@container provider-dialog (max-width: 520px) {
-    .provider-dialog__overview { grid-template-columns: minmax(0, 1fr); gap: 18px; }
-}
-
-@media (max-width: 600px) {
-    .provider-dialog { padding: 0 18px; }
-    .provider-dialog__title { padding: 16px 48px 18px 18px; }
-    .provider-dialog__tab-content { padding: 20px 16px; gap: 20px; }
-    .provider-dialog__actions { padding: 16px 18px; }
-    .provider-dialog ::deep .mud-tab { padding: 12px 10px; }
-}
-
-.provider-dialog,
-.provider-dialog__actions {
-    --state-dialog-primary-ink: color-mix(in srgb, var(--mo-color-accent) 70%, var(--mo-color-text));
-    --state-dialog-info-ink: color-mix(in srgb, var(--mo-color-info) 65%, var(--mo-color-text));
-}
-
-.provider-dialog ::deep .state-provider-tabs [role="tab"][aria-selected="true"]:not(.mud-disabled):not([aria-disabled="true"]),
-.provider-dialog__actions ::deep .state-dialog-primary-text.mud-button-text-primary:not(:disabled):not(.mud-disabled) {
-    color: var(--state-dialog-primary-ink) !important;
-}
-
-.provider-dialog ::deep .state-dialog-info .mud-alert-message {
-    color: var(--state-dialog-info-ink) !important;
+@container provider-dialog (max-width: 35rem) {
+    .provider-dialog__overview { grid-template-columns: minmax(0, 1fr); }
+    .provider-dialog__tab-content { padding: 12px 0; }
 }

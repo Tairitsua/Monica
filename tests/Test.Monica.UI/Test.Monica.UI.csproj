@@ -34,7 +34,7 @@
     <ProjectReference Include="../../src/Hosting/Monica.ServiceDiscovery.UI/Monica.ServiceDiscovery.UI.csproj" />
     <ProjectReference Include="../../src/Messaging/Monica.SignalR.UI/Monica.SignalR.UI.csproj" />
     <ProjectReference Include="../../src/Hosting/Monica.StateStore.UI/Monica.StateStore.UI.csproj" />
-    <ProjectReference Include="../../src/UI/Monica.UI/Monica.UI.csproj" />
+    <ProjectReference Include="../../src/UI/Monica.UI.Console/Monica.UI.Console.csproj" />
     <ProjectReference Include="../../src/UI/Monica.UI.Content/Monica.UI.Content.csproj" />
     <ProjectReference Include="../../src/Foundation/Monica.Core.UI/Monica.Core.UI.csproj" />
     <ProjectReference Include="../../src/UI/Monica.Utilities.UI/Monica.Utilities.UI.csproj" />

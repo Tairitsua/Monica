@@ -742,7 +742,7 @@
 .bb-frame ::deep .bb-finder-copy small { font-size: 11px; color: var(--mo-color-text-muted); }
 
 .bb-frame ::deep .bb-finder-row:hover,
-.bb-frame ::deep .bb-finder-row.is-active { background: color-mix(in srgb, var(--mo-color-accent) 10%, var(--mo-color-surface)); }
+.bb-frame ::deep .bb-finder-row[aria-selected="true"] { background: color-mix(in srgb, var(--mo-color-accent) 10%, var(--mo-color-surface)); }
 
 .bb-frame ::deep .bb-finder-empty { padding: 12px 10px; font-size: 12.5px; color: var(--mo-color-text-muted); text-align: center; }
 

@@ -5,7 +5,7 @@ description: Register and configure Monica Blazor UI hosting, the optional Shell
 
 # Monica Infrastructure UI
 
-Use `Monica.UI` for Blazor hosting and the optional Shell. Add `Monica.Core.UI` only for kernel workbenches. The feature owners describe their diagnostics; this skill covers page admission, navigation, themes and localization.
+Use `Monica.UI.Host` for Blazor hosting and `Monica.UI.Console` for Console workbenches and their optional Shell. Add `Monica.Core.UI` only for kernel workbenches. The feature owners describe their diagnostics; this skill covers page admission, navigation, themes and localization.
 
 ## Host composition and shell
 

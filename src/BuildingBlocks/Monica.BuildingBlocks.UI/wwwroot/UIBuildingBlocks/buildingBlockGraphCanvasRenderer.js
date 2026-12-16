@@ -1,10 +1,10 @@
-import * as d3 from "../../Monica.UI/lib/d3.min.mjs";
-import { createSpatialGrid } from "../../Monica.UI/js/graph/canvas-graph-index.js";
-import { createCanvasGraphStage } from "../../Monica.UI/js/graph/canvas-graph-stage.js";
+import * as d3 from "../../Monica.UI.Console/lib/d3.min.mjs";
+import { createSpatialGrid } from "../../Monica.UI.Console/js/graph/canvas-graph-index.js";
+import { createCanvasGraphStage } from "../../Monica.UI.Console/js/graph/canvas-graph-stage.js";
 import {
     createThemePalette, createTextMeasurer, createIconCache, roundedRectPath, topRoundedRectPath,
     bottomRoundedRectPath, drawPill, traceEdgeGeometry, drawChevronArrowhead
-} from "../../Monica.UI/js/graph/canvas-graph-theme.js";
+} from "../../Monica.UI.Console/js/graph/canvas-graph-theme.js";
 import { commitForceDrag, constellationEdgeGeometry } from "./buildingBlockGraphLayout.js";
 
 const background = "var(--mo-color-background)", surface = "var(--mo-color-surface)", gray = "var(--mo-color-surface-muted)";

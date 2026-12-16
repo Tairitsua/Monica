@@ -39,26 +39,26 @@
             <header class="sv-dep-canvas-head">
                 <div class="sv-dep-canvas-controls">
                     <div class="seg" role="group" aria-label="@T("depGranularityLabel")">
-                        <button type="button" aria-pressed="@DiscoveryWorkbench.Bool(!Roles)" @onclick="UseDomains"><MoIcon Icon="@MoIcons.Building" Size="15px" />@T("depGranDomain")</button>
-                        <button type="button" aria-pressed="@DiscoveryWorkbench.Bool(Roles)" @onclick="UseRoles"><MoIcon Icon="@MoIcons.Layers" Size="15px" />@T("depGranRole")</button>
+                        <button type="button" aria-pressed="@DiscoveryWorkbench.Bool(!Roles)" data-mo-query-key="granularity" data-mo-reset-keys="focus pair"><MoIcon Icon="@MoIcons.Building" Size="15px" />@T("depGranDomain")</button>
+                        <button type="button" aria-pressed="@DiscoveryWorkbench.Bool(Roles)" data-mo-query-key="granularity" value="role" data-mo-reset-keys="focus pair"><MoIcon Icon="@MoIcons.Layers" Size="15px" />@T("depGranRole")</button>
                     </div>
                     <div class="seg" role="group" aria-label="@T("depFlowTab")">
-                        <button type="button" aria-pressed="@DiscoveryWorkbench.Bool(!Matrix)" @onclick='() => Workbench.Pick("mode", null)'><MoIcon Icon="@MoIcons.Workflow" Size="15px" />@T("depFlowTab")</button>
-                        <button type="button" aria-pressed="@DiscoveryWorkbench.Bool(Matrix)" @onclick='() => Workbench.Pick("mode", "matrix")'><MoIcon Icon="@MoIcons.Grid" Size="15px" />@T("depMatrixTab")</button>
+                        <button type="button" aria-pressed="@DiscoveryWorkbench.Bool(!Matrix)" data-mo-query-key="mode"><MoIcon Icon="@MoIcons.Workflow" Size="15px" />@T("depFlowTab")</button>
+                        <button type="button" aria-pressed="@DiscoveryWorkbench.Bool(Matrix)" data-mo-query-key="mode" value="matrix"><MoIcon Icon="@MoIcons.Grid" Size="15px" />@T("depMatrixTab")</button>
                     </div>
                     @if (!Matrix)
                     {
                         <div class="seg sv-dep-layout-seg" role="group" aria-label="@T("depLayoutLabel")">
                             @foreach (var layout in Layouts)
                             {
-                                <button type="button" aria-pressed="@DiscoveryWorkbench.Bool(Layout == layout)" @onclick='() => Workbench.Pick("layout", layout == "layered" ? null : layout)'>@T("depLayouts:" + layout)</button>
+                                <button type="button" aria-pressed="@DiscoveryWorkbench.Bool(Layout == layout)" data-mo-query-key="layout" value="@(layout == "layered" ? null : layout)">@T("depLayouts:" + layout)</button>
                             }
                         </div>
                     }
                 </div>
                 <div class="sv-dep-canvas-aside">
                     <a class="btn btn-ghost btn-sm" href="@Workbench.Link(DiscoveryWorkbench.REGISTRY, ("view", "atlas"))"><MoIcon Icon="@MoIcons.ChartScatter" Size="14px" />@T("depOpenDeployAtlas")</a>
-                    <button type="button" class="btn btn-outline btn-sm sv-dep-expand-btn" aria-pressed="@DiscoveryWorkbench.Bool(Expanded)" @onclick='() => Workbench.Pick("expanded", Expanded ? null : "1")'>
+                    <button type="button" class="btn btn-outline btn-sm sv-dep-expand-btn" aria-pressed="@DiscoveryWorkbench.Bool(Expanded)" data-mo-query-key="expanded" value="1" data-mo-toggle>
                         <MoIcon Icon="@(Expanded ? MoIcons.Columns : MoIcons.Maximize)" Size="14px" />@T(Expanded ? "depSplitView" : "depExpandCanvas")
                     </button>
                 </div>
@@ -87,8 +87,8 @@
                 @if (Unassigned.Count > 0)
                 {
                     <div class="seg sv-dock-tabs" role="group" aria-label="@T("depLedgerTitle")">
-                        <button type="button" aria-pressed="@DiscoveryWorkbench.Bool(!UnassignedTab)" @onclick='() => Workbench.Pick("dock", null)'>@T("depTabEvidence")</button>
-                        <button type="button" aria-pressed="@DiscoveryWorkbench.Bool(UnassignedTab)" @onclick='() => Workbench.Pick("dock", "unassigned")'>@T("depTabUnassigned", Unassigned.Count)</button>
+                        <button type="button" aria-pressed="@DiscoveryWorkbench.Bool(!UnassignedTab)" data-mo-query-key="dock">@T("depTabEvidence")</button>
+                        <button type="button" aria-pressed="@DiscoveryWorkbench.Bool(UnassignedTab)" data-mo-query-key="dock" value="unassigned">@T("depTabUnassigned", Unassigned.Count)</button>
                     </div>
                 }
             </div>
@@ -97,11 +97,11 @@
                 <div class="sv-dep-dock-filters">
                     <MoQuerySearch Query="@Workbench.Param("q")" Label="@T("depLedgerSearch")" ClearLabel="@T("clearSearch")" />
                     <div class="fchips sv-dock-chips" role="group" aria-label="@T("depRoutingAll")">
-                        <MoFilterChip Role="MoVisualRole.Primary" Pill Class="mo-vl-chip--instrument" Label="@T("depRoutingAll")" Count="@_pool.Count" Selected="@(Routing == "all")" SelectedChanged='() => SelectRouting(null)' />
+                        <MoFilterChip Role="MoVisualRole.Primary" Pill Class="mo-vl-chip--instrument" Label="@T("depRoutingAll")" Count="@_pool.Count" Selected="@(Routing == "all")" data-mo-query-key="routing" data-mo-reset-keys="boundary" />
                         @foreach (var filter in Filters)
                         {
                             <MoFilterChip Role="@filter.Role" Pill ShowDot Class="mo-vl-chip--instrument" Label="@T("depFilterShort:" + filter.Key)" Count="@_pool.Count(pair => Matches(pair, filter.Key))"
-                                          Selected="@(Routing == filter.Key)" SelectedChanged="value => SelectRouting(value ? filter.Key : null)" />
+                                          Selected="@(Routing == filter.Key)" data-mo-query-key="routing" value="@filter.Key" data-mo-toggle data-mo-reset-keys="boundary" />
                         }
                     </div>
                     @if (Focus is not null || Pair is not null)
@@ -109,13 +109,13 @@
                         <div class="sv-dock-context-bar">
                             @if (Focus is { } focus)
                             {
-                                <button type="button" class="chip role-primary" @onclick='() => Workbench.Pick("focus", null)'><MoIcon Icon="@MoIcons.Focus" Size="13px" />@T("depFocusNode", focus) ×</button>
+                                <button type="button" class="chip role-primary" data-mo-query-key="focus"><MoIcon Icon="@MoIcons.Focus" Size="13px" />@T("depFocusNode", focus) ×</button>
                             }
                             @if (Pair is { } pair)
                             {
-                                <button type="button" class="chip role-primary" @onclick='() => Workbench.Pick("pair", null)'><MoIcon Icon="@MoIcons.Link" Size="13px" />@pair ×</button>
+                                <button type="button" class="chip role-primary" data-mo-query-key="pair"><MoIcon Icon="@MoIcons.Link" Size="13px" />@pair ×</button>
                             }
-                            <button type="button" class="btn btn-ghost btn-sm" @onclick="Reset">@T("depClearFocus")</button>
+                            <button type="button" class="btn btn-ghost btn-sm" data-mo-reset-keys="routing boundary focus pair q">@T("depClearFocus")</button>
                         </div>
                     }
                 </div>
@@ -141,7 +141,7 @@
                 <MoContentState Compact>
                     <span class="mo-vl-tile role-neutral"><MoIcon Icon="@MoIcons.Workflow" Size="18px" /></span>
                     <p>@T(Available ? "depNoLedgerMatch" : "depNoTopology")</p>
-                    @if (HasFilters) { <button type="button" class="btn btn-outline btn-sm" @onclick="Reset">@T("resetFilters")</button> }
+                    @if (HasFilters) { <button type="button" class="btn btn-outline btn-sm" data-mo-reset-keys="routing boundary focus pair q">@T("resetFilters")</button> }
                 </MoContentState>
             }
             else
@@ -317,10 +317,6 @@
             Has(call.Definition.SourceType, q) || Has(call.SourceRole, q) || Has(call.TargetRole, q));
 
     private string Count(int count) => Available ? count.ToString() : "—";
-    private void UseRoles() => Workbench.SetQuery(false, ("granularity", "role"), ("focus", null), ("pair", null));
-    private void UseDomains() => Workbench.SetQuery(false, ("granularity", null), ("focus", null), ("pair", null));
-    private void SelectRouting(string? routing) => Workbench.SetQuery(false, ("routing", routing), ("boundary", null));
-    private void Reset() => Workbench.SetQuery(false, ("routing", null), ("boundary", null), ("focus", null), ("pair", null), ("q", null));
 
     private void Interact((string Kind, string? Key) interaction)
     {
@@ -347,7 +343,7 @@
                 : Workbench.Link(DiscoveryWorkbench.DOMAINS, ("domain", pair.Target));
         }
         <div class="sv-dock-card-head">
-            <button type="button" class="sv-dock-card-btn" aria-expanded="@DiscoveryWorkbench.Bool(expanded)" @onclick='() => Workbench.Pick("pair", expanded ? null : pair.Key)'>
+            <button type="button" class="sv-dock-card-btn" aria-expanded="@DiscoveryWorkbench.Bool(expanded)" data-mo-query-key="pair" value="@pair.Key" data-mo-toggle>
                 <MoIcon Icon="@(expanded ? MoIcons.ChevronDown : MoIcons.ChevronRight)" Size="14px" />
                 <span class="sv-dock-pair"><b>@pair.Source</b><span class="sv-dep-arrow" aria-hidden="true">→</span><b class="@(unlisted ? "is-unlisted" : null)">@pair.Target</b></span>
                 <span class="sv-dock-count mono">@pair.Calls.Count</span>

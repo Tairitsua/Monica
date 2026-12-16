@@ -28,29 +28,34 @@ When the facade exposes no quantitative data, make the signature structural (ide
 
 Use neutral plus at least two categorical palette roles whenever data has real categories. Map by category meaning, never by index or rainbow palette. Alternate solid and lighter mixes for adjacent segments within one category.
 
-| Role | Typical palette source | Use |
+| Role | Console source | Use |
 | --- | --- | --- |
-| Identity / first category | `--mud-palette-primary` | Signature emphasis, selected state, primary category |
-| Second category | `--mud-palette-info` or `--mud-palette-secondary` | Second contributing category or meter segment |
-| Third category | `--mud-palette-secondary` (when Info is used) or theme solid role | Third real category only (Default's `Tertiary` is a soft tint, not a solid role) |
-| Host / baseline | `--mud-palette-lines-inputs`, `--mud-palette-text-secondary` | Non-subject baseline context |
-| States | `Success`, `Warning`, `Error` + `--mo-color-state-*-soft-*` | Genuine states (failures, warnings, exceeded budgets) only |
+| Identity or first category | `--mo-color-accent` | Signature emphasis, selection and primary category |
+| Second category | `--mo-color-info` or `--mo-color-secondary` | Second contribution or meter segment |
+| Third category | `--mo-color-role-third` | A genuine third category in the theme's role map |
+| Host or baseline | `--mo-color-input-border`, `--mo-color-text-muted` | Context outside the measured subject |
+| States | `--mo-color-success`, `--mo-color-warning`, `--mo-color-error` and the matching soft state roles | Actual status, warnings and exceeded budgets |
 
-Derive tonal variants from palette variables—never literals:
+Use the role hue for a marker. Pair a filled control with the corresponding readable foreground. Keep small labels distinct from swatches.
 
 ```css
-/* Solid: bars, marks, selected indicators */
-background: var(--mud-palette-info);
-/* Soft fill: inline value marks, pressed chips, icon tiles */
-background: color-mix(in srgb, var(--mud-palette-info) 14%, var(--mud-palette-surface));
-/* Wash: feature-region background tint */
-background: color-mix(in srgb, var(--mud-palette-primary) 6%, var(--mud-palette-surface));
-/* Ink on soft: small text inside soft fill (verify >= 4.5:1) */
-color: color-mix(in srgb, var(--mud-palette-info) 70%, var(--mud-palette-text-primary));
+.measure-bar {
+    background: var(--mo-color-info);
+}
+
+.measure-caption {
+    background: color-mix(in srgb, var(--mo-color-info) 12%, var(--mo-color-surface));
+    color: color-mix(in srgb, var(--mo-color-info) 60%, var(--mo-color-text));
+}
+
+.selected-action {
+    background: var(--mo-color-accent-solid);
+    color: var(--mo-color-on-accent-solid);
+}
 ```
 
-- Measure rendered pairs in both modes and every theme. When fixing contrast, preserve the prototype's solid/soft fill by tuning foreground, background, or ripple layers instead of stripping fills into outlines.
-- Derive a semantic marker's dot, ring, halo, and soft surface from the same mapped role so warnings or errors never inherit a success halo. Keep native disabled treatment intact.
+- Prefer the shared `.mo-button` and `.mo-chip` variants for actions. Use the [theme pairing rules](theme-css-guide.md) for custom treatments. Check composited contrast on surface, page background and muted panels. Include hover, keyboard focus, selected, pressed and zero-count states.
+- Derive each dot, ring and halo from the same indicator role. Keep native disabled treatment intact.
 - When deriving fills/inks from a shared role variable such as `--mo-vl-role`, declare the fallback default inside `:where()` (zero specificity) so single-class role modifiers (`mo-vl-role--info`, `mo-vl-role--warning`, …) win regardless of order. An `:is()` default carries class specificity and silently repaints every mark in the primary hue.
 
 ### Gradient policy
@@ -104,11 +109,11 @@ Reuse existing shared implementations in the [shared visual component guide](../
 - **Spine:** Compact ring nodes with role dots, fine connector, subject + single sublabel (using concrete operation/work name with module/activity provenance), and right-aligned duration; wrap long identities without adding competing badge rows.
 - **Semantic callout & provenance table:** Soft state fill + tinted icon tile + title + linked body; provenance table compares declared, override, and effective values with revision (stacking on narrow widths).
 - **Filter chips & inspector sheet:** Pill toggles obeying the [semantic filter contract](monica-workbench-design-language.md#preserve-semantic-color-in-status-filters); full-height right-edge square `MoSideSheet` with blurred scrim and padded tab content wrapper.
-- **Icons & pickers:** Consistent 1.5px stroke outlines at 16–18px. Use MudBlazor pickers (not native `<select>`) for themed record selection; when selection opens another context, set `SelectionOnEnter="true"` and verify Escape dismissal without changing selection.
+- Keep icon strokes consistent at 16–18px. A native `select` works for a compact list of choices. If a choice commits a navigation or business action, separate exploration from commitment with an explicit action or an acknowledged selection. Verify arrow movement, Enter and Escape using the [interaction contract](../../monica-ui-components/references/primitives.md).
 
 ## Theme mapping
 
-Visual grammar is theme-independent; paint is theme-owned via MudBlazor palette variables and `--mo-color-*` tokens. Default pairs violet/info over cool light or Zinc/Indigo dark surfaces; Grove pairs forest over warm stone; expressive themes customize radius, borders, and texture while preserving the signature, role map, and scale tiers. Verify Default and Grove in both modes plus an expressive theme.
+The same role map and scale tiers apply across themes. Default pairs violet and information hues with cool light or Zinc/Indigo dark surfaces. Grove pairs forest with warm stone. Expressive themes vary type, texture, borders and radii. Check Default and Grove in both modes, then an expressive theme. Shared palette or control changes warrant sampling every theme and mode.
 
 ## Richness review
 

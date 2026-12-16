@@ -307,21 +307,10 @@
 .ss-page ::deep .ss-reg-controls .ss-fchip.is-zero-chip { color: var(--mo-color-text-muted); }
 .ss-page ::deep .ss-reg-controls .ss-fchip.is-zero-chip .ss-swatch { background: transparent; box-shadow: inset 0 0 0 1.5px var(--mo-vl-role, var(--mo-color-accent)); }
 .ss-page ::deep .ss-search-box {
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
     min-width: 230px;
     max-width: 340px;
     flex: 1 1 240px;
-    height: 32px;
-    padding: 0 10px;
-    border-radius: 6px;
-    background: var(--mo-color-surface);
-    box-shadow: inset 0 0 0 1px var(--mo-color-input-border);
-    color: var(--mo-color-text-muted);
 }
-.ss-page ::deep .ss-search-box:focus-within { box-shadow: inset 0 0 0 1.5px var(--mo-color-accent); }
-.ss-page ::deep .ss-search-box input { width: 100%; min-width: 0; border: 0; background: none; color: var(--mo-color-text); font-size: 12.5px; outline: none; }
 .ss-page ::deep .ss-table-wrap { width: 100%; min-width: 0; overflow-x: auto; }
 .ss-page ::deep .ss-prov-table th,
 .ss-page ::deep .ss-prov-table td { padding: 10px 10px; }
@@ -619,19 +608,7 @@
     border-bottom: 1px solid var(--mo-color-divider);
     flex: none;
 }
-.ss-page ::deep .ss-local-filter {
-    display: flex;
-    align-items: center;
-    gap: 7px;
-    height: 30px;
-    padding: 0 9px;
-    border-radius: 6px;
-    background: var(--mo-color-background);
-    box-shadow: inset 0 0 0 1px var(--mo-color-border);
-    color: var(--mo-color-text-muted);
-}
-.ss-page ::deep .ss-local-filter:focus-within { box-shadow: inset 0 0 0 1.5px var(--mo-color-accent); }
-.ss-page ::deep .ss-local-filter input { width: 100%; min-width: 0; border: 0; background: none; color: var(--mo-color-text); font-size: 12px; outline: none; }
+
 .ss-page ::deep .ss-bulk-bar {
     display: flex;
     flex-wrap: wrap;

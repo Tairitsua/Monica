@@ -32,9 +32,9 @@
                     </div>
                     <div class="mo-vl-segment" role="group" aria-label="@L["Design:Sheet:ExEvidenceTab"]">
                         <button type="button" aria-pressed="@(!Query.Stack ? "true" : "false")"
-                                @onclick="() => Change(Query with { Stack = false })">@L["Design:Sheet:ExEvidenceTab"]</button>
+                                data-mo-query-key="detail" data-mo-replace>@L["Design:Sheet:ExEvidenceTab"]</button>
                         <button type="button" aria-pressed="@(Query.Stack ? "true" : "false")"
-                                @onclick="() => Change(Query with { Stack = true })">@L["Design:Sheet:ExStackTab"]</button>
+                                data-mo-query-key="detail" value="stack" data-mo-replace>@L["Design:Sheet:ExStackTab"]</button>
                     </div>
                 </header>
                 <h3 class="mono">@selected.ExceptionType</h3>
@@ -90,7 +90,7 @@
             @L["Design:Sheet:ExSubsetHelp"]
             @if (evidence.CurrentExceptions > evidence.RequestedCount && !Query.AllRetained)
             {
-                <button type="button" class="dc-inline-action" @onclick="() => Change(Query with { AllRetained = true })">
+                <button type="button" class="dc-inline-action" data-mo-query-key="allRetained" value="1" data-mo-replace>
                     @L["Design:Sheet:ExLoadMore", Math.Min(evidence.CurrentExceptions, evidence.MaxPoolSize)]
                 </button>
             }
@@ -105,17 +105,8 @@
         }
         else
         {
-            <div class="dc-search dc-sheet-search">
-                <MoIcon Icon="@MoIcons.Search" Size="15px" />
-                <input type="search" value="@Query.RecordSearch" placeholder="@L["Design:Sheet:ExSearchPlaceholder"]"
-                       aria-label="@L["Design:Sheet:ExSearchPlaceholder"]"
-                       @oninput="e => Change(Query with { RecordSearch = EmptyToNull(e.Value?.ToString()) })" />
-                @if (Query.RecordSearch is not null)
-                {
-                    <button type="button" class="icon-btn" aria-label="@L["Design:ClearSearch"]"
-                            @onclick="() => Change(Query with { RecordSearch = null })"><MoIcon Icon="@MoIcons.Close" Size="14px" /></button>
-                }
-            </div>
+            <MoQuerySearch Query="@Query.RecordSearch" QueryKey="recordQ" Label="@L["Design:Sheet:ExSearchPlaceholder"]"
+                           ClearLabel="@L["Design:ClearSearch"]" />
             @if (records.Length == 0)
             {
                 <p class="dc-empty-inline">@L["Design:Sheet:ExNoMatch"]</p>
@@ -145,7 +136,7 @@
     }
     @if (_loading)
     {
-        <MoContentState Loading="true" Compact="true"><MudProgressCircular Indeterminate="true" Size="Size.Small" />
+        <MoContentState Loading="true" Compact="true"><span class="mo-spinner" data-size="small" aria-hidden="true"></span>
             <p>@L["Design:Sheet:RecordsLoading"]</p></MoContentState>
     }
     else if (_failure is { } failure)
@@ -225,7 +216,6 @@
 
     private Task RetryAsync() => LoadAsync(retry: true);
     private Task Change(DataChannelQuery query) => OnQuery.InvokeAsync(query);
-    private static string? EmptyToNull(string? value) => string.IsNullOrEmpty(value) ? null : value;
     private static bool Matches(ExceptionDetailInfo item, string? query) => string.IsNullOrWhiteSpace(query) ||
         DataChannelView.Contains(item.ExceptionType, query) || DataChannelView.Contains(item.Message, query) ||
         DataChannelView.Contains(item.Description, query);

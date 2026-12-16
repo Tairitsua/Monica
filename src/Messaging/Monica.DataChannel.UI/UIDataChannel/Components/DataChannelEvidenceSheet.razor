@@ -1,6 +1,5 @@
 @using Monica.Modules
 @using Monica.UI.Authorization
-@using Monica.UI.Shared.Components.Dialogs
 @using Monica.UI.Shared.Services
 @inject IStringLocalizer<DataChannelResource> L
 @inject MoTimeFormatter UiTime
@@ -115,30 +114,30 @@
     private Task OpenDebugger(string key) => OnQuery.InvokeAsync(Query with { Tab = Query.Tab ?? "pipeline", Debugger = true, DebuggerKey = key, Component = key });
 
     private RenderFragment Tabs(ChannelEvidence channel) => @<text>
-        <MudTabPanel Text="@L[channel.Status.Flow is null ? "Design:Sheet:Tabs:Pipeline" : "Typed:PipelineTab"]">
+        <MoTab Label="@L[channel.Status.Flow is null ? "Design:Sheet:Tabs:Pipeline" : "Typed:PipelineTab"]">
             <div class="dc-sheet-body">
                 <DataChannelPipelineSpine Channel="channel" OnOpenEndpoints="() => SetTab(1)"
                                           OnSelectMiddleware="SelectMiddleware" OnOpenDebugger="OpenDebugger" />
             </div>
-        </MudTabPanel>
-        <MudTabPanel Text="@L[channel.Status.Flow is null ? "Design:Sheet:Tabs:Endpoints" : "Typed:EndpointsTab"]">
-            <TabContent><span>@L[channel.Status.Flow is null ? "Design:Sheet:Tabs:Endpoints" : "Typed:EndpointsTab"]</span><span class="dc-tab-count mono">2</span></TabContent>
+        </MoTab>
+        <MoTab Label="@L[channel.Status.Flow is null ? "Design:Sheet:Tabs:Endpoints" : "Typed:EndpointsTab"]">
+            <LabelContent><span>@L[channel.Status.Flow is null ? "Design:Sheet:Tabs:Endpoints" : "Typed:EndpointsTab"]</span><span class="dc-tab-count mono">2</span></LabelContent>
             <ChildContent><div class="dc-sheet-body"><DataChannelEndpointEvidence Channel="channel" /></div></ChildContent>
-        </MudTabPanel>
-        <MudTabPanel Text="@L["Design:Sheet:Tabs:Middleware"]">
-            <TabContent><span>@L["Design:Sheet:Tabs:Middleware"]</span><span class="dc-tab-count mono">@channel.Status.Middlewares.Count</span></TabContent>
+        </MoTab>
+        <MoTab Label="@L["Design:Sheet:Tabs:Middleware"]">
+            <LabelContent><span>@L["Design:Sheet:Tabs:Middleware"]</span><span class="dc-tab-count mono">@channel.Status.Middlewares.Count</span></LabelContent>
             <ChildContent>
                 <div class="dc-sheet-body"><DataChannelMiddlewareEvidence Channel="channel" SelectedKey="@Query.Component"
                     OnSelectMiddleware="SelectMiddleware" OnOpenDebugger="OpenDebugger" /></div>
             </ChildContent>
-        </MudTabPanel>
-        <MudTabPanel Text="@L["Design:Sheet:Tabs:Exceptions"]">
-            <TabContent><span>@L["Design:Sheet:Tabs:Exceptions"]</span>
+        </MoTab>
+        <MoTab Label="@L["Design:Sheet:Tabs:Exceptions"]">
+            <LabelContent><span>@L["Design:Sheet:Tabs:Exceptions"]</span>
                 <span class="dc-tab-count mono @(channel.Retained > 0 ? "mo-vl-role--error is-hot" : null)">@channel.Retained</span>
-            </TabContent>
+            </LabelContent>
             <ChildContent>
                 <div class="dc-sheet-body"><DataChannelRetainedEvidence Channel="channel" Query="Query" OnQuery="OnQuery" /></div>
             </ChildContent>
-        </MudTabPanel>
+        </MoTab>
     </text>;
 }

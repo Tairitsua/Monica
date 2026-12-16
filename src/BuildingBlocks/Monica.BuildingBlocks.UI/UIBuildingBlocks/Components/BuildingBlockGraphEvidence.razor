@@ -37,7 +37,7 @@
                 }
                 <div class="bb-rail-meta-line">
                     <span>@L["Workbench:sheet:kOwner"]
-                        <button class="bb-inline-link" type="button" @onclick='() => View.SetFilter("owner", block.Owner ?? BuildingBlocksView.Unassigned)'>
+                        <button class="bb-inline-link" type="button" data-mo-query-key="owner" value="@(block.Owner ?? BuildingBlocksView.Unassigned)" data-mo-reset-keys="page connected">
                             @(block.Owner ?? L["Workbench:structure:unassignedOwner"])
                         </button>
                     </span>
@@ -51,7 +51,7 @@
                     <div class="bb-inline-chips">
                         @foreach (var tag in block.Tags)
                         {
-                            <button type="button" class="fchip role-info" title="@T("actFilterTag")" @onclick='() => View.ToggleFacet("tag", tag)'>#@tag</button>
+                            <button type="button" class="fchip role-info" title="@T("actFilterTag")" data-mo-query-key="tag" value="@tag" data-mo-toggle data-mo-reset-keys="page connected">#@tag</button>
                         }
                     </div>
                 }
