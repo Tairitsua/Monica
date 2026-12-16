@@ -3,7 +3,7 @@
     --mo-color-scrollbar-thumb: color-mix(in srgb, var(--mo-color-text) 32%, transparent);
     --mo-color-scrollbar-thumb-hover: color-mix(in srgb, var(--mo-color-text) 58%, transparent);
     --mo-color-scrollbar-thumb-active: color-mix(in srgb, var(--mo-color-text) 82%, transparent);
-    --mo-comic-font-mono: 'Komi Manga Mono', 'JetBrains Mono', 'Geist Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+    --mo-font-family-mono: 'Komi Manga Mono', 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
     --mo-card-border-radius: 0px;
     --mo-dialog-border-radius: 0px;
     --mo-input-border-radius: 0px;
@@ -84,8 +84,4 @@
     background: var(--mo-comic-surface);
     border: 2px solid var(--mo-comic-ink);
     box-shadow: 3px 3px 0 var(--mo-comic-shadow);
-}
-
-:where(:root[data-theme^="comic-burst-"] :is(code, pre, kbd)) {
-    font-family: var(--mo-comic-font-mono);
 }

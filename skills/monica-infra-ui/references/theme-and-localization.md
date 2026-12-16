@@ -39,5 +39,6 @@ builder.AddMonica(monica =>
 ## Styling boundaries for consumers
 
 - Use the native `--mo-color-*` roles in Console components. Product documents own their palette and typography independently.
+- Set technical text in `var(--mo-font-family-mono)`. Console lets the browser request the active theme's local fonts as needed. Avoid adding document-wide preloads for diagnostic values that may be absent.
 - Use `MoSideSheet` for modal evidence inspectors. The shell layout owns its navigation drawer.
 - For custom theme authoring, CSS isolation, scrollbar contracts, and portal/overflow audits, use `$monica-ui-development` (`references/theme-css-guide.md`) and `$monica-ui-audit` (`references/layout-and-scrolling.md#p2--broken-layout-containment-sizing-or-scroll-ownership`).

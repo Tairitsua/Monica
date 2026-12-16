@@ -4,6 +4,7 @@
     --mo-color-scrollbar-thumb-hover: color-mix(in srgb, var(--mo-color-accent) 66%, transparent);
     --mo-color-scrollbar-thumb-active: color-mix(in srgb, var(--mo-color-accent) 88%, transparent);
     --mo-vibe-font: 'Geist Mono', 'Microsoft YaHei UI', 'PingFang SC', 'SFMono-Regular', Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace;
+    --mo-font-family-mono: var(--mo-vibe-font);
     --mo-card-border-radius: 0px;
     --mo-dialog-border-radius: 0px;
     --mo-input-border-radius: 0px;
