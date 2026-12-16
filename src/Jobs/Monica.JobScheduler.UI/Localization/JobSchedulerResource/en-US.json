@@ -305,7 +305,7 @@
     "IndependentPeaks": "Independent scales",
     "OtherStates": "Active / cancelled",
     "Peak": "Peak {0}",
-    "ZoomHint": "Click an interval to zoom",
+    "ZoomHint": "Select an interval to zoom · Drag or use Shift + arrow keys to select a range",
     "ZoomSelection": "Zoom to selection",
     "BucketData": "Show interval data",
     "Interval": "Interval",

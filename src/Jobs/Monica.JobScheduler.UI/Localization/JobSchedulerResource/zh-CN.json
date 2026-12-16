@@ -305,7 +305,7 @@
     "IndependentPeaks": "独立刻度",
     "OtherStates": "活动 / 取消",
     "Peak": "峰值 {0}",
-    "ZoomHint": "点击区间放大",
+    "ZoomHint": "选择区间放大 · 拖动或按 Shift + 方向键选择范围",
     "ZoomSelection": "放大选中区间",
     "BucketData": "查看区间数据",
     "Interval": "时间区间",
