@@ -18,7 +18,7 @@
             <span title="@L["Versions:Workbench:Loaded", Versions.Count]">@Versions.Count</span>
         </div>
         <div class="configuration-version-ledger-filter">
-            <ConfigurationSearchBox @ref="_filterField" Value="@Search" ValueChanged="SetSearch" Label="@L["Versions:Workbench:Filter"]" />
+            <MoQuerySearch @ref="_filterField" Query="@Search" ClearLabel="@L["Console:ClearSearch"]" Label="@L["Versions:Workbench:Filter"]" />
             @if (!string.IsNullOrWhiteSpace(Search))
             {
                 <span>@L["Versions:Workbench:Matched", VisibleVersions.Count, Versions.Count]</span>
@@ -126,8 +126,7 @@
     private static readonly int[] PageSizes = [10, 20, 50];
     private readonly ConfigurationOperationLifetime _lifetime = new();
     [Parameter] public string? Search { get; set; }
-    private void SetSearch(string? value) => Navigation.NavigateTo(Navigation.GetUriWithQueryParameter("q", string.IsNullOrWhiteSpace(value) ? null : value), replace: true);
-    private ConfigurationSearchBox? _filterField;
+    private MoQuerySearch? _filterField;
     private long? _deletingVersion;
     private bool DeleteBusy => _deletingVersion is not null;
     private IReadOnlyList<ConfigurationUnifiedVersionSummary> VisibleVersions => string.IsNullOrWhiteSpace(Search)
@@ -170,7 +169,7 @@
                 Notifications.Publish(L["Versions:Delete:Messages:Succeeded", label], MoNoticeKind.Success);
                 if (_filterField is not null)
                 {
-                    try { await _filterField.FocusAsync(); }
+                    try { await _filterField.InputElement.FocusAsync(preventScroll: true); }
                     catch (Exception exception)
                     {
                         // Focus is best effort; it must not prevent reconciliation after persisted deletion.

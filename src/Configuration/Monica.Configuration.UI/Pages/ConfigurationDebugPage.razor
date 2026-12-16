@@ -28,13 +28,13 @@
                 <div class="cfg-dbg-strip-caption"><span>@L["Console:Debug:ProviderStripTitle"]</span><code>@FilteredLines.Count() / @_lines.Count</code></div>
                 <div class="cfg-dbg-meter">@foreach (var group in ProviderGroups)
                 {
-                    <button type="button" class="@group.Role.ToCssClass()" style="@($"flex-grow:{group.Count}")" title="@($"{group.Source.DisplayName} · {group.Count}")" aria-label="@group.Source.DisplayName" @onclick="() => SetProvider(group.Source.SourceKey)"></button>
+                    <button type="button" class="@group.Role.ToCssClass()" style="@($"flex-grow:{group.Count}")" title="@($"{group.Source.DisplayName} · {group.Count}")" aria-label="@group.Source.DisplayName" data-mo-query-key="provider" value="@group.Source.SourceKey" data-mo-toggle data-mo-replace></button>
                 }</div>
-                <div class="cfg-dbg-chips"><button type="button" aria-pressed="@((Provider is null) ? "true" : "false")" @onclick="() => SetProvider(null)">@L["Console:Debug:FilterAllProviders"] <b>@_lines.Count</b></button>
+                <div class="cfg-dbg-chips"><button type="button" aria-pressed="@((Provider is null) ? "true" : "false")" data-mo-query-key="provider" data-mo-replace>@L["Console:Debug:FilterAllProviders"] <b>@_lines.Count</b></button>
                     @foreach (var group in ProviderGroups)
-                    { <button type="button" class="@group.Role.ToCssClass()" aria-pressed="@((Provider == group.Source.SourceKey) ? "true" : "false")" @onclick="() => SetProvider(group.Source.SourceKey)"><i></i>@group.Source.DisplayName <b>@group.Count</b></button> }
+                    { <button type="button" class="@group.Role.ToCssClass()" aria-pressed="@((Provider == group.Source.SourceKey) ? "true" : "false")" data-mo-query-key="provider" value="@group.Source.SourceKey" data-mo-toggle data-mo-replace><i></i>@group.Source.DisplayName <b>@group.Count</b></button> }
                     <MoAuthorize Permission="@ConfigurationPermissions.ViewSensitive" Context="access">
-                        <button type="button" class="cfg-sensitive-filter" aria-pressed="@((Sensitive == true) ? "true" : "false")" @onclick="ToggleSensitiveFilter"><MoIcon Icon="@MoIcons.Lock" Size="12px" />@L["Console:Debug:FilterSensitiveOnly"] <b>@SensitiveLineCount</b></button>
+                        <button type="button" class="cfg-sensitive-filter" aria-pressed="@((Sensitive == true) ? "true" : "false")" data-mo-query-key="sensitive" value="true" data-mo-toggle data-mo-replace><MoIcon Icon="@MoIcons.Lock" Size="12px" />@L["Console:Debug:FilterSensitiveOnly"] <b>@SensitiveLineCount</b></button>
                     </MoAuthorize>
                 </div>
             </div>
@@ -70,7 +70,7 @@
             <div class="cfg-debug-masking" role="note"><span class="cfg-debug-tile mo-vl-role--warning"><MoIcon Icon="@MoIcons.Lock" Size="18px" /></span><p>@L["Debug:SensitiveNotice", SensitiveLineCount]</p></div>
         }
         <div class="configuration-debug-filter">
-            <ConfigurationSearchBox Value="@Search" ValueChanged="SetSearch"
+            <MoQuerySearch Query="@Search" ClearLabel="@L["Console:ClearSearch"]"
                                     Label="@L["Debug:Workbench:SearchLabel"]"
                                     Placeholder="@L["Debug:SearchPlaceholder"]" />
             <small>@(L["Debug:Workbench:SearchHelp"])</small>

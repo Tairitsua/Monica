@@ -33,7 +33,7 @@
     border-radius: 999px;
     background: var(--mo-color-accent);
 }
-.cfg-cat-item.is-kbd-active {
+.cfg-cat-item[data-cfg-current] {
     background: color-mix(in srgb, var(--mo-color-accent) 12%, var(--mo-color-surface));
     box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--mo-color-accent) 52%, transparent);
 }
