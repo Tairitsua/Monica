@@ -1,6 +1,5 @@
 @using Monica.EventBus.UI.Pages
 @using Monica.EventBus.UI.UIEventBus.Support
-@implements IAsyncDisposable
 @inject IStringLocalizer<EventBusResource> L
 @inject IJSRuntime JS
 @inject NavigationManager Navigation
@@ -87,7 +86,6 @@
     [CascadingParameter] public EventBusWorkbench Workbench { get; set; } = null!;
 
     private ElementReference _grid;
-    private EventBusGridKeyboard? _keyboard;
     private (int Row, int Column) _focus;
     private (int Row, int Column)? _hover;
 
@@ -146,13 +144,6 @@
             column == EventBusCoverage.Local ? ("scope", "Local") : ("runtime", column.ToString())));
     }
 
-    protected override Task OnAfterRenderAsync(bool firstRender)
-    {
-        if (!firstRender) return Task.CompletedTask;
-        _keyboard = new EventBusGridKeyboard(JS, _grid, wrap: true);
-        return _keyboard.Ready;
-    }
-
-    /// <summary>Retires the circulation matrix's DOM keyboard attachment.</summary>
-    public ValueTask DisposeAsync() => _keyboard?.DisposeAsync() ?? ValueTask.CompletedTask;
+    protected override Task OnAfterRenderAsync(bool firstRender) =>
+        firstRender ? EventBusGridKeyboard.AttachAsync(JS, _grid, wrap: true) : Task.CompletedTask;
 }

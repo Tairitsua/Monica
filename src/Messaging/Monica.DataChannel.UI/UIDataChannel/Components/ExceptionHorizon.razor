@@ -2,7 +2,6 @@
 @inject IStringLocalizer<DataChannelResource> L
 @inject MoTimeFormatter UiTime
 @inject IJSRuntime JS
-@implements IAsyncDisposable
 
 @{
     var lanes = View.ExceptionRows(Query).Where(c => Query.AllLanes || c.Lifetime > 0 || c.Retained > 0).ToArray();
@@ -97,24 +96,10 @@
     [Parameter] public EventCallback<DataChannelQuery> OnQuery { get; set; }
 
     private ElementReference _root;
-    private Task? _keyboardBinding;
     private string? _focusedId;
 
     protected override Task OnAfterRenderAsync(bool firstRender) =>
-        firstRender ? _keyboardBinding = BindKeyboardAsync() : Task.CompletedTask;
-
-    private async Task BindKeyboardAsync()
-    {
-        try
-        {
-            await using var module = await JS.InvokeAsync<IJSObjectReference>("import", "./_content/Monica.DataChannel.UI/js/data-channel-horizon.js");
-            await module.InvokeVoidAsync("bindHorizonKeys", _root);
-        }
-        catch (JSDisconnectedException) { }
-    }
-
-    /// <summary>Observes the initial binding. The DOM element owns its listener and retires with the view.</summary>
-    public ValueTask DisposeAsync() => new(_keyboardBinding ?? Task.CompletedTask);
+        firstRender ? DataChannelBindings.AttachAsync(JS, _root, "bindHorizonKeys") : Task.CompletedTask;
 
     private Task UpdateLanes(bool all)
     {

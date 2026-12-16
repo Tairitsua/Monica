@@ -1,5 +1,7 @@
+import { bind } from "../../Monica.UI.Primitives/binding.js";
+
 export function bindHorizonKeys(root) {
-    if (!root) return;
+    if (!root?.isConnected) return;
     root.addEventListener("keydown", event => {
         const lane = event.target.closest(".dc-eh-lane");
         if (!lane || !["ArrowDown", "ArrowUp", "Home", "End"].includes(event.key)) return;
@@ -17,6 +19,7 @@ export function bindHorizonKeys(root) {
 }
 
 export function bindMap(root) {
+    if (!root?.isConnected) return;
     root.addEventListener("keydown", event => {
         const label = event.target.closest(".dk-label");
         if (!label || !["ArrowDown", "ArrowUp", "Home", "End"].includes(event.key)) return;
@@ -41,23 +44,29 @@ export function bindMap(root) {
     for (const type of ["pointerout", "focusout"]) root.addEventListener(type, event => highlight(event, false));
 }
 
-export function observeTimeline(root, receiver) {
-    let previous = 30;
-    const observer = new ResizeObserver(([entry]) => {
-        const width = entry.contentRect.width;
-        const bins = width < 480 ? 10 : width < 1080 ? 20 : 30;
-        if (previous === bins) return;
-        previous = bins;
-        receiver.invokeMethodAsync("Resize", bins);
+export function observeTimeline(id, receiver) {
+    bind(id, (root, signal) => {
+        let previous = 30;
+        const observer = new ResizeObserver(([entry]) => {
+            if (signal.aborted || !root.isConnected) return;
+            const width = entry.contentRect.width;
+            const bins = width < 480 ? 10 : width < 1080 ? 20 : 30;
+            if (previous === bins) return;
+            previous = bins;
+            receiver.invokeMethodAsync("Resize", bins).catch(error => {
+                if (!signal.aborted) throw error;
+            });
+        });
+        signal.addEventListener("abort", () => observer.disconnect(), { once: true });
+        observer.observe(root);
+        root.addEventListener("keydown", event => {
+            if (event.target.closest(".dk-event") && ["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) {
+                event.preventDefault();
+            }
+        }, { signal });
     });
-    observer.observe(root);
-    root.addEventListener("keydown", event => {
-        if (event.target.closest(".dk-event") && ["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) {
-            event.preventDefault();
-        }
-    });
-    return {
-        disconnect: () => observer.disconnect(),
-        focusSelection: () => root.querySelector('.dk-event[aria-pressed="true"]')?.focus()
-    };
+}
+
+export function focusSelection(id) {
+    document.getElementById(id)?.querySelector('.dk-event[aria-pressed="true"]')?.focus();
 }
