@@ -1,0 +1,48 @@
+@if (Terms.Count == 0)
+{
+    @Text
+}
+else if (!string.IsNullOrEmpty(Text))
+{
+    @foreach (var part in Highlight(Text, Terms))
+    {
+        if (part.Match)
+        {
+            <mark class="mo-search-hit">@part.Text</mark>
+        }
+        else
+        {
+            @part.Text
+        }
+    }
+}
+
+@code {
+    /// <summary>Gets plain text already authorized for display. Razor encodes both matched and unmatched text.</summary>
+    [Parameter] public string? Text { get; set; }
+
+    /// <summary>Gets the literal search terms. Empty terms are ignored. Earlier matches win, then longer ones.</summary>
+    [Parameter, EditorRequired] public IReadOnlyList<string> Terms { get; set; } = [];
+
+    internal static IEnumerable<(string Text, bool Match)> Highlight(string text, IReadOnlyList<string> terms)
+    {
+        var offset = 0;
+        while (offset < text.Length)
+        {
+            var next = text.Length;
+            var length = 0;
+            foreach (var term in terms)
+            {
+                if (term.Length == 0) continue;
+                var start = text.IndexOf(term, offset, StringComparison.OrdinalIgnoreCase);
+                if (start < 0 || start > next || (start == next && term.Length <= length)) continue;
+                next = start;
+                length = term.Length;
+            }
+
+            if (next > offset) yield return (text[offset..next], false);
+            if (length > 0) yield return (text.Substring(next, length), true);
+            offset = next + length;
+        }
+    }
+}
