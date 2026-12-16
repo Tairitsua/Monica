@@ -68,13 +68,15 @@ function connect(root, signal, receiver) {
 
     root.addEventListener('click', event => {
         if (event.target.closest('[data-mo-popover]') !== root) return;
-        const action = event.target.closest('[role="menuitem"], [data-mo-trigger]');
+        const action = event.target.closest('[role="menuitem"], [data-mo-trigger], [data-mo-popover-close]');
         if (!action || action.matches('[aria-disabled="true"], [disabled]')) return;
         if (action.hasAttribute('data-mo-trigger')) {
             const index = levels.findIndex(level => level.trigger === action);
             if (index < 0) show(action);
             else if (index === 0) dismiss(true);
             else closeTo(index, true);
+        } else if (action.hasAttribute('data-mo-popover-close')) {
+            dismiss(true);
         } else if (!atCursor) {
             // Cursor menus retire through the action owner, which may reject a command.
             closeTo(0, true);
