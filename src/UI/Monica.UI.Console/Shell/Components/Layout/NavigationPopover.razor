@@ -4,6 +4,7 @@
 @inject NavigationManager Navigation
 @inject IStringLocalizer<SharedResource> L
 @inject IJSRuntime JSRuntime
+@inject Monica.UI.Hosting.UIBrowserLifetime BrowserLifetime
 @implements IAsyncDisposable
 
 <div class="mo-navigation-popover @Class">
@@ -128,7 +129,7 @@
 
     protected override void OnInitialized()
     {
-        _hoverInterop = new NavigationPopoverInteropSession(JSRuntime, this);
+        _hoverInterop = new NavigationPopoverInteropSession(JSRuntime, this, BrowserLifetime);
         Navigation.LocationChanged += HandleLocationChanged;
     }
 

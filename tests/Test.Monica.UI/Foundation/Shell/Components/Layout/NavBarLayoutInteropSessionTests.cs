@@ -1,4 +1,7 @@
 using AwesomeAssertions;
+using Microsoft.AspNetCore.Components.Server;
+using Microsoft.Extensions.Options;
+using Monica.UI.Hosting;
 using Microsoft.AspNetCore.Components;
 using Microsoft.JSInterop;
 using Monica.UI.Shell.Components.Layout;
@@ -10,53 +13,38 @@ namespace Test.Monica.UI.Shell.Components.Layout;
 public sealed class NavBarLayoutInteropSessionTests
 {
     [Fact]
-    public async Task Concurrent_initialization_imports_and_creates_one_observer()
+    public async Task Concurrent_initializations_share_one_observer()
     {
-        var importStarted = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
-        var importCompletion = new TaskCompletionSource<IJSObjectReference>(
-            TaskCreationOptions.RunContinuationsAsynchronously);
-        var observer = new ControlledJsReference();
-        var module = CreateModule(observer);
-        var runtime = new ControlledJsRuntime(() =>
-        {
-            importStarted.TrySetResult(true);
-            return new ValueTask<IJSObjectReference>(importCompletion.Task);
-        });
-        await using var session = CreateSession(runtime);
+        var pending = new TaskCompletionSource<object?>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var runtime = new ControlledJsReference((_, _) => new(pending.Task));
+        using var lifetime = CreateLifetime();
+        await using var session = new NavBarLayoutInteropSession(runtime, new NavBar(), lifetime);
 
-        var firstInitialization = InitializeAsync(session);
-        await importStarted.Task.WaitAsync(TestContext.Current.CancellationToken);
-        var secondInitialization = InitializeAsync(session);
-        importCompletion.SetResult(module);
-        await Task.WhenAll(firstInitialization, secondInitialization);
+        var first = InitializeAsync(session);
+        var second = InitializeAsync(session);
+        pending.SetResult(new ControlledJsReference());
+        await Task.WhenAll(first, second);
 
-        runtime.ImportCalls.Should().Be(1);
-        module.InvocationIdentifiers.Should().ContainSingle()
-            .Which.Should().Be("createNavBarLayoutObserver");
+        runtime.InvocationIdentifiers.Should().Equal("MoShell.createNavBarLayoutObserver");
     }
 
     [Fact]
-    public async Task Dispose_during_late_import_releases_module_without_creating_observer()
+    public async Task Temporary_disconnect_preserves_creation_until_permanent_closure_unblocks_disposal()
     {
-        var importStarted = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
-        var importCompletion = new TaskCompletionSource<IJSObjectReference>(
-            TaskCreationOptions.RunContinuationsAsynchronously);
-        var module = new ControlledJsReference();
-        var runtime = new ControlledJsRuntime(() =>
-        {
-            importStarted.TrySetResult(true);
-            return new ValueTask<IJSObjectReference>(importCompletion.Task);
-        });
-        var session = CreateSession(runtime);
+        using var lifetime = CreateLifetime();
+        var runtime = new PendingRuntime();
+        var session = new NavBarLayoutInteropSession(runtime, new NavBar(), lifetime);
 
         var initialization = InitializeAsync(session);
-        await importStarted.Task.WaitAsync(TestContext.Current.CancellationToken);
+        await lifetime.OnConnectionDownAsync(null!, CancellationToken.None);
         var disposal = session.DisposeAsync().AsTask();
-        importCompletion.SetResult(module);
-        await Task.WhenAll(initialization, disposal);
+        disposal.IsCompleted.Should().BeFalse();
+        runtime.Callback!.Value.Should().NotBeNull();
 
-        module.InvocationIdentifiers.Should().BeEmpty();
-        module.DisposeCalls.Should().Be(1);
+        await lifetime.OnCircuitClosedAsync(null!, CancellationToken.None);
+        await Task.WhenAll(initialization, disposal).WaitAsync(TestContext.Current.CancellationToken);
+        Action readCallback = () => _ = runtime.Callback!.Value;
+        readCallback.Should().Throw<ObjectDisposedException>();
     }
 
     [Fact]
@@ -68,15 +56,15 @@ public sealed class NavBarLayoutInteropSessionTests
             TaskCreationOptions.RunContinuationsAsynchronously);
         var observer = new ControlledJsReference();
         DotNetObjectReference<NavBar>? callbackReference = null;
-        var module = new ControlledJsReference((identifier, arguments) =>
+        var runtime = new ControlledJsReference((identifier, arguments) =>
         {
-            identifier.Should().Be("createNavBarLayoutObserver");
+            identifier.Should().Be("MoShell.createNavBarLayoutObserver");
             callbackReference = (DotNetObjectReference<NavBar>)arguments![4]!;
             observerCreationStarted.TrySetResult(true);
             return new ValueTask<object?>(observerCreationCompletion.Task);
         });
-        var runtime = new ControlledJsRuntime(() => ValueTask.FromResult<IJSObjectReference>(module));
-        var session = CreateSession(runtime);
+        using var lifetime = CreateLifetime();
+        var session = new NavBarLayoutInteropSession(runtime, new NavBar(), lifetime);
 
         var initialization = InitializeAsync(session);
         await observerCreationStarted.Task.WaitAsync(TestContext.Current.CancellationToken);
@@ -86,7 +74,6 @@ public sealed class NavBarLayoutInteropSessionTests
 
         observer.InvocationIdentifiers.Should().ContainSingle().Which.Should().Be("dispose");
         observer.DisposeCalls.Should().Be(1);
-        module.DisposeCalls.Should().Be(1);
         callbackReference.Should().NotBeNull();
         Action readDisposedCallback = () => _ = callbackReference!.Value;
         readDisposedCallback.Should().Throw<ObjectDisposedException>();
@@ -96,9 +83,9 @@ public sealed class NavBarLayoutInteropSessionTests
     public async Task Concurrent_repeated_disposal_waits_for_one_complete_cleanup()
     {
         var observer = new ControlledJsReference();
-        var module = CreateModule(observer);
-        var runtime = new ControlledJsRuntime(() => ValueTask.FromResult<IJSObjectReference>(module));
-        var session = CreateSession(runtime);
+        var runtime = new ControlledJsReference((_, _) => ValueTask.FromResult<object?>(observer));
+        using var lifetime = CreateLifetime();
+        var session = new NavBarLayoutInteropSession(runtime, new NavBar(), lifetime);
         await InitializeAsync(session);
 
         var disposals = Enumerable.Range(0, 8)
@@ -108,7 +95,6 @@ public sealed class NavBarLayoutInteropSessionTests
 
         observer.InvocationIdentifiers.Should().ContainSingle().Which.Should().Be("dispose");
         observer.DisposeCalls.Should().Be(1);
-        module.DisposeCalls.Should().Be(1);
     }
 
     [Fact]
@@ -119,12 +105,9 @@ public sealed class NavBarLayoutInteropSessionTests
                 new JSDisconnectedException("circuit disconnected")),
             dispose: () => ValueTask.FromException(
                 new JSDisconnectedException("circuit disconnected")));
-        var module = CreateModule(
-            observer,
-            () => ValueTask.FromException(
-                new JSDisconnectedException("circuit disconnected")));
-        var runtime = new ControlledJsRuntime(() => ValueTask.FromResult<IJSObjectReference>(module));
-        var session = CreateSession(runtime);
+        var runtime = new ControlledJsReference((_, _) => ValueTask.FromResult<object?>(observer));
+        using var lifetime = CreateLifetime();
+        var session = new NavBarLayoutInteropSession(runtime, new NavBar(), lifetime);
         await InitializeAsync(session);
 
         Func<Task> dispose = () => session.DisposeAsync().AsTask();
@@ -132,22 +115,25 @@ public sealed class NavBarLayoutInteropSessionTests
         await dispose.Should().NotThrowAsync();
         observer.InvocationIdentifiers.Should().ContainSingle().Which.Should().Be("dispose");
         observer.DisposeCalls.Should().Be(1);
-        module.DisposeCalls.Should().Be(1);
     }
 
-    private static NavBarLayoutInteropSession CreateSession(IJSRuntime runtime) =>
-        new(runtime, new NavBar());
+    private static UIBrowserLifetime CreateLifetime() => new(Options.Create(new CircuitOptions()));
 
     private static Task InitializeAsync(NavBarLayoutInteropSession session) =>
         session.InitializeAsync(default(ElementReference), default, 6, 8);
 
-    private static ControlledJsReference CreateModule(
-        IJSObjectReference observer,
-        Func<ValueTask>? dispose = null) => new(
-        (identifier, _) =>
+    private sealed class PendingRuntime : IJSRuntime
+    {
+        public DotNetObjectReference<NavBar>? Callback { get; private set; }
+
+        public ValueTask<T> InvokeAsync<T>(string identifier, object?[]? args)
+            => throw new InvalidOperationException("Expected the circuit token.");
+
+        public async ValueTask<T> InvokeAsync<T>(string identifier, CancellationToken cancellationToken, object?[]? args)
         {
-            identifier.Should().Be("createNavBarLayoutObserver");
-            return ValueTask.FromResult<object?>(observer);
-        },
-        dispose);
+            Callback = (DotNetObjectReference<NavBar>)args![^1]!;
+            await Task.Delay(Timeout.Infinite, cancellationToken);
+            return default!;
+        }
+    }
 }

@@ -303,7 +303,7 @@ internal sealed class ControlledJsRuntime(
 
 internal sealed class ControlledJsReference(
     Func<string, object?[]?, ValueTask<object?>>? invoke = null,
-    Func<ValueTask>? dispose = null) : IJSObjectReference
+    Func<ValueTask>? dispose = null) : IJSObjectReference, IJSRuntime
 {
     public List<string> InvocationIdentifiers { get; } = [];
     public int DisposeCalls { get; private set; }

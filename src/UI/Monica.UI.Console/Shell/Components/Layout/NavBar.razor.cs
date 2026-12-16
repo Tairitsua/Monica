@@ -8,6 +8,7 @@ using Microsoft.Extensions.Options;
 using Microsoft.JSInterop;
 using Monica.Core.Localization.Abstractions;
 using Monica.Modules;
+using Monica.UI.Hosting;
 using Monica.UI.Icons;
 using Monica.UI.Localization;
 using Monica.UI.Shell.Models;
@@ -27,6 +28,7 @@ public partial class NavBar : IAsyncDisposable
     [Inject] private NavigationManager NavigationManager { get; set; } = default!;
     [Inject] private PageAccessEvaluator PageAccess { get; set; } = default!;
     [Inject] private ShellHomeResolver HomeResolver { get; set; } = default!;
+    [Inject] private UIBrowserLifetime BrowserLifetime { get; set; } = default!;
     [Inject] private IJSRuntime JSRuntime { get; set; } = default!;
     [Inject] private IServiceProvider ServiceProvider { get; set; } = default!;
     [Inject] private ShellState Shell { get; set; } = default!;
@@ -112,7 +114,7 @@ public partial class NavBar : IAsyncDisposable
 
     protected override async Task OnInitializedAsync()
     {
-        _layoutInterop = new NavBarLayoutInteropSession(JSRuntime, this);
+        _layoutInterop = new NavBarLayoutInteropSession(JSRuntime, this, BrowserLifetime);
         NavigationManager.LocationChanged += HandleLocationChanged;
         Shell.OnChanged += HandleShellChanged;
         _authenticationStateProvider = ServiceProvider.GetService<AuthenticationStateProvider>();

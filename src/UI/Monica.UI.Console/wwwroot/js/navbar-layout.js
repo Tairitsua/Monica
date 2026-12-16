@@ -54,12 +54,6 @@ export function focusFirstNavigation(root) {
     target?.focus({ preventScroll: true });
 }
 
-export function focusContextNavigation(tree) {
-    if (tree?.isConnected && !window.matchMedia("(max-width: 929px)").matches) {
-        focusFirstNavigation(tree);
-    }
-}
-
 export function createNavBarLayoutObserver(
     desktopNav,
     measurementRail,
@@ -152,6 +146,7 @@ export function createNavBarLayoutObserver(
     scheduleMeasurement();
 
     return {
+        focusFirst: focusFirstNavigation,
         async dispose() {
             if (disposed) {
                 return;

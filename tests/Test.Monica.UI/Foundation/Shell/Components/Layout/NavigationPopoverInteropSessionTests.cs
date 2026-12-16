@@ -1,4 +1,7 @@
 using AwesomeAssertions;
+using Microsoft.AspNetCore.Components.Server;
+using Microsoft.Extensions.Options;
+using Monica.UI.Hosting;
 using Microsoft.JSInterop;
 using Monica.UI.Shell.Components.Layout;
 using Test.Monica.UI.UIModuleSystem;
@@ -17,25 +20,23 @@ public sealed class NavigationPopoverInteropSessionTests
                 ? ValueTask.FromException<object?>(new TaskCanceledException())
                 : ValueTask.FromResult<object?>(null),
             () => ValueTask.FromException(new TaskCanceledException()));
-        var module = new ControlledJsReference(
+        var runtime = new ControlledJsReference(
             (_, arguments) =>
             {
                 callback = (DotNetObjectReference<NavigationPopover>)arguments![^1]!;
                 return ValueTask.FromResult<object?>(observer);
-            },
-            () => ValueTask.FromException(new TaskCanceledException()));
-        var runtime = new ControlledJsRuntime(() => ValueTask.FromResult<IJSObjectReference>(module));
-        var session = new NavigationPopoverInteropSession(runtime, new NavigationPopover());
+            });
+        using var lifetime = new UIBrowserLifetime(Options.Create(new CircuitOptions()));
+        var session = new NavigationPopoverInteropSession(runtime, new NavigationPopover(), lifetime);
         await SynchronizeAsync(session);
 
         await session.DisposeAsync();
         await session.DisposeAsync();
         await SynchronizeAsync(session);
 
-        observer.InvocationIdentifiers.Should().Equal("synchronize", "dispose");
+        observer.InvocationIdentifiers.Should().Equal("dispose");
         observer.DisposeCalls.Should().Be(1);
-        module.DisposeCalls.Should().Be(1);
-        runtime.ImportCalls.Should().Be(1);
+        runtime.InvocationIdentifiers.Should().Equal("MoShell.createNavigationPopoverObserver");
         AssertCallbackDisposed(callback!);
     }
 
@@ -45,15 +46,15 @@ public sealed class NavigationPopoverInteropSessionTests
         var observer = new ControlledJsReference((identifier, _) => identifier == "synchronize"
             ? ValueTask.FromException<object?>(new TaskCanceledException())
             : ValueTask.FromResult<object?>(null));
-        var module = new ControlledJsReference((_, _) => ValueTask.FromResult<object?>(observer));
-        var runtime = new ControlledJsRuntime(() => ValueTask.FromResult<IJSObjectReference>(module));
-        var session = new NavigationPopoverInteropSession(runtime, new NavigationPopover());
+        var runtime = new ControlledJsReference((_, _) => ValueTask.FromResult<object?>(observer));
+        using var lifetime = new UIBrowserLifetime(Options.Create(new CircuitOptions()));
+        var session = new NavigationPopoverInteropSession(runtime, new NavigationPopover(), lifetime);
 
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => SynchronizeAsync(session));
+        await SynchronizeAsync(session);
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => SynchronizeAsync(session, open: true));
         observer.DisposeCalls.Should().Be(0);
         await session.DisposeAsync();
         observer.DisposeCalls.Should().Be(1);
-        module.DisposeCalls.Should().Be(1);
     }
 
     [Fact]
@@ -70,14 +71,14 @@ public sealed class NavigationPopoverInteropSessionTests
             drainStarted.SetResult(true);
             return new ValueTask<object?>(drainCompletion.Task);
         });
-        var module = new ControlledJsReference((_, arguments) =>
+        var runtime = new ControlledJsReference((_, arguments) =>
         {
             callback = (DotNetObjectReference<NavigationPopover>)arguments![^1]!;
             factoryStarted.SetResult(true);
             return new ValueTask<object?>(factoryCompletion.Task);
         });
-        var runtime = new ControlledJsRuntime(() => ValueTask.FromResult<IJSObjectReference>(module));
-        var session = new NavigationPopoverInteropSession(runtime, new NavigationPopover());
+        using var lifetime = new UIBrowserLifetime(Options.Create(new CircuitOptions()));
+        var session = new NavigationPopoverInteropSession(runtime, new NavigationPopover(), lifetime);
 
         var synchronization = SynchronizeAsync(session);
         await factoryStarted.Task.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
@@ -95,7 +96,6 @@ public sealed class NavigationPopoverInteropSessionTests
             .WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
         observer.InvocationIdentifiers.Should().Equal("dispose");
         observer.DisposeCalls.Should().Be(1);
-        module.DisposeCalls.Should().Be(1);
         AssertCallbackDisposed(callback);
     }
 
@@ -107,13 +107,13 @@ public sealed class NavigationPopoverInteropSessionTests
         var observer = new ControlledJsReference((identifier, _) => identifier == "dispose"
             ? ValueTask.FromException<object?>(failure)
             : ValueTask.FromResult<object?>(null));
-        var module = new ControlledJsReference((_, arguments) =>
+        var runtime = new ControlledJsReference((_, arguments) =>
         {
             callback = (DotNetObjectReference<NavigationPopover>)arguments![^1]!;
             return ValueTask.FromResult<object?>(observer);
         });
-        var runtime = new ControlledJsRuntime(() => ValueTask.FromResult<IJSObjectReference>(module));
-        var session = new NavigationPopoverInteropSession(runtime, new NavigationPopover());
+        using var lifetime = new UIBrowserLifetime(Options.Create(new CircuitOptions()));
+        var session = new NavigationPopoverInteropSession(runtime, new NavigationPopover(), lifetime);
         await SynchronizeAsync(session);
 
         var observed = await Assert.ThrowsAsync<InvalidOperationException>(() => session.DisposeAsync().AsTask());
@@ -122,34 +122,54 @@ public sealed class NavigationPopoverInteropSessionTests
         observed.Should().BeSameAs(failure);
         repeated.Should().BeSameAs(failure);
         observer.DisposeCalls.Should().Be(1);
-        module.DisposeCalls.Should().Be(1);
         AssertCallbackDisposed(callback!);
     }
 
     [Fact]
-    public async Task SynchronizeAsync_WhenFactoryAndReferenceCleanupFail_ShouldPreserveBothAndReleaseAdmission()
+    public async Task SynchronizeAsync_WhenFactoryFails_ShouldReleaseCallbackAndPreserveFailure()
     {
         var factoryFailure = new InvalidOperationException("Observer factory failed.");
-        var cleanupFailure = new InvalidOperationException("Module release failed.");
         DotNetObjectReference<NavigationPopover>? callback = null;
-        var module = new ControlledJsReference((_, arguments) =>
+        var runtime = new ControlledJsReference((_, arguments) =>
         {
             callback = (DotNetObjectReference<NavigationPopover>)arguments![^1]!;
             return ValueTask.FromException<object?>(factoryFailure);
-        }, () => ValueTask.FromException(cleanupFailure));
-        var runtime = new ControlledJsRuntime(() => ValueTask.FromResult<IJSObjectReference>(module));
-        var session = new NavigationPopoverInteropSession(runtime, new NavigationPopover());
+        });
+        using var lifetime = new UIBrowserLifetime(Options.Create(new CircuitOptions()));
+        var session = new NavigationPopoverInteropSession(runtime, new NavigationPopover(), lifetime);
 
-        var observed = await Assert.ThrowsAsync<AggregateException>(() => SynchronizeAsync(session));
-        observed.InnerExceptions.Should().Contain(factoryFailure).And.Contain(cleanupFailure);
+        var observed = await Assert.ThrowsAsync<InvalidOperationException>(() => SynchronizeAsync(session));
+        observed.Should().BeSameAs(factoryFailure);
         await session.DisposeAsync().AsTask()
             .WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
-        module.DisposeCalls.Should().Be(1);
         AssertCallbackDisposed(callback!);
     }
 
-    private static Task SynchronizeAsync(NavigationPopoverInteropSession session) =>
-        session.SynchronizeAsync(default, "test-navigation", true, false, false, false, false, 0);
+    [Fact]
+    public async Task ClickOnlyMenu_ObservesArrowKeysAndSkipsUnchangedClosedRenders()
+    {
+        var observer = new ControlledJsReference();
+        var runtime = new ControlledJsReference((_, args) =>
+        {
+            args![2].Should().Be(false);
+            return ValueTask.FromResult<object?>(observer);
+        });
+        using var lifetime = new UIBrowserLifetime(Options.Create(new CircuitOptions()));
+        await using var session = new NavigationPopoverInteropSession(runtime, new NavigationPopover(), lifetime);
+
+        await SynchronizeAsync(session, enabled: false);
+        await SynchronizeAsync(session, enabled: false);
+        observer.InvocationIdentifiers.Should().BeEmpty();
+        await SynchronizeAsync(session, open: true, enabled: false);
+        await SynchronizeAsync(session, enabled: false);
+        await SynchronizeAsync(session, enabled: false);
+        await SynchronizeAsync(session, enabled: true);
+        observer.InvocationIdentifiers.Should().Equal("synchronize", "synchronize", "synchronize");
+        runtime.InvocationIdentifiers.Should().Equal("MoShell.createNavigationPopoverObserver");
+    }
+
+    private static Task SynchronizeAsync(NavigationPopoverInteropSession session, bool open = false, bool enabled = true) =>
+        session.SynchronizeAsync(default, "test-navigation", enabled, open, false, false, false, 0);
 
     private static TaskCompletionSource<T> NewCompletion<T>() =>
         new(TaskCreationOptions.RunContinuationsAsynchronously);
