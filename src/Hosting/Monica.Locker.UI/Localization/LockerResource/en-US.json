@@ -213,6 +213,7 @@
     "ProbeTitle": "Probe an exact resource key",
     "ReadoutIdle": "Hover or focus any lease row for exact acquired, confirmed, observed, and expiry instants; press Enter to inspect.",
     "RefreshPolicy": "Polling pauses in background tabs. Inventory reads share the host’s {0} cache.",
+    "ClearSearch": "Clear search",
     "Search": "Search role, resource key, or holder…",
     "ShownCount": "{0} of {1} shown",
     "SortLabel": "Sort",

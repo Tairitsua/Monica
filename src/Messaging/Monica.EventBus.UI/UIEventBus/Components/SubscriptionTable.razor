@@ -4,55 +4,70 @@
 @inject IStringLocalizer<EventBusResource> L
 
 <div class="subscription-table-wrapper">
-    <MudTable T="SubscriptionViewModel" Items="Subscriptions" Hover="true" Breakpoint="Breakpoint.Xs"
-              Loading="Loading" RowsPerPage="20" Square="true" Elevation="0" LoadingProgressColor="Color.Primary">
-        <HeaderContent>
-            <MudTh>@L["Registry:EventRoute"]</MudTh>
-            <MudTh>@L["SubscriptionTable:Columns:Handler"]</MudTh>
-            <MudTh>@L["Registry:ProviderScope"]</MudTh>
-            <MudTh>@L["Registry:Registration"]</MudTh>
-            <MudTh>@L["Registry:ReportedRuntime"]</MudTh>
-            <MudTh>@L["SubscriptionTable:Columns:Actions"]</MudTh>
-        </HeaderContent>
-        <RowTemplate>
-            <MudTd DataLabel="@L["Registry:EventRoute"]"><div class="subscription-cell">
-                <MudButton Variant="Variant.Text" Class="subscription-inspect" OnClick="() => OnRowClick.InvokeAsync(context)"
-                           aria-label="@L["Registry:Inspect", context.EventType]" title="@context.EventType">@context.EventTypeShortName</MudButton>
-                <code class="subscription-topic" title="@context.TopicName">@context.TopicName</code>
-                <span class="subscription-discovery">@L.GetDiscoveryModeText(context.IsAutoDiscovered)</span>
-            </div></MudTd>
-            <MudTd DataLabel="@L["SubscriptionTable:Columns:Handler"]"><div class="subscription-cell">
-                <span class="subscription-handler" title="@(context.HandlerType ?? context.ActionMethodSignature)">@L.GetHandlerDisplayText(context)</span>
-                <span class="subscription-id" title="@context.SubscriptionId">@context.SubscriptionId</span>
-            </div></MudTd>
-            <MudTd DataLabel="@L["Registry:ProviderScope"]"><div class="subscription-cell">
-                <code class="subscription-key">@EventBusPresentation.KeyText(context.ServiceKey, L)</code>
-                <span class="subscription-scope">@L.GetSubscriptionScopeText(context.Scope)</span>
-            </div></MudTd>
-            <MudTd DataLabel="@L["Registry:Registration"]"><div class="subscription-cell"><EventBusStatusBadge Tone="context.StateColor">@L.GetSubscriptionStateText(context.State)</EventBusStatusBadge></div></MudTd>
-            <MudTd DataLabel="@L["Registry:ReportedRuntime"]"><div class="subscription-cell">
-                @if (context.TopicStatus is { } status)
-                {
-                    <EventBusStatusBadge Tone="@EventBusPresentation.RuntimeColor(status.State)">@L.GetTopicRuntimeStateText(status.State)</EventBusStatusBadge>
-                }
-                else
-                {
-                    <span class="subscription-no-runtime">@L[context.Scope == EventSubscriptionScope.Local ? "Registry:LocalRuntime" : "Registry:NotReported"]</span>
-                }
-                @if (ActiveTestListenerIds.Contains(context.SubscriptionId))
-                {
-                    <span class="subscription-listening">@L["SubscriptionTable:Labels:TestListening"]</span>
-                }
-            </div></MudTd>
-            <MudTd DataLabel="@L["SubscriptionTable:Columns:Actions"]"><div class="subscription-cell">
-                <SubscriptionLifecycleControl Subscription="context" IsBusy="IsBusy" OnActivate="() => OnActivate.InvokeAsync(context)"
-                    OnDeactivate="() => OnDeactivate.InvokeAsync(context)" OnUnsubscribe="() => OnUnsubscribe.InvokeAsync(context)"
-                    OnTest="() => OnTest.InvokeAsync(context)" IsTestListening="ActiveTestListenerIds.Contains(context.SubscriptionId)" />
-            </div></MudTd>
-        </RowTemplate>
-        <PagerContent><MudTablePager FirstIcon="@MoIcons.FirstPage" BeforeIcon="@MoIcons.ChevronLeft" NextIcon="@MoIcons.ChevronRight" LastIcon="@MoIcons.LastPage" PageSizeOptions="@(new[] { 10, 20, 50, 100 })" /></PagerContent>
-        <NoRecordsContent><div class="subscription-empty">@L[HasRegistrations ? "Registry:NoMatches" : "Registry:EmptyHost"]</div></NoRecordsContent>
-    </MudTable>
+    <PagedSubscriptions Items="@(Subscriptions ?? [])" Context="rows">
+        <div class="mo-table-scroll">
+            <table class="mo-table" aria-busy="@(Loading ? "true" : "false")">
+                <thead>
+                    <tr>
+                        <th scope="col">@L["Registry:EventRoute"]</th>
+                        <th scope="col">@L["SubscriptionTable:Columns:Handler"]</th>
+                        <th scope="col">@L["Registry:ProviderScope"]</th>
+                        <th scope="col">@L["Registry:Registration"]</th>
+                        <th scope="col">@L["Registry:ReportedRuntime"]</th>
+                        <th scope="col">@L["SubscriptionTable:Columns:Actions"]</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @if (Loading)
+                    {
+                        <tr><td colspan="6"><progress class="mo-progress"></progress></td></tr>
+                    }
+                    else if (Subscriptions is not { Count: > 0 })
+                    {
+                        <tr><td colspan="6"><div class="subscription-empty">@L[HasRegistrations ? "Registry:NoMatches" : "Registry:EmptyHost"]</div></td></tr>
+                    }
+                    @foreach (var context in rows)
+                    {
+                        <tr @key="@context.SubscriptionId">
+                            <td data-label="@L["Registry:EventRoute"]"><div class="subscription-cell">
+                                <button type="button" class="mo-button subscription-inspect" data-variant="text" @onclick="() => OnRowClick.InvokeAsync(context)" aria-label="@L["Registry:Inspect", context.EventType]" title="@context.EventType">@context.EventTypeShortName</button>
+                                <code class="subscription-topic" title="@context.TopicName">@context.TopicName</code>
+                                <span class="subscription-discovery">@L.GetDiscoveryModeText(context.IsAutoDiscovered)</span>
+                            </div></td>
+                            <td data-label="@L["SubscriptionTable:Columns:Handler"]"><div class="subscription-cell">
+                                <span class="subscription-handler" title="@(context.HandlerType ?? context.ActionMethodSignature)">@L.GetHandlerDisplayText(context)</span>
+                                <span class="subscription-id" title="@context.SubscriptionId">@context.SubscriptionId</span>
+                            </div></td>
+                            <td data-label="@L["Registry:ProviderScope"]"><div class="subscription-cell">
+                                <code class="subscription-key">@EventBusPresentation.KeyText(context.ServiceKey, L)</code>
+                                <span class="subscription-scope">@L.GetSubscriptionScopeText(context.Scope)</span>
+                            </div></td>
+                            <td data-label="@L["Registry:Registration"]"><div class="subscription-cell"><EventBusStatusBadge Tone="context.StateRole">@L.GetSubscriptionStateText(context.State)</EventBusStatusBadge></div></td>
+                            <td data-label="@L["Registry:ReportedRuntime"]"><div class="subscription-cell">
+                                @if (context.TopicStatus is { } status)
+                                {
+                                    <EventBusStatusBadge Tone="@EventBusPresentation.RuntimeRole(status.State)">@L.GetTopicRuntimeStateText(status.State)</EventBusStatusBadge>
+                                }
+                                else
+                                {
+                                    <span class="subscription-no-runtime">@L[context.Scope == EventSubscriptionScope.Local ? "Registry:LocalRuntime" : "Registry:NotReported"]</span>
+                                }
+                                @if (ActiveTestListenerIds.Contains(context.SubscriptionId))
+                                {
+                                    <span class="subscription-listening">@L["SubscriptionTable:Labels:TestListening"]</span>
+                                }
+                            </div></td>
+                            <td data-label="@L["SubscriptionTable:Columns:Actions"]"><div class="subscription-cell">
+                                <SubscriptionLifecycleControl Subscription="context" IsBusy="IsBusy" OnActivate="() => OnActivate.InvokeAsync(context)"
+                                    OnDeactivate="() => OnDeactivate.InvokeAsync(context)" OnUnsubscribe="() => OnUnsubscribe.InvokeAsync(context)"
+                                    OnTest="() => OnTest.InvokeAsync(context)" IsTestListening="ActiveTestListenerIds.Contains(context.SubscriptionId)" />
+                            </div></td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </PagedSubscriptions>
 </div>
 
 @code {

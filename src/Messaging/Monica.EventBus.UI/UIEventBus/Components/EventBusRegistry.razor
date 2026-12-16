@@ -77,36 +77,40 @@
                 <input type="search" value="@query["q"]" placeholder="@L["Precision:SubSearchPh"]" aria-label="@L["Precision:SubSearchPh"]"
                        @oninput='args => Filter("q", args.Value?.ToString())' />
             </label>
-            <MudSelect T="string" OuterClass="eb-native-select" aria-label="@L["Precision:SubFilterProvider"]" Value="@(query["provider"] ?? "")" ValueChanged='value => Filter("provider", value)'
-                       Variant="Variant.Outlined" Margin="Margin.Dense" Dense="true" AdornmentIcon="@MoIcons.ChevronDown">
-                <MudSelectItem T="string" Value="@string.Empty">@L["Precision:SubFilterProvider"] · @L["Precision:FilterAllOpt"]</MudSelectItem>
-                @foreach (var item in view.Snapshot.Providers)
-                {
-                    <MudSelectItem T="string" Value="@item.UniqueId">@L.GetProviderKindText(item.ProviderType) · @EventBusPresentation.KeyText(item.ServiceKey, L)</MudSelectItem>
-                }
-                @if (missingProvider) { <MudSelectItem T="string" Value="@query["provider"]">@L["Precision:SubProviderMissing"]</MudSelectItem> }
-            </MudSelect>
-            <MudSelect T="string" OuterClass="eb-native-select" aria-label="@L["Precision:SubFilterScope"]" Value="@(query["scope"] ?? "")" ValueChanged='value => Filter("scope", value)'
-                       Variant="Variant.Outlined" Margin="Margin.Dense" Dense="true" AdornmentIcon="@MoIcons.ChevronDown">
-                <MudSelectItem T="string" Value="@string.Empty">@L["Precision:SubFilterScope"] · @L["Precision:FilterAllOpt"]</MudSelectItem>
-                @foreach (var item in Enum.GetValues<EventSubscriptionScope>())
-                {
-                    <MudSelectItem T="string" Value="@item.ToString()">@L.GetSubscriptionScopeText(item)</MudSelectItem>
-                }
-            </MudSelect>
-            <MudSelect T="string" OuterClass="eb-native-select" aria-label="@L["Precision:SubFilterDiscovery"]" Value="@(query["discovery"] ?? "")" ValueChanged='value => Filter("discovery", value)'
-                       Variant="Variant.Outlined" Margin="Margin.Dense" Dense="true" AdornmentIcon="@MoIcons.ChevronDown">
-                <MudSelectItem T="string" Value="@string.Empty">@L["Precision:SubFilterDiscovery"] · @L["Precision:FilterAllOpt"]</MudSelectItem>
-                <MudSelectItem T="string" Value="@("true")">@L.GetDiscoveryModeText(true)</MudSelectItem>
-                <MudSelectItem T="string" Value="@("false")">@L.GetDiscoveryModeText(false)</MudSelectItem>
-            </MudSelect>
-            <MudSelect T="string" OuterClass="eb-native-select" aria-label="@L["Precision:SubSortLabel"]" Value="@(query["sort"] ?? "")" ValueChanged='value => Filter("sort", value)'
-                       Variant="Variant.Outlined" Margin="Margin.Dense" Dense="true" AdornmentIcon="@MoIcons.ChevronDown">
-                <MudSelectItem T="string" Value="@string.Empty">@L["Precision:SubSortLabel"] · @L["Precision:SortUrgency"]</MudSelectItem>
-                <MudSelectItem T="string" Value="@("createdDesc")">@L["Precision:SortCreated"]</MudSelectItem>
-                <MudSelectItem T="string" Value="@("eventAsc")">@L["Precision:SortEvent"]</MudSelectItem>
-                <MudSelectItem T="string" Value="@("topicAsc")">@L["Precision:SortTopic"]</MudSelectItem>
-            </MudSelect>
+            <label class="mo-field eb-native-select">
+                <select class="mo-input" aria-label="@L["Precision:SubFilterProvider"]" @bind:get="@(query["provider"] ?? "")" @bind:set='value => Filter("provider", value)'>
+                    <option value="@string.Empty">@L["Precision:SubFilterProvider"] · @L["Precision:FilterAllOpt"]</option>
+                    @foreach (var item in view.Snapshot.Providers)
+                    {
+                        <option value="@item.UniqueId">@L.GetProviderKindText(item.ProviderType) · @EventBusPresentation.KeyText(item.ServiceKey, L)</option>
+                    }
+                    @if (missingProvider) { <option value="@query["provider"]">@L["Precision:SubProviderMissing"]</option> }
+                </select>
+            </label>
+            <label class="mo-field eb-native-select">
+                <select class="mo-input" aria-label="@L["Precision:SubFilterScope"]" @bind:get="@(query["scope"] ?? "")" @bind:set='value => Filter("scope", value)'>
+                    <option value="@string.Empty">@L["Precision:SubFilterScope"] · @L["Precision:FilterAllOpt"]</option>
+                    @foreach (var item in Enum.GetValues<EventSubscriptionScope>())
+                    {
+                        <option value="@item.ToString()">@L.GetSubscriptionScopeText(item)</option>
+                    }
+                </select>
+            </label>
+            <label class="mo-field eb-native-select">
+                <select class="mo-input" aria-label="@L["Precision:SubFilterDiscovery"]" @bind:get="@(query["discovery"] ?? "")" @bind:set='value => Filter("discovery", value)'>
+                    <option value="@string.Empty">@L["Precision:SubFilterDiscovery"] · @L["Precision:FilterAllOpt"]</option>
+                    <option value="true">@L.GetDiscoveryModeText(true)</option>
+                    <option value="false">@L.GetDiscoveryModeText(false)</option>
+                </select>
+            </label>
+            <label class="mo-field eb-native-select">
+                <select class="mo-input" aria-label="@L["Precision:SubSortLabel"]" @bind:get="@(query["sort"] ?? "")" @bind:set='value => Filter("sort", value)'>
+                    <option value="@string.Empty">@L["Precision:SubSortLabel"] · @L["Precision:SortUrgency"]</option>
+                    <option value="createdDesc">@L["Precision:SortCreated"]</option>
+                    <option value="eventAsc">@L["Precision:SortEvent"]</option>
+                    <option value="topicAsc">@L["Precision:SortTopic"]</option>
+                </select>
+            </label>
         </div>
         <div class="eb-reg-row2">
             <div class="fchips" role="group" aria-label="@L["Precision:SubColReg"]">

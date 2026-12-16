@@ -8,7 +8,7 @@ using Monica.EventBus.Abstractions.Handlers;
 using Monica.EventBus.Models;
 using Monica.EventBus.UI.UIEventBus.State;
 using Monica.Modules;
-using MudBlazor;
+using Monica.UI.Shared.Components.Visual;
 using Xunit;
 
 namespace Test.Monica.UI.EventBus;
@@ -43,7 +43,7 @@ public sealed class EventBusMonitorServiceTopicStatusTests
         vm.TopicRuntimeState.Should().Be(TopicSubscriptionRuntimeState.Recovering);
         vm.IsRuntimeStateDisplayed.Should().BeTrue();
         vm.IsUnhealthy.Should().BeTrue();
-        vm.DisplayStateColor.Should().Be(Color.Warning);
+        vm.DisplayStateRole.Should().Be(MoVisualRole.Warning);
         vm.TopicStatus!.LastErrorMessage.Should().Be("recovery scheduled in 00:00:05");
         vm.TopicStatus.LastErrorException.Should().Contain("stream closed");
     }
@@ -75,7 +75,7 @@ public sealed class EventBusMonitorServiceTopicStatusTests
         vm.TopicRuntimeState.Should().Be(TopicSubscriptionRuntimeState.Healthy);
         vm.IsRuntimeStateDisplayed.Should().BeFalse();
         vm.IsUnhealthy.Should().BeFalse();
-        vm.DisplayStateColor.Should().Be(Color.Success);
+        vm.DisplayStateRole.Should().Be(MoVisualRole.Success);
     }
 
     [Fact]

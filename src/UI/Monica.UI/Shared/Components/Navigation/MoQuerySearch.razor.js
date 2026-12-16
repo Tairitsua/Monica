@@ -7,6 +7,17 @@ class QuerySearch extends HTMLElement {
 
     constructor() {
         super();
+        this.addEventListener("pointerdown", event => {
+            // Do not blur and commit a draft just before the clear action discards it.
+            if (event.target.closest("button")) event.preventDefault();
+        });
+        this.addEventListener("click", event => {
+            if (!event.target.closest("button")) return;
+            const input = this.querySelector("input");
+            input.value = "";
+            input.focus();
+            this.#submit(input);
+        });
         this.addEventListener("compositionstart", () => {
             this.#composing = true;
             clearTimeout(this.#timer);
@@ -19,14 +30,18 @@ class QuerySearch extends HTMLElement {
             if (!event.isComposing && !this.#composing) this.#schedule(event.target);
         });
         this.addEventListener("change", event => {
-            clearTimeout(this.#timer);
-            const value = event.target.value.trim() ? event.target.value : "";
-            if (this.#composing || value === (this.#sent.at(-1) ?? this.dataset.query ?? "")) {
-                event.stopPropagation();
-                return;
-            }
-            this.#sent.push(value);
+            if (event.target.type === "search") this.#submit(event.target);
         });
+    }
+
+    #submit(input) {
+        clearTimeout(this.#timer);
+        const value = input.value.trim() ? input.value : "";
+        if (this.#composing || value === (this.#sent.at(-1) ?? this.dataset.query ?? "")) return;
+        this.#sent.push(value);
+        const commit = this.querySelector("input[type=hidden]");
+        commit.value = value;
+        commit.dispatchEvent(new Event("change", { bubbles: true }));
     }
 
     connectedCallback() {
@@ -37,7 +52,7 @@ class QuerySearch extends HTMLElement {
 
     #schedule(input) {
         clearTimeout(this.#timer);
-        this.#timer = setTimeout(() => input.dispatchEvent(new Event("change", { bubbles: true })), 180);
+        this.#timer = setTimeout(() => this.#submit(input), 180);
     }
 
     attributeChangedCallback(_, previous, current) {

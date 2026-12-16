@@ -1,9 +1,17 @@
 @inject IJSRuntime JS
 
-<mo-query-search data-query="@(Query ?? string.Empty)">
+<mo-query-search data-query="@(Query ?? string.Empty)" class="@(ClearLabel is null ? null : "mo-vl-search-clearable")">
     <MoIcon Icon="@MoIcons.Search" Size="1rem" />
     <input type="search" class="mo-input" value="@_initialQuery" spellcheck="false"
-           aria-label="@Label" placeholder="@(Placeholder ?? Label)" @onchange="ApplyAsync" />
+           aria-label="@Label" placeholder="@(Placeholder ?? Label)" />
+    @if (ClearLabel is not null)
+    {
+        <button type="button" class="mo-vl-search-clear" aria-label="@ClearLabel">
+            <MoIcon Icon="@MoIcons.Close" Size="14px" />
+        </button>
+    }
+    @* Native change is captured before a bubbling handler can suppress duplicate commits. *@
+    <input type="hidden" @onchange="ApplyAsync" />
 </mo-query-search>
 
 @code {
@@ -21,6 +29,9 @@
 
     /// <summary>Optional search hint. Defaults to the accessible label.</summary>
     [Parameter] public string? Placeholder { get; set; }
+
+    /// <summary>Localized name of an explicit clear button. Null keeps the native search control.</summary>
+    [Parameter] public string? ClearLabel { get; set; }
 
     private string? _initialQuery;
 

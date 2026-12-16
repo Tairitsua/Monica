@@ -35,6 +35,6 @@ internal sealed class EventBusRouteQuery
             if (value is null) query.Remove(key);
             else query[key] = value;
         }
-        return QueryHelpers.AddQueryString(route, query);
+        return QueryHelpers.AddQueryString(route.TrimStart('/'), query);
     }
 }

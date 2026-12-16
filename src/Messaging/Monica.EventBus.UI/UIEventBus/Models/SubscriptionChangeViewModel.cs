@@ -1,7 +1,7 @@
 using Monica.EventBus.Abstractions;
 using Monica.EventBus.Models;
 using Monica.UI.Icons;
-using MudBlazor;
+using Monica.UI.Shared.Components.Visual;
 
 namespace Monica.EventBus.UI.UIEventBus.Models;
 
@@ -19,15 +19,15 @@ public class SubscriptionChangeViewModel
     public EventSubscriptionChangeType ChangeType { get; set; }
 
     /// <summary>
-    /// The color corresponding to the change type
+    /// The visual role of the change type.
     /// </summary>
-    public Color ChangeTypeColor => ChangeType switch
+    public MoVisualRole ChangeTypeRole => ChangeType switch
     {
-        EventSubscriptionChangeType.Added => Color.Success,
-        EventSubscriptionChangeType.Activated => Color.Info,
-        EventSubscriptionChangeType.Deactivated => Color.Warning,
-        EventSubscriptionChangeType.Removed => Color.Error,
-        _ => Color.Default
+        EventSubscriptionChangeType.Added => MoVisualRole.Success,
+        EventSubscriptionChangeType.Activated => MoVisualRole.Info,
+        EventSubscriptionChangeType.Deactivated => MoVisualRole.Warning,
+        EventSubscriptionChangeType.Removed => MoVisualRole.Error,
+        _ => MoVisualRole.Neutral
     };
 
     /// <summary>

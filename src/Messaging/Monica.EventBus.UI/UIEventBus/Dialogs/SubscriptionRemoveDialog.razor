@@ -2,10 +2,9 @@
 @using Monica.EventBus.Models
 @using Monica.EventBus.UI.UIEventBus.Components
 @using Monica.EventBus.UI.UIEventBus.Models
-@using Monica.UI.Shared.Components.Dialogs
 @inject IStringLocalizer<EventBusResource> L
 
-<MudDialog DefaultFocus="DefaultFocus.FirstChild" Style="width: min(480px, calc(100% - 32px)); max-width: none; margin: 16px; max-height: calc(100dvh - 32px);">
+<MoDialog Width="480px" FocusSelector=".subscription-cancel">
     <TitleContent>
         <div class="subscription-remove-heading">
             <span class="subscription-remove-icon"><MoIcon Icon="@MoIcons.Delete" Size="18px" /></span>
@@ -15,7 +14,7 @@
             </div>
         </div>
     </TitleContent>
-    <DialogContent>
+    <ChildContent>
         <div class="subscription-remove">
             <p>@L["Registry:RemoveHelp"]</p>
             <dl>
@@ -32,15 +31,15 @@
                 <p class="subscription-remove-warning"><MoIcon Icon="@MoIcons.Warning" Size="16px" />@L["Registry:RemoveListenerHelp"]</p>
             }
         </div>
-    </DialogContent>
-    <DialogActions>
-        <MudButton Variant="Variant.Outlined" Color="Color.Default" OnClick="() => MudDialog.Cancel()">@L["Registry:Cancel"]</MudButton>
-        <MudButton Variant="Variant.Filled" Color="Color.Error" StartIcon="@MoIcons.Delete" OnClick="() => MudDialog.Close(DialogResult.Ok(true))">@L["Registry:ConfirmRemove"]</MudButton>
-    </DialogActions>
-</MudDialog>
+    </ChildContent>
+    <FooterContent>
+        <button type="button" class="mo-button subscription-cancel" data-variant="outlined" @onclick="Dialog.Cancel">@L["Registry:Cancel"]</button>
+        <button type="button" class="mo-button" data-tone="error" data-variant="filled" @onclick="() => Dialog.Accept(true)"><MoIcon Icon="@MoIcons.Delete" />@L["Registry:ConfirmRemove"]</button>
+    </FooterContent>
+</MoDialog>
 
 @code {
-    [CascadingParameter] public IMudDialogInstance MudDialog { get; set; } = null!;
+    [CascadingParameter] private MoDialogSession Dialog { get; set; } = null!;
 
     /// <summary>Gets or sets the exact captured registration presented for removal.</summary>
     [Parameter, EditorRequired] public SubscriptionViewModel Subscription { get; set; } = null!;

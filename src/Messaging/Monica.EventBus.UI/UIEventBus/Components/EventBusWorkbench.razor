@@ -1,7 +1,6 @@
 @using Monica.EventBus.Models
 @using Monica.EventBus.UI.UIEventBus.Models
 @using Monica.EventBus.UI.UIEventBus.Support
-@using Monica.UI.Shared.Components.Dialogs
 @using Monica.UI.Shared.Components.Navigation
 @using Monica.UI.Shared.Components.States
 @inject Monica.UI.Shared.Services.MoTimeFormatter UiTime
@@ -51,7 +50,7 @@
             {
                 if (section == EventBusWorkbenchView.TestTools && !CanManage) continue;
                 var (count, role) = NavigationCount(section);
-                <a href="@Route(section)" class="eb-wbn-link" aria-current="@(View == section ? "page" : null)">
+                <a href="@Route(section).TrimStart('/')" class="eb-wbn-link" aria-current="@(View == section ? "page" : null)">
                     <MoIcon Icon="@SectionIcon(section)" Size="15px" /><span>@SectionTitle(section)</span>
                     @if (count is not null) { <span class="eb-wbn-count mo-vl-role--@role">@count</span> }
                 </a>

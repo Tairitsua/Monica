@@ -15,7 +15,7 @@
     </header>
     <div class="lh-controls">
         <div class="lh-search">
-            <MoQuerySearch Query="@Search" QueryChanged="@(value => Set("q", value))" Label="@L["Design:Search"]" />
+            <MoQuerySearch Query="@Search" QueryChanged="@(value => Set("q", value))" Label="@L["Design:Search"]" ClearLabel="@L["Design:ClearSearch"]" />
         </div>
         <div class="lh-sort">
             <span>@L["Design:SortLabel"]</span>

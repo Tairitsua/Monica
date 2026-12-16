@@ -347,6 +347,7 @@
     "WhitespaceKey": "Whitespace key ({0} characters)"
   },
   "Registry": {
+    "RowsPerPage": "Rows per page",
     "EventRoute": "Event / topic",
     "ProviderScope": "Provider / scope",
     "Registration": "Registration",

@@ -39,9 +39,8 @@
                 <MoIcon Icon="@MoIcons.Route" Size="14px" />@L["Precision:PvFilterSubs"] (@provider.SubscriptionCount)
             </a>
         </div>
-        <MudTabs Class="eb-evidence-tabs mo-self-painted" Elevation="0" HideSlider="true" ActivePanelIndex="@tab" ActivePanelIndexChanged="index => SetTab(ProviderTabs, index)"
-                 MinimumTabWidth="0" PrevIcon="@MoIcons.ChevronLeft" NextIcon="@MoIcons.ChevronRight">
-            <MudTabPanel Text="@L["Precision:InspTabInfo"]">
+        <MoTabs Class="eb-evidence-tabs mo-self-painted" ActiveIndex="@tab" ActiveIndexChanged="index => SetTab(ProviderTabs, index)">
+            <MoTab Label="@L["Precision:InspTabInfo"]">
                 @if (tab == 0)
                 {
                     <div class="eb-tab-panel">
@@ -62,11 +61,11 @@
                         </section>
                     </div>
                 }
-            </MudTabPanel>
-            <MudTabPanel Text="@L["Precision:InspTabOptions"]">
+            </MoTab>
+            <MoTab Label="@L["Precision:InspTabOptions"]">
                 @if (tab == 1) { <div class="eb-tab-panel"><EventBusProviderOptions @key="provider.UniqueId" Provider="@provider" /></div> }
-            </MudTabPanel>
-            <MudTabPanel Text="@($"{L["Precision:InspTabSubs"]} ({rows.Length})")">
+            </MoTab>
+            <MoTab Label="@($"{L["Precision:InspTabSubs"]} ({rows.Length})")">
                 @if (tab == 2)
                 {
                     <div class="eb-tab-panel">
@@ -74,8 +73,8 @@
                         else { @Handlers(rows) }
                     </div>
                 }
-            </MudTabPanel>
-        </MudTabs>
+            </MoTab>
+        </MoTabs>
     }
     else if (Workbench.SelectedSubscription is { } row)
     {
@@ -111,9 +110,8 @@
         {
             <div class="callout mo-vl-role--warning"><span class="tile"><MoIcon Icon="@MoIcons.Info" Size="16px" /></span><p>@L["Precision:InspSharedTopicNote"]</p></div>
         }
-        <MudTabs Class="eb-evidence-tabs mo-self-painted" Elevation="0" HideSlider="true" ActivePanelIndex="@tab" ActivePanelIndexChanged="index => SetTab(SubscriptionTabs, index)"
-                 MinimumTabWidth="0" PrevIcon="@MoIcons.ChevronLeft" NextIcon="@MoIcons.ChevronRight">
-            <MudTabPanel Text="@L["Precision:InspTabRouting"]">
+        <MoTabs Class="eb-evidence-tabs mo-self-painted" ActiveIndex="@tab" ActiveIndexChanged="index => SetTab(SubscriptionTabs, index)">
+            <MoTab Label="@L["Precision:InspTabRouting"]">
                 @if (tab == 0)
                 {
                     <div class="eb-tab-panel">
@@ -168,8 +166,8 @@
                         </section>
                     </div>
                 }
-            </MudTabPanel>
-            <MudTabPanel Text="@L["Precision:InspTabRuntime"]">
+            </MoTab>
+            <MoTab Label="@L["Precision:InspTabRuntime"]">
                 @if (tab == 1)
                 {
                     <div class="eb-tab-panel">
@@ -183,8 +181,8 @@
                         }
                     </div>
                 }
-            </MudTabPanel>
-            <MudTabPanel Text="@($"{L["Precision:InspTabMetadata"]} ({row.Metadata.Count})")">
+            </MoTab>
+            <MoTab Label="@($"{L["Precision:InspTabMetadata"]} ({row.Metadata.Count})")">
                 @if (tab == 2)
                 {
                     <div class="eb-tab-panel">
@@ -200,8 +198,8 @@
                         }
                     </div>
                 }
-            </MudTabPanel>
-        </MudTabs>
+            </MoTab>
+        </MoTabs>
     }
     else
     {

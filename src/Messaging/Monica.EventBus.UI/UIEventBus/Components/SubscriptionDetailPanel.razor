@@ -9,10 +9,10 @@
     <div class="subscription-inspector">
         <header class="subscription-inspector-identity"><span>@L.GetSubscriptionScopeText(row.Scope) · @L.GetDiscoveryModeText(row.IsAutoDiscovered)</span><h2>@row.EventTypeShortName</h2><code>@row.EventType</code></header>
         <div class="subscription-inspector-capture"><span>@L["Inspector:FrozenCapture"]</span><time>@UiTime.Format(CapturedAt)</time></div>
-        <MudTabs PrevIcon="@MoIcons.ChevronLeft" NextIcon="@MoIcons.ChevronRight" Elevation="0" Rounded="false">
-            <MudTabPanel Text="@L["Inspector:Routing"]">
+        <MoTabs>
+            <MoTab Label="@L["Inspector:Routing"]">
                 <section class="subscription-inspector-section">
-                    <div class="subscription-inspector-status"><EventBusStatusBadge Tone="row.StateColor">@L.GetSubscriptionStateText(row.State)</EventBusStatusBadge><p>@L["Inspector:RegistrationHelp"]</p></div>
+                    <div class="subscription-inspector-status"><EventBusStatusBadge Tone="row.StateRole">@L.GetSubscriptionStateText(row.State)</EventBusStatusBadge><p>@L["Inspector:RegistrationHelp"]</p></div>
                     <dl class="subscription-inspector-facts">
                         <div><dt>@L["SubscriptionDetail:Fields:SubscriptionId"]</dt><dd><code>@row.SubscriptionId</code></dd></div>
                         <div><dt>@L["SubscriptionDetail:Fields:ServiceKey"]</dt><dd><code>@EventBusPresentation.KeyText(row.ServiceKey, L)</code></dd></div>
@@ -41,8 +41,8 @@
                         <div><dt>@L["SubscriptionDetail:Timeline:Deactivated"]</dt><dd><time>@(row.DeactivatedAt is { } deactivated ? UiTime.Format(deactivated) : L["Inspector:NoTimestamp"].Value)</time></dd></div>
                     </dl>
                 </section>
-            </MudTabPanel>
-            <MudTabPanel Text="@L["SubscriptionDetail:Sections:Runtime"]">
+            </MoTab>
+            <MoTab Label="@L["SubscriptionDetail:Sections:Runtime"]">
                 <section class="subscription-inspector-section">
                     @if (row.TopicStatus != null)
                     {
@@ -53,8 +53,8 @@
                         <div class="subscription-inspector-empty"><MoIcon Icon="@MoIcons.RadioOff" Size="1.5rem" /><h3>@L[row.Scope == EventSubscriptionScope.Local ? "Registry:LocalRuntime" : "Registry:NotReported"]</h3><p>@L[row.Scope == EventSubscriptionScope.Local ? "Inspector:LocalHelp" : "SubscriptionDetail:Runtime:NoData"]</p></div>
                     }
                 </section>
-            </MudTabPanel>
-            <MudTabPanel Text="@L["SubscriptionDetail:Sections:Metadata"]">
+            </MoTab>
+            <MoTab Label="@L["SubscriptionDetail:Sections:Metadata"]">
                 <section class="subscription-inspector-section">
                     @if (row.Metadata.Count > 0)
                     {
@@ -65,8 +65,8 @@
                         <div class="subscription-inspector-empty"><MoIcon Icon="@MoIcons.Braces" Size="1.5rem" /><p>@L["Inspector:NoMetadata"]</p></div>
                     }
                 </section>
-            </MudTabPanel>
-        </MudTabs>
+            </MoTab>
+        </MoTabs>
     </div>
 }
 
