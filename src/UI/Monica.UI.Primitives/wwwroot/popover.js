@@ -1,4 +1,4 @@
-import { bind, composing, focus } from './binding.js';
+import { bind, composing, focus, request } from './binding.js';
 import { position, track } from './position.js';
 
 function connect(root, signal, receiver) {
@@ -33,7 +33,7 @@ function connect(root, signal, receiver) {
         if (!levels.length) return;
         closeTo(0, restore);
         if (!receiver) return;
-        try { await receiver.invokeMethodAsync('NotifyDismissedAsync'); }
+        try { await request(signal, receiver, 'NotifyDismissedAsync'); }
         catch (error) { if (root.isConnected) throw error; }
     }
 

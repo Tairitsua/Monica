@@ -29,3 +29,23 @@ export function bind(id, connect) {
 
 export const composing = event => event.isComposing || event.keyCode === 229;
 export const focus = node => node?.focus({ preventScroll: true });
+
+// The server can finish a call after the circuit loses its reply. Never replay that intent.
+// Blazor's custom reconnect panel signals a disconnect. Standalone hosts also need a deadline.
+export async function request(signal, receiver, method, ...args) {
+    let interrupt;
+    const interrupted = new Promise(resolve => { interrupt = () => resolve(undefined); });
+    const reconnect = event => {
+        if (event.detail.state === 'show' || event.detail.state === 'paused') interrupt();
+    };
+    const timer = setTimeout(interrupt, 15000);
+    document.addEventListener('components-reconnect-state-changed', reconnect, true);
+    signal.addEventListener('abort', interrupt);
+    try {
+        return await Promise.race([receiver.invokeMethodAsync(method, ...args), interrupted]);
+    } finally {
+        clearTimeout(timer);
+        document.removeEventListener('components-reconnect-state-changed', reconnect, true);
+        signal.removeEventListener('abort', interrupt);
+    }
+}
