@@ -1,11 +1,10 @@
-<MudSelect T="string" Value="@Value" ValueChanged="ValueChanged" Variant="Variant.Outlined" Dense="true"
-           Class="mo-select-compact mo-select-compact--surface" PopoverClass="mo-select-compact-popover"
-           OpenIcon="@MoIcons.ChevronDown" CloseIcon="@MoIcons.ChevronUp" aria-label="@Label" Disabled="@Disabled">
+<select class="mo-input mo-select-compact mo-select-compact--surface" aria-label="@Label" disabled="@Disabled"
+        @bind:get="Value" @bind:set="@(value => ValueChanged.InvokeAsync(value ?? string.Empty))">
     @foreach (var (value, label) in Choices)
     {
-        <MudSelectItem T="string" @key="value" Value="@value">@label</MudSelectItem>
+        <option @key="value" value="@value">@label</option>
     }
-</MudSelect>
+</select>
 
 @code {
     [Parameter, EditorRequired] public string Label { get; set; } = string.Empty;

@@ -144,8 +144,7 @@
                 <input type="range" min="0" max="@Math.Max(0, Series.Samples.Count - 1)" step="1" value="@_index"
                        aria-label="@L["Plot:Scrub"]" aria-valuetext="@L["Plot:Probe", _index, Series.Samples.Count, UiTime.Format(sample.TimestampUtc), Display(sample.Value)]"
                        @oninput="SetProbe" @onkeydown="args => InspectWithKeyboardAsync(args, evidence)" />
-                <MudButton Class="mo-vl-button" Ripple="false" Variant="Variant.Outlined" Size="Size.Small" EndIcon="@MoIcons.ArrowRight"
-                           OnClick="@(() => Inspect.InvokeAsync(evidence))">@L["Action:InspectSample"]</MudButton>
+                <button type="button" class="mo-button mo-vl-button" data-variant="outlined" data-size="small" @onclick="@(() => Inspect.InvokeAsync(evidence))">@L["Action:InspectSample"]<MoIcon Icon="@MoIcons.ArrowRight" /></button>
             </div>
         </div>
         <p id="@_helpId" class="telemetry-plot-basis">

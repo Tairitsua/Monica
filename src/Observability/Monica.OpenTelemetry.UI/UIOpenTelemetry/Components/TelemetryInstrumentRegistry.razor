@@ -41,9 +41,9 @@
     <Aside>
         @if (Get("q").Length + Get("meter").Length + Get("kind").Length > 0 || status != "all")
         {
-            <MudButton Class="mo-vl-button" Ripple="false" Variant="Variant.Text" Size="Size.Small" StartIcon="@MoIcons.FilterOff" OnClick="ClearAsync">
+            <button type="button" class="mo-button mo-vl-button" data-variant="text" data-size="small" @onclick="ClearAsync"><MoIcon Icon="@MoIcons.FilterOff" />
                 @L["Action:ClearFilters"]
-            </MudButton>
+            </button>
         }
     </Aside>
     <ChildContent>
@@ -82,9 +82,9 @@
                     <h3>@L["Registry:NoMatches"]</h3>
                     <p>@L["Registry:NoMatchesHelp"]</p>
                 </div>
-                <MudButton Class="mo-vl-button" Ripple="false" Variant="Variant.Outlined" Size="Size.Small" OnClick="ClearAsync">
+                <button type="button" class="mo-button mo-vl-button" data-variant="outlined" data-size="small" @onclick="ClearAsync">
                     @L["Action:ClearFilters"]
-                </MudButton>
+                </button>
             </div>
         }
         else

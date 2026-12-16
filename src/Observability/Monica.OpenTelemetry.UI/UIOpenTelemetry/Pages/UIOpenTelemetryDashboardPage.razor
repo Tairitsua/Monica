@@ -63,12 +63,11 @@
                         <h2>@L["Status:LoadFailed"]</h2>
                         <p>@L["Workbench:FirstFailure"]</p>
                         @if (view.Error.Length > 0) { <p class="telemetry-read-error">@view.Error</p> }
-                        <MudButton Class="mo-vl-button" Ripple="false" Variant="Variant.Filled" Color="Color.Primary"
-                                   StartIcon="@MoIcons.Refresh" OnClick="RefreshAsync" Disabled="view.Loading">@L["Action:Retry"]</MudButton>
+                        <button type="button" class="mo-button mo-vl-button" data-tone="primary" data-variant="filled" disabled="@view.Loading" @onclick="RefreshAsync"><MoIcon Icon="@MoIcons.Refresh" />@L["Action:Retry"]</button>
                     }
                     else if (snapshot is null)
                     {
-                        <MudProgressCircular Indeterminate="true" Color="Color.Primary" />
+                        <span class="mo-spinner" data-tone="primary" aria-hidden="true"></span>
                         <h2>@L["Workbench:Loading"]</h2>
                     }
                     else
@@ -76,8 +75,7 @@
                         <MoIcon Icon="@MoIcons.Inbox" Size="1.5rem" />
                         <h2>@L["Workbench:EmptyTitle"]</h2>
                         <p>@L["Workbench:EmptyBody"]</p>
-                        <MudButton Class="mo-vl-button" Ripple="false" Variant="Variant.Outlined" StartIcon="@MoIcons.Refresh"
-                                   OnClick="RefreshAsync" Disabled="view.Loading">@L["Action:Refresh"]</MudButton>
+                        <button type="button" class="mo-button mo-vl-button" data-variant="outlined" disabled="@view.Loading" @onclick="RefreshAsync"><MoIcon Icon="@MoIcons.Refresh" />@L["Action:Refresh"]</button>
                     }
                 </MoContentState>
             </section>

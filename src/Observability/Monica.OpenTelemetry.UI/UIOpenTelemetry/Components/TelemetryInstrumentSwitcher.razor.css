@@ -1,15 +1,4 @@
-.telemetry-switcher-panel {
-    width: min(440px, calc(100vw - 32px));
-    margin-block: 6px;
-    overflow: hidden;
-    border-radius: var(--mo-radius-panel, 12px);
-    background: var(--mo-color-surface);
-    color: var(--mo-color-text);
-    box-shadow: 0 0 0 1px var(--mo-color-input-border),
-        var(--mo-shadow-overlay, 0 10px 28px color-mix(in srgb, var(--mo-color-overlay) 58%, transparent));
-    font: 400 13.5px/1.5 var(--mo-font-family-body);
-    font-synthesis-weight: none;
-}
+.telemetry-switcher-panel { font: 400 13.5px/1.5 var(--mo-font-family-body); }
 .telemetry-switcher-results {
     display: flex;
     flex-direction: column;
