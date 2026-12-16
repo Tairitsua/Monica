@@ -11,6 +11,11 @@
 @inject IStringLocalizer<SharedResource> L
 @implements IAsyncDisposable
 
+@if (!RendererInfo.IsInteractive)
+{
+    <script type="module" src="_content/Monica.UI.Console/js/culture-helper.js"></script>
+}
+
 <MoPopover Menu Context="menu">
     <div @attributes="menu.Root" class="mo-menu culture-selector">
         <button @attributes="menu.Trigger" type="button" class="mo-icon-button culture-selector__menu"
@@ -35,7 +40,14 @@
     </div>
 </MoPopover>
 
+@if (_reload is not null)
+{
+    <mo-document-reload hidden @key="_change" data-location="@_reload"></mo-document-reload>
+}
+
 @code {
+    private string? _reload;
+    private int _change;
     private const string STORAGE_KEY = "culture:preference";
     private const string CULTURE_MODULE_PATH = "./_content/Monica.UI.Console/js/culture-helper.js";
     private JsModuleSession? _cultureInterop;
@@ -125,7 +137,8 @@
 
         if (!_disposed)
         {
-            NavigationManager.Refresh(forceReload: true);
+            _reload = NavigationManager.Uri;
+            _change++;
         }
     }
 

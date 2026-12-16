@@ -19,7 +19,15 @@
     </Found>
 </Router>
 
+@if (_missed is not null && _sampled == Navigation.Uri)
+{
+    <mo-document-reload hidden data-location="@_missed"></mo-document-reload>
+}
+
 @code {
+    private string? _sampled;
+    private string? _missed;
+
     /// <summary>The current document. Defaults to Product.</summary>
     [Parameter] public UISurface Surface { get; set; }
 
@@ -36,14 +44,14 @@
         try
         {
             await using var boot = await JS.InvokeAsync<IJSObjectReference>(
-                "import", "./_content/Monica.UI.Host/js/shell-initial-location.js");
+                "import", "./_content/Monica.UI.Host/js/document-navigation.js");
             // A history traversal can land between StartCircuit sampling the URL and the router attaching.
             await NavigationInterception.EnableNavigationInterceptionAsync();
-            var sampled = Navigation.Uri;
-            var missed = await boot.InvokeAsync<string?>("findMissedLocation", sampled);
+            _sampled = Navigation.Uri;
+            _missed = await boot.InvokeAsync<string?>("findMissedLocation", _sampled);
             // A normal in-app navigation can arrive while the browser is comparing the two URLs.
-            if (missed is not null && sampled == Navigation.Uri)
-                await boot.InvokeVoidAsync("reloadIfCurrent", missed);
+            if (_missed is not null && _sampled == Navigation.Uri)
+                StateHasChanged();
         }
         catch (JSDisconnectedException)
         {

@@ -6,6 +6,10 @@
 {
     @ChildContent
 }
+else
+{
+    <mo-document-reload hidden @key="_destination" data-location="@_destination"></mo-document-reload>
+}
 
 @code {
     /// <summary>Surface selected by the HTTP endpoint for this document.</summary>
@@ -18,13 +22,12 @@
     [Parameter, EditorRequired] public RenderFragment ChildContent { get; set; } = null!;
 
     private string? _destination;
-    private string? _requested;
 
     protected override void OnParametersSet()
     {
         if (Catalog.GetSurface(Page) is not { } target || target == Surface)
         {
-            _destination = _requested = null;
+            _destination = null;
             return;
         }
 
@@ -33,15 +36,5 @@
 
         // The router sees this location only after pending navigation guards have allowed the visit.
         _destination = Navigation.Uri;
-    }
-
-    protected override void OnAfterRender(bool firstRender)
-    {
-        if (_destination is null || _requested == _destination || Navigation.Uri != _destination)
-            return;
-
-        // A navigation to the same URL with a fragment can stay in the old document.
-        _requested = _destination;
-        Navigation.Refresh(forceReload: true);
     }
 }

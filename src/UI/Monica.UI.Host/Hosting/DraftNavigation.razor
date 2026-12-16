@@ -7,14 +7,22 @@
 
 @code {
     private JsModuleSession _drafts = null!;
+    private string? _destination;
+    private Task<bool>? _confirmation;
 
     protected override void OnInitialized()
         => _drafts = new JsModuleSession(JS, "./_content/Monica.UI.Host/js/drafts.js");
 
     private async Task BeforeNavigationAsync(LocationChangingContext context)
     {
-        if (!await _drafts.InvokeAsync<bool>("confirmDeparture", Navigation.Uri, context.TargetLocation))
-            context.PreventNavigation();
+        // A second click can replace the pending navigation while the browser is still confirming it.
+        if (_confirmation is not { IsCompleted: false } || _destination != context.TargetLocation)
+        {
+            _destination = context.TargetLocation;
+            _confirmation = _drafts.InvokeAsync<bool>("confirmDeparture", Navigation.Uri, _destination).AsTask();
+        }
+
+        if (!await _confirmation) context.PreventNavigation();
     }
 
     /// <summary>Releases the circuit's module reference. Native unload warnings belong to the document.</summary>

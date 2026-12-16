@@ -1,3 +1,5 @@
+import { onDetach } from "../../Monica.UI.Primitives/element-lifetime.js";
+
 // A browser-owned request session. Upload files remain in HTML input elements; only response evidence crosses interop.
 export function createSession() {
     const requests = new Map();
@@ -5,6 +7,17 @@ export function createSession() {
     const downloadUrls = new Set();
     let disposed = false;
     let detachHelpers = () => {};
+    let retirement;
+    function releaseAll() {
+        if (disposed) return retirement;
+        disposed = true;
+        for (const controller of requests.values()) controller.abort();
+        for (const token of retained.keys()) releaseResponse(token);
+        for (const url of downloadUrls) URL.revokeObjectURL(url);
+        downloadUrls.clear();
+        retirement = detachHelpers();
+        return retirement;
+    }
     const releaseResponse = token => {
         const entry = retained.get(token);
         if (entry?.url) URL.revokeObjectURL(entry.url);
@@ -91,14 +104,7 @@ export function createSession() {
             setTimeout(() => { URL.revokeObjectURL(url); downloadUrls.delete(url); }, 1000);
         },
         releaseResponse,
-        releaseAll() {
-            disposed = true;
-            for (const controller of requests.values()) controller.abort();
-            for (const token of retained.keys()) releaseResponse(token);
-            for (const url of downloadUrls) URL.revokeObjectURL(url);
-            downloadUrls.clear();
-            return detachHelpers();
-        },
+        releaseAll,
         getSessionAuth(key) { try { return sessionStorage.getItem(key); } catch { return null; } },
         setSessionAuth(key, value) { try { sessionStorage.setItem(key, value); } catch { /* unavailable storage */ } },
         removeSessionAuth(key) { try { sessionStorage.removeItem(key); } catch { /* unavailable storage */ } },
@@ -107,6 +113,7 @@ export function createSession() {
             // Navigation can remove the workbench while the module is importing.
             const resizer = root?.querySelector(".sw-rail-resizer");
             if (disposed || !resizer?.isConnected) return;
+            onDetach(root, releaseAll);
             let saved;
             try { saved = Number(localStorage.getItem("mo:swagger:rail-width")); } catch { /* storage unavailable */ }
             if (saved >= 236 && saved <= 420) root.style.setProperty("--sw-rail-width", saved + "px");

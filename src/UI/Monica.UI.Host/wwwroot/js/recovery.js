@@ -1,4 +1,5 @@
 import "./drafts.js";
+import "./document-navigation.js";
 
 const panel = document.getElementById("components-reconnect-modal");
 const retry = panel.querySelector("[data-retry]");
