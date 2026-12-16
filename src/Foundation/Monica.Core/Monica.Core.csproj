@@ -6,7 +6,6 @@
 
   <ItemGroup>
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
-    <PackageReference Include="Microsoft.Extensions.Resilience" Version="10.2.0" />
     <PackageReference Include="Microsoft.Extensions.DependencyModel" Version="10.0.2" />
   </ItemGroup>
 

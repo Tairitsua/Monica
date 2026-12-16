@@ -31,6 +31,12 @@ namespace Monica.Modules;
 
 public class ModuleServiceDiscovery : MonicaModule<ModuleServiceDiscoveryOption>, IWebModule
 {
+    /// <summary>
+    /// Resilience pipeline key used by <see cref="ServiceDiscoveryClientHostedService"/> for heartbeat retries.
+    /// Hosts can override this pipeline through <c>AddResilience().AddResiliencePipeline(ModuleServiceDiscovery.ResiliencePipelineName, ...)</c>.
+    /// </summary>
+    public const string ResiliencePipelineName = "service-discovery";
+
     internal const string STATE_STORE_FEATURE = "service-discovery-state-store";
 
     /// <inheritdoc />
@@ -101,14 +107,14 @@ public class ModuleServiceDiscovery : MonicaModule<ModuleServiceDiscoveryOption>
             static localization => localization.AddResource<ServiceDiscoveryResource>());
         module.Require<ModuleHostedService>();
         module.Require<ModuleResilience, ModuleResilienceOption>(resilience =>
-            resilience.PipelineConfigurations[ResiliencePipelineNames.ServiceDiscovery] = builder =>
+            resilience.ConfigurePipeline(ResiliencePipelineName, builder =>
                 builder.AddRetry(new RetryStrategyOptions
                 {
                     MaxRetryAttempts = 5,
                     Delay = TimeSpan.FromSeconds(2),
                     BackoffType = DelayBackoffType.Exponential,
                     UseJitter = true
-                }));
+                })));
     }
 
     /// <inheritdoc />

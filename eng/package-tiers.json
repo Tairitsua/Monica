@@ -43,6 +43,7 @@
         "Monica.OpenTelemetry.UI",
         "Monica.Repository",
         "Monica.Repository.UI",
+        "Monica.Resilience",
         "Monica.ServiceDiscovery",
         "Monica.ServiceDiscovery.UI",
         "Monica.StateStore",

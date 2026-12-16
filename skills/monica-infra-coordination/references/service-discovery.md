@@ -18,6 +18,7 @@ builder.AddMonica(monica =>
 - **Roles:** defaults to `Worker` (registers instance only); `AsRegistry()` owns registry/election duties; `AsStandalone()` combines both.
 - **Storage (mandatory):** `UseMemoryStorage()` is single-process only; `UseDistributedStorage()` requires a distributed provider on `ModuleStateStore`; `UseExternalKeyedStorage(key)` requires a keyed `IStateStore` under that exact key (see [state stores](state-stores.md)).
 - **Key options:** `IncludeListeningAddresses` defaults to `true`, `SkipRegistrationWait` to `false`, `RegistrationWaitTimeout` to 5 min, and `ElectionConfig.HeartbeatPeriodSeconds` to 15 s.
+- **Heartbeat retries:** `ModuleServiceDiscovery` registers the `"service-discovery"` retry pipeline (`ModuleServiceDiscovery.ResiliencePipelineName`, 5 exponential-jitter retries from 2 s) through `Monica.Resilience`; override it from the host via `$monica-infra-hosting` (`references/resilience.md`).
 - **Manual mode (`Application:AutonomousWork = false`):** retains registry queries and catalog reads, but skips registration, heartbeats, election, and lease mutations (`IServiceRegistrationCoordinator.IsRegistered` stays `false`).
 - **Queries:** inject `ServiceDiscoveryFacade` (`GetServicesStatusAsync`, `GetMergedServicesStatusAsync`, `GetDomainsAsync`, `GetDomainDetailAsync`, `GetRegistryLeaderStatusAsync`) and check `Result<T>`. For the companion UI, see [service discovery workbench](service-discovery-workbench.md).
 

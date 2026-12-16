@@ -242,6 +242,7 @@ class AgentSkillInfrastructureTests(unittest.TestCase):
                 "src/Foundation/Monica.Core.UI/UIModuleSystem/",
                 "src/Foundation/Monica.Core.UI/UIDependencyInjection/",
                 "src/Application/Monica.ApplicationModel/Annotations/ApplicationRoleAttribute.cs",
+                "src/Hosting/Monica.Resilience/",
             ],
             "monica-infra-coordination": [
                 "src/Hosting/Monica.Locker/", "src/Hosting/Monica.StateStore/",

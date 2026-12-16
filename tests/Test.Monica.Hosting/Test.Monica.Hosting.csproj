@@ -8,6 +8,7 @@
     <ProjectReference Include="../../src/Foundation/Monica.Core/Monica.Core.csproj" />
     <ProjectReference Include="../../src/Hosting/Monica.Locker.Redis/Monica.Locker.Redis.csproj" />
     <ProjectReference Include="../../src/Hosting/Monica.Locker/Monica.Locker.csproj" />
+    <ProjectReference Include="../../src/Hosting/Monica.Resilience/Monica.Resilience.csproj" />
     <ProjectReference Include="../../src/Hosting/Monica.ServiceDiscovery/Monica.ServiceDiscovery.csproj" />
     <ProjectReference Include="../../src/Hosting/Monica.StateStore.Redis/Monica.StateStore.Redis.csproj" />
     <ProjectReference Include="../../src/Hosting/Monica.StateStore/Monica.StateStore.csproj" />

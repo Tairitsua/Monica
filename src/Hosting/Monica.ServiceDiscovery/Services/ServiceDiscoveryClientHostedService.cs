@@ -32,7 +32,7 @@ public class ServiceDiscoveryClientHostedService(
     private readonly ModuleServiceDiscoveryOption _option = option.Value;
     private readonly TaskCompletionSource<bool> _registrationCompletionSource = new();
     private readonly Random _random = new();
-    private readonly ResiliencePipeline _heartbeatPipeline = pipelineProvider.GetPipeline(ResiliencePipelineNames.ServiceDiscovery);
+    private readonly ResiliencePipeline _heartbeatPipeline = pipelineProvider.GetPipeline(ModuleServiceDiscovery.ResiliencePipelineName);
 
     private int _consecutiveFailures;
 

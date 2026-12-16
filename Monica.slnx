@@ -70,6 +70,7 @@
     <Project Path="src/Hosting/Monica.Locker.EfCore/Monica.Locker.EfCore.csproj" />
     <Project Path="src/Hosting/Monica.Locker.Redis/Monica.Locker.Redis.csproj" />
     <Project Path="src/Hosting/Monica.Locker.UI/Monica.Locker.UI.csproj" />
+    <Project Path="src/Hosting/Monica.Resilience/Monica.Resilience.csproj" />
     <Project Path="src/Hosting/Monica.ServiceDiscovery/Monica.ServiceDiscovery.csproj" />
     <Project Path="src/Hosting/Monica.ServiceDiscovery.UI/Monica.ServiceDiscovery.UI.csproj" />
     <Project Path="src/Hosting/Monica.StateStore/Monica.StateStore.csproj" />
