@@ -1,4 +1,8 @@
+import { onDetach } from "../../Monica.UI.Primitives/element-lifetime.js";
+
 export function attach(root) {
+    if (!root?.isConnected) return;
+
     function onKeyDown(event) {
         const mark = event.target.closest("[data-sv-keymark]");
         const grid = mark?.closest("[data-sv-keygrid]");
@@ -26,5 +30,5 @@ export function attach(root) {
         next?.focus();
     }
     root.addEventListener("keydown", onKeyDown);
-    return { dispose() { root.removeEventListener("keydown", onKeyDown); } };
+    onDetach(root, () => root.removeEventListener("keydown", onKeyDown));
 }
