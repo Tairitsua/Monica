@@ -5,6 +5,7 @@
 @inject NavigationManager Navigation
 @inject MoTimeFormatter Time
 @inject IJSRuntime JS
+@inject Monica.UI.Hosting.UIBrowserLifetime BrowserLifetime
 
 @if (HasInventory && !RendererInfo.IsInteractive)
 {
@@ -98,7 +99,7 @@
     protected override Task OnAfterRenderAsync(bool firstRender)
     {
         if (!HasInventory) return Task.CompletedTask;
-        _interactionModule ??= new(JS, InventoryModule);
+        _interactionModule ??= new(JS, InventoryModule, BrowserLifetime.Closed);
         return _interactionModule.InvokeVoidAsync("connect", _root);
     }
 

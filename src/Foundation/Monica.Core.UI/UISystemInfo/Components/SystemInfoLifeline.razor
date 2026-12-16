@@ -6,6 +6,7 @@
 @inject Monica.UI.Shared.Services.MoTimeFormatter UiTime
 @inject IStringLocalizer<SystemInfoResource> L
 @inject IJSRuntime JS
+@inject Monica.UI.Hosting.UIBrowserLifetime BrowserLifetime
 @implements IAsyncDisposable
 
 @if (!RendererInfo.IsInteractive)
@@ -157,7 +158,7 @@
     protected override Task OnAfterRenderAsync(bool firstRender)
     {
         if (!firstRender) return Task.CompletedTask;
-        _interop = new MoElementModule(JS, $"./{Assets[MODULE_ASSET]}");
+        _interop = new MoElementModule(JS, $"./{Assets[MODULE_ASSET]}", BrowserLifetime.Closed);
         _callback = DotNetObjectReference.Create(this);
         return _interop.InvokeVoidAsync("observe", _root, _callback);
     }

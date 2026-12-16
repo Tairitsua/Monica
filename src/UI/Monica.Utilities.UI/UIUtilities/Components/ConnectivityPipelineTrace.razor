@@ -3,6 +3,7 @@
 @implements IAsyncDisposable
 @inject IStringLocalizer<UtilitiesResource> L
 @inject IJSRuntime JS
+@inject Monica.UI.Hosting.UIBrowserLifetime BrowserLifetime
 @inject ConnectivityProbeState State
 
 @{
@@ -284,7 +285,7 @@
     protected override Task OnAfterRenderAsync(bool firstRender)
     {
         if (Run is null || _keyboard is not null) return Task.CompletedTask;
-        _keyboard = new(JS, "./_content/Monica.Utilities.UI/UIUtilities/Components/ConnectivityPipelineTrace.razor.js");
+        _keyboard = new(JS, "./_content/Monica.Utilities.UI/UIUtilities/Components/ConnectivityPipelineTrace.razor.js", BrowserLifetime.Closed);
         return _keyboard.InvokeVoidAsync("enableKeyboard", _root);
     }
 
