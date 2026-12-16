@@ -139,11 +139,14 @@
 .ls-grant-holder code { min-width: 0; overflow-wrap: anywhere; }
 .ls-spine-right { flex-wrap: wrap; }
 .ls-anatomy-meta > span, .ls-spine-right > time { overflow-wrap: anywhere; }
-.ls-grant-badges ::deep .mud-button-root { color: var(--mo-color-text-muted); font-size: 12px; }
-.ls-exact-bar ::deep .mud-button-root { min-height: 34px; padding: 0 13px; font-size: 13px; border-color: var(--mo-color-input-border); }
+.ls-grant-badges ::deep .mo-button { color: var(--mo-color-text-muted); font-size: 12px; }
+.ls-exact-bar ::deep .mo-button { min-height: 34px; padding: 0 13px; font-size: 13px; border-color: var(--mo-color-input-border); }
 .ls-sheet-identity { margin: 0; }
 .ls-sheet-identity > div { display: grid; grid-template-columns: minmax(88px, 112px) minmax(0, 1fr); align-items: baseline; gap: 12px; padding: 8px 0; border-bottom: 1px dashed var(--mo-color-divider); font-size: 12.5px; }
 .ls-sheet-identity dt { min-width: 0; color: var(--mo-color-text-muted); overflow-wrap: anywhere; }
 .ls-sheet-identity dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
-.ls-sheet-identity ::deep .mud-icon-button, .ls-grant-holder ::deep .mud-icon-button { padding: 4px; }
-.ls-sheet-identity ::deep .mud-icon-button svg, .ls-grant-holder ::deep .mud-icon-button svg { width: 14px; height: 14px; }
+.ls-sheet-identity ::deep .mo-icon-button, .ls-grant-holder ::deep .mo-icon-button { padding: 4px; }
+.ls-sheet-identity ::deep .mo-icon-button svg, .ls-grant-holder ::deep .mo-icon-button svg { width: 14px; height: 14px; }
+
+.ls-confirm-revoke { display: grid; gap: 1rem; word-break: break-word; }
+.ls-confirm-revoke .mo-check { align-items: flex-start; }
