@@ -16,11 +16,11 @@
 .kr-model-evidence :is(code,small) { color: var(--mo-color-text-muted); }
 .kr-diagnostic-actions, .kr-model-probe, .kr-binding-links { display: flex; flex-wrap: wrap; gap: 6px 9px; align-items: center; }
 .kr-diagnostic-actions { justify-content: space-between; }
-.kr-diagnostic-actions ::deep .mud-button-root { min-height: 28px; padding: 3px 9px; font-size: 12.5px; }
-.kr-diagnostic-actions ::deep .mud-button-outlined-default:not(:disabled) {
+.kr-diagnostic-actions .mo-button { min-height: 28px; padding: 3px 9px; font-size: 12.5px; }
+.kr-diagnostic-actions .mo-button[data-variant=outlined]:not([data-tone]):not(:disabled) {
     border-color: var(--mo-color-input-border); background: var(--mo-color-surface); color: var(--mo-color-text);
 }
-.kr-diagnostic-actions ::deep .mud-button-outlined-default:hover:not(:disabled) { background: var(--mo-color-hover); }
-.kr-diagnostic-actions ::deep .mud-button-icon-start { margin-inline: 0 6px; }
-.kr-diagnostic-actions ::deep .mud-button-icon-start .mud-icon-root { width: 14px; height: 14px; }
+.kr-diagnostic-actions .mo-button[data-variant=outlined]:not([data-tone]):hover:not(:disabled) { background: var(--mo-color-hover); }
+
+.kr-diagnostic-actions ::deep .mo-button > .mo-icon { width: 14px; height: 14px; }
 .kr-diagnostic-error { color: color-mix(in srgb,var(--mo-color-error) 78%,var(--mo-color-text)); margin: 0; }

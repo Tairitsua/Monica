@@ -12,11 +12,11 @@
 .kr-upload-field textarea { min-height: 100px; resize: vertical; font-family: var(--mo-font-family-mono); }
 .kr-upload-field :is(input,textarea):focus-visible { outline: 1.5px solid var(--mo-color-accent); outline-offset: -1px; }
 .kr-upload-actions { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 8px; width: 100%; padding: 18px 22px; }
-.kr-upload-actions ::deep .mud-button-root { min-height: 34px; padding-inline: 14px; font-size: 13px; line-height: 1.35; }
-.kr-upload-picker ::deep .mud-button-root { min-height: 28px; padding: 3px 9px; font-size: 12.5px; }
-.kr-upload-picker ::deep .mud-button-outlined-default:not(:disabled) {
+.kr-upload-actions .mo-button { min-height: 34px; padding-inline: 14px; font-size: 13px; line-height: 1.35; }
+.kr-upload-picker .mo-button { min-height: 28px; padding: 3px 9px; font-size: 12.5px; }
+.kr-upload-picker .mo-button[data-variant=outlined]:not([data-tone]):not(:disabled) {
     border-color: var(--mo-color-input-border); background: var(--mo-color-surface); color: var(--mo-color-text);
 }
-.kr-upload-picker ::deep .mud-button-icon-start, .kr-upload-actions ::deep .mud-button-icon-start { margin-inline: 0 6px; }
-.kr-upload-picker ::deep .mud-button-icon-start .mud-icon-root, .kr-upload-actions ::deep .mud-button-icon-start .mud-icon-root { width: 14px; height: 14px; }
+
+.kr-upload-picker ::deep .mo-button > .mo-icon, .kr-upload-actions ::deep .mo-button > .mo-icon { width: 14px; height: 14px; }
 @media (max-width: 600px) { .kr-upload-form, .kr-upload-actions { padding-inline: 16px; } }

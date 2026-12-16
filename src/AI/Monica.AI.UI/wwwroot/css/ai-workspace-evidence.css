@@ -1,65 +1,49 @@
-/* Compact controls inside the workspace and its portaled forms. */
-:is(.aiw-page, .ai-chat-page, .aiw-record-sheet, .aiw-compact-dialog) .mud-button-root {
-    text-transform: none;
-    letter-spacing: normal;
-}
-:is(.aiw-page, .ai-chat-page, .aiw-record-sheet, .aiw-compact-dialog) .mud-button-root :is(.mud-button-icon-start, .mud-button-icon-end) > .mud-icon-root,
-:is(.aiw-page, .ai-chat-page, .aiw-record-sheet, .aiw-compact-dialog) .mud-alert-icon .mud-icon-root {
+/* Keep the compact workbench controls scoped to AI surfaces, including hosted editors. */
+:is(.aiw-page, .ai-chat-page, .aiw-record-sheet, .aiw-compact-dialog) :is(.mo-button, .mo-alert) > .mo-icon {
     width: 15px;
     height: 15px;
     font-size: 15px;
 }
-:is(.aiw-page, .aiw-record-sheet, .aiw-compact-dialog) .mud-button-root:not(.mo-vl-button):is(.mud-button-text, .mud-button-outlined, .mud-button-filled) {
+:is(.aiw-page, .aiw-record-sheet, .aiw-compact-dialog) .mo-button {
     min-width: 0;
     font-size: 12.5px;
-    box-shadow: none;
 }
-.aiw-page .ai-administration-actions .mud-button-root { font-size: 13px; }
-.aiw-record-sheet .mud-button-root:not(.mo-vl-button):is(.mud-button-text, .mud-button-outlined, .mud-button-filled) {
+.aiw-page .ai-administration-actions .mo-button { font-size: 13px; }
+.aiw-record-sheet .mo-button {
     min-height: 28px;
     padding: 3px 9px;
     border-radius: 6px;
     line-height: 1.45;
 }
-.aiw-record-sheet .record-danger-button.mud-button-root:not(:disabled) {
+.aiw-record-sheet .record-danger-button:enabled {
     background: color-mix(in srgb, var(--mo-color-error) 9%, var(--mo-color-surface));
 }
-.aiw-record-sheet .record-danger-button.mud-button-root:not(:disabled):hover {
+.aiw-record-sheet .record-danger-button:enabled:hover {
     background: color-mix(in srgb, var(--mo-color-error) 16%, var(--mo-color-surface));
 }
-.aiw-record-sheet .mud-button-root:not(.mo-vl-button) .mud-button-icon-start { margin-inline: 0 5px; }
-.aiw-record-sheet .mud-button-root:not(.mo-vl-button) .mud-button-icon-end { margin-inline: 5px 0; }
-:is(.aiw-page, .ai-chat-page, .aiw-record-sheet, .aiw-compact-dialog) .mud-alert-message { font-size: 13px; line-height: 1.55; }
-.aiw-compact-dialog :is(.mud-input, .mud-input-label, .mud-checkbox .mud-typography, .mud-switch .mud-typography) { font-size: 13px; }
-.aiw-compact-dialog :is(.mud-icon-button:not(.mo-vl-icon-button), .mud-input-adornment, .mud-checkbox) .mud-icon-root { width: 16px; height: 16px; font-size: 16px; }
-.aiw-compact-dialog .mud-button-label > .mud-icon-root { width: 15px; height: 15px; font-size: 15px; }
-.aiw-compact-dialog .mud-dialog-title .mud-icon-button { width: 30px; height: 30px; padding: 6px; }
-.aiw-select-popover :is(.mud-list-item, .mud-list-item .mud-typography) { font-size: 13px; }
-.aiw-select-popover .mud-list-item .mud-icon-root { width: 15px; height: 15px; font-size: 15px; }
-.aiw-compact-dialog .mud-input-helper-text { font-size: 11.5px; line-height: 1.5; }
-.aiw-compact-dialog .mud-dialog-actions .mud-button-root:not(.mo-vl-button) { min-height: 30px; }
+:is(.aiw-page, .ai-chat-page, .aiw-record-sheet, .aiw-compact-dialog) .mo-alert { font-size: 13px; line-height: 1.55; }
+.aiw-compact-dialog :is(.mo-input, .mo-field, .mo-check) { font-size: 13px; }
+.aiw-compact-dialog .mo-icon-button .mo-icon { width: 16px; height: 16px; font-size: 16px; }
+.aiw-compact-dialog .mo-dialog-close { width: 30px; height: 30px; padding: 6px; }
+.aiw-compact-dialog .mo-field > small { font-size: 11.5px; line-height: 1.5; }
+.aiw-compact-dialog .mo-dialog-actions .mo-button { min-height: 30px; }
 
-/* Editors and menus render through MudBlazor's portal, outside page isolation. */
-.mud-dialog.aiw-editor {
-    --mo-compact-select-height: 33px;
+dialog.mo-dialog.aiw-editor {
+    --mo-dialog-padding: 0;
+    --mo-dialog-actions-padding: 0;
     width: min(760px, calc(100vw - 24px));
     max-height: calc(100dvh - 24px);
-    margin: 12px;
-    border-radius: 12px;
-    background: var(--mo-color-surface);
+    border-radius: var(--mo-dialog-border-radius, 12px);
 }
-.mud-dialog-container:has(.aiw-editor) > .mud-overlay { backdrop-filter: blur(2px); }
-.aiw-editor :is(.mud-dialog-title, .mud-dialog-actions) { flex: none; }
-.aiw-editor .mud-dialog-content { min-height: 0; overscroll-behavior: contain; }
-.aiw-model-editor .mud-dialog-content { max-height: min(64dvh, 604px); }
-.aiw-editor > .mud-dialog-title .mud-button-close { inset: 15px 14px auto auto; }
+dialog.aiw-editor::backdrop { backdrop-filter: blur(2px); }
+dialog.aiw-editor .mo-dialog-header { padding: 20px 18px 12px 22px; border: 0; }
+.aiw-model-editor .mo-dialog-body { max-height: min(64dvh, 604px); }
 
 .aiw-editor-heading {
     display: flex;
     align-items: flex-start;
     gap: 12px;
     min-width: 0;
-    padding: 20px 52px 12px 22px;
 }
 .aiw-editor-heading > div { min-width: 0; overflow-wrap: anywhere; }
 .aiw-editor-heading .mo-dialog-heading { margin: 0; font-size: 17px; font-weight: 650; line-height: 1.35; }
@@ -67,42 +51,19 @@
 .aiw-editor-tile { flex: none; width: 30px; height: 30px; border-radius: 8px; }
 
 .aiw-editor-fields { container: aiw-editor-fields / inline-size; padding: 4px 22px 12px; font-size: 13px; }
-.aiw-editor .aiw-editor-fields .mud-input-control { margin: 0; min-width: 0; }
-.aiw-editor-fields .mud-input-control-input-container:has(> label.mud-input-label) { display: flex; flex-direction: column; }
-.aiw-editor-fields .mud-input-control-input-container > label.mud-input-label {
-    position: static;
-    order: -1;
-    margin: 0 0 5px;
-    padding: 0;
-    inset: auto;
-    transform: none !important;
-    pointer-events: auto;
-    max-width: 100%;
-    color: var(--mo-color-text);
-    font-size: 12px;
-    font-weight: 600;
-    line-height: 1.4;
-    white-space: normal;
-}
-.aiw-editor-fields .mud-input-control-input-container > label.mud-input-label.mud-input-error { color: var(--mo-color-error); }
-.aiw-editor-fields .mud-input-control-input-container > label.mud-input-label.mud-disabled { color: var(--mo-color-text-muted); }
-.aiw-editor-fields .mud-input.mud-input-outlined { margin: 0; font-size: 13px; font-weight: 400; border-radius: 6px; }
-.aiw-editor-fields .mud-input.mud-input-outlined:not(:has(textarea)) { min-height: var(--mo-compact-select-height); height: var(--mo-compact-select-height); }
-.aiw-editor-fields .mud-input.mud-input-outlined > .mud-input-root {
-    min-height: 0;
+.aiw-editor-fields .mo-field > span { font-size: 12px; font-weight: 600; }
+.aiw-editor-fields .mo-input {
+    min-height: 33px;
     padding: 5px 10px;
     font-size: 13px;
-    font-weight: 400;
     line-height: 1.5;
+    border-radius: 6px;
 }
-.aiw-editor-fields .mud-input-outlined > .mud-input-outlined-border { border-color: var(--mo-color-input-border); top: 0; }
-.aiw-editor-fields .mud-input-outlined > .mud-input-outlined-border legend { display: none; }
-.aiw-editor-fields .mud-input-outlined:focus-within > .mud-input-outlined-border { border-color: var(--mo-color-accent); border-width: 1.5px; }
-.aiw-editor-fields .mud-input-outlined.mud-input-error > .mud-input-outlined-border { border-color: var(--mo-color-error); }
-.aiw-editor-fields .mud-input-control-helper-container { margin: 4px 0 0; padding-inline: 0; }
-.aiw-editor-fields .mud-input-helper-text { margin: 0; font-size: 11px; line-height: 1.45; }
-.aiw-editor-fields .mud-input-adornment { margin-block: 0; }
-.aiw-editor-fields .aiw-mono-field .mud-input-root { font-family: var(--mo-font-family-mono); }
+.aiw-editor-fields .mo-field:has(.mo-input[aria-invalid=true]) > span,
+.aiw-field-error { color: var(--mo-color-error); }
+.aiw-editor-fields .mo-field:has(:disabled) > span { color: var(--mo-color-text-muted); }
+.aiw-editor-fields .mo-field abbr { color: var(--mo-color-error); text-decoration: none; }
+.aiw-mono-field { font-family: var(--mo-font-family-mono); }
 
 .aiw-editor-actions {
     display: flex;
@@ -112,12 +73,14 @@
     gap: 6px 8px;
     width: 100%;
     padding: 12px 22px 16px;
-    border-top: 1px solid var(--mo-color-divider);
 }
-.aiw-editor .aiw-editor-actions .mud-button-root:not(.mo-vl-button) { min-height: 34px; padding-inline: 12px; border-radius: 7px; font-size: 13px; font-weight: 600; }
-.aiw-editor-actions .mud-button-filled-primary:not(.mo-vl-button):not(.mud-disabled):not([aria-disabled=true]) { color: var(--mo-color-on-accent); background: var(--mo-color-accent); }
-.aiw-editor-actions .mud-button-root[aria-disabled=true] { color: var(--mo-color-text-disabled); background: var(--mo-color-disabled-background); }
-.aiw-editor .mud-button-root[aria-disabled=true]:not(.mud-button-filled) { color: var(--mo-color-text-disabled); }
+.aiw-editor .aiw-editor-actions .mo-button {
+    min-height: 34px;
+    padding-inline: 12px;
+    border-radius: 7px;
+    font-size: 13px;
+    font-weight: 600;
+}
 
 .aiw-editor-disclosure {
     min-width: 0;
@@ -142,10 +105,10 @@
 .aiw-editor-disclosure > summary:focus-visible { outline: 2px solid var(--mo-color-accent); outline-offset: -2px; }
 .aiw-editor-count { margin-inline-start: auto; padding: 1px 6px; border-radius: 999px; color: var(--mo-color-text-muted); background: var(--mo-color-surface-muted); font: 500 11px / 1.4 var(--mo-font-family-mono); }
 @media (max-width: 600px) {
-    .aiw-editor-heading { padding: 16px 48px 10px 14px; }
+    dialog.aiw-editor .mo-dialog-header { padding: 16px 14px 10px; }
     .aiw-editor-fields { padding-inline: 14px; }
     .aiw-editor-actions { padding: 9px 14px 12px; }
-    .aiw-model-editor .mud-dialog-content { max-height: none; }
+    .aiw-model-editor .mo-dialog-body { max-height: none; }
 }
 
 .aiw-menu-search { min-width: 0; }
@@ -159,15 +122,15 @@
     box-shadow: var(--mo-shadow-3);
 }
 
-/* The dialog is rendered in the global provider. Keep this skin scoped to AI workspace records. */
+/* Record sheets and docked records share a compact tab strip. */
 .aiw-record-sheet.mo-side-sheet--inset-header.mo-side-sheet--compact {
     --mo-side-sheet-gutter: 20px;
     --mo-side-sheet-body-start: 16px;
     --mo-side-sheet-body-end: 26px;
 }
-.aiw-record-sheet.mo-side-sheet--inset-header:has(.mo-side-sheet-tabs) > .mud-dialog-title { border-bottom: 1px solid var(--mo-color-divider); }
+.aiw-record-sheet.mo-side-sheet--inset-header:has(.mo-side-sheet-tabs) > .mo-side-sheet-title { border-bottom: 1px solid var(--mo-color-divider); }
 .aiw-record-sheet.mo-side-sheet--inset-header .mo-side-sheet-close { margin: 0; color: var(--mo-color-text-muted); }
-.aiw-record-sheet .mo-side-sheet-close .mud-icon-root { width: 16px; height: 16px; font-size: 16px; }
+.aiw-record-sheet .mo-side-sheet-close .mo-icon { width: 16px; height: 16px; font-size: 16px; }
 .aiw-record-sheet .mo-side-sheet-identity:focus { outline: none; }
 .aiw-record-sheet .aiw-sheet-flags > .mo-vl-badge,
 .aiw-record-dock .record-dock-head > .mo-vl-badge {
@@ -180,58 +143,26 @@
 .aiw-record-sheet .mo-vl-callout .aiw-err-list { margin-block: 4px 0; }
 .aiw-record-sheet .aiw-model-detail.record-section .aiw-cap-grid { gap: 8px; }
 
-:is(.aiw-record-sheet .mo-side-sheet-tabs, .aiw-record-dock-tabs) > .mud-tabs-tabbar {
+:is(.aiw-record-sheet .mo-side-sheet-tabs, .aiw-record-dock-tabs) > .mo-tabs-header {
     background: var(--mo-color-background);
     border-bottom: 1px solid var(--mo-color-divider);
 }
-:is(.aiw-record-sheet .mo-side-sheet-tabs, .aiw-record-dock-tabs) .mud-tabs-tabbar-inner { min-height: 0; }
-:is(.aiw-record-sheet .mo-side-sheet-tabs, .aiw-record-dock-tabs) .mud-tabs-tabbar-content { min-width: 0; width: 100%; }
-:is(.aiw-record-sheet .mo-side-sheet-tabs, .aiw-record-dock-tabs) .mud-tabs-tabbar-wrapper {
-    width: 100%;
+:is(.aiw-record-sheet .mo-side-sheet-tabs, .aiw-record-dock-tabs) .mo-tab-list {
+    min-width: 0;
     gap: 2px;
     flex-wrap: wrap;
-    transform: none !important;
 }
-:is(.aiw-record-sheet .mo-side-sheet-tabs, .aiw-record-dock-tabs) :is(.mud-tabs-scroll-button, .mud-tab-slider) { display: none; }
-.aiw-record-sheet.mo-side-sheet--inset-header .mo-side-sheet-tabs .mud-tab,
-.aiw-record-dock-tabs .mud-tabs-tabbar .mud-tab {
-    position: relative;
-    flex: 0 0 auto;
-    min-width: 0;
+:is(.aiw-record-sheet .mo-side-sheet-tabs, .aiw-record-dock-tabs) .mo-tab {
     min-height: 38px;
-    width: auto;
     padding: 0 12px;
-    color: var(--mo-color-text-muted);
     font-size: 12.5px;
-    font-weight: 500;
     line-height: 1.5;
-    letter-spacing: normal;
-    text-transform: none;
-    white-space: normal;
-}
-.aiw-record-sheet.mo-side-sheet--inset-header .mo-side-sheet-tabs .mud-tab.mud-tab-active,
-.aiw-record-dock-tabs .mud-tabs-tabbar .mud-tab.mud-tab-active {
-    color: color-mix(in srgb, var(--mo-color-accent) 80%, var(--mo-color-text));
-    box-shadow: none;
-    font-weight: 600;
-}
-:is(.aiw-record-sheet .mo-side-sheet-tabs, .aiw-record-dock-tabs) .mud-tab.mud-tab-active::after {
-    position: absolute;
-    inset: auto 10px 0;
-    height: 2px;
-    border-radius: 2px 2px 0 0;
-    background: var(--mo-color-accent);
-    content: "";
-}
-:is(.aiw-record-sheet .mo-side-sheet-tabs, .aiw-record-dock-tabs) .mud-tab:focus-visible {
-    outline: 2px solid var(--mo-color-accent);
-    outline-offset: -2px;
 }
 .aiw-record-dock-tabs { flex: 1; min-height: 0; min-width: 0; }
-.aiw-record-dock-tabs > .mud-tabs-tabbar { flex: none; padding-inline: 12px; }
-.aiw-record-dock-tabs .mud-tabs-tabbar .mud-tab { min-height: 34px; padding-inline: 10px; font-size: 12px; }
-.aiw-record-dock-tabs > .mud-tabs-panels { display: grid; grid-template-rows: minmax(0, 1fr); min-height: 0; }
-.aiw-record-dock-tabs > .mud-tabs-panels > [role="tabpanel"].mud-tab-panel-active:not(.mud-tab-panel-hidden) {
+.aiw-record-dock-tabs > .mo-tabs-header { flex: none; padding-inline: 12px; }
+.aiw-record-dock-tabs .mo-tab-list .mo-tab { min-height: 34px; padding-inline: 10px; font-size: 12px; }
+.aiw-record-dock-tabs > .mo-tabs-panels { display: grid; grid-template-rows: minmax(0, 1fr); min-height: 0; }
+.aiw-record-dock-tabs > .mo-tabs-panels > [role="tabpanel"]:not([hidden]) {
     display: block;
     min-height: 0;
     min-width: 0;

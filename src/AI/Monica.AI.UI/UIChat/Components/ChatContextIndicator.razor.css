@@ -33,4 +33,4 @@
 .context-details :is(dt, dd) { padding-block: 3px; border-bottom: 1px dashed var(--mo-color-divider); }
 .context-advanced { padding-block: 8px; border-top: 1px solid var(--mo-color-divider); }
 .context-advanced summary { cursor: pointer; font-size: 12px; font-weight: 600; margin-bottom: 8px; }
-.context-advanced .mo-field { margin-bottom: 8px; }
+.context-advanced .mo-field { display: grid; gap: 4px; margin-bottom: 10px; }

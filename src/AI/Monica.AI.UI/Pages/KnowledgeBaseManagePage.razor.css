@@ -39,6 +39,6 @@
 .kr-source-shelf { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 14px 20px; }
 .kr-source-identity { display: flex; align-items: center; gap: 12px; min-width: 0; }
 .kr-source-controls { width: min(100%, 640px); }
-.kr-source-controls ::deep .mud-select { flex: 1 1 235px; max-width: 315px; }
+.kr-source-controls ::deep select.mo-input { flex: 1 1 235px; max-width: 315px; }
 
 .kr-setup-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 10px; min-width: 0; }

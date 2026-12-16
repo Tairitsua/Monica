@@ -49,6 +49,7 @@ public partial class ChatPage : IAsyncDisposable
     private readonly AIAdministrationOperationLifetime _inspectionLifetime = new();
     private AgentCapabilityAdministrationState _capabilityState = null!;
     private ChatContainer? _chatBody;
+    private bool _settingsPending;
     private AIConfigurationSnapshot? _providerSnapshot;
     private string? _inspectionError;
     private string? _lastSessionUrl;
@@ -214,7 +215,13 @@ public partial class ChatPage : IAsyncDisposable
         2 => CapabilityEvidence?.Kind == AgentCapabilityKind.Skill ? "resources" : "connection",
         _ => null
     }));
-    private Task OpenSettingsAsync() => _chatBody?.OpenSettingsAsync() ?? Task.CompletedTask;
+    private async Task OpenSettingsAsync()
+    {
+        if (_disposed || _settingsPending || PageState.IsInputBlocked || _chatBody is not { } chat) return;
+        _settingsPending = true;
+        try { await chat.OpenSettingsAsync(); }
+        finally { _settingsPending = false; }
+    }
 
     private void Navigate(params (string Key, object? Value)[] values) => Navigation.NavigateTo(Route(values));
     private void Replace(params (string Key, object? Value)[] values) => Navigation.NavigateTo(Route(values), replace: true);

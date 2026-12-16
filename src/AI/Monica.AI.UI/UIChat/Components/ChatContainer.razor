@@ -128,8 +128,7 @@
 
     internal async Task OpenSettingsAsync()
     {
-        if (_disposed || _settingsOpen || _readingWidth is not { } readingWidth) return;
-        _settingsOpen = true;
+        if (_disposed || _readingWidth is not { } readingWidth) return;
         try
         {
             var current = await readingWidth.GetPreferredAsync();
@@ -140,12 +139,10 @@
         finally
         {
             if (!_disposed) await readingWidth.PreviewAsync(null);
-            _settingsOpen = false;
         }
     }
 
     private ChatReadingWidthSession? _readingWidth;
-    private bool _settingsOpen;
     private bool _disposed;
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {

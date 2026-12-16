@@ -133,6 +133,7 @@ function connect(root, signal, receiver) {
         if (atCursor && levels.length && document.activeElement === document.body && opener?.isConnected) focus(opener);
     });
     if (atCursor) show(null);
+    else document.getElementById(root.dataset.moPopover + '-trigger')?.removeAttribute('inert');
 }
 
 export function mount(id, receiver) {

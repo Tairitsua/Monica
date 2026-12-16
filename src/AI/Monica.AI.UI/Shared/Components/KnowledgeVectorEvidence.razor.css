@@ -10,6 +10,6 @@
 .kr-diagnostic dt { color: var(--mo-color-text-muted); font-size: 12px; }
 .kr-diagnostic dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
 .kr-probe-heading { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 7px; }
-.kr-probe-heading ::deep .mud-button-root { min-height: 28px; font-size: 12px; }
-.kr-probe-heading ::deep .mud-button-icon-start { margin-inline: 0 6px; }
-.kr-probe-heading ::deep .mud-button-icon-start .mud-icon-root { width: 14px; height: 14px; }
+.kr-probe-heading .mo-button { min-height: 28px; font-size: 12px; }
+
+.kr-probe-heading ::deep .mo-button > .mo-icon { width: 14px; height: 14px; }

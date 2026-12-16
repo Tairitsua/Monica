@@ -4,5 +4,5 @@
 .capability-badge.document, .capability-badge.embedding { --badge-color: var(--mo-color-secondary); }
 .capability-badge.tool { --badge-color: var(--mo-color-success); }
 .capability-badge.reasoning { --badge-color: var(--mo-color-accent); }
-.model-capabilities ::deep :is(.mud-icon-root, .mo-icon) { font-size: 14px; }
+.model-capabilities ::deep .mo-icon { font-size: 14px; }
 .unknown-capabilities { display: inline-flex; align-items: center; gap: 4px; color: var(--mo-color-text-muted); font-size: .6875rem; }

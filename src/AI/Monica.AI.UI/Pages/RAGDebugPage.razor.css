@@ -17,14 +17,14 @@
 .kr-scope-meta { display: flex; flex-wrap: wrap; gap: 2px 7px; }
 .kr-query-band { display: grid; gap: 10px; background: color-mix(in srgb,var(--mo-color-text) 2%,var(--mo-color-surface)); }
 .kr-query { --mo-compact-select-height: 36px; display: grid; grid-template-columns: minmax(160px,1fr) minmax(80px,96px) minmax(180px,250px) max-content; align-items: center; gap: 8px; }
-.kr-query ::deep .mud-input-control { min-width: 0; margin: 0; }
-.kr-query .kr-field, .kr-query ::deep .mud-button-root.mud-button { height: 36px; }
+.kr-query ::deep :is(.mo-field, .mo-input) { min-width: 0; margin: 0; }
+.kr-query .kr-field, .kr-query ::deep .mo-button { height: 36px; }
 .kr-query-note { margin: 0; color: var(--mo-color-text-muted); font-size: 12px; }
 .kr-examples { display: flex; flex-wrap: wrap; align-items: center; gap: 5px 7px; }
 .kr-examples .kr-example { color: var(--mo-color-text-muted); cursor: pointer; border-radius: 999px; font-size: 12px; }
 .kr-example:hover:not(:disabled) { color: var(--mo-color-accent); }
 .kr-example:disabled { cursor: default; }
-.kr-query ::deep .mud-button[aria-disabled=true] {
+.kr-query ::deep .mo-button[aria-disabled=true] {
     color: var(--mo-color-disabled); background: var(--mo-color-disabled-background); cursor: default;
 }
 .kr-score-axis { display: flex; gap: 12px; justify-content: space-between; }

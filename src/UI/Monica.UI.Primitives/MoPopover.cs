@@ -11,7 +11,7 @@ public readonly record struct MoPopoverPoint(double PageX, double PageY);
 /// <summary>Bindings for a menu or an anchored popover and its trigger.</summary>
 public class MoPopoverTarget
 {
-    internal MoPopoverTarget(string id, bool menu, bool nested)
+    internal MoPopoverTarget(string id, bool menu, bool nested, bool pending = false)
     {
         var trigger = new Dictionary<string, object>
         {
@@ -19,6 +19,7 @@ public class MoPopoverTarget
         };
         if (menu) trigger["aria-haspopup"] = "menu";
         if (nested) trigger["role"] = "menuitem";
+        if (pending) trigger["inert"] = true;
         Trigger = trigger;
 
         var popup = new Dictionary<string, object> { ["id"] = id, ["data-mo-popup"] = "" };
@@ -26,7 +27,10 @@ public class MoPopoverTarget
         Popup = popup;
     }
 
-    /// <summary>Apply to a button. Submenu triggers are menu items and require tabindex="-1".</summary>
+    /// <summary>
+    /// Apply to a button. The interactive outer trigger owns inert until its local handlers are ready.
+    /// Use disabled for business state. Submenu triggers are menu items and require tabindex="-1".
+    /// </summary>
     public IReadOnlyDictionary<string, object> Trigger { get; }
 
     /// <summary>Apply to an element with popover="manual". Give menus a localized accessible name.</summary>
@@ -39,9 +43,11 @@ public sealed class MoPopoverParts : MoPopoverTarget
     private readonly Dictionary<string, MoPopoverTarget> _branches = new(StringComparer.Ordinal);
     private readonly Dictionary<string, object> _root;
 
-    internal MoPopoverParts(bool menu, MoPopoverPoint? at) : this(BrowserBinding.NewId(), menu, at) { }
+    internal MoPopoverParts(bool menu, MoPopoverPoint? at, bool interactive)
+        : this(BrowserBinding.NewId(), menu, at, interactive) { }
 
-    private MoPopoverParts(string id, bool menu, MoPopoverPoint? at) : base(id + "-popup", menu, false)
+    private MoPopoverParts(string id, bool menu, MoPopoverPoint? at, bool interactive)
+        : base(id + "-popup", menu, nested: false, pending: interactive && at is null)
     {
         Id = id;
         _root = new() { ["id"] = id, ["data-mo-popover"] = id + "-popup" };
@@ -92,7 +98,7 @@ public sealed class MoPopover : ComponentBase, IAsyncDisposable
     [Parameter, EditorRequired] public RenderFragment<MoPopoverParts> ChildContent { get; set; } = null!;
 
     /// <inheritdoc />
-    protected override void OnInitialized() => _parts = new MoPopoverParts(Menu, At);
+    protected override void OnInitialized() => _parts = new MoPopoverParts(Menu, At, RendererInfo.IsInteractive);
 
     /// <inheritdoc />
     protected override void BuildRenderTree(RenderTreeBuilder builder) => builder.AddContent(0, ChildContent, _parts);

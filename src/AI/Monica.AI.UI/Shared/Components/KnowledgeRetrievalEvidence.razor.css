@@ -19,9 +19,9 @@
     font: 12.5px/1.7 var(--mo-font-family-mono); white-space: pre-wrap; overflow-wrap: anywhere;
 }
 .kr-evidence-actions, .kr-evidence-marks { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; min-width: 0; }
-.kr-evidence-actions ::deep .mud-button-root { min-height: 34px; font-size: 13px; line-height: 1.35; }
-.kr-evidence-actions ::deep .mud-button-icon-start { margin-inline: 0 6px; }
-.kr-evidence-actions ::deep .mud-button-icon-start .mud-icon-root { width: 14px; height: 14px; }
+.kr-evidence-actions .mo-button { min-height: 34px; font-size: 13px; line-height: 1.35; }
+
+.kr-evidence-actions ::deep .mo-button > .mo-icon { width: 14px; height: 14px; }
 .kr-evidence-marks { gap: 6px; }
 .kr-evidence-tag {
     display: inline-flex; align-items: center; gap: 5px; min-width: 0; max-width: 100%; padding: 4px 8px;

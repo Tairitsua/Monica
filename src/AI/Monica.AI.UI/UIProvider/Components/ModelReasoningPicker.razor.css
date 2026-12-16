@@ -1,10 +1,10 @@
 .reasoning-picker { display: grid; gap: 6px; min-width: 0; }
-.reasoning-picker ::deep .reasoning-trigger.mud-button-root {
+.reasoning-picker .reasoning-trigger.mo-button {
     width: 100%; min-height: 38px; padding: 5px 10px; border: 1px solid var(--mo-color-input-border);
     border-radius: 6px; text-transform: none;
 }
 .reasoning-picker ::deep .reasoning-trigger[aria-expanded=true] { border-color: var(--mo-color-accent); }
-.reasoning-picker ::deep .reasoning-trigger .mud-button-label { display: flex; justify-content: space-between; gap: 8px; }
+.reasoning-picker .reasoning-trigger { display: flex; justify-content: space-between; gap: 8px; }
 .reasoning-picker ::deep .reasoning-trigger svg { flex: none; }
 .reasoning-chips { display: flex; align-items: center; flex-wrap: wrap; gap: 5px; min-width: 0; text-align: start; }
 .reasoning-chips > span { display: inline-flex; gap: 5px; align-items: center; overflow-wrap: anywhere; }
@@ -17,13 +17,10 @@
 .reasoning-choice { display: flex; align-items: center; justify-content: space-between; min-width: 0; padding-inline-end: 8px; border-radius: 6px; }
 .reasoning-choice:hover { background: var(--mo-color-hover); }
 .reasoning-choice.is-selected { background: color-mix(in srgb, var(--mo-color-accent) 8%, var(--mo-color-surface)); }
-.reasoning-choice ::deep .mud-checkbox { margin: 0; flex: 1; min-width: 0; min-height: 30px; }
-.reasoning-choice ::deep .mud-checkbox .mud-button-root { padding: 6px 8px; }
-.reasoning-choice ::deep .mud-checkbox .mud-typography { font: 400 12px / 1.5 var(--mo-font-family-mono); overflow-wrap: anywhere; }
-.reasoning-choice ::deep .mud-checkbox .mud-icon-root { width: 13px; height: 13px; font-size: 13px; }
-.reasoning-choice:not(.is-selected) ::deep .mud-checkbox .mud-icon-root { color: var(--mo-color-text-muted); }
-.reasoning-choice.is-selected ::deep .mud-checkbox .mud-icon-root rect { fill: var(--mo-color-accent); }
-.reasoning-choice.is-selected ::deep .mud-checkbox .mud-icon-root path { stroke: var(--mo-color-on-accent); }
+.reasoning-choice .mo-check { flex: 1; min-width: 0; padding: 6px 8px; }
+
+.reasoning-choice .mo-check span { font: 400 12px / 1.5 var(--mo-font-family-mono); overflow-wrap: anywhere; }
+
 .reasoning-chips ::deep .mo-vl-role--primary svg path { fill: currentColor; }
 .reasoning-choice .mo-vl-badge, .reasoning-chips .mo-vl-badge {
     border-color: transparent; background: color-mix(in srgb, var(--mo-vl-role) 12%, var(--mo-color-surface));

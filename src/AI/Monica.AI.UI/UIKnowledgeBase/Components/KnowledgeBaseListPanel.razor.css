@@ -40,7 +40,7 @@
     flex-wrap: wrap;
 }
 
-.panel-actions ::deep .mud-button-root {
+.panel-actions .mo-button {
     min-height: 30px;
     border-radius: 999px;
     border: 1px solid var(--mo-color-border);
@@ -48,7 +48,7 @@
     padding: 0 12px;
 }
 
-.panel-actions ::deep .mud-button-label {
+.panel-actions .mo-button {
     font-size: 0.75rem;
 }
 
