@@ -4,7 +4,7 @@ Reference `Monica.UI.Primitives` and import `Monica.UI.Primitives` in the caller
 
 ## Keep ownership local
 
-Bind each supplied attribute set once to a stable element. These sets contain identity, ARIA and `data-mo-*` metadata. Ordinary business handlers such as click analytics may appear on either side of `@attributes`. Do not override the reserved attributes, stop required events, or bind a second writer to the filter text. Keep all popup elements inside the modal's subtree. Apply layout styles only to visible items, for example `[role="option"]:not([hidden])`.
+Bind each supplied attribute set once to a stable element. These sets contain identity, ARIA and `data-mo-*` metadata without event delegates. The outer popover trigger also manages `inert` during setup. Ordinary business handlers such as click analytics may appear on either side of `@attributes`. Do not override the reserved attributes, stop required events, or bind a second writer to the filter text. Keep all popup elements inside the modal's subtree. Apply layout styles only to visible items, for example `[role="option"]:not([hidden])`.
 
 ```razor
 @if (_open)
@@ -51,7 +51,9 @@ After a rejection or uncertain reply, review reads back the draft and requires a
 
 ## Popovers and keyboard navigation
 
-Use `MoPopover` with a stable ancestor bound to `parts.Root`, a type-button trigger bound to `parts.Trigger` and a descendant `popover="manual"` element bound to `parts.Popup`. A button with `type="button" data-mo-popover-close` dismisses an anchored popup locally and restores focus to its trigger. Use it for an explicit close or for actions that always close. Keep rejection-sensitive actions separate. `Dismissed` also runs on explicit close, so avoid changing command data from that callback.
+Use `MoPopover` with a stable ancestor bound to `parts.Root`, a type-button trigger bound to `parts.Trigger` and a descendant `popover="manual"` element bound to `parts.Popup`. The interactive outer trigger stays inert until the local listeners are attached. Use `disabled` for caller state. Do not replace the main trigger node after mounting. Submenu buttons can be added to an existing menu.
+
+A button with `type="button" data-mo-popover-close` dismisses an anchored popup locally and restores focus to its trigger. Use it for an explicit close or for actions that always close. Keep rejection-sensitive actions separate. `Dismissed` also runs on explicit close, so avoid changing command data from that callback.
 
 For a command list enable `Menu` and use labeled menu popovers. Render native buttons with `role="menuitem" tabindex="-1"` and normal click callbacks. For checkable commands use `menuitemcheckbox` or `menuitemradio` with caller-owned `aria-checked`. All three roles share arrow navigation and close the anchored menu on activation. Bind each nested trigger and popup to the pair returned by `parts.Submenu(stableKey)`. Escape steps back one level and restores trigger focus. For a cursor menu, supply `At`, omit the outer trigger, and retire the keyed instance after dismissal or successful action.
 
