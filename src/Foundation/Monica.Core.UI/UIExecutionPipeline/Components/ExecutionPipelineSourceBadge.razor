@@ -1,16 +1,15 @@
 @using Monica.Core.Modularity.Models
 @inject IStringLocalizer<ExecutionPipelineResource> L
 
-<MudTooltip Text="@L["Page:Help:Concepts:Source"]" Arrow="true" Placement="Placement.Top">
-    <span class="@($"execution-pipeline-source execution-pipeline-source--{Size.ToString().ToLowerInvariant()}")">
-        @(SourceModuleKey?.Value ?? L["Page:Common:ApplicationHost"])
-    </span>
-</MudTooltip>
+<span class="execution-pipeline-source" data-size="@Size" title="@L["Page:Help:Concepts:Source"]">
+    @(SourceModuleKey?.Value ?? L["Page:Common:ApplicationHost"])
+</span>
 
 @code {
     [Parameter]
     public ModuleKey? SourceModuleKey { get; set; }
 
+    /// <summary>Badge size. Use small, medium or large. Defaults to small.</summary>
     [Parameter]
-    public Size Size { get; set; } = Size.Small;
+    public string Size { get; set; } = "small";
 }

@@ -12,11 +12,11 @@
     overflow-wrap: anywhere;
 }
 
-.execution-pipeline-source--small {
+.execution-pipeline-source[data-size="small"] {
     font-size: 10px;
 }
 
-.execution-pipeline-source--large {
+.execution-pipeline-source[data-size="large"] {
     padding: 5px 9px;
     font-size: 12px;
 }

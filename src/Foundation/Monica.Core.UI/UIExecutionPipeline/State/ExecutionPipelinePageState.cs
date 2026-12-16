@@ -185,6 +185,17 @@ public sealed class ExecutionPipelinePageState(ExecutionPipelineCatalogFacade ca
         FiltersChanged();
     }
 
+    /// <summary>Clears plan filters together and reconciles the selection once.</summary>
+    public void ClearFilters()
+    {
+        SearchText = string.Empty;
+        ExecutionPointFilter = string.Empty;
+        BusinessFilter = ExecutionPipelineBusinessFilter.All;
+        TransactionModeFilter = string.Empty;
+        StatusFilter = string.Empty;
+        FiltersChanged();
+    }
+
     /// <summary>
     /// Selects an observed execution plan by its compact stable identifier.
     /// </summary>
