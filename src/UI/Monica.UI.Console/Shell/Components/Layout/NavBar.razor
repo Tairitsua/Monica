@@ -25,36 +25,42 @@
             <span class="breadcrumb-page">@ActiveItem.ResolveText(LocalizationCatalog)</span>
         }
     </div>
-    <nav class="navbar-nav" @ref="_desktopNavRef" aria-label="@L["NavBar:Navigation"]">
-        @foreach (var category in VisibleCategories)
+    <nav class="navbar-nav" data-visible-count="@EffectiveVisibleCategoryCount" @ref="_desktopNavRef" aria-label="@L["NavBar:Navigation"]">
+        @if (Shell.Layout != ShellNavigationLayout.Sidebar)
         {
-            <NavBarDropdown @key="category.Id" Group="@category" ActiveItem="@ActiveItem" />
-        }
-        @if (HasMoreCategories)
-        {
-            <NavBarMore Categories="@MoreCategories" ActiveItem="@ActiveItem" />
+            @foreach (var category in VisibleCategories)
+            {
+                <NavBarDropdown @key="category.Id" Group="@category" ActiveItem="@ActiveItem" />
+            }
+            @if (HasMoreCategories)
+            {
+                <NavBarMore Categories="@MoreCategories" ActiveItem="@ActiveItem" />
+            }
         }
     </nav>
     <NavBarActions />
     <div class="navbar-measurements" @ref="_measurementRailRef" aria-hidden="true">
-        @foreach (var category in AllCategories)
+        @if (Shell.Layout != ShellNavigationLayout.Sidebar)
         {
-            <div data-nav-measure="category">
-                <span class="navbar-measure-link">
-                    @if (!string.IsNullOrEmpty(category.Icon))
-                    {
-                        <MoIcon Icon="@category.Icon" Class="navbar-measure-icon" />
-                    }
-                    @category.DisplayName
+            @foreach (var category in AllCategories)
+            {
+                <div data-nav-measure="category">
+                    <span class="navbar-measure-link">
+                        @if (!string.IsNullOrEmpty(category.Icon))
+                        {
+                            <MoIcon Icon="@category.Icon" Class="navbar-measure-icon" />
+                        }
+                        @category.DisplayName
+                        <MoIcon Icon="@MoIcons.ChevronDown" Class="navbar-measure-chevron" />
+                    </span>
+                </div>
+            }
+            <div data-nav-measure="more">
+                <span class="navbar-measure-link">@L["NavBar:More"]
                     <MoIcon Icon="@MoIcons.ChevronDown" Class="navbar-measure-chevron" />
                 </span>
             </div>
         }
-        <div data-nav-measure="more">
-            <span class="navbar-measure-link">@L["NavBar:More"]
-                <MoIcon Icon="@MoIcons.ChevronDown" Class="navbar-measure-chevron" />
-            </span>
-        </div>
     </div>
 </header>
 

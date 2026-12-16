@@ -123,6 +123,8 @@ public partial class NavBar : IAsyncDisposable
             _authenticationStateProvider.AuthenticationStateChanged += HandleAuthenticationStateChanged;
         }
 
+        // Keep the measured capacity across authentication refreshes while the rail stays the same size.
+        _visibleCategoryCount = Shell.Layout == ShellNavigationLayout.Sidebar ? 0 : MaxVisibleCategories;
         await RebuildNavigationAsync(_lifetimeCancellation.Token);
     }
 
@@ -159,7 +161,6 @@ public partial class NavBar : IAsyncDisposable
             CloseContextNavigationCore(restoreFocus: false);
         }
 
-        _visibleCategoryCount = Math.Min(MaxVisibleCategories, _navigationGroups.Count);
         return true;
     }
 

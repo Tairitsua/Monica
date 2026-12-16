@@ -62,8 +62,8 @@ export function createNavBarLayoutObserver(
     dotNetRef) {
     let disposed = false;
     let frameId = 0;
-    let lastVisibleCount = -1;
-    let lastMobile = null;
+    let lastVisibleCount = Number(desktopNav.dataset.visibleCount);
+    let lastMobile = false;
     const mobileViewport = window.matchMedia("(max-width: 929px)");
     const pendingNotifications = new Set();
 
@@ -143,7 +143,9 @@ export function createNavBarLayoutObserver(
     window.addEventListener("resize", scheduleMeasurement);
     window.addEventListener("focusin", handleFocusIn);
 
-    scheduleMeasurement();
+    // Report the initial viewport in the connection turn. A hidden desktop rail usually
+    // matches the rendered count and needs no round trip at all.
+    notifyVisibleCount();
 
     return {
         focusFirst: focusFirstNavigation,
