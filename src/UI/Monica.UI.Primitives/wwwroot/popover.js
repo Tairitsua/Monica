@@ -50,6 +50,7 @@ function connect(root, signal, receiver) {
     }
 
     function show(trigger, end = false) {
+        if (trigger?.matches('[aria-disabled="true"], [disabled]')) return;
         const id = trigger?.getAttribute('aria-controls') ?? root.dataset.moPopover;
         const popup = document.getElementById(id);
         if (!popup || !root.contains(popup)) return;

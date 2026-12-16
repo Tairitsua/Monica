@@ -3,12 +3,12 @@
 @using Monica.UI.Shared.Components.Dialogs
 @inject IStringLocalizer<TerminalUIResource> L
 
-<MudDialog DefaultFocus="DefaultFocus.FirstChild">
+<MoDialog FocusSelector="input">
     <TitleContent><div class="tm-dialog-title">
         <span class="mo-vl-tile mo-vl-role--primary"><MoIcon Icon="@MoIcons.Terminal" Size="18px" /></span>
         <MoDialogHeading Text="@L["Dialogs:NewTitle"]" />
     </div></TitleContent>
-    <DialogContent>
+    <ChildContent>
         <p class="tm-dialog-description">@L["Dialogs:NewDescription"]</p>
         <form id="@_formId" class="tm-dialog-form" @onsubmit="Create" @onsubmit:preventDefault>
             <label for="@($"{_formId}-name")">@L["Dialogs:Name"]</label>
@@ -19,16 +19,15 @@
                    @bind="_directory" @bind:event="oninput" placeholder="@DefaultDirectory" />
             <small>@L["Dialogs:DirectoryHint", DefaultDirectory]</small>
         </form>
-    </DialogContent>
-    <DialogActions>
-        <MudButton Variant="Variant.Outlined" OnClick="Dialog.Cancel">@L["Dialogs:Cancel"]</MudButton>
-        <MudButton Variant="Variant.Filled" Color="Color.Primary" ButtonType="ButtonType.Submit" DropShadow="false"
-                   form="@_formId">@L["Dialogs:Create"]</MudButton>
-    </DialogActions>
-</MudDialog>
+    </ChildContent>
+    <FooterContent>
+        <button type="button" class="mo-button" data-variant="outlined" @onclick="Dialog.Cancel">@L["Dialogs:Cancel"]</button>
+        <button type="submit" class="mo-button" data-tone="primary" data-variant="filled" form="@_formId">@L["Dialogs:Create"]</button>
+    </FooterContent>
+</MoDialog>
 
 @code {
-    [CascadingParameter] private IMudDialogInstance Dialog { get; set; } = null!;
+    [CascadingParameter] private MoDialogSession Dialog { get; set; } = null!;
     [Parameter, EditorRequired] public string DefaultDirectory { get; set; } = string.Empty;
     [Parameter, EditorRequired] public string InitialDirectory { get; set; } = string.Empty;
 
@@ -38,5 +37,5 @@
 
     protected override void OnInitialized() => _directory = InitialDirectory;
 
-    private void Create() => Dialog.Close(DialogResult.Ok(new TerminalSessionCreateRequest { Name = _name, WorkingDirectory = _directory }));
+    private void Create() => Dialog.Accept(new TerminalSessionCreateRequest { Name = _name, WorkingDirectory = _directory });
 }

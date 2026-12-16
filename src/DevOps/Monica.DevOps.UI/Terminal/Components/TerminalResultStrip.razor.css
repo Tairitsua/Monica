@@ -51,7 +51,7 @@
 .tm-result-kv,
 .tm-result-directory { color: var(--mo-color-text-muted); }
 .tm-result-kv code { color: var(--mo-color-text); font-weight: 600; }
-.tm-result-actions ::deep .mud-button-outlined { border-color: var(--mo-color-input-border); }
+.tm-result-actions .mo-button[data-variant="outlined"] { border-color: var(--mo-color-input-border); }
 
 @container terminal-stage (max-width: 690px) {
     .tm-result-strip {
@@ -62,5 +62,5 @@
     }
     .tm-result-meta { grid-area: 2 / 1 / 3 / -1; }
     .tm-result-actions { grid-area: 1 / 2; }
-    .tm-result-actions ::deep .mud-button { padding-inline: 6px; }
+    .tm-result-actions .mo-button { padding-inline: 6px; }
 }

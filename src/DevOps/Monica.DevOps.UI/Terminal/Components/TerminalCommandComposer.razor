@@ -19,18 +19,15 @@
         </div>
         <div class="tm-timeout-pick">
             <MoIcon Class="tm-timeout-icon" Icon="@MoIcons.Timer" Size="14px" />
-            <MudSelect T="int" Class="tm-timeout" Dense="true" Margin="Margin.Dense" Variant="Variant.Outlined"
-                       Value="_timeoutSeconds" ValueChanged="SetTimeout" ToStringFunc="TimeoutLabel"
-                       Disabled="Disabled" aria-label="@L["Labels:Timeout"]" AnchorOrigin="Origin.BottomCenter"
-                       TransformOrigin="Origin.TopCenter">
+            <select class="mo-input tm-timeout" @bind="_timeoutSeconds" disabled="@Disabled" aria-label="@L["Labels:Timeout"]">
                 @foreach (var timeout in _presets)
                 {
-                    <MudSelectItem T="int" Value="timeout">@TimeoutLabel(timeout)</MudSelectItem>
+                    <option value="@timeout">@TimeoutLabel(timeout)</option>
                 }
-            </MudSelect>
+            </select>
         </div>
-        <MudButton ButtonType="ButtonType.Submit" Size="Size.Small" Color="Color.Primary" Variant="Variant.Filled" StartIcon="@MoIcons.Play"
-                   DropShadow="false" Disabled="@(!CanRun)" Class="tm-submit">@L["Actions:Run"]</MudButton>
+        <button type="submit" class="mo-button tm-submit" data-tone="primary" data-variant="filled" data-size="small"
+                disabled="@(!CanRun)"><MoIcon Icon="@MoIcons.Play" />@L["Actions:Run"]</button>
     </div>
     <p class="tm-composer-help">@L["Input:Helper"]</p>
 </form>
@@ -94,8 +91,6 @@
 
     internal ValueTask FocusAsync() => _input.FocusAsync(preventScroll: true);
 
-    private void SetTimeout(int value) => _timeoutSeconds = value;
-
     private string TimeoutLabel(int value) => value == Environment.DefaultTimeoutSeconds
         ? L["Input:TimeoutDefault", value]
         : value == Environment.MaxTimeoutSeconds ? L["Input:TimeoutMax", value] : L["Labels:DurationValue", value];
@@ -115,10 +110,11 @@
 
     private async Task OnKeyAsync(KeyboardEventArgs args)
     {
-        if (Disabled || args.AltKey || args.CtrlKey || args.MetaKey || args.ShiftKey) return;
+        // A session can render its draft before the transcript keyboard listener is attached.
+        if (Disabled || args.IsComposing || args.AltKey || args.CtrlKey || args.MetaKey || args.ShiftKey) return;
         if (args.Key == "Enter")
         {
-            await SubmitAsync();
+            if (!args.Repeat) await SubmitAsync();
             return;
         }
         if (args.Key is not ("ArrowUp" or "ArrowDown") || Session.History.IsEmpty) return;
