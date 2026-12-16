@@ -283,7 +283,7 @@
 
     protected override Task OnAfterRenderAsync(bool firstRender)
     {
-        if (!firstRender) return Task.CompletedTask;
+        if (Run is null || _keyboard is not null) return Task.CompletedTask;
         _keyboard = new(JS, "./_content/Monica.Utilities.UI/UIUtilities/Components/ConnectivityPipelineTrace.razor.js");
         return _keyboard.InvokeVoidAsync("enableKeyboard", _root);
     }
