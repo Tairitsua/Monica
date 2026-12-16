@@ -142,7 +142,7 @@
     color: color-mix(in srgb, var(--mo-color-accent) 72%, var(--mo-color-text));
     font-weight: 600;
 }
-.oi-hz-name { justify-content: flex-start; display: flex; align-items: center; gap: 7px; min-width: 0; }
+.oi-hz-name { display: flex; align-items: center; gap: 7px; min-width: 0; max-width: 100%; }
 .oi-hz-name-text {
     overflow: hidden;
     font-size: 13px;
@@ -211,10 +211,14 @@
     border-top: 1px dashed var(--mo-color-input-border);
     display: flex;
     align-items: center;
-    padding-left: 8px;
+    /* The interval ends at the read time, even for a just-registered tracker. */
+    justify-content: flex-end;
     pointer-events: none;
 }
 .oi-hz-unrecorded span {
+    flex: none;
+    margin-right: 8px;
+    white-space: nowrap;
     padding: 1px 6px;
     border-radius: 4px;
     background: var(--mo-color-surface-muted);
