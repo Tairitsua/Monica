@@ -20,7 +20,7 @@ public sealed class NavigationSearchInteropSessionTests
         });
         var session = new NavigationSearchInteropSession<object>(runtime, new object());
 
-        var initialization = session.InitializeAsync("observeShortcut");
+        var initialization = session.InitializeAsync("observeFocusShortcut");
         await importStarted.Task.WaitAsync(TestContext.Current.CancellationToken);
         var disposal = session.DisposeAsync().AsTask();
         var externalCancellation = new CancellationToken(canceled: true);
@@ -32,7 +32,7 @@ public sealed class NavigationSearchInteropSessionTests
             () => disposal.WaitAsync(TestContext.Current.CancellationToken));
         await Assert.ThrowsAnyAsync<OperationCanceledException>(
             () => session.DisposeAsync().AsTask().WaitAsync(TestContext.Current.CancellationToken));
-        await session.InitializeAsync("observeShortcut").WaitAsync(TestContext.Current.CancellationToken);
+        await session.InitializeAsync("observeFocusShortcut").WaitAsync(TestContext.Current.CancellationToken);
 
         initializationFailure.CancellationToken.Should().Be(externalCancellation);
         disposalFailure.CancellationToken.Should().Be(externalCancellation);
@@ -59,7 +59,7 @@ public sealed class NavigationSearchInteropSessionTests
         var runtime = new ControlledJsRuntime(() => ValueTask.FromResult<IJSObjectReference>(module));
         var session = new NavigationSearchInteropSession<object>(runtime, target);
 
-        var initialization = session.InitializeAsync("observeShortcut");
+        var initialization = session.InitializeAsync("observeFocusShortcut");
         await factoryStarted.Task.WaitAsync(TestContext.Current.CancellationToken);
         var disposal = retired ? session.DisposeAsync().AsTask() : null;
         var externalCancellation = new CancellationToken(canceled: true);
@@ -108,7 +108,7 @@ public sealed class NavigationSearchInteropSessionTests
         });
         var session = new NavigationSearchInteropSession<object>(runtime, target);
 
-        var initialization = session.InitializeAsync("observeShortcut");
+        var initialization = session.InitializeAsync("observeFocusShortcut");
         await importStarted.Task.WaitAsync(TestContext.Current.CancellationToken);
         var disposal = session.DisposeAsync().AsTask();
         importCompletion.SetResult(module);
@@ -130,58 +130,6 @@ public sealed class NavigationSearchInteropSessionTests
 
         observer.InvocationIdentifiers.Should().Equal("dispose");
         observer.DisposeCalls.Should().Be(1);
-        module.DisposeCalls.Should().Be(1);
-        AssertCallbackDisposed(callback);
-    }
-
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task DisposeAsync_WhenSelectionCallIsAdmitted_ShouldDrainItBeforeStoppingObserver(bool canceled)
-    {
-        DotNetObjectReference<object>? callback = null;
-        var selectionStarted = NewCompletion<bool>();
-        var selectionCompletion = NewCompletion<object?>();
-        var observer = new ControlledJsReference();
-        var module = new ControlledJsReference((identifier, arguments) =>
-        {
-            if (identifier == "observeShortcut")
-            {
-                callback = (DotNetObjectReference<object>)arguments![^1]!;
-                return ValueTask.FromResult<object?>(observer);
-            }
-
-            identifier.Should().Be("scrollSelection");
-            selectionStarted.SetResult(true);
-            return new ValueTask<object?>(selectionCompletion.Task);
-        });
-        var runtime = new ControlledJsRuntime(() => ValueTask.FromResult<IJSObjectReference>(module));
-        var session = new NavigationSearchInteropSession<object>(runtime, new object());
-        await session.InitializeAsync("observeShortcut").WaitAsync(TestContext.Current.CancellationToken);
-
-        var selection = session.ScrollSelectionAsync(default, 1).AsTask();
-        await selectionStarted.Task.WaitAsync(TestContext.Current.CancellationToken);
-        var disposal = session.DisposeAsync().AsTask();
-
-        disposal.IsCompleted.Should().BeFalse();
-        observer.InvocationIdentifiers.Should().BeEmpty();
-        callback!.Value.Should().NotBeNull();
-        if (canceled)
-        {
-            selectionCompletion.SetCanceled(new CancellationToken(canceled: true));
-            await Assert.ThrowsAnyAsync<OperationCanceledException>(
-                () => selection.WaitAsync(TestContext.Current.CancellationToken));
-        }
-        else
-        {
-            selectionCompletion.SetResult(null);
-            await selection.WaitAsync(TestContext.Current.CancellationToken);
-        }
-        await disposal.WaitAsync(TestContext.Current.CancellationToken);
-        await session.ScrollSelectionAsync(default, 2).AsTask().WaitAsync(TestContext.Current.CancellationToken);
-
-        module.InvocationIdentifiers.Should().Equal("observeShortcut", "scrollSelection");
-        observer.InvocationIdentifiers.Should().Equal("dispose");
         module.DisposeCalls.Should().Be(1);
         AssertCallbackDisposed(callback);
     }
@@ -213,13 +161,13 @@ public sealed class NavigationSearchInteropSessionTests
         var module = new ControlledJsReference(
             (identifier, arguments) =>
             {
-                identifier.Should().Be("observeShortcut");
+                identifier.Should().Be("observeFocusShortcut");
                 callback = (DotNetObjectReference<object>)arguments![^1]!;
                 return ValueTask.FromResult<object?>(observer);
             });
         var runtime = new ControlledJsRuntime(() => ValueTask.FromResult<IJSObjectReference>(module));
         var session = new NavigationSearchInteropSession<object>(runtime, target);
-        await session.InitializeAsync("observeShortcut").WaitAsync(TestContext.Current.CancellationToken);
+        await session.InitializeAsync("observeFocusShortcut").WaitAsync(TestContext.Current.CancellationToken);
 
         var disposal = session.DisposeAsync().AsTask();
         await drainStarted.Task.WaitAsync(TestContext.Current.CancellationToken);
@@ -271,7 +219,7 @@ public sealed class NavigationSearchInteropSessionTests
         var session = new NavigationSearchInteropSession<object>(runtime, new object());
 
         var initializationFailure = await Assert.ThrowsAsync<InvalidOperationException>(
-            () => session.InitializeAsync("observeShortcut").WaitAsync(TestContext.Current.CancellationToken));
+            () => session.InitializeAsync("observeFocusShortcut").WaitAsync(TestContext.Current.CancellationToken));
         var disposalFailure = await Assert.ThrowsAsync<InvalidOperationException>(
             () => session.DisposeAsync().AsTask().WaitAsync(TestContext.Current.CancellationToken));
 
@@ -303,7 +251,7 @@ public sealed class NavigationSearchInteropSessionTests
         var runtime = new ControlledJsRuntime(() => ValueTask.FromResult<IJSObjectReference>(module));
         var session = new NavigationSearchInteropSession<object>(runtime, new object());
 
-        var initialization = session.InitializeAsync("observeShortcut");
+        var initialization = session.InitializeAsync("observeFocusShortcut");
         await factoryStarted.Task.WaitAsync(TestContext.Current.CancellationToken);
         var disposal = session.DisposeAsync().AsTask();
         factoryCompletion.SetCanceled(new CancellationToken(canceled: true));
@@ -344,7 +292,7 @@ public sealed class NavigationSearchInteropSessionTests
         });
         var runtime = new ControlledJsRuntime(() => ValueTask.FromResult<IJSObjectReference>(module));
         var session = new NavigationSearchInteropSession<object>(runtime, new object());
-        await session.InitializeAsync("observeShortcut").WaitAsync(TestContext.Current.CancellationToken);
+        await session.InitializeAsync("observeFocusShortcut").WaitAsync(TestContext.Current.CancellationToken);
 
         var disposal = session.DisposeAsync().AsTask();
         var observed = await Assert.ThrowsAsync<AggregateException>(
@@ -378,7 +326,7 @@ public sealed class NavigationSearchInteropSessionTests
         var runtime = new ControlledJsRuntime(() => ValueTask.FromResult<IJSObjectReference>(module));
         session = new NavigationSearchInteropSession<object>(runtime, target);
 
-        var initialization = session.InitializeAsync("observeShortcut");
+        var initialization = session.InitializeAsync("observeFocusShortcut");
 
         disposal.Should().NotBeNull();
         disposal!.IsCompleted.Should().BeFalse();
@@ -412,7 +360,7 @@ public sealed class NavigationSearchInteropSessionTests
         });
         var runtime = new ControlledJsRuntime(() => ValueTask.FromResult<IJSObjectReference>(module));
         session = new NavigationSearchInteropSession<object>(runtime, new object());
-        await session.InitializeAsync("observeShortcut").WaitAsync(TestContext.Current.CancellationToken);
+        await session.InitializeAsync("observeFocusShortcut").WaitAsync(TestContext.Current.CancellationToken);
 
         var disposal = session.DisposeAsync().AsTask();
 
@@ -453,7 +401,7 @@ public sealed class NavigationSearchInteropSessionTests
         var runtime = new ControlledJsRuntime(() => ValueTask.FromResult<IJSObjectReference>(module));
         var session = new NavigationSearchInteropSession<object>(runtime, new object());
 
-        await session.InitializeAsync("observeShortcut").WaitAsync(TestContext.Current.CancellationToken);
+        await session.InitializeAsync("observeFocusShortcut").WaitAsync(TestContext.Current.CancellationToken);
         await session.DisposeAsync().AsTask().WaitAsync(TestContext.Current.CancellationToken);
 
         observer.DisposeCalls.Should().Be(stage == "factory" ? 0 : 1);

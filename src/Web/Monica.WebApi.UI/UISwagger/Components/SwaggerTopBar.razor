@@ -110,10 +110,17 @@
                     <span class="sw-action-label">@L["Top:ShowNavigation"]</span>
                 </button>
             }
-            <button type="button" class="sw-top-action" title="@L["Top:QuickSearch"]" aria-label="@L["Top:QuickSearch"]" @onclick="Work.OpenQuickSearchAsync">
+        }
+        @if (Work.Shell?.IsFocusMode != false || !Work.Shell.EnableNavBarSearch)
+        {
+            <button type="button" class="sw-top-action" data-mo-search aria-keyshortcuts="Control+K Meta+K"
+                    title="@L["Top:QuickSearch"]" aria-label="@L["Top:QuickSearch"]" @onclick="Work.OpenQuickSearchAsync">
                 <MoIcon Icon="@MoIcons.Search" Size="14px" />
                 <kbd class="sw-action-label">Ctrl K</kbd>
             </button>
+        }
+        @if (Work.Shell?.IsFocusMode != false)
+        {
             <ThemeSelector />
             <CultureSelector />
         }

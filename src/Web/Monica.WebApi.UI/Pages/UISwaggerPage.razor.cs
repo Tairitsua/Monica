@@ -12,7 +12,7 @@ using Monica.WebApi.UI.UISwagger.Components;
 using Monica.WebApi.UI.UISwagger.Models;
 using Monica.WebApi.UI.UISwagger.Services;
 using Monica.WebApi.UI.UISwagger.Support;
-using MudBlazor;
+using Monica.UI.Shared.Components.Dialogs;
 
 namespace Monica.WebApi.UI.Pages;
 
@@ -26,7 +26,7 @@ public partial class UISwaggerPage
     [CascadingParameter] public ShellState? Shell { get; set; }
     [CascadingParameter] private PagePresentation? Presentation { get; set; }
     [Inject] public NavigationManager Navigation { get; set; } = null!;
-    [Inject] private IDialogService DialogService { get; set; } = null!;
+    [Inject] private MoDialogs Dialogs { get; set; } = null!;
     [Inject] private IOptions<ModuleSwaggerUIOption> Options { get; set; } = null!;
     [Inject] private IJSRuntime JS { get; set; } = null!;
 
@@ -39,7 +39,7 @@ public partial class UISwaggerPage
     private IDisposable? _exitOwner;
     private SwaggerHttpInteropSession? _http;
     private DotNetObjectReference<UISwaggerPage>? _callback;
-    private IDialogReference? _quickSearchDialog;
+    private MoDialogSession? _quickSearchDialog;
     private ElementReference _root;
     private bool _disposed, _authOpen, _authBatchMode, _jsonOpen, _focusSearch, _focusRailToggle;
     private string? _authDocument;
@@ -149,7 +149,7 @@ public partial class UISwaggerPage
     {
         try
         {
-            await _http!.InvokeVoidAsync("attachWorkspaceHelpers", _callback, _root, ".sw-search input", Shell?.EnableNavBarSearch ?? false);
+            await _http!.InvokeVoidAsync("attachWorkspaceHelpers", _callback, _root, ".sw-search input");
             if (Configuration.PersistAuthorization)
             {
                 foreach (var name in Index.DocumentNames)
@@ -260,25 +260,17 @@ public partial class UISwaggerPage
             await _http.InvokeVoidAsync("setSessionAuth", StorageKey(document), JsonSerializer.Serialize(values));
     }
 
-    [JSInvokable]
+    /// <summary>Opens one workbench palette and applies its accepted selection after cleanup.</summary>
     public async Task OpenQuickSearchAsync()
     {
         if (_disposed || _quickSearchDialog is not null) return;
-        IDialogReference? reference = null;
+        var reference = Dialogs.Open<SwaggerQuickSearchDialog>(L["Top:QuickSearch"]);
+        _quickSearchDialog = reference;
         try
         {
-            reference = await DialogService.ShowAsync<SwaggerQuickSearchDialog>(L["Top:QuickSearch"], new DialogOptions
-            {
-                NoHeader = true,
-                CloseOnEscapeKey = true,
-                Position = DialogPosition.Center,
-                MaxWidth = MaxWidth.False,
-                FullWidth = false,
-                BackgroundClass = "mo-shell-dialog-backdrop"
-            });
-            _quickSearchDialog = reference;
-            var result = await reference.Result;
-            if (!_disposed && result is { Canceled: false, Data: SwaggerQuickSearchSelection selection })
+            var result = await reference.Completion;
+            await reference.Retirement;
+            if (!_disposed && result is { Accepted: true, Value: SwaggerQuickSearchSelection selection })
             {
                 if (selection.Kind == SwaggerQuickSearchKind.Api) ShowOperation(selection.Document, selection.Key);
                 else if (selection.Kind == SwaggerQuickSearchKind.Schema) ShowSchema(selection.Document, selection.Key);
@@ -412,10 +404,11 @@ public partial class UISwaggerPage
         if (Shell is not null) Shell.OnChanged -= ExternalChanged;
         _exitOwner?.Dispose();
         _lifetime.Cancel();
-        if (_quickSearchDialog is { } dialog && !dialog.Result.IsCompleted)
-            dialog.Dismiss(DialogResult.Cancel());
+        var dialog = _quickSearchDialog;
+        dialog?.Cancel();
         try
         {
+            if (dialog is not null) await dialog.Retirement;
             if (_interopInitialization is not null) await _interopInitialization;
             if (_http is not null) await _http.DisposeAsync();
         }

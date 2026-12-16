@@ -102,7 +102,7 @@ export function createSession() {
         getSessionAuth(key) { try { return sessionStorage.getItem(key); } catch { return null; } },
         setSessionAuth(key, value) { try { sessionStorage.setItem(key, value); } catch { /* unavailable storage */ } },
         removeSessionAuth(key) { try { sessionStorage.removeItem(key); } catch { /* unavailable storage */ } },
-        attachWorkspaceHelpers(dotNetRef, root, searchSelector, shellSearchEnabled) {
+        attachWorkspaceHelpers(dotNetRef, root, searchSelector) {
             detachHelpers();
             // Navigation can remove the workbench while the module is importing.
             const resizer = root?.querySelector(".sw-rail-resizer");
@@ -132,13 +132,10 @@ export function createSession() {
             const keydown = event => {
                 if (disposed || !root.isConnected || event.isComposing || event.keyCode === 229 || event.repeat) return;
                 const command = event.ctrlKey || event.metaKey;
-                const dialog = document.querySelector(".mud-dialog-container");
+                const dialog = document.querySelector("dialog[open]");
                 const input = event.target instanceof Element && event.target.closest("input, textarea, select, [contenteditable]:not([contenteditable=false])");
                 if (dialog || event.altKey) return;
-                if (command && event.key.toLowerCase() === "k" &&
-                    (!shellSearchEnabled || root.closest(".mo-layout")?.dataset.focusMode === "true")) {
-                    event.preventDefault(); notify("OpenQuickSearchAsync");
-                } else if (command && event.key === "Enter") {
+                if (command && event.key === "Enter") {
                     event.preventDefault(); notify("ExecuteShortcutAsync");
                 } else if (!command && !input && event.key === "/") {
                     event.preventDefault();

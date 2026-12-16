@@ -2,15 +2,17 @@
 @using Monica.Modules
 @inject IOptions<ModuleUIConsoleOption> ConsoleOptions
 
-@if (ConsoleOptions.Value.EnableShell)
-{
-    <ShellRoutes />
-}
-else
-{
-    <UIProviders>
-        <main class="mo-standalone">
-            <AppRouter Surface="UISurface.Console" DefaultLayout="@typeof(BodyLayout)" />
-        </main>
-    </UIProviders>
-}
+<div class="mo-console-document" inert="@(!RendererInfo.IsInteractive)" aria-busy="@(RendererInfo.IsInteractive ? null : "true")">
+    @if (ConsoleOptions.Value.EnableShell)
+    {
+        <ShellRoutes />
+    }
+    else
+    {
+        <UIProviders>
+            <main class="mo-standalone">
+                <AppRouter Surface="UISurface.Console" DefaultLayout="@typeof(BodyLayout)" />
+            </main>
+        </UIProviders>
+    }
+</div>

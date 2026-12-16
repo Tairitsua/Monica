@@ -1,96 +1,29 @@
-/* Shell dialog chrome is portaled outside component CSS isolation scopes. */
-.mo-shell-dialog-backdrop {
-    backdrop-filter: blur(3px);
-}
-
-.mud-overlay.mo-shell-dialog-backdrop .mud-overlay-scrim.mud-overlay-dark {
-    background: color-mix(in srgb, var(--mo-color-overlay) 56%, transparent);
-}
-
-/* Command palettes use a fixed result viewport so centering never shifts the input bar while typing. */
-:where(:root[data-theme]) .mud-dialog:is(.navigation-search-dialog, .mo-command-search-dialog) {
-    border-radius: var(--mo-dialog-border-radius, 12px);
-}
-
-:root[data-theme] .mud-dialog:is(.navigation-search-dialog, .mo-command-search-dialog) {
+/* The input stays in place while results are replaced. */
+.mo-command-search-dialog {
     width: min(680px, calc(100vw - 32px));
-    max-width: 680px;
-    margin: 16px;
-    overflow: hidden;
+    max-width: none;
+    max-height: calc(100dvh - 32px);
+    margin: auto;
+    padding: 0;
+    overflow: auto;
+    overscroll-behavior: contain;
+    border: 1px solid var(--mo-color-border);
+    border-radius: var(--mo-dialog-border-radius, 12px);
+    background: var(--mo-color-surface);
+    color: var(--mo-color-text);
+    box-shadow: var(--mo-shadow-24);
     animation: mo-search-dialog-enter 140ms ease-out;
 }
 
-:root[data-theme] .mud-dialog-content:is(.navigation-search-dialog-content, .mo-command-search-dialog-content) {
-    margin: 0;
-    padding: 0;
-    overflow: hidden;
-}
-
-/* Appearance dialog shares the same quiet header/footer chrome as the search palette. */
-:root[data-theme] .mud-dialog.mo-theme-dialog {
-    width: min(760px, calc(100vw - 32px));
-    max-width: 760px;
-    overflow: hidden;
-}
-
-:root[data-theme] .mud-dialog.mo-theme-dialog .mud-dialog-title {
-    padding: 18px 22px 14px;
-    border-bottom: 1px solid var(--mo-color-divider);
-}
-
-:root[data-theme] .mud-dialog.mo-theme-dialog .mud-dialog-title .mud-button-close {
-    top: 14px;
-    inset-inline-end: 14px;
-}
-
-:root[data-theme] .mud-dialog.mo-theme-dialog .mud-dialog-content {
-    padding: 18px 22px 20px;
-}
-
-:root[data-theme] .mud-dialog.mo-theme-dialog .mud-dialog-actions {
-    padding: 12px 22px;
-    border-top: 1px solid var(--mo-color-divider);
-    background: color-mix(in srgb, var(--mo-color-surface-muted) 56%, var(--mo-color-surface));
-}
-
-[data-theme$="-dark"] .mud-dialog:is(.navigation-search-dialog, .mo-command-search-dialog, .mo-theme-dialog) {
-    box-shadow: 0 0 0 1px color-mix(in srgb, var(--mo-color-text) 7%, transparent),
-        0 24px 56px -12px color-mix(in srgb, var(--mo-color-shadow) 72%, transparent) !important;
+.mo-command-search-dialog::backdrop {
+    backdrop-filter: blur(3px);
+    background: color-mix(in srgb, var(--mo-color-overlay) 56%, transparent);
 }
 
 @keyframes mo-search-dialog-enter {
-    from {
-        opacity: 0;
-        transform: translateY(-6px);
-    }
+    from { opacity: 0; transform: translateY(-6px); }
 }
 
 @media (max-width: 600px) {
-    :root[data-theme] .mud-dialog:is(.navigation-search-dialog, .mo-command-search-dialog) {
-        width: calc(100vw - 24px);
-        margin: 12px;
-    }
-
-    :root[data-theme] .mud-dialog.mo-theme-dialog {
-        width: calc(100vw - 24px);
-        margin: 12px;
-    }
-
-    :root[data-theme] .mud-dialog.mo-theme-dialog .mud-dialog-title {
-        padding: 14px 16px 12px;
-    }
-
-    :root[data-theme] .mud-dialog.mo-theme-dialog .mud-dialog-content {
-        padding: 14px 16px 16px;
-    }
-
-    :root[data-theme] .mud-dialog.mo-theme-dialog .mud-dialog-actions {
-        padding: 10px 16px;
-    }
-}
-
-@media (prefers-reduced-motion: reduce) {
-    :root[data-theme] .mud-dialog:is(.navigation-search-dialog, .mo-command-search-dialog) {
-        animation: none;
-    }
+    .mo-command-search-dialog { width: calc(100vw - 24px); max-height: calc(100dvh - 24px); }
 }
