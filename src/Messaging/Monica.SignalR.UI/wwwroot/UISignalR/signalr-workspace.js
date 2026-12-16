@@ -1,6 +1,9 @@
 // Delegated native keyboard navigation; no .NET callback survives the region's lifetime.
 export function wireKeyboard(root, selector) {
-    const keydown = event => {
+    if (!root?.isConnected) return;
+    // The listener belongs only to this element. Removing it releases both the listener and its closure.
+    root.addEventListener("keydown", event => {
+        if (event.isComposing || event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey) return;
         if (event.target.id === "sr-qs-msg" && event.key === "Enter" && !event.shiftKey) {
             event.preventDefault();
             return;
@@ -13,7 +16,5 @@ export function wireKeyboard(root, selector) {
             : Math.max(0, Math.min(choices.length - 1, index + (["ArrowDown", "ArrowRight"].includes(event.key) ? 1 : -1)));
         event.preventDefault();
         choices[next]?.focus();
-    };
-    root.addEventListener("keydown", keydown);
-    return { dispose() { root.removeEventListener("keydown", keydown); } };
+    });
 }

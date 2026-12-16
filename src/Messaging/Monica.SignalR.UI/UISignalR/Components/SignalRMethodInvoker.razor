@@ -8,12 +8,12 @@
         else
         {
             <SignalRKeyboardRegion Class="sr-method-region" Selector=".sr-method-opt">
-            <ul class="sr-method-list" role="listbox" aria-label="@T("Workspace:DeskTabs:Invoke")">
+            <ul class="sr-method-list" aria-label="@T("Workspace:DeskTabs:Invoke")">
                 @foreach (var method in Filtered)
                 {
-                    <li @key="method.Name"><button class="sr-method-opt @(Selected?.Name == method.Name ? "is-selected" : null)" type="button" role="option" aria-selected="@Aria(Selected?.Name == method.Name)" @onclick="() => Select(method.Name)">
-                        <div class="sr-method-opt-copy"><strong>@method.Name</strong>@if (Description(method) is { Length: > 0 } description && description != method.Name) { <small>@description</small> }</div>
-                        <div class="sr-method-opt-tags"><span class="sr-param-count mono">@T("Workspace:ParameterCount", method.Args.Count)</span>@if (HasServerSend(method)) { <span class="sr-micro mo-vl-role--third">@T("Workspace:InvObservedTag")</span> }@if (method.IsListening) { <span class="sr-micro mo-vl-role--info">@T("Workspace:InvListeningTag")</span> }</div>
+                    <li @key="method.Name"><button class="sr-method-opt @(Selected?.Name == method.Name ? "is-selected" : null)" type="button" aria-pressed="@Aria(Selected?.Name == method.Name)" @onclick="() => Select(method.Name)">
+                        <span class="sr-method-opt-copy"><strong>@method.Name</strong>@if (Description(method) is { Length: > 0 } description && description != method.Name) { <small>@description</small> }</span>
+                        <span class="sr-method-opt-tags"><span class="sr-param-count mono">@T("Workspace:ParameterCount", method.Args.Count)</span>@if (HasServerSend(method)) { <span class="sr-micro mo-vl-role--third">@T("Workspace:InvObservedTag")</span> }@if (method.IsListening) { <span class="sr-micro mo-vl-role--info">@T("Workspace:InvListeningTag")</span> }</span>
                     </button></li>
                 }
             </ul>
