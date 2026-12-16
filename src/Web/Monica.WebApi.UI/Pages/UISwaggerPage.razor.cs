@@ -45,7 +45,6 @@ public partial class UISwaggerPage
     private string? _authDocument;
     private SwaggerDocumentModel? _jsonDocument;
     private SwaggerSchemaInspectorSheet? _schemaSheet;
-    private Task? _interopInitialization;
     private Task? _retirement;
     private long _routeVersion;
     private readonly Dictionary<(string, string), string> _running = [];
@@ -129,8 +128,7 @@ public partial class UISwaggerPage
             var asset = Assets["_content/Monica.WebApi.UI/UISwagger/swagger-workbench.js"];
             _http = new SwaggerHttpInteropSession(JS, $"./{asset}");
             _callback = DotNetObjectReference.Create(this);
-            _interopInitialization = InitializeInteropAsync();
-            await _interopInitialization;
+            await InitializeInteropAsync();
         }
         if (_disposed || _http is null) return;
         if (_focusSearch)
@@ -169,6 +167,7 @@ public partial class UISwaggerPage
         }
         catch (JSDisconnectedException) { }
         catch (ObjectDisposedException) when (_disposed) { }
+        catch (OperationCanceledException) when (_disposed) { }
     }
 
     public void Changed()
@@ -408,9 +407,14 @@ public partial class UISwaggerPage
         dialog?.Cancel();
         try
         {
-            if (dialog is not null) await dialog.Retirement;
-            if (_interopInitialization is not null) await _interopInitialization;
-            if (_http is not null) await _http.DisposeAsync();
+            try
+            {
+                if (dialog is not null) await dialog.Retirement;
+            }
+            finally
+            {
+                if (_http is not null) await _http.DisposeAsync();
+            }
         }
         finally
         {
