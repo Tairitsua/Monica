@@ -10,7 +10,6 @@ using Monica.SignalR.UI.UISignalR.State;
 using Monica.SignalR.UI.UISignalR.Support;
 using Monica.UI.Shell.Models;
 using Monica.UI.Icons;
-using MudBlazor;
 
 // ReSharper disable once CheckNamespace
 namespace Monica.Modules;

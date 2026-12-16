@@ -6,6 +6,7 @@
   <ItemGroup>
     <ProjectReference Include="..\Monica.Markdown\Monica.Markdown.csproj" />
     <ProjectReference Include="..\..\UI\Monica.UI\Monica.UI.csproj" />
+    <ProjectReference Include="..\..\UI\Monica.UI.Content\Monica.UI.Content.csproj" />
   </ItemGroup>
   <ItemGroup>
     <EmbeddedResource Include="Localization\**\*.json" />

@@ -4,36 +4,23 @@ function normalizeDiagramText(definition) {
     return (definition ?? '').replace(/\r\n/g, '\n').trim();
 }
 
-// A theme notification can arrive before the document host finishes its storage write.
-// Resolve that exact local palette while keeping the visible document unchanged.
-function readTheme(surface, requestedTheme) {
-    let preview;
-    if (document.documentElement.dataset.theme !== requestedTheme) {
-        preview = document.createElement('span');
-        preview.hidden = true;
-        preview.dataset.moPalettePreview = '';
-        preview.dataset.theme = requestedTheme;
-        surface.append(preview);
-    }
-    try {
-        const style = getComputedStyle(preview ?? surface);
-        const token = name => style.getPropertyValue(name).trim();
-        return {
-            primary: token('--mo-color-accent'),
-            secondary: token('--mo-color-secondary'),
-            surface: token('--mo-color-surface'),
-            background: token('--mo-color-surface-muted'),
-            textPrimary: token('--mo-color-text'),
-            textSecondary: token('--mo-color-text-muted'),
-            info: token('--mo-color-info'),
-            success: token('--mo-color-success'),
-            warning: token('--mo-color-warning'),
-            error: token('--mo-color-error'),
-            fontFamily: token('--mo-font-family-body')
-        };
-    } finally {
-        preview?.remove();
-    }
+// Read the applied palette from the embedding document only after its styles have changed.
+function readTheme(surface) {
+    const style = getComputedStyle(surface);
+    const token = name => style.getPropertyValue('--mo-markdown-base-' + name).trim();
+    return {
+        primary: token('accent'),
+        secondary: token('secondary'),
+        surface: token('surface'),
+        background: token('surface-muted'),
+        textPrimary: token('text'),
+        textSecondary: token('text-muted'),
+        info: token('info'),
+        success: token('success'),
+        warning: token('warning'),
+        error: token('error'),
+        fontFamily: style.fontFamily
+    };
 }
 
 function createConfig(theme) {
@@ -542,6 +529,17 @@ export function connectReader(root, surface, dialog, nodeTarget = null) {
         lastHeight = viewport.clientHeight;
     });
     resizeObserver.observe(viewport);
+    let renderedPalette;
+    function refreshTheme() {
+        if (!active() || !renderedPalette) return;
+        const next = JSON.stringify(readTheme(surface));
+        if (next === renderedPalette) return;
+        renderedPalette = next;
+        nodeTarget?.invokeMethodAsync('RefreshTheme').catch(() => {});
+    }
+    const themeObserver = new MutationObserver(refreshTheme);
+    themeObserver.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme', 'class', 'style'] });
+    listen(matchMedia('(prefers-color-scheme: dark)'), 'change', refreshTheme);
     const removalObserver = new MutationObserver(() => { if (!root.isConnected) dispose(); });
     removalObserver.observe(document.body, { childList: true, subtree: true });
     function dispose() {
@@ -551,16 +549,19 @@ export function connectReader(root, surface, dialog, nodeTarget = null) {
         listeners.abort();
         resizeObserver.disconnect();
         removalObserver.disconnect();
+        themeObserver.disconnect();
         cancelAnimationFrame(focusFrame);
         // Do not close/remove/clear DOM here: this can run after the Blazor renderer removed it.
     }
     return {
-        async render(definition, requestedTheme, nodes = null, interactive = false) {
+        async render(definition, nodes = null, interactive = false) {
             if (!active()) return { rendered: false, roles: [] };
             const version = ++generation;
             const isCurrent = () => active() && version === generation;
             try {
-                const rendered = await renderMermaid(surface, definition, readTheme(surface, requestedTheme), isCurrent);
+                const theme = readTheme(surface);
+                renderedPalette = JSON.stringify(theme);
+                const rendered = await renderMermaid(surface, definition, theme, isCurrent);
                 if (!isCurrent()) return { rendered: false, roles: [] };
                 nodeLabels = interactive ? nodes ?? {} : {};
                 if (rendered) decorateNodes(surface, nodes ?? {}, interactive);

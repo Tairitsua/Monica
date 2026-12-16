@@ -6,6 +6,32 @@
     --mo-page-section-gap: clamp(16px, 1.5vw, 24px);
 }
 
+.mo-console-document { display: contents; }
+.mo-console-document[inert]::before {
+    content: "";
+    position: fixed;
+    inset: 0 auto auto 0;
+    width: 100%;
+    height: 3px;
+    background: var(--mo-color-accent-solid);
+    z-index: var(--mo-z-popover);
+    animation: mo-console-starting 1s alternate ease-in-out infinite;
+}
+
+@keyframes mo-console-starting { from { opacity: .3; } }
+
+.mo-standalone {
+    position: relative;
+    height: 100vh;
+    height: 100dvh;
+    min-width: 0;
+    background: var(--mo-color-background);
+    color: var(--mo-color-text);
+    overflow: auto;
+    overscroll-behavior: contain;
+    container: page / inline-size;
+}
+
 .mo-page-shell {
     box-sizing: border-box;
     width: 100%;

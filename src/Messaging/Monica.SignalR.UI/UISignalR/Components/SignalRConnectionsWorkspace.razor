@@ -44,14 +44,14 @@ else
                 <PageSizeContent>
                     <div class="sr-size-pick">
                         <span class="sr-muted">@T("Workspace:CnRowsPerPage")</span>
-                        <MudSelect T="int" Value="@Size" ValueChanged='value => Change("size", value.ToString(CultureInfo.InvariantCulture))'
-                                   Variant="Variant.Outlined" Margin="Margin.Dense" aria-label="@T("Workspace:CnRowsPerPage")"
-                                   OpenIcon="@MoIcons.ChevronDown" CloseIcon="@MoIcons.ChevronUp">
+                        <select class="mo-input" @bind:get="Size"
+                                @bind:set='(int value) => Change("size", value.ToString(CultureInfo.InvariantCulture))'
+                                aria-label="@T("Workspace:CnRowsPerPage")">
                             @foreach (var size in new[] { 10, 20, 50 })
                             {
-                                <MudSelectItem Value="@size">@size</MudSelectItem>
+                                <option value="@size">@size</option>
                             }
-                        </MudSelect>
+                        </select>
                     </div>
                 </PageSizeContent>
             </MoCompactPager>

@@ -1,3 +1,5 @@
+using Monica.UI.Hosting;
+using Monica.UI.Shared.Components.Markdown;
 using Monica.Core.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
@@ -95,6 +97,11 @@ public class ModuleSwaggerUI : MonicaModule<ModuleSwaggerUIOption>, IWebHostRequ
         module.Require<ModuleSwagger>();
         module.Require<ModuleLocalization, ModuleLocalizationOption>(
             static options => options.AddResource<SwaggerUiResource>());
+        module.Require<ModuleUIHost, ModuleUIHostOption>(static options =>
+        {
+            foreach (var path in MoContentAssets.StyleSheets)
+                options.AddStyleSheet(UISurface.Console, path);
+        });
         module.Require<ModuleUIConsole, ModuleUIConsoleOption>(options => options.ConfigureNavigation(registry =>
         {
             var focus = Option.ChromeMode == SwaggerUiChromeMode.Standalone;

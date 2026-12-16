@@ -1,0 +1,56 @@
+@import url('./markdown/mo-markdown-default.css');
+@import url('./markdown/mo-markdown-code.css');
+@import url('./markdown/mo-markdown-hermes-teal.css');
+@import url('./markdown/mo-markdown-vibe-usage-matrix.css');
+
+/* Scoped defaults let each component render independently without setting document-wide UI tokens. */
+:where(.mo-markdown-host, .mo-markdown-body, .mo-markdown-mermaid-block, .mo-mermaid-views, .mo-markdown-code-block, .mo-markdown-code, .mo-markdown-copy) {
+    --mo-markdown-base-accent: var(--mo-color-accent, #3457b8);
+    --mo-markdown-base-link: var(--mo-color-accent-solid, var(--mo-markdown-base-accent));
+    --mo-markdown-base-border: var(--mo-color-border, color-mix(in srgb, var(--mo-markdown-base-text) 18%, transparent));
+    --mo-markdown-base-secondary: var(--mo-color-secondary, #7542ac);
+    --mo-markdown-base-info: var(--mo-color-info, #146991);
+    --mo-markdown-base-success: var(--mo-color-success, #157342);
+    --mo-markdown-base-warning: var(--mo-color-warning, #915707);
+    --mo-markdown-base-error: var(--mo-color-error, #b12c42);
+    --mo-markdown-base-surface: var(--mo-color-surface, #ffffff);
+    --mo-markdown-base-surface-muted: var(--mo-color-surface-muted, #f3f5f8);
+    --mo-markdown-base-text: var(--mo-color-text, #202736);
+    --mo-markdown-base-text-muted: var(--mo-color-text-muted, #576274);
+}
+
+:where(:root[data-theme$="-dark"]) :where(.mo-markdown-host, .mo-markdown-body, .mo-markdown-mermaid-block, .mo-mermaid-views, .mo-markdown-code-block, .mo-markdown-code, .mo-markdown-copy) {
+    --mo-markdown-base-accent: var(--mo-color-accent, #adc4ff);
+    --mo-markdown-base-secondary: var(--mo-color-secondary, #d5b5ff);
+    --mo-markdown-base-info: var(--mo-color-info, #78d3fb);
+    --mo-markdown-base-success: var(--mo-color-success, #78e2ad);
+    --mo-markdown-base-warning: var(--mo-color-warning, #f2c173);
+    --mo-markdown-base-error: var(--mo-color-error, #ffa4ac);
+    --mo-markdown-base-surface: var(--mo-color-surface, #202636);
+    --mo-markdown-base-surface-muted: var(--mo-color-surface-muted, #2c3546);
+    --mo-markdown-base-text: var(--mo-color-text, #f6f8fc);
+    --mo-markdown-base-text-muted: var(--mo-color-text-muted, #b6c1d4);
+}
+
+:where(.mo-markdown-body, .mo-markdown-mermaid-block, .mo-mermaid-views) {
+    font-family: var(--mo-font-family-body, inherit);
+    color: var(--mo-markdown-base-text);
+}
+
+:where(.mo-markdown-mermaid-block, .mo-mermaid-views) *,
+:where(.mo-markdown-mermaid-block, .mo-mermaid-views) {
+    box-sizing: border-box;
+}
+
+.mo-markdown-error {
+    display: flex;
+    gap: 0.5rem;
+    align-items: center;
+    padding: 0.75rem 1rem;
+    overflow-wrap: anywhere;
+    color: var(--mo-color-error-solid, var(--mo-markdown-base-error));
+    border: 1px solid currentColor;
+    border-radius: var(--mo-radius-default, 8px);
+}
+
+.mo-markdown-icon { flex: none; vertical-align: middle; }

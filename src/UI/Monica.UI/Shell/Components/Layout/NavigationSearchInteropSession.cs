@@ -1,5 +1,4 @@
 using System.Runtime.ExceptionServices;
-using Microsoft.AspNetCore.Components;
 using Microsoft.JSInterop;
 using Monica.UI.Shell.Support;
 
@@ -7,7 +6,7 @@ namespace Monica.UI.Shell.Components.Layout;
 
 /// <summary>Owns one search observer, its module, and its .NET callback and drains admitted work on retirement.</summary>
 /// <remarks>
-/// Retirement does not cancel browser calls. Cancellation surfaced by initialization, selection, or observer
+/// Retirement does not cancel browser calls. Cancellation surfaced by initialization or observer
 /// cleanup remains observable. Independent initialization and cleanup failures are reported together in execution order.
 /// </remarks>
 internal sealed class NavigationSearchInteropSession<TTarget>(IJSRuntime jsRuntime, TTarget callbackTarget) : IAsyncDisposable
@@ -15,7 +14,6 @@ internal sealed class NavigationSearchInteropSession<TTarget>(IJSRuntime jsRunti
 {
     private readonly JsModuleSession _module = new(jsRuntime, "./_content/Monica.UI/js/navigation-search.js");
     private readonly object _disposeSync = new();
-    private readonly SemaphoreSlim _operations = new(1, 1);
     private IJSObjectReference? _observer;
     private DotNetObjectReference<TTarget>? _callbackReference;
     private Task? _initializeTask;
@@ -35,22 +33,6 @@ internal sealed class NavigationSearchInteropSession<TTarget>(IJSRuntime jsRunti
 
         _ = CompleteAsync(completion, () => InitializeCoreAsync(factory, arguments));
         return completion.Task;
-    }
-
-    internal async ValueTask ScrollSelectionAsync(ElementReference root, int selectedIndex)
-    {
-        await _operations.WaitAsync();
-        try
-        {
-            if (!_disposed)
-            {
-                await _module.InvokeVoidAsync("scrollSelection", root, selectedIndex);
-            }
-        }
-        finally
-        {
-            _operations.Release();
-        }
     }
 
     private async Task InitializeCoreAsync(string factory, object?[] arguments)
@@ -92,20 +74,13 @@ internal sealed class NavigationSearchInteropSession<TTarget>(IJSRuntime jsRunti
             catch (Exception exception) { failures.Add(exception); }
         }
 
-        await _operations.WaitAsync();
-        try
-        {
-            var observer = _observer;
-            var callbackReference = _callbackReference;
-            _observer = null;
-            _callbackReference = null;
-            await DisposeObserverAsync(observer, failures);
-            try { callbackReference?.Dispose(); }
-            catch (Exception exception) { failures.Add(exception); }
-            try { await _module.DisposeAsync(); }
-            catch (Exception exception) { failures.Add(exception); }
-        }
-        finally { _operations.Release(); }
+        await DisposeObserverAsync(_observer, failures);
+        try { _callbackReference?.Dispose(); }
+        catch (Exception exception) { failures.Add(exception); }
+        try { await _module.DisposeAsync(); }
+        catch (Exception exception) { failures.Add(exception); }
+        _observer = null;
+        _callbackReference = null;
 
         // Cleanup must not replace an earlier producer or observer-drain failure.
         if (failures.Count == 1) ExceptionDispatchInfo.Capture(failures[0]).Throw();

@@ -61,7 +61,15 @@ else
         </div><div class="sr-toolbar-end">
             @if (Hubs.Count > 1)
             {
-                <div class="sr-hub-filter"><MudSelect T="string" Value="@Hub" ValueChanged='value => Context.Set("hub", value)' Variant="Variant.Outlined" Margin="Margin.Dense" aria-label="@T("Workspace:HubFilter")" OpenIcon="@MoIcons.ChevronDown" CloseIcon="@MoIcons.ChevronUp"><MudSelectItem Value="@string.Empty">@T("Workspace:SdFilterHubAll")</MudSelectItem>@foreach (var hub in Hubs) { <MudSelectItem Value="@hub">@hub</MudSelectItem> }</MudSelect></div>
+                <div class="sr-hub-filter">
+                    <select class="mo-input" aria-label="@T("Workspace:HubFilter")" @bind:get="Hub" @bind:set='value => Context.Set("hub", value)'>
+                        <option value="">@T("Workspace:SdFilterHubAll")</option>
+                        @foreach (var hub in Hubs)
+                        {
+                            <option value="@hub">@hub</option>
+                        }
+                    </select>
+                </div>
             }
             <div class="sr-search"><MoIcon Icon="@MoIcons.Search" Size="14px" /><input type="search" spellcheck="false" aria-label="@T("Workspace:SdSearchPlaceholder")" placeholder="@T("Workspace:SdSearchPlaceholder")" value="@Query" @oninput='args => Context.Set("q", args.Value?.ToString())' /></div>
         </div></div>

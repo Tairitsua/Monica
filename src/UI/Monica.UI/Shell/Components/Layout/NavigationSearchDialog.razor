@@ -9,171 +9,164 @@
 @inject PageAccessEvaluator PageAccess
 @inject IStringLocalizer<NavigationSearchResource> L
 @inject IServiceProvider Services
-@inject IJSRuntime JSRuntime
 @implements IAsyncDisposable
 
-<MudDialog Class="navigation-search-dialog" ContentClass="navigation-search-dialog-content" Gutters="false" DefaultFocus="DefaultFocus.FirstChild">
-    <DialogContent>
-        <div class="navigation-search" @ref="_root">
-            <div class="search-input-row @(!string.IsNullOrEmpty(_query) ? "has-query" : null)">
-                <MoIcon Icon="@MoIcons.Search" Class="search-input-icon" />
-                <MudTextField @ref="_inputField" T="string" Value="@_query" ValueChanged="SetQuery" Immediate="true" Variant="Variant.Text"
-                              Underline="false" Class="search-input" Placeholder="@L["Search:Placeholder"]"
-                              aria-label="@L["Search:Action"]" role="combobox" aria-autocomplete="list"
-                              aria-controls="@_listId" aria-expanded="true" aria-activedescendant="@ActiveResultId" />
-                @if (!string.IsNullOrEmpty(_query))
-                {
-                    <button type="button" class="search-clear" @onclick="ClearQueryAsync"
-                            aria-label="@L["Search:Clear"]" title="@L["Search:Clear"]">
-                        <MoIcon Icon="@MoIcons.Close" Size="14px" />
-                    </button>
-                }
-                <span class="search-input-divider" aria-hidden="true"></span>
-                <button type="button" class="search-close" @onclick="Close"
-                        aria-label="@L["Search:Close"]" title="@L["Search:Close"]">
-                    <kbd>Esc</kbd>
+<MoCommandPalette Revision="_revision">
+    <div class="navigation-search">
+        <div class="search-input-row @(!string.IsNullOrEmpty(_query) ? "has-query" : null)">
+            <MoIcon Icon="@MoIcons.Search" Class="search-input-icon" />
+            <input @ref="_inputField" type="text" class="search-input" autocomplete="off"
+                   @bind:get="_query" @bind:set="SetQuery" @bind:event="oninput" data-mo-query="@_query"
+                   placeholder="@L["Search:Placeholder"]" aria-label="@L["Search:Action"]" role="combobox"
+                   aria-autocomplete="list" aria-controls="@_listId" aria-expanded="true" />
+            @if (!string.IsNullOrEmpty(_query))
+            {
+                <button type="button" class="search-clear" @onclick="ClearQueryAsync"
+                        aria-label="@L["Search:Clear"]" title="@L["Search:Clear"]">
+                    <MoIcon Icon="@MoIcons.Close" Size="14px" />
                 </button>
-            </div>
+            }
+            <span class="search-input-divider" aria-hidden="true"></span>
+            <button type="button" class="search-close" @onclick="Dialog.Cancel"
+                    aria-label="@L["Search:Close"]" title="@L["Search:Close"]">
+                <kbd>Esc</kbd>
+            </button>
+        </div>
 
-            <div class="search-scope">
-                <MoDialogHeading Text="@L["Search:Title"]" Class="@(ShowCategoryFilters ? "search-sr-heading" : "search-scope-heading")" />
-                @if (ShowCategoryFilters)
-                {
-                    <div class="search-scope-pills" role="group" aria-label="@L["Search:Categories"]">
-                        <button type="button"
-                                class="search-scope-pill @(_selectedCategoryId is null ? "is-active" : null)"
-                                aria-pressed="@(_selectedCategoryId is null ? "true" : "false")"
-                                @onclick="() => SelectCategoryAsync(null)">
-                            <span>@L["Search:AllCategories"]</span>
-                            <span class="search-scope-count">@_queryMatches.Count</span>
-                        </button>
-                        @foreach (var category in _categories)
-                        {
-                            var isSelectedCategory = _selectedCategoryId == category.Id;
-                            <button @key="category.Id"
-                                    type="button"
-                                    class="search-scope-pill @(isSelectedCategory ? "is-active" : null)"
-                                    aria-pressed="@(isSelectedCategory ? "true" : "false")"
-                                    @onclick="() => SelectCategoryAsync(category.Id)">
-                                <span>@category.DisplayName</span>
-                                <span class="search-scope-count">@category.MatchCount</span>
-                            </button>
-                        }
-                    </div>
-                }
-                <span class="search-result-count" aria-live="polite">@L["Search:ResultCount", _results.Count]</span>
-            </div>
-
-            <div class="search-results" id="@_listId" role="listbox" aria-label="@L["Search:Registry"]">
-                @if (_loading)
-                {
-                    <div class="search-empty" role="status">
-                        <MudProgressCircular Indeterminate="true" Size="Size.Small" />
-                        <p>@L["Search:Loading"]</p>
-                    </div>
-                }
-                else if (_results.Count == 0)
-                {
-                    <div class="search-empty">
-                        <span class="search-empty-icon" aria-hidden="true">
-                            <MoIcon Icon="@(_entries.Count == 0 ? MoIcons.Search : MoIcons.SearchOff)" Size="20px" />
-                        </span>
-                        <h3>@L[_entries.Count == 0 ? "Search:EmptyTitle" : "Search:NoMatchesTitle"]</h3>
-                        <p>@L[_entries.Count == 0 ? "Search:EmptyDescription" : "Search:NoMatchesDescription"]</p>
-                        @if (_entries.Count > 0 && HasActiveFilters)
-                        {
-                            <button type="button" class="search-reset-button" @onclick="ResetFiltersAsync">
-                                @L["Search:ResetFilters"]
-                            </button>
-                        }
-                    </div>
-                }
-                else
-                {
-                    var grouped = IsGroupedView;
-                    NavigationCategoryId? currentGroupId = null;
-
-                    @for (var index = 0; index < _results.Count; index++)
+        <div class="search-scope">
+            <MoDialogHeading Text="@L["Search:Title"]" Class="@(ShowCategoryFilters ? "search-sr-heading" : "search-scope-heading")" />
+            @if (ShowCategoryFilters)
+            {
+                <div class="search-scope-pills" role="group" aria-label="@L["Search:Categories"]">
+                    <button type="button"
+                            class="search-scope-pill @(_selectedCategoryId is null ? "is-active" : null)"
+                            aria-pressed="@(_selectedCategoryId is null ? "true" : "false")"
+                            @onclick="() => SelectCategoryAsync(null)">
+                        <span>@L["Search:AllCategories"]</span>
+                        <span class="search-scope-count">@_queryMatches.Count</span>
+                    </button>
+                    @foreach (var category in _categories)
                     {
-                        var resultIndex = index;
-                        var entry = _results[resultIndex];
-                        var revision = _entriesRevision;
-                        var isSelected = resultIndex == _selectedIndex;
-                        var route = FormatRoute(entry.Item.Href);
-                        var subCategory = GetSubCategory(entry);
-
-                        @if (grouped)
-                        {
-                            var entryGroupId = GetCategoryId(entry);
-                            if (currentGroupId != entryGroupId)
-                            {
-                                currentGroupId = entryGroupId;
-                                var groupCount = GetCategoryCount(entryGroupId);
-                                <div class="search-group-heading" aria-hidden="true">
-                                    <MoIcon Icon="@(entry.RootCategoryIcon ?? MoIcons.Shapes)" Size="13px" />
-                                    <span>@entry.RootCategory</span>
-                                    <span class="search-group-count">@groupCount</span>
-                                </div>
-                            }
-                        }
-
-                        <button @key="entry.Item.Href"
+                        var isSelectedCategory = _selectedCategoryId == category.Id;
+                        <button @key="category.Id"
                                 type="button"
-                                class="search-result @(isSelected ? "is-selected" : null)"
-                                id="@ResultId(resultIndex)"
-                                data-search-result-index="@resultIndex"
-                                role="option"
-                                aria-selected="@(isSelected ? "true" : "false")"
-                                @onmouseenter="() => SelectIndex(resultIndex)"
-                                @onclick="@(() => OpenResultAsync(entry, revision))">
-                            <span class="search-result-icon" aria-hidden="true">
-                                <MoIcon Icon="@entry.Icon" Size="16px" />
-                            </span>
-                            <span class="search-result-copy">
-                                <span class="search-result-title-line">
-                                    <span class="search-result-title">@RenderHighlighted(entry.Title)</span>
-                                    @if (!string.IsNullOrEmpty(subCategory))
-                                    {
-                                        <span class="search-result-breadcrumb">· @RenderHighlighted(subCategory)</span>
-                                    }
-                                </span>
-                                <span class="search-result-description">@RenderHighlighted(entry.Description)</span>
-                            </span>
-                            <span class="search-result-meta">
-                                @if (!grouped && _selectedCategoryId is null && _categories.Count > 1 && !string.IsNullOrEmpty(entry.RootCategory))
-                                {
-                                    <span class="search-result-category">@RenderHighlighted(entry.RootCategory)</span>
-                                }
-                                <span class="search-result-route @(_queryWords.Count == 0 ? "search-result-route--quiet" : null)">
-                                    @RenderHighlighted(route)
-                                </span>
-                                <span class="search-result-enter" aria-hidden="true">
-                                    @L["Search:Open"] ↵
-                                </span>
-                            </span>
+                                class="search-scope-pill @(isSelectedCategory ? "is-active" : null)"
+                                aria-pressed="@(isSelectedCategory ? "true" : "false")"
+                                @onclick="() => SelectCategoryAsync(category.Id)">
+                            <span>@category.DisplayName</span>
+                            <span class="search-scope-count">@category.MatchCount</span>
                         </button>
                     }
-                }
-            </div>
-
-            <div class="search-footer">
-                <span><kbd>↑</kbd><kbd>↓</kbd> @L["Search:Navigate"]</span>
-                <span><kbd>↵</kbd> @L["Search:Open"]</span>
-                <span><kbd>Esc</kbd> @L["Search:CloseShort"]</span>
-                <span class="search-shortcut"><kbd>Ctrl / ⌘ K</kbd> @L["Search:Shortcut"]</span>
-            </div>
+                </div>
+            }
+            <span class="search-result-count" aria-live="polite">@L["Search:ResultCount", _results.Count]</span>
         </div>
-    </DialogContent>
-</MudDialog>
+
+        <div class="search-results" id="@_listId" role="listbox" aria-label="@L["Search:Registry"]">
+            @if (_loading)
+            {
+                <div class="search-empty" role="status">
+                    <span class="mo-spinner" data-size="small" aria-hidden="true"></span>
+                    <p>@L["Search:Loading"]</p>
+                </div>
+            }
+            else if (_results.Count == 0)
+            {
+                <div class="search-empty">
+                    <span class="search-empty-icon" aria-hidden="true">
+                        <MoIcon Icon="@(_entries.Count == 0 ? MoIcons.Search : MoIcons.SearchOff)" Size="20px" />
+                    </span>
+                    <h3>@L[_entries.Count == 0 ? "Search:EmptyTitle" : "Search:NoMatchesTitle"]</h3>
+                    <p>@L[_entries.Count == 0 ? "Search:EmptyDescription" : "Search:NoMatchesDescription"]</p>
+                    @if (_entries.Count > 0 && HasActiveFilters)
+                    {
+                        <button type="button" class="search-reset-button" @onclick="ResetFiltersAsync">
+                            @L["Search:ResetFilters"]
+                        </button>
+                    }
+                </div>
+            }
+            else
+            {
+                var grouped = IsGroupedView;
+                NavigationCategoryId? currentGroupId = null;
+
+                @for (var index = 0; index < _results.Count; index++)
+                {
+                    var resultIndex = index;
+                    var entry = _results[resultIndex];
+                    var revision = _entriesRevision;
+                    var route = FormatRoute(entry.Item.Href);
+                    var subCategory = GetSubCategory(entry);
+
+                    @if (grouped)
+                    {
+                        var entryGroupId = GetCategoryId(entry);
+                        if (currentGroupId != entryGroupId)
+                        {
+                            currentGroupId = entryGroupId;
+                            var groupCount = GetCategoryCount(entryGroupId);
+                            <div class="search-group-heading" aria-hidden="true">
+                                <MoIcon Icon="@(entry.RootCategoryIcon ?? MoIcons.Shapes)" Size="13px" />
+                                <span>@entry.RootCategory</span>
+                                <span class="search-group-count">@groupCount</span>
+                            </div>
+                        }
+                    }
+
+                    <button @key="entry.Item.Href"
+                            type="button"
+                            class="search-result"
+                            id="@ResultId(resultIndex)"
+                            role="option"
+                            tabindex="-1" aria-selected="false"
+                            @onclick="@(() => OpenResultAsync(entry, revision))">
+                        <span class="search-result-icon" aria-hidden="true">
+                            <MoIcon Icon="@entry.Icon" Size="16px" />
+                        </span>
+                        <span class="search-result-copy">
+                            <span class="search-result-title-line">
+                                <span class="search-result-title">@RenderHighlighted(entry.Title)</span>
+                                @if (!string.IsNullOrEmpty(subCategory))
+                                {
+                                    <span class="search-result-breadcrumb">· @RenderHighlighted(subCategory)</span>
+                                }
+                            </span>
+                            <span class="search-result-description">@RenderHighlighted(entry.Description)</span>
+                        </span>
+                        <span class="search-result-meta">
+                            @if (!grouped && _selectedCategoryId is null && _categories.Count > 1 && !string.IsNullOrEmpty(entry.RootCategory))
+                            {
+                                <span class="search-result-category">@RenderHighlighted(entry.RootCategory)</span>
+                            }
+                            <span class="search-result-route @(_queryWords.Count == 0 ? "search-result-route--quiet" : null)">
+                                @RenderHighlighted(route)
+                            </span>
+                            <span class="search-result-enter" aria-hidden="true">
+                                @L["Search:Open"] ↵
+                            </span>
+                        </span>
+                    </button>
+                }
+            }
+        </div>
+
+        <div class="search-footer">
+            <span><kbd>↑</kbd><kbd>↓</kbd> @L["Search:Navigate"]</span>
+            <span><kbd>↵</kbd> @L["Search:Open"]</span>
+            <span><kbd>Esc</kbd> @L["Search:CloseShort"]</span>
+            <span class="search-shortcut"><kbd>Ctrl / ⌘ K</kbd> @L["Search:Shortcut"]</span>
+        </div>
+    </div>
+</MoCommandPalette>
 
 @code {
-    [CascadingParameter] private IMudDialogInstance Dialog { get; set; } = default!;
+    [CascadingParameter] private MoDialogSession Dialog { get; set; } = default!;
     private readonly ComponentRenderTracker _renders = new();
     private readonly object _disposeSync = new();
     private readonly string _listId = $"mo-search-{Guid.NewGuid():N}";
-    private ElementReference _root;
-    private MudTextField<string>? _inputField;
-    private NavigationSearchInteropSession<NavigationSearchDialog>? _interop;
+    private ElementReference _inputField;
+    private long _revision;
     private NavigationSearchDialogSession? _session;
     private AuthenticationStateProvider? _authentication;
     private IReadOnlyList<NavigationSearchEntry> _entries = [];
@@ -184,23 +177,21 @@
     private Dictionary<NavigationCategoryId, int> _categoryCounts = [];
     private NavigationCategoryId? _selectedCategoryId;
     private string _query = string.Empty;
-    private int _selectedIndex;
     private long _entriesRevision;
     private bool _loading = true;
-    private bool _scrollSelection;
     private bool _disposed;
     private Task? _disposeTask;
 
     private bool ShowCategoryFilters => !_loading && _categories.Count > 1;
     private bool HasActiveFilters => !string.IsNullOrWhiteSpace(_query) || _selectedCategoryId is not null;
     private bool IsGroupedView => _queryWords.Count == 0 && _selectedCategoryId is null && _categories.Count > 1;
-    private string? ActiveResultId => _results.Count > 0 ? ResultId(_selectedIndex) : null;
     private string ResultId(int index) => $"{_listId}-{index}";
 
     private sealed record CategoryOption(NavigationCategoryId Id, string DisplayName, int MatchCount);
 
     protected override async Task OnInitializedAsync()
     {
+        if (!Dialog.TryRegisterRetirement(() => DisposeAsync().AsTask())) return;
         _session = new NavigationSearchDialogSession(
             Catalog.CreateEntriesAsync,
             (entry, token) => PageAccess.IsAuthorizedAsync(entry.Item, token),
@@ -292,8 +283,7 @@
             ? _queryMatches.Where(entry => GetCategoryId(entry) == selectedId).ToList()
             : _queryMatches;
 
-        _selectedIndex = 0;
-        _scrollSelection = true;
+        _revision++;
     }
 
     private async Task SelectCategoryAsync(NavigationCategoryId? categoryId)
@@ -312,12 +302,6 @@
     private async Task ClearQueryAsync()
     {
         if (_disposed) return;
-        if (_inputField is { } input)
-        {
-            try { await input.ClearAsync(); }
-            catch (JSDisconnectedException) { }
-        }
-        if (_disposed) return;
         SetQuery(string.Empty);
         await FocusInputAsync();
     }
@@ -331,71 +315,23 @@
 
     private async Task FocusInputAsync()
     {
-        if (_disposed || _inputField is not { } input) return;
-        try { await input.FocusAsync(); }
+        if (_disposed) return;
+        try { await _inputField.FocusAsync(); }
         catch (JSDisconnectedException) { }
     }
-
-    private void SelectIndex(int index)
-    {
-        if (!_disposed && index >= 0 && index < _results.Count && _selectedIndex != index)
-        {
-            _selectedIndex = index;
-        }
-    }
-
-    protected override async Task OnAfterRenderAsync(bool firstRender)
-    {
-        if (_disposed) return;
-        if (firstRender)
-        {
-            _interop = new NavigationSearchInteropSession<NavigationSearchDialog>(JSRuntime, this);
-            await _interop.InitializeAsync("observeDialogKeys", _root);
-        }
-        if (!_disposed && _scrollSelection && _interop is { } interop)
-        {
-            _scrollSelection = false;
-            try { await interop.ScrollSelectionAsync(_root, _selectedIndex); }
-            catch (JSDisconnectedException) { /* The disconnected browser has no visible selection. */ }
-        }
-    }
-
-    /// <summary>Handles navigation keys from the focused search input, excluding IME composition and typing keys.</summary>
-    [JSInvokable]
-    public Task HandleSearchKeyAsync(string key) => InvokeAsync(async () =>
-    {
-        if (_disposed || _results.Count == 0) return;
-        if (key == "Enter")
-        {
-            await OpenResultAsync(_results[_selectedIndex], _entriesRevision);
-        }
-        else if (key is "ArrowDown" or "ArrowUp")
-        {
-            _selectedIndex = (_selectedIndex + (key == "ArrowDown" ? 1 : -1) + _results.Count) % _results.Count;
-            _scrollSelection = true;
-            StateHasChanged();
-        }
-    });
 
     private async Task OpenResultAsync(NavigationSearchEntry entry, long revision)
     {
         if (_disposed || _session is not { } session) return;
         var result = await session.ActivateAsync(entry, revision, accepted =>
         {
-            if (!_disposed) Dialog.Close(DialogResult.Ok(accepted));
+            if (!_disposed) Dialog.Accept(accepted);
         });
         if (!_disposed && result == NavigationSearchDialogSession.ActivationResult.Denied && session.IsCurrent(revision))
         {
             await RefreshAsync();
             if (!_disposed) StateHasChanged();
         }
-    }
-
-    private async Task Close()
-    {
-        var retirement = DisposeAsync().AsTask();
-        Dialog.Cancel();
-        await retirement;
     }
 
     private static NavigationCategoryId GetCategoryId(NavigationSearchEntry entry) =>
@@ -476,11 +412,9 @@
                 _authentication.AuthenticationStateChanged -= HandleAuthenticationChanged;
             }
 
-            // Start both owners before awaiting either: observer callbacks can be awaiting access evaluation.
             var policies = _session?.DisposeAsync().AsTask() ?? Task.CompletedTask;
-            var observer = _interop?.DisposeAsync().AsTask() ?? Task.CompletedTask;
             var renders = _renders.CompleteAsync().AsTask();
-            await Task.WhenAll(policies, observer, renders);
+            await Task.WhenAll(policies, renders);
             completion.TrySetResult();
         }
         catch (Exception exception)
