@@ -15,6 +15,8 @@
 - The chat route, streaming operations, attachments and history require `AI.Chat`. The authenticated circuit principal partitions history. Unauthenticated callers share a workspace partition.
 - The MCP page requires `Mcp.View`. Grant `Mcp.Manage` for connection profiles, probes and skill pack export. [HTTP invocation](mcp.md) has its own permission. The scoped facades recheck caller access for each operation.
 
+The first chat document loads the composer module for keyboard input. Transcript scrolling and citation tracking attach only when a conversation has turns. New turns reuse that session's controller.
+
 ## Dialogs and route lifetime
 
 AI editors use the Console's scoped `MoDialogs` and `MoNotifications`. A chat visit needs no separate dialog dispatcher. When hosting the editors in a custom interactive root, include the Console dialog outlets documented in `$monica-ui-components` (`references/visual-components.md`).
