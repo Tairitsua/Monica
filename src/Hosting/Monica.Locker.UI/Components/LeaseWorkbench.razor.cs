@@ -4,6 +4,7 @@ using Monica.Core.Results;
 using Monica.Locker.Leases;
 using Monica.Locker.Leases.Diagnostics;
 using Monica.Locker.UI.State;
+using Monica.UI.Primitives;
 using Monica.UI.Shared.Services;
 
 namespace Monica.Locker.UI.Components;
@@ -30,9 +31,9 @@ public partial class LeaseWorkbench
     private readonly SemaphoreSlim _gate = new(1, 1);
     private readonly SemaphoreSlim _wake = new(0, 1);
     private readonly List<Task> _operations = [];
-    private Task? _loop, _setup, _retirement;
+    private Task? _loop, _retirement;
     private ElementReference _root;
-    private IJSObjectReference? _module, _visibility;
+    private MoElementModule? _module;
     private DotNetObjectReference<LeaseWorkbench>? _callback;
     private bool _busy, _accessChecked, _retired, _visible = true;
     private (string?, string?) _selection;
@@ -68,23 +69,13 @@ public partial class LeaseWorkbench
         });
     }
 
-    protected override Task OnAfterRenderAsync(bool firstRender)
+    protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        if (firstRender) return _setup = InitializeVisibilityAsync();
-        return Task.CompletedTask;
-    }
-
-    private async Task InitializeVisibilityAsync()
-    {
-        try
-        {
-            _module = await JS.InvokeAsync<IJSObjectReference>("import", "./_content/Monica.Locker.UI/lease-workbench.js");
-            if (_retired) return;
-            _callback = DotNetObjectReference.Create(this);
-            _visibility = await _module.InvokeAsync<IJSObjectReference>("watchVisibility", _callback, _root);
-            if (!_retired) _loop = RefreshLoopAsync();
-        }
-        catch (JSDisconnectedException) { }
+        if (!firstRender || _retired) return;
+        _module = new MoElementModule(JS, "./_content/Monica.Locker.UI/lease-workbench.js");
+        _callback = DotNetObjectReference.Create(this);
+        await _module.InvokeVoidAsync("watchVisibility", _callback, _root);
+        if (!_retired) _loop = RefreshLoopAsync();
     }
 
     /// <summary>Receives visibility changes from the owned module; no provider work is admitted by the callback.</summary>
@@ -195,24 +186,8 @@ public partial class LeaseWorkbench
         await _lifetime.CancelAsync();
         try
         {
-            try
-            {
-                if (_setup is not null) await _setup;
-            }
-            finally
-            {
-                try
-                {
-                    if (_visibility is not null)
-                    {
-                        try { await _visibility.InvokeVoidAsync("dispose"); }
-                        finally { await _visibility.DisposeAsync(); }
-                    }
-                }
-                finally { if (_module is not null) await _module.DisposeAsync(); }
-            }
+            if (_module is not null) await _module.DisposeAsync();
         }
-        catch (JSDisconnectedException) { }
         finally
         {
             _callback?.Dispose();
