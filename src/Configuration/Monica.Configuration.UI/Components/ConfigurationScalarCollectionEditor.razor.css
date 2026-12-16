@@ -96,8 +96,7 @@ button.configuration-scalar-chip-value { cursor: pointer; }
 .configuration-scalar-list-item:hover .configuration-scalar-chip-remove { opacity: 1; }
 
 .configuration-scalar-list-inline { width: clamp(75px, 22vw, 120px); }
-.configuration-scalar-list-inline ::deep input.mud-input-slot { height: 24px; padding-inline: 5px; }
-.configuration-scalar-list-inline ::deep .mud-input-outlined-border { display: none; }
+.configuration-scalar-list-inline input.mo-input { min-height: 24px; height: 24px; padding-inline: 5px; border-color: transparent; }
 
 .configuration-scalar-collection-draft,
 .configuration-scalar-dictionary-add-row,
@@ -113,15 +112,13 @@ button.configuration-scalar-chip-value { cursor: pointer; }
 .configuration-scalar-dictionary-add-row { grid-template-columns: minmax(55px, .75fr) minmax(55px, 1.25fr) max-content; }
 .configuration-scalar-dictionary-row { padding: 2px 4px; border-radius: 4px; }
 
-.configuration-scalar-dictionary-row ::deep .configuration-scalar-dictionary-key:not(:focus-within) .mud-input-outlined-border { border-color: transparent; }
 .configuration-scalar-dictionary-row ::deep .configuration-scalar-dictionary-key input { padding-inline: 3px; color: var(--mo-color-text-muted); }
 .configuration-scalar-dictionary-row.collection-item-deleted ::deep input { text-decoration: line-through; color: var(--item-text); }
 .configuration-scalar-dictionary-original { grid-column: 2 / -1; font-size: 11px; color: var(--mo-color-text-muted); overflow-wrap: anywhere; }
 .configuration-scalar-dictionary-original del { margin-inline-start: 4px; color: var(--mo-color-state-error-soft-text); font-family: var(--mo-font-family-mono); }
 
-.configuration-scalar-collection-editor ::deep .mud-input-control { margin: 0; }
-.configuration-scalar-collection-editor ::deep .mud-input-slot { min-width: 0; font: 400 13px/1.5 var(--mo-font-family-mono); }
-.configuration-scalar-collection-editor ::deep input.mud-input-slot { height: 34px; padding-block: 0; }
+.configuration-scalar-collection-editor .mo-input { margin: 0; width: 100%; min-width: 0; font: 400 13px/1.5 var(--mo-font-family-mono); }
+.configuration-scalar-collection-editor input.mo-input { min-height: 34px; padding-block: 0; }
 .configuration-scalar-collection-editor ::deep .configuration-scalar-collection-action { min-height: 28px; padding: 3px 8px; border-color: var(--mo-color-divider); font-size: 12px; white-space: nowrap; }
 
 .configuration-scalar-collection-editor.invalid-input .configuration-scalar-list-items,

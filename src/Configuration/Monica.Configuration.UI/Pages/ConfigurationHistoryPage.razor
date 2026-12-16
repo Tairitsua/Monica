@@ -80,19 +80,33 @@
             <div class="configuration-history-filter-grid">
                 <div class="configuration-history-definition-filter cfg-filter-field">
                     <label for="cfg-history-definition">@L["State:Columns:Definition"]</label>
-                    <MudSelect InputId="cfg-history-definition" OpenIcon="@MoIcons.ChevronDown" CloseIcon="@MoIcons.ChevronUp" CheckedIcon="@MoIcons.SquareCheck" UncheckedIcon="@MoIcons.Square" IndeterminateIcon="@MoIcons.SquareMinus" ClearIcon="@MoIcons.Close" T="string" @bind-Value="_definitionKey" @bind-Value:after="ApplyScopeAsync" Placeholder="@L["Console:History:AllDefinitions"]" Variant="Variant.Outlined" Margin="Margin.Dense" Dense="true" Class="mo-select-compact" PopoverClass="mo-select-compact-popover" Clearable="true" Disabled="@_loading">
+                    <select id="cfg-history-definition" class="mo-input mo-select-compact" @bind="_definitionKey"
+                            @bind:after="ApplyScopeAsync" disabled="@_loading">
+                        <option value="">@L["Console:History:AllDefinitions"]</option>
                         @foreach (var definition in _definitions)
                         {
-                            <MudSelectItem T="string" Value="@definition.DefinitionKey" Disabled="@(!definition.CanManage)">@DefinitionFilterLabel(definition)</MudSelectItem>
+                            <option value="@definition.DefinitionKey" disabled="@(!definition.CanManage)">@DefinitionFilterLabel(definition)</option>
                         }
-                    </MudSelect>
+                    </select>
                 </div>
                 @if (_selectedTab == 0)
                 {
-                <div class="configuration-history-path-filter cfg-filter-field"><label for="cfg-history-path">@L["Console:History:PathScope"]</label><MudTextField InputId="cfg-history-path" T="string" @bind-Value="_pathText" @bind-Value:after="ApplyScopeAsync" Immediate="true" DebounceInterval="350" Placeholder="@L["Console:History:PathExample"]" Variant="Variant.Outlined" Margin="Margin.Dense" Disabled="@_loading" aria-label="@L["Console:History:PathScope"]" /></div>
+                    <div class="configuration-history-path-filter cfg-filter-field">
+                        <label for="cfg-history-path">@L["Console:History:PathScope"]</label>
+                        <input id="cfg-history-path" class="mo-input" type="search" @bind="_pathText" @bind:event="oninput"
+                               @bind:after="DebouncePathAsync" placeholder="@L["Console:History:PathExample"]" disabled="@_loading" />
+                    </div>
                 }
-                <div class="cfg-filter-field"><label for="cfg-history-from">@L["Console:History:HostDate", L["History:Filters:From"], TimeDisplay.FormatZoneLabel(DateTimeOffset.UtcNow)]</label><MudDatePicker InputId="cfg-history-from" AdornmentIcon="@MoIcons.Calendar" PreviousIcon="@MoIcons.ChevronLeft" NextIcon="@MoIcons.ChevronRight" @bind-Date="_fromDate" @bind-Date:after="ApplyScopeAsync" PopupAriaLabel="@L["Console:History:HostDate", L["History:Filters:From"], TimeDisplay.FormatZoneLabel(DateTimeOffset.UtcNow)]" Placeholder="@System.Globalization.CultureInfo.CurrentCulture.DateTimeFormat.ShortDatePattern" AdornmentAriaLabel="@L["History:Workbench:OpenFrom"]" Variant="Variant.Outlined" Margin="Margin.Dense" Editable="true" Disabled="@_loading" /></div>
-                <div class="cfg-filter-field"><label for="cfg-history-to">@L["Console:History:HostDate", L["History:Filters:To"], TimeDisplay.FormatZoneLabel(DateTimeOffset.UtcNow)]</label><MudDatePicker InputId="cfg-history-to" AdornmentIcon="@MoIcons.Calendar" PreviousIcon="@MoIcons.ChevronLeft" NextIcon="@MoIcons.ChevronRight" @bind-Date="_toDate" @bind-Date:after="ApplyScopeAsync" PopupAriaLabel="@L["Console:History:HostDate", L["History:Filters:To"], TimeDisplay.FormatZoneLabel(DateTimeOffset.UtcNow)]" Placeholder="@System.Globalization.CultureInfo.CurrentCulture.DateTimeFormat.ShortDatePattern" AdornmentAriaLabel="@L["History:Workbench:OpenTo"]" Variant="Variant.Outlined" Margin="Margin.Dense" Editable="true" Disabled="@_loading" /></div>
+                <div class="cfg-filter-field">
+                    <label for="cfg-history-from">@L["Console:History:HostDate", L["History:Filters:From"], TimeDisplay.FormatZoneLabel(DateTimeOffset.UtcNow)]</label>
+                    <input id="cfg-history-from" type="date" class="mo-input" @bind="_fromDate"
+                           @bind:after="ApplyScopeAsync" disabled="@_loading" />
+                </div>
+                <div class="cfg-filter-field">
+                    <label for="cfg-history-to">@L["Console:History:HostDate", L["History:Filters:To"], TimeDisplay.FormatZoneLabel(DateTimeOffset.UtcNow)]</label>
+                    <input id="cfg-history-to" type="date" class="mo-input" @bind="_toDate"
+                           @bind:after="ApplyScopeAsync" disabled="@_loading" />
+                </div>
             </div>
         </div>
         <div class="configuration-history-tabs">

@@ -80,7 +80,7 @@
     min-width: 0;
 }
 .configuration-value-control { flex: 1 1 auto; min-width: 0; }
-.configuration-value-control ::deep .mud-input-control { min-width: 0; max-width: 100%; margin-top: 0; }
+.configuration-value-control ::deep .mo-input { min-width: 0; max-width: 100%; margin-top: 0; }
 .configuration-value-actions {
     display: flex;
     flex: none;
