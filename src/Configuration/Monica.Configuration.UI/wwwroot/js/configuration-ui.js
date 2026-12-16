@@ -46,7 +46,7 @@ export function registerCatalogSlashShortcut(ownerId, inputElement, results) {
         pending = [];
     };
     const move = key => {
-        const choices = Array.from(results.querySelectorAll("button[data-cfg-choice]:enabled"));
+        const choices = Array.from(results.querySelectorAll("button[data-cfg-choice]:enabled, a[data-cfg-choice][href]"));
         if (!choices.length) return;
         const index = choices.indexOf(cursor);
         if (key === "Enter") {
