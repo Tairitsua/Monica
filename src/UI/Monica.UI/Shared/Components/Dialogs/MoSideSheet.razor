@@ -1,42 +1,47 @@
-@using Monica.UI.Shared.Components.Dialogs.Internal
+@using Monica.UI.Primitives
+@inherits MoDialogSurface
 @inject IStringLocalizer<SharedResource> L
 
-<MudDialog @ref="_dialog" VisibleChanged="OnVisibilityChangedAsync" Options="CurrentOptions"
-           DefaultFocus="@(InitialFocusSelector is not null ? DefaultFocus.Element : DismissRequested.HasDelegate ? DefaultFocus.FirstChild : null)" OnBackdropClick="BackdropHandler"
-           Gutters="false" TitleClass="pa-0" ContentClass="mo-side-sheet-content" ActionsClass="mo-side-sheet-footer"
-           Class="@($"mo-side-sheet {Class} {(Compact ? "mo-side-sheet--compact" : null)} {(InsetHeader ? "mo-side-sheet--inset-header" : null)} {(WrapTabs ? "mo-side-sheet--wrap-tabs" : null)} {(TonalTabs ? "mo-side-sheet--tonal-tabs" : null)} {(NativeTabAccessory is not null ? "mo-side-sheet--tab-accessory" : null)}")"
-           Style="@($"--mo-side-sheet-width: {Width}; --mo-side-sheet-expanded-width: {ExpandedWidth ?? Width};")"
-           AriaLabelledBy="@_headingId">
-    <TitleContent>
-        <div class="mo-side-sheet-heading">
-            @if (Expanded) { <span class="mo-side-sheet-expanded" hidden></span> }
-            <div id="@_headingId" class="mo-side-sheet-identity" tabindex="@(FocusHeadingOnOpen ? "-1" : null)">
-                @if (TitleContent is not null) { @TitleContent }
-                else { <h2>@Title</h2> }
-            </div>
-            <MudIconButton Class="mo-side-sheet-close" Icon="@MoIcons.Close" Disabled="@(!Dismissible)"
-                           aria-label="@(CloseLabel ?? L["Common:Close"].Value)" OnClick="CloseAsync" />
-        </div>
-        @if (HeaderContent is not null)
-        {
-            <div class="mo-side-sheet-header">@HeaderContent</div>
-        }
-    </TitleContent>
-    <DialogContent>
-        <MoSideSheetPolicy Options="CurrentOptions" DismissRequested="EscapeHandler" InitialFocusSelector="@InitialFocusSelector" />
-        @if (TabPanels is not null)
-        {
-            <MudTabs Class="mo-side-sheet-tabs" ActivePanelIndex="ActiveTabIndex" ActivePanelIndexChanged="ActiveTabIndexChanged"
-                     Elevation="0" Rounded="false" MinimumTabWidth="0" HideSlider="InsetHeader"
-                     PrevIcon="@MoIcons.ChevronLeft" NextIcon="@MoIcons.ChevronRight"
-                     Header="@NativeTabAccessory" HeaderPosition="TabHeaderPosition.After">
-                <ChildContent>@TabPanels</ChildContent>
-            </MudTabs>
-        }
-        else
-        {
-            <div class="mo-side-sheet-body">@ChildContent</div>
-        }
-    </DialogContent>
-    <DialogActions>@FooterContent</DialogActions>
-</MudDialog>
+@if (Visible)
+{
+    <MoModal Dismissible="CanDismiss" DismissRequested="RequestCloseAsync" FocusSelector="@InitialFocusSelector" Context="modal">
+        <dialog @attributes="modal.Dialog" aria-labelledby="@HeadingId" closedby="none"
+                class="@SheetClass" style="@($"--mo-side-sheet-width:{SheetWidth}")">
+            <CascadingValue Name="MoInsideDialog" Value="true" IsFixed="true">
+                <header class="mo-side-sheet-title">
+                    <div class="mo-side-sheet-heading">
+                        <div id="@HeadingId" class="mo-side-sheet-identity" tabindex="@(FocusHeadingOnOpen ? "-1" : null)">
+                            @if (TitleContent is not null) { @TitleContent }
+                            else { <MoDialogHeading Text="@Heading" /> }
+                        </div>
+                        <button @attributes="modal.Close" type="button" class="mo-icon-button mo-side-sheet-close"
+                                aria-label="@(CloseLabel ?? L["Common:Close"].Value)" disabled="@(!CanDismiss)">
+                            <MoIcon Icon="@MoIcons.Close" Size="@(Compact ? "16px" : "18px")" />
+                        </button>
+                    </div>
+                    @if (HeaderContent is not null)
+                    {
+                        <div class="mo-side-sheet-header">@HeaderContent</div>
+                    }
+                </header>
+                <div class="mo-side-sheet-content">
+                    @if (TabPanels is not null)
+                    {
+                        <MoTabs Class="mo-side-sheet-tabs" Label="@Heading"
+                                ActiveIndex="ActiveTabIndex" ActiveIndexChanged="ActiveTabIndexChanged"
+                                Accessory="@TabAccessory" ChildContent="@TabPanels" />
+                    }
+                    else
+                    {
+                        <div class="mo-side-sheet-body">@ChildContent</div>
+                    }
+                </div>
+                @if (FooterContent is not null)
+                {
+                    <footer class="mo-side-sheet-footer">@FooterContent</footer>
+                }
+                <MoNotificationOutlet />
+            </CascadingValue>
+        </dialog>
+    </MoModal>
+}

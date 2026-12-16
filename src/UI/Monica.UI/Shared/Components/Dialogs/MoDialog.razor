@@ -1,0 +1,30 @@
+@using Monica.UI.Primitives
+@inherits MoDialogSurface
+@inject IStringLocalizer<SharedResource> L
+
+@if (Visible)
+{
+    <MoModal Dismissible="CanDismiss" DismissRequested="RequestCloseAsync" FocusSelector="@FocusSelector" Context="modal">
+        <dialog @attributes="modal.Dialog" aria-labelledby="@HeadingId" closedby="none"
+                class="mo-dialog @Class" style="@($"--mo-dialog-width:{RequestedWidth ?? "34rem"}")">
+            <CascadingValue Name="MoInsideDialog" Value="true" IsFixed="true">
+                <header class="mo-dialog-header">
+                    <div id="@HeadingId" class="mo-dialog-title">
+                        @if (TitleContent is not null) { @TitleContent }
+                        else { <MoDialogHeading Text="@Heading" /> }
+                    </div>
+                    <button @attributes="modal.Close" type="button" class="mo-icon-button mo-dialog-close"
+                            aria-label="@(CloseLabel ?? L["Common:Close"].Value)" disabled="@(!CanDismiss)">
+                        <MoIcon Icon="@MoIcons.Close" Size="18px" />
+                    </button>
+                </header>
+                <div class="mo-dialog-body">@ChildContent</div>
+                @if (FooterContent is not null)
+                {
+                    <footer class="mo-dialog-actions">@FooterContent</footer>
+                }
+                <MoNotificationOutlet />
+            </CascadingValue>
+        </dialog>
+    </MoModal>
+}
