@@ -45,7 +45,7 @@ public static class ModuleSystemInfoUIBuilderExtensions
         /// Adds a custom shortcut link to the system information page.
         /// </summary>
         /// <param name="name">Display name of the link.</param>
-        /// <param name="url">Link URL. Supports relative paths such as "/swagger" and absolute URLs.</param>
+        /// <param name="url">Link URL. Use <c>swagger</c> for an app-relative path. A leading slash targets the site root.</param>
         /// <param name="icon">Trusted SVG fragment, such as a value from <see cref="MoIcons"/>. Defaults to the generic link icon.</param>
         /// <param name="description">Optional description shown under the link.</param>
         /// <param name="category">Optional grouping label used to organize shortcuts.</param>
@@ -80,7 +80,7 @@ public static class ModuleSystemInfoUIBuilderExtensions
 
         /// <summary>
         /// Adds a localized quick link that opens the Swagger UI page from system information.
-        /// This helper currently assumes Swagger UI is exposed at <c>/swagger</c>.
+        /// The workbench uses the <c>swagger</c> route under the host base path.
         /// </summary>
         /// <param name="order">Display order. Smaller values are shown first.</param>
         /// <param name="target">Target behavior used by the generated anchor element.</param>
@@ -92,8 +92,7 @@ public static class ModuleSystemInfoUIBuilderExtensions
             return AddCustomLinkCore(registration, new SystemInfoCustomLink
             {
                 Name = LocalizedText.Resource(SWAGGER_LINK_NAME_KEY, "API Management"),
-                // The OpenAPI workbench has a fixed /swagger route.
-                Url = "/swagger",
+                Url = "swagger",
                 Icon = MoIcons.Plug,
                 Description = LocalizedText.Resource(SWAGGER_LINK_DESCRIPTION_KEY, "View and test API endpoints."),
                 Category = LocalizedText.Resource(SWAGGER_LINK_CATEGORY_KEY, "Monica"),
@@ -266,7 +265,7 @@ public class ModuleSystemInfoUIOption : MinimalApiModuleOptions<ModuleSystemInfo
     /// <summary>
     /// Gets or sets the ordered Shell navigation routes shown below the page header. Defaults to none.
     /// Only registered, concrete navigation items authorized for the current caller are shown.
-    /// Labels and icons come from the Shell. Use <see cref="CustomLinks"/> for private destinations.
+    /// Labels and icons come from Console navigation. Use <see cref="CustomLinks"/> for private destinations.
     /// </summary>
     public IReadOnlyList<string> PageShortcuts { get; set; } = [];
 
