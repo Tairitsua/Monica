@@ -232,7 +232,7 @@ else if (_state is { } state)
     private async Task ResetAsync()
     {
         if (_lifetime.IsRetired) return;
-        if (Navigation.ToAbsoluteUri(Navigation.Uri).Query.Length > 0) { Navigation.NavigateTo(JobExecutionsPage.PAGE_URL); return; }
+        if (Navigation.ToAbsoluteUri(Navigation.Uri).Query.Length > 0) { Navigation.NavigateTo(JobExecutionsPage.PAGE_URL.TrimStart('/')); return; }
         _state?.ResetFilters();
         await ApplyAsync();
     }

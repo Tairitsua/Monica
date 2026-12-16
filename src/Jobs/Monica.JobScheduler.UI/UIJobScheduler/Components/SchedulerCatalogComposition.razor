@@ -120,5 +120,5 @@
         @<MoValueMark Role="@(value == 0 ? MoVisualRole.Neutral : role)">@value.ToString("N0")</MoValueMark>;
     private RenderFragment OwnerMark(string owner) =>
         @<MoValueMark Role="MoVisualRole.Neutral" Href="@FilterUrl("owner", owner)">@owner</MoValueMark>;
-    private RenderFragment Mark(JobDefinition definition) => @<a class="catalog-composition__mark" data-tone="@Tone(definition)" href="@JobSchedulerUiUrls.JobDefinition(definition.Id,Navigation.ToAbsoluteUri(Navigation.Uri).PathAndQuery)" title="@Label(definition)" aria-label="@Label(definition)"></a>;
+    private RenderFragment Mark(JobDefinition definition) => @<a class="catalog-composition__mark" data-tone="@Tone(definition)" href="@JobSchedulerUiUrls.JobDefinition(definition.Id,Navigation)" title="@Label(definition)" aria-label="@Label(definition)"></a>;
 }

@@ -86,12 +86,12 @@
 
     private static readonly (string Url, string LabelKey, string Icon)[] ROUTES =
     [
-        ("/job-scheduler", "Workspace:Navigation:Overview", MoIcons.Dashboard),
-        ("/job-scheduler/catalog", "Workspace:Navigation:Catalog", MoIcons.Package),
-        ("/job-scheduler/executions", "Workspace:Navigation:Executions", MoIcons.Receipt),
-        ("/job-scheduler/statistics", "Workspace:Navigation:Statistics", MoIcons.ChartTrend),
-        ("/job-scheduler/runtime", "Workspace:Navigation:Runtime", MoIcons.HeartPulse),
-        ("/job-scheduler/cleanup", "Cleanup:Title", MoIcons.Archive)
+        ("job-scheduler", "Workspace:Navigation:Overview", MoIcons.Dashboard),
+        ("job-scheduler/catalog", "Workspace:Navigation:Catalog", MoIcons.Package),
+        ("job-scheduler/executions", "Workspace:Navigation:Executions", MoIcons.Receipt),
+        ("job-scheduler/statistics", "Workspace:Navigation:Statistics", MoIcons.ChartTrend),
+        ("job-scheduler/runtime", "Workspace:Navigation:Runtime", MoIcons.HeartPulse),
+        ("job-scheduler/cleanup", "Cleanup:Title", MoIcons.Archive)
     ];
 
     /// <summary>
@@ -199,9 +199,9 @@
 
     private (int Count, string Role, string LabelKey)? BadgeFor(string route) => route switch
     {
-        "/job-scheduler/executions" when _runningCount is { } count => (count, "info", "ExecutionStates:Running"),
-        "/job-scheduler" when ActivePanelIndex == 0 && _pageBadgeCount is { } count => (count, "error", "Workspace:AttentionJobs"),
-        "/job-scheduler/cleanup" when ActivePanelIndex == 5 && _pageBadgeCount is { } count => (count, "success", "Cleanup:ReadyCount"),
+        "job-scheduler/executions" when _runningCount is { } count => (count, "info", "ExecutionStates:Running"),
+        "job-scheduler" when ActivePanelIndex == 0 && _pageBadgeCount is { } count => (count, "error", "Workspace:AttentionJobs"),
+        "job-scheduler/cleanup" when ActivePanelIndex == 5 && _pageBadgeCount is { } count => (count, "success", "Cleanup:ReadyCount"),
         _ => null
     };
 
@@ -219,14 +219,14 @@
     {
         get
         {
-            var path = Navigation.ToAbsoluteUri(Navigation.Uri).AbsolutePath;
-            return path.StartsWith("/job-scheduler/jobs/", StringComparison.OrdinalIgnoreCase)
-                || path.StartsWith("/job-scheduler/catalog/", StringComparison.OrdinalIgnoreCase);
+            var path = JobSchedulerUiUrls.CurrentPath(Navigation);
+            return path.StartsWith("job-scheduler/jobs/", StringComparison.OrdinalIgnoreCase)
+                || path.StartsWith("job-scheduler/catalog/", StringComparison.OrdinalIgnoreCase);
         }
     }
 
     private bool IsCurrentRoute(string route) => string.Equals(
-        Navigation.ToAbsoluteUri(Navigation.Uri).AbsolutePath.TrimEnd('/'),
+        JobSchedulerUiUrls.CurrentPath(Navigation),
         route,
         StringComparison.OrdinalIgnoreCase);
 }

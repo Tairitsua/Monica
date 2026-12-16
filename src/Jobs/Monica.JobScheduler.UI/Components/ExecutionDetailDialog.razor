@@ -72,7 +72,7 @@
                             </SchedulerAction>
                         }
                         <button type="button" class="mo-button" data-variant="outlined" @onclick="CopyInstanceIdAsync"><MoIcon Icon="@MoIcons.Copy" />@L["Workspace:CopyId"]</button>
-                        @if (!Navigation.ToAbsoluteUri(Navigation.Uri).AbsolutePath.StartsWith(JobExecutionsPage.PAGE_URL, StringComparison.OrdinalIgnoreCase))
+                        @if (!JobSchedulerUiUrls.CurrentPath(Navigation).Equals(JobExecutionsPage.PAGE_URL.TrimStart('/'), StringComparison.OrdinalIgnoreCase))
                         {
                             <button type="button" class="mo-button" data-variant="outlined" @onclick="OpenExecutionLedger"><MoIcon Icon="@MoIcons.ArrowRight" />@L["Workspace:OpenLedger"]</button>
                         }

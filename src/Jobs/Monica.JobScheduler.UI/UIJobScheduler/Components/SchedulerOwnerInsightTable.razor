@@ -27,7 +27,7 @@
     private void SetFreshness(string value) { _freshness=value;Navigation.NavigateTo(Navigation.GetUriWithQueryParameter("freshness",value=="all" ? null : value),replace:true); }
     private void SearchAsync(ChangeEventArgs args) { _query=args.Value?.ToString() ?? string.Empty;Navigation.NavigateTo(Navigation.GetUriWithQueryParameter("q",string.IsNullOrEmpty(_query) ? null : _query),replace:true); }
     private SchedulerOwnerObservationFreshness Freshness(JobOwnerSummary owner) => SchedulerRuntimePresentation.ClassifyOwnerObservation(Overview.CapturedAtUtc,owner.LastObservedAtUtc,Overview.OwnerOnlineThreshold);
-    private static string CatalogUrl(string owner) => $"/job-scheduler/catalog?owner={Uri.EscapeDataString(owner)}";
+    private static string CatalogUrl(string owner) => $"job-scheduler/catalog?owner={Uri.EscapeDataString(owner)}";
     private static string ExecutionUrl(string owner,JobExecutionState state) => SchedulerRouteBuilder.Ledger(new JobExecutionQuery { SchedulerScopeKey=string.Empty,OwnerKey=owner,States=[state] });
     private string ObservationText(SchedulerOwnerObservationFreshness freshness) => L[freshness switch { SchedulerOwnerObservationFreshness.Recent => "Runtime:Owners:RecentObservation",SchedulerOwnerObservationFreshness.Stale => "Runtime:Owners:StaleObservation",_ => "Runtime:Owners:AheadOfCapture" }];
 }
