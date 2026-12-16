@@ -1,0 +1,22 @@
+monica-timing-search {
+    display: flex;
+    flex: 1;
+    align-items: center;
+    min-width: 0;
+    position: relative;
+    color: var(--mo-color-text-muted);
+}
+
+monica-timing-search ::deep svg {
+    position: absolute;
+    inset-inline-start: .65rem;
+    pointer-events: none;
+}
+
+input.mo-input {
+    width: 100%;
+    min-height: 34px;
+    padding-block: 0;
+    padding-inline-start: 2rem;
+    font-size: 13px;
+}

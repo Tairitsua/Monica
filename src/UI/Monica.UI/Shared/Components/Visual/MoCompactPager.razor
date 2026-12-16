@@ -2,7 +2,7 @@
 
 @if (Total > 0 && (ShowSinglePage || Pages > 1))
 {
-    <nav class="mo-compact-pager" aria-label="@L["Pager:Navigation"]">
+    <nav class="mo-compact-pager" aria-label="@(Label ?? L["Pager:Navigation"].Value)">
         <span class="mo-pager-range" role="status">@L["Pager:Range", (Page - 1L) * PageSize + 1, Math.Min((long)Page * PageSize, Total), Total]</span>
         @if (PageSizeContent is not null || ShowPageNavigation)
         {
@@ -44,6 +44,8 @@
 }
 
 @code {
+    /// <summary>Accessible navigation label for distinguishing multiple pagers. Defaults to the localized page navigation label.</summary>
+    [Parameter] public string? Label { get; set; }
     /// <summary>Current one-based page, bounded by the caller whenever the results change.</summary>
     [Parameter, EditorRequired] public int Page { get; set; }
     /// <summary>Positive number of records on a full page.</summary>

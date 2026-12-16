@@ -8,7 +8,8 @@
 @using Microsoft.JSInterop
 @inject NavigationManager Nav
 @inject IJSRuntime JS
-@inject ISnackbar Snackbar
+@using Monica.UI.Shared.Components.Dialogs
+@inject MoNotifications Notifications
 @inject IStringLocalizer<ExecutionTimingResource> L
 @inject ILogger<UIExecutionTimingPage> Logger
 @implements IAsyncDisposable
@@ -30,10 +31,12 @@
                 {
                     <div class="timing-stamp"><span>@L["Page:Captured"]</span><time datetime="@at.ToString("O")" title="@UiTime.Format(at)">@UiTime.FormatTime(at)</time></div>
                 }
-                <div class="timing-switch">
-                    <MudSwitch T="bool" Value="PageState.AutoRefresh" ValueChanged="SetAutoRefresh" Disabled="@(!PageState.CanAutoRefresh)" Color="Color.Info" Label="@L["Page:Actions:AutoRefresh"]" />
-                </div>
-                <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@MoIcons.Refresh" OnClick="RefreshDataAsync" Disabled="@PageState.IsLoading">@L["Design:Refresh"]</MudButton>
+                <label class="timing-switch mo-check">
+                    <input type="checkbox" role="switch" disabled="@(!PageState.CanAutoRefresh)"
+                           @bind:get="PageState.AutoRefresh" @bind:set="SetAutoRefresh" />
+                    @L["Page:Actions:AutoRefresh"]
+                </label>
+                <button type="button" class="mo-button" data-tone="primary" data-variant="filled" disabled="@PageState.IsLoading" @onclick="RefreshDataAsync"><MoIcon Icon="@MoIcons.Refresh" />@L["Design:Refresh"]</button>
             </div>
         </Actions>
     </MoPageMasthead>
@@ -56,6 +59,7 @@
         { <MoContentState><h2>@L["Design:EmptyTitle"]</h2><p>@L["Design:EmptyBody"]</p></MoContentState> }
         else
         {
+            <ProfilingLaneKeyboard />
             <TimingLatencyBench Statistics="@PageState.Statistics" Running="@PageState.RunningOperations" CapturedAt="@snapshotAt" />
             <TimingStatisticsPanel Statistics="@PageState.Statistics" Running="@PageState.RunningOperations" CapturedAt="@snapshotAt" OnInspect="InspectCompletedAsync" Search="@Search" Point="@Point" Signal="@Signal" Sort="@Sort" PageNumber="@LedgerPage" />
             <TimingRunningPanel Operations="@PageState.RunningOperations" Statistics="@PageState.Statistics" CapturedAt="@snapshotAt" OnInspect="InspectRunningAsync" Search="@RunningSearch" PageNumber="@RunningPage" />
@@ -105,7 +109,7 @@
     {
         var result = await PageState.RefreshAsync();
         if (!_disposed && result.Status != ResultStatus.Conflict && result.IsFailure())
-            Snackbar.Add(L["Page:Messages:RefreshFailed"], Severity.Error);
+            Notifications.Publish(L["Page:Messages:RefreshFailed"], MoNoticeKind.Error);
     }
     private Task SetAutoRefresh(bool value) => PageState.SetAutoRefreshAsync(value);
     private void InspectCompletedAsync(TimingCompletedEvidence evidence) => Nav.NavigateTo(Nav.GetUriWithQueryParameters(

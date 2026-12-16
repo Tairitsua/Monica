@@ -64,7 +64,7 @@
                 <MoSemanticCallout Compact Severity="MoVisualRole.Warning" Title="@L["Evidence:UnknownTitle"]">
                     @L["Evidence:UnknownBody", Target]
                 </MoSemanticCallout>
-                <MudButton Class="mo-vl-button" Ripple="false" Variant="Variant.Outlined" OnClick="Close">@L["Evidence:ClearSelection"]</MudButton>
+                <button type="button" class="mo-button mo-vl-button" data-variant="outlined" @onclick="Close">@L["Evidence:ClearSelection"]</button>
             </div>
         }
     </ChildContent>
@@ -88,12 +88,12 @@
 
     private RenderFragment Panels(GcGenerationDetails? generation) =>
         @<text>
-            <MudTabPanel Text="@L["Evidence:Focus"]">
+            <MoTab Label="@L["Evidence:Focus"]">
                 <MemoryFocusedEvidence Snapshot="Snapshot" Target="@Target" Generation="generation" />
-            </MudTabPanel>
-            <MudTabPanel Text="@L["Gc:Raw:Title"]">
+            </MoTab>
+            <MoTab Label="@L["Gc:Raw:Title"]">
                 <MemoryRawEvidence Snapshot="Snapshot" />
-            </MudTabPanel>
+            </MoTab>
         </text>;
 
     private void ChangeTab(int index)

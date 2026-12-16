@@ -9,7 +9,7 @@
 .timing-pin { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 8px; padding: 6px 10px; border-radius: 7px; color: var(--mo-color-text-muted); font-size: 12px; }
 .timing-pin-status { display: grid; line-height: 1.4; }
 .timing-pin time { color: var(--mo-color-text); font-variant-numeric: tabular-nums; }
-.timing-pin ::deep .mud-button { min-height: 30px; padding-block: 0; white-space: nowrap; }
+.timing-pin .mo-button { min-height: 30px; padding-block: 0; white-space: nowrap; }
 .timing-pin ::deep [aria-disabled="true"] { color: var(--mo-color-text-muted); border-color: var(--mo-color-border); cursor: default; }
 .timing-hero { padding: 16px 18px; border-radius: 12px; }
 .timing-hero--pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px 24px; }
@@ -20,7 +20,7 @@
 .timing-hero-metric.mo-vl-role--primary > strong { color: var(--mo-color-text); }
 .timing-hero--running { gap: 10px; }
 .timing-hero--running > strong { font-size: 36px; font-weight: 400; }
-.timing-hero--running ::deep .mud-button { justify-self: start; min-height: 28px; }
+.timing-hero--running .mo-button { justify-self: start; min-height: 28px; }
 .timing-hero-track { position: relative; height: 6px; margin-top: 4px; border-radius: 4px; background: var(--mo-color-background); }
 .timing-hero-track i { display: block; height: 100%; border-radius: inherit; background: var(--mo-vl-role); }
 .timing-hero-track b { position: absolute; inset-block: -2px; width: 2px; border-radius: 1px; background: var(--mo-color-text); }
@@ -36,7 +36,7 @@
 .timing-key-field { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px; align-items: start; }
 .timing-exact-key { padding: 8px; border-radius: 5px; background: var(--mo-color-surface-muted); }
 .timing-copy-line { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
-.timing-copy-line ::deep .mud-icon-button, .timing-key-field ::deep .mud-icon-button { padding: 4px; }
+.timing-copy-line .mo-icon-button, .timing-key-field .mo-icon-button { padding: 4px; }
 .timing-copy-line ::deep svg, .timing-key-field ::deep svg { width: 14px; height: 14px; }
 .timing-related { display: grid; gap: 6px; }
 .timing-related a { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; padding: 9px 12px; border-radius: 7px; font-size: 12px; }

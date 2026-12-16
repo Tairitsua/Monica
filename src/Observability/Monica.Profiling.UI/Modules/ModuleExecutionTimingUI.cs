@@ -7,7 +7,6 @@ using Monica.Profiling.UI.Pages;
 using Monica.Profiling.UI.UIExecutionTiming.State;
 using Monica.UI.Shell.Models;
 using Monica.UI.Icons;
-using MudBlazor;
 
 // ReSharper disable once CheckNamespace
 namespace Monica.Modules;

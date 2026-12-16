@@ -1,0 +1,20 @@
+<monica-timing-search data-query="@Query">
+    <MoIcon Icon="@MoIcons.Search" Size="1rem" />
+    <input type="search" class="mo-input" value="@_initialQuery" aria-label="@Label" placeholder="@Placeholder"
+           @onchange="args => QueryChanged.InvokeAsync(args.Value?.ToString())" />
+</monica-timing-search>
+
+@code {
+    /// <summary>The applied query from the current URL. The input owns edits until they settle.</summary>
+    [Parameter] public string? Query { get; set; }
+    /// <summary>Notifies the owning register when the draft becomes a search.</summary>
+    [Parameter] public EventCallback<string?> QueryChanged { get; set; }
+    /// <summary>Accessible name of the register-specific search.</summary>
+    [Parameter, EditorRequired] public string Label { get; set; } = default!;
+    /// <summary>Localized examples of searchable fields.</summary>
+    [Parameter, EditorRequired] public string Placeholder { get; set; } = default!;
+
+    private string? _initialQuery;
+
+    protected override void OnInitialized() => _initialQuery = Query;
+}
