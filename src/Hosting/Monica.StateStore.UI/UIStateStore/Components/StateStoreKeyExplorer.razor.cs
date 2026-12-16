@@ -249,6 +249,7 @@ public partial class StateStoreKeyExplorer
 
     private Task SelectKeyManual(StateStoreKeyInfo item)
     {
+        if (!keys.Contains(item)) return Task.CompletedTask;
         if (Route.Key != item.Key) Navigate(false, ("key", item.Key));
         else return Track(() => SelectCoreAsync(item, true));
         return Task.CompletedTask;
@@ -460,7 +461,13 @@ public partial class StateStoreKeyExplorer
     {
         if (ReferenceEquals(_confirmation, confirmation)) CompleteConfirmation(confirmed);
     }
-    private void ToggleKeySelection(StateStoreKeyInfo key, bool selected) { if (selected) selectedKeyNames.Add(key.Key); else selectedKeyNames.Remove(key.Key); }
+    private void ToggleKeySelection(StateStoreKeyInfo key, bool selected)
+    {
+        if (!keys.Contains(key) || key.ReadFailure is not null || !CanShowRowSelection()) return;
+        if (selected) selectedKeyNames.Add(key.Key);
+        else selectedKeyNames.Remove(key.Key);
+    }
+
     private IReadOnlyList<StateStoreKeyInfo> VisibleKeys => keys.Where(item =>
         (Route.Namespace is null || StateStoreUi.SplitKey(item.Key).Prefix == Route.Namespace)
         && (string.IsNullOrWhiteSpace(Route.Filter) || item.Key.Contains(Route.Filter, StringComparison.OrdinalIgnoreCase))).ToArray();
@@ -469,23 +476,18 @@ public partial class StateStoreKeyExplorer
         .Concat(keys.Select(item => StateStoreUi.SplitKey(item.Key).Prefix).Where(prefix => prefix.Length != 0)
             .Distinct(StringComparer.Ordinal).Take(4).Select(PrefixGlob)).Distinct(StringComparer.Ordinal);
 
-    private bool AllVisibleSelected
-    {
-        get
-        {
-            var eligible = VisibleKeys.Where(item => item.ReadFailure is null).ToArray();
-            return eligible.Length > 0 && eligible.All(item => selectedKeyNames.Contains(item.Key));
-        }
-    }
-
     private bool DraftDiffers => browseResult is { } accepted && (accepted.Query != searchQuery || accepted.AppliedMode != searchMode);
     private bool MissingSelection => Route.Key is not null && selectedKey is null;
 
-    private void CheckVisible(ChangeEventArgs args)
+    private void CheckVisible(StateStoreKeyBrowseResult rendered, StateStoreKeyInfo[] eligible, bool selected)
     {
-        var eligible = VisibleKeys.Where(item => item.ReadFailure is null).Select(item => item.Key);
-        if (args.Value is true) selectedKeyNames.UnionWith(eligible);
-        else selectedKeyNames.ExceptWith(eligible);
+        // A filter can change before this event arrives. Keep the displayed subset within its original result.
+        if (!ReferenceEquals(browseResult, rendered) || !CanShowRowSelection()) return;
+        foreach (var item in eligible)
+        {
+            if (selected && item.ReadFailure is null) selectedKeyNames.Add(item.Key);
+            else selectedKeyNames.Remove(item.Key);
+        }
     }
 
     private void ClearChecked() => selectedKeyNames.Clear();

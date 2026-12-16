@@ -165,9 +165,12 @@
                         <div class="ss-inv-cols">
                             @if (CanShowRowSelection())
                             {
-                                <mo-state-check data-mixed="@Bool(visible.Any(key => selectedKeyNames.Contains(key.Key)) && !AllVisibleSelected)">
+                                var eligible = visible.Where(item => item.ReadFailure is null).ToArray();
+                                var allChecked = eligible.Length > 0 && eligible.All(item => selectedKeyNames.Contains(item.Key));
+                                <mo-state-check data-mixed="@Bool(!allChecked && eligible.Any(item => selectedKeyNames.Contains(item.Key)))">
                                     <input type="checkbox" class="ss-check select-all" aria-label="@L["Workbench:SelectAll"]"
-                                           checked="@AllVisibleSelected" disabled="@(visible.Count == 0)" @onchange="CheckVisible" />
+                                           disabled="@(eligible.Length == 0)" @bind:get="allChecked"
+                                           @bind:set="value => CheckVisible(accepted, eligible, value)" />
                                 </mo-state-check>
                             }
                             <span>@L["Workbench:KeyName"]</span><span class="ss-inv-cols-end">@L["Evidence:KeySnapshot"]</span>
@@ -327,7 +330,8 @@
         @if (CanShowRowSelection())
         {
             <input type="checkbox" class="ss-check" aria-label="@L["Evidence:SelectKey", item.Key]"
-                   disabled="@(item.ReadFailure is not null)" checked="@selectedKeyNames.Contains(item.Key)" @onchange="args => ToggleKeySelection(item, args.Value is true)" />
+                   disabled="@(item.ReadFailure is not null)" @bind:get="selectedKeyNames.Contains(item.Key)"
+                   @bind:set="value => ToggleKeySelection(item, value)" />
         }
         <button type="button" class="ss-key-btn" data-key="@item.Key" title="@item.Key"
                 aria-pressed="@Bool(selectedKey?.Key == item.Key)" @onclick="() => SelectKeyManual(item)">
