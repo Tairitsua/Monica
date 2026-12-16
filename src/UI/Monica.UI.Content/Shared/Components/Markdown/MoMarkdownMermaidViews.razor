@@ -1,31 +1,34 @@
 @using Markdig
-@inject IStringLocalizer<SharedResource> L
 
-<section class="mo-mermaid-views" aria-label="@L["Markdown:Mermaid:Views:Label"]">
+<section class="mo-mermaid-views" aria-label="@MarkdownText.Get("Mermaid:Views:Label")">
     @if (_parsed.Error != MoMermaidViewError.None)
     {
-        <MudAlert Severity="Severity.Error" Variant="Variant.Outlined" Dense="true">@ErrorMessage</MudAlert>
+        <div role="alert" class="mo-markdown-error">@ErrorMessage</div>
     }
     else
     {
-        <MudTabs ActivePanelIndex="_activeIndex" ActivePanelIndexChanged="SelectView" KeepPanelsAlive="false"
-                 Elevation="0" Rounded="false" MinimumTabWidth="0" PrevIcon="@MoIcons.ChevronLeft" NextIcon="@MoIcons.ChevronRight">
-            @foreach (var view in _parsed.Views)
+        var view = _parsed.Views[_activeIndex];
+        <div class="mo-mermaid-views__choices" role="radiogroup" aria-label="@MarkdownText.Get("Mermaid:Views:Label")">
+            @for (var index = 0; index < _parsed.Views.Count; index++)
             {
-                <MudTabPanel @key="view" Text="@view.Title">
-                    <MoMarkdownMermaidBlock Definition="@view.Definition" Title="@view.Title" Nodes="Nodes"
-                                            NodeActivated="NodeActivated" FrameReader="FrameReader" />
-                    @if (!string.IsNullOrWhiteSpace(view.Description))
-                    {
-                        <div class="mo-mermaid-view__description">
-                            <MoMarkdownRenderer Value="@view.Description" MarkdownPipeline="MarkdownPipeline" DisableHtml="DisableHtml"
-                                                Props="Props" Styling="Styling" EnableCodeCopy="EnableCodeCopy"
-                                                LinkTemplate="LinkTemplate" OnLinkClick="OnLinkClick" EnableMermaid="false" />
-                        </div>
-                    }
-                </MudTabPanel>
+                var option = index;
+                <label>
+                    <input type="radio" name="@_group" value="@option" checked="@(option == _activeIndex)"
+                           @onchange="() => _activeIndex = option" />
+                    <span>@_parsed.Views[option].Title</span>
+                </label>
             }
-        </MudTabs>
+        </div>
+        <MoMarkdownMermaidBlock @key="view" Definition="@view.Definition" Title="@view.Title" Nodes="Nodes"
+                                NodeActivated="NodeActivated" FrameReader="FrameReader" />
+        @if (!string.IsNullOrWhiteSpace(view.Description))
+        {
+            <div class="mo-mermaid-view__description">
+                <MoMarkdownRenderer Value="@view.Description" MarkdownPipeline="MarkdownPipeline" DisableHtml="DisableHtml"
+                                    Props="Props" Styling="Styling" EnableCodeCopy="EnableCodeCopy"
+                                    LinkTemplate="LinkTemplate" OnLinkClick="OnLinkClick" EnableMermaid="false" />
+            </div>
+        }
     }
 </section>
 
@@ -53,14 +56,15 @@
     /// <summary>Uses the framed diagram presentation for each named view.</summary>
     [Parameter] public bool FrameReader { get; set; }
 
+    private readonly string _group = $"mo-mermaid-views-{Guid.NewGuid():N}";
     private string? _lastDefinition;
     private int _activeIndex;
     private MoMermaidViewParseResult _parsed = new([], MoMermaidViewError.None);
     private string ErrorMessage => _parsed.Error switch
     {
-        MoMermaidViewError.Diagram => L["Markdown:Mermaid:Views:DiagramError"],
-        MoMermaidViewError.DuplicateTitle => L["Markdown:Mermaid:Views:DuplicateTitle"],
-        _ => L["Markdown:Mermaid:Views:StructureError"]
+        MoMermaidViewError.Diagram => MarkdownText.Get("Mermaid:Views:DiagramError"),
+        MoMermaidViewError.DuplicateTitle => MarkdownText.Get("Mermaid:Views:DuplicateTitle"),
+        _ => MarkdownText.Get("Mermaid:Views:StructureError")
     };
 
     protected override void OnParametersSet()
@@ -70,6 +74,4 @@
         _parsed = MoMermaidViewParser.Parse(Definition);
         _activeIndex = 0;
     }
-
-    private void SelectView(int index) => _activeIndex = index;
 }

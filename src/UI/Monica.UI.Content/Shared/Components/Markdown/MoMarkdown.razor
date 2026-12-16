@@ -1,8 +1,6 @@
 @using Markdig
 @using Markdig.Syntax
-@using MudBlazor.Utilities
-@using Markdig.Syntax.Inlines
-@inject IMoMarkdownAssetResolver AssetResolver
+@inject IServiceProvider Services
 
 <div class="@HostClass">
     <MoMarkdownRenderer Value="@Value"
@@ -114,38 +112,15 @@
     [Parameter]
     public MoMarkdownStyling? Styling { get; set; }
 
-    private MoMarkdownProps _resolvedProps = new();
+    private MoMarkdownProps? _resolvedProps;
+    private IMoMarkdownAssetResolver? _assetResolver;
 
-    private string HostClass => new CssBuilder("mo-markdown-host")
-        .AddClass($"mo-markdown-style-{NormalizeCssSegment(StyleKey)}")
-        .AddClass(Class)
-        .Build();
+    private string HostClass => $"mo-markdown-host mo-markdown-style-{NormalizeCssSegment(StyleKey)} {Class}".TrimEnd();
 
-    protected override void OnParametersSet()
-    {
-        var source = Props;
-        _resolvedProps = new MoMarkdownProps
-        {
-            Link =
-            {
-                DisableTargetBlank = source?.Link.DisableTargetBlank ?? false,
-                OverrideUrl = link => ResolveUrl(link, source?.Link.OverrideUrl is { } resolve
-                    ? resolve(link) : link.GetDynamicUrl?.Invoke() ?? link.Url)
-            },
-            Heading = { OverrideTypo = source?.Heading.OverrideTypo },
-            Body = { OverrideTypo = source?.Body.OverrideTypo }
-        };
-    }
+    protected override void OnInitialized() => _assetResolver = Services.GetService<IMoMarkdownAssetResolver>();
 
-    private string? ResolveUrl(LinkInline link, string? originalUrl)
-    {
-        return originalUrl is null ? null : AssetResolver.ResolveUrl(
-            originalUrl,
-            link.IsImage,
-            ScopeKey,
-            DocumentRelativePath,
-            DocumentCulture);
-    }
+    protected override void OnParametersSet() =>
+        _resolvedProps = MoMarkdownProps.ForDocument(Props, _assetResolver, ScopeKey, DocumentRelativePath, DocumentCulture);
 
     private static string NormalizeCssSegment(string? value)
     {

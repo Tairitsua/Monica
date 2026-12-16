@@ -1,25 +1,22 @@
-@using Monica.UI.Shell.State
 @implements IAsyncDisposable
 @inject IJSRuntime JSRuntime
-@inject ThemeState ThemeService
-@inject IStringLocalizer<SharedResource> L
 
 <div class="mo-markdown-mermaid-block @(FrameReader ? "mo-markdown-mermaid-block--framed" : null)" @ref="_blockRef">
     @if (_renderError is not null)
     {
-        <div class="mo-alert" data-tone="error" role="alert">
-            <MoIcon Icon="@MoIcons.Error" /> @_renderError
+        <div class="mo-markdown-error" role="alert">
+            @MarkdownIcons.Draw(MarkdownIcons.Error) @_renderError
         </div>
     }
     @if (!_diagramReady && _renderError is null && !string.IsNullOrWhiteSpace(Definition))
     {
-        <div class="mo-markdown-mermaid-loading" role="status" data-markdown-search-ignore="true">@L["Markdown:Mermaid:Rendering"]</div>
+        <div class="mo-markdown-mermaid-loading" role="status" data-markdown-search-ignore="true">@MarkdownText.Get("Mermaid:Rendering")</div>
     }
     <div class="mo-markdown-mermaid-frame">
         @if (_diagramReady && FrameReader)
         {
             <div class="mo-markdown-mermaid-heading" data-markdown-search-ignore="true">
-                <span><MoIcon Icon="@MoIcons.Workflow" Size="14px" />@L["Markdown:Mermaid:DiagramLabel"]</span>
+                <span>@MarkdownIcons.Draw(MarkdownIcons.Workflow, 14)@MarkdownText.Get("Mermaid:DiagramLabel")</span>
                 @ExpandButton
             </div>
         }
@@ -27,7 +24,7 @@
              class="mo-markdown-mermaid-surface @(!_diagramReady ? "is-pending" : null)"
              role="@(HasNodeActions ? "group" : "button")" tabindex="@(_diagramReady && !HasNodeActions ? "0" : "-1")"
              aria-disabled="@(_diagramReady ? "false" : "true")"
-             aria-label="@L["Markdown:Mermaid:Open"]" aria-haspopup="dialog"></div>
+             aria-label="@MarkdownText.Get("Mermaid:Open")" aria-haspopup="dialog"></div>
         @if (_diagramReady && !FrameReader)
         {
             @ExpandButton
@@ -44,46 +41,46 @@
             <div class="mo-mermaid-reader__identity">
                 @if (FrameReader)
                 {
-                    <span class="mo-vl-tile mo-vl-role--info"><MoIcon Icon="@MoIcons.Workflow" Size="15px" /></span>
+                    <span class="mo-mermaid-reader__mark">@MarkdownIcons.Draw(MarkdownIcons.Workflow, 15)</span>
                 }
                 else
                 {
-                    <MoIcon Icon="@MoIcons.Maximize" Size="19px" />
+                    @MarkdownIcons.Draw(MarkdownIcons.Maximize, 19)
                 }
                 <div>
-                    <span class="mo-mermaid-reader__title" id="@_titleId">@(Title ?? L[FrameReader ? "Markdown:Mermaid:FramedTitle" : "Markdown:Mermaid:Title"].Value)</span>
+                    <span class="mo-mermaid-reader__title" id="@_titleId">@(Title ?? MarkdownText.Get(FrameReader ? "Mermaid:FramedTitle" : "Mermaid:Title"))</span>
                     @if (FrameReader)
                     {
-                        <span class="mo-mermaid-reader__layout">@L["Markdown:Mermaid:Layout"]</span>
+                        <span class="mo-mermaid-reader__layout">@MarkdownText.Get("Mermaid:Layout")</span>
                     }
                 </div>
             </div>
-            <div class="mo-mermaid-reader__tools" role="group" aria-label="@L["Markdown:Mermaid:Controls"]">
-                <button type="button" data-mo-mermaid-action="out" title="@L["Markdown:Mermaid:ZoomOut"]" aria-label="@L["Markdown:Mermaid:ZoomOut"]"><MoIcon Icon="@MoIcons.ZoomOut" Size="@(FrameReader ? "16px" : "18px")" /></button>
-                <output data-mo-mermaid-zoom aria-label="@L["Markdown:Mermaid:ZoomLevel"]" aria-live="polite">100%</output>
-                <button type="button" data-mo-mermaid-action="in" title="@L["Markdown:Mermaid:ZoomIn"]" aria-label="@L["Markdown:Mermaid:ZoomIn"]"><MoIcon Icon="@MoIcons.ZoomIn" Size="@(FrameReader ? "16px" : "18px")" /></button>
+            <div class="mo-mermaid-reader__tools" role="group" aria-label="@MarkdownText.Get("Mermaid:Controls")">
+                <button type="button" data-mo-mermaid-action="out" title="@MarkdownText.Get("Mermaid:ZoomOut")" aria-label="@MarkdownText.Get("Mermaid:ZoomOut")">@MarkdownIcons.Draw(MarkdownIcons.ZoomOut, FrameReader ? 16 : 18)</button>
+                <output data-mo-mermaid-zoom aria-label="@MarkdownText.Get("Mermaid:ZoomLevel")" aria-live="polite">100%</output>
+                <button type="button" data-mo-mermaid-action="in" title="@MarkdownText.Get("Mermaid:ZoomIn")" aria-label="@MarkdownText.Get("Mermaid:ZoomIn")">@MarkdownIcons.Draw(MarkdownIcons.ZoomIn, FrameReader ? 16 : 18)</button>
                 <span class="mo-mermaid-reader__separator" aria-hidden="true"></span>
                 @if (!FrameReader) { @ResetButton }
-                <button type="button" data-mo-mermaid-action="fit" class="mo-mermaid-reader__fit" title="@L["Markdown:Mermaid:FitHint"]">
-                    @if (!FrameReader) { <MoIcon Icon="@MoIcons.Scan" Size="17px" /> }
-                    <span>@L[FrameReader ? "Markdown:Mermaid:FitToView" : "Markdown:Mermaid:Fit"]</span>
+                <button type="button" data-mo-mermaid-action="fit" class="mo-mermaid-reader__fit" title="@MarkdownText.Get("Mermaid:FitHint")">
+                    @if (!FrameReader) { @MarkdownIcons.Draw(MarkdownIcons.Scan, 17) }
+                    <span>@MarkdownText.Get(FrameReader ? "Mermaid:FitToView" : "Mermaid:Fit")</span>
                 </button>
                 @if (FrameReader) { @ResetButton }
                 <span class="mo-mermaid-reader__separator" aria-hidden="true"></span>
-                <button type="button" data-mo-mermaid-action="close" class="mo-mermaid-reader__close" title="@L["Markdown:Mermaid:Close"]" aria-label="@L["Markdown:Mermaid:Close"]"><MoIcon Icon="@MoIcons.Close" Size="@(FrameReader ? "17px" : "19px")" /></button>
+                <button type="button" data-mo-mermaid-action="close" class="mo-mermaid-reader__close" title="@MarkdownText.Get("Mermaid:Close")" aria-label="@MarkdownText.Get("Mermaid:Close")">@MarkdownIcons.Draw(MarkdownIcons.Close, FrameReader ? 17 : 19)</button>
             </div>
         </header>
-        <div class="mo-mermaid-reader__viewport" data-mo-mermaid-viewport tabindex="0" role="region" aria-label="@L["Markdown:Mermaid:Canvas"]" aria-describedby="@_hintId">
+        <div class="mo-mermaid-reader__viewport" data-mo-mermaid-viewport tabindex="0" role="region" aria-label="@MarkdownText.Get("Mermaid:Canvas")" aria-describedby="@_hintId">
             <div class="mo-mermaid-reader__canvas" data-mo-mermaid-canvas></div>
         </div>
         @if (_roles.Length > 0) { @Legend }
         <footer class="mo-mermaid-reader__footer">
             <span id="@_hintId" class="mo-mermaid-reader__hint">
-                @if (!FrameReader) { <MoIcon Icon="@MoIcons.Focus" Size="15px" /> }
-                @L[FrameReader ? "Markdown:Mermaid:FramedHint" : "Markdown:Mermaid:Hint"]
+                @if (!FrameReader) { @MarkdownIcons.Draw(MarkdownIcons.Focus, 15) }
+                @MarkdownText.Get(FrameReader ? "Mermaid:FramedHint" : "Mermaid:Hint")
             </span>
-            <output class="mo-vl-badge mo-vl-role--primary mo-mermaid-reader__selection" hidden
-                    data-mo-mermaid-selection aria-label="@L["Markdown:Mermaid:SelectedNode"]" aria-live="polite"></output>
+            <output class="mo-mermaid-reader__selection" hidden
+                    data-mo-mermaid-selection aria-label="@MarkdownText.Get("Mermaid:SelectedNode")" aria-live="polite"></output>
         </footer>
     </dialog>
 </div>
@@ -111,7 +108,6 @@
     private Task<IJSObjectReference>? _moduleImport;
     private Task<IJSObjectReference>? _controllerTask;
     private Task _renderTask = Task.CompletedTask;
-    private Task _themeChangeTask = Task.CompletedTask;
     private string? _lastDefinition, _renderError;
     private string? _lastNodes;
     private DotNetObjectReference<MoMarkdownMermaidBlock>? _callbackReference;
@@ -122,20 +118,18 @@
     private bool HasNodeActions => NodeActivated.HasDelegate && Nodes?.Count > 0;
     private RenderFragment ExpandButton => @<button type="button" class="mo-markdown-mermaid-expand"
             data-mo-mermaid-action="open" data-markdown-search-ignore="true"
-            title="@L["Markdown:Mermaid:Open"]" aria-label="@L["Markdown:Mermaid:Open"]">
-        <MoIcon Icon="@MoIcons.Maximize" Size="@(FrameReader ? "13px" : "16px")" />
-        <span>@L[FrameReader ? "Markdown:Mermaid:Inspect" : "Markdown:Mermaid:Expand"]</span>
+            title="@MarkdownText.Get("Mermaid:Open")" aria-label="@MarkdownText.Get("Mermaid:Open")">
+        @MarkdownIcons.Draw(MarkdownIcons.Maximize, FrameReader ? 13 : 16)
+        <span>@MarkdownText.Get(FrameReader ? "Mermaid:Inspect" : "Mermaid:Expand")</span>
     </button>;
     private RenderFragment ResetButton => @<button type="button" data-mo-mermaid-action="reset"
-            title="@L["Markdown:Mermaid:Reset"]">@(FrameReader ? "100% (0)" : "100%")</button>;
-    private RenderFragment Legend => @<div class="mo-mermaid-legend" role="list" aria-label="@L["Markdown:Mermaid:Legend"]">
+            title="@MarkdownText.Get("Mermaid:Reset")">@(FrameReader ? "100% (0)" : "100%")</button>;
+    private RenderFragment Legend => @<div class="mo-mermaid-legend" role="list" aria-label="@MarkdownText.Get("Mermaid:Legend")">
         @foreach (var role in _roles)
         {
-            <span role="listitem"><i class="mo-mermaid-legend__swatch mo-mermaid-legend__swatch--@role" aria-hidden="true"></i>@L[$"Markdown:Mermaid:Roles:{role}"]</span>
+            <span role="listitem"><i class="mo-mermaid-legend__swatch mo-mermaid-legend__swatch--@role" aria-hidden="true"></i>@MarkdownText.Get($"Mermaid:Roles:{role}")</span>
         }
     </div>;
-
-    protected override void OnInitialized() => ThemeService.OnThemeChanged += OnThemeChanged;
 
     protected override void OnParametersSet()
     {
@@ -170,7 +164,7 @@
             var definition = Definition;
             try
             {
-                _moduleImport ??= JSRuntime.InvokeAsync<IJSObjectReference>("import", "./_content/Monica.UI/js/mo-markdown-mermaid.js").AsTask();
+                _moduleImport ??= JSRuntime.InvokeAsync<IJSObjectReference>("import", "./_content/Monica.UI.Content/js/mo-markdown-mermaid.js").AsTask();
                 IJSObjectReference module;
                 try
                 {
@@ -196,7 +190,7 @@
                     throw;
                 }
                 if (_disposed) return;
-                var rendered = await controller.InvokeAsync<MermaidRenderResult>("render", definition, ThemeService.GetThemeDataAttribute(), Nodes, NodeActivated.HasDelegate);
+                var rendered = await controller.InvokeAsync<MermaidRenderResult>("render", definition, Nodes, NodeActivated.HasDelegate);
                 if (_disposed) return;
                 if (version == _requestedVersion)
                 {
@@ -210,7 +204,12 @@
             }
             catch (Exception exception) when (exception is JSException or InvalidOperationException)
             {
-                if (!_disposed && version == _requestedVersion) _renderError = exception.Message;
+                if (!_disposed && version == _requestedVersion)
+                {
+                    _diagramReady = false;
+                    _roles = [];
+                    _renderError = exception.Message;
+                }
             }
             if (_disposed) return;
             _renderedVersion = version;
@@ -218,11 +217,15 @@
         }
     }
 
-    private void OnThemeChanged()
+    /// <summary>Refreshes an active diagram when the browser observes a changed palette.</summary>
+    [JSInvokable]
+    public Task RefreshTheme() => InvokeAsync(() =>
     {
         if (_disposed) return;
-        _themeChangeTask = ApplyThemeChangeAsync(_themeChangeTask);
-    }
+        _requestedVersion++;
+        _renderError = null;
+        StateHasChanged();
+    });
 
     /// <summary>Accepts only current host bindings; callbacks are retired before their .NET target is disposed.</summary>
     [JSInvokable]
@@ -230,23 +233,11 @@
         => !_disposed && NodeActivated.HasDelegate && Nodes?.ContainsKey(alias) == true
             ? NodeActivated.InvokeAsync(alias) : Task.CompletedTask;
 
-    private async Task ApplyThemeChangeAsync(Task previous)
-    {
-        await previous;
-        if (_disposed) return;
-        await InvokeAsync(() =>
-        {
-            if (_disposed) return;
-            RequestDiagram();
-            StateHasChanged();
-        });
-    }
-
+    /// <inheritdoc />
     public async ValueTask DisposeAsync()
     {
         if (_disposed) return;
         _disposed = true;
-        ThemeService.OnThemeChanged -= OnThemeChanged;
         try
         {
             // Stop producers immediately, including a controller acquired while disposal began.
@@ -267,7 +258,6 @@
         catch (Exception exception) when (exception is JSDisconnectedException or JSException or TaskCanceledException) { }
         try
         {
-            await _themeChangeTask;
             await _renderTask;
         }
         finally

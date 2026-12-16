@@ -26,10 +26,11 @@ EXCLUDED_DIR_NAMES = {
 }
 THEME_DEFINITION_DIRS = {
     REPO_ROOT / "src" / "UI" / "Monica.UI" / "wwwroot" / "css" / "themes",
-    REPO_ROOT / "src" / "UI" / "Monica.UI" / "wwwroot" / "css" / "markdown",
+    REPO_ROOT / "src" / "UI" / "Monica.UI.Content" / "wwwroot" / "css" / "markdown",
     # Guide is a standalone wizard with its own two-mode theme and no Monica.UI dependency.
 }
 THEME_DEFINITION_FILES = {
+    REPO_ROOT / "src/UI/Monica.UI.Content/wwwroot/css/mo-content.css",
     REPO_ROOT / "examples/Monica.ReferenceApplication/src/Presentation/Monica.Reference.UI/wwwroot/ordering-palette.css",
     REPO_ROOT / "src" / "UI" / "Monica.UI" / "wwwroot" / "css" / "mo-theme-main.css",
 }

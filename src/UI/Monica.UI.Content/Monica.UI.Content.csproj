@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk.Razor">
+  <PropertyGroup>
+    <RootNamespace>Monica.UI</RootNamespace>
+    <PackageDescription>Standalone Blazor Markdown rendering with code highlighting and on-demand, offline Mermaid diagrams.</PackageDescription>
+  </PropertyGroup>
+  <ItemGroup>
+    <SupportedPlatform Include="browser" />
+    <PackageReference Include="Microsoft.AspNetCore.Components.Web" Version="10.0.16" />
+    <PackageReference Include="Markdig" Version="1.5.1" />
+    <InternalsVisibleTo Include="Test.Monica.UI" />
+  </ItemGroup>
+</Project>

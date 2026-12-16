@@ -1,3 +1,4 @@
+using Monica.UI.Hosting;
 using Monica.Core.Authorization;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
@@ -47,6 +48,11 @@ public class ModuleMarkdownUI : MonicaModule<ModuleMarkdownUIOption>, IWebHostRe
         module.Require<ModuleMarkdown>();
         module.Require<ModuleLocalization, ModuleLocalizationOption>(
             static option => option.AddResource<MarkdownResource>());
+        module.Require<ModuleUIHost, ModuleUIHostOption>(static options =>
+        {
+            foreach (var path in MoContentAssets.StyleSheets)
+                options.AddStyleSheet(UISurface.Console, path);
+        });
         module.Require<ModuleUIConsole, ModuleUIConsoleOption>(static option =>
         {
             option.ConfigureNavigation(static registry =>

@@ -1,10 +1,8 @@
-@inject IStringLocalizer<SharedResource> L
-
 <div class="mo-markdown-code-block">
     @if (ShowCopyButton)
     {
         <div class="mo-markdown-code-actions" data-markdown-search-ignore="true">
-            <MoCopyButton Value="@Text" Label="@(CopyButtonText ?? L["Markdown:CopyHint"].Value)" ChildContent="@CopyLabel" />
+            <MoMarkdownCopyButton Text="@Text" Label="@CopyButtonText" />
         </div>
     }
     <pre><code class="mo-code-block-code" data-language="@Language">@HighlightedCode</code></pre>
@@ -26,8 +24,6 @@
     private string? _lastText;
     private string? _lastLanguage;
     private IReadOnlyList<MoCodeToken> _tokens = [];
-
-    private RenderFragment? CopyLabel => CopyButtonText is null ? null : builder => builder.AddContent(0, CopyButtonText);
 
     protected override void OnParametersSet()
     {

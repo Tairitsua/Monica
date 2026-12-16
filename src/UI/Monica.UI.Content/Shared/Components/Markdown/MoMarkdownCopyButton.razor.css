@@ -1,3 +1,34 @@
+.mo-markdown-copy {
+    display: inline-flex;
+    justify-content: center;
+    align-items: center;
+    gap: 0.4rem;
+    min-width: 30px;
+    min-height: 30px;
+    padding: 0.3rem;
+    color: inherit;
+    background: transparent;
+    border: 1px solid var(--mo-markdown-base-border);
+    border-radius: 6px;
+    font: inherit;
+    cursor: copy;
+}
+
+.mo-markdown-copy:focus-visible {
+    outline: 2px solid var(--mo-markdown-base-accent);
+    outline-offset: 2px;
+}
+
+.mo-markdown-copy__status {
+    position: absolute;
+    inset-inline-start: 0;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+}
+
 .mo-markdown-code {
     display: inline-block;
     max-width: 100%;
@@ -23,7 +54,7 @@
 }
 
 .mo-markdown-code:focus-visible {
-    outline: 2px solid var(--mo-color-accent);
+    outline: 2px solid var(--mo-markdown-base-accent);
     outline-offset: 2px;
     border-radius: 6px;
 }
@@ -44,8 +75,8 @@
     opacity: 1;
 }
 
-.mo-markdown-code--copied ::deep .mo-markdown-code__icon { color: var(--mo-color-success); }
-.mo-markdown-code--failed ::deep .mo-markdown-code__icon { color: var(--mo-color-error); }
+.mo-markdown-code--copied ::deep .mo-markdown-code__icon { color: var(--mo-markdown-base-success); }
+.mo-markdown-code--failed ::deep .mo-markdown-code__icon { color: var(--mo-markdown-base-error); }
 
 @media (hover: none) {
     .mo-markdown-code ::deep .mo-markdown-code__icon { opacity: .82; }
