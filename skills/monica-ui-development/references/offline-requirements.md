@@ -4,7 +4,7 @@ All Monica UI modules and components must work completely offline in corporate i
 
 ## Core Requirements
 
-- **No external CDNs:** Never reference Google Fonts, Adobe Fonts, jsDelivr, cdnjs, or any remote URL in HTML, Razor, CSS (`@import`), or JS. Every stylesheet, script, image, font, and icon must be served locally (e.g., `_content/Monica.UI/...`).
+- **No external CDNs:** Never reference Google Fonts, Adobe Fonts, jsDelivr, cdnjs, or any remote URL in HTML, Razor, CSS (`@import`), or JS. Every stylesheet, script, image, font, and icon must be served locally (e.g., `_content/Monica.UI.Console/...`).
 - **WOFF2 runtime fonts only:** Store all shipped runtime web fonts as `.woff2` under `wwwroot/fonts/` and reference them with local `@font-face` rules. Never commit source `.ttf`/`.otf`/`.woff` files into UI packages; keep source fonts in ignored local caches such as `.tmp/monica-ui-font-sources/` (or pass via `--source-font`).
 - **Explicit offline fallback stacks:** Always declare sensible local/system fallbacks in font stacks (`body`, display, monospace, and CJK fallbacks) so text stays readable if a glyph falls outside a font's coverage.
 
@@ -40,10 +40,10 @@ Cache the pinned sources recorded in `font-provenance.json` under `.tmp/monica-u
 python scripts/subset_ui_font.py --mode generate --charset gb2312
 
 # Xiaolai-Regular.woff2
-python scripts/subset_ui_font.py --mode generate --charset gb2312 --source-font .tmp/monica-ui-font-sources/xiaolai_regular.ttf --target-font src/UI/Monica.UI/wwwroot/fonts/Xiaolai-Regular.woff2
+python scripts/subset_ui_font.py --mode generate --charset gb2312 --source-font .tmp/monica-ui-font-sources/xiaolai_regular.ttf --target-font src/UI/Monica.UI.Console/wwwroot/fonts/Xiaolai-Regular.woff2
 
 # NotoSerifSC-Variable.woff2
-python scripts/subset_ui_font.py --mode generate --charset gb2312 --source-font .tmp/monica-ui-font-sources/notoserifsc_variable.ttf --target-font src/UI/Monica.UI/wwwroot/fonts/NotoSerifSC-Variable.woff2
+python scripts/subset_ui_font.py --mode generate --charset gb2312 --source-font .tmp/monica-ui-font-sources/notoserifsc_variable.ttf --target-font src/UI/Monica.UI.Console/wwwroot/fonts/NotoSerifSC-Variable.woff2
 
 # Verify a committed subset is current: repeat its source and target with --mode check
 python scripts/subset_ui_font.py --mode check --charset gb2312
@@ -53,7 +53,7 @@ Omit `--charset` when a subset should follow the gathered text only (localizatio
 
 ## Local SVG Icons
 
-`MoIcons` and MudBlazor Material SVG constants compile as local inline SVG fragments with zero external requests or icon fonts. Use [MoIcon authoring](moicon-authoring.md) for catalog updates and offline Lucide snapshot imports, and the [icon consumer contract](../../monica-ui-components/references/icons.md) for rendering and MudBlazor control slots. Any application choosing a font-based icon family must bundle and license that font locally.
+`MoIcon` renders `MoIcons` catalog entries as inline SVG. Use [MoIcon authoring](moicon-authoring.md) for catalog updates and offline Lucide snapshot imports, and the [icon consumer contract](../../monica-ui-components/references/icons.md) for rendering, accessible labels and sizes. Bundle and license any additional font family locally.
 
 ## Offline Verification Checklist
 

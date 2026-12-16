@@ -45,7 +45,7 @@
 
 ## Preserve typography and assets
 
-- Default uses locally served variable Geist (`MoPrecision`) for interface and display text, and Geist Mono for diagnostic/code evidence. Its explicit CJK fallback stack starts with Microsoft YaHei UI and Microsoft YaHei, followed by PingFang SC and Noto Sans SC. The variable WOFF2 and its OFL license ship in Monica.UI. Other themes retain their own font families; Grove's optional editorial roles belong to its own [theme contract](monica-grove-design-language.md).
+- Default uses locally served variable Geist (`MoPrecision`) for interface and display text, and Geist Mono for diagnostic/code evidence. Its explicit CJK fallback stack starts with Microsoft YaHei UI and Microsoft YaHei, followed by PingFang SC and Noto Sans SC. The variable WOFF2 and its OFL license ship in `Monica.UI.Console`. Other themes retain their own font families; Grove's optional editorial roles belong to its own [theme contract](monica-grove-design-language.md).
 - Define distinct roles for interface text, hierarchy/display text when the design needs it, and diagnostic/code text. Keep monospace focused on technical evidence instead of using it as a general UI affectation.
 - Vendor the prototype's declared font as local WOFF2 files and define local `@font-face` rules. Declare an intentional offline-capable fallback stack, including CJK coverage where localized content requires it; do not substitute a system font silently.
 - Verify the loaded font and fallback path in browser computed styles and the network panel with external network access unavailable. If the exact font cannot be distributed, state the fallback and treat the fidelity loss as unresolved.

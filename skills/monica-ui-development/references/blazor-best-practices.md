@@ -1,28 +1,26 @@
 # Blazor UI Best Practices
 
-This reference owns Monica-specific Blazor and MudBlazor v9 component mechanics: parameter/binding traps, native dialogs and menus, async component lifetime and teardown, JS interop ownership, visit-scoped state, ARIA serialization, and focus management.
+Use this reference for component binding, interaction ownership, retirement, JS interop and focus. Console controls live in `Monica.UI.Console` with public namespaces under `Monica.UI`. See [native controls](native-controls.md) for draft parsing, pickers and URL filters.
 
-## 1. Component Communication and Native Dialogs
+## 1. Component communication and dialogs
 
 ### 1.3 Component Communication
 
 - **Explicit `@` on string parameters:** String-typed component parameters interpret unprefixed values as literal text (`Draft="@visit.Draft"`, `InspectedSessionId="@_inspectedSessionId"`), unlike non-string parameters. Always verify the live native input value or identity in the browser.
 - **Reused component parameter resets:** Blazor retains omitted parameters across renders; property initializers run only on construction. Always pass transition flags explicitly (e.g., `IsChecking="false"` when a pending access check resolves to Denied) and use `@key` only when a fresh component lifetime is genuinely required.
 - **Consistent `@ref` capture across branches:** When adjacent render branches reuse the same keyed child and the parent needs its reference for post-render interop, attach `@ref` in every branch that can produce that child so a live transition never leaves the reference null.
-- **Debounced input resets:** In MudBlazor v9, updating only the parent `Value` on a debounced `MudTextField` can leave stale input text visible while restoring rows. Capture `@ref` and await `ClearAsync()` before resetting the state owner (do not use the removed `TextUpdateSuppression` parameter); verify visible text, cleared pending debounce, and re-entering the same query.
+- For a URL-backed register, use `MoQuerySearch` and pass the applied query to `Query`. The field owns the editable draft. Verify a clear during composition or pending navigation, restoring a prior query and re-entering the same text. See [composing URL filters](native-controls.md#compose-url-filters).
 
-For immediate URL-backed search in interactive server components, keep the native field in charge of the typing draft. Initialize it from the URL and explicitly restore it on Clear and browser history navigation. Treat the acknowledgements for the component’s own URL writes separately so those acknowledgements cannot restore an older query over fresh input. Verify uninterrupted burst typing, the committed URL, and the visible field after Back and Forward.
+### 1.4 Dialogs, menus and tabs
 
-### 1.4 Native Dialog Headings
+Use [Console dialogs and tabs](../../monica-ui-components/references/visual-components.md) for standard controls. Use [headless primitives](../../monica-ui-components/references/primitives.md) when the caller owns the markup.
 
-Use `Monica.UI.Shared.Components.Dialogs.MoDialogHeading` inside a native `MudDialog`'s `TitleContent` (or inside an intentionally headerless dialog's content) to give the modal a localized accessible name.
-
-- **Why `MoDialogHeading` is required:** In MudBlazor v9, `MudDialog.UserAttributes` land on the content container rather than the outer `role="dialog"` element, so `aria-label` there does not name the modal. `MoDialogHeading` renders a unique visible heading and uses its own local JS module (draining late imports without mutating DOM on disposal) to assign `aria-labelledby` and `aria-modal` on the nearest native dialog.
-- **Initial focus and Escape:** Choose initial focus through native `DefaultFocus` (for example, `DefaultFocus.FirstChild` focuses Reject when Reject precedes Approve) rather than competing with a child's first-render `FocusAsync`. Set `CloseOnEscapeKey` explicitly—MudBlazor v9 defaults it to `false`.
-- **Keep async dialog openers focusable:** MudBlazor v9 captures `document.activeElement` when the focus trap mounts and restores focus on disposal. Disabling the opener before the dialog opens or closes drops focus to `document.body`. Capture the opener's identity before busy state begins, keep that specific native control enabled with `aria-disabled="true"` plus an admission guard, and release it after the owned dialog chain finishes.
-- **Built-in `MudMenu` launchers:** MudBlazor v9 closes the menu and restores focus to its activator before invoking the item callback. Keep the activator enabled during the admitted dialog chain while guarding command items. Set `AriaLabel` on the icon menu rather than `UserAttributes` or outer `title` (user attributes land on the outer wrapper, not the focusable button).
-- **First-Escape on mouse-open icon menus:** In MudBlazor v9.11.0, the portaled wrapper lacks `tabindex`, so Escape while the activator retains focus can be ignored. Bind `@bind-Open` (never read unbound `Open`) and handle Escape on a nonfocusable wrapper around the activator by awaiting `CloseAllMenusAsync()` while active and open.
-- **Shared cursor context menus:** Give every opening a distinct identity (even A → B → A at identical coordinates), capture action/context/callbacks before awaiting, serialize native open/close tasks against latest desired state, and release close suppression in `finally`. Because MudBlazor v9 clears item registrations on close, key the rendered item/focus subtree to a presentation revision so coalesced close/reopen creates fresh registrations. On retirement, seal admission and drain already-started native work without waiting on caller-owned dialogs.
+- `MoDialog` and `MoSideSheet` render a native `dialog` whose title region supplies its accessible name. Set a localized `Title` or provide a visible heading in `TitleContent`. `MoDialogHeading` is presentation inside that region. Verify the name on the modal itself.
+- Choose a safe first action. For destructive confirmation, an explicit `FocusSelector="[data-cancel]"` can point at a real cancel button. Keep the opener focusable. During pending work, use `aria-disabled="true"` with an admission check when disabling the focused opener would lose focus.
+- When `DismissRequested` is supplied, the owner decides whether to close for Escape, the title button and backdrop requests. Update `Open` for an inline surface or cancel its hosted session. `DismissOnBackdrop="false"` restricts backdrop dismissal. `Dismissible="false"` blocks user dismissal while a guarded action is pending.
+- Use `MoPopover` with menu behavior for commands. Keep native buttons or links for menu items. Use a non-menu popover for fields or general content. Name icon-only triggers on the button. Verify arrow navigation, Enter, outside dismissal and first Escape after both mouse and keyboard opening.
+- On a cursor menu, capture the target and callback for that opening before awaiting a command. Reopening at the same coordinates can still represent another record. Restore focus to a live origin.
+- `MoTabs` accepts `ActiveIndex` and `ActiveIndexChanged` for controlled selection. Without the callback the index is only the initial selection. Inactive panels normally unmount. Choose `KeepAlive` only when retaining their editors, subscriptions and resources is intentional. Verify tab focus through polling and inserted or reordered tabs.
 
 ## 2. Lifecycle Best Practices
 
@@ -39,53 +37,46 @@ Every incomplete `await` is a re-entry and disposal point. Stop admitting new wo
 - **Retain and drain all admitted tasks:** Cancellation does not equal completion (especially for tokenless or cancellation-ignoring providers). Retain admitted data, parameter-sync, polling, focus, and clipboard tasks; cancel and independently drain every task before disposing the `CancellationTokenSource` or owned resources so one fault cannot abandon another.
 - **Lock-safe reservation and teardown:** When admission and retirement share a lock, reserve each action's and teardown's completion via `TaskCompletionSource` (`RunContinuationsAsynchronously`) inside the lock, snapshot admitted work atomically, then release the lock before invoking async work, `Cancel()`, dialog `Close`, or callbacks (never assign `_disposeTask ??= DisposeCoreAsync()` inside a lock because its synchronous prefix runs immediately). Repeated `DisposeAsync` calls share the same completion.
 - **Borrowed DI state vs component-owned sessions:** Circuit-scoped DI state is borrowed: components pass their token and drain their own work without disposing injected state. Component-created sessions follow explicit ownership and must be drained before disposal; see the page-state pattern (`$monica-architecture` → `references/page-state-pattern.md`). When an admitted persistence call intentionally runs uncancelled past route retirement, drain its producer and reconcile outcomes into borrowed draft state while suppressing retired UI calls.
-- **Native dialog lifecycle and retirement:**
-  - Observe resource-producing dialog opens and JS imports to completion so late results arriving after retirement are closed/disposed rather than leaked.
-  - Reserve a close-completion task before calling `DialogReference.Close` or `Dismiss` because either can resume consumers synchronously during its prefix.
-  - During owned retirement, dispatch normal `Close` first; only if the result remains incomplete (e.g., an already-disposed `MudDialogProvider` unsubscribed) fall back to `Dismiss(DialogResult.Cancel())`. Never dismiss first on a live provider.
-  - Capture the dialog component instance before awaiting `DialogReference.Result` (Escape or close button can finish `Result` before renderer disposal). Await idempotent component retirement after `Result` while preserving saved results (never convert a saved outcome into cancellation).
-  - Keep opening-acknowledgement contracts separate from private result/component lifetime, pruning completed chains while retaining incomplete/failed ones for teardown.
-  - Link child inspector lifetimes to both routed owner and parent dialog. Invoke `CancellationTokenSource.Cancel()` synchronously on the renderer (or explicitly dispatch callbacks) because `CancelAsync()` does not preserve the Blazor renderer synchronization context.
-  - Initiate idempotent retirement of dialog and JS resource owners *before* awaiting page-level work that waits on their results or callbacks, preventing retirement deadlocks.
+- **Hosted dialog retirement.** `MoDialogs.Open<T>` immediately returns a `MoDialogSession`. Capture the intended target before opening. Await `Completion` for the accepted decision and `Value`. Recheck the current target and permission before applying a command. `Cancel()` retires an outstanding session and cannot reverse an accepted result.
+- A dialog with business resources calls `Session.TryRegisterRetirement(RetireAsync)` once during initialization, before starting owned work. A false result declines admission. Share one idempotent cleanup task with component disposal. Observe `Session.Retirement` to drain registered work and see cleanup errors. It is distinct from the decision and from renderer disposal.
+- Start cancellation of owned dialogs before waiting for work that depends on their decisions. A registered cleanup must complete independently of renderer disposal, its own retirement task and any action waiting for that task. Stop JS callback producers before releasing their .NET references.
 
 ### 2.3 Keep Single Ownership of JS Interop References
 
 Fingerprint collocated JS modules in their owning RCL using `StaticWebAssetFingerprintPattern` (`Expression="#[.{fingerprint}]"`) and resolve URLs via `Assets["_content/YourLibrary/..."]` so exports stay matched across deployments.
 
-```csharp
+A component that only loads a module can retain the import itself. The task below completes only after the reference is adopted or a late result is released.
+
+```razor
 @implements IAsyncDisposable
-@inject IJSRuntime JSRuntime
+@inject IJSRuntime JS
 
 @code {
     private IJSObjectReference? _module;
-    private bool _disposed;
+    private Task? _loading;
+    private bool _retired;
 
-    protected override async Task OnAfterRenderAsync(bool firstRender)
+    protected override Task OnAfterRenderAsync(bool firstRender) =>
+        firstRender && !_retired ? _loading = LoadAsync() : Task.CompletedTask;
+
+    private async Task LoadAsync()
     {
-        if (!firstRender || _disposed) return;
-
-        var module = await JSRuntime.InvokeAsync<IJSObjectReference>(
-            "import", $"./{Assets["_content/YourLibrary/Components/Example.razor.js"]}");
-
-        if (_disposed)
+        try
         {
-            await DisposeModuleAsync(module);
-            return;
+            var path = Assets["_content/YourLibrary/Components/Example.razor.js"];
+            var module = await JS.InvokeAsync<IJSObjectReference>("import", $"./{path}");
+            if (_retired) await module.DisposeAsync();
+            else _module = module;
         }
-
-        _module = module;
+        catch (JSDisconnectedException) { }
     }
 
     public async ValueTask DisposeAsync()
     {
-        if (_disposed) return;
-        _disposed = true;
+        _retired = true;
+        if (_loading is not null) await _loading;
         var module = Interlocked.Exchange(ref _module, null);
-        if (module is not null) await DisposeModuleAsync(module);
-    }
-
-    private static async ValueTask DisposeModuleAsync(IJSObjectReference module)
-    {
+        if (module is null) return;
         try { await module.DisposeAsync(); }
         catch (JSDisconnectedException) { }
     }
@@ -107,9 +98,9 @@ Fingerprint collocated JS modules in their owning RCL using `StaticWebAssetFinge
 
 ## 8. Accessibility and Focus Mechanics
 
-### 8.3 Give Temporary Drawers a Modal Keyboard Lifecycle
+### 8.3 Choose the correct keyboard boundary
 
-Mount `MudFocusTrap` conditionally inside an open temporary `MudDrawer` (`DefaultFocus.FirstChild` with a first focusable Close control, keeping header outside the body scroll area). Conditional mounting saves opener focus on render and restores it on disposal—toggling `Disabled` on a permanently mounted trap does not. Route every dismissal path (Close, Escape, backdrop) through the same open-state callback.
+Use `MoSideSheet` for a modal inspector. Put the visible title and close action outside its scrollable body. Keep Tab inside an open modal and let Escape reach the innermost active popup first. After dismissal, return to the opening control or a stable destination when the row has disappeared. A nonmodal navigation panel may keep the rail and surrounding page accessible.
 
 ### 8.4 Serialize ARIA States as Strings
 
@@ -117,11 +108,11 @@ Always serialize ARIA boolean attributes (`aria-pressed`, `aria-expanded`, `aria
 
 ```razor
 <button type="button" aria-pressed="@(IsSelected ? "true" : "false")" @onclick="Select">
-    Select view
+    @L["View:Select"]
 </button>
 ```
 
-Keep genuine HTML boolean attributes (`disabled`) bound to `bool`. On MudBlazor v9 `MudMenu` icon activators, set `AriaLabel` directly rather than an outer `aria-label` attribute.
+Keep genuine HTML boolean attributes (`disabled`) bound to `bool`. Name a native icon button with `aria-label` and leave its decorative `MoIcon` unlabelled.
 
 ### 8.5 Preserve Focus Across Confirmations, Busy Dialog Actions, and Refreshes
 
@@ -129,7 +120,7 @@ Keep genuine HTML boolean attributes (`disabled`) bound to `bool`. On MudBlazor 
 - **Parent dialog focus after nested confirmation:** Keep temporarily busy openers focusable with `aria-disabled="true"`. When native restoration has no live target, focus a stable parent heading/control via native `FocusAsync` after render (draining the task on retirement and skipping if a newer confirmation owns focus).
 - **Stable row identities across refreshes:** Native tables/grids can key rows by item instance, destroying an opener on DTO replacement. Retain a private presentation wrapper keyed by stable source identity and swap its current snapshot without altering public DTO equality.
 
-### 8.7 Preserve Native Menu Activation for Form Popups and Composers
+### 8.7 Keep form popups and composers editable
 
-- **Itemless `MudMenu` form popups:** In MudBlazor v9.11.0, `MudMenu.HandleDismissalKeyAsync` returns immediately when `_menuItems.Count == 0`, and `_menu.scss` styles `div.mud-menu-activator` with `display: contents` (preventing a `role="button" tabindex="0"` wrapper from acquiring focus). Keep one semantic activator with a box-generating display (e.g., `inline-flex`), bind `@bind-Open`, add only Escape handling at the activator wrapper and portaled panel calling `CloseAllMenusAsync()`, and verify focus return (using scoped, lifetime-owned interop only if `FocusActivatorAsync` cannot reach the custom activator).
+- Form inputs need ordinary editing and Tab movement. A popover containing a search or form must preserve those keys. Test Escape with the trigger focused and again with the input focused. Reserve menu roles for command lists.
 - **Contenteditable composers:** Restore session and draft generation atomically before accepting input, tag queued input with its originating generation so accepted sends clear only that generation, normalize Chromium `DIV`/`P` boundaries with caret offsets after IME composition, and exclude terminal-newline filler `<br>` nodes from logical text.
