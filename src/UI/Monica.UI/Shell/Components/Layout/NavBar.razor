@@ -1,11 +1,14 @@
+@using Monica.UI.Primitives
 @using Monica.UI.Shell.Models
 @using Monica.UI.Shell.State
 @using Monica.UI.Shell.Support
 
 <header class="mo-navbar" data-layout="@(Shell.Layout == ShellNavigationLayout.Sidebar ? "sidebar" : "topbar")">
     <div class="mobile-navigation-toggle">
-        <MudIconButton @ref="_mobileNavigationTrigger" Icon="@MoIcons.Menu" OnClick="OpenMobileNavigation"
-                       aria-label="@L["NavBar:OpenNavigation"]" />
+        <button type="button" class="mo-icon-button" @ref="_mobileNavigationTrigger" @onclick="OpenMobileNavigation"
+                aria-label="@L["NavBar:OpenNavigation"]" aria-haspopup="dialog">
+            <MoIcon Icon="@MoIcons.Menu" />
+        </button>
     </div>
     <div class="topbar-brand"><NavBarBrand HomeHref="@_homeHref" /></div>
     <div class="sidebar-breadcrumb">
@@ -62,32 +65,32 @@
             @foreach (var category in AllCategories)
             {
                 <div @key="category.Id" class="rail-category @(IsSelectedCategory(category) ? "selected" : null)" data-navigation-category-id="@category.Id.Value">
-                    <MudTooltip Text="@category.DisplayName" Placement="Placement.Right" Delay="0" Duration="0" Arrow="false"
-                                Class="mo-navigation-rail-tooltip" Visible="@(_visibleCategoryTooltipId == category.Id)"
-                                VisibleChanged="@((bool visible) => SetCategoryTooltipVisible(category.Id, visible))">
-                        @if (Shell.SidebarCollapsed)
-                        {
-                            <MudIconButton @ref="_contextNavigationTriggers[category.Id]" Icon="@GetCategoryIcon(category)" Ripple="false"
-                                           OnClick="@(() => OpenContextNavigation(category))"
-                                           aria-label="@category.DisplayName"
-                                           aria-expanded="@(IsContextCategoryOpen(category) ? "true" : "false")"
-                                           aria-controls="mo-context-navigation" />
-                        }
-                        else
-                        {
-                            <MudIconButton Icon="@GetCategoryIcon(category)" OnClick="@(() => SelectCategory(category))" Ripple="false"
-                                           aria-label="@category.DisplayName"
-                                           aria-pressed="@(category == SelectedCategory ? "true" : "false")" />
-                        }
-                    </MudTooltip>
+                    @if (Shell.SidebarCollapsed)
+                    {
+                        <button type="button" class="mo-icon-button" @ref="_contextNavigationTriggers[category.Id]"
+                                @onclick="@(() => OpenContextNavigation(category))"
+                                title="@category.DisplayName" aria-label="@category.DisplayName"
+                                aria-expanded="@(IsContextCategoryOpen(category) ? "true" : "false")"
+                                aria-controls="@(IsContextCategoryOpen(category) ? "mo-context-navigation" : null)">
+                            <MoIcon Icon="@GetCategoryIcon(category)" />
+                        </button>
+                    }
+                    else
+                    {
+                        <button type="button" class="mo-icon-button" @onclick="@(() => SelectCategory(category))"
+                                title="@category.DisplayName" aria-label="@category.DisplayName"
+                                aria-pressed="@(category == SelectedCategory ? "true" : "false")">
+                            <MoIcon Icon="@GetCategoryIcon(category)" />
+                        </button>
+                    }
                 </div>
             }
         </nav>
         <div class="rail-collapse">
-            <MudIconButton Icon="@(Shell.SidebarCollapsed ? MoIcons.ExpandSidebar : MoIcons.CollapseSidebar)"
-                           OnClick="Shell.ToggleSidebarAsync"
-                           title="@(Shell.SidebarCollapsed ? L["NavBar:ExpandSidebar"] : L["NavBar:CollapseSidebar"])"
-                           aria-label="@(Shell.SidebarCollapsed ? L["NavBar:ExpandSidebar"] : L["NavBar:CollapseSidebar"])" />
+            <button type="button" class="mo-icon-button" @onclick="Shell.ToggleSidebarAsync"
+                    title="@L["NavBar:ExpandSidebar"]" aria-label="@L["NavBar:ExpandSidebar"]">
+                <MoIcon Icon="@MoIcons.ExpandSidebar" />
+            </button>
         </div>
     </div>
     <div class="sidebar-context">
@@ -96,9 +99,9 @@
         @if (SelectedCategory is { } selected)
         {
             <NavigationCategoryHeader Group="@selected" />
-            <MudNavMenu Class="sidebar-tree">
+            <nav class="sidebar-tree" aria-label="@selected.DisplayName">
                 <NavigationTree @key="selected.Id" Group="@selected" ActiveItem="@ActiveItem" />
-            </MudNavMenu>
+            </nav>
         }
         </div>
         <div class="sidebar-footer">
@@ -110,52 +113,50 @@
     </div>
 </aside>
 
-<div class="context-navigation-host">
-<MudDrawer id="mo-context-navigation" Open="@IsContextNavigationOpen" OpenChanged="ContextNavigationChanged"
-           Variant="DrawerVariant.Temporary" Width="248px" Elevation="0" Overlay="false"
-           Class="mo-context-navigation" aria-label="@(ContextCategory?.DisplayName ?? L["NavBar:Navigation"])">
-    @if (IsContextNavigationOpen && ContextCategory is { } contextCategory)
-    {
-        <div class="context-navigation-content" @onkeydown="HandleContextDrawerKeyDown">
-            <div class="context-navigation-header">
-                <div class="sidebar-identity"><NavBarBrand HomeHref="@_homeHref" ShowIcon="false" Contextual="true" /></div>
-                <MudIconButton Icon="@MoIcons.Close" OnClick="CloseContextNavigation" Size="Size.Small"
-                               aria-label="@L["NavBar:CloseNavigation"]" />
+@if (IsContextNavigationOpen && ContextCategory is { } contextCategory)
+{
+    <div class="context-navigation-host">
+        <div class="mo-context-navigation-overlay" aria-hidden="true" @onclick="CloseContextNavigation"></div>
+        <aside id="mo-context-navigation" class="mo-context-navigation" aria-label="@contextCategory.DisplayName">
+            <div class="context-navigation-content" @onkeydown="HandleContextDrawerKeyDown">
+                <div class="context-navigation-header">
+                    <div class="sidebar-identity"><NavBarBrand HomeHref="@_homeHref" ShowIcon="false" Contextual="true" /></div>
+                    <button type="button" class="mo-icon-button" data-size="small" @onclick="CloseContextNavigation"
+                            aria-label="@L["NavBar:CloseNavigation"]">
+                        <MoIcon Icon="@MoIcons.Close" />
+                    </button>
+                </div>
+                <NavigationCategoryHeader Group="@contextCategory" />
+                <CascadingValue Name="NavigationSelected" Value="@EventCallback.Factory.Create(this, OnNavigation)" IsFixed="true">
+                    <ContextNavigationTree @key="contextCategory.Id" Group="@contextCategory" ActiveItem="@ActiveItem" />
+                </CascadingValue>
             </div>
-            <NavigationCategoryHeader Group="@contextCategory" />
-            <CascadingValue Value="@((MudBlazor.Interfaces.INavigationEventReceiver)this)" IsFixed="true">
-                <ContextNavigationTree @key="contextCategory.Id" Group="@contextCategory" ActiveItem="@ActiveItem" />
-            </CascadingValue>
-        </div>
-    }
-</MudDrawer>
-<MudOverlay Visible="@IsContextNavigationOpen" AutoClose="true" OnClosed="CloseContextNavigation"
-            LockScroll="false" Class="mo-context-navigation-overlay mud-skip-overlay-section" />
-</div>
-
-<MudDrawer Open="@_mobileNavigationOpen" OpenChanged="MobileNavigationChanged"
-           Variant="DrawerVariant.Temporary" Width="min(320px, 90vw)" Elevation="0"
-           Class="mo-mobile-navigation mo-viewport-drawer" aria-label="@L["NavBar:Navigation"]">
-    <div class="mobile-navigation-content" @onkeydown="HandleDrawerKeyDown">
-        @if (_mobileNavigationOpen)
-        {
-        <MudFocusTrap>
-            <div class="mobile-navigation-header">
-                <NavBarBrand HomeHref="@_homeHref" ShowIcon="false" Contextual="true" />
-                <MudIconButton Icon="@MoIcons.Close" OnClick="CloseMobileNavigation"
-                               aria-label="@L["NavBar:CloseNavigation"]" />
-            </div>
-            <CascadingValue Value="@((MudBlazor.Interfaces.INavigationEventReceiver)this)" IsFixed="true">
-            <nav class="mobile-navigation-tree" aria-label="@L["NavBar:Navigation"]">
-                <div class="sidebar-navigation-label">@L["NavBar:Explore"]</div>
-                @foreach (var category in AllCategories)
-                {
-                    <MoNavigationGroup @key="category.Id" Group="@category" ActiveItem="@ActiveItem"
-                                       IsRoot="true" ShowGroupIcon="true" InitiallyExpanded="false" />
-                }
-            </nav>
-            </CascadingValue>
-        </MudFocusTrap>
-        }
+        </aside>
     </div>
-</MudDrawer>
+}
+
+@if (_mobileNavigationOpen)
+{
+    <MoModal DismissRequested="CloseMobileNavigation" Context="modal" FocusSelector="[data-mo-close]">
+        <dialog @attributes="modal.Dialog" closedby="none" class="mo-mobile-navigation mo-viewport-drawer" aria-label="@L["NavBar:Navigation"]">
+            <div class="mobile-navigation-content">
+                <div class="mobile-navigation-header">
+                    <NavBarBrand HomeHref="@_homeHref" ShowIcon="false" Contextual="true" />
+                    <button type="button" @attributes="modal.Close" class="mo-icon-button" aria-label="@L["NavBar:CloseNavigation"]">
+                        <MoIcon Icon="@MoIcons.Close" />
+                    </button>
+                </div>
+                <CascadingValue Name="NavigationSelected" Value="@EventCallback.Factory.Create(this, OnNavigation)" IsFixed="true">
+                    <nav class="mobile-navigation-tree" aria-label="@L["NavBar:Navigation"]">
+                        <div class="sidebar-navigation-label">@L["NavBar:Explore"]</div>
+                        @foreach (var category in AllCategories)
+                        {
+                            <MoNavigationGroup @key="category.Id" Group="@category" ActiveItem="@ActiveItem"
+                                               IsRoot="true" ShowGroupIcon="true" InitiallyExpanded="false" />
+                        }
+                    </nav>
+                </CascadingValue>
+            </div>
+        </dialog>
+    </MoModal>
+}

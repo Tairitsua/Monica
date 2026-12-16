@@ -6,9 +6,8 @@
     @foreach (var item in Group.Items)
     {
         var isCurrent = item == ActiveItem;
-        <MudNavLink Href="@item.Href" Match="NavLinkMatch.All" ActiveClass="mo-navigation-link-matched"
-                    Ripple="false" Class="@(isCurrent ? "mo-navigation-item is-current" : "mo-navigation-item")"
-                    aria-current="@(isCurrent ? "page" : null)">
+        <a href="@item.Href" class="@(isCurrent ? "mo-navigation-item is-current" : "mo-navigation-item")"
+           aria-current="@(isCurrent ? "page" : null)" @onclick="NavigationSelected">
             <span class="mo-navigation-tree__destination">
                 @if (ShowPageIcons && !string.IsNullOrEmpty(item.Icon))
                 {
@@ -20,7 +19,7 @@
                 }
                 <span class="mo-navigation-tree__label">@item.ResolveText(LocalizationCatalog)</span>
             </span>
-        </MudNavLink>
+        </a>
     }
     @foreach (var child in Group.Children)
     {
@@ -36,6 +35,8 @@
 </div>
 
 @code {
+    [CascadingParameter(Name = nameof(NavigationSelected))] private EventCallback NavigationSelected { get; set; }
+
     /// <summary>The authorized branch whose direct items and nested children are rendered.</summary>
     [Parameter, EditorRequired] public NavigationGroup Group { get; set; } = default!;
     /// <summary>The single longest matching destination in the complete navigation tree.</summary>

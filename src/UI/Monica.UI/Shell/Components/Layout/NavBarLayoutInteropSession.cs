@@ -101,6 +101,21 @@ internal sealed class NavBarLayoutInteropSession(
         }
     }
 
+    /// <summary>Returns focus to the first available desktop destination after a viewport change.</summary>
+    internal async Task FocusFirstAsync(ElementReference target)
+    {
+        await _gate.WaitAsync();
+        try
+        {
+            if (!_disposed && _module is not null)
+                await _module.InvokeVoidAsync("focusFirstNavigation", target);
+        }
+        finally
+        {
+            _gate.Release();
+        }
+    }
+
     /// <inheritdoc />
     public ValueTask DisposeAsync()
     {

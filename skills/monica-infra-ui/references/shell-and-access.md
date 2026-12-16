@@ -33,8 +33,9 @@ app.Run();
 - `ModuleShellUIOption.AppName`, `AppId`, and `AppVersion` override the brand shown in the Shell. Workbench identity and exports use the application configured through `ConfigureApplication`.
 - `DefaultNavigationLayout` defaults to `ShellNavigationLayout.Sidebar` (`Topbar` is the alternative; `MaxVisibleCategories` defaults to `10`). Browser preferences saved under `mo:shell:preferences` override host defaults after interactive render.
 - `EnableNavBarSearch` defaults to `true` (Ctrl/Cmd+K registered-page palette). Set `false` to disable, or configure `NavBarSearchAction` to substitute a host-owned callback. Search is a navigation aid, never an authorization gate.
-
 - Assign `UserProfileAction`, `UserSettingsAction`, `UserLogoutAction` or `NavBarNotificationsAction` to expose each corresponding command. With no account commands, the Shell omits the account menu. Its label uses the authenticated name or a localized account label. The host owns each command and checks access when handling it.
+
+Desktop category panels are non-modal. Escape returns to the rail, and moving focus outside closes the panel. The mobile drawer uses a native modal and returns focus to its trigger. Topbar hover previews preserve keyboard focus. Click or press ArrowDown to focus a destination, then Escape to return. A destination remains a native link, including when it already represents the current page.
 
 ## Runtime focus mode and home destination
 

@@ -13,12 +13,10 @@ using Monica.UI.Localization;
 using Monica.UI.Shell.Models;
 using Monica.UI.Shell.Support;
 using Monica.UI.Shell.State;
-using MudBlazor;
-using MudBlazor.Interfaces;
 
 namespace Monica.UI.Shell.Components.Layout;
 
-public partial class NavBar : IAsyncDisposable, INavigationEventReceiver
+public partial class NavBar : IAsyncDisposable
 {
     private const int LAYOUT_SAFETY_MARGIN_PX = 8;
 
@@ -49,12 +47,11 @@ public partial class NavBar : IAsyncDisposable, INavigationEventReceiver
     private int _navigationRefreshVersion;
     private bool _disposed;
     private NavigationCategoryId? _selectedCategoryId;
-    private NavigationCategoryId? _visibleCategoryTooltipId;
     private bool _mobileNavigationOpen;
     private bool _restoreMobileFocus;
     private bool _focusDesktopNavigation;
-    private MudIconButton? _mobileNavigationTrigger;
-    private readonly Dictionary<NavigationCategoryId, MudIconButton> _contextNavigationTriggers = [];
+    private ElementReference _mobileNavigationTrigger;
+    private readonly Dictionary<NavigationCategoryId, ElementReference> _contextNavigationTriggers = [];
     private NavigationCategoryId? _contextCategoryId;
     private bool _contextNavigationOpen;
     private bool _restoreContextFocus;
@@ -188,7 +185,6 @@ public partial class NavBar : IAsyncDisposable, INavigationEventReceiver
     {
         QueueCallback(() =>
         {
-            _visibleCategoryTooltipId = null;
             _selectedCategoryId = ActiveCategory?.Id;
             _mobileNavigationOpen = false;
             _restoreMobileFocus = false;
@@ -203,55 +199,26 @@ public partial class NavBar : IAsyncDisposable, INavigationEventReceiver
 
     private void HandleShellChanged() => QueueCallback(() =>
     {
-        _visibleCategoryTooltipId = null;
         _mobileNavigationOpen = false;
         CloseContextNavigationCore(restoreFocus: false);
         StateHasChanged();
         return Task.CompletedTask;
     });
 
-    private void SetCategoryTooltipVisible(NavigationCategoryId categoryId, bool visible)
-    {
-        if (_disposed)
-        {
-            return;
-        }
+    private void SelectCategory(NavigationGroup category) => _selectedCategoryId = category.Id;
 
-        if (visible)
-        {
-            _visibleCategoryTooltipId = categoryId;
-        }
-        else if (_visibleCategoryTooltipId == categoryId)
-        {
-            _visibleCategoryTooltipId = null;
-        }
-    }
-
-    private void SelectCategory(NavigationGroup category)
-    {
-        _visibleCategoryTooltipId = null;
-        _selectedCategoryId = category.Id;
-    }
     private void OpenMobileNavigation()
     {
         CloseContextNavigationCore(restoreFocus: false);
         _mobileNavigationOpen = true;
     }
-    private void CloseMobileNavigation()
-    {
-        _restoreMobileFocus = _mobileNavigationOpen;
-        _mobileNavigationOpen = false;
-    }
-    Task INavigationEventReceiver.OnNavigation()
-    {
-        if (_disposed)
-        {
-            return Task.CompletedTask;
-        }
 
+    private void CloseMobileNavigation() => _mobileNavigationOpen = false;
+
+    private void OnNavigation()
+    {
         CloseMobileNavigation();
         CloseContextNavigationCore(restoreFocus: string.Equals(_contextOpenedRoute, CurrentRoute, StringComparison.OrdinalIgnoreCase));
-        return InvokeAsync(StateHasChanged);
     }
 
     private bool IsContextCategoryOpen(NavigationGroup category) => IsContextNavigationOpen && _contextCategoryId == category.Id;
@@ -262,7 +229,6 @@ public partial class NavBar : IAsyncDisposable, INavigationEventReceiver
 
     private void OpenContextNavigation(NavigationGroup category)
     {
-        _visibleCategoryTooltipId = null;
         if (_disposed || _isMobile || Shell.Layout != ShellNavigationLayout.Sidebar || !Shell.SidebarCollapsed)
         {
             return;
@@ -294,38 +260,11 @@ public partial class NavBar : IAsyncDisposable, INavigationEventReceiver
         _contextNavigationOpen = false;
     }
 
-    private void ContextNavigationChanged(bool open)
-    {
-        if (!open)
-        {
-            CloseContextNavigation();
-        }
-    }
-
     private void HandleContextDrawerKeyDown(KeyboardEventArgs args)
     {
         if (args.Key == "Escape")
         {
-            _visibleCategoryTooltipId = null;
             CloseContextNavigation();
-        }
-    }
-    private void MobileNavigationChanged(bool open)
-    {
-        if (open)
-        {
-            _mobileNavigationOpen = true;
-        }
-        else
-        {
-            CloseMobileNavigation();
-        }
-    }
-    private void HandleDrawerKeyDown(KeyboardEventArgs args)
-    {
-        if (args.Key == "Escape")
-        {
-            CloseMobileNavigation();
         }
     }
 
@@ -339,7 +278,7 @@ public partial class NavBar : IAsyncDisposable, INavigationEventReceiver
             try
             {
                 var target = Shell.Layout == ShellNavigationLayout.Sidebar ? _categoryRailRef : _desktopNavRef;
-                await target.MudFocusFirstAsync();
+                if (_layoutInterop is { } interop) await interop.FocusFirstAsync(target);
             }
             catch (JSDisconnectedException)
             {
@@ -366,12 +305,12 @@ public partial class NavBar : IAsyncDisposable, INavigationEventReceiver
             }
         }
 
-        if (!_disposed && _isMobile && _restoreMobileFocus && !_mobileNavigationOpen && _mobileNavigationTrigger is { } trigger)
+        if (!_disposed && _isMobile && _restoreMobileFocus && !_mobileNavigationOpen)
         {
             _restoreMobileFocus = false;
             try
             {
-                await trigger.FocusAsync();
+                await _mobileNavigationTrigger.FocusAsync();
             }
             catch (JSDisconnectedException)
             {
@@ -424,7 +363,6 @@ public partial class NavBar : IAsyncDisposable, INavigationEventReceiver
 
             if (isMobile && !_isMobile)
             {
-                _visibleCategoryTooltipId = null;
                 _focusDesktopNavigation = false;
                 var contextWasOpen = _contextNavigationOpen;
                 CloseContextNavigationCore(restoreFocus: false);
