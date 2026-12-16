@@ -5,10 +5,10 @@
 
 @if (!string.IsNullOrEmpty(Metadata?.CaptureError))
 {
-    <MudAlert Severity="Severity.Warning" Variant="Variant.Outlined" Dense="true" Icon="@MoIcons.Warning">
+    <div class="mo-alert" data-tone="warning" data-variant="outlined" role="status"><MoIcon Icon="@MoIcons.Warning" /><div>
         <strong>@L["Metadata:CaptureFailed"]</strong>
         <p>@Metadata.CaptureError</p>
-    </MudAlert>
+    </div></div>
 }
 else if (_items.Count > 0)
 {
@@ -20,13 +20,10 @@ else if (_items.Count > 0)
                 <dd>
                     @if (item.Structured)
                     {
-                        <div class="metadata-structured">
-                            <MudExpansionPanels Elevation="0" Dense="true">
-                                <MudExpansionPanel Text="@L["Metadata:ComplexValue"]" Icon="@MoIcons.Braces">
-                                    <MoJson Value="@item.Value" AllowPlainText="true" ShowLineNumbers="false" />
-                                </MudExpansionPanel>
-                            </MudExpansionPanels>
-                        </div>
+                        <details class="metadata-structured" @key="item.Key">
+                            <summary><MoIcon Icon="@MoIcons.Braces" Size="15px" /> @L["Metadata:ComplexValue"]</summary>
+                            <MoJson Value="@item.Value" AllowPlainText="true" ShowLineNumbers="false" />
+                        </details>
                     }
                     else
                     {

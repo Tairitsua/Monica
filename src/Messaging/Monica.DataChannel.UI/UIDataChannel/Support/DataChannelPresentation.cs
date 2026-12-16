@@ -3,7 +3,7 @@ using Microsoft.Extensions.Localization;
 using Monica.DataChannel.UI.Localization;
 using Monica.DataChannel.Models;
 using Monica.UI.Icons;
-using MudBlazor;
+using Monica.UI.Shared.Components.Visual;
 
 namespace Monica.DataChannel.UI.UIDataChannel.Support;
 
@@ -17,10 +17,10 @@ internal static class DataChannelPresentation
         { IsInitialized: true } => "Initialized",
         _ => "NotInitialized"
     };
-    public static Color InitializationColor(DataChannelStatusInfo channel) => Initialization(channel) switch
+    public static MoVisualRole InitializationRole(DataChannelStatusInfo channel) => Initialization(channel) switch
     {
-        "Initializing" => Color.Info, "Unavailable" => Color.Error,
-        "Initialized" => Color.Success, _ => Color.Default
+        "Initializing" => MoVisualRole.Info, "Unavailable" => MoVisualRole.Error,
+        "Initialized" => MoVisualRole.Success, _ => MoVisualRole.Neutral
     };
     public static string InitializationIcon(DataChannelStatusInfo channel) => Initialization(channel) switch
     {

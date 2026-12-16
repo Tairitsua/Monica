@@ -43,23 +43,17 @@
 
 .metadata-structured {
     min-width: 0;
-}
-
-.metadata-structured ::deep .mud-expansion-panel {
     overflow: hidden;
     border: 1px solid var(--mo-color-border);
     border-radius: 6px;
     background: var(--mo-color-surface-muted);
 }
 
-.metadata-structured ::deep .mud-expand-panel-header {
+.metadata-structured > summary {
+    cursor: pointer;
     min-height: 40px;
     padding: 10px 14px;
     font-size: 12px;
-}
-
-.metadata-structured ::deep .mud-expand-panel-content {
-    padding: 0;
 }
 
 .metadata-empty {

@@ -108,7 +108,8 @@ public sealed record DataChannelQuery
             values["detail"] = Stack ? "stack" : null;
         }
 
-        return QueryHelpers.AddQueryString(exceptions ? UIDataChannelExceptionsPage.PAGE_URL : UIDataChannelPage.PAGE_URL, values);
+        var route = exceptions ? UIDataChannelExceptionsPage.PAGE_URL : UIDataChannelPage.PAGE_URL;
+        return QueryHelpers.AddQueryString(route.TrimStart('/'), values);
     }
 
     public DataChannelQuery Open(string id, string? tab = null, string? component = null, bool debugger = false) =>

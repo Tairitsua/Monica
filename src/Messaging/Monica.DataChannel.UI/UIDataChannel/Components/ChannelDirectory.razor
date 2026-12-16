@@ -64,40 +64,36 @@
                 </button>
             }
         </div>
-        <MudSelect T="string" Class="dc-select dc-select-setup" Value="@(Query.Setup ?? string.Empty)" ValueChanged="value => Change(Query with { Setup = Filter(value) })"
-                   Variant="Variant.Outlined" Margin="Margin.Dense" Dense="true" aria-label="@L["Design:SetupFilterLabel"]">
-            <MudSelectItem Value="@string.Empty">@L["Design:AllSetups"]</MudSelectItem>
+        <select class="mo-input dc-select dc-select-setup" aria-label="@L["Design:SetupFilterLabel"]" @bind:get="@(Query.Setup ?? string.Empty)" @bind:set="value => Change(Query with { Setup = Filter(value) })">
+            <option value="@string.Empty">@L["Design:AllSetups"]</option>
             @foreach (var setup in View.Setups)
             {
-                <MudSelectItem Value="@setup.Id">@(setup.Owner is { } owner ? DataChannelVisual.ShortOwner(owner) : L["Design:HostInfra"].Value)</MudSelectItem>
+                <option value="@setup.Id">@(setup.Owner is { } owner ? DataChannelVisual.ShortOwner(owner) : L["Design:HostInfra"].Value)</option>
             }
-        </MudSelect>
-        <MudSelect T="string" Class="dc-select dc-select-group" Value="@(Query.Group ?? string.Empty)" ValueChanged="value => Change(Query with { Group = Filter(value) })"
-                   Variant="Variant.Outlined" Margin="Margin.Dense" Dense="true" aria-label="@L["Design:GroupLabel"]">
-            <MudSelectItem Value="@string.Empty">@L["Design:AllGroups"]</MudSelectItem>
+        </select>
+        <select class="mo-input dc-select dc-select-group" aria-label="@L["Design:GroupLabel"]" @bind:get="@(Query.Group ?? string.Empty)" @bind:set="value => Change(Query with { Group = Filter(value) })">
+            <option value="@string.Empty">@L["Design:AllGroups"]</option>
             @if (View.Channels.Any(c => c.Group is null))
             {
-                <MudSelectItem Value="@("ungrouped")">@L["Workbench:Ungrouped"]</MudSelectItem>
+                <option value="ungrouped">@L["Workbench:Ungrouped"]</option>
             }
             @foreach (var group in View.Channels.Select(c => c.Group).OfType<string>().Distinct().Order())
             {
-                <MudSelectItem Value="@group">@group</MudSelectItem>
+                <option value="@group">@group</option>
             }
-        </MudSelect>
-        <MudSelect T="string" Class="dc-select dc-select-evidence" Value="@(Query.Evidence ?? string.Empty)" ValueChanged="value => Change(Query with { Evidence = Filter(value) })"
-                   Variant="Variant.Outlined" Margin="Margin.Dense" Dense="true" aria-label="@L["Design:EvidenceLabel"]">
-            <MudSelectItem Value="@string.Empty">@L["Design:EvidenceAll"]</MudSelectItem>
-            <MudSelectItem Value="@("retained")">@L["Design:EvidenceRetained"]</MudSelectItem>
-            <MudSelectItem Value="@("historical")">@L["Design:EvidenceHistorical"]</MudSelectItem>
-            <MudSelectItem Value="@("clean")">@L["Design:EvidenceClean"]</MudSelectItem>
-        </MudSelect>
-        <MudSelect T="string" Class="dc-select dc-select-order" Value="@(Query.Sort ?? string.Empty)" ValueChanged="value => Change(Query with { Sort = Filter(value) })"
-                   Variant="Variant.Outlined" Margin="Margin.Dense" Dense="true" aria-label="@L["Design:SortLabel"]">
-            <MudSelectItem Value="@string.Empty">@L["Design:Sorts:Attention"]</MudSelectItem>
-            <MudSelectItem Value="@("retained")">@L["Design:Sorts:Retained"]</MudSelectItem>
-            <MudSelectItem Value="@("lifetime")">@L["Design:Sorts:Lifetime"]</MudSelectItem>
-            <MudSelectItem Value="@("name")">@L["Design:Sorts:Name"]</MudSelectItem>
-        </MudSelect>
+        </select>
+        <select class="mo-input dc-select dc-select-evidence" aria-label="@L["Design:EvidenceLabel"]" @bind:get="@(Query.Evidence ?? string.Empty)" @bind:set="value => Change(Query with { Evidence = Filter(value) })">
+            <option value="@string.Empty">@L["Design:EvidenceAll"]</option>
+            <option value="retained">@L["Design:EvidenceRetained"]</option>
+            <option value="historical">@L["Design:EvidenceHistorical"]</option>
+            <option value="clean">@L["Design:EvidenceClean"]</option>
+        </select>
+        <select class="mo-input dc-select dc-select-order" aria-label="@L["Design:SortLabel"]" @bind:get="@(Query.Sort ?? string.Empty)" @bind:set="value => Change(Query with { Sort = Filter(value) })">
+            <option value="@string.Empty">@L["Design:Sorts:Attention"]</option>
+            <option value="retained">@L["Design:Sorts:Retained"]</option>
+            <option value="lifetime">@L["Design:Sorts:Lifetime"]</option>
+            <option value="name">@L["Design:Sorts:Name"]</option>
+        </select>
         @if (hasFilters)
         {
             <button type="button" class="btn btn-ghost btn-sm" @onclick="Reset">@L["Design:ResetFilters"]</button>

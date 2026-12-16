@@ -145,7 +145,7 @@
     }
     @if (_loading)
     {
-        <MoContentState Loading="true" Compact="true"><MudProgressCircular Indeterminate="true" Size="Size.Small" />
+        <MoContentState Loading="true" Compact="true"><span class="mo-spinner" data-size="small" aria-hidden="true"></span>
             <p>@L["Design:Sheet:RecordsLoading"]</p></MoContentState>
     }
     else if (_failure is { } failure)
