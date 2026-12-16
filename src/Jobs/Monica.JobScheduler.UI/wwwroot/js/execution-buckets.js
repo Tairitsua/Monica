@@ -3,13 +3,13 @@ customElements.define("mo-execution-buckets", class extends HTMLElement {
     constructor() {
         super();
         let anchor;
-        const button = event => event.target.closest("button[data-bucket]");
+        const button = event => event.target.closest("[data-bucket]");
         const select = (from, to) => {
             this.value = Math.min(from, to) + ":" + Math.max(from, to);
             this.dispatchEvent(new Event("change", { bubbles: true }));
         };
         this.addEventListener("pointerdown", event => {
-            if (event.button === 0) anchor = button(event)?.dataset.bucket;
+            if (this.hasAttribute("data-select-range") && event.button === 0) anchor = button(event)?.dataset.bucket;
         });
         this.addEventListener("pointercancel", () => anchor = undefined);
         this.addEventListener("pointerup", event => {
@@ -42,7 +42,7 @@ customElements.define("mo-execution-buckets", class extends HTMLElement {
             }
             event.preventDefault();
             if (!next) return;
-            if (event.shiftKey) {
+            if (this.hasAttribute("data-select-range") && event.shiftKey) {
                 anchor ??= current.dataset.bucket;
                 select(anchor, next.dataset.bucket);
             } else {

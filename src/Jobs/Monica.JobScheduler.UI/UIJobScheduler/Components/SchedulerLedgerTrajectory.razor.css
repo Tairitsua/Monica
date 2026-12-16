@@ -11,7 +11,6 @@
 .ledger-trajectory header p{font-size:12px;color:var(--mo-color-text-muted);margin:5px 0 0}
 .ledger-trajectory header>span{font-size:10.5px;color:var(--mo-color-text-muted);white-space:nowrap}
 .ledger-trajectory__lanes,.ledger-trajectory__active{--label-width:80px;--label-gap:12px;margin-inline:28px}
-.ledger-trajectory__lanes{display:block;overflow-x:auto;scroll-padding-inline-start:calc(var(--label-width) + var(--label-gap))}
 .ledger-trajectory__lane,.ledger-trajectory__axis,.ledger-trajectory__active{display:grid;grid-template-columns:var(--label-width) minmax(0,1fr);gap:var(--label-gap)}
 .ledger-trajectory__lane,.ledger-trajectory__axis{min-width:calc(var(--label-width) + var(--label-gap) + var(--bucket-count) * 24px)}
 .ledger-trajectory__lane{align-items:center;height:44px}

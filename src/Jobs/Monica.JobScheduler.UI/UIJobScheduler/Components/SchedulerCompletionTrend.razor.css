@@ -1,18 +1,20 @@
 .an-trend { padding: 18px 28px 16px; border-top: 1px solid var(--mo-color-divider); }
-.an-lanes { margin-top: 18px; }
-.an-lane { display: grid; grid-template-columns: 130px minmax(0, 1fr); align-items: end; gap: 20px; margin-top: 10px; }
-.an-lane-name { display: flex; flex-direction: column; gap: 4px; padding-bottom: 3px; }
+.an-lanes { --label-width: 130px; --label-gap: 20px; margin-top: 18px; }
+.an-lane { display: grid; grid-template-columns: var(--label-width) minmax(0, 1fr); align-items: end; gap: var(--label-gap);
+    min-width: calc(var(--label-width) + var(--label-gap) + var(--bucket-count) * 24px); margin-top: 10px; }
+.an-lane-name { position: sticky; inset-inline-start: 0; z-index: 1; align-self: stretch; justify-content: flex-end;
+    background: var(--mo-color-surface); box-shadow: var(--label-gap) 0 var(--mo-color-surface); display: flex; flex-direction: column; gap: 4px; padding-bottom: 3px; }
 .an-lane-name small { font: 11.5px var(--mo-font-family-mono); color: var(--mo-color-text-muted); }
-.an-bars { position: relative; display: grid; grid-template-columns: repeat(var(--buckets), minmax(0, 1fr)); gap: 3px; align-items: end; height: 40px; border-bottom: 1px solid var(--mo-color-input-border); border-top: 1px dotted var(--mo-color-divider); }
+.an-bars { position: relative; display: grid; grid-template-columns: repeat(var(--bucket-count), minmax(24px, 1fr)); align-items: end; height: 40px; border-bottom: 1px solid var(--mo-color-input-border); border-top: 1px dotted var(--mo-color-divider); }
 .an-lane:first-child .an-bars { height: 48px; }
 .an-pruned { position: absolute; inset: 0 auto 0 0; opacity: .32; pointer-events: none; }
-.an-bar { display: flex; align-items: end; justify-content: center; min-width: 0; height: 100%; padding-inline: 2px; position: relative; border-radius: 3px 3px 0 0; }
+.an-bar { display: flex; align-items: end; justify-content: center; min-width: 24px; height: 100%; padding-inline: 2px; position: relative; border-radius: 3px 3px 0 0; }
 .an-bar i { display: block; width: 100%; max-width: 26px; background: var(--vl-role); border-radius: 2px 2px 0 0; }
 .an-bar.is-zero::after { content: ""; display: block; width: 100%; max-width: 26px; height: 2px; background: color-mix(in srgb, var(--vl-role) 40%, var(--mo-color-surface)); }
 .an-bar.is-selected { background: color-mix(in srgb, var(--vl-role) 12%, transparent); }
 .an-bar:hover { background: color-mix(in srgb, var(--vl-role) 18%, transparent); }
-.an-bar:focus-visible { outline-offset: 2px; }
-.an-axis { display: flex; justify-content: space-between; margin: 8px 0 0 150px; color: var(--mo-color-text-muted); font: 11.5px var(--mo-font-family-mono); }
+.an-bar:focus-visible { outline-offset: -2px; }
+.an-axis { display: flex; justify-content: space-between; margin: 8px 0 0 calc(var(--label-width) + var(--label-gap)); min-width: calc(var(--bucket-count) * 24px); color: var(--mo-color-text-muted); font: 11.5px var(--mo-font-family-mono); }
 .an-readout { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; padding: 9px 14px; margin-top: 14px; border-radius: var(--mo-radius-control); background: var(--mo-color-background); box-shadow:inset 0 0 0 1px var(--mo-color-divider); font-size: 12px; }
 .an-readout-pills { display:flex; flex-wrap:wrap; align-items:center; gap:6px; min-width:0; }
 .an-rpill { --vl-role:var(--mo-color-success); display:inline-flex; align-items:center; gap:5px; height:22px; padding:0 8px; border-radius:999px; background:color-mix(in srgb,var(--vl-role) 10%,var(--mo-color-surface)); color:color-mix(in srgb,var(--vl-role) 66%,var(--mo-color-text)); font-size:11.5px; white-space:nowrap; }
@@ -45,10 +47,9 @@
 .an-lane-name i { width:7px; height:7px; border-radius:2px; background:var(--vl-role); }
 .an-readout time { font:11.5px var(--mo-font-family-mono); }
 @container scheduler (max-width:620px) { .an-trend { padding-inline:16px; }
- .an-lane { grid-template-columns:84px minmax(0,1fr); gap:10px; }
- .an-axis { margin-left:94px; font-size:10px; }
+ .an-lanes { --label-width:84px; --label-gap:10px; }
+ .an-axis { font-size:10px; }
  .an-axis span:nth-child(2) { display:none; }
  .an-sectionhead { flex-wrap:wrap; }
- .an-bars { gap:1px; }
- .an-bar { padding-inline:0; }
+ .an-bar { padding-inline:1.5px; }
  }
