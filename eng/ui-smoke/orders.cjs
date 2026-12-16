@@ -85,6 +85,9 @@ async function verifyDocuments(browser, url) {
         const path = new URL(request.url()).pathname;
         if (request.resourceType() === 'document') documents.push(path);
         else if (['script', 'stylesheet', 'font'].includes(request.resourceType())) assets.push([documents.at(-1), path]);
+        else if (request.resourceType() === 'fetch' && ['/orders', '/swagger/v1'].includes(path)) {
+            failures.push('A second navigation attempted to fetch ' + path);
+        }
     });
     try {
         const product = page.locator('html[data-mo-surface="product"] form button:enabled');
