@@ -2,6 +2,7 @@
 
 @using System.Globalization
 @using Monica.JobScheduler.UI.Localization
+@using Monica.UI.Hosting
 @using Monica.JobScheduler.UI.UIJobScheduler.Executions.State
 @using Monica.JobScheduler.UI.UIJobScheduler.Executions.Support
 
@@ -13,7 +14,7 @@
 
 @implements IAsyncDisposable
 
-<script type="module" src="@Assets[ExecutionBuckets.Script]"></script>
+<MoPageModule Asset="@ExecutionBuckets.Script" />
 <PageTitle>@L["Analytics:PageTitle"]</PageTitle>
 
 <SchedulerWorkspace CallerChanged="RefreshAsync" Title="@L["Workspace:Pages:Statistics:Title"]"

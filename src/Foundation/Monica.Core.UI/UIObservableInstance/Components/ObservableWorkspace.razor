@@ -1,5 +1,6 @@
 @using Microsoft.Extensions.Options
 @using Monica.Modules
+@using Monica.UI.Hosting
 @implements IAsyncDisposable
 @inject ObservableWorkspaceState Workspace
 @inject ObservableInstanceMonitorService MonitorService
@@ -14,7 +15,7 @@
 <PageTitle>@pageTitle</PageTitle>
 @if (HasTrackers)
 {
-    <script type="module" src="@Assets[CHART_ASSET]"></script>
+    <MoPageModule Asset="@CHART_ASSET" />
 }
 <mo-observable-workspace class="mo-page-shell mo-page-shell--workbench mo-page-shell--full-width oi-page"
                          data-registry="@(RevealRegistry ? "" : null)">
