@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk.Razor">
+  <PropertyGroup>
+    <PackageDescription>Headless Blazor behaviors for native dialogs, popovers, menus and editable selections. No theme or host registration required.</PackageDescription>
+  </PropertyGroup>
+  <ItemGroup>
+    <SupportedPlatform Include="browser" />
+    <PackageReference Include="Microsoft.AspNetCore.Components" Version="10.0.16" />
+    <PackageReference Include="Microsoft.JSInterop" Version="10.0.16" />
+  </ItemGroup>
+</Project>
