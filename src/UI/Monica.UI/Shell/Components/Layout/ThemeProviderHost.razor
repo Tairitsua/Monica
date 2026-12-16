@@ -25,5 +25,18 @@
     protected override Task OnAfterRenderAsync(bool firstRender) =>
         firstRender && _themeSession is { } session ? session.InitializeAsync() : Task.CompletedTask;
 
-    public ValueTask DisposeAsync() => _themeSession?.DisposeAsync() ?? ValueTask.CompletedTask;
+    /// <summary>Drains pending theme work before the document releases its browser references.</summary>
+    public async ValueTask DisposeAsync()
+    {
+        if (_themeSession is null) return;
+
+        try
+        {
+            await _themeSession.DisposeAsync();
+        }
+        catch (OperationCanceledException)
+        {
+            // A document exit can cancel an outstanding interop call. Its original caller owns the cancellation.
+        }
+    }
 }
