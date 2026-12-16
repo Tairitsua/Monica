@@ -1,4 +1,4 @@
-import { onDetach } from "./element-lifetime.js";
+import { onDetach } from "../../Monica.UI.Primitives/element-lifetime.js";
 
 export function focusEvidence(headingId) {
     let timeout;

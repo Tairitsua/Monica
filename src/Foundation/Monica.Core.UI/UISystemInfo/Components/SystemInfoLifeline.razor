@@ -87,7 +87,7 @@
     [Parameter] public DateTimeOffset NowUtc { get; set; }
 
     private ElementReference _root;
-    private ElementModule? _interop;
+    private MoElementModule? _interop;
     private DotNetObjectReference<SystemInfoLifeline>? _callback;
     private bool _disposed;
     private string? _cursorLane;
@@ -152,7 +152,7 @@
     protected override Task OnAfterRenderAsync(bool firstRender)
     {
         if (!firstRender) return Task.CompletedTask;
-        _interop = new ElementModule(JS, "./_content/Monica.Core.UI/js/system-info-lifeline.js");
+        _interop = new MoElementModule(JS, "./_content/Monica.Core.UI/js/system-info-lifeline.js");
         _callback = DotNetObjectReference.Create(this);
         return _interop.InvokeVoidAsync("observe", _root, _callback);
     }

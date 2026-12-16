@@ -1,19 +1,19 @@
 using AwesomeAssertions;
 using Microsoft.JSInterop;
-using Monica.Core.UI;
+using Monica.UI.Primitives;
 using Test.Monica.UI.UIModuleSystem;
 using Xunit;
 
 namespace Test.Monica.UI;
 
-public sealed class ElementModuleTests
+public sealed class MoElementModuleTests
 {
     [Fact]
     public async Task Disposal_leaves_the_pending_import_observed_and_releases_a_late_reference_without_attaching()
     {
         var completion = new TaskCompletionSource<IJSObjectReference>(TaskCreationOptions.RunContinuationsAsynchronously);
         var runtime = new ControlledJsRuntime(() => new(completion.Task));
-        var owner = new ElementModule(runtime, "./probe.js");
+        var owner = new MoElementModule(runtime, "./probe.js");
         var module = new ControlledJsReference();
 
         var attachment = owner.InvokeVoidAsync("attach");
@@ -35,7 +35,7 @@ public sealed class ElementModuleTests
         var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var module = new ControlledJsReference(async (_, _) => { await completion.Task; return null; });
         var runtime = new ControlledJsRuntime(() => ValueTask.FromResult<IJSObjectReference>(module));
-        var owner = new ElementModule(runtime, "./probe.js");
+        var owner = new MoElementModule(runtime, "./probe.js");
 
         var attachment = owner.InvokeVoidAsync("attach");
         if (retired) await owner.DisposeAsync();
@@ -52,7 +52,7 @@ public sealed class ElementModuleTests
     {
         var completion = new TaskCompletionSource<IJSObjectReference>(TaskCreationOptions.RunContinuationsAsynchronously);
         var runtime = new ControlledJsRuntime(() => new(completion.Task));
-        var owner = new ElementModule(runtime, "./probe.js");
+        var owner = new MoElementModule(runtime, "./probe.js");
 
         var attachment = owner.InvokeVoidAsync("attach");
         await owner.DisposeAsync();

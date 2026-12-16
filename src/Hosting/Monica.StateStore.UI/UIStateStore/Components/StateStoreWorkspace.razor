@@ -62,24 +62,14 @@
     private bool _loading;
     private bool _disposed;
     private ElementReference _root;
-    private Task? _refresh, _connection;
-    private IJSObjectReference? _script;
+    private Task? _refresh;
+    private MoElementModule? _script;
 
     protected override Task OnAfterRenderAsync(bool firstRender)
     {
         if (!firstRender) return Task.CompletedTask;
-        _connection = ConnectNavigationAsync();
-        return Task.WhenAll(_connection, RefreshAsync());
-    }
-
-    private async Task ConnectNavigationAsync()
-    {
-        try
-        {
-            _script = await JS.InvokeAsync<IJSObjectReference>("import", "./_content/Monica.StateStore.UI/UIStateStore/state-workspace.js");
-            if (!_disposed) await _script.InvokeVoidAsync("connectNavigation", _root);
-        }
-        catch (JSDisconnectedException) { }
+        _script = new MoElementModule(JS, "./_content/Monica.StateStore.UI/UIStateStore/state-workspace.js");
+        return Task.WhenAll(_script.InvokeVoidAsync("connectNavigation", _root), RefreshAsync());
     }
 
     internal Task RefreshAsync()
@@ -122,10 +112,7 @@
     public async ValueTask DisposeAsync()
     {
         _disposed = true;
+        if (_script is not null) await _script.DisposeAsync();
         if (_refresh is not null) await _refresh;
-        if (_connection is not null) await _connection;
-        if (_script is null) return;
-        try { await _script.DisposeAsync(); }
-        catch (JSDisconnectedException) { }
     }
 }

@@ -1,4 +1,4 @@
-import { onDetach } from "./element-lifetime.js";
+import { onDetach } from "../../Monica.UI.Primitives/element-lifetime.js";
 
 export function reveal(root, selector, block, focus = false) {
     const item = root?.querySelector(selector);

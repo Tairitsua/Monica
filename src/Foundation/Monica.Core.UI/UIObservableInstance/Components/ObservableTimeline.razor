@@ -126,7 +126,7 @@
         [("timeline", "All", MoVisualRole.Primary), ("transitions", "Transitions", MoVisualRole.Info), ("exceptions", "Exceptions", MoVisualRole.Error)];
     private ObservableStateEntrySnapshot[] _matches = [];
     private ElementReference _root;
-    private ElementModule? _browser;
+    private MoElementModule? _browser;
     private string? _facet;
     private long? _sequence;
     private bool _reveal;
@@ -178,7 +178,7 @@
         _reveal = false;
         var focus = _focus;
         _focus = false;
-        _browser ??= new ElementModule(JS, "./_content/Monica.Core.UI/js/observable-instance.js");
+        _browser ??= new MoElementModule(JS, "./_content/Monica.Core.UI/js/observable-instance.js");
         await _browser.InvokeVoidAsync("reveal", _root, "[data-pinned]", "nearest", focus);
     }
 

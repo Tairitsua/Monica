@@ -1,4 +1,4 @@
-import { onDetach } from "../../js/element-lifetime.js";
+import { onDetach } from "../../../Monica.UI.Primitives/element-lifetime.js";
 
 const tapes = new WeakMap();
 const evidenceOpeners = new WeakMap();

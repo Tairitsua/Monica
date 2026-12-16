@@ -176,7 +176,7 @@
     [Parameter] public EventCallback<string> InspectBehavior { get; set; }
 
     private ElementReference _matrix;
-    private ElementModule? _module;
+    private MoElementModule? _module;
     private string? _focusKey, _tabKey, _reading;
     private int? _hotColumn;
     private PipelineRow[] _menuRows = [];
@@ -196,7 +196,7 @@
     protected override Task OnAfterRenderAsync(bool firstRender)
     {
         if (!firstRender) return Task.CompletedTask;
-        _module = new ElementModule(JS, "./_content/Monica.Core.UI/js/execution-pipeline.js");
+        _module = new MoElementModule(JS, "./_content/Monica.Core.UI/js/execution-pipeline.js");
         return _module.InvokeVoidAsync("attachMatrix", _matrix);
     }
 

@@ -188,7 +188,7 @@
     private Dictionary<int, int> _targetGaps = [];
     private ElementReference _root;
     private DotNetObjectReference<DependencyInjectionTape>? _reference;
-    private ElementModule? _module;
+    private MoElementModule? _module;
     private int _hover = -1;
     private (int From, int To)? _range;
     private RegistrationTape.Segment? _activeSegment;
@@ -215,7 +215,7 @@
     protected override Task OnAfterRenderAsync(bool firstRender)
     {
         if (!firstRender || Model.Descriptors.Length == 0 || _disposed) return Task.CompletedTask;
-        _module = new ElementModule(JS, ModulePath);
+        _module = new MoElementModule(JS, ModulePath);
         _reference = DotNetObjectReference.Create(this);
         return _module.InvokeVoidAsync("bindTape", _root, _reference);
     }

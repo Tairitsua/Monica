@@ -2,6 +2,7 @@ using System.Globalization;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Routing;
 using Microsoft.JSInterop;
+using Monica.UI.Primitives;
 using Monica.Core.ObservableInstance.Models;
 using Monica.Core.Results;
 using Monica.Core.UI.UIObservableInstance.Dialogs;
@@ -18,7 +19,7 @@ public partial class ObservableWorkspace
     private readonly CancellationTokenSource _lifetime = new();
     private Task? _operation;
     private Task? _retirement;
-    private ElementModule? _browser;
+    private MoElementModule? _browser;
     private DotNetObjectReference<ObservableWorkspace>? _receiver;
     private MoDialogSession? _confirmation;
     private ElementReference _root;
@@ -68,7 +69,7 @@ public partial class ObservableWorkspace
         if (firstRender)
         {
             _receiver = DotNetObjectReference.Create(this);
-            _browser = new ElementModule(JS, "./_content/Monica.Core.UI/js/observable-instance.js");
+            _browser = new MoElementModule(JS, "./_content/Monica.Core.UI/js/observable-instance.js");
             await _browser.InvokeVoidAsync("initialize", _root, _receiver);
         }
 
