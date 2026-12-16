@@ -56,6 +56,8 @@ Hosts that call `monica.AddModuleSystem()` receive an immutable, revisioned diag
 
 ## Choose a UI surface
 
+**Upgrading from the retired `Monica.UI` package?** Remove the old package reference and select the layers below. The `Monica.UI` namespace remains in use. Replace `AddUI(...)` with the registrations for your pages. Move workbench navigation configuration to `AddUIConsole(options => options.ConfigureNavigation(...))`. Rebuild all consumers against one Monica version and publish into a clean directory.
+
 For a Web executable that gets its pages from Razor class libraries, set `<RequiresAspNetWebAssets>true</RequiresAspNetWebAssets>` in the executable project. Publish the host and its static assets together. The scheduler example contributes Console pages. Configure authentication and grant `JobScheduler.View` to the intended operators through the host’s authorization policy.
 
 | Need | Select |
