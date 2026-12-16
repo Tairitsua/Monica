@@ -248,7 +248,7 @@
     border: 1px solid color-mix(in srgb, var(--method-role) 26%, transparent); border-radius: 4px;
     min-width: 38px; height: 19px; padding: 0 5px;
     font: 600 10.5px/1 var(--mo-font-family-mono, monospace); letter-spacing: .02em;
-    color: color-mix(in srgb, var(--method-role) 82%, var(--mo-color-text));
+    color: color-mix(in srgb, var(--method-role) 60%, var(--mo-color-text));
     background: color-mix(in srgb, var(--method-role) 11%, var(--mo-color-surface));
 }
 .sw-root ::deep .sw-method-large { min-width: 56px; height: 26px; padding: 0 9px; font-size: 11.5px; border-radius: 6px; }
@@ -280,7 +280,7 @@
 .sw-root ::deep .sw-finding { margin-top: 10px; font-size: 13.5px; line-height: 1.7; color: var(--mo-color-text-muted); }
 .sw-root ::deep .sw-hero__actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 .sw-root ::deep .sw-facts-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-.sw-root ::deep .sw-dist-section h3 { font-weight: 500; font-size: 12.5px; color: var(--mo-color-text-muted); margin: 0 0 9px; }
+.sw-root ::deep .sw-dist-section h2 { font-weight: 500; font-size: 12.5px; color: var(--mo-color-text-muted); margin: 0 0 9px; }
 .sw-root ::deep .sw-dist { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
 .sw-root ::deep .sw-dist__bar { display: flex; height: 6px; gap: 2px; overflow: hidden; border-radius: 99px; background: var(--mo-color-surface-muted); }
 .sw-root ::deep .sw-dist__seg { flex-basis: 0; border: 0; min-width: 2px; padding: 0; background: var(--method-role); }
@@ -321,9 +321,9 @@
 .sw-root ::deep .sw-ledger-count strong { font-weight: 500; font-family: var(--mo-font-family-mono, monospace); }
 .sw-root ::deep .sw-ledger-count .sw-dist__bar, .sw-root ::deep .sw-tag-mini .sw-dist__bar { height: 5px; }
 .sw-root ::deep .sw-status-pill { display: inline-flex; align-items: center; gap: 5px; border: 1px solid var(--mo-color-divider); border-radius: 999px; padding: 2px 8px; color: var(--mo-color-text-muted); font-size: 11.5px; font-weight: 500; white-space: nowrap; }
-.sw-root ::deep .sw-status-pill[data-status="ready"] { color: color-mix(in srgb, var(--mo-color-success) 82%, var(--mo-color-text)); border-color: color-mix(in srgb, var(--mo-color-success) 28%, transparent); background: color-mix(in srgb, var(--mo-color-success) 9%, var(--mo-color-surface)); }
-.sw-root ::deep .sw-status-pill[data-status="failed"] { color: color-mix(in srgb, var(--mo-color-error) 84%, var(--mo-color-text)); border-color: color-mix(in srgb, var(--mo-color-error) 28%, transparent); background: color-mix(in srgb, var(--mo-color-error) 9%, var(--mo-color-surface)); }
-.sw-root ::deep .sw-status-pill[data-status="loading"] { color: color-mix(in srgb, var(--mo-color-warning) 84%, var(--mo-color-text)); border-color: color-mix(in srgb, var(--mo-color-warning) 28%, transparent); background: color-mix(in srgb, var(--mo-color-warning) 9%, var(--mo-color-surface)); }
+.sw-root ::deep .sw-status-pill[data-status="ready"] { color: color-mix(in srgb, var(--mo-color-success) 60%, var(--mo-color-text)); border-color: color-mix(in srgb, var(--mo-color-success) 28%, transparent); background: color-mix(in srgb, var(--mo-color-success) 9%, var(--mo-color-surface)); }
+.sw-root ::deep .sw-status-pill[data-status="failed"] { color: color-mix(in srgb, var(--mo-color-error) 60%, var(--mo-color-text)); border-color: color-mix(in srgb, var(--mo-color-error) 28%, transparent); background: color-mix(in srgb, var(--mo-color-error) 9%, var(--mo-color-surface)); }
+.sw-root ::deep .sw-status-pill[data-status="loading"] { color: color-mix(in srgb, var(--mo-color-warning) 60%, var(--mo-color-text)); border-color: color-mix(in srgb, var(--mo-color-warning) 28%, transparent); background: color-mix(in srgb, var(--mo-color-warning) 9%, var(--mo-color-surface)); }
 .sw-root ::deep .sw-ledger-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
 .sw-root ::deep .sw-tag-ledger-row { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; border: 0; border-bottom: 1px solid var(--mo-color-divider-light); padding: 13px 16px; width: 100%; text-align: left; background: transparent; color: var(--mo-color-text); }
 .sw-root ::deep .sw-tag-ledger-row:hover, .sw-root ::deep .sw-finding-row:hover { background: var(--mo-color-background); }
