@@ -88,7 +88,7 @@ For each module named `{Name}`:
 | Host entry point | `monica.Add{Name}()` inside `builder.AddMonica(...)` |
 | Module file | `Modules/Module{Name}.cs` |
 
-Put independently published registration types in `<PackageId>.Modules`, for example `Acme.Monica.Observability.Modules`. Consumers opt into the package with its publisher-owned namespace. Fully qualify cross-package module and option types; Monica-owned module types such as `ModuleLocalization` and `ModuleShellUI` remain in `Monica.Modules`. Keep business APIs in the package root namespace or its feature namespaces.
+Put independently published registration types in `<PackageId>.Modules`, for example `Acme.Monica.Observability.Modules`. Consumers opt into the package with its publisher-owned namespace. Fully qualify cross-package module and option types; Monica-owned module types such as `ModuleLocalization` and `ModuleUIConsole` remain in `Monica.Modules`. Keep business APIs in the package root namespace or its feature namespaces.
 
 Implement `IUIModule` on UI strategies. Implement `IWebModule` on web-capable strategies and also implement `IWebHostRequiredModule` when their generated endpoints or middleware are essential; the standard scaffold treats `kind: web` as host-required. These markers describe runtime capabilities independently of manifest keys.
 

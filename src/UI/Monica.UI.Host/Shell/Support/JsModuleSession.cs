@@ -1,17 +1,25 @@
 using Microsoft.JSInterop;
+using Microsoft.JSInterop.Infrastructure;
+using Monica.UI.Hosting;
 
 namespace Monica.UI.Shell.Support;
 
 /// <summary>
-/// Owns one lazily imported JavaScript module and serializes every invocation with teardown.
+/// Acquires a JavaScript module on first use and serializes every invocation with teardown.
 /// </summary>
 /// <remarks>
-/// Module imports are always observed to completion. If component or service disposal wins a race with
-/// an import, the late reference is released before the operation returns.
+/// If component or service disposal wins a race with an import, the late reference is released
+/// before the operation returns. Permanent circuit closure ends outstanding calls when a lifetime is supplied.
 /// </remarks>
+/// <param name="jsRuntime">The borrowed circuit runtime.</param>
+/// <param name="modulePath">The URL to import, or a module key accepted by the document resolver.</param>
+/// <param name="lifetime">Optional circuit lifetime. A permanently closed document cannot reply.</param>
+/// <param name="resolver">Defaults to dynamic import. A document may supply a synchronous module resolver.</param>
 public sealed class JsModuleSession(
     IJSRuntime jsRuntime,
-    string modulePath) : IAsyncDisposable
+    string modulePath,
+    UIBrowserLifetime? lifetime = null,
+    string resolver = "import") : IAsyncDisposable
 {
     private readonly SemaphoreSlim _gate = new(1, 1);
     private readonly object _disposeSync = new();
@@ -29,7 +37,14 @@ public sealed class JsModuleSession(
         {
             ObjectDisposedException.ThrowIf(_disposed, this);
             var module = await GetOrImportModuleAsync();
-            return await module.InvokeAsync<TValue>(identifier, args ?? []);
+            using var call = lifetime?.StartCall();
+            return call is null
+                ? await module.InvokeAsync<TValue>(identifier, args)
+                : await module.InvokeAsync<TValue>(identifier, call.Token, args);
+        }
+        catch (OperationCanceledException) when (lifetime?.Closed.IsCancellationRequested == true)
+        {
+            throw new JSDisconnectedException("The UI circuit has closed.");
         }
         finally
         {
@@ -41,19 +56,7 @@ public sealed class JsModuleSession(
     /// Invokes a JavaScript function that does not return a value.
     /// </summary>
     public async ValueTask InvokeVoidAsync(string identifier, params object?[]? args)
-    {
-        await _gate.WaitAsync();
-        try
-        {
-            ObjectDisposedException.ThrowIf(_disposed, this);
-            var module = await GetOrImportModuleAsync();
-            await module.InvokeVoidAsync(identifier, args ?? []);
-        }
-        finally
-        {
-            _gate.Release();
-        }
-    }
+        => await InvokeAsync<IJSVoidResult>(identifier, args);
 
     /// <inheritdoc />
     public ValueTask DisposeAsync()
@@ -74,7 +77,10 @@ public sealed class JsModuleSession(
         IJSObjectReference? importedModule = null;
         try
         {
-            importedModule = await jsRuntime.InvokeAsync<IJSObjectReference>("import", modulePath);
+            using var call = lifetime?.StartCall();
+            importedModule = call is null
+                ? await jsRuntime.InvokeAsync<IJSObjectReference>(resolver, modulePath)
+                : await jsRuntime.InvokeAsync<IJSObjectReference>(resolver, call.Token, modulePath);
             ObjectDisposedException.ThrowIf(_disposed, this);
             var ownedModule = importedModule
                 ?? throw new InvalidOperationException($"JavaScript module import returned no reference for '{modulePath}'.");
@@ -108,14 +114,17 @@ public sealed class JsModuleSession(
 
     private async ValueTask DisposeReferenceAsync(IJSObjectReference? reference)
     {
-        if (reference is null)
+        if (reference is null || lifetime?.Closed.IsCancellationRequested == true)
         {
             return;
         }
 
         try
         {
-            await reference.DisposeAsync();
+            if (lifetime is null)
+                await reference.DisposeAsync();
+            else
+                await reference.DisposeAsync().AsTask().WaitAsync(lifetime.Closed);
         }
         catch (JSDisconnectedException)
         {
@@ -125,7 +134,7 @@ public sealed class JsModuleSession(
         {
             // A destroyed browser context cannot retain a usable module reference.
         }
-        catch (OperationCanceledException) when (_disposed)
+        catch (OperationCanceledException) when (lifetime?.Closed.IsCancellationRequested == true)
         {
             // Circuit retirement can cancel reference release after all admitted users finish.
         }

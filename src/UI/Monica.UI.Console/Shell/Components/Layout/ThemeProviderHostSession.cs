@@ -1,4 +1,5 @@
 using Microsoft.JSInterop;
+using Monica.UI.Hosting;
 using Monica.UI.Shell.State;
 using Monica.UI.Shell.Support;
 using Monica.UI.Theming;
@@ -11,8 +12,6 @@ namespace Monica.UI.Shell.Components.Layout;
 /// </summary>
 internal sealed class ThemeProviderHostSession : IAsyncDisposable
 {
-    private const string THEME_MODULE_PATH = "./_content/Monica.UI.Console/js/theme-helper.js";
-
     private readonly ThemeState _theme;
     private readonly IBrowserStorage _storage;
     private readonly Func<Task> _render;
@@ -32,12 +31,13 @@ internal sealed class ThemeProviderHostSession : IAsyncDisposable
         ThemeState theme,
         IBrowserStorage storage,
         IJSRuntime runtime,
-        Func<Task> render)
+        Func<Task> render,
+        UIBrowserLifetime? lifetime = null)
     {
         _theme = theme;
         _storage = storage;
         _render = render;
-        _module = new JsModuleSession(runtime, THEME_MODULE_PATH);
+        _module = new JsModuleSession(runtime, "theme", lifetime, "MoConsole.module");
         _theme.PreferenceChanged += OnPreferenceChanged;
     }
 

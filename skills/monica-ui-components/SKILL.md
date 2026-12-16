@@ -13,7 +13,7 @@ Select an existing `Monica.UI.Primitives`, `Monica.UI.Console` or `Monica.UI.Con
 | --- | --- |
 | Own native dialog, popover, tab and combobox behavior without a Console theme | [Interaction primitives](references/primitives.md) |
 | Reuse findings, fact grids, filter chips, meters, side sheets (`MoSideSheet`), or cursor menus (`MoContextMenu`) | [Visual components](references/visual-components.md) |
-| Render `MoIcons` SVGs or bind icons to MudBlazor control slots | [Icons](references/icons.md) |
+| Render `MoIcons` in inline graphics, buttons, and navigation | [Icons](references/icons.md) |
 | Center loading or empty content regions (`MoContentState`) | [Content states](references/content-states.md) |
 | Format page timestamps and deployment timezones (`MoTimeFormatter`) | [Page time display](references/time-display.md) |
 

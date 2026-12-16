@@ -100,6 +100,8 @@ public class ModuleUIHost : MonicaModule<ModuleUIHostOption>, IWebHostRequiredMo
         context.Services.AddSingleton<INavigationRegistryBuilder>(provider => provider.GetRequiredService<PageRegistry>());
         context.Services.AddSingleton<IPageCatalog>(provider => provider.GetRequiredService<PageRegistry>());
         context.Services.AddCascadingAuthenticationState();
+        context.Services.AddScoped<UIBrowserLifetime>();
+        context.Services.AddScoped<CircuitHandler>(sp => sp.GetRequiredService<UIBrowserLifetime>());
         context.Services.AddScoped<CircuitPrincipalAccessor>();
         context.Services.AddScoped<CircuitHandler>(sp => sp.GetRequiredService<CircuitPrincipalAccessor>());
         context.Services.AddScoped<ICircuitPrincipalAccessor>(sp => sp.GetRequiredService<CircuitPrincipalAccessor>());

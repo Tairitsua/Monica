@@ -7,12 +7,12 @@ Use `StackTraceViewer` to read and copy captured diagnostic text inside an exist
 ```csharp
 builder.AddMonica(monica =>
 {
-    monica.AddUIShell();
+    monica.AddUIConsole();
     monica.AddStackTraceUI();
 });
 ```
 
-The Web host keeps its normal `app.UseMonica()` and `app.MapMonica()` lifecycle. `AddStackTraceUI()` registers the stateless `StackTraceParser` once per host and contributes its own localization prerequisite and `SharedResource`. It does not add a page or require the entire shell. The example includes the shell because it supplies the ordinary rendering, theme and static-asset setup. A custom rendering host separately owns MudBlazor services/providers, the local theme/font assets, and `_content/Monica.UI.Console/js/mo-clipboard.js`; the viewer borrows the host's `IJSRuntime` and never disposes it.
+The Web host keeps its normal `app.UseMonica()` and `app.MapMonica()` lifecycle. `AddStackTraceUI()` registers the stateless `StackTraceParser` once per host and contributes its own localization prerequisite and `SharedResource`. It does not add a page or require the entire shell. `AddUIConsole()` supplies the workbench document, theme and clipboard helper. Add `AddUIShell()` only when the host needs navigation chrome. A custom rendering host supplies the required styles and `_content/Monica.UI.Console/js/mo-clipboard.js`. The viewer borrows the host’s `IJSRuntime`.
 
 ```razor
 @using Monica.UI.UIStackTrace.Components

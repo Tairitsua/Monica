@@ -52,6 +52,8 @@ Package the isolated styles of each document with its Razor libraries. The Host 
 
 Render `<DraftNavigation />` once in an interactive layout to confirm departure from edited form regions. Set `data-mo-draft` on each region to its localized confirmation question. Replace the keyed region on save or discard. Keep valuable drafts in application-owned state. A browser prompt, a reconnect and a new circuit each offer different guarantees. After an expired session the document leaves the fields available to copy before reloading and never replays a command.
 
+For application navigation, use a base-relative `href` or `NavigationManager.NavigateTo(...)`. Internal location-changing handlers can still veto a cross-document visit. A forced document visit such as `target="_top"` relies on the browser’s unload dialog instead. `data-enhance-nav="false"` alone does not opt a link out of the interactive router. A fragment-only move within the same page keeps the draft.
+
 The Console document loads URL filters and same-page detail navigation with or without Shell. `MoQuerySearch` reads the owning path from the host’s `NavigationManager`. For control bindings see `$monica-ui-development` → `references/native-controls.md`.
 
 Use `ExcludeFromNotFoundPage("/custom-api")` for a custom API prefix. The host only serves missing-page content for unmatched HTML document visits. Configure local redirects through `AddUIHost().AddRouteRedirect(...)`. For diagnostics follow [application debug policy](../../monica-infra-hosting/references/debug-mode.md), and for operation lifetime and validation see `$monica-application-ui` → `references/application-invocation.md`.

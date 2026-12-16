@@ -48,16 +48,32 @@ public sealed class SwaggerHttpInteropSessionTests
         Assert.Equal(1, module.DisposeCalls);
     }
 
-    [Fact]
-    public async Task RetireAfterRelease_MissingFinalHandleAcknowledgementDoesNotFailTheRetiredPage()
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task RetireWhileReleasingHandle_OnlyPermanentCircuitClosureEndsTheWait(bool closed)
     {
-        var session = new ControlledJsReference(dispose: () => ValueTask.FromException(new TaskCanceledException()));
+        using var circuit = new CancellationTokenSource();
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var session = new ControlledJsReference(dispose: () => new(release.Task));
         var module = new ControlledJsReference((_, _) => ValueTask.FromResult<object?>(session));
         var runtime = new ControlledJsRuntime(() => ValueTask.FromResult<IJSObjectReference>(module));
-        var owner = new SwaggerHttpInteropSession(runtime, "./workspace.js");
+        var owner = new SwaggerHttpInteropSession(runtime, "./workspace.js", circuit.Token);
 
         await owner.InvokeVoidAsync("attachWorkspaceHelpers");
-        await owner.DisposeAsync();
+        var drain = owner.DisposeAsync().AsTask();
+        Assert.False(drain.IsCompleted);
+        if (closed)
+        {
+            await circuit.CancelAsync();
+            await drain.WaitAsync(TestContext.Current.CancellationToken);
+            release.SetResult();
+        }
+        else
+        {
+            release.SetCanceled(TestContext.Current.CancellationToken);
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => drain);
+        }
         Assert.Equal(["attachWorkspaceHelpers", "releaseAll"], session.InvocationIdentifiers);
         Assert.Equal(1, session.DisposeCalls);
     }

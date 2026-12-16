@@ -1,3 +1,6 @@
+using Microsoft.AspNetCore.Components.Server;
+using Microsoft.Extensions.Options;
+using Monica.UI.Hosting;
 using AwesomeAssertions;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.JSInterop;
@@ -87,7 +90,7 @@ public sealed class BrowserStorageTests
     }
 
     private static BrowserStorage CreateStorage(TestJsModule module)
-        => new(new TestJsRuntime(module), NullLogger<BrowserStorage>.Instance);
+        => new(new TestJsRuntime(module), NullLogger<BrowserStorage>.Instance, new UIBrowserLifetime(Options.Create(new CircuitOptions())));
 
     private sealed record StoredValue(string Name);
 
@@ -106,7 +109,8 @@ public sealed class BrowserStorageTests
             CancellationToken cancellationToken,
             object?[]? args)
         {
-            identifier.Should().Be("import");
+            identifier.Should().Be("MoConsole.module");
+            args.Should().Equal("storage");
             return ValueTask.FromResult((TValue)module);
         }
     }

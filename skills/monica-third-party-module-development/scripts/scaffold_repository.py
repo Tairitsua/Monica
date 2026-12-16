@@ -1061,8 +1061,8 @@ def create_module(
                 "module.Require<global::Monica.Modules.ModuleLocalization, "
                 "global::Monica.Modules.ModuleLocalizationOption>(\n"
                 f"    static option => option.AddResource<{resource_name}>());",
-                "module.Require<global::Monica.Modules.ModuleShellUI, "
-                "global::Monica.Modules.ModuleShellUIOption>(\n"
+                "module.Require<global::Monica.Modules.ModuleUIConsole, "
+                "global::Monica.Modules.ModuleUIConsoleOption>(\n"
                 "    static option => option.ConfigureNavigation(registry =>\n"
                 "    {\n"
                 f"        var category = registry.RegisterLocalizedCategory<{resource_name}>(\n"
@@ -1072,7 +1072,7 @@ def create_module(
                 f"        registry.RegisterLocalizedPage<{page_name}, {resource_name}>(\n"
                 f"            \"{route}\",\n"
                 "            \"Navigation:Title\",\n"
-                "            Icons.Material.Filled.Extension,\n"
+                "            MoIcons.Puzzle,\n"
                 "            categoryId: category,\n"
                 "            addToNav: true,\n"
                 f"            navOrder: {UI_NAV_ORDER_BASE + ui_index});\n"
@@ -1084,7 +1084,7 @@ def create_module(
                 f"using {package.package_id}.Localization;",
                 f"using {package.package_id}.Pages;",
                 "using Monica.Modules;",
-                "using MudBlazor;",
+                "using Monica.UI.Icons;",
             ]
         )
         create_ui_files(project_dir, package, module, route)
@@ -1233,7 +1233,6 @@ def create_ui_files(project_dir: Path, package: PackageSpec, module: ModuleSpec,
         project_dir / "_Imports.razor",
         f"""
         @using Microsoft.Extensions.Localization
-        @using MudBlazor
         @using {package.package_id}.Localization
         """,
     )
@@ -1244,18 +1243,12 @@ def create_ui_files(project_dir: Path, package: PackageSpec, module: ModuleSpec,
         @inject IStringLocalizer<{resource_name}> L
 
         <div class="extension-page">
-            <MudPaper Class="extension-hero" Elevation="2">
-                <MudStack Spacing="3">
-                    <MudChip T="string" Color="Color.Success" Variant="Variant.Outlined" Icon="@Icons.Material.Filled.Extension">
-                        @L["Page:Eyebrow"]
-                    </MudChip>
-                    <MudText Typo="Typo.h3">@L["Page:Title"]</MudText>
-                    <MudText Typo="Typo.body1" Color="Color.Secondary">@L["Page:Description"]</MudText>
-                    <MudAlert Severity="Severity.Success" Variant="Variant.Filled" Dense="true">
-                        @L["Page:Status"]
-                    </MudAlert>
-                </MudStack>
-            </MudPaper>
+            <section class="extension-hero">
+                <span>@L["Page:Eyebrow"]</span>
+                <h1>@L["Page:Title"]</h1>
+                <p>@L["Page:Description"]</p>
+                <p class="extension-status">@L["Page:Status"]</p>
+            </section>
         </div>
         """,
     )
@@ -1269,14 +1262,19 @@ def create_ui_files(project_dir: Path, package: PackageSpec, module: ModuleSpec,
             place-items: center;
         }
 
-        .extension-page ::deep .extension-hero {
+        .extension-hero {
             width: min(100%, 52rem);
             padding: clamp(1.5rem, 5vw, 4rem);
-            border: 1px solid var(--mud-palette-lines-default);
-            border-radius: var(--mud-default-borderradius);
-            background:
-                radial-gradient(circle at top right, color-mix(in srgb, var(--mud-palette-success) 18%, transparent), transparent 42%),
-                var(--mud-palette-surface);
+            overflow-wrap: anywhere;
+            border: 1px solid var(--mo-color-divider);
+            border-radius: var(--mo-radius-default);
+            background: var(--mo-color-surface);
+            color: var(--mo-color-text);
+        }
+
+        .extension-status {
+            border-inline-start: 0.25rem solid var(--mo-color-success);
+            padding-inline-start: 0.75rem;
         }
 
         @media (max-width: 600px) {
