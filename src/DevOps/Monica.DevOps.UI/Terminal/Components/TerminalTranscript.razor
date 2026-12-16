@@ -31,7 +31,7 @@
         <div class="tm-transcript-state">
             <MoContentState Class="tm-empty-transcript" Compact="true">
                 <span class="mo-vl-tile mo-vl-role--primary"><MoIcon Icon="@MoIcons.Terminal" Size="16px" /></span>
-                <h3>@L["States:NoOutput"]</h3>
+                <h2>@L["States:NoOutput"]</h2>
                 <p>@L["States:EmptyPrompt"]</p>
                 <div class="tm-empty-examples">
                     @foreach (var example in Examples)
@@ -50,7 +50,7 @@
         <div class="tm-transcript-state">
             <MoContentState Class="tm-empty-transcript" Compact="true">
                 <span class="mo-vl-tile mo-vl-role--neutral"><MoIcon Icon="@MoIcons.SearchOff" Size="16px" /></span>
-                <h3>@L["States:NoMatch"]</h3>
+                <h2>@L["States:NoMatch"]</h2>
                 <p>@L["States:NoMatchDescription"]</p>
                 <button type="button" class="mo-button" data-variant="outlined" data-size="small"
                         @onclick="ResetFilters"><MoIcon Icon="@MoIcons.FilterOff" />@L["Actions:ResetFilters"]</button>

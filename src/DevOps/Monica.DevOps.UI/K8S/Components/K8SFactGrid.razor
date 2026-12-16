@@ -3,8 +3,10 @@
     {
         <div class="@fact.Role.ToCssClass()">
             <dt><i aria-hidden="true"></i>@fact.Label</dt>
-            <dd>@fact.Value</dd>
-            @if (!string.IsNullOrEmpty(fact.Note)) { <small>@fact.Note</small> }
+            <dd>
+                @fact.Value
+                @if (!string.IsNullOrEmpty(fact.Note)) { <small>@fact.Note</small> }
+            </dd>
         </div>
     }
 </dl>
