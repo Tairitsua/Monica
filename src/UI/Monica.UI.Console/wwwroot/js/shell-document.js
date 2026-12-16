@@ -1,5 +1,16 @@
 import { createNavBarLayoutObserver, focusFirstNavigation } from "./navbar-layout.js";
 import { createNavigationPopoverObserver } from "./navigation-popover.js";
+import { mount as mountMenu } from "../../Monica.UI.Primitives/popover.js";
+
+// Language and account menus need only local dismissal. Mount after their children have
+// been inserted, without a second import or a .NET reference per action.
+customElements.define("mo-shell-menu", class extends HTMLElement {
+    connectedCallback() {
+        queueMicrotask(() => {
+            if (this.isConnected) mountMenu(this.id);
+        });
+    }
+});
 
 // Navigation is present for the life of the Shell. The document owns these modules and each
 // rendered menu owns just its observer, without another import or module handle per category.
