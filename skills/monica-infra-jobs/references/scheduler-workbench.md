@@ -56,6 +56,8 @@ All routes require `JobSchedulerPermissions.View`. In this example, include admi
 | `/job-scheduler/jobs/{OwnerKey}/{JobKey}` | Single-definition dossier (schedule editor and policy overrides). |
 | `/job-scheduler/cleanup` | Scope-wide unpublished definition cleanup and owner retirement. |
 
+Tab into the execution trajectory once. Left and Right move between intervals, Up and Down switch outcomes, Home and End move to the edges. Press Enter to zoom, or hold Shift while moving and follow the range link. The data table lists all intervals. On narrow screens, verify that rapid arrow keys keep focus visible before the server replies. The scheduler validates the selected range against the displayed distribution.
+
 ## Edit a policy
 
 Open the definition from the catalog. The policy editor and the recurring schedule editor save separate changes. Both require `JobSchedulerPermissions.UpdatePolicy` on the exact target.
