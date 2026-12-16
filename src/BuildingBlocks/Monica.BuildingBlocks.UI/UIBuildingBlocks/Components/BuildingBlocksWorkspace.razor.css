@@ -551,6 +551,8 @@
     border: 1px solid var(--mo-color-divider);
 }
 
+.bb-frame ::deep .bb-query { flex: 1 1 220px; min-width: 0; }
+
 .bb-frame ::deep .bb-search-box {
     display: inline-flex;
     align-items: center;
@@ -875,7 +877,7 @@
 .bb-frame ::deep .bb-stage-shell.is-fullscreen {
     position: fixed;
     inset: 0;
-    /* Keep the dock above the Monica shell and below MudBlazor popovers and sheets. */
+    /* Keep the dock above the Monica shell and below the active popover or sheet. */
     z-index: calc(var(--mo-z-popover, 1200) - 2);
     width: 100vw;
     height: 100vh;
@@ -1472,30 +1474,6 @@
 .bb-frame ::deep .bb-inventory-head { flex-wrap: wrap; }
 .bb-frame ::deep .bb-head-action { margin-inline-start: auto; }
 
-.bb-frame ::deep .bb-pick-box {
-    flex: 0 1 min-content;
-    min-inline-size: 0;
-    max-inline-size: min(100%, 276px);
-}
-
-.bb-frame ::deep .bb-pick-box :is(.mud-input, .mud-select-filler .mud-typography) { font-size: 12.5px; font-weight: 400; }
-.bb-frame ::deep .bb-pick-box.is-sm :is(.mud-input, .mud-select-filler .mud-typography) { font-size: 12px; }
-.bb-frame ::deep .bb-pick-box > .mud-input-control { margin: 0; }
-.bb-frame ::deep .bb-pick-box .mud-input.mud-input-outlined { margin: 0; padding-inline-end: 8px; border-radius: 6px; }
-.bb-frame ::deep .bb-pick-box .mud-input-slot[role="combobox"] {
-    box-sizing: border-box;
-    block-size: 34px;
-    min-inline-size: 0;
-    padding: 0 2px 0 10px;
-    line-height: 34px;
-    text-overflow: ellipsis;
-}
-
-.bb-frame ::deep .bb-pick-box.is-sm .mud-input-slot[role="combobox"] { block-size: 28px; line-height: 28px; }
-.bb-frame ::deep .bb-pick-box .mud-input-adornment { margin: 0; }
-.bb-frame ::deep .bb-pick-box .mud-input-adornment .mud-icon-root { width: 16px; height: 16px; }
-.bb-frame ::deep .bb-pick-box .mud-input-outlined-border { border-color: var(--mo-color-input-border); }
-
 .bb-frame ::deep .bb-record-table {
     width: 100%;
     border-collapse: separate;
@@ -1522,7 +1500,6 @@
 .bb-frame ::deep .bb-fs-dock .bb-subbar-group { justify-content: space-between; }
 .bb-frame ::deep .bb-fs-dock .bb-subbar-group .bb-pick-box { flex: 1 1 auto; }
 .bb-frame ::deep .bb-fs-dock .bb-facet-bar .bb-pick-box { flex: 1 1 100%; max-inline-size: 100%; }
-.bb-frame ::deep .bb-pick-box .mud-select-filler { overflow: clip; }
 .bb-frame ::deep .bb-fs-dock-toggle { font-weight: 650; }
 .bb-frame ::deep .bb-stage-shell.is-fullscreen .bb-d3-wrap { height: 100dvh; }
 .bb-frame ::deep .bb-stage-shell.is-fullscreen { height: 100dvh; }
@@ -1570,5 +1547,5 @@
 .bb-frame ::deep .bb-layer-card-head .mo-vl-mono { color: var(--mo-color-text-muted); font-size: 12px; }
 .bb-frame ::deep .bb-cell-id .bb-row-title { align-self: flex-start; display: inline-block; }
 
-.bb-frame ::deep .bb-graph-q { flex: 1 1 180px; max-width: 240px; height: 28px; }
+.bb-frame ::deep .bb-graph-q { flex: 1 1 180px; max-width: 240px; }
 .bb-frame ::deep .bb-chord-readout { padding: 7px 10px; border-radius: 6px; background: color-mix(in srgb, var(--mo-color-accent) 10%, var(--mo-color-surface)); font-size: 12px; }

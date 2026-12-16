@@ -98,7 +98,7 @@ internal static class BuildingBlockPresentation
         ? RoleLink(role, runtime.Status == BuildingBlockRuntimeStatus.Inactive) : null;
 
     internal static string RoleLink(string role, bool inactive)
-        => "/health-checks/roles?role=" + Uri.EscapeDataString(role) + (inactive ? "&inactive=1" : "");
+        => "health-checks/roles?role=" + Uri.EscapeDataString(role) + (inactive ? "&inactive=1" : "");
 
     internal static string? RoutingLink(BuildingBlockRuntimePosture? runtime) => runtime switch
     {

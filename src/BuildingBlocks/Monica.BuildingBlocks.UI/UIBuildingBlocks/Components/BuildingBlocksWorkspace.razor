@@ -46,7 +46,7 @@
             @foreach (var entry in Routes)
             {
                 var mark = RailMark(entry.Path);
-                <a class="bb-wbn-link" href="@(_view?.Link(entry.Path) ?? entry.Path)" aria-current="@(entry.Path == ActiveRoute ? "page" : null)">
+                <a class="bb-wbn-link" href="@(_view?.Link(entry.Path) ?? entry.Path.TrimStart('/'))" aria-current="@(entry.Path == ActiveRoute ? "page" : null)">
                     <MoIcon Icon="@entry.Icon" Size="15px" /><span>@T(entry.Nav)</span>
                     @if (mark is { } count)
                     {
@@ -56,7 +56,7 @@
             }
             @if (_view?.Snapshot.Roles.Count > 0)
             {
-                <a class="bb-wbn-link bb-wbn-cross" href="/health-checks/roles">
+                <a class="bb-wbn-link bb-wbn-cross" href="health-checks/roles">
                     <MoIcon Icon="@MoIcons.ShieldCheck" Size="14px" /><span>@T("structure:openRoleHealth")</span>
                     @if (_view.Faulted + _view.Degraded > 0)
                     {
@@ -155,7 +155,7 @@
 
     private void LocationChanged(object? sender, LocationChangedEventArgs args)
     {
-        if (args.Location.Split('?', '#')[0].TrimEnd('/') != Navigation.ToAbsoluteUri(ActiveRoute).AbsoluteUri)
+        if (args.Location.Split('?', '#')[0].TrimEnd('/') != Navigation.ToAbsoluteUri(ActiveRoute.TrimStart('/')).AbsoluteUri)
             return;
 
         _ = InvokeAsync(() =>
