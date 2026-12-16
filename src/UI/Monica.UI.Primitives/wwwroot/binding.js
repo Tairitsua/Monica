@@ -28,6 +28,8 @@ export function bind(id, connect) {
 }
 
 export const composing = event => event.isComposing || event.keyCode === 229;
+export const unavailable = node =>
+    node.matches(':disabled, [disabled]') || !!node.closest('[inert], [aria-disabled="true"]');
 export const focus = node => node?.focus({ preventScroll: true });
 
 // The server can finish a call after the circuit loses its reply. Never replay that intent.

@@ -1,10 +1,9 @@
-import { bind, composing, focus, request } from './binding.js';
+import { bind, composing, focus, request, unavailable } from './binding.js';
 import { position, track } from './position.js';
 
 function connect(root, signal, receiver) {
     const part = name => root.querySelector('[data-mo-' + name + ']');
     const input = part('input'), toggle = part('toggle'), list = part('list');
-    const disabled = node => node.matches(':disabled, [aria-disabled="true"]');
     const visible = () => list.matches(':popover-open');
     const entries = () => [...list.querySelectorAll('[data-mo-option]')];
     let options = entries(), rows = [], active = null, term = '';
@@ -56,7 +55,7 @@ function connect(root, signal, receiver) {
     }
 
     function show(query = '') {
-        if (blocked || committing || disabled(input)) return;
+        if (blocked || committing || unavailable(input)) return;
         term = query.trim().toLowerCase();
         filter();
         if (!visible()) {
@@ -95,13 +94,16 @@ function connect(root, signal, receiver) {
     // Capture the intended key now. Its accepted revision becomes known when earlier intents finish.
     function send(intent) {
         const intended = key || null;
+        const commit = intent === 'commit' ? part('commit') : null;
         const order = intent === 'select' ? ++selecting : selecting;
         if (intent !== 'select') committing = true;
         pending++;
         root.dataset.moPending = 'true';
         serial = serial.then(async () => {
             try {
-                if (signal.aborted || (blocked && intent !== 'review')) return;
+                if (signal.aborted || !root.isConnected || (blocked && intent !== 'review')) return;
+                // A preceding selection may have removed or disabled the original action.
+                if (intent === 'commit' && (!commit || commit !== part('commit') || unavailable(commit))) return;
                 const reply = await request(signal, receiver, 'DispatchAsync', intent, intended, revision);
                 if (signal.aborted || !root.isConnected) return;
                 if (!reply?.accepted) {
@@ -130,7 +132,7 @@ function connect(root, signal, receiver) {
     }
 
     function choose(item) {
-        if (!item?.isConnected || !rows.includes(item) || blocked || committing || disabled(input)) return;
+        if (!item?.isConnected || !rows.includes(item) || blocked || committing || unavailable(input)) return;
         if (key !== item.dataset.moOption) {
             key = item.dataset.moOption;
             label = item.dataset.moLabel;
