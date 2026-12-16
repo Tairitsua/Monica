@@ -92,7 +92,7 @@
             {
                 <section class="ls-signature mo-vl-surface" aria-label="@L["Design:DecisionLabel"]">
                     <LeaseDecision Authorities="@State.Authorities" Rows="@State.Rows" Authority="@Authority" SelectAuthority="SetAuthority" Inspect="OpenResource" />
-                    <LeaseHorizon Authorities="@State.Authorities" Rows="@State.Rows" Authority="@Authority" EvidenceState="@EvidenceState" Search="@Search" Group="@Group" Sort="@Sort" Holder="@Holder" Filter="SetFilter" Inspect="OpenResource" Selection="_selection" ClearFilters="ClearFilters" Retry="ManualRefreshAsync" />
+                    <LeaseHorizon Authorities="@State.Authorities" Rows="@State.Rows" Authority="@Authority" EvidenceState="@EvidenceState" Search="@Search" Group="@Group" Sort="@Sort" Holder="@Holder" Inspect="OpenResource" Selection="_selection" Retry="ManualRefreshAsync" />
                 </section>
                 <LeaseProbe @ref="_probe" Authorities="@State.Authorities" Rows="@State.Rows" />
             }

@@ -76,10 +76,10 @@
                         @ModeButtons(false)
                         <div class="bb-graph-bar-actions">
                             <button type="button" class="btn btn-primary btn-sm" @onclick="ToggleFullscreen"><MoIcon Icon="@MoIcons.Maximize" Size="14px" />@T("fullscreenEnter")</button>
-                            <button type="button" class="btn btn-outline btn-sm" aria-expanded="@Bool(View.Query.IsOn("filters"))" @onclick='() => View.Toggle("filters")'>
+                            <button type="button" class="btn btn-outline btn-sm" aria-expanded="@Bool(View.Query.IsOn("filters"))" data-mo-query-key="filters" value="1" data-mo-toggle>
                                 <MoIcon Icon="@MoIcons.Filter" Size="14px" />@(ActiveFilterCount == 0 ? T("filterBtn") : T("filtersActive", ActiveFilterCount))
                             </button>
-                            <button type="button" class="btn btn-ghost btn-sm" aria-pressed="@Bool(Expanded)" @onclick='() => View.Toggle("expand")'>
+                            <button type="button" class="btn btn-ghost btn-sm" aria-pressed="@Bool(Expanded)" data-mo-query-key="expand" value="1" data-mo-toggle>
                                 <MoIcon Icon="@MoIcons.ExpandSidebar" Size="14px" />@T(Expanded ? "collapseCanvas" : "expandCanvas")
                             </button>
                         </div>
@@ -93,7 +93,7 @@
                             @ScopeToggles()
                             @if (Graph.Mode == "force")
                             {
-                                <button type="button" class="btn btn-outline btn-sm" aria-expanded="@Bool(View.Query.IsOn("tune"))" @onclick='() => View.Toggle("tune")'>
+                                <button type="button" class="btn btn-outline btn-sm" aria-expanded="@Bool(View.Query.IsOn("tune"))" data-mo-query-key="tune" value="1" data-mo-toggle>
                                     <MoIcon Icon="@MoIcons.Sliders" Size="13px" />@T("layoutBtn")
                                 </button>
                             }
@@ -113,7 +113,7 @@
                     {
                         <aside class="bb-fs-dock @(DockCollapsed ? "is-collapsed" : null)" aria-label="@T("dockTitle")">
                             <header class="bb-fs-dock-head">
-                                <button type="button" class="bb-fs-dock-toggle" aria-expanded="@Bool(!DockCollapsed)" @onclick='() => View.Toggle("dock")'>
+                                <button type="button" class="bb-fs-dock-toggle" aria-expanded="@Bool(!DockCollapsed)" data-mo-query-key="dock" value="1" data-mo-toggle>
                                     <MoIcon Icon="@MoIcons.Sliders" Size="14px" />
                                     <strong>@T(DockCollapsed ? "dockExpand" : "dockTitle")</strong>
                                     @if (HasFilters)
@@ -142,7 +142,7 @@
                                         <button type="button" class="btn btn-outline btn-sm" disabled="@(!Graph.HasCanvasContent)" @onclick='() => CameraAction("export")'><MoIcon Icon="@MoIcons.Download" Size="14px" />@T("exportSvg")</button>
                                         @if (Graph.Picked is not null)
                                         {
-                                            <button type="button" class="btn btn-outline btn-sm" aria-pressed="@Bool(View.Query.IsOn("mini"))" @onclick='() => View.Toggle("mini")'>
+                                            <button type="button" class="btn btn-outline btn-sm" aria-pressed="@Bool(View.Query.IsOn("mini"))" data-mo-query-key="mini" value="1" data-mo-toggle>
                                                 <MoIcon Icon="@MoIcons.Eye" Size="14px" />@T("toggleMiniInspector")
                                             </button>
                                         }
@@ -369,7 +369,7 @@
         {
             <div class="bb-inline-chips">
                 @foreach (var tag in block.Tags)
-                { <button type="button" class="bb-mini-tag" @onclick='() => View.SetFilter("tag", tag)'>#@tag</button> }
+                { <button type="button" class="bb-mini-tag" data-mo-query-key="tag" value="@tag" data-mo-reset-keys="page connected">#@tag</button> }
             </div>
         }
         <div class="bb-fs-insp-actions">
@@ -440,9 +440,9 @@
                     @onclick="ToggleFocusEdges">@T("focusEdgesOnly")</button>
         }
         @if (Graph.Mode != "trace")
-        { <button type="button" class="fchip role-neutral" aria-pressed="@Bool(View.Query.IsOn("hideIso"))" @onclick='() => View.Toggle("hideIso")'>@T("hideIsolated")</button> }
+        { <button type="button" class="fchip role-neutral" aria-pressed="@Bool(View.Query.IsOn("hideIso"))" data-mo-query-key="hideIso" value="1" data-mo-toggle>@T("hideIsolated")</button> }
         @if (Graph.Mode is "layered" or "structure" or "groups")
-        { <button type="button" class="fchip role-info" aria-pressed="@Bool(View.Query.IsOn("cross"))" @onclick='() => View.Toggle("cross")'>@T("crossOnlyLabel")</button> }
+        { <button type="button" class="fchip role-info" aria-pressed="@Bool(View.Query.IsOn("cross"))" data-mo-query-key="cross" value="1" data-mo-toggle>@T("crossOnlyLabel")</button> }
     </text>;
 
     private RenderFragment Camera() => @<div class="bb-camera" role="group" aria-label="@T("canvasLabel")">

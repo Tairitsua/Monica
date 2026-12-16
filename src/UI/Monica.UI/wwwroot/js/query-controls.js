@@ -3,21 +3,37 @@
 function applyQuery(control, value, replaceHistoryEntry) {
     const url = new URL(location.href);
     const key = control.dataset.moQueryKey;
+    const params = url.searchParams;
+    const previous = key && params.get(key);
+    let changed = false;
+    if (control.hasAttribute("data-mo-toggle") && previous === value) value = "";
     // A navigation guard can decline the previous request. Compare against the applied value.
-    if (value === (url.searchParams.get(key) ?? "")) return false;
-    if (value) url.searchParams.set(key, value);
-    else url.searchParams.delete(key);
-    for (const reset of control.dataset.moResetKeys?.split(/\s+/) ?? []) {
-        if (reset) url.searchParams.delete(reset);
+    if (key && (value || null) !== previous) {
+        if (value) params.set(key, value);
+        else params.delete(key);
+        changed = true;
     }
-    Blazor.navigateTo(url.href, { replaceHistoryEntry });
-    return true;
+    for (const reset of control.dataset.moResetKeys?.split(/\s+/) ?? []) {
+        if (!reset || !params.has(reset)) continue;
+        params.delete(reset);
+        changed = true;
+    }
+    if (changed) Blazor.navigateTo(url.href, { replaceHistoryEntry });
+    return changed;
 }
+
+document.addEventListener("click", event => {
+    const field = event.target.closest?.("button[data-mo-query-key], button[data-mo-reset-keys]");
+    if (field && !event.defaultPrevented && !field.disabled)
+        applyQuery(field, field.value, field.hasAttribute("data-mo-replace"));
+});
 
 document.addEventListener("change", event => {
     const field = event.target;
-    if (!(field instanceof HTMLSelectElement) || !field.dataset.moQueryKey) return;
-    const value = field.value === field.dataset.moDefault ? "" : field.value;
+    if (!field.matches?.("select[data-mo-query-key], input[type=checkbox][data-mo-query-key]")) return;
+    const value = field.type === "checkbox"
+        ? (field.checked ? field.value : "")
+        : (field.value === field.dataset.moDefault ? "" : field.value);
     applyQuery(field, value, field.hasAttribute("data-mo-replace"));
 });
 

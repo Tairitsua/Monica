@@ -6,8 +6,8 @@
             <p id="bb-overview-value" class="display-label">@T("ov:displayLabel")</p>
             <div class="display"><span>@View.Snapshot.CoverageGaps.Count</span><small>@T("ov:displayUnit", View.Blocks.Count)</small></div>
             <div class="bb-reason-chips">
-                <button type="button" class="mo-vl-capsule mo-vl-role--error" aria-pressed="@Pressed("alerts", "1")" @onclick='() => View.Toggle("alerts")'>@T("ov:pillError", View.Snapshot.Alerts.ErrorCount)</button>
-                <button type="button" class="mo-vl-capsule mo-vl-role--warning" aria-pressed="@Pressed("alerts", "1")" @onclick='() => View.Toggle("alerts")'>@T("ov:pillWarning", View.Snapshot.Alerts.WarningCount)</button>
+                <button type="button" class="mo-vl-capsule mo-vl-role--error" aria-pressed="@Pressed("alerts", "1")" data-mo-query-key="alerts" value="1" data-mo-toggle data-mo-reset-keys="page connected">@T("ov:pillError", View.Snapshot.Alerts.ErrorCount)</button>
+                <button type="button" class="mo-vl-capsule mo-vl-role--warning" aria-pressed="@Pressed("alerts", "1")" data-mo-query-key="alerts" value="1" data-mo-toggle data-mo-reset-keys="page connected">@T("ov:pillWarning", View.Snapshot.Alerts.WarningCount)</button>
                 <span class="mo-vl-capsule mo-vl-role--warning">@T("ov:pillGap", View.Blocks.Count(block => BuildingBlocksView.Missing(block) > 0))</span>
                 <span class="mo-vl-capsule mo-vl-role--success">@T("ov:pillComplete", View.Complete)</span>
                 <span class="mo-vl-capsule mo-vl-capsule--outline mo-vl-role--neutral">@T("ov:pillIsolated", View.Snapshot.Dependencies.IsolatedBuildingBlockCount)</span>
@@ -50,7 +50,7 @@
                 var id = metric.Kind.ToString();
                 var role = CoverageRole(metric.Kind);
                 <button type="button" class="bb-cov-cell role-@role @(View.Query["dim"] == id ? "is-pressed" : null)" aria-pressed="@Pressed("dim", id)"
-                        @onclick='() => View.ToggleFacet("dim", id)'>
+                        data-mo-query-key="dim" value="@id" data-mo-toggle data-mo-reset-keys="page connected">
                     <span class="bb-cov-top"><span class="bb-cov-name"><i class="sw" aria-hidden="true"></i>@T("coverage:" + id)</span>
                         <strong class="mo-vl-mono bb-cov-pct">@Percent(metric.Percentage)</strong></span>
                     <span class="bb-cov-bar" aria-hidden="true"><span class="bb-cov-fill" style="width:@CssPercent(metric.Percentage ?? 0)"></span>
@@ -144,7 +144,7 @@
             {
                 var selected = Dimension == "kind" ? !View.Query.AllKinds && View.Query.Kinds.Count == 1 && View.Query.Kinds.Single().ToString() == row.Key : View.Query[filter] == row.Key;
                 <div class="bb-strat-row @(selected ? "is-selected" : null)">
-                    <button type="button" class="bb-strat-btn" aria-pressed="@(selected ? "true" : "false")" @onclick="() => View.ToggleFacet(filter, row.Key)">
+                    <button type="button" class="bb-strat-btn" aria-pressed="@(selected ? "true" : "false")" data-mo-query-key="@filter" value="@row.Key" data-mo-toggle data-mo-reset-keys="page connected">
                         <span class="bb-strat-label"><i class="bb-layer-dot role-@row.Role" aria-hidden="true"></i><MoIcon Icon="@row.Icon" Size="14px" /><span class="bb-strat-name">@row.Label</span></span>
                         <span class="bb-strat-track" aria-hidden="true"><span class="bb-strat-bar" style="width:@CssPercent(Math.Max(4, Ratio(row.Count, max)))">
                             <i class="bb-seg role-success" style="width:@CssPercent(Ratio(row.Full, row.Count))"></i>

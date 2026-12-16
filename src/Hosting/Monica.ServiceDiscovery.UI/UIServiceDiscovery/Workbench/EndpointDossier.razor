@@ -56,12 +56,12 @@
             @if (Groups.Count > 1 || Filter is not null)
             {
                 <div class="sv-ep-dist" role="group" aria-label="@T("epSelectedDist")">
-                    <MoFilterChip Role="MoVisualRole.Primary" Pill Label="@T("epAllSelected")" Count="@Target.Calls.Count" Selected="@(Filter is null)" SelectedChanged='() => Workbench.Pick("endpoint", null)' />
+                    <MoFilterChip Role="MoVisualRole.Primary" Pill Label="@T("epAllSelected")" Count="@Target.Calls.Count" Selected="@(Filter is null)" data-mo-query-key="endpoint" />
                     @foreach (var group in Groups)
                     {
                         <MoFilterChip Role="@(group.Any(call => call.Outcome != "HttpSuccess") ? MoVisualRole.Warning : MoVisualRole.Neutral)"
                                       Pill Label="@(group.Key == "__none__" ? T("epNoSelection") : group.Key)" Count="@group.Count()"
-                                      Selected="@(Filter == group.Key)" SelectedChanged='value => Workbench.Pick("endpoint", value ? group.Key : null)' />
+                                      Selected="@(Filter == group.Key)" data-mo-query-key="endpoint" value="@group.Key" data-mo-toggle />
                     }
                 </div>
             }
