@@ -207,8 +207,10 @@ public class ModuleUIHostOption : ModuleOptions<ModuleUIHost>
 
     /// <summary>Adds a logical static asset to the selected document, once and in registration order.</summary>
     /// <remarks>
-    /// Use an RCL bundle's actual static web asset path, including its package ID and any custom base path.
-    /// Do not use the entry application's aggregate styles bundle in a host with both documents.
+    /// Page libraries with Host build metadata contribute their isolated styles automatically.
+    /// Register other component libraries by their actual bundle paths, including the package ID and any custom base path.
+    /// A single document receives the Web project's own isolated styles. Mixed hosts require separate page libraries.
+    /// The SDK's aggregate *.styles.css can import inactive features and is rejected in mixed hosts.
     /// </remarks>
     public void AddStyleSheet(UISurface surface, string path)
     {

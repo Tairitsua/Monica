@@ -160,6 +160,13 @@ def publish_application(work: Path, feed: Path) -> None:
             "-o", output, "-warnaserror", "-v:q", cwd=work)
         print(f"Verified {project.name} ({output.name})", flush=True)
 
+    # Leave diagnostics in the published graph but disable them at startup. The Web project's
+    # isolated CSS must load without importing any of the inactive workbench bundles.
+    (host_project.parent / "Banner.razor").write_text("<aside>Storefront</aside>", encoding="utf-8")
+    (host_project.parent / "Banner.razor.css").write_text("aside { --storefront-banner: 1; }", encoding="utf-8")
+    run("dotnet", "publish", host_project, "--no-restore", "-c", "Release", "-p:IncludeDiagnostics=true",
+        "-o", work / "diagnostics-off", "-warnaserror", "-v:q", cwd=work)
+
 
 def main() -> None:
     with TemporaryDirectory(prefix="ordering-") as directory:
@@ -169,7 +176,8 @@ def main() -> None:
         feed = work / "feed"
         pack_framework(work, feed)
         publish_application(work, feed)
-        run("node", ROOT / "eng/ui-smoke/orders.cjs", work / "published", work / "mixed", cwd=work)
+        run("node", ROOT / "eng/ui-smoke/orders.cjs", work / "published", work / "mixed",
+            work / "diagnostics-off", cwd=work)
 
 
 if __name__ == "__main__":

@@ -55,7 +55,9 @@ The interactive router owns navigation. A history move during startup must not s
 <script src="@Assets["_content/Monica.UI.Host/js/document-start.js"]"></script>
 ```
 
-Package the isolated styles of each document with its Razor libraries. The Host build target records the logical bundle path of each participating page library, including a custom package ID or static asset base path. For other styles or a prebuilt library without this metadata, call `options.AddStyleSheet(UISurface.Product, "_content/Acme.Pages/site.css")` with the actual static asset path. Do not use an executable's aggregate `*.styles.css` in a mixed host. It can import both sets of styles. See [static assets](troubleshooting/static-assets.md).
+Package the isolated styles of each document with its Razor libraries. The Host build target records the bundle path for each participating page library, including custom package IDs and base paths. NuGet supplies it through `buildTransitive` to projects consuming Host. When referencing Monica source projects from another repository, [import the target in the consuming Web and Razor projects](troubleshooting/static-assets.md#verify-scoped-style-registration). A single document can also load the Web project's own isolated styles. In a mixed host, move those styles into the owning page libraries.
+
+Register standalone component libraries and libraries built without that metadata explicitly, for example `options.AddStyleSheet(UISurface.Product, "_content/Acme.Parts/Acme.Parts.bundle.scp.css")`. Use the actual logical path. The SDK's aggregate `*.styles.css` also imports inactive workbenches, even with diagnostics switched off. Mixed hosts reject that aggregate.
 
 Render `<DraftNavigation />` once in an interactive layout to confirm departure from edited form regions. Set `data-mo-draft` on each region to its localized confirmation question. The first `input` event marks that region dirty in the browser, even if the server never saw the edit. Replace the keyed region after save or discard. An unrelated navigation veto leaves protection in place.
 

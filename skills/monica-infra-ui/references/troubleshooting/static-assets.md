@@ -40,6 +40,21 @@ Inspect `IHostEnvironment.EnvironmentName` or the startup log, the active IDE pr
 
 If the actual environment is already correct, check that UI hosting is composed, the referenced Razor libraries participate in the build, and the host's static-web-assets manifests contain the requested resources. The [hosting contract](../application-hosting.md) separates `AddUIConsole()` workbench services from `AddUIHost()` document, route, and static-asset hosting. `UseMonica()` and `MapMonica()` complete the native host lifecycle.
 
+## Verify scoped style registration
+
+If a bundle is served but no document links to it, inspect the consuming assembly's generated `*.AssemblyInfo.cs` under `obj`. A page library with isolated styles needs `Monica.UI.ScopedCss`. A Web project with isolated styles needs `Monica.UI.EntryCss` and `Monica.UI.EntryBundle`. A Web entry bundle contains only that project's styles. Check the logical `{PackageId}.bundle.scp.css` path and the fingerprint served by the executable. When the Web project overrides `StaticWebAssetBasePath`, check where the files landed under the publish directory and configure the Web root to match. For a reverse proxy prefix use the application's path base.
+
+An application hosting both documents must move Web project styles into the appropriate Razor libraries so each document owns its styles.
+
+NuGet consumers can check for `Monica.UI.Host.targets` in each project's generated `*.nuget.g.targets`. A source `ProjectReference` from outside the Monica repository does not import NuGet build assets. For a source checkout next to the application repository, add this import to the application's `Directory.Build.targets`, adjusting the path to the checkout.
+
+```xml
+<Import Project="$(MSBuildThisFileDirectory)../MoLibrary/src/UI/Monica.UI.Host/buildTransitive/Monica.UI.Host.targets"
+        Condition="'$(UsingMicrosoftNETSdkRazor)' == 'true'" />
+```
+
+Apply the import once in each affected project, including the Web executable. Check nested build files if a project misses it. For an independent page library built without the target, register its actual isolated bundle path with `AddStyleSheet` on the owning surface. Republish and check that each page links to its own styles. Test a mixed host with an entry-level `.razor.css` file as a negative control. The host should reject it.
+
 ## Assets load but controls remain inactive
 
 Verify the Interactive Server connection and the first browser/server circuit error. Successful static requests alone do not prove interactivity. A custom document root must supply its script and interactive rendering as described in [application hosting](../application-hosting.md). Inspect connection or circuit evidence before treating this as another missing-file problem; use `$monica-infra-messaging` for a confirmed SignalR transport fault.

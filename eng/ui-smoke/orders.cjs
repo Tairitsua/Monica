@@ -18,7 +18,7 @@ async function openBrowser() {
     return chromium.launch(options);
 }
 
-async function verify(browser, url) {
+async function verify(browser, url, entryStyles = false) {
     const page = await browser.newPage({ viewport: { width: 360, height: 760 } });
     const failures = [];
     const requests = [];
@@ -30,6 +30,13 @@ async function verify(browser, url) {
     await page.goto(url + '/orders');
     await page.locator('form button:enabled').waitFor();
     assert.match(await page.locator('h1').innerText(), /Storefront/);
+    if (entryStyles) {
+        const rules = await page.evaluate(() => Array.from(document.styleSheets)
+            .filter(sheet => sheet.href?.includes('/Storefront.Api.') && sheet.href.endsWith('.bundle.scp.css'))
+            .flatMap(sheet => Array.from(sheet.cssRules, rule => rule.cssText)));
+        assert.ok(rules.some(text => text.includes('--storefront-banner')), 'Missing Web project stylesheet');
+        assert.ok(!rules.some(text => text.startsWith('@import')), 'Web project stylesheet imported another library');
+    }
     assert.equal(await page.locator('form button').evaluate(button => getComputedStyle(button).backgroundColor),
         'rgb(113, 59, 142)');
     assert.ok(!requests.some(path => path.includes('Monica.UI.Primitives/')), 'Unexpected eager picker script');
@@ -172,6 +179,8 @@ async function main() {
     try {
         await withHost(process.argv[2], false, url => verify(browser, url));
         console.log('Package-only Ordering smoke passed.');
+        await withHost(process.argv[4], false, url => verify(browser, url, true));
+        console.log('Product entry styles stayed isolated with diagnostics installed and disabled.');
         await withHost(process.argv[3], true, async url => {
             await verifyDocuments(browser, url);
             const second = await firefox.launch({ headless: true });
