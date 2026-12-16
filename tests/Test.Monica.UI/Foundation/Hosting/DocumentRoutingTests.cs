@@ -39,7 +39,7 @@ public sealed class DocumentRoutingTests
     }
 
     [Fact]
-    public async Task DynamicHome_CannotReplaceAnApplicationRoot()
+    public void DynamicHome_CannotReplaceAnApplicationRoot()
     {
         var root = RoutePatternFactory.Parse("/");
         var endpoints = new DocumentEndpoints(new DefaultEndpointDataSource(
@@ -47,8 +47,7 @@ public sealed class DocumentRoutingTests
                 new EndpointMetadataCollection(new ComponentTypeMetadata(typeof(ErrorPage))), "Orders"),
             new RouteEndpoint(_ => Task.CompletedTask, root, 0,
                 new EndpointMetadataCollection(new ShellRouteRedirect(null)), "Shell")));
-        var error = await Assert.ThrowsAsync<InvalidOperationException>(
-            () => endpoints.StartAsync(TestContext.Current.CancellationToken));
+        var error = Assert.Throws<InvalidOperationException>(() => endpoints.ValidateRoutes());
         Assert.Contains("Orders", error.Message);
         Assert.Contains("Shell", error.Message);
     }

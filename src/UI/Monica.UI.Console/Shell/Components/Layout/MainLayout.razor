@@ -2,7 +2,6 @@
 @using Monica.UI.Shell.Support
 @inherits LayoutComponentBase
 @inject ShellState Shell
-@inject IJSRuntime JS
 @inject IStringLocalizer<SharedResource> L
 @implements IAsyncDisposable
 
@@ -21,7 +20,8 @@
     </div>
     @if (Shell.IsFocusMode && !Shell.ActivePageOwnsFocusExit)
     {
-        <button type="button" class="mo-focus-exit-pill" @onclick="Shell.ToggleFocusMode">
+        <button type="button" class="mo-focus-exit-pill" data-mo-toggle-focus aria-keyshortcuts="Alt+Shift+F"
+                @onclick="Shell.ToggleFocusMode">
             <MoIcon Icon="@MoIcons.Minimize" Size="14px" />
             @L["Layout:ExitFocus"] <kbd>Alt+Shift+F</kbd>
         </button>
@@ -31,29 +31,18 @@
 @code {
     private const string MAIN_CONTENT_KEY = "shell-main";
     private readonly ComponentRenderTracker _renderTracker = new();
-    private NavigationSearchInteropSession<MainLayout>? _shortcut;
 
     protected override void OnInitialized()
     {
         Shell.OnChanged += HandleShellChanged;
     }
 
-    protected override async Task OnAfterRenderAsync(bool firstRender)
-    {
-        if (!firstRender)
-            return;
-        _shortcut = new NavigationSearchInteropSession<MainLayout>(JS, this);
-        await Task.WhenAll(Shell.InitializeAsync(), _shortcut.InitializeAsync("observeFocusShortcut"));
-    }
-
-    [JSInvokable]
-    public Task ToggleFocusAsync() => InvokeAsync(Shell.ToggleFocusMode);
+    protected override Task OnAfterRenderAsync(bool firstRender) =>
+        firstRender ? Shell.InitializeAsync() : Task.CompletedTask;
 
     public async ValueTask DisposeAsync()
     {
         Shell.OnChanged -= HandleShellChanged;
-        if (_shortcut is not null)
-            await _shortcut.DisposeAsync();
         await _renderTracker.CompleteAsync();
     }
 

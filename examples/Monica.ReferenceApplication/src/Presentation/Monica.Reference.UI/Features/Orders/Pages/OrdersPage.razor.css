@@ -27,7 +27,8 @@ button { color: var(--brand); cursor: pointer; font-weight: 600; }
 button:hover:enabled { border-color: var(--brand); box-shadow: 0 2px 5px var(--button-shadow); }
 button:disabled { opacity: .52; cursor: not-allowed; }
 button[type="submit"] { background: var(--brand); color: var(--inverse); border-color: var(--brand); }
-.list-heading { display: flex; align-items: center; justify-content: space-between; margin: 2rem 0 .65rem; }
+.list-heading, .actions { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; }
+.list-heading { justify-content: space-between; margin: 2rem 0 .65rem; }
 .table-scroll { overflow: auto; }
 table { width: 100%; min-width: 36rem; border-collapse: collapse; text-align: left; font-variant-numeric: tabular-nums; }
 th, td { padding: .75rem .5rem; border-bottom: 1px solid var(--line); }

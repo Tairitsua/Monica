@@ -1,4 +1,4 @@
-import { bind, composing, focus } from './binding.js';
+import { bind, composing, focus, request, unavailable } from './binding.js';
 import { position, track } from './position.js';
 
 function connect(root, signal, receiver) {
@@ -55,7 +55,7 @@ function connect(root, signal, receiver) {
     }
 
     function show(query = '') {
-        if (blocked || committing || input.disabled) return;
+        if (blocked || committing || unavailable(input)) return;
         term = query.trim().toLowerCase();
         filter();
         if (!visible()) {
@@ -72,29 +72,45 @@ function connect(root, signal, receiver) {
         activate(term ? rows[0] : rows.find(row => row.dataset.moOption === key));
     }
 
+    function validate(valid) {
+        if (valid) input.removeAttribute('aria-invalid');
+        else input.setAttribute('aria-invalid', 'true');
+        const commit = part('commit');
+        if (commit) commit.inert = blocked || !key || !valid;
+    }
+
     function hold(reason) {
         blocked = !!reason;
         if (reason) root.dataset.moBlocked = reason;
         else delete root.dataset.moBlocked;
         const message = part('unconfirmed');
         if (message) message.hidden = !blocked;
-        for (const element of [input, toggle, part('commit')]) if (element) element.inert = blocked;
+        input.inert = blocked;
+        if (toggle) toggle.inert = blocked;
+        validate(root.dataset.moValid !== 'false');
         if (blocked) focus(part('review'));
     }
 
     // Capture the intended key now. Its accepted revision becomes known when earlier intents finish.
     function send(intent) {
         const intended = key || null;
+        const commit = intent === 'commit' ? part('commit') : null;
         const order = intent === 'select' ? ++selecting : selecting;
         if (intent !== 'select') committing = true;
         pending++;
         root.dataset.moPending = 'true';
         serial = serial.then(async () => {
             try {
-                if (signal.aborted || (blocked && intent !== 'review')) return;
-                const reply = await receiver.invokeMethodAsync('DispatchAsync', intent, intended, revision);
+                if (signal.aborted || !root.isConnected || (blocked && intent !== 'review')) return;
+                // A preceding selection may have removed or disabled the original action.
+                if (intent === 'commit' && (!commit || commit !== part('commit') || unavailable(commit))) return;
+                const reply = await request(signal, receiver, 'DispatchAsync', intent, intended, revision);
                 if (signal.aborted || !root.isConnected) return;
-                if (!reply.accepted) { hide(); hold('rejected'); return; }
+                if (!reply?.accepted) {
+                    hide();
+                    hold(!reply || intent === 'review' ? 'unknown' : 'rejected');
+                    return;
+                }
                 revision = reply.revision;
                 if (order === selecting) {
                     key = reply.key ?? '';
@@ -116,10 +132,11 @@ function connect(root, signal, receiver) {
     }
 
     function choose(item) {
-        if (!item?.isConnected || !rows.includes(item) || blocked || committing) return;
+        if (!item?.isConnected || !rows.includes(item) || blocked || committing || unavailable(input)) return;
         if (key !== item.dataset.moOption) {
             key = item.dataset.moOption;
             label = item.dataset.moLabel;
+            validate(true);
             send('select');
         }
         hide();
@@ -134,8 +151,7 @@ function connect(root, signal, receiver) {
             label = root.dataset.moLabel;
             if (!visible() && !composingText) input.value = label;
         }
-        if (root.dataset.moValid === 'false') input.setAttribute('aria-invalid', 'true');
-        else input.removeAttribute('aria-invalid');
+        validate(root.dataset.moValid !== 'false');
         if (!visible()) return;
         const highlighted = active?.dataset.moOption;
         filter();
@@ -185,6 +201,7 @@ function connect(root, signal, receiver) {
     }, { signal });
     root.addEventListener('click', event => {
         if (event.target.closest('[data-mo-combo]') !== root || committing) return;
+        if (event.target.closest(':disabled, [inert], [aria-disabled="true"]')) return;
         if (blocked) {
             if (part('review')?.contains(event.target)) send('review');
             return;
@@ -196,6 +213,7 @@ function connect(root, signal, receiver) {
         else if (list.contains(event.target)) choose(event.target.closest('[data-mo-option]'));
         else if (part('commit')?.contains(event.target)) { hide(); send('commit'); }
     }, { signal });
+    root.removeAttribute('inert');
 }
 
 export function mount(id, receiver) {

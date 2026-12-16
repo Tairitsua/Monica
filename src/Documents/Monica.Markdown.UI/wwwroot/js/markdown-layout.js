@@ -113,7 +113,7 @@ class MarkdownViewerSession {
         if (!button) return;
 
         const content = button.closest("[data-markdown-content-root]");
-        const url = new URL(content.dataset.markdownDocumentUrl, this.window.location.href);
+        const url = new URL(content.dataset.markdownDocumentUrl, content.baseURI);
         url.hash = button.dataset.anchorId;
         let copied = false;
         try {

@@ -1,4 +1,4 @@
-import { bind, composing, focus } from './binding.js';
+import { bind, composing, focus, request, unavailable } from './binding.js';
 
 // The stack only holds mounted native modals. An unexpected close must not bypass the owner's decision.
 const stack = [];
@@ -17,7 +17,19 @@ function connect(node, signal, receiver) {
         opener: document.activeElement,
         focusInitial() {
             const selector = node.dataset.moFocus;
-            if (selector) focus(node.querySelector(selector));
+            if (!selector) return;
+            const target = node.querySelector(selector);
+            const pending = target?.closest('[data-mo-combo][inert], [data-mo-trigger][inert]');
+            if (!pending) return focus(target);
+
+            // A nested control can finish loading later. Never take focus back from the user.
+            const initial = document.activeElement;
+            const ready = new MutationObserver(() => {
+                ready.disconnect();
+                if (document.activeElement === initial) focus(target);
+            });
+            ready.observe(pending, { attributes: true, attributeFilter: ['inert'] });
+            signal.addEventListener('abort', () => ready.disconnect(), { once: true });
         }
     };
     if (!stack.length) {
@@ -52,7 +64,7 @@ function connect(node, signal, receiver) {
         if (inComposition || requesting || node.hasAttribute('data-mo-busy') || stack.at(-1) !== entry || node.dataset.moDismissible !== 'true') return;
         if (node.querySelector('[data-mo-combo][data-mo-pending], [data-mo-combo][data-mo-blocked]')) return;
         requesting = true;
-        try { await receiver.invokeMethodAsync('RequestDismissAsync', fromBackdrop); }
+        try { await request(signal, receiver, 'RequestDismissAsync', fromBackdrop); }
         catch (error) { if (node.isConnected) throw error; }
         finally { requesting = false; }
     }
@@ -87,7 +99,7 @@ function connect(node, signal, receiver) {
     }, { signal });
     node.addEventListener('click', event => {
         const close = event.target.closest('[data-mo-close]');
-        if (close && close.closest('dialog') === node) dismiss();
+        if (close && close.closest('dialog') === node && !unavailable(close)) dismiss();
         else if (backdrop && outside(event)) dismiss(true);
         backdrop = false;
     }, { signal });

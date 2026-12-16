@@ -1,27 +1,3 @@
-function observeKeys(target, handler, dotNetRef) {
-    let disposed = false;
-    const pending = new Set();
-    const notify = (method, ...args) => {
-        const callback = dotNetRef.invokeMethodAsync(method, ...args).catch(() => {
-            // Disconnect may reject a callback that was already queued.
-        }).finally(() => pending.delete(callback));
-        pending.add(callback);
-    };
-    const onKeyDown = event => {
-        if (!disposed) {
-            handler(event, notify);
-        }
-    };
-    target.addEventListener("keydown", onKeyDown);
-    return {
-        async dispose() {
-            disposed = true;
-            target.removeEventListener("keydown", onKeyDown);
-            await Promise.allSettled(Array.from(pending));
-        }
-    };
-}
-
 // The server owns matching. Highlighting and popup visibility are local to these nodes.
 export function bindPalette(root, inline = false) {
     if (!root?.isConnected) return;
@@ -127,16 +103,4 @@ export function bindPalette(root, inline = false) {
             refresh();
         }
     }, true);
-}
-
-export function observeFocusShortcut(dotNetRef) {
-    return observeKeys(window, (event, notify) => {
-        if (event.isComposing || event.keyCode === 229 || event.repeat || !event.altKey ||
-            !event.shiftKey || event.ctrlKey || event.metaKey || event.key.toLowerCase() !== "f" ||
-            document.querySelector("dialog[open]")) {
-            return;
-        }
-        event.preventDefault();
-        notify("ToggleFocusAsync");
-    }, dotNetRef);
 }

@@ -96,7 +96,7 @@ public class ModuleUIHost : MonicaModule<ModuleUIHostOption>, IWebHostRequiredMo
         context.Services.AddSingleton<PageRegistry>();
         context.Services.AddSingleton<DocumentStyleSheets>();
         context.Services.AddSingleton<DocumentEndpoints>();
-        context.Services.AddHostedService(provider => provider.GetRequiredService<DocumentEndpoints>());
+        context.Services.AddSingleton<IStartupFilter>(provider => provider.GetRequiredService<DocumentEndpoints>());
         context.Services.AddSingleton<INavigationRegistryBuilder>(provider => provider.GetRequiredService<PageRegistry>());
         context.Services.AddSingleton<IPageCatalog>(provider => provider.GetRequiredService<PageRegistry>());
         context.Services.AddCascadingAuthenticationState();

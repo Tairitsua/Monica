@@ -30,3 +30,17 @@ Product layouts own viewport/scroll geometry and navigation. The neutral product
 Resources live at the presentation project root `Localization/`. The host registers them with `AddLocalization(options => options.AddResource<ProductResource>())`; no business UI module is necessary. A page can inject its resource directly without registering a navigation label. Shared mechanics and resource validation remain in the existing UI skills.
 
 Verify refresh of an unlisted route, theme/overlay behavior after switching layouts, narrow screens, failed submits, and navigation during a pending read. Application behavior tests use real host composition and operation scopes; component rendering tests remain opt-in.
+
+## Copy the Ordering example
+
+In a Monica source checkout, start in `examples/Monica.ReferenceApplication/src/Presentation/Monica.Reference.UI`. The application owns the copied files and can change their markup and styles independently of package upgrades.
+
+| Task | Source and dependencies | Behavior to preserve |
+| --- | --- | --- |
+| Load and approve orders | `Features/Orders/Pages/OrdersPage.razor` and its isolated CSS. Use `Monica.Application.UI` and the consuming application's generated Ordering protocol. | Run through the generated query and command APIs. Keep failure messages, duplicate-submit protection and cancellation on exit. |
+| Create a draft | The page's native form and `Features/Orders/Models/CreateOrderForm.cs`. Keep `DraftNavigation` from `Monica.UI.Host` in `Layout/OrderingLayout.razor`. | Key the form by the draft instance and keep `data-mo-draft` on that stable region. Clear it only after successful creation. |
+| Review a draft | `Features/Orders/Components/OrderReviewDrawer.razor` and its isolated CSS. Add `Monica.UI.Primitives` for the picker and dialogs. To omit them, remove the drawer tag, its namespace import, the two component files and the package reference. | Supply a fresh authorized list on refresh. Wait for `CommitRequested` to capture a valid selection. Confirm the exact order before calling the existing approval handler. A withdrawn choice cannot be approved. |
+
+Use a Razor class library, embed `Localization/**/*.json`, and register `OrderingUIResource`. Copy the layout and `wwwroot/ordering-palette.css`. Adjust the namespace, generated protocol imports and `_content/<package-id>/ordering-palette.css` together. Import the component, routing, Web event and localization namespaces from the sample's `_Imports.razor` explicitly. `AddApplicationUI()`, `AddUIHost(...)`, the application assembly, default layout and Product stylesheet are composed in `AppHost/Monica.Reference.Api/Composition/ReferenceApplicationComposition.cs`. The separate diagnostic registrations are optional. The protocol generator reads endpoint summaries from XML documentation. Enable `GenerateDocumentationFile` in that project.
+
+Use the [primitive contracts](../../monica-ui-components/references/primitives.md) for selection and dismissal. The repository's `eng/verify-ui-example.py` packages an isolated copy with changed markup, a new palette and a business click listener on the picker. Its browser check creates, selects, cancels, approves and reloads an order.

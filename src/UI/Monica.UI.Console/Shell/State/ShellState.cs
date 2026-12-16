@@ -58,6 +58,7 @@ public sealed class ShellState(IOptions<ModuleShellUIOption> options, IBrowserSt
     public void ToggleFocusMode() => SetFocusMode(!IsFocusMode);
 
     /// <summary>Claims an exit control until this mount's token is disposed.</summary>
+    /// <remarks>Mark the active exit button with <c>data-mo-toggle-focus</c> and <c>aria-keyshortcuts="Alt+Shift+F"</c>.</remarks>
     public IDisposable RegisterFocusModeExitOwner()
     {
         var token = new ExitOwner(this);

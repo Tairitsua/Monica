@@ -159,25 +159,25 @@ class ProjectDiscoveryTests(unittest.TestCase):
         self.solution()
         self.check_discovery_failure("no framework library projects were discovered")
 
-    def test_ui_dependency_check_covers_root_src_and_runtime_tests(self) -> None:
+    def test_ui_dependency_check_covers_all_solution_projects(self) -> None:
         self.solution(
             self.project("Monica.Root/Monica.Root.csproj"),
             self.project("src/Runtime/Monica.Core/Monica.Core.csproj"),
             self.project("src/Testing/Monica.Testing/Monica.Testing.csproj"),
             self.project("tests/Test.Monica.Hosting/Test.Monica.Hosting.csproj"),
-            self.project("Monica.Root.UI/Monica.Root.UI.csproj", libraries=None),
+            self.project("Monica.Root.UI/Monica.Root.UI.csproj"),
             self.project("src/DevOps/Monica.Workbench.UI/Monica.Workbench.UI.csproj",
-                         sdk="Microsoft.NET.Sdk.Razor", libraries=None),
-            self.project("src/Testing/Monica.Testing.UI/Monica.Testing.UI.csproj", libraries=None),
-            self.project("experiments/Monica.Experimental/Monica.Experimental.csproj", libraries=None),
-            self.project("tests/Test.Monica.UI/Test.Monica.UI.csproj", libraries=None),
-            self.project("tests/Test.Monica.Reference.Api/Test.Monica.Reference.Api.csproj", libraries=None),
+                         sdk="Microsoft.NET.Sdk.Razor"),
+            self.project("src/Testing/Monica.Testing.UI/Monica.Testing.UI.csproj"),
+            self.project("experiments/Monica.Experimental/Monica.Experimental.csproj"),
+            self.project("tests/Test.Monica.UI/Test.Monica.UI.csproj"),
+            self.project("tests/Test.Monica.Reference.Api/Test.Monica.Reference.Api.csproj"),
             self.project("tests/Fixtures/Application.CircuitInvocation/Application.CircuitInvocation.csproj"),
         )
 
         result, output = self.check_ui_dependencies()
         self.assertEqual(0, result, output)
-        self.assertIn("5 restored projects", output)
+        self.assertIn("11 restored projects", output)
 
     def test_ui_dependency_check_rejects_razor_and_ui_dependencies_in_non_ui_projects(self) -> None:
         self.solution(
@@ -207,6 +207,7 @@ class ProjectDiscoveryTests(unittest.TestCase):
                          razor_files=("View.razor",), libraries=libraries)
             for name, libraries in (
                 ("Monica.UI.Host", ("Monica.Core/1",)),
+                ("Monica.Reference.UI", ("Monica.Application.UI/1", "Monica.UI.Host/1", "Monica.UI.Primitives/1")),
                 ("Monica.UI.Primitives", ("Microsoft.AspNetCore.Components.Web/10",)),
                 ("Monica.UI.Content", ("Markdig/1",)),
                 ("Monica.UI.Console", ("Monica.UI.Host/1", "Monica.UI.Primitives/1", "Monica.Core/1")),
@@ -214,15 +215,22 @@ class ProjectDiscoveryTests(unittest.TestCase):
         ))
         result, output = self.check_ui_dependencies()
         self.assertEqual(0, result, output)
-        self.assertIn("4 restored projects", output)
+        self.assertIn("5 restored projects", output)
 
     def test_ui_layers_reject_transitive_dependencies_across_boundaries(self) -> None:
         for name, dependency in (
             ("Monica.UI.Host", "Monica.UI.Primitives"),
             ("Monica.UI.Host", "MudBlazor.Extensions"),
+            ("Monica.Core.UI", "MudBlazor"),
+            ("Monica.Core.UI", "Monica.UI"),
+            ("Test.Monica.UI", "MudBlazor.Extensions"),
+            ("Monica.Core.UI", "Markdig"),
+            ("Monica.Core.UI", "Monica.UI.Content"),
             ("Monica.UI.Host", "Markdig"),
             ("Monica.UI.Content", "Monica.Core"),
             ("Monica.UI.Primitives", "Monica.UI.Host"),
+            ("Monica.Application.UI", "Monica.UI.Primitives"),
+            ("Monica.Reference.UI", "Monica.UI.Console"),
             ("Monica.UI.Console", "Monica.WebApi.UI"),
             ("Monica.UI.Console", "Monica.UI.Content"),
             ("Monica.UI.Console", "Markdig"),
@@ -236,6 +244,42 @@ class ProjectDiscoveryTests(unittest.TestCase):
                 self.assertEqual(1, result)
                 self.assertIn(f"{name}.csproj: {dependency}/1", output)
 
+    def test_ui_projects_reject_retired_controls_styles_and_static_paths(self) -> None:
+        project = self.project("src/UI/Monica.Feature.UI/Monica.Feature.UI.csproj", packages=("Monica.UI",))
+        self.solution(project)
+        directory = (self.root / project).parent
+        for name, text in (
+            ("Menu.razor", "<MudMenu />"),
+            ("Item.cs", "public MudColor Role { get; }"),
+            ("Menu.razor.css", "a { color: var(--mud-palette-text-primary) }"),
+            ("Menu.js", "document.querySelector('.mud-dialog')"),
+            ("Page.html", '<link rel="stylesheet" href="_content/Monica.UI/style.css">'),
+        ):
+            (directory / name).write_text(text, encoding="utf-8")
+        (directory / "obj" / "Previous.cs").write_text("using MudBlazor;", encoding="utf-8")
+
+        result, output = self.check_ui_dependencies()
+        self.assertEqual(1, result)
+        self.assertIn("Monica.Feature.UI.csproj: retired UI dependency Monica.UI", output)
+        for match in ("MudMenu", "MudColor", "--mud-", ".mud-", "_content/Monica.UI/"):
+            self.assertIn(f":1: retired UI dependency {match}", output)
+        self.assertNotIn("Previous.cs", output)
+
+    def test_ui_dependency_check_rejects_reintroduced_legacy_project(self) -> None:
+        self.solution(self.project("src/UI/Monica.UI/Monica.UI.csproj"))
+        result, output = self.check_ui_dependencies()
+        self.assertEqual(1, result)
+        self.assertIn("Monica.UI.csproj: retired UI project", output)
+
+    def test_partial_restore_does_not_certify_the_solution(self) -> None:
+        self.solution(
+            self.project("src/UI/Monica.UI.Host/Monica.UI.Host.csproj"),
+            self.project("examples/App/App.csproj", libraries=None),
+        )
+        result, output = self.check_ui_dependencies()
+        self.assertEqual(1, result)
+        self.assertIn("App.csproj: missing restore output", output)
+
     def test_browser_libraries_reject_implicit_server_framework_references(self) -> None:
         assets = {"libraries": {}, "project": {"frameworks": {
             "net10.0": {"frameworkReferences": {"Microsoft.AspNetCore.App": {}}}
@@ -244,14 +288,14 @@ class ProjectDiscoveryTests(unittest.TestCase):
             self.assertEqual(["Microsoft.AspNetCore.App"], ui_dependencies.forbidden_dependencies(name, assets))
 
     def test_ui_dependency_check_rejects_zero_checked_projects(self) -> None:
-        self.solution(self.project("src/UI/Monica.UI/Monica.UI.csproj", libraries=None))
+        self.solution(self.project("src/UI/Monica.UI.Console/Monica.UI.Console.csproj", libraries=None))
 
         result, output = self.check_ui_dependencies()
         self.assertEqual(1, result)
-        self.assertIn("No restored runtime or non-UI test projects were checked", output)
+        self.assertIn("No restored projects were checked", output)
 
     def test_module_naming_discovers_root_and_src_project_directories(self) -> None:
-        paths = ["Monica.Root", "Monica.Root/Legacy", "src/Runtime/Monica.Core", "src/UI/Monica.UI"]
+        paths = ["Monica.Root", "Monica.Root/Legacy", "src/Runtime/Monica.Core", "src/UI/Monica.UI.Console"]
         for relative_path in (*paths, "src/Runtime/obj/Monica.Generated", "experiments/Monica.Experimental"):
             (self.root / relative_path / "Modules").mkdir(parents=True)
 

@@ -112,6 +112,16 @@ jobs:
         # The default gate includes the UI (bUnit) test projects.
         run: scripts/run-tests.ps1 -NoBuild '--logger' 'trx;LogFilePrefix=unit-tests' '--collect:XPlat Code Coverage' '--results-directory' 'tests/TestResults'
 
+      - name: Verify browser behavior modules
+        run: node --test tests/Test.Monica.UI/Foundation/JavaScript/*.test.mjs
+
+      - name: Verify the standalone Ordering example
+        working-directory: eng/ui-smoke
+        run: |
+          npm ci --ignore-scripts
+          npx --no-install playwright install --with-deps chromium
+          python3 ../verify-ui-example.py
+
       - name: Upload test results
         if: always()
         uses: actions/upload-artifact@v7

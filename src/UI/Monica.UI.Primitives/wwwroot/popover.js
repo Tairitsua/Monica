@@ -1,4 +1,4 @@
-import { bind, composing, focus } from './binding.js';
+import { bind, composing, focus, request, unavailable } from './binding.js';
 import { position, track } from './position.js';
 
 function connect(root, signal, receiver) {
@@ -33,7 +33,7 @@ function connect(root, signal, receiver) {
         if (!levels.length) return;
         closeTo(0, restore);
         if (!receiver) return;
-        try { await receiver.invokeMethodAsync('NotifyDismissedAsync'); }
+        try { await request(signal, receiver, 'NotifyDismissedAsync'); }
         catch (error) { if (root.isConnected) throw error; }
     }
 
@@ -45,12 +45,12 @@ function connect(root, signal, receiver) {
     }
 
     function items(popup) {
-        return [...popup.querySelectorAll('[role^="menuitem"]:not([disabled]):not([aria-disabled="true"])')]
-            .filter(node => node.closest('[role="menu"]') === popup && node.getClientRects().length);
+        return [...popup.querySelectorAll('[role^="menuitem"]')]
+            .filter(node => node.closest('[role="menu"]') === popup && !unavailable(node) && node.getClientRects().length);
     }
 
     function show(trigger, end = false) {
-        if (trigger?.matches('[aria-disabled="true"], [disabled]')) return;
+        if (trigger && unavailable(trigger)) return;
         const id = trigger?.getAttribute('aria-controls') ?? root.dataset.moPopover;
         const popup = document.getElementById(id);
         if (!popup || !root.contains(popup)) return;
@@ -59,6 +59,10 @@ function connect(root, signal, receiver) {
         if (levels.length === 0) {
             tracking = new AbortController();
             track(tracking, move, outside);
+            // A non-menu popup may stay open as Tab moves through its content.
+            if (!atCursor && popup.getAttribute('role') !== 'menu') {
+                document.addEventListener('focusin', outside, { signal: tracking.signal });
+            }
             // Search results or expanded fields can change the height after placement.
             resizeObserver = new ResizeObserver(move);
             tracking.signal.addEventListener('abort', () => resizeObserver.disconnect(), { once: true });
@@ -76,7 +80,7 @@ function connect(root, signal, receiver) {
     root.addEventListener('click', event => {
         if (event.target.closest('[data-mo-popover]') !== root) return;
         const action = event.target.closest('[role^="menuitem"], [data-mo-trigger], [data-mo-popover-close]');
-        if (!action || action.matches('[aria-disabled="true"], [disabled]')) return;
+        if (!action || unavailable(action)) return;
         if (action.hasAttribute('data-mo-trigger')) {
             const index = levels.findIndex(level => level.trigger === action);
             if (index < 0) show(action);
