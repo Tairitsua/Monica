@@ -47,7 +47,7 @@ Keep one `MoSelection<T>` per editor. Keys identify choices independently of the
 </MoCombobox>
 ```
 
-Initialize the draft from your catalog, for example `_region = new MoSelection<int>(choices, selectedKey)` where each entry is a `MoChoice<int>(key, localizedLabel, id)`. Implement `Task SaveAsync(MoChoice<int> accepted)` using the accepted value. Submit only through the bound commit button. An unrelated form submit or click callback does not wait for this queue. The commit control stays inert for an empty or unavailable selection. Bind `disabled` for additional business conditions and check them again in `SaveAsync`.
+Initialize the draft from your catalog, for example `_region = new MoSelection<int>(choices, selectedKey)` where each entry is a `MoChoice<int>(key, localizedLabel, id)`. Implement `Task SaveAsync(MoChoice<int> accepted)` using the accepted value. Submit only through the bound commit button. An unrelated form submit or click callback does not wait for this queue. The commit control stays inert for an empty or unavailable selection. Pending commits stop if their button disappears or becomes disabled before dispatch. Bind `disabled` for business conditions and recheck them in `SaveAsync`.
 
 Keep the notice and review button together inside the root. A rejection blocks queued writes. A Blazor reconnect signal or 15 seconds without a reply makes the outcome unknown. The operation may still finish. Review is refused during execution. Successful review reads the draft without replaying any command.
 
@@ -57,7 +57,7 @@ Use `ReviewRequested` to reconcile durable operations by ID. The server owns aut
 
 Use `MoPopover` with a stable ancestor bound to `parts.Root`, a type-button trigger bound to `parts.Trigger` and a descendant `popover="manual"` element bound to `parts.Popup`. Use `disabled` for caller state. When a pending operation needs to restore focus to its opener, use `aria-disabled="true"` on the trigger. This blocks local opening by click and arrow keys while retaining focusability. Guard any business callback separately because the browser still dispatches its events. Do not replace the main trigger node after mounting. Submenu buttons can be added to an existing menu.
 
-A button with `type="button" data-mo-popover-close` dismisses an anchored popup locally and restores focus to its trigger. Use it for an explicit close or for actions that always close. Keep rejection-sensitive actions separate. `Dismissed` also runs on explicit close, so avoid changing command data from that callback.
+Keyboard focus leaving an anchored non-menu popup and its trigger dismisses it. A button with `type="button" data-mo-popover-close` dismisses the popup and restores trigger focus. Use it for an explicit close or for actions that always close. Keep rejection-sensitive actions separate. `Dismissed` also runs on explicit close, so avoid changing command data from that callback.
 
 For a command list enable `Menu` and use labeled menu popovers. Render native buttons with `role="menuitem" tabindex="-1"` and normal click callbacks. For checkable commands use `menuitemcheckbox` or `menuitemradio` with caller-owned `aria-checked`. All three roles share arrow navigation and close the anchored menu on activation. Bind each nested trigger and popup to the pair returned by `parts.Submenu(stableKey)`. Escape steps back one level and restores trigger focus. For a cursor menu, supply `At`, omit the outer trigger, and retire the keyed instance after dismissal or successful action.
 

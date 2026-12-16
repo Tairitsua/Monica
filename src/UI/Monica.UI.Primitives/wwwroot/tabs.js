@@ -1,4 +1,4 @@
-import { bind, composing } from './binding.js';
+import { bind, composing, unavailable } from './binding.js';
 
 export function mount(id) {
     bind(id, (root, signal) => {
@@ -16,8 +16,8 @@ export function mount(id) {
             const forward = vertical ? 'ArrowDown' : 'ArrowRight';
             const back = vertical ? 'ArrowUp' : 'ArrowLeft';
             if (![forward, back, 'Home', 'End'].includes(event.key)) return;
-            const available = [...root.querySelectorAll('[role="tab"]:not([disabled]):not([aria-disabled="true"])')]
-                .filter(tab => tab.closest('[role="tablist"]') === root && tab.getClientRects().length);
+            const available = [...root.querySelectorAll('[role="tab"]')]
+                .filter(tab => tab.closest('[role="tablist"]') === root && !unavailable(tab) && tab.getClientRects().length);
             if (!available.length) return;
             event.preventDefault();
             let step = event.key === forward ? 1 : -1;

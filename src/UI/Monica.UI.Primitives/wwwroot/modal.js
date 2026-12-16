@@ -1,4 +1,4 @@
-import { bind, composing, focus, request } from './binding.js';
+import { bind, composing, focus, request, unavailable } from './binding.js';
 
 // The stack only holds mounted native modals. An unexpected close must not bypass the owner's decision.
 const stack = [];
@@ -99,7 +99,7 @@ function connect(node, signal, receiver) {
     }, { signal });
     node.addEventListener('click', event => {
         const close = event.target.closest('[data-mo-close]');
-        if (close && close.closest('dialog') === node && !close.matches(':disabled, [aria-disabled="true"]')) dismiss();
+        if (close && close.closest('dialog') === node && !unavailable(close)) dismiss();
         else if (backdrop && outside(event)) dismiss(true);
         backdrop = false;
     }, { signal });
