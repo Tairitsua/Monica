@@ -490,7 +490,6 @@
       "AnyOwner": "全部所有者",
       "Type": "作业类型",
       "AnyType": "全部类型",
-      "AnyPolicy": "全部策略",
       "PageSize": "每页行数"
     },
     "Columns": {

@@ -1,6 +1,6 @@
 # JobScheduler operator workbench
 
-Reference `Monica.JobScheduler.UI` and register a scheduler store and scope. The web host calls `app.UseMonica()` and `app.MapMonica()`. For live worker instances, add `Monica.JobScheduler.ServiceDiscovery.UI`, configure ServiceDiscovery storage and call `monica.AddJobSchedulerServiceDiscoveryInsight()`. Grant `ServiceDiscovery.View` separately for the sensitive registry and election reads performed by that provider. Scheduler permissions alone do not admit those reads.
+Reference `Monica.JobScheduler.UI` and register a scheduler store and scope. `AddJobSchedulerUI()` brings in the Console services and assets. The workbench works without `AddUIShell()`. Register the shell only when the host needs the shared navigation and layout. The web host calls `app.UseMonica()` and `app.MapMonica()`. For live worker instances, add `Monica.JobScheduler.ServiceDiscovery.UI`, configure ServiceDiscovery storage and call `monica.AddJobSchedulerServiceDiscoveryInsight()`. Grant `ServiceDiscovery.View` separately for the sensitive registry and election reads performed by that provider. Scheduler permissions alone do not admit those reads.
 
 ## Verify a local job
 
@@ -40,6 +40,7 @@ All routes require `JobSchedulerPermissions.View`. In this example, include admi
 
 | Option | Default | Behavior |
 | --- | --- | --- |
+| `DefaultPageSize` | 20 | Sets the initial catalog and execution page size. The cleanup inventory uses a fixed 20 rows per page. |
 | `AutoRefreshInterval` | 5 s | Refreshes lightweight overview facts and active execution inspectors. Non-positive values disable polling. |
 | `PulseRefreshInterval` | 30 s | Refreshes the overview pulse independently. Non-positive values disable automatic polling. |
 
@@ -48,12 +49,24 @@ All routes require `JobSchedulerPermissions.View`. In this example, include admi
 | Route | Purpose |
 | --- | --- |
 | `/job-scheduler` | Scope overview, bounded pulse, and review signals. |
+| `/job-scheduler/catalog` | Definition search, owner filters, schedule standing, and ordering within the loaded catalog. |
+| `/job-scheduler/executions` | Server-paged execution ledger with selectable time field and sort direction. |
+| `/job-scheduler/statistics` | Execution trends by time range, owner, and job. |
+| `/job-scheduler/runtime` | Local readiness, coordinator evidence, and optional worker registrations. |
 | `/job-scheduler/jobs/{OwnerKey}/{JobKey}` | Single-definition dossier (schedule editor and policy overrides). |
 | `/job-scheduler/cleanup` | Scope-wide unpublished definition cleanup and owner retirement. |
 
+## Edit a policy
+
+Open the definition from the catalog. The policy editor and the recurring schedule editor save separate changes. Both require `JobSchedulerPermissions.UpdatePolicy` on the exact target.
+
+- Leave a numeric override blank to inherit its declared or scheduler default. Invalid or incomplete text blocks saving. Zero counts are valid for retries and retained records. Zero retained records disables count-based cleanup. Concurrency and retention days must be positive.
+- Enter timeout in minutes with a decimal point. For example, `0.125` minutes means 7.5 seconds. Schedule boundaries use the configured scheduler timezone, independently of the display timezone.
+- Wait for the last edit to validate before saving. A failed write preserves the draft. After a conflict, review the latest values and the retained edits before saving again. If the outcome cannot be verified, reopen the definition and check the effective policy before retrying.
+
 ## Reading workbench evidence accurately
 
-The overview loads up to **500 definitions** and **12 recent executions**. The catalog loads up to 2,000 definitions for its summaries. The pulse samples up to 2,000 executions. Ordinary ledger pages hold at most 200 records. Use scope-wide execution counts for totals.
+The overview loads up to **500 definitions** and **12 recent executions**. Catalog filtering, sorting, totals and paging operate on at most 2,000 loaded definitions. A larger scope can have matching jobs outside this sample. The pulse samples up to 2,000 executions. Ordinary ledger pages hold at most 200 records. Use scope-wide execution counts for totals.
 
 - **Local readiness vs scope ledger:** `Runtime` readiness reflects only the serving host's last successful local cycles; `Running` counts in the overview reflect the scope-wide durable ledger, including remote owners.
 - **Owner freshness vs worker health:** `OwnerOnlineThreshold` (3× snapshot publication interval) classifies manifest publication freshness, not remote process liveness.

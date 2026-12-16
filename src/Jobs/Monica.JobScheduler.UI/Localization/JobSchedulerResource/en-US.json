@@ -490,7 +490,6 @@
       "AnyOwner": "All owners",
       "Type": "Job type",
       "AnyType": "All types",
-      "AnyPolicy": "Any policy",
       "PageSize": "Rows per page"
     },
     "Columns": {
