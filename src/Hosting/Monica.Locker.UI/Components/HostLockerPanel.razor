@@ -23,7 +23,7 @@
         {
             <div class="ls-consolidated-banner">
                 <MoSemanticCallout Severity="MoVisualRole.Info" Title="@L["Design:LockerConsolidatedTitle"]">@L["Design:LockerConsolidatedBody"]</MoSemanticCallout>
-                <MudIconButton Icon="@MoIcons.Close" Size="Size.Small" aria-label="@L["Common:Close"]" OnClick="Dismiss" />
+                <button type="button" class="mo-icon-button" data-size="small" @onclick="Dismiss" aria-label="@L["Common:Close"]"><MoIcon Icon="@MoIcons.Close" /></button>
             </div>
         }
         @if (_provider is null || _normalizer is null)
@@ -44,7 +44,7 @@
                     }
                     <div>
                         <dt>@L["Design:LockerPrefix"]</dt>
-                        <dd><code>@(prefix.Length == 0 ? "∅" : prefix)</code><MudIconButton Icon="@MoIcons.Copy" Size="Size.Small" aria-label="@L["Design:CopyValue", L["Design:LockerPrefix"]]" OnClick="@(() => CopyAsync(prefix))" /></dd>
+                        <dd><code>@(prefix.Length == 0 ? "∅" : prefix)</code><button type="button" class="mo-icon-button" data-size="small" @onclick="@(() => CopyAsync(prefix))" aria-label="@L["Design:CopyValue", L["Design:LockerPrefix"]]"><MoIcon Icon="@MoIcons.Copy" /></button></dd>
                     </div>
                     <div><dt>@L["Design:LockerWaitTimeout"]</dt><dd><code>@(Options.Value.DefaultWaitTimeout == Timeout.InfiniteTimeSpan ? L["Design:LockerUnlimited"].Value : LeasePresentation.Span(Options.Value.DefaultWaitTimeout.TotalSeconds, L))</code></dd></div>
                     @if (info.DefaultLeaseDuration is { } duration)
@@ -75,7 +75,7 @@
                     <span class="ls-normalizer-arrow" aria-hidden="true"><MoIcon Icon="@MoIcons.ArrowRight" Size="15px" /></span>
                     <div class="ls-normalizer-out">
                         <span class="ls-normalizer-out-label">@L["Design:NormalizerOutput"]</span><code>@physicalKey</code>
-                        <MudIconButton Icon="@MoIcons.Copy" Size="Size.Small" aria-label="@L["Design:CopyValue", L["Design:NormalizerOutput"]]" OnClick="@(() => CopyAsync(physicalKey))" />
+                        <button type="button" class="mo-icon-button" data-size="small" @onclick="@(() => CopyAsync(physicalKey))" aria-label="@L["Design:CopyValue", L["Design:NormalizerOutput"]]"><MoIcon Icon="@MoIcons.Copy" /></button>
                     </div>
                 </div>
             </div>

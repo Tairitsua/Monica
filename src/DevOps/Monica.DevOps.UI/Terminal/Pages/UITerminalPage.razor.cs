@@ -7,7 +7,7 @@ using Monica.DevOps.UI.Localization;
 using Monica.DevOps.UI.Terminal.Components;
 using Monica.DevOps.Terminal.Models;
 using Monica.DevOps.UI.Terminal.State;
-using MudBlazor;
+using Monica.UI.Shared.Components.Dialogs;
 
 namespace Monica.DevOps.UI.Terminal.Pages;
 
@@ -21,10 +21,7 @@ public partial class UITerminalPage
     private static readonly string[] ShellExamples = ["pwd", "ls -lh", "dotnet --info", "cd ..", "df -h ."];
     private static readonly string[] PowerShellExamples = ["Get-Location", "Get-ChildItem", "dotnet --info", "cd ..", "Get-PSDrive -PSProvider FileSystem"];
     private static readonly string[] CommandPromptExamples = ["echo %CD%", "dir", "dotnet --info", "cd .."];
-    private static readonly DialogOptions SessionDialogOptions = new()
-    {
-        CloseOnEscapeKey = true, BackdropClick = true, FullWidth = true, MaxWidth = MaxWidth.Small
-    };
+    private static readonly MoDialogOptions SessionDialogOptions = new() { Width = "37.5rem" };
 
     [SupplyParameterFromQuery(Name = "session")] private string? SessionQuery { get; set; }
     [SupplyParameterFromQuery(Name = "stream")] private string? StreamQuery { get; set; }
@@ -39,7 +36,7 @@ public partial class UITerminalPage
     private TerminalCommandComposer? _composer;
     private TerminalTranscript? _transcript;
     private TerminalTranscriptView? _view;
-    private IDialogReference? _dialog;
+    private DevOpsDialogOwner _decisions = null!;
     private Task? _retirement;
     private string? _locationSession, _renderedSession, _sheet;
     private string _stream = TerminalTranscriptView.ALL, _search = string.Empty, _historySearch = string.Empty;
@@ -49,8 +46,11 @@ public partial class UITerminalPage
     private bool _followPaused, _presentingDialog, _disposed;
 
     /// <inheritdoc />
-    protected override void OnInitialized() =>
+    protected override void OnInitialized()
+    {
+        _decisions = new(Dialogs);
         _visit = new(TerminalFacade, BrowserStorage, callback => InvokeAsync(callback), PublishVisitAsync);
+    }
 
     /// <inheritdoc />
     protected override void OnParametersSet()
@@ -194,7 +194,7 @@ public partial class UITerminalPage
     {
         if (!_visit.CanEditDraft) return;
         await _visit.LoadDraftAsync(command);
-        Snackbar.Add(L["Messages:DraftLoaded"], Severity.Info);
+        Notifications.Publish(L["Messages:DraftLoaded"], MoNoticeKind.Info);
     }
 
     private async Task ReuseFromSheetAsync(string command)
@@ -207,13 +207,13 @@ public partial class UITerminalPage
     private async Task RefreshAsync()
     {
         await _visit.RefreshAsync();
-        if (!_disposed && _visit.ReadFailure is null) Snackbar.Add(L["Messages:Refreshed"], Severity.Success);
+        if (!_disposed && _visit.ReadFailure is null) Notifications.Publish(L["Messages:Refreshed"], MoNoticeKind.Success);
     }
 
     private async Task ClearAsync()
     {
         await _visit.ClearOutputAsync();
-        if (!_disposed && _visit.OperationFailure is null) Snackbar.Add(RuntimeLocalizer["Messages:OutputCleared"], Severity.Success);
+        if (!_disposed && _visit.OperationFailure is null) Notifications.Publish(RuntimeLocalizer["Messages:OutputCleared"], MoNoticeKind.Success);
     }
 
     private Task RunAsync(int seconds) => _visit.StartCommandAsync(seconds);
@@ -222,7 +222,7 @@ public partial class UITerminalPage
     {
         await _visit.CancelCommandAsync(sessionId, commandId);
         if (!_disposed && _visit.ActiveSession?.ActiveCommand is { CancellationRequested: true } command && command.CommandId == commandId)
-            Snackbar.Add(L["Messages:CancelRequested"], Severity.Info);
+            Notifications.Publish(L["Messages:CancelRequested"], MoNoticeKind.Info);
     }
 
     private void JumpTurn(TerminalOutputLine? turn)
@@ -250,10 +250,10 @@ public partial class UITerminalPage
     {
         if (_visit.Environment is not { } environment) return Task.CompletedTask;
         var directory = _visit.ActiveSession?.WorkingDirectory ?? environment.DefaultWorkingDirectory;
-        return PresentDialogAsync<TerminalNewSessionDialog>(L["Dialogs:NewTitle"], new DialogParameters<TerminalNewSessionDialog>
+        return PresentDialogAsync<TerminalNewSessionDialog>(L["Dialogs:NewTitle"], new()
         {
-            { dialog => dialog.DefaultDirectory, environment.DefaultWorkingDirectory },
-            { dialog => dialog.InitialDirectory, directory }
+            [nameof(TerminalNewSessionDialog.DefaultDirectory)] = environment.DefaultWorkingDirectory,
+            [nameof(TerminalNewSessionDialog.InitialDirectory)] = directory
         }, async data =>
         {
             if (data is not TerminalSessionCreateRequest request) return;
@@ -262,16 +262,16 @@ public partial class UITerminalPage
             if (!_disposed && _visit.SelectedSessionId is { } id && id != previous)
             {
                 ResetViewForSession(id);
-                Snackbar.Add(L["Messages:SessionCreated"], Severity.Success);
+                Notifications.Publish(L["Messages:SessionCreated"], MoNoticeKind.Success);
             }
         });
     }
 
     private Task CloseSessionAsync(TerminalSessionSnapshot session) =>
-        PresentDialogAsync<TerminalCloseSessionDialog>(L["Dialogs:CloseTitle", session.Name], new DialogParameters<TerminalCloseSessionDialog>
+        PresentDialogAsync<TerminalCloseSessionDialog>(L["Dialogs:CloseTitle", session.Name], new()
         {
-            { dialog => dialog.Session, session },
-            { dialog => dialog.IsLast, _visit.Sessions.Count == 1 }
+            [nameof(TerminalCloseSessionDialog.Session)] = session,
+            [nameof(TerminalCloseSessionDialog.IsLast)] = _visit.Sessions.Count == 1
         }, async data =>
         {
             if (data is not string id || _visit.SelectedSessionId != id) return;
@@ -279,29 +279,26 @@ public partial class UITerminalPage
             if (!_disposed && _visit.SelectedSessionId != id)
             {
                 ResetViewForSession(_visit.SelectedSessionId);
-                Snackbar.Add(RuntimeLocalizer["Messages:SessionClosed"], Severity.Success);
+                Notifications.Publish(RuntimeLocalizer["Messages:SessionClosed"], MoNoticeKind.Success);
             }
         });
 
-    private Task PresentDialogAsync<T>(string title, DialogParameters<T> parameters, Func<object?, Task> accepted) where T : ComponentBase
+    private Task PresentDialogAsync<T>(string title, Dictionary<string, object?> parameters, Func<object?, Task> accepted) where T : ComponentBase
     {
         if (_presentingDialog || !_visit.CanChangeSession) return Task.CompletedTask;
         _presentingDialog = true;
         return _visit.RunPresentationAsync(async () =>
         {
-            DialogResult? result;
+            MoDialogOutcome? result;
             try
             {
-                _dialog = await Dialogs.ShowAsync<T>(title, parameters, SessionDialogOptions);
-                if (_disposed) _dialog.Close();
-                result = await _dialog.Result;
+                result = await _decisions.ShowAsync<T>(title, parameters, SessionDialogOptions);
             }
             finally
             {
-                _dialog = null;
                 _presentingDialog = false;
             }
-            if (!_disposed && result is { Canceled: false }) await accepted(result.Data);
+            if (!_disposed && result is { Accepted: true }) await accepted(result.Value);
         });
     }
 
@@ -311,11 +308,11 @@ public partial class UITerminalPage
     private async Task RetireAsync()
     {
         _disposed = true;
-        _dialog?.Close();
+        var decisions = _decisions.DisposeAsync().AsTask();
         try
         {
             var transcript = _transcript?.DisposeAsync().AsTask() ?? Task.CompletedTask;
-            await Task.WhenAll(transcript, _visit.DisposeAsync().AsTask());
+            await Task.WhenAll(decisions, transcript, _visit.DisposeAsync().AsTask());
         }
         catch (JSDisconnectedException) { }
     }

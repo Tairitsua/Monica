@@ -20,6 +20,8 @@ public partial class LeaseWorkbench
     [Parameter] public string? Section { get; set; }
     [Parameter] public string? Provider { get; set; }
     [Parameter] public string? RefreshInterval { get; set; }
+    private const string SchedulerRoute = "job-scheduler/runtime";
+    private bool _canOpenScheduler;
     private LeaseProbe? _probe;
     private readonly CancellationTokenSource _lifetime = new();
     private readonly CancellationToken _token;
@@ -37,6 +39,7 @@ public partial class LeaseWorkbench
     protected override Task OnInitializedAsync() => TrackAsync(async token =>
     {
         await State.RefreshAsync(token);
+        _canOpenScheduler = !State.AccessDenied && await PageAccess.IsAuthorizedAsync(SchedulerRoute, token);
         _accessChecked = true;
     });
 

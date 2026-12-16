@@ -39,7 +39,11 @@
                 "import", "./_content/Monica.UI.Host/js/shell-initial-location.js");
             // A history traversal can land between StartCircuit sampling the URL and the router attaching.
             await NavigationInterception.EnableNavigationInterceptionAsync();
-            await boot.InvokeVoidAsync("reconcileInitialLocation", Navigation.Uri);
+            var sampled = Navigation.Uri;
+            var missed = await boot.InvokeAsync<string?>("findMissedLocation", sampled);
+            // A normal in-app navigation can arrive while the browser is comparing the two URLs.
+            if (missed is not null && sampled == Navigation.Uri)
+                await boot.InvokeVoidAsync("reloadIfCurrent", missed);
         }
         catch (JSDisconnectedException)
         {

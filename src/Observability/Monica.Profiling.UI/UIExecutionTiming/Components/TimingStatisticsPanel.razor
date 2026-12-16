@@ -1,3 +1,4 @@
+@using Monica.UI.Shared.Components.Navigation
 @using Monica.UI.Shared.Components.States
 @inject Monica.UI.Shared.Services.MoTimeFormatter UiTime
 @using Monica.Profiling.ExecutionTiming.Models
@@ -14,7 +15,7 @@
     @if (Statistics.Count != 0)
     {
         <div class="timing-ledger-controls">
-            <div><TimingSearch Query="@Search" QueryChanged="SearchChanged" Label="@L["Statistics:Search"]"
+            <div><MoQuerySearch Query="@Search" QueryChanged="SearchChanged" Label="@L["Statistics:Search"]"
                                 Placeholder="@L["Design:LedgerSearchPlaceholder"]" /></div>
             <label class="timing-order">
                 <span>@L["Common:Order"]</span>
@@ -182,7 +183,7 @@
     }
     private void Change(string key,string? value) => Nav.NavigateTo(Nav.GetUriWithQueryParameters(new Dictionary<string,object?> { [key]=value, ["page"]=null }),replace:true);
     private void OrderChanged(string? value) => Change("sort",value);
-    private void SearchChanged(string? value) => Change("q",string.IsNullOrWhiteSpace(value) ? null : value);
+    private void SearchChanged(string? value) => Change("q",value);
     private void ChangePage(int value) => Nav.NavigateTo(Nav.GetUriWithQueryParameter("page",value),replace:true);
     private Task ClearSearchAsync()
     {

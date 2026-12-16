@@ -1,0 +1,40 @@
+.exception-evidence {
+    min-width: 0;
+    overflow-wrap: anywhere;
+    border: 1px solid var(--mo-color-divider);
+    border-radius: var(--mo-radius-control);
+}
+
+.exception-summary {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: start;
+    gap: .625rem;
+    width: 100%;
+    padding: .75rem;
+    background: transparent;
+    border: 0;
+    border-radius: inherit;
+    text-align: start;
+    cursor: pointer;
+}
+
+.exception-summary:hover { background: var(--mo-color-hover); }
+.exception-summary ::deep .mo-icon:first-child { color: var(--mo-color-error); }
+.exception-identity { display: flex; flex-wrap: wrap; gap: .375rem .75rem; font-size: .85rem; }
+.exception-identity span { flex-basis: 100%; }
+.exception-identity time { color: var(--mo-color-text-muted); }
+
+.exception-details {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: .625rem;
+    padding: .875rem;
+    border-top: 1px solid var(--mo-color-divider);
+    font-size: .875rem;
+}
+
+.exception-details h4 { font-size: .875rem; }
+.exception-details dl { display: grid; min-width: 0; gap: .5rem; margin: 0; }
+.exception-details dt { color: var(--mo-color-text-muted); font-size: .8rem; }
+.exception-details dd { margin: .15rem 0 0; white-space: pre-wrap; overflow-wrap: anywhere; }

@@ -29,7 +29,9 @@ public class MoPopoverTarget
 
     /// <summary>
     /// Apply to a button. The interactive outer trigger owns inert until its local handlers are ready.
-    /// Use disabled for business state. Submenu triggers are menu items and require tabindex="-1".
+    /// Use disabled for business state. Use aria-disabled="true" to keep a pending trigger focusable
+    /// without opening the menu. Callers still guard any independent click handlers.
+    /// Submenu triggers are menu items and require tabindex="-1".
     /// </summary>
     public IReadOnlyDictionary<string, object> Trigger { get; }
 

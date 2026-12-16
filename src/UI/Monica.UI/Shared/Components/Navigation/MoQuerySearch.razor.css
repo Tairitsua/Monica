@@ -1,4 +1,4 @@
-monica-timing-search {
+mo-query-search {
     display: flex;
     flex: 1;
     align-items: center;
@@ -7,7 +7,7 @@ monica-timing-search {
     color: var(--mo-color-text-muted);
 }
 
-monica-timing-search ::deep svg {
+mo-query-search ::deep svg {
     position: absolute;
     inset-inline-start: .65rem;
     pointer-events: none;
