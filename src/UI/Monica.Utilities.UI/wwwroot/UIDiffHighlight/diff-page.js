@@ -1,15 +1,11 @@
-// Explicit compact comparison reveal uses the shell's real scroll owner.
+// Compact workbenches can live in the document or in a scrolling shell.
 export function revealAccepted(page, headingId, revision, visit) {
     if (!page?.isConnected || page.dataset.visit !== visit || page.dataset.acceptedRevision !== revision || page.dataset.draftRevision !== revision) return;
     const drafts = page.querySelector('.diff-draft-surface');
     if (!drafts || contentWidth(drafts) >= 900) return;
     const heading = page.querySelector(`#${headingId}`);
-    const owner = page.closest('.mo-body-content');
-    if (!heading || !owner) return;
-    const ownerBounds = owner.getBoundingClientRect();
-    const headingBounds = heading.getBoundingClientRect();
-    const clearance = 12;
-    owner.scrollTop += headingBounds.top - ownerBounds.top - clearance;
+    if (!heading) return;
+    heading.scrollIntoView({ block: "start", inline: "nearest", behavior: "instant" });
     heading.focus({ preventScroll: true });
 }
 

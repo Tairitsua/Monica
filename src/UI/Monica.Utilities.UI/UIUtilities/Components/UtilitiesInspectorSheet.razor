@@ -33,8 +33,10 @@
                         <h3>@L["Sheet:Accepted"]</h3>
                         @if (Text.AcceptedRequest is { } accepted)
                         {
-                            <MudButton Class="mo-vl-button" Ripple="false" Variant="Variant.Outlined" Size="Size.Small" StartIcon="@MoIcons.ArrowUpLeft"
-                                       OnClick="() => OnRestoreInput.InvokeAsync((accepted.Input, _heading))">@L["Sheet:LoadInput"]</MudButton>
+                            <button type="button" class="mo-button mo-vl-button" data-variant="outlined" data-size="small"
+                                    @onclick="() => OnRestoreInput.InvokeAsync(accepted.Input)">
+                                <MoIcon Icon="@MoIcons.ArrowUpLeft" />@L["Sheet:LoadInput"]
+                            </button>
                         }
                     </div>
                     @if (Text.AcceptedRequest is { } acceptedRequest && Text.LastResult is { } transformation)
@@ -84,8 +86,10 @@
                             @L["Sheet:RunMissingDetail", RunId]
                         </MoSemanticCallout>
                         <div>
-                            <MudButton Class="mo-vl-button" Ripple="false" Variant="Variant.Outlined" Size="Size.Small" StartIcon="@MoIcons.ArrowLeft"
-                                       OnClick="ShowLatestAsync">@L["Sheet:Latest"]</MudButton>
+                            <button type="button" class="mo-button mo-vl-button" data-variant="outlined" data-size="small"
+                                    @onclick="ShowLatestAsync">
+                                <MoIcon Icon="@MoIcons.ArrowLeft" />@L["Sheet:Latest"]
+                            </button>
                         </div>
                     }
                     else if (InspectedRun is { } run)
@@ -192,7 +196,8 @@
     [Parameter, EditorRequired] public EventCallback<string> OnTabChanged { get; set; }
     [Parameter] public EventCallback<string> OnInspect { get; set; }
     [Parameter] public EventCallback<ConnectivityProbeRequest> OnLoadProbe { get; set; }
-    [Parameter] public EventCallback<(string Input, ElementReference DrawerHeading)> OnRestoreInput { get; set; }
+    /// <summary>Returns the exact input of the accepted transformation. The owner dismisses the sheet and restores editor focus.</summary>
+    [Parameter] public EventCallback<string> OnRestoreInput { get; set; }
     [Parameter] public EventCallback OnLatest { get; set; }
 
     private static readonly JsonSerializerOptions s_jsonOptions = new(JsonSerializerDefaults.Web)

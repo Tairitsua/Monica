@@ -92,6 +92,8 @@
     "DefaultPort": "默认 {0}",
     "PortRequired": "1–65535",
     "AwaitTarget": "待输入主机",
+    "InvalidPort": "请输入 1 到 65535 之间的整数端口。HTTP 和 HTTPS 可以留空。",
+    "InvalidTimeout": "请输入非负整数毫秒数，或留空使用默认超时。",
     "InvalidTarget": "目标或端口无效",
     "Presets": "预设目标",
     "PresetHelp": "仅填入草稿，不自动发起探测",

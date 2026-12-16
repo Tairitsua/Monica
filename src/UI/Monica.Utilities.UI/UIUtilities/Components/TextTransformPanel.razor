@@ -8,19 +8,28 @@
 <UtilitiesWorkspace IsTextPage="true" OpenInspector='() => OpenSheet("provenance")'>
     <div class="ut-tx-bar" role="toolbar" aria-label="@L["TextJson:Title"]">
         <div class="ut-tx-ops">
-            <MudButton Class="mo-vl-button" Ripple="false" Variant="Variant.Filled" Color="Color.Primary" DropShadow="false" StartIcon="@MoIcons.Braces"
-                       OnClick="() => ExecuteAsync(TextTransformOperation.FormatJson)">@L["TextJson:Operations:FormatJson"]</MudButton>
+            <button type="button" class="mo-button mo-vl-button" data-tone="primary" data-variant="filled"
+                    @onclick="() => ExecuteAsync(TextTransformOperation.FormatJson)">
+                <MoIcon Icon="@MoIcons.Braces" />@L["TextJson:Operations:FormatJson"]
+            </button>
             <button type="button" class="ut-tx-decode mo-vl-soft-action mo-vl-role--info" @onclick="() => ExecuteAsync(TextTransformOperation.DecodeEscapedText)">
                 <MoIcon Icon="@MoIcons.Wand" Size="15px" />@L["TextJson:Operations:DecodeEscapedText"]
             </button>
-            <MudButton Class="mo-vl-button" Ripple="false" Variant="Variant.Outlined" StartIcon="@MoIcons.Minimize"
-                       OnClick="() => ExecuteAsync(TextTransformOperation.MinifyJson)">@L["TextJson:Operations:MinifyJson"]</MudButton>
+            <button type="button" class="mo-button mo-vl-button" data-variant="outlined"
+                    @onclick="() => ExecuteAsync(TextTransformOperation.MinifyJson)">
+                <MoIcon Icon="@MoIcons.Minimize" />@L["TextJson:Operations:MinifyJson"]
+            </button>
         </div>
         <div class="ut-tx-tools-right">
-            <MudButton Class="mo-vl-button" Ripple="false" Variant="Variant.Outlined" Size="Size.Small" StartIcon="@MoIcons.Rows"
-                       aria-pressed="@Pressed(_wrapLines)" OnClick="() => _wrapLines = !_wrapLines">@L["TextJson:Wrap"]</MudButton>
-            <MudButton Class="mo-vl-button" Ripple="false" Variant="Variant.Text" Size="Size.Small" StartIcon="@MoIcons.Delete"
-                       Disabled="@IsEmpty" OnClick="Clear">@L["TextJson:Clear"]</MudButton>
+            <button type="button" class="mo-button mo-vl-button" data-variant="outlined" data-size="small"
+                    @onclick="() => _wrapLines = !_wrapLines"
+                    aria-pressed="@Pressed(_wrapLines)">
+                <MoIcon Icon="@MoIcons.Rows" />@L["TextJson:Wrap"]
+            </button>
+            <button type="button" class="mo-button mo-vl-button" data-variant="text" data-size="small"
+                    disabled="@IsEmpty" @onclick="Clear">
+                <MoIcon Icon="@MoIcons.Delete" />@L["TextJson:Clear"]
+            </button>
         </div>
     </div>
 
@@ -41,7 +50,7 @@
         </div>
     }
 
-    <div class="ut-tx-grid" @ref="_editors">
+    <div class="ut-tx-grid">
         <section class="mo-vl-surface ut-pane" aria-labelledby="ut-input-heading">
             <header class="ut-pane-head is-input">
                 <span class="mo-vl-tile mo-vl-role--primary"><MoIcon Icon="@MoIcons.Edit" Size="15px" /></span>
@@ -113,7 +122,6 @@
 @code {
     [Parameter] public string? Sheet { get; set; }
 
-    private ElementReference _editors;
     private ElementReference _inputEditor;
     private ElementReference _outputHeading;
     private ElementReference _errorHeading;
@@ -121,6 +129,7 @@
     private string? _announcement;
     private long _focusRevision;
     private bool _wrapLines = true;
+    private bool _focusRestoredDraft;
     private bool _disposed;
 
     private bool IsEmpty => State.InputText.Length == 0 && State.LastResult is null && State.ErrorMessage is null;
@@ -179,21 +188,18 @@
         RequestFocus(FocusTarget.Input);
     }
 
-    private async Task RestoreInput((string Input, ElementReference DrawerHeading) snapshot)
+    private void RestoreInput(string input)
     {
-        try
-        {
-            const string modulePath = "./_content/Monica.Utilities.UI/UIUtilities/Components/TextTransformPanel.razor.js";
-            await using var module = await JS.InvokeAsync<IJSObjectReference>("import", modulePath);
-            if (_disposed) return;
-            await module.InvokeVoidAsync("focusDraftAfterDismissal", snapshot.DrawerHeading, _inputEditor);
-        }
-        catch (JSDisconnectedException) { return; }
-        catch (OperationCanceledException) when (_disposed) { return; }
-
-        if (_disposed) return;
-        State.InputText = snapshot.Input;
+        State.InputText = input;
+        _focusRestoredDraft = true;
         CloseSheet();
+    }
+
+    protected override void OnParametersSet()
+    {
+        if (!_focusRestoredDraft || !string.IsNullOrEmpty(Sheet)) return;
+        _focusRestoredDraft = false;
+        RequestFocus(FocusTarget.Input);
     }
 
     private void RequestFocus(FocusTarget target)
@@ -211,16 +217,13 @@
         {
             if (target == FocusTarget.Output)
             {
-                var bounds = await _editors.MudGetBoundingClientRectAsync();
-                if (_disposed || revision != _focusRevision || bounds.Width > 780) return;
+                const string path = "./_content/Monica.Utilities.UI/UIUtilities/Components/TextTransformPanel.razor.js";
+                await using var module = await JS.InvokeAsync<IJSObjectReference>("import", path);
+                if (!_disposed && revision == _focusRevision)
+                    await module.InvokeVoidAsync("focusStackedOutput", _inputEditor, _outputHeading);
+                return;
             }
-            var element = target switch
-            {
-                FocusTarget.Input => _inputEditor,
-                FocusTarget.Error => _errorHeading,
-                _ => _outputHeading
-            };
-            await element.FocusAsync();
+            await (target == FocusTarget.Input ? _inputEditor : _errorHeading).FocusAsync();
         }
         catch (JSDisconnectedException) { }
         catch (OperationCanceledException) when (_disposed) { }

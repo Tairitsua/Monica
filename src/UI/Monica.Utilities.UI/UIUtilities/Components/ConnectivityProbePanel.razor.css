@@ -32,6 +32,8 @@
 }
 .ut-input::placeholder { color: var(--mo-color-text-muted); }
 .ut-input:focus-visible { box-shadow: inset 0 0 0 1.5px var(--mo-color-accent); }
+.ut-input[aria-invalid="true"] { box-shadow: inset 0 0 0 1.5px var(--mo-color-error); }
+.ut-input-errors { display: grid; gap: 4px; font-size: 13px; color: var(--mo-color-error); }
 .ut-input:disabled { opacity: .6; background: var(--mo-color-surface-muted); }
 
 .ut-cmd-actions {
