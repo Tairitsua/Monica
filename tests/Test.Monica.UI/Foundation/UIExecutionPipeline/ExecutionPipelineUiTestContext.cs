@@ -24,7 +24,7 @@ internal sealed class ExecutionPipelineUiTestContext : BunitContext
     {
         JSInterop.Mode = JSRuntimeMode.Loose;
         Services.AddMudServices();
-        Services.AddOptions<global::Monica.Modules.ModuleShellUIOption>();
+        Services.AddOptions<global::Monica.Modules.ModuleUIConsoleOption>();
         Services.AddOptions<global::Monica.Modules.ModuleClockOption>();
         Services.AddSingleton<global::Monica.UI.Shared.Services.MoTimeFormatter>();
         Services.AddSingleton<IStringLocalizer<ExecutionPipelineResource>, EchoStringLocalizer<ExecutionPipelineResource>>();

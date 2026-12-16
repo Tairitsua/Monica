@@ -6,7 +6,7 @@
 @inject NavigationManager Navigation
 @inject MoTimeFormatter Time
 @inject IStringLocalizer<ObservableInstanceResource> L
-@inject IOptions<ModuleShellUIOption> Shell
+@inject Monica.Core.IMonicaApplicationOptions ApplicationIdentity
 @inject IJSRuntime JS
 @inject IDialogService Dialogs
 @inject ISnackbar Snackbar
@@ -19,7 +19,7 @@
             </span>
             <MoCopyButton Value="@Environment.MachineName" Label="@L["Design:CopyHost", Environment.MachineName]">
                 <MoIcon Icon="@MoIcons.Server" Size="13px" />
-                <span>@L["Design:ScopeChip", Shell.Value.GetAppName()]</span>
+                <span>@L["Design:ScopeChip", ApplicationIdentity.ResolveAppName(fallback: nameof(Monica))]</span>
             </MoCopyButton>
             <span class="mo-vl-capsule mo-vl-capsule--outline mo-vl-role--neutral" title="@Time.TimeZone.Id">
                 @L["Design:TzChip", Time.FormatZoneLabel(Workspace.Evidence?.ReadAt)]

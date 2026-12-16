@@ -4,7 +4,6 @@
 @using Monica.UI.Shell.State
 @using Monica.UI.Theming
 @inject ThemeState ThemeService
-@inject ShellState Shell
 @inject IStringLocalizer<SharedResource> L
 @implements IAsyncDisposable
 
@@ -35,41 +34,44 @@
                 </div>
             </section>
 
-            <section class="theme-dialog__section" aria-labelledby="appearance-navigation-heading">
-                <h3 id="appearance-navigation-heading">@L["Theme:NavigationLayout"]</h3>
-                <div class="theme-dialog__layouts" role="group" aria-labelledby="appearance-navigation-heading">
-                    <div class="theme-dialog__layout-wrapper">
-                        <button type="button" class="@GetLayoutClass(ShellNavigationLayout.Sidebar)"
-                                   disabled="@SelectionDisabled"
-                                   aria-pressed="@(_layout == ShellNavigationLayout.Sidebar ? "true" : "false")"
-                                   @onclick="() => SetLayout(ShellNavigationLayout.Sidebar)">
-                            <span class="theme-dialog__layout-illustration theme-dialog__layout-illustration--sidebar" aria-hidden="true">
-                                <span class="theme-dialog__layout-header"></span><span class="theme-dialog__layout-navigation"></span><span class="theme-dialog__layout-body"></span>
-                            </span>
-                            <span class="theme-dialog__layout-copy"><strong>@L["Theme:Sidebar"]</strong><small>@L["Theme:SidebarDescription"]</small></span>
-                            @if (_layout == ShellNavigationLayout.Sidebar)
-                            {
-                                <MoIcon Icon="@MoIcons.Success" Size="20px" Class="theme-dialog__layout-check" />
-                            }
-                        </button>
+            @if (Shell is not null)
+            {
+                <section class="theme-dialog__section" aria-labelledby="appearance-navigation-heading">
+                    <h3 id="appearance-navigation-heading">@L["Theme:NavigationLayout"]</h3>
+                    <div class="theme-dialog__layouts" role="group" aria-labelledby="appearance-navigation-heading">
+                        <div class="theme-dialog__layout-wrapper">
+                            <button type="button" class="@GetLayoutClass(ShellNavigationLayout.Sidebar)"
+                                       disabled="@SelectionDisabled"
+                                       aria-pressed="@(_layout == ShellNavigationLayout.Sidebar ? "true" : "false")"
+                                       @onclick="() => SetLayout(ShellNavigationLayout.Sidebar)">
+                                <span class="theme-dialog__layout-illustration theme-dialog__layout-illustration--sidebar" aria-hidden="true">
+                                    <span class="theme-dialog__layout-header"></span><span class="theme-dialog__layout-navigation"></span><span class="theme-dialog__layout-body"></span>
+                                </span>
+                                <span class="theme-dialog__layout-copy"><strong>@L["Theme:Sidebar"]</strong><small>@L["Theme:SidebarDescription"]</small></span>
+                                @if (_layout == ShellNavigationLayout.Sidebar)
+                                {
+                                    <MoIcon Icon="@MoIcons.Success" Size="20px" Class="theme-dialog__layout-check" />
+                                }
+                            </button>
+                        </div>
+                        <div class="theme-dialog__layout-wrapper">
+                            <button type="button" class="@GetLayoutClass(ShellNavigationLayout.Topbar)"
+                                       disabled="@SelectionDisabled"
+                                       aria-pressed="@(_layout == ShellNavigationLayout.Topbar ? "true" : "false")"
+                                       @onclick="() => SetLayout(ShellNavigationLayout.Topbar)">
+                                <span class="theme-dialog__layout-illustration theme-dialog__layout-illustration--topbar" aria-hidden="true">
+                                    <span class="theme-dialog__layout-header"></span><span class="theme-dialog__layout-navigation"></span><span class="theme-dialog__layout-body"></span>
+                                </span>
+                                <span class="theme-dialog__layout-copy"><strong>@L["Theme:Topbar"]</strong><small>@L["Theme:TopbarDescription"]</small></span>
+                                @if (_layout == ShellNavigationLayout.Topbar)
+                                {
+                                    <MoIcon Icon="@MoIcons.Success" Size="20px" Class="theme-dialog__layout-check" />
+                                }
+                            </button>
+                        </div>
                     </div>
-                    <div class="theme-dialog__layout-wrapper">
-                        <button type="button" class="@GetLayoutClass(ShellNavigationLayout.Topbar)"
-                                   disabled="@SelectionDisabled"
-                                   aria-pressed="@(_layout == ShellNavigationLayout.Topbar ? "true" : "false")"
-                                   @onclick="() => SetLayout(ShellNavigationLayout.Topbar)">
-                            <span class="theme-dialog__layout-illustration theme-dialog__layout-illustration--topbar" aria-hidden="true">
-                                <span class="theme-dialog__layout-header"></span><span class="theme-dialog__layout-navigation"></span><span class="theme-dialog__layout-body"></span>
-                            </span>
-                            <span class="theme-dialog__layout-copy"><strong>@L["Theme:Topbar"]</strong><small>@L["Theme:TopbarDescription"]</small></span>
-                            @if (_layout == ShellNavigationLayout.Topbar)
-                            {
-                                <MoIcon Icon="@MoIcons.Success" Size="20px" Class="theme-dialog__layout-check" />
-                            }
-                        </button>
-                    </div>
-                </div>
-            </section>
+                </section>
+            }
 
             <section class="theme-dialog__section theme-dialog__section--catalog" aria-labelledby="appearance-theme-heading">
                 <div class="theme-dialog__section-heading">
@@ -137,17 +139,19 @@
     private readonly object _lifetimeGate = new();
     private TaskCompletionSource? _applyCompletion;
 
+    [CascadingParameter] private ShellState? Shell { get; set; }
+
     [CascadingParameter]
     private MoDialogSession Session { get; set; } = null!;
 
-    private bool HasChanges => _themeKind != ThemeService.CurrentThemeKind || _isDarkMode != ThemeService.Preference.IsDarkMode || _layout != Shell.Layout;
+    private bool HasChanges => _themeKind != ThemeService.CurrentThemeKind || _isDarkMode != ThemeService.Preference.IsDarkMode || Shell is not null && _layout != Shell.Layout;
     private bool SelectionDisabled => _applying || _retired || Session.Completion.IsCompleted;
 
     protected override void OnInitialized()
     {
         _themeKind = ThemeService.CurrentThemeKind;
         _isDarkMode = ThemeService.Preference.IsDarkMode;
-        _layout = Shell.Layout;
+        _layout = Shell?.Layout ?? default;
         _themeOptions = ThemeDisplayTextProvider.GetThemeOptions(L);
     }
 
@@ -195,7 +199,7 @@
         try
         {
             ThemeService.SetTheme(submitted.Theme, submitted.Dark);
-            await Shell.SetLayoutAsync(submitted.Layout);
+            if (Shell is not null) await Shell.SetLayoutAsync(submitted.Layout);
             // Complete the owned mutation before the outlet can dispose this component.
             completion.TrySetResult();
             lock (_lifetimeGate)

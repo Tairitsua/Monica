@@ -221,10 +221,10 @@ public sealed class PageRouteViewTests
         tracker = new RouteInstantiationTracker();
         var registry = new PageRegistry();
         ConsoleCategories.Register(registry);
-        var shellOptions = new ModuleShellUIOption();
-        ModuleAContributor.Register(shellOptions, addToNav);
-        ModuleBContributor.Register(shellOptions);
-        if (!addProductAssembly) shellOptions.ApplyNavigation(registry);
+        var consoleOptions = new ModuleUIConsoleOption();
+        ModuleAContributor.Register(consoleOptions, addToNav);
+        ModuleBContributor.Register(consoleOptions);
+        if (!addProductAssembly) consoleOptions.ApplyNavigation(registry);
         if (addProductAssembly)
         {
             registry.AddHostPageAssembly(typeof(UnregisteredTestPage).Assembly);
@@ -238,7 +238,7 @@ public sealed class PageRouteViewTests
         context.Services.AddScoped<PageAccessEvaluator>();
         if (includeShellState)
         {
-            context.Services.AddSingleton(new ShellState(Options.Create(shellOptions), Substitute.For<IBrowserStorage>()));
+            context.Services.AddSingleton(new ShellState(Options.Create(new ModuleShellUIOption()), Substitute.For<IBrowserStorage>()));
             context.Services.AddCascadingValue(provider => new PagePresentation(provider.GetRequiredService<ShellState>().SyncRoute));
         }
         return context;
@@ -308,7 +308,7 @@ public sealed class PageRouteViewTests
 
     private sealed class ModuleAContributor
     {
-        public static void Register(ModuleShellUIOption options, bool addToNav)
+        public static void Register(ModuleUIConsoleOption options, bool addToNav)
         {
             options.ConfigureNavigation(registry =>
             {
@@ -325,7 +325,7 @@ public sealed class PageRouteViewTests
 
     private sealed class ModuleBContributor
     {
-        public static void Register(ModuleShellUIOption options)
+        public static void Register(ModuleUIConsoleOption options)
         {
             options.ConfigureNavigation(static registry =>
                 registry.RegisterPage<ModuleBPrimaryPage>("mod-b/primary", "Module B Primary", addToNav: true));

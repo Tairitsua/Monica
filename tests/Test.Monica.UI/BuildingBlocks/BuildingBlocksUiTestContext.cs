@@ -19,7 +19,7 @@ internal sealed class BuildingBlocksUiTestContext : BunitContext
         JSInterop.Mode = JSRuntimeMode.Loose;
         Services.AddMudServices();
         Services.AddScoped<MoNotifications>();
-        Services.AddOptions<global::Monica.Modules.ModuleShellUIOption>();
+        Services.AddOptions<global::Monica.Modules.ModuleUIConsoleOption>();
         Services.AddOptions<global::Monica.Modules.ModuleClockOption>();
         Services.AddSingleton<global::Monica.UI.Shared.Services.MoTimeFormatter>();
         Services.AddSingleton<IStringLocalizer<BuildingBlocksResource>, EchoStringLocalizer<BuildingBlocksResource>>();

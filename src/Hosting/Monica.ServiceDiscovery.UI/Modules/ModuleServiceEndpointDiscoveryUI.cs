@@ -18,7 +18,7 @@ public sealed class ModuleServiceEndpointDiscoveryUI : MonicaModule<ModuleServic
     {
         module.Require<ModuleServiceEndpointDiscovery>();
         module.Require<ModuleLocalization, ModuleLocalizationOption>(o => o.AddResource<ServiceDiscoveryUIResource>());
-        module.Require<ModuleShellUI, ModuleShellUIOption>(o => o.ConfigureNavigation(n =>
+        module.Require<ModuleUIConsole, ModuleUIConsoleOption>(o => o.ConfigureNavigation(n =>
         {
             var category = n.RegisterLocalizedCategory<ServiceDiscoveryUIResource>(
                 NavigationCategory.Value, "Navigation:Category", 100,

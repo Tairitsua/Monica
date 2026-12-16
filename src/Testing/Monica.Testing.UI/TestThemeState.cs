@@ -8,4 +8,4 @@ namespace Monica.Testing.UI;
 /// A deterministic light Console theme for tests. State transitions use the production contract
 /// without browser storage, JavaScript or a document host.
 /// </summary>
-public sealed class TestThemeState() : ThemeState(Options.Create(new ModuleUIOption()));
+public sealed class TestThemeState() : ThemeState(Options.Create(new ModuleUIConsoleOption()));

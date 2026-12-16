@@ -56,7 +56,7 @@ public class ModuleSignalRUI : MonicaModule<ModuleSignalRUIOption>, IUIModule
                 typeof(ModuleSignalRUI)));
         module.Require<ModuleLocalization, ModuleLocalizationOption>(
             static option => option.AddResource<SignalRResource>());
-        module.Require<ModuleShellUI, ModuleShellUIOption>(static option =>
+        module.Require<ModuleUIConsole, ModuleUIConsoleOption>(static option =>
             option.ConfigureNavigation(static registry =>
             {
                 var category = registry.RegisterLocalizedCategory<SignalRResource>(

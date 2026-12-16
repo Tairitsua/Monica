@@ -54,7 +54,7 @@ public class ModuleEventBusUI : MonicaModule<ModuleEventBusUIOption>, IWebHostRe
         module.Require<ModuleSystem>();
         module.Require<ModuleResultEnvelope>();
         module.Require<ModuleLocalization, ModuleLocalizationOption>(static option => option.AddResource<EventBusResource>());
-        module.Require<ModuleShellUI, ModuleShellUIOption>(static option =>
+        module.Require<ModuleUIConsole, ModuleUIConsoleOption>(static option =>
             option.ConfigureNavigation(static registry =>
             {
                 var category = registry.RegisterLocalizedCategory<EventBusResource>(

@@ -81,7 +81,7 @@ public partial class ConnectivityProbePanel
     private RenderFragment Finding(ConnectivityProbeView view)
     {
         var result = view.Result;
-        var origin = Strong(ShellOptions.Value.GetAppId());
+        var origin = Strong(ApplicationIdentity.ResolveAppId());
         var target = Code(result.Endpoint);
         var resolved = view.IsIpLiteral ? Text(L["Pipeline:IpLiteral"])
             : Mark(MoVisualRole.Info, L["Finding:Addresses", result.ResolvedAddresses.Count]);

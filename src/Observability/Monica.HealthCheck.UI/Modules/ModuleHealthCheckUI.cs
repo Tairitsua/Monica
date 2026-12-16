@@ -45,7 +45,7 @@ public sealed class ModuleHealthCheckUI : MonicaModule<ModuleHealthCheckUIOption
         module.Require<ModuleHealthCheck>();
         module.Require<ModuleLocalization, ModuleLocalizationOption>(
             static option => option.AddResource<HealthCheckResource>());
-        module.Require<ModuleShellUI, ModuleShellUIOption>(static option =>
+        module.Require<ModuleUIConsole, ModuleUIConsoleOption>(static option =>
             option.ConfigureNavigation(static registry =>
             {
                 var category = registry.RegisterLocalizedCategory<HealthCheckResource>(

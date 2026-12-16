@@ -6,7 +6,7 @@
 @using Monica.UI.Shared.Components.Visual
 @using Monica.UI.Shared.Services
 @inject IServiceProvider Services
-@inject IOptions<ModuleShellUIOption> Shell
+@inject Monica.Core.IMonicaApplicationOptions ApplicationIdentity
 @inject NavigationManager Navigation
 @inject IStringLocalizer<MemoryAnalysisResource> L
 @inject IStringLocalizer<ProfilingResource> ProfilingL
@@ -122,7 +122,7 @@
     private MemoryAnalysisPageState? _state;
     private bool _reading = true;
     private bool _retired;
-    private string AppId => Shell.Value.GetAppId();
+    private string AppId => ApplicationIdentity.ResolveAppId();
 
     protected override void OnInitialized() => _state = Services.GetService<MemoryAnalysisPageState>();
 

@@ -38,7 +38,7 @@ public class ModuleBuildingBlocksUI : MonicaModule<ModuleBuildingBlocksUIOption>
         module.Require<ModuleBuildingBlocks>();
         module.Require<ModuleLocalization, ModuleLocalizationOption>(
             static option => option.AddResource<BuildingBlocksResource>());
-        module.Require<ModuleShellUI, ModuleShellUIOption>(static option =>
+        module.Require<ModuleUIConsole, ModuleUIConsoleOption>(static option =>
             option.ConfigureNavigation(static registry =>
             {
                 var category = registry.RegisterLocalizedCategory<BuildingBlocksResource>(

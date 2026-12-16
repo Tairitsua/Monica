@@ -472,7 +472,7 @@ public sealed class MoMarkdownCodeTests
         context.Services.AddScoped<global::Monica.UI.Shared.Components.Dialogs.MoNotifications>();
         context.Services.AddSingleton<IStringLocalizer<SharedResource>, EchoStringLocalizer<SharedResource>>();
         context.Services.AddSingleton<IStringLocalizer<AIResource>, EchoStringLocalizer<AIResource>>();
-        context.Services.AddSingleton(new ThemeState(Options.Create(new ModuleUIOption())));
+        context.Services.AddSingleton(new ThemeState(Options.Create(new ModuleUIConsoleOption())));
         context.Services.AddSingleton<IMoMarkdownAssetResolver, PassThroughMarkdownAssetResolver>();
         return context;
     }

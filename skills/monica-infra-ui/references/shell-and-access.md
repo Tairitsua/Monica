@@ -4,7 +4,7 @@ The default Shell is optional. For foundation-only or business-application compo
 
 ## Register the shell and feature UI modules
 
-Use `Monica.UI` for the foundation and Shell; the example also references `Monica.Core.UI` for its diagnostic page. Register `AddUIShell()` and feature UI modules inside `builder.AddMonica(...)`, then complete the web host lifecycle with `app.UseMonica()` and `app.MapMonica()`:
+Use `Monica.UI` for the Console and optional Shell. The example also references `Monica.Core.UI` for its diagnostic page. Register `AddUIShell()` and feature UI modules inside `builder.AddMonica(...)`, then complete the web host lifecycle with `app.UseMonica()` and `app.MapMonica()`:
 
 ```csharp
 using Monica.Core.Modularity.Extensions;
@@ -29,14 +29,14 @@ app.MapMonica();
 app.Run();
 ```
 
-- Many feature UI modules declare their own shell dependency; call `AddUIShell(...)` explicitly when setting host-wide options. Always register the underlying capability module alongside its UI module.
-- `ModuleShellUIOption.AppName`, `AppId`, and `AppVersion` override the host identity shown in the shell.
+- UI workbenches request `ModuleUIConsole`. This enables the Console document, the shared page catalog, themes, dialogs and Clock. A workbench can run alone with a body-only layout. Call `AddUIShell(...)` once to add navigation and the home resolver. Keep each capability’s own registration prerequisites.
+- `ModuleShellUIOption.AppName`, `AppId`, and `AppVersion` override the brand shown in the Shell. Workbench identity and exports use the application configured through `ConfigureApplication`.
 - `DefaultNavigationLayout` defaults to `ShellNavigationLayout.Sidebar` (`Topbar` is the alternative; `MaxVisibleCategories` defaults to `10`). Browser preferences saved under `mo:shell:preferences` override host defaults after interactive render.
 - `EnableNavBarSearch` defaults to `true` (Ctrl/Cmd+K registered-page palette). Set `false` to disable, or configure `NavBarSearchAction` to substitute a host-owned callback. Search is a navigation aid, never an authorization gate.
 
 ## Runtime focus mode and home destination
 
-Alt+Shift+F or the toolbar toggles focus without remounting the page. Overrides are circuit-local, scoped per UI module contribution (all pages registered by one `ConfigureNavigation` owner share a scope, or pass an explicit `focusScope` to unify companion modules across one workbench or isolate a single page; unregistered host pages scope by component type), and not stored in Shell preferences. Register `defaultFocusMode: true` for a default-focus page; dispose the `ShellState.RegisterFocusModeExitOwner()` token when a page-owned exit retires. `AddUIHost()` alone retains its body layout.
+Alt+Shift+F or the toolbar toggles focus without remounting the page. Overrides are circuit-local, scoped per UI module contribution (all pages registered by one `ConfigureNavigation` owner share a scope, or pass an explicit `focusScope` to unify companion modules across one workbench or isolate a single page; unregistered host pages scope by component type), and not stored in Shell preferences. Register `defaultFocusMode: true` for a default-focus page. Read `[CascadingParameter] ShellState? Shell` and only show focus controls when present. Dispose the `ShellState.RegisterFocusModeExitOwner()` token when a page-owned exit retires. Use the optional `PagePresentation.ResolveHomeAsync` for a home link. `AddUIHost()` alone retains its body layout.
 
 `AddUIShell()` needs only `Monica.UI`. Reference `Monica.Core.UI` for the optional module system, dependency injection, execution pipeline, observable instance and system information workbenches.
 
@@ -66,12 +66,12 @@ The default child fragment also renders on success. The component reevaluates wh
 
 ## Contribute module navigation and routes
 
-UI modules register categories and pages during `Describe(ModuleDescriptor module)` via `ModuleShellUIOption.ConfigureNavigation(...)` (`RegisterPage` / `RegisterLocalizedPage` / `RegisterCategory` / `RegisterLocalizedCategory`):
+UI modules register categories and pages during `Describe(ModuleDescriptor module)` via `ModuleUIConsoleOption.ConfigureNavigation(...)` (`RegisterPage` / `RegisterLocalizedPage` / `RegisterCategory` / `RegisterLocalizedCategory`):
 
 ```csharp
 module.Require<ModuleLocalization, ModuleLocalizationOption>(
     static options => options.AddResource<ExampleResource>());
-module.Require<ModuleShellUI, ModuleShellUIOption>(static options =>
+module.Require<ModuleUIConsole, ModuleUIConsoleOption>(static options =>
     options.ConfigureNavigation(static registry =>
     {
         var diagnostics = registry.RegisterLocalizedCategory<ExampleResource>(

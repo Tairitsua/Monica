@@ -32,7 +32,7 @@ public class ModuleFileOpsUI : MonicaModule<ModuleFileOpsUIOption>, IUIModule
         module.Require<ModuleFileOps>();
         module.Require<ModuleLocalization, ModuleLocalizationOption>(
             static option => option.AddResource<FileOpsUIResource>());
-        module.Require<ModuleShellUI, ModuleShellUIOption>(static option =>
+        module.Require<ModuleUIConsole, ModuleUIConsoleOption>(static option =>
             option.ConfigureNavigation(static registry =>
             {
                 var category = registry.RegisterLocalizedCategory<FileOpsUIResource>(

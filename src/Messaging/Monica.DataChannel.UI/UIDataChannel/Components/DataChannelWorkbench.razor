@@ -2,7 +2,7 @@
 @using Monica.Modules
 @using Monica.UI.Shared.Components.Navigation
 @using Monica.UI.Shared.Services
-@inject IOptions<ModuleShellUIOption> Shell
+@inject Monica.Core.IMonicaApplicationOptions ApplicationIdentity
 @inject MoTimeFormatter UiTime
 
 @{
@@ -18,7 +18,7 @@
     <MoPageMasthead Title="@title" Crumb="@L["Design:Eyebrow"]" Icon="@(Exceptions ? MoIcons.Warning : MoIcons.Route)">
         <Meta>
             <span class="dc-state @posture.Role.ToCssClass()" role="status"><span class="status-dot" aria-hidden="true"></span>@posture.Label</span>
-            <span class="dc-outline-chip mono" title="@Environment.MachineName">@L["Design:HostChip"] · @Shell.Value.GetAppName()</span>
+            <span class="dc-outline-chip mono" title="@Environment.MachineName">@L["Design:HostChip"] · @ApplicationIdentity.ResolveAppName(fallback: nameof(Monica))</span>
             <span class="dc-outline-chip" title="@UiTime.TimeZone.Id">@L["Design:TzChip"] · @UiTime.FormatZoneLabel(capture?.CapturedAt)</span>
         </Meta>
         <Actions>

@@ -3,7 +3,7 @@
 @inject IStringLocalizer<UtilitiesResource> L
 @inject ConnectivityProbeState State
 @inject IOptions<ModuleUtilitiesUIOption> UiOptions
-@inject IOptions<ModuleShellUIOption> ShellOptions
+@inject Monica.Core.IMonicaApplicationOptions ApplicationIdentity
 @inject NavigationManager Navigation
 @implements IAsyncDisposable
 
@@ -165,7 +165,7 @@
             }
         </div>
 
-        <ConnectivityPipelineTrace Run="@State.LatestRun" Draft="@draft" Endpoint="@endpoint" Origin="@ShellOptions.Value.GetAppId()"
+        <ConnectivityPipelineTrace Run="@State.LatestRun" Draft="@draft" Endpoint="@endpoint" Origin="@ApplicationIdentity.ResolveAppId()"
                                    SelectedStage="@selectedStage" IsBusy="@State.IsBusy" OnSelect="SelectStage"
                                    OnEscalate="LoadEscalation" OnEvidence='() => ShowSheet("evidence")'
                                    Summary="@(view is not null ? ResultSummary(view.Result) : null)" />

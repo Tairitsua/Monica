@@ -24,7 +24,7 @@ public sealed class ModuleJobSchedulerUITests
 
         dependencies.Should().Contain(typeof(ModuleLocalization));
         dependencies.Should().Contain(typeof(ModuleJobScheduler));
-        dependencies.Should().Contain(typeof(ModuleShellUI));
+        dependencies.Should().Contain(typeof(ModuleUIConsole));
         dependencies.Should().NotContain(typeof(ModuleStackTraceUI));
     }
 
@@ -92,7 +92,7 @@ public sealed class ModuleJobSchedulerUITests
                 options.Add(
                     typeof(ModuleJobSchedulerUI).Assembly,
                     typeof(ModuleJobScheduler).Assembly,
-                    typeof(ModuleShellUI).Assembly);
+                    typeof(ModuleUIConsole).Assembly);
             });
             monica.AddJobScheduler()
                 .UseInMemoryStore()

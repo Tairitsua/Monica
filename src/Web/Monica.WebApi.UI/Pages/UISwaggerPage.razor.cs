@@ -5,6 +5,7 @@ using Microsoft.Extensions.Options;
 using Microsoft.JSInterop;
 using Monica.Modules;
 using Monica.UI.Shell.State;
+using Monica.UI.Hosting;
 using Monica.UI.Shell.Support;
 using Monica.WebApi.UI.Localization;
 using Monica.WebApi.UI.UISwagger.Components;
@@ -21,12 +22,12 @@ public partial class UISwaggerPage
     [Inject] private IStringLocalizer<SwaggerUiResource> L { get; set; } = null!;
     [Inject] public SwaggerWorkbenchSession Session { get; set; } = null!;
     [Inject] public SwaggerCrossDocumentIndex Index { get; set; } = null!;
-    [Inject] public ShellState Shell { get; set; } = null!;
-    [Inject] private ShellHomeResolver HomeResolver { get; set; } = null!;
+    /// <summary>The optional navigation shell. Without it the workspace owns all toolbar actions.</summary>
+    [CascadingParameter] public ShellState? Shell { get; set; }
+    [CascadingParameter] private PagePresentation? Presentation { get; set; }
     [Inject] public NavigationManager Navigation { get; set; } = null!;
     [Inject] private IDialogService DialogService { get; set; } = null!;
     [Inject] private IOptions<ModuleSwaggerUIOption> Options { get; set; } = null!;
-    [Inject] private IOptions<ModuleShellUIOption> ShellOptions { get; set; } = null!;
     [Inject] private IJSRuntime JS { get; set; } = null!;
 
     [Parameter] public string? DocumentName { get; set; }
@@ -62,10 +63,10 @@ public partial class UISwaggerPage
 
     protected override void OnInitialized()
     {
-        _exitOwner = Shell.RegisterFocusModeExitOwner();
+        _exitOwner = Shell?.RegisterFocusModeExitOwner();
         if (!RendererInfo.IsInteractive) return;
         Index.Changed += ExternalChanged;
-        Shell.OnChanged += ExternalChanged;
+        if (Shell is not null) Shell.OnChanged += ExternalChanged;
     }
 
     protected override async Task OnParametersSetAsync()
@@ -92,7 +93,9 @@ public partial class UISwaggerPage
         try
         {
             var token = _lifetime.Token;
-            HomeHref = SwaggerWorkbenchLinks.Resolve(Navigation.BaseUri, await HomeResolver.ResolveHrefAsync("/swagger", token));
+            HomeHref = Presentation?.ResolveHomeAsync is { } resolveHome
+                ? SwaggerWorkbenchLinks.Resolve(Navigation.BaseUri, await resolveHome("/swagger", token))
+                : null;
             if (_disposed || routeVersion != _routeVersion || name is null) return;
 
             // Prime the selected document during prerender. Let the circuit connect before
@@ -146,7 +149,7 @@ public partial class UISwaggerPage
     {
         try
         {
-            await _http!.InvokeVoidAsync("attachWorkspaceHelpers", _callback, _root, ".sw-search input", ShellOptions.Value.EnableNavBarSearch);
+            await _http!.InvokeVoidAsync("attachWorkspaceHelpers", _callback, _root, ".sw-search input", Shell?.EnableNavBarSearch ?? false);
             if (Configuration.PersistAuthorization)
             {
                 foreach (var name in Index.DocumentNames)
@@ -406,7 +409,7 @@ public partial class UISwaggerPage
     {
         _disposed = true;
         Index.Changed -= ExternalChanged;
-        Shell.OnChanged -= ExternalChanged;
+        if (Shell is not null) Shell.OnChanged -= ExternalChanged;
         _exitOwner?.Dispose();
         _lifetime.Cancel();
         if (_quickSearchDialog is { } dialog && !dialog.Result.IsCompleted)

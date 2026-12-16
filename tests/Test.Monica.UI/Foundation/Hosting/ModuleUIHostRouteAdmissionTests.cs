@@ -137,7 +137,7 @@ public sealed class ModuleUIHostRouteAdmissionTests
 
             if (addToNav is { } showInNavigation)
             {
-                builder.AddUIShell(options => options.ConfigureNavigation(registry =>
+                builder.AddUIConsole(options => options.ConfigureNavigation(registry =>
                     registry.RegisterPage<RegisteredTestPage>(RegisteredTestPage.ROUTE, "Registered page", addToNav: showInNavigation)));
             }
         }

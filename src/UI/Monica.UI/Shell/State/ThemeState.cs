@@ -8,7 +8,7 @@ namespace Monica.UI.Shell.State;
 /// Holds one Console circuit's appearance. The document host restores preferences and reports
 /// system changes. Reading theme state never triggers interop or allocates a palette.
 /// </summary>
-public class ThemeState(IOptions<ModuleUIOption> options) : IThemeState
+public class ThemeState(IOptions<ModuleUIConsoleOption> options) : IThemeState
 {
     private bool _systemDarkMode = options.Value.DefaultDarkMode;
 

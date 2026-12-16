@@ -33,7 +33,7 @@ public sealed class ModuleLockerUI : MonicaModule<ModuleLockerUIOption>, IUIModu
     {
         module.Require<ModuleLeaseDiagnostics>();
         module.Require<ModuleLocalization, ModuleLocalizationOption>(options => options.AddResource<LockerResource>());
-        module.Require<ModuleShellUI, ModuleShellUIOption>(options => options.ConfigureNavigation(registry =>
+        module.Require<ModuleUIConsole, ModuleUIConsoleOption>(options => options.ConfigureNavigation(registry =>
         {
             var category = registry.RegisterLocalizedCategory<LockerResource>("Monica.Locker", "Navigation:Category", 15,
                 parentId: BuiltInNavigationCategoryIds.Monitor, icon: MoIcons.Key);

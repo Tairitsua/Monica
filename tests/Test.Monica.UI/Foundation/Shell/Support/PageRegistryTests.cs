@@ -539,12 +539,12 @@ public sealed class PageRegistryTests
     [Fact]
     public void ConfigureNavigation_WhenModulesRegisterPages_ShouldDeriveDistinctModuleFocusScopesPerOwner()
     {
-        var shellOptions = new ModuleShellUIOption();
-        FirstModuleContributor.Register(shellOptions, captureTag: "captured");
-        SecondModuleContributor.Register(shellOptions);
+        var consoleOptions = new ModuleUIConsoleOption();
+        FirstModuleContributor.Register(consoleOptions, captureTag: "captured");
+        SecondModuleContributor.Register(consoleOptions);
 
         var registry = CreateConsoleRegistry();
-        shellOptions.ApplyNavigation(registry);
+        consoleOptions.ApplyNavigation(registry);
         registry.Seal();
 
         var pages = registry.GetRegisteredPages().ToDictionary(static page => page.Route, StringComparer.OrdinalIgnoreCase);
@@ -559,12 +559,12 @@ public sealed class PageRegistryTests
     [Fact]
     public void ConfigureNavigation_WhenExplicitFocusScopeIsProvided_ShouldShareAcrossCompanionModulesAndAllowPageOverride()
     {
-        var shellOptions = new ModuleShellUIOption();
-        FirstModuleContributor.RegisterShared(shellOptions, " /shared.workbench/ ");
-        SecondModuleContributor.RegisterShared(shellOptions, "shared.workbench");
+        var consoleOptions = new ModuleUIConsoleOption();
+        FirstModuleContributor.RegisterShared(consoleOptions, " /shared.workbench/ ");
+        SecondModuleContributor.RegisterShared(consoleOptions, "shared.workbench");
 
         var registry = CreateConsoleRegistry();
-        shellOptions.ApplyNavigation(registry);
+        consoleOptions.ApplyNavigation(registry);
         registry.Seal();
 
         var pages = registry.GetRegisteredPages().ToDictionary(static page => page.Route, StringComparer.OrdinalIgnoreCase);
@@ -582,7 +582,7 @@ public sealed class PageRegistryTests
     public void Register_WhenExplicitFocusScopeIsBlankOrSlashesOnly_ShouldRejectStartupContribution(string invalidScope)
     {
         var registry = CreateConsoleRegistry();
-        var options = new ModuleShellUIOption();
+        var options = new ModuleUIConsoleOption();
 
         var literalPage = () => registry.RegisterPage<TestPage>("literal", "Literal", focusScope: invalidScope);
         var localizedPage = () => registry.RegisterLocalizedPage<TestPage, ThirdPartyResource>(
@@ -651,14 +651,14 @@ public sealed class PageRegistryTests
 
     private sealed class FirstModuleContributor
     {
-        public static void Register(ModuleShellUIOption options, string captureTag)
+        public static void Register(ModuleUIConsoleOption options, string captureTag)
         {
             options.ConfigureNavigation(RegisterStatic);
             options.ConfigureNavigation(registry =>
                 registry.RegisterPage<ThirdTestPage>("mod-a/captured", captureTag));
         }
 
-        public static void RegisterShared(ModuleShellUIOption options, string sharedScope)
+        public static void RegisterShared(ModuleUIConsoleOption options, string sharedScope)
         {
             options.ConfigureNavigation(static registry =>
             {
@@ -686,7 +686,7 @@ public sealed class PageRegistryTests
 
     private sealed class SecondModuleContributor
     {
-        public static void Register(ModuleShellUIOption options)
+        public static void Register(ModuleUIConsoleOption options)
         {
             options.ConfigureNavigation(static registry =>
                 registry.RegisterPage<SecondTestPage>(
@@ -696,7 +696,7 @@ public sealed class PageRegistryTests
                     addToNav: true));
         }
 
-        public static void RegisterShared(ModuleShellUIOption options, string sharedScope)
+        public static void RegisterShared(ModuleUIConsoleOption options, string sharedScope)
         {
             options.ConfigureNavigation(static registry =>
                 registry.RegisterPage<SecondTestPage>("shared/companion", "Companion"),

@@ -1,7 +1,7 @@
 # Page time display
 
 Monica pages format human-readable timestamps through the shell-owned `MoTimeFormatter`
-(`Monica.UI.Shared.Services`). `ModuleShellUI` requires `ModuleClock`; its
+(`Monica.UI.Shared.Services`). `ModuleUIConsole` requires `ModuleClock`; its
 `LocalTimeZone` selects the display timezone independently of the server and browser.
 An unset Clock timezone uses UTC. Configure the deployment timezone explicitly when
 operators work in local wall time:
@@ -10,7 +10,7 @@ operators work in local wall time:
 builder.AddMonica(monica =>
 {
     monica.AddClock(options => options.LocalTimeZone = CommonTimeZone.China);
-    monica.AddUIShell(options =>
+    monica.AddUIConsole(options =>
     {
         options.TimeDisplay.DateTimeFormat = "yyyy-MM-dd HH:mm:ss";
         options.TimeDisplay.DateFormat = "yyyy-MM-dd";
@@ -95,4 +95,4 @@ views, also retain the offset-change distinction required by the range contract.
 
 ## Host registration
 
-Inject the host's `MoTimeFormatter` wherever a page, facade, or presentation helper formats a timestamp. The Shell registers the formatter and its Clock dependency. Custom render and test hosts that compose these services directly must also supply `ModuleShellUIOption` and `ModuleClockOption`.
+Inject the host's `MoTimeFormatter` wherever a page, facade, or presentation helper formats a timestamp. Console registers the formatter and its Clock dependency. Custom render and test hosts that compose these services directly must also supply `ModuleUIConsoleOption` and `ModuleClockOption`.

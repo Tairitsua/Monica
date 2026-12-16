@@ -35,7 +35,7 @@ public class ModuleServiceDiscoveryUI : MonicaModule<ModuleServiceDiscoveryUIOpt
         module.Require<ModuleServiceEndpointDiscoveryUI>();
         module.Require<ModuleLocalization, ModuleLocalizationOption>(
             static option => option.AddResource<ServiceDiscoveryUIResource>());
-        module.Require<ModuleShellUI, ModuleShellUIOption>(static option =>
+        module.Require<ModuleUIConsole, ModuleUIConsoleOption>(static option =>
             option.ConfigureNavigation(static navigation =>
             {
                 var category = ModuleServiceEndpointDiscoveryUI.NavigationCategory;

@@ -7,7 +7,7 @@ namespace Monica.UI.Shared.Services;
 
 /// <summary>
 /// Formats page timestamps in the deployment's Clock timezone (UTC when unset), independently of
-/// the server and browser timezone. Registered as a host-owned singleton by <see cref="ModuleShellUI"/>.
+/// the server and browser timezone. Registered as a host-owned singleton by <see cref="ModuleUIConsole"/>.
 /// Missing values render as an em dash. Wire data, exports and scheduling calculations retain their own contracts.
 /// </summary>
 /// <remarks>
@@ -16,10 +16,10 @@ namespace Monica.UI.Shared.Services;
 /// An explicitly requested offset format requires that wall time to represent a valid DateTimeOffset.
 /// A caller with a known UTC value whose Kind was lost must mark it as UTC before formatting.
 /// Formatting uses the current UI culture on each call; formats are configured through
-/// <see cref="ModuleShellUIOption.TimeDisplay"/>.
+/// <see cref="ModuleUIConsoleOption.TimeDisplay"/>.
 /// </remarks>
 public sealed class MoTimeFormatter(
-    IOptions<ModuleShellUIOption> shellOptions,
+    IOptions<ModuleUIConsoleOption> consoleOptions,
     IOptions<ModuleClockOption> clockOptions)
 {
     /// <summary>Gets the deployment timezone, defaulting to UTC when Clock has no override.</summary>
@@ -43,34 +43,34 @@ public sealed class MoTimeFormatter(
     /// chart; ordinary page timestamps use the configured format.
     /// </summary>
     public string Format(DateTimeOffset? value, string? format = null) => value is { } timestamp
-        ? ToDisplayTime(timestamp).ToString(format ?? shellOptions.Value.TimeDisplay.DateTimeFormat, CultureInfo.CurrentCulture)
+        ? ToDisplayTime(timestamp).ToString(format ?? consoleOptions.Value.TimeDisplay.DateTimeFormat, CultureInfo.CurrentCulture)
         : "—";
 
     /// <summary>Formats an optional DateTime according to its documented Kind semantics.</summary>
     public string Format(DateTime? value, string? format = null) => value is { } timestamp
         ? timestamp.Kind == DateTimeKind.Unspecified
-            ? FormatUnspecified(timestamp, format ?? shellOptions.Value.TimeDisplay.DateTimeFormat)
+            ? FormatUnspecified(timestamp, format ?? consoleOptions.Value.TimeDisplay.DateTimeFormat)
             : Format(new DateTimeOffset(timestamp), format)
         : "—";
 
     /// <summary>Formats the deployment date of an optional instant.</summary>
-    public string FormatDate(DateTimeOffset? value) => Format(value, shellOptions.Value.TimeDisplay.DateFormat);
+    public string FormatDate(DateTimeOffset? value) => Format(value, consoleOptions.Value.TimeDisplay.DateFormat);
 
     /// <summary>Formats the deployment date of an optional DateTime.</summary>
-    public string FormatDate(DateTime? value) => Format(value, shellOptions.Value.TimeDisplay.DateFormat);
+    public string FormatDate(DateTime? value) => Format(value, consoleOptions.Value.TimeDisplay.DateFormat);
 
     /// <summary>Formats the deployment time of an optional instant.</summary>
-    public string FormatTime(DateTimeOffset? value) => Format(value, shellOptions.Value.TimeDisplay.TimeFormat);
+    public string FormatTime(DateTimeOffset? value) => Format(value, consoleOptions.Value.TimeDisplay.TimeFormat);
 
     /// <summary>Formats the deployment time of an optional DateTime.</summary>
-    public string FormatTime(DateTime? value) => Format(value, shellOptions.Value.TimeDisplay.TimeFormat);
+    public string FormatTime(DateTime? value) => Format(value, consoleOptions.Value.TimeDisplay.TimeFormat);
 
     /// <summary>
     /// Formats an already projected wall time without timezone conversion, for a clearly labeled
     /// schedule editor whose calendar timezone can differ from Clock. Ordinary timestamps use <see cref="Format(DateTimeOffset?, string?)"/>.
     /// </summary>
     public string FormatWallTime(DateTimeOffset? value) => value is { } timestamp
-        ? timestamp.ToString(shellOptions.Value.TimeDisplay.DateTimeFormat, CultureInfo.CurrentCulture)
+        ? timestamp.ToString(consoleOptions.Value.TimeDisplay.DateTimeFormat, CultureInfo.CurrentCulture)
         : "—";
 
     /// <summary>

@@ -34,7 +34,7 @@ The application is not running against the published output and Static Web Asset
 
 Inspect `IHostEnvironment.EnvironmentName` or the startup log, the active IDE profile, `ASPNETCORE_ENVIRONMENT`, and `DOTNET_ENVIRONMENT`. Fix the intended local launch configuration and confirm it actually takes effect. Current `ModuleUIHost.ConfigureBuilder` calls `UseStaticWebAssets()` for a non-Production Web host, including Staging; it does not enable build-output mappings for Production. A production deployment should run its complete published output.
 
-If the actual environment is already correct, check that UI hosting is composed, the referenced Razor libraries participate in the build, and the host's static-web-assets manifests contain the requested resources. The [hosting contract](../application-hosting.md) separates `AddUI()` foundation services from `AddUIHost()` document, route, and static-asset hosting. `UseMonica()` and `MapMonica()` complete the native host lifecycle.
+If the actual environment is already correct, check that UI hosting is composed, the referenced Razor libraries participate in the build, and the host's static-web-assets manifests contain the requested resources. The [hosting contract](../application-hosting.md) separates `AddUIConsole()` workbench services from `AddUIHost()` document, route, and static-asset hosting. `UseMonica()` and `MapMonica()` complete the native host lifecycle.
 
 ## Assets load but controls remain inactive
 
