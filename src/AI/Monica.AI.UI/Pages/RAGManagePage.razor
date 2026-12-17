@@ -13,7 +13,8 @@
 }
 @if (QueueChange is { } change)
 {
-    <mo-knowledge-query hidden @key="change" data-from="@change.From" data-to="@change.To"></mo-knowledge-query>
+    <mo-knowledge-query hidden @key="change" data-from="@change.From" data-to="@change.To" data-state="@QueueHistoryState"
+                        @onchange="() => CompleteQueueChange(change)"></mo-knowledge-query>
 }
 <KnowledgeRetrievalWorkspace Route="@PAGE_URL" Title="@K("titles.1")" Busy="@Refreshing" Refresh="RefreshAsync"
                              HasRovingItems="@(Workbench.Snapshot?.Collections.Any(kb => kb.IsBound) == true)"
@@ -168,7 +169,7 @@
             }
             else
             {
-                <KnowledgeQueueLedger Documents="@Queue(bound)" Filter="@QueueFilter" Status="@QueueStatus" Selection="@QueueSelection"
+                <KnowledgeQueueLedger Documents="@Queue(bound)" Filter="@QueueFilter" Status="@QueueStatus" Selection="@QueueSelection" SelectionPending="@(QueueChange is not null)"
                                        Busy="@IsAdmitting" SetFilter='value => SetQueueQuery("q", string.IsNullOrEmpty(value) ? null : value)'
                                        SetStatus='value => SetQueueQuery("status", value)' SetSelection="SetSelected"
                                        Concurrency="@Concurrency" SetConcurrency="value => Concurrency = value" ClearFilters="ClearFilters"

@@ -14,7 +14,8 @@
 }
 @if (QueueChange is { } change)
 {
-    <mo-knowledge-query hidden @key="change" data-from="@change.From" data-to="@change.To"></mo-knowledge-query>
+    <mo-knowledge-query hidden @key="change" data-from="@change.From" data-to="@change.To" data-state="@QueueHistoryState"
+                        @onchange="() => CompleteQueueChange(change)"></mo-knowledge-query>
 }
 <KnowledgeRetrievalWorkspace Route="@PAGE_URL" Title="@PageHeading" Collection="@KnowledgeBaseId" Busy="@Refreshing"
                              HasRovingItems="@(KnowledgeBaseId is null && Workbench.Snapshot?.Collections.Count > 0)"
@@ -375,7 +376,7 @@
             </div>
             @if (_sourceError is not null) { <p class="kr-muted" role="alert">@_sourceError</p> }
         </section>
-        <KnowledgeQueueLedger Documents="@kb.Documents" IsCollection="true" Filter="@QueueFilter" Status="@QueueStatus" Selection="@QueueSelection"
+        <KnowledgeQueueLedger Documents="@kb.Documents" IsCollection="true" Filter="@QueueFilter" Status="@QueueStatus" Selection="@QueueSelection" SelectionPending="@(QueueChange is not null)"
                                Concurrency="@Concurrency" SetConcurrency="value => Concurrency = value" Busy="@(locked || IsAdmitting)"
                                SetFilter='value => SetQueueQuery("q", Clean(value))' SetStatus='value => SetQueueQuery("status", value)' ClearFilters="ClearFilters"
                                SetSelection="SetSelected" OpenEvidence="@(key => OpenEvidence(key))" StartBatches="StartBatchesAsync" StartOne="StartOneAsync"

@@ -73,8 +73,15 @@ export function trackEvidenceFocus(root, open) {
 customElements.define("mo-knowledge-query", class extends HTMLElement {
     connectedCallback() {
         queueMicrotask(() => {
-            if (!this.isConnected || location.href !== new URL(this.dataset.from).href) return;
-            Blazor.navigateTo(this.dataset.to, { replaceHistoryEntry: true });
+            const current = new URL(location.href);
+            current.hash = "";
+            if (!this.isConnected || current.href !== new URL(this.dataset.from).href) return;
+            Blazor.navigateTo(this.dataset.to + location.hash, {
+                replaceHistoryEntry: true,
+                historyEntryState: this.dataset.state
+            });
+            // Undo still supersedes an earlier request. A same-URL replacement need not notify the router.
+            if (this.dataset.from === this.dataset.to) this.dispatchEvent(new Event("change", { bubbles: true }));
         });
     }
 });

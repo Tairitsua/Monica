@@ -45,7 +45,7 @@
                 <button type="button" class="mo-button" data-variant="text" data-size="small"
                         disabled="@(Busy || eligible.Length == 0)" @onclick="@(() => SelectEligibleAsync(eligible))">@K("selectEligible")</button>
                 <button type="button" class="mo-button" data-variant="text" data-size="small"
-                        disabled="@(Busy || targets.Length == 0)" @onclick="ClearSelectionAsync">@K("clearSelection")</button>
+                        disabled="@(Busy || targets.Length == 0)" @onclick="@(() => ClearSelectionAsync(targets))">@K("clearSelection")</button>
                 @if (HiddenCount > 0) { <MoValueMark Role="MoVisualRole.Warning">@K("hiddenSelected", HiddenCount)</MoValueMark> }
                 @if (Selected.Select(d => d.KnowledgeBaseId).Distinct().Count() is > 1 and var targetCount)
                 {
@@ -58,7 +58,7 @@
                 </label>
                 <MoAuthorize Permission="@RAGPermissions.Manage" Context="access">
                     <button type="button" class="mo-button" data-tone="primary" data-variant="filled" data-size="small"
-                            disabled="@(Busy || Selected.Length == 0)"
+                            disabled="@(Busy || SelectionPending || Selected.Length == 0)"
                             @onclick="@(() => StartSelectedAsync(targets))"><MoIcon Icon="@MoIcons.Play" />@K("indexSelected")</button>
                 </MoAuthorize>
             </div>
@@ -186,6 +186,8 @@
     [Parameter] public string[]? Selection { get; set; }
     [Parameter] public int Concurrency { get; set; }
     [Parameter] public bool Busy { get; set; }
+    /// <summary>Blocks batch admission until the visible selection agrees with the route.</summary>
+    [Parameter] public bool SelectionPending { get; set; }
     [Parameter] public RenderFragment? Actions { get; set; }
     [Parameter] public EventCallback<string?> SetFilter { get; set; }
     [Parameter] public EventCallback<string?> SetStatus { get; set; }
@@ -236,17 +238,18 @@
         return SetSelection.InvokeAsync(SelectedKeys.ToArray());
     }
 
-    private Task ClearSelectionAsync()
+    private bool CanApplySelection(DocumentQueueItem[] targets) =>
+        !Busy && targets.Length > 0 && SelectedKeys.SetEquals(targets.Select(Key));
+
+    private Task ClearSelectionAsync(DocumentQueueItem[] targets)
     {
-        if (Busy) return Task.CompletedTask;
+        if (!CanApplySelection(targets)) return Task.CompletedTask;
         SelectedKeys.Clear();
         return SetSelection.InvokeAsync([]);
     }
 
     private Task StartSelectedAsync(DocumentQueueItem[] targets) =>
-        !Busy && targets.Length > 0 && SelectedKeys.SetEquals(targets.Select(Key))
-            ? StartBatches.InvokeAsync(targets)
-            : Task.CompletedTask;
+        !SelectionPending && CanApplySelection(targets) ? StartBatches.InvokeAsync(targets) : Task.CompletedTask;
 
     private Task Open(DocumentQueueItem document, string kind) => OpenEvidence.InvokeAsync(Inspect(kind, document.KnowledgeBaseId, document.Id));
     private Task ChangeConcurrencyAsync(ChangeEventArgs args)
