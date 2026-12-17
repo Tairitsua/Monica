@@ -821,7 +821,13 @@ function mountGraph(container, callbacks) {
                     ev.stopPropagation();
                     callbacks.onInspectNode?.(n.id);
                 })
-                .on("focus", (_, n) => {
+                .on("focus", (ev, n) => {
+                    // Keyboard focus can land on a node outside the current zoomed viewport.
+                    if (ev.currentTarget.matches(":focus-visible")) {
+                        svg.interrupt();
+                        centerFocus(n.id, false);
+                        container.scrollIntoView({ block: "center", inline: "nearest", behavior: "instant" });
+                    }
                     hoveredId = n.id;
                     callbacks.onHoverNode(n.id);
                     applyHighlightState();
