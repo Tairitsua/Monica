@@ -427,8 +427,11 @@ public sealed class SignalRDebugPageState(
     /// <summary>
     /// Invokes the currently selected hub method.
     /// </summary>
-    /// <remarks>Capture the submitted values before authorization. A replacement method, catalog or connection
-    /// invalidates the request. Editing the next connection's route alone leaves the active target unchanged.</remarks>
+    /// <remarks>
+    /// Captures arguments before authorization. Changing the method, refreshing the catalog or starting a new
+    /// browser session invalidates the request. A draft route change or automatic reconnect on the same hub
+    /// keeps the logical session. It must be connected when authorization completes.
+    /// </remarks>
     public async Task<bool> InvokeSelectedMethodAsync()
     {
         if (_disposed || !ConnectionState.IsConnected) return false;

@@ -181,7 +181,7 @@ public sealed class SignalRDebugSessionTests
     [Theory]
     [InlineData("/first")]
     [InlineData("/second")]
-    public async Task InvokeSelectedMethodAsync_WhenConnectionChangesDuringAuthorization_ShouldRejectTheOldAction(string route)
+    public async Task InvokeSelectedMethodAsync_WhenExplicitlyReconnectingDuringAuthorization_ShouldRejectTheOldAction(string route)
     {
         await using var scenario = new StateScenario();
         var state = scenario.State;
@@ -199,6 +199,42 @@ public sealed class SignalRDebugSessionTests
 
         (await pending).Should().BeFalse();
         scenario.Session.Invocations.Should().BeEmpty();
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task InvokeSelectedMethodAsync_WhenTransportReconnectsDuringAuthorization_ShouldRequireTheSameSessionToBeConnected(
+        bool reconnected)
+    {
+        await using var scenario = new StateScenario();
+        var state = scenario.State;
+        await state.InitializeAsync();
+        await state.ConnectAsync("https://host/");
+        state.SelectMethod("Echo");
+        state.MethodParameters["value"] = "23";
+        var decision = scenario.DelaySendPermission();
+        var generation = scenario.Session.ConnectionGeneration;
+
+        var pending = state.InvokeSelectedMethodAsync();
+        scenario.Client.OnConnectionStatusChangedForSession("Reconnecting", generation);
+        if (reconnected)
+        {
+            scenario.Client.OnConnectionStatusChangedForSession("Connected", generation);
+            scenario.Client.SetConnectionIdForSession("replacement-id", generation);
+            state.ConnectionState.ConnectionId.Should().Be("replacement-id");
+        }
+        decision.SetResult(new(true, PermissionFailureKind.None, null));
+
+        (await pending).Should().Be(reconnected);
+        state.ConnectedHubRoute.Should().Be("/first");
+        if (reconnected)
+        {
+            var invocation = scenario.Session.Invocations.Single();
+            invocation.Method.Should().Be("Echo");
+            invocation.Arguments.Should().Equal(23);
+        }
+        else scenario.Session.Invocations.Should().BeEmpty();
     }
 
     [Fact]
