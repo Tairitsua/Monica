@@ -55,23 +55,24 @@
 
     @if (_checked.Length > 0)
     {
-        var canZip = _checked.All(e => e.IsDirectory || e.CanDownload);
-        var canDelete = _checked.All(e => e.CanDelete);
-        var label = L[Browse?.IsTruncated == true ? "Design:BatchSelectedShown" : "Design:BatchSelected", _checked.Length];
+        var selection = _checked;
+        var canZip = selection.All(e => e.IsDirectory || e.CanDownload);
+        var canDelete = selection.All(e => e.CanDelete);
+        var label = L[Browse?.IsTruncated == true ? "Design:BatchSelectedShown" : "Design:BatchSelected", selection.Length];
         <div class="fo-batch" role="region" aria-label="@label">
             <div class="fo-batch-main">
                 <strong>@label</strong>
                 <div class="fo-batch-actions">
                     <button type="button" class="fo-ghost" disabled="@Controller.IsBusy"
-                            @onclick="ClearSelection">@L["Design:BatchClear"]</button>
+                            @onclick="() => ClearSelection(selection)">@L["Design:BatchClear"]</button>
                     <MoAuthorize Permission="@FileOpsPermissions.Download" Context="access">
-                        <button type="button" class="fo-outline" disabled="@(!canZip || Controller.IsBusy)" @onclick="DownloadSelection">
+                        <button type="button" class="fo-outline" disabled="@(!canZip || Controller.IsBusy)" @onclick="() => InvokeSelectionAsync(selection, DownloadSelection)">
                             <MoIcon Icon="@MoIcons.Archive" Size="15px" />@L["Design:BatchZip"]
                         </button>
                     </MoAuthorize>
                     <MoAuthorize Permission="@FileOpsPermissions.Delete" Context="access">
                         <button type="button" class="mo-vl-soft-action mo-vl-role--error"
-                                disabled="@(!canDelete || Controller.IsBusy)" @onclick="DeleteSelection">
+                                disabled="@(!canDelete || Controller.IsBusy)" @onclick="() => InvokeSelectionAsync(selection, DeleteSelection)">
                             <MoIcon Icon="@MoIcons.Delete" Size="15px" />@L["Design:BatchDelete"]
                         </button>
                     </MoAuthorize>
@@ -149,8 +150,9 @@
                         var selected = Controller.IsSelected(entry);
                         <tr @key="entry.FullPath" class="fo-row @(inspected ? "is-inspected" : null) @(selected ? "is-checked" : null)">
                             <td class="fo-col-check">
-                                <input type="checkbox" class="fo-check" checked="@selected" aria-label="@L["Design:ActCheck", entry.Name]"
-                                       disabled="@Controller.IsBusy" @onchange="@((ChangeEventArgs args) => ToggleEntry(entry, args))" />
+                                <input type="checkbox" class="fo-check" @bind:get="selected" @bind:set="value => ToggleEntry(entry, value)"
+                                       aria-label="@L["Design:ActCheck", entry.Name]"
+                                       disabled="@Controller.IsBusy" />
                             </td>
                             <td class="fo-col-name" data-label="@L["Design:ColName"]">
                                 <div class="fo-entry">
@@ -282,9 +284,9 @@
 
     private void UpdateSelection() => _checked = Browse?.Entries.Where(Controller.IsSelected).ToArray() ?? [];
 
-    private void ToggleEntry(FileOpsEntrySummary entry, ChangeEventArgs args)
+    private void ToggleEntry(FileOpsEntrySummary entry, bool selected)
     {
-        Controller.ToggleEntrySelection(entry, args.Value is true);
+        Controller.ToggleEntrySelection(entry, selected);
         UpdateSelection();
     }
 
@@ -294,8 +296,12 @@
         UpdateSelection();
     }
 
-    private void ClearSelection()
+    private Task InvokeSelectionAsync(FileOpsEntrySummary[] selection, EventCallback command) =>
+        Controller.MatchesSelection(selection) ? command.InvokeAsync() : Task.CompletedTask;
+
+    private void ClearSelection(FileOpsEntrySummary[] selection)
     {
+        if (!Controller.MatchesSelection(selection)) return;
         Controller.ClearSelection();
         _restoreFocus = true;
         UpdateSelection();
