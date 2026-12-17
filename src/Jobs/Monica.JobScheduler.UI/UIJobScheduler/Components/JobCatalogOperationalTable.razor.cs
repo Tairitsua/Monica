@@ -180,7 +180,10 @@ public partial class JobCatalogOperationalTable : IAsyncDisposable
         CronDescriptionFormatter.DescribeOrNull(summary.Definition.EffectiveConfiguration.Schedule!.CronExpression, L)
         ?? L["Catalog:Cron:Unavailable"];
 
-    private Task OpenLatestExecutionAsync(string instanceId) => IsDisposed ? Task.CompletedTask
+    private Task DispatchAsync<T>(long revision, EventCallback<T> callback, T value) =>
+        !IsMutating && _paging.IsCurrent(revision) ? callback.InvokeAsync(value) : Task.CompletedTask;
+
+    private Task OpenLatestExecutionAsync(long revision, string instanceId) => !_paging.IsCurrent(revision) ? Task.CompletedTask
         : ExecutionSelected.HasDelegate ? ExecutionSelected.InvokeAsync(instanceId)
         : _dialogs is null ? Task.CompletedTask : _dialogs.OpenAsync(instanceId);
 

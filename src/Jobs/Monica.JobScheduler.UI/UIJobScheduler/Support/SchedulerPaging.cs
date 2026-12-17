@@ -24,6 +24,10 @@ internal sealed class SchedulerPaging<T>(
     internal IReadOnlyList<T> Rows { get; private set; } = [];
     internal int Total { get; private set; }
     internal bool Loading { get; private set; } = true;
+    internal long Revision { get; private set; }
+
+    // A browser may still deliver input from the previous render after the next read has completed.
+    internal bool IsCurrent(long revision) => !Loading && !lifetime.IsRetired && revision == Revision;
 
     internal async Task LoadAsync(SchedulerPage page)
     {
@@ -62,6 +66,7 @@ internal sealed class SchedulerPaging<T>(
                         Current = captured;
                         Total = result.TotalCount;
                         Rows = result.Items;
+                        Revision++;
                     });
                 }
                 catch (OperationCanceledException) when (request.IsCancellationRequested) { }

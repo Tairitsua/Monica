@@ -14,6 +14,33 @@ public sealed class JobCatalogPageStateContractTests
     private static readonly TimeSpan ObservationTimeout = TimeSpan.FromSeconds(10);
 
     [Fact]
+    public async Task BatchAdmission_RejectsReplacedTargetsAndPagesButKeepsVisibleSelections()
+    {
+        var token = TestContext.Current.CancellationToken;
+        var boundary = new SchedulerStateTestBoundary();
+        await boundary.SeedAsync(token);
+        await using var state = boundary.CreateCatalog();
+        var page = await state.LoadTableAsync(Table(), token);
+        state.ToggleSelection(page.Items[0]);
+        var displayed = state.CaptureSelection();
+        Assert.True(state.IsCurrent(displayed));
+
+        state.ToggleSelection(page.Items[0]);
+        state.ToggleSelection(page.Items[1]);
+        Assert.False(state.IsCurrent(displayed));
+        var replacement = state.CaptureSelection();
+        Assert.True(state.IsCurrent(replacement));
+
+        await state.LoadTableAsync(Table(), token);
+        Assert.False(state.IsCurrent(replacement));
+        Assert.Equal(page.Items[1].Definition.Id, Assert.Single(state.SelectedJobIds));
+        Assert.True(state.IsCurrent(state.CaptureSelection()));
+
+        await state.LoadTableAsync(new(1, 1), token);
+        Assert.Empty(state.SelectedJobIds);
+    }
+
+    [Fact]
     public async Task RefreshCompositionAsync_WhenViewIsRevokedDuringSampleRead_ShouldDiscardPreviouslyAcceptedEvidence()
     {
         var boundary = new SchedulerStateTestBoundary();

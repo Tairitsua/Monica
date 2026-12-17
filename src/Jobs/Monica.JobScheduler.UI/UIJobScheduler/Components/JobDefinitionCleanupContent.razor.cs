@@ -107,21 +107,34 @@ public partial class JobDefinitionCleanupContent
     private void ChangePage(int page) => Navigate(new() { ["page"] = page });
     private void ResetFilters() => Navigate(new() { ["owner"] = null, ["q"] = null, ["state"] = null, ["page"] = null });
     private void SearchChanged(string value) => Navigate(new() { ["q"] = string.IsNullOrWhiteSpace(value) ? null : value, ["page"] = null });
-    private void Inspect(JobId id) => Navigate(new() { ["inspectOwner"] = id.OwnerKey, ["inspectJob"] = id.JobKey });
+    private void Inspect(JobDefinitionCleanupSnapshot snapshot, JobId id)
+    {
+        if (_state?.Shows(snapshot) == true)
+            Navigate(new() { ["inspectOwner"] = id.OwnerKey, ["inspectJob"] = id.JobKey });
+    }
     private void InspectorVisibilityChanged(bool open)
     {
         if (!open && !_disposed) Navigate(new() { ["inspectOwner"] = null, ["inspectJob"] = null });
     }
     private void Navigate(Dictionary<string, object?> values) => Navigation.NavigateTo(Navigation.GetUriWithQueryParameters(values));
-    private void SelectReady() => _state?.SelectReadyPage();
-    private void ClearSelection() => _state?.ClearSelection();
-    private void Toggle(JobId id, bool selected) => _state?.Toggle(id, selected);
+    private void SelectReady(JobDefinitionCleanupSnapshot snapshot)
+    {
+        if (_state?.Shows(snapshot) == true) _state.SelectReadyPage();
+    }
+    private void ClearSelection(JobDefinitionCleanupPageState.CleanupSelection selection)
+    {
+        if (_state?.Matches(selection) == true) _state.ClearSelection();
+    }
+    private void Toggle(JobDefinitionCleanupSnapshot snapshot, JobId id, bool selected)
+    {
+        if (_state?.Shows(snapshot) == true) _state.Toggle(id, selected);
+    }
     private bool? PageSelection => _state?.Snapshot is { Items.Count: > 0 } snapshot
         ? snapshot.Items.Any(item => _state.CanRemove(item.Id)) && snapshot.Items.All(item => !_state.CanRemove(item.Id) || _state.Selected.Contains(item.Id)) ? true
         : snapshot.Items.Any(item => _state.Selected.Contains(item.Id)) ? null : false : false;
-    private void TogglePage()
+    private void TogglePage(JobDefinitionCleanupPageState.CleanupSelection selection)
     {
-        if (_state is not { CanWrite: true, Busy: false, Snapshot: { } snapshot } state) return;
+        if (_state is not { CanWrite: true, Snapshot: { } snapshot } state || !state.Matches(selection)) return;
         var select = PageSelection != true;
         foreach (var item in snapshot.Items) state.Toggle(item.Id, select);
     }
@@ -134,11 +147,14 @@ public partial class JobDefinitionCleanupContent
         (item.Definition?.IsPresent == true ? item.Definition.LastObservedAtUtc : item.Definition?.AbsentSinceUtc) is { } instant
             ? Clock.FormatTimestamp(instant) : L["Cleanup:Unknown"];
 
-    private Task PreviewSelectionAsync() => _state is { CanWrite: true, Busy: false } state && state.Selected.Count > 0
-        ? _cleanupDialog!.OpenAsync(state.Selected.ToArray()) : Task.CompletedTask;
-    private Task RetireOwnerAsync(string owner) => _state is { CanRetireInspection: true, IsStale: false, Busy: false }
+    private Task PreviewSelectionAsync(JobDefinitionCleanupPageState.CleanupSelection selection) =>
+        _state is { CanWrite: true } state && selection.Targets.Length > 0 && state.Matches(selection)
+            ? _cleanupDialog!.OpenAsync(selection.Targets) : Task.CompletedTask;
+    private Task RetireOwnerAsync(string owner) => IsInspecting && Inspected?.Id.OwnerKey == owner
+        && _state is { CanRetireInspection: true, IsStale: false, Busy: false }
         ? _ownerDialog!.OpenAsync(owner) : Task.CompletedTask;
-    private Task PreviewItemAsync(JobId id) => _state is { CanRemoveInspection: true, IsStale: false, Busy: false }
+    private Task PreviewItemAsync(JobId id) => IsInspecting && Inspected?.Id == id
+        && _state is { CanRemoveInspection: true, IsStale: false, Busy: false }
         ? _cleanupDialog!.OpenAsync([id]) : Task.CompletedTask;
 
     private MoDialogSession OpenCleanupDialog(JobId[] ids) => Dialogs.Open<DefinitionCleanupDialog>(L["Cleanup:Preview"],

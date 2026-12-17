@@ -1,15 +1,16 @@
 @using Monica.JobScheduler.UI.Localization
 
+@{ var revision = _paging.Revision; }
 <section class="catalog-table" aria-labelledby="catalog-table-title">
     <header class="catalog-table__heading">
         <div><h2 id="catalog-table-title">@L["Catalog:Title"]</h2><span class="catalog-table__count">@L["Workspace:Matches", TotalCount]</span></div>
         <div class="catalog-table__heading-actions">
             @if (_paging.Rows.Any(CanEdit))
             {
-                <label><input class="mo-check" type="checkbox" checked="@AreAllRecurringSelected"
+                <label><input @key="revision" class="mo-check" type="checkbox" checked="@AreAllRecurringSelected"
                            disabled="@(IsMutating || _paging.Loading || !_paging.Rows.Any(CanEdit))"
                            aria-label="@L["Catalog:Selection:SelectAll"]"
-                           @onchange="e => AllRecurringSelectionChanged.InvokeAsync(e.Value is true)" /> @L["Catalog:Selection:SelectPage"]</label>
+                           @onchange="e => DispatchAsync(revision, AllRecurringSelectionChanged, e.Value is true)" /> @L["Catalog:Selection:SelectPage"]</label>
             }
         </div>
     </header>
@@ -20,10 +21,10 @@
             <table class="mo-table" aria-labelledby="catalog-table-title" aria-busy="@(_paging.Loading ? "true" : "false")">
                 <colgroup><col class="catalog-table__selection-column" /><col class="catalog-table__definition-column" /><col class="catalog-table__plan-column" /><col class="catalog-table__standing-column" /><col class="catalog-table__evidence-column" /><col class="catalog-table__next-column" /><col class="catalog-table__actions-column" /></colgroup>
                 <thead><tr>
-                    <th scope="col"><input class="mo-check" type="checkbox" checked="@AreAllRecurringSelected"
+                    <th scope="col"><input @key="revision" class="mo-check" type="checkbox" checked="@AreAllRecurringSelected"
                                disabled="@(IsMutating || _paging.Loading || !_paging.Rows.Any(CanEdit))"
                                aria-label="@L["Catalog:Selection:SelectAll"]"
-                               @onchange="e => AllRecurringSelectionChanged.InvokeAsync(e.Value is true)" /></th>
+                               @onchange="e => DispatchAsync(revision, AllRecurringSelectionChanged, e.Value is true)" /></th>
                     <th scope="col">@L["Catalog:Columns:Definition"]</th>
                     <th scope="col">@L["Catalog:Columns:Schedule"]</th>
                     <th scope="col">@L["Workspace:Standing"]</th>
@@ -41,7 +42,7 @@
                         <td class="catalog-table__selection-cell">
                             @if (CanEdit(context)) { <input class="mo-check" type="checkbox" checked="@SelectedJobIds.Contains(definition.Id)"
                                     disabled="@(IsMutating || _paging.Loading)" aria-label="@L["Catalog:Selection:SelectJob", effective.JobName]"
-                                    @onchange="() => SelectionToggled.InvokeAsync(context)" /> }
+                                    @onchange="() => DispatchAsync(revision, SelectionToggled, context)" /> }
                         </td>
                         <td class="catalog-table__definition-cell">
                             <div class="catalog-table__identity">
@@ -79,7 +80,7 @@
                         <td class="catalog-table__evidence-cell" data-label="@L["Catalog:Columns:LastRun"]">
                             @if (context.LatestExecution is { } latest)
                             {
-                                <button type="button" class="catalog-table__latest" title="@latest.InstanceId" aria-label="@L["Executions:Actions:OpenDetailsFor", effective.JobName, latest.InstanceId]" @onclick="@(() => OpenLatestExecutionAsync(latest.InstanceId))">
+                                <button type="button" class="catalog-table__latest" disabled="@_paging.Loading" title="@latest.InstanceId" aria-label="@L["Executions:Actions:OpenDetailsFor", effective.JobName, latest.InstanceId]" @onclick="@(() => OpenLatestExecutionAsync(revision, latest.InstanceId))">
                                     <span class="catalog-table__latest-state" data-state="@latest.State.ToString().ToLowerInvariant()"><i></i>@L[$"ExecutionStates:{latest.State}"] <MoIcon Icon="@MoIcons.ChevronRight" Size=".75rem" /></span>
                                     <time datetime="@latest.CreatedAtUtc.ToString("O")" title="@TimePresentation.FormatTimestamp(latest.CreatedAtUtc)">@TimePresentation.FormatListTimestamp(latest.CreatedAtUtc, TimeProvider.GetUtcNow())</time>
                                     <span class="catalog-table__duration"><small>@L["Executions:Columns:Duration"]</small><b>@TimePresentation.FormatExecutionDuration(latest, TimeProvider.GetUtcNow())</b></span>
@@ -94,10 +95,10 @@
                             <div class="catalog-table__row-actions">
                                 @if (IsRecurring(context))
                                 {
-                                    <button type="button" disabled="@(IsMutating || !definition.IsPresent || !CanEdit(context))" title="@(CanEdit(context) ? GetToggleDisabledTooltip(context) : L["Access:ActionDenied"])" aria-label="@($"{GetToggleDisabledLabel(context)} · {effective.JobName}")" @onclick="@(() => DisabledStateToggled.InvokeAsync(context))"><MoIcon Icon="@(IsOperatorPaused(context) ? MoIcons.PlayCircle : MoIcons.PauseCircle)" Size="13px" />@GetToggleDisabledLabel(context)</button>
+                                    <button type="button" disabled="@(IsMutating || _paging.Loading || !definition.IsPresent || !CanEdit(context))" title="@(CanEdit(context) ? GetToggleDisabledTooltip(context) : L["Access:ActionDenied"])" aria-label="@($"{GetToggleDisabledLabel(context)} · {effective.JobName}")" @onclick="@(() => DispatchAsync(revision, DisabledStateToggled, context))"><MoIcon Icon="@(IsOperatorPaused(context) ? MoIcons.PlayCircle : MoIcons.PauseCircle)" Size="13px" />@GetToggleDisabledLabel(context)</button>
                                 }
                                 <SchedulerAction Permission="@JobSchedulerPermissions.Trigger" Resource="@definition.Resource()">
-                                    <button type="button" class="is-primary" disabled="@(IsMutating || !definition.IsPresent || (!IsRecurring(context) && definition.IsDisabled))" aria-label="@($"{L["Catalog:Actions:Run"]} · {effective.JobName}")" @onclick="@(() => RunRequested.InvokeAsync(context))"><MoIcon Icon="@MoIcons.Play" Size="13px" />@L["Catalog:Actions:Run"]</button>
+                                    <button type="button" class="is-primary" disabled="@(IsMutating || _paging.Loading || !definition.IsPresent || (!IsRecurring(context) && definition.IsDisabled))" aria-label="@($"{L["Catalog:Actions:Run"]} · {effective.JobName}")" @onclick="@(() => DispatchAsync(revision, RunRequested, context))"><MoIcon Icon="@MoIcons.Play" Size="13px" />@L["Catalog:Actions:Run"]</button>
                                 </SchedulerAction>
                             </div>
                         </td>
