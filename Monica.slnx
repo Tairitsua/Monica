@@ -45,6 +45,7 @@
 
   <Folder Name="/src/Foundation/">
     <Project Path="src/Foundation/Monica.Core/Monica.Core.csproj" />
+    <Project Path="src/Foundation/Monica.Core.Analyzers/Monica.Core.Analyzers.csproj" />
     <Project Path="src/Foundation/Monica.Core.UI/Monica.Core.UI.csproj" />
   </Folder>
   <Folder Name="/src/Application/">

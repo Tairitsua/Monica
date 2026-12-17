@@ -1,0 +1,13 @@
+<Project>
+  <!-- Project references build Core's analyzer but do not forward it to consumers. -->
+  <Target Name="AddMonicaCoreSourceAnalyzers" BeforeTargets="CoreCompile"
+          Condition="'@(ReferencePath->WithMetadataValue('Filename', 'Monica.Core'))' != ''
+                     And '@(Analyzer->WithMetadataValue('Filename', 'Monica.Core.Analyzers'))' == ''">
+    <PropertyGroup>
+      <_MonicaCoreAnalyzer>$(MSBuildThisFileDirectory)..\..\Monica.Core.Analyzers\bin\$(Configuration)\netstandard2.0\Monica.Core.Analyzers.dll</_MonicaCoreAnalyzer>
+    </PropertyGroup>
+    <ItemGroup>
+      <Analyzer Include="$(_MonicaCoreAnalyzer)" Condition="Exists('$(_MonicaCoreAnalyzer)')" />
+    </ItemGroup>
+  </Target>
+</Project>

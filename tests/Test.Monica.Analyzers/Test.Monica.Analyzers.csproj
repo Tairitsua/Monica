@@ -12,6 +12,7 @@
     <ProjectReference Include="../../src/BuildingBlocks/Monica.BuildingBlocks.CodeAnalysis/Monica.BuildingBlocks.CodeAnalysis.csproj" />
     <ProjectReference Include="../../src/Tooling/Monica.Generators/Monica.Generators.csproj" />
     <ProjectReference Include="../../src/Foundation/Monica.Core/Monica.Core.csproj" />
+    <ProjectReference Include="../../src/Foundation/Monica.Core.Analyzers/Monica.Core.Analyzers.csproj" />
     <ProjectReference Include="../../src/Testing/Monica.Testing/Monica.Testing.csproj" />
     <ProjectReference Include="../../src/Application/Monica.ApplicationModel/Monica.ApplicationModel.csproj" />
     <ProjectReference Include="../../src/Web/Monica.WebApi/Monica.WebApi.csproj" />

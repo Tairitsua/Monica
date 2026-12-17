@@ -7,6 +7,7 @@
     -->
     <PkgMicrosoft_SourceLink_Common></PkgMicrosoft_SourceLink_Common>
   </PropertyGroup>
+  <Import Project="$(MSBuildThisFileDirectory)src/Foundation/Monica.Core/build/Monica.Core.SourceAnalyzers.targets" />
   <Import Project="$(MSBuildThisFileDirectory)src/Tooling/Monica.Generators/build/Monica.ApplicationCatalog.targets"
           Condition="'$(MonicaApplicationCatalog)' == 'true'" />
   <!-- SDK 10.0.401 can still resolve this generator despite ExcludeAssets="analyzers".

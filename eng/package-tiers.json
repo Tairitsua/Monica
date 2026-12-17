@@ -105,6 +105,11 @@
   ],
   "unpublishedProjects": [
     {
+      "project": "Monica.Core.Analyzers",
+      "tier": "stable",
+      "reason": "The Monica.Core NuGet package bundles these composition analyzers under analyzers/dotnet/cs."
+    },
+    {
       "project": "Monica.BuildingBlocks.CodeAnalysis",
       "tier": "labs",
       "reason": "Source-level BuildingBlock analysis is an internal Monica.Workflow capability and is intentionally not published as a package."

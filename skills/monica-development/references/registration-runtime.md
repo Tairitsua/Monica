@@ -6,6 +6,8 @@ In `Describe`, `descriptor.Require<TModule, TOptions>(configure)` takes a requir
 
 Monica finalizes options dependency-first before service callbacks. Defaults from other modules precede direct host contributions, in declaration order within each group. Named profiles keep declaration order across both groups. A module reads its own `Option`, uses `GetOptions<TModule, TOptions>()` for a direct hard dependency, and uses `TryGetOptions<TModule, TOptions>()` for directly declared optional ordering.
 
+Keep constructors and `Describe` independent of `Option`, `Application`, `Logger`, `ModuleKey` and host-backed helpers (`MO2001`). The `Monica.Core` analyzer skips nested functions and does not follow calls. Read state only when the callback actually runs after binding. Keep lifecycle overrides, application composition methods and startup work synchronous (`MO2002`).
+
 ## Compose application registrations
 
 The single application authority implements `IApplicationCompositionModule`. After the user callback and the initial dependency descriptions, Core finalizes that authority's options once, applying dependency defaults before host contributions. `PrepareApplication` compiles its model and may call `MonicaApplication.ProjectApplicationIdentity` to project the selected deployment's name. Core then freezes identity and discovery, and `RegisterApplication` declares owned services and modules while the builder is still open. Newly added modules receive their dependency descriptions before the final graph seal. The authority's options and lifecycle are not replayed. Adding a second authority, changing the prepared authority, or recursively executing registration fails composition. Preparation does not read other modules' options or resolve services.

@@ -10,6 +10,13 @@
   </ItemGroup>
 
   <ItemGroup>
+    <ProjectReference Include="..\Monica.Core.Analyzers\Monica.Core.Analyzers.csproj"
+                      OutputItemType="Analyzer" ReferenceOutputAssembly="false" PrivateAssets="all" />
+    <None Include="..\Monica.Core.Analyzers\bin\$(Configuration)\netstandard2.0\Monica.Core.Analyzers.dll"
+          Pack="true" PackagePath="analyzers/dotnet/cs" Visible="false" />
+  </ItemGroup>
+
+  <ItemGroup>
     <EmbeddedResource Include="Localization\**\*.json" />
   </ItemGroup>
 </Project>
