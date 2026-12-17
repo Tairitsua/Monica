@@ -53,6 +53,7 @@
       "Restore": "Restore conversation",
       "RestoreSelected": "Restore selected",
       "DeleteSelected": "Delete selected",
+      "DeleteTargets": "Conversations selected for permanent deletion",
       "DeleteTitle": "Permanently delete {0} conversation(s)?",
       "DeleteWarning": "Their messages, execution records, and attachments will be permanently removed. This cannot be undone.",
       "DeleteConfirm": "Delete permanently",
