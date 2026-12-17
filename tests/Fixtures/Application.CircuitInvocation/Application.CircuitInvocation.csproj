@@ -4,6 +4,7 @@
     <ProjectReference Include="../../../src/Testing/Monica.Testing.Persistence/Monica.Testing.Persistence.csproj" />
     <ProjectReference Include="../../../src/Web/Monica.WebApi/Monica.WebApi.csproj" />
     <ProjectReference Include="../../../src/Application/Monica.Application/Monica.Application.csproj" />
+    <ProjectReference Include="../../../src/Application/Monica.Authority/Monica.Authority.csproj" />
     <ProjectReference Include="../../../src/Tooling/Monica.Generators/Monica.Generators.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
   </ItemGroup>
   <ItemGroup>

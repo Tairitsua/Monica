@@ -283,6 +283,20 @@ public sealed class PermissionKernelTests
         await host.StopAsync(Token);
     }
 
+    [Fact]
+    public void ApplicationAndWebApiAssemblies_ShouldNotReferenceMonicaAuthority()
+    {
+        Assert.DoesNotContain(
+            typeof(ModuleApplication).Assembly.GetReferencedAssemblies(),
+            assembly => string.Equals(assembly.Name, "Monica.Authority", StringComparison.Ordinal));
+        Assert.DoesNotContain(
+            typeof(ModuleWebApi).Assembly.GetReferencedAssemblies(),
+            assembly => string.Equals(assembly.Name, "Monica.Authority", StringComparison.Ordinal));
+        Assert.Equal(
+            typeof(global::Monica.Authority.Identity.Abstractions.ICurrentUser).Assembly,
+            typeof(global::Monica.Authority.Identity.Services.CurrentUser).Assembly);
+    }
+
     private sealed class GrantHandler(bool grant) : AuthorizationHandler<PermissionGrantRequirement>
     {
         protected override Task HandleRequirementAsync(AuthorizationHandlerContext context, PermissionGrantRequirement requirement)

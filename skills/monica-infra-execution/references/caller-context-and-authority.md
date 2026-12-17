@@ -4,7 +4,7 @@ Caller identity and routing do not authorize a handler. See [Web access control]
 
 ## Carry trusted context into Local execution
 
-`AddApplication()` supplies scoped `Monica.Core.Identity.ICallerPrincipalResolver`. Await `GetPrincipalAsync(ct)` for the live caller. An explicit `CallerPrincipalScope.Use(principal)` takes precedence, including an anonymous identity. The active interactive circuit uses its current authentication state. HTTP and prerender use `HttpContext.User`. Background work without a trusted caller is anonymous. The synchronous `ICurrentUser` view is anonymous while interactive authentication is pending.
+`AddApplication()` supplies scoped `Monica.Core.Identity.ICallerPrincipalResolver` and default `ICurrentUser` (`CurrentUser` from `Monica.ApplicationModel`) without requiring `Monica.Authority` or JWT packages. Await `GetPrincipalAsync(ct)` for the live caller. An explicit `CallerPrincipalScope.Use(principal)` takes precedence, including an anonymous identity. The active interactive circuit uses its current authentication state. HTTP and prerender use `HttpContext.User`. Background work without a trusted caller is anonymous. The synchronous `ICurrentUser` view is anonymous while interactive authentication is pending.
 
 Use the singleton `CallerPrincipalScope` only in a trusted adapter. It clones the principal and restores the previous value on disposal. Never reconstruct a caller or tenant membership from request DTOs. `AddApiClient()` works without JWT. The optional `IOutboundCredentialProvider` supplies credentials per request. Monica JWT authentication forwards an inbound bearer credential when available. Background work must explicitly supply a service credential when remote access requires one.
 

@@ -55,7 +55,7 @@ Inject scoped `IPermissionAuthorizer` and use `ToFailure<T>()` for typed results
 
 ## Configure JWT and CORS independently
 
-Call `monica.AddAuthentication(...)` for JWT bearer validation. Set `Issuer`, `Audience` and a stable, host-owned `Secret`. Use non-blank ASCII without trailing NUL characters and at least 128 bits of entropy for HMAC signing. Only Development permits the placeholder. Query-string tokens require explicit `AllowQueryStringAccessTokens(pathPrefixes)` for narrow transport paths such as a WebSocket hub.
+Reference `Monica.Authority` explicitly when a host uses Monica JWT authentication, CORS, or permission-bit handlers; `Monica.Application` and `Monica.WebApi` do not pull it transitively. Call `monica.AddAuthentication(...)` for JWT bearer validation. Set `Issuer`, `Audience` and a stable, host-owned `Secret`. Use non-blank ASCII without trailing NUL characters and at least 128 bits of entropy for HMAC signing. Only Development permits the placeholder. Query-string tokens require explicit `AllowQueryStringAccessTokens(pathPrefixes)` for narrow transport paths such as a WebSocket hub.
 
 Use `IAccessTokenIssuer` for access alone or `IJwtAuthManager.GenerateTokens` for a pair. Expiry is UTC. Refresh sessions belong to one running host. Pair issuance removes expired sessions once per active minute. `ISystemUserManager` reuses each configured account's token for half its lifetime. Select a host-owned system account catalog with `AddAuthentication(...).ConfigSystemUser(MyAccounts.Worker)`. The default account is registered only when the host supplies no catalog. Keep account definitions fixed while the host runs.
 

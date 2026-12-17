@@ -12,7 +12,6 @@
   <ItemGroup>
     <ProjectReference Include="../../Application/Monica.ApplicationModel/Monica.ApplicationModel.csproj" />
     <ProjectReference Include="../../Application/Monica.Application/Monica.Application.csproj" />
-    <ProjectReference Include="..\..\Application\Monica.Authority\Monica.Authority.csproj" />
     <ProjectReference Include="..\..\Foundation\Monica.Core\Monica.Core.csproj" />
   </ItemGroup>
 </Project>
