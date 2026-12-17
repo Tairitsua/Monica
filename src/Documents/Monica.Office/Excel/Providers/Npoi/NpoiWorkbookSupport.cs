@@ -116,7 +116,6 @@ namespace Monica.Office.Excel.Providers.Npoi
                     case CellType.Blank: // Blank value 3
                         value = null;
                         break;
-                    case CellType.Unknown: // Unknown -1
                     case CellType.String: // String 1
                         value = cell.StringCellValue;
                         break;
@@ -186,7 +185,6 @@ namespace Monica.Office.Excel.Providers.Npoi
                 case CellType.Blank:
                     value = null;
                     break;
-                case CellType.Unknown:
                 case CellType.String:
                     value = formulaValue.StringValue;
                     break;
