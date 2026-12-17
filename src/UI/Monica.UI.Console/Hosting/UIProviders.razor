@@ -3,13 +3,19 @@
 
 <ThemeProviderHost>
     <CascadingValue Name="MoModuleResolver" Value="@JsModuleSession.DocumentResolver" IsFixed="true">
-        <MoDialogOutlet />
-        <MoNotificationOutlet />
-        @ChildContent
+        <CascadingValue Name="MoPageModules" Value="@PageModules" IsFixed="true">
+            <MoDialogOutlet />
+            <MoNotificationOutlet />
+            @ChildContent
+        </CascadingValue>
     </CascadingValue>
 </ThemeProviderHost>
 
 @code {
     /// <summary>The interactive Console content. Layouts must not duplicate these providers.</summary>
     [Parameter] public RenderFragment? ChildContent { get; set; }
+
+    /// <summary>Resolved module URLs shared by this Console document across prerendering and interactive navigation.</summary>
+    [PersistentState, System.Diagnostics.CodeAnalysis.AllowNull]
+    public HashSet<string> PageModules { get => field ??= []; set; }
 }

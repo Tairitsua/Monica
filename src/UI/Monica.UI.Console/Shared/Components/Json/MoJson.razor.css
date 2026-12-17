@@ -13,7 +13,7 @@
 .json-actions button[aria-pressed="true"] {color:var(--mo-color-accent);background:color-mix(in srgb,var(--mo-color-accent) 10%,transparent);}
 .json-actions button:disabled,.json-actions button[aria-disabled="true"] {opacity:.45;cursor:default;}
 .json-actions button:focus-visible,.json-readout:focus-visible,.json-input:focus-visible {outline:2px solid var(--mo-color-accent-solid);outline-offset:-2px;}
-.json-code-region {position:relative;min-width:0;}
+.json-code-region {display:block;position:relative;min-width:0;}
 .json-gutter {position:absolute;inset:0 auto 0 0;width:var(--json-gutter-width);padding:12px 10px 12px 0;overflow:hidden;text-align:right;color:var(--mo-color-text-muted);background:color-mix(in srgb,var(--mo-color-surface) 70%,var(--mo-color-background));border-right:1px solid var(--mo-color-border);user-select:none;}
 .json-gutter span {display:block;}
 .json-readout,.json-input,.json-highlight,.json-gutter {font:12.5px/var(--json-line-height) var(--mo-font-family-mono,monospace);font-variant-ligatures:none;tab-size:4;box-sizing:border-box;}
@@ -27,10 +27,8 @@
 .json-highlight,.json-input {position:absolute;inset:0;width:100%;height:100%;border:0;border-radius:0;background:none;}
 .json-highlight {visibility:hidden;pointer-events:none;overflow:hidden;}
 .json-input {resize:none;color:var(--mo-color-text);outline:none;caret-color:var(--mo-color-accent);}
-.mo-json[data-editor-ready="true"] .json-highlight {visibility:visible;}
-.mo-json[data-editor-ready="true"] .json-input {color:transparent;-webkit-text-fill-color:transparent;}
-.mo-json[data-editor-pending="true"] .json-highlight {visibility:hidden;}
-.mo-json[data-editor-pending="true"] .json-input {color:var(--mo-color-text);-webkit-text-fill-color:var(--mo-color-text);}
+mo-json-editor[data-editor-ready] .json-highlight {visibility:visible;}
+mo-json-editor[data-editor-ready] .json-input {color:transparent;-webkit-text-fill-color:transparent;}
 .json-input::selection {background:color-mix(in srgb,var(--mo-color-accent) 24%,transparent);}
 .json-input::placeholder {-webkit-text-fill-color:var(--mo-color-text-muted);color:var(--mo-color-text-muted);}
 .is-wrapped .json-view-line {min-width:0;}

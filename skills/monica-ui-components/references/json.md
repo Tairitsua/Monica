@@ -34,4 +34,6 @@ A specialized read-only viewer can pass `SearchText` for case-insensitive litera
 
 ## Ownership and verification
 
-The component owns scrolling and clipboard feedback. If the scroll enhancement fails, the textarea remains usable. Check invalid drafts, external replacements, exact-source copy and scroll alignment with long content in the consuming page.
+Read-only instances load no editor script. Editable instances share one module per Console document. Each editor synchronizes its own scroll and keeps the native text visible until the highlighted projection matches the draft. If the module fails to load, editing still works. The component waits for any active clipboard write on disposal.
+
+Check invalid drafts, external replacements, exact-source copy and long lines. With two editors open, scroll one, toggle line numbers, and switch it to read-only and back. Verify the other draft is unchanged. Leave during a pending import and check the server log after circuit disposal.

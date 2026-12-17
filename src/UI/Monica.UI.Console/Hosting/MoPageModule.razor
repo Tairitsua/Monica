@@ -1,37 +1,43 @@
+@using Microsoft.Extensions.Logging
 @inject IJSRuntime JS
+@inject ILogger<MoPageModule> Logger
 @inject UIBrowserLifetime Lifetime
 
-@if (!RendererInfo.IsInteractive)
+@if (_prerenderedAsset is not null)
 {
-    <script type="module" src="@PrerenderedAsset"></script>
+    <script type="module" src="@_prerenderedAsset"></script>
 }
 
 @code {
     /// <summary>
     /// The base-relative static asset key of a module that registers self-contained elements.
-    /// Supply one stable key per instance and use a separate component key for each module.
-    /// The module owns its elements for the document lifetime. Its exports are not retained in .NET.
+    /// Supply one stable key per instance under the Console providers. Instances can share an asset.
+    /// The document requests each URL once. No JS references are retained in .NET.
+    /// A failed interactive import logs a warning and leaves the native markup available.
     /// </summary>
     [Parameter, EditorRequired] public string Asset { get; set; } = null!;
 
-    /// <summary>The resolved URL included in the initial document, if this page was prerendered.</summary>
-    [PersistentState] public string? PrerenderedAsset { get; set; }
+    [CascadingParameter(Name = "MoPageModules")] private HashSet<string> PageModules { get; set; } = null!;
+    private string? _prerenderedAsset;
 
     protected override void OnInitialized()
     {
-        if (!RendererInfo.IsInteractive) PrerenderedAsset = Assets[Asset];
+        if (RendererInfo.IsInteractive) return;
+        var url = Assets[Asset];
+        if (PageModules.Add(url)) _prerenderedAsset = url;
     }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
         if (!firstRender) return;
         var url = Assets[Asset];
-        if (url == PrerenderedAsset) return;
+        if (!PageModules.Add(url)) return;
 
-        // An interactive route change can introduce a module absent from the original document.
+        // An interactive route change or a newly opened dialog can introduce a module.
         using var call = Lifetime.StartCall();
         try { await JS.InvokeVoidAsync("import", call.Token, $"./{url}"); }
         catch (JSDisconnectedException) { }
         catch (OperationCanceledException) when (Lifetime.Closed.IsCancellationRequested) { }
+        catch (JSException exception) { Logger.LogWarning(exception, "Could not load page module {Asset}.", Asset); }
     }
 }

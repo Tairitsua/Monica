@@ -26,6 +26,7 @@
 
   <ItemGroup>
     <EmbeddedResource Include="Localization\**\*.json" />
+    <StaticWebAssetFingerprintPattern Include="JsonEditor" Pattern="Shared/Components/Json/MoJson.razor.js" Expression="#[.{fingerprint}]" />
   </ItemGroup>
 
   <ItemGroup>
