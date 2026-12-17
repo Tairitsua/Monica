@@ -438,14 +438,14 @@
 .module-workbench-page ::deep .ms-orb-reticle-tick { stroke: var(--mo-vl-role); stroke-width: 1.8; stroke-linecap: round; }
 .module-workbench-page ::deep .ms-orb-host-collar { fill: none; stroke: var(--mo-color-warning); stroke-width: 1.6; stroke-dasharray: 3.5 3; opacity: .92; pointer-events: none; }
 .module-workbench-page ::deep .ms-orb-dual-arc { fill: none; stroke: var(--mo-color-role-third); stroke-width: 2.3; stroke-linecap: round; pointer-events: none; }
-.module-workbench-page ::deep .ms-orb-core { fill: var(--mo-vl-role); stroke: var(--mo-color-surface); stroke-width: 2.2; }
+.module-workbench-page ::deep .ms-orb-core { fill: color-mix(in srgb, var(--mo-vl-role) 68%, var(--mo-color-text)); stroke: var(--mo-color-surface); stroke-width: 2.2; }
 .module-workbench-page ::deep .ms-orb-node.is-focused .ms-orb-core { stroke-width: 2.8; }
 .module-workbench-page ::deep .ms-orb-node.is-error .ms-orb-core { stroke: var(--mo-color-error); stroke-width: 2.4; }
 .module-workbench-page ::deep .ms-orb-node:focus-visible .ms-orb-core { stroke: var(--mo-color-accent); stroke-width: 3; }
 .module-workbench-page ::deep .ms-orb-inner-ring { fill: none; stroke: var(--mo-color-surface); stroke-opacity: 0; stroke-width: 1; pointer-events: none; }
 .module-workbench-page ::deep .ms-orb-node.is-hub .ms-orb-inner-ring,
 .module-workbench-page ::deep .ms-orb-node.is-focused .ms-orb-inner-ring { stroke-opacity: .38; }
-.module-workbench-page ::deep .ms-orb-glyph { fill: var(--mo-color-on-accent); font: 700 9.5px var(--mo-font-family-mono); letter-spacing: -.02em; pointer-events: none; }
+.module-workbench-page ::deep .ms-orb-glyph { fill: var(--mo-color-surface); font: 700 9.5px var(--mo-font-family-mono); letter-spacing: -.02em; pointer-events: none; }
 .module-workbench-page ::deep .ms-orb-depth-badge { opacity: 0; pointer-events: none; transition: opacity var(--mo-duration-fast, 140ms) var(--mo-ease, ease); }
 .module-workbench-page ::deep .ms-orb-depth-badge.is-visible { opacity: 1; }
 .module-workbench-page ::deep .ms-orb-depth-pill { fill: var(--mo-color-surface); stroke: var(--mo-color-border); stroke-width: 1; }
