@@ -44,11 +44,11 @@ public abstract class OperationAttribute : Attribute
 /// <summary>Declares a write operation. Its transaction mode defaults to Automatic.</summary>
 public sealed class CommandOperationAttribute : OperationAttribute;
 
-/// <summary>Declares a read-only operation. Its transaction mode defaults to None.</summary>
+/// <summary>Declares a read-only operation. Its transaction mode defaults to None. HTTP streams require None.</summary>
 public sealed class QueryOperationAttribute : OperationAttribute;
 
-/// <summary>Exposes an operation over HTTP. Multiple contract bindings require one canonical outgoing binding.</summary>
-[AttributeUsage(AttributeTargets.Method, AllowMultiple = true, Inherited = false)]
+/// <summary>Exposes one operation on a single HTTP route. Each route key requires a corresponding simple method parameter.</summary>
+[AttributeUsage(AttributeTargets.Method, Inherited = false)]
 public sealed class PublicHttpAttribute(ApiHttpMethod method, string route) : Attribute
 {
     /// <summary>Gets the transport verb, independent of the operation intent.</summary>
@@ -57,8 +57,6 @@ public sealed class PublicHttpAttribute(ApiHttpMethod method, string route) : At
     public string Route { get; } = route;
     /// <summary>Auto selects query for GET/DELETE and JSON body otherwise.</summary>
     public ApiRequestBinding Binding { get; set; }
-    /// <summary>Selects this binding for outgoing typed calls.</summary>
-    public bool Canonical { get; set; }
 }
 
 /// <summary>Publishes a contract method only on the authenticated service-to-service transport.</summary>

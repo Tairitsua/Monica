@@ -74,7 +74,6 @@ public sealed class OperationResourceQueryFixture(
 {
     [QueryOperation]
     [PublicHttp(ApiHttpMethod.Get, "records")]
-    [PublicHttp(ApiHttpMethod.Post, "records/query", Canonical = true)]
     [CollectionResponse(typeof(ResourceQueryDto))]
     public async Task<Result<Page<object>>> GetListAsync(CrudPageRequestDto input, CancellationToken ct)
     {

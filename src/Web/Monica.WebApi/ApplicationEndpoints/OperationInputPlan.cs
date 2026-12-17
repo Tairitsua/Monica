@@ -11,7 +11,6 @@ using Microsoft.AspNetCore.Http.Features;
 using Microsoft.AspNetCore.Http.Metadata;
 using Microsoft.AspNetCore.Routing.Patterns;
 using Microsoft.Extensions.Primitives;
-using Monica.ApplicationModel.Annotations;
 using Monica.ApplicationModel.Models;
 using Monica.Core.JsonSerialization.Models;
 using Monica.Core.Results;
@@ -24,48 +23,50 @@ internal sealed class OperationInputPlan
     private readonly Argument[] _scalars;
     private readonly Argument? _payload;
     private readonly Field[] _fields;
-    private readonly ApiRequestBinding _binding;
     private readonly int _argumentCount;
 
     public OperationInputPlan(ApplicationOperationDefinition operation, OperationHttpBinding transport,
         JsonSerializerOptions json)
     {
         _json = json;
-        _binding = transport.Binding;
         var route = RoutePatternFactory.Parse(transport.Route);
         var routeNames = route.Parameters.Select(parameter => parameter.Name)
             .ToDictionary(name => name, StringComparer.OrdinalIgnoreCase);
+        var parameters = operation.Declaration.GetParameters();
+        _argumentCount = parameters.LastOrDefault()?.ParameterType == typeof(CancellationToken)
+            ? parameters.Length - 1 : parameters.Length;
+        if (transport.ParameterSources.Count != _argumentCount)
+            throw new InvalidOperationException(
+                $"HTTP binding for '{operation.OperationId}' must supply one source per input parameter.");
         var nullability = new NullabilityInfoContext();
         var scalars = new List<Argument>();
-        foreach (var parameter in operation.Declaration.GetParameters())
+        for (var position = 0; position < _argumentCount; position++)
         {
-            if (parameter.ParameterType == typeof(CancellationToken)) continue;
-
+            var parameter = parameters[position];
+            var source = transport.ParameterSources[position];
             var type = parameter.ParameterType;
-            var name = parameter.Name!;
-            var reader = ScalarReader.Create(type);
+            var isScalar = source is OperationParameterSource.Route or OperationParameterSource.Query;
+            var name = source == OperationParameterSource.Route ? routeNames[parameter.Name!] : parameter.Name!;
             var required = !parameter.HasDefaultValue && nullability.Create(parameter).ReadState == NullabilityState.NotNull;
-            var argument = new Argument(_argumentCount++, name, type, routeNames.GetValueOrDefault(name), reader,
+            var argument = new Argument(position, name, type, source, isScalar ? ScalarReader.Create(type) : null,
                 required, parameter.HasDefaultValue ? parameter.DefaultValue : null);
-            if (reader is not null)
+            if (isScalar)
                 scalars.Add(argument);
             else
                 _payload = argument;
         }
 
         _scalars = scalars.ToArray();
-        foreach (var scalar in _scalars)
-            if (scalar.RouteName is { } routeName) routeNames.Remove(routeName);
-        _fields = _payload is { } payload && !IsFile(payload.Type)
+        _fields = _payload is { Source: OperationParameterSource.QueryObject or OperationParameterSource.Form } payload
+            && !IsFile(payload.Type)
             ? _json.GetTypeInfo(payload.Type).Properties
                 .Where(property => property.AttributeProvider is MemberInfo && (property.Get is not null || property.Set is not null))
                 .Select(property =>
                 {
                     var member = (MemberInfo)property.AttributeProvider!;
                     var formName = member.GetCustomAttributes(inherit: true).OfType<IFromFormMetadata>().LastOrDefault()?.Name;
-                    var routeName = routeNames.GetValueOrDefault(property.Name) ?? routeNames.GetValueOrDefault(member.Name);
                     var required = property.IsRequired || member.IsDefined(typeof(RequiredAttribute), inherit: true);
-                    return new Field(property, member, formName ?? property.Name, routeName,
+                    return new Field(property, member, formName ?? property.Name,
                         ScalarReader.Create(property.PropertyType), required);
                 }).ToArray()
             : [];
@@ -74,7 +75,6 @@ internal sealed class OperationInputPlan
     public IReadOnlyList<Argument> Scalars => _scalars;
     public Argument? Payload => _payload;
     public IReadOnlyList<Field> Fields => _fields;
-    public ApiRequestBinding Binding => _binding;
 
     public async Task<object?[]> BindAsync(HttpContext context)
     {
@@ -85,22 +85,22 @@ internal sealed class OperationInputPlan
         var arguments = new object?[_argumentCount];
         foreach (var argument in _scalars)
         {
-            var value = argument.RouteName is { } routeName
-                ? RouteValue(request, routeName)
+            var value = argument.Source == OperationParameterSource.Route
+                ? RouteValue(request, argument.Name)
                 : request.Query[argument.Name].FirstOrDefault();
             arguments[argument.Position] = value is null
                 ? argument.Required ? throw Required(argument.Name) : argument.DefaultValue
-                : ReadScalar(argument.Reader!, value, argument.Type, argument.RouteName ?? argument.Name);
+                : ReadScalar(argument.Reader!, value, argument.Type, argument.Name);
         }
 
         if (_payload is { } payload)
         {
-            arguments[payload.Position] = _binding switch
+            arguments[payload.Position] = payload.Source switch
             {
-                ApiRequestBinding.Body => await ReadBodyAsync(request, payload),
-                ApiRequestBinding.Form => await ReadFormAsync(request, payload),
-                ApiRequestBinding.Query => ReadFields(request, payload, null),
-                _ => throw new InvalidOperationException($"Operation input binding '{_binding}' was not resolved.")
+                OperationParameterSource.Body => await ReadBodyAsync(request, payload),
+                OperationParameterSource.Form => await ReadFormAsync(request, payload),
+                OperationParameterSource.QueryObject => ReadFields(request, payload, null),
+                _ => throw new InvalidOperationException($"Operation input source '{payload.Source}' was not resolved.")
             };
         }
 
@@ -109,52 +109,16 @@ internal sealed class OperationInputPlan
 
     private async Task<object?> ReadBodyAsync(HttpRequest request, Argument payload)
     {
-        var routeFields = _fields.Where(field => field.RouteName is not null).ToArray();
         var canHaveBody = request.HttpContext.Features.Get<IHttpRequestBodyDetectionFeature>()?.CanHaveBody
             ?? request.ContentLength != 0;
         if (!canHaveBody)
-        {
-            if (routeFields.Length > 0 && routeFields.Length == _fields.Length)
-                return ReadFields(request, payload, null, routeOnly: true);
             return payload.Required ? throw Required("") : payload.DefaultValue;
-        }
 
         if (!request.HasJsonContentType())
             throw new BindingRejection(ResultStatus.UnsupportedMediaType);
 
-        if (routeFields.Length == 0)
-        {
-            var value = await request.ReadFromJsonAsync(payload.Type, _json, request.HttpContext.RequestAborted);
-            return value is null && payload.Required ? throw Required("") : value;
-        }
-
-        var body = await request.ReadFromJsonAsync<JsonElement>(_json, request.HttpContext.RequestAborted);
-        if (body.ValueKind != JsonValueKind.Object)
-            throw new BindingRejection(ResultStatus.BadRequest, new ResultFieldError("", "invalid_format", "Enter a JSON object."));
-
-        // Overlay route-owned members before deserialization so positional and required JSON properties
-        // see the route value. An equivalent member in the body cannot overwrite the route.
-        var buffer = new ArrayBufferWriter<byte>();
-        using (var writer = new Utf8JsonWriter(buffer))
-        {
-            writer.WriteStartObject();
-            foreach (var member in body.EnumerateObject())
-            {
-                if (!routeFields.Any(field => field.Property.Name.Equals(member.Name,
-                        _json.PropertyNameCaseInsensitive ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal)
-                    && RouteValue(request, field.RouteName!) is not null))
-                    member.WriteTo(writer);
-            }
-
-            foreach (var field in routeFields)
-            {
-                if (RouteValue(request, field.RouteName!) is not { } routeValue) continue;
-                WriteValues(writer, field, routeValue);
-            }
-            writer.WriteEndObject();
-        }
-
-        return JsonSerializer.Deserialize(buffer.WrittenSpan, payload.Type, _json);
+        var value = await request.ReadFromJsonAsync(payload.Type, _json, request.HttpContext.RequestAborted);
+        return value is null && payload.Required ? throw Required("") : value;
     }
 
     private async Task<object?> ReadFormAsync(HttpRequest request, Argument payload)
@@ -178,7 +142,7 @@ internal sealed class OperationInputPlan
         return file is null && payload.Required ? throw Required(payload.Name) : file;
     }
 
-    private object? ReadFields(HttpRequest request, Argument payload, IFormCollection? form, bool routeOnly = false)
+    private object? ReadFields(HttpRequest request, Argument payload, IFormCollection? form)
     {
         var buffer = new ArrayBufferWriter<byte>();
         using (var writer = new Utf8JsonWriter(buffer))
@@ -187,13 +151,6 @@ internal sealed class OperationInputPlan
             foreach (var field in _fields)
             {
                 if (IsFile(field.Property.PropertyType)) continue;
-                if (field.RouteName is { } routeName && RouteValue(request, routeName) is { } routeValue)
-                {
-                    WriteValues(writer, field, routeValue);
-                    continue;
-                }
-
-                if (routeOnly || field.RouteName is not null) continue;
                 var name = form is null ? field.Property.Name : field.FormName;
                 var values = form is null ? request.Query[name] : form[name];
                 if (values.Count == 0 && !name.Equals(field.Member.Name, StringComparison.OrdinalIgnoreCase))
@@ -303,11 +260,11 @@ internal sealed class OperationInputPlan
         return collection;
     }
 
-    internal sealed record Argument(int Position, string Name, Type Type, string? RouteName, ScalarReader? Reader,
+    internal sealed record Argument(int Position, string Name, Type Type, OperationParameterSource Source, ScalarReader? Reader,
         bool Required, object? DefaultValue);
 
     internal sealed record Field(JsonPropertyInfo Property, MemberInfo Member, string FormName,
-        string? RouteName, ScalarReader? Reader, bool Required);
+        ScalarReader? Reader, bool Required);
 
     internal sealed record ScalarReader(Func<string, object?> Read)
     {

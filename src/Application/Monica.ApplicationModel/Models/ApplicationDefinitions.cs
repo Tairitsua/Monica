@@ -22,13 +22,42 @@ public enum ApplicationOperationExposure
     LocalOnly,
     /// <summary>Authenticated internal receiver only.</summary>
     Internal,
-    /// <summary>One or more public HTTP bindings.</summary>
+    /// <summary>One public HTTP binding.</summary>
     PublicHttp
 }
 
-/// <summary>One fully resolved HTTP binding. Route is relative to the application root.</summary>
+/// <summary>Where a generated HTTP binding obtains a method argument.</summary>
+public enum OperationParameterSource
+{
+    /// <summary>An independent simple argument matching a route placeholder.</summary>
+    Route,
+    /// <summary>A single query-string value named after the parameter.</summary>
+    Query,
+    /// <summary>One object whose properties are expanded into the query string.</summary>
+    QueryObject,
+    /// <summary>The complete JSON request body.</summary>
+    Body,
+    /// <summary>One form object or file, available only on HTTP-only operations.</summary>
+    Form
+}
+
+/// <summary>Generated inbound and outbound HTTP plan. Route is relative to the application root.</summary>
+/// <param name="Method">Uppercase HTTP verb.</param>
+/// <param name="Route">The original ASP.NET Core route template.</param>
+/// <param name="TransportBindingId">Stable identity used in HTTP traces.</param>
+/// <param name="Binding">Resolved binding for arguments outside the route.</param>
+/// <param name="ParameterSources">One entry per argument in declaration order, excluding cancellation.</param>
 public sealed record OperationHttpBinding(string Method, string Route, string TransportBindingId,
-    ApiRequestBinding Binding, bool Canonical);
+    ApiRequestBinding Binding, IReadOnlyList<OperationParameterSource> ParameterSources)
+{
+    /// <summary>Writes a typed contract request only when invocation selects remote execution.</summary>
+    public Action<OperationRequestWriter, object?[]>? WriteRequest { get; init; }
+
+    internal static bool Match(OperationHttpBinding? a, OperationHttpBinding? b) =>
+        a is null ? b is null : b is not null && a.Method == b.Method && a.Route == b.Route
+        && a.TransportBindingId == b.TransportBindingId && a.Binding == b.Binding
+        && a.ParameterSources.SequenceEqual(b.ParameterSources);
+}
 
 /// <summary>Generated activation and invocation for one local implementation.</summary>
 public interface IOperationExecutionBinding
@@ -54,7 +83,7 @@ public sealed record ApplicationOperationDefinition(
     OperationPlacement Placement,
     ApplicationOperationExposure Exposure,
     MethodInfo? ContractMethod,
-    IReadOnlyList<OperationHttpBinding> HttpBindings,
+    OperationHttpBinding? HttpBinding,
     IOperationExecutionBinding? Binding = null)
 {
     /// <summary>Gets the contract or the local declaration of an HTTP-only operation.</summary>

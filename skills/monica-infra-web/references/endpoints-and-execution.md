@@ -20,11 +20,20 @@ internal sealed class OperationOrders(IRepositoryOrder repository)
 
 ## Request binding
 
-Each HTTP binding selects its verb, root-relative path and input source. A group prefix applies to the group's HTTP-only methods. By default GET and DELETE use query binding and other verbs use JSON. Select `ApiRequestBinding.Form` explicitly for uploads. A published contract with several HTTP bindings must select one canonical outgoing binding.
+Contract and group methods have one exposure and at most one HTTP route. Only group-owned methods inherit the prefix. The generator determines argument sources for clients, endpoints, OpenAPI and manifests.
 
-Route placeholders match scalar parameter names or a scalar property on the input DTO, ignoring case. An explicit scalar owns its placeholder on an HTTP-only method. Scalar HTTP-only parameters outside the route use query values and honor declared defaults. JSON DTO binding overlays route-owned fields before deserializing, so a caller can omit those fields from the body. Query and form DTO properties use the configured JSON field names or CLR names. Query and form collections of scalar values use repeated keys. Form files use ASP.NET Core `IFormFile` or `IFormFileCollection`. A trailing `CancellationToken` receives `HttpContext.RequestAborted`.
+| Source | Rule |
+| --- | --- |
+| Route | Each placeholder needs a same-named simple parameter, ignoring case. Use whole segments like `{id:guid}`, `{culture=en-US}` or a final `{page?}`. Final string catch-alls escape slashes (`{*path}`) or preserve them (`{**path}`). Complex segments fail compilation. |
+| Query | GET/DELETE accept individual simple parameters or one expanded DTO. For POST queries set `Binding = ApiRequestBinding.Query`. |
+| Body | POST/PUT/PATCH accept at most one JSON input, including arrays. Wrap simple parameters. Route values never overwrite JSON. |
+| Form | Use `Binding = ApiRequestBinding.Form` on HTTP-only methods with one form DTO, `IFormFile`, file array or `IFormFileCollection`. |
 
-The transport creates a safe result envelope for invalid binding input. The request then runs through the operation pipeline, including authorization and application validation. ASP.NET Core endpoint metadata remains available for explicit antiforgery requirements. Put such requirements on form endpoints exposed to cookie-authenticated callers and configure the host's antiforgery middleware.
+`UpdateAsync(Guid id, RenameOrder input, CancellationToken ct)` on `PUT orders/{id:guid}` reads only `input` from JSON. Omit empty DTOs. Trailing cancellation receives `RequestAborted`.
+
+Simple types include strings, primitive numbers, booleans, characters, enums, `Guid`, `DateTime`, `DateTimeOffset`, `DateOnly`, `TimeOnly` and nullable equivalents. Converters only parse values. Query and form fields accept wire or CLR names. Repeat keys for simple collections.
+
+Constraint misses return 404. Invalid bound values produce a 400 envelope before pipeline authorization and validation. For cookie-authenticated forms, require antiforgery metadata and configure antiforgery middleware.
 
 ## Role-owned endpoint admission
 
@@ -42,6 +51,8 @@ Application endpoints carry `ApplicationOperationEndpointMetadata`. Optional fra
 | `Task<Result<FileDownload>>` | File attachment on success, JSON envelope on failure |
 | `IAsyncEnumerable<T>` | Bare JSON array with the request scope and cancellation retained during enumeration |
 | `Task<IResult>` | Explicit ASP.NET Core result for an HTTP-only operation |
+
+The generator rejects automatic stream transactions, including inherited settings and the command default. Authorization and validation precede stream creation. Pipeline timing ends when the method returns the iterator. Validate column choices before returning it.
 
 Create downloads with `FileDownload.FromBytes(bytes, contentType, fileName)` or `FileDownload.FromStream(stream, contentType, fileName)` from `Monica.Application`. Position seekable streams at the beginning and transfer ownership to the HTTP response.
 

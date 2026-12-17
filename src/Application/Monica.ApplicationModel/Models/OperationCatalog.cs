@@ -36,7 +36,7 @@ public sealed class OperationCatalog
             var first = group.First();
             if (group.Any(op => op.ContractMethod != first.ContractMethod || op.RoleId != first.RoleId ||
                                 op.DomainId != first.DomainId || op.Intent != first.Intent || op.Placement != first.Placement ||
-                                op.Exposure != first.Exposure || !op.HttpBindings.SequenceEqual(first.HttpBindings)) ||
+                                op.Exposure != first.Exposure || !OperationHttpBinding.Match(op.HttpBinding, first.HttpBinding)) ||
                 group.Count(op => op.Binding is not null) > 1 || group.Count(op => op.Binding is null) > 1)
                 throw new InvalidOperationException($"Conflicting application operation '{group.Key}'.");
             operations.Add(group.SingleOrDefault(op => op.Binding is not null) ?? first);

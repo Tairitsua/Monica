@@ -38,6 +38,30 @@ internal static class Symbols
             || t.ToDisplayString() is "System.Guid" or "System.DateTime" or "System.DateTimeOffset" or "System.DateOnly" or "System.TimeOnly";
     }
 
+    internal static ITypeSymbol? ElementType(this ITypeSymbol type)
+    {
+        if (type.SpecialType == SpecialType.System_String) return null;
+        if (type is IArrayTypeSymbol array) return array.ElementType;
+        if (type is not INamedTypeSymbol named) return null;
+        return named.OriginalDefinition.SpecialType == SpecialType.System_Collections_Generic_IEnumerable_T
+            ? named.TypeArguments[0]
+            : named.AllInterfaces.FirstOrDefault(i =>
+                i.OriginalDefinition.SpecialType == SpecialType.System_Collections_Generic_IEnumerable_T)?.TypeArguments[0];
+    }
+
+    internal static bool IsFormFile(this ITypeSymbol type) =>
+        type.ToDisplayString().TrimEnd('?') is "Microsoft.AspNetCore.Http.IFormFile"
+            or "Microsoft.AspNetCore.Http.IFormFileCollection" or "Microsoft.AspNetCore.Http.IFormFile[]";
+
+    internal static bool IsFieldObject(this ITypeSymbol type)
+    {
+        if (type is INamedTypeSymbol { OriginalDefinition.SpecialType: SpecialType.System_Nullable_T } nullable)
+            type = nullable.TypeArguments[0];
+        return type is INamedTypeSymbol { TypeKind: TypeKind.Class or TypeKind.Struct } &&
+               type.ElementType() is null && type.SpecialType != SpecialType.System_Object &&
+               type.ToDisplayString().TrimEnd('?') is not ("System.Uri" or "System.TimeSpan");
+    }
+
     internal static bool IsOperation(this IMethodSymbol method) =>
         method.Attr("CommandOperation") is not null || method.Attr("QueryOperation") is not null;
 
@@ -63,7 +87,7 @@ internal sealed class OperationModel
     internal bool Active { get; }
     internal bool Stream { get; }
     internal bool Contract => Method.ContainingType.TypeKind == TypeKind.Interface;
-    internal ImmutableArray<(string Verb, string Path, string Binding, bool Canonical)> Routes { get; }
+    internal OperationTransport? Transport { get; }
     internal ImmutableArray<IParameterSymbol> Inputs { get; }
 
     internal OperationModel(IMethodSymbol method, IMethodSymbol? implementation, string domain, string role)
@@ -88,8 +112,9 @@ internal sealed class OperationModel
             Symbols.Methods(owner).Count(m => m.Name == method.Name) != 1)
             throw Invalid("Use one public instance method without overloads, generics, ref, out, params or non-final cancellation.");
         Inputs = method.Parameters.Where(p => !p.IsCancellation()).ToImmutableArray();
-        if (Inputs.Count(p => !p.Type.IsScalar()) > 1)
-            throw Invalid("Declare at most one input object alongside scalar keys.");
+        if (Inputs.Any(p => p.Type.IsRefLikeType || p.Type.TypeKind is TypeKind.Pointer or TypeKind.FunctionPointer
+                || p.Type.SpecialType is SpecialType.System_IntPtr or SpecialType.System_UIntPtr))
+            throw Invalid("Operation arguments must be representable as ordinary managed values.");
         if (method.ReturnType is not INamedTypeSymbol { TypeArguments.Length: 1 } ret)
             throw Invalid("Return Task<Result>, Task<Result<T>> or an HTTP-only response.");
         Stream = ret.OriginalDefinition.ToDisplayString() == "System.Collections.Generic.IAsyncEnumerable<T>";
@@ -104,60 +129,29 @@ internal sealed class OperationModel
             throw Invalid("Contract methods require transport-independent input and Task<Result> or Task<Result<T>>.");
         if (!Contract && !Stream && !envelope && !IsHttpResponse(Result) && !Result.AllInterfaces.Any(IsHttpResponse))
             throw Invalid("HTTP operations require a result envelope, an HTTP result or an asynchronous stream.");
+        if (Stream && UsesAutomaticTransaction(method, command is not null))
+            throw Invalid("Streaming operations cannot use an automatic transaction. Enumeration outlives the pipeline.");
+
         var http = method.GetAttributes().Where(a => a.AttributeClass?.ToDisplayString() == Symbols.Annotations + "PublicHttpAttribute").ToArray();
         var local = method.Attr("LocalOnly") is not null;
         var reserved = method.Attr("InternalOperation") is not null;
-        if ((http.Length > 0 ? 1 : 0) + (local ? 1 : 0) + (reserved ? 1 : 0) != 1 || !Contract && http.Length == 0)
-            throw Invalid("Choose one exposure. Group methods require PublicHttp.");
+        if (http.Length + (local ? 1 : 0) + (reserved ? 1 : 0) != 1 || !Contract && http.Length == 0)
+            throw Invalid("Declare exactly one exposure. Group methods require one PublicHttp.");
         Exposure = local ? "LocalOnly" : reserved ? "Internal" : "PublicHttp";
-        var routes = ImmutableArray.CreateBuilder<(string, string, string, bool)>();
-        if (reserved)
-        {
-            var path = "_monica/internal/v1/" + Id;
-            routes.Add(("POST", path, "Body", true));
-        }
-        var prefix = Contract ? "" : owner.Attr("OperationGroup").Argument(0) ?? "";
-        foreach (var attribute in http)
-        {
-            var path = (prefix.Trim('/') + "/" + (attribute.Argument(1) ?? "").Trim('/')).Trim('/');
-            if (path.StartsWith("_monica/", StringComparison.OrdinalIgnoreCase) || path.Contains("..") || path.Contains("://"))
-                throw Invalid("Public paths cannot use reserved or absolute addresses.");
-            var verb = attribute.Argument(0)?.ToUpperInvariant() ?? throw Invalid("Unknown HTTP verb.");
-            var binding = attribute.Named("Binding") switch
-            {
-                1 => "Query", 2 => "Body", 3 => "Form",
-                _ => verb is "GET" or "DELETE" ? "Query" : "Body"
-            };
-            if (Contract && binding == "Form") throw Invalid("Form data is HTTP-only.");
-            CheckKeys(path);
-            routes.Add((verb, path, binding, http.Length == 1 || attribute.Named("Canonical") is true));
-        }
-        Routes = routes.ToImmutable();
-        if (Contract && !local && Routes.Count(r => r.Canonical) != 1)
-            throw Invalid("Choose one canonical outgoing HTTP binding.");
+        if (!local)
+            Transport = new OperationTransport(this, http.SingleOrDefault());
     }
 
-    private void CheckKeys(string path)
+    private static bool UsesAutomaticTransaction(IMethodSymbol method, bool defaultAutomatic)
     {
-        var fields = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        var dto = Inputs.FirstOrDefault(p => !p.Type.IsScalar());
-        for (var t = dto?.Type as INamedTypeSymbol; t != null; t = t.BaseType)
-        foreach (var field in t.GetMembers().OfType<IPropertySymbol>())
+        // Match the inherited method attributes used by ExecutionDescriptor.
+        for (IMethodSymbol? current = method; current != null; current = current.OverriddenMethod)
         {
-            fields.Add(field.Name);
-            foreach (var annotation in field.GetAttributes().Where(a => a.AttributeClass?.Name == "JsonPropertyNameAttribute"))
-                if (annotation.Argument(0) is { } name) fields.Add(name);
+            var transaction = current.GetAttributes().FirstOrDefault(a =>
+                a.AttributeClass?.ToDisplayString() == "Monica.Core.Execution.ExecutionTransactionAttribute");
+            if (transaction != null) return transaction.Argument(0) != "None";
         }
-        var keys = Inputs.Where(p => p.Type.IsScalar()).Select(p => p.Name).ToArray();
-        var slots = Regex.Matches(path, @"\{\**([\w]+)").Cast<Match>().Select(m => m.Groups[1].Value).ToArray();
-        foreach (var key in slots)
-        {
-            var scalar = keys.Contains(key, StringComparer.OrdinalIgnoreCase);
-            if (!scalar && !fields.Contains(key) || scalar && Contract && fields.Contains(key))
-                throw Invalid($"Route key '{key}' must have one unambiguous source.");
-        }
-        if (Contract && keys.Except(slots, StringComparer.OrdinalIgnoreCase).Any())
-            throw Invalid("Contract scalar arguments must be route keys.");
+        return defaultAutomatic;
     }
 
     private static bool IsHttpResponse(ITypeSymbol type) => type.ToDisplayString() is
@@ -172,5 +166,5 @@ internal sealed class OperationModel
             || named.TypeArguments.Any(Forbidden);
     }
 
-    private InvalidOperationException Invalid(string message) => new($"{Method.ToDisplayString()}: {message}");
+    internal InvalidOperationException Invalid(string message) => new($"{Method.ToDisplayString()}: {message}");
 }

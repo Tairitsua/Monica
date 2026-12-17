@@ -242,19 +242,15 @@ public sealed class ResourceQueryIntegrationTests
             Assert.False(item.TryGetProperty("region", out _));
         }
 
-        using var posted = await client.PostAsJsonAsync("/model-query-crud/records/query", new
-        {
-            filter = "Region = \"north\"",
-            searchText = "AX_00",
-            searchFields = new[] { "code", "Carrier" },
-            excludeFields = new[] { "Region", "Carrier" }
-        }, token);
-        var postedBody = await posted.Content.ReadAsStringAsync(token);
-        Assert.True(posted.StatusCode == HttpStatusCode.OK, postedBody);
-        using var postedJson = JsonDocument.Parse(postedBody);
-        var postedItems = postedJson.RootElement.GetProperty("data").GetProperty("items");
-        Assert.Equal(2, postedItems.GetArrayLength());
-        foreach (var item in postedItems.EnumerateArray())
+        using var combined = await client.GetAsync(
+            "/model-query-crud/records?Filter=Region%20%3D%20%22north%22&SearchText=AX_00" +
+            "&SearchFields=code&SearchFields=Carrier&ExcludeFields=Region&ExcludeFields=Carrier", token);
+        var combinedBody = await combined.Content.ReadAsStringAsync(token);
+        Assert.True(combined.StatusCode == HttpStatusCode.OK, combinedBody);
+        using var combinedJson = JsonDocument.Parse(combinedBody);
+        var combinedItems = combinedJson.RootElement.GetProperty("data").GetProperty("items");
+        Assert.Equal(2, combinedItems.GetArrayLength());
+        foreach (var item in combinedItems.EnumerateArray())
         {
             Assert.True(item.TryGetProperty("number", out _));
             Assert.False(item.TryGetProperty("region", out _));
@@ -296,18 +292,10 @@ public sealed class ResourceQueryIntegrationTests
         Assert.Equal(HttpStatusCode.BadRequest, unknown.StatusCode);
         Assert.Contains("missing", await unknown.Content.ReadAsStringAsync(token));
 
-        using var blankSearch = await client.PostAsJsonAsync("/model-query-crud/records/query", new
-        {
-            searchText = "AX",
-            searchFields = new[] { "" }
-        }, token);
+        using var blankSearch = await client.GetAsync("/model-query-crud/records?SearchText=AX&SearchFields=", token);
         Assert.Equal(HttpStatusCode.BadRequest, blankSearch.StatusCode);
 
-        using var conflicting = await client.PostAsJsonAsync("/model-query-crud/records/query", new
-        {
-            includeFields = new[] { "code" },
-            excludeFields = new[] { "Carrier" }
-        }, token);
+        using var conflicting = await client.GetAsync("/model-query-crud/records?IncludeFields=code&ExcludeFields=Carrier", token);
         Assert.Equal(HttpStatusCode.BadRequest, conflicting.StatusCode);
     }
 
@@ -374,10 +362,10 @@ public sealed class ResourceQueryIntegrationTests
             repository.Query, input, FieldSelection.Include(["Id"]), ct));
 
         using var client = ((TestServer)host.Services.GetRequiredService<IServer>()).CreateClient();
-        using var response = await client.PostAsJsonAsync("/model-query-crud/records/query", new { sorting }, ct);
+        var uri = "/model-query-crud/records?Sorting=" + Uri.EscapeDataString(sorting);
+        using var response = await client.GetAsync(uri, ct);
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
-        using var distinct = await client.PostAsJsonAsync("/model-query-crud/records/query",
-            new { sorting, includeFields = new[] { "Id" }, features = "Distinct" }, ct);
+        using var distinct = await client.GetAsync(uri + "&IncludeFields=Id&Features=Distinct", ct);
         Assert.Equal(HttpStatusCode.BadRequest, distinct.StatusCode);
     }
 

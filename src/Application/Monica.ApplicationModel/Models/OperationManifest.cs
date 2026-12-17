@@ -51,12 +51,20 @@ public static class OperationManifest
                     operation.RoleId,
                     Contract = Symbol(operation.ContractMethod),
                     Implementation = Symbol(implementation),
-                    Parameters = declaration.GetParameters().Select(p => new { p.Name, Type = TypeName(p.ParameterType) }),
+                    Parameters = declaration.GetParameters().Select(p => new
+                    {
+                        p.Name,
+                        Type = TypeName(p.ParameterType),
+                        Source = p.ParameterType == typeof(CancellationToken) ? "CancellationToken"
+                            : operation.HttpBinding?.ParameterSources[p.Position].ToString() ?? "Local"
+                    }),
                     Result = TypeName(declaration.ReturnType),
                     operation.Intent,
                     operation.Placement,
                     operation.Exposure,
-                    HttpBindings = operation.HttpBindings.OrderBy(b => b.TransportBindingId, StringComparer.Ordinal),
+                    HttpBinding = operation.HttpBinding is { } http
+                        ? new { http.Method, http.Route, http.TransportBindingId, http.Binding }
+                        : null,
                     Transaction = new
                     {
                         Mode = transaction?.Mode ?? (operation.Intent == OperationIntent.Command
@@ -72,6 +80,9 @@ public static class OperationManifest
                             Permission = (data as RequirePermissionAttribute)?.Permission,
                             data.Policy, data.Roles, data.AuthenticationSchemes
                         }).OrderBy(data => data.Policy, StringComparer.Ordinal)
+                          .ThenBy(data => data.Permission, StringComparer.Ordinal)
+                          .ThenBy(data => data.Roles, StringComparer.Ordinal)
+                          .ThenBy(data => data.AuthenticationSchemes, StringComparer.Ordinal)
                     },
                     Requirements = attributes.OfType<BuildingBlockRequirementAttribute>()
                         .Select(link => link.RequirementId).Distinct().Order(StringComparer.Ordinal),
@@ -80,7 +91,7 @@ public static class OperationManifest
                         .Select(d => new { d.SourceAssemblyName, d.SourceTypeName })
                 };
             });
-        return JsonSerializer.Serialize(new { SchemaVersion = 1, DependencyCoverage = "StaticContractCalls", Operations = operations }, Format)
+        return JsonSerializer.Serialize(new { SchemaVersion = 2, DependencyCoverage = "StaticContractCalls", Operations = operations }, Format)
             .Replace("\r\n", "\n", StringComparison.Ordinal) + "\n";
     }
 

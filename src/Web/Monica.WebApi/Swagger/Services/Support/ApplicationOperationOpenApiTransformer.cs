@@ -7,6 +7,7 @@ using Monica.Application;
 using Monica.ApplicationModel.Annotations;
 using Monica.ApplicationModel.ModelQuery.Abstractions;
 using Monica.ApplicationModel.ModelQuery.Models;
+using Monica.ApplicationModel.Models;
 using Monica.Core.JsonSerialization.Abstractions;
 using Monica.Core.Results;
 using Monica.Modules;
@@ -26,33 +27,49 @@ internal sealed class ApplicationOperationOpenApiTransformer : IOpenApiOperation
         operation.Parameters ??= [];
         foreach (var scalar in plan.Input.Scalars)
         {
+            var isRoute = scalar.Source == OperationParameterSource.Route;
             operation.Parameters.Add(new OpenApiParameter
             {
-                Name = scalar.RouteName ?? scalar.Name,
-                In = scalar.RouteName is null ? ParameterLocation.Query : ParameterLocation.Path,
-                Required = scalar.RouteName is not null || scalar.Required,
+                Name = scalar.Name,
+                In = isRoute ? ParameterLocation.Path : ParameterLocation.Query,
+                Required = isRoute || scalar.Required,
                 Schema = await SchemaAsync(context, scalar.Type, cancellationToken)
-            });
-        }
-
-        foreach (var field in plan.Input.Fields)
-        {
-            if (field.RouteName is null && plan.Input.Binding != ApiRequestBinding.Query) continue;
-            operation.Parameters.Add(new OpenApiParameter
-            {
-                Name = field.RouteName ?? field.Property.Name,
-                In = field.RouteName is null ? ParameterLocation.Query : ParameterLocation.Path,
-                Required = field.RouteName is not null || field.Required,
-                Schema = await SchemaAsync(context, field.Property.PropertyType, cancellationToken)
             });
         }
 
         if (plan.Input.Payload is { } payload)
         {
-            if (plan.Input.Binding == ApiRequestBinding.Body)
-                operation.RequestBody = await JsonBodyAsync(plan.Input, payload, context, cancellationToken);
-            else if (plan.Input.Binding == ApiRequestBinding.Form)
-                operation.RequestBody = await FormBodyAsync(plan.Input, payload, context, cancellationToken);
+            switch (payload.Source)
+            {
+                case OperationParameterSource.QueryObject:
+                    foreach (var field in plan.Input.Fields)
+                    {
+                        operation.Parameters.Add(new OpenApiParameter
+                        {
+                            Name = field.Property.Name,
+                            In = ParameterLocation.Query,
+                            Required = field.Required,
+                            Schema = await SchemaAsync(context, field.Property.PropertyType, cancellationToken)
+                        });
+                    }
+                    break;
+                case OperationParameterSource.Body:
+                    operation.RequestBody = new OpenApiRequestBody
+                    {
+                        Required = payload.Required,
+                        Content = new Dictionary<string, OpenApiMediaType>
+                        {
+                            ["application/json"] = new()
+                            {
+                                Schema = await SchemaAsync(context, payload.Type, cancellationToken)
+                            }
+                        }
+                    };
+                    break;
+                case OperationParameterSource.Form:
+                    operation.RequestBody = await FormBodyAsync(plan.Input, payload, context, cancellationToken);
+                    break;
+            }
         }
 
         operation.Responses ??= new OpenApiResponses();
@@ -124,34 +141,6 @@ internal sealed class ApplicationOperationOpenApiTransformer : IOpenApiOperation
         };
     }
 
-    private static async Task<OpenApiRequestBody> JsonBodyAsync(OperationInputPlan plan, OperationInputPlan.Argument payload,
-        OpenApiOperationTransformerContext context, CancellationToken cancellationToken)
-    {
-        var routeFields = plan.Fields.Where(field => field.RouteName is not null).ToArray();
-        IOpenApiSchema schema;
-        if (routeFields.Length == 0)
-        {
-            schema = await SchemaAsync(context, payload.Type, cancellationToken);
-        }
-        else
-        {
-            var body = await context.GetOrCreateSchemaAsync(payload.Type, cancellationToken: cancellationToken);
-            foreach (var field in routeFields)
-            {
-                body.Properties?.Remove(field.Property.Name);
-                body.Required?.Remove(field.Property.Name);
-            }
-            // The transport's body projection omits route-owned properties of the shared CLR DTO.
-            body.Metadata?.Remove("x-schema-id");
-            schema = await OpenApiSchemaComponentHelper.GetOrCreateAsync(context.Document!, null, () => Task.FromResult(body));
-        }
-        return new OpenApiRequestBody
-        {
-            Required = payload.Required && (plan.Fields.Count == 0 || routeFields.Length < plan.Fields.Count),
-            Content = new Dictionary<string, OpenApiMediaType> { ["application/json"] = new() { Schema = schema } }
-        };
-    }
-
     private static async Task<OpenApiRequestBody> FormBodyAsync(OperationInputPlan plan, OperationInputPlan.Argument payload,
         OpenApiOperationTransformerContext context, CancellationToken cancellationToken)
     {
@@ -165,7 +154,7 @@ internal sealed class ApplicationOperationOpenApiTransformer : IOpenApiOperation
         }
         else
         {
-            foreach (var field in plan.Fields.Where(field => field.RouteName is null))
+            foreach (var field in plan.Fields)
             {
                 var type = field.Property.PropertyType;
                 var isFile = OperationInputPlan.IsFile(type);

@@ -9,14 +9,14 @@ import sys
 # Implementations and callers can differ between hosts with the same public contract.
 FIELDS = (
     "domainId", "roleId", "contract", "parameters", "result", "intent", "placement",
-    "exposure", "httpBindings", "transaction", "authorization",
+    "exposure", "httpBinding", "transaction", "authorization",
 )
 
 
 def contracts(path: Path) -> dict[str, dict]:
     data = json.loads(path.read_text(encoding="utf-8-sig"))
-    if not isinstance(data, dict) or data.get("schemaVersion") != 1 or not isinstance(data.get("operations"), list):
-        raise ValueError(f"{path}: expected an operation manifest with schemaVersion 1")
+    if not isinstance(data, dict) or data.get("schemaVersion") != 2 or not isinstance(data.get("operations"), list):
+        raise ValueError(f"{path}: expected an operation manifest with schemaVersion 2")
     catalog = {}
     for entry in data["operations"]:
         key = entry.get("operationId") if isinstance(entry, dict) else None
@@ -25,6 +25,18 @@ def contracts(path: Path) -> dict[str, dict]:
         missing = set(FIELDS).difference(entry)
         if missing:
             raise ValueError(f"{path}: {key} is missing {', '.join(sorted(missing))}")
+        binding = entry["httpBinding"]
+        if entry["exposure"] == "LocalOnly":
+            if binding is not None:
+                raise ValueError(f"{path}: {key} must have a null httpBinding")
+        elif not isinstance(binding, dict) or not {"method", "route", "transportBindingId", "binding"} <= binding.keys():
+            raise ValueError(f"{path}: {key} must have a single httpBinding")
+        if not isinstance(entry["parameters"], list) or any(
+            not isinstance(p, dict) or p.get("source") not in
+            ("Route", "Query", "QueryObject", "Body", "Form", "Local", "CancellationToken")
+            for p in entry["parameters"]
+        ):
+            raise ValueError(f"{path}: {key} has an invalid parameter source")
         catalog[key] = {field: entry[field] for field in FIELDS}
     return catalog
 

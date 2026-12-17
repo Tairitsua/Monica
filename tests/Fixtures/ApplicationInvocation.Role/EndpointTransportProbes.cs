@@ -1,4 +1,6 @@
+using System.ComponentModel;
 using System.ComponentModel.DataAnnotations;
+using System.Globalization;
 using System.Runtime.CompilerServices;
 using System.Text.Json.Serialization;
 using global::ApplicationModel.Domain;
@@ -16,6 +18,8 @@ public sealed class EndpointTransportProbeManifest : IApplicationManifest
 {
     public const string RoleId = "ordering.invocation";
 
+    private readonly OperationCatalog _catalog = OperationCatalog.FromAssemblies([typeof(EndpointTransportProbeManifest).Assembly]);
+
     public IReadOnlyList<ApplicationDomainDefinition> Domains =>
         [new(nameof(DomainId.Ordering), typeof(DomainDeclaration).Assembly.GetName().Name!)];
 
@@ -23,25 +27,47 @@ public sealed class EndpointTransportProbeManifest : IApplicationManifest
         [new(RoleId, nameof(DomainId.Ordering), typeof(OperationEndpointTransportProbe).Assembly.GetName().Name!)];
 
     public IReadOnlyList<ApplicationOperationDefinition> Operations =>
-        OperationCatalog.FromAssemblies([typeof(OperationEndpointTransportProbe).Assembly]).Operations
+        _catalog.Operations
             .Where(operation => operation.Binding?.ImplementationType == typeof(OperationEndpointTransportProbe))
             .ToArray();
 
-    public IReadOnlyList<ApplicationApiClientDefinition> ApiClients => [];
+    public IReadOnlyList<ApplicationApiClientDefinition> ApiClients =>
+        _catalog.ApiClients.Where(client => client.InterfaceType == typeof(IContractEndpointProbeQueries)).ToArray();
+}
+
+[ApplicationContract(DomainId.Ordering, EndpointTransportProbeManifest.RoleId)]
+public interface IContractEndpointProbeQueries
+{
+    [QueryOperation(Placement = OperationPlacement.ActiveOwner)]
+    [PublicHttp(ApiHttpMethod.Get, "endpoint-probe/remote/{region}")]
+    Task<Result<EndpointRemoteQueryObservation>> QueryRemoteAsync(string region, EndpointRemoteQuery input,
+        CancellationToken cancellationToken = default);
 }
 
 /// <summary>Exercises documented endpoint transport behavior.</summary>
 [OperationGroup("endpoint-probe", Tags = ["Endpoint transport"])]
 internal sealed class OperationEndpointTransportProbe(EndpointProbeState state, EndpointProbeScope scope)
+    : IContractEndpointProbeQueries
 {
     /// <inheritdoc cref="EndpointProbeDocumentation"/>
+    /// <param name="tenant">The tenant in the route.</param>
+    /// <param name="input">The requested filters.</param>
     [QueryOperation]
     [PublicHttp(ApiHttpMethod.Get, "query/{tenant}")]
-    [PublicHttp(ApiHttpMethod.Post, "query/{tenant}", Canonical = true)]
-    public Task<Result<QueryProbeResponse>> QueryAsync(int tenant, EndpointQueryProbe input, int? optional = null)
+    public Task<Result<QueryProbeResponse>> QueryAsync(int tenant, EndpointQueryProbe input)
     {
         state.RecordOperation();
-        return Task.FromResult(Result.Success(new QueryProbeResponse(tenant, optional, input.When, input.Tags)));
+        return Task.FromResult(Result.Success(new QueryProbeResponse(
+            tenant, input.Optional, input.When, input.Tags, input.Tenant, input.Filter)));
+    }
+
+    public Task<Result<EndpointRemoteQueryObservation>> QueryRemoteAsync(string region, EndpointRemoteQuery input,
+        CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        state.RecordOperation();
+        return Task.FromResult(Result.Success(new EndpointRemoteQueryObservation(region, input,
+            input.Priority, input.LocalNote)));
     }
 
     /// <inheritdoc cref="EndpointProbeDocumentation"/>
@@ -49,25 +75,53 @@ internal sealed class OperationEndpointTransportProbe(EndpointProbeState state, 
     /// <remarks>Uses local operation remarks.</remarks>
     /// <param name="tenant">The tenant in the route.</param>
     /// <param name="input">The request body.</param>
+    /// <param name="key">The key in the route.</param>
     /// <response code="400">The local operation rejected the request.</response>
     [QueryOperation]
     [PublicHttp(ApiHttpMethod.Put, "body/{tenant}/{key}")]
-    public Task<Result<string>> BodyAsync(int tenant, EndpointBodyProbe input)
+    public Task<Result<string>> BodyAsync(int tenant, EndpointBodyProbe input, string key)
     {
         state.RecordOperation();
-        return Task.FromResult(Result.Success($"{tenant}:{input.Tenant}:{input.Key}"));
+        return Task.FromResult(Result.Success($"{tenant}:{key}:{input.Tenant}:{input.Key}"));
     }
 
     /// <summary><inheritdoc cref="EndpointProbeDocumentation"/></summary>
     [QueryOperation]
-    [PublicHttp(ApiHttpMethod.Get, "composite/{id}")]
-    [PublicHttp(ApiHttpMethod.Post, "composite/{id}", Canonical = true)]
-    [PublicHttp(ApiHttpMethod.Post, "composite-form/{id}", Binding = ApiRequestBinding.Form)]
-    public Task<Result<EndpointCompositeProbe>> CompositeAsync(EndpointCompositeProbe input)
+    [PublicHttp(ApiHttpMethod.Post, "converted")]
+    public Task<Result<string>> ConvertedAsync(EndpointConvertibleBodyProbe input)
     {
         state.RecordOperation();
-        return Task.FromResult(Result.Success(input));
+        return Task.FromResult(Result.Success(input.Label));
     }
+
+    [QueryOperation]
+    [PublicHttp(ApiHttpMethod.Post, "uri")]
+    public Task<Result<string>> UriAsync(Uri input) =>
+        Task.FromResult(Result.Success(input.OriginalString));
+
+    [QueryOperation]
+    [PublicHttp(ApiHttpMethod.Post, "duration")]
+    public Task<Result<TimeSpan>> DurationAsync(TimeSpan input) =>
+        Task.FromResult(Result.Success(input));
+
+    [QueryOperation]
+    [PublicHttp(ApiHttpMethod.Post, "search", Binding = ApiRequestBinding.Query)]
+    public Task<Result<EndpointScalarProbe>> SearchAsync(string term, int? limit = 5,
+        EndpointProbeMode mode = EndpointProbeMode.Current)
+    {
+        state.RecordOperation();
+        return Task.FromResult(Result.Success(new EndpointScalarProbe(term, limit, mode)));
+    }
+
+    [QueryOperation]
+    [PublicHttp(ApiHttpMethod.Get, "optional/{id:int?}")]
+    public Task<Result<int?>> OptionalRouteAsync(int? id = 42) =>
+        Task.FromResult(Result.Success(id));
+
+    [QueryOperation]
+    [PublicHttp(ApiHttpMethod.Get, "catch/{**path}")]
+    public Task<Result<string?>> CatchRouteAsync(string? path = null) =>
+        Task.FromResult(Result.Success<string?>(path));
 
     [QueryOperation]
     [PublicHttp(ApiHttpMethod.Get, "time")]
@@ -80,12 +134,11 @@ internal sealed class OperationEndpointTransportProbe(EndpointProbeState state, 
 
     /// <inheritdoc cref="EndpointProbeScope"/>
     [QueryOperation]
-    [PublicHttp(ApiHttpMethod.Post, "form", Binding = ApiRequestBinding.Form)]
     [PublicHttp(ApiHttpMethod.Post, "form/{id}", Binding = ApiRequestBinding.Form)]
-    public Task<Result<string>> FormAsync(EndpointFormProbe input)
+    public Task<Result<string>> FormAsync(int id, EndpointFormProbe input)
     {
         state.RecordOperation();
-        return Task.FromResult(Result.Success($"{input.Id}:{input.Label}:{input.File!.FileName}:{input.File.Length}"));
+        return Task.FromResult(Result.Success($"{id}:{input.Id}:{input.Label}:{input.File!.FileName}:{input.File.Length}"));
     }
 
     [QueryOperation]
@@ -147,13 +200,42 @@ internal sealed class OperationEndpointTransportProbe(EndpointProbeState state, 
 /// <summary>The selected endpoint inputs.</summary>
 public sealed class EndpointQueryProbe
 {
+    /// <summary>The tenant in the query.</summary>
+    public int? Tenant { get; init; }
+    public int? Optional { get; init; }
+    [JsonPropertyName("observedAt")]
     public DateTime? When { get; init; }
 
     /// <summary>The tags used to select endpoint values.</summary>
     public string[] Tags { get; init; } = [];
+    public EndpointQueryFilter? Filter { get; init; }
 }
 
-public sealed record QueryProbeResponse(int Tenant, int? Optional, DateTime? When, string[] Tags);
+public sealed record EndpointQueryFilter(string Code);
+
+public sealed class EndpointRemoteQuery
+{
+    public string? Region { get; init; }
+    [JsonPropertyName("observedAt")]
+    public DateTime When { get; init; }
+    public DateTimeOffset Instant { get; init; }
+    public EndpointProbeMode Mode { get; init; }
+    public Uri? Source { get; init; }
+    public TimeSpan? Window { get; init; }
+    public Version[] Versions { get; init; } = [];
+    public string[] Tags { get; init; } = [];
+    public EndpointQueryFilter? Filter { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public int Priority { get; init; } = 42;
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWriting)]
+    public string LocalNote { get; init; } = "receiver default";
+}
+
+public sealed record EndpointRemoteQueryObservation(string RouteRegion, EndpointRemoteQuery Query,
+    int ReceivedPriority, string ReceivedLocalNote);
+
+public sealed record QueryProbeResponse(int Tenant, int? Optional, DateTime? When, string[] Tags,
+    int? QueryTenant = null, EndpointQueryFilter? Filter = null);
 
 public sealed class EndpointBodyProbe
 {
@@ -163,7 +245,25 @@ public sealed class EndpointBodyProbe
     public required string Key { get; init; }
 }
 
-public sealed record EndpointCompositeProbe([property: Range(1, int.MaxValue)] int Id, string Label);
+[TypeConverter(typeof(EndpointConvertibleBodyProbeConverter))]
+public sealed record EndpointConvertibleBodyProbe(string Label);
+
+public sealed class EndpointConvertibleBodyProbeConverter : TypeConverter
+{
+    public override bool CanConvertFrom(ITypeDescriptorContext? context, Type sourceType) =>
+        sourceType == typeof(string) || base.CanConvertFrom(context, sourceType);
+
+    public override object? ConvertFrom(ITypeDescriptorContext? context, CultureInfo? culture, object value) =>
+        value is string text ? new EndpointConvertibleBodyProbe(text) : base.ConvertFrom(context, culture, value);
+}
+
+public enum EndpointProbeMode
+{
+    Current,
+    History
+}
+
+public sealed record EndpointScalarProbe(string Term, int? Limit, EndpointProbeMode Mode);
 
 public sealed record EndpointTimeProbe(long Ticks, DateTimeKind Kind, TimeSpan Offset, long UtcTicks);
 

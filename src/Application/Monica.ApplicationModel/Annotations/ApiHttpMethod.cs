@@ -1,7 +1,7 @@
 namespace Monica.ApplicationModel.Annotations;
 
 /// <summary>
-/// Identifies an HTTP method supported by request-owned endpoint generation.
+/// Identifies an HTTP method supported by operation endpoint generation.
 /// </summary>
 public enum ApiHttpMethod
 {

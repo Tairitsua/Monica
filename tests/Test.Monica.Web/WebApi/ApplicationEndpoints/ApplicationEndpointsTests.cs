@@ -11,8 +11,9 @@ using Microsoft.AspNetCore.Hosting.Server;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Http;
 using Microsoft.OpenApi;
-using Monica.Application.Invocation.Extensions;
 using Monica.ApplicationModel.Abstractions;
 using Monica.ApplicationModel.Models;
 using Monica.Core.ApplicationRoles;
@@ -34,20 +35,34 @@ public sealed class ApplicationEndpointsTests
     private static HttpClient Client(MonicaTestApplication host) =>
         ((TestServer)host.Services.GetRequiredService<IServer>()).CreateClient();
 
-    [Fact]
-    public async Task Get_WhenQueryCombinesRouteDtoAndOptionalScalar_ShouldBindEveryInput()
+    [Theory]
+    [InlineData("observedAt")]
+    [InlineData("when")]
+    public async Task Get_WhenRouteAndQueryDtoHaveTheSameKey_ShouldBindThemIndependently(string dateField)
     {
         await using var host = await new EndpointFactory().CreateAsync(cancellationToken: Token);
         using var client = Client(host);
-        using var response = await client.GetAsync(
-            "/endpoint-probe/query/7?when=2026-09-15%2014%3A30%3A00&tags=one&tags=two&optional=3", Token);
+        var query = new OperationRequestWriter(DateTimeWireFormat.SpaceSeparatedWallClock, JsonSerializerOptions.Web);
+        query.Literal("endpoint-probe/query");
+        query.Path(7);
+        query.Query("tenant", 23);
+        query.Query(dateField, new DateTime(2026, 9, 15, 14, 30, 0));
+        query.QueryValues("tags", new[] { "one", "two" });
+        query.Query("optional", 3);
+        query.QueryField("filter", new EndpointQueryFilter("nested"));
+        using var response = await client.GetAsync(query.ToString(), Token);
         response.EnsureSuccessStatusCode();
         var result = await response.Content.ReadFromJsonAsync<JsonElement>(Token);
         var data = result.GetProperty("data");
         Assert.Equal(7, data.GetProperty("tenant").GetInt32());
+        Assert.Equal(23, data.GetProperty("queryTenant").GetInt32());
         Assert.Equal(3, data.GetProperty("optional").GetInt32());
         Assert.Equal("2026-09-15T14:30:00", data.GetProperty("when").GetString());
         Assert.Equal(["one", "two"], data.GetProperty("tags").EnumerateArray().Select(tag => tag.GetString()));
+        Assert.Equal("nested", data.GetProperty("filter").GetProperty("code").GetString());
+
+        using var otherVerb = await client.PostAsJsonAsync("/endpoint-probe/query/7", new { }, Token);
+        Assert.Equal(HttpStatusCode.MethodNotAllowed, otherVerb.StatusCode);
     }
 
     [Theory]
@@ -60,35 +75,33 @@ public sealed class ApplicationEndpointsTests
         var when = new DateTime(2026, 7, 28, 14, 30, 0, DateTimeKind.Local).AddTicks(1_234_567);
         var offset = new DateTimeOffset(2026, 7, 28, 14, 30, 0, TimeSpan.FromHours(8)).AddTicks(1_234_567);
         var dateTimeFormat = spaceSeparated ? DateTimeWireFormat.SpaceSeparatedWallClock : DateTimeWireFormat.Iso8601WallClock;
-        var uri = new { When = when, Offset = offset }
-            .BuildApiRequestUri("endpoint-probe/time", includeQueryString: true, dateTimeFormat);
-        var envelope = await client.GetFromJsonAsync<JsonElement>(uri, Token);
+        var uri = new OperationRequestWriter(dateTimeFormat, JsonSerializerOptions.Web);
+        uri.Literal("endpoint-probe/time");
+        uri.Query("when", when);
+        uri.Query("offset", offset);
+        var envelope = await client.GetFromJsonAsync<JsonElement>(uri.ToString(), Token);
         var data = envelope.GetProperty("data").Deserialize<EndpointTimeProbe>(new JsonSerializerOptions(JsonSerializerDefaults.Web));
         Assert.Equal(new EndpointTimeProbe(when.Ticks, DateTimeKind.Unspecified, offset.Offset, offset.UtcDateTime.Ticks), data);
     }
 
     [Theory]
-    [InlineData("GET", "/endpoint-probe/composite/17?id=-5&label=query", null, null, "query")]
-    [InlineData("POST", "/endpoint-probe/composite/17", "{\"id\":-5,\"label\":\"json\"}", "application/json", "json")]
-    [InlineData("POST", "/endpoint-probe/composite-form/17", "id=-5&label=form", "application/x-www-form-urlencoded", "form")]
-    public async Task Request_WhenTwoSourcesSupplyAnImmutableDto_ShouldApplyRouteBeforeValidation(
-        string method, string path, string? body, string? mediaType, string label)
+    [InlineData("converted", "{\"label\":\"json\"}", "json")]
+    [InlineData("uri", "\"https://example.test/source\"", "https://example.test/source")]
+    [InlineData("duration", "\"01:02:03.0000004\"", "01:02:03.0000004")]
+    public async Task Post_WhenBodyTypeCanConvertFromText_ShouldStillDeserializeJson(string path, string body, string expected)
     {
         await using var host = await new EndpointFactory().CreateAsync(cancellationToken: Token);
         using var client = Client(host);
-        using var request = new HttpRequestMessage(new HttpMethod(method), path);
-        if (body is not null) request.Content = new StringContent(body, Encoding.UTF8, mediaType!);
-        using var response = await client.SendAsync(request, Token);
+        using var response = await client.PostAsync($"/endpoint-probe/{path}", new StringContent(body, Encoding.UTF8, "application/json"), Token);
         response.EnsureSuccessStatusCode();
         var data = (await response.Content.ReadFromJsonAsync<JsonElement>(Token)).GetProperty("data");
-        Assert.Equal(17, data.GetProperty("id").GetInt32());
-        Assert.Equal(label, data.GetProperty("label").GetString());
+        Assert.Equal(expected, data.GetString());
     }
 
     [Theory]
-    [InlineData("{\"tenant\":17}")]
-    [InlineData("{\"tenant\":17,\"WIRE-KEY\":\"untrusted\"}")]
-    public async Task Put_WhenDtoHasRouteOwnedAndBodyOwnedMembers_ShouldApplyEachSource(string body)
+    [InlineData("{\"tenant\":17,\"wire-key\":\"json\"}")]
+    [InlineData("{\"tenant\":17,\"WIRE-KEY\":\"json\"}")]
+    public async Task Put_WhenRouteAndBodyHaveTheSameMemberNames_ShouldBindEachSource(string body)
     {
         await using var host = await new EndpointFactory().CreateAsync(cancellationToken: Token);
         using var client = Client(host);
@@ -96,15 +109,101 @@ public sealed class ApplicationEndpointsTests
             new StringContent(body, Encoding.UTF8, "application/json"), Token);
         response.EnsureSuccessStatusCode();
         var result = await response.Content.ReadFromJsonAsync<JsonElement>(Token);
-        Assert.Equal("9:17:from-route", result.GetProperty("data").GetString());
+        Assert.Equal("9:from-route:17:json", result.GetProperty("data").GetString());
     }
 
     [Theory]
-    [InlineData("POST", "/endpoint-probe/query/8", "null", "application/json", 400)]
-    [InlineData("POST", "/endpoint-probe/query/8", "{\"when\":\"secret-invalid-date\"}", "application/json", 400)]
-    [InlineData("POST", "/endpoint-probe/query/8", "{}", "text/plain", 415)]
+    [InlineData("", 5)]
+    [InlineData("&limit=", null)]
+    [InlineData("&limit=17", 17)]
+    public async Task Post_WhenBindingSelectsQueryScalars_ShouldUseQueryValuesAndDefaults(string limit, int? expectedLimit)
+    {
+        await using var host = await new EndpointFactory().CreateAsync(cancellationToken: Token);
+        using var client = Client(host);
+        using var response = await client.PostAsync($"/endpoint-probe/search?term=planes&mode=History{limit}",
+            new StringContent("body is not parsed", Encoding.UTF8, "text/plain"), Token);
+        response.EnsureSuccessStatusCode();
+        var data = (await response.Content.ReadFromJsonAsync<JsonElement>(Token)).GetProperty("data");
+        Assert.Equal(new EndpointScalarProbe("planes", expectedLimit, EndpointProbeMode.History),
+            data.Deserialize<EndpointScalarProbe>(JsonSerializerOptions.Web));
+    }
+
+    [Fact]
+    public async Task Get_WhenRouteUsesNativePatterns_ShouldBindOptionalAndCatchAllValues()
+    {
+        await using var host = await new EndpointFactory().CreateAsync(cancellationToken: Token);
+        using var client = Client(host);
+
+        var fallback = await client.GetFromJsonAsync<JsonElement>("/endpoint-probe/optional", Token);
+        Assert.Equal(42, fallback.GetProperty("data").GetInt32());
+        var specified = await client.GetFromJsonAsync<JsonElement>("/endpoint-probe/optional/17", Token);
+        Assert.Equal(17, specified.GetProperty("data").GetInt32());
+        using var invalid = await client.GetAsync("/endpoint-probe/optional/invalid", Token);
+        Assert.Equal(HttpStatusCode.NotFound, invalid.StatusCode);
+        using var unconstrained = await client.GetAsync("/endpoint-probe/query/invalid", Token);
+        Assert.Equal(HttpStatusCode.BadRequest, unconstrained.StatusCode);
+        var error = (await unconstrained.Content.ReadFromJsonAsync<JsonElement>(Token))
+            .GetProperty("metadata").GetProperty("error");
+        var field = Assert.Single(error.GetProperty("fields").EnumerateArray());
+        Assert.Equal("tenant", field.GetProperty("path").GetString());
+
+        var captured = await client.GetFromJsonAsync<JsonElement>("/endpoint-probe/catch/team/2026/fall%20schedule", Token);
+        Assert.Equal("team/2026/fall schedule", captured.GetProperty("data").GetString());
+    }
+
+    [Fact]
+    public async Task Invoke_WhenActiveOwnerIsRemote_ShouldRoundTripGeneratedGetRouteAndQueryFields()
+    {
+        await using var receiver = await new EndpointFactory().CreateAsync(cancellationToken: Token);
+        var receiverServer = (TestServer)receiver.Services.GetRequiredService<IServer>();
+        await using var caller = await new EndpointFactory(active: false, peer: receiverServer)
+            .CreateAsync(cancellationToken: Token);
+        await using var scope = caller.CreateScope(Token);
+        var queries = scope.Resolve<IContractEndpointProbeQueries>();
+        var query = new EndpointRemoteQuery
+        {
+            Region = "query region",
+            When = new DateTime(2026, 9, 15, 14, 30, 0).AddTicks(1_234_567),
+            Instant = new DateTimeOffset(2026, 9, 15, 14, 30, 0, TimeSpan.FromHours(8)).AddTicks(1_234_567),
+            Mode = EndpointProbeMode.History,
+            Source = new Uri("https://example.test/airports?region=north&state=active"),
+            Window = TimeSpan.FromMinutes(73),
+            Versions = [new Version(1, 23), new Version(4, 5, 6)],
+            Tags = ["one & two", "three + four"],
+            Filter = new EndpointQueryFilter("A & B"),
+            Priority = 0,
+            LocalNote = "caller data"
+        };
+
+        var result = await queries.QueryRemoteAsync("route region", query, scope.CancellationToken);
+        Assert.True(result.IsSuccess(), result.Message);
+        var received = Assert.IsType<EndpointRemoteQueryObservation>(result.Data);
+        Assert.Equal("route region", received.RouteRegion);
+        Assert.Equal(query.Region, received.Query.Region);
+        Assert.Equal(query.When, received.Query.When);
+        Assert.Equal(query.Instant, received.Query.Instant);
+        Assert.Equal(query.Instant.Offset, received.Query.Instant.Offset);
+        Assert.Equal(query.Mode, received.Query.Mode);
+        Assert.Equal(query.Source, received.Query.Source);
+        Assert.Equal(query.Window, received.Query.Window);
+        Assert.Equal(query.Versions, received.Query.Versions);
+        Assert.Equal(query.Tags, received.Query.Tags);
+        Assert.Equal(query.Filter, received.Query.Filter);
+        Assert.Equal(42, received.ReceivedPriority);
+        Assert.Equal("receiver default", received.ReceivedLocalNote);
+        Assert.Equal(1, receiver.Services.GetRequiredService<EndpointProbeState>().Operations);
+        Assert.Equal(0, caller.Services.GetRequiredService<EndpointProbeState>().Operations);
+    }
+
+    [Theory]
+    [InlineData("POST", "/endpoint-probe/converted", "null", "application/json", 400)]
+    [InlineData("PUT", "/endpoint-probe/body/9/route", "{\"tenant\":8}", "application/json", 400)]
+    [InlineData("POST", "/endpoint-probe/duration", "\"secret-invalid-span\"", "application/json", 400)]
+    [InlineData("POST", "/endpoint-probe/converted", "{}", "text/plain", 415)]
     [InlineData("GET", "/endpoint-probe/query/secret-invalid-number", null, null, 400)]
+    [InlineData("GET", "/endpoint-probe/query/8?observedAt=secret-invalid-date", null, null, 400)]
     [InlineData("GET", "/endpoint-probe/query/8?optional=secret-invalid-number", null, null, 400)]
+    [InlineData("POST", "/endpoint-probe/search?term=planes&mode=secret-invalid-mode", null, null, 400)]
     public async Task Request_WhenBindingRejects_ShouldReturnSafeEnvelopeAndSkipOperation(string method, string route,
         string? body, string? mediaType, int expectedStatus)
     {
@@ -143,7 +242,7 @@ public sealed class ApplicationEndpointsTests
         }
 
         using var client = Client(host);
-        using var message = new HttpRequestMessage(HttpMethod.Post, "/endpoint-probe/form")
+        using var message = new HttpRequestMessage(HttpMethod.Post, "/endpoint-probe/form/37")
         {
             Content = new StringContent("broken", Encoding.UTF8, "multipart/form-data")
         };
@@ -166,7 +265,7 @@ public sealed class ApplicationEndpointsTests
         using var upload = await client.PostAsync("/endpoint-probe/form/37", multipart, Token);
         upload.EnsureSuccessStatusCode();
         var form = await upload.Content.ReadFromJsonAsync<JsonElement>(Token);
-        Assert.Equal("37:label:probe.bin:3", form.GetProperty("data").GetString());
+        Assert.Equal("37:5:label:probe.bin:3", form.GetProperty("data").GetString());
 
         using var array = await client.PostAsJsonAsync("/endpoint-probe/collection", new[] { 4, 5 }, Token);
         array.EnsureSuccessStatusCode();
@@ -227,32 +326,58 @@ public sealed class ApplicationEndpointsTests
     }
 
     [Fact]
-    public async Task Swagger_WhenOperationHasMultipleBindingsAndSpecialResponses_ShouldDocumentTheWireContracts()
+    public async Task Swagger_WhenBindingsAreCompiled_ShouldDocumentEachParameterSourceAndResponse()
     {
         await using var host = await new EndpointFactory().CreateAsync(cancellationToken: Token);
         var document = await host.Services.GetRequiredService<ISwaggerDocumentProvider>()
             .GetDocumentAsync("role.ordering.invocation", Token);
-        var query = document.Paths["/endpoint-probe/query/{tenant}"].Operations!.Values.ToArray();
-        Assert.Equal(2, query.Length);
-        Assert.Equal(2, query.Select(operation => operation.OperationId).Distinct().Count());
-        Assert.Contains(query, operation => operation.RequestBody is null &&
-            operation.Parameters?.Any(parameter => parameter.Name == "tags" && parameter.In == ParameterLocation.Query) == true);
-        Assert.Contains(query, operation => operation.RequestBody?.Content?.ContainsKey("application/json") == true);
+        var queryPath = document.Paths["/endpoint-probe/query/{tenant}"].Operations!;
+        Assert.Single(queryPath);
+        var query = queryPath[HttpMethod.Get];
+        Assert.Null(query.RequestBody);
+        var pathTenant = Assert.Single(query.Parameters!, parameter =>
+            parameter.Name == "tenant" && parameter.In == ParameterLocation.Path && parameter.Required);
+        Assert.Equal("The tenant in the route.", pathTenant.Description);
+        var queryTenant = Assert.Single(query.Parameters!, parameter =>
+            parameter.Name == "tenant" && parameter.In == ParameterLocation.Query);
+        Assert.Equal("The tenant in the query.", queryTenant.Description);
+        Assert.Contains(query.Parameters!, parameter => parameter.Name == "observedAt" && parameter.In == ParameterLocation.Query);
+        Assert.Contains(query.Parameters!, parameter => parameter.Name == "tags" && parameter.In == ParameterLocation.Query);
+        var model = host.Services.GetRequiredService<IApplicationModel>();
+        var queryBinding = model.Operations.Values.Single(operation => operation.MethodName == "QueryAsync").HttpBinding!;
+        Assert.Equal(queryBinding.TransportBindingId, query.OperationId);
+        Assert.Equal([OperationParameterSource.Route, OperationParameterSource.QueryObject], queryBinding.ParameterSources);
 
-        var composite = document.Paths["/endpoint-probe/composite/{id}"].Operations!.Values.ToArray();
-        Assert.All(composite, operation => Assert.Single(operation.Parameters!, parameter =>
-            parameter.Name == "id" && parameter.In == ParameterLocation.Path && parameter.Required));
-        var compositeBody = composite.Single(operation => operation.RequestBody is not null);
-        Assert.False(compositeBody.RequestBody!.Content!["application/json"].Schema!.Properties!.ContainsKey("id"));
+        var postQuery = document.Paths["/endpoint-probe/search"].Operations![HttpMethod.Post];
+        Assert.Null(postQuery.RequestBody);
+        Assert.Equal(["term", "limit", "mode"], postQuery.Parameters!.Select(parameter => parameter.Name));
+        Assert.All(postQuery.Parameters!, parameter => Assert.Equal(ParameterLocation.Query, parameter.In));
+        Assert.Equal("term", Assert.Single(postQuery.Parameters!, parameter => parameter.Required).Name);
+
+        var body = document.Paths["/endpoint-probe/body/{tenant}/{key}"].Operations![HttpMethod.Put];
+        Assert.Equal(["tenant", "key"], body.Parameters!.Select(parameter => parameter.Name));
+        Assert.All(body.Parameters!, parameter =>
+        {
+            Assert.Equal(ParameterLocation.Path, parameter.In);
+            Assert.True(parameter.Required);
+        });
+        Assert.True(body.RequestBody!.Required);
+        var bodyFields = body.RequestBody.Content!["application/json"].Schema!.Properties!;
+        Assert.Contains("tenant", bodyFields.Keys);
+        Assert.Contains("wire-key", bodyFields.Keys);
 
         var download = document.Paths["/endpoint-probe/download"].Operations!.Values.Single();
         Assert.Equal("binary", download.Responses!["200"].Content!["application/octet-stream"].Schema!.Format);
         Assert.Contains("503", download.Responses.Keys);
-        var form = document.Paths["/endpoint-probe/form"].Operations!.Values.Single();
-        Assert.Equal("binary", form.RequestBody!.Content!["multipart/form-data"].Schema!.Properties!["file"].Format);
+        var form = document.Paths["/endpoint-probe/form/{id}"].Operations!.Values.Single();
+        Assert.Single(form.Parameters!, parameter => parameter.Name == "id" && parameter.In == ParameterLocation.Path);
+        var formFields = form.RequestBody!.Content!["multipart/form-data"].Schema!.Properties!;
+        Assert.Contains("id", formFields.Keys);
+        Assert.Equal("binary", formFields["file"].Format);
         Assert.Contains(document.Components!.Schemas!.Values,
             schema => schema.Properties?.ContainsKey("metadata") == true && schema.Properties.ContainsKey("code"));
         var collection = document.Paths["/endpoint-probe/collection"].Operations!.Values.Single();
+        Assert.NotNull(collection.RequestBody!.Content!["application/json"].Schema!.Items);
         var collectionSchema = collection.Responses!["200"].Content!["application/json"].Schema!;
         Assert.NotNull(collectionSchema.Properties!["data"].Items!.Properties!["tenant"]);
     }
@@ -265,15 +390,14 @@ public sealed class ApplicationEndpointsTests
         await using var host = await new EndpointFactory(resolveInheritDoc: resolveInheritDoc).CreateAsync(cancellationToken: Token);
         var document = await host.Services.GetRequiredService<ISwaggerDocumentProvider>()
             .GetDocumentAsync("role.ordering.invocation", Token);
-        var inherited = document.Paths["/endpoint-probe/query/{tenant}"].Operations!.Values.ToArray();
+        var query = document.Paths["/endpoint-probe/query/{tenant}"].Operations![HttpMethod.Get];
         var expectedSummary = resolveInheritDoc ? "Returns documented endpoint inputs." : null;
-        Assert.All(inherited, operation => Assert.Equal(expectedSummary, operation.Summary));
-        var query = inherited.Single(operation => operation.RequestBody is null);
+        Assert.Equal(expectedSummary, query.Summary);
         var tags = Assert.Single(query.Parameters!, parameter => parameter.Name == "tags");
         Assert.Equal("The tags used to select endpoint values.", tags.Description);
 
-        var nested = document.Paths["/endpoint-probe/composite/{id}"].Operations!.Values;
-        Assert.All(nested, operation => Assert.Equal(expectedSummary, operation.Summary));
+        var nested = document.Paths["/endpoint-probe/converted"].Operations![HttpMethod.Post];
+        Assert.Equal(expectedSummary, nested.Summary);
         var local = document.Paths["/endpoint-probe/body/{tenant}/{key}"].Operations!.Values.Single();
         Assert.Equal("Uses a local operation summary.", local.Summary);
         Assert.Equal("Uses local operation remarks.", local.Description);
@@ -281,11 +405,11 @@ public sealed class ApplicationEndpointsTests
         Assert.Equal("The local operation rejected the request.", local.Responses!["400"].Description);
         if (resolveInheritDoc)
             Assert.Equal("The requested probe was not found.", local.Responses["404"].Description);
-        Assert.Null(document.Paths["/endpoint-probe/form"].Operations!.Values.Single().Summary);
+        Assert.Null(document.Paths["/endpoint-probe/form/{id}"].Operations![HttpMethod.Post].Summary);
     }
 
     private sealed class EndpointFactory(bool active = true, bool interruptForm = false, bool observeForm = false,
-        bool resolveInheritDoc = true)
+        bool resolveInheritDoc = true, TestServer? peer = null)
         : MonicaTestApplicationFactory<ApplicationEndpointsTests>
     {
         protected override IEnumerable<Assembly> TypeDiscoveryAssemblies =>
@@ -293,16 +417,20 @@ public sealed class ApplicationEndpointsTests
 
         protected override void ConfigureMonica(IMonicaBuilder builder)
         {
-            builder.ConfigureApplication(options => options.AppId = "local");
+            builder.ConfigureApplication(options => options.AppId = peer is null ? "local" : "remote");
             builder.AddApplicationModel(options =>
             {
                 options.ManifestType = typeof(EndpointTransportProbeManifest);
                 options.Applications = new Dictionary<string, ApplicationPlacement>
                 {
-                    ["local"] = new() { Roles = active ? [EndpointTransportProbeManifest.RoleId] : [] },
-                    ["remote"] = new() { Roles = active ? [] : [EndpointTransportProbeManifest.RoleId] }
+                    ["local"] = new() { Roles = active || peer is not null ? [EndpointTransportProbeManifest.RoleId] : [] },
+                    ["remote"] = new() { Roles = active || peer is not null ? [] : [EndpointTransportProbeManifest.RoleId] }
                 };
             });
+            builder.AddApplicationInvocation();
+            var clients = builder.AddApiClient().ConfigHttpClientRegisterProvider<EndpointPeerProvider>();
+            if (peer is { } receiver)
+                clients.ConfigHttpClientBuilder(client => client.ConfigurePrimaryHttpMessageHandler(() => receiver.CreateHandler()));
             builder.AddApplicationEndpoints().ConfigureApplicationBuilder(context =>
             {
                 if (!observeForm) return;
@@ -325,6 +453,11 @@ public sealed class ApplicationEndpointsTests
         protected override void ConfigureServices(IServiceCollection services)
         {
             base.ConfigureServices(services);
+            if (peer is not null)
+            {
+                services.RemoveAll<IHttpClientFactory>();
+                services.AddHttpClient();
+            }
             services.AddSingleton<EndpointProbeState>();
             services.AddOptions<AuthorizationOptions>().Configure<EndpointProbeState>((options, state) =>
                 options.AddPolicy("probe-once", policy =>
@@ -334,6 +467,12 @@ public sealed class ApplicationEndpointsTests
             if (interruptForm)
                 services.AddScoped<IApplicationOperationAdmissionPolicy, RejectFormPolicy>();
         }
+    }
+
+    private sealed class EndpointPeerProvider : IApiHttpClientRegisterProvider
+    {
+        public void ConfigureHttpClientFactoryOptions(HttpClientFactoryOptions options, string appId) =>
+            options.HttpClientActions.Add(client => client.BaseAddress = new Uri($"http://{appId}.test/"));
     }
 
     private sealed class RejectFormPolicy : IApplicationOperationAdmissionPolicy

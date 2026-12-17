@@ -8,7 +8,7 @@ using Monica.Core.JsonSerialization.Models;
 using Monica.Core.JsonSerialization.Services;
 using Monica.Core.DependencyInjection.Abstractions;
 using Monica.Core.DependencyInjection.Services;
-using Monica.Application.Invocation.Extensions;
+using Monica.ApplicationModel.Models;
 using System.Net.Http.Json;
 using Xunit;
 
@@ -60,9 +60,10 @@ public sealed class HttpApiClientTests
 
         using var content = JsonContent.Create(new BodyRequest(value), options: host.SerializerOptions);
         var json = await content.ReadAsStringAsync(TestContext.Current.CancellationToken);
-        var uri = new QueryRequest(value, [value, value.AddTicks(1)]).BuildApiRequestUri(
-            "api/events",
-            includeQueryString: true, host.DateTimeFormat);
+        var uri = new OperationRequestWriter(host.DateTimeFormat, host.SerializerOptions);
+        uri.Literal("api/events");
+        uri.Query("occurredAt", value);
+        uri.QueryValues("samples", new[] { value, value.AddTicks(1) });
         var query = QueryHelpers.ParseQuery(new Uri($"https://localhost/{uri}").Query);
 
         json.Should().Be("{\"occurredAt\":\"2026-07-28 14:30:00.1234567\"}");
@@ -73,6 +74,4 @@ public sealed class HttpApiClientTests
     }
 
     private sealed record BodyRequest(DateTime OccurredAt);
-
-    private sealed record QueryRequest(DateTime OccurredAt, IReadOnlyList<DateTime> Samples);
 }

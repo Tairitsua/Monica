@@ -54,7 +54,8 @@ public sealed class OperationGeneratorTests
             [contractReference], new OperationSourceGenerator());
         var roleReference = Reference(role);
         var source = role.GeneratedSources["ApplicationOperations.g.cs"];
-        Assert.Contains("record struct Args", source);
+        Assert.DoesNotContain("record struct Args", source);
+        Assert.Contains("input.Item1, input.Item2", source);
         Assert.Contains("OperationExecutionBinding<", source);
         Assert.DoesNotContain("IApplicationClient<", source);
 
@@ -81,7 +82,6 @@ public sealed class OperationGeneratorTests
     [InlineData("Task<Result> ActAsync(ref int id);")]
     [InlineData("Task<Result> ActAsync(params int[] keys);")]
     [InlineData("Task<Result> ActAsync(CancellationToken ct, Input dto);")]
-    [InlineData("Task<Result> ActAsync(Input first, Input second);")]
     [InlineData("Task<Result> ActAsync(System.IO.Stream file);")]
     [InlineData("Task<Result> ActAsync(IServiceProvider services);")]
     [InlineData("Task<Result<System.IO.Stream>> ActAsync();")]
@@ -112,12 +112,83 @@ public sealed class OperationGeneratorTests
         Assert.Contains(run.DriverDiagnostics, d => d.Id == "MO1001" && d.GetMessage().Contains("different application role"));
     }
 
-    [Fact]
-    public void Generate_WhenScalarAndDtoBothOwnRouteKey_ShouldFail()
+    [Theory]
+    [InlineData("PublicHttp(ApiHttpMethod.Post, \"sales\")", "int id")]
+    [InlineData("PublicHttp(ApiHttpMethod.Put, \"sales\", Binding = ApiRequestBinding.Body)", "int id")]
+    [InlineData("PublicHttp(ApiHttpMethod.Post, \"sales/{id}\")", "Input input")]
+    [InlineData("PublicHttp(ApiHttpMethod.Get, \"sales/{id}\")", "Input id")]
+    [InlineData("PublicHttp(ApiHttpMethod.Get, \"sales/{id}/{Id}\")", "int id")]
+    [InlineData("PublicHttp(ApiHttpMethod.Get, \"sales/{id}.json\")", "int id")]
+    [InlineData("PublicHttp(ApiHttpMethod.Get, \"sales/{**path}/suffix\")", "string path")]
+    [InlineData("PublicHttp(ApiHttpMethod.Get, \"sales\")", "Input input, int id")]
+    [InlineData("PublicHttp(ApiHttpMethod.Delete, \"sales\")", "Input first, Input second")]
+    [InlineData("PublicHttp(ApiHttpMethod.Get, \"sales\")", "int[] keys")]
+    [InlineData("PublicHttp(ApiHttpMethod.Post, \"sales\", Binding = ApiRequestBinding.Form)", "Input input")]
+    [InlineData("PublicHttp(ApiHttpMethod.Get, \"one\"), PublicHttp(ApiHttpMethod.Get, \"two\")", "")]
+    [InlineData("PublicHttp(ApiHttpMethod.Get, \"sales\")", "Uri location")]
+    [InlineData("PublicHttp(ApiHttpMethod.Get, \"sales\")", "TimeSpan duration")]
+    [InlineData("InternalOperation", "int id")]
+    [InlineData("InternalOperation", "Input first, Input second")]
+    public void Generate_WhenTransportIsAmbiguous_ShouldIdentifyDeclaration(string exposure, string parameters)
     {
-        var run = GeneratorTestHarness.Run(Prelude + Contract.Replace("Input(string Name)", "Input(int Id)"),
-            new OperationSourceGenerator());
-        Assert.Contains(run.DriverDiagnostics, d => d.Id == "MO1001");
+        var run = GeneratorTestHarness.RunProtocol("Sales.Protocol", Prelude + $$"""
+            [ApplicationContract("Sales", "sales.orders")]
+            public interface IContractOrder { [QueryOperation, {{exposure}}] Task<Result> ReadAsync({{parameters}}); }
+            public record Input(int Id);
+            """);
+        Assert.Contains(run.DriverDiagnostics, d => d.Id == "MO1001" && d.Location.IsInSource);
+    }
+
+    [Fact]
+    public void Generate_WhenLocalOnly_ShouldAllowMultipleInputObjects()
+    {
+        _ = Reference(GeneratorTestHarness.RunProtocol("Sales.Protocol", Prelude + Role.Replace("CountAsync()",
+            "CountAsync(Input first, Input second)") + Contract.Replace("CountAsync()", "CountAsync(Input first, Input second)")));
+    }
+
+    [Theory]
+    [InlineData("CommandOperation")]
+    [InlineData("QueryOperation, ExecutionTransaction(ExecutionTransactionMode.Automatic)")]
+    public void Generate_WhenStreamingWithTransaction_ShouldRejectAtBuildTime(string attributes)
+    {
+        var run = GeneratorTestHarness.Run(Prelude + $$"""
+            using Monica.Core.Execution;
+            [assembly: ApplicationRole("sales.orders", "Sales")]
+            [OperationGroup("orders")]
+            internal sealed class OperationOrder
+            {
+                [{{attributes}}, PublicHttp(ApiHttpMethod.Get, "items")]
+                public System.Collections.Generic.IAsyncEnumerable<int> ReadAsync() => throw new NotImplementedException();
+            }
+            """, new OperationSourceGenerator());
+        Assert.Contains(run.DriverDiagnostics, d => d.Id == "MO1001" && d.GetMessage().Contains("transaction"));
+    }
+
+    [Theory]
+    [InlineData("QueryOperation", true)]
+    [InlineData("CommandOperation, ExecutionTransaction(ExecutionTransactionMode.None)", false)]
+    public void Generate_WhenStreamingAnOverride_ShouldUseTheEffectiveTransactionMode(string attributes, bool rejected)
+    {
+        var run = GeneratorTestHarness.Run(Prelude + $$"""
+            using Monica.Core.Execution;
+            using System.Collections.Generic;
+            [assembly: ApplicationRole("sales.orders", "Sales")]
+            internal abstract class BaseOrders
+            {
+                [ExecutionTransaction(ExecutionTransactionMode.Automatic)]
+                public abstract IAsyncEnumerable<int> ReadAsync();
+            }
+            [OperationGroup("orders")]
+            internal sealed class OperationOrder : BaseOrders
+            {
+                [{{attributes}}, PublicHttp(ApiHttpMethod.Get, "items")]
+                public override IAsyncEnumerable<int> ReadAsync() => throw new NotImplementedException();
+            }
+            """, new OperationSourceGenerator());
+        if (rejected)
+            Assert.Contains(run.DriverDiagnostics, d => d.Id == "MO1001" && d.GetMessage().Contains("transaction"));
+        else
+            _ = Reference(run);
     }
 
     [Fact]

@@ -10,7 +10,6 @@ using Monica.Core.Results;
 using Monica.Core.Results.Abstractions;
 using Monica.Modules;
 using Monica.Application.Invocation.Abstractions;
-using Monica.Application.Invocation.Extensions;
 using Monica.Application.Invocation.Models;
 using Monica.ApplicationModel.Models;
 
@@ -70,16 +69,17 @@ internal sealed class ApplicationApiInvoker(
         using var identity = callers is { Current: null }
             ? callers.Use(await circuit!.GetPrincipalAsync(cancellationToken))
             : null;
-        var endpoint = operation.HttpBindings.Single(b => b.Canonical);
+        var endpoint = operation.HttpBinding!;
         using var client = clients.CreateClient(catalog.GetClientName(destination.AppId, destination.ProviderKey));
         return await remote.InvokeAsync<TResponse>(client, token =>
         {
             token.ThrowIfCancellationRequested();
-            var (uri, body) = HttpApiRequestExtensions.BindOperation(operation.ContractMethod, arguments, endpoint, serializer.DateTimeFormat);
-            var message = new HttpRequestMessage(new HttpMethod(endpoint.Method), uri);
+            var request = new OperationRequestWriter(serializer.DateTimeFormat, serializer.SerializerOptions);
+            endpoint.WriteRequest!(request, arguments);
+            var message = new HttpRequestMessage(new HttpMethod(endpoint.Method), request.ToString());
             try
             {
-                if (body is not null)
+                if (request.Body is { } body)
                     message.Content = JsonContent.Create(body, body.GetType(), options: serializer.SerializerOptions);
                 authority?.ConfigureRemoteRequest?.Invoke(message);
                 return ValueTask.FromResult(message);

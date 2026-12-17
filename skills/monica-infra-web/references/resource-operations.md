@@ -21,7 +21,7 @@ internal sealed class OperationStockItem(
     IResourceQueryExecutor<StockItem> pages)
 {
     [QueryOperation]
-    [PublicHttp(ApiHttpMethod.Get, "", Binding = ApiRequestBinding.Query)]
+    [PublicHttp(ApiHttpMethod.Get, "")]
     public async Task<Result<Page<StockItemRow>>> ListAsync(
         CrudPageRequestDto input, CancellationToken cancellationToken)
     {

@@ -2,7 +2,7 @@
 
 `AddSwagger()` may be registered directly; `AddWebApi()` already requires it. It uses the first-party `Microsoft.AspNetCore.OpenApi` generator with OpenAPI 3.0 and exposes headless JSON documents. The primary business document defaults to `v1`; a separate Monica framework document is enabled by default. With `AddApplicationModel()`, it also registers `role.<roleId>` for each selected, locally available role, titled with that role ID. Empty role documents remain available so the selector reflects the host's explicit topology. Hosts without an application model retain the business/framework defaults.
 
-Mapped operations use their logical role ownership and their HTTP binding's identifier as the OpenAPI operation ID. Public operations can contribute several distinct method and path pairs. The framework and business documents can also include ordinary Minimal API handlers. Role documents describe active local implementations.
+Mapped operations use their logical role ownership and their HTTP binding's identifier as the OpenAPI operation ID. Each public operation contributes one method and path. Route keys come from individual parameters. JSON schemas retain all declared body fields, including names also used in the route. The framework and business documents can also include ordinary Minimal API handlers. Role documents describe active local implementations.
 
 Internal operations and operations owned by inactive roles are excluded from API Explorer. Public operations may still use DTOs shared with internal operations. Configure [transport admission](endpoints-and-execution.md#role-owned-endpoint-admission) for internal receivers.
 

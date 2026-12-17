@@ -48,8 +48,7 @@ public interface IContractOrderReports
 {
     [QueryOperation(Placement = OperationPlacement.ActiveOwner), InternalOperation]
     [RequirePermission("Ordering.ReadBacklog")]
-    Task<Result<OrderBacklogDto>> GetOrderBacklogAsync(
-        QueryGetOrderBacklog request, CancellationToken cancellationToken = default);
+    Task<Result<OrderBacklogDto>> GetOrderBacklogAsync(CancellationToken cancellationToken = default);
 }
 ```
 

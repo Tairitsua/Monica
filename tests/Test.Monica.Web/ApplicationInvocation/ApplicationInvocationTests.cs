@@ -462,7 +462,7 @@ public sealed class ApplicationInvocationTests
     private static string WorkerRoute(MonicaTestApplication host) =>
         host.Services.GetRequiredService<IApplicationModel>().Operations.Values
             .Single(operation => operation.ContractMethod?.DeclaringType == typeof(IContractWorker) &&
-                operation.MethodName == nameof(IContractWorker.OrdinaryAsync)).HttpBindings.Single().Route;
+                operation.MethodName == nameof(IContractWorker.OrdinaryAsync)).HttpBinding!.Route;
 
     private static void PrepareCaller(MonicaTestApplication host)
     {
@@ -713,7 +713,14 @@ public sealed class RemoteOnlyInvocationManifest : IApplicationManifest
         new(OperationId, "Ordering", "ordering.external", nameof(IExternalInvocation.OrdinaryAsync),
             OperationIntent.Query, OperationPlacement.LocalWhenAvailable, ApplicationOperationExposure.PublicHttp,
             typeof(IExternalInvocation).GetMethod(nameof(IExternalInvocation.OrdinaryAsync)),
-            [new("POST", "external/v1/invocation/ordinary", OperationId, ApiRequestBinding.Body, true)])
+            new("POST", "external/v1/invocation/ordinary", OperationId, ApiRequestBinding.Body, [OperationParameterSource.Body])
+            {
+                WriteRequest = static (writer, args) =>
+                {
+                    writer.Literal("external/v1/invocation/ordinary");
+                    writer.Body = args[0];
+                }
+            })
     ];
     public IReadOnlyList<ApplicationApiClientDefinition> ApiClients => _local.ApiClients;
 }
@@ -731,5 +738,6 @@ public sealed class InvocationScenarioManifest : IApplicationManifest
     ];
     public IReadOnlyList<ApplicationOperationDefinition> Operations =>
         _catalog.Operations.Where(operation => operation.Binding?.ImplementationType.Name != "OperationEndpointTransportProbe").ToArray();
-    public IReadOnlyList<ApplicationApiClientDefinition> ApiClients => _catalog.ApiClients;
+    public IReadOnlyList<ApplicationApiClientDefinition> ApiClients =>
+        _catalog.ApiClients.Where(client => client.InterfaceType != typeof(IContractEndpointProbeQueries)).ToArray();
 }

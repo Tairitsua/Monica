@@ -46,28 +46,25 @@ public sealed class ModuleApplicationEndpoints : MonicaModule<ModuleApplicationE
         var json = app.Services.GetRequiredService<IJsonSerializerOptionsProvider>();
         foreach (var operation in model.Operations.Values)
         {
-            if (operation.Binding is not { } executor || operation.Exposure == ApplicationOperationExposure.LocalOnly)
+            if (operation.Binding is not { } executor || operation.HttpBinding is not { } binding)
                 continue;
 
-            foreach (var binding in operation.HttpBindings)
-            {
-                var plan = new ApplicationEndpointPlan(operation, binding, executor, json.SerializerOptions);
-                Func<HttpContext, Task> handler = plan.InvokeAsync;
-                var endpoint = app.MapMethods(binding.Route, [binding.Method], handler)
-                    .WithName(binding.TransportBindingId)
-                    .WithDisplayName($"{binding.Method} {binding.Route} ({operation.OperationId})")
-                    .WithApplicationOperation(operation, binding)
-                    .WithMetadata(plan)
-                    // Business policy is evaluated once by the operation execution pipeline.
-                    .WithMetadata(plan.DeclarationMetadata.Where(attribute => attribute is not IAuthorizeData).ToArray())
-                    .Produces<Result>(StatusCodes.Status400BadRequest);
+            var plan = new ApplicationEndpointPlan(operation, binding, executor, json.SerializerOptions);
+            Func<HttpContext, Task> handler = plan.InvokeAsync;
+            var endpoint = app.MapMethods(binding.Route, [binding.Method], handler)
+                .WithName(binding.TransportBindingId)
+                .WithDisplayName($"{binding.Method} {binding.Route} ({operation.OperationId})")
+                .WithApplicationOperation(operation, binding)
+                .WithMetadata(plan)
+                // Business policy is evaluated once by the operation execution pipeline.
+                .WithMetadata(plan.DeclarationMetadata.Where(attribute => attribute is not IAuthorizeData).ToArray())
+                .Produces<Result>(StatusCodes.Status400BadRequest);
 
-                if (operation.Exposure == ApplicationOperationExposure.Internal || !model.IsRoleActive(operation.RoleId))
-                    endpoint.ExcludeFromDescription();
+            if (operation.Exposure == ApplicationOperationExposure.Internal || !model.IsRoleActive(operation.RoleId))
+                endpoint.ExcludeFromDescription();
 
-                if (plan.Tags.Length > 0)
-                    endpoint.WithTags(plan.Tags);
-            }
+            if (plan.Tags.Length > 0)
+                endpoint.WithTags(plan.Tags);
         }
     }
 }

@@ -22,12 +22,29 @@ class OperationManifestTests(unittest.TestCase):
     def test_detects_renamed_ids_and_policy_drift(self):
         operation = self.entry["operationId"]
         self.entry["placement"] = "ActiveOwner"
-        self.entry["httpBindings"][0]["route"] = "v2"
-        self.assertEqual([f"~ {operation} (placement, httpBindings)"],
+        self.entry["httpBinding"]["route"] = "v2"
+        self.assertEqual([f"~ {operation} (placement, httpBinding)"],
                          list(differences(self.original, self.read_candidate())))
         self.entry["operationId"] = "New.Name"
         self.assertCountEqual([f"- {operation}", "+ New.Name"],
                               differences(self.original, self.read_candidate()))
+
+    def test_detects_parameter_source_changes(self):
+        self.entry["parameters"][0]["source"] = "QueryObject"
+        self.assertEqual([f"~ {self.entry['operationId']} (parameters)"],
+                         list(differences(self.original, self.read_candidate())))
+        self.entry["parameters"][0].pop("source")
+        with self.assertRaisesRegex(ValueError, "parameter source"):
+            self.read_candidate()
+
+    def test_rejects_legacy_manifests_and_ambiguous_bindings(self):
+        self.data["schemaVersion"] = 1
+        with self.assertRaisesRegex(ValueError, "schemaVersion 2"):
+            self.read_candidate()
+        self.data["schemaVersion"] = 2
+        self.entry["httpBinding"] = [self.entry["httpBinding"]]
+        with self.assertRaisesRegex(ValueError, "single httpBinding"):
+            self.read_candidate()
 
     def test_ignores_call_sites_implementation_and_order(self):
         self.entry.update(implementation="Renamed", callers=[])

@@ -3,6 +3,7 @@ using System.Xml.Linq;
 using Microsoft.AspNetCore.Mvc.ModelBinding;
 using Microsoft.AspNetCore.OpenApi;
 using Microsoft.OpenApi;
+using Monica.ApplicationModel.Models;
 using Monica.WebApi.ApplicationEndpoints;
 
 namespace Monica.WebApi.Swagger.Services.Support;
@@ -35,9 +36,13 @@ internal sealed class OpenApiXmlDocumentationTransformer(OpenApiXmlDocumentation
         if (plan is not null)
         {
             foreach (var scalar in plan.Input.Scalars)
-                DescribeParameter(scalar.RouteName ?? scalar.Name, ParameterText(scalar.Name));
-            foreach (var field in plan.Input.Fields)
-                DescribeParameter(field.RouteName ?? field.Property.Name, documentation.Summary(field.Member));
+                DescribeParameter(scalar.Name, ParameterText(scalar.Name), scalar.Source == OperationParameterSource.Route
+                    ? ParameterLocation.Path : ParameterLocation.Query);
+            if (plan.Input.Payload is { Source: OperationParameterSource.QueryObject })
+            {
+                foreach (var field in plan.Input.Fields)
+                    DescribeParameter(field.Property.Name, documentation.Summary(field.Member), ParameterLocation.Query);
+            }
             if (plan.Input.Payload is { } payload && operation.RequestBody is OpenApiRequestBody body)
                 body.Description ??= ParameterText(payload.Name);
         }
@@ -73,9 +78,10 @@ internal sealed class OpenApiXmlDocumentationTransformer(OpenApiXmlDocumentation
             .Where(element => string.Equals((string?)element.Attribute("name"), name, StringComparison.OrdinalIgnoreCase))
             .Select(OpenApiXmlDocumentation.Text).FirstOrDefault(text => text is not null);
 
-        void DescribeParameter(string name, string? text)
+        void DescribeParameter(string name, string? text, ParameterLocation? location = null)
         {
             if (text is not null && operation.Parameters?.FirstOrDefault(parameter =>
+                (location is null || parameter.In == location) &&
                 string.Equals(parameter.Name, name, StringComparison.OrdinalIgnoreCase)) is OpenApiParameter parameter)
                 parameter.Description ??= text;
         }

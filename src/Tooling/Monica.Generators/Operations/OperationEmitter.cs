@@ -30,14 +30,8 @@ internal static class OperationEmitter
         code.AppendLine($"public sealed class {name} : IOperationModule {{");
         var clients = operations.Where(op => op.Contract && op.Implementation == null)
             .GroupBy(op => op.Method.ContainingType.TypeName()).ToArray();
-        for (var i = 0; i < operations.Count; i++)
-        {
-            var op = operations[i];
-            if (op.Implementation != null && op.Inputs.Length > 1)
-                code.AppendLine($"private readonly record struct Args{i}({string.Join(", ", op.Inputs.Select((p, k) => $"{p.Type.TypeName()} Item{k}"))});");
-        }
         code.AppendLine("/// <inheritdoc/>\npublic IReadOnlyList<ApplicationOperationDefinition> Operations { get; } = [");
-        for (var i = 0; i < operations.Count; i++) EmitDefinition(code, operations[i], i);
+        foreach (var operation in operations) EmitDefinition(code, operation);
         code.AppendLine("];");
         code.AppendLine("/// <inheritdoc/>\npublic IReadOnlyList<ApplicationDependencyDefinition> Dependencies { get; } = [");
         foreach (var dependency in dependencies) code.AppendLine(dependency + ",");
@@ -86,20 +80,18 @@ internal static class OperationEmitter
         .WithMiscellaneousOptions(SymbolDisplayFormat.FullyQualifiedFormat.MiscellaneousOptions |
                                   SymbolDisplayMiscellaneousOptions.IncludeNullableReferenceTypeModifier);
 
-    private static void EmitDefinition(StringBuilder code, OperationModel op, int index)
+    private static void EmitDefinition(StringBuilder code, OperationModel op)
     {
         var method = op.Method;
         var name = Literal(method.Name);
         var contract = op.Contract ? $"typeof({method.ContainingType.TypeName()}).GetMethod({name})!" : "null";
         var placement = op.Active ? "ActiveOwner" : "LocalWhenAvailable";
         code.AppendLine($"new({Literal(op.Id)}, {Literal(op.Domain)}, {Literal(op.Role)}, {name},");
-        code.AppendLine($"    OperationIntent.{op.Intent}, OperationPlacement.{placement}, ApplicationOperationExposure.{op.Exposure}, {contract}, [");
-        foreach (var route in op.Routes)
-        {
-            var bindingId = op.Id + "." + route.Verb + "." + route.Path.Replace('/', '.').Replace("{", "").Replace("}", "");
-            code.AppendLine($"    new({Literal(route.Verb)}, {Literal(route.Path)}, {Literal(bindingId)}, ApiRequestBinding.{route.Binding}, {(route.Canonical ? "true" : "false")}),");
-        }
-        code.Append("    ]");
+        code.AppendLine($"    OperationIntent.{op.Intent}, OperationPlacement.{placement}, ApplicationOperationExposure.{op.Exposure}, {contract},");
+        if (op.Transport is { } http)
+            EmitTransport(code, op, http);
+        else
+            code.Append("    null");
         if (op.Implementation != null)
         {
             var target = op.Implementation.ContainingType.TypeName();
@@ -107,20 +99,91 @@ internal static class OperationEmitter
             {
                 0 => "global::System.ValueTuple",
                 1 => op.Inputs[0].Type.ToDisplayString(NullableFormat),
-                _ => "Args" + index
+                _ => "(" + string.Join(", ", op.Inputs.Select(p => p.Type.ToDisplayString(NullableFormat))) + ")"
             };
             var cast = string.Join(", ", op.Inputs.Select((p, k) => $"({p.Type.ToDisplayString(NullableFormat)})args[{k}]!"));
-            var read = op.Inputs.Length switch { 0 => "default", 1 => cast, _ => $"new {input}({cast})" };
+            var read = op.Inputs.Length switch { 0 => "default", 1 => cast, _ => $"({cast})" };
             var args = string.Join(", ", method.Parameters.Select((p, k) => p.IsCancellation() ? "ct" :
-                op.Inputs.Length == 1 ? "input" : "input.Item" + k));
+                op.Inputs.Length == 1 ? "input" : "input.Item" + (k + 1)));
             var invoke = $"target.@{op.Implementation.Name}({args})";
             if (op.Stream) invoke = "Task.FromResult(" + invoke + ")";
             code.AppendLine($", new OperationExecutionBinding<{target}, {input}, {op.Result.ToDisplayString(NullableFormat)}>(");
             code.AppendLine($"    {Literal(op.Id)}, typeof({target}).GetMethod({Literal(op.Implementation.Name)})!, {contract}, OperationIntent.{op.Intent},");
-            var dto = op.Inputs.FirstOrDefault(parameter => !parameter.Type.IsScalar());
-            var inputIndex = dto is null ? "null" : dto.Ordinal.ToString(global::System.Globalization.CultureInfo.InvariantCulture);
-            code.Append($"    static args => {read}, static (target, input, ct) => {invoke}, {inputIndex})");
+            var inputIndices = op.Inputs.Where(p => op.Transport is { } transport
+                ? transport.Sources[p.Ordinal] is "QueryObject" or "Body" or "Form"
+                : !p.Type.IsScalar());
+            code.Append($"    static args => {read}, static (target, input, ct) => {invoke}");
+            foreach (var dto in inputIndices) code.Append($", {dto.Ordinal}");
+            code.Append(")");
         }
         code.AppendLine("),");
+    }
+
+    private static void EmitTransport(StringBuilder code, OperationModel operation, OperationTransport http)
+    {
+        var id = operation.Id + "." + http.Verb + "." + http.Path.Replace('/', '.').Replace("{", "").Replace("}", "");
+        var sources = string.Join(", ", http.Sources.Select(source => "OperationParameterSource." + source));
+        code.Append($"    new OperationHttpBinding({Literal(http.Verb)}, {Literal(http.Path)}, {Literal(id)}, ApiRequestBinding.{http.Binding}, [{sources}])");
+        if (!operation.Contract) return;
+        code.AppendLine(" { WriteRequest = static (writer, args) => {");
+        foreach (var segment in http.Segments)
+        {
+            if (segment.Index is not { } index)
+            {
+                code.AppendLine($"        writer.Literal({Literal(segment.Text)});");
+                continue;
+            }
+            code.Append($"        writer.Path(args[{index}]");
+            if (segment.Optional) code.Append(", optional: true");
+            if (segment.Default != null) code.Append($", fallback: {Literal(segment.Default)}");
+            if (segment.KeepSlashes) code.Append(", preserveSlashes: true");
+            code.AppendLine(");");
+        }
+
+        foreach (var argument in operation.Inputs)
+        {
+            var index = argument.Ordinal;
+            switch (http.Sources[index])
+            {
+                case "Query":
+                    code.AppendLine($"        writer.Query({Literal(argument.Name)}, args[{index}]);");
+                    break;
+                case "QueryObject":
+                    EmitQueryObject(code, argument);
+                    break;
+                case "Body":
+                    code.AppendLine($"        writer.Body = args[{index}];");
+                    break;
+            }
+        }
+        code.Append("    } }");
+    }
+
+    private static void EmitQueryObject(StringBuilder code, IParameterSymbol parameter)
+    {
+        var type = (INamedTypeSymbol)parameter.Type;
+        if (type.OriginalDefinition.SpecialType == SpecialType.System_Nullable_T)
+            type = (INamedTypeSymbol)type.TypeArguments[0];
+        code.AppendLine($"        if (args[{parameter.Ordinal}] is {type.TypeName()} dto) {{");
+        var seen = new HashSet<string>(System.StringComparer.Ordinal);
+        for (var current = type; current != null; current = current.BaseType)
+        foreach (var property in current.GetMembers().OfType<IPropertySymbol>())
+        {
+            if (property.IsStatic || property.IsIndexer || property.GetMethod?.DeclaredAccessibility != Accessibility.Public ||
+                !seen.Add(property.Name)) continue;
+            var annotations = property.GetAttributes();
+            var ignore = annotations.FirstOrDefault(a => a.AttributeClass?.ToDisplayString() == "System.Text.Json.Serialization.JsonIgnoreAttribute");
+            // JsonIgnoreCondition.Always (the attribute default) and WhenWriting.
+            var condition = ignore == null ? 0 : ignore.Named("Condition") ?? 1;
+            if (condition is 1 or 4) continue;
+            var alias = annotations.FirstOrDefault(a => a.AttributeClass?.ToDisplayString() == "System.Text.Json.Serialization.JsonPropertyNameAttribute").Argument(0);
+            var key = alias != null ? Literal(alias) : $"writer.FieldName({Literal(property.Name)})";
+            var field = property.Type;
+            var method = field.IsScalar() ? "Query" : field.ElementType() is not null ? "QueryValues" : "QueryField";
+            if (condition is 2) // JsonIgnoreCondition.WhenWritingDefault
+                code.AppendLine($"            if (!global::System.Collections.Generic.EqualityComparer<{field.ToDisplayString(NullableFormat)}>.Default.Equals(dto.@{property.Name}, default))");
+            code.AppendLine($"            writer.{method}({key}, dto.@{property.Name});");
+        }
+        code.AppendLine("        }");
     }
 }

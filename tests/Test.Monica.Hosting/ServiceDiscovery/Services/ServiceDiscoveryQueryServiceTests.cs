@@ -39,7 +39,7 @@ public sealed class ServiceDiscoveryQueryServiceTests
         });
         model.GetOperation(operationId).Returns(new ApplicationOperationDefinition(operationId,
             "User", "user.api", "FindAsync", OperationIntent.Query, OperationPlacement.ActiveOwner,
-            ApplicationOperationExposure.Internal, null, [], Substitute.For<IOperationExecutionBinding>()));
+            ApplicationOperationExposure.Internal, null, null, Substitute.For<IOperationExecutionBinding>()));
         var deployment = ApplicationDeployment.Create("combined", new Dictionary<string, ApplicationPlacement>
         {
             ["combined"] = new() { Roles = ["flight.api", "user.api"] }

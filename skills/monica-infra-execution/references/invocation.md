@@ -31,9 +31,11 @@ Choose `[QueryOperation]` or `[CommandOperation]` by business intent, independen
 
 | Exposure | Delivery |
 | --- | --- |
-| `[PublicHttp]` | Local or the exact declared HTTP path. Mark one binding `Canonical = true` for multiple routes. Auto uses query for GET/DELETE and JSON body otherwise. |
+| `[PublicHttp]` | Local or one declared HTTP path. Auto uses query for GET/DELETE and JSON body otherwise. |
 | `[InternalOperation]` | Local or an authenticated JSON POST to `/_monica/internal/v1/{operationId}`. Configure [transport admission](caller-context-and-authority.md#authenticate-the-receiving-transport). |
 | `[LocalOnly]` | Local execution only. Include the implementation wherever it is called. |
+
+Use the [HTTP parameter rules](../../monica-infra-web/references/endpoints-and-execution.md#request-binding) for the public path. An internal POST takes zero or one JSON input. Local-only methods have no HTTP binding constraints. A trailing cancellation token is always separate. The generated client builds a URL and selects a body only after placement selects remote dispatch.
 
 For browser-only operations, put `[OperationGroup]` on a role class and declare intent and `[PublicHttp]` on the method. The group prefix applies to its own HTTP methods. Keep form uploads on HTTP-only methods. Do not duplicate a contract's attributes on its implementation.
 
@@ -72,7 +74,7 @@ Generated clients default to `ApiTransaction.Shared` (`Monica.ApplicationModel.M
 
 ## Manifest, discovery, and telemetry
 
-For an executable host, call `if (OperationManifest.TryExport<Monica.Generated.GeneratedApplicationManifest>(args)) return;` before building the host. Import `Monica.ApplicationCatalog.targets` and set `MonicaExportOperationManifest` to `true` to export `operation-manifest.json` beside the build output. The same host can export through `--operation-manifest`. Use `python scripts/check_operation_manifest.py baseline.json candidate.json` with comparable builds of the same host. The checker reports added and removed IDs plus changed ownership, typed signatures, intent, bindings, exposure, placement, authorization and transaction settings. Exit 1 means contract drift and exit 2 means invalid input. Review intended changes before accepting a new baseline. The reference application keeps its reviewed projection in `tests/Test.Monica.Reference.Api/operation-contracts.json`.
+For an executable host, call `if (OperationManifest.TryExport<Monica.Generated.GeneratedApplicationManifest>(args)) return;` before building the host. Import `Monica.ApplicationCatalog.targets` and set `MonicaExportOperationManifest` to `true` to export `operation-manifest.json` beside the build output. The same host can export through `--operation-manifest`. Schema version 2 records one nullable `httpBinding` and each parameter's `source` (`Route`, `Query`, `QueryObject`, `Body`, `Form`, `Local` or `CancellationToken`). Caller coverage is limited to static contract calls. Regenerate the reviewed baseline with the same schema version after an upgrade. Use `python scripts/check_operation_manifest.py baseline.json candidate.json` with comparable builds of the same host. The checker reports added and removed IDs plus changed ownership, typed signatures, intent, bindings, exposure, placement, authorization and transaction settings. Exit 1 means contract drift and exit 2 means invalid input. Review intended changes before accepting a new baseline. The reference application keeps its reviewed projection in `tests/Test.Monica.Reference.Api/operation-contracts.json`.
 
 Inspect the full manifest for implementation, requirement and static caller changes. Check DTO fields, dynamically resolved calls and external HTTP consumers separately.
 

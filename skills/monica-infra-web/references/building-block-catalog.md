@@ -31,7 +31,7 @@ Batch event handlers appear as distributed event handlers associated with the ev
 
 Refresh reads the startup catalog and current instance's role health. It does not rescan assemblies. Failed refreshes retain the last successful snapshot with its capture time. With a compiled application model, the graph can show declared domains, roles and local placement. On an instance where a role is inactive, the peer's health is unknown. Without the model, the catalog can still show host and shared assemblies and static relationships.
 
-For a modeled contract or implementation, `BuildingBlockSummary.Exposure` is populated when its methods share one exposure. The application model keeps `LocalOnly`, `Internal` and `PublicHttp` per operation method. A logical operation can have multiple HTTP bindings.
+For a modeled contract or implementation, `BuildingBlockSummary.Exposure` is populated when its methods share one exposure. The application model keeps `LocalOnly`, `Internal` and `PublicHttp` per operation method. Inspect `HttpBinding` for the operation's resolved route and parameter sources. Local-only operations have no HTTP binding.
 
 Routing badges reflect compiled contract dependencies, role placement and local implementation availability. Use HTTP and execution telemetry to inspect an observed call, including product authority overrides. Include the contract assembly to retain evidence for operations implemented by a peer.
 
