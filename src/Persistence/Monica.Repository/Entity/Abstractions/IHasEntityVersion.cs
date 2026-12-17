@@ -1,12 +1,8 @@
 namespace Monica.Repository.Entity.Abstractions;
 
-/// <summary>
-/// A standard interface for automatic versioning of your entities.
-/// </summary>
+/// <summary>Opts an entity into version increments by the repository audit setter.</summary>
 public interface IHasEntityVersion
 {
-    /// <summary>
-    /// A version value that is increased whenever the entity is changed.
-    /// </summary>
+    /// <summary>Gets the current revision. The audit setter needs a writable property on the entity.</summary>
     int EntityVersion { get; }
 }

@@ -8,6 +8,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Monica.Core.Authorization;
 using Monica.Core.Authorization.Models;
 using Monica.Core.DependencyInjection.Facades;
+using Monica.Core.DependencyInjection.Models;
 using Monica.Core.Execution.Facades;
 using Monica.Core.Modularity.Abstractions;
 using Monica.Core.Modularity.Diagnostics.Facades;
@@ -30,6 +31,8 @@ namespace Test.Monica.UI.Authorization;
 
 public sealed class OperationalAccessTests
 {
+    private const string DIAGNOSTICS_SERVICE_KEY = "operational-inspection-test";
+
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
     [Theory]
@@ -94,7 +97,20 @@ public sealed class OperationalAccessTests
             Assert.Null(policies.Data);
             Assert.Equal("Authentication required.", policies.Message);
         }
-        Assert.Equal(read, (await scope.Resolve<DependencyInjectionDiagnosticsFacade>().GetSnapshotAsync()).Status);
+        var registrations = await scope.Resolve<DependencyInjectionDiagnosticsFacade>().GetSnapshotAsync();
+        Assert.Equal(read, registrations.Status);
+        if (inspect)
+        {
+            Assert.NotNull(registrations.Data);
+            var descriptor = Assert.Single(registrations.Data.Descriptors, entry => entry.ServiceKey == DIAGNOSTICS_SERVICE_KEY);
+            Assert.True(descriptor.IsKeyedService);
+            Assert.Equal(ServiceLifetime.Singleton, descriptor.Lifetime);
+            Assert.Equal(DependencyInjectionDescriptorImplementationKind.Instance, descriptor.ImplementationKind);
+        }
+        else
+        {
+            Assert.Null(registrations.Data);
+        }
         Assert.Equal(read, (await scope.Resolve<ExecutionPipelineCatalogFacade>().GetSnapshotAsync()).Status);
         var instances = scope.Resolve<ObservableInstanceFacade>();
         Assert.Equal(read, (await instances.GetAllInstancesAsync()).Status);
@@ -165,12 +181,15 @@ public sealed class OperationalAccessTests
         Assert.Equal(download ? HttpStatusCode.BadRequest : HttpStatusCode.Unauthorized, file.StatusCode);
     }
 
+    private sealed class DiagnosticsService;
+
     private sealed class Factory(bool inspect) : MonicaTestApplicationFactory<OperationalAccessTests>
     {
         protected override void ConfigureHost(WebApplicationBuilder builder)
         {
             builder.Environment.ApplicationName = typeof(OperationalAccessTests).Assembly.GetName().Name!;
             builder.Services.AddEndpointsApiExplorer();
+            builder.Services.AddKeyedSingleton(DIAGNOSTICS_SERVICE_KEY, new DiagnosticsService());
         }
 
         protected override void ConfigureMonica(IMonicaBuilder builder)

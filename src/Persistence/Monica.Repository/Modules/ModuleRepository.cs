@@ -72,6 +72,29 @@ public class ModuleRepository : MonicaModule<ModuleRepositoryOption>
         }
     }
 
+    /// <inheritdoc />
+    public override void DeclareTypeDiscovery(TypeDiscoveryPlan<ModuleRepositoryOption> discovery)
+    {
+        discovery.Match(TypeQuery.ClosedClass.ImplementsOpenGeneric(typeof(IRepository<>)), (context, matches) =>
+        {
+            foreach (var match in matches)
+            {
+                var type = match.Type;
+                if (type.IsGenericType || Application.TypeActivation?.GetActivation(type, TypeActivationKind.Service) == ActivationMode.Disabled)
+                    continue;
+
+                context.Registrations.TryAdd(ServiceDescriptor.Scoped(type, type));
+                foreach (var contract in match.Shape.Interfaces)
+                {
+                    // DbContext registration owns the generic stores. Domain contracts can extend either repository shape.
+                    if (contract.Assembly != typeof(IRepository<>).Assembly &&
+                        match.OpenGenericInterfaces.Any(repository => repository.ClosedInterface.IsAssignableFrom(contract)))
+                        context.Registrations.TryAdd(ServiceDescriptor.Scoped(contract, type));
+                }
+            }
+        });
+    }
+
     public override void Describe(ModuleDescriptor module)
     {
         module.Require<ModuleAuthorization, ModuleAuthorizationOption>(static auth =>

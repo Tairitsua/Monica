@@ -238,12 +238,9 @@ public class DistributedCancellationManager(
     {
         try
         {
-            // Since StateStore's QueryBuilder does not support universal prefix queries, we need to obtain all states through other means
-            // A simplified implementation is used here. In actual use, it may need to be adjusted according to the specific IStateStore implementation.
+            // Only locally tracked keys can be checked against distributed cancellation state.
             var result = new List<string>();
 
-            // This is a stop-gap measure and should be implemented in a more efficient way in actual production environments.
-            // For example: maintain an index of active token keys, or use a storage implementation that supports prefix queries
             logger.LogWarning("GetActiveTokenKeysAsync is using a simplified implementation. " +
                              "Consider implementing a more efficient solution for production use.");
 

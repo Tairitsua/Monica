@@ -27,7 +27,7 @@ public sealed class DependencyInjectionDiagnosticsFacade(
         try
         {
             var diagnosticsService = serviceProvider.GetRequiredService<DependencyInjectionDiagnosticsService>();
-            return Result.Success(diagnosticsService.GetSnapshot());
+            return Result.Success(diagnosticsService.Snapshot);
         }
         catch (Exception ex)
         {

@@ -60,10 +60,13 @@ public class ModuleAutoControllers : MonicaModule<ModuleAutoControllersOption>, 
 
     public override void DeclareTypeDiscovery(TypeDiscoveryPlan<ModuleAutoControllersOption> discovery)
     {
-        discovery.Match(TypeQuery.ClosedClass.AssignableTo<ControllerBase>(), (_, matches) =>
+        discovery.Match(TypeQuery.ClosedClass.AssignableTo<ControllerBase>(), (context, matches) =>
         {
             foreach (var match in matches)
+            {
+                context.Registrations.TryAdd(ServiceDescriptor.Transient(match.Type, match.Type));
                 _applicationPartCatalog.Add(match.Type);
+            }
         });
     }
 

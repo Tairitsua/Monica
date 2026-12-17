@@ -45,11 +45,6 @@ public enum EStateStoreCapabilities
     RawStringRetrieval = 1 << 1,
 
     /// <summary>
-    /// Supports query state (QueryStateAsync)
-    /// </summary>
-    QueryState = 1 << 2,
-
-    /// <summary>
     /// Supports bulk operations
     /// </summary>
     BulkOperations = 1 << 3

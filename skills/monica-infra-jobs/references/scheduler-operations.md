@@ -40,6 +40,8 @@ var instanceId = await triggeredJobs.EnqueueAsync(
     cancellationToken: cancellationToken);
 ```
 
+The delay sets the earliest eligible time. Omitting it makes the execution eligible immediately. The enqueue token controls admission. To cancel after admission, pass the returned ID to `await triggeredJobs.CancelExecutionAsync(instanceId, cancellationToken)`. A running attempt must cooperate with cancellation.
+
 For operator commands through `JobSchedulerFacade`:
 - `TriggerAsync(new JobTriggerRequest { OwnerKey, JobKey, JobArgs })` queues a present, enabled triggered definition; `JobArgs` JSON must match its declared argument contract.
 - `RunRecurringNowAsync(new JobRecurringRunNowRequest { OwnerKey, JobKey })` queues an immediate execution for a present recurring definition without advancing its schedule cursor, even while automatic scheduling is paused.

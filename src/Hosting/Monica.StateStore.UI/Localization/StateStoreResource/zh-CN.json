@@ -59,7 +59,6 @@
     "Capabilities": {
       "KeyScanning": "Key 扫描",
       "NoScanning": "不支持扫描",
-      "QueryState": "查询状态",
       "BulkOperations": "批量操作"
     },
     "Messages": {
@@ -453,7 +452,6 @@
       "DeleteKey": "删除 Key",
       "KeyScanning": "Key 扫描 (ScanKeysAsync)",
       "RawStringRetrieval": "原始文本读取 (GetRawStateAsync)",
-      "QueryState": "结构化查询 (QueryStateAsync)",
       "BulkOperations": "批量读写删除 (BulkOperations)"
     },
     "Registry": {

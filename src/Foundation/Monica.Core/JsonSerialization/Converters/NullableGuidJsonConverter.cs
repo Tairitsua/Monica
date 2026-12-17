@@ -3,39 +3,27 @@ using System.Text.Json.Serialization;
 
 namespace Monica.Core.JsonSerialization.Converters;
 
-/// <summary>Reads nullable UUIDs in the supported .NET formats and rejects malformed input.</summary>
+/// <summary>Accepts JSON null or a GUID in any standard .NET format and writes UUID strings in D format.</summary>
 public class NullableGuidJsonConverter : JsonConverter<Guid?>
 {
-    public override Guid? Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
-    {
-        if (reader.TokenType == JsonTokenType.Null) return null;
+    /// <inheritdoc />
+    public override bool HandleNull => true;
 
-        if (reader.TokenType == JsonTokenType.String)
+    /// <inheritdoc />
+    public override Guid? Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options) =>
+        reader.TokenType switch
         {
-            var guidString = reader.GetString();
-            string[] formats = ["N", "D", "B", "P", "X"];
-            foreach (var format in formats)
-            {
-                if (Guid.TryParseExact(guidString, format, out var guid))
-                {
-                    return guid;
-                }
-            }
-        }
+            JsonTokenType.Null => null,
+            JsonTokenType.String when Guid.TryParse(reader.GetString(), out var id) => id,
+            _ => throw new JsonException("Expected null or a valid UUID string.")
+        };
 
-        throw new JsonException("Expected null or a valid UUID string.");
-    }
-
-
+    /// <inheritdoc />
     public override void Write(Utf8JsonWriter writer, Guid? value, JsonSerializerOptions options)
     {
-        if (value == null)
-        {
+        if (value is { } id)
+            writer.WriteStringValue(id);
+        else
             writer.WriteNullValue();
-            return;
-        }
-        writer.WriteStringValue(value.Value);
     }
-
-    public override bool HandleNull => true;
 }

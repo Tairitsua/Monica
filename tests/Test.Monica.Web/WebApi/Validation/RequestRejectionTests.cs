@@ -10,6 +10,8 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.OpenApi;
+using Monica.Application.Validation;
+using Monica.Application.Validation.Annotations;
 using Monica.Core.Execution;
 using Monica.Core.ExceptionHandling.Abstractions;
 using Monica.Core.Execution.Mvc;
@@ -120,6 +122,26 @@ public sealed class RequestRejectionTests
         Assert.False(json.TryGetProperty("code", out _));
     }
 
+    [Fact]
+    public async Task Get_WhenApplicationRejectsNestedInput_ShouldKeepFieldPathsAndCorrelation()
+    {
+        var token = TestContext.Current.CancellationToken;
+        await using var host = await new ApiFactory().CreateAsync(cancellationToken: token);
+        using var client = Client(host);
+        using var response = await client.GetAsync("/ingress/validation", token);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        var result = await response.Content.ReadFromJsonAsync<JsonElement>(token);
+        Assert.Equal(400, result.GetProperty("code").GetInt32());
+        var error = result.GetProperty("metadata").GetProperty("error");
+        Assert.Equal("validation.failed", error.GetProperty("code").GetString());
+        Assert.False(string.IsNullOrWhiteSpace(error.GetProperty("traceId").GetString()));
+        var field = Assert.Single(error.GetProperty("fields").EnumerateArray());
+        Assert.Equal("items[1].name", field.GetProperty("path").GetString());
+        Assert.Equal("invalid", field.GetProperty("code").GetString());
+        Assert.Equal("Name is required.", field.GetProperty("message").GetString());
+    }
+
     private static HttpClient Client(MonicaTestApplication host) =>
         ((TestServer)host.Services.GetRequiredService<IServer>()).CreateClient();
 
@@ -147,6 +169,7 @@ public sealed class RequestRejectionTests
         protected override void ConfigureMonica(IMonicaBuilder builder)
         {
             builder.AddResultEnvelope().UseResultFieldNames(names => names.Status = "code");
+            builder.AddApplication();
             builder.AddAutoControllers();
             builder.AddSwagger();
             builder.AddExecutionPipeline().AddBehavior<CountPipeline>(ExecutionBehaviorOrder.Routing,
@@ -154,6 +177,7 @@ public sealed class RequestRejectionTests
             builder.AddExceptionHandling().ConfigureEndpoints(context =>
                 context.ApplicationBuilder.UseEndpoints(endpoints =>
                 {
+                    endpoints.MapGet("/ingress/validation", () => RejectInput()).WithMonicaEndpoint();
                     endpoints.MapPost("/ingress/minimal", (MinimalRequest request, ExecutionCounts counts) =>
                     {
                         counts.Actions++;
@@ -162,6 +186,14 @@ public sealed class RequestRejectionTests
                     endpoints.MapPost("/unrelated", (MinimalRequest request) => Microsoft.AspNetCore.Http.Results.Ok());
                 }));
         }
+
+        private static Result RejectInput() => throw new RequestValidationException(
+        [
+            new NestedValidationResult
+            {
+                NestedResults = [new ValidationResult("Name is required.", ["Items[1].Name"])]
+            }
+        ]);
 
         protected override void ConfigureServices(IServiceCollection services)
         {

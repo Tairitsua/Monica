@@ -527,6 +527,7 @@ public sealed class ApplicationInvocationTests
             if (transactions) services.UseTestDatabase<OrderingContext>();
             services.RemoveAll<IHttpClientFactory>();
             services.AddHttpClient();
+            services.AddSingleton<InvocationLedger>();
             services.AddSingleton<RecordingTransport>();
             services.AddSingleton<AuthorityChoice>();
         }

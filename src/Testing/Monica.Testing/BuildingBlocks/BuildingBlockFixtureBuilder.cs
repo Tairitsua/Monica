@@ -98,7 +98,7 @@ public sealed class BuildingBlockFixtureBuilder<TBuildingBlock>
 
     /// <summary>
     /// Builds the raw fixture and resolves the Building Block without Monica module composition,
-    /// conventional registration, dynamic proxies, or host lifecycle.
+    /// module-owned registration, dynamic proxies, or host lifecycle.
     /// </summary>
     public BuildingBlockFixture<TBuildingBlock> Build()
     {

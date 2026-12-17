@@ -1,5 +1,3 @@
-using Monica.StateStore.Queries;
-
 namespace Monica.StateStore.Abstractions;
 
 /// <summary>
@@ -17,16 +15,6 @@ public interface IDistributedStateStore : IStateStore
     Task<Dictionary<string, string>> GetRawBulkStateAsync(IReadOnlyList<string> keys,
         bool removeEmptyValue = true,
         CancellationToken cancellationToken = default);
-
-    /// <summary>
-    /// Query states matching given conditions when the provider supports queries.
-    /// </summary>
-    /// <typeparam name="T">State data type</typeparam>
-    /// <param name="query">Query builder function</param>
-    /// <param name="cancellationToken">Cancellation token</param>
-    /// <returns>Dictionary of matching states</returns>
-    Task<Dictionary<string, T?>> QueryStateAsync<T>(Func<QueryBuilder<T>, IFinishedQueryBuilder<T>> query,
-        CancellationToken cancellationToken = default) where T : class;
 
     /// <summary>
     /// Get a state payload as its raw serialized text

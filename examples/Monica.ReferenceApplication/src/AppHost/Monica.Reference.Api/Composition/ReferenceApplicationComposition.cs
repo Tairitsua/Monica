@@ -1,3 +1,5 @@
+using Domains.Ordering.Interfaces;
+using Domains.Ordering.Repository;
 using Monica.Core.Authorization.Models;
 using Microsoft.Extensions.Options;
 using Monica.Configuration.Bootstrap;
@@ -40,7 +42,8 @@ public static class ReferenceApplicationComposition
             options.ExcludeDefault().Add(typeof(ReferenceApplicationComposition).Assembly, typeof(OrderingLayout).Assembly);
             options.Add("Domains.", "Roles.", "Platform.Protocol");
         });
-        monica.AddApplicationModel();
+        monica.AddApplicationModel().ConfigureServices(context =>
+            context.Services.AddSingleton<IRepositoryOrder, RepositoryOrder>());
         monica.AddApplicationInvocation();
         monica.AddAuthorization(auth =>
         {

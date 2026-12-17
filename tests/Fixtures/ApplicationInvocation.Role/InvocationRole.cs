@@ -6,7 +6,6 @@ using Monica.Application.Abstractions;
 using Monica.ApplicationModel.Abstractions;
 using Monica.ApplicationModel.Annotations;
 using Monica.Core.Results;
-using Monica.Core.DependencyInjection.Abstractions;
 using Monica.WebApi.Crud.Abstractions;
 
 [assembly: ApplicationRole("ordering.invocation", DomainId.Ordering)]
@@ -23,7 +22,7 @@ public sealed record QueryOrdinary(string Name) : IQuery<int>;
 [RunOnRole("ordering.invocation")]
 public sealed record CommandConstrained(int Value) : ICommand<int>;
 
-public sealed class InvocationLedger : ISingletonDependency
+public sealed class InvocationLedger
 {
     private int _ordinary;
     private int _constrained;

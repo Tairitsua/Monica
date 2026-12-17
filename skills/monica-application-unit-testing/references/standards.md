@@ -51,7 +51,7 @@ Do not replace application services, domain services, repositories, or mappers u
 
 ## Fast Path
 
-Use `BuildingBlockFixture<TBuildingBlock>` only as a raw activation harness with explicit collaborators. Its assertions must not claim to cover Monica module wiring, type discovery, conventional registration, dynamic proxies, interceptors, options binding, hosted lifecycle, or host isolation.
+Use `BuildingBlockFixture<TBuildingBlock>` only as a raw activation harness with explicit collaborators. Its assertions must not claim to cover Monica module wiring, type discovery, module-owned registration, dynamic proxies, interceptors, options binding, hosted lifecycle, or host isolation.
 
 Use deterministic inputs, isolated external resources, and assertions on observable outcomes.
 

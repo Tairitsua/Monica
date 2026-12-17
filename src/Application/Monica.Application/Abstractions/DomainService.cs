@@ -1,12 +1,5 @@
-using Monica.Core.DependencyInjection.Abstractions;
-
 namespace Monica.Application.Abstractions;
 
-/// <summary>
-/// Identifies a domain service building block.
-/// </summary>
-/// <remarks>
-/// Derive from this base to declare a domain service. Monica DI conventionally registers concrete domain services
-/// as transient services.
-/// </remarks>
-public abstract class DomainService : ITransientDependency;
+/// <summary>Identifies a domain service for transient registration by the application module.</summary>
+/// <remarks>Declare dependencies on the concrete constructor. Explicit host registrations take precedence.</remarks>
+public abstract class DomainService;

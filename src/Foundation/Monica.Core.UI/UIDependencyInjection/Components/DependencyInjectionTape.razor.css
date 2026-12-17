@@ -5,33 +5,15 @@
     padding: 18px 22px 14px;
 }
 
-.di-tape-head {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: flex-end;
-    justify-content: space-between;
-    gap: 8px 24px;
-}
-
 .di-tape-head h2 { font-size: 14px; font-weight: 600; }
 .di-tape-head p { max-width: 70ch; color: var(--mo-color-text-muted); font-size: 12.5px; }
-.di-tape-head .legend { gap: 6px 14px; font-size: 11.5px; }
-.di-sw-other { display: inline-block; width: 10px; height: 10px; border-radius: 3px; background: color-mix(in srgb, var(--mo-color-text-muted) 18%, var(--mo-color-surface)); }
-.di-sw-arc { display: inline-block; width: 16px; height: 8px; border: 1.75px solid var(--di-role); border-bottom: 0; border-radius: 8px 8px 0 0; }
-.di-sw-arc.is-dashed { border-style: dashed; }
-
 .di-tape-body {
     --di-tape-label-width: 92px;
-    --di-tape-missing-width: 96px;
     display: grid;
     grid-template-columns: var(--di-tape-label-width) minmax(0, 1fr);
     align-items: start;
     min-width: 0;
     user-select: none;
-}
-
-.di-tape-body.has-missing {
-    grid-template-columns: var(--di-tape-label-width) minmax(0, 1fr) var(--di-tape-missing-width);
 }
 
 .di-tape-viewport {
@@ -49,87 +31,19 @@
 
 .di-tape-track {
     position: relative;
-    height: 208px;
+    height: 116px;
     overflow: clip;
 }
 
 .di-tape-svg { position: absolute; inset: 0; display: block; pointer-events: none; }
 .di-t-label { fill: var(--mo-color-text-muted); font: 500 11px var(--mo-font-family-body); }
 .di-t-grid { stroke: var(--mo-color-divider); stroke-dasharray: 2 3; }
-.di-t-other { fill: color-mix(in srgb, var(--mo-color-text-muted) 14%, var(--mo-color-surface)); }
-.di-t-auto { fill: var(--di-role); }
-.di-t-adv { fill: color-mix(in srgb, var(--di-role) 62%, var(--mo-color-surface)); }
 .di-t-lane { fill: var(--mo-color-surface-muted); }
 .di-t-lt { fill: color-mix(in srgb, var(--di-role) 78%, var(--mo-color-surface)); }
 .di-t-range { fill: color-mix(in srgb, var(--di-role) 14%, transparent); stroke: var(--di-role); stroke-width: 1; }
 .di-t-cross { stroke: var(--mo-color-accent); stroke-width: 1; }
 
-.di-t-arc-line { fill: none; stroke: var(--di-role); stroke-width: 1.75; }
-.di-t-arc-line.is-dashed { stroke-dasharray: 4 3; }
-.di-t-arc-hit { fill: none; stroke: transparent; stroke-width: 10; cursor: pointer; pointer-events: stroke; }
-.di-t-arc.is-highlighted .di-t-arc-line,
-.di-t-arc:has(.di-t-arc-hit:hover) .di-t-arc-line { stroke-width: 3; }
-.has-highlight .di-t-arc:not(.is-highlighted):not(:has(.di-t-arc-hit:hover)) .di-t-arc-line { opacity: .32; }
-
-.di-arc-btn,
-.di-arc-origin,
-.di-t-diamond {
-    position: absolute;
-    top: 80px;
-    transform: translate(-50%, -50%);
-}
-
-.di-arc-btn {
-    height: 18px;
-    min-width: 0;
-    padding: 0;
-    border: 0;
-    border-radius: 50%;
-    background: transparent;
-}
-
-.di-arc-btn::before,
-.di-arc-origin {
-    width: 7px;
-    height: 7px;
-    border-radius: 50%;
-    pointer-events: none;
-}
-
-.di-arc-origin {
-    background: var(--mo-color-surface);
-    border: 1.5px solid var(--di-role);
-}
-
-.di-arc-btn::before {
-    content: "";
-    position: absolute;
-    top: 50%;
-    left: 50%;
-    transform: translate(-50%, -50%);
-    background: var(--di-role);
-}
-
-.di-arc-btn:is(:hover, :focus-visible, .is-highlighted) { z-index: 1; }
-.di-arc-btn:is(:hover, :focus-visible, .is-highlighted)::before,
-.di-arc-origin.is-highlighted {
-    box-shadow: 0 0 0 3px color-mix(in srgb, var(--di-role) 25%, transparent);
-}
-.di-arc-btn:focus-visible { outline: none; }
-.di-arc-btn:focus-visible::before { outline: 1.5px solid var(--di-role); outline-offset: 3px; }
-.has-highlight .di-arc-origin:not(.is-highlighted),
-.has-highlight .di-arc-btn:not(:hover, :focus-visible, .is-highlighted)::before { opacity: .4; }
-
-.di-t-diamond {
-    width: 8px;
-    height: 8px;
-    transform: translate(-50%, -50%) rotate(45deg);
-    background: var(--di-role);
-    border: 1px solid var(--mo-color-surface);
-    pointer-events: none;
-}
-
-.di-tape-hit { position: absolute; inset: 84px 0 22px; cursor: crosshair; }
+.di-tape-hit { position: absolute; inset: 32px 0 20px; cursor: crosshair; }
 
 .di-seg-strip { position: absolute; inset: 0 0 auto; height: 0; }
 .di-seg-btn {
@@ -179,7 +93,7 @@
 
 .di-tape-axis {
     position: absolute;
-    inset: 188px 0 0;
+    inset: 96px 0 0;
     border-top: 1px solid var(--mo-color-input-border);
     pointer-events: none;
 }
@@ -204,49 +118,6 @@
 .di-tape-axis ::deep .di-t-tick.is-start { transform: none; }
 .di-tape-axis ::deep .di-t-tick.is-start::before { left: 0; }
 
-.di-tape-missing {
-    position: relative;
-    height: 94px;
-    margin: 84px 0 0 10px;
-    border: 1px solid color-mix(in srgb, var(--mo-color-error) 30%, transparent);
-    border-radius: 4px;
-    background: var(--di-hatch);
-}
-
-.di-bin-count {
-    position: absolute;
-    inset: -21px 0 auto;
-    text-align: center;
-    color: var(--mo-color-text-muted);
-    font: 500 11px var(--mo-font-family-mono);
-}
-
-.di-bin-buttons {
-    position: absolute;
-    inset: 5px 7px;
-    display: grid;
-    align-content: start;
-    gap: 4px;
-    overflow: auto;
-}
-
-.di-bin-btn {
-    display: flex;
-    align-items: center;
-    gap: 4px;
-    min-height: 18px;
-    padding: 0 5px;
-    overflow: hidden;
-    border-radius: 4px;
-    background: color-mix(in srgb, var(--di-role) 13%, var(--mo-color-surface));
-    color: color-mix(in srgb, var(--di-role) 76%, var(--mo-color-text));
-    font-size: 11px;
-    font-weight: 600;
-    white-space: nowrap;
-}
-.di-bin-btn > span { overflow: hidden; text-overflow: ellipsis; }
-.di-bin-btn ::deep .mo-icon { flex: none; }
-.di-bin-btn:hover { background: color-mix(in srgb, var(--di-role) 20%, var(--mo-color-surface)); }
 
 .di-tape-caption {
     display: flex;
@@ -273,8 +144,5 @@
 }
 
 @container page (max-width: 615px) {
-    .di-tape-body { --di-tape-label-width: 58px; --di-tape-missing-width: 64px; }
-    .di-t-label.is-advisory { display: none; }
-    .di-bin-btn { justify-content: center; }
-    .di-bin-btn > span { display: none; }
+    .di-tape-body { --di-tape-label-width: 58px; }
 }

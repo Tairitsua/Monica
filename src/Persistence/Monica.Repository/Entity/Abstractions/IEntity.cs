@@ -1,27 +1,16 @@
 namespace Monica.Repository.Entity.Abstractions;
 
-/// <summary>
-/// Defines an entity. It's primary key may not be "Id" or it may have a composite primary key.
-/// Use <see cref="IEntity"/> where possible for better integration to repositories and other structures in the framework.
-/// </summary>
+/// <summary>Provides the key values used to identify a persisted entity, including composite keys.</summary>
 public interface IEntity
 {
-    /// <summary>
-    /// Returns an array of ordered keys for this entity.
-    /// </summary>
-    /// <returns></returns>
+    /// <summary>Returns the values in the order of the mapped primary key columns.</summary>
     object?[] GetKeys();
 }
 
-/// <summary>
-/// Defines an entity with a single primary key with "Id" property.
-/// </summary>
-/// <typeparam name="TKey">Type of the primary key of the entity</typeparam>
+/// <summary>Exposes a single key through <see cref="Id"/> for typed repository operations.</summary>
+/// <typeparam name="TKey">The CLR type of the mapped key.</typeparam>
 public interface IEntity<TKey> : IEntity
 {
-    /// <summary>
-    /// Unique identifier for this entity.
-    /// </summary>
+    /// <summary>Gets or sets the value returned as the sole element of <see cref="IEntity.GetKeys"/>.</summary>
     TKey Id { get; set; }
 }
-

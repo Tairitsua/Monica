@@ -1,6 +1,5 @@
 @using Monica.UI.Shell.Support
 @using Microsoft.Extensions.Options
-@using Monica.Modules
 @using Monica.UI.Shared.Components.Navigation
 @using Monica.UI.Shared.Services
 @inject IStringLocalizer<DependencyInjectionResource> L
@@ -21,21 +20,8 @@
     <div class="di-page mo-page-shell mo-page-shell--workbench" @ref="_root" aria-busy="@((Session.Busy || !_ready) ? "true" : null)">
         <MoPageMasthead Title="@Title" Icon="@PageIcon" HeadingId="di-page-title">
             <Meta>
-                @if (Session.Snapshot is { } snapshot)
+                @if (Session.Snapshot is not null)
                 {
-                    var attention = snapshot.Implementations.Count(i => i.NeedsAttention);
-                    var role = snapshot.Implementations.Length == 0 ? MoVisualRole.Neutral : attention == 0
-                        ? MoVisualRole.Success : snapshot.Implementations.Any(i => i.Matches(ConventionFinding.NotRegistered))
-                            ? MoVisualRole.Error : MoVisualRole.Warning;
-                    <span class="mo-vl-status mo-vl-status--pill @role.ToCssClass()">
-                        <span class="mo-vl-status-dot" aria-hidden="true"></span>
-                        @(snapshot.Implementations.Length == 0 ? L["Workbench:Status:None"] : attention switch
-                        {
-                            0 => L["Workbench:Status:Calm"],
-                            1 => L["Workbench:Status:AttentionOne"],
-                            _ => L["Workbench:Status:Attention", attention]
-                        })
-                    </span>
                     <span class="di-chip is-outline mono">@L["Workbench:Host", ApplicationIdentity.ResolveAppId()]</span>
                     <span class="di-chip is-outline di-tip" tabindex="0" title="@L["Workbench:FixedTip"]"><MoIcon Icon="@MoIcons.Lock" Size="12px" />@L["Workbench:Fixed"]</span>
                 }
@@ -77,13 +63,10 @@
             }
             else
             {
-                <DependencyInjectionComposition Model="model" Filter="@FindingFilter" Query="@Get("q")"
-                                                Change="ChangeFilter" OpenImplementation="OpenImplementation"
-                                                OpenIdentity="OpenIdentity" OpenRange="OpenRange" />
+                <DependencyInjectionComposition Model="model" OpenIdentity="OpenIdentity" OpenRange="OpenRange" />
             }
-            <DependencyInjectionEvidence Model="model" ImplementationType="@Get("impl")" ServiceType="@Get("service")"
-                                         ServiceKey="@Get("key")" IdentityIndex="@ReadInt(Get("identity"))"
-                                         OpenIdentity="OpenIdentity" OpenImplementation="OpenImplementation" Close="CloseEvidence" />
+            <DependencyInjectionEvidence Model="model" ServiceType="@Get("service")" ServiceKey="@Get("key")"
+                                         IdentityIndex="@ReadInt(Get("identity"))" Close="CloseEvidence" />
         }
         else if (!_ready || Session.Busy)
         {
@@ -100,22 +83,12 @@
         else
         {
             <section class="mo-vl-panel">
-                <MoContentState Class="di-failed" role="@(Session.Unavailable ? "status" : "alert")">
-                    <span class="mo-vl-tile @(Session.Unavailable ? "mo-vl-role--neutral" : "mo-vl-role--error")">
-                        <MoIcon Icon="@(Session.Unavailable ? MoIcons.Plug : MoIcons.Error)" Size="18px" />
+                <MoContentState Class="di-failed" role="alert">
+                    <span class="mo-vl-tile mo-vl-role--error">
+                        <MoIcon Icon="@MoIcons.Error" Size="18px" />
                     </span>
-                    @if (Session.Unavailable)
-                    {
-                        <h2>@L["Workbench:UnavailableTitle"]</h2>
-                        <p><MoRichFinding Template="@L["Workbench:Unavailable"]" Values="UnavailableHint" /></p>
-                        <pre class="di-code">monica.AddDependencyInjection()
-    .EnableAutoRegistrationDiagnostics();</pre>
-                    }
-                    else
-                    {
-                        <h2>@L["Workbench:LoadFailedTitle"]</h2>
-                        <p>@L["Workbench:LoadFailed"]</p>
-                    }
+                    <h2>@L["Workbench:LoadFailedTitle"]</h2>
+                    <p>@L["Workbench:LoadFailed"]</p>
                 </MoContentState>
             </section>
         }
@@ -125,7 +98,6 @@
 @code {
     private static readonly string CompositionPath = UIDependencyInjectionPage.PAGE_URL.TrimStart('/');
     private static readonly string ServicesPath = UIDependencyInjectionServicesPage.PAGE_URL.TrimStart('/');
-    private static readonly RenderFragment[] UnavailableHint = [@<code>EnableAutoRegistrationDiagnostics()</code>];
     private static readonly JsonSerializerOptions ExportOptions = new(JsonSerializerDefaults.Web)
     {
         WriteIndented = true,
@@ -140,8 +112,7 @@
 
     private string Title => Services ? L["Workbench:ServicesTitle"] : L["Workbench:CompositionTitle"];
     private string PageIcon => Services ? MoIcons.ListTree : MoIcons.Workflow;
-    private bool EvidenceOpen => Get("impl") is not null || Get("service") is not null;
-    private ConventionFinding FindingFilter => FindingFilters.FirstOrDefault(f => f.Url == Get("finding")).Value;
+    private bool EvidenceOpen => Get("service") is not null;
 
     protected override void OnInitialized()
     {
@@ -236,7 +207,6 @@
         var markers = Get("markers")?.Split(',', StringSplitOptions.RemoveEmptyEntries) ?? [];
         return new(
             Get("q")?.Trim() ?? "",
-            Get("source") is "auto" or "other" ? Get("source") : null,
             MarkerFilters.Where(m => markers.Contains(m.Url, StringComparer.OrdinalIgnoreCase))
                 .Aggregate((ServiceMarkers)0, (value, m) => value | m.Value),
             Enum.TryParse<ServiceLifetime>(Get("lifetime"), out var lifetime) && Lifetimes.Contains(lifetime) ? lifetime : null,
@@ -260,29 +230,20 @@
 
     private void ChangeFilter(IReadOnlyDictionary<string, object?> change) => Patch(change);
 
-    private async Task OpenImplementation(string implementation)
-    {
-        if (!EvidenceOpen) { await SetEvidenceFocusAsync("rememberEvidenceOpener"); }
-        Patch(new Dictionary<string, object?>
-        {
-            ["impl"] = implementation, ["service"] = null, ["key"] = null, ["identity"] = null
-        }, push: true);
-    }
-
     private async Task OpenIdentity(ServiceIdentity identity)
     {
         if (!EvidenceOpen) { await SetEvidenceFocusAsync("rememberEvidenceOpener"); }
         var ambiguous = Session.Snapshot!.Identities.Values.Count(id => id.Type == identity.Type && id.Key == identity.Key) > 1;
         Patch(new Dictionary<string, object?>
         {
-            ["impl"] = null, ["service"] = identity.Type, ["key"] = identity.Key,
+            ["service"] = identity.Type, ["key"] = identity.Key,
             ["identity"] = ambiguous ? identity.Index : null
         }, push: true);
     }
 
     private void CloseEvidence() => Patch(new Dictionary<string, object?>
     {
-        ["impl"] = null, ["service"] = null, ["key"] = null, ["identity"] = null
+        ["service"] = null, ["key"] = null, ["identity"] = null
     });
 
     private void OpenRange((int From, int To) range) => Navigation.NavigateTo(

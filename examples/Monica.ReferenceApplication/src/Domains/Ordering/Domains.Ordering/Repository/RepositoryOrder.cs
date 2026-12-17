@@ -1,7 +1,6 @@
 using System.Collections.Concurrent;
 using Domains.Ordering.Entities;
 using Domains.Ordering.Interfaces;
-using Monica.Core.DependencyInjection.Abstractions;
 
 namespace Domains.Ordering.Repository;
 
@@ -11,7 +10,7 @@ namespace Domains.Ordering.Repository;
 /// <remarks>
 /// Replace this class with an integration-tier persistence provider when durable storage is required.
 /// </remarks>
-public sealed class RepositoryOrder : IRepositoryOrder, ISingletonDependency
+public sealed class RepositoryOrder : IRepositoryOrder
 {
     private readonly ConcurrentDictionary<Guid, Order> _orders = new();
     private readonly ConcurrentDictionary<string, Guid> _orderIdsByNumber = new(StringComparer.OrdinalIgnoreCase);

@@ -1,45 +1,17 @@
-using Microsoft.Extensions.DependencyInjection;
 using Monica.Core.DependencyInjection.Models;
 
 namespace Monica.Core.UI.UIDependencyInjection.Models;
 
 internal sealed class RegistrationTape(DependencyInjectionWorkbenchSnapshot snapshot)
 {
-    public sealed record Segment(int From, int To, string Family, bool Mixed, int Conventional, int[] Lifetimes)
+    public sealed record Segment(int From, int To, string Family, bool Mixed, int[] Lifetimes)
     {
         public int Count => To - From + 1;
     }
 
-    public sealed record Arc(int From, int To, string Type, string Display, ConventionFinding Reason);
-
     public Segment[] Segments { get; } = BuildSegments(snapshot.Descriptors);
-    public Arc[] Arcs { get; } = snapshot.Implementations
-        .SelectMany(i => i.Exposures
-            .Where(HasArc)
-            .Select(e =>
-            {
-                var from = e.Own!;
-                if (from.Index == e.Winner!.Index)
-                {
-                    from = e.Identity!.Descriptors.First(d => d.Index != e.Winner.Index &&
-                        DependencyInjectionWorkbenchSnapshot.NamesImplementation(d, i.Type));
-                }
-
-                return new Arc(from.Index, e.Winner.Index, i.Type, i.Display, e.Finding);
-            })).ToArray();
-
-    public ConventionImplementation[] Missing { get; } = snapshot.Implementations.Where(i => i.Matches(ConventionFinding.NotRegistered)).ToArray();
-    public int[] Advisory { get; } = snapshot.Descriptors.Where(d => d.HasWarningIssues).Select(d => d.Index).ToArray();
-    public int[] Replaced { get; } = snapshot.Descriptors.Where(d =>
-        d.IsDirectConventionMatch && d.AutoRegistration?.Outcome == DependencyInjectionAutoRegistrationOutcome.ReplacedExisting).Select(d => d.Index).ToArray();
-    public (int From, int To)[] Conventional { get; } = Runs(snapshot.Descriptors.Where(d => d.IsAutoRegistered));
     public (int From, int To)[][] Lifetimes { get; } = DependencyInjectionPresentation.Lifetimes
         .Select(l => Runs(snapshot.Descriptors.Where(d => d.Lifetime == l))).ToArray();
-
-    internal static bool HasArc(ConventionImplementation implementation) => implementation.Exposures.Any(HasArc);
-
-    private static bool HasArc(Exposure exposure)
-        => exposure.Finding != ConventionFinding.Attention && exposure.Own is not null && exposure.Winner is not null;
 
     private static (int From, int To)[] Runs(IEnumerable<DependencyInjectionDescriptorInfo> descriptors)
     {
@@ -110,7 +82,6 @@ internal sealed class RegistrationTape(DependencyInjectionWorkbenchSnapshot snap
             var slice = descriptors[from..(to + 1)];
             var dominant = slice.GroupBy(FamilyOf).OrderByDescending(g => g.Count()).First();
             return new(slice[0].Index, slice[^1].Index, dominant.Key, dominant.Count() < slice.Length * .8,
-                slice.Count(d => d.IsAutoRegistered),
                 DependencyInjectionPresentation.Lifetimes.Select(l => slice.Count(d => d.Lifetime == l)).ToArray());
         }
     }

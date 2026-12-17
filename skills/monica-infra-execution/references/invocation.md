@@ -10,7 +10,7 @@ Use `I{Domain}CommandApi` / `I{Domain}QueryApi` for business calls, even within 
 
 ## Contract and generation ownership
 
-Handlers derived from `ApplicationService` and collaborators derived from `DomainService` declare dependencies on their concrete constructors. Inject `ILogger<TConcrete>` only when logging. Call other operations through the generated domain API. Resolving `IMediator` through `CachedServiceProvider` also triggers `AC1030`. For placement see `$monica-application-building-blocks` → `references/templates/request-handler.md`.
+`AddMediator()` registers discovered request handlers and their closed `IRequestHandler<TRequest,TResponse>` contracts as transients. `AddApplication()` includes this module and registers domain services. Declare dependencies on concrete constructors. Inject `ILogger<TConcrete>` only when logging. Call other operations through the generated domain API. Resolving `IMediator` through `CachedServiceProvider` also triggers `AC1030`. For placement see `$monica-application-building-blocks` → `references/templates/request-handler.md`.
 
 In `*.PublishedLanguages.Domain{Domain}.Requests` or descendants, declare each request once: `[ApplicationOperation]` for internal calls or `[HttpEndpoint]` to also publish HTTP. Both generate the same domain interface shape.
 

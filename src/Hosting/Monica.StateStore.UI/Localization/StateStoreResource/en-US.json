@@ -59,7 +59,6 @@
     "Capabilities": {
       "KeyScanning": "Key Scanning",
       "NoScanning": "No Scanning Support",
-      "QueryState": "Query State",
       "BulkOperations": "Bulk Operations"
     },
     "Messages": {
@@ -453,7 +452,6 @@
       "DeleteKey": "Delete key",
       "KeyScanning": "Key scanning (ScanKeysAsync)",
       "RawStringRetrieval": "Raw text retrieval (GetRawStateAsync)",
-      "QueryState": "Structured query (QueryStateAsync)",
       "BulkOperations": "Bulk operations (BulkOperations)"
     },
     "Registry": {

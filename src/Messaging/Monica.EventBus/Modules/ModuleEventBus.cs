@@ -6,6 +6,7 @@ using Monica.Core;
 using Monica.Core.Modularity;
 using Monica.Core.Modularity.Abstractions;
 using Monica.Core.Modularity.Models;
+using Monica.Core.TypeDiscovery.Abstractions;
 using Monica.Core.TypeDiscovery.Models;
 using Monica.EventBus.Abstractions;
 using Monica.EventBus.Abstractions.Handlers;
@@ -80,17 +81,29 @@ public class ModuleEventBus : MonicaModule<ModuleEventBusOption>
     /// <inheritdoc />
     public override void DeclareTypeDiscovery(TypeDiscoveryPlan<ModuleEventBusOption> discovery)
     {
-        if (Option.DisableAutoDiscovery)
-        {
-            return;
-        }
-
+        var handlers = TypeQuery.ClosedClass.And(TypeQuery.AnyOf(
+            TypeQuery.All.AssignableTo<EventHandlerBase>(),
+            TypeQuery.All.AssignableTo<IEventHandler>()));
         discovery.Match(
-            TypeQuery.ConcreteClass.AssignableTo<IEventHandler>(),
-            (_, matches) =>
+            handlers,
+            (context, matches) =>
             {
                 foreach (var match in matches)
                 {
+                    if (Application.TypeActivation?.GetActivation(match.Type, TypeActivationKind.Service) == ActivationMode.Disabled)
+                        continue;
+
+                    context.Registrations.TryAdd(ServiceDescriptor.Transient(match.Type, match.Type));
+                    foreach (var contract in match.Shape.Interfaces)
+                    {
+                        if (!contract.IsGenericType) continue;
+                        var definition = contract.GetGenericTypeDefinition();
+                        if (definition == typeof(ILocalEventHandler<>) || definition == typeof(IDistributedEventHandler<>) ||
+                            definition == typeof(IDistributedBatchEventHandler<>) || definition == typeof(IEventHandler<>))
+                            context.Registrations.Add(ServiceDescriptor.Transient(contract, match.Type));
+                    }
+
+                    if (Option.DisableAutoDiscovery) continue;
                     try
                     {
                         _autoDiscovery.Collect(match.Type);
@@ -220,12 +233,10 @@ public class ModuleEventBusOption : ModuleOptions<ModuleEventBus>
     public int MessageRetryCount { get; set; } = 1;
 
     /// <summary>
-    /// Gets or sets a value indicating whether automatic discovery is disabled for types that
-    /// implement <see cref="IDistributedEventHandler{TEvent}"/> or
-    /// <see cref="ILocalEventHandler{TEvent}"/>.
+    /// Disables automatic subscriptions for local, distributed and batch handlers. Defaults to false.
     /// </summary>
     /// <remarks>
-    /// Automatic subscriptions include only concrete handler types registered in the host container.
+    /// Discovered handlers remain available for explicit resolution. Earlier concrete registrations take precedence.
     /// When automatic handlers are discovered, the container must expose <see cref="IServiceProviderIsService"/>
     /// so discovery can inspect registrations without activating handlers. Disabled or empty discovery does
     /// not require the inspector. Construction and asynchronous scope disposal occur during delivery.

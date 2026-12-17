@@ -14,7 +14,7 @@ public enum ActivationMode
 /// <summary>Identifies the registration boundary selecting a discovered business type.</summary>
 public enum TypeActivationKind
 {
-    /// <summary>Conventional dependency-injection registration.</summary>
+    /// <summary>Passive application services and repositories registered by their owning modules.</summary>
     Service,
     /// <summary>A local mediator request handler.</summary>
     RequestHandler,

@@ -33,9 +33,7 @@ public class ModuleDependencyInjectionUI : MonicaModule<ModuleDependencyInjectio
 {
     public override void Describe(ModuleDescriptor module)
     {
-        module.Require<ModuleDependencyInjection, ModuleDependencyInjectionOption>(
-            static option => option.EnableAutoRegistrationDiagnostics = true);
-        module.Require<ModuleHostedService>();
+        module.Require<ModuleDependencyInjection>();
         module.Require<ModuleLocalization, ModuleLocalizationOption>(
             static option => option.AddResource<DependencyInjectionResource>());
         module.Require<ModuleUIConsole, ModuleUIConsoleOption>(static option =>

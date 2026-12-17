@@ -41,7 +41,9 @@ public sealed class RequestOwnedWebApiGeneratorTests
             "LocalOrderingCommandApiClient.g.cs",
             "LocalOrderingQueryApiClient.g.cs");
         run.GeneratedSources["HttpEndpointCommandOrdering.g.cs"]
-            .Should().Contain("Monica.Core.Execution.Mvc.MediatedController");
+            .Should().Contain("Monica.Core.Execution.Mvc.MediatedController")
+            .And.Contain("(IMediator mediator) : ControllerBase")
+            .And.NotContain("Monica.Core.DependencyInjection");
         run.OutputErrors.Should().BeEmpty();
     }
 

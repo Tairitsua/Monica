@@ -1,7 +1,6 @@
 using System.Collections.Concurrent;
 using System.Text.Json;
 using Monica.StateStore.Abstractions;
-using Monica.StateStore.Queries;
 
 namespace Monica.Testing.Doubles;
 
@@ -171,17 +170,6 @@ public sealed class InMemoryDistributedStateStore : IDistributedStateStore
         }
 
         return Task.FromResult(result);
-    }
-
-    /// <inheritdoc />
-    public Task<Dictionary<string, T?>> QueryStateAsync<T>(
-        Func<QueryBuilder<T>, IFinishedQueryBuilder<T>> query,
-        CancellationToken cancellationToken = default)
-        where T : class
-    {
-        return Task.FromResult(_states.ToDictionary(
-            pair => pair.Key,
-            pair => JsonSerializer.Deserialize<T>(pair.Value.RawJson, _jsonOptions)));
     }
 
     /// <inheritdoc />

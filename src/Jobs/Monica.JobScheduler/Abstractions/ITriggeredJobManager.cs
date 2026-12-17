@@ -1,22 +1,18 @@
 namespace Monica.JobScheduler.Abstractions;
 
-/// <summary>
-///     Defines interface of a job manager.
-/// </summary>
+/// <summary>Queues and cancels durable executions of locally registered triggered jobs.</summary>
 public interface ITriggeredJobManager
 {
-    /// <summary>
-    ///     Enqueues a job to be executed.
-    /// </summary>
-    /// <typeparam name="TArgs">Type of the arguments of job.</typeparam>
-    /// <param name="args">Job arguments.</param>
-    /// <param name="delay">Job delay (wait duration before first try).</param>
-    /// <param name="cancellationToken">Cancellation token.</param>
-    /// <returns>Unique identifier of a background job.</returns>
+    /// <summary>Enqueues an execution for the local job registered with <typeparamref name="TArgs"/>.</summary>
+    /// <typeparam name="TArgs">The registered argument contract used to select the job.</typeparam>
+    /// <param name="args">The payload serialized into the durable queue.</param>
+    /// <param name="delay">Minimum wait before execution becomes eligible. Null means immediate eligibility.</param>
+    /// <param name="cancellationToken">Cancels the enqueue operation.</param>
+    /// <returns>The execution instance ID accepted by <see cref="CancelExecutionAsync"/>.</returns>
     Task<string> EnqueueAsync<TArgs>(
         TArgs args,
-        TimeSpan? delay = null, CancellationToken cancellationToken = default
-    );
+        TimeSpan? delay = null,
+        CancellationToken cancellationToken = default);
 
     /// <summary>
     /// Cancels a queued execution immediately or requests cooperative cancellation from a running execution.

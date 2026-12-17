@@ -11,6 +11,8 @@ using Monica.Core.Execution;
 using Monica.Core.Mediator;
 using Monica.Core.Modularity;
 using Monica.Core.Modularity.Abstractions;
+using Monica.Core.TypeDiscovery.Abstractions;
+using Monica.Core.TypeDiscovery.Models;
 
 namespace Monica.Modules;
 
@@ -43,6 +45,31 @@ public class ModuleApplication : MonicaModule<ModuleApplicationOption>
         module.Require<ModuleExecutionPipeline, ModuleExecutionPipelineOption>(options => options.AddBehavior(
             typeof(ApplicationOperationBehavior<,>), ExecutionBehaviorOrder.Diagnostics - 100,
             descriptor => descriptor.IsBusinessOperation));
+    }
+
+    /// <inheritdoc />
+    public override void DeclareTypeDiscovery(TypeDiscoveryPlan<ModuleApplicationOption> discovery)
+    {
+        discovery.Match(TypeQuery.ClosedClass.AssignableTo<DomainService>(), (context, matches) =>
+        {
+            foreach (var match in matches)
+            {
+                var type = match.Type;
+                if (type.IsGenericType || Application.TypeActivation?.GetActivation(type, TypeActivationKind.Service) == ActivationMode.Disabled)
+                    continue;
+
+                context.Registrations.TryAdd(ServiceDescriptor.Transient(type, type));
+                foreach (var contract in match.Shape.Interfaces)
+                {
+                    // Inherited infrastructure and lifetime interfaces are not domain service contracts.
+                    if (contract == typeof(IDisposable) || contract == typeof(IAsyncDisposable) ||
+                        contract.IsAssignableFrom(type.BaseType) || contract.GetMethods().Length == 0)
+                        continue;
+
+                    context.Registrations.TryAdd(ServiceDescriptor.Transient(contract, type));
+                }
+            }
+        });
     }
 
     /// <inheritdoc />

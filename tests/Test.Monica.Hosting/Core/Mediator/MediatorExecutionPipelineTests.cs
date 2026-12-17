@@ -92,7 +92,7 @@ public sealed class MediatorExecutionPipelineTests
     }
 
     [Fact]
-    public async Task Send_WhenHandlerIsDiscoveredWithoutMonicaDependencyInjection_ShouldUseFallbackActivation()
+    public async Task Send_WhenOnlyMediatorIsEnabled_ShouldActivateDirectRequestHandler()
     {
         var builder = Host.CreateApplicationBuilder();
         builder.AddMonicaWithTestDiscovery(typeof(MediatorExecutionPipelineTests).Assembly, TestTypeDiscovery.InNamespace("Test.Monica.Core"), monica =>
@@ -104,6 +104,8 @@ public sealed class MediatorExecutionPipelineTests
         });
         using var host = builder.Build();
 
+        Assert.NotSame(host.Services.GetRequiredService<DiscoveredHandler>(), host.Services.GetRequiredService<DiscoveredHandler>());
+        Assert.IsType<DiscoveredHandler>(host.Services.GetRequiredService<IRequestHandler<DiscoveredRequest, string>>());
         var response = await host.Services
             .GetRequiredService<IMediator>()
             .Send(new DiscoveredRequest("standalone"), TestContext.Current.CancellationToken);

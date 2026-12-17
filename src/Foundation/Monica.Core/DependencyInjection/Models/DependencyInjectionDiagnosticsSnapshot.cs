@@ -21,16 +21,6 @@ public sealed class DependencyInjectionDiagnosticsSnapshot
     public int TotalDescriptorCount { get; init; }
 
     /// <summary>
-    /// Gets warnings and errors emitted while Monica evaluated conventional registration.
-    /// </summary>
-    public IReadOnlyList<DependencyInjectionAutoRegistrationIssueInfo> AutoRegistrationIssues { get; init; } = [];
-
-    /// <summary>
-    /// Gets the number of descriptors created through Monica conventional registration.
-    /// </summary>
-    public int AutoRegisteredDescriptorCount { get; init; }
-
-    /// <summary>
     /// Gets the number of keyed descriptors.
     /// </summary>
     public int KeyedDescriptorCount { get; init; }
@@ -44,14 +34,4 @@ public sealed class DependencyInjectionDiagnosticsSnapshot
     /// Gets the number of descriptors backed by implementation instances.
     /// </summary>
     public int InstanceDescriptorCount { get; init; }
-
-    /// <summary>
-    /// Gets the number of automatic-registration warnings captured in the snapshot.
-    /// </summary>
-    public int AutoRegistrationWarningCount { get; init; }
-
-    /// <summary>
-    /// Gets the number of automatic-registration errors captured in the snapshot.
-    /// </summary>
-    public int AutoRegistrationErrorCount { get; init; }
 }

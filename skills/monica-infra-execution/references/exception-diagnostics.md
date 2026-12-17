@@ -7,6 +7,10 @@ monica.AddExceptionHandling();
 monica.ConfigureApplication(options => options.DebugMode = true);
 ```
 
+## Validation rejections
+
+`AddApplication()` validates inputs before handler execution. A `RequestValidationException` carries the original `ValidationErrors`. For HTTP callers the mapper flattens nested results into `metadata.error.fields` with JSON member paths such as `items[1].name`, status 400 and code `validation.failed`. Use the structured fields for UI feedback.
+
 ## Diagnostic document format and identity
 
 - `BusinessException` maps to `Result.Failure(business.Message)` on HTTP endpoints; it does **not** alter the EventBus processing retry budget. See `$monica-infra-messaging` → `references/event-bus.md#processing-retries-and-dead-letters`.

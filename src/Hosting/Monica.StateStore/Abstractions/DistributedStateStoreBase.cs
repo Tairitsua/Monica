@@ -1,5 +1,3 @@
-using Monica.StateStore.Queries;
-
 namespace Monica.StateStore.Abstractions;
 
 /// <summary>
@@ -7,9 +5,6 @@ namespace Monica.StateStore.Abstractions;
 /// </summary>
 public abstract class DistributedStateStoreBase : StateStoreBase, IDistributedStateStore
 {
-    public abstract Task<Dictionary<string, T?>> QueryStateAsync<T>(Func<QueryBuilder<T>, IFinishedQueryBuilder<T>> query,
-        CancellationToken cancellationToken = default) where T : class;
-
     public abstract Task<Dictionary<string, string>> GetRawBulkStateAsync(IReadOnlyList<string> keys,
         bool removeEmptyValue = true,
         CancellationToken cancellationToken = default);

@@ -51,9 +51,6 @@ public sealed class DependencyInjectionDescriptorInfo
     /// </summary>
     public required DependencyInjectionDescriptorImplementationKind ImplementationKind { get; init; }
 
-    /// <summary>Gets how the descriptor activates the implementation without invoking the service or factory.</summary>
-    public required DependencyInjectionActivation Activation { get; init; }
-
     /// <summary>
     /// Gets the full implementation type name when it can be resolved without invoking factories.
     /// </summary>
@@ -78,28 +75,4 @@ public sealed class DependencyInjectionDescriptorInfo
     /// Gets whether the descriptor exposes an open generic service or implementation.
     /// </summary>
     public bool IsOpenGeneric { get; init; }
-
-    /// <summary>
-    /// Gets whether the snapshot attributes this descriptor to conventional registration.
-    /// </summary>
-    public bool IsAutoRegistered { get; init; }
-
-    /// <summary>Gets whether the finalized descriptor is the same descriptor the registrar created.</summary>
-    /// <remarks>False for both unattributed descriptors and logical matches of a conventional descriptor.</remarks>
-    public bool IsDirectConventionMatch { get; init; }
-
-    /// <summary>
-    /// Gets the associated conventional-registration details when available.
-    /// </summary>
-    public DependencyInjectionAutoRegistrationInfo? AutoRegistration { get; init; }
-
-    /// <summary>
-    /// Gets whether the descriptor has captured warning-level automatic-registration issues.
-    /// </summary>
-    public bool HasWarningIssues { get; init; }
-
-    /// <summary>
-    /// Gets whether the descriptor has captured error-level automatic-registration issues.
-    /// </summary>
-    public bool HasErrorIssues { get; init; }
 }

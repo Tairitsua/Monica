@@ -254,7 +254,8 @@ public sealed class EventReceiveDispatcherTests
     private sealed class OwnershipFactory(ReceiverHealth? health = null) : MonicaTestApplicationFactory<OwnershipNotice>
     {
         protected override Func<Type, bool> FilterDiscoveredType =>
-            TestTypeDiscovery.InNamespace("Test.Monica.EventBus", "Test.Monica.EventBus.Kafka");
+            static type => type == typeof(PolicyOwnedHandler) || type == typeof(ExplicitOwnedHandler) ||
+                type == typeof(UnownedHandler) || type == typeof(LocalOwnedHandler);
 
         protected override void ConfigureMonica(IMonicaBuilder builder)
         {
@@ -272,10 +273,6 @@ public sealed class EventReceiveDispatcherTests
             if (health is not null) services.AddSingleton<IRoleHealthStateProvider>(health);
             services.AddSingleton<DeliveryRecorder>();
             services.AddSingleton<OwnerSubscriptionProbe>();
-            services.AddScoped<PolicyOwnedHandler>();
-            services.AddScoped<ExplicitOwnedHandler>();
-            services.AddScoped<UnownedHandler>();
-            services.AddScoped<LocalOwnedHandler>();
         }
     }
 

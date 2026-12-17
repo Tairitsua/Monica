@@ -49,6 +49,26 @@ public sealed class RepositoryConventionTests
     }
 
     [Fact]
+    public async Task Discover_WhenCustomRepositoryIsPresent_ShouldScopeSelfAndDomainContractAndKeepDefaultStore()
+    {
+        await using var app = await new RepositoryScenarioFactory(outbox: false).CreateAsync(cancellationToken: Token);
+        await using var first = app.CreateScope(Token);
+        await using var second = app.CreateScope(Token);
+        var concrete = first.Resolve<AuditRepository>();
+        var contract = Assert.IsType<AuditRepository>(first.Resolve<IAuditRepository>());
+        Assert.Same(concrete, first.Resolve<AuditRepository>());
+        Assert.Same(contract, first.Resolve<IAuditRepository>());
+        Assert.NotSame(contract, second.Resolve<IAuditRepository>());
+        Assert.Same(concrete.Context, contract.Context);
+        Assert.IsType<EfRepository<TestRepositoryDbContext, SoftDeleteAuditRow, Guid>>(first.Resolve<IRepository<SoftDeleteAuditRow, Guid>>());
+    }
+
+    private interface IAuditRepository : IRepository<SoftDeleteAuditRow, Guid>;
+
+    private sealed class AuditRepository(TestRepositoryDbContext context)
+        : EfRepository<TestRepositoryDbContext, SoftDeleteAuditRow, Guid>(context), IAuditRepository;
+
+    [Fact]
     public void HasDefaultKeys_RequiresEveryComponentToBeUnassigned()
     {
         Assert.True(EntityHelper.HasDefaultKeys(new PropertyBagRow { Area = -1, Number = long.MinValue }));

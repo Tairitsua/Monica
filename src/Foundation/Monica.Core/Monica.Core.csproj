@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <PackageDescription>Core abstractions, host composition, conventional dependency injection, and built-in mediator dispatch for Monica.</PackageDescription>
+    <PackageDescription>Core abstractions, host composition, service collection diagnostics, and built-in mediator dispatch for Monica.</PackageDescription>
   </PropertyGroup>
 
   <ItemGroup>

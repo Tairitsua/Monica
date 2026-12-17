@@ -84,14 +84,10 @@ export function bindTape(root, dotnet) {
         applyZoom(scale, width / 2, fraction);
     });
     resize.observe(viewport);
-    tapes.set(root, {
-        dispose() {
-            controller.abort();
-            resize.disconnect();
-            cancelAnimationFrame(axisFrame);
-        },
-        viewport,
-        track
+    tapes.set(root, () => {
+        controller.abort();
+        resize.disconnect();
+        cancelAnimationFrame(axisFrame);
     });
 
     onDetach(root, () => unbindTape(root));
@@ -136,15 +132,6 @@ export function bindTape(root, dotnet) {
         if (zoom) {
             const command = zoom.dataset.tapeZoom;
             zoomAt(command === "fit" ? 1 : command === "in" ? scale * 1.5 : scale / 1.5);
-            return;
-        }
-
-        // The curve and its endpoint use the same button and evidence focus path.
-        const path = event.target.closest(".di-t-arc-hit");
-        if (path) {
-            const marker = track.querySelector(`.di-arc-btn[data-arc-index="${path.dataset.arcIndex}"]`);
-            marker.focus();
-            marker.click();
         }
     }, options);
 
@@ -208,36 +195,8 @@ export function bindTape(root, dotnet) {
     }, options);
 }
 
-export function revealTapeFinding(root, implementation, moveFocus) {
-    const tape = tapes.get(root);
-    if (!tape || !root.isConnected) return;
-    const { viewport, track } = tape;
-    const markers = [...track.querySelectorAll(".di-arc-btn")]
-        .filter(marker => marker.dataset.implementation === implementation);
-    if (!markers.length) return;
-
-    const pitch = track.clientWidth / Number(root.dataset.count);
-    const center = index => (Number(index) + .5) * pitch;
-    const endpoints = markers.flatMap(marker => [center(marker.dataset.from), center(marker.dataset.to)]);
-    const first = markers[0];
-    const padding = 12;
-    let min = Math.min(...endpoints);
-    let max = Math.max(...endpoints);
-    if (max - min > viewport.clientWidth - 2 * padding) {
-        min = max = center(first.dataset.to);
-    }
-
-    if (min < viewport.scrollLeft + padding || max > viewport.scrollLeft + viewport.clientWidth - padding) {
-        viewport.scrollLeft = (min + max - viewport.clientWidth) / 2;
-    }
-    if (moveFocus) {
-        root.scrollIntoView({ block: "nearest", inline: "nearest" });
-        first.focus({ preventScroll: true });
-    }
-}
-
-function unbindTape(root) {
-    tapes.get(root)?.dispose();
+export function unbindTape(root) {
+    tapes.get(root)?.();
     tapes.delete(root);
 }
 

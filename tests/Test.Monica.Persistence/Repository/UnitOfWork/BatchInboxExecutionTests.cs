@@ -4,6 +4,7 @@ using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
+using Monica.Core.Modularity.Annotations;
 using Monica.EventBus.Abstractions;
 using Monica.EventBus.Abstractions.Handlers;
 using Monica.EventBus.Annotations;
@@ -217,6 +218,8 @@ public sealed class BatchInboxHandler(TestRepositoryDbContext db, BatchInboxProb
     }
 }
 
+// Only the mixed-mode test subscribes this handler, after the batch owner has been established.
+[ExcludeFromBusinessTypeDiscovery]
 public sealed class SingleBatchInboxHandler : IDistributedEventHandler<BatchInboxNotice>
 {
     public Task HandleEventAsync(BatchInboxNotice eventData, CancellationToken cancellationToken) => Task.CompletedTask;

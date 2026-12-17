@@ -40,6 +40,10 @@ public sealed class MediatorHandlerActivationTests
         using var host = builder.Build();
         using var scope = host.Services.CreateScope();
 
+        var provider = scope.ServiceProvider;
+        Assert.NotSame(provider.GetRequiredService<ScopedDependencyHandler>(), provider.GetRequiredService<ScopedDependencyHandler>());
+        Assert.IsType<ScopedDependencyHandler>(provider.GetRequiredService<IRequestHandler<ScopedDependencyRequest, ScopedDependency>>());
+
         var response = await scope.ServiceProvider
             .GetRequiredService<IMediator>()
             .Send(new ScopedDependencyRequest(), TestContext.Current.CancellationToken);

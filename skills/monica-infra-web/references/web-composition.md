@@ -4,7 +4,7 @@ Choose the smallest package that supplies the endpoint:
 
 | Need | Host registration inside `builder.AddMonica(...)` |
 | --- | --- |
-| MVC and generated receivers without EF Core or Repository | `Monica.WebApi`: `monica.AddWebApi()` includes Application, AutoControllers, ModelQuery, conventional DI, Swagger, authorization, mediator and exception handling. |
+| MVC and generated receivers without EF Core or Repository | `Monica.WebApi`: `monica.AddWebApi()` includes Application, AutoControllers, ModelQuery, scoped service caching, Swagger, authorization, mediator and exception handling. |
 | EF Core translation without repository-backed controllers | `Monica.WebApi.Crud`: `monica.AddModelQuery().UseEntityFrameworkCore()`; see [ModelQuery](model-query.md). |
 | Repository-backed [typed CRUD](typed-crud.md) | `Monica.WebApi.Crud`: `monica.AddWebApiCrud()` plus the repository store. This includes EF translation. |
 | Architecture discovery and optional operator pages | `Monica.BuildingBlocks` and `Monica.BuildingBlocks.UI` under `src/BuildingBlocks/`; see [Building Blocks](building-block-catalog.md). Neither discovery nor `AddWebApi()` enables CRUD. |
@@ -38,6 +38,8 @@ app.UseMonica();
 app.MapMonica();
 app.Run();
 ```
+
+`AddAutoControllers()` registers discovered `ControllerBase` classes, including generated receivers, for transient activation. `AddWebApiCrud()` does the same for concrete `ICrudApplicationService` types. Both preserve earlier explicit registrations.
 
 `AddBuildingBlocks()` adds architecture discovery independently of the transport. The no-op distributed transport above is for the local Web API example. Choose a real provider when events must cross processes. Include domain and protocol assemblies in type discovery so controllers, application services, and Building Blocks are present in the host catalog. The application owns the request contracts; [HTTP endpoints](endpoints-and-execution.md) explains how the host publishes and admits them.
 

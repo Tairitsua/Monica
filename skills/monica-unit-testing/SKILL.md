@@ -13,7 +13,7 @@ Keep runnable framework tests under `tests/Test.Monica.*`. `Monica.Testing` supp
 2. Classify the test before choosing infrastructure:
    - Pure logic: construct the value or service directly.
    - Raw Building Block collaboration: use `BuildingBlockFixture<TBuildingBlock>` and accept its activation limits.
-   - Module wiring, options, conventional registration, proxies, hosted lifecycle, or cross-scope behavior: create a full host with `MonicaTestApplicationFactory<TDiscoveryAnchor>`.
+   - Module wiring, options, module-owned registration, proxies, hosted lifecycle, or cross-scope behavior: create a full host with `MonicaTestApplicationFactory<TDiscoveryAnchor>`.
    - Blazor behavior contract: use bUnit in the runnable UI test project only when the user explicitly requests UI testing or UI test additions.
    - Roslyn source-generator semantics: build an in-memory `CSharpCompilation` and run the generator through `GeneratorDriver`.
 3. Put reusable assertions, host helpers and deterministic doubles in `Monica.Testing`, database helpers in `Monica.Testing.Persistence`; keep scenario-specific data and doubles in the runnable test project.
@@ -54,7 +54,7 @@ For log assertions, inject Microsoft's `FakeLogger<T>` from `Microsoft.Extension
 Use it only when all collaborators are deliberately supplied and the assertion does not depend on:
 
 - Monica module composition or options binding
-- conventional type discovery and registration
+- module-owned type discovery and registration
 - dynamic proxies or interceptors
 - hosted-service startup and shutdown
 - host-owned singleton or logging isolation

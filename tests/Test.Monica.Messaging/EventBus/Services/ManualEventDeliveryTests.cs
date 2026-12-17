@@ -24,11 +24,17 @@ public sealed class ManualEventDeliveryTests
         builder.Services.AddScoped<SelectedHandler>();
         builder.Services.AddScoped<OtherHandler>();
         builder.Services.AddHostedService<ForbiddenTransport>();
-        builder.AddMonicaWithTestDiscovery(typeof(ManualEventDeliveryTests).Assembly, TestTypeDiscovery.InNamespace("Test.Monica.EventBus", "Test.Monica.EventBus.Kafka"), monica =>
-        {
-            monica.ConfigureTypeDiscovery(options => { options.ExcludeDefault(); options.Add(typeof(ManualEventDeliveryTests).Assembly); });
-            monica.AddEventBus().UseNoOpDistributedEventBus();
-        });
+        var assembly = typeof(ManualEventDeliveryTests).Assembly;
+        builder.AddMonicaWithTestDiscovery(assembly,
+            static type => type == typeof(SelectedHandler) || type == typeof(OtherHandler), monica =>
+            {
+                monica.ConfigureTypeDiscovery(options =>
+                {
+                    options.ExcludeDefault();
+                    options.Add(assembly);
+                });
+                monica.AddEventBus().UseNoOpDistributedEventBus();
+            });
         using var host = builder.Build();
         var token = TestContext.Current.CancellationToken;
         await host.StartAsync(token);

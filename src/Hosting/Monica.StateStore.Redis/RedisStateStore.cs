@@ -5,7 +5,6 @@ using Monica.Core.JsonSerialization.Abstractions;
 using Monica.Modules;
 using Monica.StateStore.Abstractions;
 using Monica.StateStore.Models;
-using Monica.StateStore.Queries;
 using Monica.StateStore.Redis.Scripts;
 using StackExchange.Redis;
 
@@ -152,14 +151,6 @@ public class RedisStateStore(
             .Replace("?", "\\?", StringComparison.Ordinal)
             .Replace("[", "\\[", StringComparison.Ordinal)
             .Replace("]", "\\]", StringComparison.Ordinal);
-    }
-
-    public override Task<Dictionary<string, T?>> QueryStateAsync<T>(
-        Func<QueryBuilder<T>, IFinishedQueryBuilder<T>> query,
-        CancellationToken cancellationToken = default) where T : class
-    {
-        throw new NotImplementedException(
-            "RedisStateStore does not implement QueryStateAsync.");
     }
 
     public override async Task<Dictionary<string, string>> GetRawBulkStateAsync(

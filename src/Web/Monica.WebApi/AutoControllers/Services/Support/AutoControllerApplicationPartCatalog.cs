@@ -1,5 +1,4 @@
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.DependencyInjection.Extensions;
 
 namespace Monica.WebApi.AutoControllers.Services.Support;
 
@@ -19,12 +18,9 @@ public sealed class AutoControllerApplicationPartCatalog
     }
 
     /// <summary>Appends this module's discovered types after AutoControllers establishes the host's MVC parts.</summary>
-    /// <remarks>Call once in PostConfigureServices. Existing service activation policies take precedence.</remarks>
+    /// <remarks>Call once in PostConfigureServices after the owning module registers the concrete controllers.</remarks>
     public void AddTo(IMvcBuilder builder)
     {
-        foreach (var type in _applicationPartTypes)
-            builder.Services.TryAddTransient(type);
-
         builder.PartManager.ApplicationParts.Add(new TypeCollectionApplicationPart(_applicationPartTypes));
     }
 }

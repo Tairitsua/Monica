@@ -14,7 +14,7 @@ Do not cache the principal at page creation or put identity in a form DTO. See [
 
 ## Validation, failures and cancellation
 
-`AddApplication()` composes mediator dispatch, conventional DI, mapping, authorization and DataAnnotations input validation without HTTP endpoints. Configure [host access policies](../../monica-infra-web/references/access-control.md) rather than relying on button visibility.
+`AddApplication()` composes mediator dispatch, domain services, scoped service caching, authorization and DataAnnotations input validation without HTTP endpoints. Configure [host access policies](../../monica-infra-web/references/access-control.md) rather than relying on button visibility.
 
 Validate request DataAnnotations and `IValidatableObject` at the application boundary. `[ValidateChildren]` explicitly traverses nested contracts. Form validation is feedback, not authoritative validation; malformed JSON and HTTP binding remain adapter concerns. Domain invariants remain in the domain.
 

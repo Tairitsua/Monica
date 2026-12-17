@@ -1,14 +1,14 @@
-using Monica.Core.DependencyInjection.Abstractions;
 using Monica.Repository.Entity.Abstractions;
 
 namespace Monica.Repository.Persistence.Abstractions;
 
 /// <summary>
+/// ModuleRepository registers discovered custom repositories and their domain repository interfaces as scoped services.
 /// Minimal aggregate staging contract. Domain-specific repositories add purposeful tracked loading methods.
 /// The operation boundary owns persistence; this interface intentionally exposes no query language or save method.
 /// Staging and tracked mutations do not check the operation's writability. Callers must keep read-only work free of such changes.
 /// </summary>
-public interface IRepository<TEntity> : ITransientDependency where TEntity : class, IEntity
+public interface IRepository<TEntity> where TEntity : class, IEntity
 {
     /// <summary>Stages a new aggregate and its new owned graph.</summary>
     void Add(TEntity entity);

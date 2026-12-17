@@ -79,6 +79,11 @@ public sealed class CrudControllerDiscoveryDiagnosticsTests
         });
         using var application = builder.Build();
 
+        using var scope = application.Services.CreateScope();
+        var services = scope.ServiceProvider;
+        Assert.NotSame(services.GetRequiredService<MismatchedCrudService>(), services.GetRequiredService<MismatchedCrudService>());
+        Assert.Null(services.GetService<OrdinaryService>());
+
         var mismatchLogs = loggerFactory.Entries
             .Where(entry =>
                 entry.Level == LogLevel.Warning

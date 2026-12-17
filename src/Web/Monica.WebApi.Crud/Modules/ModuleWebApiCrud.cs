@@ -72,10 +72,11 @@ public sealed class ModuleWebApiCrud : MonicaModule<ModuleWebApiCrudOption>, IWe
     /// <inheritdoc />
     public override void DeclareTypeDiscovery(TypeDiscoveryPlan<ModuleWebApiCrudOption> discovery)
     {
-        discovery.Match(TypeQuery.ClosedClass.AssignableTo<ICrudApplicationService>(), (_, matches) =>
+        discovery.Match(TypeQuery.ClosedClass.AssignableTo<ICrudApplicationService>(), (context, matches) =>
         {
             foreach (var match in matches)
             {
+                context.Registrations.TryAdd(ServiceDescriptor.Transient(match.Type, match.Type));
                 if (!_controllers.Add(match.Type) ||
                     CrudControllerPrefixMismatch.Create(match.Type, Option.Crud.ServiceNamePrefix) is not { } mismatch)
                     continue;

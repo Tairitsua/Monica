@@ -20,7 +20,7 @@ This directory contains Monica's runnable test projects and shared execution con
 | Blazor component or page shell | bUnit in a UI test project |
 | Source-generator input, diagnostics, generated source, or same-compilation binding | In-memory Roslyn `GeneratorDriver` |
 
-`BuildingBlockFixture<TUnit>` uses a small raw Microsoft DI container. It does not prove Monica type discovery, conventional registration, module options, hosted lifecycle, or host ownership. There is no separate `ApplicationServiceFixture<THandler>`; apply the same boundary decision to application services as to every other BuildingBlock.
+`BuildingBlockFixture<TUnit>` uses a small raw Microsoft DI container. It does not prove Monica type discovery, module-owned registration, module options, hosted lifecycle, or host ownership. There is no separate `ApplicationServiceFixture<THandler>`; apply the same boundary decision to application services as to every other BuildingBlock.
 
 ## Host-Owned Scenario Model
 

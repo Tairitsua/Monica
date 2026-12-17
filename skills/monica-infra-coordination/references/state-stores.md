@@ -32,7 +32,9 @@ To diagnose a slow first connection, group factory logs by process and `Connecti
 | `TimeSpan.Zero` TTL | **Expires immediately** (omit or pass `null` for permanent) | **Makes entry permanent** (`DefaultTTL` is `null`; negative durations rejected) |
 | Key prefixing | In-process only | Stores `<KeyPrefix>:<key>` (no AppId added); hash uses `data` and `version` fields |
 | `ExistAsync` on `null` value | Returns `false` for null payload | Returns `true` when `data` field exists (including JSON `null`) |
-| Concurrency & queries | In-memory ETag; `QueryStateAsync` varies | Conditional write/delete requires exact matching ETag (empty/`"0"` are not wildcards); use `TrySaveStateIfNotExistsAsync` for atomic create; `QueryStateAsync` unsupported; scans are non-atomic across primary nodes |
+| Concurrency | In-memory ETag | Conditional writes and deletes require the exact ETag. Empty values and `"0"` are not wildcards. Use `TrySaveStateIfNotExistsAsync` for atomic creation. |
+
+Use `GetStateAsync<T>` for a known key or a bulk read for a set of keys. For pattern discovery, check `EStateStoreCapabilities.KeyScanning` before calling `ScanKeysAsync`. Redis scans across primary nodes are non-atomic. Store searchable fields in a separate index when lookups depend on payload content.
 
 - Typed distributed values use the host's canonical JSON contract (emitting `required` nullable members explicitly as `null`). All participants sharing state must share connection, DB, prefix, and JSON contract.
 - `ICancellationManager.ResetTokenAsync(key)` resets a cancelled key for reuse; previously returned tokens stay cancelled—call `GetOrCreateTokenAsync(key)` for the replacement.

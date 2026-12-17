@@ -1,6 +1,6 @@
 ---
 name: monica-infra-hosting
-description: Compose a Monica host and use module diagnostics, conventional DI, hosted services, application roles, domain catalogs, debug mode and system information. Use for application setup or runtime integration; use monica-development when authoring a module.
+description: Compose a Monica host and use module diagnostics, service registration and container inspection, hosted services, application roles, domain catalogs, debug mode and system information. Use for application setup or runtime integration; use monica-development when authoring a module.
 ---
 
 # Monica infrastructure hosting
@@ -12,7 +12,7 @@ Start with composition for module-graph or host-lifecycle problems, then select 
 | Compose a Web or generic host, select discovery assemblies, or inspect module diagnostics | [Host composition](references/host-composition.md) |
 | Compose domain/role ownership, placement, startup fault isolation, or autonomous activation | [Unified application model](references/application-model.md) |
 | Configure shared domain identities and display metadata for framework consumers | [Domain catalog](references/domain-catalog.md) |
-| Discover application services, choose DI lifetimes, or decorate an interface | [Dependency injection](references/dependency-injection.md) |
+| Register services, inspect the container, or decorate an interface | [Service registration and inspection](references/dependency-injection.md) |
 | Register workers or diagnose their startup, state, and shutdown | [Hosted services](references/hosted-services.md) |
 | Register named or typed Polly resilience pipelines and telemetry enrichment | [Resilience pipelines](references/resilience.md) |
 | Inspect host identity, startup timing or opt-in self-restart | [System information](references/system-information.md) |

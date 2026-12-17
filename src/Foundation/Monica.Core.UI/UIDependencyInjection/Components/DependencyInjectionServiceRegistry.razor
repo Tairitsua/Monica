@@ -3,9 +3,8 @@
 @{
     var identities = Model.Identities.Values;
     var scoped = Filter.Apply(identities);
-    var multiple = scoped.Where(id => id.Descriptors.Length > 1).ToArray();
-    var divergent = multiple.Where(id => id.Divergent).ToArray();
-    var involvingConvention = divergent.Where(id => id.Conventional).ToArray();
+    var multiple = scoped.Count(id => id.Descriptors.Length > 1);
+    var different = scoped.Count(id => id.HasDifferentImplementations);
     var all = scoped.Length == Model.Identities.Count;
     var pages = Math.Max(1, (scoped.Length + PageSize - 1) / PageSize);
     var page = Math.Clamp(Filter.Page, 1, pages);
@@ -21,22 +20,17 @@
             }
         </div>
         <p class="lede di-lede">
-            @if (divergent.Length > 0)
+            @if (different > 0)
             {
-                <MoRichFinding Template="@L["Workbench:IdsFinding"].Value" Values="@([Text(scoped.Length), Mark(scoped.Length - multiple.Length, MoVisualRole.Neutral),
-                    Mark(multiple.Length, MoVisualRole.Neutral), Mark(divergent.Length, MoVisualRole.Warning)])" />
-                @if (involvingConvention.Length > 0)
-                {
-                    <MoRichFinding Template="@L["Workbench:IdsFindingConvention"]" Values="@([Links(involvingConvention)])" />
-                }
+                <MoRichFinding Template="@L["Workbench:IdsFinding"]" Values="@([Text(multiple), Mark(different, MoVisualRole.Warning)])" />
             }
-            else if (multiple.Length > 0)
+            else if (multiple > 0)
             {
-                <MoRichFinding Template="@L["Workbench:IdsFindingCalm"]" Values="@([Text(scoped.Length), Mark(multiple.Length, MoVisualRole.Neutral)])" />
+                @L["Workbench:IdsFindingMultiple", multiple.ToString("N0")]
             }
             else if (scoped.Length > 0)
             {
-                @L["Workbench:IdsFindingSingle", scoped.Length.ToString("N0")]
+                @L["Workbench:IdsFindingSingle"]
             }
             else
             {
@@ -59,22 +53,10 @@
             <input type="search" value="@Filter.Query" aria-label="@L["Workbench:Search"]" placeholder="@L["Workbench:SearchPh"]"
                    @oninput="@(e => SetAsync("q", e.Value?.ToString()))" />
         </label>
-        <div class="di-tool-group" role="group" aria-label="@L["Workbench:SourceLabel"]">
-            <span class="di-tool-label">@L["Workbench:SourceLabel"]</span>
-            <div class="seg">
-                @foreach (var (option, label) in new (string?, string)[] { (null, L["Workbench:SourceAll"]), ("auto", L["Workbench:SourceAuto"]), ("other", L["Workbench:SourceOther"]) })
-                {
-                    <button type="button" aria-pressed="@Bool(Filter.Source == option)" @onclick="@(() => SetAsync("source", option))">
-                        @if (option == "auto") { <i class="swatch role-info" aria-hidden="true"></i> }
-                        @label<span class="n">@((Filter with { Source = option }).Apply(identities).Length)</span>
-                    </button>
-                }
-            </div>
-        </div>
         <div class="di-tool-group" role="group" aria-label="@L["Workbench:MarkersLabel"]">
             <span class="di-tool-label di-tip" tabindex="0" title="@L["Workbench:StandardHint"]">@L["Workbench:MarkersLabel"]</span>
             <div class="fchips">
-                @foreach (var (marker, url) in MarkerFilters)
+                @foreach (var (marker, _) in MarkerFilters)
                 {
                     var (label, role) = MarkerLabel(marker);
                     var count = (Filter with { Markers = marker }).Apply(identities).Length;
@@ -135,28 +117,24 @@
             <div class="di-tr is-head" role="row">
                 <span class="di-c-index" role="columnheader">@L["Workbench:Cols:Index"]</span>
                 <span class="di-c-service" role="columnheader">@L["Workbench:Cols:Service"]</span>
-                <span class="di-c-resolves" role="columnheader">@L["Workbench:Cols:Resolves"]</span>
+                <span class="di-c-resolves" role="columnheader">@L["Workbench:Cols:Implementation"]</span>
                 <span class="di-c-lifetime" role="columnheader">@L["Workbench:Cols:Lifetime"]</span>
                 <span class="di-c-kind" role="columnheader">@L["Workbench:Cols:Kind"]</span>
                 <span class="di-c-count" role="columnheader">@L["Workbench:Cols:Count"]</span>
             </div>
             @foreach (var identity in scoped.Skip((page - 1) * PageSize).Take(PageSize))
             {
-                var descriptor = identity.Winner;
-                <div class="di-tr @(identity.Divergent ? "is-divergent" : null)" role="row" @key="identity.Index">
+                var descriptor = identity.Last;
+                <div class="di-tr" role="row" @key="identity.Index">
                     <span class="di-c-index mono" role="cell" data-label="@L["Workbench:Cols:Index"]">#@descriptor.Index</span>
                     <span class="di-c-service" role="cell" data-label="@L["Workbench:Cols:Service"]">
                         <button type="button" class="di-row-open" @onclick="() => OpenIdentity.InvokeAsync(identity)">
                             <DependencyInjectionTypeName Full="@identity.Type" Display="@identity.Display" />
                         </button>
-                        @if (descriptor.IsKeyedService) { <span class="di-badge role-info">@identity.Key</span> }
+                        @if (descriptor.IsKeyedService) { <span class="di-badge role-info">[@(identity.Key)]</span> }
                     </span>
-                    <span class="di-c-resolves" role="cell" data-label="@L["Workbench:Cols:Resolves"]">
+                    <span class="di-c-resolves" role="cell" data-label="@L["Workbench:Cols:Implementation"]">
                         <span class="di-impl" title="@(descriptor.ImplementationType ?? descriptor.FactoryDisplay)">@Implementation(L, descriptor)</span>
-                        <small>
-                            @Activation(L, descriptor.Activation)
-                            @if (descriptor.IsAutoRegistered) { <text> · </text><span class="di-auto">@L["Workbench:AutoBadge"]</span> }
-                        </small>
                     </span>
                     <span class="di-c-lifetime" role="cell" data-label="@L["Workbench:Cols:Lifetime"]">
                         @Lifetime(L, descriptor.Lifetime)@if (identity.MixedLifetimes) { <span class="di-mixmark" title="@L["Workbench:LifetimeMix"]">*</span> }
@@ -165,12 +143,10 @@
                     <span class="di-c-count" role="cell" data-label="@L["Workbench:Cols:Count"]">
                         @if (identity.Descriptors.Length > 1)
                         {
-                            <span class="di-badge @(identity.Divergent ? "role-warning" : "role-neutral")"
-                                  title="@(identity.Divergent ? L["Workbench:MultiTipDivergent", identity.Descriptors.Length] : L["Workbench:MultiTipSame", identity.Descriptors.Length])">×@identity.Descriptors.Length</span>
+                            <span class="di-badge @(identity.HasDifferentImplementations ? "role-warning" : "role-neutral")"
+                                  title="@(identity.HasDifferentImplementations ? L["Workbench:MultiTipDifferent", identity.Descriptors.Length] : L["Workbench:MultiTip", identity.Descriptors.Length])">×@identity.Descriptors.Length</span>
                         }
                         else { <span class="di-dim">1</span> }
-                        @if (identity.Markers.HasFlag(ServiceMarkers.Errors)) { <i class="swatch role-error" title="@L["Workbench:Markers:Errors"]"></i> }
-                        else if (identity.Markers.HasFlag(ServiceMarkers.Warnings)) { <i class="di-sw-adv" title="@L["Workbench:Markers:Warnings"]"></i> }
                     </span>
                 </div>
             }
@@ -190,21 +166,12 @@
     private static RenderFragment Text(int value) => @<text>@value.ToString("N0")</text>;
     private static RenderFragment Mark(int value, MoVisualRole role) => @<MoValueMark Role="role">@value.ToString("N0")</MoValueMark>;
 
-    private RenderFragment Links(ServiceIdentity[] identities) => @<text>
-        @for (var i = 0; i < identities.Length; i++)
-        {
-            var identity = identities[i];
-            @if (i > 0) { @(i == identities.Length - 1 ? L["Workbench:ListLast"] : L["Workbench:ListSeparator"]) }
-            <button type="button" class="di-rec role-warning" @onclick="() => OpenIdentity.InvokeAsync(identity)">@identity.Display</button>
-        }
-    </text>;
-
     private (string Label, MoVisualRole Role) MarkerLabel(ServiceMarkers marker) => marker switch
     {
         ServiceMarkers.Keyed => (L["Workbench:Markers:Keyed"], MoVisualRole.Info),
-        ServiceMarkers.Multiple => (L["Workbench:Markers:Multiple"], MoVisualRole.Warning),
-        ServiceMarkers.Warnings => (L["Workbench:Markers:Warnings"], MoVisualRole.Warning),
-        ServiceMarkers.Errors => (L["Workbench:Markers:Errors"], MoVisualRole.Error),
+        ServiceMarkers.Multiple => (L["Workbench:Markers:Multiple"], MoVisualRole.Neutral),
+        ServiceMarkers.DifferentImplementations => (L["Workbench:Markers:DifferentImplementations"], MoVisualRole.Warning),
+        ServiceMarkers.MixedLifetimes => (L["Workbench:Markers:MixedLifetimes"], MoVisualRole.Warning),
         _ => (L["Workbench:Markers:Standard"], MoVisualRole.Neutral)
     };
 
@@ -233,7 +200,7 @@
 
     private Task ResetAsync() => Change.InvokeAsync(new Dictionary<string, object?>
     {
-        ["q"] = null, ["source"] = null, ["markers"] = null, ["lifetime"] = null, ["kind"] = null,
+        ["q"] = null, ["markers"] = null, ["lifetime"] = null, ["kind"] = null,
         ["from"] = null, ["to"] = null, ["page"] = null
     });
 }

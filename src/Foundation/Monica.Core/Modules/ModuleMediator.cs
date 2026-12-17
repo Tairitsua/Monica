@@ -28,8 +28,6 @@ public static class ModuleMediatorBuilderExtensions
 
 public class ModuleMediator : MonicaModule<ModuleMediatorOption>
 {
-    private readonly Dictionary<ServiceDescriptor, Type> _handlerAliases = new(ReferenceEqualityComparer.Instance);
-
     public override void ConfigureServices(ModuleContext<ModuleMediatorOption> context)
     {
         context.Services.TryAddTransient<IMediator, Mediator>();
@@ -45,10 +43,9 @@ public class ModuleMediator : MonicaModule<ModuleMediatorOption>
                 if (descriptor.IsKeyedService || !service.IsGenericType
                     || service.GetGenericTypeDefinition() != typeof(IRequestHandler<,>)) continue;
                 var implementation = descriptor.ImplementationType ?? descriptor.ImplementationInstance?.GetType()
-                    ?? _handlerAliases.GetValueOrDefault(descriptor) ?? typeof(object);
+                    ?? typeof(object);
                 admission.Record(service, implementation, context.Composition.GetServiceRegistrationOwner(descriptor));
             }
-            _handlerAliases.Clear();
         });
     }
 
@@ -71,7 +68,7 @@ public class ModuleMediator : MonicaModule<ModuleMediatorOption>
             });
     }
 
-    private void RegisterRequestHandlers(
+    private static void RegisterRequestHandlers(
         ModuleServiceRegistrationWriter registrations,
         BusinessTypeMatch match)
     {
@@ -89,16 +86,9 @@ public class ModuleMediator : MonicaModule<ModuleMediatorOption>
             return;
         }
 
-        // Keep one canonical activation path for closed handlers. Other modules may enrich or replace the concrete
-        // registration, while the mediator contract remains an alias to that final registration.
         registrations.TryAdd(ServiceDescriptor.Transient(implementationType, implementationType));
         foreach (var serviceType in match.OpenGenericInterfaces)
-        {
-            var alias = ServiceDescriptor.Transient(serviceType.ClosedInterface, provider => provider.GetRequiredService(implementationType));
-            if (registrations.TryAdd(alias) && (Application.TypeActivation is Monica.Core.ApplicationRoles.IRoleHealthStateProvider
-                || Application.TypeActivation is { SuspendedWorkloadOwners.Count: > 0 }))
-                _handlerAliases.Add(alias, implementationType);
-        }
+            registrations.TryAdd(ServiceDescriptor.Transient(serviceType.ClosedInterface, implementationType));
     }
 }
 

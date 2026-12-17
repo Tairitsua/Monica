@@ -11,7 +11,7 @@ namespace Monica.Core.DependencyInjection.Services;
 public class CachedServiceProvider : ICachedServiceProvider
 {
     public IServiceProvider UnderlyingProvider { get; }
-    protected ConcurrentDictionary<ServiceIdentifier, Lazy<object?>> CachedServices { get; } = new();
+    private ConcurrentDictionary<ServiceIdentifier, Lazy<object?>> CachedServices { get; } = new();
 
     public CachedServiceProvider(IServiceProvider underlyingProvider)
     {

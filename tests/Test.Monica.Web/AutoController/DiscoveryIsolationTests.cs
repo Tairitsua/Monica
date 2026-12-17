@@ -45,6 +45,8 @@ public sealed class DiscoveryIsolationTests
                 snapshot.Where(type => type.Assembly == typeof(MonicaApplication).Assembly).OrderBy(type => type.FullName));
 
             await using var scope = host.CreateScope(token);
+            var controller = included.Single(type => typeof(ControllerBase).IsAssignableFrom(type));
+            Assert.NotSame(scope.ServiceProvider.GetRequiredService(controller), scope.ServiceProvider.GetRequiredService(controller));
             Assert.Equal(expected, await scope.Resolve<IMediator>().Send(request, token));
             Assert.Null(scope.ServiceProvider.GetService<IRequestHandler<TOtherRequest, string>>());
             Assert.Equal(job, Assert.Single(host.Services.GetRequiredService<IReadOnlyList<LocalJobDefinition>>()).JobClrType);

@@ -4,7 +4,7 @@
 
 ## Local and distributed setup
 
-Implement `ILocalEventHandler<TEvent>` (or `LocalEventHandler<TEvent>` for conventional DI transient registration) and publish through `ILocalEventBus`:
+Implement `ILocalEventHandler<TEvent>` directly or derive from `LocalEventHandler<TEvent>`. Publish through `ILocalEventBus`.
 
 ```csharp
 public sealed record OrderApproved(Guid OrderId);
@@ -23,8 +23,9 @@ builder.AddMonica(monica => monica.AddEventBus());
 await localEventBus.PublishAsync(new OrderApproved(orderId), cancellationToken: cancellationToken);
 ```
 
+- Choose a stable wire name with `[EventName("orders.approved.v1")]`. For a wrapper with exactly one type argument, `[GenericEventName(Prefix = "audit.", Postfix = ".v1")]` wraps the resolved payload name, including its own name provider. The fallback for an unnamed event is its CLR full name. Outbox events require a directly declared name provider.
 - **Exact type and topic matching:** `PublishAsync<TEvent>` and `BulkPublishAsync<TEvent>` match exact event types (base-type handlers do not receive derived events).
-- **Discovery & scope:** automatic discovery registers only concrete handler types (including closed generic descriptors registered in DI) present in the container (`DisableAutoDiscovery` disables scanning). Each delivery activates handlers in a fresh asynchronously disposed DI scope and defaults to an automatic UnitOfWork when registered (put `[ExecutionTransaction]` on `HandleEventAsync`; see [transactions](../../monica-infra-persistence/references/transactions.md)).
+- **Discovery and scope.** `AddEventBus()` registers discovered concrete handlers and their local, distributed and batch contracts as transient services. Earlier concrete registrations retain their lifetimes. `DisableAutoDiscovery` disables automatic subscriptions while keeping handlers available in DI. Closed generic handlers registered explicitly by concrete type also participate in subscriptions. Each delivery activates handlers in a fresh asynchronously disposed DI scope and defaults to an automatic UnitOfWork when registered (put `[ExecutionTransaction]` on `HandleEventAsync`; see [transactions](../../monica-infra-persistence/references/transactions.md)).
 - **Message identity:** envelopes allocate UUIDv7 (`D` format) once; Outbox/receive retries preserve it.
 - **Distributed providers:** inject `IDistributedEventBus` and register a transport via `UseDistributedEventBus<TProvider>()`, `AddEventBusKafka().UseKafkaProvider(cluster)`, or `UseNoOpDistributedEventBus()`. `AddConfiguredCluster(cluster)` only exposes a cluster to the Kafka console without selecting the transport. `AddKeyedEventBus(key, useDistributed: true)` requires the default distributed provider.
 - When implementing a transport, pass `ILogger<TProvider>` to `LocalEventBusBase` or `DistributedEventBusBase`. `EventBusBase` shares that logger through the protected read-only `Logger` property. Handlers that log inject their own `ILogger<THandler>`.

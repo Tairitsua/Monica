@@ -45,7 +45,7 @@ public sealed class RepositoryOrder(OrderingDbContext context)
 }
 ```
 
-Put this context in `Repository/OrderingDbContext.cs`. Import `Monica.Core.DependencyInjection.Abstractions` for `ICachedServiceProvider`. Register the context and provider in the owning composition; use the established DI convention to resolve the repository against that same scoped context.
+Put this context in `Repository/OrderingDbContext.cs`. Import `Monica.Core.DependencyInjection.Abstractions` for `ICachedServiceProvider`. Register the context and provider in the owning composition. `AddRepository()` discovers the concrete repository and its domain interface as scoped services sharing that context.
 
 ```csharp
 public sealed class OrderingDbContext(

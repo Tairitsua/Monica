@@ -212,7 +212,7 @@ public sealed class SwaggerRoleDocumentTests
                     };
                 });
                 builder.AddAuthentication(options => options.Secret = "test-only-jwt-signing-secret");
-                builder.AddApplication();
+                builder.AddApplication().ConfigureServices(context => context.Services.AddSingleton<InvocationLedger>());
             }
             if (receivers) builder.AddWebApiCrud(configureCrud: options => options.RoutePath = "api/v1/{domain}");
             if (groupConstrained) builder.AddControllers().ConfigMvcOption(options => options.Conventions.Add(new GroupConstrainedAction()));

@@ -8,7 +8,7 @@ The entry point and execution pipeline own dispatch, scope, transaction particip
 
 ## Placement and naming
 
-Place `Domain{Purpose}.cs` under the owning core's `DomainServices/`, for example `Domains.Ordering/DomainServices/DomainApproveOrder.cs`. Derive from `Monica.Application.Abstractions.DomainService` for conventional transient registration. Use the core for `$DomainNamespace$` and the business operation for `$FeatureName$`.
+Place `Domain{Purpose}.cs` under the owning core's `DomainServices/`, for example `Domains.Ordering/DomainServices/DomainApproveOrder.cs`. Derive from `Monica.Application.Abstractions.DomainService` for transient registration by `AddApplication()`. Use the core for `$DomainNamespace$` and the business operation for `$FeatureName$`.
 
 ## Minimal implementation
 
@@ -53,5 +53,5 @@ public sealed class Domain$FeatureName$(
 
 | Need | Read |
 | --- | --- |
-| Conventional registration and lifetime | `$monica-infra-hosting` → `references/dependency-injection.md` |
+| Module registration and lifetime | `$monica-infra-hosting` → `references/dependency-injection.md` |
 | Scoped state and transactions | `$monica-infra-persistence` → `references/transactions.md` |

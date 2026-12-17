@@ -1,15 +1,8 @@
 namespace Monica.Repository.Entity.Abstractions;
 
-/// <summary>
-/// Used to standardize soft deleting entities.
-/// Soft-delete entities are not actually deleted,
-/// marked as IsDeleted = true in the database,
-/// but can not be retrieved to the application normally.
-/// </summary>
+/// <summary>Exposes the deletion flag used by Monica's soft-delete query filter.</summary>
 public interface IHasSoftDelete
 {
-    /// <summary>
-    /// Used to mark an Entity as 'Deleted'.
-    /// </summary>
+    /// <summary>When true, the stored row is hidden while the filter is enabled.</summary>
     bool IsDeleted { get; set; }
 }

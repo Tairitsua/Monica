@@ -22,10 +22,9 @@ public sealed class EventBusAutoDiscoveryLifecycleTests
     public async Task InactiveExternalRole_PreservesSameTypesLocalSubscription()
     {
         var state = new DiscoveryActivationState();
-        var builder = CreateBuilder();
+        var builder = CreateBuilder([typeof(DualScopeRoleHandler)]);
         builder.Services.AddSingleton(state);
         builder.Services.AddSingleton<ITypeActivationPolicy, InactiveExternalRole>();
-        builder.Services.AddScoped<DualScopeRoleHandler>();
         using var host = builder.Build();
         await host.StartAsync(TestContext.Current.CancellationToken);
 
@@ -54,7 +53,8 @@ public sealed class EventBusAutoDiscoveryLifecycleTests
     public async Task StartingAsync_WhenDiscoveryIsDisabledOrEmpty_ShouldNotRequireRegistrationInspector(
         bool disableAutoDiscovery, bool discoverHandlers)
     {
-        var builder = CreateBuilder(disableAutoDiscovery: disableAutoDiscovery, discoverHandlers: discoverHandlers);
+        var builder = CreateBuilder(discoverHandlers ? [typeof(AutoDiscoveredHandler)] : [],
+            disableAutoDiscovery: disableAutoDiscovery);
         RemoveRegistrationInspectorFromLifecycle(builder);
         using var host = builder.Build();
 
@@ -68,9 +68,8 @@ public sealed class EventBusAutoDiscoveryLifecycleTests
     public async Task StartingAsync_WhenAutomaticHandlersHaveNoRegistrationInspector_ShouldFailWithoutConstructingHandlers()
     {
         var state = new DiscoveryActivationState();
-        var builder = CreateBuilder();
+        var builder = CreateBuilder([typeof(LazyDiscoveryHandler)]);
         builder.Services.AddSingleton(state);
-        builder.Services.AddScoped<LazyDiscoveryHandler>();
         RemoveRegistrationInspectorFromLifecycle(builder);
         using var host = builder.Build();
 
@@ -86,9 +85,8 @@ public sealed class EventBusAutoDiscoveryLifecycleTests
     public async Task StartingAsync_WhenHandlerIsRegistered_ShouldDeferConstructionToEachDelivery()
     {
         var state = new DiscoveryActivationState();
-        var builder = CreateBuilder();
+        var builder = CreateBuilder([typeof(LazyDiscoveryHandler)]);
         builder.Services.AddSingleton(state);
-        builder.Services.AddScoped<LazyDiscoveryHandler>();
         using var host = builder.Build();
 
         await host.StartAsync(TestContext.Current.CancellationToken);
@@ -110,7 +108,9 @@ public sealed class EventBusAutoDiscoveryLifecycleTests
     [Fact]
     public async Task StartingAsync_WhenHandlerIsUnregistered_ShouldExcludeItsSubscription()
     {
-        using var host = CreateBuilder().Build();
+        var builder = CreateBuilder([typeof(AutoDiscoveredHandler), typeof(UnregisteredDiscoveryHandler)]);
+        builder.Services.RemoveAll<UnregisteredDiscoveryHandler>();
+        using var host = builder.Build();
 
         await host.StartAsync(TestContext.Current.CancellationToken);
 
@@ -125,9 +125,8 @@ public sealed class EventBusAutoDiscoveryLifecycleTests
     public async Task StartingAsync_WhenRegisteredConstructorThrows_ShouldKeepSubscriptionAndFailOnlyOnDelivery()
     {
         var state = new DiscoveryActivationState();
-        var builder = CreateBuilder();
+        var builder = CreateBuilder([typeof(ThrowingDiscoveryHandler)]);
         builder.Services.AddSingleton(state);
-        builder.Services.AddScoped<ThrowingDiscoveryHandler>();
         using var host = builder.Build();
 
         await host.StartAsync(TestContext.Current.CancellationToken);
@@ -153,12 +152,11 @@ public sealed class EventBusAutoDiscoveryLifecycleTests
         bool hasAsyncOnlyDependency)
     {
         var state = new DiscoveryActivationState();
-        var builder = CreateBuilder();
-        builder.Services.AddSingleton(state);
         var handlerType = hasAsyncOnlyDependency
             ? typeof(AsyncDependentDiscoveryHandler)
             : typeof(AsyncOnlyDiscoveryHandler);
-        builder.Services.AddScoped(handlerType);
+        var builder = CreateBuilder([handlerType]);
+        builder.Services.AddSingleton(state);
         if (hasAsyncOnlyDependency) builder.Services.AddScoped<AsyncOnlyDiscoveryDependency>();
         using var host = builder.Build();
 
@@ -186,7 +184,7 @@ public sealed class EventBusAutoDiscoveryLifecycleTests
     [Fact]
     public async Task HostLifecycle_ShouldActivateBeforeProviderAndRemoveOnlyOwnedSubscriptionsBeforeProviderStops()
     {
-        var builder = CreateBuilder();
+        var builder = CreateBuilder([typeof(AutoDiscoveredHandler)]);
         builder.Services.AddSingleton<SubscriptionProviderProbe>();
         builder.Services.AddHostedService(
             serviceProvider => serviceProvider.GetRequiredService<SubscriptionProviderProbe>());
@@ -222,7 +220,7 @@ public sealed class EventBusAutoDiscoveryLifecycleTests
     [Fact]
     public async Task Dispose_WhenLaterHostedServiceFailsStartup_ShouldRemoveOwnedSubscriptions()
     {
-        var builder = CreateBuilder();
+        var builder = CreateBuilder([typeof(AutoDiscoveredHandler)]);
         builder.Services.AddHostedService<FailingStartService>();
         var host = builder.Build();
         var registry = host.Services.GetRequiredService<IEventSubscriptionRegistry>();
@@ -243,7 +241,7 @@ public sealed class EventBusAutoDiscoveryLifecycleTests
     public async Task StartingAsync_WhenCancelledAfterPartialCreation_ShouldRollBackOwnedSubscriptionsAndPreserveManualSubscription()
     {
         var registry = new ControlledBatchRegistry(blockAfterFirstSubscription: true);
-        var builder = CreateBuilder(registry);
+        var builder = CreateBuilder([typeof(AutoDiscoveredHandler)], registry);
         using var host = builder.Build();
         var manual = await AddManualSubscriptionAsync(host, registry);
         using var cancellation = new CancellationTokenSource();
@@ -264,7 +262,7 @@ public sealed class EventBusAutoDiscoveryLifecycleTests
     public async Task StartingAndStoppingAsync_WhenConcurrent_ShouldSerializePhasesAndPreserveManualSubscription()
     {
         var registry = new ControlledBatchRegistry(blockAfterFirstSubscription: true);
-        var builder = CreateBuilder(registry);
+        var builder = CreateBuilder([typeof(AutoDiscoveredHandler)], registry);
         using var host = builder.Build();
         var manual = await AddManualSubscriptionAsync(host, registry);
         var lifecycle = host.Services.GetServices<IHostedService>()
@@ -307,23 +305,22 @@ public sealed class EventBusAutoDiscoveryLifecycleTests
         builder.Services.AddSingleton<IHostedService>(provider => (IHostedService)factory(provider, [null]));
     }
 
-    private static HostApplicationBuilder CreateBuilder(IEventSubscriptionRegistry? registry = null,
-        bool disableAutoDiscovery = false, bool discoverHandlers = true)
+    private static HostApplicationBuilder CreateBuilder(Type[] discoveredHandlers,
+        IEventSubscriptionRegistry? registry = null, bool disableAutoDiscovery = false)
     {
         var builder = Host.CreateApplicationBuilder();
-        // Auto-discovery only subscribes handler types this host registered; dispatch resolves them from DI.
-        builder.Services.AddTransient<AutoDiscoveredHandler>();
         builder.Services.Configure<HostOptions>(options =>
         {
             options.ServicesStartConcurrently = true;
             options.ServicesStopConcurrently = true;
         });
-        builder.AddMonicaWithTestDiscovery(typeof(EventBusAutoDiscoveryLifecycleTests).Assembly, TestTypeDiscovery.InNamespace("Test.Monica.EventBus", "Test.Monica.EventBus.Kafka"), monica =>
+        var assembly = typeof(EventBusAutoDiscoveryLifecycleTests).Assembly;
+        builder.AddMonicaWithTestDiscovery(assembly, discoveredHandlers.Contains, monica =>
         {
             monica.ConfigureTypeDiscovery(options =>
             {
                 options.ExcludeDefault();
-                if (discoverHandlers) options.Add(typeof(EventBusAutoDiscoveryLifecycleTests).Assembly);
+                options.Add(assembly);
             });
             monica.AddEventBus(options => options.DisableAutoDiscovery = disableAutoDiscovery);
         });

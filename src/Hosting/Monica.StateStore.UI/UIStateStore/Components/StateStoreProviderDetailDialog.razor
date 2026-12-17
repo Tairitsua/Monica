@@ -183,11 +183,6 @@
             labels.Add(L["KeyExplorer:Actions:Delete"]);
         }
 
-        if (provider.Capabilities.HasFlag(EStateStoreCapabilities.QueryState))
-        {
-            labels.Add(L["ProviderDetail:Capabilities:QueryState"]);
-        }
-
         if (provider.Capabilities.HasFlag(EStateStoreCapabilities.BulkOperations))
         {
             labels.Add(L["ProviderDetail:Capabilities:BulkOperations"]);

@@ -29,12 +29,16 @@ public sealed class NullableGuidJsonConverterTests
     public void Read_WhenNullOrEmptyUuid_ShouldKeepDistinctValues()
     {
         Assert.Null(JsonSerializer.Deserialize<Guid?>("null", _options));
+        Assert.Equal("null", JsonSerializer.Serialize<Guid?>(null, _options));
         Assert.Equal(Guid.Empty, JsonSerializer.Deserialize<Guid?>("\"00000000-0000-0000-0000-000000000000\"", _options));
     }
 
     [Theory]
     [InlineData("\"not-a-uuid\"")]
     [InlineData("\"\"")]
+    [InlineData("\"16a36cc5-9855-45f5-8f70-bb9f32771873x\"")]
+    [InlineData("\"16a36cc5-9855-45f5-8f70-bb9f3277187\"")]
+    [InlineData("[]")]
     [InlineData("123")]
     [InlineData("true")]
     [InlineData("{}")]

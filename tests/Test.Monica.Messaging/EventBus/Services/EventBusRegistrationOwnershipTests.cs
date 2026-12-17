@@ -110,7 +110,7 @@ public sealed class EventBusRegistrationOwnershipTests
     private sealed class OwnershipFactory : MonicaTestApplicationFactory<SharedHandler>
     {
         protected override Func<Type, bool> FilterDiscoveredType =>
-            TestTypeDiscovery.InNamespace("Test.Monica.EventBus", "Test.Monica.EventBus.Kafka");
+            type => type == (_closed ? typeof(SharedGenericHandler<>) : typeof(SharedHandler));
 
         private readonly Assembly[] _assemblies;
         private readonly Type _manifestType;

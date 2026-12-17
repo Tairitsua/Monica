@@ -1,14 +1,20 @@
-# Conventional dependency injection and decoration
-
-The diagnostics workbench and scoped `DependencyInjectionDiagnosticsFacade.GetSnapshotAsync()` require `DependencyInjection.View`. Register a host rule for inspection. Conventional registration and resolution work independently of operator access.
-
-Within the host's `ConfigureTypeDiscovery(...)` scope, `monica.AddDependencyInjection()` requires a lifetime from `ITransientDependency`, `IScopedDependency`, `ISingletonDependency`, or an explicit attribute such as `[Dependency(ServiceLifetime.Scoped)]`. A bare `[Dependency]` supplies no lifetime.
+# Dependency injection and container diagnostics
 
 ## Constructor injection and lifetime
 
-`ApplicationService`, `DomainService` and `EventHandlerBase` default to transient registration. Declare dependencies on concrete constructors, including `ILogger<TConcrete>` only when logging. Scoped and singleton interfaces forward to the same exposed implementation under the same key.
+Register ordinary services on the owning domain, role or host `IServiceCollection`. Specify contracts, lifetimes and keys explicitly, e.g. `services.AddSingleton<IRepositoryOrder, RepositoryOrder>()`. Each descriptor owns disposal. Share a scoped dependency instead of returning one disposable from several factories.
 
-For missing registrations, check discovery scope, concrete type, lifetime and exposed services before registering duplicates.
+Include the assembly through `ConfigureTypeDiscovery(...)` and enable the module that registers each building block.
+
+| Module | Default registration |
+| --- | --- |
+| `AddRepository()` | Scoped, non-generic custom repositories and their domain repository interfaces. [DbContext stores](../../monica-infra-persistence/references/repositories.md) have separate registrations. |
+| `AddApplication()` | Transient concrete `DomainService` classes and the service contracts declared on them. |
+| `AddMediator()` | Transient request handlers by concrete type and `IRequestHandler<TRequest,TResponse>`. |
+| `AddEventBus()` | Transient concrete event handlers and their local, distributed or batch contracts. Multiple handlers may consume a payload. |
+| `AddAutoControllers()` and `AddWebApiCrud()` | Transient discovered MVC controllers and CRUD services by concrete type, including generated receivers. |
+
+Explicit registrations made before discovery take precedence for single-service defaults. For an override, register the exact contract that the caller requests. A service and its separately registered implementation can yield distinct instances even in one scope. Deriving from `ApplicationService` alone creates no registration.
 
 ## Scoped infrastructure cache
 
@@ -18,8 +24,9 @@ The cache reuses results by type and key within one scope, **including transient
 
 ## Diagnostics and workbench
 
-- Call `monica.AddDependencyInjection().EnableAutoRegistrationDiagnostics()` to capture a startup registration snapshot (`DependencyInjectionDiagnosticsFacade`); `EnableAutoRegistrationLogging()` separately turns on per-type startup logs (disabled by default).
-- In a Web host, register `monica.AddDependencyInjectionUI()` (package `Monica.Core.UI`) and grant `DependencyInjection.View` to diagnostics readers. Console provides the workbench with or without `monica.AddUIShell()`. Its two routes are `/dependency-injection` (conventional findings and registration order) and `/dependency-injection/services` (grouped by exact service type and key). The workbench inspects descriptors without resolving services or validating constructor graphs; warning/error counts reflect convention diagnostics, not host health.
+`monica.AddDependencyInjection()` provides the scoped cache and `DependencyInjectionDiagnosticsFacade`. The first authorized call to `GetSnapshotAsync()` captures the final service collection in registration order. Register a host access rule for `DependencyInjection.View`. Inspection never resolves a service or invokes a factory. It cannot establish whether constructors will succeed.
+
+In a Web host, register `monica.AddDependencyInjectionUI()` from `Monica.Core.UI` and grant `DependencyInjection.View` to diagnostics readers. Console provides the workbench with or without `monica.AddUIShell()`. Its two routes are `/dependency-injection` (registration overview) and `/dependency-injection/services` (grouped by exact service type and key). Inspect lifetimes, implementation kinds, service keys and registrations that share a service identity. For a single service lookup the last applicable registration wins. An enumeration can intentionally include several. Keys with identical display text can represent different identities.
 
 ## Interface decoration
 
