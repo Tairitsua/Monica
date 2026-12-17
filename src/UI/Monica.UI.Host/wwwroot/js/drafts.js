@@ -31,7 +31,7 @@ const removals = new MutationObserver(() => {
     }
 });
 
-document.addEventListener("input", event => {
+function markEdited(event) {
     const owner = event.target.closest("[data-mo-draft]");
     if (!owner || dirty.has(owner)) return;
     if (!dirty.size) {
@@ -39,7 +39,10 @@ document.addEventListener("input", event => {
         removals.observe(document.body, { childList: true, subtree: true });
     }
     dirty.add(owner);
-}, true);
+}
+
+document.addEventListener("input", markEdited, true);
+document.addEventListener("mo-draft-edit", markEdited, true);
 
 export function confirmDeparture(current, target) {
     const previous = new URL(current, document.baseURI);

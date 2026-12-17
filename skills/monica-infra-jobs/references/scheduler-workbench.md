@@ -66,6 +66,12 @@ All routes require `JobSchedulerPermissions.View`. In this example, include admi
 
 Tab into the execution trajectory once. Left and Right move between intervals, Up and Down switch outcomes, Home and End move to the edges. Press Enter to zoom, or hold Shift while moving and follow the range link. The data table lists all intervals. On narrow screens, verify that rapid arrow keys keep focus visible before the server replies. The scheduler validates the selected range against the displayed distribution.
 
+## Verify policy edits after a disconnection
+
+Cancel a navigation prompt to keep the policy or Cron draft. The editor’s own Cancel button discards it. After reconnecting, review and re-enter each field marked as unsynchronized. Changing a different field cannot confirm an earlier edit.
+
+If the circuit expires, copy the local values before reloading. If the browser lost the save response, reopen the same definition and compare the stored overrides and effective values with the intended change before deciding whether to submit again. The editor never retries a save during reconnection. A store exception can occur after commit, so an operator must not infer failure from the missing response.
+
 ## Verify the selected jobs
 
 The catalog retains only visible, editable recurring jobs. Cleanup keeps up to 100 authorized selections across pages and filters. Review the complete preview before confirming.
@@ -78,7 +84,7 @@ Open the definition from the catalog. The policy editor and the recurring schedu
 
 - Leave a numeric override blank to inherit its declared or scheduler default. Invalid or incomplete text blocks saving. Zero counts are valid for retries and retained records. Zero retained records disables count-based cleanup. Concurrency and retention days must be positive.
 - Enter timeout in minutes with a decimal point. For example, `0.125` minutes means 7.5 seconds. Schedule boundaries use the configured scheduler timezone, independently of the display timezone.
-- Wait for the last edit to validate before saving. A failed write preserves the draft. After a conflict, review the latest values and the retained edits before saving again. If the outcome cannot be verified, reopen the definition and check the effective policy before retrying.
+- Wait for the last edit to validate before saving. A failed write preserves the draft. After a conflict, review the latest values and the retained edits before saving again.
 
 ## Reading workbench evidence accurately
 

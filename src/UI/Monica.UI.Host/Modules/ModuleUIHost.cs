@@ -107,6 +107,7 @@ public class ModuleUIHost : MonicaModule<ModuleUIHostOption>, IWebHostRequiredMo
         context.Services.AddScoped<ICircuitPrincipalAccessor>(sp => sp.GetRequiredService<CircuitPrincipalAccessor>());
         context.Services.AddScoped<PermissionViewState>();
         context.Services.AddScoped<PageAccessEvaluator>();
+        context.Services.AddScoped<DraftNavigationGuard>();
     }
 
     /// <inheritdoc />

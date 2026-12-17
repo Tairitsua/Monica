@@ -1,4 +1,5 @@
 @using Monica.JobScheduler.UI.Localization
+@using Monica.UI.Hosting
 
 <MoDialog Class="@(ScheduleOnly ? "scheduler-schedule-dialog" : "scheduler-policy-dialog")" Width="47.5rem"
           Dismissible="@(!_isSaving)" DismissRequested="Cancel">
@@ -14,7 +15,11 @@
         </div>
     </TitleContent>
     <ChildContent>
-        <form id="@_editorId" @ref="_form" inert data-edit="@_edit" data-receipt="@_receipt">
+        <DraftNavigation />
+        <form id="@_editorId" @ref="_form" inert data-edit="@_edit" data-receipt="@_receipt"
+              data-mo-draft="@L["Policy:DiscardEdits"]">
+            <p role="alert" class="policy-workbench__connection" hidden data-policy-unconfirmed>@L["Policy:Unconfirmed"]</p>
+            <p role="alert" class="policy-workbench__connection" hidden data-policy-unsynced>@L["Policy:Unsynced"] <strong></strong></p>
             <MoAuthorize Permission="@JobSchedulerPermissions.View" Context="view">
                 <NotAuthorized><div class="mo-alert" role="alert" data-tone="error">@L["Access:ActionDenied"]</div></NotAuthorized>
                 <Authorized>
@@ -167,7 +172,6 @@
                     ? _state?.HasChanges == true ? L["Policy:UnsavedChanges"] : L["Policy:NoChanges"]
                     : PolicyChangeCount > 0 ? L["Policy:ChangedCount", PolicyChangeCount] : L["Policy:NoChanges"])
             </small>
-            <span role="alert" hidden data-policy-unconfirmed>@L["Policy:Unconfirmed"]</span>
             <div>
                 <button type="button" class="mo-button" data-variant="text" disabled="@_isSaving" @onclick="Cancel">@L["Common:Cancel"]</button>
                 <fieldset data-policy-lock disabled>

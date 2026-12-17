@@ -19,6 +19,7 @@ using Monica.JobScheduler.UI.UIJobScheduler.Support;
 using Monica.Modules;
 using Monica.Testing.Localization;
 using Monica.Testing.UI;
+using Monica.UI.Hosting;
 using Monica.UI.Shell.State;
 using Test.Monica.JobScheduler.UI.Support;
 using Monica.UI.Shared.Components.Dialogs;
@@ -59,6 +60,8 @@ public sealed class JobSchedulerUiTestContext : BunitContext
             new JobSchedulerRuntimeState(),
             NullLogger<JobSchedulerFacade>.Instance, Permissions.Authorizer, Permissions.Catalog);
 
+        Services.AddScoped<UIBrowserLifetime>();
+        Services.AddScoped<DraftNavigationGuard>();
         Services.AddScoped<MoDialogs>();
         Services.AddScoped<MoNotifications>();
         JSInterop.SetupModule("./_content/Monica.UI.Primitives/modal.js").Mode = JSRuntimeMode.Loose;

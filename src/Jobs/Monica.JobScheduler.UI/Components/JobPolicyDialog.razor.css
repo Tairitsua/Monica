@@ -192,7 +192,17 @@
 .policy-workbench__actions > div { display: flex; align-items: center; gap: 8px; flex: none; }
 .policy-workbench__actions .mo-button { min-width: 0; min-height: 34px; padding: 6px 13px; border-radius: 6px; font-size: 12px; font-weight: 600; line-height: 1.5; text-transform: none; }
 .policy-workbench__actions fieldset { display: flex; min-width: 0; padding: 0; margin: 0; border: 0; }
-.policy-workbench__actions [role="alert"] { color: var(--mo-color-error); }
+.policy-workbench__connection {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    background: var(--mo-color-surface);
+    margin: 0 0 1rem;
+    padding: .75rem;
+    border-inline-start: 3px solid var(--mo-color-warning);
+    color: var(--mo-color-text);
+    line-height: 1.5;
+}
 
 @container policy-comparison (max-width: 540px) {
     .policy-table thead { display: none; }

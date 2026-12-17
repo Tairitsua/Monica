@@ -6,6 +6,7 @@ const retry = new EventTarget();
 const reload = new EventTarget();
 let region;
 let input;
+let markEdited;
 let beforeUnload;
 let confirmed;
 let reloadCount = 0;
@@ -16,7 +17,10 @@ globalThis.document = {
     elementFromPoint: () => null,
     querySelector: () => region,
     querySelectorAll: selector => selector.includes("data-reload") ? [reload] : [region],
-    addEventListener(name, listener) { if (name === "input") input = listener; }
+    addEventListener(name, listener) {
+        if (name === "input") input = listener;
+        if (name === "mo-draft-edit") markEdited = listener;
+    }
 };
 globalThis.location = { reload() { ++reloadCount; } };
 globalThis.window = {
@@ -52,7 +56,7 @@ function disconnect() {
 test.beforeEach(() => {
     handler.onConnectionUp();
     if (region) region.isConnected = false;
-    region = { dataset: { moDraft: "Discard?" }, isConnected: true };
+    region = Object.assign(new EventTarget(), { dataset: { moDraft: "Discard?" }, isConnected: true });
     delegated = resumed = reloadCount = 0;
 });
 
@@ -69,10 +73,36 @@ test("a local edit during reconnect vetoes automatic replacement by a server sna
     assert.equal(panel.dataset.connection, "rejected");
 });
 
+test("a button edit retains an expired draft and notifies only its live owner", async () => {
+    const retired = Object.assign(new EventTarget(), { isConnected: true });
+    retired.addEventListener("mo-draft-connection", assert.fail);
+    markEdited({ target: { closest: () => retired } });
+    retired.isConnected = false;
+    const states = [];
+    region.addEventListener("mo-draft-connection", event => states.push(event.detail));
+    markEdited({ target: { closest: () => region } });
+    Blazor.reconnect = async () => false;
+    await disconnect()();
+    assert.deepEqual(states, ["offline", "expired"]);
+    assert.equal(resumed, 0);
+    assert.equal(panel.dataset.connection, "rejected");
+});
+
+test("reconnection notifies the same mounted form even when its first edit is offline", async () => {
+    const states = [];
+    region.addEventListener("mo-draft-connection", event => states.push(event.detail));
+    const run = disconnect();
+    edit();
+    Blazor.reconnect = async () => { handler.onConnectionUp(); return true; };
+    await run();
+    assert.deepEqual(states, ["offline", "restored"]);
+    assert.equal(resumed, 0);
+});
+
 test("a removed draft cannot veto a snapshot and replacement does not admit new edits", async () => {
     edit();
     region.isConnected = false;
-    region = { isConnected: true };
+    region = Object.assign(new EventTarget(), { isConnected: true });
     Blazor.reconnect = async () => false;
     const result = Promise.withResolvers();
     const resume = Blazor.resumeCircuit;

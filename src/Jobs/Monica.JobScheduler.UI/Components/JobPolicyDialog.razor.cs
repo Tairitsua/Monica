@@ -117,6 +117,10 @@ public partial class JobPolicyDialog : IAsyncDisposable
             if (!save.IsCompleted) StateHasChanged();
             await save;
         }
+        else
+        {
+            _error = L["Policy:Unsynced"];
+        }
         if (IsDisposed || _committed) return;
         // Every failure, including an identical repeated error, has a distinct receipt.
         _receipt = requestId;

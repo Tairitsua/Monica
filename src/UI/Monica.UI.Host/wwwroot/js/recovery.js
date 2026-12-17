@@ -18,12 +18,19 @@ function show(state) {
 
 panel.addEventListener("components-reconnect-state-changed", event => show(event.detail.state));
 
+function notifyEditors(state) {
+    for (const editor of document.querySelectorAll("[data-mo-draft]")) {
+        editor.dispatchEvent(new CustomEvent("mo-draft-connection", { detail: state }));
+    }
+}
+
 async function restore(resumeOnly) {
     if (!resumeOnly && await Blazor.reconnect()) return;
 
     // An expired circuit can resume as a different instance with only the last server snapshot.
     // Check after reconnect: the user may have started typing while the network was down.
     if (hasDraft()) {
+        notifyEditors("expired");
         show("rejected");
         return;
     }
@@ -64,6 +71,7 @@ const reconnectionHandler = {
             return;
         }
         recovery = { options };
+        notifyEditors("offline");
         show("retrying");
         schedule(recovery, 0);
     },
@@ -72,6 +80,7 @@ const reconnectionHandler = {
             clearTimeout(recovery.timer);
             recovery = undefined;
             show("hide");
+            notifyEditors("restored");
         } else {
             Blazor.defaultReconnectionHandler.onConnectionUp();
         }

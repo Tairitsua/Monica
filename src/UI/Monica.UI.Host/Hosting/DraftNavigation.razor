@@ -1,38 +1,22 @@
-@using Monica.UI.Shell.Support
 @implements IAsyncDisposable
-@inject IJSRuntime JS
-@inject NavigationManager Navigation
-@inject UIBrowserLifetime BrowserLifetime
-
-<NavigationLock OnBeforeInternalNavigation="BeforeNavigationAsync" />
+@inject DraftNavigationGuard Guard
 
 @code {
-    private JsModuleSession _drafts = null!;
-    private string? _destination;
-    private Task<bool>? _confirmation;
+    private bool _attached;
 
-    protected override void OnInitialized()
-        => _drafts = new JsModuleSession(JS, "./_content/Monica.UI.Host/js/drafts.js", BrowserLifetime);
-
-    private async Task BeforeNavigationAsync(LocationChangingContext context)
+    /// <inheritdoc />
+    protected override void OnAfterRender(bool firstRender)
     {
-        // A second click can replace the pending navigation while the browser is still confirming it.
-        if (_confirmation is not { IsCompleted: false } || _destination != context.TargetLocation)
-        {
-            _destination = context.TargetLocation;
-            _confirmation = _drafts.InvokeAsync<bool>("confirmDeparture", Navigation.Uri, _destination).AsTask();
-        }
-
-        try
-        {
-            if (!await _confirmation) context.PreventNavigation();
-        }
-        catch (JSDisconnectedException) when (BrowserLifetime.Closed.IsCancellationRequested)
-        {
-            context.PreventNavigation();
-        }
+        if (!firstRender) return;
+        Guard.Attach();
+        _attached = true;
     }
 
-    /// <summary>Releases the circuit's module reference. Native unload warnings belong to the document.</summary>
-    public ValueTask DisposeAsync() => _drafts.DisposeAsync();
+    /// <summary>Release this owner's interest in internal navigation. Native unload warnings belong to the document.</summary>
+    public ValueTask DisposeAsync()
+    {
+        if (!_attached) return ValueTask.CompletedTask;
+        _attached = false;
+        return Guard.DetachAsync();
+    }
 }
