@@ -45,8 +45,8 @@ public sealed class MoMarkdownStyling
     /// <summary>Options controlling link appearance.</summary>
     public sealed class LinkStyling
     {
-        /// <summary>Link underline behavior. Defaults to <see cref="MoMarkdownUnderline.Hover"/>.</summary>
-        public MoMarkdownUnderline Underline { get; set; } = MoMarkdownUnderline.Hover;
+        /// <summary>Link underline behavior. Defaults to <see cref="MoMarkdownUnderline.Always"/>.</summary>
+        public MoMarkdownUnderline Underline { get; set; } = MoMarkdownUnderline.Always;
     }
 
     /// <summary>Options controlling the built-in code-block copy action.</summary>

@@ -46,8 +46,8 @@
 .debug-line-number { color: var(--mo-color-text-muted); font-size: 11.5px; text-align: end; }
 .debug-line-content { min-width: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
 .debug-line-content code { font: inherit; }
-.debug-line-content a { color: color-mix(in srgb, var(--mo-color-accent) 76%, var(--mo-color-text)); text-decoration: none; }
-.debug-line-content a:is(:hover,:focus-visible) { text-decoration: underline; }
+.debug-line-content a { color: color-mix(in srgb, var(--mo-color-accent) 76%, var(--mo-color-text)); text-decoration: underline; }
+.debug-line-content a:is(:hover,:focus-visible) { text-decoration-thickness: .12em; }
 .debug-line-sensitive { background: color-mix(in srgb, var(--mo-color-warning) 6%, var(--mo-color-surface)); }
 .debug-line-sensitive .debug-line-content { color: color-mix(in srgb, var(--mo-color-warning) 48%, var(--mo-color-text)); }
 .debug-line-match { background: color-mix(in srgb, var(--mo-color-info) 8%, var(--mo-color-surface)); }

@@ -212,8 +212,8 @@
 .rp-page ::deep .rp-table small { display: block; color: var(--mo-color-text-muted); font-size: 11px; }
 .rp-page ::deep .rp-ctx-table th:is(:nth-child(1), :nth-child(2)) { width: 23%; }
 .rp-page ::deep .rp-ctx-table th:last-child { width: 135px; }
-.rp-page ::deep .rp-row-link { color: var(--mo-color-text); font-weight: 650; text-decoration: none; }
-.rp-page ::deep .rp-row-link:hover { color: var(--mo-color-accent); text-decoration: underline; }
+.rp-page ::deep .rp-row-link { color: var(--mo-color-text); font-weight: 650; }
+.rp-page ::deep .rp-row-link:hover { color: var(--mo-color-accent); }
 .rp-page ::deep .rp-row-title { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 6px; }
 .rp-page ::deep .rp-row-actions { white-space: nowrap; }
 .rp-page ::deep .rp-row-error { color: var(--mo-color-error); }

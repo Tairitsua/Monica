@@ -29,7 +29,7 @@
 .telemetry-cell { display: grid; gap: 4px; justify-items: start; min-width: 0; }
 .telemetry-cell ::deep .telemetry-cap { width: min(112px, 100%); }
 .telemetry-cell small { color: var(--mo-color-text-muted); font-size: 11.5px; overflow-wrap: anywhere; }
-.telemetry-cell .mo-vl-link { font-size: 13.5px; font-weight: 600; letter-spacing: 0; text-decoration: none; }
+.telemetry-cell .mo-vl-link { font-size: 13.5px; font-weight: 600; letter-spacing: 0; }
 .telemetry-record-description { max-width: 58ch; color: var(--mo-color-text-muted); font-size: 12px; line-height: 1.45; }
 .telemetry-record-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 7px; }
 .telemetry-capacity-text { color: var(--mo-color-text-muted); letter-spacing: 0; }
