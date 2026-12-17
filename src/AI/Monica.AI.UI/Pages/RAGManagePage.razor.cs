@@ -38,7 +38,7 @@ public partial class RAGManagePage
             }).ThenBy(d => d.Name, StringComparer.OrdinalIgnoreCase).ToArray();
 
     private void ClearFilters() =>
-        SetQuery(new Dictionary<string, object?> { ["kb"] = null, ["q"] = null, ["status"] = null });
+        SetQueueQuery(new Dictionary<string, object?> { ["kb"] = null, ["q"] = null, ["status"] = null });
 
     private string Dimensions(int? value) => value is { } dimensions ? $"{dimensions}d" : K("unknownDimensions");
 }

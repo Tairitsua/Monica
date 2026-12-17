@@ -9,6 +9,10 @@
 @inject KnowledgeRetrievalState Workbench
 @inject MoTimeFormatter Time
 
+@{
+    var eligible = Visible.Where(CanSelect).ToArray();
+    var targets = Selected;
+}
 <section class="kr-panel">
     <header class="kr-controls kr-panel-pad">
         <div class="kr-inline kr-two-copy">
@@ -39,9 +43,9 @@
             <div class="kr-button-row">
                 <b>@K("selectedCount", Selected.Length)</b>
                 <button type="button" class="mo-button" data-variant="text" data-size="small"
-                        disabled="@(!Visible.Any(CanSelect))" @onclick="SelectEligibleAsync">@K("selectEligible")</button>
+                        disabled="@(Busy || eligible.Length == 0)" @onclick="@(() => SelectEligibleAsync(eligible))">@K("selectEligible")</button>
                 <button type="button" class="mo-button" data-variant="text" data-size="small"
-                        disabled="@(Selected.Length == 0)" @onclick="@(() => SetSelection.InvokeAsync([]))">@K("clearSelection")</button>
+                        disabled="@(Busy || targets.Length == 0)" @onclick="ClearSelectionAsync">@K("clearSelection")</button>
                 @if (HiddenCount > 0) { <MoValueMark Role="MoVisualRole.Warning">@K("hiddenSelected", HiddenCount)</MoValueMark> }
                 @if (Selected.Select(d => d.KnowledgeBaseId).Distinct().Count() is > 1 and var targetCount)
                 {
@@ -50,12 +54,12 @@
             </div>
             <div class="kr-button-row">
                 <label class="kr-concurrency">@K("concurrencyLabel")
-                    <input type="number" min="1" max="10" value="@Concurrency" @onchange="ChangeConcurrencyAsync" />
+                    <input type="number" min="1" max="10" value="@Concurrency" disabled="@Busy" @onchange="ChangeConcurrencyAsync" />
                 </label>
                 <MoAuthorize Permission="@RAGPermissions.Manage" Context="access">
                     <button type="button" class="mo-button" data-tone="primary" data-variant="filled" data-size="small"
                             disabled="@(Busy || Selected.Length == 0)"
-                            @onclick="@(() => StartBatches.InvokeAsync(Selected))"><MoIcon Icon="@MoIcons.Play" />@K("indexSelected")</button>
+                            @onclick="@(() => StartSelectedAsync(targets))"><MoIcon Icon="@MoIcons.Play" />@K("indexSelected")</button>
                 </MoAuthorize>
             </div>
         </div>
@@ -88,8 +92,8 @@
                     var collection = Workbench.Snapshot?.Find(doc.KnowledgeBaseId);
                     <tr @key="Key(doc)">
                         <td data-label="@K("colSelect")" class="kr-select-cell">
-                            <input type="checkbox" aria-label="@doc.Name" disabled="@(!CanSelect(doc))"
-                                   checked="@SelectedKeys.Contains(Key(doc))" @onchange="e => ToggleAsync(doc, (bool)e.Value!)" />
+                            <input type="checkbox" aria-label="@doc.Name" disabled="@(Busy || !CanSelect(doc))"
+                                   @bind:get="@SelectedKeys.Contains(Key(doc))" @bind:set="value => ToggleAsync(doc, value)" />
                         </td>
                         <td data-label="@K("colDocName")" class="kr-main-cell"><div class="kr-record">
                             <button type="button" class="kr-record-link" @onclick='() => Open(doc, "source")'><b>@doc.Name</b></button>
@@ -219,11 +223,31 @@
 
     private Task ToggleAsync(DocumentQueueItem document, bool value)
     {
+        if (Busy || !Documents.Contains(document) || !CanSelect(document)) return Task.CompletedTask;
         if (value) SelectedKeys.Add(Key(document)); else SelectedKeys.Remove(Key(document));
         return SetSelection.InvokeAsync(SelectedKeys.ToArray());
     }
 
-    private Task SelectEligibleAsync() => SetSelection.InvokeAsync(SelectedKeys.Union(Visible.Where(CanSelect).Select(Key)).ToArray());
+    private Task SelectEligibleAsync(DocumentQueueItem[] eligible)
+    {
+        if (Busy) return Task.CompletedTask;
+        var rendered = eligible.ToHashSet();
+        SelectedKeys.UnionWith(Documents.Where(doc => rendered.Contains(doc) && CanSelect(doc)).Select(Key));
+        return SetSelection.InvokeAsync(SelectedKeys.ToArray());
+    }
+
+    private Task ClearSelectionAsync()
+    {
+        if (Busy) return Task.CompletedTask;
+        SelectedKeys.Clear();
+        return SetSelection.InvokeAsync([]);
+    }
+
+    private Task StartSelectedAsync(DocumentQueueItem[] targets) =>
+        !Busy && targets.Length > 0 && SelectedKeys.SetEquals(targets.Select(Key))
+            ? StartBatches.InvokeAsync(targets)
+            : Task.CompletedTask;
+
     private Task Open(DocumentQueueItem document, string kind) => OpenEvidence.InvokeAsync(Inspect(kind, document.KnowledgeBaseId, document.Id));
     private Task ChangeConcurrencyAsync(ChangeEventArgs args)
         => SetConcurrency.InvokeAsync(int.TryParse(args.Value?.ToString(), out var value) ? Math.Clamp(value, 1, 10) : Concurrency);

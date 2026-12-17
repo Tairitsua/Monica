@@ -68,3 +68,13 @@ export function trackEvidenceFocus(root, open) {
     };
     requestAnimationFrame(restore);
 }
+
+// Server-side edits can arrive after browser history has moved to another queue or selection.
+customElements.define("mo-knowledge-query", class extends HTMLElement {
+    connectedCallback() {
+        queueMicrotask(() => {
+            if (!this.isConnected || location.href !== new URL(this.dataset.from).href) return;
+            Blazor.navigateTo(this.dataset.to, { replaceHistoryEntry: true });
+        });
+    }
+});

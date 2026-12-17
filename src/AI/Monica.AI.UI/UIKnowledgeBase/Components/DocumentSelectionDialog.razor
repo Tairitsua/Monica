@@ -35,8 +35,8 @@
                 @foreach (var doc in FilteredDocuments)
                 {
                     <label class="document-item" @key="doc.RelativePath">
-                        <input type="checkbox" aria-label="@doc.Title" checked="@SelectedDocuments.Contains(doc.RelativePath)"
-                               @onchange="e => ToggleDocument(doc.RelativePath, e.Value is true)" />
+                        <input type="checkbox" aria-label="@doc.Title" @bind:get="@SelectedDocuments.Contains(doc.RelativePath)"
+                               @bind:set="value => ToggleDocument(doc.RelativePath, value)" />
                         <span class="document-info"><strong>@doc.Title</strong><small>@doc.RelativePath</small></span>
                         @if (ExistingDocumentIds.Contains(doc.RelativePath))
                         {
@@ -52,10 +52,11 @@
         </div>
     </ChildContent>
     <FooterContent>
+        @{ var selection = SelectedDocuments.ToArray(); }
         <div class="dialog-actions">
             <button type="button" class="mo-button" data-variant="text" data-size="small" @onclick="Cancel">@L["Common:Cancel"]</button>
             <button type="button" class="mo-button" data-tone="primary" data-variant="filled" data-size="small"
-                    disabled="@(SelectedDocuments.Count == 0)" @onclick="Submit"><MoIcon Icon="@MoIcons.FilePlus" />
+                    disabled="@(SelectedDocuments.Count == 0)" @onclick="@(() => Submit(selection))"><MoIcon Icon="@MoIcons.FilePlus" />
                 @L["KnowledgeDialogs:AddSelected", SelectedDocuments.Count]
             </button>
         </div>
@@ -80,16 +81,8 @@
 
     private void ToggleDocument(string documentId, bool isChecked)
     {
-        if (isChecked)
-        {
-            if (!SelectedDocuments.Contains(documentId))
-                SelectedDocuments.Add(documentId);
-        }
-        else
-        {
-            SelectedDocuments.Remove(documentId);
-        }
-
+        if (isChecked) SelectedDocuments.Add(documentId);
+        else SelectedDocuments.Remove(documentId);
     }
 
     private void SelectAll()
@@ -107,9 +100,9 @@
         Dialog.Cancel();
     }
 
-    private void Submit()
+    private void Submit(string[] selection)
     {
-        if (SelectedDocuments.Count == 0) return;
-        Dialog.Accept(SelectedDocuments.ToList());
+        if (selection.Length == 0 || !SelectedDocuments.SetEquals(selection)) return;
+        Dialog.Accept(selection.ToList());
     }
 }
