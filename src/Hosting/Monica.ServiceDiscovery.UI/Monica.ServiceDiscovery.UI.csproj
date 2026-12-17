@@ -12,6 +12,7 @@
 
   <ItemGroup>
     <EmbeddedResource Include="Localization\**\*.json" />
+    <StaticWebAssetFingerprintPattern Include="DiscoveryGraph" Pattern="UIServiceDiscovery/domainDependencyGraph.js" Expression="#[.{fingerprint}]" />
   </ItemGroup>
 
 </Project>

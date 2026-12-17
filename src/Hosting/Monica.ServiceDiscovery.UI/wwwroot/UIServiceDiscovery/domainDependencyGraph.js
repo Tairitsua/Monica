@@ -1,4 +1,5 @@
 import * as d3 from '../../Monica.UI.Console/lib/d3.min.mjs';
+import { onDetach } from '../../Monica.UI.Primitives/element-lifetime.js';
 
 // The layered, radial and force layouts share the same graph, semantic edges and camera.
 const easeOutCubic = progress => 1 - (1 - progress) ** 3;
@@ -791,6 +792,13 @@ export function create(container, zoomOutput, reference) {
         onHoverNode: key => notify("hoverNode", key),
         onZoomChange: percent => { zoomOutput.textContent = percent + "%"; }
     });
+    // A lost create acknowledgement can leave .NET without a controller to release.
+    function stop() {
+        if (disposed) return;
+        disposed = true;
+        controller.destroy();
+    }
+    onDetach(container, stop);
     return {
         update: model => controller.update(model),
         hover: key => controller.setExternalHoverPair(key),
@@ -798,8 +806,7 @@ export function create(container, zoomOutput, reference) {
         zoomOut: () => controller.zoomOut(),
         fitView: () => controller.fitView(),
         async dispose() {
-            disposed = true;
-            controller.destroy();
+            stop();
             await Promise.allSettled(pending);
         }
     };
