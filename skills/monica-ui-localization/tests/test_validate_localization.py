@@ -186,10 +186,11 @@ class LocalizationValidatorTests(unittest.TestCase):
                     '        var category = registry.RegisterLocalizedCategory<ResourceB>(\n'
                     '            "Acme.Monica.MixedPackage",\n'
                     '            "Navigation:Category");\n'
-                    '        registry.RegisterLocalizedPage<Page, ResourceB>(\n'
-                    '            "/page",\n'
-                    '            "Navigation:Page",\n'
-                    '            categoryId: category);\n'
+                    '        registry.AddPage<Page>(new()\n'
+                    '        {\n'
+                    '            Title = UIRegistryText.Localized<ResourceB>("Navigation:Page"),\n'
+                    '            Navigation = [new(category, null, 20)]\n'
+                    '        });\n'
                     '    }\n'
                     '    ModuleRegistration<ModuleLocalization, ModuleLocalizationOption> localization = default!;\n'
                     '}\n'
@@ -210,14 +211,15 @@ class LocalizationValidatorTests(unittest.TestCase):
             validator.module_resource_missing_keys,
         )
 
-    def test_navigation_descriptions_support_named_and_positional_resource_keys(self) -> None:
+    def test_page_and_navigation_text_and_category_descriptions_use_explicit_keys(self) -> None:
         navigation = {
             'Page': 'Page',
             'Category': 'Category',
             'CategoryNamed': 'Category explanation',
-            'PagePositional': 'Page purpose',
+            'PageDescription': 'Page purpose',
             'CategoryPositional': 'Another category explanation',
-            'PageNamed': 'Another page purpose',
+            'NavTitle': 'Short title',
+            'NavDescription': 'Link explanation',
         }
         self._add_project(
             'MixedPackage',
@@ -234,19 +236,29 @@ class LocalizationValidatorTests(unittest.TestCase):
                     '    void Register(INavigationRegistryBuilder registry)\n'
                     '    {\n'
                     '        localization.AddResource<ResourceA>();\n'
-                    '        registry.RegisterLocalizedCategory<ResourceA>(\n'
+                    '        var category = registry.RegisterLocalizedCategory<ResourceA>(\n'
                     '            "Acme.Named", "Navigation:Category",\n'
                     '            descriptionKey: "Navigation:CategoryNamed");\n'
-                    '        registry.RegisterLocalizedPage<Page, ResourceA>(\n'
-                    '            "/positional", "Navigation:Page", null, null, true, 0, null,\n'
-                    '            "Navigation:PagePositional");\n'
                     '        registry.RegisterLocalizedCategory<ResourceA>(\n'
                     '            "Acme.Positional", "Navigation:Category", 0, null, null,\n'
                     '            "Navigation:CategoryPositional");\n'
-                    '        registry.RegisterLocalizedPage<Page, ResourceA>(\n'
-                    '            "/named", "Navigation:Page",\n'
-                    '            descriptionKey: "Navigation:PageNamed");\n'
+                    '        registry.AddPage<Page>(new()\n'
+                    '        {\n'
+                    '            Title = UIRegistryText.Localized<ResourceA>("Navigation:Page"),\n'
+                    '            Description = UIRegistryText.Localized<ResourceA>(key: "Navigation:PageDescription"),\n'
+                    '            Navigation = [new(category, null, 20)\n'
+                    '            {\n'
+                    '                Title = UIRegistryText . Localized <global::Fixtures.ResourceA> ("Navigation:NavTitle"),\n'
+                    '                Description = UIRegistryText.Localized<ResourceA>("Navigation:NavDescription", "Navigation:Fallback")\n'
+                    '            }]\n'
+                    '        });\n'
+                    '        registry.AddPage<LiteralPage>(new()\n'
+                    '        {\n'
+                    '            Title = UIRegistryText.Literal("Navigation:Literal") // UIRegistryText.Localized<Fake>("Navigation:Ignored")\n'
+                    '        });\n'
                     '    }\n'
+                    '    static UIRegistryText Localize<TResource>(string key)\n'
+                    '        where TResource : class, ILocalizationResource => UIRegistryText.Localized<TResource>(key);\n'
                     '    ModuleRegistration<ModuleLocalization, ModuleLocalizationOption> localization = default!;\n'
                     '}\n'
                 ),
@@ -262,6 +274,7 @@ class LocalizationValidatorTests(unittest.TestCase):
             self.assertIn(identity, validator.module_resource_used_keys)
             self.assertNotIn(identity, validator.unused_keys)
         self.assertEqual(0, report['summary']['missing_count'])
+        self.assertEqual(0, report['summary']['module_resource_missing_count'])
         self.assertEqual([], report['resource_resolution_errors'])
 
     def test_navigation_descriptions_cannot_resolve_from_another_resource(self) -> None:
@@ -269,8 +282,8 @@ class LocalizationValidatorTests(unittest.TestCase):
             'MixedPackage',
             resources={
                 'ResourceA': {
-                    'en-US': {'Navigation': {'PageDescription': 'Purpose', 'CategoryDescription': 'Capabilities'}},
-                    'zh-CN': {'Navigation': {'PageDescription': '用途', 'CategoryDescription': '能力'}},
+                    'en-US': {'Navigation': {'PageDescription': 'Purpose', 'CategoryDescription': 'Capabilities', 'Override': 'Link'}},
+                    'zh-CN': {'Navigation': {'PageDescription': '用途', 'CategoryDescription': '能力', 'Override': '链接'}},
                 },
                 'ResourceB': {
                     'en-US': {'Navigation': {'Page': 'Page', 'Category': 'Category'}},
@@ -284,12 +297,18 @@ class LocalizationValidatorTests(unittest.TestCase):
                     '    void Register(INavigationRegistryBuilder registry)\n'
                     '    {\n'
                     '        localization.AddResource<ResourceB>();\n'
-                    '        registry.RegisterLocalizedCategory<ResourceB>(\n'
+                    '        var category = registry.RegisterLocalizedCategory<ResourceB>(\n'
                     '            "Acme.Diagnostics", "Navigation:Category",\n'
                     '            descriptionKey: "Navigation:CategoryDescription");\n'
-                    '        registry.RegisterLocalizedPage<Page, ResourceB>(\n'
-                    '            "/page", "Navigation:Page",\n'
-                    '            descriptionKey: "Navigation:PageDescription");\n'
+                    '        registry.AddPage<Page>(new()\n'
+                    '        {\n'
+                    '            Title = UIRegistryText.Localized<ResourceB>("Navigation:Page"),\n'
+                    '            Description = UIRegistryText.Localized<ResourceB>("Navigation:PageDescription"),\n'
+                    '            Navigation = [new(category, null, 0)\n'
+                    '            {\n'
+                    '                Title = UIRegistryText.Localized<ResourceB>("Navigation:Override")\n'
+                    '            }]\n'
+                    '        });\n'
                     '    }\n'
                     '    ModuleRegistration<ModuleLocalization, ModuleLocalizationOption> localization = default!;\n'
                     '}\n'
@@ -303,6 +322,7 @@ class LocalizationValidatorTests(unittest.TestCase):
 
         self.assertIn((resource, 'Navigation:PageDescription'), validator.module_resource_missing_keys)
         self.assertIn((resource, 'Navigation:CategoryDescription'), validator.module_resource_missing_keys)
+        self.assertIn((resource, 'Navigation:Override'), validator.module_resource_missing_keys)
 
     def test_localized_page_without_explicit_resource_is_rejected(self) -> None:
         self._add_project(
@@ -319,7 +339,10 @@ class LocalizationValidatorTests(unittest.TestCase):
                     '{\n'
                     '    void Register(INavigationRegistryBuilder registry)\n'
                     '    {\n'
-                    '        registry.RegisterLocalizedPage<Page>("/page", "Navigation:Page");\n'
+                    '        registry.AddPage<Page>(new()\n'
+                    '        {\n'
+                    '            Title = UIRegistryText.Localized("Navigation:Page")\n'
+                    '        });\n'
                     '    }\n'
                     '}\n'
                 ),
@@ -330,7 +353,7 @@ class LocalizationValidatorTests(unittest.TestCase):
         _, report = self._validate()
 
         self.assertTrue(any(
-            'must declare both TPage and TResource' in message
+            'UIRegistryText.Localized must declare exactly one TResource' in message
             for message in report['resource_resolution_errors']
         ))
 
@@ -349,8 +372,10 @@ class LocalizationValidatorTests(unittest.TestCase):
                     '{\n'
                     '    void Register(INavigationRegistryBuilder registry)\n'
                     '    {\n'
-                    '        registry.RegisterLocalizedPage<Page, ResourceA>(\n'
-                    '            "/page", "Navigation:Page");\n'
+                    '        registry.AddPage<Page>(new()\n'
+                    '        {\n'
+                    '            Title = UIRegistryText.Localized<ResourceA>("Navigation:Page")\n'
+                    '        });\n'
                     '    }\n'
                     '}\n'
                 ),
@@ -365,7 +390,7 @@ class LocalizationValidatorTests(unittest.TestCase):
             for message in report['resource_resolution_errors']
         ))
 
-    def test_legacy_localized_component_registration_is_rejected(self) -> None:
+    def test_retired_page_registration_methods_are_rejected(self) -> None:
         self._add_project(
             'MixedPackage',
             resources={
@@ -382,6 +407,9 @@ class LocalizationValidatorTests(unittest.TestCase):
                     '    {\n'
                     '        registry.RegisterLocalizedComponent<Page, ResourceA>(\n'
                     '            "/page", "Navigation:Page");\n'
+                    '        registry.RegisterLocalizedPage<SecondPage, ResourceA>(\n'
+                    '            "/second", "Navigation:Page");\n'
+                    '        registry.RegisterPage<ThirdPage>("/third", "Third");\n'
                     '    }\n'
                     '}\n'
                 ),
@@ -391,10 +419,11 @@ class LocalizationValidatorTests(unittest.TestCase):
 
         _, report = self._validate()
 
-        self.assertTrue(any(
-            'Legacy RegisterLocalizedComponent usage is not allowed' in message
-            for message in report['resource_resolution_errors']
-        ))
+        for method in ('RegisterLocalizedComponent', 'RegisterLocalizedPage', 'RegisterPage'):
+            self.assertTrue(any(
+                f'Retired {method} usage' in message and 'Use AddPage<TPage>' in message
+                for message in report['resource_resolution_errors']
+            ))
 
     def test_mixed_ui_project_does_not_require_ui_project_suffix(self) -> None:
         project = self._add_project(

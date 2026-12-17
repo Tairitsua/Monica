@@ -51,30 +51,24 @@ public class ModuleRAGUI : MonicaModule<ModuleRAGUIOption>, IUIModule
 
     private static void RegisterNavigation(INavigationRegistryBuilder registry)
     {
-        registry.RegisterLocalizedPage<RAGManagePage, AIResource>(
-            RAGManagePage.PAGE_URL,
-            "Pages:RAGManage:Title",
-            MoIcons.ListVideo,
-            BuiltInNavigationCategoryIds.KnowledgeRetrieval,
-            addToNav: true,
-            navOrder: 4,
-            requiredPermission: RAGPermissions.View);
-        registry.RegisterLocalizedPage<RAGDebugPage, AIResource>(
-            RAGDebugPage.PAGE_URL,
-            "Pages:RAGDebug:Title",
-            MoIcons.TextSearch,
-            BuiltInNavigationCategoryIds.KnowledgeRetrieval,
-            addToNav: true,
-            navOrder: 5,
-            requiredPermission: RAGPermissions.View);
-        registry.RegisterLocalizedPage<RAGChunkersPage, AIResource>(
-            RAGChunkersPage.PAGE_URL,
-            "Pages:RAGChunkers:Title",
-            MoIcons.Workflow,
-            BuiltInNavigationCategoryIds.KnowledgeRetrieval,
-            addToNav: true,
-            navOrder: 6,
-            requiredPermission: RAGPermissions.View);
+        registry.AddPage<RAGManagePage>(new()
+        {
+            Title = UIRegistryText.Localized<AIResource>("Pages:RAGManage:Title"),
+            RequiredPermissions = [RAGPermissions.View],
+            Navigation = [new(BuiltInNavigationCategoryIds.KnowledgeRetrieval, MoIcons.ListVideo, 4)]
+        });
+        registry.AddPage<RAGDebugPage>(new()
+        {
+            Title = UIRegistryText.Localized<AIResource>("Pages:RAGDebug:Title"),
+            RequiredPermissions = [RAGPermissions.View],
+            Navigation = [new(BuiltInNavigationCategoryIds.KnowledgeRetrieval, MoIcons.TextSearch, 5)]
+        });
+        registry.AddPage<RAGChunkersPage>(new()
+        {
+            Title = UIRegistryText.Localized<AIResource>("Pages:RAGChunkers:Title"),
+            RequiredPermissions = [RAGPermissions.View],
+            Navigation = [new(BuiltInNavigationCategoryIds.KnowledgeRetrieval, MoIcons.Workflow, 6)]
+        });
     }
 
     public override void ConfigureServices(ModuleContext<ModuleRAGUIOption> context)

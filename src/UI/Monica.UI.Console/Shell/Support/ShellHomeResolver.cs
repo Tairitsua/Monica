@@ -29,9 +29,8 @@ public sealed class ShellHomeResolver(
         {
             foreach (var item in items[category.Id].OrderBy(item => item.Order).ThenBy(item => item.Href, StringComparer.OrdinalIgnoreCase))
             {
-                var itemHref = "/" + item.Href;
-                if (!item.Href.Contains('{') && !IsExcluded(itemHref, excluded) && (await access.EvaluateRouteAsync(item.Page.ComponentType, cancellationToken)).Status == PageAccessStatus.Allowed)
-                    return itemHref;
+                if (!IsExcluded(item.Href, excluded) && await access.IsAuthorizedAsync(item, cancellationToken))
+                    return item.Href;
             }
         }
         return null;
@@ -45,12 +44,11 @@ public sealed class ShellHomeResolver(
             return configured;
 
         foreach (var page in catalog.GetRegisteredPages()
-                     .Where(page => page.HomePriority.HasValue && !page.Route.Contains('{'))
+                     .Where(page => page.HomePriority.HasValue)
                      .OrderBy(page => page.HomePriority))
         {
-            var href = "/" + page.Route;
-            if (!IsExcluded(href, excluded) && (await access.EvaluateRouteAsync(page.ComponentType, cancellationToken)).Status == PageAccessStatus.Allowed)
-                return href;
+            if (!IsExcluded(page.Href!, excluded) && await access.IsAuthorizedAsync(page, cancellationToken))
+                return page.Href;
         }
 
         if (!IsExcluded("/", excluded))
@@ -77,10 +75,8 @@ public sealed class ShellHomeResolver(
 
     private bool IsExcluded(string href, string? excluded) =>
         string.Equals(href, excluded, StringComparison.OrdinalIgnoreCase) ||
-        (excluded is not null && catalog.GetRegisteredPages().Any(page =>
-            string.Equals("/" + page.Route, href, StringComparison.OrdinalIgnoreCase) &&
-            catalog.GetRegisteredPages().Any(alias => alias.ComponentType == page.ComponentType &&
-                Matches(alias.Route, excluded.Trim('/')))));
+        (excluded is not null && catalog.TryGetRegisteredPage(href, out var page) &&
+            page.RouteTemplates.Any(template => Matches(template, excluded.Trim('/'))));
 
     private IEnumerable<NavigationCategoryDefinition> OrderedCategories(NavigationCategoryId? parent)
     {

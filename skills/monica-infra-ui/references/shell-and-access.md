@@ -39,27 +39,28 @@ Desktop category panels are non-modal. Escape returns to the rail, and moving fo
 
 ## Runtime focus mode and home destination
 
-Alt+Shift+F or the toolbar toggles focus without remounting the page. Overrides are circuit-local, scoped per contributing UI module (all pages registered by one module's `ConfigureNavigation` contribution share that module's scope regardless of where the delegate method is defined, host-level contributions without an explicit `focusScope` scope per route, or pass an explicit `focusScope` to unify companion modules across one workbench or isolate a single page; unregistered host pages scope by component type), and not stored in Shell preferences. Register `defaultFocusMode: true` for a default-focus page. Read `[CascadingParameter] ShellState? Shell` and only show focus controls when present. Mark a page-owned exit button with `data-mo-toggle-focus` and `aria-keyshortcuts="Alt+Shift+F"`. The document forwards the shortcut to the active button, skipping composition, repeats and open modals. Dispose the `ShellState.RegisterFocusModeExitOwner()` token when the exit retires. Use the optional `PagePresentation.ResolveHomeAsync` for a home link. `AddUIHost()` alone retains its body layout.
+The toolbar or Alt+Shift+F toggles focus without remounting. Circuit-local overrides default to the contributing module's scope or, for host registrations, `PrimaryRoute` or the component's full name. Set `FocusScope` to share overrides across modules or isolate a page. Set `DefaultFocusMode = true` to start focused.
+
+Show page-owned focus controls only when `[CascadingParameter] ShellState? Shell` is present. Mark the exit button with `data-mo-toggle-focus` and `aria-keyshortcuts="Alt+Shift+F"`. Dispose the `ShellState.RegisterFocusModeExitOwner()` token when the button retires. Use `PagePresentation.ResolveHomeAsync` for a home link.
 
 `AddUIShell()` needs only `Monica.UI.Console`. Reference `Monica.Core.UI` for the optional module system, dependency injection, execution pipeline, observable instance and system information workbenches.
 
-`ShellHomeResolver` prefers an explicit `ModuleShellUIOption.HomeRoute`, then the first authorized concrete registered page in ascending `PageDefinition.HomePriority` order, then an active GET `/` endpoint. Supply `homePriority` through `RegisterPage` or `RegisterLocalizedPage`; `null` opts out and parameterized routes are skipped. `AddSystemInfoUI()` registers `/system-info` with priority `0`. A host without any of these displays a static brand. Page navigation uses the same home link, including on the home page itself.
+`ShellHomeResolver` prefers an explicit `ModuleShellUIOption.HomeRoute`, then the first authorized page in ascending `HomePriority` order, then an active GET `/` endpoint. Set `HomePriority` on the page registration when its `PrimaryRoute` is concrete. The default `null` opts out. `AddSystemInfoUI()` registers `/system-info` with priority `0`. A host without any of these displays a static brand. Page navigation uses the same home link, including on the home page itself.
 
-Recovery links can choose the first authorized concrete navigation entry in hierarchy order after excluding the current page and its aliases. `AddUIShell(...).MapRootToHome()` opts into a root redirect that uses this navigation fallback when neither a configured home nor an eligible priority page is available.
+`[RouteAccessReturn]` offers a registered, concrete recovery route only after authorization. The Shell can fall back to the first authorized navigation entry in hierarchy order after excluding the current page and its aliases. `AddUIShell(...).MapRootToHome()` opts into a root redirect that uses this navigation fallback when neither a configured home nor an eligible priority page is available.
 
 ## Operational page access and error boundaries
 
-Use independent grants for each surface. For example, `Utilities.TextTransform` admits the text page while `Utilities.ConnectivityProbe` permits outbound probes. Shared viewers can also require their own permission, such as `StackTrace.View`. The Shell root redirect, host route redirects, Blazor infrastructure and static assets do not grant access to the destination component. Page admission still runs after navigation.
-
-Give each protected page a declared `requiredPermission`. The example requires an authenticated caller and a host authentication scheme. See $monica-infra-web (`references/access-control.md`) for grants, static policies and resource checks. Registering the shell alone leaves pages without a declared permission under host control.
+Set `RequiredPermissions` to declared grants that the host can check without a resource. Every grant must pass for every alias, including pages marked `[AllowAnonymous]`. Give independently protected destinations separate components. Check permissions for server operations and shared viewers independently of page admission. See `$monica-infra-web` → `references/access-control.md` for host authentication and policies.
 
 `PageRouteView` checks admission before instantiating a page or publishing route data. Disabled components yield NotFound. The following rules apply with or without a Shell.
 
 - HTTP entry uses ASP.NET Core middleware. The interactive router combines inherited `[Authorize]`, `[RequirePermission]` and native requirement attributes against the live circuit principal. An unannotated route uses the host fallback policy. `[AllowAnonymous]` skips this policy layer. HTTP authentication schemes cannot be selected inside an existing circuit, so scheme-specific policies deny interactive entry.
 - A matched page provides [Blazor `RouteData`](https://learn.microsoft.com/en-us/aspnet/core/blazor/security/?view=aspnetcore-10.0#resource-authorization) to the policy. A navigation or recovery check has no matched route resource. Design policies to handle these contexts and the HTTP resource explicitly. Keep operation authorization on the server.
-- Every distinct catalog permission on a component's aliases still applies, even with `[AllowAnonymous]`. Use separate components for independent grants. Navigation, home selection and recovery links also check access. See `$monica-infra-hosting` (`references/host-composition.md`) for the Module System catalog example.
 
 A denied interactive visit shows a sign-in prompt for an unauthenticated caller or an access error for a forbidden operation. Development can also show missing configuration for catalog permissions. Debug mode never grants access.
+
+Use `PageAccessEvaluator.IsAuthorizedAsync<TPage>` for known components and `IsRegisteredRouteAuthorizedAsync` for optional cross-module links by exact template. Unregistered templates return `false`. Navigation callers can pass a `PageDefinition` or `NavigationItem` to `IsAuthorizedAsync`. Use `EvaluatePageAsync(Type, …)` for preflight status and `EvaluateRouteAsync(RouteData, …)` for matched-route admission.
 
 Import `Monica.UI.Authorization` for conditional content in an interactive component.
 
@@ -75,7 +76,7 @@ The default child fragment also renders on success. The component reevaluates wh
 
 ## Contribute module navigation and routes
 
-UI modules register categories and pages during `Describe(ModuleDescriptor module)` via `ModuleUIConsoleOption.ConfigureNavigation(...)` (`RegisterPage` / `RegisterLocalizedPage` / `RegisterCategory` / `RegisterLocalizedCategory`):
+Contribute pages and categories in `Describe(ModuleDescriptor module)`, importing `Monica.UI.Shell.Models` and `Monica.UI.Icons`. This component declares `@page "/example-diagnostics"` and its module declares the operational permission `Example.View`.
 
 ```csharp
 module.Require<ModuleLocalization, ModuleLocalizationOption>(
@@ -90,20 +91,19 @@ module.Require<ModuleUIConsole, ModuleUIConsoleOption>(static options =>
             parentId: BuiltInNavigationCategoryIds.Platform,
             icon: MoIcons.Cube,
             descriptionKey: "Navigation:DiagnosticsDescription");
-        registry.RegisterLocalizedPage<ExampleDiagnosticsPage, ExampleResource>(
-            "/example-diagnostics",
-            "Navigation:Overview",
-            icon: MoIcons.Server,
-            categoryId: diagnostics,
-            addToNav: true,
-            navOrder: 10,
-            requiredPermission: "Example.View",
-            descriptionKey: "Navigation:OverviewDescription");
+        registry.AddPage<ExampleDiagnosticsPage>(new()
+        {
+            Title = UIRegistryText.Localized<ExampleResource>("Navigation:Overview"),
+            Description = UIRegistryText.Localized<ExampleResource>("Navigation:OverviewDescription"),
+            RequiredPermissions = ["Example.View"],
+            Navigation = [new(diagnostics, MoIcons.Server, 10)]
+        });
     }));
 ```
 
-- Contributions are startup-only and seal during endpoint configuration; duplicate routes, unknown categories, cycles, or late registrations fail startup.
-- Keep category and route IDs stable independently of translated labels. The shell prunes categories containing no authorized destinations. For routes that work via in-app navigation but 404 on refresh, see [routing and refresh](troubleshooting/routing-and-refresh.md).
-- For shared navigation chrome (`MoWorkbenchNavigation`), modal headings (`MoDialogHeading`), side sheets (`MoSideSheet`), and cursor menus (`MoContextMenu`), see `$monica-ui-components` (`references/visual-components.md`).
+- Register each component once. Its `PageDefinition` records `OwnerModuleType` and the `RouteTemplates` declared on it. Exactly one concrete template becomes `PrimaryRoute` by default. For multiple concrete routes, set `PrimaryRoute` when home or a default link needs it. `Href` is null without it.
+- Omit `Navigation` for hidden pages. Each entry uses the primary route or an explicit concrete `Route` on that component. Each route may appear once per category. Use `Route` for app-relative links under a path base and `Href` for the slash-prefixed path. It can override `Title` and `Description`. Use `UIRegistryText.Literal` for fixed text. The Shell prunes categories without authorized entries.
+- The host skips disabled modules' callbacks and seals the catalog during endpoint configuration. Duplicate components or shared templates, invalid destinations or categories, undeclared or resource-required permissions, and unregistered resources fail startup. Look up pages through `IPageCatalog.TryGetRegisteredPage` by type or exact normalized template.
+- See [routing and refresh](troubleshooting/routing-and-refresh.md) for direct-access failures and `$monica-ui-components` → `references/visual-components.md` for shared controls.
 
 For module, DI and system snapshots use `$monica-infra-hosting`; for plan evidence use `$monica-infra-execution` → `references/execution-pipeline.md`; for monitored objects use `$monica-infra-observability` → `references/observable-instances.md`.

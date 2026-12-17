@@ -8,6 +8,7 @@ using Monica.Core.Authorization;
 using Monica.Core.Authorization.Models;
 using Monica.Core.UI.Pages;
 using Monica.UI.Pages;
+using Monica.UI.Shell.Models;
 using Monica.UI.Shell.Support;
 using NSubstitute;
 using Xunit;
@@ -19,34 +20,42 @@ public sealed class PageAccessEvaluatorTests
     [Theory]
     [InlineData(PermissionFailureKind.Unauthenticated, "Unconfigured", PageAccessStatus.Unauthenticated, true)]
     [InlineData(PermissionFailureKind.Forbidden, "Denied", PageAccessStatus.Forbidden, false)]
-    public async Task EvaluateRouteAsync_WhenDenied_ShouldDistinguishLoginAndSetup(
+    public async Task EvaluatePageAsync_WhenDenied_ShouldDistinguishLoginAndSetup(
         PermissionFailureKind kind, string reason, PageAccessStatus status, bool unconfigured)
     {
-        var registry = new PageRegistry();
+        var registry = TestPagePermissions.Registry(["Test.View"]);
         ConsoleCategories.Register(registry);
-        registry.RegisterPage<TestPage>("protected", "Protected", addToNav: true, requiredPermission: "Test.View");
+        registry.AddPage<TestPage>(new()
+        {
+            Title = UIRegistryText.Literal("Protected"),
+            Navigation = [new(BuiltInNavigationCategoryIds.Module)],
+            RequiredPermissions = ["Test.View"]
+        });
         registry.Seal();
         var authorizer = Substitute.For<IPermissionAuthorizer>();
         authorizer.AuthorizeAsync("Test.View", null, Arg.Any<CancellationToken>())
             .Returns(new PermissionDecision(false, kind, reason));
         var evaluator = TestPagePermissions.Evaluator(registry, authorizer);
         var ct = TestContext.Current.CancellationToken;
-        var access = await evaluator.EvaluateRouteAsync(typeof(TestPage), ct);
+        var access = await evaluator.EvaluatePageAsync(typeof(TestPage), ct);
         Assert.Equal(status, access.Status);
         Assert.Equal(unconfigured, access.IsUnconfigured);
-        Assert.False(await evaluator.IsAuthorizedAsync("/PROTECTED/", ct));
+        Assert.False(await evaluator.IsAuthorizedAsync<TestPage>(ct));
+        Assert.False(await evaluator.IsRegisteredRouteAuthorizedAsync("/PROTECTED/", ct));
         Assert.False(await evaluator.IsAuthorizedAsync(registry.GetNavItems().Single(), ct));
     }
 
     [Fact]
     public async Task EvaluateRouteAsync_WhenMultipleAliasesExist_ShouldCheckEveryDistinctPermission()
     {
-        var registry = new PageRegistry();
+        var registry = TestPagePermissions.Registry(["Allowed", "Denied"]);
         ConsoleCategories.Register(registry);
-        registry.RegisterPage<TestPage>("open", "Open", addToNav: true);
-        registry.RegisterPage<TestPage>("a", "A", requiredPermission: "Allowed");
-        registry.RegisterPage<TestPage>("b", "B", requiredPermission: "allowed");
-        registry.RegisterPage<TestPage>("c", "C", requiredPermission: "Denied");
+        registry.AddPage<AliasPage>(new()
+        {
+            Title = UIRegistryText.Literal("Open"),
+            Navigation = [new(BuiltInNavigationCategoryIds.Module)],
+            RequiredPermissions = ["Allowed", "allowed", "Denied"]
+        });
         registry.Seal();
         var calls = new List<string>();
         var evaluator = TestPagePermissions.Evaluator(registry, TestPagePermissions.Create((name, _) =>
@@ -54,40 +63,42 @@ public sealed class PageAccessEvaluatorTests
             calls.Add(name);
             return Task.FromResult(name == "Allowed");
         }));
-        Assert.Equal(PageAccessStatus.Forbidden, (await evaluator.EvaluateRouteAsync(typeof(TestPage), TestContext.Current.CancellationToken)).Status);
+        var ct = TestContext.Current.CancellationToken;
+        var route = new RouteData(typeof(AliasPage), new Dictionary<string, object?>());
+        Assert.Equal(PageAccessStatus.Forbidden, (await evaluator.EvaluateRouteAsync(route, ct)).Status);
         Assert.Equal(["Allowed", "Denied"], calls);
         calls.Clear();
-        var ct = TestContext.Current.CancellationToken;
         Assert.False(await evaluator.IsAuthorizedAsync(registry.GetNavItems().Single(), ct));
         Assert.Equal(["Allowed", "Denied"], calls);
-        Assert.False(await evaluator.IsAuthorizedAsync("a", ct));
-        Assert.False(await evaluator.IsAuthorizedAsync("open", ct));
+        Assert.False(await evaluator.IsAuthorizedAsync<AliasPage>(ct));
+        Assert.False(await evaluator.IsRegisteredRouteAuthorizedAsync("open/{id}", ct));
+        Assert.False(await evaluator.IsRegisteredRouteAuthorizedAsync("open", ct));
     }
 
     [Fact]
-    public async Task EvaluateRouteAsync_WhenCheckFails_ShouldDenyAndPropagateCallerCancellation()
+    public async Task EvaluatePageAsync_WhenCheckFails_ShouldDenyAndPropagateCallerCancellation()
     {
-        var registry = new PageRegistry();
+        var registry = TestPagePermissions.Registry(["Test.View"]);
         ConsoleCategories.Register(registry);
-        registry.RegisterPage<TestPage>("protected", "Protected", requiredPermission: "Missing");
+        registry.AddPage<TestPage>(new() { Title = UIRegistryText.Literal("Protected"), RequiredPermissions = ["Test.View"] });
         registry.Seal();
         var evaluator = TestPagePermissions.Evaluator(registry, TestPagePermissions.Create((_, _) => throw new InvalidOperationException()));
-        Assert.False(await evaluator.IsAuthorizedAsync("protected", TestContext.Current.CancellationToken));
-        await Assert.ThrowsAsync<OperationCanceledException>(() => evaluator.EvaluateRouteAsync(typeof(TestPage), new CancellationToken(true)));
+        Assert.False(await evaluator.IsAuthorizedAsync<TestPage>(TestContext.Current.CancellationToken));
+        await Assert.ThrowsAsync<OperationCanceledException>(() => evaluator.EvaluatePageAsync(typeof(TestPage), new CancellationToken(true)));
     }
 
     [Fact]
-    public async Task EvaluateRouteAsync_WhenNotRegistered_ShouldAdmitOnlySystemAndSelectedProductPages()
+    public async Task EvaluatePageAsync_WhenNotRegistered_ShouldAdmitOnlySystemAndSelectedProductPages()
     {
-        var registry = new PageRegistry();
+        var registry = TestPagePermissions.Registry();
         ConsoleCategories.Register(registry);
         registry.AddHostPageAssembly(typeof(TestPage).Assembly);
         registry.Seal();
         var evaluator = TestPagePermissions.Evaluator(registry, TestPagePermissions.Create(false));
         var ct = TestContext.Current.CancellationToken;
         foreach (var page in new[] { typeof(TestPage), typeof(ErrorPage), typeof(NotFoundPage) })
-            Assert.Equal(PageAccessStatus.Allowed, (await evaluator.EvaluateRouteAsync(page, ct)).Status);
-        Assert.Equal(PageAccessStatus.NotFound, (await evaluator.EvaluateRouteAsync(typeof(UISystemInfoPage), ct)).Status);
+            Assert.Equal(PageAccessStatus.Allowed, (await evaluator.EvaluatePageAsync(page, ct)).Status);
+        Assert.Equal(PageAccessStatus.NotFound, (await evaluator.EvaluatePageAsync(typeof(UISystemInfoPage), ct)).Status);
     }
 
     [Theory]
@@ -104,54 +115,72 @@ public sealed class PageAccessEvaluatorTests
         var result = await access.EvaluateRouteAsync(Route(7), ct);
         Assert.Equal(expected, result.Status);
         Assert.NotEqual(PageAccessStatus.Allowed, (await access.EvaluateRouteAsync(Route(8), ct)).Status);
-        Assert.NotEqual(PageAccessStatus.Allowed, (await access.EvaluateRouteAsync(typeof(EditorPage), ct)).Status);
+        Assert.NotEqual(PageAccessStatus.Allowed, (await access.EvaluatePageAsync(typeof(EditorPage), ct)).Status);
 
         static RouteData Route(int id) => new(typeof(EditorPage), new Dictionary<string, object?> { ["id"] = id });
     }
 
     [Fact]
-    public async Task EvaluateRouteAsync_UsesFreshIdentityAndHonorsFallbackAndAnonymousMetadata()
+    public async Task EvaluatePageAsync_UsesFreshIdentityAndHonorsFallbackAndAnonymousMetadata()
     {
         using var services = CreateHost(null);
         var caller = services.GetRequiredService<ICallerPrincipalResolver>();
         var access = services.GetRequiredService<PageAccessEvaluator>();
         var ct = TestContext.Current.CancellationToken;
-        Assert.Equal(PageAccessStatus.Unauthenticated, (await access.EvaluateRouteAsync(typeof(TestPage), ct)).Status);
-        Assert.Equal(PageAccessStatus.Allowed, (await access.EvaluateRouteAsync(typeof(PublicPage), ct)).Status);
+        Assert.Equal(PageAccessStatus.Unauthenticated, (await access.EvaluatePageAsync(typeof(TestPage), ct)).Status);
+        Assert.Equal(PageAccessStatus.Allowed, (await access.EvaluatePageAsync(typeof(PublicPage), ct)).Status);
 
         caller.GetPrincipalAsync(ct).Returns(ValueTask.FromResult(Principal("reader")));
-        Assert.Equal(PageAccessStatus.Allowed, (await access.EvaluateRouteAsync(typeof(TestPage), ct)).Status);
-        Assert.Equal(PageAccessStatus.Forbidden, (await access.EvaluateRouteAsync(typeof(RestrictedPage), ct)).Status);
+        Assert.Equal(PageAccessStatus.Allowed, (await access.EvaluatePageAsync(typeof(TestPage), ct)).Status);
+        Assert.Equal(PageAccessStatus.Forbidden, (await access.EvaluatePageAsync(typeof(RestrictedPage), ct)).Status);
         caller.GetPrincipalAsync(ct).Returns(ValueTask.FromResult(Principal("editor")));
-        Assert.Equal(PageAccessStatus.Allowed, (await access.EvaluateRouteAsync(typeof(RestrictedPage), ct)).Status);
+        Assert.Equal(PageAccessStatus.Allowed, (await access.EvaluatePageAsync(typeof(RestrictedPage), ct)).Status);
     }
 
     [Fact]
-    public async Task EvaluateRouteAsync_DoesNotLetAnonymousMetadataCancelAnExplicitCatalogPermission()
+    public async Task EvaluatePageAsync_DoesNotLetAnonymousMetadataCancelAnExplicitCatalogPermission()
     {
         using var services = CreateHost("editor", product: false);
         var access = services.GetRequiredService<PageAccessEvaluator>();
         var ct = TestContext.Current.CancellationToken;
-        Assert.False(await access.IsAuthorizedAsync("/public", ct));
-        Assert.Equal(PageAccessStatus.Forbidden, (await access.EvaluateRouteAsync(typeof(PublicPage), ct)).Status);
+        Assert.False(await access.IsAuthorizedAsync<PublicPage>(ct));
+        Assert.Equal(PageAccessStatus.Forbidden, (await access.EvaluatePageAsync(typeof(PublicPage), ct)).Status);
     }
 
     [Theory]
     [InlineData(typeof(UnknownPolicyPage))]
     [InlineData(typeof(HttpSchemePage))]
-    public async Task EvaluateRouteAsync_FailsClosedForUnavailablePoliciesOrHttpSchemes(Type page)
+    public async Task EvaluatePageAsync_FailsClosedForUnavailablePoliciesOrHttpSchemes(Type page)
     {
         using var services = CreateHost("editor");
         var access = services.GetRequiredService<PageAccessEvaluator>();
-        var result = await access.EvaluateRouteAsync(page, TestContext.Current.CancellationToken);
+        var result = await access.EvaluatePageAsync(page, TestContext.Current.CancellationToken);
         Assert.Equal(PageAccessStatus.Forbidden, result.Status);
+    }
+
+    [Fact]
+    public async Task IsRegisteredRouteAuthorizedAsync_WhenTemplateHasParameters_ShouldRequireExactRegisteredTemplate()
+    {
+        var registry = TestPagePermissions.Registry();
+        registry.AddPage<AliasPage>(new() { Title = UIRegistryText.Literal("Aliases") });
+        registry.Seal();
+        var access = TestPagePermissions.Evaluator(registry, TestPagePermissions.Create());
+        var ct = TestContext.Current.CancellationToken;
+
+        Assert.True(await access.IsAuthorizedAsync<AliasPage>(ct));
+        Assert.True(await access.IsRegisteredRouteAuthorizedAsync("/OPEN/{ID}/", ct));
+        Assert.False(await access.IsRegisteredRouteAuthorizedAsync("/open/42", ct));
+        Assert.False(await access.IsRegisteredRouteAuthorizedAsync("/missing", ct));
+        Assert.False(await access.IsAuthorizedAsync<TestPage>(ct));
+        await Assert.ThrowsAsync<OperationCanceledException>(() =>
+            access.IsRegisteredRouteAuthorizedAsync("/missing", new CancellationToken(true)));
     }
 
     private static ServiceProvider CreateHost(string? role, bool product = true)
     {
-        var pages = new PageRegistry();
+        var pages = TestPagePermissions.Registry(["Catalog.Read"]);
         if (product) pages.AddHostPageAssembly(typeof(TestPage).Assembly);
-        else pages.RegisterPage<PublicPage>("/public", "Public", requiredPermission: "Catalog.Read");
+        else pages.AddPage<PublicPage>(new() { Title = UIRegistryText.Literal("Public"), RequiredPermissions = ["Catalog.Read"] });
         pages.Seal();
         var services = new ServiceCollection();
         services.AddLogging();
@@ -173,7 +202,12 @@ public sealed class PageAccessEvaluatorTests
     private static ClaimsPrincipal Principal(string? role) =>
         new(role is null ? new ClaimsIdentity() : new ClaimsIdentity([new Claim(ClaimTypes.Role, role)], "fixture"));
 
+    [Route("/protected")]
     private sealed class TestPage : ComponentBase;
+
+    [Route("/open")]
+    [Route("/open/{id}")]
+    private sealed class AliasPage : ComponentBase;
 
     [Authorize(Roles = "editor")]
     private class EditorBase : ComponentBase;
@@ -181,6 +215,7 @@ public sealed class PageAccessEvaluatorTests
     [RequirePermission("Document.View")]
     private sealed class EditorPage : EditorBase;
 
+    [Route("/public")]
     [AllowAnonymous]
     private sealed class PublicPage : EditorBase;
 

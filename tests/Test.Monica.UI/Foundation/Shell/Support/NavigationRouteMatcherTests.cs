@@ -1,5 +1,6 @@
 using AwesomeAssertions;
 using Microsoft.AspNetCore.Components;
+using Monica.UI.Shell.Models;
 using Monica.UI.Shell.Support;
 using Xunit;
 
@@ -10,17 +11,24 @@ public sealed class NavigationRouteMatcherTests
     [Fact]
     public void FindActiveItem_WhenRoutesOverlap_ShouldSelectMostSpecificRegisteredDestination()
     {
-        var registry = new PageRegistry();
+        var registry = TestPagePermissions.Registry();
         ConsoleCategories.Register(registry);
-        registry.RegisterPage<TestPage>("workbench", "Overview", addToNav: true);
-        registry.RegisterPage<TestPage>("workbench/modules", "Modules", addToNav: true);
-        registry.RegisterPage<TestPage>("workbench-preview", "Preview", addToNav: true);
+        registry.AddPage<TestPage>(new()
+        {
+            Title = UIRegistryText.Literal("Overview"),
+            Navigation =
+            [
+                new(BuiltInNavigationCategoryIds.Uncategorized) { Route = "workbench" },
+                new(BuiltInNavigationCategoryIds.Uncategorized) { Route = "workbench/modules", Title = UIRegistryText.Literal("Modules") },
+                new(BuiltInNavigationCategoryIds.Uncategorized) { Route = "workbench-preview", Title = UIRegistryText.Literal("Preview") }
+            ]
+        });
         registry.Seal();
 
         var active = NavigationRouteMatcher.FindActiveItem("WORKBENCH/modules/details?module=one#summary", registry.GetNavItems());
 
         active.Should().NotBeNull();
-        active!.Href.Should().Be("workbench/modules");
+        active!.Href.Should().Be("/workbench/modules");
         NavigationRouteMatcher.FindActiveItem("unregistered", registry.GetNavItems()).Should().BeNull();
     }
 
@@ -50,5 +58,8 @@ public sealed class NavigationRouteMatcherTests
         NavigationRouteMatcher.IsActive(currentRoute, destination).Should().BeFalse();
     }
 
+    [Route("/workbench")]
+    [Route("/workbench/modules")]
+    [Route("/workbench-preview")]
     private sealed class TestPage : ComponentBase;
 }

@@ -36,7 +36,7 @@ public sealed record UIRegistryText
     /// <returns>A literal registry-text value.</returns>
     public static UIRegistryText Literal(string text)
     {
-        ArgumentNullException.ThrowIfNull(text);
+        ArgumentException.ThrowIfNullOrWhiteSpace(text);
         return new UIRegistryText(text, key: null, resourceType: null);
     }
 

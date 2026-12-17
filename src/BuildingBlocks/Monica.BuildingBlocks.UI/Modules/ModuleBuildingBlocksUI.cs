@@ -48,42 +48,34 @@ public class ModuleBuildingBlocksUI : MonicaModule<ModuleBuildingBlocksUIOption>
                     icon: MoIcons.Workflow,
                     descriptionKey: "Pages:BuildingBlocks:Description");
 
-                registry.RegisterLocalizedPage<UIBuildingBlocksPage, BuildingBlocksResource>(
-                    UIBuildingBlocksPage.PAGE_URL,
-                    "Pages:BuildingBlocks:Overview:Title",
-                    MoIcons.Dashboard,
-                    category,
-                    addToNav: true,
-                    navOrder: 0,
-                    descriptionKey: "Pages:BuildingBlocks:Overview:Description",
-                    requiredPermission: BuildingBlocksPermissions.View);
-                registry.RegisterLocalizedPage<UIBuildingBlocksCatalogPage, BuildingBlocksResource>(
-                    UIBuildingBlocksCatalogPage.PAGE_URL,
-                    "Pages:BuildingBlocks:Catalog:Title",
-                    MoIcons.Workflow,
-                    category,
-                    addToNav: true,
-                    navOrder: 10,
-                    descriptionKey: "Pages:BuildingBlocks:Catalog:Description",
-                    requiredPermission: BuildingBlocksPermissions.View);
-                registry.RegisterLocalizedPage<UIBuildingBlocksGraphPage, BuildingBlocksResource>(
-                    UIBuildingBlocksGraphPage.PAGE_URL,
-                    "Pages:BuildingBlocks:Graph:Title",
-                    MoIcons.Network,
-                    category,
-                    addToNav: true,
-                    navOrder: 20,
-                    descriptionKey: "Pages:BuildingBlocks:Graph:Description",
-                    requiredPermission: BuildingBlocksPermissions.View);
-                registry.RegisterLocalizedPage<UIBuildingBlocksEnumsPage, BuildingBlocksResource>(
-                    UIBuildingBlocksEnumsPage.PAGE_URL,
-                    "Pages:EnumReference:Title",
-                    MoIcons.Braces,
-                    BuiltInNavigationCategoryIds.Documentation,
-                    addToNav: true,
-                    navOrder: 50,
-                    descriptionKey: "Pages:EnumReference:Description",
-                    requiredPermission: BuildingBlocksPermissions.View);
+                registry.AddPage<UIBuildingBlocksPage>(new()
+                {
+                    Title = UIRegistryText.Localized<BuildingBlocksResource>("Pages:BuildingBlocks:Overview:Title"),
+                    Description = UIRegistryText.Localized<BuildingBlocksResource>("Pages:BuildingBlocks:Overview:Description"),
+                    RequiredPermissions = [BuildingBlocksPermissions.View],
+                    Navigation = [new(category, MoIcons.Dashboard, 0)]
+                });
+                registry.AddPage<UIBuildingBlocksCatalogPage>(new()
+                {
+                    Title = UIRegistryText.Localized<BuildingBlocksResource>("Pages:BuildingBlocks:Catalog:Title"),
+                    Description = UIRegistryText.Localized<BuildingBlocksResource>("Pages:BuildingBlocks:Catalog:Description"),
+                    RequiredPermissions = [BuildingBlocksPermissions.View],
+                    Navigation = [new(category, MoIcons.Workflow, 10)]
+                });
+                registry.AddPage<UIBuildingBlocksGraphPage>(new()
+                {
+                    Title = UIRegistryText.Localized<BuildingBlocksResource>("Pages:BuildingBlocks:Graph:Title"),
+                    Description = UIRegistryText.Localized<BuildingBlocksResource>("Pages:BuildingBlocks:Graph:Description"),
+                    RequiredPermissions = [BuildingBlocksPermissions.View],
+                    Navigation = [new(category, MoIcons.Network, 20)]
+                });
+                registry.AddPage<UIBuildingBlocksEnumsPage>(new()
+                {
+                    Title = UIRegistryText.Localized<BuildingBlocksResource>("Pages:EnumReference:Title"),
+                    Description = UIRegistryText.Localized<BuildingBlocksResource>("Pages:EnumReference:Description"),
+                    RequiredPermissions = [BuildingBlocksPermissions.View],
+                    Navigation = [new(BuiltInNavigationCategoryIds.Documentation, MoIcons.Braces, 50)]
+                });
             }));
     }
 

@@ -12,6 +12,7 @@ using Monica.Testing.Localization;
 using Monica.UI.Localization;
 using Monica.UI.Pages;
 using Monica.UI.Shell.Components;
+using Monica.UI.Shell.Models;
 using Monica.UI.Shell.State;
 using Monica.UI.Shell.Support;
 using Monica.UI.Hosting;
@@ -218,12 +219,12 @@ public sealed class PageRouteViewTests
 
         policy = new ControllablePolicy();
         tracker = new RouteInstantiationTracker();
-        var registry = new PageRegistry();
+        var registry = TestPagePermissions.Registry(["Test.Protected"]);
         ConsoleCategories.Register(registry);
         var consoleOptions = new ModuleUIConsoleOption();
         ModuleAContributor.Register(consoleOptions, addToNav);
         ModuleBContributor.Register(consoleOptions);
-        if (!addProductAssembly) consoleOptions.ApplyNavigation(registry);
+        if (!addProductAssembly) consoleOptions.ApplyNavigation(registry, _ => true);
         if (addProductAssembly)
         {
             registry.AddHostPageAssembly(typeof(UnregisteredTestPage).Assembly);
@@ -257,6 +258,7 @@ public sealed class PageRouteViewTests
     private static RouteData CreateRouteData<TPage>()
         where TPage : ComponentBase => new(typeof(TPage), new Dictionary<string, object?>());
 
+    [Route("/mod-a/protected")]
     [RouteAccessReturn(RegisteredTestPage.ROUTE)]
     public sealed class ProtectedTestPage : ComponentBase
     {
@@ -293,16 +295,19 @@ public sealed class PageRouteViewTests
         public void Complete(bool isAuthorized) => _decision.TrySetResult(isAuthorized);
     }
 
+    [Route("/mod-a/primary")]
     public sealed class ModuleAPrimaryPage : ComponentBase
     {
         protected override void BuildRenderTree(RenderTreeBuilder builder) => builder.AddContent(0, "mod-a-primary");
     }
 
+    [Route("/mod-a/secondary")]
     public sealed class ModuleASecondaryPage : ComponentBase
     {
         protected override void BuildRenderTree(RenderTreeBuilder builder) => builder.AddContent(0, "mod-a-secondary");
     }
 
+    [Route("/mod-b/primary")]
     public sealed class ModuleBPrimaryPage : ComponentBase
     {
         protected override void BuildRenderTree(RenderTreeBuilder builder) => builder.AddContent(0, "mod-b-primary");
@@ -314,13 +319,22 @@ public sealed class PageRouteViewTests
         {
             options.ConfigureNavigation(registry =>
             {
-                registry.RegisterPage<ProtectedTestPage>(
-                    "protected",
-                    "Protected",
-                    requiredPermission: "Test.Protected");
-                registry.RegisterPage<RegisteredTestPage>(RegisteredTestPage.ROUTE, "Registered module page", addToNav: addToNav);
-                registry.RegisterPage<ModuleAPrimaryPage>("mod-a/primary", "Module A Primary", addToNav: true);
-                registry.RegisterPage<ModuleASecondaryPage>("mod-a/secondary", "Module A Secondary", addToNav: false);
+                registry.AddPage<ProtectedTestPage>(new()
+                {
+                    Title = UIRegistryText.Literal("Protected"),
+                    RequiredPermissions = ["Test.Protected"]
+                });
+                registry.AddPage<RegisteredTestPage>(new()
+                {
+                    Title = UIRegistryText.Literal("Registered module page"),
+                    Navigation = addToNav ? [new(BuiltInNavigationCategoryIds.Uncategorized)] : []
+                });
+                registry.AddPage<ModuleAPrimaryPage>(new()
+                {
+                    Title = UIRegistryText.Literal("Module A Primary"),
+                    Navigation = [new(BuiltInNavigationCategoryIds.Uncategorized)]
+                });
+                registry.AddPage<ModuleASecondaryPage>(new() { Title = UIRegistryText.Literal("Module A Secondary") });
             }, focusScope: "mod-a");
         }
     }
@@ -330,7 +344,11 @@ public sealed class PageRouteViewTests
         public static void Register(ModuleUIConsoleOption options)
         {
             options.ConfigureNavigation(static registry =>
-                registry.RegisterPage<ModuleBPrimaryPage>("mod-b/primary", "Module B Primary", addToNav: true),
+                registry.AddPage<ModuleBPrimaryPage>(new()
+                {
+                    Title = UIRegistryText.Literal("Module B Primary"),
+                    Navigation = [new(BuiltInNavigationCategoryIds.Uncategorized)]
+                }),
                 focusScope: "mod-b");
         }
     }

@@ -59,7 +59,7 @@ public class ModuleUIConsole : MonicaModule<ModuleUIConsoleOption>, IWebHostRequ
     {
         var navigation = context.ApplicationBuilder.ApplicationServices.GetRequiredService<INavigationRegistryBuilder>();
         ConsoleCategories.Register(navigation);
-        Option.ApplyNavigation(navigation);
+        Option.ApplyNavigation(navigation, context.Application.Modules.IsRegistered);
     }
 
     /// <inheritdoc />
@@ -83,7 +83,7 @@ public class ModuleUIConsoleOption : ModuleOptions<ModuleUIConsole>
     /// </summary>
     public MoTimeDisplayOptions TimeDisplay { get; } = new();
 
-    private readonly List<(Action<INavigationRegistryBuilder> Contribution, string? FocusScope)> _navigationContributions = [];
+    private readonly List<(Action<INavigationRegistryBuilder> Contribution, Type? OwnerModuleType, string? FocusScope)> _navigationContributions = [];
 
     /// <summary>
     /// Adds an ordered navigation contribution that the Console applies during its own web startup lifecycle.
@@ -97,11 +97,11 @@ public class ModuleUIConsoleOption : ModuleOptions<ModuleUIConsole>
     /// contributing module type (<see cref="ModuleOptions{TModule}.CurrentContributorModuleType"/>) regardless of
     /// where the callback delegate is defined, so toggling focus mode applies across every route registered by that
     /// module. Host-level contributions without an explicit <paramref name="focusScope"/> leave each page scoped to
-    /// its own route. Companion UI modules that share one in-page workbench navigation bar should pass a shared scope key.
+    /// its primary route or component type. Companion UI modules that share one in-page workbench navigation bar should pass a shared scope key.
     /// </param>
     /// <remarks>
     /// UI modules should call this from their <c>Describe</c> dependency contribution. Contributions are applied in
-    /// composition order before the host seals its page catalog, so direct and transitive inclusion are equivalent.
+    /// composition order before the host seals its page catalog. Disabled contributors are skipped before invocation.
     /// </remarks>
     /// <exception cref="ArgumentException">
     /// Thrown when a supplied <paramref name="focusScope"/> is empty, whitespace, or consists only of slashes.
@@ -109,24 +109,25 @@ public class ModuleUIConsoleOption : ModuleOptions<ModuleUIConsole>
     public void ConfigureNavigation(Action<INavigationRegistryBuilder> contribution, string? focusScope = null)
     {
         ArgumentNullException.ThrowIfNull(contribution);
-        var defaultFocusScope = PageDefinition.NormalizeFocusScope(focusScope)
-            ?? CurrentContributorModuleType?.FullName
-            ?? CurrentContributorModuleType?.Name;
-        _navigationContributions.Add((contribution, defaultFocusScope));
+        var owner = CurrentContributorModuleType;
+        var defaultFocusScope = PageDefinition.NormalizeFocusScope(focusScope) ?? owner?.FullName ?? owner?.Name;
+        _navigationContributions.Add((contribution, owner, defaultFocusScope));
     }
 
-    internal void ApplyNavigation(INavigationRegistryBuilder navigation)
+    internal void ApplyNavigation(INavigationRegistryBuilder navigation, Func<Type, bool> isActive)
     {
-        foreach (var (contribution, defaultFocusScope) in _navigationContributions)
+        foreach (var (contribution, owner, defaultFocusScope) in _navigationContributions)
         {
+            if (owner is not null && !isActive(owner)) continue;
             contribution(defaultFocusScope is null
                 ? navigation
-                : new ScopedNavigationRegistryBuilder(navigation, defaultFocusScope));
+                : new ScopedNavigationRegistryBuilder(navigation, owner, defaultFocusScope));
         }
     }
 
     private sealed class ScopedNavigationRegistryBuilder(
         INavigationRegistryBuilder inner,
+        Type? owner,
         string defaultFocusScope) : INavigationRegistryBuilder
     {
         public NavigationCategoryId RegisterCategory(
@@ -148,57 +149,14 @@ public class ModuleUIConsoleOption : ModuleOptions<ModuleUIConsole>
             where TResource : class, ILocalizationResource =>
             inner.RegisterLocalizedCategory<TResource>(categoryId, displayNameKey, order, parentId, icon, descriptionKey);
 
-        public void RegisterPage<TPage>(
-            string route,
-            string displayName,
-            string? icon = null,
-            NavigationCategoryId? categoryId = null,
-            bool addToNav = false,
-            int navOrder = 0,
-            string? requiredPermission = null,
-            string? description = null,
-            bool defaultFocusMode = false,
-            string? focusScope = null,
-            int? homePriority = null)
-            where TPage : ComponentBase =>
-            inner.RegisterPage<TPage>(
-                route,
-                displayName,
-                icon,
-                categoryId,
-                addToNav,
-                navOrder,
-                requiredPermission,
-                description,
-                defaultFocusMode,
-                focusScope ?? defaultFocusScope,
-                homePriority);
-
-        public void RegisterLocalizedPage<TPage, TResource>(
-            string route,
-            string displayNameKey,
-            string? icon = null,
-            NavigationCategoryId? categoryId = null,
-            bool addToNav = false,
-            int navOrder = 0,
-            string? requiredPermission = null,
-            string? descriptionKey = null,
-            bool defaultFocusMode = false,
-            string? focusScope = null,
-            int? homePriority = null)
-            where TPage : ComponentBase
-            where TResource : class, ILocalizationResource =>
-            inner.RegisterLocalizedPage<TPage, TResource>(
-                route,
-                displayNameKey,
-                icon,
-                categoryId,
-                addToNav,
-                navOrder,
-                requiredPermission,
-                descriptionKey,
-                defaultFocusMode,
-                focusScope ?? defaultFocusScope,
-                homePriority);
+        public void AddPage<TPage>(PageRegistration registration) where TPage : ComponentBase
+        {
+            ArgumentNullException.ThrowIfNull(registration);
+            inner.AddPage<TPage>(registration with
+            {
+                OwnerModuleType = owner,
+                FocusScope = registration.FocusScope ?? defaultFocusScope
+            });
+        }
     }
 }

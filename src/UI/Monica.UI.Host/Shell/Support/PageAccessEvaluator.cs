@@ -24,16 +24,16 @@ public sealed class PageAccessEvaluator(
 {
     private static readonly ConcurrentDictionary<Type, PagePolicy> Metadata = new();
 
-    /// <summary>Checks component policy and every distinct alias permission without a route resource.</summary>
-    public Task<PageAccessResult> EvaluateRouteAsync(Type pageComponentType, CancellationToken cancellationToken = default)
-        => EvaluateRouteAsync(pageComponentType, null, cancellationToken);
+    /// <summary>Checks component policy and all catalog permissions without a route resource.</summary>
+    public Task<PageAccessResult> EvaluatePageAsync(Type pageComponentType, CancellationToken cancellationToken = default)
+        => EvaluateAsync(pageComponentType, null, cancellationToken);
 
     /// <summary>Checks a matched page before rendering, supplying its route data to resource-aware policies.</summary>
     /// <remarks>AllowAnonymous bypasses attribute and fallback policies only. Catalog permissions still apply.</remarks>
     public Task<PageAccessResult> EvaluateRouteAsync(RouteData route, CancellationToken cancellationToken = default)
-        => EvaluateRouteAsync(route.PageType, route, cancellationToken);
+        => EvaluateAsync(route.PageType, route, cancellationToken);
 
-    private async Task<PageAccessResult> EvaluateRouteAsync(Type pageComponentType, RouteData? route, CancellationToken cancellationToken)
+    private async Task<PageAccessResult> EvaluateAsync(Type pageComponentType, RouteData? route, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
         if (!pageCatalog.IsComponentEnabled(pageComponentType)) return new(PageAccessStatus.NotFound);
@@ -52,18 +52,23 @@ public sealed class PageAccessEvaluator(
         return result;
     }
 
-    /// <summary>Checks a registered route, including hidden destinations.</summary>
-    public Task<bool> IsAuthorizedAsync(string route, CancellationToken cancellationToken = default)
+    /// <summary>Checks a known component without a route resource, using the current caller.</summary>
+    public async Task<bool> IsAuthorizedAsync<TPage>(CancellationToken cancellationToken = default) where TPage : IComponent
+        => (await EvaluatePageAsync(typeof(TPage), cancellationToken)).Status == PageAccessStatus.Allowed;
+
+    /// <summary>Checks an optional destination by exact registered Razor template. Missing templates return false.</summary>
+    /// <remarks>Use the typed check for known components. This lookup never matches parameter values.</remarks>
+    public Task<bool> IsRegisteredRouteAuthorizedAsync(string routeTemplate, CancellationToken cancellationToken = default)
     {
-        var normalized = route.Trim().Trim('/');
-        var page = pageCatalog.GetRegisteredPages().FirstOrDefault(p =>
-            string.Equals(p.Route, normalized, StringComparison.OrdinalIgnoreCase));
-        return page is null ? Task.FromResult(false) : IsAuthorizedAsync(page, cancellationToken);
+        cancellationToken.ThrowIfCancellationRequested();
+        return pageCatalog.TryGetRegisteredPage(routeTemplate, out var page)
+            ? IsAuthorizedAsync(page, cancellationToken)
+            : Task.FromResult(false);
     }
 
     /// <summary>Checks a registered page before starting protected work.</summary>
     public async Task<bool> IsAuthorizedAsync(PageDefinition page, CancellationToken cancellationToken = default)
-        => (await EvaluateRouteAsync(page.ComponentType, cancellationToken)).Status == PageAccessStatus.Allowed;
+        => (await EvaluatePageAsync(page.ComponentType, cancellationToken)).Status == PageAccessStatus.Allowed;
 
     /// <summary>Checks whether a navigation item may be displayed.</summary>
     public Task<bool> IsAuthorizedAsync(NavigationItem navigationItem, CancellationToken cancellationToken = default)

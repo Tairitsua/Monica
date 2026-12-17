@@ -26,13 +26,13 @@ public sealed class ModuleHealthCheckUITests
             configurePipeline: true,
             useConvenienceEntry: useConvenienceEntry);
         var catalog = app.Services.GetRequiredService<IPageCatalog>();
-        var route = UIHealthCheckPage.PAGE_URL.Trim('/');
-        var page = catalog.GetRegisteredPages().Single(definition => definition.Route == route);
+        var route = UIHealthCheckPage.PAGE_URL;
+        var page = catalog.GetRegisteredPages().Single(definition => definition.Href == route);
         var navigation = catalog.GetNavItems().Single(item => item.Href == route);
 
         page.ComponentType.Should().Be(typeof(UIHealthCheckPage));
         page.DisplayName.ResourceType.Should().Be(typeof(HealthCheckResource));
-        page.RequiredPermission.Should().Be(HealthCheckPermissions.View);
+        page.RequiredPermissions.Should().Equal(HealthCheckPermissions.View);
         navigation.Page.Should().BeSameAs(page);
         navigation.CategoryId.Should().Be(NavigationCategoryId.Create("Monica.HealthCheck"));
         catalog.GetNavigationCategories().Single(category => category.Id == navigation.CategoryId)

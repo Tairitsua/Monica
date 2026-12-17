@@ -109,7 +109,7 @@ public partial class DiscoveryWorkbench : IAsyncDisposable
                 is Monica.Locker.Leases.ILeaseAdministration;
             if (View is "Registry" or "Host" or "Dependencies")
             {
-                CanOpenRoleHealth = await Services.GetRequiredService<PageAccessEvaluator>().IsAuthorizedAsync(ROLE_HEALTH);
+                CanOpenRoleHealth = await Services.GetRequiredService<PageAccessEvaluator>().IsRegisteredRouteAuthorizedAsync(ROLE_HEALTH);
                 if (_disposed) return;
             }
         }

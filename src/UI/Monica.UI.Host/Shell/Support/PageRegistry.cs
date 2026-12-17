@@ -1,5 +1,9 @@
+using System.Collections.Frozen;
+using System.Diagnostics.CodeAnalysis;
 using System.Reflection;
 using Microsoft.AspNetCore.Components;
+using Monica.Core.Authorization;
+using Monica.Core.Authorization.Models;
 using Monica.Core.Localization.Abstractions;
 using Monica.UI.Hosting;
 using Monica.UI.Pages;
@@ -11,15 +15,14 @@ namespace Monica.UI.Shell.Support;
 /// <summary>
 /// Stores startup-only page, category, and navigation contributions for one Monica host.
 /// </summary>
-internal sealed class PageRegistry : INavigationRegistryBuilder, IPageCatalog
+internal sealed class PageRegistry(ILocalizationCatalog localization, IPermissionCatalog permissions)
+    : INavigationRegistryBuilder, IPageCatalog
 {
     private readonly HashSet<Assembly> _hostPageAssemblies = [];
     private readonly Dictionary<NavigationCategoryId, NavigationCategoryDefinition> _categories = [];
-    private readonly Dictionary<string, Type> _components = new(StringComparer.OrdinalIgnoreCase);
-    private readonly List<NavigationItem> _navItems = [];
-    private readonly List<PageDefinition> _pages = [];
-    private readonly object _sync = new();
-    private Snapshot? _snapshot;
+    private readonly List<(Type Component, PageRegistration Registration)> _registrations = [];
+    private readonly Lock _sync = new();
+    private volatile Snapshot? _snapshot;
 
     internal void AddHostPageAssembly(Assembly assembly)
     {
@@ -83,78 +86,33 @@ internal sealed class PageRegistry : INavigationRegistryBuilder, IPageCatalog
     }
 
     /// <inheritdoc />
-    public void RegisterPage<TPage>(
-        string route,
-        string displayName,
-        string? icon = null,
-        NavigationCategoryId? categoryId = null,
-        bool addToNav = false,
-        int navOrder = 0,
-        string? requiredPermission = null,
-        string? description = null,
-        bool defaultFocusMode = false,
-        string? focusScope = null,
-        int? homePriority = null)
-        where TPage : ComponentBase
+    public void AddPage<TPage>(PageRegistration registration) where TPage : ComponentBase
     {
-        ArgumentException.ThrowIfNullOrWhiteSpace(displayName);
-        if (description is not null)
+        ArgumentNullException.ThrowIfNull(registration);
+        lock (_sync)
         {
-            ArgumentException.ThrowIfNullOrWhiteSpace(description);
+            EnsureMutable();
+            _registrations.Add((typeof(TPage), registration));
         }
-
-        RegisterPageCore(
-            new PageDefinition(
-                NormalizeRoute(route),
-                typeof(TPage),
-                UIRegistryText.Literal(displayName),
-                ValidatePermission(requiredPermission),
-                description is null ? null : UIRegistryText.Literal(description),
-                defaultFocusMode,
-                PageDefinition.NormalizeFocusScope(focusScope),
-                homePriority),
-            icon,
-            categoryId,
-            addToNav,
-            navOrder);
     }
 
     /// <inheritdoc />
-    public void RegisterLocalizedPage<TPage, TResource>(
-        string route,
-        string displayNameKey,
-        string? icon = null,
-        NavigationCategoryId? categoryId = null,
-        bool addToNav = false,
-        int navOrder = 0,
-        string? requiredPermission = null,
-        string? descriptionKey = null,
-        bool defaultFocusMode = false,
-        string? focusScope = null,
-        int? homePriority = null)
-        where TPage : ComponentBase
-        where TResource : class, ILocalizationResource
+    public bool TryGetRegisteredPage(Type componentType, [NotNullWhen(true)] out PageDefinition? page)
     {
-        ArgumentException.ThrowIfNullOrWhiteSpace(displayNameKey);
-        if (descriptionKey is not null)
+        ArgumentNullException.ThrowIfNull(componentType);
+        return GetSnapshot().ByComponent.TryGetValue(componentType, out page);
+    }
+
+    /// <inheritdoc />
+    public bool TryGetRegisteredPage(string routeTemplate, [NotNullWhen(true)] out PageDefinition? page)
+    {
+        if (string.IsNullOrWhiteSpace(routeTemplate))
         {
-            ArgumentException.ThrowIfNullOrWhiteSpace(descriptionKey);
+            page = null;
+            return false;
         }
 
-        RegisterPageCore(
-            new PageDefinition(
-                NormalizeRoute(route),
-                typeof(TPage),
-                UIRegistryText.Localized<TResource>(displayNameKey),
-                ValidatePermission(requiredPermission),
-                descriptionKey is null ? null : UIRegistryText.Localized<TResource>(descriptionKey),
-                defaultFocusMode,
-                PageDefinition.NormalizeFocusScope(focusScope),
-                homePriority),
-            icon,
-            categoryId,
-            addToNav,
-            navOrder);
+        return GetSnapshot().ByTemplate.TryGetValue(NormalizeRoute(routeTemplate), out page);
     }
 
     /// <inheritdoc />
@@ -179,18 +137,18 @@ internal sealed class PageRegistry : INavigationRegistryBuilder, IPageCatalog
         return pageComponentType == typeof(ErrorPage)
                || pageComponentType == typeof(NotFoundPage)
                || snapshot.HostPageAssemblies.Contains(pageComponentType.Assembly)
-               || snapshot.ComponentPermissions.ContainsKey(pageComponentType);
+               || snapshot.ByComponent.ContainsKey(pageComponentType);
     }
 
     /// <inheritdoc />
     public IReadOnlyList<string> GetRequiredPermissions(Type pageComponentType) =>
-        GetSnapshot().ComponentPermissions.GetValueOrDefault(pageComponentType) ?? [];
+        TryGetRegisteredPage(pageComponentType, out var page) ? page.RequiredPermissions : [];
 
     /// <inheritdoc />
     public UISurface? GetSurface(Type componentType)
     {
         var snapshot = GetSnapshot();
-        if (snapshot.ComponentPermissions.ContainsKey(componentType))
+        if (snapshot.ByComponent.ContainsKey(componentType))
             return UISurface.Console;
         return snapshot.HostPageAssemblies.Contains(componentType.Assembly) ? UISurface.Product : null;
     }
@@ -204,69 +162,134 @@ internal sealed class PageRegistry : INavigationRegistryBuilder, IPageCatalog
                 return;
             }
 
-            foreach (var component in _components.Values)
+            ValidateCategoryHierarchy();
+            foreach (var category in _categories.Values)
+            {
+                ValidateText(category.DisplayName, category.Id.Value);
+                ValidateText(category.Description, category.Id.Value);
+            }
+
+            var byComponent = new Dictionary<Type, PageDefinition>();
+            var byTemplate = new Dictionary<string, PageDefinition>(StringComparer.OrdinalIgnoreCase);
+            var navigation = new List<NavigationItem>();
+            foreach (var (component, registration) in _registrations)
             {
                 if (_hostPageAssemblies.Contains(component.Assembly))
                     throw new InvalidOperationException(
                         $"Console page '{component.FullName}' belongs to a product assembly. Register each assembly on only one surface.");
+                if (byComponent.ContainsKey(component))
+                    throw new InvalidOperationException($"Console page '{component.FullName}' was registered more than once.");
+
+                var page = CreatePage(component, registration);
+                byComponent.Add(component, page);
+                foreach (var template in page.RouteTemplates)
+                {
+                    if (!byTemplate.TryAdd(template, page))
+                        throw new InvalidOperationException(
+                            $"UI route '/{template}' is already registered by component '{byTemplate[template].ComponentType.FullName}' " +
+                            $"and cannot also map to '{component.FullName}'.");
+                }
+
+                AddNavigation(page, registration.Navigation, navigation);
             }
 
-            var missingCategoryIds = _navItems
-                .Select(static item => item.CategoryId)
-                .Distinct()
-                .Where(categoryId => !_categories.ContainsKey(categoryId))
-                .OrderBy(static categoryId => categoryId.Value, StringComparer.Ordinal)
-                .ToArray();
-
-            if (missingCategoryIds.Length > 0)
-            {
-                throw new InvalidOperationException(
-                    "Navigation entries reference unregistered categories: " +
-                    string.Join(", ", missingCategoryIds.Select(static categoryId => $"'{categoryId}'")) + ".");
-            }
-
-            ValidateCategoryHierarchy();
-
-            var pages = _pages
-                .OrderBy(static page => page.Route, StringComparer.OrdinalIgnoreCase)
-                .ThenBy(static page => page.ComponentType.FullName, StringComparer.Ordinal)
-                .ToList().AsReadOnly();
-            var permissions = pages.GroupBy(page => page.ComponentType).ToDictionary(
-                group => group.Key,
-                group => (IReadOnlyList<string>)group.Select(page => page.RequiredPermission).OfType<string>()
-                    .Distinct(StringComparer.OrdinalIgnoreCase).ToList().AsReadOnly());
             _snapshot = new Snapshot(
-                _hostPageAssemblies.Concat(_components.Values.Select(static component => component.Assembly))
+                _hostPageAssemblies.Concat(byComponent.Keys.Select(static component => component.Assembly))
                     .Where(static assembly => assembly != typeof(AppRouter).Assembly)
                     .Distinct()
                     .OrderBy(static assembly => assembly.FullName, StringComparer.Ordinal)
                     .ToArray(),
-                _hostPageAssemblies.ToHashSet(),
-                permissions,
-                pages,
-                _navItems
+                _hostPageAssemblies.ToFrozenSet(),
+                byComponent.ToFrozenDictionary(),
+                byTemplate.ToFrozenDictionary(StringComparer.OrdinalIgnoreCase),
+                byComponent.Values
+                    .OrderBy(static page => page.PrimaryRoute ?? page.RouteTemplates[0], StringComparer.OrdinalIgnoreCase)
+                    .ToList().AsReadOnly(),
+                navigation
                     .OrderBy(static item => item.Order)
-                    .ThenBy(static item => item.Href, StringComparer.OrdinalIgnoreCase)
-                    .ToList()
-                    .AsReadOnly(),
+                    .ThenBy(static item => item.Route, StringComparer.OrdinalIgnoreCase)
+                    .ThenBy(static item => item.CategoryId.Value, StringComparer.Ordinal)
+                    .ToList().AsReadOnly(),
                 _categories.Values
                     .OrderBy(static category => category.Order)
                     .ThenBy(static category => category.Id.Value, StringComparer.Ordinal)
-                    .ToList()
-                    .AsReadOnly());
+                    .ToList().AsReadOnly());
+            _registrations.Clear();
         }
     }
 
-    private static string NormalizeRoute(string route)
+    private PageDefinition CreatePage(Type component, PageRegistration registration)
     {
-        ArgumentException.ThrowIfNullOrWhiteSpace(route);
-        return route.Trim().Trim('/');
+        var templates = component.GetCustomAttributes<RouteAttribute>(inherit: false)
+            .Select(static attribute => NormalizeRoute(attribute.Template))
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .Order(StringComparer.OrdinalIgnoreCase)
+            .ToList();
+        if (templates.Count == 0)
+            throw new InvalidOperationException($"Console page '{component.FullName}' must declare at least one [Route].");
+
+        var concrete = templates.Where(IsConcrete).ToArray();
+        var primary = registration.PrimaryRoute is { } route
+            ? ResolveDestination(component, concrete, route)
+            : concrete.Length == 1 ? concrete[0] : null;
+        if (registration.HomePriority.HasValue && primary is null)
+            throw new InvalidOperationException($"Console page '{component.FullName}' needs a concrete PrimaryRoute for HomePriority.");
+
+        ValidateText(registration.Title, component.Name);
+        ValidateText(registration.Description, component.Name);
+        var required = registration.RequiredPermissions.Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+        foreach (var permission in required)
+        {
+            ArgumentException.ThrowIfNullOrWhiteSpace(permission);
+            if (permissions.GetPolicy(permission).EffectiveResourceMode == PermissionResourceMode.Required)
+                throw new InvalidOperationException(
+                    $"Permission '{permission}' requires a resource that page '{component.FullName}' cannot supply during preflight.");
+        }
+
+        return new PageDefinition(component, registration, templates.AsReadOnly(), primary, required.AsReadOnly());
     }
 
-    private static string? ValidatePermission(string? permission)
+    private void AddNavigation(PageDefinition page, IReadOnlyList<PageNavigationRegistration> entries, List<NavigationItem> navigation)
     {
-        if (permission is not null) ArgumentException.ThrowIfNullOrWhiteSpace(permission, "requiredPermission");
-        return permission;
+        if (entries.Count == 0) return;
+
+        var destinations = new HashSet<(NavigationCategoryId Category, string Route)>();
+        foreach (var entry in entries)
+        {
+            var route = entry.Route is { } target
+                ? ResolveDestination(page.ComponentType, page.RouteTemplates, target)
+                : page.PrimaryRoute ?? throw new InvalidOperationException(
+                    $"Navigation for '{page.ComponentType.FullName}' needs an explicit route or a concrete PrimaryRoute.");
+            if (!_categories.ContainsKey(entry.CategoryId))
+                throw new InvalidOperationException($"Navigation for '/{route}' references unregistered category '{entry.CategoryId}'.");
+            if (!destinations.Add((entry.CategoryId, route)))
+                throw new InvalidOperationException($"Duplicate navigation destination '/{route}' in category '{entry.CategoryId}'.");
+
+            ValidateText(entry.Title, route);
+            ValidateText(entry.Description, route);
+            navigation.Add(new NavigationItem(page, route, entry));
+        }
+    }
+
+    private void ValidateText(UIRegistryText? text, string owner)
+    {
+        if (text?.ResourceType is { } resource && !localization.IsRegistered(resource))
+            throw new InvalidOperationException(
+                $"UI text '{text.Key}' for '{owner}' references unregistered localization resource '{resource.FullName}'.");
+    }
+
+    private static string NormalizeRoute(string route) => route.Trim().Trim('/');
+
+    internal static bool IsConcrete(string route) => route.IndexOfAny(['{', '}']) < 0;
+
+    private static string ResolveDestination(Type component, IReadOnlyList<string> templates, string route)
+    {
+        var normalized = NormalizeRoute(route);
+        if (IsConcrete(normalized) && templates.FirstOrDefault(template =>
+                string.Equals(template, normalized, StringComparison.OrdinalIgnoreCase)) is { } declared)
+            return declared;
+
+        throw new InvalidOperationException($"'{route}' must be a concrete route declared on '{component.FullName}'.");
     }
 
     private NavigationCategoryId RegisterCategoryCore(NavigationCategoryDefinition category)
@@ -333,46 +356,8 @@ internal sealed class PageRegistry : INavigationRegistryBuilder, IPageCatalog
         }
     }
 
-    private void RegisterPageCore(
-        PageDefinition page,
-        string? icon,
-        NavigationCategoryId? categoryId,
-        bool addToNav,
-        int navOrder)
-    {
-        lock (_sync)
-        {
-            EnsureMutable();
-
-            if (_components.TryGetValue(page.Route, out var existingComponentType))
-            {
-                throw new InvalidOperationException(
-                    $"UI route '/{page.Route}' is already registered by component " +
-                    $"'{existingComponentType.FullName}' and cannot also map to '{page.ComponentType.FullName}'.");
-            }
-
-            _pages.Add(page);
-            _components[page.Route] = page.ComponentType;
-
-            if (addToNav)
-            {
-                _navItems.Add(new NavigationItem(
-                    page,
-                    icon,
-                    categoryId ?? BuiltInNavigationCategoryIds.Uncategorized,
-                    navOrder));
-            }
-        }
-    }
-
-    private Snapshot GetSnapshot()
-    {
-        lock (_sync)
-        {
-            return _snapshot ?? throw new InvalidOperationException(
-                "The page catalog is not available until the UI host completes startup registration.");
-        }
-    }
+    private Snapshot GetSnapshot() => _snapshot ?? throw new InvalidOperationException(
+        "The page catalog is not available until the UI host completes startup registration.");
 
     private void EnsureMutable()
     {
@@ -385,8 +370,9 @@ internal sealed class PageRegistry : INavigationRegistryBuilder, IPageCatalog
 
     private sealed record Snapshot(
         IReadOnlyList<Assembly> Assemblies,
-        IReadOnlySet<Assembly> HostPageAssemblies,
-        IReadOnlyDictionary<Type, IReadOnlyList<string>> ComponentPermissions,
+        FrozenSet<Assembly> HostPageAssemblies,
+        FrozenDictionary<Type, PageDefinition> ByComponent,
+        FrozenDictionary<string, PageDefinition> ByTemplate,
         IReadOnlyList<PageDefinition> Pages,
         IReadOnlyList<NavigationItem> NavigationItems,
         IReadOnlyList<NavigationCategoryDefinition> Categories);

@@ -75,12 +75,12 @@ The selected file list comes entirely from its highest-priority contributing pro
 
 ## Module System workbench
 
-Register `monica.AddModuleSystemUI()` from `Monica.Core.UI` in a Web host. This brings in the Console surface. Add `monica.AddUIShell()` only when the host wants shared navigation. Grant either permission independently or both for the complete workbench.
+Register `monica.AddModuleSystemUI()` from `Monica.Core.UI` in a Web host. This brings in the Console surface. Add `monica.AddUIShell()` only when the host wants shared navigation. Grant either permission independently or both for the complete workbench. The dashboard and catalog are separate components. Only the declared sections below are routable.
 
 | Grant | Pages and evidence |
 | --- | --- |
 | `ModuleSystem.ViewCatalog` | `/module-system-dashboard/dependencies` and `/module-system-dashboard/permissions`. `ModuleDiagnosticsFacade.GetCatalogAsync()` returns module identities, capabilities, direct edges, counts, timings and compiled permission metadata. Catalog readers see reason codes without policy sources, raw diagnostic messages, option values or exports. |
-| `ModuleSystem.View` | Overview, Performance, Modules and Discovery. Allows raw snapshots, cross-workbench option inspection, assembly inventory, activation records and exports. With both grants the graph opens the module drawer and the permission table shows rule sources. |
+| `ModuleSystem.View` | `/module-system-dashboard` opens Overview. Its explicit section routes end in `/overview`, `/performance`, `/modules` and `/discovery`. Allows raw snapshots, cross-workbench option inspection, assembly inventory, activation records and exports. With both grants the graph opens the module drawer and the permission table shows rule sources. |
 
 The permission table shows scope, effect, traits, winning rule kind and effective resource mode. `GetPermissionsAsync()` requires the sensitive grant and returns the compiled `IPermissionCatalog.Policies` snapshot. To check a particular caller, use the [permission authorizer](../../monica-infra-web/references/access-control.md).
 

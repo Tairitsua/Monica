@@ -25,9 +25,34 @@ namespace Test.Monica.UI.Shell.Support;
 
 public sealed class PageRegistryTests
 {
+    [Fact]
+    public async Task ConfigureNavigation_WhenSwaggerDependencyIsDisabled_ShouldSkipItsCallbackAndKeepHostPages()
+    {
+        var builder = WebApplication.CreateBuilder();
+        builder.AddMonica(static monica =>
+        {
+            monica.ConfigureTypeDiscovery(static options => options.ExcludeDefault());
+            monica.AddSwaggerUI();
+            monica.AddSwagger().Disable("Swagger is disabled for this host");
+            monica.AddUIConsole(options => options.ConfigureNavigation(registry =>
+                registry.AddPage<HostFirstPage>(new() { Title = UIRegistryText.Literal("Host First") })));
+        });
+
+        await using var app = builder.Build();
+        app.UseMonica();
+        app.MapMonica();
+
+        var pages = app.Services.GetRequiredService<IPageCatalog>();
+        Assert.False(pages.IsComponentEnabled(typeof(UISwaggerPage)));
+        var hostPage = Assert.Single(pages.GetRegisteredPages());
+        Assert.Equal(typeof(HostFirstPage), hostPage.ComponentType);
+        Assert.Null(hostPage.OwnerModuleType);
+        Assert.Empty(pages.GetNavItems());
+    }
+
     private static PageRegistry CreateConsoleRegistry()
     {
-        var registry = new PageRegistry();
+        var registry = TestPagePermissions.Registry(["Example.View"], typeof(ThirdPartyResource), typeof(SecondResource));
         ConsoleCategories.Register(registry);
         return registry;
     }
@@ -35,7 +60,7 @@ public sealed class PageRegistryTests
     [Fact]
     public void ProductPages_DoNotRequireConsoleCategories()
     {
-        var registry = new PageRegistry();
+        var registry = TestPagePermissions.Registry();
         registry.AddHostPageAssembly(typeof(TestPage).Assembly);
         registry.Seal();
 
@@ -47,15 +72,15 @@ public sealed class PageRegistryTests
     [Fact]
     public void Seal_WhenPageWouldHaveTwoDocuments_ReportsTheConflictingComponent()
     {
-        var registry = new PageRegistry();
-        registry.RegisterPage<TestPage>("admin", "Admin");
+        var registry = TestPagePermissions.Registry();
+        registry.AddPage<TestPage>(new() { Title = UIRegistryText.Literal("Admin") });
         registry.AddHostPageAssembly(typeof(TestPage).Assembly);
         var error = Assert.Throws<InvalidOperationException>(registry.Seal);
         Assert.Contains(nameof(TestPage), error.Message);
     }
 
     [Fact]
-    public void RegisterLocalizedPage_WhenModuleOwnsResources_ShouldResolveThroughCurrentHostCatalog()
+    public void AddPage_WhenModuleOwnsResources_ShouldResolveThroughCurrentHostCatalog()
     {
         var registry = CreateConsoleRegistry();
         var categoryId = registry.RegisterLocalizedCategory<ThirdPartyResource>(
@@ -63,12 +88,12 @@ public sealed class PageRegistryTests
             "Navigation:Category",
             order: 450,
             descriptionKey: "Navigation:CategoryDescription");
-        registry.RegisterLocalizedPage<TestPage, ThirdPartyResource>(
-            "/gacha-pool",
-            "Navigation:Title",
-            categoryId: categoryId,
-            addToNav: true,
-            descriptionKey: "Navigation:PageDescription");
+        registry.AddPage<TestPage>(new()
+        {
+            Title = UIRegistryText.Localized<ThirdPartyResource>("Navigation:Title"),
+            Description = UIRegistryText.Localized<ThirdPartyResource>("Navigation:PageDescription"),
+            Navigation = [new(categoryId)]
+        });
         registry.Seal();
 
         var page = registry.GetRegisteredPages().Single();
@@ -101,14 +126,17 @@ public sealed class PageRegistryTests
     }
 
     [Fact]
-    public void RegisterPage_WhenDescriptionsAreLiteral_ShouldResolveWithoutRequestingResources()
+    public void AddPage_WhenDescriptionsAreLiteral_ShouldResolveWithoutRequestingResources()
     {
         var registry = CreateConsoleRegistry();
         var categoryId = registry.RegisterCategory(
             "package.diagnostics", "Diagnostics", description: "Inspect package runtime behavior.");
-        registry.RegisterPage<TestPage>(
-            "package/runtime", "Runtime", categoryId: categoryId, addToNav: true,
-            description: "Trace operations and failures.");
+        registry.AddPage<TestPage>(new()
+        {
+            Title = UIRegistryText.Literal("Runtime"),
+            Description = UIRegistryText.Literal("Trace operations and failures."),
+            Navigation = [new(categoryId)]
+        });
         registry.Seal();
         var catalog = new HostLocalizationCatalog("host");
 
@@ -121,11 +149,15 @@ public sealed class PageRegistryTests
     }
 
     [Fact]
-    public void RegisterPage_WhenDescriptionsAreOmitted_ShouldPublishNoDescription()
+    public void AddPage_WhenDescriptionsAreOmitted_ShouldPublishNoDescription()
     {
         var registry = CreateConsoleRegistry();
         var categoryId = registry.RegisterCategory("package.extra", "Extra");
-        registry.RegisterPage<TestPage>("package/extra", "Extra", categoryId: categoryId, addToNav: true);
+        registry.AddPage<TestPage>(new()
+        {
+            Title = UIRegistryText.Literal("Extra"),
+            Navigation = [new(categoryId)]
+        });
         registry.Seal();
         var catalog = new HostLocalizationCatalog("host");
 
@@ -148,46 +180,54 @@ public sealed class PageRegistryTests
         var literalCategory = () => registry.RegisterCategory("package.literal", "Literal", description: blank);
         var localizedCategory = () => registry.RegisterLocalizedCategory<ThirdPartyResource>(
             "package.localized", "Navigation:Category", descriptionKey: blank);
-        var literalPage = () => registry.RegisterPage<TestPage>("literal", "Literal", description: blank);
-        var localizedPage = () => registry.RegisterLocalizedPage<TestPage, ThirdPartyResource>(
-            "localized", "Navigation:Title", descriptionKey: blank);
+        var literalPage = () => registry.AddPage<TestPage>(new()
+        {
+            Title = UIRegistryText.Literal("Literal"),
+            Description = UIRegistryText.Literal(blank)
+        });
+        var localizedPage = () => registry.AddPage<TestPage>(new()
+        {
+            Title = UIRegistryText.Localized<ThirdPartyResource>("Navigation:Title"),
+            Description = UIRegistryText.Localized<ThirdPartyResource>(blank)
+        });
 
         literalCategory.Should().Throw<ArgumentException>().WithParameterName("description");
         localizedCategory.Should().Throw<ArgumentException>().WithParameterName("descriptionKey");
-        literalPage.Should().Throw<ArgumentException>().WithParameterName("description");
-        localizedPage.Should().Throw<ArgumentException>().WithParameterName("descriptionKey");
+        literalPage.Should().Throw<ArgumentException>().WithParameterName("text");
+        localizedPage.Should().Throw<ArgumentException>().WithParameterName("key");
     }
 
     [Fact]
-    public void RegisterLocalizedPage_WithAccessPolicy_ShouldPublishOnePolicyIdentityForPageAndNavigation()
+    public void AddPage_WithAccessPolicy_ShouldPublishOnePolicyIdentityForPageAndNavigation()
     {
         var registry = CreateConsoleRegistry();
-        registry.RegisterLocalizedPage<TestPage, ThirdPartyResource>(
-            "protected",
-            "Navigation:Title",
-            addToNav: true,
-            requiredPermission: "Example.View");
+        registry.AddPage<TestPage>(new()
+        {
+            Title = UIRegistryText.Localized<ThirdPartyResource>("Navigation:Title"),
+            RequiredPermissions = ["Example.View"],
+            Navigation = [new(BuiltInNavigationCategoryIds.Uncategorized)]
+        });
         registry.Seal();
 
         var page = registry.GetRegisteredPages().Single();
         var navigation = registry.GetNavItems().Single();
 
-        page.RequiredPermission.Should().Be("Example.View");
+        page.RequiredPermissions.Should().Equal("Example.View");
         navigation.Page.Should().BeSameAs(page);
     }
 
     [Fact]
-    public void RegisterPage_WhenRequiredPermissionIsInvalid_ShouldRejectStartupRegistration()
+    public void AddPage_WhenRequiredPermissionIsInvalid_ShouldRejectStartupRegistration()
     {
         var registry = CreateConsoleRegistry();
 
-        var act = () => registry.RegisterPage<TestPage>(
-            "invalid-policy",
-            "Invalid policy",
-            requiredPermission: "  ");
+        registry.AddPage<TestPage>(new()
+        {
+            Title = UIRegistryText.Literal("Invalid policy"),
+            RequiredPermissions = ["  "]
+        });
 
-        act.Should().Throw<ArgumentException>()
-            .WithParameterName("requiredPermission");
+        Assert.Throws<ArgumentException>(registry.Seal);
     }
 
     [Fact]
@@ -249,16 +289,16 @@ public sealed class PageRegistryTests
     public void GetNavItems_WhenPageReferencesUnknownCategory_ShouldFailBeforeRouting()
     {
         var registry = CreateConsoleRegistry();
-        registry.RegisterLocalizedPage<TestPage, ThirdPartyResource>(
-            "gacha-pool",
-            "Navigation:Title",
-            categoryId: NavigationCategoryId.Create("Tairitsua.Monica.GachaPool"),
-            addToNav: true);
+        registry.AddPage<TestPage>(new()
+        {
+            Title = UIRegistryText.Localized<ThirdPartyResource>("Navigation:Title"),
+            Navigation = [new(NavigationCategoryId.Create("Tairitsua.Monica.GachaPool"))]
+        });
 
         var act = registry.Seal;
 
         act.Should().Throw<InvalidOperationException>()
-            .WithMessage("*unregistered categories*tairitsua.monica.gachapool*");
+            .WithMessage("*unregistered category*tairitsua.monica.gachapool*");
     }
 
     [Fact]
@@ -334,12 +374,24 @@ public sealed class PageRegistryTests
         var deniedCategoryId = registry.RegisterLocalizedCategory<SecondResource>(
             "package.denied", "Navigation:Denied", parentId: rootId,
             descriptionKey: "Navigation:DeniedDescription");
-        registry.RegisterPage<TestPage>("permitted/zeta", "Zeta", categoryId: leafCategoryId, addToNav: true, navOrder: 20);
-        registry.RegisterPage<TestPage>("permitted/alpha", "Alpha", categoryId: leafCategoryId, addToNav: true, navOrder: 10);
-        registry.RegisterPage<TestPage>("denied", "Denied", categoryId: deniedCategoryId, addToNav: true);
+        registry.AddPage<PermittedZetaPage>(new()
+        {
+            Title = UIRegistryText.Literal("Zeta"),
+            Navigation = [new(leafCategoryId, Order: 20)]
+        });
+        registry.AddPage<PermittedAlphaPage>(new()
+        {
+            Title = UIRegistryText.Literal("Alpha"),
+            Navigation = [new(leafCategoryId, Order: 10)]
+        });
+        registry.AddPage<DeniedPage>(new()
+        {
+            Title = UIRegistryText.Literal("Denied"),
+            Navigation = [new(deniedCategoryId)]
+        });
         registry.Seal();
         var catalog = new HostLocalizationCatalog("host");
-        var authorizedItems = registry.GetNavItems().Where(item => item.Href.StartsWith("permitted/", StringComparison.Ordinal)).ToArray();
+        var authorizedItems = registry.GetNavItems().Where(item => item.Route.StartsWith("permitted/", StringComparison.Ordinal)).ToArray();
 
         var tree = NavigationTreeBuilder.Build(registry.GetNavigationCategories(), authorizedItems, catalog);
 
@@ -355,18 +407,18 @@ public sealed class PageRegistryTests
         var leaf = branch.Children.Should().ContainSingle().Subject;
         leaf.Id.Should().Be(leafCategoryId);
         NavigationTreeBuilder.Flatten(tree).Select(static item => item.Href)
-            .Should().Equal("permitted/alpha", "permitted/zeta");
+            .Should().Equal("/permitted/alpha", "/permitted/zeta");
         catalog.RequestedResourceTypes.Should().NotContain(typeof(SecondResource));
     }
 
     [Fact]
-    public void RegisterPage_WhenRegistryIsSealed_ShouldRejectLateMutation()
+    public void AddPage_WhenRegistryIsSealed_ShouldRejectLateMutation()
     {
         var registry = CreateConsoleRegistry();
-        registry.RegisterPage<TestPage>("first", "First page");
+        registry.AddPage<TestPage>(new() { Title = UIRegistryText.Literal("First page") });
         registry.Seal();
 
-        var act = () => registry.RegisterPage<SecondTestPage>("second", "Second page");
+        var act = () => registry.AddPage<SecondTestPage>(new() { Title = UIRegistryText.Literal("Second page") });
 
         act.Should().Throw<InvalidOperationException>()
             .WithMessage("*sealed*application startup*");
@@ -378,7 +430,11 @@ public sealed class PageRegistryTests
     public void IsComponentEnabled_WhenModuleAssemblyIsDiscovered_ShouldAdmitOnlyRegisteredTypes(bool addToNav)
     {
         var registry = CreateConsoleRegistry();
-        registry.RegisterPage<TestPage>("first", "First page", addToNav: addToNav);
+        registry.AddPage<TestPage>(new()
+        {
+            Title = UIRegistryText.Literal("First page"),
+            Navigation = addToNav ? [new(BuiltInNavigationCategoryIds.Uncategorized)] : []
+        });
         registry.Seal();
 
         Assert.Equal(typeof(TestPage).Assembly, Assert.Single(registry.GetAdditionalAssemblies()));
@@ -460,11 +516,12 @@ public sealed class PageRegistryTests
     public void ResolveText_WhenResourceDoesNotContainKey_ShouldUseRegisteredFallback()
     {
         var registry = CreateConsoleRegistry();
-        registry.RegisterLocalizedPage<TestPage, ThirdPartyResource>(
-            "gacha-pool",
-            "Navigation:Title",
-            addToNav: true,
-            descriptionKey: "Navigation:PageDescription");
+        registry.AddPage<TestPage>(new()
+        {
+            Title = UIRegistryText.Localized<ThirdPartyResource>("Navigation:Title"),
+            Description = UIRegistryText.Localized<ThirdPartyResource>("Navigation:PageDescription"),
+            Navigation = [new(BuiltInNavigationCategoryIds.Uncategorized)]
+        });
         registry.Seal();
         var catalog = new HostLocalizationCatalog("host", resourceNotFound: true);
         var navigationItem = registry.GetNavItems().Single();
@@ -475,15 +532,16 @@ public sealed class PageRegistryTests
     }
 
     [Fact]
-    public void RegisterPage_WhenAnotherComponentOwnsTheRoute_ShouldRejectCollision()
+    public void Seal_WhenAnotherComponentOwnsTheRoute_ShouldRejectCollision()
     {
         var registry = CreateConsoleRegistry();
-        registry.RegisterPage<TestPage>("/shared", "First page");
+        registry.AddPage<TestPage>(new() { Title = UIRegistryText.Literal("First page") });
 
-        var act = () => registry.RegisterPage<SecondTestPage>("SHARED", "Second page");
+        registry.AddPage<CollisionPage>(new() { Title = UIRegistryText.Literal("Second page") });
+        var act = registry.Seal;
 
         act.Should().Throw<InvalidOperationException>()
-            .WithMessage("*/SHARED*TestPage*SecondTestPage*");
+            .WithMessage("*/MOD-A/OVERVIEW*TestPage*CollisionPage*");
     }
 
     [Fact]
@@ -499,23 +557,31 @@ public sealed class PageRegistryTests
         readBeforeSeal.Should().Throw<InvalidOperationException>()
             .WithMessage("*not available*startup registration*");
         checkBeforeSeal.Should().Throw<InvalidOperationException>();
-        contributor.RegisterPage<TestPage>("first", "First page");
+        contributor.AddPage<TestPage>(new() { Title = UIRegistryText.Literal("First page") });
         registry.Seal();
         catalog.GetRegisteredPages().Should().ContainSingle();
-        typeof(INavigationRegistryBuilder).GetMethods()
-            .Should().OnlyContain(method => method.Name.StartsWith("Register", StringComparison.Ordinal));
+        typeof(INavigationRegistryBuilder).GetMethods().Select(method => method.Name)
+            .Should().BeEquivalentTo("RegisterCategory", "RegisterLocalizedCategory", "AddPage");
     }
 
     [Fact]
     public void GetNavItems_WhenOrdersMatch_ShouldUseRouteAsDeterministicTieBreaker()
     {
         var registry = CreateConsoleRegistry();
-        registry.RegisterPage<SecondTestPage>("zeta", "Zeta", addToNav: true, navOrder: 30);
-        registry.RegisterPage<TestPage>("alpha", "Alpha", addToNav: true, navOrder: 30);
+        registry.AddPage<ZetaPage>(new()
+        {
+            Title = UIRegistryText.Literal("Zeta"),
+            Navigation = [new(BuiltInNavigationCategoryIds.Uncategorized, Order: 30)]
+        });
+        registry.AddPage<AlphaPage>(new()
+        {
+            Title = UIRegistryText.Literal("Alpha"),
+            Navigation = [new(BuiltInNavigationCategoryIds.Uncategorized, Order: 30)]
+        });
         registry.Seal();
 
         registry.GetNavItems().Select(static item => item.Href)
-            .Should().ContainInOrder("alpha", "zeta");
+            .Should().ContainInOrder("/alpha", "/zeta");
     }
 
     [Fact]
@@ -550,13 +616,13 @@ public sealed class PageRegistryTests
             {
                 options.ConfigureNavigation(static registry =>
                 {
-                    registry.RegisterPage<HostFirstPage>("host/first", "Host First");
-                    registry.RegisterPage<HostSecondPage>("host/second", "Host Second");
+                    registry.AddPage<HostFirstPage>(new() { Title = UIRegistryText.Literal("Host First") });
+                    registry.AddPage<HostSecondPage>(new() { Title = UIRegistryText.Literal("Host Second") });
                 });
                 options.ConfigureNavigation(static registry =>
                 {
-                    registry.RegisterPage<HostGroupedFirstPage>("host/grouped-a", "Host Grouped A");
-                    registry.RegisterPage<HostGroupedSecondPage>("host/grouped-b", "Host Grouped B");
+                    registry.AddPage<HostGroupedFirstPage>(new() { Title = UIRegistryText.Literal("Host Grouped A") });
+                    registry.AddPage<HostGroupedSecondPage>(new() { Title = UIRegistryText.Literal("Host Grouped B") });
                 }, focusScope: "host.workbench");
             });
         });
@@ -567,8 +633,12 @@ public sealed class PageRegistryTests
 
         var pages = app.Services.GetRequiredService<IPageCatalog>()
             .GetRegisteredPages()
-            .ToDictionary(static page => page.Route, StringComparer.OrdinalIgnoreCase);
+            .ToDictionary(static page => page.PrimaryRoute!, StringComparer.OrdinalIgnoreCase);
 
+        pages["mod-a/overview"].OwnerModuleType.Should().Be(typeof(FirstFocusScopeTestModule));
+        pages["mod-b/delegated"].OwnerModuleType.Should().Be(typeof(SecondFocusScopeTestModule));
+        pages["host/first"].OwnerModuleType.Should().BeNull();
+        pages["host/grouped-b"].OwnerModuleType.Should().BeNull();
         pages["mod-a/overview"].FocusScope.Should().Be(typeof(FirstFocusScopeTestModule).FullName);
         pages["mod-a/detail"].FocusScope.Should().Be(typeof(FirstFocusScopeTestModule).FullName);
         pages["mod-a/delegated"].FocusScope.Should().Be(typeof(FirstFocusScopeTestModule).FullName);
@@ -576,7 +646,7 @@ public sealed class PageRegistryTests
         pages["mod-b/delegated"].FocusScope.Should().Be(typeof(SecondFocusScopeTestModule).FullName);
         pages["mod-a/delegated"].FocusScope.Should().NotBe(pages["mod-b/delegated"].FocusScope);
 
-        // Host-level contributions without an explicit focusScope scope per route instead of collapsing into a single host type.
+        // Host contributions scope each page independently unless a shared scope is supplied.
         pages["host/first"].FocusScope.Should().Be("host/first");
         pages["host/second"].FocusScope.Should().Be("host/second");
         pages["host/grouped-a"].FocusScope.Should().Be("host.workbench");
@@ -591,10 +661,10 @@ public sealed class PageRegistryTests
         SecondModuleContributor.RegisterShared(consoleOptions, "shared.workbench");
 
         var registry = CreateConsoleRegistry();
-        consoleOptions.ApplyNavigation(registry);
+        consoleOptions.ApplyNavigation(registry, _ => true);
         registry.Seal();
 
-        var pages = registry.GetRegisteredPages().ToDictionary(static page => page.Route, StringComparer.OrdinalIgnoreCase);
+        var pages = registry.GetRegisteredPages().ToDictionary(static page => page.PrimaryRoute!, StringComparer.OrdinalIgnoreCase);
 
         pages["shared/primary"].FocusScope.Should().Be("shared.workbench");
         pages["shared/companion"].FocusScope.Should().Be("shared.workbench");
@@ -611,13 +681,11 @@ public sealed class PageRegistryTests
         var registry = CreateConsoleRegistry();
         var options = new ModuleUIConsoleOption();
 
-        var literalPage = () => registry.RegisterPage<TestPage>("literal", "Literal", focusScope: invalidScope);
-        var localizedPage = () => registry.RegisterLocalizedPage<TestPage, ThirdPartyResource>(
-            "localized", "Navigation:Title", focusScope: invalidScope);
+        registry.AddPage<TestPage>(new() { Title = UIRegistryText.Literal("Literal"), FocusScope = invalidScope });
         var contribution = () => options.ConfigureNavigation(static _ => { }, focusScope: invalidScope);
 
-        literalPage.Should().Throw<ArgumentException>().WithParameterName("focusScope");
-        localizedPage.Should().Throw<ArgumentException>().WithParameterName("focusScope");
+        var seal = registry.Seal;
+        seal.Should().Throw<ArgumentException>().WithParameterName("focusScope");
         contribution.Should().Throw<ArgumentException>().WithParameterName("focusScope");
     }
 
@@ -670,23 +738,59 @@ public sealed class PageRegistryTests
         ScopeOf<RAGChunkersPage>().Should().Be(ScopeOf<KnowledgeBaseManagePage>());
     }
 
+    [Route("/MOD-A/OVERVIEW/")]
+    private sealed class CollisionPage : ComponentBase;
+
+    [Route("/mod-a/overview")]
     private sealed class TestPage : ComponentBase;
 
+    [Route("/mod-a/detail")]
     private sealed class SecondTestPage : ComponentBase;
 
+    [Route("/mod-a/delegated")]
     private sealed class ThirdTestPage : ComponentBase;
 
+    [Route("/mod-b/overview")]
     private sealed class FourthTestPage : ComponentBase;
 
+    [Route("/mod-b/delegated")]
     private sealed class FifthTestPage : ComponentBase;
 
+    [Route("/host/first")]
     private sealed class HostFirstPage : ComponentBase;
 
+    [Route("/host/second")]
     private sealed class HostSecondPage : ComponentBase;
 
+    [Route("/host/grouped-a")]
     private sealed class HostGroupedFirstPage : ComponentBase;
 
+    [Route("/host/grouped-b")]
     private sealed class HostGroupedSecondPage : ComponentBase;
+
+    [Route("/shared/primary")]
+    private sealed class PrimaryPage : ComponentBase;
+
+    [Route("/shared/standalone")]
+    private sealed class StandalonePage : ComponentBase;
+
+    [Route("/shared/companion")]
+    private sealed class CompanionPage : ComponentBase;
+
+    [Route("/permitted/zeta")]
+    private sealed class PermittedZetaPage : ComponentBase;
+
+    [Route("/permitted/alpha")]
+    private sealed class PermittedAlphaPage : ComponentBase;
+
+    [Route("/denied")]
+    private sealed class DeniedPage : ComponentBase;
+
+    [Route("/alpha")]
+    private sealed class AlphaPage : ComponentBase;
+
+    [Route("/zeta")]
+    private sealed class ZetaPage : ComponentBase;
 
     private sealed class FirstFocusScopeTestModuleOption : ModuleOptions<FirstFocusScopeTestModule>;
 
@@ -699,17 +803,17 @@ public sealed class PageRegistryTests
             {
                 options.ConfigureNavigation(RegisterStatic);
                 options.ConfigureNavigation(registry =>
-                    registry.RegisterPage<SecondTestPage>("mod-a/detail", detailTitle));
+                    registry.AddPage<SecondTestPage>(new() { Title = UIRegistryText.Literal(detailTitle) }));
                 options.ConfigureNavigation(ExternalNavigationHelper.RegisterModADelegated);
             });
         }
 
         private static void RegisterStatic(INavigationRegistryBuilder registry) =>
-            registry.RegisterPage<TestPage>(
-                "mod-a/overview",
-                "Overview",
-                categoryId: BuiltInNavigationCategoryIds.Documentation,
-                addToNav: true);
+            registry.AddPage<TestPage>(new()
+            {
+                Title = UIRegistryText.Literal("Overview"),
+                Navigation = [new(BuiltInNavigationCategoryIds.Documentation)]
+            });
     }
 
     private sealed class SecondFocusScopeTestModuleOption : ModuleOptions<SecondFocusScopeTestModule>;
@@ -721,11 +825,11 @@ public sealed class PageRegistryTests
             module.Require<ModuleUIConsole, ModuleUIConsoleOption>(static options =>
             {
                 options.ConfigureNavigation(static registry =>
-                    registry.RegisterPage<FourthTestPage>(
-                        "mod-b/overview",
-                        "Module B Overview",
-                        categoryId: BuiltInNavigationCategoryIds.Documentation,
-                        addToNav: true));
+                    registry.AddPage<FourthTestPage>(new()
+                    {
+                        Title = UIRegistryText.Literal("Module B Overview"),
+                        Navigation = [new(BuiltInNavigationCategoryIds.Documentation)]
+                    }));
                 options.ConfigureNavigation(ExternalNavigationHelper.RegisterModBDelegated);
             });
         }
@@ -734,10 +838,10 @@ public sealed class PageRegistryTests
     private static class ExternalNavigationHelper
     {
         public static void RegisterModADelegated(INavigationRegistryBuilder registry) =>
-            registry.RegisterPage<ThirdTestPage>("mod-a/delegated", "Delegated A");
+            registry.AddPage<ThirdTestPage>(new() { Title = UIRegistryText.Literal("Delegated A") });
 
         public static void RegisterModBDelegated(INavigationRegistryBuilder registry) =>
-            registry.RegisterPage<FifthTestPage>("mod-b/delegated", "Delegated B");
+            registry.AddPage<FifthTestPage>(new() { Title = UIRegistryText.Literal("Delegated B") });
     }
 
     private sealed class FirstModuleContributor
@@ -746,11 +850,12 @@ public sealed class PageRegistryTests
         {
             options.ConfigureNavigation(static registry =>
             {
-                registry.RegisterPage<TestPage>("shared/primary", "Primary");
-                registry.RegisterPage<ThirdTestPage>(
-                    "shared/standalone",
-                    "Standalone",
-                    focusScope: " /standalone.scope/ ");
+                registry.AddPage<PrimaryPage>(new() { Title = UIRegistryText.Literal("Primary") });
+                registry.AddPage<StandalonePage>(new()
+                {
+                    Title = UIRegistryText.Literal("Standalone"),
+                    FocusScope = " /standalone.scope/ "
+                });
             }, focusScope: sharedScope);
         }
     }
@@ -760,7 +865,7 @@ public sealed class PageRegistryTests
         public static void RegisterShared(ModuleUIConsoleOption options, string sharedScope)
         {
             options.ConfigureNavigation(static registry =>
-                registry.RegisterPage<SecondTestPage>("shared/companion", "Companion"),
+                registry.AddPage<CompanionPage>(new() { Title = UIRegistryText.Literal("Companion") }),
                 focusScope: sharedScope);
         }
     }
@@ -773,6 +878,8 @@ public sealed class PageRegistryTests
         : ILocalizationCatalog
     {
         public List<Type> RequestedResourceTypes { get; } = [];
+
+        public bool IsRegistered(Type resourceType) => resourceType == typeof(ThirdPartyResource) || resourceType == typeof(SecondResource);
 
         public IStringLocalizer For<TResource>() where TResource : class, ILocalizationResource
         {

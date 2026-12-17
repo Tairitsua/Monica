@@ -77,6 +77,17 @@ ADD_RESOURCE_PATTERN = re.compile(
     r'(?P<resource>(?:global::)?[A-Za-z_][A-Za-z0-9_]*(?:(?:::|\.)[A-Za-z_][A-Za-z0-9_]*)*)'
     r'\s*>',
 )
+CSHARP_TOKEN_PATTERN = re.compile(
+    r'(?P<comment>//[^\r\n]*|/\*[\s\S]*?\*/)'
+    r'|(?P<raw_quotes>"{3,})[\s\S]*?(?P=raw_quotes)'
+    r'|@"(?:""|[^"])*"|"(?:\\.|[^"\\])*"|\'(?:\\.|[^\'\\])*\'',
+)
+REGISTRY_CALL_PATTERN = re.compile(
+    r'\bUIRegistryText\s*\.\s*(?P<factory>Localized|Literal)\s*(?=[<(])'
+    r'|\.\s*(?P<registration>AddPage|RegisterLocalizedCategory|'
+    r'RegisterLocalizedComponent|RegisterLocalizedPage|RegisterPage)\s*(?=<)',
+)
+RETIRED_PAGE_METHODS = {'RegisterLocalizedComponent', 'RegisterLocalizedPage', 'RegisterPage'}
 
 
 class Colors:
@@ -210,11 +221,8 @@ class LocalizationValidator:
                 module_text = module_file.read_text(encoding='utf-8')
             except OSError:
                 continue
-            if (
-                'RegisterLocalizedPage<' in module_text
-                or 'RegisterLocalizedComponent<' in module_text
-                or UI_MODULE_MARKER_PATTERN.search(module_text)
-            ):
+            code = self._mask_csharp_tokens(module_text, literals=True)
+            if REGISTRY_CALL_PATTERN.search(code) or UI_MODULE_MARKER_PATTERN.search(code):
                 return True
 
         return False
@@ -278,7 +286,10 @@ class LocalizationValidator:
             print(f'Warning: Could not read {source_file}: {exc}', file=sys.stderr)
             return
 
-        masked_content = self._mask_comments(content)
+        masked_content = (
+            self._mask_csharp_tokens(content, literals=False)
+            if source_file.suffix == '.cs' else self._mask_comments(content)
+        )
         relative_path = self._relative_path(source_file)
         declarations: Dict[str, Tuple[str, Optional[str]]] = {}
         for declaration in LOCALIZER_DECLARATION_PATTERN.finditer(masked_content):
@@ -344,14 +355,8 @@ class LocalizationValidator:
             context_resources.update(self.project_resources.get(project_path.resolve(), []))
 
         registration_ranges = [
-            (start, end)
-            for marker in (
-                'RegisterLocalizedPage<',
-                'RegisterLocalizedCategory<',
-                'RegisterLocalizedComponent<',
-            )
-            for start, _, _, end in self._extract_generic_calls(masked_content, marker)
-        ]
+            (start, end) for _, start, end, _, _ in self._extract_registry_calls(masked_content)
+        ] if source_file.suffix == '.cs' else []
         ignored_ranges = registration_ranges + [access.span() for access in localizer_accesses]
         self._scan_indirect_key_literals(
             masked_content,
@@ -375,6 +380,14 @@ class LocalizationValidator:
                 masked_content,
             )
         return masked_content
+
+    @staticmethod
+    def _mask_csharp_tokens(content: str, *, literals: bool) -> str:
+        return CSHARP_TOKEN_PATTERN.sub(
+            lambda match: re.sub(r'[^\r\n]', ' ', match[0])
+            if literals or match['comment'] else match[0],
+            content,
+        )
 
     def _record_resource_usage(
         self,
@@ -581,7 +594,7 @@ class LocalizationValidator:
             return None
 
     def scan_navigation_registration_keys(self) -> None:
-        """Route page and category registration keys to their explicit resource markers."""
+        """Route page, navigation-item and category keys to their explicit resource markers."""
         for project_path in self.ui_projects:
             registered_resource_types = self._discover_registered_resource_types(project_path)
             for cs_file in self._walk_files(project_path, ('.cs',)):
@@ -591,96 +604,53 @@ class LocalizationValidator:
                     print(f'Warning: Could not read {cs_file}: {exc}', file=sys.stderr)
                     continue
 
-                masked_content = self._mask_comments(content)
+                masked_content = self._mask_csharp_tokens(content, literals=False)
                 relative_path = self._relative_path(cs_file)
-                legacy_index = masked_content.find('RegisterLocalizedComponent<')
-                if legacy_index >= 0:
-                    line_number = masked_content.count('\n', 0, legacy_index) + 1
-                    self.resource_resolution_errors.add(
-                        'Legacy RegisterLocalizedComponent usage is not allowed at '
-                        f'{relative_path}:{line_number}. Use RegisterLocalizedPage<TPage, TResource> '
-                        'and a stable navigation category identifier.'
-                    )
-
-                page_calls = self._extract_generic_calls(masked_content, 'RegisterLocalizedPage<')
-                for start_index, generic_arguments, argument_block, _ in page_calls:
-                    line_number = masked_content.count('\n', 0, start_index) + 1
-                    if len(generic_arguments) != 2:
-                        self.resource_resolution_errors.add(
-                            'RegisterLocalizedPage must declare both TPage and TResource at '
-                            f'{relative_path}:{line_number}.'
-                        )
-                        continue
-
-                    resource_type = self._simple_type_name(generic_arguments[1])
-                    args = self._split_top_level_args(argument_block)
-                    display_name = self._find_string_argument(args, 1, 'displayNameKey')
-
-                    if display_name:
-                        self._record_registration_key(
-                            project_path,
-                            resource_type,
-                            display_name,
-                            relative_path,
-                            line_number,
-                            'displayNameKey',
-                            registered_resource_types,
-                        )
-                    description = self._find_string_argument(args, 7, 'descriptionKey')
-                    if description:
-                        self._record_registration_key(
-                            project_path,
-                            resource_type,
-                            description,
-                            relative_path,
-                            line_number,
-                            'descriptionKey',
-                            registered_resource_types,
-                        )
-
-                category_calls = self._extract_generic_calls(
+                for method, start_index, _, generic_arguments, argument_block in self._extract_registry_calls(
                     masked_content,
-                    'RegisterLocalizedCategory<',
-                )
-                for start_index, generic_arguments, argument_block, _ in category_calls:
+                ):
                     line_number = masked_content.count('\n', 0, start_index) + 1
-                    if len(generic_arguments) != 1:
+                    location = f'{relative_path}:{line_number}'
+                    if method in RETIRED_PAGE_METHODS:
                         self.resource_resolution_errors.add(
-                            'RegisterLocalizedCategory must declare exactly one TResource at '
-                            f'{relative_path}:{line_number}.'
+                            f'Retired {method} usage at {location}. Use AddPage<TPage> with '
+                            'UIRegistryText.Localized<TResource> or UIRegistryText.Literal.'
+                        )
+                    if method not in {'Localized', 'RegisterLocalizedCategory'}:
+                        continue
+                    if len(generic_arguments) != 1:
+                        name = 'UIRegistryText.Localized' if method == 'Localized' else method
+                        self.resource_resolution_errors.add(
+                            f'{name} must declare exactly one TResource at {location}.'
                         )
                         continue
 
-                    resource_type = self._simple_type_name(generic_arguments[0])
                     args = self._split_top_level_args(argument_block)
-                    display_name = self._find_string_argument(args, 1, 'displayNameKey')
-                    if display_name:
-                        self._record_registration_key(
-                            project_path,
-                            resource_type,
-                            display_name,
-                            relative_path,
-                            line_number,
-                            'categoryDisplayNameKey',
-                            registered_resource_types,
-                        )
-                    description = self._find_string_argument(args, 5, 'descriptionKey')
-                    if description:
-                        self._record_registration_key(
-                            project_path,
-                            resource_type,
-                            description,
-                            relative_path,
-                            line_number,
-                            'categoryDescriptionKey',
-                            registered_resource_types,
-                        )
+                    if method == 'Localized':
+                        keys = {'localizedKey': self._find_string_argument(args, 0, 'key')}
+                    else:
+                        keys = {
+                            'categoryDisplayNameKey': self._find_string_argument(args, 1, 'displayNameKey'),
+                            'categoryDescriptionKey': self._find_string_argument(args, 5, 'descriptionKey'),
+                        }
+                    # Generic registry helpers forward key parameters to the concrete registration.
+                    if all(key is None for key in keys.values()):
+                        continue
+                    resource_type = self._simple_type_name(generic_arguments[0])
+                    resource_path = self._resolve_registration_resource(
+                        project_path, resource_type, location, registered_resource_types,
+                    )
+                    for role, key in keys.items():
+                        if key is not None:
+                            self.module_resource_used_keys[(resource_path, key)].append(
+                                (relative_path, line_number, f'{resource_type}.{role}')
+                            )
 
     def _discover_registered_resource_types(self, project_path: Path) -> Set[str]:
         registered: Set[str] = set()
         for source_file in self._walk_files(project_path, ('.cs',)):
             try:
-                content = self._mask_comments(source_file.read_text(encoding='utf-8'))
+                content = self._mask_csharp_tokens(source_file.read_text(encoding='utf-8'), literals=True)
             except OSError:
                 continue
             registered.update(
@@ -689,33 +659,26 @@ class LocalizationValidator:
             )
         return registered
 
-    def _record_registration_key(
+    def _resolve_registration_resource(
         self,
         project_path: Path,
         resource_type: str,
-        key: str,
-        relative_path: str,
-        line_number: int,
-        role: str,
+        location: str,
         registered_resource_types: Set[str],
-    ) -> None:
-        location = (relative_path, line_number, role)
+    ) -> str:
         resource_path = self._resolve_resource_type(project_path, resource_type)
         if resource_path is None:
             resource_path = f'<unresolved:{resource_type}>'
             self.resource_resolution_errors.add(
-                f'Could not resolve registration resource {resource_type} at '
-                f'{relative_path}:{line_number}.'
+                f'Could not resolve registration resource {resource_type} at {location}.'
             )
         if resource_type not in registered_resource_types:
             self.resource_resolution_errors.add(
                 f'Navigation resource {resource_type} is not registered through '
                 f'AddResource<{resource_type}>() in project {project_path.name}; '
-                f'used at {relative_path}:{line_number}.'
+                f'used at {location}.'
             )
-        self.module_resource_used_keys[(resource_path, key)].append(
-            (relative_path, line_number, f'{resource_type}.{role}')
-        )
+        return resource_path
 
     def _resolve_resource_type(self, project_path: Path, resource_type: str) -> Optional[str]:
         simple_name = self._simple_type_name(resource_type)
@@ -733,104 +696,55 @@ class LocalizationValidator:
     def _simple_type_name(type_name: str) -> str:
         return type_name.replace('global::', '').replace('::', '.').split('.')[-1].strip()
 
-    def _extract_generic_calls(
+    def _extract_registry_calls(
         self,
         content: str,
-        marker: str,
-    ) -> List[Tuple[int, List[str], str, int]]:
-        results: List[Tuple[int, List[str], str, int]] = []
-        index = 0
-        while True:
-            start = content.find(marker, index)
-            if start == -1:
-                break
-
-            generic_open = start + len(marker) - 1
-            generic_close = self._find_matching_angle_bracket(content, generic_open)
-            if generic_close == -1:
-                break
-
-            generic_arguments = self._split_top_level_args(
-                content[generic_open + 1:generic_close]
-            )
-            open_parenthesis = content.find('(', generic_close)
-            if open_parenthesis == -1:
-                break
-            close_parenthesis = self._find_matching_parenthesis(content, open_parenthesis)
-            if close_parenthesis == -1:
-                break
-
-            results.append(
-                (
-                    start,
-                    generic_arguments,
-                    content[open_parenthesis + 1:close_parenthesis],
-                    close_parenthesis + 1,
-                )
-            )
-            index = close_parenthesis + 1
-        return results
-
-    @staticmethod
-    def _find_matching_angle_bracket(content: str, start_index: int) -> int:
-        depth = 0
-        for index in range(start_index, len(content)):
-            if content[index] == '<':
-                depth += 1
-            elif content[index] == '>':
-                depth -= 1
-                if depth == 0:
-                    return index
-        return -1
-
-    @staticmethod
-    def _find_matching_parenthesis(content: str, start_index: int) -> int:
-        depth = 0
-        in_string = False
-        escape = False
-        for index in range(start_index, len(content)):
-            char = content[index]
-            if in_string:
-                if escape:
-                    escape = False
-                elif char == '\\':
-                    escape = True
-                elif char == '"':
-                    in_string = False
+    ) -> Iterable[Tuple[str, int, int, List[str], str]]:
+        code = self._mask_csharp_tokens(content, literals=True)
+        for match in REGISTRY_CALL_PATTERN.finditer(code):
+            current = match.end()
+            generic_arguments = []
+            if code[current] == '<':
+                close_angle = self._find_closing_delimiter(code, current, '<', '>')
+                if close_angle == -1:
+                    continue
+                generic_arguments = self._split_top_level_args(content[current + 1:close_angle])
+                current = close_angle + 1
+                while current < len(code) and code[current].isspace():
+                    current += 1
+            if current >= len(code) or code[current] != '(':
                 continue
-            if char == '"':
-                in_string = True
-            elif char == '(':
+            close_parenthesis = self._find_closing_delimiter(code, current, '(', ')')
+            if close_parenthesis == -1:
+                continue
+            yield (
+                match['factory'] or match['registration'],
+                match.start(),
+                close_parenthesis + 1,
+                generic_arguments,
+                content[current + 1:close_parenthesis],
+            )
+
+    @staticmethod
+    def _find_closing_delimiter(content: str, start_index: int, opening: str, closing: str) -> int:
+        depth = 0
+        for index in range(start_index, len(content)):
+            if content[index] == opening:
                 depth += 1
-            elif char == ')':
+            elif content[index] == closing:
                 depth -= 1
                 if depth == 0:
                     return index
         return -1
 
-    @staticmethod
-    def _split_top_level_args(argument_block: str) -> List[str]:
+    @classmethod
+    def _split_top_level_args(cls, argument_block: str) -> List[str]:
         args: List[str] = []
-        current: List[str] = []
-        in_string = False
-        escape = False
+        start = 0
         depths = {'(': 0, '{': 0, '[': 0, '<': 0}
         closing_to_opening = {')': '(', '}': '{', ']': '[', '>': '<'}
-
-        for char in argument_block:
-            if in_string:
-                current.append(char)
-                if escape:
-                    escape = False
-                elif char == '\\':
-                    escape = True
-                elif char == '"':
-                    in_string = False
-                continue
-            if char == '"':
-                in_string = True
-                current.append(char)
-                continue
+        code = cls._mask_csharp_tokens(argument_block, literals=True)
+        for index, char in enumerate(code):
             if char in depths:
                 depths[char] += 1
             elif char in closing_to_opening:
@@ -838,12 +752,10 @@ class LocalizationValidator:
                 depths[opening] = max(0, depths[opening] - 1)
 
             if char == ',' and all(depth == 0 for depth in depths.values()):
-                args.append(''.join(current).strip())
-                current = []
-            else:
-                current.append(char)
+                args.append(argument_block[start:index].strip())
+                start = index + 1
 
-        tail = ''.join(current).strip()
+        tail = argument_block[start:].strip()
         if tail:
             args.append(tail)
         return args
@@ -873,9 +785,15 @@ class LocalizationValidator:
             if not named_match:
                 return None
             text = named_match.group(1).strip()
-        if text.startswith('"') and text.endswith('"') and len(text) >= 2:
-            return text[1:-1]
-        return None
+        if text.startswith('@"') and text.endswith('"'):
+            return text[2:-1].replace('""', '"')
+        if not text.startswith('"'):
+            return None
+        try:
+            value = json.loads(text)
+        except json.JSONDecodeError:
+            return None
+        return value if isinstance(value, str) else None
 
     def validate_json_integrity(self) -> bool:
         """Validate JSON syntax and leaf structure for every requested culture file."""

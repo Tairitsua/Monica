@@ -1,5 +1,6 @@
-using Monica.UI.Hosting;
+using System.Diagnostics.CodeAnalysis;
 using System.Reflection;
+using Monica.UI.Hosting;
 using Monica.UI.Shell.Models;
 
 namespace Monica.UI.Shell.Support;
@@ -40,7 +41,14 @@ public interface IPageCatalog
     /// <remarks>All aliases share the same owner. Always check enablement before rendering.</remarks>
     UISurface? GetSurface(Type componentType);
 
-    /// <summary>Gets every distinct permission declared by the component's registered route aliases.</summary>
+    /// <summary>Looks up a registered Console page by its exact component type.</summary>
+    bool TryGetRegisteredPage(Type componentType, [NotNullWhen(true)] out PageDefinition? page);
+
+    /// <summary>Looks up an exact registered Razor template, ignoring case and surrounding slashes.</summary>
+    /// <remarks>Includes hidden and parameterized templates. Concrete parameter values are never matched.</remarks>
+    bool TryGetRegisteredPage(string routeTemplate, [NotNullWhen(true)] out PageDefinition? page);
+
+    /// <summary>Gets every distinct permission required by the registered component.</summary>
     /// <remarks>Available after the host seals registrations. Component enablement is evaluated separately.</remarks>
     IReadOnlyList<string> GetRequiredPermissions(Type pageComponentType);
 

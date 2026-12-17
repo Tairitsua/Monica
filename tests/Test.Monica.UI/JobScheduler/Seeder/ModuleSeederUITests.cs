@@ -70,14 +70,14 @@ public sealed class ModuleSeederUITests
             configurePipeline: true,
             useConvenienceEntry: useConvenienceEntry);
         var catalog = app.Services.GetRequiredService<IPageCatalog>();
-        var route = UISeederPage.PAGE_URL.Trim('/');
-        var page = catalog.GetRegisteredPages().Single(definition => definition.Route == route);
+        var route = UISeederPage.PAGE_URL;
+        var page = catalog.GetRegisteredPages().Single(definition => definition.Href == route);
         var navigation = catalog.GetNavItems().Single(item => item.Href == route);
 
         page.ComponentType.Should().Be(typeof(UISeederPage));
         page.DisplayName.ResourceType.Should().Be(typeof(SeederResource));
         page.DisplayName.Key.Should().Be("Navigation:Title");
-        page.RequiredPermission.Should().Be(SeederPermissions.View);
+        page.RequiredPermissions.Should().Equal(SeederPermissions.View);
         navigation.Page.Should().BeSameAs(page);
         navigation.CategoryId.Should().Be(NavigationCategoryId.Create("Monica.JobScheduler.UI.Seeder"));
         catalog.GetNavigationCategories().Single(category => category.Id == navigation.CategoryId)

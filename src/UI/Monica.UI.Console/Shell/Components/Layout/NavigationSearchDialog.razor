@@ -96,7 +96,7 @@
                     var resultIndex = index;
                     var entry = _results[resultIndex];
                     var revision = _entriesRevision;
-                    var route = FormatRoute(entry.Item.Href);
+                    var route = entry.Item.Href;
                     var subCategory = GetSubCategory(entry);
 
                     @if (grouped)
@@ -114,7 +114,7 @@
                         }
                     }
 
-                    <button @key="entry.Item.Href"
+                    <button @key="entry.Item"
                             type="button"
                             class="search-result"
                             id="@ResultId(resultIndex)"
@@ -339,8 +339,6 @@
 
     private int GetCategoryCount(NavigationCategoryId id) =>
         _categoryCounts.GetValueOrDefault(id);
-
-    private static string FormatRoute(string href) => "/" + href.TrimStart('/');
 
     private static string? GetSubCategory(NavigationSearchEntry entry)
     {

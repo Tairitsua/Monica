@@ -1063,19 +1063,17 @@ def create_module(
                 f"    static option => option.AddResource<{resource_name}>());",
                 "module.Require<global::Monica.Modules.ModuleUIConsole, "
                 "global::Monica.Modules.ModuleUIConsoleOption>(\n"
-                "    static option => option.ConfigureNavigation(registry =>\n"
+                "    static option => option.ConfigureNavigation(static registry =>\n"
                 "    {\n"
                 f"        var category = registry.RegisterLocalizedCategory<{resource_name}>(\n"
                 f"            \"{csharp_escape(module.navigation_category_id)}\",\n"
                 "            \"Navigation:Category\",\n"
                 f"            order: {UI_CATEGORY_ORDER_BASE + ui_index});\n"
-                f"        registry.RegisterLocalizedPage<{page_name}, {resource_name}>(\n"
-                f"            \"{route}\",\n"
-                "            \"Navigation:Title\",\n"
-                "            MoIcons.Puzzle,\n"
-                "            categoryId: category,\n"
-                "            addToNav: true,\n"
-                f"            navOrder: {UI_NAV_ORDER_BASE + ui_index});\n"
+                f"        registry.AddPage<{page_name}>(new()\n"
+                "        {\n"
+                f"            Title = UIRegistryText.Localized<{resource_name}>(\"Navigation:Title\"),\n"
+                f"            Navigation = [new(category, MoIcons.Puzzle, {UI_NAV_ORDER_BASE + ui_index})]\n"
+                "        });\n"
                 "    }));",
             ]
         )
@@ -1085,6 +1083,7 @@ def create_module(
                 f"using {package.package_id}.Pages;",
                 "using Monica.Modules;",
                 "using Monica.UI.Icons;",
+                "using Monica.UI.Shell.Models;",
             ]
         )
         create_ui_files(project_dir, package, module, route)
@@ -1399,14 +1398,17 @@ using Monica.UI.Shell.Support;
         var category{index} = pageCatalog.GetNavigationCategories()
             .Single(category => category.Id == categoryId{index});
         var navigationItem{index} = pageCatalog.GetNavItems()
-            .Single(item => item.Href == "{route}");
+            .Single(item => item.Href == "/{route}");
 
-        page{index}.Route.Should().Be("{route}");
+        page{index}.OwnerModuleType.Should().Be(typeof(Module{module.name}));
+        page{index}.RouteTemplates.Should().Equal("{route}");
+        page{index}.PrimaryRoute.Should().Be("{route}");
         page{index}.DisplayName.ResourceType.Should().Be(typeof({module.base_name}Resource));
         page{index}.DisplayName.Key.Should().Be("Navigation:Title");
         category{index}.DisplayName.ResourceType.Should().Be(typeof({module.base_name}Resource));
         category{index}.DisplayName.Key.Should().Be("Navigation:Category");
         category{index}.Order.Should().Be({UI_CATEGORY_ORDER_BASE + index});
+        navigationItem{index}.Page.Should().BeSameAs(page{index});
         navigationItem{index}.CategoryId.Should().Be(categoryId{index});
         navigationItem{index}.Order.Should().Be({UI_NAV_ORDER_BASE + index});
         localizationCatalog.For<{module.base_name}Resource>().Should().NotBeNull();"""

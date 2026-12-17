@@ -98,7 +98,7 @@ Rules:
 - Keep page code thin and move state/orchestration to `UI{Name}/State` or `Support`.
 - Reference `Monica.UI.Console`, use native HTML and isolated `.razor.css` with `--mo-*` theme tokens, and import `Monica.UI.Icons` for `MoIcons`.
 
-Contribute localization and Console pages from the UI module’s `Describe` method.
+Declare `@page "/toolkit-audit"` on `UIAuditPage`. Contribute localization and Console pages from the UI module’s `Describe` method with `Monica.UI.Shell.Models` in scope.
 
 ```csharp
 module.Require<ModuleLocalization, ModuleLocalizationOption>(
@@ -110,13 +110,11 @@ module.Require<ModuleUIConsole, ModuleUIConsoleOption>(
         "Acme.Monica.Toolkit.Audit",
         "Navigation:Category",
         order: 450);
-    registry.RegisterLocalizedPage<UIAuditPage, AuditResource>(
-        "/toolkit-audit",
-        "Navigation:Title",
-        MoIcons.Puzzle,
-        categoryId: category,
-        addToNav: true,
-        navOrder: 80);
+    registry.AddPage<UIAuditPage>(new()
+    {
+        Title = UIRegistryText.Localized<AuditResource>("Navigation:Title"),
+        Navigation = [new(category, MoIcons.Puzzle, 80)]
+    });
 }));
 ```
 
@@ -176,7 +174,7 @@ Do not generate optimistic release automation. Add `releaseGates` only when repo
 - Pure value behavior: direct construction.
 - Module registration/options/dependencies: `MonicaTestApplicationFactory<TDiscoveryAnchor>`.
 - Give every independently published package its own `tests/Test.<PackageId>` project; this intentionally overrides the first-party `Test.Monica.*` convention.
-- Register graph entry modules only in the composition factory so dependency options are proven transitively. For UI modules, resolve the host-owned read-only `IPageCatalog` and assert the contributed page, category, navigation metadata, and module-owned localization resource marker. The write-only `INavigationRegistryBuilder` exists only inside startup contribution callbacks.
+- Register graph entry modules only in the composition factory so dependency options are proven transitively. For UI modules, resolve `IPageCatalog` and use `TryGetRegisteredPage` with the component type. Assert its owner, route templates, category and navigation metadata, and module-owned localization marker. The write-only `INavigationRegistryBuilder` exists only inside startup contribution callbacks.
 - Facade flows: public `Result`/`Result<T>` assertions plus observable boundary state.
 - UI component logic: bUnit.
 - Full visual behavior: bridge host plus Playwright at desktop and narrow widths.

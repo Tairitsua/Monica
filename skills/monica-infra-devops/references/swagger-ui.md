@@ -27,7 +27,7 @@ app.MapMonica();
 
 - With no Shell, the workbench owns its search, theme, culture and toolbar. Add a local navigation button for an explicit return path.
 - Call `monica.AddUIShell()` to enable shared navigation and home resolution. In this composition the default `Standalone` mode starts focused. Choose `SwaggerUiChromeMode.Shell` to show navigation initially. Alt+Shift+F changes focus in the same circuit and keeps request drafts. Ctrl/Cmd+K opens the workbench palette in focus mode or the configured Shell search when visible.
-- `AddToNavigation` defaults to true and adds the documentation category item. `SetAsRootRoute()` opts in to a root redirect to `/swagger`. `/swagger/index.html` redirects to the page, preserving query and mounted PathBase.
+- `UISwaggerPage` owns both routes. Its only concrete route, `/swagger`, is the default destination. `AddToNavigation` defaults to true. Turn it off to hide the Documentation entry while keeping both routes available to authorized callers. `SetAsRootRoute()` opts in to a root redirect to `/swagger`. `/swagger/index.html` redirects to the page, preserving query and mounted PathBase.
 - Both page routes and `/swagger/{documentName}/swagger.json` require `Swagger.View` in every environment. `UseAuth` describes the operation credential scheme. See $monica-infra-web (`references/access-control.md`) for admission.
 - Enabled buttons sort by `Order`. Local paths retain PathBase; absolute HTTP(S) links are supported.
 

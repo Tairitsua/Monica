@@ -63,22 +63,26 @@ public class ModuleSignalRUI : MonicaModule<ModuleSignalRUIOption>, IUIModule
                     parentId: BuiltInNavigationCategoryIds.Debug,
                     icon: MoIcons.Network);
 
-                registry.RegisterLocalizedPage<UISignalRDebugPage, SignalRResource>(
-                    UISignalRDebugPage.PAGE_URL,
-                    "Workspace:Titles:Workbench",
-                    MoIcons.Cable,
-                    category,
-                    addToNav: true,
-                    navOrder: 20,
-                    requiredPermission: SignalRPermissions.View);
-                registry.RegisterLocalizedPage<UISignalRDebugPage, SignalRResource>(
-                    UISignalRDebugPage.SENDS_URL, "Workspace:Titles:Sends", MoIcons.HeartPulse,
-                    category, addToNav: true, navOrder: 21,
-                    requiredPermission: SignalRPermissions.View);
-                registry.RegisterLocalizedPage<UISignalRDebugPage, SignalRResource>(
-                    UISignalRDebugPage.CONNECTIONS_URL, "Workspace:Titles:Connections", MoIcons.Users,
-                    category, addToNav: true, navOrder: 22,
-                    requiredPermission: SignalRPermissions.View);
+                registry.AddPage<UISignalRDebugPage>(new()
+                {
+                    Title = UIRegistryText.Localized<SignalRResource>("Workspace:Titles:Workbench"),
+                    PrimaryRoute = UISignalRDebugPage.PAGE_URL,
+                    RequiredPermissions = [SignalRPermissions.View],
+                    Navigation =
+                    [
+                        new(category, MoIcons.Cable, 20),
+                        new(category, MoIcons.HeartPulse, 21)
+                        {
+                            Route = UISignalRDebugPage.SENDS_URL,
+                            Title = UIRegistryText.Localized<SignalRResource>("Workspace:Titles:Sends")
+                        },
+                        new(category, MoIcons.Users, 22)
+                        {
+                            Route = UISignalRDebugPage.CONNECTIONS_URL,
+                            Title = UIRegistryText.Localized<SignalRResource>("Workspace:Titles:Connections")
+                        }
+                    ]
+                });
             }));
     }
 }

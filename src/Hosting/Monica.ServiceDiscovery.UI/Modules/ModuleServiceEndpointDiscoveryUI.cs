@@ -23,11 +23,13 @@ public sealed class ModuleServiceEndpointDiscoveryUI : MonicaModule<ModuleServic
             var category = n.RegisterLocalizedCategory<ServiceDiscoveryUIResource>(
                 NavigationCategory.Value, "Navigation:Category", 100,
                 parentId: BuiltInNavigationCategoryIds.Monitor, icon: MoIcons.Cloud);
-            n.RegisterLocalizedPage<UIServiceDiscoveryEndpointsPage, ServiceDiscoveryUIResource>(
-                UIServiceDiscoveryEndpointsPage.PAGE_URL, "Workbench:Views:Endpoints:Title", MoIcons.Network,
-                category, addToNav: true, navOrder: 45,
-                descriptionKey: "Workbench:Views:Endpoints:Description",
-                requiredPermission: ServiceDiscoveryPermissions.View);
+            n.AddPage<UIServiceDiscoveryEndpointsPage>(new()
+            {
+                Title = UIRegistryText.Localized<ServiceDiscoveryUIResource>("Workbench:Views:Endpoints:Title"),
+                Description = UIRegistryText.Localized<ServiceDiscoveryUIResource>("Workbench:Views:Endpoints:Description"),
+                RequiredPermissions = [ServiceDiscoveryPermissions.View],
+                Navigation = [new(category, MoIcons.Network, 45)]
+            });
         }, focusScope: NavigationCategory.Value));
     }
 }

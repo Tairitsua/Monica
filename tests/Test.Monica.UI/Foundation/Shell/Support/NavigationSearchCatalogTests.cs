@@ -17,21 +17,36 @@ public sealed class NavigationSearchCatalogTests
     [Fact]
     public async Task CreateEntriesAsync_WhenPoliciesRestrictNavigation_ShouldResolveOnlyAuthorizedDestinations()
     {
-        var registry = new PageRegistry();
+        var registry = TestPagePermissions.Registry(["Allow", "Deny", "Missing"], typeof(DeniedResource));
         ConsoleCategories.Register(registry);
         var root = registry.RegisterCategory("package.operations", "Operations");
         var deniedBranch = registry.RegisterLocalizedCategory<DeniedResource>(
             "package.denied", "Category:Title", parentId: root, descriptionKey: "Category:Description");
-        registry.RegisterPage<TestPage>("public", "Public", categoryId: root, addToNav: true);
-        registry.RegisterPage<PermittedPage>(
-            "permitted", "Permitted", categoryId: root, addToNav: true, requiredPermission: "Allow");
-        registry.RegisterLocalizedPage<DeniedPage, DeniedResource>(
-            "denied", "Page:Title", categoryId: deniedBranch, addToNav: true,
-            requiredPermission: "Deny", descriptionKey: "Page:Description");
-        registry.RegisterLocalizedPage<UnconfiguredPage, DeniedResource>(
-            "missing-policy", "Page:Title", categoryId: deniedBranch, addToNav: true,
-            requiredPermission: "Missing", descriptionKey: "Page:Description");
-        registry.RegisterPage<TestPage>("unlisted", "Unlisted", categoryId: root, addToNav: false);
+        registry.AddPage<PublicPage>(new()
+        {
+            Title = UIRegistryText.Literal("Public"),
+            Navigation = [new(root) { Route = "search/public" }]
+        });
+        registry.AddPage<PermittedPage>(new()
+        {
+            Title = UIRegistryText.Literal("Permitted"),
+            RequiredPermissions = ["Allow"],
+            Navigation = [new(root)]
+        });
+        registry.AddPage<DeniedPage>(new()
+        {
+            Title = UIRegistryText.Localized<DeniedResource>("Page:Title"),
+            Description = UIRegistryText.Localized<DeniedResource>("Page:Description"),
+            RequiredPermissions = ["Deny"],
+            Navigation = [new(deniedBranch)]
+        });
+        registry.AddPage<UnconfiguredPage>(new()
+        {
+            Title = UIRegistryText.Localized<DeniedResource>("Page:Title"),
+            Description = UIRegistryText.Localized<DeniedResource>("Page:Description"),
+            RequiredPermissions = ["Missing"],
+            Navigation = [new(deniedBranch)]
+        });
         registry.Seal();
         await using var services = new ServiceCollection()
             .AddSingleton(TestPagePermissions.Create((permission, _) => Task.FromResult(permission == "Allow")))
@@ -41,26 +56,31 @@ public sealed class NavigationSearchCatalogTests
 
         var entries = await search.CreateEntriesAsync(TestContext.Current.CancellationToken);
 
-        entries.Select(static entry => entry.Item.Href).Should().BeEquivalentTo(new[] { "public", "permitted" });
+        entries.Select(static entry => entry.Item.Href).Should().BeEquivalentTo("/search/public", "/permitted");
         entries.Should().OnlyContain(entry => entry.CategoryBreadcrumb == "Operations");
         localization.RequestedResourceTypes.Should().BeEmpty();
     }
 
-    [Theory]
-    [InlineData("items/{id}")]
-    [InlineData("items/{id:int}")]
-    [InlineData("files/{*path}")]
-    [InlineData("reports/{year?}")]
-    public async Task CreateEntriesAsync_WhenRouteRequiresParameters_ShouldExcludeItBeforeAccessAndLocalization(string route)
+    [Fact]
+    public async Task CreateEntriesAsync_WhenPageHasOnlyParameterizedRoutes_ShouldSkipAccessAndLocalization()
     {
-        var registry = new PageRegistry();
+        var registry = TestPagePermissions.Registry(["Counting"], typeof(TemplateResource));
         ConsoleCategories.Register(registry);
         var category = registry.RegisterCategory("package.records", "Records", description: "Inspect stored records.");
-        registry.RegisterPage<TestPage>("records", "Record list", categoryId: category, addToNav: true);
-        registry.RegisterLocalizedPage<ParameterizedPage, TemplateResource>(
-            route, "Page:Title", categoryId: category, addToNav: true,
-            requiredPermission: "Counting", descriptionKey: "Page:Description");
+        registry.AddPage<RecordsPage>(new()
+        {
+            Title = UIRegistryText.Literal("Record list"),
+            Navigation = [new(category)]
+        });
+        registry.AddPage<ParameterizedPage>(new()
+        {
+            Title = UIRegistryText.Localized<TemplateResource>("Page:Title"),
+            Description = UIRegistryText.Localized<TemplateResource>("Page:Description"),
+            RequiredPermissions = ["Counting"]
+        });
         registry.Seal();
+        Assert.True(registry.TryGetRegisteredPage(typeof(ParameterizedPage), out var page));
+        page.RouteTemplates.Should().BeEquivalentTo("items/{id}", "items/{id:int}", "files/{*path}", "reports/{year?}");
         var evaluations = 0;
         var policy = TestPagePermissions.Create((_, _) => { evaluations++; return Task.FromResult(true); });
         await using var services = new ServiceCollection().AddSingleton(policy).BuildServiceProvider();
@@ -69,7 +89,7 @@ public sealed class NavigationSearchCatalogTests
 
         var entries = await search.CreateEntriesAsync(TestContext.Current.CancellationToken);
 
-        entries.Should().ContainSingle().Which.Item.Href.Should().Be("records");
+        entries.Should().ContainSingle().Which.Item.Href.Should().Be("/records");
         evaluations.Should().Be(0);
         localization.RequestedResourceTypes.Should().BeEmpty();
     }
@@ -84,15 +104,19 @@ public sealed class NavigationSearchCatalogTests
         string pageTitle,
         string pageDescription)
     {
-        var registry = new PageRegistry();
+        var registry = TestPagePermissions.Registry(null, typeof(RootResource), typeof(BranchResource), typeof(PageResource));
         ConsoleCategories.Register(registry);
         var root = registry.RegisterLocalizedCategory<RootResource>("package.operations", "Root:Title");
         var branch = registry.RegisterLocalizedCategory<BranchResource>(
             "package.diagnostics", "Branch:Title", parentId: root);
         var leaf = registry.RegisterLocalizedCategory<BranchResource>(
             "package.memory", "Leaf:Title", parentId: branch);
-        registry.RegisterLocalizedPage<TestPage, PageResource>(
-            "heap", "Page:Title", categoryId: leaf, addToNav: true, descriptionKey: "Page:Description");
+        registry.AddPage<HeapPage>(new()
+        {
+            Title = UIRegistryText.Localized<PageResource>("Page:Title"),
+            Description = UIRegistryText.Localized<PageResource>("Page:Description"),
+            Navigation = [new(leaf)]
+        });
         registry.Seal();
         using var services = new ServiceCollection().BuildServiceProvider();
         var localization = new TestLocalizationCatalog(new Dictionary<Type, IStringLocalizer>
@@ -130,24 +154,33 @@ public sealed class NavigationSearchCatalogTests
     }
 
     [Theory]
-    [InlineData("Page purpose", "Branch capabilities", "Root capabilities", "Page purpose", 0)]
-    [InlineData(null, "Branch capabilities", "Root capabilities", "Branch capabilities", 0)]
-    [InlineData(null, null, "Root capabilities", "Root capabilities", 0)]
-    [InlineData(null, null, null, "Open Destination via Root / Branch.", 1)]
-    public async Task CreateEntriesAsync_WhenDescriptionsAreOptional_ShouldPreferPageThenCategoryThenRootThenLocalizedFallback(
+    [InlineData("Link purpose", "Page purpose", "Branch capabilities", "Root capabilities", "Link purpose", 0)]
+    [InlineData(null, "Page purpose", "Branch capabilities", "Root capabilities", "Page purpose", 0)]
+    [InlineData(null, null, "Branch capabilities", "Root capabilities", "Branch capabilities", 0)]
+    [InlineData(null, null, null, "Root capabilities", "Root capabilities", 0)]
+    [InlineData(null, null, null, null, "Open Destination via Root / Branch.", 1)]
+    public async Task CreateEntriesAsync_WhenDescriptionsAreOptional_ShouldUseTheMostSpecificDescription(
+        string? navigationDescription,
         string? pageDescription,
         string? branchDescription,
         string? rootDescription,
         string expectedDescription,
         int fallbackEvaluations)
     {
-        var registry = new PageRegistry();
+        var registry = TestPagePermissions.Registry();
         ConsoleCategories.Register(registry);
         var root = registry.RegisterCategory("package.root", "Root", description: rootDescription);
         var branch = registry.RegisterCategory(
             "package.branch", "Branch", parentId: root, description: branchDescription);
-        registry.RegisterPage<TestPage>(
-            "destination", "Destination", categoryId: branch, addToNav: true, description: pageDescription);
+        registry.AddPage<DestinationPage>(new()
+        {
+            Title = UIRegistryText.Literal("Destination"),
+            Description = pageDescription is null ? null : UIRegistryText.Literal(pageDescription),
+            Navigation =
+            [
+                new(branch) { Description = navigationDescription is null ? null : UIRegistryText.Literal(navigationDescription) }
+            ]
+        });
         registry.Seal();
         using var services = new ServiceCollection().BuildServiceProvider();
         var fallback = new FallbackLocalizer();
@@ -173,11 +206,33 @@ public sealed class NavigationSearchCatalogTests
             fallback ?? new FallbackLocalizer());
     }
 
-    private sealed class TestPage : ComponentBase;
+    [Route("/search/public")]
+    [Route("/search/unlisted")]
+    private sealed class PublicPage : ComponentBase;
+
+    [Route("/permitted")]
     private sealed class PermittedPage : ComponentBase;
+
+    [Route("/search/denied")]
     private sealed class DeniedPage : ComponentBase;
+
+    [Route("/missing-policy")]
     private sealed class UnconfiguredPage : ComponentBase;
+
+    [Route("/records")]
+    private sealed class RecordsPage : ComponentBase;
+
+    [Route("/items/{id}")]
+    [Route("/items/{id:int}")]
+    [Route("/files/{*path}")]
+    [Route("/reports/{year?}")]
     private sealed class ParameterizedPage : ComponentBase;
+
+    [Route("/heap")]
+    private sealed class HeapPage : ComponentBase;
+
+    [Route("/destination")]
+    private sealed class DestinationPage : ComponentBase;
 
     private sealed class DeniedResource : ILocalizationResource;
 
@@ -193,6 +248,8 @@ public sealed class NavigationSearchCatalogTests
         : ILocalizationCatalog
     {
         public HashSet<Type> RequestedResourceTypes { get; } = [];
+
+        public bool IsRegistered(Type resourceType) => resources?.ContainsKey(resourceType) == true;
 
         public IStringLocalizer For<TResource>() where TResource : class, ILocalizationResource => For(typeof(TResource));
 

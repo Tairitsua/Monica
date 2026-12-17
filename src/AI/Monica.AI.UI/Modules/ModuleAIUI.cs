@@ -64,38 +64,30 @@ public class ModuleAIUI : MonicaModule<ModuleAIUIOption>, IUIModule
 
     private static void RegisterNavigation(INavigationRegistryBuilder registry)
     {
-        registry.RegisterLocalizedPage<ChatPage, AIResource>(
-            ChatPage.PAGE_URL,
-            "Pages:AIChat:Title",
-            MoIcons.Bot,
-            BuiltInNavigationCategoryIds.AI,
-            addToNav: true,
-            navOrder: 1,
-            requiredPermission: AIPermissions.Chat);
-        registry.RegisterLocalizedPage<ProviderManagePage, AIResource>(
-            ProviderManagePage.PAGE_URL,
-            "Pages:AIProviderManage:Title",
-            MoIcons.Network,
-            BuiltInNavigationCategoryIds.AI,
-            addToNav: true,
-            navOrder: 2,
-            requiredPermission: AIPermissions.View);
-        registry.RegisterLocalizedPage<AgentCapabilityManagePage, AIResource>(
-            AgentCapabilityManagePage.PAGE_URL,
-            "Pages:AISkills:Title",
-            MoIcons.Puzzle,
-            BuiltInNavigationCategoryIds.AI,
-            addToNav: true,
-            navOrder: 3,
-            requiredPermission: AIPermissions.View);
-        registry.RegisterLocalizedPage<McpCapabilityManagePage, AIResource>(
-            McpCapabilityManagePage.PAGE_URL,
-            "Pages:AIMcp:Title",
-            MoIcons.Workflow,
-            BuiltInNavigationCategoryIds.AI,
-            addToNav: true,
-            navOrder: 4,
-            requiredPermission: McpPermissions.View);
+        registry.AddPage<ChatPage>(new()
+        {
+            Title = UIRegistryText.Localized<AIResource>("Pages:AIChat:Title"),
+            RequiredPermissions = [AIPermissions.Chat],
+            Navigation = [new(BuiltInNavigationCategoryIds.AI, MoIcons.Bot, 1)]
+        });
+        registry.AddPage<ProviderManagePage>(new()
+        {
+            Title = UIRegistryText.Localized<AIResource>("Pages:AIProviderManage:Title"),
+            RequiredPermissions = [AIPermissions.View],
+            Navigation = [new(BuiltInNavigationCategoryIds.AI, MoIcons.Network, 2)]
+        });
+        registry.AddPage<AgentCapabilityManagePage>(new()
+        {
+            Title = UIRegistryText.Localized<AIResource>("Pages:AISkills:Title"),
+            RequiredPermissions = [AIPermissions.View],
+            Navigation = [new(BuiltInNavigationCategoryIds.AI, MoIcons.Puzzle, 3)]
+        });
+        registry.AddPage<McpCapabilityManagePage>(new()
+        {
+            Title = UIRegistryText.Localized<AIResource>("Pages:AIMcp:Title"),
+            RequiredPermissions = [McpPermissions.View],
+            Navigation = [new(BuiltInNavigationCategoryIds.AI, MoIcons.Workflow, 4)]
+        });
     }
 
     public override void ConfigureServices(ModuleContext<ModuleAIUIOption> context)

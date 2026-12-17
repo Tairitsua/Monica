@@ -62,24 +62,20 @@ public class ModuleLoggingUI : MonicaModule<ModuleLoggingUIOption>, IWebHostRequ
                     parentId: BuiltInNavigationCategoryIds.Monitor,
                     icon: MoIcons.FileText);
 
-                registry.RegisterLocalizedPage<UILoggingMonitorPage, LoggingResource>(
-                    UILoggingMonitorPage.PAGE_URL,
-                    "Pages:LoggingMonitor:Title",
-                    MoIcons.FileText,
-                    category,
-                    addToNav: true,
-                    navOrder: 30,
-                    descriptionKey: "Pages:LoggingMonitor:Description",
-                    requiredPermission: LoggingPermissions.View);
-                registry.RegisterLocalizedPage<UILoggingFilesPage, LoggingResource>(
-                    UILoggingFilesPage.PAGE_URL,
-                    "Pages:LoggingFiles:Title",
-                    MoIcons.FolderOpen,
-                    category,
-                    addToNav: true,
-                    navOrder: 31,
-                    descriptionKey: "Pages:LoggingFiles:Description",
-                    requiredPermission: LoggingPermissions.View);
+                registry.AddPage<UILoggingMonitorPage>(new()
+                {
+                    Title = UIRegistryText.Localized<LoggingResource>("Pages:LoggingMonitor:Title"),
+                    Description = UIRegistryText.Localized<LoggingResource>("Pages:LoggingMonitor:Description"),
+                    RequiredPermissions = [LoggingPermissions.View],
+                    Navigation = [new(category, MoIcons.FileText, 30)]
+                });
+                registry.AddPage<UILoggingFilesPage>(new()
+                {
+                    Title = UIRegistryText.Localized<LoggingResource>("Pages:LoggingFiles:Title"),
+                    Description = UIRegistryText.Localized<LoggingResource>("Pages:LoggingFiles:Description"),
+                    RequiredPermissions = [LoggingPermissions.View],
+                    Navigation = [new(category, MoIcons.FolderOpen, 31)]
+                });
             }));
     }
 

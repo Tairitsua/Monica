@@ -32,24 +32,20 @@ public class ModuleDataChannelUI : MonicaModule<ModuleDataChannelUIOption>, IUIM
                     parentId: BuiltInNavigationCategoryIds.Monitor,
                     icon: MoIcons.Route);
 
-                registry.RegisterLocalizedPage<UIDataChannelPage, DataChannelResource>(
-                    UIDataChannelPage.PAGE_URL,
-                    "Pages:DataChannelManage:Title",
-                    MoIcons.Route,
-                    category,
-                    addToNav: true,
-                    navOrder: 30,
-                    descriptionKey: "Workbench:DirectoryDescription",
-                    requiredPermission: DataChannelPermissions.View);
-                registry.RegisterLocalizedPage<UIDataChannelExceptionsPage, DataChannelResource>(
-                    UIDataChannelExceptionsPage.PAGE_URL,
-                    "Pages:DataChannelExceptions:Title",
-                    MoIcons.Warning,
-                    category,
-                    addToNav: true,
-                    navOrder: 31,
-                    descriptionKey: "Workbench:ExceptionsDescription",
-                    requiredPermission: DataChannelPermissions.View);
+                registry.AddPage<UIDataChannelPage>(new()
+                {
+                    Title = UIRegistryText.Localized<DataChannelResource>("Pages:DataChannelManage:Title"),
+                    Description = UIRegistryText.Localized<DataChannelResource>("Workbench:DirectoryDescription"),
+                    RequiredPermissions = [DataChannelPermissions.View],
+                    Navigation = [new(category, MoIcons.Route, 30)]
+                });
+                registry.AddPage<UIDataChannelExceptionsPage>(new()
+                {
+                    Title = UIRegistryText.Localized<DataChannelResource>("Pages:DataChannelExceptions:Title"),
+                    Description = UIRegistryText.Localized<DataChannelResource>("Workbench:ExceptionsDescription"),
+                    RequiredPermissions = [DataChannelPermissions.View],
+                    Navigation = [new(category, MoIcons.Warning, 31)]
+                });
             }));
     }
 

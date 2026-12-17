@@ -48,14 +48,12 @@ public sealed class ModuleTerminalUI : MonicaModule<ModuleTerminalUIOption>, IUI
                     parentId: BuiltInNavigationCategoryIds.Infrastructure,
                     icon: MoIcons.Terminal);
 
-                registry.RegisterLocalizedPage<UITerminalPage, TerminalUIResource>(
-                    UITerminalPage.PAGE_URL,
-                    "Pages:Terminal:Title",
-                    MoIcons.Terminal,
-                    category,
-                    addToNav: true,
-                    navOrder: 58,
-                    requiredPermission: TerminalPermissions.Execute);
+                registry.AddPage<UITerminalPage>(new()
+                {
+                    Title = UIRegistryText.Localized<TerminalUIResource>("Pages:Terminal:Title"),
+                    RequiredPermissions = [TerminalPermissions.Execute],
+                    Navigation = [new(category, MoIcons.Terminal, 58)]
+                });
             }));
     }
 }

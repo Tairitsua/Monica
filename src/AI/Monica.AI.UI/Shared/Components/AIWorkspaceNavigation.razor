@@ -92,9 +92,9 @@
                 if (_readVersion != version || _lifetime.IsRetired) return;
                 ReadyModels = runtime.Data?.Where(provider => provider.IsValid)
                     .Sum(provider => provider.SupportedModels?.OfType<LLMModelInfo>().Count() ?? 0) ?? 0;
-                var providers = await PageAccess.IsAuthorizedAsync(ProviderManagePage.PAGE_URL, token);
-                var skills = await PageAccess.IsAuthorizedAsync(AgentCapabilityManagePage.PAGE_URL, token);
-                var mcp = await PageAccess.IsAuthorizedAsync(McpCapabilityManagePage.PAGE_URL, token);
+                var providers = await PageAccess.IsAuthorizedAsync<ProviderManagePage>(token);
+                var skills = await PageAccess.IsAuthorizedAsync<AgentCapabilityManagePage>(token);
+                var mcp = await PageAccess.IsAuthorizedAsync<McpCapabilityManagePage>(token);
                 if (_readVersion != version || !_lifetime.TryApply(() => { _canManageProviders = providers; _canManageSkills = skills; _canManageMcp = mcp; })) return;
                 await Task.WhenAll(
                     !providers || Current == ProviderManagePage.PAGE_URL ? Task.CompletedTask : ReadProvidersAsync(version, token),

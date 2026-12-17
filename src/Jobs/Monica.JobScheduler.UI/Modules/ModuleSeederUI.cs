@@ -52,14 +52,12 @@ public sealed class ModuleSeederUI : MonicaModule<ModuleSeederUIOption>, IUIModu
                     parentId: BuiltInNavigationCategoryIds.Monitor,
                     icon: MoIcons.Sprout);
 
-                registry.RegisterLocalizedPage<UISeederPage, SeederResource>(
-                    UISeederPage.PAGE_URL,
-                    "Navigation:Title",
-                    MoIcons.ListChecks,
-                    category,
-                    addToNav: true,
-                    navOrder: 15,
-                    requiredPermission: SeederPermissions.View);
+                registry.AddPage<UISeederPage>(new()
+                {
+                    Title = UIRegistryText.Localized<SeederResource>("Navigation:Title"),
+                    RequiredPermissions = [SeederPermissions.View],
+                    Navigation = [new(category, MoIcons.ListChecks, 15)]
+                });
             }));
     }
 

@@ -48,30 +48,24 @@ public class ModuleGitUI : MonicaModule<ModuleGitUIOption>, IUIModule
                     parentId: BuiltInNavigationCategoryIds.Infrastructure,
                     icon: MoIcons.FileCode);
 
-                registry.RegisterLocalizedPage<UIGitRepositoriesPage, GitResource>(
-                    UIGitRepositoriesPage.PAGE_URL,
-                    "Pages:GitRepositories:Title",
-                    MoIcons.FileCode,
-                    category,
-                    addToNav: true,
-                    navOrder: 55,
-                    requiredPermission: GitPermissions.View);
-                registry.RegisterLocalizedPage<UIGitSyncHistoryPage, GitResource>(
-                    UIGitSyncHistoryPage.PAGE_URL,
-                    "Pages:GitSyncHistory:Title",
-                    MoIcons.History,
-                    category,
-                    addToNav: true,
-                    navOrder: 56,
-                    requiredPermission: GitPermissions.View);
-                registry.RegisterLocalizedPage<UIGitCredentialsPage, GitResource>(
-                    UIGitCredentialsPage.PAGE_URL,
-                    "Pages:GitCredentials:Title",
-                    MoIcons.Key,
-                    category,
-                    addToNav: true,
-                    navOrder: 57,
-                    requiredPermission: GitPermissions.ManageCredentials);
+                registry.AddPage<UIGitRepositoriesPage>(new()
+                {
+                    Title = UIRegistryText.Localized<GitResource>("Pages:GitRepositories:Title"),
+                    RequiredPermissions = [GitPermissions.View],
+                    Navigation = [new(category, MoIcons.FileCode, 55)]
+                });
+                registry.AddPage<UIGitSyncHistoryPage>(new()
+                {
+                    Title = UIRegistryText.Localized<GitResource>("Pages:GitSyncHistory:Title"),
+                    RequiredPermissions = [GitPermissions.View],
+                    Navigation = [new(category, MoIcons.History, 56)]
+                });
+                registry.AddPage<UIGitCredentialsPage>(new()
+                {
+                    Title = UIRegistryText.Localized<GitResource>("Pages:GitCredentials:Title"),
+                    RequiredPermissions = [GitPermissions.ManageCredentials],
+                    Navigation = [new(category, MoIcons.Key, 57)]
+                });
             }));
     }
 

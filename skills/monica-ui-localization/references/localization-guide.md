@@ -135,7 +135,7 @@ Inject the localizer in your components:
 
 #### Step 6: Register localized navigation explicitly
 
-Every localized page declares its owning resource type from the UI module's `Describe` method. Import `Monica.UI.Icons` for navigation glyphs. This abbreviated registration uses a built-in category.
+In the UI module's `Describe` method, add the resource and use `UIRegistryText.Localized<TResource>(key)` for page titles, descriptions and navigation overrides. Import `Monica.UI.Shell.Models` for registration types and `Monica.UI.Icons` for navigation glyphs. This example uses a built-in category and the component's sole concrete route.
 
 ```csharp
 module.Require<ModuleLocalization, ModuleLocalizationOption>(
@@ -143,17 +143,15 @@ module.Require<ModuleLocalization, ModuleLocalizationOption>(
 
 module.Require<ModuleUIConsole, ModuleUIConsoleOption>(
     static option => option.ConfigureNavigation(registry =>
-        registry.RegisterLocalizedPage<UIStateStoreDashboardPage, StateStoreResource>(
-            UIStateStoreDashboardPage.PAGE_URL,
-            "Pages:StateStoreManage:Title",
-            MoIcons.Database,
-            BuiltInNavigationCategoryIds.Debug,
-            addToNav: true,
-            navOrder: 20,
-            requiredPermission: StateStorePermissions.View)));
+        registry.AddPage<UIStateStoreDashboardPage>(new()
+        {
+            Title = UIRegistryText.Localized<StateStoreResource>("Pages:StateStoreManage:Title"),
+            RequiredPermissions = [StateStorePermissions.View],
+            Navigation = [new(BuiltInNavigationCategoryIds.Debug, MoIcons.Database, 20)]
+        }));
 ```
 
-A package-owned category registers its stable identity and localized label once, then passes the returned ID to pages:
+A package-owned category registers its stable identity and localized label once. Pass its ID to each navigation entry. This example gives the entry a shorter label while the page keeps its own title.
 
 ```csharp
 module.Require<ModuleUIConsole, ModuleUIConsoleOption>(
@@ -165,18 +163,19 @@ module.Require<ModuleUIConsole, ModuleUIConsoleOption>(
             order: 450,
             descriptionKey: "Navigation:CategoryDescription");
 
-        registry.RegisterLocalizedPage<UIExamplePage, ExampleResource>(
-            UIExamplePage.PAGE_URL,
-            "Navigation:Title",
-            MoIcons.Puzzle,
-            categoryId,
-            addToNav: true,
-            navOrder: 10,
-            descriptionKey: "Navigation:PageDescription");
+        registry.AddPage<UIExamplePage>(new()
+        {
+            Title = UIRegistryText.Localized<ExampleResource>("Navigation:Title"),
+            Description = UIRegistryText.Localized<ExampleResource>("Navigation:PageDescription"),
+            Navigation = [new(categoryId, MoIcons.Puzzle, 10)
+            {
+                Title = UIRegistryText.Localized<ExampleResource>("Navigation:ShortTitle")
+            }]
+        });
     }));
 ```
 
-The category ID is never translated and is compared case-insensitively. Category order is explicit. The registry freezes on its first read, so all contributions must occur during application startup.
+Keep category IDs stable across locales. Category IDs are case-insensitive and order is explicit. The host seals contributions during endpoint configuration. See `$monica-infra-ui` → `references/shell-and-access.md#contribute-module-navigation-and-routes` for destination rules.
 
 ### Key Naming Conventions
 
@@ -353,9 +352,9 @@ python skills/monica-ui-localization/scripts/validate_localization.py --root .ui
 1. **Missing keys** (ERROR): Keys used in Razor or C# but not defined in JSON
 2. **Unused keys** (WARNING): Keys defined in JSON but never used
 3. **Language sync** (ERROR): Keys in one language but not another
-4. **Navigation registration keys** (ERROR): Page/category labels and optional `descriptionKey` values must resolve from their explicitly declared module resource; named and positional description arguments are checked
-5. **Navigation resource registration** (ERROR): Every page/category resource must be registered through `AddResource<TResource>()`
-6. **Legacy navigation API** (ERROR): `RegisterLocalizedComponent` and an implicit resource type are rejected
+4. **Navigation registration keys** (ERROR) — Literal keys in `UIRegistryText.Localized<TResource>` and `RegisterLocalizedCategory<TResource>` must exist in their explicit resource. This covers page text, navigation overrides and category descriptions.
+5. **Navigation resource registration** (ERROR) — Register every marker used by localized page or category text through `AddResource<TResource>()`.
+6. **Retired page registration APIs** (ERROR) — Use `AddPage<TPage>` with explicitly typed registry text.
 
 ### Example Output
 
@@ -413,12 +412,12 @@ Summary:
 
 **Symptom:** The navigation or AppBar shows a raw key such as `Pages:GitRepositories:Title`
 
-**Cause:** The page or category key is missing from the explicitly declared module resource, or the module did not register that resource.
+**Cause:** The page, navigation override or category key is missing from the declared module resource, or the module did not register that resource.
 
 **Solution:**
-1. Register the page with `RegisterLocalizedPage<TPage, TResource>` and keep its title key in both language files for `TResource`.
+1. Set `Title = UIRegistryText.Localized<TResource>(key)` in `AddPage<TPage>` or on its navigation override. Keep each key in both language files for that marker.
 2. Use a `BuiltInNavigationCategoryIds` value for shell taxonomy, or register a module-owned category once with `RegisterLocalizedCategory<TResource>(stableId, displayNameKey, order)`.
-3. Keep a module-owned category label key in the same `TResource` language files and pass the returned category ID to every page in that category.
+3. Keep the category label key in its marker's language files and pass the returned category ID to every navigation entry in that category.
 4. Ensure the module declares `AddResource<TResource>()` through its localization dependency.
 5. Re-run `python scripts/validate_localization.py --strict`.
 

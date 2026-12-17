@@ -49,14 +49,12 @@ public class ModuleDiffHighlightUI : MonicaModule<ModuleDiffHighlightUIOption>, 
                     parentId: BuiltInNavigationCategoryIds.Debug,
                     icon: MoIcons.Columns);
 
-                registry.RegisterLocalizedPage<DiffHighlightPage, DiffHighlightResource>(
-                    DiffHighlightPage.DIFF_HIGHLIGHT_URL,
-                    "Pages:DiffHighlight:Title",
-                    MoIcons.Columns,
-                    category,
-                    addToNav: true,
-                    navOrder: 60,
-                    requiredPermission: DiffHighlightPermissions.View);
+                registry.AddPage<DiffHighlightPage>(new()
+                {
+                    Title = UIRegistryText.Localized<DiffHighlightResource>("Pages:DiffHighlight:Title"),
+                    RequiredPermissions = [DiffHighlightPermissions.View],
+                    Navigation = [new(category, MoIcons.Columns, 60)]
+                });
             }));
     }
 

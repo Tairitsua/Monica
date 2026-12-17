@@ -25,10 +25,11 @@ public sealed class ModuleMemoryAnalysisUITests
         var route = UIMemoryAnalysisPage.PAGE_URL.TrimStart('/');
 
         var page = catalog.GetRegisteredPages().Should().ContainSingle(item =>
-            item.Route == route || item.Route.StartsWith(route + "/", StringComparison.Ordinal)).Subject;
+            item.RouteTemplates.Any(template => template == route || template.StartsWith(route + "/", StringComparison.Ordinal))).Subject;
         page.ComponentType.Should().Be<UIMemoryAnalysisPage>();
+        page.RouteTemplates.Should().Equal(route);
         catalog.GetNavItems().Should().ContainSingle(item =>
-            item.Href == route && item.CategoryId == BuiltInNavigationCategoryIds.Monitor);
+            item.Href == UIMemoryAnalysisPage.PAGE_URL && item.CategoryId == BuiltInNavigationCategoryIds.Monitor);
 
         await using var scope = application.CreateScope(cancellation);
         var before = DateTimeOffset.UtcNow;

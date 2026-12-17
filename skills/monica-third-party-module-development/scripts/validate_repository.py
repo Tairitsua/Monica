@@ -34,6 +34,14 @@ NAMESPACE_PATTERN = re.compile(r"\bnamespace\s+(?P<namespace>[A-Za-z_][A-Za-z0-9
 CONST_STRING_PATTERN_TEMPLATE = (
     r"\bconst\s+string\s+{name}\s*=\s*\"(?P<route>/[^\"]+)\"\s*;"
 )
+ROUTE_ATTRIBUTE_PATTERN = re.compile(
+    r"\[\s*(?:global::)?(?:[A-Za-z_][A-Za-z0-9_]*\.)*Route(?:Attribute)?\s*\("
+)
+PAGE_DIRECTIVE_PATTERN = re.compile(r"(?m)^[ \t]*@page\b")
+NEW_EXPRESSION_PATTERN = re.compile(
+    r"^new\b\s*(?:(?:global::)?(?:[A-Za-z_][A-Za-z0-9_]*\.)*[A-Za-z_][A-Za-z0-9_]*\s*)?(?=[({])"
+)
+RETIRED_PAGE_METHODS = ("RegisterLocalizedComponent", "RegisterLocalizedPage", "RegisterPage")
 PROPERTY_PATTERN = re.compile(r"\$\((?P<name>[^)]+)\)")
 SEMVER_PATTERN = re.compile(
     r"^(?:0|[1-9][0-9]*)\."
@@ -514,8 +522,8 @@ def find_generic_invocations(source: str, method_name: str) -> list[Invocation]:
         invocations.append(
             Invocation(
                 method_name=method_name,
-                type_arguments=split_top_level(source[opening_angle + 1:closing_angle]),
-                arguments=split_top_level(source[opening_parenthesis + 1:closing_parenthesis]),
+                type_arguments=split_top_level(delimiters[opening_angle + 1:closing_angle]),
+                arguments=split_top_level(delimiters[opening_parenthesis + 1:closing_parenthesis]),
                 start=match.start(),
                 end=closing_parenthesis + 1,
             )
@@ -542,7 +550,7 @@ def find_method_invocations(source: str, method_name: str) -> list[Invocation]:
             Invocation(
                 method_name=method_name,
                 type_arguments=(),
-                arguments=split_top_level(source[opening_parenthesis + 1:closing_parenthesis]),
+                arguments=split_top_level(delimiters[opening_parenthesis + 1:closing_parenthesis]),
                 start=match.start(),
                 end=closing_parenthesis + 1,
             )
@@ -550,16 +558,16 @@ def find_method_invocations(source: str, method_name: str) -> list[Invocation]:
     return invocations
 
 
-def invocation_argument(invocation: Invocation, position: int, name: str) -> str | None:
-    positional: list[str] = []
-    named: dict[str, str] = {}
-    for argument in invocation.arguments:
+def invocation_argument(arguments: tuple[str, ...], position: int, name: str) -> str | None:
+    positional_value = None
+    for index, argument in enumerate(arguments):
         match = re.match(r"^(?P<name>[A-Za-z_][A-Za-z0-9_]*)\s*:\s*(?P<value>.*)$", argument, re.DOTALL)
         if match:
-            named[match.group("name")] = match.group("value").strip()
-        else:
-            positional.append(argument.strip())
-    return named.get(name) or (positional[position] if position < len(positional) else None)
+            if match["name"] == name:
+                return match["value"].strip()
+        elif index == position:
+            positional_value = argument
+    return positional_value
 
 
 def csharp_string_value(expression: str | None) -> str | None:
@@ -595,6 +603,35 @@ def is_integer_literal(expression: str | None) -> bool:
     return bool(expression and re.fullmatch(r"-?[0-9][0-9_]*", expression.strip()))
 
 
+def parse_object_creation(expression: str | None) -> tuple[tuple[str, ...], dict[str, str]] | None:
+    if expression is None:
+        return None
+    source = mask_csharp_comments(expression).strip()
+    match = NEW_EXPRESSION_PATTERN.match(source)
+    if match is None:
+        return None
+
+    tail = source[match.end():]
+    arguments: tuple[str, ...] = ()
+    if tail.startswith("("):
+        closing = find_matching_delimiter(tail, 0, "(", ")")
+        if closing is None:
+            return None
+        arguments = split_top_level(tail[1:closing])
+        tail = tail[closing + 1:].strip()
+
+    properties: dict[str, str] = {}
+    if tail:
+        if not (tail.startswith("{") and tail.endswith("}")):
+            return None
+        for assignment in split_top_level(tail[1:-1]):
+            name, equal, value = assignment.partition("=")
+            if not equal:
+                return None
+            properties[name.strip()] = value.strip()
+    return arguments, properties
+
+
 def localized_navigation_contract_errors(
     module_text: str,
     expected_category_id: str,
@@ -603,7 +640,7 @@ def localized_navigation_contract_errors(
     errors: list[str] = []
     blocks = find_method_invocations(module_text, "ConfigureNavigation")
     categories = find_generic_invocations(module_text, "RegisterLocalizedCategory")
-    pages = find_generic_invocations(module_text, "RegisterLocalizedPage")
+    pages = find_generic_invocations(module_text, "AddPage")
 
     if len(blocks) != 1:
         errors.append("use exactly one ConfigureNavigation callback")
@@ -627,13 +664,13 @@ def localized_navigation_contract_errors(
     )
     if category_resource is None:
         errors.append("give RegisterLocalizedCategory exactly one resource type")
-    if csharp_string_value(invocation_argument(category, 0, "categoryId")) != expected_category_id:
+    if csharp_string_value(invocation_argument(category.arguments, 0, "categoryId")) != expected_category_id:
         errors.append(
             f"derive category id '{expected_category_id}' from the UI manifest ecosystem key"
         )
-    if csharp_string_value(invocation_argument(category, 1, "displayNameKey")) != "Navigation:Category":
+    if csharp_string_value(invocation_argument(category.arguments, 1, "displayNameKey")) != "Navigation:Category":
         errors.append("use Navigation:Category as the category resource key")
-    if not is_integer_literal(invocation_argument(category, 2, "order")):
+    if not is_integer_literal(invocation_argument(category.arguments, 2, "order")):
         errors.append("set an explicit integer category order")
 
     category_variable = assigned_identifier(module_text, category)
@@ -642,36 +679,54 @@ def localized_navigation_contract_errors(
 
     found_primary_page = False
     for page in pages:
-        page_types = tuple(normalize_csharp_type(value) for value in page.type_arguments)
-        if len(page_types) != 2:
-            errors.append("give RegisterLocalizedPage one page type and one resource type")
+        if len(page.type_arguments) != 1:
+            errors.append("give AddPage exactly one page component type")
             continue
-        page_type, page_resource = page_types
+        page_type = normalize_csharp_type(page.type_arguments[0]).rsplit(".", 1)[-1]
         is_primary_page = page_type == expected_page_type
         found_primary_page = found_primary_page or is_primary_page
-        if category_resource is not None and page_resource != category_resource:
-            errors.append("use the category resource type for every localized page")
-        page_key = csharp_string_value(invocation_argument(page, 1, "displayNameKey"))
-        if is_primary_page and page_key != "Navigation:Title":
-            errors.append("use Navigation:Title for the primary page resource key")
-        elif not is_primary_page and (page_key is None or not page_key.startswith("Navigation:")):
-            errors.append("use a module-owned Navigation:* resource key for every additional page")
-        category_expression = invocation_argument(page, 3, "categoryId")
-        if category_variable is not None and (
-            category_expression is None or category_expression.strip() != category_variable
+        registration = parse_object_creation(invocation_argument(page.arguments, 0, "registration"))
+        if registration is None:
+            errors.append(f"initialize the PageRegistration for {page_type} inside AddPage")
+            continue
+
+        _, properties = registration
+        title = properties.get("Title", "")
+        localized = find_generic_invocations(title, "Localized")
+        if (
+            len(localized) != 1 or len(localized[0].type_arguments) != 1
+            or not re.fullmatch(r"(?:global::)?(?:[A-Za-z_][A-Za-z0-9_]*\.)*UIRegistryText\s*\.\s*",
+                                title[:localized[0].start])
+            or localized[0].end != len(title)
         ):
-            errors.append("pass the registered category variable through categoryId")
-        add_to_nav = (invocation_argument(page, 4, "addToNav") or "").strip().casefold()
-        nav_order = invocation_argument(page, 5, "navOrder")
-        if is_primary_page:
-            if add_to_nav != "true":
-                errors.append("set addToNav to true for the primary page")
-            if not is_integer_literal(nav_order):
-                errors.append("set an explicit integer navigation order for the primary page")
-        elif add_to_nav not in {"", "false", "true"}:
-            errors.append("set addToNav to a boolean literal for every additional page")
-        elif add_to_nav == "true" and not is_integer_literal(nav_order):
-            errors.append("set an explicit integer navigation order for every additional navigation page")
+            errors.append(f"set {page_type}.Title with UIRegistryText.Localized<TResource>")
+        else:
+            marker = normalize_csharp_type(localized[0].type_arguments[0])
+            if category_resource is not None and marker != category_resource:
+                errors.append("use the category resource type for every localized page title")
+            page_key = csharp_string_value(invocation_argument(localized[0].arguments, 0, "key"))
+            if is_primary_page and page_key != "Navigation:Title":
+                errors.append("use Navigation:Title for the primary page resource key")
+            elif not is_primary_page and (page_key is None or not page_key.startswith("Navigation:")):
+                errors.append("use a module-owned Navigation:* resource key for every additional page")
+
+        navigation = properties.get("Navigation", "[]")
+        if not (navigation.startswith("[") and navigation.endswith("]")):
+            errors.append(f"initialize Navigation on {page_type} with a collection expression")
+            continue
+        entries = split_top_level(navigation[1:-1])
+        if is_primary_page and not entries:
+            errors.append("give the primary page at least one navigation entry")
+        for entry in entries:
+            parsed = parse_object_creation(entry)
+            if parsed is None:
+                errors.append(f"construct each PageNavigationRegistration directly on {page_type}")
+                continue
+            arguments, _ = parsed
+            if category_variable is not None and invocation_argument(arguments, 0, "CategoryId") != category_variable:
+                errors.append("pass the registered category variable to each navigation entry")
+            if not is_integer_literal(invocation_argument(arguments, 2, "Order")):
+                errors.append("set an explicit integer order for each navigation entry")
 
     if pages and not found_primary_page:
         errors.append(f"register primary page type {expected_page_type}")
@@ -679,37 +734,32 @@ def localized_navigation_contract_errors(
     return list(dict.fromkeys(errors))
 
 
-def resolve_route_argument(
-    project: Path,
-    argument: str | None,
-) -> tuple[str | None, str | None]:
+def component_sources(project: Path, component_type: str) -> list[Path]:
+    name = normalize_csharp_type(component_type).rsplit(".", 1)[-1]
+    return sorted(
+        candidate for candidate in project.parent.rglob(f"{name}.*")
+        if candidate.suffix in {".cs", ".razor"} and not {"bin", "obj"}.intersection(candidate.parts)
+    )
+
+
+def resolve_route_argument(project: Path, argument: str | None, component_type: str) -> tuple[str | None, str | None]:
     literal = csharp_string_value(argument)
     if literal is not None:
         return literal, None
     if argument is None or re.fullmatch(
-        r"[A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z_][A-Za-z0-9_]*)+",
+        r"(?:global::)?[A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z_][A-Za-z0-9_]*)*",
         argument,
     ) is None:
-        return None, "route argument is neither a literal nor a qualified const string"
+        return None, "route template is neither a literal nor a const string reference"
 
-    qualifier, constant_name = argument.rsplit(".", 1)
-    type_name = qualifier.rsplit(".", 1)[-1]
+    qualifier, _, constant_name = argument.rpartition(".")
     constant_pattern = re.compile(
         CONST_STRING_PATTERN_TEMPLATE.format(name=re.escape(constant_name))
     )
     routes: set[str] = set()
-    for suffix in ("*.cs", "*.razor"):
-        for candidate in project.parent.rglob(suffix):
-            if any(part in {"bin", "obj"} for part in candidate.parts):
-                continue
-            if not (
-                candidate.name == f"{type_name}.razor"
-                or candidate.name == f"{type_name}.cs"
-                or candidate.name.startswith(f"{type_name}.")
-            ):
-                continue
-            text = candidate.read_text(encoding="utf-8-sig")
-            routes.update(item.group("route") for item in constant_pattern.finditer(text))
+    for candidate in component_sources(project, qualifier or component_type):
+        source = mask_csharp_comments(candidate.read_text(encoding="utf-8-sig"))
+        routes.update(item.group("route") for item in constant_pattern.finditer(source))
     if len(routes) == 1:
         return routes.pop(), None
     if not routes:
@@ -717,21 +767,47 @@ def resolve_route_argument(
     return None, f"constant route argument '{argument}' resolves to multiple values: {', '.join(sorted(routes))}"
 
 
+def declared_route_arguments(source: str, *, razor: bool) -> list[str | None]:
+    if razor:
+        source = re.sub(r"@\*[\s\S]*?\*@", "", source)
+    source = mask_csharp_comments(source)
+    code = mask_csharp_non_code(source)
+    routes: list[str | None] = []
+    if razor:
+        for match in PAGE_DIRECTIVE_PATTERN.finditer(code):
+            newline = source.find("\n", match.end())
+            end = len(source) if newline == -1 else newline
+            routes.append(source[match.end():end].strip())
+    for match in ROUTE_ATTRIBUTE_PATTERN.finditer(code):
+        closing = find_matching_delimiter(code, match.end() - 1, "(", ")")
+        if closing is not None:
+            arguments = split_top_level(source[match.end():closing])
+            routes.append(invocation_argument(arguments, 0, "template"))
+    return routes
+
+
 def resolve_registered_routes(
     project: Path,
     module_source: Path,
 ) -> list[tuple[str | None, str | None]]:
     module_text = module_source.read_text(encoding="utf-8-sig")
-    invocations = find_generic_invocations(module_text, "RegisterLocalizedPage")
-    return [
-        resolve_route_argument(project, invocation_argument(invocation, 0, "route"))
-        for invocation in invocations
-    ]
-
-
-def resolve_registered_route(project: Path, module_source: Path) -> tuple[str | None, str | None]:
-    routes = resolve_registered_routes(project, module_source)
-    return routes[0] if routes else (None, "localized route registration was not found")
+    routes = []
+    for page in find_generic_invocations(module_text, "AddPage"):
+        if len(page.type_arguments) != 1:
+            continue
+        component_type = page.type_arguments[0]
+        arguments = [
+            argument
+            for candidate in component_sources(project, component_type)
+            for argument in declared_route_arguments(
+                candidate.read_text(encoding="utf-8-sig"), razor=candidate.suffix == ".razor",
+            )
+        ]
+        if not arguments:
+            routes.append((None, f"no @page or [Route] declarations found for {component_type}"))
+        for argument in arguments:
+            routes.append(resolve_route_argument(project, argument, component_type))
+    return routes
 
 
 def is_valid_semver(value: str) -> bool:
@@ -977,12 +1053,13 @@ def validate_project(
         if any(part in {"bin", "obj"} for part in source.parts):
             continue
         source_text = source.read_text(encoding="utf-8-sig")
-        if find_generic_invocations(source_text, "RegisterLocalizedComponent"):
+        retired = [method for method in RETIRED_PAGE_METHODS if find_generic_invocations(source_text, method)]
+        if retired:
             legacy_registration_sources.add(source)
             add(
                 "MTP030",
-                "RegisterLocalizedComponent is a legacy navigation API; register a stable localized category "
-                "and use RegisterLocalizedPage instead.",
+                f"Retired page registration API: {', '.join(retired)}. Use AddPage<TPage> with "
+                "UIRegistryText.Localized<TResource> and a stable localized category.",
                 source,
             )
 
@@ -1053,7 +1130,7 @@ def validate_project(
             route_prefix = package_route_prefix(package_id)
             registered_routes = resolve_registered_routes(project, source)
             if not registered_routes:
-                add("MTP028", f"Could not verify {class_name} UI route: localized route registration was not found.", source)
+                add("MTP028", f"Could not verify {class_name} UI route: AddPage registration was not found.", source)
             for registered_route, route_error in registered_routes:
                 if registered_route is None:
                     add("MTP028", f"Could not verify {class_name} UI route: {route_error}.", source)

@@ -24,7 +24,7 @@
         _session = new NavigationSearchSession(
             () => Dialogs.Open<NavigationSearchDialog>(L["Search:Title"]),
             action => InvokeAsync(action),
-            entry => Navigation.NavigateTo(entry.Item.Href));
+            entry => Navigation.NavigateTo(entry.Item.Route));
     }
 
     private Task RequestSearchAsync() => _session.RequestAsync(Options.Value.NavBarSearchAction);

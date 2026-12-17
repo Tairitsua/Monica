@@ -101,7 +101,7 @@ public sealed class NavigationSearchMatcherTests
         var matches = NavigationSearchMatcher.Search([other, entry], query, CultureInfo.InvariantCulture);
 
         matches.Should().Equal(entry);
-        matches[0].Item.Href.Should().Be("configuration/state");
+        matches[0].Item.Href.Should().Be("/configuration/state");
     }
 
     [Theory]
@@ -181,8 +181,8 @@ public sealed class NavigationSearchMatcherTests
         string description = "",
         string category = "")
     {
-        var page = new PageDefinition(route, typeof(TestPage), UIRegistryText.Literal(title), requiredPermission: null);
-        var item = new NavigationItem(page, icon: null, categoryId: BuiltInNavigationCategoryIds.Uncategorized, order: 0);
+        var page = new PageDefinition(typeof(TestPage), new() { Title = UIRegistryText.Literal(title) }, [route], route, []);
+        var item = new NavigationItem(page, route, new(BuiltInNavigationCategoryIds.Uncategorized));
         return new NavigationSearchEntry(item, title, description, category, category, Icon: null);
     }
 

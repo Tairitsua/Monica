@@ -26,49 +26,48 @@ public sealed class PageDefinition
     }
 
     internal PageDefinition(
-        string route,
         Type componentType,
-        UIRegistryText displayName,
-        string? requiredPermission,
-        UIRegistryText? description = null,
-        bool defaultFocusMode = false,
-        string? focusScope = null,
-        int? homePriority = null)
+        PageRegistration registration,
+        IReadOnlyList<string> routeTemplates,
+        string? primaryRoute,
+        IReadOnlyList<string> requiredPermissions)
     {
-        Route = route;
         ComponentType = componentType;
-        DisplayName = displayName;
-        RequiredPermission = requiredPermission;
-        Description = description;
-        DefaultFocusMode = defaultFocusMode;
-        FocusScope = string.IsNullOrWhiteSpace(focusScope) ? route : focusScope;
-        HomePriority = homePriority;
+        OwnerModuleType = registration.OwnerModuleType;
+        RouteTemplates = routeTemplates;
+        PrimaryRoute = primaryRoute;
+        Href = primaryRoute is null ? null : "/" + primaryRoute;
+        DisplayName = registration.Title;
+        Description = registration.Description;
+        RequiredPermissions = requiredPermissions;
+        DefaultFocusMode = registration.DefaultFocusMode;
+        FocusScope = NormalizeFocusScope(registration.FocusScope) ?? primaryRoute ?? componentType.FullName ?? componentType.Name;
+        HomePriority = registration.HomePriority;
     }
 
-    /// <summary>
-    /// Gets the normalized route without leading or trailing slashes.
-    /// </summary>
-    public string Route { get; }
-
-    /// <summary>
-    /// Gets the Blazor component rendered for <see cref="Route"/>.
-    /// </summary>
+    /// <summary>Unique component identity shared by all its Razor routes.</summary>
     public Type ComponentType { get; }
 
-    /// <summary>
-    /// Gets the display text and its optional localization metadata.
-    /// </summary>
+    /// <summary>Module that contributed the page, or null for host-level registrations.</summary>
+    public Type? OwnerModuleType { get; }
+
+    /// <summary>All declared Razor templates without surrounding slashes, including parameterized routes.</summary>
+    public IReadOnlyList<string> RouteTemplates { get; }
+
+    /// <summary>Normalized concrete default destination, or null when none was selected.</summary>
+    public string? PrimaryRoute { get; }
+
+    /// <summary>Primary route with a leading slash, or null for a page without a default destination.</summary>
+    public string? Href { get; }
+
+    /// <summary>Default title shared by this page's destinations.</summary>
     public UIRegistryText DisplayName { get; }
 
-    /// <summary>
-    /// Gets the optional literal or resource-backed explanation of this page's purpose.
-    /// </summary>
+    /// <summary>Optional description shared by this page's destinations.</summary>
     public UIRegistryText? Description { get; }
 
-    /// <summary>
-    /// Gets the optional permission name that controls both navigation visibility and direct page access.
-    /// </summary>
-    public string? RequiredPermission { get; }
+    /// <summary>Distinct permissions required together for every route and navigation entry.</summary>
+    public IReadOnlyList<string> RequiredPermissions { get; }
 
     /// <summary>Gets whether the page initially hides Shell navigation. Defaults to false.</summary>
     public bool DefaultFocusMode { get; }
@@ -104,7 +103,6 @@ public sealed class PageDefinition
         ArgumentNullException.ThrowIfNull(localizationCatalog);
         return Description?.Resolve(localizationCatalog);
     }
-
 }
 
 /// <summary>
@@ -112,58 +110,45 @@ public sealed class PageDefinition
 /// </summary>
 public sealed class NavigationItem
 {
-    internal NavigationItem(
-        PageDefinition page,
-        string? icon,
-        NavigationCategoryId categoryId,
-        int order)
+    internal NavigationItem(PageDefinition page, string route, PageNavigationRegistration entry)
     {
         Page = page;
-        Text = page.DisplayName;
-        Href = page.Route;
-        Icon = icon;
-        CategoryId = categoryId;
-        Order = order;
+        Route = route;
+        Href = "/" + route;
+        DisplayName = entry.Title ?? page.DisplayName;
+        Description = entry.Description ?? page.Description;
+        Icon = entry.Icon;
+        CategoryId = entry.CategoryId;
+        Order = entry.Order;
     }
 
-    /// <summary>
-    /// Gets the page represented by this navigation entry, including its access-policy metadata.
-    /// </summary>
+    /// <summary>Component and access requirements shared by all its destinations.</summary>
     public PageDefinition Page { get; }
 
-    /// <summary>
-    /// Gets the label text and its optional localization metadata.
-    /// </summary>
-    public UIRegistryText Text { get; }
+    /// <summary>Concrete route without surrounding slashes.</summary>
+    public string Route { get; }
 
-    /// <summary>
-    /// Gets the target route or URI.
-    /// </summary>
+    /// <summary>Concrete route with a leading slash.</summary>
     public string Href { get; }
 
-    /// <summary>
-    /// Gets the optional icon identifier shown by the shell.
-    /// </summary>
+    /// <summary>Entry label, inherited from the page unless overridden.</summary>
+    public UIRegistryText DisplayName { get; }
+
+    /// <summary>Entry description, inherited from the page unless overridden.</summary>
+    public UIRegistryText? Description { get; }
+
+    /// <summary>Optional icon identifier shown by the Shell.</summary>
     public string? Icon { get; }
 
-    /// <summary>
-    /// Gets the stable category identity used to group this navigation entry.
-    /// </summary>
+    /// <summary>Stable category identity used to group this entry.</summary>
     public NavigationCategoryId CategoryId { get; }
 
-    /// <summary>
-    /// Gets the navigation sort order.
-    /// </summary>
+    /// <summary>Navigation sort order within the category.</summary>
     public int Order { get; }
 
-    /// <summary>
-    /// Resolves the navigation label through the specified host localization catalog.
-    /// </summary>
-    /// <param name="localizationCatalog">The localization catalog owned by the current host.</param>
-    /// <returns>The localized label, or the registered fallback when no localized value exists.</returns>
-    public string ResolveText(ILocalizationCatalog localizationCatalog)
-    {
-        return Text.Resolve(localizationCatalog);
-    }
+    /// <summary>Resolves the effective navigation label through the host catalog.</summary>
+    public string ResolveText(ILocalizationCatalog localizationCatalog) => DisplayName.Resolve(localizationCatalog);
 
+    /// <summary>Resolves the effective navigation description through the host catalog.</summary>
+    public string? ResolveDescription(ILocalizationCatalog localizationCatalog) => Description?.Resolve(localizationCatalog);
 }

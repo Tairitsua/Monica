@@ -10,7 +10,7 @@
         <a class="brand" href="./"><span aria-hidden="true">O</span>@L["Ordering:Product"]</a>
         <nav aria-label="@L["Ordering:Product"]">
             <NavLink href="orders">@L["Ordering:Orders"]</NavLink>
-            @if (Pages.GetRegisteredPages().Any(page => page.Route == "module-system-dashboard"))
+            @if (Pages.TryGetRegisteredPage("module-system-dashboard", out _))
             {
                 <a href="module-system-dashboard">@L["Ordering:Diagnostics"] <span aria-hidden="true">↗</span></a>
             }

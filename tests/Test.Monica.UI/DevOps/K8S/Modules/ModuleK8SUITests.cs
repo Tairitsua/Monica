@@ -19,12 +19,14 @@ public sealed class ModuleK8SUITests
         await using var application = await new K8SUIApplicationFactory().CreateAsync(
             cancellationToken: TestContext.Current.CancellationToken);
         var catalog = application.Services.GetRequiredService<IPageCatalog>();
+        var page = Assert.Single(catalog.GetRegisteredPages(), definition => definition.ComponentType == typeof(UIK8SPage));
+        Assert.Equal([K8SPermissions.View], page.RequiredPermissions);
+        Assert.Equal(UIK8SPage.PAGE_URL, page.Href);
 
         foreach (var route in new[] { UIK8SPage.PAGE_URL, UIK8SPage.PODS_URL, UIK8SRuntimeConfigPage.PAGE_URL })
         {
-            var page = Assert.Single(catalog.GetRegisteredPages(), definition => definition.Route == route.Trim('/'));
-            Assert.Equal(typeof(UIK8SPage), page.ComponentType);
-            Assert.Equal(K8SPermissions.View, page.RequiredPermission);
+            Assert.True(catalog.TryGetRegisteredPage(route, out var alias));
+            Assert.Same(page, alias);
 
             var routedOwner = Assert.Single(typeof(UIK8SPage).Assembly.GetTypes(), type =>
                 type.GetCustomAttributes<RouteAttribute>(inherit: false)
@@ -36,21 +38,21 @@ public sealed class ModuleK8SUITests
     }
 
     [Fact]
-    public async Task AddK8SUI_WhenInventoryComponentPolicyDenies_ShouldDenyAllThreeDestinations()
+    public async Task AddK8SUI_WhenInventoryRequiresAuthentication_ShouldDenyAnonymousAccessToAllThreeDestinations()
     {
-        await using var application = await new K8SUIApplicationFactory(denyInventoryComponent: true).CreateAsync(
-            cancellationToken: TestContext.Current.CancellationToken);
-        await using var scope = application.CreateScope(TestContext.Current.CancellationToken);
+        var ct = TestContext.Current.CancellationToken;
+        await using var application = await new K8SUIApplicationFactory(requireAuthentication: true).CreateAsync(cancellationToken: ct);
+        await using var scope = application.CreateScope(ct);
         var catalog = scope.Resolve<IPageCatalog>();
         var evaluator = scope.Resolve<PageAccessEvaluator>();
 
         foreach (var route in new[] { UIK8SPage.PAGE_URL, UIK8SPage.PODS_URL, UIK8SRuntimeConfigPage.PAGE_URL })
         {
-            var page = Assert.Single(catalog.GetRegisteredPages(), definition => definition.Route == route.Trim('/'));
-            Assert.Equal(K8SPermissions.View, page.RequiredPermission);
+            Assert.True(catalog.TryGetRegisteredPage(route, out var page));
+            Assert.Equal([K8SPermissions.View], page.RequiredPermissions);
+            Assert.False(await evaluator.IsRegisteredRouteAuthorizedAsync(route, ct));
             Assert.Equal(PageAccessStatus.Unauthenticated, (await evaluator.EvaluateRouteAsync(
-                page.ComponentType,
-                TestContext.Current.CancellationToken)).Status);
+                new RouteData(page.ComponentType, new Dictionary<string, object?>()), ct)).Status);
         }
     }
 
@@ -83,7 +85,7 @@ public sealed class ModuleK8SUITests
         Assert.True(UIK8SPage.IsRuntimeConfigurationRoute(navigation));
     }
 
-    private sealed class K8SUIApplicationFactory(bool denyInventoryComponent = false)
+    private sealed class K8SUIApplicationFactory(bool requireAuthentication = false)
         : MonicaTestApplicationFactory<ModuleK8SUITests>
     {
         protected override Func<Type, bool> FilterDiscoveredType =>
@@ -98,20 +100,13 @@ public sealed class ModuleK8SUITests
         protected override void ConfigureMonica(IMonicaBuilder builder)
         {
             builder.AddK8SUI();
-            builder.AddAuthorization(auth => auth.For(K8SPermissions.View).AllowAnonymous());
-            if (denyInventoryComponent)
+            builder.AddAuthorization(auth =>
             {
-                builder.AddAuthorization(auth => auth.AddPermissions("Test", global::Monica.Core.Authorization.Models.PermissionScope.Operational,
-                    p => p.Read("Test.Denied")));
-                // This policy metadata seam exercises the existing component-wide alias gate without rendering.
-                builder.AddUIConsole(options => options.ConfigureNavigation(registry =>
-                    registry.RegisterPage<UIK8SPage>(
-                        "/test/k8s-policy",
-                        "K8S component policy",
-                        requiredPermission: "Test.Denied")));
-            }
+                var inventory = auth.For(K8SPermissions.View);
+                if (requireAuthentication) inventory.RequireAuthenticated();
+                else inventory.AllowAnonymous();
+            });
         }
-
     }
 
     private sealed class TestNavigationManager : NavigationManager

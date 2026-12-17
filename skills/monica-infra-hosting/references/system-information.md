@@ -6,7 +6,7 @@ Reference `Monica.Core.UI` and register `monica.AddSystemInfoUI()` inside `build
 
 ## Configure links and optional self-restart
 
-- For public navigation, set `monica.AddSystemInfoUI(o => o.PageShortcuts = ["/job-scheduler/executions"])`. The default is empty. The page shows registered, concrete Console navigation items in the configured order, reusing their localized labels and icons. It checks route access on load and refresh.
+- For public navigation, set `monica.AddSystemInfoUI(o => o.PageShortcuts = ["/job-scheduler/executions"])`. The default is empty. Each shortcut selects a Console navigation item by its concrete route, so use the intended item's route when a page has multiple aliases. The page shows authorized items in the configured order and reuses their localized labels and icons. It checks access on load and refresh.
 - Reserve `CustomLinks` and `ResolveCustomLinks` for private URLs. They require `SystemInfo.ViewSensitive`. A shortcut with a user name or password offers explicit copy actions. The values stay out of page markup and are sent to the browser on copy. Use `AddSwaggerLink()` or a path without a leading slash for an app-relative link. A leading slash targets the site root. Ordinary summaries leave process ID, machine name, user and directory fields null.
 - **Opt-in self-restart:** call `EnableSelfRestartAction(...)` only when an external supervisor (such as Kubernetes or systemd) restarts the process. It exposes a confirmation-gated delayed graceful shutdown; do not enable or trigger it merely to inspect the UI.
 

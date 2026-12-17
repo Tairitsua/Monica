@@ -56,14 +56,12 @@ public sealed class ModuleKnowledgeBaseUI : MonicaModule<ModuleKnowledgeBaseUIOp
         module.Require<ModuleUIConsole, ModuleUIConsoleOption>(static option =>
         {
             option.ConfigureNavigation(static registry =>
-                registry.RegisterLocalizedPage<KnowledgeBaseManagePage, AIResource>(
-                    KnowledgeBaseManagePage.PAGE_URL,
-                    "Pages:KnowledgeBaseManage:Title",
-                    MoIcons.Database,
-                    BuiltInNavigationCategoryIds.KnowledgeRetrieval,
-                    addToNav: true,
-                    navOrder: 3,
-                    requiredPermission: KnowledgeBasePermissions.View),
+                registry.AddPage<KnowledgeBaseManagePage>(new()
+                {
+                    Title = UIRegistryText.Localized<AIResource>("Pages:KnowledgeBaseManage:Title"),
+                    RequiredPermissions = [KnowledgeBasePermissions.View],
+                    Navigation = [new(BuiltInNavigationCategoryIds.KnowledgeRetrieval, MoIcons.Database, 3)]
+                }),
                 focusScope: BuiltInNavigationCategoryIds.KnowledgeRetrieval.Value);
         });
     }

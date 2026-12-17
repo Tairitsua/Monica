@@ -44,7 +44,7 @@ Verify a real interactive action from the published host. A missing boot script 
 
 ## Product and workbench documents
 
-Use `Monica.UI.Host` on its own for page hosting, or `Monica.Application.UI` for generated Local API calls. `AddPageAssembly` enables every routable component in that product assembly for both HTTP and interactive routing. Keep operational pages in separate libraries. Register them individually through the workbench module, even for hidden routes. Apply [page policies](shell-and-access.md) to restrict interactive entry. All aliases require every catalog permission contributed for that type. Authorize handlers and data operations independently.
+Use `Monica.UI.Host` on its own for page hosting, or `Monica.Application.UI` for generated Local API calls. `AddPageAssembly` enables every routable component in that product assembly for both HTTP and interactive routing. Keep operational pages in separate libraries and [register each component through its workbench module](shell-and-access.md#contribute-module-navigation-and-routes), including hidden pages. Apply page policies to restrict interactive entry. Authorize handlers and data operations independently.
 
 `DefaultLayout` defaults to a body-only layout. A page's `@layout` takes precedence. Enabling the Shell does not change the product layout. Product documents own their own styles, themes and overlays. Crossing between Product and Console loads a new document and starts a new circuit. Switching focus mode inside a workbench preserves the page instance.
 

@@ -1,10 +1,15 @@
 using Microsoft.Extensions.Localization;
 using Monica.Core.Localization.Abstractions;
+using Monica.Core.Localization.Services.Support;
 
 namespace Monica.Core.Localization.Services;
 
-internal sealed class LocalizationCatalog(IStringLocalizerFactory localizerFactory) : ILocalizationCatalog
+internal sealed class LocalizationCatalog(
+    IStringLocalizerFactory localizerFactory,
+    LocalizationResourceRegistry registry) : ILocalizationCatalog
 {
+    public bool IsRegistered(Type resourceType) => registry.TryGetRegistration(resourceType, out _);
+
     public IStringLocalizer For<TResource>() where TResource : class, ILocalizationResource
     {
         return localizerFactory.Create(typeof(TResource));

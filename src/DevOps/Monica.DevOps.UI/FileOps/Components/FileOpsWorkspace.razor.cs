@@ -70,7 +70,7 @@ public partial class FileOpsWorkspace
 
         await Track(async () =>
         {
-            _accessDenied = !await CanAccessAsync(UIFileOpsPolicyPage.PAGE_URL);
+            _accessDenied = !await CanAccessAsync<UIFileOpsPolicyPage>();
             if (_retired) return;
             if (IsPolicy)
             {
@@ -78,7 +78,7 @@ public partial class FileOpsWorkspace
                 {
                     await ReadPolicyAsync();
                     if (!_retired && _browse is null && _config is { } current &&
-                        await CanAccessAsync(UIFileOpsPage.PAGE_URL))
+                        await CanAccessAsync<UIFileOpsPage>())
                     {
                         await _controller.NavigateAsync(current.StartupPath);
                     }
@@ -361,9 +361,9 @@ public partial class FileOpsWorkspace
         return !_retired && result is { Accepted: true, Value: true };
     }
 
-    private async Task<bool> CanAccessAsync(string route)
+    private async Task<bool> CanAccessAsync<TPage>() where TPage : IComponent
     {
-        try { return await PageAccess.IsAuthorizedAsync(route, _lifetime.Token); }
+        try { return await PageAccess.IsAuthorizedAsync<TPage>(_lifetime.Token); }
         catch (OperationCanceledException) when (_lifetime.IsCancellationRequested) { return false; }
     }
 
@@ -385,7 +385,7 @@ public partial class FileOpsWorkspace
         _policyWorking = true;
         try
         {
-            _accessDenied = !await CanAccessAsync(UIFileOpsPolicyPage.PAGE_URL);
+            _accessDenied = !await CanAccessAsync<UIFileOpsPolicyPage>();
             if (_retired || _accessDenied) return;
             var revision = PolicyDraft?.Revision;
             if (PolicyDraft?.IsDirty == true && !await ConfirmPolicyDiscardAsync()) return;
@@ -402,7 +402,7 @@ public partial class FileOpsWorkspace
         var candidate = form.Draft.Clone();
         try
         {
-            _accessDenied = !await CanAccessAsync(UIFileOpsPolicyPage.PAGE_URL);
+            _accessDenied = !await CanAccessAsync<UIFileOpsPolicyPage>();
             if (_retired || _accessDenied || form.Revision != revision) return;
             var prior = _controller.LastCommand;
             await _controller.SavePolicyAsync(candidate, ConfirmDiscardAsync);

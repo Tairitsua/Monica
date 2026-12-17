@@ -30,7 +30,7 @@ internal sealed class SystemInfoUiTestContext : BunitContext
         Services.AddScoped<MoNotifications>();
         Services.AddPagePermissions();
         Services.AddOptions();
-        var pages = new PageRegistry();
+        var pages = TestPagePermissions.Registry();
         ConsoleCategories.Register(pages);
         pages.Seal();
         Services.AddSingleton<IPageCatalog>(pages);

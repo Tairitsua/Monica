@@ -45,7 +45,7 @@ public partial class LeaseWorkbench
     {
         _locations = new(Navigation);
         await State.RefreshAsync(token);
-        _canOpenScheduler = !State.AccessDenied && await PageAccess.IsAuthorizedAsync(SchedulerRoute, token);
+        _canOpenScheduler = !State.AccessDenied && await PageAccess.IsRegisteredRouteAuthorizedAsync(SchedulerRoute, token);
         _accessChecked = true;
     });
 

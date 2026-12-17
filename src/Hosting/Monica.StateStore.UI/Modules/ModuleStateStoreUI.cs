@@ -58,22 +58,18 @@ public class ModuleStateStoreUI : MonicaModule<ModuleStateStoreUIOption>, IUIMod
                     parentId: BuiltInNavigationCategoryIds.Debug,
                     icon: MoIcons.Database);
 
-                registry.RegisterLocalizedPage<UIStateStoreDashboardPage, StateStoreResource>(
-                    UIStateStoreDashboardPage.PAGE_URL,
-                    "Pages:StateStoreManage:Title",
-                    MoIcons.Database,
-                    category,
-                    addToNav: true,
-                    navOrder: 20,
-                    requiredPermission: StateStorePermissions.View);
-                registry.RegisterLocalizedPage<UIStateStoreProvidersPage, StateStoreResource>(
-                    UIStateStoreProvidersPage.PAGE_URL,
-                    "Workbench:Providers",
-                    MoIcons.Database,
-                    category,
-                    addToNav: true,
-                    navOrder: 10,
-                    requiredPermission: StateStorePermissions.View);
+                registry.AddPage<UIStateStoreDashboardPage>(new()
+                {
+                    Title = UIRegistryText.Localized<StateStoreResource>("Pages:StateStoreManage:Title"),
+                    RequiredPermissions = [StateStorePermissions.View],
+                    Navigation = [new(category, MoIcons.Database, 20)]
+                });
+                registry.AddPage<UIStateStoreProvidersPage>(new()
+                {
+                    Title = UIRegistryText.Localized<StateStoreResource>("Workbench:Providers"),
+                    RequiredPermissions = [StateStorePermissions.View],
+                    Navigation = [new(category, MoIcons.Database, 10)]
+                });
             }));
     }
 

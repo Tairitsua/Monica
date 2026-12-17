@@ -82,14 +82,14 @@ else
         _busy = true;
         try
         {
-            _authorized = await PageAccess.IsAuthorizedAsync(PAGE_URL, _lifetime.Token);
+            _authorized = await PageAccess.IsAuthorizedAsync<UIRoleHealthPage>(_lifetime.Token);
             if (_lifetime.IsCancellationRequested) return;
             _checked = true;
             _snapshot = _authorized ? (await Facade.GetSnapshotAsync()).Data : null;
             if (_authorized)
             {
-                _canInspectConfig = await PageAccess.IsAuthorizedAsync("/configuration/state", _lifetime.Token);
-                _canInspectSystem = await PageAccess.IsAuthorizedAsync("/system-info", _lifetime.Token);
+                _canInspectConfig = await PageAccess.IsRegisteredRouteAuthorizedAsync("/configuration/state", _lifetime.Token);
+                _canInspectSystem = await PageAccess.IsRegisteredRouteAuthorizedAsync("/system-info", _lifetime.Token);
             }
             _failed = false;
         }

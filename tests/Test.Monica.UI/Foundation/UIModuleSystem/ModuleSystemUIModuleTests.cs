@@ -23,34 +23,32 @@ public sealed class ModuleSystemUIModuleTests
         await using var app = Compose(configurePipeline: true);
         var catalog = app.Services.GetRequiredService<IPageCatalog>();
         var route = ModuleSystemPage.MODULE_SYSTEM_DASHBOARD_URL.Trim('/');
-        var page = catalog.GetRegisteredPages().Single(definition => definition.Route == route);
-
-        page.ComponentType.Should().Be(typeof(ModuleSystemPage));
+        var page = Assert.Single(catalog.GetRegisteredPages(), definition => definition.ComponentType == typeof(ModuleSystemPage));
+        page.PrimaryRoute.Should().Be(route);
         page.DisplayName.ResourceType.Should().Be(typeof(ModuleSystemResource));
-        page.RequiredPermission.Should().Be(ModuleSystemPermissions.View);
-
-        var workbenchPages = catalog.GetRegisteredPages()
-            .Where(definition => definition.ComponentType == typeof(ModuleSystemPage))
-            .ToArray();
-        workbenchPages.Should().HaveCount(5)
-            .And.OnlyContain(definition => definition.RequiredPermission == page.RequiredPermission);
-        workbenchPages.Select(static definition => definition.Route).Should().BeEquivalentTo(
+        page.RequiredPermissions.Should().Equal(ModuleSystemPermissions.View);
+        page.RouteTemplates.Should().BeEquivalentTo(
             route,
             $"{route}/overview",
             $"{route}/performance",
             $"{route}/modules",
             $"{route}/discovery");
-        var catalogPages = catalog.GetRegisteredPages()
-            .Where(definition => definition.ComponentType == typeof(ModuleSystemCatalogPage)).ToArray();
-        catalogPages.Should().HaveCount(2)
-            .And.OnlyContain(definition => definition.RequiredPermission == ModuleSystemPermissions.ViewCatalog);
-        catalogPages.Select(static definition => definition.Route).Should().BeEquivalentTo(
+        var catalogPage = Assert.Single(catalog.GetRegisteredPages(), definition => definition.ComponentType == typeof(ModuleSystemCatalogPage));
+        catalogPage.RequiredPermissions.Should().Equal(ModuleSystemPermissions.ViewCatalog);
+        catalogPage.RouteTemplates.Should().BeEquivalentTo(
             $"{route}/dependencies",
             $"{route}/permissions");
         var workbenchCategory = catalog.GetNavigationCategories()
             .Single(definition => definition.Id == BuiltInNavigationCategoryIds.Module);
         workbenchCategory.ParentId.Should().Be(BuiltInNavigationCategoryIds.Platform);
-        catalog.GetNavItems().Count(item => item.CategoryId == workbenchCategory.Id).Should().Be(6);
+        catalog.GetNavItems().Where(item => item.CategoryId == workbenchCategory.Id)
+            .Select(item => item.Route).Should().Equal(
+                route,
+                $"{route}/performance",
+                $"{route}/modules",
+                $"{route}/dependencies",
+                $"{route}/discovery",
+                $"{route}/permissions");
     }
 
     [Fact]
@@ -61,9 +59,10 @@ public sealed class ModuleSystemUIModuleTests
         var services = scope.ServiceProvider;
         var access = services.GetRequiredService<PageAccessEvaluator>();
         var root = ModuleSystemPage.MODULE_SYSTEM_DASHBOARD_URL;
-        Assert.True(await access.IsAuthorizedAsync(root + "/dependencies", TestContext.Current.CancellationToken));
-        Assert.True(await access.IsAuthorizedAsync(root + "/permissions", TestContext.Current.CancellationToken));
-        Assert.False(await access.IsAuthorizedAsync(root, TestContext.Current.CancellationToken));
+        var ct = TestContext.Current.CancellationToken;
+        Assert.True(await access.IsRegisteredRouteAuthorizedAsync(root + "/dependencies", ct));
+        Assert.True(await access.IsRegisteredRouteAuthorizedAsync(root + "/permissions", ct));
+        Assert.False(await access.IsRegisteredRouteAuthorizedAsync(root, ct));
 
         var facade = services.GetRequiredService<ModuleDiagnosticsFacade>();
         var catalog = (await facade.GetCatalogAsync(TestContext.Current.CancellationToken)).Data!;

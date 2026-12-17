@@ -183,14 +183,14 @@
             foreach (var item in PageCatalog.GetNavItems())
             {
                 token.ThrowIfCancellationRequested();
-                if (item.Href.Contains('{') || (await PageAccess.EvaluateRouteAsync(item.Page.ComponentType, token)).Status != PageAccessStatus.Allowed)
+                if (!await PageAccess.IsAuthorizedAsync(item, token))
                     continue;
                 entries.Add(new SwaggerQuickSearchEntry(
                     SwaggerQuickSearchKind.Page,
                     item.ResolveText(LocalizationCatalog),
-                    "/" + item.Href.TrimStart('/'),
-                    string.Empty,
                     item.Href,
+                    string.Empty,
+                    item.Route,
                     Icon: item.Icon));
             }
 

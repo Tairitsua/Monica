@@ -51,14 +51,12 @@ public sealed class ModuleExecutionPipelineUI : MonicaModule<ModuleExecutionPipe
                     parentId: BuiltInNavigationCategoryIds.Infrastructure,
                     icon: MoIcons.Workflow);
 
-                registry.RegisterLocalizedPage<UIExecutionPipelinePage, ExecutionPipelineResource>(
-                    UIExecutionPipelinePage.PAGE_URL,
-                    "Pages:ExecutionPipeline:Title",
-                    MoIcons.Workflow,
-                    category,
-                    addToNav: true,
-                    navOrder: 20,
-                    requiredPermission: ExecutionPipelinePermissions.View);
+                registry.AddPage<UIExecutionPipelinePage>(new()
+                {
+                    Title = UIRegistryText.Localized<ExecutionPipelineResource>("Pages:ExecutionPipeline:Title"),
+                    RequiredPermissions = [ExecutionPipelinePermissions.View],
+                    Navigation = [new(category, MoIcons.Workflow, 20)]
+                });
             }));
     }
 

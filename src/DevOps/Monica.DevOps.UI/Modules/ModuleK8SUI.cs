@@ -36,33 +36,29 @@ public class ModuleK8SUI : MonicaModule<ModuleK8SUIOption>, IUIModule
                     parentId: BuiltInNavigationCategoryIds.Infrastructure,
                     icon: MoIcons.Server);
 
-                registry.RegisterLocalizedPage<UIK8SPage, K8SUIResource>(
-                    UIK8SPage.PAGE_URL,
-                    "Pages:K8S:Title",
-                    MoIcons.Server,
-                    category,
-                    addToNav: true,
-                    navOrder: 35,
-                    descriptionKey: "Workbench:Inventory:Subtitle",
-                    requiredPermission: K8SPermissions.View);
-                registry.RegisterLocalizedPage<UIK8SPage, K8SUIResource>(
-                    UIK8SPage.PODS_URL,
-                    "Workspace:Titles:Pods",
-                    MoIcons.Layers,
-                    category,
-                    addToNav: true,
-                    navOrder: 36,
-                    descriptionKey: "Workspace:PlacementDesc",
-                    requiredPermission: K8SPermissions.View);
-                registry.RegisterLocalizedPage<UIK8SPage, K8SUIResource>(
-                    UIK8SRuntimeConfigPage.PAGE_URL,
-                    "Workbench:Config:Title",
-                    MoIcons.Sliders,
-                    category,
-                    addToNav: true,
-                    navOrder: 37,
-                    descriptionKey: "Workbench:Config:Subtitle",
-                    requiredPermission: K8SPermissions.View);
+                registry.AddPage<UIK8SPage>(new()
+                {
+                    Title = UIRegistryText.Localized<K8SUIResource>("Pages:K8S:Title"),
+                    Description = UIRegistryText.Localized<K8SUIResource>("Workbench:Inventory:Subtitle"),
+                    PrimaryRoute = UIK8SPage.PAGE_URL,
+                    RequiredPermissions = [K8SPermissions.View],
+                    Navigation =
+                    [
+                        new(category, MoIcons.Server, 35),
+                        new(category, MoIcons.Layers, 36)
+                        {
+                            Route = UIK8SPage.PODS_URL,
+                            Title = UIRegistryText.Localized<K8SUIResource>("Workspace:Titles:Pods"),
+                            Description = UIRegistryText.Localized<K8SUIResource>("Workspace:PlacementDesc")
+                        },
+                        new(category, MoIcons.Sliders, 37)
+                        {
+                            Route = UIK8SRuntimeConfigPage.PAGE_URL,
+                            Title = UIRegistryText.Localized<K8SUIResource>("Workbench:Config:Title"),
+                            Description = UIRegistryText.Localized<K8SUIResource>("Workbench:Config:Subtitle")
+                        }
+                    ]
+                });
             }));
     }
 }

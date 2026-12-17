@@ -13,6 +13,9 @@ namespace Monica.Core.Localization.Abstractions;
 /// </remarks>
 public interface ILocalizationCatalog
 {
+    /// <summary>Checks the host's finalized set of explicitly registered and discovered resource markers.</summary>
+    bool IsRegistered(Type resourceType);
+
     /// <summary>
     /// Gets the localizer for a registered localization resource marker type.
     /// </summary>

@@ -20,8 +20,7 @@ internal sealed class NavigationSearchCatalog(
         foreach (var item in pageCatalog.GetNavItems())
         {
             cancellationToken.ThrowIfCancellationRequested();
-            if (!item.Href.Contains('{') && !item.Href.Contains('}') &&
-                await pageAccess.IsAuthorizedAsync(item, cancellationToken))
+            if (await pageAccess.IsAuthorizedAsync(item, cancellationToken))
             {
                 authorizedItems.Add(item);
             }
@@ -42,7 +41,7 @@ internal sealed class NavigationSearchCatalog(
             foreach (var item in group.Items)
             {
                 var title = item.ResolveText(localizationCatalog);
-                var description = item.Page.ResolveDescription(localizationCatalog)
+                var description = item.ResolveDescription(localizationCatalog)
                     ?? group.Description ?? root.Description
                     ?? localizer["Search:FallbackDescription", title, breadcrumb].Value;
                 entries.Add(new NavigationSearchEntry(

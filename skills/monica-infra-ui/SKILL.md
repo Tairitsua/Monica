@@ -14,7 +14,9 @@ Use `Monica.UI.Host` for Blazor hosting and `Monica.UI.Console` for Console work
 | Register Product pages, Console modules or generated application calls | [Application hosting](references/application-hosting.md) |
 | Protect unsaved edits during navigation or connection loss | [Draft recovery](references/application-hosting.md#protect-unsaved-changes) |
 | Load styles in a mixed host or own startup | [Document styles](references/application-hosting.md#register-document-styles) and [custom root](references/application-hosting.md#start-a-custom-document) |
-| Enable the Shell, configure operational page access, register module navigation, or choose the home destination | [Shell and access](references/shell-and-access.md) |
+| Enable the Shell or choose the home destination | [Shell and access](references/shell-and-access.md) |
+| Register module pages, routes and navigation items | [Page contributions](references/shell-and-access.md#contribute-module-navigation-and-routes) |
+| Configure page permissions or check access to a destination | [Page access](references/shell-and-access.md#operational-page-access-and-error-boundaries) |
 | Configure default themes, dark mode, bundled fonts, or host localization cultures | [Theme and localization](references/theme-and-localization.md) |
 | Build a reusable, theme-aware Canvas 2D graph in a hosted page | [Canvas graph primitives](references/canvas-graphs.md) |
 

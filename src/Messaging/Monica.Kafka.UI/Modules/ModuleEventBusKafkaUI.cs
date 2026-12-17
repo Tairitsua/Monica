@@ -51,31 +51,41 @@ public sealed class ModuleEventBusKafkaUI : MonicaModule<ModuleEventBusKafkaUIOp
                     parentId: BuiltInNavigationCategoryIds.Infrastructure,
                     icon: MoIcons.Database,
                     descriptionKey: "Workbench:CategoryDescription");
-                registry.RegisterLocalizedPage<UIEventBusKafkaPage, EventBusKafkaResource>(
-                    UIEventBusKafkaPage.PAGE_URL,
-                    "Workbench:Titles:Overview",
-                    MoIcons.Dashboard,
-                    category,
-                    addToNav: true,
-                    navOrder: 0,
-                    descriptionKey: "Workbench:Descriptions:Overview",
-                    requiredPermission: KafkaPermissions.View);
-                registry.RegisterLocalizedPage<UIEventBusKafkaClustersPage, EventBusKafkaResource>(
-                    UIEventBusKafkaClustersPage.PAGE_URL, "Workbench:Titles:Clusters", MoIcons.Server,
-                    category, addToNav: true, navOrder: 1, descriptionKey: "Workbench:Descriptions:Clusters",
-                    requiredPermission: KafkaPermissions.View);
-                registry.RegisterLocalizedPage<UIEventBusKafkaTopicsPage, EventBusKafkaResource>(
-                    UIEventBusKafkaTopicsPage.PAGE_URL, "Workbench:Titles:Topics", MoIcons.Folder,
-                    category, addToNav: true, navOrder: 2, descriptionKey: "Workbench:Descriptions:Topics",
-                    requiredPermission: KafkaPermissions.View);
-                registry.RegisterLocalizedPage<UIEventBusKafkaConsumerGroupsPage, EventBusKafkaResource>(
-                    UIEventBusKafkaConsumerGroupsPage.PAGE_URL, "Workbench:Titles:ConsumerGroups", MoIcons.Users,
-                    category, addToNav: true, navOrder: 3, descriptionKey: "Workbench:Descriptions:ConsumerGroups",
-                    requiredPermission: KafkaPermissions.View);
-                registry.RegisterLocalizedPage<UIEventBusKafkaPerformancePage, EventBusKafkaResource>(
-                    UIEventBusKafkaPerformancePage.PAGE_URL, "Workbench:Titles:Performance", MoIcons.HeartPulse,
-                    category, addToNav: true, navOrder: 4, descriptionKey: "Workbench:Descriptions:Performance",
-                    requiredPermission: KafkaPermissions.View);
+                registry.AddPage<UIEventBusKafkaPage>(new()
+                {
+                    Title = UIRegistryText.Localized<EventBusKafkaResource>("Workbench:Titles:Overview"),
+                    Description = UIRegistryText.Localized<EventBusKafkaResource>("Workbench:Descriptions:Overview"),
+                    RequiredPermissions = [KafkaPermissions.View],
+                    Navigation = [new(category, MoIcons.Dashboard, 0)]
+                });
+                registry.AddPage<UIEventBusKafkaClustersPage>(new()
+                {
+                    Title = UIRegistryText.Localized<EventBusKafkaResource>("Workbench:Titles:Clusters"),
+                    Description = UIRegistryText.Localized<EventBusKafkaResource>("Workbench:Descriptions:Clusters"),
+                    RequiredPermissions = [KafkaPermissions.View],
+                    Navigation = [new(category, MoIcons.Server, 1)]
+                });
+                registry.AddPage<UIEventBusKafkaTopicsPage>(new()
+                {
+                    Title = UIRegistryText.Localized<EventBusKafkaResource>("Workbench:Titles:Topics"),
+                    Description = UIRegistryText.Localized<EventBusKafkaResource>("Workbench:Descriptions:Topics"),
+                    RequiredPermissions = [KafkaPermissions.View],
+                    Navigation = [new(category, MoIcons.Folder, 2)]
+                });
+                registry.AddPage<UIEventBusKafkaConsumerGroupsPage>(new()
+                {
+                    Title = UIRegistryText.Localized<EventBusKafkaResource>("Workbench:Titles:ConsumerGroups"),
+                    Description = UIRegistryText.Localized<EventBusKafkaResource>("Workbench:Descriptions:ConsumerGroups"),
+                    RequiredPermissions = [KafkaPermissions.View],
+                    Navigation = [new(category, MoIcons.Users, 3)]
+                });
+                registry.AddPage<UIEventBusKafkaPerformancePage>(new()
+                {
+                    Title = UIRegistryText.Localized<EventBusKafkaResource>("Workbench:Titles:Performance"),
+                    Description = UIRegistryText.Localized<EventBusKafkaResource>("Workbench:Descriptions:Performance"),
+                    RequiredPermissions = [KafkaPermissions.View],
+                    Navigation = [new(category, MoIcons.HeartPulse, 4)]
+                });
             }));
     }
 

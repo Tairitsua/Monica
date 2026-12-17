@@ -83,8 +83,8 @@ public partial class KafkaWorkbench
             PrerenderedConfiguration = !RendererInfo.IsInteractive && State.HasLoadedConfiguration
                 ? new KafkaWorkbenchConfiguration(State.Integration, State.Clusters)
                 : null;
-            _canOpenDataChannels = await PageAccess.IsAuthorizedAsync(KafkaWorkbenchQuery.DATA_CHANNEL_ROUTE, _lifetime.Token);
-            _canOpenEventBus = await PageAccess.IsAuthorizedAsync(KafkaWorkbenchQuery.EVENT_BUS_ROUTE, _lifetime.Token);
+            _canOpenDataChannels = await PageAccess.IsRegisteredRouteAuthorizedAsync(KafkaWorkbenchQuery.DATA_CHANNEL_ROUTE, _lifetime.Token);
+            _canOpenEventBus = await PageAccess.IsRegisteredRouteAuthorizedAsync(KafkaWorkbenchQuery.EVENT_BUS_ROUTE, _lifetime.Token);
         });
     }
 
@@ -150,10 +150,13 @@ public partial class KafkaWorkbench
             .ToArray();
         if (matches.Length != 1) return false;
 
-        var target = kind == "group" ? UIEventBusKafkaConsumerGroupsPage.PAGE_URL : UIEventBusKafkaTopicsPage.PAGE_URL;
-        if (!await PageAccess.IsAuthorizedAsync(target, _lifetime.Token) || _retired || location != Navigation.Uri) return false;
+        var allowed = kind == "group"
+            ? await PageAccess.IsAuthorizedAsync<UIEventBusKafkaConsumerGroupsPage>(_lifetime.Token)
+            : await PageAccess.IsAuthorizedAsync<UIEventBusKafkaTopicsPage>(_lifetime.Token);
+        if (!allowed || _retired || location != Navigation.Uri) return false;
 
         var match = matches[0];
+        var target = kind == "group" ? UIEventBusKafkaConsumerGroupsPage.PAGE_URL : UIEventBusKafkaTopicsPage.PAGE_URL;
         Navigation.NavigateTo(QueryHelpers.AddQueryString(target.TrimStart('/'), new Dictionary<string, string?>
         {
             ["cluster"] = match.ClusterId,

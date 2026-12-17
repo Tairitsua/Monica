@@ -43,7 +43,7 @@ The `monica-entity-model/v1` export includes the selected CLR entity and its own
 
 ## Navigate by the exact context identity
 
-The Persistence workbench has three Monitor destinations and retains the old options URL for bookmarks.
+The Persistence workbench registers four components requiring `Repository.View`. Three appear under Monitor. The options page remains available by direct link and has no menu entry.
 
 | Route | Operator task |
 | --- | --- |

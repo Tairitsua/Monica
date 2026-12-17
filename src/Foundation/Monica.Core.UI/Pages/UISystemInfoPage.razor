@@ -38,7 +38,7 @@
         <MoWorkbenchNavigation Label="@L["Page:Shortcuts"]" Compact="true">
             @foreach (var item in _shortcuts)
             {
-                <a href="@item.Href" title="@item.Page.ResolveDescription(Localization)">
+                <a href="@item.Route" title="@item.ResolveDescription(Localization)">
                     @if (item.Icon is { Length: > 0 } icon) { <MoIcon Icon="@icon" Size="15px" /> }
                     @item.ResolveText(Localization)
                 </a>
@@ -148,13 +148,13 @@
     {
         if (!OwnsSession(session)) return;
         const string route = "health-checks/roles";
-        var allowed = session.Snapshot?.ApplicationModel is not null && await PageAccess.IsAuthorizedAsync(route);
+        var allowed = session.Snapshot?.ApplicationModel is not null && await PageAccess.IsRegisteredRouteAuthorizedAsync(route);
         var shortcuts = new List<NavigationItem>();
         foreach (var path in SystemInfoUIOptions.Value.PageShortcuts)
         {
             var normalized = path.Trim('/');
-            var item = Pages.GetNavItems().FirstOrDefault(page => page.Href.Equals(normalized, StringComparison.OrdinalIgnoreCase));
-            if (item is not null && !item.Href.Contains('{') && await PageAccess.IsAuthorizedAsync(item))
+            var item = Pages.GetNavItems().FirstOrDefault(page => page.Route.Equals(normalized, StringComparison.OrdinalIgnoreCase));
+            if (item is not null && await PageAccess.IsAuthorizedAsync(item))
                 shortcuts.Add(item);
         }
         if (!OwnsSession(session)) return;

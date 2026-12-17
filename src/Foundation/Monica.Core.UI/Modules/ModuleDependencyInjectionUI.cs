@@ -44,25 +44,21 @@ public class ModuleDependencyInjectionUI : MonicaModule<ModuleDependencyInjectio
                     parentId: BuiltInNavigationCategoryIds.Infrastructure,
                     icon: MoIcons.Workflow);
 
-                registry.RegisterLocalizedPage<UIDependencyInjectionPage, DependencyInjectionResource>(
-                    UIDependencyInjectionPage.PAGE_URL,
-                    "Pages:DependencyInjection:Title",
-                    MoIcons.Workflow,
-                    category,
-                    addToNav: true,
-                    navOrder: 10,
-                    descriptionKey: "Pages:DependencyInjection:Description",
-                    requiredPermission: DependencyInjectionPermissions.View);
+                registry.AddPage<UIDependencyInjectionPage>(new()
+                {
+                    Title = UIRegistryText.Localized<DependencyInjectionResource>("Pages:DependencyInjection:Title"),
+                    Description = UIRegistryText.Localized<DependencyInjectionResource>("Pages:DependencyInjection:Description"),
+                    RequiredPermissions = [DependencyInjectionPermissions.View],
+                    Navigation = [new(category, MoIcons.Workflow, 10)]
+                });
 
-                registry.RegisterLocalizedPage<UIDependencyInjectionServicesPage, DependencyInjectionResource>(
-                    UIDependencyInjectionServicesPage.PAGE_URL,
-                    "Pages:DependencyInjectionServices:Title",
-                    MoIcons.ListTree,
-                    category,
-                    addToNav: true,
-                    navOrder: 20,
-                    descriptionKey: "Pages:DependencyInjectionServices:Description",
-                    requiredPermission: DependencyInjectionPermissions.View);
+                registry.AddPage<UIDependencyInjectionServicesPage>(new()
+                {
+                    Title = UIRegistryText.Localized<DependencyInjectionResource>("Pages:DependencyInjectionServices:Title"),
+                    Description = UIRegistryText.Localized<DependencyInjectionResource>("Pages:DependencyInjectionServices:Description"),
+                    RequiredPermissions = [DependencyInjectionPermissions.View],
+                    Navigation = [new(category, MoIcons.ListTree, 20)]
+                });
             }));
     }
 

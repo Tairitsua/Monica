@@ -1,5 +1,8 @@
 @attribute [Route(MODULE_SYSTEM_DASHBOARD_URL)]
-@attribute [Route(MODULE_SYSTEM_SECTION_URL)]
+@attribute [Route(OVERVIEW_URL)]
+@attribute [Route(PERFORMANCE_URL)]
+@attribute [Route(MODULES_URL)]
+@attribute [Route(DISCOVERY_URL)]
 @implements IAsyncDisposable
 @using System.Text.Json
 @using Microsoft.AspNetCore.Components.Forms
@@ -109,12 +112,13 @@
 
 @code {
     public const string MODULE_SYSTEM_DASHBOARD_URL = "/" + ModuleWorkbenchRoute.Root;
-    public const string MODULE_SYSTEM_SECTION_URL = MODULE_SYSTEM_DASHBOARD_URL + "/{Section}";
+    internal const string OVERVIEW_URL = MODULE_SYSTEM_DASHBOARD_URL + "/overview";
+    internal const string PERFORMANCE_URL = MODULE_SYSTEM_DASHBOARD_URL + "/performance";
+    internal const string MODULES_URL = MODULE_SYSTEM_DASHBOARD_URL + "/modules";
+    internal const string DISCOVERY_URL = MODULE_SYSTEM_DASHBOARD_URL + "/discovery";
     private const string FILE_TRANSFER_MODULE_PATH = "./_content/Monica.Core.UI/js/module-workbench-file.js";
     private const long MAX_BASELINE_SIZE_BYTES = 10 * 1024 * 1024;
     private static readonly ModuleSystemWorkbenchSection[] Sections = Enum.GetValues<ModuleSystemWorkbenchSection>();
-
-    [Parameter] public string? Section { get; set; }
 
     private ModuleSystemWorkbenchSession? _session;
     private ModuleWorkbenchRoute _route = default!;
@@ -130,14 +134,14 @@
     {
         _route = new(Navigation);
         Navigation.LocationChanged += UpdateRoute;
-        var authorized = await PageAccess.IsAuthorizedAsync(MODULE_SYSTEM_DASHBOARD_URL);
-        _canReadCatalog = await PageAccess.IsAuthorizedAsync(MODULE_SYSTEM_DASHBOARD_URL + "/dependencies");
+        var authorized = await PageAccess.IsAuthorizedAsync<ModuleSystemPage>();
+        _canReadCatalog = await PageAccess.IsAuthorizedAsync<ModuleSystemCatalogPage>();
         if (_disposed) return;
 
         _accessChecked = true;
         if (!authorized) return;
 
-        _session = SessionFactory.Create(() => PageAccess.IsAuthorizedAsync(MODULE_SYSTEM_DASHBOARD_URL));
+        _session = SessionFactory.Create(() => PageAccess.IsAuthorizedAsync<ModuleSystemPage>());
         _session.Changed += HandleSessionChanged;
         await _session.InitializeAsync();
         await ApplyRouteAsync();

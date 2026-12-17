@@ -48,15 +48,13 @@ public class ModuleExecutionTimingUI : MonicaModule<ModuleExecutionTimingUIOptio
                     parentId: BuiltInNavigationCategoryIds.Monitor,
                     icon: MoIcons.Timer);
 
-                registry.RegisterLocalizedPage<UIExecutionTimingPage, ExecutionTimingResource>(
-                    UIExecutionTimingPage.PAGE_URL,
-                    "Pages:ExecutionTiming:Title",
-                    MoIcons.Timer,
-                    category,
-                    addToNav: true,
-                    navOrder: 30,
-                    descriptionKey: "Page:Subtitle",
-                    requiredPermission: ExecutionTimingPermissions.View);
+                registry.AddPage<UIExecutionTimingPage>(new()
+                {
+                    Title = UIRegistryText.Localized<ExecutionTimingResource>("Pages:ExecutionTiming:Title"),
+                    Description = UIRegistryText.Localized<ExecutionTimingResource>("Page:Subtitle"),
+                    RequiredPermissions = [ExecutionTimingPermissions.View],
+                    Navigation = [new(category, MoIcons.Timer, 30)]
+                });
             }));
     }
 

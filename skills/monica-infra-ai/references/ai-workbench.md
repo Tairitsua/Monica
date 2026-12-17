@@ -12,7 +12,7 @@
 | `/ai/capabilities/mcp` | Inbound/outbound MCP servers, external profiles, connectivity tests, and skill-pack export. |
 
 - Grant `AI.View` for providers, skill metadata and `GET /ai/providers`. Connection details, provider changes, probes and capability management require `AI.Manage`. API keys remain write-only.
-- The chat route, streaming operations, attachments and history require `AI.Chat`. The authenticated circuit principal partitions history. Unauthenticated callers share a workspace partition.
+- The chat route, streaming operations, attachments and history require `AI.Chat`. Opening evidence from chat also checks the target component's access. Provider and skill records require `AI.View`, and MCP records require `Mcp.View`. The authenticated circuit principal partitions history. Unauthenticated callers share a workspace partition.
 - The MCP page requires `Mcp.View`. Grant `Mcp.Manage` for connection profiles, probes and skill pack export. [HTTP invocation](mcp.md) has its own permission. The scoped facades recheck caller access for each operation.
 
 When a chat visit opens without a `session` parameter, the browser adds the initial session to that history entry only if the address is still current. Existing session links, a newer selection and browser history moves take precedence. Opening a different conversation adds its own history entry.

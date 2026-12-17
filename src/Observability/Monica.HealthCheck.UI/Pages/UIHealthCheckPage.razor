@@ -133,7 +133,7 @@
         bool isAuthorized;
         try
         {
-            isAuthorized = await PageAccess.IsAuthorizedAsync(PAGE_URL, _lifetimeCancellation.Token);
+            isAuthorized = await PageAccess.IsAuthorizedAsync<UIHealthCheckPage>(_lifetimeCancellation.Token);
         }
         catch (OperationCanceledException) when (_lifetimeCancellation.IsCancellationRequested)
         {
@@ -153,7 +153,7 @@
         }
 
         var session = SessionFactory.Create(
-            cancellationToken => PageAccess.IsAuthorizedAsync(PAGE_URL, cancellationToken));
+            cancellationToken => PageAccess.IsAuthorizedAsync<UIHealthCheckPage>(cancellationToken));
         _session = session;
         session.Changed += HandleSessionChangedAsync;
         await session.InitializeAsync();

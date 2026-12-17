@@ -1,3 +1,4 @@
+@using Monica.Profiling.UI.Pages
 @using Monica.UI.Shell.Support
 @inject PageAccessEvaluator Access
 @inject NavigationManager Navigation
@@ -108,9 +109,9 @@
 </div>
 
 @code {
-    private const string METRICS_ROUTE = "opentelemetry-dashboard";
-    private const string TIMING_ROUTE = "execution-timing";
-    private const string SYSTEM_ROUTE = "system-info";
+    private const string METRICS_ROUTE = "/opentelemetry-dashboard";
+    private const string TIMING_ROUTE = UIExecutionTimingPage.PAGE_URL;
+    private const string SYSTEM_ROUTE = "/system-info";
 
     [Parameter, EditorRequired] public required MemorySnapshot Snapshot { get; set; }
 
@@ -124,10 +125,9 @@
     {
         try
         {
-            foreach (var route in new[] { METRICS_ROUTE, TIMING_ROUTE, SYSTEM_ROUTE })
-            {
-                if (await Access.IsAuthorizedAsync(route, cancellationToken)) _visible.Add(route);
-            }
+            if (await Access.IsRegisteredRouteAuthorizedAsync(METRICS_ROUTE, cancellationToken)) _visible.Add(METRICS_ROUTE);
+            if (await Access.IsAuthorizedAsync<UIExecutionTimingPage>(cancellationToken)) _visible.Add(TIMING_ROUTE);
+            if (await Access.IsRegisteredRouteAuthorizedAsync(SYSTEM_ROUTE, cancellationToken)) _visible.Add(SYSTEM_ROUTE);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { }
     }
@@ -159,7 +159,7 @@
             @if (_visible.Contains(route))
             {
                 <li>
-                    <a href="@route" class="ma-related-link">
+                    <a href="@route.TrimStart('/')" class="ma-related-link">
                         <span class="mo-vl-tile @role.ToCssClass()"><MoIcon Icon="@icon" Size=".95rem" /></span>
                         <span><strong>@title</strong><small>@description</small></span>
                         <MoIcon Icon="@MoIcons.ChevronRight" Size=".95rem" />

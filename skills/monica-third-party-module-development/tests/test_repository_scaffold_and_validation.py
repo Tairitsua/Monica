@@ -297,9 +297,13 @@ class RepositorySkillTests(unittest.TestCase):
             self.assertIn("MoIcons.Puzzle", ui_text)
             self.assertNotIn("ModuleShellUI", ui_text)
             self.assertIn("option.AddResource<OcrResource>()", ui_text)
-            self.assertIn("option.ConfigureNavigation(registry =>", ui_text)
+            self.assertIn("option.ConfigureNavigation(static registry =>", ui_text)
             self.assertNotIn("registration.Require", ui_text)
-            self.assertIn('"/ai-ocr"', ui_text)
+            self.assertIn("AddPage<UIOcrPage>(new()", ui_text)
+            self.assertIn('Title = UIRegistryText.Localized<OcrResource>("Navigation:Title")', ui_text)
+            self.assertIn('@page "/ai-ocr"', (ui_project / "Pages/UIOcrPage.razor").read_text(encoding="utf-8"))
+            ui_tests = output / "tests/Test.Acme.Monica.AI.OCR.UI/Modules/ModuleRegistrationTests.cs"
+            self.assertIn('.Single(item => item.Href == "/ai-ocr");', ui_tests.read_text(encoding="utf-8"))
             self.assertIn('target "paddleocr-cpu-amd64"', bake)
             self.assertIn('target "paddleocr-nvidia-cu129-amd64"', bake)
             self.assertIn('${RELEASE_VERSION}-nvidia-cu129-amd64', bake)
@@ -657,20 +661,11 @@ class RepositorySkillTests(unittest.TestCase):
     def test_validator_checks_every_registered_ui_route(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
             output = self.scaffold(Path(temporary), ocr_repository_manifest())
-            module = output / "src/Acme.Monica.AI.OCR.UI/Modules/ModuleOcrUI.cs"
-            source = module.read_text(encoding="utf-8")
-            source = source.replace(
-                "                navOrder: 80);\n",
-                "                navOrder: 80);\n"
-                "            registry.RegisterLocalizedPage<UIOcrPage, OcrResource>(\n"
-                '                "/settings",\n'
-                '                "Navigation:Title",\n'
-                "                MoIcons.Puzzle,\n"
-                "                categoryId: category,\n"
-                "                addToNav: true,\n"
-                "                navOrder: 81);\n",
+            page = output / "src/Acme.Monica.AI.OCR.UI/Pages/UIOcrPage.razor"
+            page.write_text(
+                '@page "/settings/{Section}"\n' + page.read_text(encoding="utf-8"),
+                encoding="utf-8",
             )
-            module.write_text(source, encoding="utf-8")
 
             findings = validator.validate_project(
                 output,
@@ -678,6 +673,7 @@ class RepositorySkillTests(unittest.TestCase):
                 None,
             )
             self.assertIn("MTP027", {item.code for item in findings})
+            self.assertTrue(any("/settings/{Section}" in item.message for item in findings))
 
     def test_oci_validator_requires_exact_default_and_target_sets(self) -> None:
         manifest = ocr_repository_manifest()
@@ -780,7 +776,7 @@ class RepositorySkillTests(unittest.TestCase):
                 {item.code for item in validator.validate_project(output, project, None)},
             )
 
-    def test_constant_and_named_ui_routes_are_parsed(self) -> None:
+    def test_declared_ui_routes_include_razor_directives_and_attribute_constants(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
             project_root = Path(temporary) / "src/Acme.Monica.GachaPool"
             module_source = project_root / "Modules/ModuleGachaPoolUI.cs"
@@ -790,18 +786,31 @@ class RepositorySkillTests(unittest.TestCase):
             project = project_root / "Acme.Monica.GachaPool.csproj"
             project.write_text("<Project />", encoding="utf-8")
             module_source.write_text(
-                "registry.RegisterLocalizedPage<UIGachaPoolPage, GachaPoolResource>(\n"
-                "    route: UIGachaPoolPage.PAGE_URL,\n"
-                '    displayNameKey: "Navigation:Title");\n',
+                "registry.AddPage<UIGachaPoolPage>(new()\n"
+                "{\n"
+                '    Title = UIRegistryText.Localized<GachaPoolResource>("Navigation:Title")\n'
+                "});\n",
                 encoding="utf-8",
             )
-            page_source.write_text('public const string PAGE_URL = "/gacha-pool";\n', encoding="utf-8")
+            page_source.write_text(
+                '@page "/gacha-pool"\n'
+                '@* @page "/ignored" *@\n'
+                '@attribute [Route(template: PAGE_URL)]\n'
+                '@attribute [Microsoft.AspNetCore.Components.RouteAttribute(RouteNames.Detail)]\n'
+                '@code { public const string PAGE_URL = "/gacha-pool-history"; }\n',
+                encoding="utf-8",
+            )
+            (project_root / "RouteNames.cs").write_text(
+                'static class RouteNames { public const string Detail = "/gacha-pool-details/{Id:int}"; }\n',
+                encoding="utf-8",
+            )
 
             self.assertEqual(
-                [("/gacha-pool", None)],
+                [("/gacha-pool", None), ("/gacha-pool-history", None), ("/gacha-pool-details/{Id:int}", None)],
                 validator.resolve_registered_routes(project, module_source),
             )
 
+    def test_localized_navigation_contract_accepts_each_entry_and_hidden_page(self) -> None:
         module_text = """
 // RegisterLocalizedComponent<LegacyPage, LegacyResource>("/ignored", "Ignored");
 shellOption.ConfigureNavigation(registry =>
@@ -810,17 +819,23 @@ shellOption.ConfigureNavigation(registry =>
         categoryId: "Acme.Monica.Toolkit.Audit",
         displayNameKey: "Navigation:Category",
         order: 4_00);
-    registry.RegisterLocalizedPage<UIAuditPage, AuditResource>(
-        route: "/toolkit-audit",
-        displayNameKey: "Navigation:Title",
-        icon: null,
-        categoryId: category,
-        addToNav: true,
-        navOrder: 80);
-    registry.RegisterLocalizedPage<UIAuditDetailsPage, AuditResource>(
-        route: "/toolkit-audit-details",
-        displayNameKey: "Navigation:Details",
-        categoryId: category);
+    registry.AddPage<UIAuditPage>(new()
+    {
+        Title = UIRegistryText.Localized<AuditResource>(key: "Navigation:Title"),
+        PrimaryRoute = "/toolkit-audit",
+        Navigation = [
+            new(CategoryId: category, Icon: null, Order: 80),
+            new PageNavigationRegistration(category, null, 81)
+            {
+                Route = "/toolkit-audit-history",
+                Title = UIRegistryText.Localized<AuditResource>("Navigation:History")
+            }
+        ]
+    });
+    registry.AddPage<UIAuditDetailsPage>(new PageRegistration
+    {
+        Title = UIRegistryText.Localized<AuditResource>("Navigation:Details")
+    });
 });
 """
         self.assertEqual(
@@ -831,6 +846,12 @@ shellOption.ConfigureNavigation(registry =>
                 "UIAuditPage",
             ),
         )
+        invalid = module_text.replace("(category, null, 81)", "(otherCategory, null, fallbackOrder)")
+        errors = validator.localized_navigation_contract_errors(
+            invalid, "Acme.Monica.Toolkit.Audit", "UIAuditPage",
+        )
+        self.assertIn("pass the registered category variable to each navigation entry", errors)
+        self.assertIn("set an explicit integer order for each navigation entry", errors)
 
     def test_multi_ui_package_keeps_independent_categories_and_routes(self) -> None:
         payload = shared_manifest("Acme.Monica.Toolkit")
@@ -863,11 +884,14 @@ shellOption.ConfigureNavigation(registry =>
             audit = (output / "src/Acme.Monica.Toolkit/Modules/ModuleAuditUI.cs").read_text(encoding="utf-8")
             reports = (output / "src/Acme.Monica.Toolkit/Modules/ModuleReportsUI.cs").read_text(encoding="utf-8")
             self.assertIn('"Acme.Monica.Toolkit.Audit"', audit)
-            self.assertIn('"/toolkit-audit"', audit)
+            self.assertIn("AddPage<UIAuditPage>(new()", audit)
             self.assertIn("order: 450", audit)
             self.assertIn('"Acme.Monica.Toolkit.Reports"', reports)
-            self.assertIn('"/toolkit-reports"', reports)
+            self.assertIn("AddPage<UIReportsPage>(new()", reports)
             self.assertIn("order: 451", reports)
+            pages = output / "src/Acme.Monica.Toolkit/Pages"
+            self.assertIn('@page "/toolkit-audit"', (pages / "UIAuditPage.razor").read_text(encoding="utf-8"))
+            self.assertIn('@page "/toolkit-reports"', (pages / "UIReportsPage.razor").read_text(encoding="utf-8"))
             findings = validator.validate_project(
                 output,
                 output / "src/Acme.Monica.Toolkit/Acme.Monica.Toolkit.csproj",
@@ -915,23 +939,27 @@ shellOption.ConfigureNavigation(registry =>
             }
             self.assertTrue({"MTP016", "MTP017", "MTP024"}.issubset(codes))
 
-    def test_validator_rejects_legacy_localized_registration(self) -> None:
+    def test_validator_rejects_retired_registration_methods(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
             output = self.scaffold(Path(temporary), ocr_repository_manifest())
             module = output / "src/Acme.Monica.AI.OCR.UI/Modules/ModuleOcrUI.cs"
-            module.write_text(
-                module.read_text(encoding="utf-8").replace(
-                    "RegisterLocalizedPage<UIOcrPage, OcrResource>",
-                    "RegisterLocalizedComponent<UIOcrPage, OcrResource>",
-                ),
-                encoding="utf-8",
-            )
-            findings = validator.validate_project(
-                output,
-                output / "src/Acme.Monica.AI.OCR.UI/Acme.Monica.AI.OCR.UI.csproj",
-                None,
-            )
-            self.assertIn("MTP030", {item.code for item in findings})
+            source = module.read_text(encoding="utf-8")
+            for method, type_arguments in (
+                ("RegisterLocalizedComponent", "UIOcrPage, OcrResource"),
+                ("RegisterLocalizedPage", "UIOcrPage, OcrResource"),
+                ("RegisterPage", "UIOcrPage"),
+            ):
+                with self.subTest(method=method):
+                    module.write_text(
+                        source.replace("AddPage<UIOcrPage>", f"{method}<{type_arguments}>"),
+                        encoding="utf-8",
+                    )
+                    findings = validator.validate_project(
+                        output,
+                        output / "src/Acme.Monica.AI.OCR.UI/Acme.Monica.AI.OCR.UI.csproj",
+                        None,
+                    )
+                    self.assertTrue(any(item.code == "MTP030" and method in item.message for item in findings))
 
     def test_artifact_inspector_preserves_root_metadata_and_symbols(self) -> None:
         version = "0.1.0-alpha.1"

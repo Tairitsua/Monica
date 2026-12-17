@@ -37,12 +37,17 @@ public sealed class ModuleLockerUI : MonicaModule<ModuleLockerUIOption>, IUIModu
         {
             var category = registry.RegisterLocalizedCategory<LockerResource>("Monica.Locker", "Navigation:Category", 15,
                 parentId: BuiltInNavigationCategoryIds.Monitor, icon: MoIcons.Key);
-            registry.RegisterLocalizedPage<UILeasesPage, LockerResource>(UILeasesPage.PAGE_URL, "Navigation:Leases",
-                MoIcons.Network, category, addToNav: true, navOrder: 10,
-                requiredPermission: LockerPermissions.View);
-            registry.RegisterLocalizedPage<UILocksPage, LockerResource>(UILocksPage.PAGE_URL, "Navigation:Locks",
-                MoIcons.Lock, category, addToNav: false, navOrder: 20,
-                requiredPermission: LockerPermissions.View);
+            registry.AddPage<UILeasesPage>(new()
+            {
+                Title = UIRegistryText.Localized<LockerResource>("Navigation:Leases"),
+                RequiredPermissions = [LockerPermissions.View],
+                Navigation = [new(category, MoIcons.Network, 10)]
+            });
+            registry.AddPage<UILocksPage>(new()
+            {
+                Title = UIRegistryText.Localized<LockerResource>("Navigation:Locks"),
+                RequiredPermissions = [LockerPermissions.View]
+            });
         }));
     }
 

@@ -87,8 +87,7 @@ public sealed class ModuleSystemWorkbenchComponentTests
         var navigation = context.Services.GetRequiredService<NavigationManager>();
         navigation.NavigateTo(
             $"/module-system-dashboard/modules?module={Uri.EscapeDataString(ModuleSystemWorkbenchTestData.BetaKey.Id)}");
-        var cut = context.Render<ModuleSystemPage>(parameters => parameters
-            .Add(component => component.Section, "modules"));
+        var cut = context.Render<ModuleSystemPage>();
         cut.WaitForAssertion(() => cut.FindComponent<ModuleWorkbenchModuleDrawer>()
             .Instance.Session.IsModuleDrawerOpen.Should().BeTrue());
         var session = cut.FindComponent<ModuleWorkbenchModuleDrawer>().Instance.Session;

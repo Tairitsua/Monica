@@ -3,7 +3,6 @@ using Bunit;
 using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Localization;
-using Monica.Core.Authorization;
 using Monica.Core.UI.Localization;
 using Monica.Core.UI.Pages;
 using Monica.Modules;
@@ -11,7 +10,9 @@ using Monica.Testing.Localization;
 using Monica.UI.Hosting;
 using Monica.UI.Localization;
 using Monica.UI.Shared.Components.Dialogs;
+using Monica.UI.Shell.Models;
 using Monica.UI.Shell.Support;
+using Test.Monica.UI.Shell.Support;
 
 namespace Test.Monica.UI.UIModuleSystem;
 
@@ -32,12 +33,19 @@ internal sealed class ModuleSystemWorkbenchUiTestContext : BunitContext
         Services.AddSingleton<IStringLocalizer<SharedResource>>(new EchoStringLocalizer<SharedResource>());
         configureServices?.Invoke(Services);
 
-        var pages = new PageRegistry();
+        var pages = TestPagePermissions.Registry([ModuleSystemPermissions.View, ModuleSystemPermissions.ViewCatalog]);
         ConsoleCategories.Register(pages);
-        pages.RegisterPage<ModuleSystemPage>(
-            ModuleSystemPage.MODULE_SYSTEM_DASHBOARD_URL,
-            "Module system",
-            requiredPermission: ModuleSystemPermissions.View);
+        pages.AddPage<ModuleSystemPage>(new()
+        {
+            Title = UIRegistryText.Literal("Module system"),
+            PrimaryRoute = ModuleSystemPage.MODULE_SYSTEM_DASHBOARD_URL,
+            RequiredPermissions = [ModuleSystemPermissions.View]
+        });
+        pages.AddPage<ModuleSystemCatalogPage>(new()
+        {
+            Title = UIRegistryText.Literal("Module catalog"),
+            RequiredPermissions = [ModuleSystemPermissions.ViewCatalog]
+        });
         pages.Seal();
         Services.AddSingleton<IPageCatalog>(pages);
         Services.AddCallerIdentity();

@@ -47,15 +47,13 @@ public class ModuleMemoryAnalysisUI : MonicaModule<ModuleMemoryAnalysisUIOption>
         });
         module.Require<ModuleUIConsole, ModuleUIConsoleOption>(static option =>
             option.ConfigureNavigation(static registry =>
-                registry.RegisterLocalizedPage<UIMemoryAnalysisPage, MemoryAnalysisResource>(
-                    UIMemoryAnalysisPage.PAGE_URL,
-                    "Page:Title",
-                    MoIcons.Cpu,
-                    BuiltInNavigationCategoryIds.Monitor,
-                    addToNav: true,
-                    navOrder: 60,
-                    descriptionKey: "Page:Description",
-                    requiredPermission: MemoryAnalysisPermissions.View)));
+                registry.AddPage<UIMemoryAnalysisPage>(new()
+                {
+                    Title = UIRegistryText.Localized<MemoryAnalysisResource>("Page:Title"),
+                    Description = UIRegistryText.Localized<MemoryAnalysisResource>("Page:Description"),
+                    RequiredPermissions = [MemoryAnalysisPermissions.View],
+                    Navigation = [new(BuiltInNavigationCategoryIds.Monitor, MoIcons.Cpu, 60)]
+                })));
     }
 
     /// <inheritdoc />

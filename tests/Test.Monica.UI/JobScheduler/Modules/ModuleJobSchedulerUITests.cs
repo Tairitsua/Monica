@@ -58,7 +58,7 @@ public sealed class ModuleJobSchedulerUITests
 
         pages.Should().HaveCount(4);
         pages.Should().OnlyContain(page =>
-            page.RequiredPermission == JobSchedulerPermissions.View);
+            page.RequiredPermissions.Count == 1 && page.RequiredPermissions[0] == JobSchedulerPermissions.View);
     }
 
     [Fact]

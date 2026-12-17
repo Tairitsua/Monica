@@ -114,12 +114,7 @@ else
         var evaluationVersion = Interlocked.Increment(ref _evaluationVersion);
         var pageType = RouteData.PageType;
         var currentRoute = Navigation.ToBaseRelativePath(Navigation.Uri).Split('?', '#')[0].Trim('/');
-        var registration = PageCatalog.GetRegisteredPages()
-            .Where(page => page.ComponentType == pageType)
-            .OrderByDescending(page => string.Equals(page.Route, currentRoute, StringComparison.OrdinalIgnoreCase))
-            .ThenBy(page => page.Route.Contains('{'))
-            .ThenBy(page => page.Route.Length)
-            .FirstOrDefault();
+        PageCatalog.TryGetRegisteredPage(pageType, out var registration);
         _accessState = null;
         _setupPermission = null;
         _denialAnnouncement = string.Empty;
@@ -144,7 +139,7 @@ else
             var isAuthorized = access.Status == PageAccessStatus.Allowed;
             string? returnHref = null;
             if (!isAuthorized && pageType.GetCustomAttribute<RouteAccessReturnAttribute>() is { Route.Length: > 0 } recovery &&
-                await PageAccess.IsAuthorizedAsync(recovery.Route, evaluationCancellation.Token))
+                await PageAccess.IsRegisteredRouteAuthorizedAsync(recovery.Route, evaluationCancellation.Token))
             {
                 returnHref = "/" + recovery.Route;
             }

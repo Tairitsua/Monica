@@ -96,7 +96,7 @@ public partial class ChatPage : IAsyncDisposable
         await PageState.InitializeAsync();
         if (!_disposed && SessionInUrl is null && Navigation.Uri == entry && PageState.CurrentSessionId is { } current)
             _initialSession = (entry, current);
-        if (!_disposed) _canManageProviders = await PageAccess.IsAuthorizedAsync(ProviderManagePage.PAGE_URL, _inspectionLifetime.Token);
+        if (!_disposed) _canManageProviders = await PageAccess.IsAuthorizedAsync<ProviderManagePage>(_inspectionLifetime.Token);
     }
     private void OnStateChanged()
     {
@@ -176,10 +176,12 @@ public partial class ChatPage : IAsyncDisposable
         _inspectionError = null;
         try
         {
-            var route = modelEvidence ? ProviderManagePage.PAGE_URL
-                : marker?.StartsWith("skill:", StringComparison.OrdinalIgnoreCase) == true ? AgentCapabilityManagePage.PAGE_URL
-                : McpCapabilityManagePage.PAGE_URL;
-            if (!await PageAccess.IsAuthorizedAsync(route, _inspectionLifetime.Token))
+            var accessToken = _inspectionLifetime.Token;
+            var access = modelEvidence ? PageAccess.IsAuthorizedAsync<ProviderManagePage>(accessToken)
+                : marker?.StartsWith("skill:", StringComparison.OrdinalIgnoreCase) == true
+                    ? PageAccess.IsAuthorizedAsync<AgentCapabilityManagePage>(accessToken)
+                    : PageAccess.IsAuthorizedAsync<McpCapabilityManagePage>(accessToken);
+            if (!await access)
             {
                 if (!_disposed && marker == InspectInUrl) _inspectionError = L["Workspace:RecordMissing"];
                 return;

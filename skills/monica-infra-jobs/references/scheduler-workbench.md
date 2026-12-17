@@ -61,7 +61,7 @@ All routes require `JobSchedulerPermissions.View`. In this example, include admi
 | `/job-scheduler/executions` | Server-paged execution ledger with selectable time field and sort direction. |
 | `/job-scheduler/statistics` | Execution trends by time range, owner, and job. |
 | `/job-scheduler/runtime` | Local readiness, coordinator evidence, and optional worker registrations. Use `?q=orders&freshness=stale` to narrow the owner table. |
-| `/job-scheduler/jobs/{OwnerKey}/{JobKey}` | Single-definition dossier (schedule editor and policy overrides). |
+| `/job-scheduler/jobs/{OwnerKey}/{JobKey}` and `/job-scheduler/catalog/{OwnerKey}/{JobKey}` | Both templates open `JobDefinitionDetailPage` for the same definition, schedule editor and policy overrides. Supply both keys when linking. The page has no primary route or menu entry. |
 | `/job-scheduler/cleanup` | Scope-wide unpublished definition cleanup and owner retirement. |
 
 Tab into the execution trajectory once. Left and Right move between intervals, Up and Down switch outcomes, Home and End move to the edges. Press Enter to zoom, or hold Shift while moving and follow the range link. The data table lists all intervals. On narrow screens, verify that rapid arrow keys keep focus visible before the server replies. The scheduler validates the selected range against the displayed distribution.

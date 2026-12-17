@@ -52,54 +52,42 @@ public sealed class ModuleConfigurationUI : MonicaModule<ModuleConfigurationUIOp
 
     private static void RegisterNavigation(INavigationRegistryBuilder registry)
     {
-        registry.RegisterLocalizedPage<ConfigurationStatePage, ConfigurationUIResource>(
-            ConfigurationUiRoutes.STATE_ROUTE,
-            "Pages:ConfigurationState:Title",
-            MoIcons.Sliders,
-            BuiltInNavigationCategoryIds.Configuration,
-            addToNav: true,
-            navOrder: 10,
-            requiredPermission: ConfigurationPermissions.View);
-        registry.RegisterLocalizedPage<ConfigurationHistoryPage, ConfigurationUIResource>(
-            ConfigurationUiRoutes.HISTORY_ROUTE,
-            "Pages:ConfigurationHistory:Title",
-            MoIcons.History,
-            BuiltInNavigationCategoryIds.Configuration,
-            addToNav: true,
-            navOrder: 20,
-            requiredPermission: ConfigurationPermissions.View);
-        registry.RegisterLocalizedPage<ConfigurationVersionsPage, ConfigurationUIResource>(
-            ConfigurationUiRoutes.VERSIONS_ROUTE,
-            "Pages:ConfigurationVersions:Title",
-            MoIcons.Restore,
-            BuiltInNavigationCategoryIds.Configuration,
-            addToNav: true,
-            navOrder: 25,
-            requiredPermission: ConfigurationPermissions.View);
-        registry.RegisterLocalizedPage<ConfigurationDebugPage, ConfigurationUIResource>(
-            ConfigurationUiRoutes.DEBUG_ROUTE,
-            "Pages:ConfigurationDebug:Title",
-            MoIcons.Bug,
-            BuiltInNavigationCategoryIds.Configuration,
-            addToNav: true,
-            navOrder: 30,
-            requiredPermission: ConfigurationPermissions.ViewSensitive);
-        registry.RegisterLocalizedPage<ConfigurationSourcesPage, ConfigurationUIResource>(
-            ConfigurationUiRoutes.SOURCES_ROUTE,
-            "Pages:ConfigurationSources:Title",
-            MoIcons.Workflow,
-            BuiltInNavigationCategoryIds.Configuration,
-            addToNav: true,
-            navOrder: 35,
-            requiredPermission: ConfigurationPermissions.View);
-        registry.RegisterLocalizedPage<ConfigurationStoragePage, ConfigurationUIResource>(
-            ConfigurationUiRoutes.STORAGE_ROUTE,
-            "Pages:ConfigurationStorage:Title",
-            MoIcons.Database,
-            BuiltInNavigationCategoryIds.Configuration,
-            addToNav: true,
-            navOrder: 40,
-            requiredPermission: ConfigurationPermissions.View);
+        registry.AddPage<ConfigurationStatePage>(new()
+        {
+            Title = UIRegistryText.Localized<ConfigurationUIResource>("Pages:ConfigurationState:Title"),
+            RequiredPermissions = [ConfigurationPermissions.View],
+            Navigation = [new(BuiltInNavigationCategoryIds.Configuration, MoIcons.Sliders, 10)]
+        });
+        registry.AddPage<ConfigurationHistoryPage>(new()
+        {
+            Title = UIRegistryText.Localized<ConfigurationUIResource>("Pages:ConfigurationHistory:Title"),
+            RequiredPermissions = [ConfigurationPermissions.View],
+            Navigation = [new(BuiltInNavigationCategoryIds.Configuration, MoIcons.History, 20)]
+        });
+        registry.AddPage<ConfigurationVersionsPage>(new()
+        {
+            Title = UIRegistryText.Localized<ConfigurationUIResource>("Pages:ConfigurationVersions:Title"),
+            RequiredPermissions = [ConfigurationPermissions.View],
+            Navigation = [new(BuiltInNavigationCategoryIds.Configuration, MoIcons.Restore, 25)]
+        });
+        registry.AddPage<ConfigurationDebugPage>(new()
+        {
+            Title = UIRegistryText.Localized<ConfigurationUIResource>("Pages:ConfigurationDebug:Title"),
+            RequiredPermissions = [ConfigurationPermissions.ViewSensitive],
+            Navigation = [new(BuiltInNavigationCategoryIds.Configuration, MoIcons.Bug, 30)]
+        });
+        registry.AddPage<ConfigurationSourcesPage>(new()
+        {
+            Title = UIRegistryText.Localized<ConfigurationUIResource>("Pages:ConfigurationSources:Title"),
+            RequiredPermissions = [ConfigurationPermissions.View],
+            Navigation = [new(BuiltInNavigationCategoryIds.Configuration, MoIcons.Workflow, 35)]
+        });
+        registry.AddPage<ConfigurationStoragePage>(new()
+        {
+            Title = UIRegistryText.Localized<ConfigurationUIResource>("Pages:ConfigurationStorage:Title"),
+            RequiredPermissions = [ConfigurationPermissions.View],
+            Navigation = [new(BuiltInNavigationCategoryIds.Configuration, MoIcons.Database, 40)]
+        });
     }
 
     /// <inheritdoc />

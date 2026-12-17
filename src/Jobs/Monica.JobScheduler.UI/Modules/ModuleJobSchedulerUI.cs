@@ -47,58 +47,47 @@ public sealed class ModuleJobSchedulerUI : MonicaModule<ModuleJobSchedulerUIOpti
 
     private static void RegisterNavigation(INavigationRegistryBuilder registry)
     {
-        registry.RegisterLocalizedPage<JobDefinitionCleanupPage, JobSchedulerResource>(
-            JobDefinitionCleanupPage.PAGE_URL, "Cleanup:Title", MoIcons.Archive,
-            BuiltInNavigationCategoryIds.TaskScheduling, addToNav: true, navOrder: 105,
-            requiredPermission: JobSchedulerPermissions.View);
-        registry.RegisterLocalizedPage<SchedulerOverviewPage, JobSchedulerResource>(
-            SchedulerOverviewPage.PAGE_URL,
-            "Pages:Overview:Title",
-            MoIcons.Dashboard,
-            BuiltInNavigationCategoryIds.TaskScheduling,
-            addToNav: true,
-            navOrder: 99,
-            requiredPermission: JobSchedulerPermissions.View);
-        registry.RegisterLocalizedPage<JobCatalogPage, JobSchedulerResource>(
-            JobCatalogPage.PAGE_URL,
-            "Pages:Catalog:Title",
-            MoIcons.Package,
-            BuiltInNavigationCategoryIds.TaskScheduling,
-            addToNav: true,
-            navOrder: 100,
-            requiredPermission: JobSchedulerPermissions.View);
-        registry.RegisterLocalizedPage<JobExecutionsPage, JobSchedulerResource>(
-            JobExecutionsPage.PAGE_URL,
-            "Pages:Executions:Title",
-            MoIcons.Receipt,
-            BuiltInNavigationCategoryIds.TaskScheduling,
-            addToNav: true,
-            navOrder: 101,
-            requiredPermission: JobSchedulerPermissions.View);
-        registry.RegisterLocalizedPage<SchedulerStatisticsPage, JobSchedulerResource>(
-            SchedulerStatisticsPage.PAGE_URL,
-            "Pages:Statistics:Title",
-            MoIcons.ChartTrend,
-            BuiltInNavigationCategoryIds.TaskScheduling,
-            addToNav: true,
-            navOrder: 102,
-            requiredPermission: JobSchedulerPermissions.View);
-        registry.RegisterLocalizedPage<JobDefinitionDetailPage, JobSchedulerResource>(
-            JobDefinitionDetailPage.PAGE_URL,
-            "Pages:JobDetail:Title",
-            MoIcons.History,
-            BuiltInNavigationCategoryIds.TaskScheduling,
-            addToNav: false,
-            navOrder: 103,
-            requiredPermission: JobSchedulerPermissions.View);
-        registry.RegisterLocalizedPage<SchedulerRuntimePage, JobSchedulerResource>(
-            SchedulerRuntimePage.PAGE_URL,
-            "Pages:Runtime:Title",
-            MoIcons.HeartPulse,
-            BuiltInNavigationCategoryIds.TaskScheduling,
-            addToNav: true,
-            navOrder: 104,
-            requiredPermission: JobSchedulerPermissions.View);
+        registry.AddPage<JobDefinitionCleanupPage>(new()
+        {
+            Title = UIRegistryText.Localized<JobSchedulerResource>("Cleanup:Title"),
+            RequiredPermissions = [JobSchedulerPermissions.View],
+            Navigation = [new(BuiltInNavigationCategoryIds.TaskScheduling, MoIcons.Archive, 105)]
+        });
+        registry.AddPage<SchedulerOverviewPage>(new()
+        {
+            Title = UIRegistryText.Localized<JobSchedulerResource>("Pages:Overview:Title"),
+            RequiredPermissions = [JobSchedulerPermissions.View],
+            Navigation = [new(BuiltInNavigationCategoryIds.TaskScheduling, MoIcons.Dashboard, 99)]
+        });
+        registry.AddPage<JobCatalogPage>(new()
+        {
+            Title = UIRegistryText.Localized<JobSchedulerResource>("Pages:Catalog:Title"),
+            RequiredPermissions = [JobSchedulerPermissions.View],
+            Navigation = [new(BuiltInNavigationCategoryIds.TaskScheduling, MoIcons.Package, 100)]
+        });
+        registry.AddPage<JobExecutionsPage>(new()
+        {
+            Title = UIRegistryText.Localized<JobSchedulerResource>("Pages:Executions:Title"),
+            RequiredPermissions = [JobSchedulerPermissions.View],
+            Navigation = [new(BuiltInNavigationCategoryIds.TaskScheduling, MoIcons.Receipt, 101)]
+        });
+        registry.AddPage<SchedulerStatisticsPage>(new()
+        {
+            Title = UIRegistryText.Localized<JobSchedulerResource>("Pages:Statistics:Title"),
+            RequiredPermissions = [JobSchedulerPermissions.View],
+            Navigation = [new(BuiltInNavigationCategoryIds.TaskScheduling, MoIcons.ChartTrend, 102)]
+        });
+        registry.AddPage<JobDefinitionDetailPage>(new()
+        {
+            Title = UIRegistryText.Localized<JobSchedulerResource>("Pages:JobDetail:Title"),
+            RequiredPermissions = [JobSchedulerPermissions.View]
+        });
+        registry.AddPage<SchedulerRuntimePage>(new()
+        {
+            Title = UIRegistryText.Localized<JobSchedulerResource>("Pages:Runtime:Title"),
+            RequiredPermissions = [JobSchedulerPermissions.View],
+            Navigation = [new(BuiltInNavigationCategoryIds.TaskScheduling, MoIcons.HeartPulse, 104)]
+        });
     }
 
     /// <inheritdoc />

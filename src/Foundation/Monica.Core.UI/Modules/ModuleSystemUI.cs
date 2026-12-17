@@ -1,4 +1,3 @@
-using Microsoft.AspNetCore.Components;
 using Monica.UI.Icons;
 using Monica.Core;
 using Monica.Core.Modularity;
@@ -52,37 +51,54 @@ public class ModuleSystemUI : MonicaModule<ModuleSystemUIOption>, IUIModule
 
     private static void RegisterNavigation(INavigationRegistryBuilder registry)
     {
-        registry.RegisterLocalizedPage<ModuleSystemPage, ModuleSystemResource>(
-            ModuleSystemPage.MODULE_SYSTEM_DASHBOARD_URL,
-            "Sections:Overview",
-            MoIcons.Dashboard,
-            BuiltInNavigationCategoryIds.Module,
-            addToNav: true,
-            navOrder: 10,
-            requiredPermission: ModuleSystemPermissions.View,
-            descriptionKey: "Navigation:Descriptions:Overview");
-        RegisterSection<ModuleSystemPage>("overview", "Sections:Overview", "Navigation:Descriptions:Overview", MoIcons.Dashboard, 10, addToNav: false);
-        RegisterSection<ModuleSystemPage>("performance", "Sections:Performance", "Navigation:Descriptions:Performance", MoIcons.ChartLine, 20);
-        RegisterSection<ModuleSystemPage>("modules", "Sections:Modules", "Navigation:Descriptions:Modules", MoIcons.Grid, 30);
-        RegisterSection<ModuleSystemCatalogPage>("dependencies", "Sections:Dependencies", "Navigation:Descriptions:Dependencies",
-            MoIcons.Workflow, 40, ModuleSystemPermissions.ViewCatalog);
-        RegisterSection<ModuleSystemPage>("discovery", "Sections:Discovery", "Navigation:Descriptions:Discovery", MoIcons.FileSearch, 50);
-        RegisterSection<ModuleSystemCatalogPage>("permissions", "Sections:Permissions", "Navigation:Descriptions:Permissions",
-            MoIcons.ShieldCheck, 60, ModuleSystemPermissions.ViewCatalog);
-
-        void RegisterSection<TPage>(string segment, string labelKey, string descriptionKey, string icon, int order,
-            string permission = ModuleSystemPermissions.View, bool addToNav = true) where TPage : ComponentBase
+        var category = BuiltInNavigationCategoryIds.Module;
+        registry.AddPage<ModuleSystemPage>(new()
         {
-            registry.RegisterLocalizedPage<TPage, ModuleSystemResource>(
-                $"{ModuleSystemPage.MODULE_SYSTEM_DASHBOARD_URL}/{segment}",
-                labelKey,
-                icon,
-                BuiltInNavigationCategoryIds.Module,
-                addToNav,
-                order,
-                requiredPermission: permission,
-                descriptionKey: descriptionKey);
-        }
+            Title = UIRegistryText.Localized<ModuleSystemResource>("Sections:Overview"),
+            Description = UIRegistryText.Localized<ModuleSystemResource>("Navigation:Descriptions:Overview"),
+            PrimaryRoute = ModuleSystemPage.MODULE_SYSTEM_DASHBOARD_URL,
+            RequiredPermissions = [ModuleSystemPermissions.View],
+            Navigation =
+            [
+                new(category, MoIcons.Dashboard, 10),
+                new(category, MoIcons.ChartLine, 20)
+                {
+                    Route = ModuleSystemPage.PERFORMANCE_URL,
+                    Title = UIRegistryText.Localized<ModuleSystemResource>("Sections:Performance"),
+                    Description = UIRegistryText.Localized<ModuleSystemResource>("Navigation:Descriptions:Performance")
+                },
+                new(category, MoIcons.Grid, 30)
+                {
+                    Route = ModuleSystemPage.MODULES_URL,
+                    Title = UIRegistryText.Localized<ModuleSystemResource>("Sections:Modules"),
+                    Description = UIRegistryText.Localized<ModuleSystemResource>("Navigation:Descriptions:Modules")
+                },
+                new(category, MoIcons.FileSearch, 50)
+                {
+                    Route = ModuleSystemPage.DISCOVERY_URL,
+                    Title = UIRegistryText.Localized<ModuleSystemResource>("Sections:Discovery"),
+                    Description = UIRegistryText.Localized<ModuleSystemResource>("Navigation:Descriptions:Discovery")
+                }
+            ]
+        });
+
+        registry.AddPage<ModuleSystemCatalogPage>(new()
+        {
+            Title = UIRegistryText.Localized<ModuleSystemResource>("Sections:Dependencies"),
+            Description = UIRegistryText.Localized<ModuleSystemResource>("Navigation:Descriptions:Dependencies"),
+            PrimaryRoute = ModuleSystemCatalogPage.DEPENDENCIES_URL,
+            RequiredPermissions = [ModuleSystemPermissions.ViewCatalog],
+            Navigation =
+            [
+                new(category, MoIcons.Workflow, 40),
+                new(category, MoIcons.ShieldCheck, 60)
+                {
+                    Route = ModuleSystemCatalogPage.PERMISSIONS_URL,
+                    Title = UIRegistryText.Localized<ModuleSystemResource>("Sections:Permissions"),
+                    Description = UIRegistryText.Localized<ModuleSystemResource>("Navigation:Descriptions:Permissions")
+                }
+            ]
+        });
     }
 }
 

@@ -78,106 +78,15 @@ public interface INavigationRegistryBuilder
         string? descriptionKey = null)
         where TResource : class, ILocalizationResource;
 
-    /// <summary>
-    /// Enables a module page for routing and registers its literal display text.
-    /// </summary>
-    /// <typeparam name="TPage">The page component type.</typeparam>
-    /// <param name="route">The route handled by the component.</param>
-    /// <param name="displayName">The display name used for the page and optional navigation entry.</param>
-    /// <param name="icon">The optional navigation icon.</param>
-    /// <param name="categoryId">The optional stable navigation category identifier.</param>
-    /// <param name="addToNav">Whether to add a navigation entry.</param>
-    /// <param name="navOrder">The navigation sort order within its category.</param>
-    /// <param name="requiredPermission">
-    /// Optional declared permission checked for navigation and page access.
-    /// </param>
-    /// <param name="description">An optional nonblank explanation of the page's purpose. The default is null.</param>
-    /// <param name="defaultFocusMode">Whether the page defaults to hiding Shell navigation.</param>
-    /// <param name="homePriority">Optional default home priority for an authorized concrete route. Lower values win; null opts out.</param>
-    /// <param name="focusScope">
-    /// Optional nonblank focus-mode scope key shared by related pages. When omitted inside
-    /// <c>ConfigureNavigation</c>, pages inherit their contributing module's
-    /// scope so toggling focus mode applies across routes in the same module.
-    /// </param>
+    /// <summary>Registers a Console component once for all its declared Razor routes.</summary>
+    /// <typeparam name="TPage">The routed component that owns the page and its access requirements.</typeparam>
+    /// <param name="registration">Page metadata and zero or more concrete navigation destinations.</param>
     /// <remarks>
-    /// Admission is by the exact <typeparamref name="TPage"/> component type, including routes not listed in navigation.
-    /// Routes are trimmed and compared without regard to case. When <paramref name="addToNav"/> is
-    /// <see langword="true"/>, <paramref name="categoryId"/> must identify a built-in or registered category before
-    /// startup registration is sealed; otherwise endpoint configuration fails.
+    /// The host validates component and route uniqueness, concrete destinations, category references,
+    /// localization resources and resource-independent permissions when it seals the catalog.
+    /// A page with several concrete routes needs an explicit primary route for automatic home selection
+    /// or navigation entries that omit their route.
     /// </remarks>
-    /// <exception cref="ArgumentException">
-    /// Thrown when <paramref name="route"/> or <paramref name="displayName"/> is null, empty, or whitespace, or when
-    /// <paramref name="requiredPermission"/> is supplied but blank.
-    /// A supplied <paramref name="description"/> or <paramref name="focusScope"/> must not be empty or whitespace.
-    /// </exception>
-    /// <exception cref="InvalidOperationException">
-    /// Thrown when the registry has been sealed or the normalized route is already registered.
-    /// </exception>
-    void RegisterPage<TPage>(
-        string route,
-        string displayName,
-        string? icon = null,
-        NavigationCategoryId? categoryId = null,
-        bool addToNav = false,
-        int navOrder = 0,
-        string? requiredPermission = null,
-        string? description = null,
-        bool defaultFocusMode = false,
-        string? focusScope = null,
-        int? homePriority = null)
-        where TPage : ComponentBase;
-
-    /// <summary>
-    /// Enables a module page for routing and registers its display text through a module-owned resource marker type.
-    /// </summary>
-    /// <typeparam name="TPage">The page component type.</typeparam>
-    /// <typeparam name="TResource">The localization resource marker owned by the contributing module.</typeparam>
-    /// <param name="route">The route handled by the component.</param>
-    /// <param name="displayNameKey">The localization key for the display name.</param>
-    /// <param name="icon">The optional navigation icon.</param>
-    /// <param name="categoryId">The optional stable navigation category identifier.</param>
-    /// <param name="addToNav">Whether to add a navigation entry.</param>
-    /// <param name="navOrder">The navigation sort order within its category.</param>
-    /// <param name="requiredPermission">
-    /// Optional declared permission checked for navigation and page access.
-    /// </param>
-    /// <param name="descriptionKey">An optional nonblank page description key in <typeparamref name="TResource"/>. The default is null.</param>
-    /// <param name="defaultFocusMode">Whether the page defaults to hiding Shell navigation.</param>
-    /// <param name="homePriority">Optional default home priority for an authorized concrete route. Lower values win; null opts out.</param>
-    /// <param name="focusScope">
-    /// Optional nonblank focus-mode scope key shared by related pages. When omitted inside
-    /// <c>ConfigureNavigation</c>, pages inherit their contributing module's
-    /// scope so toggling focus mode applies across routes in the same module.
-    /// </param>
-    /// <remarks>
-    /// Admission is by the exact <typeparamref name="TPage"/> component type, including routes not listed in navigation.
-    /// The contributing module must add <typeparamref name="TResource"/> to the Localization module's resource catalog.
-    /// Text is resolved from the current
-    /// host's <see cref="ILocalizationCatalog"/> when the navigation UI is rendered. Routes are trimmed and compared
-    /// without regard to case. When <paramref name="addToNav"/> is <see langword="true"/>,
-    /// <paramref name="categoryId"/> must identify a built-in or registered category before startup registration is
-    /// sealed; otherwise endpoint configuration fails.
-    /// </remarks>
-    /// <exception cref="ArgumentException">
-    /// Thrown when <paramref name="route"/> or <paramref name="displayNameKey"/> is null, empty, or whitespace, or when
-    /// <paramref name="requiredPermission"/> is supplied but blank.
-    /// A supplied <paramref name="descriptionKey"/> or <paramref name="focusScope"/> must not be empty or whitespace.
-    /// </exception>
-    /// <exception cref="InvalidOperationException">
-    /// Thrown when the registry has been sealed or the normalized route is already registered.
-    /// </exception>
-    void RegisterLocalizedPage<TPage, TResource>(
-        string route,
-        string displayNameKey,
-        string? icon = null,
-        NavigationCategoryId? categoryId = null,
-        bool addToNav = false,
-        int navOrder = 0,
-        string? requiredPermission = null,
-        string? descriptionKey = null,
-        bool defaultFocusMode = false,
-        string? focusScope = null,
-        int? homePriority = null)
-        where TPage : ComponentBase
-        where TResource : class, ILocalizationResource;
+    /// <exception cref="InvalidOperationException">The registry has already been sealed.</exception>
+    void AddPage<TPage>(PageRegistration registration) where TPage : ComponentBase;
 }

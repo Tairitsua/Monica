@@ -6,7 +6,7 @@
     @foreach (var item in Group.Items)
     {
         var isCurrent = item == ActiveItem;
-        <a href="@item.Href" class="@(isCurrent ? "mo-navigation-item is-current" : "mo-navigation-item")"
+        <a href="@item.Route" class="@(isCurrent ? "mo-navigation-item is-current" : "mo-navigation-item")"
            aria-current="@(isCurrent ? "page" : null)" @onclick="NavigationSelected">
             <span class="mo-navigation-tree__destination">
                 @if (ShowPageIcons && !string.IsNullOrEmpty(item.Icon))

@@ -61,26 +61,41 @@ public class ModuleEventBusUI : MonicaModule<ModuleEventBusUIOption>, IWebHostRe
                     parentId: BuiltInNavigationCategoryIds.Monitor,
                     icon: MoIcons.Network);
 
-                registry.RegisterLocalizedPage<UIEventBusMonitorPage, EventBusResource>(
-                    UIEventBusMonitorPage.PAGE_URL, "Pages:EventBusMonitor:Title", MoIcons.Network,
-                    category, addToNav: true, navOrder: 40, descriptionKey: "Workbench:OverviewDescription",
-                    requiredPermission: EventBusPermissions.View);
-                registry.RegisterLocalizedPage<UIEventBusProvidersPage, EventBusResource>(
-                    UIEventBusProvidersPage.PAGE_URL, "Pages:EventBusProviders:Title", MoIcons.Cloud,
-                    category, addToNav: true, navOrder: 41, descriptionKey: "Workbench:ProvidersDescription",
-                    requiredPermission: EventBusPermissions.View);
-                registry.RegisterLocalizedPage<UIEventBusSubscriptionsPage, EventBusResource>(
-                    UIEventBusSubscriptionsPage.PAGE_URL, "Pages:EventBusSubscriptions:Title", MoIcons.Route,
-                    category, addToNav: true, navOrder: 42, descriptionKey: "Workbench:SubscriptionsDescription",
-                    requiredPermission: EventBusPermissions.View);
-                registry.RegisterLocalizedPage<UIEventBusChangesPage, EventBusResource>(
-                    UIEventBusChangesPage.PAGE_URL, "Pages:EventBusChanges:Title", MoIcons.History,
-                    category, addToNav: true, navOrder: 43, descriptionKey: "Workbench:ChangesDescription",
-                    requiredPermission: EventBusPermissions.View);
-                registry.RegisterLocalizedPage<UIEventBusTestToolsPage, EventBusResource>(
-                    UIEventBusTestToolsPage.PAGE_URL, "Pages:EventBusTestTools:Title", MoIcons.Flask,
-                    category, addToNav: true, navOrder: 44, descriptionKey: "Workbench:TestToolsDescription",
-                    requiredPermission: EventBusPermissions.Manage);
+                registry.AddPage<UIEventBusMonitorPage>(new()
+                {
+                    Title = UIRegistryText.Localized<EventBusResource>("Pages:EventBusMonitor:Title"),
+                    Description = UIRegistryText.Localized<EventBusResource>("Workbench:OverviewDescription"),
+                    RequiredPermissions = [EventBusPermissions.View],
+                    Navigation = [new(category, MoIcons.Network, 40)]
+                });
+                registry.AddPage<UIEventBusProvidersPage>(new()
+                {
+                    Title = UIRegistryText.Localized<EventBusResource>("Pages:EventBusProviders:Title"),
+                    Description = UIRegistryText.Localized<EventBusResource>("Workbench:ProvidersDescription"),
+                    RequiredPermissions = [EventBusPermissions.View],
+                    Navigation = [new(category, MoIcons.Cloud, 41)]
+                });
+                registry.AddPage<UIEventBusSubscriptionsPage>(new()
+                {
+                    Title = UIRegistryText.Localized<EventBusResource>("Pages:EventBusSubscriptions:Title"),
+                    Description = UIRegistryText.Localized<EventBusResource>("Workbench:SubscriptionsDescription"),
+                    RequiredPermissions = [EventBusPermissions.View],
+                    Navigation = [new(category, MoIcons.Route, 42)]
+                });
+                registry.AddPage<UIEventBusChangesPage>(new()
+                {
+                    Title = UIRegistryText.Localized<EventBusResource>("Pages:EventBusChanges:Title"),
+                    Description = UIRegistryText.Localized<EventBusResource>("Workbench:ChangesDescription"),
+                    RequiredPermissions = [EventBusPermissions.View],
+                    Navigation = [new(category, MoIcons.History, 43)]
+                });
+                registry.AddPage<UIEventBusTestToolsPage>(new()
+                {
+                    Title = UIRegistryText.Localized<EventBusResource>("Pages:EventBusTestTools:Title"),
+                    Description = UIRegistryText.Localized<EventBusResource>("Workbench:TestToolsDescription"),
+                    RequiredPermissions = [EventBusPermissions.Manage],
+                    Navigation = [new(category, MoIcons.Flask, 44)]
+                });
             }));
     }
 

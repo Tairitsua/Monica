@@ -33,7 +33,7 @@ public sealed class NavigationSearchSessionTests
             return release.Task;
         }));
         await session.RequestAsync().WaitAsync(token);
-        var target = Entry("/job-scheduler?filter=x");
+        var target = Entry("job-scheduler");
         search.Accept(target);
         await retiring.Task.WaitAsync(token);
         var repeated = session.RequestAsync();
@@ -128,7 +128,7 @@ public sealed class NavigationSearchSessionTests
                 action();
             }, _ => Assert.Fail("Retired launcher navigated."));
         await session.RequestAsync();
-        Assert.Single(dialogs.Active).Accept(Entry("/private"));
+        Assert.Single(dialogs.Active).Accept(Entry("private"));
         await reserved.Task.WaitAsync(TestContext.Current.CancellationToken);
         var disposal = session.DisposeAsync().AsTask();
         Assert.False(disposal.IsCompleted);
@@ -146,7 +146,7 @@ public sealed class NavigationSearchSessionTests
             () => dialogs.Open<TestPage>("Search"), DispatchImmediately,
             _ => navigated.SetResult(session!.DisposeAsync().AsTask()));
         await session.RequestAsync();
-        Assert.Single(dialogs.Active).Accept(Entry("/ready"));
+        Assert.Single(dialogs.Active).Accept(Entry("ready"));
         await navigated.Task.Unwrap().WaitAsync(TestContext.Current.CancellationToken);
         Assert.Same(await navigated.Task, session.DisposeAsync().AsTask());
     }
@@ -253,8 +253,8 @@ public sealed class NavigationSearchSessionTests
 
     private static NavigationSearchEntry Entry(string route)
     {
-        var page = new PageDefinition(route, typeof(TestPage), UIRegistryText.Literal(route), requiredPermission: null);
-        var item = new NavigationItem(page, icon: null, categoryId: BuiltInNavigationCategoryIds.Uncategorized, order: 0);
+        var page = new PageDefinition(typeof(TestPage), new() { Title = UIRegistryText.Literal(route) }, [route], route, []);
+        var item = new NavigationItem(page, route, new(BuiltInNavigationCategoryIds.Uncategorized));
         return new NavigationSearchEntry(item, route, string.Empty, string.Empty, string.Empty, Icon: null);
     }
 

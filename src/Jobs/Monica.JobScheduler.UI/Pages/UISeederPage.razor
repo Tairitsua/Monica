@@ -141,7 +141,7 @@
 
     protected override async Task OnInitializedAsync()
     {
-        _isAuthorized = await PageAccess.IsAuthorizedAsync(PAGE_URL);
+        _isAuthorized = await PageAccess.IsAuthorizedAsync<UISeederPage>();
         if (_disposed)
         {
             return;
@@ -154,7 +154,7 @@
         }
 
         var session = SessionFactory.Create(
-            cancellationToken => PageAccess.IsAuthorizedAsync(PAGE_URL, cancellationToken));
+            cancellationToken => PageAccess.IsAuthorizedAsync<UISeederPage>(cancellationToken));
         _session = session;
         session.Changed += HandleSessionChangedAsync;
         await session.InitializeAsync();

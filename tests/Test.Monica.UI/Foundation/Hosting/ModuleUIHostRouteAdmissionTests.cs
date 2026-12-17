@@ -13,6 +13,7 @@ using Monica.Testing.Hosting;
 using Monica.Core.UI.Pages;
 using Monica.UI.Pages;
 using Monica.UI.Shell.Components;
+using Monica.UI.Shell.Models;
 using Monica.UI.Shell.Support;
 using Test.Monica.UI.Shell.Components.Support;
 using Xunit;
@@ -141,7 +142,11 @@ public sealed class ModuleUIHostRouteAdmissionTests
             if (addToNav is { } showInNavigation)
             {
                 builder.AddUIConsole(options => options.ConfigureNavigation(registry =>
-                    registry.RegisterPage<RegisteredTestPage>(RegisteredTestPage.ROUTE, "Registered page", addToNav: showInNavigation)));
+                    registry.AddPage<RegisteredTestPage>(new()
+                    {
+                        Title = UIRegistryText.Literal("Registered page"),
+                        Navigation = showInNavigation ? [new(BuiltInNavigationCategoryIds.Uncategorized)] : []
+                    })));
             }
         }
 

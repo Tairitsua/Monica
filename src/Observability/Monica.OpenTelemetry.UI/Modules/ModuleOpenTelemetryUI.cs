@@ -51,25 +51,23 @@ public class ModuleOpenTelemetryUI : MonicaModule<ModuleOpenTelemetryUIOption>, 
                     parentId: BuiltInNavigationCategoryIds.Monitor,
                     icon: MoIcons.ChartLine);
 
-                registry.RegisterLocalizedPage<UIOpenTelemetryDashboardPage, OpenTelemetryUIResource>(
-                    UIOpenTelemetryDashboardPage.PAGE_URL,
-                    "Pages:OpenTelemetryMetrics:Title",
-                    MoIcons.Radio,
-                    category,
-                    addToNav: true,
-                    navOrder: 12,
-                    descriptionKey: "Pages:OpenTelemetryMetrics:Description",
-                    requiredPermission: OpenTelemetryPermissions.View);
-
-                registry.RegisterLocalizedPage<UIOpenTelemetryDashboardPage, OpenTelemetryUIResource>(
-                    UIOpenTelemetryDashboardPage.SERIES_URL,
-                    "Pages:SeriesWorkbench:Title",
-                    MoIcons.ChartLine,
-                    category,
-                    addToNav: true,
-                    navOrder: 13,
-                    descriptionKey: "Pages:SeriesWorkbench:Description",
-                    requiredPermission: OpenTelemetryPermissions.View);
+                registry.AddPage<UIOpenTelemetryDashboardPage>(new()
+                {
+                    Title = UIRegistryText.Localized<OpenTelemetryUIResource>("Pages:OpenTelemetryMetrics:Title"),
+                    Description = UIRegistryText.Localized<OpenTelemetryUIResource>("Pages:OpenTelemetryMetrics:Description"),
+                    PrimaryRoute = UIOpenTelemetryDashboardPage.PAGE_URL,
+                    RequiredPermissions = [OpenTelemetryPermissions.View],
+                    Navigation =
+                    [
+                        new(category, MoIcons.Radio, 12),
+                        new(category, MoIcons.ChartLine, 13)
+                        {
+                            Route = UIOpenTelemetryDashboardPage.SERIES_URL,
+                            Title = UIRegistryText.Localized<OpenTelemetryUIResource>("Pages:SeriesWorkbench:Title"),
+                            Description = UIRegistryText.Localized<OpenTelemetryUIResource>("Pages:SeriesWorkbench:Description")
+                        }
+                    ]
+                });
             }));
     }
 

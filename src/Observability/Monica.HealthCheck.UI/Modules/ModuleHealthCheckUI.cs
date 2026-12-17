@@ -52,18 +52,18 @@ public sealed class ModuleHealthCheckUI : MonicaModule<ModuleHealthCheckUIOption
                     parentId: BuiltInNavigationCategoryIds.Monitor,
                     icon: MoIcons.HeartPulse);
 
-                registry.RegisterLocalizedPage<UIHealthCheckPage, HealthCheckResource>(
-                    UIHealthCheckPage.PAGE_URL,
-                    "Navigation:Title",
-                    MoIcons.HeartPulse,
-                    category,
-                    addToNav: true,
-                    navOrder: 10,
-                    requiredPermission: HealthCheckPermissions.View);
-                registry.RegisterLocalizedPage<UIRoleHealthPage, HealthCheckResource>(
-                    UIRoleHealthPage.PAGE_URL, "Roles:Title", MoIcons.ShieldCheck, category,
-                    addToNav: true, navOrder: 20,
-                    requiredPermission: HealthCheckPermissions.View);
+                registry.AddPage<UIHealthCheckPage>(new()
+                {
+                    Title = UIRegistryText.Localized<HealthCheckResource>("Navigation:Title"),
+                    RequiredPermissions = [HealthCheckPermissions.View],
+                    Navigation = [new(category, MoIcons.HeartPulse, 10)]
+                });
+                registry.AddPage<UIRoleHealthPage>(new()
+                {
+                    Title = UIRegistryText.Localized<HealthCheckResource>("Roles:Title"),
+                    RequiredPermissions = [HealthCheckPermissions.View],
+                    Navigation = [new(category, MoIcons.ShieldCheck, 20)]
+                });
             }));
     }
 

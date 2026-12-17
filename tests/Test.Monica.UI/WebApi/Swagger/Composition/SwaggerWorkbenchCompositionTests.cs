@@ -34,9 +34,10 @@ public sealed class SwaggerWorkbenchCompositionTests
         Assert.Null(scope.ServiceProvider.GetService<ShellState>());
         Assert.NotNull(scope.ServiceProvider.GetRequiredService<MoTimeFormatter>());
         var catalog = application.Services.GetRequiredService<IPageCatalog>();
-        var pages = catalog.GetRegisteredPages().Where(page => page.ComponentType == typeof(UISwaggerPage)).ToArray();
-        Assert.Equal(2, pages.Length);
-        Assert.All(pages, page => { Assert.True(page.DefaultFocusMode); Assert.Equal(SwaggerPermissions.View, page.RequiredPermission); });
+        var page = Assert.Single(catalog.GetRegisteredPages(), definition => definition.ComponentType == typeof(UISwaggerPage));
+        Assert.Equal(["swagger", "swagger/{DocumentName}"], page.RouteTemplates);
+        Assert.True(page.DefaultFocusMode);
+        Assert.Equal([SwaggerPermissions.View], page.RequiredPermissions);
         var server = (TestServer)application.Services.GetRequiredService<IServer>();
         var result = await server.SendAsync(context =>
         {
@@ -54,7 +55,8 @@ public sealed class SwaggerWorkbenchCompositionTests
         var ct = TestContext.Current.CancellationToken;
         await using var application = await new Factory("Development", "anonymous", null, root: true, chrome: SwaggerUiChromeMode.Shell).CreateAsync(cancellationToken: ct);
         var pages = application.Services.GetRequiredService<IPageCatalog>().GetRegisteredPages();
-        Assert.All(pages.Where(page => page.ComponentType == typeof(UISwaggerPage)), page => Assert.False(page.DefaultFocusMode));
+        var page = Assert.Single(pages, definition => definition.ComponentType == typeof(UISwaggerPage));
+        Assert.False(page.DefaultFocusMode);
         var server = (TestServer)application.Services.GetRequiredService<IServer>();
         var response = await server.SendAsync(context =>
         {

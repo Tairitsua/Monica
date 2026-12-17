@@ -30,18 +30,24 @@ MoIcon uses a fixed `0 0 24 24` view box and `focusable="false"`. By default it 
 
 `MoIcons.Search` and the other catalog properties return SVG body strings without an outer `<svg>`. Render the fragment inside `MoIcon`. A native button owns focus, activation, accessible naming and disabled state.
 
-Navigation registrations accept the fragment directly.
+Category registrations and `PageNavigationRegistration` accept the icon fragment directly.
 
 ```csharp
 using Monica.UI.Icons;
+using Monica.UI.Shell.Models;
 
-registry.RegisterCategory(
+var tools = registry.RegisterLocalizedCategory<ExampleResource>(
     "example.tools",
-    "Tools",
+    "Navigation:Tools",
     icon: MoIcons.Sliders);
+registry.AddPage<ExampleSearchPage>(new()
+{
+    Title = UIRegistryText.Localized<ExampleResource>("Navigation:Search"),
+    Navigation = [new(tools, MoIcons.Search, 10)]
+});
 ```
 
-This literal example belongs in an existing module's `ConfigureNavigation(...)` callback; use localized registrations for application-facing labels as described in `$monica-infra-ui` (`references/shell-and-access.md`). Icon selection does not register a route or change access policy.
+Use this inside the module's `ConfigureNavigation(...)` callback for a page with a concrete primary route. See `$monica-infra-ui` → `references/shell-and-access.md#contribute-module-navigation-and-routes` for route and resource setup.
 
 ## Preserve size and inherited color
 

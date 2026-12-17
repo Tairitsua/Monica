@@ -169,16 +169,14 @@ public class ModuleSystemInfoUI : MonicaModule<ModuleSystemInfoUIOption>, IWebHo
                     parentId: BuiltInNavigationCategoryIds.Monitor,
                     icon: MoIcons.Info);
 
-                registry.RegisterLocalizedPage<UISystemInfoPage, SystemInfoResource>(
-                    UISystemInfoPage.PAGE_URL,
-                    "Pages:SystemInfo:Title",
-                    MoIcons.Info,
-                    category,
-                    addToNav: true,
-                    navOrder: 50,
-                    descriptionKey: "Page:Summary",
-                    homePriority: 0,
-                    requiredPermission: SystemInfoPermissions.View);
+                registry.AddPage<UISystemInfoPage>(new()
+                {
+                    Title = UIRegistryText.Localized<SystemInfoResource>("Pages:SystemInfo:Title"),
+                    Description = UIRegistryText.Localized<SystemInfoResource>("Page:Summary"),
+                    RequiredPermissions = [SystemInfoPermissions.View],
+                    HomePriority = 0,
+                    Navigation = [new(category, MoIcons.Info, 50)]
+                });
             }));
     }
 

@@ -31,22 +31,18 @@ public class ModuleUtilitiesUI : MonicaModule<ModuleUtilitiesUIOption>, IUIModul
                     parentId: BuiltInNavigationCategoryIds.Infrastructure,
                     icon: MoIcons.Wrench);
 
-                registry.RegisterLocalizedPage<UIUtilitiesPage, UtilitiesResource>(
-                    UIUtilitiesPage.PAGE_URL,
-                    "Pages:UtilitiesToolbox:Title",
-                    MoIcons.Network,
-                    category,
-                    addToNav: true,
-                    navOrder: 38,
-                    requiredPermission: UtilitiesPermissions.ConnectivityProbe);
-                registry.RegisterLocalizedPage<UIUtilitiesTextPage, UtilitiesResource>(
-                    UIUtilitiesTextPage.PAGE_URL,
-                    "Pages:TextTransform:Title",
-                    MoIcons.Code,
-                    category,
-                    addToNav: true,
-                    navOrder: 39,
-                    requiredPermission: UtilitiesPermissions.TextTransform);
+                registry.AddPage<UIUtilitiesPage>(new()
+                {
+                    Title = UIRegistryText.Localized<UtilitiesResource>("Pages:UtilitiesToolbox:Title"),
+                    RequiredPermissions = [UtilitiesPermissions.ConnectivityProbe],
+                    Navigation = [new(category, MoIcons.Network, 38)]
+                });
+                registry.AddPage<UIUtilitiesTextPage>(new()
+                {
+                    Title = UIRegistryText.Localized<UtilitiesResource>("Pages:TextTransform:Title"),
+                    RequiredPermissions = [UtilitiesPermissions.TextTransform],
+                    Navigation = [new(category, MoIcons.Code, 39)]
+                });
             }));
     }
 

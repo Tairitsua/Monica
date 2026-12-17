@@ -103,13 +103,15 @@ public class ModuleSwaggerUI : MonicaModule<ModuleSwaggerUIOption>, IWebHostRequ
         });
         module.Require<ModuleUIConsole, ModuleUIConsoleOption>(options => options.ConfigureNavigation(registry =>
         {
-            var focus = Option.ChromeMode == SwaggerUiChromeMode.Standalone;
-            registry.RegisterLocalizedPage<UISwaggerPage, SwaggerUiResource>(SwaggerRoutes.DEFAULT_ROUTE, "Page:Title",
-                icon: MoIcons.Book, categoryId: BuiltInNavigationCategoryIds.Documentation,
-                addToNav: Option.AddToNavigation, requiredPermission: SwaggerPermissions.View,
-                defaultFocusMode: focus);
-            registry.RegisterLocalizedPage<UISwaggerPage, SwaggerUiResource>(SwaggerRoutes.DEFAULT_ROUTE + "/{DocumentName}", "Page:Title",
-                requiredPermission: SwaggerPermissions.View, defaultFocusMode: focus);
+            registry.AddPage<UISwaggerPage>(new()
+            {
+                Title = UIRegistryText.Localized<SwaggerUiResource>("Page:Title"),
+                RequiredPermissions = [SwaggerPermissions.View],
+                DefaultFocusMode = Option.ChromeMode == SwaggerUiChromeMode.Standalone,
+                Navigation = Option.AddToNavigation
+                    ? [new(BuiltInNavigationCategoryIds.Documentation, MoIcons.Book, 0)]
+                    : []
+            });
         }));
     }
 

@@ -50,38 +50,29 @@ public sealed class ModuleRepositoryUI : MonicaModule<ModuleRepositoryUIOption>,
                     parentId: BuiltInNavigationCategoryIds.Monitor,
                     icon: MoIcons.Database);
 
-                registry.RegisterLocalizedPage<UIRepositoryDashboardPage, RepositoryUIResource>(
-                    UIRepositoryDashboardPage.PAGE_URL,
-                    "Workbench:Views:Overview:Label",
-                    MoIcons.Database,
-                    category,
-                    addToNav: true,
-                    navOrder: 35,
-                    requiredPermission: RepositoryPermissions.View);
-                registry.RegisterLocalizedPage<UIRepositoryActivityPage, RepositoryUIResource>(
-                    UIRepositoryActivityPage.PAGE_URL,
-                    "Workbench:Views:Activity:Label",
-                    MoIcons.ChartTrend,
-                    category,
-                    addToNav: true,
-                    navOrder: 36,
-                    requiredPermission: RepositoryPermissions.View);
-                registry.RegisterLocalizedPage<UIRepositoryMigrationsPage, RepositoryUIResource>(
-                    UIRepositoryMigrationsPage.PAGE_URL,
-                    "Workbench:Views:Migrations:Label",
-                    MoIcons.Workflow,
-                    category,
-                    addToNav: true,
-                    navOrder: 37,
-                    requiredPermission: RepositoryPermissions.View);
-                registry.RegisterLocalizedPage<UIRepositoryOptionsPage, RepositoryUIResource>(
-                    UIRepositoryOptionsPage.PAGE_URL,
-                    "Workbench:Views:Options:Label",
-                    MoIcons.Sliders,
-                    category,
-                    addToNav: false,
-                    navOrder: 38,
-                    requiredPermission: RepositoryPermissions.View);
+                registry.AddPage<UIRepositoryDashboardPage>(new()
+                {
+                    Title = UIRegistryText.Localized<RepositoryUIResource>("Workbench:Views:Overview:Label"),
+                    RequiredPermissions = [RepositoryPermissions.View],
+                    Navigation = [new(category, MoIcons.Database, 35)]
+                });
+                registry.AddPage<UIRepositoryActivityPage>(new()
+                {
+                    Title = UIRegistryText.Localized<RepositoryUIResource>("Workbench:Views:Activity:Label"),
+                    RequiredPermissions = [RepositoryPermissions.View],
+                    Navigation = [new(category, MoIcons.ChartTrend, 36)]
+                });
+                registry.AddPage<UIRepositoryMigrationsPage>(new()
+                {
+                    Title = UIRegistryText.Localized<RepositoryUIResource>("Workbench:Views:Migrations:Label"),
+                    RequiredPermissions = [RepositoryPermissions.View],
+                    Navigation = [new(category, MoIcons.Workflow, 37)]
+                });
+                registry.AddPage<UIRepositoryOptionsPage>(new()
+                {
+                    Title = UIRegistryText.Localized<RepositoryUIResource>("Workbench:Views:Options:Label"),
+                    RequiredPermissions = [RepositoryPermissions.View]
+                });
             }));
     }
 

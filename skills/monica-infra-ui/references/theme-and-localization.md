@@ -36,7 +36,7 @@ builder.AddMonica(monica =>
 
 - Localization defaults to `zh-CN` and supports `zh-CN` and `en-US` via `ModuleLocalizationOption.DefaultCulture` and `SupportedCultures`. Web culture persists in the localization cookie; switching languages reloads the page.
 - `ShowLanguageSwitcher` only controls toolbar visibility, not which resources are registered.
-- Custom UI modules register resource markers in `Describe(...)` and bind pages with `RegisterLocalizedPage<TPage, TResource>(...)`; see [shell and access](shell-and-access.md) and `$monica-ui-localization`.
+- Custom UI modules register resource markers in `Describe(...)` and set page and navigation text using `UIRegistryText.Localized<TResource>(key)`. See [shell and access](shell-and-access.md#contribute-module-navigation-and-routes) and `$monica-ui-localization`.
 
 ## Styling boundaries for consumers
 

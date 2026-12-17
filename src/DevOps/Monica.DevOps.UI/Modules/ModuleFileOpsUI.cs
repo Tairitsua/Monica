@@ -39,22 +39,18 @@ public class ModuleFileOpsUI : MonicaModule<ModuleFileOpsUIOption>, IUIModule
                     parentId: BuiltInNavigationCategoryIds.Infrastructure,
                     icon: MoIcons.Folder);
 
-                registry.RegisterLocalizedPage<UIFileOpsPage, FileOpsUIResource>(
-                    UIFileOpsPage.PAGE_URL,
-                    "Pages:FileOps:Title",
-                    MoIcons.Folder,
-                    category,
-                    addToNav: true,
-                    navOrder: 36,
-                    requiredPermission: FileOpsPermissions.View);
-                registry.RegisterLocalizedPage<UIFileOpsPolicyPage, FileOpsUIResource>(
-                    UIFileOpsPolicyPage.PAGE_URL,
-                    "Pages:FileOpsPolicy:Title",
-                    MoIcons.Sliders,
-                    category,
-                    addToNav: true,
-                    navOrder: 37,
-                    requiredPermission: FileOpsPermissions.ManagePolicy);
+                registry.AddPage<UIFileOpsPage>(new()
+                {
+                    Title = UIRegistryText.Localized<FileOpsUIResource>("Pages:FileOps:Title"),
+                    RequiredPermissions = [FileOpsPermissions.View],
+                    Navigation = [new(category, MoIcons.Folder, 36)]
+                });
+                registry.AddPage<UIFileOpsPolicyPage>(new()
+                {
+                    Title = UIRegistryText.Localized<FileOpsUIResource>("Pages:FileOpsPolicy:Title"),
+                    RequiredPermissions = [FileOpsPermissions.ManagePolicy],
+                    Navigation = [new(category, MoIcons.Sliders, 37)]
+                });
             }));
     }
 }

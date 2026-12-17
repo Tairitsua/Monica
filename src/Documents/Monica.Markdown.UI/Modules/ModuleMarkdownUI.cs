@@ -60,14 +60,12 @@ public class ModuleMarkdownUI : MonicaModule<ModuleMarkdownUIOption>, IWebHostRe
                     parentId: BuiltInNavigationCategoryIds.Documentation,
                     icon: MoIcons.Book);
 
-                registry.RegisterLocalizedPage<UIMarkdownPage, MarkdownResource>(
-                    MarkdownViewerLocation.PAGE_URL,
-                    "Pages:MarkdownDocuments:Title",
-                    MoIcons.Book,
-                    category,
-                    addToNav: true,
-                    navOrder: 50,
-                    requiredPermission: MarkdownPermissions.View);
+                registry.AddPage<UIMarkdownPage>(new()
+                {
+                    Title = UIRegistryText.Localized<MarkdownResource>("Pages:MarkdownDocuments:Title"),
+                    RequiredPermissions = [MarkdownPermissions.View],
+                    Navigation = [new(category, MoIcons.Book, 50)]
+                });
             });
         });
     }

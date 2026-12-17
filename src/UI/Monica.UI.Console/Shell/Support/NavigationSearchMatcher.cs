@@ -190,7 +190,7 @@ internal static class NavigationSearchMatcher
         CompareInfo comparison)
     {
         var score = 0;
-        var route = "/" + entry.Item.Href.TrimStart('/');
+        var route = entry.Item.Href;
         foreach (var word in words)
         {
             var titleIndex = comparison.IndexOf(entry.Title, word, COMPARISON_OPTIONS);

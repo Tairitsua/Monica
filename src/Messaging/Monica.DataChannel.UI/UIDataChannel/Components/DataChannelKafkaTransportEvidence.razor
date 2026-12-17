@@ -165,9 +165,9 @@
 
     protected override async Task OnInitializedAsync()
     {
-        var clusters = PageAccess.IsAuthorizedAsync(CLUSTERS_ROUTE);
-        var groups = PageAccess.IsAuthorizedAsync(GROUPS_ROUTE);
-        var topics = PageAccess.IsAuthorizedAsync(TOPICS_ROUTE);
+        var clusters = PageAccess.IsRegisteredRouteAuthorizedAsync(CLUSTERS_ROUTE);
+        var groups = PageAccess.IsRegisteredRouteAuthorizedAsync(GROUPS_ROUTE);
+        var topics = PageAccess.IsRegisteredRouteAuthorizedAsync(TOPICS_ROUTE);
         await Task.WhenAll(clusters, groups, topics);
         _canOpenClusters = await clusters;
         _canOpenGroups = await groups;

@@ -16,7 +16,7 @@ Hosts reference `Monica.ServiceDiscovery.UI` for either workbench. Headless memb
 | `/service-discovery-manage/current-host` | Local host identity, registration, election status, and provider lease side-by-side. |
 | `/service-discovery-manage/endpoints` | Outbound endpoint resolution diagnostics and bounded HTTP header-stage samples. |
 
-Search uses `MoQuerySearch` with URL replacement after composition and a short pause. Filtering and sorting preserve other query parameters. Role health links appear only when the local board is registered and authorized.
+Search uses `MoQuerySearch` with URL replacement after composition and a short pause. Filtering and sorting preserve other query parameters. Discovery checks the exact `/health-checks/roles` template before offering a Role Health link. The local host must register the Health Check UI and the caller must have `HealthCheck.View`.
 
 Arrow keys and Home/End navigate the heartbeat horizon, dependency matrix, subdomain directory and endpoint targets. The discovery document loads the grid keyboard module once. Its custom element attaches local listeners when the workbench mounts and removes them when it leaves the document.
 

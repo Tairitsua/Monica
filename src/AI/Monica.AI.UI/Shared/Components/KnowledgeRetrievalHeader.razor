@@ -1,5 +1,6 @@
 @using Microsoft.Extensions.Localization
 @using Monica.AI.UI.Localization
+@using Monica.AI.UI.Pages
 @using Monica.AI.UI.Shared.Support
 @using Monica.UI.Shared.Components.Navigation
 @using Monica.UI.Shared.Components.Visual
@@ -76,13 +77,21 @@
     private readonly OperationLifetime _lifetime = new();
     private HashSet<string> _allowed = [];
     private KnowledgeCollectionView? Selected => Workbench.Snapshot?.Find(Collection);
-    private (int Index, string Url, string NavIcon, string Icon) Current => Routes.Single(route => route.Url == CurrentRoute);
-    private static readonly (int Index, string Url, string NavIcon, string Icon)[] Routes =
+    private WorkbenchLink Current => Routes.Single(route => route.Url == CurrentRoute);
+    private sealed record WorkbenchLink(
+        int Index, string Url, string NavIcon, string Icon,
+        Func<PageAccessEvaluator, CancellationToken, Task<bool>> IsAuthorized);
+
+    private static readonly WorkbenchLink[] Routes =
     [
-        (0, KnowledgeRetrievalRoutes.CORPUS, MoIcons.Library, MoIcons.BookSearch),
-        (1, KnowledgeRetrievalRoutes.QUEUE, MoIcons.ListVideo, MoIcons.Database),
-        (2, KnowledgeRetrievalRoutes.LAB, MoIcons.TextSearch, MoIcons.TextSearch),
-        (3, KnowledgeRetrievalRoutes.CHUNKERS, MoIcons.Split, MoIcons.Split)
+        new(0, KnowledgeRetrievalRoutes.CORPUS, MoIcons.Library, MoIcons.BookSearch,
+            static (access, token) => access.IsAuthorizedAsync<KnowledgeBaseManagePage>(token)),
+        new(1, KnowledgeRetrievalRoutes.QUEUE, MoIcons.ListVideo, MoIcons.Database,
+            static (access, token) => access.IsAuthorizedAsync<RAGManagePage>(token)),
+        new(2, KnowledgeRetrievalRoutes.LAB, MoIcons.TextSearch, MoIcons.TextSearch,
+            static (access, token) => access.IsAuthorizedAsync<RAGDebugPage>(token)),
+        new(3, KnowledgeRetrievalRoutes.CHUNKERS, MoIcons.Split, MoIcons.Split,
+            static (access, token) => access.IsAuthorizedAsync<RAGChunkersPage>(token))
     ];
     private MoVisualRole StoreRole => Workbench.VectorProbe is { } probe
         ? probe.Succeeded ? MoVisualRole.Success : MoVisualRole.Error
@@ -116,7 +125,7 @@
             {
                 var allowed = new HashSet<string>();
                 foreach (var route in Routes)
-                    if (await PageAccess.IsAuthorizedAsync(route.Url, token)) allowed.Add(route.Url);
+                    if (await route.IsAuthorized(PageAccess, token)) allowed.Add(route.Url);
                 _lifetime.TryApply(() => _allowed = allowed);
             });
         }

@@ -15,15 +15,22 @@ namespace Test.Monica.UI.Shell.Support;
 public sealed class ShellHomeResolverTests
 {
     [Fact]
-    public async Task ResolveHomeHrefAsync_ShouldSkipDeniedAndParameterizedRoutesAndPreferLowerPriority()
+    public async Task ResolveHomeHrefAsync_ShouldPreferTheHighestPriorityAllowedConcreteDestination()
     {
-        var registry = new PageRegistry();
+        var registry = TestPagePermissions.Registry(["Denied"]);
         ConsoleCategories.Register(registry);
-        registry.RegisterPage<OtherPage>("/late", "Late", homePriority: 20);
-        registry.RegisterPage<DeniedPage>("/denied", "Denied", requiredPermission: "Denied", homePriority: -2);
-        registry.RegisterPage<OtherPage>("/item/{id}", "Detail", homePriority: -1);
-        registry.RegisterPage<FirstPage>("/first", "First", homePriority: 10);
+        registry.AddPage<LatePage>(new() { Title = UIRegistryText.Literal("Late"), HomePriority = 20 });
+        registry.AddPage<DeniedPage>(new()
+        {
+            Title = UIRegistryText.Literal("Denied"),
+            RequiredPermissions = ["Denied"],
+            HomePriority = -2
+        });
+        registry.AddPage<DetailPage>(new() { Title = UIRegistryText.Literal("Detail") });
+        registry.AddPage<FirstPage>(new() { Title = UIRegistryText.Literal("First"), HomePriority = 10 });
         registry.Seal();
+        Assert.True(registry.TryGetRegisteredPage(typeof(DetailPage), out var detail));
+        Assert.Null(detail.Href);
         using var provider = Services();
         var resolver = Resolve(registry, provider, new(), Root());
 
@@ -86,10 +93,13 @@ public sealed class ShellHomeResolverTests
     [Fact]
     public async Task ResolveHrefAsync_WhenOnlyCurrentComponentHasAliases_ShouldReturnNull()
     {
-        var registry = new PageRegistry();
+        var registry = TestPagePermissions.Registry();
         ConsoleCategories.Register(registry);
-        registry.RegisterPage<OtherPage>("/swagger", "Swagger", categoryId: BuiltInNavigationCategoryIds.Documentation, addToNav: true);
-        registry.RegisterPage<OtherPage>("/swagger/{DocumentName}", "Swagger");
+        registry.AddPage<SwaggerPage>(new()
+        {
+            Title = UIRegistryText.Literal("Swagger"),
+            Navigation = [new(BuiltInNavigationCategoryIds.Documentation)]
+        });
         registry.Seal();
         using var provider = Services();
         var resolver = Resolve(registry, provider, new(), Root(new ShellRouteRedirect("/swagger")));
@@ -98,13 +108,33 @@ public sealed class ShellHomeResolverTests
 
     private static PageRegistry Registry(bool systemInfo, bool protect = false)
     {
-        var registry = new PageRegistry();
+        var registry = TestPagePermissions.Registry(["Denied"]);
         ConsoleCategories.Register(registry);
-        if (systemInfo) registry.RegisterPage<UISystemInfoPage>("/system-info", "System",
-            requiredPermission: protect ? "Denied" : null, homePriority: 0);
-        registry.RegisterPage<OtherPage>("/other", "Other", categoryId: BuiltInNavigationCategoryIds.Documentation, addToNav: true);
-        registry.RegisterPage<DeniedPage>("/denied", "Denied", categoryId: BuiltInNavigationCategoryIds.AI, addToNav: true, requiredPermission: "Denied");
-        registry.RegisterPage<FirstPage>("/first", "First", categoryId: BuiltInNavigationCategoryIds.Module, addToNav: true, navOrder: 500);
+        if (systemInfo)
+        {
+            registry.AddPage<UISystemInfoPage>(new()
+            {
+                Title = UIRegistryText.Literal("System"),
+                RequiredPermissions = protect ? ["Denied"] : [],
+                HomePriority = 0
+            });
+        }
+        registry.AddPage<OtherPage>(new()
+        {
+            Title = UIRegistryText.Literal("Other"),
+            Navigation = [new(BuiltInNavigationCategoryIds.Documentation)]
+        });
+        registry.AddPage<DeniedPage>(new()
+        {
+            Title = UIRegistryText.Literal("Denied"),
+            RequiredPermissions = ["Denied"],
+            Navigation = [new(BuiltInNavigationCategoryIds.AI)]
+        });
+        registry.AddPage<FirstPage>(new()
+        {
+            Title = UIRegistryText.Literal("First"),
+            Navigation = [new(BuiltInNavigationCategoryIds.Module, Order: 500)]
+        });
         registry.Seal();
         return registry;
     }
@@ -117,7 +147,22 @@ public sealed class ShellHomeResolverTests
     private static EndpointDataSource Root(params object[] metadata) => new DefaultEndpointDataSource(
         new RouteEndpoint(_ => Task.CompletedTask, RoutePatternFactory.Parse("/"), 0, new EndpointMetadataCollection(metadata), "root"));
 
+    [Route("/first")]
     private sealed class FirstPage : ComponentBase;
+
+    [Route("/other")]
     private sealed class OtherPage : ComponentBase;
+
+    [Route("/home/denied")]
     private sealed class DeniedPage : ComponentBase;
+
+    [Route("/late")]
+    private sealed class LatePage : ComponentBase;
+
+    [Route("/item/{id}")]
+    private sealed class DetailPage : ComponentBase;
+
+    [Route("/swagger")]
+    [Route("/swagger/{DocumentName}")]
+    private sealed class SwaggerPage : ComponentBase;
 }

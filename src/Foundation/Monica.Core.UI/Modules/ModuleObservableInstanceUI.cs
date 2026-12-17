@@ -52,26 +52,28 @@ public class ModuleObservableInstanceUI : MonicaModule<ModuleObservableInstanceU
                     parentId: BuiltInNavigationCategoryIds.Debug,
                     icon: MoIcons.Pulse);
 
-                registry.RegisterLocalizedPage<UIObservableInstanceMonitorPage, ObservableInstanceResource>(
-                    UIObservableInstanceMonitorPage.PAGE_URL,
-                    "Design:MonitorTitle",
-                    MoIcons.Package,
-                    category,
-                    addToNav: true,
-                    navOrder: 50,
-                    requiredPermission: ObservableInstancePermissions.View);
-                registry.RegisterLocalizedPage<UIObservableInstanceRegistryPage, ObservableInstanceResource>(
-                    UIObservableInstanceRegistryPage.PAGE_URL, "Workbench:InstancesTitle", MoIcons.Package,
-                    category, addToNav: false, navOrder: 51,
-                    requiredPermission: ObservableInstancePermissions.View);
-                registry.RegisterLocalizedPage<UIObservableInstanceGroupsPage, ObservableInstanceResource>(
-                    UIObservableInstanceGroupsPage.PAGE_URL, "Workbench:GroupsTitle", MoIcons.Workspace,
-                    category, addToNav: false, navOrder: 52,
-                    requiredPermission: ObservableInstancePermissions.View);
-                registry.RegisterLocalizedPage<UIObservableInstanceExceptionsPage, ObservableInstanceResource>(
-                    UIObservableInstanceExceptionsPage.PAGE_URL, "Design:ExceptionsTitle", MoIcons.Error,
-                    category, addToNav: true, navOrder: 53,
-                    requiredPermission: ObservableInstancePermissions.View);
+                registry.AddPage<UIObservableInstanceMonitorPage>(new()
+                {
+                    Title = UIRegistryText.Localized<ObservableInstanceResource>("Design:MonitorTitle"),
+                    RequiredPermissions = [ObservableInstancePermissions.View],
+                    Navigation = [new(category, MoIcons.Package, 50)]
+                });
+                registry.AddPage<UIObservableInstanceRegistryPage>(new()
+                {
+                    Title = UIRegistryText.Localized<ObservableInstanceResource>("Workbench:InstancesTitle"),
+                    RequiredPermissions = [ObservableInstancePermissions.View]
+                });
+                registry.AddPage<UIObservableInstanceGroupsPage>(new()
+                {
+                    Title = UIRegistryText.Localized<ObservableInstanceResource>("Workbench:GroupsTitle"),
+                    RequiredPermissions = [ObservableInstancePermissions.View]
+                });
+                registry.AddPage<UIObservableInstanceExceptionsPage>(new()
+                {
+                    Title = UIRegistryText.Localized<ObservableInstanceResource>("Design:ExceptionsTitle"),
+                    RequiredPermissions = [ObservableInstancePermissions.View],
+                    Navigation = [new(category, MoIcons.Error, 53)]
+                });
             }));
     }
 
