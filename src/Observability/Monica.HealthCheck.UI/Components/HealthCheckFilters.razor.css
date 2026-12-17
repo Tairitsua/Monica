@@ -30,13 +30,14 @@
     align-items: center;
     gap: 7px;
     height: 34px;
-    padding: 0 10px;
+    padding: 0 0 0 10px;
     border-radius: 6px;
     background: var(--mo-color-surface);
     box-shadow: inset 0 0 0 1px var(--mo-color-input-border);
     font-size: 12.5px;
     color: var(--mo-color-text-muted);
 }
+.hc-select-wrap > span { flex: none; white-space: nowrap; }
 .hc-select-wrap:focus-within { box-shadow: inset 0 0 0 1px var(--mo-color-accent); }
 .hc-select-wrap select.mo-input { min-height: 34px; padding: 4px 6px; border-color: transparent; font-size: 12.5px; min-width: 112px; max-width: 210px; margin: 0; }
 .hc-select-wrap:first-child select.mo-input { min-width: 95px; }
@@ -46,7 +47,6 @@
 
 
 .hc-facets { display: flex; flex-wrap: wrap; gap: 8px; }
-.hc-select-wrap { padding: 0 0 0 10px; }
 @container page (max-width: 720px) {
     .hc-toolbar { padding: 0 16px 14px; }
     .hc-selects { width: 100%; }
