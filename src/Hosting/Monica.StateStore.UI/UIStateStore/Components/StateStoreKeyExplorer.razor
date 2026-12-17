@@ -152,11 +152,12 @@
                         </div>
                         @if (CanShowRowSelection() && selectedKeyNames.Count != 0)
                         {
+                            var selection = selectedKeyNames.ToArray();
                             <div class="ss-bulk-bar" role="region" aria-label="@L["Evidence:SelectedCount", selectedKeyNames.Count]">
                                 <span class="mo-vl-mono">@L["Evidence:SelectedCount", selectedKeyNames.Count]</span>
                                 <div class="ss-bulk-btns">
-                                    <button type="button" class="ss-inline-btn" @onclick="ClearChecked">@L["Evidence:Clear"]</button>
-                                    <button type="button" class="ss-soft mo-vl-role--error" disabled="@_isMutating" @onclick="DeleteSelectedKeysAsync">
+                                    <button type="button" class="ss-inline-btn" @onclick="() => ClearChecked(accepted, selection)">@L["Evidence:Clear"]</button>
+                                    <button type="button" class="ss-soft mo-vl-role--error" disabled="@_isMutating" @onclick="() => DeleteSelectedKeysAsync(accepted, selection)">
                                         <MoIcon Icon="@MoIcons.Delete" Size="14px" />@L["Evidence:DeleteSelected", selectedKeyNames.Count]
                                     </button>
                                 </div>

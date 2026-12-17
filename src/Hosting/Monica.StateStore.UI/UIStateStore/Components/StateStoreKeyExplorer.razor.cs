@@ -409,7 +409,11 @@ public partial class StateStoreKeyExplorer
     private Task DeleteKeyAsync(StateStoreKeyInfo key) => selectedKey == key
         ? Track(() => DeleteCoreAsync([key.Key], key.ETag, false))
         : Task.CompletedTask;
-    private Task DeleteSelectedKeysAsync() => Track(() => DeleteCoreAsync(selectedKeyNames.Order(StringComparer.Ordinal).ToArray(), null, true));
+    private Task DeleteSelectedKeysAsync(StateStoreKeyBrowseResult rendered, string[] selection) =>
+        IsCurrentSelection(rendered, selection)
+            ? Track(() => DeleteCoreAsync(selection.Order(StringComparer.Ordinal).ToArray(), null, true))
+            : Task.CompletedTask;
+
     private async Task DeleteCoreAsync(string[] names, string? etag, bool batch)
     {
         if (_isMutating || selectedProvider is null || names.Length == 0 || !(batch ? CanShowRowSelection() : CanDeleteSelectedProviderKey())) return;
@@ -490,7 +494,13 @@ public partial class StateStoreKeyExplorer
         }
     }
 
-    private void ClearChecked() => selectedKeyNames.Clear();
+    private bool IsCurrentSelection(StateStoreKeyBrowseResult rendered, string[] selection) =>
+        ReferenceEquals(browseResult, rendered) && selectedKeyNames.SetEquals(selection);
+
+    private void ClearChecked(StateStoreKeyBrowseResult rendered, string[] selection)
+    {
+        if (IsCurrentSelection(rendered, selection)) selectedKeyNames.Clear();
+    }
     private void SetPatternScan() => SetSearchMode(EStateStoreKeySearchMode.PatternScan);
     private void SetExactLookup() => SetSearchMode(EStateStoreKeySearchMode.ExactKey);
 
