@@ -1,3 +1,4 @@
+using Monica.UI.Hosting;
 using Xunit;
 using Monica.Configuration.UI.Pages;
 using Monica.Configuration.UI.Support;
@@ -11,7 +12,7 @@ public sealed class ConfigurationHistoryQuerySessionTests
     [InlineData(true)]
     public async Task LateProducer_WhenNewFiltersAreLoaded_ShouldNeitherReplaceNorAppendAcrossQueryScope(bool append)
     {
-        var owner = new ConfigurationOperationLifetime();
+        var owner = new OperationLifetime();
         var queries = new ConfigurationHistoryQuerySession();
         var oldQuery = Begin(queries, "old exact identity");
         var produced = NewCompletion<string[]>();
@@ -24,7 +25,7 @@ public sealed class ConfigurationHistoryQuerySessionTests
                 if (!append) visible.Clear();
                 visible.AddRange(rows);
             });
-        });
+        }, TestContext.Current.CancellationToken);
 
         var newQuery = Begin(queries, "new exact identity");
         Assert.True(queries.TryApply(newQuery, () => { visible.Clear(); visible.Add("new result"); }));
@@ -38,7 +39,7 @@ public sealed class ConfigurationHistoryQuerySessionTests
     [Fact]
     public async Task Refresh_WhenFiltersAreIdentical_ShouldStillRejectTheEarlierDelayedResult()
     {
-        var owner = new ConfigurationOperationLifetime();
+        var owner = new OperationLifetime();
         var queries = new ConfigurationHistoryQuerySession();
         var initial = Begin(queries, "exact identity");
         var produced = NewCompletion<bool>();
@@ -47,7 +48,7 @@ public sealed class ConfigurationHistoryQuerySessionTests
         {
             await produced.Task;
             return queries.TryApply(initial, () => observed = "earlier delayed capture");
-        });
+        }, TestContext.Current.CancellationToken);
         var refresh = queries.Begin(initial.History, initial.Groups);
         Assert.True(queries.TryApply(refresh, () => observed = "refreshed capture"));
         produced.SetResult(true);
@@ -60,7 +61,7 @@ public sealed class ConfigurationHistoryQuerySessionTests
     [Fact]
     public async Task Retirement_WhenTokenlessReadFinishesLate_ShouldDrainItWithoutAdoptingVisibleEvidence()
     {
-        var owner = new ConfigurationOperationLifetime();
+        var owner = new OperationLifetime();
         var queries = new ConfigurationHistoryQuerySession();
         var query = Begin(queries, "exact identity");
         var produced = NewCompletion<bool>();
@@ -69,7 +70,7 @@ public sealed class ConfigurationHistoryQuerySessionTests
         {
             await produced.Task;
             return queries.TryApply(query, () => adopted = true);
-        });
+        }, TestContext.Current.CancellationToken);
         queries.Invalidate();
         var retirement = owner.RetireAsync().AsTask();
         Assert.False(retirement.IsCompleted);

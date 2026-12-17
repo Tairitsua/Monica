@@ -1,3 +1,4 @@
+using Monica.UI.Hosting;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Authorization;
 using Microsoft.Extensions.Localization;
@@ -41,7 +42,7 @@ public partial class ExecutionDetailDialog : IAsyncDisposable
     [Parameter, EditorRequired]
     public string InstanceId { get; set; } = string.Empty;
 
-    private readonly SchedulerOperationLifetime _lifetime = new();
+    private readonly OperationLifetime _lifetime = new();
     private readonly object _retirementGate = new();
     private TaskCompletionSource? _retirement;
     private ExecutionDetailState? _state;

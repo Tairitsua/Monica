@@ -1,3 +1,4 @@
+using Monica.UI.Hosting;
 using Monica.Configuration.Facades;
 using Monica.Configuration.UI.Support;
 using Monica.Core.Results;
@@ -8,12 +9,12 @@ namespace Monica.Configuration.UI.State;
 /// <remarks>Raw debug text is deliberately available for per-line reveal. Search uses each line's safe SearchText.</remarks>
 internal sealed class ConfigurationDebugPageState : IAsyncDisposable
 {
-    private readonly ConfigurationOperationLifetime _lifetime;
+    private readonly OperationLifetime _lifetime;
     private readonly Func<Task<Result<IReadOnlyList<ConfigurationDebugLine>>>> _load;
     private readonly HashSet<int> _revealedLines = [];
 
     internal ConfigurationDebugPageState(ConfigurationFacade facade, string unavailableText,
-        ConfigurationOperationLifetime lifetime)
+        OperationLifetime lifetime)
     {
         _lifetime = lifetime;
         Read = new(_lifetime, unavailableText, staleCopy: lines => lines.Select(line =>
@@ -27,7 +28,7 @@ internal sealed class ConfigurationDebugPageState : IAsyncDisposable
     }
 
     internal ConfigurationDebugPageState(Func<Task<Result<string>>> load, string unavailableText,
-        ConfigurationOperationLifetime? lifetime = null)
+        OperationLifetime? lifetime = null)
     {
         _load = async () =>
         {

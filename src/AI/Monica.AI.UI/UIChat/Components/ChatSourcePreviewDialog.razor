@@ -57,7 +57,7 @@
     private MarkdownDocument? _document;
     private string _content = string.Empty;
     private string _loadedSourcePath = string.Empty;
-    private readonly AIAdministrationOperationLifetime _reads = new();
+    private readonly OperationLifetime _reads = new();
     private int _generation;
     private string? _loadedGroup;
 

@@ -29,7 +29,7 @@
 @code {
     /// <summary>The accepted observation that triggers a new metadata availability check on diagnostic routes.</summary>
     [Parameter] public DateTimeOffset? ObservedAt { get; set; }
-    private readonly ConfigurationOperationLifetime _lifetime = new();
+    private readonly OperationLifetime _lifetime = new();
     private ConfigurationMetadataStoreDiagnostic? _metadata;
     private DateTimeOffset? _checkedAt;
     private bool _started;

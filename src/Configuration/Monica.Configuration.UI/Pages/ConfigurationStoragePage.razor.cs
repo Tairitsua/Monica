@@ -1,3 +1,4 @@
+using Monica.UI.Hosting;
 using Monica.Configuration.Models;
 using Monica.Configuration.UI.State;
 using Monica.Configuration.UI.Support;
@@ -14,7 +15,7 @@ public partial class ConfigurationStoragePage
 {
     /// <summary>Gets the Configuration Storage route.</summary>
     public const string PAGE_URL = ConfigurationUiRoutes.STORAGE_ROUTE;
-    private readonly ConfigurationOperationLifetime _operations = new();
+    private readonly OperationLifetime _operations = new();
     private ConfigurationStoragePageState? _state;
     private ConfigurationStorageOverview? _overview => _state?.Overview.Value ?? _state?.Overview.StaleValue;
     private IReadOnlyList<ConfigurationStoreState> _states => _state?.StoreStates.Value ?? _state?.StoreStates.StaleValue ?? [];

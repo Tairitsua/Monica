@@ -127,7 +127,7 @@
     [Parameter] public EventCallback CommittedChanged { get; set; }
     public ConfigurationDefinition Definition => DefinitionState.Definition;
 
-    private readonly ConfigurationOperationLifetime _operations = new();
+    private readonly OperationLifetime _operations = new();
     private bool _dialogOpen;
     private ElementReference _row;
     private LogicalPath? _lastHighlight;

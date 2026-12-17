@@ -110,7 +110,7 @@ internal sealed class ModuleRegistrationState
         ArgumentNullException.ThrowIfNull(configure);
         EnsureNotFinalized();
         _optionContributions.Add(new OptionContribution(
-            IsHostContribution: configuredBy is null,
+            ConfiguredBy: configuredBy,
             Ordinal: _optionContributions.Count,
             Apply: option => configure((TOptions)option), Owner: owner));
     }
@@ -247,11 +247,20 @@ internal sealed class ModuleRegistrationState
 
         _finalizingOptions = true;
         var option = CreateBoundOption();
+        var optionContext = option as IModuleOptionsContext;
         foreach (var contribution in _optionContributions
                      .OrderBy(static contribution => contribution.IsHostContribution)
                      .ThenBy(static contribution => contribution.Ordinal))
         {
-            Application.Composition.RunOwned(contribution.Owner, () => contribution.Apply(option));
+            var previousContributor = optionContext?.SetContributorModule(contribution.ConfiguredBy);
+            try
+            {
+                Application.Composition.RunOwned(contribution.Owner, () => contribution.Apply(option));
+            }
+            finally
+            {
+                optionContext?.SetContributorModule(previousContributor);
+            }
         }
 
         _moduleOption = option;
@@ -428,10 +437,13 @@ internal sealed class ModuleRegistrationState
     }
 
     private sealed record OptionContribution(
-        bool IsHostContribution,
+        Type? ConfiguredBy,
         int Ordinal,
         Action<object> Apply,
-        Type? Owner);
+        Type? Owner)
+    {
+        internal bool IsHostContribution => ConfiguredBy is null;
+    }
 
     private sealed record OwnedOptionContribution(Action<object> Apply, Type? Owner);
 }

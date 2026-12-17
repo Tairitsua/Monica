@@ -1,3 +1,4 @@
+using Monica.UI.Hosting;
 using System.Text.Json;
 using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.Localization;
@@ -45,7 +46,7 @@ public partial class AgentCapabilityManagePage : IAsyncDisposable
     [SupplyParameterFromQuery(Name = "inspect")] private string? Inspect { get; set; }
     [SupplyParameterFromQuery(Name = "tab")] private string? Tab { get; set; }
 
-    private readonly AIAdministrationOperationLifetime _ui = new();
+    private readonly OperationLifetime _ui = new();
     private AgentCapabilityAdministrationState _state = null!;
     private AIAdministrationDialogSession _dialogs = null!;
     private bool? _sourcesExpanded;

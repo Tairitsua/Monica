@@ -72,7 +72,7 @@
     [Parameter] public ConfigurationHistoryPageRequest? HistoryRequest { get; set; }
     [Parameter] public ConfigurationHistoryPageResult? InitialPage { get; set; }
 
-    private readonly ConfigurationOperationLifetime _operations = new();
+    private readonly OperationLifetime _operations = new();
     private readonly List<ConfigurationValueHistory> _rows = [];
     private readonly Dictionary<string, ConfigurationDefinition> _schemas = new(StringComparer.OrdinalIgnoreCase);
     private readonly HashSet<string> _selected = new(StringComparer.Ordinal);

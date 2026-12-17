@@ -57,7 +57,7 @@
     [Parameter] public int? SessionCount { get; set; }
     [Parameter] public long RefreshVersion { get; set; }
 
-    private readonly Monica.AI.UI.Shared.Support.AIAdministrationOperationLifetime _lifetime = new();
+    private readonly OperationLifetime _lifetime = new();
     private long? _readVersion;
     private int? _historyCount;
     private bool _canManageProviders, _canManageSkills, _canManageMcp;

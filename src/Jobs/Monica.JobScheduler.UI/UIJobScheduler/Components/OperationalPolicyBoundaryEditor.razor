@@ -59,6 +59,10 @@ else
     /// <summary>Gets whether to show the compact three-state control used by the schedule dialog.</summary>
     [Parameter] public bool Compact { get; set; }
 
+    /// <summary>Gets or sets the unique field prefix used to key boundary inputs in form snapshots.</summary>
+    [Parameter, EditorRequired]
+    public string FieldPrefix { get; set; } = string.Empty;
+
     /// <summary>Gets or sets the localized start or end boundary label.</summary>
     [Parameter, EditorRequired]
     public string Label { get; set; } = string.Empty;
@@ -86,7 +90,7 @@ else
     private DateTimeOffset? EffectiveUtc => Draft.HasOverride ? Draft.OverrideUtc : DeclaredUtc;
 
     private RenderFragment ModeSelector => @<select class="mo-input mo-select"
-        data-policy-edit="change" data-policy-field="boundary-mode" disabled="@Disabled"
+        data-policy-edit="change" data-policy-field="@($"{FieldPrefix}:mode")" disabled="@Disabled"
         @bind:get="Draft.Mode" @bind:set="SetModeAsync" aria-label="@($"{Label} · {L["Policy:Schedule:BoundaryMode"]}")">
         <option value="@CronBoundaryOverrideMode.Inherit">@L["Policy:BoundaryModes:Inherit"]</option>
         <option value="@CronBoundaryOverrideMode.None">@L["Policy:BoundaryModes:None"]</option>
@@ -98,7 +102,7 @@ else
             <label class="mo-field">
                 @L["Policy:Schedule:BoundaryDate"]
                 <input type="date" required class="mo-input" disabled="@Disabled"
-                       data-policy-edit="input" data-policy-field="boundary-date"
+                       data-policy-edit="input" data-policy-field="@($"{FieldPrefix}:date")"
                        aria-label="@($"{Label} · {L["Policy:Schedule:BoundaryDate"]}")"
                        value="@Draft.LocalDate?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)"
                        @oninput="SetDateAsync" />
@@ -106,7 +110,7 @@ else
             <label class="mo-field">
                 @L["Policy:Schedule:BoundaryTime"]
                 <input type="time" required step="1" class="mo-input" disabled="@Disabled"
-                       data-policy-edit="input" data-policy-field="boundary-time"
+                       data-policy-edit="input" data-policy-field="@($"{FieldPrefix}:time")"
                        aria-label="@($"{Label} · {L["Policy:Schedule:BoundaryTime"]}")"
                        value="@Draft.LocalTime?.ToString(@"hh\:mm\:ss", CultureInfo.InvariantCulture)"
                        @oninput="SetTimeAsync" />

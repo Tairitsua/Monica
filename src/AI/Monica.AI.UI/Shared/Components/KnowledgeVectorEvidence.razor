@@ -63,7 +63,7 @@
 </div>
 
 @code {
-    private readonly AIAdministrationOperationLifetime _lifetime = new();
+    private readonly OperationLifetime _lifetime = new();
     private VectorStoreDiagnosticInfo? _details;
     private string? _error;
     private bool _probing;

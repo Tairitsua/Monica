@@ -127,7 +127,7 @@
 
     private readonly object _actionsKey = new();
     private string CurrentIcon => ActivePanelIndex == 0 ? MoIcons.CalendarCheck : ROUTES[Math.Clamp(ActivePanelIndex, 0, ROUTES.Length - 1)].Icon;
-    private readonly SchedulerOperationLifetime _lifetime = new();
+    private readonly OperationLifetime _lifetime = new();
     private bool? _ready;
     private int? _runningCount;
     private int? _pageBadgeCount;

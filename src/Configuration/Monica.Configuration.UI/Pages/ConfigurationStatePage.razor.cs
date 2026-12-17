@@ -1,3 +1,4 @@
+using Monica.UI.Hosting;
 using Microsoft.AspNetCore.Components;
 using Monica.Configuration.Models;
 using Monica.Configuration.UI.Dialogs;
@@ -23,7 +24,7 @@ public partial class ConfigurationStatePage
     [SupplyParameterFromQuery(Name = "dock")] private bool? ReviewDock { get; set; }
     [SupplyParameterFromQuery(Name = "revision")] private int? PublicationRevision { get; set; }
 
-    private readonly ConfigurationOperationLifetime _operations = new();
+    private readonly OperationLifetime _operations = new();
     private IReadOnlyList<ConfigurationDefinitionSummary> _definitions = [];
     private readonly Dictionary<string, ConfigurationDefinition> _details = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, IReadOnlyList<ConfigurationEffectiveValue>> _searchValues = new(StringComparer.OrdinalIgnoreCase);

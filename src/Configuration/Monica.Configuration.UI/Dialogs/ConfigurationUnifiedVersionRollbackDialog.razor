@@ -31,7 +31,7 @@
 @code {
     [CascadingParameter] private MoDialogSession Dialog { get; set; } = null!;
     [Parameter, EditorRequired] public long Version { get; set; }
-    private readonly ConfigurationOperationLifetime _operations = new();
+    private readonly OperationLifetime _operations = new();
     private readonly Dictionary<string, ConfigurationDefinition> _definitions = new(StringComparer.OrdinalIgnoreCase);
     private ConfigurationUnifiedVersionApplyPreview? _preview;
     private IReadOnlyList<ConfigurationValidationIssue> _writeIssues = [];

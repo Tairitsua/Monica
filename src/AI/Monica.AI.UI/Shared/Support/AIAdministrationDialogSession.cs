@@ -1,3 +1,4 @@
+using Monica.UI.Hosting;
 using Microsoft.AspNetCore.Components;
 using Monica.AI.UI.Shared.Components;
 using Monica.UI.Shared.Components.Dialogs;
@@ -10,7 +11,7 @@ namespace Monica.AI.UI.Shared.Support;
 /// </summary>
 internal sealed class AIAdministrationDialogSession(MoDialogs dialogs) : IAsyncDisposable
 {
-    private readonly AIAdministrationOperationLifetime _lifetime = new();
+    private readonly OperationLifetime _lifetime = new();
     private bool _opening;
 
     internal async Task<MoDialogOutcome?> ShowAsync<T>(string title, Dictionary<string, object?> parameters, MoDialogOptions? options = null)

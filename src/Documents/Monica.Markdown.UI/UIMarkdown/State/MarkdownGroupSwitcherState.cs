@@ -1,6 +1,7 @@
 using Monica.Core.Results;
 using Monica.Markdown.Facades;
 using Monica.Markdown.Models;
+using Monica.UI.Hosting;
 
 namespace Monica.Markdown.UI.UIMarkdown.State;
 
@@ -8,7 +9,7 @@ namespace Monica.Markdown.UI.UIMarkdown.State;
 internal sealed class MarkdownGroupSwitcherState(MarkdownFacade facade, List<MarkdownDocumentGroup> groups)
     : IAsyncDisposable
 {
-    private readonly MarkdownViewerOperationLifetime _lifetime = new();
+    private readonly OperationLifetime _lifetime = new();
     private int _refreshing;
 
     internal List<MarkdownDocumentGroup> Groups { get; private set; } = groups;
@@ -20,7 +21,7 @@ internal sealed class MarkdownGroupSwitcherState(MarkdownFacade facade, List<Mar
     {
         if (_lifetime.IsRetired || Interlocked.CompareExchange(ref _refreshing, 1, 0) != 0)
             return Task.CompletedTask;
-        return _lifetime.RunAsync(async token =>
+        if (!_lifetime.TryRunAsync(async token =>
         {
             try
             {
@@ -42,8 +43,17 @@ internal sealed class MarkdownGroupSwitcherState(MarkdownFacade facade, List<Mar
                     _lifetime.TryApply(() => Groups = response.Data
                         ?? throw new InvalidOperationException("The document group read returned no data."));
             }
+            catch (OperationCanceledException) when (token.IsCancellationRequested)
+            {
+            }
             finally { Interlocked.Exchange(ref _refreshing, 0); }
-        });
+        }, out var operation))
+        {
+            Interlocked.Exchange(ref _refreshing, 0);
+            return Task.CompletedTask;
+        }
+
+        return operation;
     }
 
     public ValueTask DisposeAsync() => _lifetime.RetireAsync();

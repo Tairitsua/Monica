@@ -1,3 +1,4 @@
+using Monica.UI.Hosting;
 using System.Globalization;
 using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.Localization;
@@ -62,7 +63,7 @@ public partial class ExecutionOperationalTable : IAsyncDisposable
     /// <summary>Gets or sets optional successful-empty text. Null uses the localized no-match message.</summary>
     [Parameter] public string? EmptyText { get; set; }
 
-    private readonly SchedulerOperationLifetime _operations = new();
+    private readonly OperationLifetime _operations = new();
     private readonly HashSet<string> _retainedOpeners = new(StringComparer.Ordinal);
     private SchedulerPaging<JobExecutionSummary> _paging = null!;
     private JobExecutionSortField _sortField = JobExecutionSortField.CreatedAtUtc;

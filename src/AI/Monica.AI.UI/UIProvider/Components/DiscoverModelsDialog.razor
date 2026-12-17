@@ -83,7 +83,7 @@
     [Parameter, EditorRequired] public Func<CancellationToken, Task<Result<IReadOnlyList<AIModelConfiguration>>>> Discover { get; set; } = default!;
     [Parameter, EditorRequired] public Func<IReadOnlyList<AIModelConfiguration>, CancellationToken, Task<string?>> Save { get; set; } = default!;
 
-    private readonly AIAdministrationOperationLifetime _lifetime = new();
+    private readonly OperationLifetime _lifetime = new();
     private readonly HashSet<string> _remote = new(StringComparer.OrdinalIgnoreCase);
     private readonly HashSet<string> _configured = new(StringComparer.OrdinalIgnoreCase);
     private readonly HashSet<string> _selected = new(StringComparer.OrdinalIgnoreCase);

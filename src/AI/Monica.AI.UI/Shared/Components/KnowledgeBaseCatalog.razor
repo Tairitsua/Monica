@@ -58,7 +58,7 @@
     [Parameter] public EventCallback Retry { get; set; }
     /// <summary>Gets or sets focus transfer after selection from the compact disclosure.</summary>
     [Parameter] public EventCallback<KnowledgeBaseModel> FocusRequested { get; set; }
-    private readonly AIAdministrationOperationLifetime _lifetime = new();
+    private readonly OperationLifetime _lifetime = new();
     private long _selectionSequence;
     private string _search = string.Empty;
     private bool _open;

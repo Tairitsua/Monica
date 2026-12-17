@@ -96,7 +96,7 @@
     /// <summary>Gets the route for cross-job scheduler analytics.</summary>
     public const string PAGE_URL = "/job-scheduler/statistics";
 
-    private readonly SchedulerOperationLifetime _lifetime = new();
+    private readonly OperationLifetime _lifetime = new();
     private readonly object _retirementGate = new();
     private TaskCompletionSource? _retirement;
     private SchedulerStatisticsPageState? _state;

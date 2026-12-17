@@ -1,3 +1,4 @@
+using Monica.UI.Hosting;
 using Monica.JobScheduler.Models;
 using Monica.JobScheduler.Models.Execution;
 
@@ -15,7 +16,7 @@ public readonly record struct ExecutionPageRequest(
 
 /// <summary>Tracks the active read on the component dispatcher. The component lifetime drains all reads on retirement.</summary>
 internal sealed class SchedulerPaging<T>(
-    SchedulerOperationLifetime lifetime,
+    OperationLifetime lifetime,
     int initialSize,
     Func<SchedulerPage, CancellationToken, Task<QueryResult<T>>> load)
 {

@@ -1,3 +1,4 @@
+using Monica.UI.Hosting;
 using Microsoft.Extensions.Localization;
 using Monica.Core.Results;
 using Monica.JobScheduler.Facades;
@@ -78,7 +79,7 @@ public sealed class JobDefinitionDetailPageState : IAsyncDisposable
     private readonly TimeProvider _timeProvider;
     private readonly SchedulerTimePresentation _timePresentation;
     private readonly IStringLocalizer<JobSchedulerResource> _localizer;
-    private readonly SchedulerOperationLifetime _lifetime = new();
+    private readonly OperationLifetime _lifetime = new();
     private readonly SemaphoreSlim _refreshGate = new(1, 1);
     private readonly SemaphoreSlim _mutationGate = new(1, 1);
 

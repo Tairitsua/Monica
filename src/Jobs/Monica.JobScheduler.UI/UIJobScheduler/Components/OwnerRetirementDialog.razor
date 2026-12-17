@@ -50,7 +50,7 @@
     /// <summary>Gets the localized failure for the most recent preview or mutation.</summary>
     [Parameter] public Func<string?>? OperationError { get; set; }
     [CascadingParameter] private MoDialogSession Dialog { get; set; } = null!;
-    private readonly SchedulerOperationLifetime _lifetime = new();
+    private readonly OperationLifetime _lifetime = new();
     private JobOwnerRetirementPreview? _preview;
     private string _owner = string.Empty, _typedOwner = string.Empty;
     private string? _error;

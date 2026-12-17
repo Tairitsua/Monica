@@ -71,7 +71,7 @@
     [Parameter] public bool RevealMatched { get; set; }
     [Parameter] public EventCallback<int> FocusChanged { get; set; }
 
-    private readonly AIAdministrationOperationLifetime _lifetime = new();
+    private readonly OperationLifetime _lifetime = new();
     private IJSObjectReference? _module;
     private Task<IJSObjectReference>? _loadModule;
     private IReadOnlyList<ChunkHighlight>? _previous;

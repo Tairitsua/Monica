@@ -56,7 +56,7 @@ else
     [Parameter] public EventCallback Dismissed { get; set; }
     private ModelEntry? Item => Snapshot?.Providers.SelectMany(provider => provider.Configuration.Models.Select(model => new ModelEntry(provider, model)))
         .FirstOrDefault(item => string.Equals(InspectKey, $"model:{item.Provider.Configuration.ProviderId}::{item.Model.ModelName}", StringComparison.OrdinalIgnoreCase));
-    private readonly AIAdministrationOperationLifetime _lifetime = new();
+    private readonly OperationLifetime _lifetime = new();
     private AIAdministrationDialogSession _confirmation = null!;
     private bool _busy;
 

@@ -1,3 +1,4 @@
+using Monica.UI.Hosting;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Web;
 using Microsoft.Extensions.Localization;
@@ -50,7 +51,7 @@ public partial class ExecutionFilterBar<TRange> : IAsyncDisposable where TRange 
     /// <summary>Requests restoring the owner's default filters.</summary>
     [Parameter] public EventCallback ResetRequested { get; set; }
 
-    private readonly SchedulerOperationLifetime _operations = new();
+    private readonly OperationLifetime _operations = new();
 
     private Task ChangeSearchTextAsync(string? value) => OwnCallbackAsync(() => SearchTextChanged.InvokeAsync(value));
     private Task ChangeTimeRangeAsync(TRange value) => OwnCallbackAsync(() => TimeRangeChanged.InvokeAsync(value));

@@ -1,3 +1,4 @@
+using Monica.UI.Hosting;
 using Monica.Configuration.Facades;
 using Monica.Configuration.Models;
 using Monica.Configuration.UI.Support;
@@ -8,15 +9,15 @@ namespace Monica.Configuration.UI.State;
 /// <summary>Tracks an exact source-key file read without adopting an older source's late response.</summary>
 internal sealed class ConfigurationSourceFileState : IAsyncDisposable
 {
-    private readonly ConfigurationOperationLifetime _lifetime;
+    private readonly OperationLifetime _lifetime;
     private readonly Func<string, Task<Result<ConfigurationSourceFileView>>> _load;
 
     internal ConfigurationSourceFileState(ConfigurationFacade facade, string unavailableText,
-        ConfigurationOperationLifetime lifetime)
+        OperationLifetime lifetime)
         : this(key => facade.GetSourceFileViewAsync(key), unavailableText, lifetime) { }
 
     internal ConfigurationSourceFileState(Func<string, Task<Result<ConfigurationSourceFileView>>> load,
-        string unavailableText, ConfigurationOperationLifetime? lifetime = null)
+        string unavailableText, OperationLifetime? lifetime = null)
     {
         _load = load;
         _lifetime = lifetime ?? new();

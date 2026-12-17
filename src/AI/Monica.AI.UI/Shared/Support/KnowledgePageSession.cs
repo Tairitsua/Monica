@@ -1,3 +1,4 @@
+using Monica.UI.Hosting;
 using Microsoft.AspNetCore.Components;
 using Monica.AI.UI.Shared.Components;
 using Monica.UI.Shared.Components.Dialogs;
@@ -8,7 +9,7 @@ namespace Monica.AI.UI.Shared.Support;
 internal sealed class KnowledgePageSession(Func<string?> selectedId, MoDialogs dialogs, Func<Action, Task> dispatch)
     : IAsyncDisposable
 {
-    private readonly AIAdministrationOperationLifetime _lifetime = new();
+    private readonly OperationLifetime _lifetime = new();
     private readonly AIAdministrationDialogSession _dialogs = new(dialogs);
     private readonly AsyncLocal<Origin?> _origin = new();
     private readonly List<Task> _background = [];

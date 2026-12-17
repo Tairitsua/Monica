@@ -1,5 +1,6 @@
 using System.Diagnostics.CodeAnalysis;
 using Microsoft.AspNetCore.Components;
+using Monica.UI.Hosting;
 using Monica.UI.Shared.Components.Dialogs;
 
 namespace Monica.Markdown.UI.UIMarkdown.State;
@@ -8,7 +9,7 @@ namespace Monica.Markdown.UI.UIMarkdown.State;
 /// <remarks>The scoped dialog service is borrowed. Retiring this visit only cancels its own session.</remarks>
 internal sealed class MarkdownViewerDialogSession(MoDialogs dialogs, Func<Task> prepare) : IAsyncDisposable
 {
-    private readonly MarkdownViewerOperationLifetime _lifetime = new();
+    private readonly OperationLifetime _lifetime = new();
     private int _opening;
 
     internal async Task<MoDialogOutcome?> ShowAsync<[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.All)] T>(
@@ -18,7 +19,7 @@ internal sealed class MarkdownViewerDialogSession(MoDialogs dialogs, Func<Task> 
         MoDialogOutcome? decision = null;
         try
         {
-            await _lifetime.RunAsync(async token =>
+            if (_lifetime.TryRunAsync(async token =>
             {
                 token.ThrowIfCancellationRequested();
                 await prepare();
@@ -27,7 +28,12 @@ internal sealed class MarkdownViewerDialogSession(MoDialogs dialogs, Func<Task> 
                 await using var cancellation = token.Register(session.Cancel);
                 decision = await session.Completion;
                 await session.Retirement;
-            });
+            }, out var operation))
+            {
+                try { await operation; }
+                catch (OperationCanceledException) when (_lifetime.IsRetired) { }
+            }
+
             return decision;
         }
         finally { Volatile.Write(ref _opening, 0); }

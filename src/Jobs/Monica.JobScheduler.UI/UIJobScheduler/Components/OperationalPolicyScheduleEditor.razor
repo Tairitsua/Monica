@@ -22,8 +22,8 @@
             <div class="ce-presets"><h3>@L["Workspace:CronEditor:Presets"]</h3><div>@for(var i=0;i<CompactPresets.Length;i++) { var index=i;var expression=PresetExpression(index);<button type="button" data-policy-edit="click" disabled="@Disabled" aria-pressed="@((Draft.EffectiveExpression == expression).ToString().ToLowerInvariant())" @onclick="@(() => SetExpressionAsync(expression))">@L[$"Workspace:CronEditor:PresetNames:{index}"]</button> }</div></div>
             <div class="ce-inherit"><button type="button" class="mo-button" data-variant="text" data-policy-edit="click" disabled="@(Disabled || Draft.OverrideExpression is null)" @onclick="ResetExpressionAsync"><MoIcon Icon="@MoIcons.Restore" />@L["Workspace:RestoreCron"]</button><p>@L[Draft.OverrideExpression is null ? "Workspace:CronEditor:InheritedHint" : "Workspace:CronEditor:OverrideHint"]</p></div>
             <fieldset class="ce-boundaries"><legend>@L["Architecture:BoundaryTitle"]</legend><p>@L["Architecture:BoundaryHelp"]</p>
-                <OperationalPolicyBoundaryEditor Compact="true" Label="@L["Policy:Schedule:StartBoundary"]" DeclaredUtc="@Draft.DeclaredStartTimeUtc" Draft="@Draft.StartBoundary" TimeZoneId="@Draft.TimeZoneId" Disabled="@Disabled" Changed="StartBoundaryChangedAsync" />
-                <OperationalPolicyBoundaryEditor Compact="true" Label="@L["Policy:Schedule:EndBoundary"]" DeclaredUtc="@Draft.DeclaredEndTimeUtc" Draft="@Draft.EndBoundary" TimeZoneId="@Draft.TimeZoneId" Disabled="@Disabled" Changed="EndBoundaryChangedAsync" />
+                <OperationalPolicyBoundaryEditor Compact="true" FieldPrefix="start" Label="@L["Policy:Schedule:StartBoundary"]" DeclaredUtc="@Draft.DeclaredStartTimeUtc" Draft="@Draft.StartBoundary" TimeZoneId="@Draft.TimeZoneId" Disabled="@Disabled" Changed="StartBoundaryChangedAsync" />
+                <OperationalPolicyBoundaryEditor Compact="true" FieldPrefix="end" Label="@L["Policy:Schedule:EndBoundary"]" DeclaredUtc="@Draft.DeclaredEndTimeUtc" Draft="@Draft.EndBoundary" TimeZoneId="@Draft.TimeZoneId" Disabled="@Disabled" Changed="EndBoundaryChangedAsync" />
             </fieldset>
         </section>
         <section class="ce-preview">
@@ -128,13 +128,15 @@ else
     </div>
 
     <div class="schedule-editor__boundaries">
-        <OperationalPolicyBoundaryEditor Label="@L["Policy:Schedule:StartBoundary"]"
+        <OperationalPolicyBoundaryEditor FieldPrefix="start"
+                                         Label="@L["Policy:Schedule:StartBoundary"]"
                                          DeclaredUtc="@Draft.DeclaredStartTimeUtc"
                                          Draft="@Draft.StartBoundary"
                                          TimeZoneId="@Draft.TimeZoneId"
                                          Disabled="@Disabled"
                                          Changed="StartBoundaryChangedAsync" />
-        <OperationalPolicyBoundaryEditor Label="@L["Policy:Schedule:EndBoundary"]"
+        <OperationalPolicyBoundaryEditor FieldPrefix="end"
+                                         Label="@L["Policy:Schedule:EndBoundary"]"
                                          DeclaredUtc="@Draft.DeclaredEndTimeUtc"
                                          Draft="@Draft.EndBoundary"
                                          TimeZoneId="@Draft.TimeZoneId"

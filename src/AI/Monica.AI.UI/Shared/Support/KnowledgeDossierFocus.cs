@@ -1,3 +1,4 @@
+using Monica.UI.Hosting;
 using Microsoft.JSInterop;
 
 namespace Monica.AI.UI.Shared.Support;
@@ -5,7 +6,7 @@ namespace Monica.AI.UI.Shared.Support;
 /// <summary>Defers compact catalog focus until its selected dossier has rendered and owns the native focus call.</summary>
 internal sealed class KnowledgeDossierFocus : IAsyncDisposable
 {
-    private readonly AIAdministrationOperationLifetime _lifetime = new();
+    private readonly OperationLifetime _lifetime = new();
     private (string Id, long Generation)? _pending;
 
     internal void Request(string id, long generation)

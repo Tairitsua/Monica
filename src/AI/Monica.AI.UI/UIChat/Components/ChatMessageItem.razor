@@ -103,7 +103,7 @@
     private bool _isEditing;
     private string _editContent = string.Empty;
 
-    private readonly AIAdministrationOperationLifetime _operations = new();
+    private readonly OperationLifetime _operations = new();
     private AIAdministrationDialogSession _dialogs = null!;
     private string? _originSessionId;
     private string? _originMessageId;

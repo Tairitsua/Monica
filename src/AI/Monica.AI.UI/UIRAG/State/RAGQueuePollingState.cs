@@ -1,3 +1,4 @@
+using Monica.UI.Hosting;
 using Monica.AI.KnowledgeBase.Facades;
 using Monica.AI.KnowledgeBase.Models;
 using Monica.AI.UI.Shared.Support;
@@ -10,7 +11,7 @@ namespace Monica.AI.UI.UIRAG.State;
 /// including a later visit to the same base. The cancellation source is released only after its worker drains.</remarks>
 public sealed class RAGQueuePollingState(KnowledgeDocumentFacade knowledgeDocumentFacade) : IAsyncDisposable
 {
-    private readonly AIAdministrationOperationLifetime _lifetime = new();
+    private readonly OperationLifetime _lifetime = new();
     private readonly List<Task> _owned = [];
     private readonly List<PollRun> _runs = [];
     private PollRun? _run;

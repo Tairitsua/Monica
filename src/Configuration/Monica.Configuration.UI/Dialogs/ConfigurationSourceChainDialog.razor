@@ -60,7 +60,7 @@
     [Parameter, EditorRequired] public ConfigurationDefinition Definition { get; set; } = null!;
     [Parameter, EditorRequired] public ConfigurationNodeDefinition Node { get; set; } = null!;
     [Parameter] public LogicalPath? LogicalPath { get; set; }
-    private readonly ConfigurationOperationLifetime _operations = new();
+    private readonly OperationLifetime _operations = new();
     private ConfigurationSourceChain? _chain;
     private string? _error;
     private bool _loading = true;

@@ -88,7 +88,7 @@
 @code {
     [Parameter, EditorRequired] public string DefinitionKey { get; set; } = string.Empty;
     [Parameter] public string? FocusPath { get; set; }
-    private readonly ConfigurationOperationLifetime _operations = new();
+    private readonly OperationLifetime _operations = new();
     private ConfigurationDefinitionState? _state;
     private ConfigurationDefinitionPublicationOverview? _publication;
     private IReadOnlyList<ConfigurationDefinitionSourceContribution> _sources = [];

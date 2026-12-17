@@ -6,6 +6,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Localization;
 using Monica.AI.UI.Pages;
 using Monica.Core.Localization.Abstractions;
+using Monica.Core.Modularity.Abstractions;
 using Monica.Core.Modularity.Extensions;
 using Monica.DevOps.UI.FileOps.Pages;
 using Monica.DevOps.UI.Git.Pages;
@@ -537,23 +538,49 @@ public sealed class PageRegistryTests
     }
 
     [Fact]
-    public void ConfigureNavigation_WhenModulesRegisterPages_ShouldDeriveDistinctModuleFocusScopesPerOwner()
+    public async Task ConfigureNavigation_WhenModulesRegisterPages_ShouldDeriveDistinctModuleFocusScopesFromOwningModule()
     {
-        var consoleOptions = new ModuleUIConsoleOption();
-        FirstModuleContributor.Register(consoleOptions, captureTag: "captured");
-        SecondModuleContributor.Register(consoleOptions);
+        var builder = WebApplication.CreateBuilder();
+        builder.AddMonica(static monica =>
+        {
+            monica.ConfigureTypeDiscovery(static options => options.ExcludeDefault());
+            monica.AddModule<FirstFocusScopeTestModule, FirstFocusScopeTestModuleOption>();
+            monica.AddModule<SecondFocusScopeTestModule, SecondFocusScopeTestModuleOption>();
+            monica.AddUIConsole(static options =>
+            {
+                options.ConfigureNavigation(static registry =>
+                {
+                    registry.RegisterPage<HostFirstPage>("host/first", "Host First");
+                    registry.RegisterPage<HostSecondPage>("host/second", "Host Second");
+                });
+                options.ConfigureNavigation(static registry =>
+                {
+                    registry.RegisterPage<HostGroupedFirstPage>("host/grouped-a", "Host Grouped A");
+                    registry.RegisterPage<HostGroupedSecondPage>("host/grouped-b", "Host Grouped B");
+                }, focusScope: "host.workbench");
+            });
+        });
 
-        var registry = CreateConsoleRegistry();
-        consoleOptions.ApplyNavigation(registry);
-        registry.Seal();
+        await using var app = builder.Build();
+        app.UseMonica();
+        app.MapMonica();
 
-        var pages = registry.GetRegisteredPages().ToDictionary(static page => page.Route, StringComparer.OrdinalIgnoreCase);
+        var pages = app.Services.GetRequiredService<IPageCatalog>()
+            .GetRegisteredPages()
+            .ToDictionary(static page => page.Route, StringComparer.OrdinalIgnoreCase);
 
-        pages["mod-a/overview"].FocusScope.Should().Be(typeof(FirstModuleContributor).FullName);
-        pages["mod-a/detail"].FocusScope.Should().Be(typeof(FirstModuleContributor).FullName);
-        pages["mod-a/captured"].FocusScope.Should().Be(typeof(FirstModuleContributor).FullName);
-        pages["mod-b/overview"].FocusScope.Should().Be(typeof(SecondModuleContributor).FullName);
-        pages["mod-a/overview"].FocusScope.Should().NotBe(pages["mod-b/overview"].FocusScope);
+        pages["mod-a/overview"].FocusScope.Should().Be(typeof(FirstFocusScopeTestModule).FullName);
+        pages["mod-a/detail"].FocusScope.Should().Be(typeof(FirstFocusScopeTestModule).FullName);
+        pages["mod-a/delegated"].FocusScope.Should().Be(typeof(FirstFocusScopeTestModule).FullName);
+        pages["mod-b/overview"].FocusScope.Should().Be(typeof(SecondFocusScopeTestModule).FullName);
+        pages["mod-b/delegated"].FocusScope.Should().Be(typeof(SecondFocusScopeTestModule).FullName);
+        pages["mod-a/delegated"].FocusScope.Should().NotBe(pages["mod-b/delegated"].FocusScope);
+
+        // Host-level contributions without an explicit focusScope scope per route instead of collapsing into a single host type.
+        pages["host/first"].FocusScope.Should().Be("host/first");
+        pages["host/second"].FocusScope.Should().Be("host/second");
+        pages["host/grouped-a"].FocusScope.Should().Be("host.workbench");
+        pages["host/grouped-b"].FocusScope.Should().Be("host.workbench");
     }
 
     [Fact]
@@ -649,15 +676,72 @@ public sealed class PageRegistryTests
 
     private sealed class ThirdTestPage : ComponentBase;
 
-    private sealed class FirstModuleContributor
+    private sealed class FourthTestPage : ComponentBase;
+
+    private sealed class FifthTestPage : ComponentBase;
+
+    private sealed class HostFirstPage : ComponentBase;
+
+    private sealed class HostSecondPage : ComponentBase;
+
+    private sealed class HostGroupedFirstPage : ComponentBase;
+
+    private sealed class HostGroupedSecondPage : ComponentBase;
+
+    private sealed class FirstFocusScopeTestModuleOption : ModuleOptions<FirstFocusScopeTestModule>;
+
+    private sealed class FirstFocusScopeTestModule : MonicaModule<FirstFocusScopeTestModuleOption>, IUIModule
     {
-        public static void Register(ModuleUIConsoleOption options, string captureTag)
+        public override void Describe(ModuleDescriptor module)
         {
-            options.ConfigureNavigation(RegisterStatic);
-            options.ConfigureNavigation(registry =>
-                registry.RegisterPage<ThirdTestPage>("mod-a/captured", captureTag));
+            var detailTitle = "Detail";
+            module.Require<ModuleUIConsole, ModuleUIConsoleOption>(options =>
+            {
+                options.ConfigureNavigation(RegisterStatic);
+                options.ConfigureNavigation(registry =>
+                    registry.RegisterPage<SecondTestPage>("mod-a/detail", detailTitle));
+                options.ConfigureNavigation(ExternalNavigationHelper.RegisterModADelegated);
+            });
         }
 
+        private static void RegisterStatic(INavigationRegistryBuilder registry) =>
+            registry.RegisterPage<TestPage>(
+                "mod-a/overview",
+                "Overview",
+                categoryId: BuiltInNavigationCategoryIds.Documentation,
+                addToNav: true);
+    }
+
+    private sealed class SecondFocusScopeTestModuleOption : ModuleOptions<SecondFocusScopeTestModule>;
+
+    private sealed class SecondFocusScopeTestModule : MonicaModule<SecondFocusScopeTestModuleOption>, IUIModule
+    {
+        public override void Describe(ModuleDescriptor module)
+        {
+            module.Require<ModuleUIConsole, ModuleUIConsoleOption>(static options =>
+            {
+                options.ConfigureNavigation(static registry =>
+                    registry.RegisterPage<FourthTestPage>(
+                        "mod-b/overview",
+                        "Module B Overview",
+                        categoryId: BuiltInNavigationCategoryIds.Documentation,
+                        addToNav: true));
+                options.ConfigureNavigation(ExternalNavigationHelper.RegisterModBDelegated);
+            });
+        }
+    }
+
+    private static class ExternalNavigationHelper
+    {
+        public static void RegisterModADelegated(INavigationRegistryBuilder registry) =>
+            registry.RegisterPage<ThirdTestPage>("mod-a/delegated", "Delegated A");
+
+        public static void RegisterModBDelegated(INavigationRegistryBuilder registry) =>
+            registry.RegisterPage<FifthTestPage>("mod-b/delegated", "Delegated B");
+    }
+
+    private sealed class FirstModuleContributor
+    {
         public static void RegisterShared(ModuleUIConsoleOption options, string sharedScope)
         {
             options.ConfigureNavigation(static registry =>
@@ -669,33 +753,10 @@ public sealed class PageRegistryTests
                     focusScope: " /standalone.scope/ ");
             }, focusScope: sharedScope);
         }
-
-        private static void RegisterStatic(INavigationRegistryBuilder registry)
-        {
-            registry.RegisterPage<TestPage>(
-                "mod-a/overview",
-                "Overview",
-                categoryId: BuiltInNavigationCategoryIds.Documentation,
-                addToNav: true);
-            registry.RegisterPage<SecondTestPage>(
-                "mod-a/detail",
-                "Detail",
-                addToNav: false);
-        }
     }
 
     private sealed class SecondModuleContributor
     {
-        public static void Register(ModuleUIConsoleOption options)
-        {
-            options.ConfigureNavigation(static registry =>
-                registry.RegisterPage<SecondTestPage>(
-                    "mod-b/overview",
-                    "Module B Overview",
-                    categoryId: BuiltInNavigationCategoryIds.Documentation,
-                    addToNav: true));
-        }
-
         public static void RegisterShared(ModuleUIConsoleOption options, string sharedScope)
         {
             options.ConfigureNavigation(static registry =>

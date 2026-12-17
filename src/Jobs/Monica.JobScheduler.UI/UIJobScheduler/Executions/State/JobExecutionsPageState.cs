@@ -1,3 +1,4 @@
+using Monica.UI.Hosting;
 using Monica.Core.Results;
 using Monica.JobScheduler.Facades;
 using Monica.JobScheduler.Models;
@@ -21,7 +22,7 @@ internal sealed class JobExecutionsPageState : IAsyncDisposable
     private readonly PermissionViewState _access;
     private readonly TimeProvider _timeProvider;
     private readonly SchedulerTimePresentation _timePresentation;
-    private readonly SchedulerOperationLifetime _lifetime = new();
+    private readonly OperationLifetime _lifetime = new();
     private readonly SemaphoreSlim _loadGate = new(1, 1);
     private readonly SemaphoreSlim _mutationGate = new(1, 1);
     private IReadOnlyCollection<JobExecutionState> _selectedStates = [];
@@ -190,8 +191,7 @@ internal sealed class JobExecutionsPageState : IAsyncDisposable
             page.SortDescending, _routeOwner, _routeJob, _routeStart, _routeEnd, _completedTime);
         return _lifetime.RunAsync(async token =>
         {
-            using var linked = CancellationTokenSource.CreateLinkedTokenSource(token, requestCancellation);
-            linked.Token.ThrowIfCancellationRequested();
+            token.ThrowIfCancellationRequested();
             var version = 0;
             if (!_lifetime.TryApply(() =>
                 {
@@ -222,8 +222,8 @@ internal sealed class JobExecutionsPageState : IAsyncDisposable
             }
             if (!_lifetime.TryApply(() => { if (version == _loadVersion) RequestedQuery = query; }))
                 throw RetiredCancellation();
-            return await LoadAsync(intent, query, version, linked.Token);
-        });
+            return await LoadAsync(intent, query, version, token);
+        }, requestCancellation);
     }
 
     /// <summary>Applies route search and defined states without rewriting the supplied search value.</summary>
@@ -521,7 +521,7 @@ internal sealed class JobExecutionsPageState : IAsyncDisposable
         Array.AsReadOnly(states.Where(state => Enum.IsDefined(state)).Distinct().Order().ToArray());
 
     private static QueryResult<JobExecutionSummary> EmptyPage() => new([], 0);
-    private static OperationCanceledException RetiredCancellation() => new(new CancellationToken(canceled: true));
+    private OperationCanceledException RetiredCancellation() => new(_lifetime.Token);
 
     private sealed record QueryIntent(string? SearchText, IReadOnlyCollection<JobExecutionState> States,
         ExecutionTimeRange TimeRange, DateTime? StartDate, DateTime? EndDate, int PageNumber, int PageSize,

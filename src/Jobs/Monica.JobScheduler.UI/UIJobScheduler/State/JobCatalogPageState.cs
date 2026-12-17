@@ -1,3 +1,4 @@
+using Monica.UI.Hosting;
 using Microsoft.Extensions.Localization;
 using Monica.Core.Results;
 using Monica.JobScheduler.Facades;
@@ -31,7 +32,7 @@ internal sealed class JobCatalogPageState : IAsyncDisposable
     private readonly PermissionViewState _access;
     private readonly IStringLocalizer<JobSchedulerResource> _localizer;
     private readonly SchedulerTimePresentation _timePresentation;
-    private readonly SchedulerOperationLifetime _lifetime = new();
+    private readonly OperationLifetime _lifetime = new();
     private readonly SemaphoreSlim _loadGate = new(1, 1);
     private readonly SemaphoreSlim _mutationGate = new(1, 1);
     private readonly HashSet<JobId> _selectedJobIds = [];
@@ -290,14 +291,12 @@ internal sealed class JobCatalogPageState : IAsyncDisposable
         var standing = Standing;
         var cadence = Cadence;
         var sort = CatalogSort;
-        return _lifetime.RunAsync(async lifetimeToken =>
+        return _lifetime.RunAsync(async token =>
         {
-            using var linkedCancellation = CancellationTokenSource.CreateLinkedTokenSource(
-                lifetimeToken, requestCancellation);
-            var result = await LoadAsync(query!, standing, cadence, sort, version, linkedCancellation.Token);
-            linkedCancellation.Token.ThrowIfCancellationRequested();
+            var result = await LoadAsync(query!, standing, cadence, sort, version, token);
+            token.ThrowIfCancellationRequested();
             return result;
-        });
+        }, requestCancellation);
     }
 
     internal void ToggleSelection(JobOperationalSummary summary)

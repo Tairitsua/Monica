@@ -1,3 +1,4 @@
+using Monica.UI.Hosting;
 using Microsoft.AspNetCore.Components;
 using ModelContextProtocol.Client;
 using Monica.AI.AgentCapabilities.Models;
@@ -25,7 +26,7 @@ public partial class ExternalMcpProfileDialog
     /// </summary>
     [Parameter] public Func<ExternalMcpClientProfile, CancellationToken, Task<string?>>? OnSave { get; set; }
 
-    private readonly AIAdministrationOperationLifetime _lifetime = new();
+    private readonly OperationLifetime _lifetime = new();
     private readonly List<HeaderRow> _headers = [];
     private McpConnectivityTestResult? _lastTestResult;
     private ExternalMcpClientProfile? _testedProfile;
