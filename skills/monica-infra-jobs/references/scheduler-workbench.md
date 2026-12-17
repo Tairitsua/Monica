@@ -10,15 +10,21 @@ Refresh `/job-scheduler/executions`. Match two successful `Minimal heartbeat` en
 
 ## Use a durable store
 
-This example uses the [EF Core scheduler store](scheduler.md) with Npgsql. Supply `builder`, `connectionString` and both named ASP.NET Core policies.
+This standalone host uses the [EF Core scheduler store](scheduler.md) with Npgsql. Supply `builder`, `connectionString`, host authentication and both named ASP.NET Core policies. Apply the scheduler migrations before startup.
+
+The example uses `CurrentUser` from `Monica.Authority` for repository auditing. Omit the explicit identity registration if Monica authentication, `AddApplication()` or your host already registers `ICurrentUser`. A host with its own `IAuditPropertySetter` can supply its own identity policy.
 
 ```csharp
 using Microsoft.EntityFrameworkCore;
+using Monica.Authority.Identity.Abstractions;
+using Monica.Authority.Identity.Services;
 using Monica.Core.Modularity.Extensions;
 using Monica.Modules;
 
+builder.Services.AddScoped<ICurrentUser, CurrentUser>();
 builder.AddMonica(monica =>
 {
+    monica.AddDependencyInjection();
     monica.AddJobScheduler()
         .UseEfCoreStore((_, db) => db.UseNpgsql(connectionString))
         .UseSchedulerScope("orders-prod");
@@ -33,6 +39,8 @@ builder.AddMonica(monica =>
     });
 });
 ```
+
+Verify that the worker registers a definition, an operator can open its details and only an administrator can save policy changes. Reopen the definition after a host restart to check durability.
 
 ## Configuration and authorization
 
