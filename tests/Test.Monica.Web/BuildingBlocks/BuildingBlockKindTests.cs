@@ -1,5 +1,6 @@
 using AwesomeAssertions;
 using Monica.BuildingBlocks.Models;
+using Monica.Modules;
 using Xunit;
 
 namespace Test.Monica.BuildingBlocks;
@@ -38,5 +39,13 @@ public sealed class BuildingBlockKindTests
         {
             ((int)kind).Should().Be(value);
         }
+    }
+
+    [Fact]
+    public void MonicaBuildingBlocksAssembly_ShouldNotReferenceLoggingOrSerilog()
+    {
+        var references = typeof(ModuleBuildingBlocks).Assembly.GetReferencedAssemblies()
+            .Select(name => name.Name);
+        references.Should().NotContain("Monica.Logging").And.NotContain("Serilog");
     }
 }

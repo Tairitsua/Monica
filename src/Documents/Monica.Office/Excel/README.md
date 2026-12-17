@@ -11,7 +11,7 @@ using Monica.Modules;
 builder.AddMonica(monica => monica.AddExcel().UseNpoi());
 ```
 
-For EPPlus, select `UseEpPlus()` in place of `UseNpoi()`. Both providers register `IExcelImporter` and `IExcelExporter` from `Monica.Office.Excel.Abstractions` as singletons.
+`UseNpoi()` registers `IExcelImporter` and `IExcelExporter` from `Monica.Office.Excel.Abstractions` as singletons.
 
 Inject the services into the caller. This example checks the import result before exporting the rows to a new workbook.
 

@@ -14,7 +14,6 @@
     <ProjectReference Include="..\..\Foundation\Monica.Core\Monica.Core.csproj" />
     <ProjectReference Include="..\..\Messaging\Monica.EventBus\Monica.EventBus.csproj" />
     <ProjectReference Include="..\..\Jobs\Monica.JobScheduler\Monica.JobScheduler.csproj" />
-    <ProjectReference Include="..\..\Observability\Monica.Logging\Monica.Logging.csproj" />
     <ProjectReference Include="..\..\Persistence\Monica.Repository\Monica.Repository.csproj" />
     <ProjectReference Include="..\..\Web\Monica.WebApi.Crud\Monica.WebApi.Crud.csproj" />
   </ItemGroup>

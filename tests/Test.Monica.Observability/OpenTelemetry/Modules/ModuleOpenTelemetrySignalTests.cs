@@ -56,6 +56,30 @@ public sealed class ModuleOpenTelemetrySignalTests
     }
 
     [Fact]
+    public async Task AddOpenTelemetry_WhenRuntimeInstrumentationEnabled_ShouldSubscribeBuiltInSystemRuntimeMeter()
+    {
+        var exporter = new MetricExporter();
+        var factory = new SignalFactory(configure: registration =>
+        {
+            registration.Configure(options => options.IncludeRuntimeInstrumentation = true);
+            registration.ConfigureServices(context => context.Services.AddOpenTelemetry()
+                .WithMetrics(metrics => metrics.AddReader(new BaseExportingMetricReader(exporter))));
+        });
+        await using var app = await factory.CreateAsync(cancellationToken: TestContext.Current.CancellationToken);
+
+        var options = app.Services.GetRequiredService<IOptions<ModuleOpenTelemetryOption>>().Value;
+        options.GetInProcessCollectorMeterPatterns().Should().Contain("System.Runtime")
+            .And.NotContain("OpenTelemetry.Instrumentation.Runtime");
+
+        var meterProvider = app.Services.GetRequiredService<MeterProvider>();
+        meterProvider.ForceFlush().Should().BeTrue();
+        exporter.MeterNames.Should().Contain("System.Runtime");
+
+        var otelRefs = typeof(ModuleOpenTelemetry).Assembly.GetReferencedAssemblies().Select(name => name.Name);
+        otelRefs.Should().NotContain("OpenTelemetry.Instrumentation.Runtime");
+    }
+
+    [Fact]
     public async Task Signals_WhenExplicitlySelected_ShouldExportOnceWithSharedIdentityAndLiveScopes()
     {
         var factory = new SignalFactory(enableSignals: true);
@@ -282,6 +306,17 @@ public sealed class ModuleOpenTelemetrySignalTests
         {
             foreach (var activity in batch)
                 Names.Enqueue(activity.OperationName);
+            return ExportResult.Success;
+        }
+    }
+
+    private sealed class MetricExporter : BaseExporter<Metric>
+    {
+        public ConcurrentQueue<string> MeterNames { get; } = new();
+        public override ExportResult Export(in Batch<Metric> batch)
+        {
+            foreach (var metric in batch)
+                MeterNames.Enqueue(metric.MeterName);
             return ExportResult.Success;
         }
     }

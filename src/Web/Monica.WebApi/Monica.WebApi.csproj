@@ -5,14 +5,12 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <PackageReference Include="Microsoft.Extensions.Http" Version="10.0.0" />
     <PackageReference Include="Microsoft.AspNetCore.OpenApi" Version="10.0.8" ExcludeAssets="analyzers;build" />
     <PackageReference Include="Microsoft.OpenApi" Version="2.10.0" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../../Application/Monica.ApplicationModel/Monica.ApplicationModel.csproj" />
     <ProjectReference Include="../../Application/Monica.Application/Monica.Application.csproj" />
-    <ProjectReference Include="..\..\Application\Monica.Authority\Monica.Authority.csproj" />
     <ProjectReference Include="..\..\Foundation\Monica.Core\Monica.Core.csproj" />
   </ItemGroup>
 </Project>

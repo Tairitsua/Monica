@@ -3,7 +3,6 @@ using Monica.Core;
 using Monica.Core.Modularity;
 using Monica.Core.Modularity.Abstractions;
 using Monica.Office.Excel.Abstractions;
-using Monica.Office.Excel.Providers.EpPlus;
 using Monica.Office.Excel.Providers.Npoi;
 
 // ReSharper disable once CheckNamespace
@@ -34,19 +33,6 @@ public static class ModuleExcelBuilderExtensions
                     context.Services.AddSingleton<INpoiWorkbookSupport, NpoiWorkbookSupport>();
                     context.Services.AddSingleton<IExcelImporter, NpoiExcelImportProvider>();
                     context.Services.AddSingleton<IExcelExporter, NpoiExcelExportProvider>();
-                })
-                .SatisfyFeature(ModuleExcel.PROVIDER_FEATURE);
-        }
-
-        public ModuleRegistration<ModuleExcel, ModuleExcelOption> UseEpPlus()
-        {
-            return registration
-                .ConfigureServices(context =>
-                {
-                    context.Services.AddSingleton<IEpPlusCellStyleSupport, EpPlusCellStyleSupport>();
-                    context.Services.AddSingleton<IEpPlusWorkbookSupport, EpPlusWorkbookSupport>();
-                    context.Services.AddSingleton<IExcelImporter, EpPlusExcelImportProvider>();
-                    context.Services.AddSingleton<IExcelExporter, EpPlusExcelExportProvider>();
                 })
                 .SatisfyFeature(ModuleExcel.PROVIDER_FEATURE);
         }

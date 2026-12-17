@@ -4,7 +4,7 @@ Use SDK exporters for telemetry leaving the process, and Monica's in-process col
 
 ## Register SDK exporters and signals
 
-`AddOpenTelemetry()` wires metrics plus ASP.NET Core, HttpClient, and runtime instrumentation with default meter pattern `Monica.*` and **no exporter enabled by default**:
+`AddOpenTelemetry()` wires metrics plus ASP.NET Core, HttpClient, and built-in `System.Runtime` instrumentation with default meter pattern `Monica.*` and **no exporter enabled by default**:
 
 ```csharp
 builder.AddMonica(monica =>

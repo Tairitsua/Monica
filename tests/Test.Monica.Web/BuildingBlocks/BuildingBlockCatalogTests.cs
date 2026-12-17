@@ -11,7 +11,6 @@ using Monica.ApplicationModel.Annotations;
 using Monica.BuildingBlocks.Abstractions;
 using Monica.BuildingBlocks.Facades;
 using Monica.BuildingBlocks.Models;
-using Monica.BuildingBlocks.Providers.Serilog;
 using Monica.BuildingBlocks.Services;
 using Monica.BuildingBlocks.Services.Support;
 using Monica.Configuration.Abstractions;
@@ -29,8 +28,6 @@ using Monica.Modules;
 using Monica.Testing.Authorization;
 using Monica.WebApi.Crud.Abstractions;
 using NSubstitute;
-using Serilog;
-using Serilog.Events;
 using Xunit;
 
 namespace Test.Monica.BuildingBlocks;
@@ -244,26 +241,6 @@ public sealed class BuildingBlockCatalogTests
         var payload = descriptor.Structure.Should().BeOfType<EventChanged<HierarchyNode>>().Which;
         payload.Value.Should().NotBeNull();
         payload.Value!.Parent.Should().BeNull();
-    }
-
-    [Theory]
-    [InlineData(null, "Approve Order")]
-    [InlineData("explicit title", "explicit title")]
-    public void WithDynamicSourceContext_WhenMetadataExists_ShouldPreserveCategoryAndExplicitTitle(
-        string? supplied, string expected)
-    {
-        var catalog = CreateCatalog(typeof(AnnotatedRequest));
-        var category = typeof(AnnotatedRequest).FullName!;
-        var sink = Substitute.For<Serilog.Core.ILogEventSink>();
-        using var logger = new LoggerConfiguration().Enrich.WithDynamicSourceContext(catalog).WriteTo.Sink(sink).CreateLogger();
-        var source = logger.ForContext("SourceContext", category);
-        if (supplied is not null) source = source.ForContext("BuildingBlockName", supplied);
-
-        source.Information("building block event");
-
-        sink.Received(1).Emit(Arg.Is<LogEvent>(item =>
-            Equals(((ScalarValue)item.Properties["SourceContext"]).Value, category) &&
-            Equals(((ScalarValue)item.Properties["BuildingBlockName"]).Value, expected)));
     }
 
     [Fact]

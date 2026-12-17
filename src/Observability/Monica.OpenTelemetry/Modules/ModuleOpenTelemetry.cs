@@ -193,7 +193,7 @@ public class ModuleOpenTelemetry : MonicaModule<ModuleOpenTelemetryOption>, IWeb
 
         if (option.IncludeRuntimeInstrumentation)
         {
-            metrics.AddRuntimeInstrumentation();
+            metrics.AddMeter("System.Runtime");
         }
 
         if (option.UseOtlpExporter && !option.UseOtlpEnvironmentDefaults)
@@ -404,7 +404,7 @@ public class ModuleOpenTelemetryOption : MinimalApiModuleOptions<ModuleOpenTelem
 {
     private static readonly string[] AspNetCoreInstrumentationMeterPatterns = ["Microsoft.AspNetCore.*"];
     private static readonly string[] HttpClientInstrumentationMeterPatterns = ["System.Net.Http", "System.Net.NameResolution"];
-    private static readonly string[] RuntimeInstrumentationMeterPatterns = ["System.Runtime", "OpenTelemetry.Instrumentation.Runtime"];
+    private static readonly string[] RuntimeInstrumentationMeterPatterns = ["System.Runtime"];
 
     /// <summary>
     /// Gets or sets the OpenTelemetry resource service name.
