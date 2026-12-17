@@ -101,7 +101,7 @@
 .sv-frame ::deep .sv-notices { display: flex; flex-direction: column; gap: 10px; }
 .sv-frame ::deep .sv-state-err { max-width: 64ch; padding: 8px 12px; border-radius: var(--sv-control-radius); background: var(--mo-color-surface-muted); font-size: 12px; overflow-wrap: anywhere; }
 .sv-frame ::deep .sv-dim { color: var(--mo-color-text-muted); font-size: 12.5px; }
-.sv-frame ::deep .sv-sep { opacity: .55; margin: 0 4px; }
+.sv-frame ::deep .sv-sep { margin: 0 4px; }
 
 /* ---------- Contextual workbench rail (MoWorkbenchNavigation) ---------- */
 .sv-frame ::deep .sv-wbn { display: flex; flex-wrap: wrap; gap: 4px; margin-top: -6px; padding-bottom: 10px; box-shadow: inset 0 -1px 0 var(--mo-color-divider); }
