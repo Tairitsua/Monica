@@ -12,8 +12,10 @@ Load `$monica-application` and the repository-designated application specificati
 | Choose presentation projects, dependency direction, feature ownership, or deployment profile | [Presentation specification](references/presentation-specification.md) |
 | Choose local invocation, remote publication, caller identity, or operation lifetime | [Application invocation](references/application-invocation.md) |
 | Define a missing backend operation for a business page | `$monica-application-building-blocks` → `references/templates/request.md` |
-| Implement pages, form models, or result handling, or copy the Ordering drawer | [Feature development](references/feature-development.md) |
-| Reuse shared components, icons, Markdown or Diff viewers | `$monica-ui-components` |
+| Build a Product form, handle failures or submit a command | [Feature development](references/feature-development.md) |
+| Copy a working page, draft guard and optional review drawer | [Ordering example](references/feature-development.md#copy-the-ordering-example) |
+| Own the markup for a dialog or picker | [Headless interactions](../monica-ui-components/references/primitives.md) |
+| Choose an optional viewer and check its package prerequisites | `$monica-ui-components` |
 | Implement Blazor interactions, CSS isolation or browser storage | `$monica-ui-development` |
 | Author resources or translated text | `$monica-ui-localization` |
 | Prototype or audit interaction risks in the product layout | `$monica-ui-design` or `$monica-ui-audit` |

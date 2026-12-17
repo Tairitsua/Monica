@@ -1,55 +1,51 @@
-# Blazor UI Best Practices
+# Blazor binding, lifetime and focus
 
-Use this reference for component binding, interaction ownership, retirement, JS interop and focus. Console controls live in `Monica.UI.Console` with public namespaces under `Monica.UI`. See [native controls](native-controls.md) for draft parsing, pickers and URL filters.
+## 1. Bind the intended state
 
-## 1. Component communication and dialogs
+- Use `@` for expressions on string parameters. `Draft="@visit.Draft"` passes the value. `Draft="visit.Draft"` passes literal text. Check the live input and target identity.
+- A reused child can retain omitted parameters. Pass transition flags explicitly, including `IsChecking="false"` when access checking ends. Use `@key` to identify a child or deliberately reset its lifetime.
+- Capture `@ref` in every branch that can produce a child used by post-render work.
+- Key native rows by stable identity, such as `<tr @key="row.Id">`. Replacing a snapshot then preserves the row and its focused control. For a grid that requires stable object instances, keep a private keyed wrapper and update its snapshot.
 
-### 1.3 Component Communication
+For drafts, dates and URL filters see [native controls](native-controls.md). For shared interaction behavior see [Console controls](../../monica-ui-components/references/visual-components.md) or [headless primitives](../../monica-ui-components/references/primitives.md).
 
-- **Explicit `@` on string parameters:** String-typed component parameters interpret unprefixed values as literal text (`Draft="@visit.Draft"`, `InspectedSessionId="@_inspectedSessionId"`), unlike non-string parameters. Always verify the live native input value or identity in the browser.
-- **Reused component parameter resets:** Blazor retains omitted parameters across renders; property initializers run only on construction. Always pass transition flags explicitly (e.g., `IsChecking="false"` when a pending access check resolves to Denied) and use `@key` only when a fresh component lifetime is genuinely required.
-- **Consistent `@ref` capture across branches:** When adjacent render branches reuse the same keyed child and the parent needs its reference for post-render interop, attach `@ref` in every branch that can produce that child so a live transition never leaves the reference null.
+## 2. Manage the component lifetime
 
-### 1.4 Dialogs, menus and tabs
+### 2.1 Separate data from DOM work
 
-Use [Console dialogs and tabs](../../monica-ui-components/references/visual-components.md#console-dialogs-and-announcements) for standard controls. Use [headless primitives](../../monica-ui-components/references/primitives.md) when the caller owns the markup.
+Read initial data in `OnInitializedAsync` and parameter-dependent data in `OnParametersSetAsync`. Leave a renderable state before awaiting. Start DOM work and [interactive polling](auto-refresh-page-pattern.md) after render. `OnAfterRenderAsync` can be re-entered and its completion schedules no render.
 
-- Check the accessible name on the native `dialog`. `MoDialogHeading` supplies presentation within its title region.
-- Choose a safe first action. For destructive confirmation, `FocusSelector="[data-cancel]"` can point at a real cancel button.
-- Exercise Escape, the title button and backdrop while a guarded action is pending. Test refusal as well as successful dismissal.
-- Use `MoPopover` with menu behavior for commands. Keep native buttons or links for menu items. Use a non-menu popover for fields or general content. Name icon-only triggers on the button. Verify arrow navigation, Enter, outside dismissal and first Escape after both mouse and keyboard opening.
-- On a cursor menu, capture the target and callback for that opening before awaiting a command. Reopening at the same coordinates can still represent another record. Restore focus to a live origin.
-- Check [tab selection](../../monica-ui-components/references/visual-components.md#tabs) and focus through polling, insertions and reordering. Use `KeepAlive` only when inactive editors, subscriptions and resources should stay mounted.
-
-## 2. Lifecycle Best Practices
-
-### 2.1 Separate Data Initialization from DOM-Dependent JS Interop
-
-Keep data loading in `OnInitializedAsync` / `OnParametersSetAsync` (leaving the component renderable while awaiting) and reserve `OnAfterRenderAsync` for DOM-dependent coordination. Remember `OnAfterRenderAsync` is re-entrant and does not auto-rerender when its task completes.
-
-`ElementReference` parameters are render-time value copies: a parent `@ref` populated later in the same render does not update a child that already received `default`. Pass the child's own rendered element and locate its ancestor in JS, or explicitly trigger a parent render after `@ref` populates.
+An `ElementReference` passed to a child is a value copy. If the parent's `@ref` is populated later in the same render, the child still has `default`. Pass the child's own element and find the ancestor in JS, or rerender the parent once the reference exists.
 
 ### 2.2 Bound Async Work to the Component Lifetime
 
-Every incomplete `await` is a re-entry and disposal point. Stop admitting new work on retirement, read and cache `CancellationToken` while its `CancellationTokenSource` is live, and recheck cancellation/retirement before adopting results or invoking UI updates.
+Any incomplete await allows re-entry or disposal. Before starting work, capture the current token, target and request identity. Recheck them before applying data, errors, busy state or focus.
 
-- **Retain and drain all admitted tasks:** Cancellation does not equal completion (especially for tokenless or cancellation-ignoring providers). Retain admitted data, parameter-sync, polling, focus, and clipboard tasks; cancel and independently drain every task before disposing the `CancellationTokenSource` or owned resources so one fault cannot abandon another.
-- **Lock-safe retirement.** Reserve each action and the shared teardown task under the lock, snapshot admitted work, then release the lock before running async work or callbacks. Use `TaskCompletionSource` with `RunContinuationsAsynchronously`. Avoid `_disposeTask ??= DisposeCoreAsync()` inside a lock because its synchronous prefix runs immediately.
-- **Borrowed DI state vs component-owned sessions:** Circuit-scoped DI state is borrowed: components pass their token and drain their own work without disposing injected state. Component-created sessions follow explicit ownership and must be drained before disposal; see the page-state pattern (`$monica-architecture` → `references/page-state-pattern.md`). When an admitted persistence call intentionally runs uncancelled past route retirement, drain its producer and reconcile outcomes into borrowed draft state while suppressing retired UI calls.
-- **Hosted dialogs.** Capture the target before opening. Recheck identity and permission before applying a decision. Follow the [session retirement contract](../../monica-ui-components/references/visual-components.md#console-dialogs-and-announcements) when the editor owns resources.
-- Cancel pending dialogs before waiting for tasks that depend on their decisions. Registered cleanup must complete independently of renderer disposal, its own retirement task and anyone waiting for it.
+1. On retirement stop new work, unsubscribe and cancel pending dialogs before waiting for their decisions. Request cancellation of outstanding work.
+2. Retain and await every admitted task, including reads, dispatch, focus and clipboard operations. Providers can ignore cancellation. Ensure a fault in one task cannot skip the others.
+3. Release owned sessions and token sources only after their users finish. Leave injected circuit services with DI. For visit-owned state see `$monica-architecture` → `references/page-state-pattern.md` and `$monica-infra-ai` → `references/knowledge-and-rag.md#page-owned-management-state`.
 
-### 2.3 Keep Single Ownership of JS Interop References
+When synchronization needs a lock, reserve the operation or shared teardown task and snapshot outstanding work inside it. Start async work and callbacks outside. Even `_disposeTask ??= DisposeCoreAsync()` runs its synchronous prefix immediately. Use `RunContinuationsAsynchronously` for completion sources.
 
-Fingerprint collocated JS modules in their owning RCL using `StaticWebAssetFingerprintPattern` (`Expression="#[.{fingerprint}]"`) and resolve URLs via `Assets["_content/YourLibrary/..."]` so exports stay matched across deployments.
+Capture a command's target before opening a dialog. Recheck identity and authorization before applying a decision. [Registered editor cleanup](../../monica-ui-components/references/visual-components.md#console-dialogs-and-announcements) must finish independently of renderer disposal and its own waiters.
 
-For self-contained custom elements, import `Monica.UI.Hosting` and render `<MoPageModule Asset="_content/YourLibrary/js/chart.js" />` with the enhanced Console markup. Keep one stable key per component instance. Repeated instances can request the same asset. Console providers record resolved URLs once per document and [persist them across prerendering](https://learn.microsoft.com/aspnet/core/blazor/state-management/prerendered-state-persistence?view=aspnetcore-10.0). Direct entry emits a module script. First use through interactive navigation or a dialog imports a missing module. A failed interactive import logs a warning. Keep native controls usable independently, scope listeners to the element and disconnect observers when it leaves the DOM. No JS reference crosses into .NET.
+### 2.3 Choose a JS module owner
 
-When a Console page needs exports on its **first interactive render**, render `<script type="module" data-mo-module src="@path"></script>` during prerender only. Use the same resolved URL with `new JsModuleSession(js, path, lifetime, JsModuleSession.DocumentResolver)`, `new MoElementModule(js, path, lifetime.Closed, JsModuleSession.DocumentResolver)` or a direct import via `js.InvokeAsync<IJSObjectReference>(JsModuleSession.DocumentResolver, path)`. Host startup waits for marked scripts before starting the circuit. On a streaming page, include required scripts in the first response, before asynchronous data arrives. Scripts in a later stream update can still be inside an inert template at startup. A cold visit then resolves the existing namespace synchronously. Repeating even a cached dynamic import on that first render can leave an outstanding browser reply when the user immediately goes back. Later interactive visits still import missing modules on demand. Keep optional features lazy. Each caller owns the JS object reference it acquires. A standalone primitive without a document resolver continues to use normal imports.
+Fingerprint collocated modules in their RCL using `StaticWebAssetFingerprintPattern` with `Expression="#[.{fingerprint}]"`. Resolve the asset through `Assets["_content/YourLibrary/..."]`.
 
-For a serialized module session in a Monica Interactive Server document, pass the scoped `Monica.UI.Hosting.UIBrowserLifetime` to `new JsModuleSession(js, path, lifetime)`. A closed circuit cannot acknowledge a browser call. A temporary disconnect keeps the session available for reconnect and the host’s configured JS timeout still applies. For direct interop that must drain before component disposal, wrap each call in `using var call = lifetime.StartCall();` and pass `call.Token` to the JS runtime. Dispose the source after the call. Never use the circuit token as a substitute for an individual component’s earlier retirement.
+| Need | Owner and lifetime |
+| --- | --- |
+| Self-contained custom element in Console | Render `<MoPageModule Asset="_content/YourLibrary/js/chart.js" />` from `Monica.UI.Hosting` under Console providers. Keep the asset stable per instance. The document deduplicates URLs across prerender and interactive visits. Keep native controls usable if import fails. |
+| Element effects that may overlap | Use [`MoElementModule`](../../monica-ui-components/references/primitives.md#retire-element-effects) and serialize updates if their order matters. |
+| Serialized calls in a Monica Server circuit | Use `new JsModuleSession(js, path, lifetime)` from `Monica.UI.Shell.Support` with scoped `Monica.UI.Hosting.UIBrowserLifetime`. Dispose the session on retirement. |
 
-A component that only loads a module can retain the import itself. The task below completes only after the reference is adopted or a late result is released.
+If the **first interactive render** needs exports, the Host with `DocumentRecovery` can preload the module. Emit `<script type="module" data-mo-module src="@path"></script>` only during prerender, in the initial response before streaming updates. Use the same resolved URL with `new JsModuleSession(js, path, lifetime, JsModuleSession.DocumentResolver)` or `new MoElementModule(js, path, lifetime.Closed, JsModuleSession.DocumentResolver)`. Startup waits for marked scripts. The resolver reuses the namespace on cold entry and imports missing modules on later visits. Keep optional features lazy and use ordinary imports outside this host.
+
+For direct circuit calls that disposal must drain, create `using var call = lifetime.StartCall();` per invocation and pass `call.Token` to the runtime. This preserves the configured timeout and signals permanent circuit closure. A temporary disconnect leaves the circuit alive. Component retirement can happen earlier and needs its own tracking.
+
+### 2.4 Release a directly imported reference
+
+For a standalone component that only imports a module, retain the task until it adopts or releases the reference. Real callers must also drain active uses before releasing the module.
 
 ```razor
 @implements IAsyncDisposable
@@ -87,28 +83,22 @@ A component that only loads a module can retain the import itself. The task belo
 }
 ```
 
-- Return the controller object directly from a JavaScript factory called with `InvokeAsync<IJSObjectReference>()`. Blazor wraps the result automatically. Use `DotNet.createJSObjectReference()` to pass a reference as an argument from JavaScript to .NET. For route-owned controllers, verify cleanup by leaving the route in a live browser after attachment.
-- Drain or serialize active callers before disposing a detached `IJSObjectReference`, stop JS callback producers before disposing any `DotNetObjectReference`, and release any earlier acquisition before retrying a controller factory.
-- Use a client-side `MutationObserver` for DOM cleanup rather than invoking DOM-mutating JS from `DisposeAsync`. Never swallow `ObjectDisposedException` on a locally owned interop reference—it signals a teardown race.
-- For `ResizeObserver`-driven layout switching, keep observed root, coalesced measurements, and callbacks instance-owned; drop superseded updates that return to the in-flight mode, disconnect and drain callbacks on shutdown, and never share observers across overlapping routes. See [responsive ownership](monica-workbench-design-language.md#design-responsive-and-scroll-ownership-explicitly).
-- Treat `OperationCanceledException` during reload/teardown as expected only when attributable to the owner's cancellation or verified circuit disconnection; unexpected cancellations or timeouts remain observable, and late successful imports must still be released.
+Return a controller directly from a JS factory called with `InvokeAsync<IJSObjectReference>`. Use `DotNet.createJSObjectReference()` when passing a JS reference as an argument to .NET. Release earlier acquisitions before retrying.
 
-## 5. State Management
+- Stop callback producers before disposing a `DotNetObjectReference`. Use an element's disconnect callback or a `MutationObserver` for DOM cleanup.
+- Keep `ResizeObserver` and pending measurements instance-local. Coalesce changes, drop superseded modes, disconnect and drain callbacks on exit. See [responsive ownership](monica-workbench-design-language.md#design-responsive-and-scroll-ownership-explicitly).
+- Treat only confirmed disconnects and owner cancellation as expected teardown. Surface unexpected timeouts, cancellations and local `ObjectDisposedException` races.
 
-- **Draft review and undo:** Capture originating route plus exact draft and validation-issue instances before review. Reject undo after route retirement, remove entries only when current state matches the captured object, and reconcile saves by applied request IDs so newer edits at the same path survive older completions.
-- **Schema-owned configuration identities:** Use scanned schema `RelativePath` for commands, selection, and deep links and aliased field names for JSON—never reconstruct keys from CLR property names. Keep portable field/fragment validation distinct from complete-group save validation; see options and validation (`$monica-infra-configuration` → `references/options-and-validation.md`).
-- **Visit-scoped Knowledge/RAG state:** Create state per visit via `KnowledgeBaseManagePageStateFactory` / `RAGManagePageStateFactory` (`action => InvokeAsync(action)`), await `Func<Task>` notifications, unsubscribe, and `DisposeAsync` with the page (do not register disposable page state as scoped DI). Reuse `AIAdministrationOperationLifetime` via `KnowledgePageSession` to drain producers, dispatch, and dialogs, capturing target base/document before confirmation. See Knowledge/RAG page state (`$monica-infra-ai` → `references/knowledge-and-rag.md#page-owned-management-state`).
-- **Boundaries and storage:** Follow the result contract (`$monica-infra-execution` → `references/results.md`) at UI/facade boundaries (`IsSuccess()`/`IsFailure()` classify status; check `Data` separately and propagate caller cancellation). Use `IBrowserStorage` (scoped, auto-prefixed with `mo:`) loaded in `OnAfterRenderAsync` rather than raw JS storage calls; see [browser storage guide](browser-storage-guide.md).
+## 3. Reconcile drafts and writes
 
-## 8. Accessibility and Focus Mechanics
+- Capture the visit, draft and validation issue instances before review or undo. Ignore retired visits and remove only matching entries. Reconcile saves by applied request IDs so newer edits survive. If a write must finish after departure, await it and update shared state without touching the retired UI.
+- For unsaved navigation and disconnects see `$monica-infra-ui` → `references/application-hosting.md#protect-unsaved-changes`. For Console preferences see [browser storage](browser-storage-guide.md).
+- For configuration commands and links use schema `RelativePath` and for JSON use field aliases. See `$monica-infra-configuration` → `references/options-and-validation.md` for fragment and full-group validation.
+- At facade boundaries check status and `Data` separately and propagate caller cancellation. See `$monica-infra-execution` → `references/results.md`.
 
-### 8.3 Choose the correct keyboard boundary
+## 4. Keep controls accessible
 
-Use `MoSideSheet` for a modal inspector. Put the visible title and close action outside its scrollable body. Keep Tab inside an open modal and let Escape reach the innermost active popup first. After dismissal, return to the opening control or a stable destination when the row has disappeared. A nonmodal navigation panel may keep the rail and surrounding page accessible.
-
-### 8.4 Serialize ARIA States as Strings
-
-Always serialize ARIA boolean attributes (`aria-pressed`, `aria-expanded`, `aria-selected`, `aria-hidden`, `aria-disabled`) as literal `"true"` / `"false"` strings—binding a C# `bool` directly emits minimized attributes or omits them, breaking ARIA semantics and CSS selectors such as `[aria-pressed="true"]`:
+Serialize ARIA states as lowercase strings. A Razor Boolean can minimize or omit the attribute. Bind genuine HTML booleans such as `disabled` to `bool`. Name icon-only buttons on the button itself.
 
 ```razor
 <button type="button" aria-pressed="@(IsSelected ? "true" : "false")" @onclick="Select">
@@ -116,15 +106,7 @@ Always serialize ARIA boolean attributes (`aria-pressed`, `aria-expanded`, `aria
 </button>
 ```
 
-Keep genuine HTML boolean attributes (`disabled`) bound to `bool`. Name a native icon button with `aria-label` and leave its decorative `MoIcon` unlabelled.
-
-### 8.5 Preserve Focus Across Confirmations, Busy Dialog Actions, and Refreshes
-
-- Disabling a focused control can move focus to the document body. The [topmost modal](../../monica-ui-components/references/primitives.md#keep-ownership-local) still handles Escape. To preserve focus during a busy state, use `aria-disabled="true"` and reject duplicate or unavailable actions in the handler.
-- When a nested confirmation loses its opener, focus a stable parent heading or control after render with `FocusAsync`. Drain the task on retirement and skip it if a newer confirmation owns focus.
-- **Stable row identities across refreshes:** Native tables/grids can key rows by item instance, destroying an opener on DTO replacement. Retain a private presentation wrapper keyed by stable source identity and swap its current snapshot without altering public DTO equality.
-
-### 8.7 Keep form popups and composers editable
-
-- Form inputs need ordinary editing and Tab movement. A popover containing a search or form must preserve those keys. Test Escape with the trigger focused and again with the input focused. Reserve menu roles for command lists.
-- **Contenteditable composers:** Restore session and draft generation atomically before accepting input, tag queued input with its originating generation so accepted sends clear only that generation, normalize Chromium `DIV`/`P` boundaries with caret offsets after IME composition, and exclude terminal-newline filler `<br>` nodes from logical text.
+- Check the native dialog's accessible name. For destructive actions point `FocusSelector="[data-cancel]"` at a safe control. Contain Tab in modals and dismiss the innermost popup first. Exercise Escape, title close and backdrop while a command is pending.
+- To retain a busy button's focus, use `aria-disabled="true"` and reject activation in the handler. Restore focus to the live opener or a stable parent control with `FocusAsync` after render. Skip stale requests.
+- Use [`MoPopover` menu behavior](../../monica-ui-components/references/primitives.md#popovers-and-keyboard-navigation) for commands. Preserve typing and Tab in form popups. For [cursor menus](../../monica-ui-components/references/visual-components.md#shared-cursor-menus) capture the opening's target before awaiting. Check [tab identity](../../monica-ui-components/references/visual-components.md#tabs) through polling and reordering.
+- For `contenteditable` restore the session and draft generation together. Tag queued input so a send clears only its own generation. After IME composition normalize Chromium `DIV` and `P` boundaries with caret offsets and exclude trailing filler `<br>` nodes from logical text.

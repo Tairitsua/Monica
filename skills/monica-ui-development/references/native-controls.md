@@ -1,6 +1,6 @@
 # Native form and filter controls
 
-Start with the value contract and the document that owns it. The Console document supplies `.mo-*` styles, local query handling and the shared interaction outlets. Product can use browser controls on its own terms and import `Monica.UI.Primitives` for headless behavior. See the [shared component catalog](../../monica-ui-components/references/visual-components.md) and [headless interaction contract](../../monica-ui-components/references/primitives.md).
+Choose the element from the value and action. The form-control classes shown here and the [URL filter handlers](#compose-url-filters) belong to Console. In Product use the application's own classes and navigation. Both documents can opt into [headless interactions](../../monica-ui-components/references/primitives.md).
 
 ## Choose a native element
 
@@ -22,17 +22,25 @@ Within a form, reserve `type="submit"` for the intended commit. Check validity a
 
 Browsers can expose incomplete number syntax as an empty value. If clearing a field inherits a default, an invalid edit must never become a request to inherit. Keep the raw text, interpret it in C# and display the error alongside the original text. Choose `inputmode="numeric"` for integers or `inputmode="decimal"` for decimal entry.
 
-This example accepts a positive timeout up to 600 seconds. Its editor uses the current culture and treats a blank draft as inheritance.
+This example accepts a positive timeout up to 600 seconds. A blank draft inherits the default. An explicit value in the current culture removes the inheritance hint. An invalid draft keeps its text and shows an error.
 
 ```razor
 @using System.Globalization
 
-<label class="mo-field">
+@{
+    var valid = TryRead(out var seconds);
+    var showHint = !valid || seconds is null;
+}
+<label>
     <span>@L["Timeout:Seconds"]</span>
-    <input class="mo-input" type="text" inputmode="decimal" @bind="_text" @bind:event="oninput"
-           aria-invalid="@(TryRead(out _) ? "false" : "true")" aria-describedby="@_hint" />
-    <small id="@_hint">@(TryRead(out _) ? L["Timeout:Inherit"] : L["Timeout:Invalid"])</small>
+    <input type="text" inputmode="decimal" @bind="_text" @bind:event="oninput"
+           aria-invalid="@(valid ? "false" : "true")"
+           aria-describedby="@(showHint ? _hint : null)" />
 </label>
+@if (showHint)
+{
+    <small id="@_hint">@(valid ? L["Timeout:Inherit"] : L["Timeout:Invalid"])</small>
+}
 
 @code {
     private readonly string _hint = $"timeout-{Guid.NewGuid():N}";
@@ -55,7 +63,15 @@ Initialize the draft when the edit target changes. Keep validation side-effect f
 
 ## Compose URL filters
 
-When the URL owns an applied query, let the browser own the input draft. Use `MoQuerySearch` and pass the applied URL value back unchanged. Use a separate normalized copy for matching. A change to a free-text search normally replaces the history entry. A discrete filter normally adds an entry.
+In Console the browser applies each change to the current URL. Render the applied query back unchanged, including on Back and Forward. Normalize a separate copy for matching. An unchanged URL causes no navigation.
+
+| Control | Query behavior | History on change |
+| --- | --- | --- |
+| `MoQuerySearch` | Commit on change or after 180 ms of inactivity outside IME composition. Blank text clears the key. | Replace |
+| `select` or checkbox | Selecting the value named by `data-mo-default` or unchecking a box clears the key. A checked box writes its value (default `on`). | Add |
+| Button, chip or reset | Empty values clear the key. `data-mo-toggle` clears a matching value. `data-mo-reset-keys` clears space-separated dependent keys. | Add |
+
+For a discrete control that should replace the current entry, include `data-mo-replace`. Omit the attribute to restore the default. Its presence controls the behavior.
 
 ```razor
 @using Monica.UI.Shared.Components.Navigation
@@ -73,7 +89,7 @@ When the URL owns an applied query, let the browser own the input draft. Use `Mo
 <button type="button" class="mo-button" data-mo-reset-keys="q status page">@L["List:Reset"]</button>
 ```
 
-Choose `QueryKey` when the search key differs from `q`. Include only genuinely dependent keys in the reset set. The owner reads the applied URL on navigation, including history traversal. Put authorization, filtering and paging on the server. The Console document composes each change against the browser URL. Omit a competing `@onclick`, `@onchange`, `@bind` or `SelectedChanged` writer on the same URL control. Keep edits, writes and navigation vetoes in their own interaction flow. Use [the lifecycle guidance](blazor-best-practices.md) when a filter starts asynchronous reads.
+Set `QueryKey` for searches other than `q`. Reset only dependent keys. Give each URL control one writer. Omit competing `@onclick`, `@onchange`, `@bind` and `SelectedChanged` handlers. Keep authorization and [server paging](adaptive-list-table-pattern.md#own-server-queries-and-selection) on the server. Handle edits and guards separately.
 
 Keep detail links copyable with `<a href="@DetailUrl" data-mo-preserve-query="q sort">@RecordName</a>`. Listed keys follow the browser URL, including repeated values and removals. The link supplies the fragment and all other keys. Omit keys the link sets or clears. Only plain same-page activations qualify. Explicit targets, downloads, `data-enhance-nav="false"`, modified clicks and canceled clicks retain their usual behavior.
 

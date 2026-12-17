@@ -2,15 +2,31 @@
 
 ## Document ownership
 
-The Console document is marked `data-mo-surface="console"`. Its low-specificity reset covers native markup including headings, fields, keyboard focus, disabled controls and hidden elements. The Product document owns its own baseline styles.
+`layout/mo-reset.css` scopes its baseline to `<html data-mo-surface="console">`. Use `:where()` to keep headings, native controls, focus, disabled and hidden states easy to override. Native fields inherit typography. Product supplies its own baseline.
 
 The Console document imports `_content/Monica.UI.Console/css/mo-theme-main.css` once. Render `<ThemeStartup />` in its static head before the first stylesheet. The script receives host defaults and the numeric theme allowlist from the server, then sets `data-theme` and the corresponding class on `<html>` before paint. For example, `data-theme="grove-dark"` and `mo-theme-grove-dark` describe the same resolved selection. The body and overlays inherit their values from the document root.
 
 Inside the interactive root, use one `ThemeProviderHost`. Its circuit-scoped `IThemeState` exposes the selected `Preference` and resolved `IsDarkMode`. Select both values together with `SetTheme(MonicaThemeKind.Grove, null)` to follow system changes. Use explicit `true` for dark and `false` for light. Keep theme and navigation layout drafts private until Apply. See [preference storage](browser-storage-guide.md#theme-persistence-pattern).
 
-The layout reset in `layout/mo-reset.css` is scoped to `<html data-mo-surface="console">`. Native form controls inherit typography and retain browser semantics. Keep shared rules weak with `:where()`. Keep position and dismissal logic in the popover and dialog primitives. In reduced motion, disable transitions entirely so computed popup coordinates take effect on the first frame.
+Popover and dialog primitives own position and dismissal. Disable transitions in reduced motion so popup coordinates take effect on the first frame.
 
-Product documents own their styles independently. Keep Console fonts, stylesheets, providers and startup script out of a separate Product document.
+## Shell layout
+
+Only documents using the shell have this geometry. `MainLayout.razor.css` and `NavBar.razor.css` own it across themes. Keep layout and color preferences independent. See `$monica-infra-ui` → `references/shell-and-access.md` for authorization, identity, destination matching and focus mode.
+
+| Layout | Preserve |
+| --- | --- |
+| Sidebar | A 64px category rail and a 232px context panel share one frame. Collapsing leaves the rail. A category button then opens a temporary 248px panel without resizing the page. |
+| Topbar | One 56px row for brand, root categories, width-aware overflow and configured actions. Expand deeper groups inside the category popup. |
+| Both | A 56px header and inset content sheet with 14px corners. The main scroll region is the `page` inline-size container. At 929px and below the sheet becomes edge-to-edge and navigation uses a temporary modal drawer. |
+
+Keep the adaptive Monica mark in the shell and preview. Retain configured actions and authorized counts. Preserve native links, navigation labels and the active page during layout changes. Check the rail in short viewports, focus after dismissal, overflow and nested groups. Compare widths around the breakpoint, a phone and a desktop. Verify [Apply, Cancel and reload](theme-authoring-pitfalls.md#first-paint-and-persistence).
+
+## Shared card surfaces
+
+Use `mo-card-surface` for an independent card or grouped evidence surface. Rows, dialogs, overlays, charts and structural panels keep their own interactions. Keep informational cards still with a subtle border or shadow response.
+
+Set `data-mo-card-tone` to `neutral`, `primary`, `secondary`, `info`, `success`, `warning` or `error` to resolve `--mo-card-accent`. For a compact group where a rail aids scanning, add `<span class="mo-card-surface__rail" aria-hidden="true"></span>` as a direct child. This leaves pseudo-elements available to themes. The rail defaults to 3px with a 12px block inset. Themes can adjust `--mo-card-rail-*` and `--mo-card-hover-*`. Use one primary cue per group.
 
 ## Color roles
 

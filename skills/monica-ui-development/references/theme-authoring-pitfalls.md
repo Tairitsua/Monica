@@ -16,7 +16,7 @@ Check a dialog, menu, notification and tooltip while scrolling, resizing and swi
 
 ## Text and interaction contrast
 
-Use `--mo-color-text-muted` for supporting copy. A secondary accent is a categorical color. Check available zero-count filters, labels, icons, selection, hover, keyboard focus and a held pointer. Retain a visible focus marker and readable labeling when color alone cannot express state. Measure the painted glyph against the composited background, including translucent layers and pseudo-elements. For mutating controls, move the pointer outside before releasing and cancel the draft.
+Check at least 4.5:1 for ordinary text, including metadata and zero counts, and 3:1 for meaningful icons, focus indicators and control boundaries. Compare inset focus marks with the fill itself. Use `--mo-color-text-muted` for supporting copy. A secondary accent is a categorical color. Check available zero-count filters, labels, icons, selection, hover, keyboard focus and a held pointer. Retain a visible focus marker and readable labeling when color alone cannot express state. Measure the painted glyph against the composited background, including translucent layers and pseudo-elements. For mutating controls, move the pointer outside before releasing and cancel the draft.
 
 ## Containment and fonts
 

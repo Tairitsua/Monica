@@ -1,8 +1,6 @@
 # Embedded diagnostic text
 
-`AddStackTraceUI()` registers the parser and declares `StackTrace.View`. Grant this permission to display the shared `StackTraceViewer` in an interactive host with an authentication state provider. The viewer does not publish a standalone route. Gate the source data in its owning facade before passing it to the component.
-
-Use `StackTraceViewer` to read and copy captured diagnostic text inside an existing Monica UI. Register its module in the host's normal composition callback:
+Use `StackTraceViewer` inside an existing interactive page or dialog. The host supplies an authentication state provider. Grant `StackTrace.View` to readers and authorize the captured data in the owning facade before rendering it.
 
 ```csharp
 builder.AddMonica(monica =>
@@ -12,7 +10,7 @@ builder.AddMonica(monica =>
 });
 ```
 
-The Web host keeps its normal `app.UseMonica()` and `app.MapMonica()` lifecycle. `AddStackTraceUI()` registers the stateless `StackTraceParser` once per host and contributes its own localization prerequisite and `SharedResource`. It does not add a page or require the entire shell. `AddUIConsole()` supplies the workbench document, theme and clipboard helper. Add `AddUIShell()` only when the host needs navigation chrome. A custom rendering host supplies the required styles and `_content/Monica.UI.Console/js/mo-clipboard.js`. The viewer borrows the host’s `IJSRuntime`.
+Keep `app.UseMonica()` and `app.MapMonica()` in the Web host. `AddStackTraceUI()` registers the parser, permission and localization without adding a route. `AddUIConsole()` supplies styles and the clipboard helper. Shell is optional. A custom document needs those styles and `_content/Monica.UI.Console/js/mo-clipboard.js`.
 
 ```razor
 @using Monica.UI.UIStackTrace.Components
@@ -24,34 +22,22 @@ The Web host keeps its normal `app.UseMonica()` and `app.MapMonica()` lifecycle.
 }
 ```
 
-`Message` accepts stack-only text, a complete `Exception.ToString()` capture, or ordinary diagnostic prose. The caller owns capture, redaction, authorization and provenance. Passing text does not establish that it is safe to disclose, that an exception is current, or that its source was captured successfully.
-
 ## Read the complete source
 
-The displayed evidence is one encoded stream of the original string. Highlighting is conservative: recognized exception, method and source-location substrings receive emphasis, while unmatched text, parameters, punctuation, blank lines, indentation, unknown suffixes and original newline delimiters stay in order. Input never becomes HTML. Null or empty input is a neutral absence state; whitespace-only input remains retained and copyable with an explanatory message.
+Pass the authorized, redacted string via `Message`. It may contain a complete `Exception.ToString()` capture, a stack alone or plain diagnostic text. Keep record identity, source, capture errors and freshness visible in the caller. Infer causality and frame counts only from evidence that supports them. Highlighting is best effort.
 
-The existing parser remains a best-effort recognizer. Its flat inner-marker indices, omitted blank parse rows and limited frame grammar do not describe a reliable cause tree or a complete frame count. The viewer does not reconstruct diagnostic text from those rows or invent inner-exception labels. A failed highlight attempt retains the complete source as ordinary text.
+The viewer encodes the original text in order, including unmatched fragments, blank lines and indentation. If highlighting fails, the full text remains readable. Null and empty input show an absence state. Whitespace-only input stays copyable.
 
-Wrapping starts enabled. The local **Wrap lines** control changes reading layout without changing source or copy payload. A changed ordinal `Message` resets wrapping to enabled; an unrelated rerender with the same source preserves the reader's choice. The viewer has one rounded, inset surface and no vertical height cap; its page or dialog owns vertical scrolling. Turning wrapping off intentionally gives the code pane horizontal scrolling, with the toolbar outside that scroller. Give an embedded owner `min-width: 0` and keep its available width; do not add another capped, padded, bordered trace wrapper or reach into the viewer's private token selectors.
+Wrapping starts enabled. `AllowRawView` defaults to `false`. Enable it to let readers switch between Highlighted and Raw. A different `Message` restores wrapping and highlighting. Rerendering the same source preserves the reader's choices.
 
-`AllowRawView` defaults to `false`. Set it to `true` to offer Highlighted and Raw controls in the same toolbar. Raw displays the same encoded source without token emphasis. Toggle state is local to the reader and resets to Highlighted when `Message` changes. Both modes copy the same exact admitted source.
+Give the containing region `min-width: 0` and let the page or dialog own vertical scrolling. With wrapping off, the code pane scrolls horizontally and the toolbar stays accessible.
 
 ## Copy and lifetime
 
-**Copy** captures the exact string admitted by that click and passes it to the shared clipboard helper. Success is reported only after the helper returns `true`; refusal or interop failure produces a local manual-copy instruction. Browser and operating-system clipboard APIs can normalize line endings, so payload identity and native clipboard representation are separate boundaries.
+Copy submits the exact source present at activation in either view. Native clipboard APIs may normalize line endings. Success requires confirmation from the clipboard helper. Refusal or failure offers manual copying.
 
-One viewer admits one copy operation at a time. Replacing its source resets source-dependent feedback, and an old completion cannot publish onto a newer source, including an A → B → A replacement. Retirement stops new admission and observes the already admitted producer. It does not reverse a browser write that already occurred. The viewer owns no reset timer or imported JavaScript module.
-
-The shared HTTP fallback borrows focus synchronously for its temporary textarea, removes that textarea on both success and failure, and restores a still-connected previous target only when the textarea retained focus. A copy-event handler that moved focus elsewhere keeps that choice. Clipboard permission or browser policy can still refuse copying; do not infer successful copy from an enabled button or from the presence of the Clipboard API.
-
-## Existing callers and verification
-
-The Observable registration sheet exposes one stack trace disclosure per timeline exception with both reader modes available. The sheet owns the frozen identity, sequences, paging, and capture-error evidence. Other callers can use the default highlighted presentation with the existing Wrap and Copy controls.
-
-The DataChannel exception inspector keeps record selection and its native Evidence / Stack trace tabs. Its selected record's stack text is the supplied authority; it is not necessarily a complete `Exception.ToString()` capture. Missing component provenance stays missing, and retained counts do not prove runtime health or recovery.
-
-Use the pure support and composition tests under `tests/Test.Monica.UI/Foundation/UIStackTrace/` for source-range fidelity and direct/transitive module activation; shared clipboard admission/completion/retirement tests live under `tests/Test.Monica.UI/Foundation/Shared/Support/`. The standard runner includes these non-rendering tests. Use `-UiOnly` to run just the UI projects. Browser acceptance must also exercise real callers, selectable final text, default wrapping and intentional unwrapped scrolling, native keyboard Copy and truthful failure, source replacement, readable theme roles, and narrow/short owners. A parser success or a no-overflow assertion alone does not prove visual readiness.
+The viewer allows one copy at a time. Changing the source clears feedback and prevents stale results from appearing, even if the same text returns. Disposal waits for an admitted write. It cannot undo a completed browser write.
 
 ## Display module option diagnostics
 
-For structured options, use `ModuleOptionDiagnosticsPanel` from `Monica.UI.Shared.Components.Diagnostics` with `Diagnostics` bound to the captured `ModuleOptionDiagnostics` model. Pass the diagnostic projection, not the live options object or a hand-built JSON dump. The reusable panel belongs to `Monica.UI.Console`; it does not require a `Monica.Core.UI` workbench. See `src/Messaging/Monica.EventBus.UI/UIEventBus/Components/EventBusProviderOptions.razor` in Monica for an embedded example.
+Pass the captured `ModuleOptionDiagnostics` projection as `Diagnostics` to `Monica.UI.Shared.Components.Diagnostics.ModuleOptionDiagnosticsPanel`. Never pass live options or an ad hoc JSON dump. The panel ships in `Monica.UI.Console` independently of the `Monica.Core.UI` workbench. For a caller see `src/Messaging/Monica.EventBus.UI/UIEventBus/Components/EventBusProviderOptions.razor` in Monica.

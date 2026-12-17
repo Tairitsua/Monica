@@ -15,7 +15,7 @@ A packaged Razor class library contributes a scoped bundle. Check the actual lin
 
 ## Prefer local markup
 
-If the same Razor file owns the native elements, target them directly.
+Target native elements owned by the same Razor file directly. When a child control becomes a native element, revisit every selector that crossed its old boundary. For example, `.region ::deep select` can match selects in nested children. Use `.region > select` when that is the actual relationship. Compare the emitted scope and winning declarations at each breakpoint before removing an override.
 
 ```razor
 <label class="region">

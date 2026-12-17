@@ -1,6 +1,6 @@
 # Adaptive lists and tables
 
-Use a native table when readers compare the same attributes across records. Choose a list of evidence rows when the primary task is inspecting one item at a time. Keep data, ordering and actions identical across layout changes. Follow the [working-interface language](monica-workbench-design-language.md) for overall page geometry.
+Use a native table when readers compare the same attributes across records. Choose a list of evidence rows when the primary task is inspecting one item at a time. Keep data, ordering and actions identical across layout changes. The example uses Console classes. Product supplies its own styling.
 
 ## Name the table and actions
 
@@ -24,7 +24,7 @@ Put the caption, column scope and `aria-sort` on the actual table elements. Give
                 {
                     <tr @key="row.Id">
                         <th scope="row"><a href="@DetailsUrl(row.Id)">@row.Name</a></th>
-                        <td>@row.StateLabel</td>
+                        <td data-label="@L["List:State"]">@row.StateLabel</td>
                     </tr>
                 }
             </tbody>
@@ -34,6 +34,12 @@ Put the caption, column scope and `aria-sort` on the actual table elements. Give
 ```
 
 Set `NameSort` to `ascending` or `descending` only while that column owns the ordering. Remove the attribute for an inactive column. Report loading and empty states with [content states](../../monica-ui-components/references/content-states.md) or a single full-width cell. Keep errors distinct from an empty successful response.
+
+## Own the table edges
+
+For an inset table, leave space inside its panel. For a flush table, let one outer surface own the radius and clip header, hover, selected row and pager paint to that edge. Keep inner corners square with CSS. Preserve focus rings and scrolling. Put padding on the cells, including the first and last column.
+
+For stacked rows, draw a localized label from `data-label` only on cells that have one, for example with `td[data-label]::before { content: attr(data-label); }` inside the narrow rule. Keep real header associations and check how assistive technology reads the result. Inset both the label and value. A full-width empty cell stays outside the two-column treatment.
 
 ## Scroll only when the content requires it
 
@@ -75,5 +81,7 @@ Measure the table's available width inside its shell, modal or split panel. Use 
 Capture filters, sort, page and page size as one request. Reset dependent pages when the search or sort changes. Apply a deterministic secondary ordering for equal values. Where the URL owns these fields, follow [URL filters](native-controls.md#compose-url-filters). For a local view, keep a single state owner.
 
 Cancel superseded requests when supported and adopt only the active request's result, error and busy state. Test a slower first request followed by a faster second request, provider cancellation and exit during an uncancellable read. Drain admitted work according to [component lifetime](blazor-best-practices.md#22-bound-async-work-to-the-component-lifetime). When the total shrinks, bring the selected page back in range without triggering a refresh loop.
+
+For a native select-all checkbox, derive partial selection from the eligible rows. Set the element's `indeterminate` property after render. Keep two-state activation and verify repeated Space toggles retain focus. Check the entire hit area against the cell edges.
 
 Store selection by stable identity. Reconcile refreshed objects against the current domain and its selection policy. An item absent from the current server page can still be selected across pages. Distinguish deletion or an explicit Clear from a page transition. Confirm high-impact actions against the captured target and revalidate permission and availability before applying them.
