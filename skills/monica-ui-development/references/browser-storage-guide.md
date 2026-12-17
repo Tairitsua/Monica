@@ -2,9 +2,7 @@
 
 ## Overview
 
-`IBrowserStorage` is the Monica UI service for persisting UI state in browser `localStorage` or `sessionStorage`. It provides a type-safe, JSON-serialized API with automatic key prefixing to avoid collisions.
-
-**Service lifetime**: Scoped (one instance per Blazor circuit)
+`AddUIConsole()` registers `IBrowserStorage` per circuit. The service serializes values as JSON in `localStorage` or `sessionStorage`.
 
 ## Key Naming Convention
 
@@ -114,14 +112,8 @@ public static class BrowserStorageExtensions
 
 ### 3. Use in component
 
-Follow the same deferred rendering pattern as table state persistence.
+Load state in `OnAfterRenderAsync` after the first interactive render. Wrap dependent UI in `@if (_stateLoaded)` to avoid flashing default values.
 
 ## Critical Rules
 
-1. Use `IBrowserStorage` in interactive components. The static Console startup script only reads the documented preference before paint.
-2. **Always load state in `OnAfterRenderAsync`** — JS interop is not available during static rendering
-3. **Use deferred rendering** — wrap state-dependent UI in `@if (_stateLoaded)` to prevent flash of default values
-4. **Observe write outcomes** — the service handles storage and circuit failures; use `TrySetAsync` when reporting persistence success, and retain/drain event-driven tasks through the lifecycle owner
-5. **Use category-based keys** — follow the `{category}:{id}` convention for organized storage
-6. **Manual debugging uses prefixed keys** — application code passes `theme:data`, but Playwright or DevTools must write `mo:theme:data` because the service adds the prefix automatically
-7. Keep `ThemeState` scoped to one Blazor circuit.
+Use `TrySetAsync` when reporting persistence success. In DevTools or Playwright, inspect the stored key with its `mo:` prefix.

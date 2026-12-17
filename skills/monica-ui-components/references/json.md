@@ -1,6 +1,6 @@
 # JSON viewing and editing
 
-Use `Monica.UI.Shared.Components.Json.MoJson` for JSON evidence and drafts. It belongs to the shared `Monica.UI.Console` library; feature modules do not need a separate JSON module or editor package. A normal Monica UI host supplies localization, theme assets, interactivity and `MoClipboard.copyText` through its shell. All assets are local.
+Use `Monica.UI.Shared.Components.Json.MoJson` from `Monica.UI.Console` for JSON evidence and drafts. The Console document supplies localization, theme assets, interactivity and `MoClipboard.copyText` with or without Shell. No additional editor package is required.
 
 ## Display a value or edit a draft
 
@@ -34,6 +34,4 @@ A specialized read-only viewer can pass `SearchText` for case-insensitive litera
 
 ## Ownership and verification
 
-The component owns its scroll enhancement and clipboard admission. Retirement stops new commands, drains initialization and the actual clipboard producer, then releases its JavaScript references. A missing enhancement leaves an ordinary usable textarea; copy feedback reports failure rather than claiming success. No browser state or network editor service is required.
-
-Non-rendering tests under `tests/Test.Monica.UI/Foundation/Shared/` cover source fidelity, strict parsing, Unicode byte positions, numeric preservation, token spans and clipboard ownership. Filter these tests explicitly; do not run the bUnit rendering suite unless requested. Browser verification should cover native editing and invalid drafts, format/minify, exact-source copy, external replacements, line-number and wrapping toggles, long content scroll synchronization, theme contrast and narrow owners. Check real module callers as well as an isolated fixture.
+The component owns scrolling and clipboard feedback. If the scroll enhancement fails, the textarea remains usable. Check invalid drafts, external replacements, exact-source copy and scroll alignment with long content in the consuming page.

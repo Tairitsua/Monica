@@ -11,15 +11,15 @@ A standalone .NET 10 Blazor document with `MapStaticAssets()` can resolve the fo
 <link rel="stylesheet" href="@Assets["_content/Monica.UI.Content/Monica.UI.Content.bundle.scp.css"]" />
 ```
 
-For a Monica host, contribute each path from `MoContentAssets.StyleSheets` through `ModuleUIHostOption.AddStyleSheet` on the surface that renders the content. The AI, Knowledge Base, Markdown and Swagger workbenches do this for Console. A product page opts in independently. Repeated contributions are deduplicated within one document.
+On a Monica host, register both paths from `MoContentAssets.StyleSheets` with `ModuleUIHostOption.AddStyleSheet` on each consuming surface. AI, Knowledge Base, Markdown and Swagger already do this for Console. Product opts in separately. Each document deduplicates its stylesheets. See `$monica-infra-ui` → `references/application-hosting.md`.
 
-For a Monica surface, the consuming module registers both paths on that surface. See `$monica-infra-ui` for host composition. Plain prose, links and code render during SSR. Enable interactivity for callbacks, copy commands and diagrams. The browser imports code-copy support on first use and diagram assets only for enabled Mermaid content. Blocked clipboard writes show a localized error and leave the original text selectable.
+Prose, links and code render during SSR. Enable interactivity for callbacks, copy commands and diagrams. The browser loads copy support on first use and diagram assets only for enabled Mermaid content. Blocked clipboard writes show a localized error and leave the text selectable.
 
 Controls use the request's UI culture, with English and Simplified Chinese resources in the package. Content inherits the surrounding semantic palette with scoped light defaults and dark defaults under `:root[data-theme$="-dark"]`. Diagrams refresh after a document palette change.
 
 ## Register document libraries and Markdown UI
 
-Grant `Markdown.View` to read, search and refresh the registered catalog through the scoped `MarkdownFacade` or browse it in the Shell. Local document assets require the same permission on their HTTP requests. Publish only content suitable for the granted audience. Rendering a supplied Markdown string does not authorize a catalog read.
+Grant `Markdown.View` to read, search and refresh the catalog through the scoped `MarkdownFacade` or browse it at `/markdown-docs`. Local document assets require the same permission. Publish only content suitable for that audience. Rendering a supplied string does not authorize a catalog read.
 
 - `Monica.Markdown` provides `AddMarkdown()` for the searchable catalog and `MarkdownFacade`. Register each root with `AddDocumentGroup(key, title, basePath)`. If your application uses `Monica.EventBus`, reference it directly.
 - `Monica.Markdown.UI` provides `AddMarkdownUI()` for `/markdown-docs` and local images. The web host calls `app.UseMonica()` and `app.MapMonica()`.
@@ -84,10 +84,10 @@ var href = new MarkdownViewerLocation(
 - The bare route opens the first scanner-ordered document in the first library without a blocking fault. Use `view=atlas` for the library inventory, folders, recent documents, and translation parity across detected languages.
 - The URL stores the tree filter in `q`, the section in the fragment (including authored {#id} anchors), and the selected search match in `hit`. Changing document language keeps the logical path and offers translations that exist.
 - Open search with `Ctrl+K`, `Cmd+K` or `/`. Typing invalidates results immediately and waits `ModuleMarkdownUIOption.DocumentSearchDebounceMilliseconds` (250 by default). Scope changes search immediately. Arrow keys move locally. Enter opens the focused or first result. Escape restores focus.
-- Search and library dialogs register cleanup before work begins. Await session retirement before applying a selection. The tree reads typed `DocumentTreeItemBuilder.DocumentTreeItem.Children`.
+- When opening the search or library dialog yourself, await [session retirement](visual-components.md#console-dialogs-and-announcements) before applying a selection.
 - Rescan failure retains the last accepted catalog. The snapshot time records the last successful catalog read in the current visit.
 - A tree read failure keeps articles available from the accepted catalog and puts Retry in the library rail. Path and language-layout faults show the affected paths and offer path copying and a rescan.
-- The shell scrolls the article. With at least 560px of viewport height, the library pins at 760px of workspace width and the outline at 1020px when headings exist. Smaller workspaces use temporary drawers.
+- The article scrolls in the Shell content area or, without Shell, the document. With at least 560px of available height, the library pins at 760px of workspace width and the outline at 1020px when headings exist. Smaller workspaces use temporary drawers.
 - When embedding viewer subcomponents directly, keep pane visibility and load/error state page-owned: wire sidebar/search/language/outline toggles on `DocumentViewerToolbar`, pass the full catalog `Document` to `DocumentMetadataPanel` (which renders non-reserved front-matter fields as chips), and keep one visible `DocumentLibrarySwitcher` per composition.
 
 ## Local image assets

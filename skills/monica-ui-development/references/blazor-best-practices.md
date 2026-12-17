@@ -9,18 +9,17 @@ Use this reference for component binding, interaction ownership, retirement, JS 
 - **Explicit `@` on string parameters:** String-typed component parameters interpret unprefixed values as literal text (`Draft="@visit.Draft"`, `InspectedSessionId="@_inspectedSessionId"`), unlike non-string parameters. Always verify the live native input value or identity in the browser.
 - **Reused component parameter resets:** Blazor retains omitted parameters across renders; property initializers run only on construction. Always pass transition flags explicitly (e.g., `IsChecking="false"` when a pending access check resolves to Denied) and use `@key` only when a fresh component lifetime is genuinely required.
 - **Consistent `@ref` capture across branches:** When adjacent render branches reuse the same keyed child and the parent needs its reference for post-render interop, attach `@ref` in every branch that can produce that child so a live transition never leaves the reference null.
-- For a URL-backed register, use `MoQuerySearch` and pass the applied query to `Query`. The field owns the editable draft. Verify a clear during composition or pending navigation, restoring a prior query and re-entering the same text. See [composing URL filters](native-controls.md#compose-url-filters).
 
 ### 1.4 Dialogs, menus and tabs
 
-Use [Console dialogs and tabs](../../monica-ui-components/references/visual-components.md) for standard controls. Use [headless primitives](../../monica-ui-components/references/primitives.md) when the caller owns the markup.
+Use [Console dialogs and tabs](../../monica-ui-components/references/visual-components.md#console-dialogs-and-announcements) for standard controls. Use [headless primitives](../../monica-ui-components/references/primitives.md) when the caller owns the markup.
 
-- `MoDialog` and `MoSideSheet` render a native `dialog` whose title region supplies its accessible name. Set a localized `Title` or provide a visible heading in `TitleContent`. `MoDialogHeading` is presentation inside that region. Verify the name on the modal itself.
-- Choose a safe first action. For destructive confirmation, an explicit `FocusSelector="[data-cancel]"` can point at a real cancel button. Keep the opener focusable. During pending work, use `aria-disabled="true"` with an admission check when disabling the focused opener would lose focus.
-- When `DismissRequested` is supplied, the owner decides whether to close for Escape, the title button and backdrop requests. Update `Open` for an inline surface or cancel its hosted session. `DismissOnBackdrop="false"` restricts backdrop dismissal. `Dismissible="false"` blocks user dismissal while a guarded action is pending.
+- Check the accessible name on the native `dialog`. `MoDialogHeading` supplies presentation within its title region.
+- Choose a safe first action. For destructive confirmation, `FocusSelector="[data-cancel]"` can point at a real cancel button.
+- Exercise Escape, the title button and backdrop while a guarded action is pending. Test refusal as well as successful dismissal.
 - Use `MoPopover` with menu behavior for commands. Keep native buttons or links for menu items. Use a non-menu popover for fields or general content. Name icon-only triggers on the button. Verify arrow navigation, Enter, outside dismissal and first Escape after both mouse and keyboard opening.
 - On a cursor menu, capture the target and callback for that opening before awaiting a command. Reopening at the same coordinates can still represent another record. Restore focus to a live origin.
-- `MoTabs` accepts `ActiveIndex` and `ActiveIndexChanged` for controlled selection. Without the callback the index is only the initial selection. Inactive panels normally unmount. Choose `KeepAlive` only when retaining their editors, subscriptions and resources is intentional. Verify tab focus through polling and inserted or reordered tabs.
+- Check [tab selection](../../monica-ui-components/references/visual-components.md#tabs) and focus through polling, insertions and reordering. Use `KeepAlive` only when inactive editors, subscriptions and resources should stay mounted.
 
 ## 2. Lifecycle Best Practices
 
@@ -35,11 +34,10 @@ Keep data loading in `OnInitializedAsync` / `OnParametersSetAsync` (leaving the 
 Every incomplete `await` is a re-entry and disposal point. Stop admitting new work on retirement, read and cache `CancellationToken` while its `CancellationTokenSource` is live, and recheck cancellation/retirement before adopting results or invoking UI updates.
 
 - **Retain and drain all admitted tasks:** Cancellation does not equal completion (especially for tokenless or cancellation-ignoring providers). Retain admitted data, parameter-sync, polling, focus, and clipboard tasks; cancel and independently drain every task before disposing the `CancellationTokenSource` or owned resources so one fault cannot abandon another.
-- **Lock-safe reservation and teardown:** When admission and retirement share a lock, reserve each action's and teardown's completion via `TaskCompletionSource` (`RunContinuationsAsynchronously`) inside the lock, snapshot admitted work atomically, then release the lock before invoking async work, `Cancel()`, dialog `Close`, or callbacks (never assign `_disposeTask ??= DisposeCoreAsync()` inside a lock because its synchronous prefix runs immediately). Repeated `DisposeAsync` calls share the same completion.
+- **Lock-safe retirement.** Reserve each action and the shared teardown task under the lock, snapshot admitted work, then release the lock before running async work or callbacks. Use `TaskCompletionSource` with `RunContinuationsAsynchronously`. Avoid `_disposeTask ??= DisposeCoreAsync()` inside a lock because its synchronous prefix runs immediately.
 - **Borrowed DI state vs component-owned sessions:** Circuit-scoped DI state is borrowed: components pass their token and drain their own work without disposing injected state. Component-created sessions follow explicit ownership and must be drained before disposal; see the page-state pattern (`$monica-architecture` → `references/page-state-pattern.md`). When an admitted persistence call intentionally runs uncancelled past route retirement, drain its producer and reconcile outcomes into borrowed draft state while suppressing retired UI calls.
-- **Hosted dialog retirement.** `MoDialogs.Open<T>` immediately returns a `MoDialogSession`. Capture the intended target before opening. Await `Completion` for the accepted decision and `Value`. Recheck the current target and permission before applying a command. `Cancel()` retires an outstanding session and cannot reverse an accepted result.
-- A dialog with business resources calls `Session.TryRegisterRetirement(RetireAsync)` once during initialization, before starting owned work. A false result declines admission. Share one idempotent cleanup task with component disposal. Observe `Session.Retirement` to drain registered work and see cleanup errors. It is distinct from the decision and from renderer disposal.
-- Start cancellation of owned dialogs before waiting for work that depends on their decisions. A registered cleanup must complete independently of renderer disposal, its own retirement task and any action waiting for that task. Stop JS callback producers before releasing their .NET references.
+- **Hosted dialogs.** Capture the target before opening. Recheck identity and permission before applying a decision. Follow the [session retirement contract](../../monica-ui-components/references/visual-components.md#console-dialogs-and-announcements) when the editor owns resources.
+- Cancel pending dialogs before waiting for tasks that depend on their decisions. Registered cleanup must complete independently of renderer disposal, its own retirement task and anyone waiting for it.
 
 ### 2.3 Keep Single Ownership of JS Interop References
 
@@ -122,8 +120,8 @@ Keep genuine HTML boolean attributes (`disabled`) bound to `bool`. Name a native
 
 ### 8.5 Preserve Focus Across Confirmations, Busy Dialog Actions, and Refreshes
 
-- **Busy or post-action unavailable dialog buttons:** Setting native `Disabled` on a focused control inside a dialog drops focus to `document.body`, breaking Tab/Escape. Keep the action focusable with `aria-disabled="true"` and reject unavailable/duplicate admission in the handler.
-- **Parent dialog focus after nested confirmation:** Keep temporarily busy openers focusable with `aria-disabled="true"`. When native restoration has no live target, focus a stable parent heading/control via native `FocusAsync` after render (draining the task on retirement and skipping if a newer confirmation owns focus).
+- Disabling a focused control can move focus to the document body. The [topmost modal](../../monica-ui-components/references/primitives.md#keep-ownership-local) still handles Escape. To preserve focus during a busy state, use `aria-disabled="true"` and reject duplicate or unavailable actions in the handler.
+- When a nested confirmation loses its opener, focus a stable parent heading or control after render with `FocusAsync`. Drain the task on retirement and skip it if a newer confirmation owns focus.
 - **Stable row identities across refreshes:** Native tables/grids can key rows by item instance, destroying an opener on DTO replacement. Retain a private presentation wrapper keyed by stable source identity and swap its current snapshot without altering public DTO equality.
 
 ### 8.7 Keep form popups and composers editable

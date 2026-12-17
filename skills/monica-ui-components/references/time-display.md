@@ -1,7 +1,7 @@
 # Page time display
 
-Monica pages format human-readable timestamps through the shell-owned `MoTimeFormatter`
-(`Monica.UI.Shared.Services`). `ModuleUIConsole` requires `ModuleClock`; its
+`ModuleUIConsole` registers `MoTimeFormatter` (`Monica.UI.Shared.Services`)
+with or without Shell. It requires `ModuleClock`, whose
 `LocalTimeZone` selects the display timezone independently of the server and browser.
 An unset Clock timezone uses UTC. Configure the deployment timezone explicitly when
 operators work in local wall time:

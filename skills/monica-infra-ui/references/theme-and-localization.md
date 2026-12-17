@@ -3,6 +3,8 @@
 Configure host defaults for theme, color mode, shell layout, and localization inside `builder.AddMonica(...)` (and complete the Web host with `app.UseMonica()` and `app.MapMonica()`):
 
 ```csharp
+using Monica.Core.Modularity.Extensions;
+using Monica.Modules;
 using Monica.UI.Shell.Models;
 using Monica.UI.Theming;
 
