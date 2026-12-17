@@ -14,7 +14,7 @@ using Monica.ApplicationModel.Models;
 using Monica.Core.DependencyInjection.Abstractions;
 using Monica.Repository.Persistence.Services;
 using Monica.Testing.Persistence;
-using Monica.WebApi.AutoControllers;
+using Monica.WebApi.ApplicationEndpoints;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
 using Monica.ApplicationModel.Abstractions;
@@ -109,16 +109,22 @@ internal sealed class ReferenceApiTestApplicationFactory : MonicaTestApplication
         services.RemoveAll<IHttpClientFactory>();
         services.AddHttpClient();
         if (Peer is not null) services.UseTestDatabase<BacklogContext>();
-        if (AdmitPeer) services.AddSingleton<IInternalApplicationOperationAdmissionPolicy, PeerAdmission>();
+        if (AdmitPeer)
+        {
+            services.RemoveAll<IApplicationOperationAdmissionPolicy>();
+            services.AddSingleton<IApplicationOperationAdmissionPolicy, PeerAdmission>();
+        }
     }
 
     internal sealed class BacklogContext(DbContextOptions<BacklogContext> options, ICachedServiceProvider services)
         : RepositoryDbContext<BacklogContext>(options, services);
 
-    private sealed class PeerAdmission : IInternalApplicationOperationAdmissionPolicy
+    private sealed class PeerAdmission : IApplicationOperationAdmissionPolicy
     {
-        public ValueTask<bool> AdmitAsync(HttpContext context) =>
-            ValueTask.FromResult(context.Request.Headers["X-Test-Peer"] == "orders");
+        public ValueTask<int?> GetRejectionStatusAsync(HttpContext context, ApplicationOperationDefinition operation,
+            OperationHttpBinding binding, CancellationToken cancellationToken) =>
+            ValueTask.FromResult<int?>(operation.Exposure != ApplicationOperationExposure.Internal ||
+                context.Request.Headers["X-Test-Peer"] == "orders" ? null : StatusCodes.Status403Forbidden);
     }
 
     private sealed class PeerProvider : IApiHttpClientRegisterProvider

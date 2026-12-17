@@ -1,4 +1,3 @@
-using System.Net.Http.Json;
 using System.Text.Json;
 using Domains.Ordering.Configurations;
 using Microsoft.AspNetCore.Hosting.Server;
@@ -25,7 +24,6 @@ using Platform.Protocol.Application;
 using Platform.Protocol.PublishedLanguages.DomainOrdering.Contracts;
 using Platform.Protocol.PublishedLanguages.DomainOrdering.Events;
 using Platform.Protocol.PublishedLanguages.DomainOrdering.Models;
-using Platform.Protocol.PublishedLanguages.DomainOrdering.Requests;
 using Roles.Ordering.HandlersEvent;
 using Roles.Ordering.Reporting.BackgroundWorkers;
 using Xunit;
@@ -49,7 +47,7 @@ public sealed class ReferenceApplicationTests
             var json = await client.GetStringAsync($"/swagger/{name}/swagger.json", token);
             Assert.DoesNotContain("_monica/internal", json);
             Assert.DoesNotContain(nameof(OrderBacklogDto), json);
-            Assert.DoesNotContain(nameof(QueryGetOrderBacklog), json);
+            Assert.DoesNotContain(nameof(IContractOrderReports.GetOrderBacklogAsync), json);
             using var document = JsonDocument.Parse(json);
             var paths = document.RootElement.GetProperty("paths");
             Assert.Equal(name == "role.ordering", paths.TryGetProperty("/api/v1/Ordering/commands/CreateOrder", out _));
@@ -72,18 +70,18 @@ public sealed class ReferenceApplicationTests
         Assert.False(app.Application.Application.AutonomousWork);
 
         await using var scope = app.CreateScope(token);
-        var commands = scope.Resolve<IOrderingCommandApi>();
-        var queries = scope.Resolve<IOrderingQueryApi>();
-        var created = await commands.CreateOrder(new CommandCreateOrder("MANUAL-1003", "Manual customer", 125m), token);
+        var commands = scope.Resolve<IContractOrder>();
+        var queries = scope.Resolve<IContractOrderReports>();
+        var created = await commands.CreateOrderAsync(new InputCreateOrder("MANUAL-1003", "Manual customer", 125m), token);
         Assert.Equal(ResultStatus.Ok, created.Status);
         Assert.NotNull(created.Data);
-        var approved = await commands.ApproveOrder(new CommandApproveOrder(created.Data.Id), token);
+        var approved = await commands.ApproveOrderAsync(new InputApproveOrder(created.Data.Id), token);
         Assert.Equal(ResultStatus.Ok, approved.Status);
         Assert.Equal(OrderStatus.Approved, approved.Data!.Status);
-        var listed = await queries.GetOrders(new QueryGetOrders(), token);
+        var listed = await commands.GetOrdersAsync(token);
         Assert.Equal(ResultStatus.Ok, listed.Status);
         Assert.Contains(listed.Data!, order => order.Id == created.Data.Id && order.Status == OrderStatus.Approved);
-        var summary = await queries.GetOrderSummary(new QueryGetOrderSummary(), token);
+        var summary = await queries.GetOrderSummaryAsync(token);
         Assert.Equal(ResultStatus.Ok, summary.Status);
         Assert.Equal(3, summary.Data!.TotalOrders);
         Assert.Equal(2, summary.Data.DraftOrders);
@@ -100,7 +98,7 @@ public sealed class ReferenceApplicationTests
         Assert.Equal(typeof(EventOrderApproved), handler.EventType);
 
         using var client = ((TestServer)app.Services.GetRequiredService<IServer>()).CreateClient();
-        using var response = await client.PostAsJsonAsync("/api/v1/Ordering/queries/GetOrders", new QueryGetOrders(), token);
+        using var response = await client.PostAsync("/api/v1/Ordering/queries/GetOrders", null, token);
         response.EnsureSuccessStatusCode();
         Assert.Contains("MANUAL-1003", await response.Content.ReadAsStringAsync(token));
         Assert.False(Directory.Exists(factory.StoreDirectory));

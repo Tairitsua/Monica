@@ -3,7 +3,6 @@ using System.Collections.Concurrent;
 using System.Data;
 using System.Reflection;
 using System.Runtime.CompilerServices;
-using Monica.Core.Mediator;
 
 namespace Monica.Core.Execution;
 
@@ -34,6 +33,8 @@ public sealed class ExecutionDescriptor
     /// <param name="resultType">The pipeline result type.</param>
     /// <param name="isBusinessOperation">Whether the execution represents application business work.</param>
     /// <param name="transactionMode">The adapter's default transaction policy, overridden by the entry method's declaration.</param>
+    /// <param name="intent">The declared read/write intent for an application method.</param>
+    /// <param name="declaration">The contract method carrying caller-visible policies.</param>
     private ExecutionDescriptor(
         ExecutionPoint point,
         string operationKey,
@@ -44,7 +45,7 @@ public sealed class ExecutionDescriptor
         Type inputType,
         Type resultType,
         bool isBusinessOperation,
-        ExecutionTransactionMode transactionMode)
+        ExecutionTransactionMode transactionMode, OperationIntent intent = OperationIntent.Unspecified, MethodInfo? declaration = null)
     {
         ArgumentNullException.ThrowIfNull(point);
         ArgumentException.ThrowIfNullOrWhiteSpace(operationKey);
@@ -74,12 +75,13 @@ public sealed class ExecutionDescriptor
         ContractType = contractType;
         EntryMethod = entryMethod;
         InputType = inputType;
-        IsReadOnly = typeof(IQueryRequest).IsAssignableFrom(inputType);
-        if (IsReadOnly && typeof(ICommandRequest).IsAssignableFrom(inputType))
-            throw new InvalidOperationException($"Request '{inputType.FullName}' cannot be both a Query and a Command.");
+        Intent = intent;
+        Declaration = declaration ?? entryMethod;
+        IsReadOnly = intent == OperationIntent.Query;
         ResultType = resultType;
         IsBusinessOperation = isBusinessOperation;
-        var transaction = entryMethod?.GetCustomAttribute<ExecutionTransactionAttribute>(inherit: true);
+        var transaction = entryMethod?.GetCustomAttribute<ExecutionTransactionAttribute>(inherit: true)
+            ?? declaration?.GetCustomAttribute<ExecutionTransactionAttribute>();
         TransactionMode = transaction?.Mode ?? transactionMode;
         if (!Enum.IsDefined(TransactionMode))
         {
@@ -114,6 +116,20 @@ public sealed class ExecutionDescriptor
             }
         }
     }
+
+    /// <summary>Gets the intent declared by the application method, if applicable.</summary>
+    public OperationIntent Intent { get; }
+
+    /// <summary>Gets the published contract declaration, or the concrete entry method for local declarations.</summary>
+    public MethodInfo? Declaration { get; }
+
+    /// <summary>Creates a reusable descriptor for a generated binding. The binding owns its lifetime.</summary>
+    public static ExecutionDescriptor ForOperation<TInput, TResult>(string operationId, Type implementationType,
+        MethodInfo method, MethodInfo? declaration, OperationIntent intent) =>
+        new(ApplicationExecutionPoints.Operation, operationId, operationId, implementationType, declaration?.DeclaringType,
+            method, typeof(TInput), typeof(TResult), true,
+            intent == OperationIntent.Command ? ExecutionTransactionMode.Automatic : ExecutionTransactionMode.None,
+            intent, declaration);
 
     /// <summary>
     /// Gets a memoized descriptor for a concrete entry method.

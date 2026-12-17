@@ -5,11 +5,11 @@ using System.Text.Json.Serialization;
 using AwesomeAssertions;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting.Server;
-using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
-using Monica.Core.Execution.Mvc;
+using Monica.Core.Execution.Http;
 using Monica.Core.Modularity.Abstractions;
 using Monica.Core.Results;
 using Monica.Modules;
@@ -21,19 +21,16 @@ namespace Test.Monica.Repository.ChainTracing;
 public sealed class ChainTracingHttpMetadataTests
 {
     [Theory]
-    [InlineData(true, "mediated")]
-    [InlineData(false, "mediated")]
-    [InlineData(true, "direct")]
-    [InlineData(false, "direct")]
-    public async Task Get_WhenAsyncMvcActionQueriesDatabase_ShouldApplyHostDiagnosticPolicy(
-        bool exposeDiagnostics, string action)
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Get_WhenApplicationEndpointQueriesDatabase_ShouldApplyHostDiagnosticPolicy(bool exposeDiagnostics)
     {
         await using var application = await new ChainTracingHttpTestApplicationFactory(exposeDiagnostics)
             .CreateAsync(cancellationToken: TestContext.Current.CancellationToken);
         using var client = ((TestServer)application.Services.GetRequiredService<IServer>()).CreateClient();
 
         using var response = await client.GetAsync(
-            $"/chain-tracing/{action}", TestContext.Current.CancellationToken);
+            "/chain-tracing", TestContext.Current.CancellationToken);
 
         response.StatusCode.Should().Be(HttpStatusCode.OK);
         var result = await response.Content.ReadFromJsonAsync<JsonElement>(TestContext.Current.CancellationToken);
@@ -58,6 +55,17 @@ public sealed class ChainTracingHttpMetadataTests
         {
             metadata.EnumerateObject().Select(property => property.Name).Should().Equal("traceId");
         }
+    }
+
+    private static async Task<IResult> ReadAsync(HttpContext http, ChainTracingHttpProbeDbContext database,
+        IApplicationEndpointTracing tracing, CancellationToken cancellationToken)
+    {
+        var trace = tracing.Begin(http, "Probe.Read", "Probe.Read.get");
+        await Task.Yield();
+        var value = await database.Database.SqlQueryRaw<int>("SELECT 42 AS Value").SingleAsync(cancellationToken);
+        var envelope = Result.Success(value);
+        trace.Complete(envelope);
+        return envelope.GetResponse();
     }
 
     private static IEnumerable<JsonElement> Nodes(JsonElement node)
@@ -86,14 +94,11 @@ public sealed class ChainTracingHttpMetadataTests
             builder.ConfigureApplication(options => options.DebugMode = exposeDiagnostics);
             builder.AddResultEnvelope()
                 .UseResultFieldNames(names => names.Status = "code");
-            builder.AddControllers().ConfigMvcBuilder(mvc =>
-                mvc.AddApplicationPart(typeof(ChainTracingHttpProbeController).Assembly));
             builder.AddChainTracing()
-                .UseControllerTracing()
-                .AttachControllerTraceMetadata()
+                .UseEndpointTracing()
                 .UseEntityFrameworkCoreTracing()
                 .ConfigureEndpoints(context => context.ApplicationBuilder.UseEndpoints(endpoints =>
-                    endpoints.MapControllers()));
+                    endpoints.MapGet("/chain-tracing", ReadAsync)));
         }
 
         protected override void ConfigureServices(IServiceCollection services)
@@ -102,25 +107,6 @@ public sealed class ChainTracingHttpMetadataTests
             services.AddDbContext<ChainTracingHttpProbeDbContext>(options => options
                 .UseSqlite("Data Source=:memory:"));
         }
-    }
-}
-
-[ApiController]
-[Route("chain-tracing")]
-public sealed class ChainTracingHttpProbeController(ChainTracingHttpProbeDbContext database) : ControllerBase
-{
-    [HttpGet("mediated")]
-    [MediatedController]
-    public Task<ObjectResult> Mediated(CancellationToken cancellationToken) => ReadAsync(cancellationToken);
-
-    [HttpGet("direct")]
-    public Task<ObjectResult> Direct(CancellationToken cancellationToken) => ReadAsync(cancellationToken);
-
-    private async Task<ObjectResult> ReadAsync(CancellationToken cancellationToken)
-    {
-        await Task.Yield();
-        var value = await database.Database.SqlQueryRaw<int>("SELECT 42 AS Value").SingleAsync(cancellationToken);
-        return Result.Success<int>(value).GetResponse(this);
     }
 }
 

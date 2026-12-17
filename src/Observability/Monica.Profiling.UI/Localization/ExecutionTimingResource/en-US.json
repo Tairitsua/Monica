@@ -124,8 +124,7 @@
       "Eventbus": "EventBus",
       "Hosted": "Hosted / Seeder",
       "Jobs": "Jobs",
-      "Mediator": "Mediator",
-      "Mvc": "MVC"
+      "Operation": "Application operations"
     },
     "Refresh": "Refresh evidence",
     "RunningDualReadNote": "Completed statistics and running operations are sequential diagnostic reads, not an atomic transaction.",

@@ -16,8 +16,6 @@ public enum TypeActivationKind
 {
     /// <summary>Passive application services and repositories registered by their owning modules.</summary>
     Service,
-    /// <summary>A local mediator request handler.</summary>
-    RequestHandler,
     /// <summary>An external event subscription, independent of local event handling.</summary>
     ExternalSubscription,
     /// <summary>A recurring or triggered job executor.</summary>
@@ -55,13 +53,6 @@ public interface ITypeActivationPolicy
     /// <param name="registrationOwner">The declaring domain/role or resource anchor for a shared implementation, when known.</param>
     /// <remarks>Known role ownership cannot be reassigned by a conflicting registration owner. Passive services remain available independently of background placement.</remarks>
     ActivationMode GetActivation(Type implementationType, TypeActivationKind kind, Type? registrationOwner = null);
-
-    /// <summary>Rejects a local request whose execution requirements are not satisfied, before resolving its handler.</summary>
-    void EnsureCanExecuteRequest(Type requestType);
-
-    /// <summary>Gets the quarantined role for a resolved handler registration identity, before activating the implementation.</summary>
-    /// <remarks>Domain-owned handlers remain passive unless they have an explicit role owner. Standalone policies return null.</remarks>
-    string? GetFaultedRequestHandlerRole(Type implementationType, Type? registrationOwner = null) => null;
 
     /// <summary>Gets stable durable-work ownership independent of deployment AppId, or null for ordinary infrastructure.</summary>
     /// <remarks>Applications normally use the role ID; migrations may preserve an existing scheduler namespace.</remarks>

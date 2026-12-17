@@ -39,11 +39,7 @@ public sealed class ModuleResultEnvelopeTests
         var httpOptions = host.Services
             .GetRequiredService<IOptions<Microsoft.AspNetCore.Http.Json.JsonOptions>>()
             .Value.SerializerOptions;
-        var mvcOptions = host.Services
-            .GetRequiredService<IOptions<Microsoft.AspNetCore.Mvc.JsonOptions>>()
-            .Value.JsonSerializerOptions;
-
-        foreach (var serializerOptions in new[] { canonicalOptions, httpOptions, mvcOptions })
+        foreach (var serializerOptions in new[] { canonicalOptions, httpOptions })
         {
             serializerOptions.IsReadOnly.Should().BeTrue();
             var original = Result.Success("ready").WithMessage("loaded").SetMetadata("tenant", "north");

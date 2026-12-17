@@ -8,6 +8,9 @@ namespace Monica.BuildingBlocks.Models;
 /// </summary>
 public sealed class BuildingBlockMethodSummary
 {
+    /// <summary>Requirement links declared on this method.</summary>
+    public IReadOnlyList<string> RequirementIds { get; init; } = [];
+
     /// <summary>
     /// Gets the method name.
     /// </summary>

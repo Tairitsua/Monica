@@ -58,19 +58,25 @@ public sealed class ServiceDiscoveryQueryService(IServiceProvider serviceProvide
     {
         var model = serviceProvider.GetService<IApplicationModel>();
         if (model is null) return new(false, []);
-        var dependencies = model.Dependencies.Select(dependency =>
+        var owners = model.Domains.Values.ToDictionary(domain => domain.AssemblyName,
+            domain => (Domain: domain.Id, Role: (string?)null), StringComparer.Ordinal);
+        foreach (var role in model.Roles.Values)
+            owners[role.AssemblyName] = (role.DomainId, role.Id);
+
+        // Host and infrastructure callers appear in the manifest but have no domain in this projection.
+        var dependencies = new List<DomainDependencyInfo>();
+        foreach (var dependency in model.Dependencies)
         {
-            var role = model.Roles.Values.SingleOrDefault(role => role.AssemblyName == dependency.SourceAssemblyName);
-            var domain = role?.DomainId ?? model.Domains.Values.Single(domain => domain.AssemblyName == dependency.SourceAssemblyName).Id;
-            var target = model.GetOperation(dependency.RequestType);
-            return new DomainDependencyInfo(domain, role?.Id, target.DomainId, target.RoleId,
-                dependency.RequestType.FullName ?? dependency.RequestType.Name, dependency.SourceTypeName)
+            if (!owners.TryGetValue(dependency.SourceAssemblyName, out var source)) continue;
+            var target = model.GetOperation(dependency.OperationId);
+            dependencies.Add(new DomainDependencyInfo(source.Domain, source.Role, target.DomainId, target.RoleId,
+                dependency.OperationId, dependency.SourceTypeName)
             {
                 RequiredRole = target.RequiredRole,
-                IsLocallyAvailable = model.LocalHandlers.ContainsKey(dependency.RequestType)
-            };
-        }).ToArray();
-        return new(true, Array.AsReadOnly(dependencies))
+                IsLocallyAvailable = target.Binding is not null
+            });
+        }
+        return new(true, dependencies.AsReadOnly())
         {
             Deployment = model.Deployment,
             Roles = model.Roles,

@@ -485,7 +485,7 @@ function paintOrb(p, node, view, data, measurer, fonts, k, focus) {
     const fields = view.displayFields;
     if (fields.role) parts.push(record.roleId ?? record.platformModule ?? record.domainId ?? record.assemblyName);
     if (fields.health) {
-        if (record.requiredRole && !record.runtime.isActiveOnCurrentHost) parts.push(data.copy.routing.remoteRunOnRoleShort(record.runtime.assignedAppId));
+        if (record.requiredRole && !record.runtime.isActiveOnCurrentHost) parts.push(data.copy.routing.remoteActiveOwnerShort(record.runtime.assignedAppId));
         else if (record.isLocallyAvailable === false) parts.push(data.copy.routing.remoteArtifactShort(record.runtime.assignedAppId));
         else if (["Faulted", "Degraded", "Inactive"].includes(record.runtime.status)) parts.push(data.copy.runtimeShort(record.runtime.status));
     }
@@ -703,7 +703,7 @@ function nodeDetails(record, data) {
     const identity = [copy.kindLabel(record.kind), record.assemblyName, copy.runtimeLabel(record.runtime.status)].filter(Boolean).join(" · ");
     const runtime = record.runtime.assignedAppId ? identity + " (" + record.runtime.assignedAppId + ")" : identity;
     const details = [record.title, runtime, `${record.depCount}↗ ${record.dependedByCount}↙`];
-    if (record.requiredRole) details.push(`[RunOnRole("${record.requiredRole}")]`);
+    if (record.requiredRole) details.push(`[ActiveOwner("${record.requiredRole}")]`);
     if (record.isLocallyAvailable === false) details.push(copy.routing.remoteArtifactFull(record.runtime.assignedAppId));
     if (record.owner) details.push(`${copy.ownerLabel}: ${record.owner}`);
     if (record.tags.length) details.push(`${copy.tagsLabel}: ${record.tags.join(", ")}`);

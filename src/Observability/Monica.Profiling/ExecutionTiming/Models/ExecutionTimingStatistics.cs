@@ -16,6 +16,11 @@ public sealed record ExecutionTimingStatistics(
     DateTimeOffset FirstRecordedAt)
 {
     /// <summary>
+    /// The originating execution point when supplied by the timing adapter.
+    /// </summary>
+    public string? ExecutionPoint { get; init; }
+
+    /// <summary>
     /// Average allocated bytes across all recorded samples when memory tracking was enabled.
     /// </summary>
     public long? AverageMemoryBytes { get; init; }

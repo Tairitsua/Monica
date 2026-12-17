@@ -1,9 +1,7 @@
-using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Monica.Configuration.Annotations;
 using Monica.Core.TypeDiscovery.Models;
-using Monica.Core.Mediator;
 using Monica.EventBus.Abstractions.Handlers;
 using Monica.EventBus.Events;
 using Monica.JobScheduler.Seeder.Abstractions;
@@ -13,8 +11,7 @@ using Monica.BuildingBlocks.Models;
 using Monica.Repository.Entity.Abstractions;
 using Monica.Repository.Persistence.Abstractions;
 using Monica.Application.Abstractions;
-using Monica.ApplicationModel.Abstractions;
-using Monica.WebApi.Crud.Abstractions;
+using Monica.ApplicationModel.Annotations;
 
 namespace Monica.BuildingBlocks.Services.Support;
 
@@ -30,28 +27,18 @@ internal sealed class BuildingBlockFactory(BuildingBlockCatalog catalog)
     {
         ArgumentNullException.ThrowIfNull(shape);
 
-        if (!IsCandidate(shape))
-        {
+        if (!shape.IsClosedType || shape.Type.FullName is null)
             return null;
-        }
 
-        // Ordering is semantic: more specific categories must claim a type before their broader alternatives.
-        if (shape.IsSubclassOf(typeof(ApplicationService)) && shape.IsAssignableTo(typeof(ICrudApplicationService)))
-        {
-            return CrudApplicationServiceBuildingBlock.Create(shape, catalog);
-        }
+        if (shape.Type.IsInterface && shape.HasAttribute(typeof(ApplicationContractAttribute), inherit: false))
+            return ApplicationContractBuildingBlock.Create(shape, catalog);
 
-        if (FindGenericBase(shape, typeof(ApplicationRequestHandler<,>)) is { } requestHandler)
-        {
-            return ApplicationRequestHandlerBuildingBlock.Create(shape, catalog, requestHandler);
-        }
+        if (!shape.IsConcreteClass || shape.Type.Namespace == "Monica.Generated")
+            return null;
 
-        if (shape.IsAssignableTo(typeof(ControllerBase))
-            && !shape.Type.IsDefined(typeof(Monica.WebApi.AutoControllers.InternalApplicationOperationReceiverAttribute), inherit: false)
-            && !shape.IsAssignableTo(typeof(ICrudApplicationService)))
-        {
-            return HttpApiBuildingBlock.Create(shape, catalog);
-        }
+        if (shape.HasAttribute(typeof(OperationGroupAttribute), inherit: false)
+            || shape.Interfaces.Any(type => type.IsDefined(typeof(ApplicationContractAttribute), false)))
+            return OperationBuildingBlock.Create(shape, catalog);
 
         if (shape.HasAttribute(typeof(ConfigurationAttribute), inherit: false)
             && shape.GetAttribute<ConfigurationAttribute>() is { } configuration)
@@ -127,16 +114,7 @@ internal sealed class BuildingBlockFactory(BuildingBlockCatalog catalog)
             return HostedServiceBuildingBlock.Create(shape, catalog);
         }
 
-        return shape.IsAssignableTo(typeof(IResultRequestBase)) || FindInterface(shape, typeof(IRequest<>)) is not null
-            ? RequestDtoBuildingBlock.Create(shape, catalog)
-            : null;
-    }
-
-    private static bool IsCandidate(BusinessTypeShape shape)
-    {
-        return shape.IsConcreteClass
-               && shape.Type.FullName is not null
-               && shape.IsClosedType;
+        return null;
     }
 
     private static OpenGenericInterfaceMatch? FindInterface(

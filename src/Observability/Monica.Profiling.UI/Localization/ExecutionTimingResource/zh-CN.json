@@ -124,8 +124,7 @@
       "Eventbus": "事件总线",
       "Hosted": "托管工作 / 播种",
       "Jobs": "调度作业",
-      "Mediator": "Mediator 请求",
-      "Mvc": "MVC 动作"
+      "Operation": "应用操作"
     },
     "Refresh": "刷新证据",
     "RunningDualReadNote": "已完成统计与执行中实例为两次顺序诊断读取，并非原子事务。",

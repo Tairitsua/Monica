@@ -25,6 +25,7 @@ public static class MonicaApplicationBuilderExtensions
         application.Modules.ConfigApplicationPipeline(app, ModuleWebStage.BeforeRouting);
         app.UseRouting();
         app.UseMonicaEndpointPortGuard(application.ModuleSystem);
+        application.Modules.ConfigApplicationPipeline(app, ModuleWebStage.AfterRoutingAdmission);
         application.Modules.ConfigApplicationPipeline(app, ModuleWebStage.AfterRouting);
         application.Modules.CompleteApplicationPipeline();
         return app;

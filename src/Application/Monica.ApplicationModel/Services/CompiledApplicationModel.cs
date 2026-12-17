@@ -6,7 +6,6 @@ using Microsoft.Extensions.Hosting;
 using Monica.ApplicationModel.Abstractions;
 using Monica.ApplicationModel.Annotations;
 using Monica.ApplicationModel.Models;
-using Monica.Core.Mediator;
 using Monica.Core.TypeDiscovery.Abstractions;
 using Monica.Core.TypeDiscovery.Annotations;
 
@@ -16,7 +15,6 @@ internal sealed partial class CompiledApplicationModel : IApplicationModel, ITyp
 {
     private readonly ApplicationDeployment _deployment;
     private readonly FrozenDictionary<string, ApplicationRoleDefinition> _assemblyRoles;
-    private readonly FrozenDictionary<Type, ApplicationOperationDefinition[]> _handlerOperations;
     private readonly FrozenSet<string> _localRoles;
     private readonly FrozenDictionary<string, ApplicationRoleDefinition> _allAssemblyRoles;
     private readonly FrozenDictionary<string, ApplicationDomainDefinition> _assemblyDomains;
@@ -108,41 +106,38 @@ internal sealed partial class CompiledApplicationModel : IApplicationModel, ITyp
         _assemblyDomains = Domains.Values.ToFrozenDictionary(domain => domain.AssemblyName, StringComparer.Ordinal);
         _localAssemblies = localAssemblies.ToFrozenSet(StringComparer.Ordinal);
         InitializeHealth(startup);
-        var operations = new Dictionary<Type, ApplicationOperationDefinition>();
-        var handlers = new Dictionary<Type, List<ApplicationOperationDefinition>>();
-        var localHandlers = new Dictionary<Type, Type>();
-        foreach (var operation in manifest.Operations)
-        {
-            ApplicationDeployment.RequireIdentifier(operation.HandlerTypeName, "Operation handler");
-            if (!operations.TryAdd(operation.RequestType, operation))
-                throw new InvalidOperationException($"Request '{operation.RequestType}' has multiple application handlers.");
-            if (!Roles.TryGetValue(operation.RoleId, out var role) || role.DomainId != operation.DomainId ||
-                role.AssemblyName != operation.HandlerAssemblyName)
-                throw new InvalidOperationException($"Operation '{operation.RequestType}' has inconsistent role ownership.");
-            var declaredRequirement = operation.RequestType.GetCustomAttribute<RunOnRoleAttribute>()?.RoleId;
-            if (operation.RequiredRole != declaredRequirement ||
-                operation.RequiredRole is { } required && required != operation.RoleId)
-                throw new InvalidOperationException($"Operation '{operation.RequestType}' must run on its declared owning role.");
-            if (!IsRoleAvailable(operation.RoleId)) continue;
-            var handler = RequireAssembly(operation.HandlerAssemblyName).GetType(operation.HandlerTypeName, throwOnError: true)!;
-            if (!inventory.Contains(handler) || handler.IsAbstract || handler.ContainsGenericParameters ||
-                !handler.GetInterfaces().Any(contract => contract.IsGenericType &&
-                    contract.GetGenericTypeDefinition() == typeof(IRequestHandler<,>) &&
-                    contract.GenericTypeArguments[0] == operation.RequestType))
-                throw new InvalidOperationException($"Handler '{handler}' is missing from the host discovery inventory or does not handle '{operation.RequestType}'.");
-            if (!handlers.TryGetValue(handler, out var owned)) handlers.Add(handler, owned = []);
-            owned.Add(operation);
-            localHandlers.Add(operation.RequestType, handler);
-        }
-        Operations = operations.ToFrozenDictionary();
+        Operations = Unique(manifest.Operations, operation => operation.OperationId, "operation");
         Dependencies = Array.AsReadOnly(manifest.Dependencies.Distinct().ToArray());
-        foreach (var dependency in Dependencies)
+        var routes = new HashSet<(string Method, string Path)>();
+        foreach (var operation in Operations.Values)
         {
-            if (!ownedAssemblies.Contains(dependency.SourceAssemblyName) || !Operations.ContainsKey(dependency.RequestType))
-                throw new InvalidOperationException($"Application dependency from '{dependency.SourceTypeName}' has unknown source or operation ownership.");
+            if (!Roles.TryGetValue(operation.RoleId, out var owner) || owner.DomainId != operation.DomainId)
+                throw new InvalidOperationException($"Operation '{operation.OperationId}' has no matching domain and role.");
+            if (operation.Binding is { } binding)
+            {
+                if (!IsRoleAvailable(owner.Id) || binding.ImplementationType.Assembly.GetName().Name != owner.AssemblyName ||
+                    !inventory.Contains(binding.ImplementationType))
+                    throw new InvalidOperationException($"Operation '{operation.OperationId}' is bound outside its local role.");
+            }
+            else if (IsRoleAvailable(owner.Id))
+                throw new InvalidOperationException($"Operation '{operation.OperationId}' has no local implementation in role '{owner.Id}'.");
+            if (operation.Exposure == ApplicationOperationExposure.LocalOnly)
+            {
+                if (operation.HttpBinding is not null)
+                    throw new InvalidOperationException($"Local operation '{operation.OperationId}' cannot declare transport bindings.");
+                if ((operation.Binding is null || operation.RequiredRole is { } role && !IsRoleActive(role)) &&
+                    Dependencies.Any(d => d.OperationId == operation.OperationId &&
+                        (!ownedAssemblies.Contains(d.SourceAssemblyName) || localAssemblies.Contains(d.SourceAssemblyName))))
+                    throw new InvalidOperationException($"Local dependency '{operation.OperationId}' cannot execute in this host.");
+            }
+            else if (operation.HttpBinding is not { } endpoint)
+                throw new InvalidOperationException($"Operation '{operation.OperationId}' requires an HTTP binding.");
+            else if (!routes.Add((endpoint.Method, endpoint.Route.Trim('/').ToUpperInvariant())))
+                throw new InvalidOperationException($"Duplicate application route '{endpoint.Method} {endpoint.Route}'.");
         }
-        LocalHandlers = localHandlers.ToFrozenDictionary();
-        _handlerOperations = handlers.ToFrozenDictionary(pair => pair.Key, pair => pair.Value.ToArray());
+        foreach (var dependency in Dependencies)
+            if (!Operations.ContainsKey(dependency.OperationId))
+                throw new InvalidOperationException($"Application dependency from '{dependency.SourceTypeName}' names unknown operation '{dependency.OperationId}'.");
 
         Assembly RequireAssembly(string name) => assemblies.TryGetValue(name, out var assembly) ? assembly :
             throw new InvalidOperationException($"Compiled application assembly '{name}' is excluded from this host's discovery inventory.");
@@ -154,14 +149,13 @@ internal sealed partial class CompiledApplicationModel : IApplicationModel, ITyp
     public IReadOnlyCollection<string> SuspendedWorkloadOwners => _workloadPlacement.SuspendedOwners;
     public IReadOnlyDictionary<string, ApplicationDomainDefinition> Domains { get; }
     public IReadOnlyDictionary<string, ApplicationRoleDefinition> Roles { get; }
-    public IReadOnlyDictionary<Type, ApplicationOperationDefinition> Operations { get; }
-    public IReadOnlyDictionary<Type, Type> LocalHandlers { get; }
+    public IReadOnlyDictionary<string, ApplicationOperationDefinition> Operations { get; }
     public IReadOnlyList<ApplicationDependencyDefinition> Dependencies { get; }
     public IReadOnlyDictionary<string, string> RoleApplications => _deployment.RoleApplications;
     public bool IsRoleActive(string roleId) => _deployment.IsRoleActive(roleId);
     public bool IsRoleAvailable(string roleId) => _localRoles.Contains(roleId);
-    public ApplicationOperationDefinition GetOperation(Type requestType) => Operations.TryGetValue(requestType, out var operation)
-        ? operation : throw new InvalidOperationException($"Request '{requestType}' is not present in the compiled application manifest.");
+    public ApplicationOperationDefinition GetOperation(string operationId) => Operations.TryGetValue(operationId, out var operation)
+        ? operation : throw new InvalidOperationException($"Operation '{operationId}' is not present in the compiled application manifest.");
     public string ResolveRoleAppId(string roleId) => RoleApplications.TryGetValue(roleId, out var appId) ? appId :
         throw new InvalidOperationException($"Role '{roleId}' has no owner in this deployment scope.");
     public ApplicationRoleDefinition? FindRole(Assembly assembly) => _assemblyRoles.GetValueOrDefault(assembly.GetName().Name!);
@@ -173,13 +167,7 @@ internal sealed partial class CompiledApplicationModel : IApplicationModel, ITyp
         var declared = registrationOwner is null ? default : GetOwnership(registrationOwner);
         ValidateOwnership(implementation, declared);
         if (!IsIncluded(implementation) || !IsIncluded(declared)) return ActivationMode.Disabled;
-        if (kind is TypeActivationKind.Service or TypeActivationKind.RequestHandler)
-        {
-            // Held background execution must not remove the same implementation's passive DI surface.
-            return !_handlerOperations.TryGetValue(implementationType, out var operations)
-                || operations.Any(operation => operation.RequiredRole is null || IsRoleActive(operation.RequiredRole))
-                ? ActivationMode.Automatic : ActivationMode.Disabled;
-        }
+        if (kind == TypeActivationKind.Service) return ActivationMode.Automatic;
         if (kind != TypeActivationKind.Endpoint && GetRoleId(implementationType, registrationOwner) is { } admissionRole
             && IsRoleFaulted(admissionRole))
             return ActivationMode.Disabled;
@@ -227,28 +215,6 @@ internal sealed partial class CompiledApplicationModel : IApplicationModel, ITyp
         if (domain.BackgroundRole is null)
             throw new InvalidOperationException($"Domain '{domain.Id}' declares autonomous work but has no BackgroundRole.");
         return Roles[domain.BackgroundRole];
-    }
-
-    public string? GetFaultedRequestHandlerRole(Type implementationType, Type? registrationOwner = null)
-    {
-        var implementation = GetOwnership(implementationType);
-        var declared = registrationOwner is null ? default : GetOwnership(registrationOwner);
-        ValidateOwnership(implementation, declared);
-        var role = ResolveOwner(implementation, declared, requireBackgroundRole: false);
-        return role is not null && IsRoleFaulted(role.Id) ? role.Id : null;
-    }
-
-    public void EnsureCanExecuteRequest(Type requestType)
-    {
-        var known = Operations.TryGetValue(requestType, out var operation);
-        if (known && !LocalHandlers.ContainsKey(requestType))
-            throw new InvalidOperationException($"Request '{requestType}' has no local implementation in AppId '{AppId}'. Use its generated application API to reach role '{operation!.RoleId}'.");
-        var requirement = known
-            ? operation!.RequiredRole : requestType.GetCustomAttribute<RunOnRoleAttribute>()?.RoleId;
-        if ((requirement ?? operation?.RoleId) is { } targetRole && IsRoleFaulted(targetRole))
-            throw new RoleUnavailableException(targetRole);
-        if (requirement is not null && !IsRoleActive(requirement))
-            throw new InvalidOperationException($"Request '{requestType}' requires role '{requirement}', which is not active in AppId '{AppId}'. Use its generated application API.");
     }
 
     public string? GetWorkloadOwner(Type implementationType, Type? registrationOwner = null)

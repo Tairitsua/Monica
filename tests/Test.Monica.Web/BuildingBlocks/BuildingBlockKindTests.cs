@@ -13,8 +13,6 @@ public sealed class BuildingBlockKindTests
         var expected = new Dictionary<BuildingBlockKind, int>
         {
             [BuildingBlockKind.None] = 0,
-            [BuildingBlockKind.ApplicationRequestHandler] = 1,
-            [BuildingBlockKind.CrudApplicationService] = 2,
             [BuildingBlockKind.DomainService] = 3,
             [BuildingBlockKind.Repository] = 4,
             [BuildingBlockKind.DomainEvent] = 5,
@@ -23,15 +21,15 @@ public sealed class BuildingBlockKindTests
             [BuildingBlockKind.Seeder] = 8,
             [BuildingBlockKind.RecurringJob] = 9,
             [BuildingBlockKind.TriggeredJob] = 10,
-            [BuildingBlockKind.HttpApi] = 11,
             [BuildingBlockKind.GrpcApi] = 12,
             [BuildingBlockKind.StateStore] = 13,
             [BuildingBlockKind.EventBus] = 14,
             [BuildingBlockKind.Actor] = 15,
             [BuildingBlockKind.Entity] = 16,
-            [BuildingBlockKind.RequestDto] = 17,
             [BuildingBlockKind.Configuration] = 18,
-            [BuildingBlockKind.HostedService] = 19
+            [BuildingBlockKind.HostedService] = 19,
+            [BuildingBlockKind.Operation] = 20,
+            [BuildingBlockKind.ApplicationContract] = 21
         };
 
         Enum.GetValues<BuildingBlockKind>().Should().HaveCount(expected.Count);

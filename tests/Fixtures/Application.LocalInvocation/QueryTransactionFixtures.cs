@@ -4,7 +4,6 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Monica.Application.Abstractions;
 using Monica.Core.Execution;
-using Monica.Core.Mediator;
 using Monica.Core.Modularity.Abstractions;
 using Monica.Modules;
 using Monica.Core.Results;
@@ -21,10 +20,9 @@ using Xunit;
 
 namespace Test.Monica.Application;
 
-public sealed class QueryHandlerReadTransaction(TransactionPrimaryContext db)
-    : ApplicationRequestHandler<QueryReadTransaction, Result<QueryTransactionReceipt>>
+public sealed class OperationReadTransaction(TransactionPrimaryContext db) : IContractReadTransaction
 {
-    public override async Task<Result<QueryTransactionReceipt>> Handle(QueryReadTransaction request, CancellationToken cancellationToken)
+    public async Task<Result<QueryTransactionReceipt>> ReadTransaction(QueryReadTransaction request, CancellationToken cancellationToken)
     {
         if (request.Fault == QueryFault.Exception) throw new InvalidOperationException("Query execution failed.");
         if (request.Fault == QueryFault.Cancellation) throw new OperationCanceledException("Query execution was cancelled.");
@@ -61,13 +59,12 @@ internal sealed class ConsistencyQueryFactory : TransactionFactory
     }
 }
 
-public sealed class QueryHandlerConsistentRead(TransactionPrimaryContext db, IUnitOfWorkManager manager,
-    IDomainEventQueue events, IDistributedEventBus distributed, ILocalEventBus local, IBulkWriter bulk, ITestingCommandApi commands)
-    : ApplicationRequestHandler<QueryConsistentRead, Result<QueryTransactionReceipt>>
+public sealed class OperationConsistentRead(TransactionPrimaryContext db, IUnitOfWorkManager manager,
+    IDomainEventQueue events, IDistributedEventBus distributed, ILocalEventBus local, IBulkWriter bulk, IContractTransactionChild commands) : IContractConsistentRead
 {
     [ExecutionTransaction(ExecutionTransactionMode.Automatic, DbContextTypes = [typeof(TransactionPrimaryContext)],
         IsolationLevel = IsolationLevel.Serializable)]
-    public override async Task<Result<QueryTransactionReceipt>> Handle(QueryConsistentRead request, CancellationToken cancellationToken)
+    public async Task<Result<QueryTransactionReceipt>> ConsistentRead(QueryConsistentRead request, CancellationToken cancellationToken)
     {
         Assert.True(manager.Current!.IsReadOnly);
         switch (request.Action)

@@ -1,11 +1,9 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
-using Monica.Core.DependencyInjection.Abstractions;
 using Monica.Repository.Entity.Abstractions;
 using Monica.Repository.Persistence.Abstractions;
 using Monica.Repository.Persistence.Services;
 using Monica.Testing.Hosting;
-using Monica.WebApi.Crud.Services;
 using Test.Monica.Repository.Hosting;
 using Xunit;
 
@@ -19,7 +17,6 @@ public sealed class EfRepositoryTests
     {
         services.AddScoped<EfRepository<TestRepositoryDbContext, HardDeleteRow, Guid>>();
         services.AddScoped<DetailsRepository>();
-        services.AddScoped<DetailsCrudService>();
     });
 
     [Fact]
@@ -61,7 +58,7 @@ public sealed class EfRepositoryTests
     }
 
     [Fact]
-    public async Task ApplyDetails_WhenCrudRequestsGraph_ShouldPreserveTrackedIdentityAndOperationCommit()
+    public async Task ApplyDetails_WhenResourceRequestsGraph_ShouldPreserveTrackedIdentityAndOperationCommit()
     {
         await using var app = await _factory.CreateAsync(cancellationToken: Token);
         var id = await SeedRowsAsync(app);
@@ -70,7 +67,7 @@ public sealed class EfRepositoryTests
         {
             var repository = scope.Resolve<DetailsRepository>();
             var db = scope.Resolve<TestRepositoryDbContext>();
-            var detached = await scope.Resolve<DetailsCrudService>().ReadAsync(Token);
+            var detached = await repository.Details.SingleAsync(Token);
 
             Assert.Equal(id, detached.Id);
             Assert.Equal(2, detached.Children.Count);
@@ -118,24 +115,5 @@ public sealed class EfRepositoryTests
 
         public override IQueryable<HardDeleteRow> ApplyDetails(IQueryable<HardDeleteRow> query)
             => query.Include(row => row.Children);
-    }
-
-    private sealed class DetailsRowDto : EntityDto<Guid>;
-
-    private sealed class DetailsCrudService(
-        DetailsRepository repository,
-        ICachedServiceProvider serviceProvider)
-        : CrudService<HardDeleteRow, Guid, HardDeleteRow, DetailsRowDto, object>(repository, serviceProvider)
-    {
-        protected override bool WithDetail() => true;
-
-        protected override Task<HardDeleteRow> ToDetailAsync(HardDeleteRow entity, CancellationToken ct)
-            => Task.FromResult(entity);
-
-        protected override IAsyncEnumerable<DetailsRowDto> ReadRowsAsync(IQueryable<HardDeleteRow> window, CancellationToken ct)
-            => window.Select(row => new DetailsRowDto { Id = row.Id }).AsAsyncEnumerable();
-
-        public async Task<HardDeleteRow> ReadAsync(CancellationToken cancellationToken)
-            => await (await CreateFilteredQueryAsync(new object())).SingleAsync(cancellationToken);
     }
 }

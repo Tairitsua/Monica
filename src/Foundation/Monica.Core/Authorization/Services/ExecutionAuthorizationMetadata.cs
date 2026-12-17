@@ -10,7 +10,16 @@ internal static class ExecutionAuthorizationMetadata
     {
         ArgumentNullException.ThrowIfNull(descriptor);
         return !AllowsAnonymous(descriptor.EntryMethod, descriptor.ComponentType)
-               && GetAuthorizationData(descriptor.EntryMethod, descriptor.ComponentType).Any();
+               && (descriptor.Declaration is not { DeclaringType: { } owner } method || !AllowsAnonymous(method, owner))
+               && GetAuthorizationData(descriptor).Any();
+    }
+
+    public static IEnumerable<IAuthorizeData> GetAuthorizationData(ExecutionDescriptor descriptor)
+    {
+        var data = GetAuthorizationData(descriptor.EntryMethod, descriptor.ComponentType);
+        return descriptor.Declaration is { DeclaringType: { } owner } method && method != descriptor.EntryMethod
+            ? data.Concat(GetAuthorizationData(method, owner))
+            : data;
     }
 
     public static bool AllowsAnonymous(MethodInfo? entryMethod, Type componentType)

@@ -4,7 +4,6 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Monica.Core;
 using Monica.Core.Execution;
-using Monica.Core.Mediator;
 using Monica.Core.Modularity.Abstractions;
 using Monica.Core.Modularity.Extensions;
 using Monica.Core.Modularity.Models;
@@ -17,28 +16,34 @@ namespace Test.Monica.Repository.UnitOfWork;
 public sealed class UnitOfWorkPipelineIntegrationTests
 {
     [Fact]
-    public async Task Mediator_WhenHandlerDeclaresNone_ShouldSkipTransactionAndRetainEnclosingSession()
+    public async Task Operation_WhenMethodDeclaresNone_ShouldSkipTransactionAndRetainEnclosingSession()
     {
         var builder = Host.CreateApplicationBuilder();
         builder.AddMonicaWithTestDiscovery(typeof(UnitOfWorkPipelineIntegrationTests).Assembly, TestTypeDiscovery.InNamespace("Test.Monica.Repository"), monica =>
         {
             monica.AddUnitOfWork();
-            monica.AddMediator();
+            monica.AddExecutionPipeline();
         });
-        builder.Services.AddScoped<IRequestHandler<ReadQuery, bool>, ReadQueryHandler>();
+        builder.Services.AddScoped<ReadQueryHandler>();
         using var host = builder.Build();
         await using var scope = host.Services.CreateAsyncScope();
-        var mediator = scope.ServiceProvider.GetRequiredService<IMediator>();
+        var target = scope.ServiceProvider.GetRequiredService<ReadQueryHandler>();
+        var pipeline = scope.ServiceProvider.GetRequiredService<IExecutionPipeline>();
+        var descriptor = ExecutionDescriptor.ForOperation<ReadQuery, bool>("Read", typeof(ReadQueryHandler),
+            typeof(ReadQueryHandler).GetMethod(nameof(ReadQueryHandler.Handle))!, null, OperationIntent.Command);
+        var input = new ReadQuery();
+        var token = TestContext.Current.CancellationToken;
+        Task<bool> RunAsync() => pipeline.ExecuteAsync(descriptor, input, target, () => target.Handle(input, token), token);
         var manager = scope.ServiceProvider.GetRequiredService<IUnitOfWorkManager>();
-        Assert.False(await mediator.Send(new ReadQuery(), TestContext.Current.CancellationToken));
+        Assert.False(await RunAsync());
         await manager.RunAsync(async () =>
-            Assert.True(await mediator.Send(new ReadQuery(), TestContext.Current.CancellationToken)),
+            Assert.True(await RunAsync()),
             cancellationToken: TestContext.Current.CancellationToken);
     }
 
-    public sealed record ReadQuery : IRequest<bool>;
+    public sealed record ReadQuery;
 
-    private sealed class ReadQueryHandler(IUnitOfWorkManager manager) : IRequestHandler<ReadQuery, bool>
+    private sealed class ReadQueryHandler(IUnitOfWorkManager manager)
     {
         [ExecutionTransaction(ExecutionTransactionMode.None)]
         public Task<bool> Handle(ReadQuery request, CancellationToken cancellationToken)

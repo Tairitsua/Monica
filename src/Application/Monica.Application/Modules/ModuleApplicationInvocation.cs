@@ -46,7 +46,8 @@ public sealed class ModuleApplicationInvocation : MonicaModule<ModuleApplication
     public override void Describe(ModuleDescriptor module)
     {
         module.Require<ModuleApplicationModel>();
-        module.Require<ModuleApiClient, ModuleApiClientOption>(options => options.ApplicationModelRouting = true);
+        module.Require<ModuleApplication>();
+        module.Require<ModuleApiClient>();
     }
 
     /// <inheritdoc />
@@ -64,10 +65,9 @@ public sealed class ModuleApplicationInvocation : MonicaModule<ModuleApplication
         var model = Application.TypeActivation as IApplicationModel
             ?? throw new InvalidOperationException("Application API requires a validated application model before service registration.");
         var apiClients = context.Modules.Get<ModuleApiClient, ModuleApiClientOption>();
-        if (apiClients.Transport == ApiClientTransportKind.Grpc)
-            throw new InvalidOperationException("Application API has no gRPC adapter.");
-        var requiresRemote = model.Operations.Values.Any(operation => !model.LocalHandlers.ContainsKey(operation.RequestType) ||
-            operation.RequiredRole is { } role && !model.IsRoleActive(role));
+        var requiresRemote = model.Operations.Values.Any(operation => operation.ContractMethod is not null &&
+            operation.Exposure != Monica.ApplicationModel.Models.ApplicationOperationExposure.LocalOnly &&
+            (operation.Binding is null || operation.RequiredRole is { } role && !model.IsRoleActive(role)));
         if (requiresRemote && apiClients.HttpClientRegisterProviderType is null)
             throw new InvalidOperationException("Application operations require remote execution, but no API HTTP provider is configured.");
         if (Option.AuthorityPolicyType is not null && apiClients.HttpClientRegisterProviderType is null && Option.AuthorityHttpClientProviders.Count == 0)

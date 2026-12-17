@@ -11,7 +11,7 @@ Hosts reference `Monica.ServiceDiscovery.UI` for either workbench. Headless memb
 | Route | Purpose |
 | --- | --- |
 | `/service-discovery-manage` | Registry roster, heartbeat horizon, and `?view=atlas` Deployment & roles view. |
-| `/service-discovery-manage/dependencies` | Compiled cross-domain dependency graph and coupling matrix (`Real remote` filter). |
+| `/service-discovery-manage/dependencies` | Compiled domain and role dependency graph and coupling matrix with filters for remote calls and `ActiveOwner` placement. |
 | `/service-discovery-manage/subdomains` | Subdomain directory, single-host vs shared coverage, and external callers. |
 | `/service-discovery-manage/current-host` | Local host identity, registration, election status, and provider lease side-by-side. |
 | `/service-discovery-manage/endpoints` | Outbound endpoint resolution diagnostics and bounded HTTP header-stage samples. |
@@ -25,6 +25,7 @@ Arrow keys and Home/End navigate the heartbeat horizon, dependency matrix, subdo
 - Opening a service with `?inspect=<appId>` freezes a detached snapshot. Reopen the inspector to see later updates.
 - `Running` reflects unexpired registrations. Check HTTP readiness separately. `Offline` marks predefined services with no active registration.
 - A registration's `IsLeader` badge is heartbeat-reported and can lag the authoritative `service-discovery:<AppId>` lease shown on Current Host. Resignation stops local renewal. Force-delete revokes the **current** application lease, even if its holder changed after capture.
+- The compiled call ledger searches by operation ID and shows the full identifier in the call evidence. `ActiveOwner` calls require the owning role to be active. The graph uses compiled declarations and observed placement. Request-time authority policy can change the destination.
 - HTTP observations end at response headers and omit credentials, paths, queries and bodies. A 2xx response alone cannot establish business completion.
 - Use `ModuleServiceDiscoveryUIOption.DisplayMetadataKeys` to surface custom metadata in the roster. Reserved `LISTENING_ADDRESS` and `K8S_LISTENING_ADDRESSES` values display only HTTP(S) addresses without user information.
 - `DisableListeningAddressDisplay` defaults to false. Enable it to hide those two keys throughout the workbench, including inspector copy actions. Authorized facades retain full metadata. Configure `IncludeListeningAddresses` and `MetadataEnvironmentVariables` on each publisher to control registration.

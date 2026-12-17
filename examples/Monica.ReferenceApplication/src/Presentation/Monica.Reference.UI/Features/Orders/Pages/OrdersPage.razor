@@ -4,10 +4,9 @@
 @using Monica.Reference.UI.Features.Orders.Components
 @using Monica.Reference.UI.Features.Orders.Models
 @using Platform.Protocol.PublishedLanguages.DomainOrdering.Models
-@using Platform.Protocol.PublishedLanguages.DomainOrdering.Requests
 @using Platform.Protocol.PublishedLanguages.DomainOrdering.Contracts
-@inject IOrderingCommandApi Commands
-@inject IOrderingQueryApi Queries
+@inject IContractOrder Commands
+@inject IContractOrderReports Reports
 @inject IStringLocalizer<OrderingUIResource> L
 @implements IAsyncDisposable
 
@@ -80,7 +79,7 @@ else
     private Task RefreshAsync() => RunAsync(LoadAsync);
     private Task SubmitAsync() => RunAsync(async () =>
     {
-        var result = await Commands.CreateOrder(_form.ToRequest(), _lifetime.Token);
+        var result = await Commands.CreateOrderAsync(_form.ToInput(), _lifetime.Token);
         if (_retired) return;
         Present(result.WithoutData());
         if (result.IsSuccess()) { _form = new(); await LoadAsync(); }
@@ -88,7 +87,7 @@ else
 
     private Task ApproveAsync(Guid id) => RunAsync(async () =>
     {
-        var result = await Commands.ApproveOrder(new CommandApproveOrder(id), _lifetime.Token);
+        var result = await Commands.ApproveOrderAsync(new InputApproveOrder(id), _lifetime.Token);
         if (_retired) return;
         Present(result.WithoutData());
         if (result.IsSuccess()) await LoadAsync();
@@ -110,8 +109,8 @@ else
 
     private async Task LoadAsync()
     {
-        var orders = await Queries.GetOrders(new QueryGetOrders(), _lifetime.Token);
-        var summary = await Queries.GetOrderSummary(new QueryGetOrderSummary(), _lifetime.Token);
+        var orders = await Commands.GetOrdersAsync(_lifetime.Token);
+        var summary = await Reports.GetOrderSummaryAsync(_lifetime.Token);
         if (_retired) return;
         _orders = orders.IsSuccess() ? orders.Data ?? [] : [];
         if (!orders.IsSuccess()) Present(orders.WithoutData());

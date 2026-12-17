@@ -95,7 +95,7 @@ Monica groups actual mapped API operations by role in Swagger. Framework endpoin
 | Manual | Its owner is eligible here and AutonomousWork is false | Retain supported definitions and explicit execution; hold unsolicited shared work |
 | Automatic | Its owner is eligible here and AutonomousWork is true | Normal native lifecycle and scheduling |
 
-Included ordinary handlers, repositories, passive services and in-operation domain/local events remain usable regardless of role placement. HTTP receivers require local implementation and placement. Autonomous initiation also requires Automatic mode, except the narrow initialization case below. `RunOnRole` and authority policies retain their existing meaning.
+Included ordinary operations, repositories, passive services and in-operation domain/local events remain usable regardless of role placement. HTTP receivers require local implementation and placement. Autonomous initiation also requires Automatic mode, except the narrow initialization case below. `ActiveOwner` and authority policies retain their existing meaning.
 
 An included domain or role runs `ConfigurePassive`; a locally placed owner also runs `ConfigureActive` in Manual mode. Declare resources through native module APIs so Monica can retain them for diagnostics or explicit execution. Guard imperative shared participation, such as adding a backplane, with `context.IsAutonomous`. Constructors and registration callbacks register dependencies; they never open connections, start tasks or join an environment. See [native registration](03-unified-architecture.md#native-domain-and-role-registration).
 

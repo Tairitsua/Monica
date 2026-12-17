@@ -207,7 +207,7 @@ public sealed class ApplicationDeploymentCompositionTests
         public string? SelectedProviderPath { get; private set; }
 
         protected override IEnumerable<Assembly> TypeDiscoveryAssemblies =>
-            [typeof(ApiQuery).Assembly, typeof(DomainDeclaration).Assembly, typeof(OrdinaryHandler).Assembly];
+            [typeof(ApiQuery).Assembly, typeof(DomainDeclaration).Assembly, typeof(Worker).Assembly];
 
         protected override void ConfigureHost(WebApplicationBuilder builder)
         {

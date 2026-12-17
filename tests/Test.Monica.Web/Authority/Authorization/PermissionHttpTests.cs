@@ -9,7 +9,6 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting.Server;
 using Microsoft.AspNetCore.Http;
-using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
@@ -213,39 +212,6 @@ public sealed class PermissionHttpTests
         Assert.Equal(HttpStatusCode.Forbidden, other.StatusCode);
     }
 
-    [Theory]
-    [InlineData("standard")]
-    [InlineData("permission")]
-    public async Task Mvc_WhenActionUsesAuthorization_ShouldEvaluateExactlyOnce(string route)
-    {
-        var factory = new MvcFactory();
-        await using var app = await factory.CreateAsync(cancellationToken: Token);
-        using var client = Server(app).CreateClient();
-        using var response = await client.GetAsync("/permission-mvc/" + route, Token);
-        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        Assert.Equal(1, factory.Calls);
-    }
-
-    private sealed class MvcFactory : MonicaTestApplicationFactory<PermissionMvcController>
-    {
-        internal int Calls;
-        protected override Func<Type, bool> FilterDiscoveredType => type => type == typeof(PermissionMvcController);
-
-        protected override void ConfigureHost(WebApplicationBuilder builder) =>
-            builder.Services.AddAuthorization(options => options.AddPolicy("once", policy =>
-                policy.RequireAssertion(_ => Interlocked.Increment(ref Calls) == 1)));
-
-        protected override void ConfigureMonica(IMonicaBuilder builder)
-        {
-            builder.AddAutoControllers();
-            builder.AddAuthorization(a =>
-            {
-                a.AddPermissions("Mvc", PermissionScope.Application, p => p.Read("Mvc.View"));
-                a.For("Mvc.View").RequirePolicy("once");
-            });
-        }
-    }
-
     private sealed class TestChallenge(IOptionsMonitor<AuthenticationSchemeOptions> options, ILoggerFactory logger, UrlEncoder encoder)
         : AuthenticationHandler<AuthenticationSchemeOptions>(options, logger, encoder)
     {
@@ -263,14 +229,4 @@ public sealed class PermissionHttpTests
             return Task.CompletedTask;
         }
     }
-}
-
-[ApiController, Route("permission-mvc")]
-public sealed class PermissionMvcController : ControllerBase
-{
-    [HttpGet("standard"), Authorize(Policy = "once")]
-    public Result Standard() => Result.Success();
-
-    [HttpGet("permission"), RequirePermission("Mvc.View")]
-    public Result Permission() => Result.Success();
 }

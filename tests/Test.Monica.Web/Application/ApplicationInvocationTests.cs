@@ -1,5 +1,3 @@
-using Monica.Core.Mediator;
-using Monica.Application.Invocation.Abstractions;
 using Monica.Core.Identity;
 using System.Net;
 using System.Net.Http.Json;
@@ -24,18 +22,17 @@ public sealed class ApplicationInvocationTests
         var failure = await Assert.ThrowsAsync<InvalidOperationException>(() =>
             factory.CreateAsync(cancellationToken: TestContext.Current.CancellationToken));
         Assert.Contains("Testing.Identity", failure.Message);
-        Assert.Contains(nameof(QueryHandlerIdentity), failure.Message);
+        Assert.Contains(nameof(OperationIdentity), failure.Message);
     }
 
     [Fact]
-    public async Task Identity_WhenPermissionAllowsAnonymous_ShouldAgreeAcrossGeneratedHttpLocalAndMediator()
+    public async Task Identity_WhenPermissionAllowsAnonymous_ShouldAgreeAcrossHttpAndTypedClient()
     {
         var ct = TestContext.Current.CancellationToken;
         await using var app = await new InvocationTestApplicationFactory { AllowAnonymousIdentity = true }.CreateAsync(cancellationToken: ct);
         await using var scope = app.CreateScope(ct);
         var request = new QueryIdentity();
-        Assert.Equal(ResultStatus.Ok, (await scope.Resolve<IMediator>().Send(request, ct)).Status);
-        Assert.Equal(ResultStatus.Ok, (await scope.Resolve<ILocalApiInvoker>().InvokeAsync(request, ct)).Status);
+        Assert.Equal(ResultStatus.Ok, (await scope.Resolve<IContractIdentity>().Identity(request, ct)).Status);
         using var http = ((TestServer)app.Services.GetRequiredService<IServer>()).CreateClient();
         using var response = await http.PostAsJsonAsync("/test/Testing/queries/Identity", request, ct);
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
@@ -48,7 +45,7 @@ public sealed class ApplicationInvocationTests
         using var identity = app.Services.GetRequiredService<CallerPrincipalScope>()
             .Use(InvocationTestApplicationFactory.Principal("test"));
         await using var caller = app.CreateScope(TestContext.Current.CancellationToken);
-        var client = caller.Resolve<ITestingCommandApi>();
+        var client = caller.Resolve<IContractStore>();
         var failed = await client.Store(new CommandStore("rollback", Fail: true), TestContext.Current.CancellationToken);
         Assert.Equal(ResultStatus.InternalError, failed.Status);
         Assert.DoesNotContain("private database failure", failed.Message ?? string.Empty);
@@ -85,7 +82,7 @@ public sealed class ApplicationInvocationTests
         await using var caller = app.CreateScope(TestContext.Current.CancellationToken);
         using var canceled = new CancellationTokenSource();
         canceled.Cancel();
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => caller.Resolve<ITestingCommandApi>()
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => caller.Resolve<IContractStore>()
             .Store(new CommandStore("canceled"), canceled.Token));
         Assert.Empty(app.Services.GetRequiredService<ScopeLedger>().Disposed);
     }
@@ -99,7 +96,7 @@ public sealed class ApplicationInvocationTests
         using var identity = app.Services.GetRequiredService<CallerPrincipalScope>()
             .Use(InvocationTestApplicationFactory.Principal("test"));
         await using var caller = app.CreateScope(TestContext.Current.CancellationToken);
-        var result = await caller.Resolve<ITestingCommandApi>().Store(new CommandStore("outer", fail) { CallNested = true }, TestContext.Current.CancellationToken);
+        var result = await caller.Resolve<IContractStore>().Store(new CommandStore("outer", fail) { CallNested = true }, TestContext.Current.CancellationToken);
         Assert.Equal(fail ? ResultStatus.InternalError : ResultStatus.Ok, result.Status);
         if (!fail) Assert.Equal(result.Data!.ScopeId, result.Data.NestedScopeId);
         await app.VerifyAsync<OperationDbContext>(async (db, ct) => Assert.Equal(fail ? 0 : 2, await db.Entries.CountAsync(ct)), TestContext.Current.CancellationToken);

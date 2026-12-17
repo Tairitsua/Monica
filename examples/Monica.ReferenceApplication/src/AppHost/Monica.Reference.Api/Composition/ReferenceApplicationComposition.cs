@@ -60,6 +60,7 @@ public static class ReferenceApplicationComposition
         monica.AddEventBus().UseNoOpDistributedEventBus();
         monica.AddResultEnvelope();
         monica.AddWebApi();
+        monica.AddApplicationEndpoints();
         monica.AddApplicationUI();
         monica.AddUIHost(options =>
         {

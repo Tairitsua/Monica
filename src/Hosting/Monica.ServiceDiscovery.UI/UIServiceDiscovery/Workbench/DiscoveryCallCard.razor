@@ -21,15 +21,15 @@
         </DiscoveryBadge>
     </div>
     <div class="sv-rcall-op">
-        <code title="@Call.Definition.Operation">@ShortName(Call.Definition.Operation)</code>
-        @if (Call.Definition.RequiredRole is { } required) { <span class="sv-runon-tag mono">[RunOnRole(@required)]</span> }
-        else { <span class="sv-ord-tag">@T("ordinaryContract")</span> }
+        <code>@Call.Definition.Operation</code>
+        @if (Call.Definition.RequiredRole is { } required) { <span class="sv-active-owner-tag mono">@T("activeOwnerRole", required)</span> }
+        else { <span class="sv-ord-tag">@T("localFirstPlacement")</span> }
     </div>
     <div class="sv-rcall-meta">
         <code>@(Call.SourceApp ?? "—") → @(Call.TargetApp ?? "—")</code>
         <code title="@Call.Definition.SourceType">@ShortName(Call.Definition.SourceType)</code>
         @if (Call.Remote) { <span>@T("targetInstanceEvidence", Call.TargetInstances)</span> }
-        @if (Call.Route == "local-runonrole") { <span>@T("splitImpact")</span> }
+        @if (Call.Route == "local-active-owner") { <span>@T("splitImpact")</span> }
     </div>
 </div>
 

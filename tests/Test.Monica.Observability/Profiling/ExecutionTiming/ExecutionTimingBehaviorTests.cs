@@ -21,6 +21,7 @@ public sealed class ExecutionTimingBehaviorTests
         timingFactory.OperationKey.Should().Be(context.Descriptor.OperationKey);
         timingFactory.DisplayName.Should().Be(context.Descriptor.DisplayName);
         timingFactory.InvocationId.Should().Be(context.InvocationId);
+        timingFactory.ExecutionPoint.Should().Be(context.Descriptor.Point.Value);
         timingFactory.Description.Should().Be(
             $"{context.Descriptor.Point.Value}: {typeof(ExecutionTimingBehaviorTests).FullName}");
         timingFactory.Recorder.DisposeCount.Should().Be(1);
@@ -66,6 +67,7 @@ public sealed class ExecutionTimingBehaviorTests
         public Guid? InvocationId { get; private set; }
 
         public string? Description { get; private set; }
+        public string? ExecutionPoint { get; private set; }
 
         public IExecutionTimingRecorder CreateRecorder(string name, string? description = null)
         {
@@ -81,12 +83,14 @@ public sealed class ExecutionTimingBehaviorTests
             string operationKey,
             string displayName,
             Guid invocationId,
-            string? description = null)
+            string? description = null,
+            string? executionPoint = null)
         {
             OperationKey = operationKey;
             DisplayName = displayName;
             InvocationId = invocationId;
             Description = description;
+            ExecutionPoint = executionPoint;
             return Recorder;
         }
     }

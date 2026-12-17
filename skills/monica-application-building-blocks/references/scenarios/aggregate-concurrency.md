@@ -1,10 +1,10 @@
 # Aggregate concurrency
 
-`ApplicationRequestHandler` coordinates the operation, the entity or domain service owns the invariant, and the repository and unit of work enforce the chosen persistence boundary.
+An operation method coordinates the use case, the entity or domain service owns the invariant, and the repository and unit of work enforce the chosen persistence boundary.
 
 ## Protected boundary
 
-Identify the business key, all write entry points, authoritative state, and side effects. Choose conflict detection or mutual exclusion and define whether callers need synchronous results. A process-local keyed lock protects one process. `RunOnRole` selects placement, not a singleton replica or per-key mailbox. Serializable transactions can reject conflicts; they promise neither FIFO admission nor automatic retry.
+Identify the business key, all write entry points, authoritative state, and side effects. Choose conflict detection or mutual exclusion and define whether callers need synchronous results. A process-local keyed lock protects one process. `ActiveOwner` selects placement, not a singleton replica or per-key mailbox. Serializable transactions can reject conflicts; they promise neither FIFO admission nor automatic retry.
 
 All relevant writers must obey the same consistency contract, including API calls, events, jobs, synchronization, and administration. Independent databases and external caches do not join a transaction merely through co-location.
 

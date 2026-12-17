@@ -1,30 +1,59 @@
 # Publish and diagnose HTTP endpoints
 
-`AddWebApi()` includes `monica.AddAutoControllers(configure?)` for concrete MVC controllers and generated request receivers. Neither registration requires a repository. Include the role implementation and request assemblies in the host's type discovery.
+Register `monica.AddApplicationEndpoints()` to publish operations from the application model. `AddWebApi()` includes this module. Declare transport on a method using `[PublicHttp]`, `[InternalOperation]`, or `[LocalOnly]`. Cross-role callers share an `[ApplicationContract]` interface. A role's `[OperationGroup]` also supports HTTP methods owned by that role. See [invocation](../../monica-infra-execution/references/invocation.md) for caller registration and placement.
 
-`monica.AddWebApiCrud(configure?, configureCrud?)` adds `ICrudApplicationService` discovery, AutoControllers, repositories and EF Core ModelQuery translation. CRUD contributes collection and stream descriptions when OpenAPI is enabled, without requiring Swagger. Invalid CRUD options fail composition with `OptionsValidationException`.
+```csharp
+[OperationGroup("orders", Tags = ["Orders"])]
+internal sealed class OperationOrders(IRepositoryOrder repository)
+{
+    [QueryOperation]
+    [PublicHttp(ApiHttpMethod.Get, "{id}")]
+    public async Task<Result<OrderSummary>> GetAsync(Guid id, CancellationToken cancellationToken)
+    {
+        var order = await repository.FindAsync(id, cancellationToken);
+        return order is null
+            ? Result.Failure<OrderSummary>("Order not found.", ResultStatus.NotFound)
+            : Result.Success(new OrderSummary(order.Id, order.Title));
+    }
+}
+```
 
-## Transport-independent application calls
+## Request binding
 
-`[HttpEndpoint]` declares public HTTP method, relative route and binding on the request. In a published namespace it also generates the application API; outside `PublishedLanguages` it is HTTP-only (including Form uploads). For internal publication use `[ApplicationOperation]` alone. Block the reserved `_monica/internal/operations/v1` prefix at public ingress. The application host generates receivers for operations it implements locally. A remote destination does not publish a forwarding endpoint. For caller generation, private HTTP contracts and standalone hosts, see [API generation and registration](../../monica-infra-execution/references/invocation.md).
+Contract and group methods have one exposure and at most one HTTP route. Only group-owned methods inherit the prefix. The generator determines argument sources for clients, endpoints, OpenAPI and manifests.
 
-Generated HTTP receivers dispatch through the framework pipeline. Application callers, including handwritten controllers, use the owning domain's generated API. The request declares its exact response type. Ordinary handlers use `Result` or `Result<T>`. Published custom responses must meet the [generated API envelope contract](../../monica-infra-execution/references/invocation.md#contract-and-generation-ownership). A failed HTTP response alone does not request rollback. See [business outcomes and explicit abort](../../monica-infra-persistence/references/transactions.md#business-outcomes-and-explicit-abort).
+| Source | Rule |
+| --- | --- |
+| Route | Each placeholder needs a same-named simple parameter, ignoring case. Use whole segments like `{id:guid}`, `{culture=en-US}` or a final `{page?}`. Final string catch-alls escape slashes (`{*path}`) or preserve them (`{**path}`). Complex segments fail compilation. |
+| Query | GET/DELETE accept individual simple parameters or one expanded DTO. For POST queries set `Binding = ApiRequestBinding.Query`. |
+| Body | POST/PUT/PATCH accept at most one JSON input, including arrays. Wrap simple parameters. Route values never overwrite JSON. |
+| Form | Use `Binding = ApiRequestBinding.Form` on HTTP-only methods with one form DTO, `IFormFile`, file array or `IFormFileCollection`. |
 
-## Typed CRUD services
+`UpdateAsync(Guid id, RenameOrder input, CancellationToken ct)` on `PUT orders/{id:guid}` reads only `input` from JSON. Omit empty DTOs. Trailing cancellation receives `RequestAborted`.
 
-For the resource implementation, action signatures and default verbs, see [typed CRUD services](typed-crud.md). If the expected route is missing, check assembly discovery and the `ICrudApplicationService` marker first. Then inspect the generated controller name. WebApiCrud strips the case-sensitive `CrudControllerOption.ServiceNamePrefix` (default `CrudService`). A prefix mismatch logs a warning and uses the full CLR service name.
+Simple types include strings, primitive numbers, booleans, characters, enums, `Guid`, `DateTime`, `DateTimeOffset`, `DateOnly`, `TimeOnly` and nullable equivalents. Converters only parse values. Query and form fields accept wire or CLR names. Repeat keys for simple collections.
 
-In a host serving multiple local domains, `AddWebApiCrud(configureCrud: options => options.RoutePath = "api/v1/{domain}")` expands the domain token from each concrete controller assembly's declared owner. For example, the resource can appear at `api/v1/Ordering/order`. An unowned controller using the token fails composition. The default prefix is `api/v1/[controller]`. An explicit controller route overrides it.
+Constraint misses return 404. Invalid bound values produce a 400 envelope before pipeline authorization and validation. For cookie-authenticated forms, require antiforgery metadata and configure antiforgery middleware.
 
 ## Role-owned endpoint admission
 
-| HTTP observation | What to check |
-| --- | --- |
-| Expected route absent | Verify the host contains the implementation and its role is active. MVC selects generated receiver actions individually, including when actions share a controller. Inactive role-owned CRUD services and handwritten controllers are excluded too. |
-| Internal operation returns 403 | Check the host's `IInternalApplicationOperationAdmissionPolicy` and service credentials before investigating caller permissions. Missing admission is fail-closed. See [transport admission](../../monica-infra-execution/references/caller-context-and-authority.md#authenticate-the-receiving-transport). |
-| Authorized request receives 503 | An assigned, quarantined role keeps its route. Admission returns the host's configured 503 envelope before MVC model binding or controller activation. Quarantine affects new admissions and lets work already executing finish. |
-| A role-owned Minimal API receives 503 | The module's `UseEndpoints` helper or `WithMonicaEndpoint()` applies the gate before parameter binding. The role comes from the handler type or the contributing Monica module. See [startup fault policy](../../monica-infra-hosting/references/application-model.md#startup-fault-policy). |
-| Route exists but is missing from a Swagger document | Check API Explorer visibility and [document assignment](api-documentation-and-visibility.md). |
-| Route executes but an expected behavior is missing | Inspect the [execution pipeline plan](../../monica-infra-execution/references/execution-pipeline.md). |
+`UseMonica()` runs application transport admission immediately after routing and before normal post-routing middleware, including Antiforgery. An inactive role responds with 404. A locally active role in quarantine responds with a 503 envelope for admitted requests and records a [quarantined HTTP request](../../monica-infra-observability/references/opentelemetry-metrics.md#application-role-isolation). Quarantine affects new admissions and allows active executions to finish.
 
-Each refusing gate records one [quarantined HTTP request](../../monica-infra-observability/references/opentelemetry-metrics.md#application-role-isolation). The reference application declares an HTTP operation in `examples/Monica.ReferenceApplication/src/Shared/Platform.Protocol/PublishedLanguages/DomainOrdering/Requests/QueryGetOrders.cs`.
+`[InternalOperation]` maps under `/_monica/internal/v1/{operationId}` and stays out of public OpenAPI. Register one scoped `Monica.WebApi.ApplicationEndpoints.IApplicationOperationAdmissionPolicy` for transport authentication or host policy. Its `GetRejectionStatusAsync` receives the HTTP context, logical operation, selected binding and cancellation token. Return null to admit or a 4xx/5xx status to refuse. Inspect headers and connection metadata at this boundary. Missing policy returns 403 for internal calls. Service admission and caller authorization are independent. When a host policy transfers a verified transport decision into execution, implement `EnterExecutionScope(invocationId)` to bind that decision to the admitted invocation's lifetime.
+
+Application endpoints carry `ApplicationOperationEndpointMetadata`. Optional framework endpoints use `WithMonicaEndpoint()` and follow the framework port policy. See [API visibility](api-documentation-and-visibility.md).
+
+## Response shapes
+
+| Operation return type | HTTP projection |
+| --- | --- |
+| `Task<Result>` or `Task<Result<T>>` | Standard JSON envelope and mapped HTTP status |
+| `Task<Result<FileDownload>>` | File attachment on success, JSON envelope on failure |
+| `IAsyncEnumerable<T>` | Bare JSON array with the request scope and cancellation retained during enumeration |
+| `Task<IResult>` | Explicit ASP.NET Core result for an HTTP-only operation |
+
+The generator rejects automatic stream transactions, including inherited settings and the command default. Authorization and validation precede stream creation. Pipeline timing ends when the method returns the iterator. Validate column choices before returning it.
+
+Create downloads with `FileDownload.FromBytes(bytes, contentType, fileName)` or `FileDownload.FromStream(stream, contentType, fileName)` from `Monica.Application`. Position seekable streams at the beginning and transfer ownership to the HTTP response.
+
+Inspect operation bindings and role placement first when a URL is missing. For authorization, validation or transaction behavior, inspect the [execution pipeline plan](../../monica-infra-execution/references/execution-pipeline.md).

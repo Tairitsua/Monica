@@ -11,4 +11,4 @@ Keep the standard payload, classification and forwarding rules in `$monica-infra
 
 ## Verification
 
-Runtime and serialization contracts live in `tests/Test.Monica.Hosting/Core/Results/ResultContractTests.cs`. Forbidden conversions and supported syntax are exercised by `tests/Test.Monica.Analyzers/AutoController/ResultApiCompilationTests.cs`. Verify string payloads, nullable data, Created status, failure reports, metadata copying, HTTP/local forwarding, rollback, and the distinction between an empty successful page and a failure.
+Runtime and serialization contracts live in `tests/Test.Monica.Hosting/Core/Results/ResultContractTests.cs`. Forbidden conversions and valid factory signatures are covered by `tests/Test.Monica.Analyzers/Operations/ResultApiCompilationTests.cs`. Verify string payloads, nullable data, Created status, failure reports, metadata copying, HTTP/local forwarding, rollback, and the distinction between an empty successful page and a failure.

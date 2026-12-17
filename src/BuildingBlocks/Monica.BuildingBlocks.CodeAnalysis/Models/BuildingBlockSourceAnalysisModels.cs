@@ -14,8 +14,8 @@ public static class BuildingBlockSourceAnalysisContract
     /// <summary>Building-block kinds the current source classifier can produce.</summary>
     public static IReadOnlySet<SourceBuildingBlockKind> DiscoverableKinds { get; } = new[]
     {
-        SourceBuildingBlockKind.ApplicationRequestHandler,
-        SourceBuildingBlockKind.CrudApplicationService,
+        SourceBuildingBlockKind.Operation,
+        SourceBuildingBlockKind.ApplicationContract,
         SourceBuildingBlockKind.DomainService,
         SourceBuildingBlockKind.Repository,
         SourceBuildingBlockKind.DomainEvent,
@@ -24,9 +24,7 @@ public static class BuildingBlockSourceAnalysisContract
         SourceBuildingBlockKind.Seeder,
         SourceBuildingBlockKind.RecurringJob,
         SourceBuildingBlockKind.TriggeredJob,
-        SourceBuildingBlockKind.HttpApi,
         SourceBuildingBlockKind.Entity,
-        SourceBuildingBlockKind.RequestDto,
         SourceBuildingBlockKind.Configuration,
         SourceBuildingBlockKind.HostedService
     }.ToFrozenSet();
@@ -45,11 +43,7 @@ public enum SourceBuildingBlockKind
     /// <summary>No kind has been assigned.</summary>
     None = 0,
 
-    /// <summary>Application handler for one mediator request.</summary>
-    ApplicationRequestHandler = 1,
 
-    /// <summary>CRUD application service that participates in automatic controller generation.</summary>
-    CrudApplicationService = 2,
 
     /// <summary>Domain service.</summary>
     DomainService = 3,
@@ -75,8 +69,6 @@ public enum SourceBuildingBlockKind
     /// <summary>Triggered job.</summary>
     TriggeredJob = 10,
 
-    /// <summary>HTTP API.</summary>
-    HttpApi = 11,
 
     /// <summary>gRPC API.</summary>
     GrpcApi = 12,
@@ -93,14 +85,16 @@ public enum SourceBuildingBlockKind
     /// <summary>Entity or aggregate.</summary>
     Entity = 16,
 
-    /// <summary>Request DTO.</summary>
-    RequestDto = 17,
 
     /// <summary>Configuration model.</summary>
     Configuration = 18,
 
     /// <summary>Host-managed long-running or lifecycle service.</summary>
-    HostedService = 19
+    HostedService = 19,
+    /// <summary>Executable application methods.</summary>
+    Operation = 20,
+    /// <summary>Published typed application contract.</summary>
+    ApplicationContract = 21
 }
 
 /// <summary>Severity assigned to a source-analysis diagnostic.</summary>

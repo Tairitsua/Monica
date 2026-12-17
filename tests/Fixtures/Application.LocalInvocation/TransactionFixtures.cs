@@ -29,14 +29,17 @@ using Test.Monica.Application.PublishedLanguages.DomainTesting.Requests;
 
 namespace Test.Monica.Application;
 
-internal class TransactionFactory(bool sharedConnection = true, bool application = true) : MonicaTestApplicationFactory<CommandHandlerCoordinate>
+internal class TransactionFactory(bool sharedConnection = true, bool application = true) : MonicaTestApplicationFactory<OperationCoordinate>
 {
+    protected override IEnumerable<System.Reflection.Assembly> TypeDiscoveryAssemblies =>
+        [typeof(OperationStore).Assembly, typeof(global::ApplicationModel.Domain.DomainDeclaration).Assembly];
+
     protected override void ConfigureMonica(IMonicaBuilder builder)
     {
         builder.AddAuthentication(options => options.Secret = "test-only-jwt-signing-secret");
         if (application) builder.AddApplication();
         builder.AddAuthorization(auth => auth.AddPermissions("Testing", PermissionScope.Application, p => p.Read("Testing.Identity")));
-        builder.AddApiClient().ConfigDomainInfoProvider(new TestingRpcDomains()).UseLocalTransport();
+        builder.AddTestingOperations<TransactionManifest>();
         builder.AddEventBus().UseNoOpDistributedEventBus();
         builder.AddRepository()
             .AddRepositoryDbContext<TransactionPrimaryContext>((_, options) => options.UseSqlite("Data Source=unused"))
@@ -94,11 +97,11 @@ public sealed class TransactionLedger
     public CancellationTokenSource? ChildCancellation { get; set; }
 }
 
-public sealed class CommandHandlerCoordinate(TransactionPrimaryContext db, TransactionScope scope, TransactionLedger ledger,
-    ITestingCommandApi commands, ITestingQueryApi queries) : ApplicationRequestHandler<CommandCoordinate, Result<TransactionReceipt>>
+public sealed class OperationCoordinate(TransactionPrimaryContext db, TransactionScope scope, TransactionLedger ledger,
+    IContractTransactionChild commands, IContractTransactionScope queries) : IContractCoordinate
 {
     [ExecutionTransaction(ExecutionTransactionMode.Automatic, DbContextTypes = [typeof(TransactionPrimaryContext)])]
-    public override async Task<Result<TransactionReceipt>> Handle(CommandCoordinate request, CancellationToken cancellationToken)
+    public async Task<Result<TransactionReceipt>> Coordinate(CommandCoordinate request, CancellationToken cancellationToken)
     {
         ledger.ParentScope = scope.Id;
         db.Entries.Add(new OperationEntry { Name = "parent" });
@@ -117,12 +120,11 @@ public sealed class CommandHandlerCoordinate(TransactionPrimaryContext db, Trans
     }
 }
 
-public sealed class CommandHandlerTransactionChild(TransactionSecondaryContext db, TransactionScope scope,
-    TransactionLedger ledger, ITestingQueryApi queries, ICallerPrincipalResolver principal)
-    : ApplicationRequestHandler<CommandTransactionChild, Result<TransactionReceipt>>
+public sealed class OperationTransactionChild(TransactionSecondaryContext db, TransactionScope scope,
+    TransactionLedger ledger, IContractTransactionScope queries, ICallerPrincipalResolver principal) : IContractTransactionChild
 {
     [ExecutionTransaction(ExecutionTransactionMode.Automatic, DbContextTypes = [typeof(TransactionSecondaryContext)])]
-    public override async Task<Result<TransactionReceipt>> Handle(CommandTransactionChild request, CancellationToken cancellationToken)
+    public async Task<Result<TransactionReceipt>> TransactionChild(CommandTransactionChild request, CancellationToken cancellationToken)
     {
         ledger.ChildCalls++;
         ledger.ChildExecutions.Add((scope, cancellationToken));
@@ -136,9 +138,9 @@ public sealed class CommandHandlerTransactionChild(TransactionSecondaryContext d
     }
 }
 
-public sealed class QueryHandlerTransactionScope(TransactionScope scope, TransactionLedger ledger) : ApplicationRequestHandler<QueryTransactionScope, Result<Guid>>
+public sealed class OperationTransactionScope(TransactionScope scope, TransactionLedger ledger) : IContractTransactionScope
 {
-    public override async Task<Result<Guid>> Handle(QueryTransactionScope request, CancellationToken cancellationToken)
+    public async Task<Result<Guid>> TransactionScope(QueryTransactionScope request, CancellationToken cancellationToken)
     {
         if (request.Cancel)
         {
@@ -156,7 +158,7 @@ public sealed record ForeignTransactionNotice;
 public sealed record TransactionCompleted;
 
 [Inbox("transaction.receiver")]
-public sealed class TransactionNoticeHandler(ITestingCommandApi commands, IDistributedEventBus bus, TransactionScope scope, TransactionLedger ledger)
+public sealed class TransactionNoticeHandler(IContractTransactionChild commands, IDistributedEventBus bus, TransactionScope scope, TransactionLedger ledger)
     : IDistributedEventHandler<ForeignTransactionNotice>
 {
     [ExecutionTransaction(ExecutionTransactionMode.Automatic, DbContextTypes = [typeof(TransactionPrimaryContext)])]

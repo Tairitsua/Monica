@@ -18,7 +18,7 @@ using Monica.Configuration.Exceptions;
 using Monica.Configuration.Facades;
 using Monica.Configuration.Models;
 using Monica.Core.ApplicationRoles;
-using Monica.Core.Mediator;
+using Monica.Core.Results;
 using Monica.Core.Modularity.Abstractions;
 using Monica.Core.TypeDiscovery.Abstractions;
 using Monica.Modules;
@@ -68,12 +68,11 @@ public sealed class RoleStartupPreflightTests
         foreach (var boundary in held)
             Assert.Equal(ActivationMode.Disabled, activation.GetActivation(typeof(object), boundary, typeof(Worker)));
         await using var scope = app.CreateScope(TestContext.Current.CancellationToken);
-        var mediator = scope.Resolve<IMediator>();
-        Assert.Equal("api", await mediator.Send(new ApiQuery(), scope.CancellationToken));
-        var refusal = await Assert.ThrowsAsync<RoleUnavailableException>(() => mediator.Send(new OrdinaryQuery(), scope.CancellationToken));
-        Assert.Equal(WORKER_ROLE, refusal.RoleId);
-        var localOnly = await Assert.ThrowsAsync<RoleUnavailableException>(() => mediator.Send(new PrivateWorkerQuery(), scope.CancellationToken));
-        Assert.Equal(WORKER_ROLE, localOnly.RoleId);
+        Assert.Equal("api", (await scope.Resolve<IContractApi>().ReadAsync(new(), scope.CancellationToken)).Data);
+        var refusal = await scope.Resolve<IContractWorker>().OrdinaryAsync(new(), scope.CancellationToken);
+        Assert.Equal(ResultStatus.ServiceUnavailable, refusal.Status);
+        var localOnly = await scope.Resolve<IContractPrivateWorker>().PrivateAsync(new(), scope.CancellationToken);
+        Assert.Equal(ResultStatus.ServiceUnavailable, localOnly.Status);
 
         app.Services.GetRequiredService<IConfiguration>()["WorkerStartup:Attempts"] = "4";
         var repairedCandidate = roles.GetSnapshot(true).Roles.Single(role => role.RoleId == WORKER_ROLE);
@@ -219,8 +218,7 @@ public sealed class RoleStartupPreflightTests
         await coordinator.ReportRuntimeResourceFaultAsync(WORKER_ROLE, false, fault, token);
         Assert.Equal(RoleHealthStatus.Degraded, health.GetSnapshot().Roles.Single(role => role.RoleId == WORKER_ROLE).Status);
         await using var scope = app.CreateScope(token);
-        var mediator = scope.Resolve<IMediator>();
-        Assert.Equal("required", await mediator.Send(new RoleQuery(), token));
+        Assert.Equal("required", (await scope.Resolve<IContractWorker>().RequiredAsync(new(), token)).Data);
 
         coordinator.ReportRuntimeResourceFault(WORKER_ROLE, true, fault);
         Assert.True(health.IsRoleFaulted(WORKER_ROLE));
@@ -232,7 +230,7 @@ public sealed class RoleStartupPreflightTests
             var policy = app.Services.GetRequiredService<ITypeActivationPolicy>();
             Assert.Contains(WORKER_ROLE, policy.SuspendedWorkloadOwners);
             Assert.DoesNotContain(WORKER_ROLE, policy.ActiveWorkloadOwners!);
-            await Assert.ThrowsAsync<RoleUnavailableException>(() => mediator.Send(new PrivateWorkerQuery(), token));
+            Assert.Equal(ResultStatus.ServiceUnavailable, (await scope.Resolve<IContractPrivateWorker>().PrivateAsync(new(), token)).Status);
             Assert.False(health.IsRoleFaulted(API_ROLE));
         }
         finally { drain.Release.TrySetResult(); }
@@ -272,7 +270,7 @@ public sealed class RoleStartupPreflightTests
         Assert.DoesNotContain("startup diagnostic fixture", evidence.Summary);
         Assert.Contains(nameof(FailingStartupService), evidence.Summary);
         await using var scope = app.CreateScope(token);
-        Assert.Equal("required", await scope.Resolve<IMediator>().Send(new RoleQuery(), token));
+        Assert.Equal("required", (await scope.Resolve<IContractWorker>().RequiredAsync(new(), token)).Data);
     }
 
     [Fact]
@@ -329,7 +327,7 @@ public sealed class RoleStartupPreflightTests
         internal SharedStartupOptions? SecondRead { get; private set; }
 
         protected override IEnumerable<Assembly> TypeDiscoveryAssemblies =>
-            [typeof(ApiQuery).Assembly, typeof(DomainDeclaration).Assembly, typeof(OrdinaryHandler).Assembly];
+            [typeof(ApiQuery).Assembly, typeof(DomainDeclaration).Assembly, typeof(Worker).Assembly];
 
         protected override void ConfigureHost(WebApplicationBuilder builder)
         {
@@ -371,7 +369,7 @@ public sealed class RoleStartupPreflightTests
             }
             if (earlyScopedRead) builder.GetStartupOptions<WorkerStartupOptions>();
             if (configure is not null) builder.AddHostedService();
-            builder.AddMediator();
+            builder.AddTestRouting();
             builder.AddDependencyInjection();
         }
     }

@@ -1,6 +1,5 @@
 using System.Reflection;
 using AwesomeAssertions;
-using Microsoft.AspNetCore.Mvc;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.EntityFrameworkCore;
@@ -10,10 +9,9 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using Monica.Configuration.Annotations;
-using Monica.Core.Execution.Mvc;
+using Monica.Core.Execution;
 using Monica.Core.HostedService;
 using Monica.Core.HostedService.Abstractions;
-using Monica.Core.Mediator;
 using Monica.Core.Modularity.Annotations;
 using Monica.Core.ObservableInstance.Abstractions;
 using Monica.Core.TypeDiscovery.Models;
@@ -35,7 +33,6 @@ using Monica.Repository.Entity.Abstractions;
 using Monica.Repository.Persistence.Abstractions;
 using Monica.Repository.Persistence.Services;
 using Monica.Application.Abstractions;
-using Monica.WebApi.Crud.Abstractions;
 using Xunit;
 
 namespace Test.Monica.BuildingBlocks.CodeAnalysis.Services;
@@ -73,15 +70,14 @@ public sealed class BuildingBlockSymbolClassifierParityTests
             StringComparer.Ordinal);
 
         sourceUnits.Should().BeEquivalentTo(runtimeUnits);
-        sourceUnits["Samples.SampleDirectController"].Should().BeEquivalentTo(new Classification(
-            SourceBuildingBlockKind.HttpApi,
-            [MvcExecutionPoints.Action.Value]));
-        sourceUnits["Samples.SampleMediatedController"].ExecutionPoints.Should().BeEmpty();
-        sourceUnits["Samples.SampleCrudService"].Kind.Should().Be(SourceBuildingBlockKind.CrudApplicationService);
-        sourceUnits["Samples.CommandCustom"].Should().BeEquivalentTo(new Classification(
-            SourceBuildingBlockKind.ApplicationRequestHandler, [MediatorExecutionPoints.Request.Value]));
-        sourceUnits.Should().NotContainKey("Samples.SampleApplicationInfrastructure");
-        sourceUnits.Should().NotContainKey("Samples.SampleNativeHandler");
+        sourceUnits["Samples.IContractSample"].Should().BeEquivalentTo(new Classification(
+            SourceBuildingBlockKind.ApplicationContract, []));
+        sourceUnits["Samples.OperationSampleDownload"].Should().BeEquivalentTo(new Classification(
+            SourceBuildingBlockKind.Operation, [ApplicationExecutionPoints.Operation.Value]));
+        sourceUnits["Samples.OperationCustom"].Should().BeEquivalentTo(new Classification(
+            SourceBuildingBlockKind.Operation, [ApplicationExecutionPoints.Operation.Value]));
+        sourceUnits.Should().NotContainKey("Samples.SampleRequest");
+        sourceUnits.Should().NotContainKey("Monica.Generated.ContractProxy");
         sourceUnits["Samples.SampleSeeder"].Should().BeEquivalentTo(new Classification(
             SourceBuildingBlockKind.Seeder,
             [SeederExecutionPoints.Run.Value]));
@@ -107,8 +103,6 @@ public sealed class BuildingBlockSymbolClassifierParityTests
             .Be(SourceBuildingBlockKind.DomainService);
         sourceUnits["Samples.SampleConfigurationBase"].Kind.Should()
             .Be(SourceBuildingBlockKind.Configuration);
-        sourceUnits["Samples.SampleNativeRequest"].Kind.Should()
-            .Be(SourceBuildingBlockKind.RequestDto);
         sourceUnits.Should().NotContainKey("Samples.SampleInheritedConfiguration");
         sourceUnits.Values.Select(static unit => unit.Kind).Distinct().Should()
             .BeEquivalentTo(BuildingBlockSourceAnalysisContract.DiscoverableKinds);
@@ -143,19 +137,19 @@ public sealed class BuildingBlockSymbolClassifierParityTests
         var compilation = CreateCompilation(CLASSIFICATION_SOURCE);
         var classifier = new BuildingBlockSymbolClassifier();
 
-        var candidate = classifier.Classify(GetType(compilation, "Samples.CommandCustom"));
+        var candidate = classifier.Classify(GetType(compilation, "Samples.OperationCustom"));
 
         candidate.Should().NotBeNull();
         candidate!.Title.Should().Be("Custom command");
         candidate.Description.Should().Be("Coordinates a custom command.");
         candidate.Owner.Should().Be("Flight Team");
         candidate.Tags.Should().Equal("flight", "command");
-        candidate.RequirementIds.Should().Equal("FIPS-FLIGHT-001", "FIPS-FLIGHT-002");
+        candidate.RequirementIds.Should().Equal("FIPS-FLIGHT-001", "FIPS-FLIGHT-002", "FIPS-FLIGHT-003");
         candidate.HasExplicitMetadata.Should().BeTrue();
-        candidate.ExecutionPoints.Should().Equal(MediatorExecutionPoints.Request.Value);
-        candidate.Dependencies.Select(dependency => dependency.Symbol.Name).Should().Contain(
-            "SampleTypedRequest",
-            "SampleDomainService");
+        candidate.ExecutionPoints.Should().Equal(ApplicationExecutionPoints.Operation.Value);
+        candidate.Dependencies.Select(dependency => dependency.Symbol.Name).Should().Contain("SampleDomainService");
+        classifier.Classify(GetType(compilation, "Samples.SampleContractCaller"))!
+            .Dependencies.Select(dependency => dependency.Symbol.Name).Should().Contain("IContractSample");
         classifier.Classify(GetType(compilation, "Samples.AbstractDomainService")).Should().BeNull();
         classifier.Classify(GetType(compilation, "Samples.GenericDomainService`1")).Should().BeNull();
     }
@@ -166,14 +160,13 @@ public sealed class BuildingBlockSymbolClassifierParityTests
             .Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries);
         var projectAssemblies = new[]
         {
-            typeof(ControllerBase).Assembly.Location,
             typeof(DbContext).Assembly.Location,
             typeof(IServiceScopeFactory).Assembly.Location,
             typeof(IHostedService).Assembly.Location,
             typeof(ILogger).Assembly.Location,
             typeof(NullLogger).Assembly.Location,
             typeof(IOptions<>).Assembly.Location,
-            typeof(ApplicationService).Assembly.Location,
+            typeof(DomainService).Assembly.Location,
             typeof(BuildingBlockMetadataAttribute).Assembly.Location,
             typeof(ConfigurationAttribute).Assembly.Location,
             typeof(MoHostedService).Assembly.Location,
@@ -185,9 +178,7 @@ public sealed class BuildingBlockSymbolClassifierParityTests
             typeof(RecurringJob).Assembly.Location,
             typeof(IEntity).Assembly.Location,
             typeof(IRepository<>).Assembly.Location,
-            typeof(ICrudApplicationService).Assembly.Location,
-            typeof(IDistributedEventHandler<>).Assembly.Location,
-            typeof(MediatedControllerAttribute).Assembly.Location
+            typeof(IDistributedEventHandler<>).Assembly.Location
         };
         var references = trustedAssemblies.Concat(projectAssemblies)
             .Distinct(StringComparer.OrdinalIgnoreCase)
@@ -241,15 +232,12 @@ public sealed class BuildingBlockSymbolClassifierParityTests
         using System;
         using System.Threading;
         using System.Threading.Tasks;
-        using Microsoft.AspNetCore.Mvc;
         using Microsoft.EntityFrameworkCore;
         using Microsoft.Extensions.DependencyInjection;
         using Microsoft.Extensions.Hosting;
         using Microsoft.Extensions.Logging;
         using Microsoft.Extensions.Options;
         using Monica.Configuration.Annotations;
-        using Monica.Core.Execution.Mvc;
-        using Monica.Core.Mediator;
         using Monica.Core.HostedService.Abstractions;
         using Monica.Core.Modularity.Annotations;
         using Monica.Core.ObservableInstance.Abstractions;
@@ -264,45 +252,56 @@ public sealed class BuildingBlockSymbolClassifierParityTests
         using Monica.Repository.Persistence.Abstractions;
         using Monica.Repository.Persistence.Services;
         using Monica.Application.Abstractions;
-        using Monica.ApplicationModel.Abstractions;
-        using Monica.WebApi.Crud.Abstractions;
+        using Monica.Core.Results;
 
-        namespace Samples;
-
-        public sealed class SampleRequest : IResultRequest { }
-        public sealed class SampleTypedRequest : IResultRequest<string> { }
-        public sealed class SampleNativeRequest : IRequest<byte[]> { }
-        public sealed class QueryHandlerDownload : ApplicationRequestHandler<SampleNativeRequest, byte[]>
+        namespace Monica.Generated
         {
-            public override Task<byte[]> Handle(SampleNativeRequest request, CancellationToken cancellationToken)
-                => Task.FromResult(Array.Empty<byte>());
+            public sealed class ContractProxy : Samples.IContractSample
+            {
+                public Task<Result<string>> RunAsync(Samples.SampleRequest request, CancellationToken cancellationToken)
+                    => Task.FromResult(Result.Success("proxy"));
+            }
         }
 
-        public abstract class OurApplicationRequestHandler<TRequest, TResponse> : ApplicationRequestHandler<TRequest, TResponse>
-            where TRequest : IRequest<TResponse> { }
+        namespace Samples
+        {
+        public sealed class SampleRequest { }
+
+        [ApplicationContract("Ordering", "ordering.samples")]
+        public interface IContractSample
+        {
+            [CommandOperation]
+            [LocalOnly]
+            Task<Result<string>> RunAsync(SampleRequest request, CancellationToken cancellationToken);
+        }
+
+        [OperationGroup("sample-download")]
+        public sealed class OperationSampleDownload
+        {
+            [QueryOperation]
+            [PublicHttp(ApiHttpMethod.Get, "")]
+            public Task<Result<byte[]>> DownloadAsync(CancellationToken cancellationToken)
+                => Task.FromResult(Result.Success(Array.Empty<byte>()));
+        }
 
         [BuildingBlockMetadata("  Custom command  ", Owner = " Flight Team ",
             Description = " Coordinates a custom command. ", Tags = [" flight ", "FLIGHT", "command"])]
         [BuildingBlockRequirement(" FIPS-FLIGHT-001 ")]
         [BuildingBlockRequirement("fips-flight-001")]
         [BuildingBlockRequirement("FIPS-FLIGHT-002")]
-        public sealed class CommandCustom(SampleDomainService service)
-            : OurApplicationRequestHandler<SampleTypedRequest, Monica.Core.Results.Result<string>>
+        public sealed class OperationCustom(SampleDomainService service) : IContractSample
         {
-            public override Task<Monica.Core.Results.Result<string>> Handle(
-                SampleTypedRequest request,
-                CancellationToken cancellationToken) => throw new NotImplementedException();
+            [BuildingBlockRequirement(" FIPS-FLIGHT-003 ")]
+            public Task<Result<string>> RunAsync(SampleRequest request, CancellationToken cancellationToken)
+                => throw new NotImplementedException();
         }
 
-        public sealed class SampleCrudService : ApplicationService, ICrudApplicationService { }
-        public sealed class SampleApplicationInfrastructure : ApplicationService { }
-        public sealed class SampleNativeHandler : IRequestHandler<SampleNativeRequest, byte[]>
+        public sealed class SampleContractCaller(IContractSample contract) : DomainService
         {
-            public Task<byte[]> Handle(SampleNativeRequest request, CancellationToken cancellationToken)
-                => Task.FromResult(Array.Empty<byte>());
+            public Task<Result<string>> ExecuteAsync(SampleRequest request, CancellationToken cancellationToken)
+                => contract.RunAsync(request, cancellationToken);
         }
-        public sealed class SampleDirectController : ControllerBase { }
-        [MediatedController] public sealed class SampleMediatedController : ControllerBase { }
+
         [Configuration(DisplayName = "Options")] public sealed class SampleOptions { }
         [Configuration(DisplayName = "Base options")] public class SampleConfigurationBase { }
         public sealed class SampleInheritedConfiguration : SampleConfigurationBase { }
@@ -372,6 +371,7 @@ public sealed class BuildingBlockSymbolClassifierParityTests
             : MoBackgroundService(observableInstances, options, scopeFactory, logger)
         {
             protected override Task ExecuteBackgroundAsync(CancellationToken stoppingToken) => Task.CompletedTask;
+        }
         }
         """;
 }

@@ -52,7 +52,7 @@ public abstract class DiscoveryComponent : ComponentBase
 
     private protected static string RoutingRole(string route) => route switch
     {
-        "remote-runonrole" => "primary", "remote-artifact" => "third", "local-runonrole" => "info", _ => "neutral"
+        "remote-active-owner" => "primary", "remote-artifact" => "third", "local-active-owner" => "info", _ => "neutral"
     };
 
     private protected static string EndpointRole(string status) => status switch

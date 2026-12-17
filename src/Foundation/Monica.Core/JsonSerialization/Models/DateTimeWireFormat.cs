@@ -51,7 +51,8 @@ public sealed class DateTimeWireFormat
     /// <returns>The invariant wire representation.</returns>
     public string Format(DateTime value) => value.ToString(Pattern, CultureInfo.InvariantCulture);
 
-    internal static bool TryParse(string? value, out DateTime result)
+    /// <summary>Parses an invariant wall-clock input with either supported date and time separator.</summary>
+    public static bool TryParse(string? value, out DateTime result)
     {
         return DateTime.TryParseExact(
             value,

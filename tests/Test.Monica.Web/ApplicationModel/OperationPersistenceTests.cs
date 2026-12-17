@@ -6,7 +6,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Monica.ApplicationModel.Abstractions;
 using Monica.ApplicationModel.Models;
 using Monica.Core.Execution;
-using Monica.Core.Mediator;
+using Monica.Core.Results;
 using Monica.Core.Modularity.Abstractions;
 using Monica.EventBus.Abstractions;
 using Monica.EventBus.Models;
@@ -47,10 +47,9 @@ public sealed class OperationPersistenceTests
         await using var app = await new PersistenceFactory().CreateAsync(cancellationToken: TestContext.Current.CancellationToken);
         await using (var scope = app.CreateScope(TestContext.Current.CancellationToken))
         {
-            var mediator = scope.Resolve<IMediator>();
-            if (history) Assert.Equal(1, await mediator.Send(new StoreHistory(), TestContext.Current.CancellationToken));
-            else if (fail) await Assert.ThrowsAsync<InvalidOperationException>(() => mediator.Send(new StoreOrder(true), TestContext.Current.CancellationToken));
-            else Assert.Equal(1, await mediator.Send(new StoreOrder(false), TestContext.Current.CancellationToken));
+                if (history) Assert.Equal(1, (await scope.Resolve<IContractStore>().HistoryAsync(new(), TestContext.Current.CancellationToken)).Data);
+            else if (fail) Assert.Equal(ResultStatus.InternalError, (await scope.Resolve<IContractStore>().StoreAsync(new(true), TestContext.Current.CancellationToken)).Status);
+            else Assert.Equal(1, (await scope.Resolve<IContractStore>().StoreAsync(new(false), TestContext.Current.CancellationToken)).Data);
         }
         await app.VerifyAsync<OrderingContext>(async (db, ct) => Assert.Equal(currentRows, await db.Orders.CountAsync(ct)), TestContext.Current.CancellationToken);
         await app.VerifyAsync<OrderingHistoryContext>(async (db, ct) => Assert.Equal(historyRows, await db.Orders.CountAsync(ct)), TestContext.Current.CancellationToken);
@@ -73,7 +72,7 @@ public sealed class OperationPersistenceTests
                 };
             });
             builder.AddAuthentication(options => options.Secret = "test-only-jwt-signing-secret");
-            builder.AddApplication();
+            builder.AddTestRouting();
             builder.AddEventBus().UseNoOpDistributedEventBus();
             builder.AddRepository()
                 .AddRepositoryDbContext<OrderingContext>((_, db) => db.UseSqlite("Data Source=unused"))

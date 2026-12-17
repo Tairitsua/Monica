@@ -39,7 +39,7 @@ public sealed class TransactionBoundaryTests
         var token = TestContext.Current.CancellationToken;
         await using var app = await new TransactionFactory().CreateAsync(cancellationToken: token);
         await using var caller = app.CreateScope(token);
-        var result = await caller.Resolve<ITestingCommandApi>().Coordinate(new(FailParent: failParent, FailChild: failChild), token);
+        var result = await caller.Resolve<IContractCoordinate>().Coordinate(new(FailParent: failParent, FailChild: failChild), token);
         Assert.Equal(rows == 0 ? ResultStatus.InternalError : ResultStatus.Ok, result.Status);
         if (rows > 0 && !failChild)
         {
@@ -55,7 +55,7 @@ public sealed class TransactionBoundaryTests
         var token = TestContext.Current.CancellationToken;
         await using var app = await new TransactionFactory(sharedConnection: false).CreateAsync(cancellationToken: token);
         await using var caller = app.CreateScope(token);
-        var result = await caller.Resolve<ITestingCommandApi>().Coordinate(new(), token);
+        var result = await caller.Resolve<IContractCoordinate>().Coordinate(new(), token);
         Assert.Equal(ResultStatus.InternalError, result.Status);
         Assert.Equal(0, app.Services.GetRequiredService<TransactionLedger>().ChildCalls);
         await AssertRowsAsync(app, 0, 0);
@@ -71,7 +71,7 @@ public sealed class TransactionBoundaryTests
         await using var caller = app.CreateScope(token);
         using var identity = app.Services.GetRequiredService<CallerPrincipalScope>().Use(
             new ClaimsPrincipal(new ClaimsIdentity([new Claim(ClaimTypes.Name, "original-caller")], "test")));
-        var result = await caller.Resolve<ITestingCommandApi>()
+        var result = await caller.Resolve<IContractCoordinate>()
             .Coordinate(new(Independent: true, FailParent: true, CallOriginalAfterView: callOriginalAfterView), token);
         Assert.Equal(ResultStatus.InternalError, result.Status);
         var ledger = app.Services.GetRequiredService<TransactionLedger>();
@@ -91,7 +91,7 @@ public sealed class TransactionBoundaryTests
         var token = TestContext.Current.CancellationToken;
         await using var app = await new TransactionFactory(sharedConnection: false).CreateAsync(cancellationToken: token);
         await using var caller = app.CreateScope(token);
-        var result = await caller.Resolve<ITestingCommandApi>().Coordinate(new(Independent: true, FailChild: true), token);
+        var result = await caller.Resolve<IContractCoordinate>().Coordinate(new(Independent: true, FailChild: true), token);
         Assert.Equal(ResultStatus.Ok, result.Status);
         Assert.True(app.Services.GetRequiredService<TransactionLedger>().ParentRestored);
         await AssertRowsAsync(app, 1, 1);
@@ -149,7 +149,7 @@ public sealed class TransactionBoundaryTests
         await using var caller = app.CreateScope(token);
         using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(token);
         app.Services.GetRequiredService<TransactionLedger>().ChildCancellation = cancellation;
-        var queries = caller.Resolve<ITestingQueryApi>();
+        var queries = caller.Resolve<IContractTransactionScope>();
         await caller.Resolve<IUnitOfWorkManager>().RunAsync(async () =>
         {
             await Assert.ThrowsAnyAsync<OperationCanceledException>(() => queries.WithTransaction(ApiTransaction.Independent)

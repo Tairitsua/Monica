@@ -3,9 +3,7 @@ using Monica.Core.Authorization.Models;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Monica.WebApi.Swagger;
-using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.ApiExplorer;
-using Microsoft.AspNetCore.Mvc.ApplicationModels;
 using Microsoft.Extensions.DependencyInjection;
 using Monica.ApplicationModel.Abstractions;
 using Monica.Core;
@@ -20,7 +18,7 @@ namespace Monica.Modules;
 
 /// <summary>Registers first-party OpenAPI 3.0 documents for the host.</summary>
 /// <remarks>
-/// Generation uses the HTTP and MVC JSON contract already frozen by ModuleJsonSerialization.
+/// Generation uses the HTTP JSON contract already frozen by ModuleJsonSerialization.
 /// The .NET 10 JsonSchemaExporter does not support ReferenceHandler.Preserve; do not enable it
 /// in hosts that publish OpenAPI documents.
 /// </remarks>
@@ -39,8 +37,7 @@ public class ModuleSwagger : MonicaModule<ModuleSwaggerOption>, IWebHostRequired
 
     public override void ConfigureServices(ModuleContext<ModuleSwaggerOption> context)
     {
-        // Plain generated MVC controllers need a default visibility policy; explicit controller/action settings win.
-        context.Services.Configure<MvcOptions>(options => options.Conventions.Add(new ApiExplorerVisibilityConvention()));
+        context.Services.AddEndpointsApiExplorer();
         var catalog = new SwaggerDocumentCatalog(Option, Application.Application, Logger,
             Application.TypeActivation as IApplicationModel);
         var documentation = Option.DisableXmlDocumentation ? null : OpenApiXmlDocumentation.Load(
@@ -56,12 +53,6 @@ public class ModuleSwagger : MonicaModule<ModuleSwaggerOption>, IWebHostRequired
             endpoints.MapOpenApi(SwaggerRoutes.DEFAULT_ROUTE + "/{documentName}/swagger.json")
                 .WithMetadata(new OperationalAccessContract())
                 .RequirePermission(SwaggerPermissions.View));
-
-    private sealed class ApiExplorerVisibilityConvention : IApplicationModelConvention
-    {
-        public void Apply(Microsoft.AspNetCore.Mvc.ApplicationModels.ApplicationModel application) =>
-            application.ApiExplorer.IsVisible ??= true;
-    }
 }
 
 public static class ModuleSwaggerBuilderExtensions
@@ -129,7 +120,7 @@ public class ModuleSwaggerOption : ModuleOptions<ModuleSwagger>
     /// <summary>
     /// Optional endpoint-to-document override. Return a registered document name to force the document, or <see langword="null"/> to fall through to the default resolution chain.
     /// </summary>
-    /// <remarks>Recognized API Explorer groups follow this override, then framework ownership, compiled operation or controller role ownership, and the default business document.</remarks>
+    /// <remarks>Recognized API Explorer groups follow this override, then framework ownership, compiled operation or handler role ownership, and the default business document.</remarks>
     public Func<ApiDescription, string?>? DocumentNameResolver { get; set; }
 
     /// <summary>

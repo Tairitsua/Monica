@@ -13,6 +13,9 @@ public sealed class ExecutionFeatureCollection
 {
     private Dictionary<Type, object>? _features;
 
+    /// <summary>Gets the identity reserved by an adapter that enters a scope before pipeline dispatch.</summary>
+    public Guid? InvocationId { get; init; }
+
     /// <summary>
     /// Gets the number of registered features.
     /// </summary>

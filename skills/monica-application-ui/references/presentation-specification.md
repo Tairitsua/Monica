@@ -29,7 +29,7 @@ src/
 └── Shared/
     ├── Platform.Infrastructure/ # Only when product technical code has shared owners
     ├── Platform.Protocol/
-    │   └── PublishedLanguages/DomainDelivery/{Requests,Models}/
+    │   └── PublishedLanguages/DomainDelivery/{Contracts,Requests,Models}/
     ├── Platform.Foundation/ # Optional independent helpers
     └── Platform.Testing/        # Optional shared test support
 ```
@@ -42,9 +42,9 @@ Create only useful folders. Host names are illustrative; an existing executable 
 | Presentation | Platform.Protocol and selected Monica UI/component packages |
 | Backend projects | The unified domain/role dependency graph |
 
-The explicit new edges are `AppHost -> Presentation` and `Presentation -> Platform.Protocol`. Presentation must not reference `Domains.*`, `Roles.*`, backend Infrastructure implementations, or host composition. Backend projects must not reference presentation. Public CLR visibility does not authorize consuming entities, DbContexts, repositories or handler implementations from UI. Protocol carries contracts without provider/UI registration or environment files; whole-host UI choices remain in Composition.
+The explicit new edges are `AppHost -> Presentation` and `Presentation -> Platform.Protocol`. Use the published interfaces and their DTOs from presentation. The backend owns operation implementations, entities, persistence, and domain rules. Protocol carries the shared contracts. Put host-wide UI choices in Composition.
 
-The Interactive Server profile does not establish WebAssembly compatibility for every published contract dependency. A browser client requires a compatible contract closure or generated DTO/client boundary. A separate server UI uses generated application APIs; it does not load remote backend implementations. An admitted server can invoke `[ApplicationOperation]` across hosts. Never distribute internal service credentials to a browser. Browser-facing REST calls require `[HttpEndpoint]` and their own authorization. Do not add a BFF, client-abstraction project or independent deployment without an actual consumer need.
+A separate server UI calls application contract methods through generated clients. It can invoke an `[InternalOperation]` when the receiver admits its service credentials and authorizes its caller. Keep those credentials on the server. Browser clients use `[PublicHttp]` endpoints with their own authorization and require browser-compatible DTOs and transport. Choose another deployment boundary when the product has a consumer that needs it.
 
 ## Ownership
 

@@ -33,4 +33,8 @@
     <ProjectReference Include="../../../../../src/Foundation/Monica.Core.UI/Monica.Core.UI.csproj" />
     <ProjectReference Include="../../../../../src/Web/Monica.WebApi.UI/Monica.WebApi.UI.csproj" />
   </ItemGroup>
+  <PropertyGroup>
+    <MonicaExportOperationManifest>true</MonicaExportOperationManifest>
+  </PropertyGroup>
+  <Import Project="../../../../../src/Tooling/Monica.Generators/build/Monica.ApplicationCatalog.targets" />
 </Project>

@@ -12,6 +12,7 @@
     <ProjectReference Include="../../src/BuildingBlocks/Monica.BuildingBlocks.CodeAnalysis/Monica.BuildingBlocks.CodeAnalysis.csproj" />
     <ProjectReference Include="../../src/Tooling/Monica.Generators/Monica.Generators.csproj" />
     <ProjectReference Include="../Fixtures/SignalR.Realtime/SignalR.Realtime.csproj" />
+    <ProjectReference Include="../Fixtures/ResourceQuery.Role/ResourceQuery.Role.csproj" />
     <ProjectReference Include="../../src/Configuration/Monica.Configuration/Monica.Configuration.csproj" />
     <ProjectReference Include="../../src/Hosting/Monica.ServiceDiscovery/Monica.ServiceDiscovery.csproj" />
     <Using Include="Monica.Testing.Persistence" />
@@ -21,7 +22,7 @@
     <ProjectReference Include="../../src/Application/Monica.Authority/Monica.Authority.csproj" />
     <ProjectReference Include="../../src/BuildingBlocks/Monica.BuildingBlocks/Monica.BuildingBlocks.csproj" />
     <ProjectReference Include="../../src/Web/Monica.WebApi/Monica.WebApi.csproj" />
-    <ProjectReference Include="../../src/Web/Monica.WebApi.Crud/Monica.WebApi.Crud.csproj" />
+    <ProjectReference Include="../../src/Application/Monica.ModelQuery/Monica.ModelQuery.csproj" />
     <ProjectReference Include="../Fixtures/Application.LocalInvocation/Application.LocalInvocation.csproj" />
     <ProjectReference Include="../Fixtures/ApplicationInvocation.Role/ApplicationInvocation.Role.csproj" />
     <ProjectReference Include="../Fixtures/ApplicationModel.Api/ApplicationModel.Api.csproj" />
@@ -35,7 +36,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <Compile Include="../Test.Monica.Analyzers/AutoController/GeneratorTestHarness.cs" Link="ChangeTracking/GeneratorTestHarness.cs" />
+    <Compile Include="../Test.Monica.Analyzers/Operations/GeneratorTestHarness.cs" Link="ChangeTracking/GeneratorTestHarness.cs" />
     <PackageReference Include="Microsoft.CodeAnalysis.CSharp" />
     <PackageReference Include="AwesomeAssertions" />
     <PackageReference Include="coverlet.collector">

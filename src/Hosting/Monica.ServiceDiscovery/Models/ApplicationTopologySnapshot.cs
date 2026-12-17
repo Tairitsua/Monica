@@ -21,7 +21,7 @@ public sealed record ApplicationTopologySnapshot(bool IsAvailable, IReadOnlyList
 public sealed record DomainDependencyInfo(string SourceDomainId, string? SourceRoleId, string TargetDomainId,
     string TargetRoleId, string Operation, string SourceType)
 {
-    /// <summary>The required active role, when the contract uses RunOnRole.</summary>
+    /// <summary>The owning role when the operation requires active placement.</summary>
     public string? RequiredRole { get; init; }
 
     /// <summary>Whether the querying executable has the exact target handler binding.</summary>

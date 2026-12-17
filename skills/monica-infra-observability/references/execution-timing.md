@@ -20,5 +20,6 @@ monica.AddExecutionTiming().UseBackgroundBatchAggregation();
 `AddExecutionTimingUI()` exposes `/execution-timing` (`AutoRefreshIntervalMs` defaults to `2000 ms`; non-positive selects manual refresh; pausing stops polling, not recording). The completed and running registers have separate query and page keys (`q`/`page` and `rq`/`rpage`). Changing either search resets only its own page. Timestamps follow `$monica-ui-components` (`references/time-display.md`).
 
 - **Exact identities:** `OperationKey` identifies completed aggregates (`?op=<key>`) and `InvocationId` identifies running invocations (`?inv=<id>`).
+- The `Application operations` filter selects `application.operation` samples from typed clients and HTTP receivers. Timing results carry the execution point separately from the operation key.
 - **Drift signals:** require ≥3 completed samples and a positive mean (spike: ≥2× mean and ≥50 ms slower; lingering running call: ≥1 s and ≥2× mean).
 - **Scope caveats:** counts accumulate per host without outcome splits; summary **mean of key means** weights each key equally; rates divide cumulative completions by minutes since first completion (minimum 1 min); allocation is optional (`null` ≠ zero), and percentiles/history are not tracked.

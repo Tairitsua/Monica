@@ -8,4 +8,5 @@ internal readonly record struct ExecutionTimingCompletedSample(
     string DisplayName,
     long DurationMs,
     DateTimeOffset RecordedAt,
-    long? MemoryBytes);
+    long? MemoryBytes,
+    string? ExecutionPoint);

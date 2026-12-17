@@ -1,5 +1,3 @@
-using Microsoft.AspNetCore.Mvc;
-
 namespace Monica.ChainTracing.Services.Support;
 
 public static class ChainTracingResultHelper
@@ -21,20 +19,5 @@ public static class ChainTracingResultHelper
             return genericArg?.Name ?? type.Name;
         }
         return type.Name;
-    }
-    /// <summary>
-    /// Extracts the underlying result object from an <see cref="IActionResult" />.
-    /// </summary>
-    /// <param name="result">The action result.</param>
-    /// <returns>The extracted payload, or the original result when no wrapper is recognized.</returns>
-    public static object? ExtractResult(IActionResult? result)
-    {
-        return result switch
-        {
-            ObjectResult objectResult => objectResult.Value,
-            JsonResult jsonResult => jsonResult.Value,
-            ContentResult contentResult => contentResult.Content,
-            _ => result
-        };
     }
 }

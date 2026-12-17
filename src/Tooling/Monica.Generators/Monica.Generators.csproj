@@ -14,9 +14,9 @@
 		<DevelopmentDependency>true</DevelopmentDependency>
 		<SuppressDependenciesWhenPacking>true</SuppressDependenciesWhenPacking>
 		<IncludeSymbols>false</IncludeSymbols>
-		<PackageDescription>Analyzer-only source generators for request-owned HTTP controllers, API clients, application metadata, and entity change data.</PackageDescription>
-		<PackageReleaseNotes>Generates request-owned API callers and receivers, role ownership exports, and lightweight product catalogs for selective application hosts. Catalog build assets stay under intermediate output directories. Includes generation of entity change data and application of tracked changes.</PackageReleaseNotes>
-		<PackageTags>monica;dotnet;roslyn;source-generator;aspnetcore;invocation;api-controller;cqrs</PackageTags>
+		<PackageDescription>Analyzer-only source generators for operation contracts, method bindings, API clients, application metadata, and entity change data.</PackageDescription>
+		<PackageReleaseNotes>Generates typed application clients and operation bindings, role ownership exports, and lightweight product catalogs for selective application hosts. Catalog build assets stay under intermediate output directories. Includes generation of entity change data and application of tracked changes.</PackageReleaseNotes>
+		<PackageTags>monica;dotnet;roslyn;source-generator;aspnetcore;invocation;operations;cqrs</PackageTags>
 	</PropertyGroup>
 
 	<ItemGroup>

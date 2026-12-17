@@ -4,7 +4,7 @@
 
 ## Declare ownership and shared catalog
 
-Protocol can be one shared project or separate `{Domain}.Contracts` assemblies. Reference `Monica.ApplicationModel` for request interfaces, endpoint annotations, `ApiTransaction` and permission-bit metadata. Use `Monica.Application` for handlers and invocation policy in the execution projects. Include every contract assembly in the catalog and host compilation: the generator checks published requests for missing handlers even when the contracts do not reference the execution runtime.
+Protocol can be one shared project or separate `{Domain}.Contracts` assemblies. Reference `Monica.ApplicationModel` for contract and operation annotations, `ApiTransaction` and permission metadata. Use `Monica.Application` in execution projects. Include every contract assembly in catalog and host compilation.
 
 Configure product domain display labels once via [domain catalog](domain-catalog.md), then annotate domain cores, role libraries, and hosts (`Monica.ApplicationModel.Annotations`):
 
@@ -26,9 +26,11 @@ Configure product domain display labels once via [domain catalog](domain-catalog
 
 ## Compiled API dependency evidence
 
-The v2 application catalog records publication kind and the effective HTTP method, route and binding. Rebuild producers, catalog and hosts together when declarations change. An omitted role contributes remote callers for both `[ApplicationOperation]` and published `[HttpEndpoint]`, not a forwarding receiver. The receiving host must explicitly admit trusted services for internal calls; see `$monica-infra-execution` → `references/caller-context-and-authority.md#authenticate-the-receiving-transport`.
+The v3 application catalog records ownership for selective hosts. Rebuild producers, catalog and hosts together. An omitted role contributes remote contract calls. A receiver for `[InternalOperation]` requires [transport admission](../../monica-infra-execution/references/caller-context-and-authority.md#authenticate-the-receiving-transport).
 
-Annotated domain and role assemblies export statically resolved calls to published `IApplicationApi` (`Monica.Core.Execution.Abstractions`) methods into `IApplicationManifest.Dependencies` / `IApplicationModel.Dependencies`. Unused injected APIs, reflection, dynamic dispatch, EventBus edges, and external integrations are excluded. These static edges are independent of active roles, Local/HTTP routing, and traffic—do not interpret them as presumed HTTP calls.
+Inspect `IApplicationModel.Operations` by operation ID. `Binding` identifies an implementation packaged in this host. `HttpBinding` identifies the single transport and is null for `LocalOnly`. A remote contract can have an HTTP binding without a local implementation. Its `ParameterSources` follow declaration order and exclude cancellation. Rebuild contract and role assemblies together when changing a method signature or route.
+
+Statically resolved calls on `[ApplicationContract]` interfaces appear in `IApplicationManifest.Dependencies` and `IApplicationModel.Dependencies`. Unused injected clients, reflection, dynamic dispatch, events and external callers are excluded. These edges describe dependencies independently of delivery and traffic.
 
 ## Compose placement and registrations
 
@@ -101,10 +103,10 @@ Role criticality defaults to `RoleCriticality.Required`; declare isolatable role
 
 | Entry | Behavior when implementation is included in this artifact |
 | --- | --- |
-| Ordinary handlers, repositories, passive services, local events | Available regardless of role placement. |
+| Ordinary contract operations, repositories, passive services, local events | Available when packaged, subject to authority and health. |
 | Distributed EventBus subscriptions | Active role only; Manual mode holds external participation. |
 | JobScheduler definitions & `IHostedService` | Active role only (grouped by `WorkloadOwner`); Manual isolates jobs in memory and holds hosted services. |
 | Startup seeders | Manual holds until explicit run; `[ProcessLocal]` runs without starting held prerequisites. |
-| Generated HTTP receivers & `[RunOnRole]` | Selected per operation for active roles only; `[RunOnRole]` routes remotely when inactive. |
+| HTTP receivers and `ActiveOwner` methods | Require active ownership. A typed call can reach a remote owner when its exposure permits. |
 
 A role is an execution/composition boundary, not an authorization or database isolation boundary. See [API invocation](../../monica-infra-execution/references/invocation.md), [transactions](../../monica-infra-persistence/references/transactions.md), and service discovery (`$monica-infra-coordination` → `references/service-discovery.md`).

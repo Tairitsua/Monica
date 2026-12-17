@@ -28,14 +28,9 @@ internal sealed class InlineExecutionTimingCoordinator(ExecutionTimingCollector 
         collector.Reset(operationKey);
     }
 
-    public void RegisterStart(
-        Guid invocationId,
-        string operationKey,
-        string displayName,
-        DateTimeOffset startedAt,
-        string? description)
+    public void RegisterStart(RunningExecutionTimingInfo invocation)
     {
-        collector.RegisterStart(invocationId, operationKey, displayName, startedAt, description);
+        collector.RegisterStart(invocation);
     }
 
     public void CompleteSample(
@@ -45,12 +40,13 @@ internal sealed class InlineExecutionTimingCoordinator(ExecutionTimingCollector 
         long durationMs,
         long? memoryBytes)
     {
-        collector.CompleteRunning(invocationId);
+        var invocation = collector.CompleteRunning(invocationId);
         collector.ApplyRecord(new ExecutionTimingCompletedSample(
             operationKey,
             displayName,
             durationMs,
             DateTimeOffset.UtcNow,
-            memoryBytes));
+            memoryBytes,
+            invocation?.ExecutionPoint));
     }
 }

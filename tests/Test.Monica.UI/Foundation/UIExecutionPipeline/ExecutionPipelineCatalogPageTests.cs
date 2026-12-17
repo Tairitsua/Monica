@@ -131,7 +131,7 @@ public sealed class ExecutionPipelineCatalogPageTests
         cut.FindAll("[data-testid='execution-pipeline-help-label']").Should().HaveCountGreaterThanOrEqualTo(6);
         cut.Markup.Should().Contain("-1000");
         cut.Markup.Should().Contain("Page:Lifetimes:Scoped");
-        cut.Markup.Should().Contain(ModuleKey.FromModuleType(typeof(ModuleMediator)).ToString());
+        cut.Markup.Should().Contain(ModuleKey.FromModuleType(typeof(ModuleExecutionPipeline)).ToString());
         cut.Markup.Should().Contain("Page:Common:Yes");
     }
 
@@ -149,7 +149,7 @@ public sealed class ExecutionPipelineCatalogPageTests
         state.SetSearchText("AuthorizationBehavior");
         state.FilteredPlans.Should().ContainSingle().Which.Id.Should().Be(plan.Id);
 
-        state.SetSearchText("Mediator");
+        state.SetSearchText("ExecutionPipeline");
         state.FilteredPlans.Should().ContainSingle().Which.Id.Should().Be(plan.Id);
 
         state.SetSearchText("missing-behavior");

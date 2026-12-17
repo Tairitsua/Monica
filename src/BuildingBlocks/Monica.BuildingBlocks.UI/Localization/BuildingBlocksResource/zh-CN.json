@@ -28,8 +28,8 @@
       "NextMatch": "下一个匹配"
     },
     "BuildingBlockKinds": {
-      "ApplicationRequestHandler": "应用请求处理程序",
-      "CrudApplicationService": "CRUD应用服务",
+      "Operation": "应用操作",
+      "ApplicationContract": "应用契约",
       "DomainService": "领域服务",
       "Repository": "仓储",
       "DomainEvent": "领域事件",
@@ -39,13 +39,11 @@
       "RecurringJob": "定时作业",
       "TriggeredJob": "触发作业",
       "HostedService": "托管服务",
-      "HttpApi": "HTTP API",
       "GrpcApi": "gRPC API",
       "StateStore": "状态存储",
       "EventBus": "事件总线",
       "Actor": "Actor",
       "Entity": "实体",
-      "RequestDto": "请求 DTO",
       "Configuration": "配置"
     },
     "Counts": {
@@ -421,8 +419,8 @@
       "legendIn": "上游影响（被使用）",
       "legendOut": "下游依赖（使用）",
       "legendRemoteArt": "实线辅助色：远端制品 HTTP",
-      "legendRemoteRor": "实线主色：[RunOnRole] 跨宿主 HTTP",
-      "mediatorNote": "注意：应用请求处理程序通常由 HTTP API 通过 Mediator 间接触发，静态构造函数分析仅呈现直接引用边。",
+      "legendRemoteRor": "实线主色：ActiveOwner 跨宿主 HTTP",
+      "operationNote": "调用方通过应用契约访问操作。依赖图按操作标识展示调用关系。",
       "methodsLabel": "公开方法",
       "modeLabel": "视图模式",
       "modes": {
@@ -582,7 +580,7 @@
       "kPublishedDomain": "发布面向子域",
       "kReloadMode": "推断重载行为",
       "kRole": "所属运行角色",
-      "kRunOnRole": "[RunOnRole] 执行约束",
+      "kActiveOwner": "ActiveOwner 执行约束",
       "kRuntimeStatus": "当前实例工作态",
       "kTags": "业务与技术标签",
       "kTier": "项目结构层",
@@ -654,10 +652,10 @@
       "hostLayer": "宿主装配层",
       "inspectRoleHealth": "在角色健康页诊断",
       "invocationBadgeLocalOrd": "跨角色本机直调 ({0})",
-      "invocationBadgeLocalRor": "[RunOnRole] 本机风险 ({0})",
+      "invocationBadgeLocalRor": "ActiveOwner 本机风险 ({0})",
       "invocationBadgeRemoteArt": "远端制品 HTTP ({0})",
-      "invocationBadgeRemoteRor": "[RunOnRole] 远端 HTTP ({0})",
-      "invocationHeading": "跨宿主 [RunOnRole] 与远端调用链",
+      "invocationBadgeRemoteRor": "ActiveOwner 远端 HTTP ({0})",
+      "invocationHeading": "跨宿主 ActiveOwner 与远端调用链",
       "openRoleHealth": "前往角色健康页",
       "openServiceDeps": "在服务发现查看路由",
       "ownerZoneSub": "负责人归属区域",
@@ -667,15 +665,15 @@
       "routing": {
         "localOrdinary": "本机直调 · Local-first",
         "localOrdinaryShort": "本机直调",
-        "localRunOnRoleFull": "[RunOnRole(\"{0}\")] · {1}",
-        "localRunOnRoleShort": "RunOnRole · {0}",
+        "localActiveOwnerFull": "ActiveOwner · {0} · {1}",
+        "localActiveOwnerShort": "ActiveOwner · {0}",
         "remoteArtifactFull": "远端制品 → {0} · HTTP",
         "remoteArtifactShort": "远端 → {0}",
         "remoteInactiveCard": "远端 · {0}",
-        "remoteRunOnRoleFull": "[RunOnRole(\"{0}\")] → {1} · HTTP",
-        "remoteRunOnRoleShort": "RunOnRole → {0}"
+        "remoteActiveOwnerFull": "ActiveOwner · {0} → {1} · HTTP",
+        "remoteActiveOwnerShort": "ActiveOwner → {0}"
       },
-      "runOnRole": "RunOnRole",
+      "activeOwner": "ActiveOwner",
       "runtimeFilterLabels": {
         "all": "全部运行态",
         "Degraded": "降级角色",
@@ -684,7 +682,7 @@
         "inactive": "未启用 (对端宿主)",
         "issue": "角色异常 / 降级",
         "remoteHttp": "含跨宿主远端 HTTP",
-        "runOnRole": "含 [RunOnRole] 约束",
+        "activeOwner": "含 ActiveOwner 约束",
         "shared": "共享平台 / 宿主层",
         "working": "仅本实例工作中"
       },

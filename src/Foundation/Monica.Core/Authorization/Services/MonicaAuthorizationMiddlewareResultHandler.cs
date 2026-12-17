@@ -2,7 +2,7 @@ using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Authorization.Policy;
 using Microsoft.AspNetCore.Http;
-using Microsoft.AspNetCore.Mvc.Controllers;
+using Microsoft.AspNetCore.Http.Metadata;
 using Microsoft.Extensions.Localization;
 using Monica.Core.Authorization.Exceptions;
 using Monica.Core.Localization;
@@ -54,14 +54,8 @@ public sealed class MonicaAuthorizationMiddlewareResultHandler(
             .ExecuteAsync(context);
     }
 
-    private static bool IsEnvelope(Endpoint? endpoint)
-    {
-        if (endpoint?.Metadata.GetMetadata<MonicaMinimalApiMetadata>() is not null) return true;
-        var type = endpoint?.Metadata.GetMetadata<ControllerActionDescriptor>()?.MethodInfo.ReturnType;
-        if (type is null) return false;
-        if (type.IsGenericType && (type.GetGenericTypeDefinition() == typeof(Task<>) ||
-                                   type.GetGenericTypeDefinition() == typeof(ValueTask<>)))
-            type = type.GetGenericArguments()[0];
-        return typeof(IResultEnvelope).IsAssignableFrom(type);
-    }
+    private static bool IsEnvelope(Endpoint? endpoint) =>
+        endpoint?.Metadata.GetMetadata<MonicaMinimalApiMetadata>() is not null ||
+        endpoint?.Metadata.GetOrderedMetadata<IProducesResponseTypeMetadata>()
+            .Any(response => response.Type is { } type && typeof(IResultEnvelope).IsAssignableFrom(type)) is true;
 }

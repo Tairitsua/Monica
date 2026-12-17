@@ -6,16 +6,16 @@ using Microsoft.AspNetCore.Hosting.Server;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 using Monica.Core.Modularity.Abstractions;
-using Monica.WebApi.ModelQuery.Abstractions;
+using Monica.ModelQuery.Abstractions;
 using Monica.ApplicationModel.ModelQuery.Annotations;
-using Monica.WebApi.ModelQuery.Exceptions;
-using Monica.WebApi.ModelQuery.Models;
+using Monica.ModelQuery.Exceptions;
+using Monica.ModelQuery.Models;
 using Monica.Modules;
 using Monica.Testing.Hosting;
-using Test.Monica.WebApi.ModelQuery.Abstractions;
+using Test.Monica.ModelQuery.Abstractions;
 using Xunit;
 
-namespace Test.Monica.WebApi.ModelQuery.Providers;
+namespace Test.Monica.ModelQuery.Providers;
 
 public sealed class ModelQueryBehaviorTests(ModelQueryTestApplicationFactory factory)
     : IClassFixture<ModelQueryTestApplicationFactory>
@@ -304,7 +304,7 @@ public sealed class ModelQueryBehaviorTests(ModelQueryTestApplicationFactory fac
         protected override void ConfigureMonica(IMonicaBuilder builder)
         {
             builder.AddAuthorization(auth => auth.For(ModelQueryPermissions.View).AllowAnonymous());
-            builder.AddModelQuery(options => options.EnableMinimalApi = true);
+            builder.AddModelQueryHttp(options => options.EnableMinimalApi = true);
         }
     }
 

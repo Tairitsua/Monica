@@ -305,8 +305,8 @@ public sealed class SignalRSwaggerDocumentTests
     {
         protected override IEnumerable<Assembly> TypeDiscoveryAssemblies => model
             ? available
-                ? [typeof(RealtimeHub).Assembly, typeof(DomainDeclaration).Assembly, typeof(OrdinaryHandler).Assembly]
-                : [typeof(DomainDeclaration).Assembly, typeof(OrdinaryHandler).Assembly]
+                ? [typeof(RealtimeHub).Assembly, typeof(DomainDeclaration).Assembly, typeof(Worker).Assembly]
+                : [typeof(DomainDeclaration).Assembly, typeof(Worker).Assembly]
             : [typeof(RealtimeHub).Assembly];
 
         protected override void ConfigureHost(WebApplicationBuilder builder) => builder.Services.AddEndpointsApiExplorer();
@@ -358,20 +358,17 @@ public sealed class SignalRSwaggerDocumentTests
         public IReadOnlyList<ApplicationDomainDefinition> Domains => [new("Ordering", typeof(DomainDeclaration).Assembly.GetName().Name!)];
         public IReadOnlyList<ApplicationRoleDefinition> Roles =>
         [
-            new("ordering.worker", "Ordering", typeof(OrdinaryHandler).Assembly.GetName().Name!),
+            new("ordering.worker", "Ordering", typeof(Worker).Assembly.GetName().Name!),
             new("ordering.realtime", "Ordering", typeof(RealtimeHub).Assembly.GetName().Name!)
         ];
         public virtual IReadOnlyList<string> LocalAssemblies => [.. Domains.Select(domain => domain.AssemblyName), .. Roles.Select(role => role.AssemblyName)];
         public IReadOnlyList<ApplicationOperationDefinition> Operations =>
-        [
-            new(typeof(OrdinaryQuery), typeof(OrdinaryHandler).FullName!, typeof(OrdinaryHandler).Assembly.GetName().Name!, "Ordering", "ordering.worker", null),
-            new(typeof(RoleQuery), typeof(RequiredHandler).FullName!, typeof(RequiredHandler).Assembly.GetName().Name!, "Ordering", "ordering.worker", "ordering.worker")
-        ];
+            OperationCatalog.FromAssemblies([typeof(Worker).Assembly]).Operations;
         public IReadOnlyList<ApplicationApiClientDefinition> ApiClients => [];
     }
 
     public sealed class PartialSwaggerManifest : SwaggerManifest
     {
-        public override IReadOnlyList<string> LocalAssemblies => [typeof(DomainDeclaration).Assembly.GetName().Name!, typeof(OrdinaryHandler).Assembly.GetName().Name!];
+        public override IReadOnlyList<string> LocalAssemblies => [typeof(DomainDeclaration).Assembly.GetName().Name!, typeof(Worker).Assembly.GetName().Name!];
     }
 }

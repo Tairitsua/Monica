@@ -1,24 +1,35 @@
 using ApplicationModel.Domain;
 using Microsoft.Extensions.Hosting;
 using Monica.ApplicationModel.Annotations;
-using Monica.Core.Mediator;
+using Monica.Core.Results;
 using Monica.Core.TypeDiscovery.Annotations;
 
 [assembly: ApplicationRole("ordering.worker", DomainId.Ordering)]
 
 namespace ApplicationModel.Role;
 
-public sealed record OrdinaryQuery : IRequest<string>;
-[RunOnRole("ordering.worker")]
-public sealed record RoleQuery : IRequest<string>;
-public sealed class OrdinaryHandler : IRequestHandler<OrdinaryQuery, string>
+public sealed record OrdinaryQuery;
+public sealed record RoleQuery;
+
+[ApplicationContract(DomainId.Ordering, "ordering.worker")]
+public interface IContractWorker
 {
-    public Task<string> Handle(OrdinaryQuery request, CancellationToken cancellationToken) => Task.FromResult("ordinary");
+    [QueryOperation, InternalOperation]
+    Task<Result<string>> OrdinaryAsync(OrdinaryQuery request, CancellationToken cancellationToken = default);
+
+    [QueryOperation(Placement = OperationPlacement.ActiveOwner), InternalOperation]
+    Task<Result<string>> RequiredAsync(RoleQuery request, CancellationToken cancellationToken = default);
 }
-public sealed class RequiredHandler : IRequestHandler<RoleQuery, string>
+
+internal sealed class OperationWorker : IContractWorker
 {
-    public Task<string> Handle(RoleQuery request, CancellationToken cancellationToken) => Task.FromResult("required");
+    public Task<Result<string>> OrdinaryAsync(OrdinaryQuery request, CancellationToken cancellationToken)
+        => Task.FromResult(Result.Success("ordinary"));
+
+    public Task<Result<string>> RequiredAsync(RoleQuery request, CancellationToken cancellationToken)
+        => Task.FromResult(Result.Success("required"));
 }
+
 public sealed class Worker : IHostedService
 {
     public Task StartAsync(CancellationToken cancellationToken) => Task.CompletedTask;
@@ -28,11 +39,18 @@ public sealed class Worker : IHostedService
 [ProcessLocal]
 public sealed class WorkerLocalInitialization;
 
-/// <summary>Local-only mediator request intentionally omitted from the published operation manifest.</summary>
-public sealed record PrivateWorkerQuery : IRequest<object>;
+public sealed record PrivateWorkerQuery;
 
-public sealed class PrivateWorkerHandler : IRequestHandler<PrivateWorkerQuery, object>
+[ApplicationContract(DomainId.Ordering, "ordering.worker")]
+public interface IContractPrivateWorker
 {
-    public PrivateWorkerHandler() => throw new InvalidOperationException("Admission must precede handler construction.");
-    public Task<object> Handle(PrivateWorkerQuery request, CancellationToken cancellationToken) => throw new NotSupportedException();
+    [QueryOperation, LocalOnly]
+    Task<Result<object>> PrivateAsync(PrivateWorkerQuery request, CancellationToken cancellationToken = default);
+}
+
+internal sealed class OperationPrivateWorker : IContractPrivateWorker
+{
+    public OperationPrivateWorker() => throw new InvalidOperationException("Admission must precede operation construction.");
+    public Task<Result<object>> PrivateAsync(PrivateWorkerQuery request, CancellationToken cancellationToken)
+        => throw new NotSupportedException();
 }

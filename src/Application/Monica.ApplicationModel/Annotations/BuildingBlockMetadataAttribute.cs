@@ -8,7 +8,7 @@ namespace Monica.ApplicationModel.Annotations;
 /// Each discovered building block describes its own responsibility. Missing metadata is reported as catalog coverage
 /// debt rather than as a discovery failure.
 /// </remarks>
-[AttributeUsage(AttributeTargets.Class, AllowMultiple = false, Inherited = false)]
+[AttributeUsage(AttributeTargets.Class | AttributeTargets.Interface, AllowMultiple = false, Inherited = false)]
 public sealed class BuildingBlockMetadataAttribute(string title) : Attribute
 {
     /// <summary>

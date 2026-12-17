@@ -69,10 +69,7 @@ public sealed class ModuleJsonSerializationTests
         var canonical = host.Services.GetRequiredService<IJsonSerializerOptionsProvider>().SerializerOptions;
         var http = host.Services.GetRequiredService<IOptions<Microsoft.AspNetCore.Http.Json.JsonOptions>>()
             .Value.SerializerOptions;
-        var mvc = host.Services.GetRequiredService<IOptions<Microsoft.AspNetCore.Mvc.JsonOptions>>()
-            .Value.JsonSerializerOptions;
-
-        foreach (var options in new[] { canonical, http, mvc })
+        foreach (var options in new[] { canonical, http })
         {
             options.IsReadOnly.Should().BeTrue();
             options.WriteIndented.Should().BeTrue();

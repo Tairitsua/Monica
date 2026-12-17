@@ -137,9 +137,9 @@ internal sealed class BuildingBlocksView(MoQueryNavigation navigation, string pa
         {
             "" or "all" => true,
             "working" => runtime?.IsWorkingInCurrentHost == true,
-            "runOnRole" => runtime?.RequiredRole is not null || block.Dependencies.Any(edge => edge.Invocations.Any(invocation => invocation.RequiredRole is not null)),
+            "activeOwner" => runtime?.RequiredRole is not null || block.Dependencies.Any(edge => edge.Invocations.Any(invocation => invocation.RequiredRole is not null)),
             "remoteHttp" => runtime?.IsLocallyAvailable == false || runtime is { RequiredRole: not null, Status: BuildingBlockRuntimeStatus.Inactive }
-                || block.Dependencies.Any(edge => edge.Invocations.Any(invocation => invocation.Route is BuildingBlockInvocationRoute.RemoteRunOnRole or BuildingBlockInvocationRoute.RemoteArtifact)),
+                || block.Dependencies.Any(edge => edge.Invocations.Any(invocation => invocation.Route is BuildingBlockInvocationRoute.RemoteActiveOwner or BuildingBlockInvocationRoute.RemoteArtifact)),
             "issue" => runtime?.Status is BuildingBlockRuntimeStatus.Faulted or BuildingBlockRuntimeStatus.Degraded,
             "shared" => runtime?.Status is BuildingBlockRuntimeStatus.Shared or BuildingBlockRuntimeStatus.HostActive,
             var status => string.Equals(runtime?.Status.ToString(), status, StringComparison.OrdinalIgnoreCase)

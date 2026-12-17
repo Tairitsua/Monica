@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Monica.Core;
+using Monica.Core.Execution;
 using Monica.Core.Modularity.Extensions;
 using Monica.Modules;
 using Monica.Profiling.ExecutionTiming.Abstractions;
@@ -45,7 +46,20 @@ public sealed class ExecutionTimingGenericHostTests
         }
 
         query.GetStatistics("test.generic-host").Should().Match<ExecutionTimingStatistics>(statistics =>
-            statistics.ExecutionCount == 1 && statistics.DisplayName == "test.generic-host");
+            statistics.ExecutionCount == 1 && statistics.DisplayName == "test.generic-host" && statistics.ExecutionPoint == null);
+
+        const string operationId = "Catalog.IContractCatalog.ReadAsync";
+        var invocationId = Guid.NewGuid();
+        var executionPoint = ApplicationExecutionPoints.Operation.Value;
+        using (factory.BeginInvocation(operationId, "Read catalog", invocationId, executionPoint: executionPoint))
+        {
+            var running = query.GetRunningOperations()[invocationId];
+            running.OperationKey.Should().Be(operationId);
+            running.ExecutionPoint.Should().Be(executionPoint);
+        }
+
+        query.GetStatistics(operationId).Should().Match<ExecutionTimingStatistics>(statistics =>
+            statistics.OperationKey == operationId && statistics.ExecutionPoint == executionPoint);
         application.Modules.RuntimeSnapshots.Should().ContainSingle(snapshot =>
             snapshot.ModuleType == typeof(ModuleExecutionTiming)
             && snapshot.IsWebModule

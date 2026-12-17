@@ -2,6 +2,7 @@ using System.Diagnostics;
 using Microsoft.Extensions.Logging;
 using Monica.Profiling.ExecutionTiming.Abstractions;
 using Monica.Profiling.ExecutionTiming.Abstractions.Internal;
+using Monica.Profiling.ExecutionTiming.Models;
 
 namespace Monica.Profiling.ExecutionTiming.Services;
 
@@ -16,6 +17,7 @@ public class ExecutionTimingRecorder : IExecutionTimingRecorder
     private readonly Stopwatch _stopwatch = new();
     private readonly string _displayName;
     private readonly string _operationKey;
+    private readonly string? _executionPoint;
 
     private Guid? _activeInvocationId;
     private bool _disposed;
@@ -29,7 +31,8 @@ public class ExecutionTimingRecorder : IExecutionTimingRecorder
         ILogger logger,
         IExecutionTimingCoordinator coordinator,
         Guid? invocationId = null,
-        bool stopOnDispose = false)
+        bool stopOnDispose = false,
+        string? executionPoint = null)
     {
         _operationKey = ValidateIdentity(operationKey, nameof(operationKey), "operation key");
         _displayName = ValidateIdentity(displayName, nameof(displayName), "display name");
@@ -38,6 +41,7 @@ public class ExecutionTimingRecorder : IExecutionTimingRecorder
         _coordinator = coordinator;
         _initialInvocationId = invocationId;
         _stopOnDispose = stopOnDispose;
+        _executionPoint = executionPoint;
     }
 
     /// <inheritdoc />
@@ -61,12 +65,15 @@ public class ExecutionTimingRecorder : IExecutionTimingRecorder
 
         var invocationId = _initialInvocationId ?? Guid.NewGuid();
         _initialInvocationId = null;
-        _coordinator.RegisterStart(
+        _coordinator.RegisterStart(new RunningExecutionTimingInfo(
             invocationId,
             _operationKey,
             _displayName,
             DateTimeOffset.UtcNow,
-            Description);
+            Description)
+        {
+            ExecutionPoint = _executionPoint
+        });
         _activeInvocationId = invocationId;
         _stopwatch.Start();
 

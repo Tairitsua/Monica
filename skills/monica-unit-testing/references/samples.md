@@ -15,7 +15,7 @@ Use these projects as structural references:
 - `tests/Test.Monica.UI`
   - UI foundation tests (`Foundation/`) and companion bUnit component and page-shell suites (`JobScheduler/`, `SignalR/`, `Repository/`, etc.)
 - `tests/Test.Monica.Analyzers`
-  - Raw Roslyn `GeneratorDriver` coverage for `Monica.Generators` (`AutoController/`) and source-level `Monica.BuildingBlocks.CodeAnalysis` tests
+  - Raw Roslyn `GeneratorDriver` coverage for `Monica.Generators` (`Operations/`) and source-level `Monica.BuildingBlocks.CodeAnalysis` tests
   - Same-compilation binding, diagnostics, incremental determinism, and no-file-write assertions
 
 ## Recommended First Targets

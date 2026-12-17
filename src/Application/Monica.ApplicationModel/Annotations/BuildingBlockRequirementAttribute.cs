@@ -7,7 +7,7 @@ namespace Monica.ApplicationModel.Annotations;
 /// The identifier format belongs to the consuming project. Monica trims and deduplicates identifiers but does not
 /// impose a project-specific naming convention.
 /// </remarks>
-[AttributeUsage(AttributeTargets.Class, AllowMultiple = true, Inherited = false)]
+[AttributeUsage(AttributeTargets.Class | AttributeTargets.Interface | AttributeTargets.Method, AllowMultiple = true, Inherited = false)]
 public sealed class BuildingBlockRequirementAttribute(string requirementId) : Attribute
 {
     /// <summary>

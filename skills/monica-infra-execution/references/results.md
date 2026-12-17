@@ -25,7 +25,7 @@ A default-constructed envelope starts at `Unknown`, not success. Use factories r
 
 `IsSuccess()` accepts 200 and 201. `IsFailure()` accepts the defined failure statuses. Both throw `InvalidOperationException` for `Unknown` or undefined statuses. There are no `out` extraction overloads. Classification does not promise a non-null payload: `Data` remains nullable, and optional data should be expressed with `Result<T?>`.
 
-When an application request allows absent data, declare that in `IQuery<T?>` or `ICommand<T?>` and its handler's response type. The envelope itself must be non-null; published requests with nullable outer envelopes are rejected. Generated API interfaces and clients must preserve nullable annotations, including nested payload types, across the protocol, catalog, and host assembly boundaries. Those annotations do not change CLR type identity or the JSON envelope.
+Declare optional data as `Task<Result<T?>>` on the contract and implementation. Keep the envelope non-null. Generated clients preserve payload nullability across assembly boundaries. Nullability annotations do not change CLR type identity or the JSON envelope.
 
 ```csharp
 var lookup = await orders.FindAsync(id, cancellationToken);
@@ -54,7 +54,7 @@ For a different report schema, map the report explicitly and attach it with `Wit
 
 ## Pagination and aggregation
 
-Declare a paginated application request as `IQuery<Page<T>>` and return `Page<T>` as its payload. Construct and forward outcomes with the ordinary `Result` factories.
+Return `Task<Result<Page<T>>>` from a paginated query operation. Construct and forward outcomes with the ordinary `Result` factories.
 
 ```csharp
 Result<Page<OrderDto>> page = Result.Success(

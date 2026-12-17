@@ -1,7 +1,6 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Monica.Authority.Identity.Abstractions;
-using Monica.Core.Mediator;
 using Monica.Testing.Doubles;
 using Monica.Testing.Hosting;
 using NSubstitute;
@@ -24,7 +23,6 @@ public sealed class BuildingBlockFixtureBuilder<TBuildingBlock>
     {
         _services.AddOptions();
         _services.AddMonicaTestSeams();
-        _services.AddScoped<IMediator, Mediator>();
         _services.AddSingleton<ICurrentUser, TestCurrentUser>();
     }
 

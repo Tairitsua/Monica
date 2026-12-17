@@ -105,8 +105,7 @@ public sealed class ChainTraceMetadataTests
                     options.ServiceName = serviceName;
                     options.ServiceVersion = serviceVersion;
                 })
-                .UseControllerTracing()
-                .AttachControllerTraceMetadata();
+                .UseEndpointTracing();
         }
     }
 }

@@ -11,6 +11,8 @@ monica.AddExecutionPipeline()
 
 The default order is `ExecutionBehaviorOrder.Application` and the default lifetime is transient. The host rejects duplicate behavior types and conflicting registrations for the same behavior service. Business filters can apply to HTTP and non-HTTP execution points.
 
+Generated operations exclude the trailing cancellation token from `TInput`. Zero arguments use `ValueTuple`, one uses its declared type, and several use a C# tuple in declaration order. For `ReadAsync(Guid id, Filter query, CancellationToken ct)` returning `Task<Result<Row>>`, register a closed `IExecutionBehavior<(Guid Id, Filter Query), Result<Row>>` and filter by `OperationKey` when other operations share the signature. The `OperationInput` feature supplies the business object for validation. A stream leaves the pipeline at iterator creation and cannot use automatic transactions.
+
 ## Diagnose a missing behavior
 
 1. Confirm the operation reaches its execution point. For a missing HTTP route, start with [endpoint admission](../../monica-infra-web/references/endpoints-and-execution.md#role-owned-endpoint-admission).

@@ -11,9 +11,9 @@ public enum EChainTracingType
     Unknown = 0,
 
     /// <summary>
-    /// Controller layer that handles HTTP requests and responses.
+    /// Application operation handling an HTTP request.
     /// </summary>
-    Controller,
+    HttpEndpoint,
     
     /// <summary>
     /// External API call, such as a third-party service request.

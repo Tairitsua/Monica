@@ -7,7 +7,7 @@ Register `monica.AddBuildingBlocks()` inside `builder.AddMonica(...)` and includ
 | Question | Where to look |
 | --- | --- |
 | Which units lack context or need attention? | `/building-blocks` shows catalog coverage. An empty catalog has no coverage percentage. |
-| Which request, response or handler was discovered? | `/building-blocks/catalog` opens the unit by full CLR identity. A request handler's `ResponseType` is its complete declared response, including an adopted custom envelope. |
+| Which contract or operation group was discovered? | `/building-blocks/catalog` opens the type by full CLR identity and shows its methods. |
 | What depends on a unit? | `/building-blocks/graph` shows edges from consumer to dependency. The accessible ledger follows the visible graph. Isolating a connected component follows both directions. |
 | What do enum positions mean in this host? | `/enum-reference` displays each named member at its zero-based CLR declaration position, including aliases. |
 
@@ -19,9 +19,11 @@ Apply `DescriptionAttribute` for invariant text, or `EnumMemberDescriptionAttrib
 
 ## Interpret discovery and naming
 
-Runtime and source catalogs recognize the native `ApplicationRequestHandler<TRequest, TResponse>` family and its concrete specializations. Requests implementing `IRequest<TResponse>` or `IResultRequestBase` participate in discovery. CRUD services are classified through `ICrudApplicationService`. `AddBuildingBlocks()` does not activate CRUD, MVC or repositories. Naming uses the configured service prefix when `AddWebApiCrud()` is present. For context declarations and naming conventions, see `$monica-application-building-blocks` (`references/model/metadata-and-requirements.md` and `references/model/naming-and-placement.md`). Enable `ModuleBuildingBlocksOption.Naming.Enabled` to collect naming diagnostics within the configured discovery scope.
+Runtime and source catalogs identify `ApplicationContract` interfaces and `Operation` implementations. Shared input and output records describe data. The compiled application model records operation identity, role, exposure, and transport bindings by method. Enable `ModuleBuildingBlocksOption.Naming.Enabled` to collect naming diagnostics in the configured discovery scope.
 
-Closed generic requests and event payloads referenced by discovered handlers require their generic definitions in scope. Open generic definitions do not appear as catalog units. A missing definition can leave an association warning. Batch event handlers appear as distributed-event handlers associated with their event. For implementing one, see batch consumers (`$monica-infra-messaging` → `references/event-bus.md#explicit-batch-consumers`).
+Check assembly inventory when a contract or implementation is missing. Add method-level requirement attributes for requirements specific to a single operation. Use type metadata to describe the contract or implementation group. See `$monica-application-building-blocks` → `references/model/metadata-and-requirements.md`.
+
+Batch event handlers appear as distributed event handlers associated with the event. Keep closed generic event definitions in scope when a handler uses them.
 
 `BuildingBlocksFacade.GetDomainEventsAsync()` and `GET /framework/building-blocks/domain-event` return full CLR identities and sample payloads. A short name can be ambiguous (`IBuildingBlockCatalog.FindByName` returns null). Constructor-bound payloads can lack a sample and recursive references appear as null. Catalog discovery alone does not verify delivery. Use the EventBus subscription test (`$monica-infra-messaging` → `references/event-bus.md#manual-delivery-and-held-subscriptions`) for that.
 
@@ -29,9 +31,9 @@ Closed generic requests and event payloads referenced by discovered handlers req
 
 Refresh reads the startup catalog and current instance's role health. It does not rescan assemblies. Failed refreshes retain the last successful snapshot with its capture time. With a compiled application model, the graph can show declared domains, roles and local placement. On an instance where a role is inactive, the peer's health is unknown. Without the model, the catalog can still show host and shared assemblies and static relationships.
 
-For modeled requests and handlers, `BuildingBlockSummary.Exposure` describes the declaration: `LocalOnly` (no published contract or receiver), `PublishedInternal` (generated API with reserved transport), `PublishedHttp` (generated API reusing a public endpoint), or `HttpOnly` (public receiver without a published API). A missing value is not evidence of an HTTP endpoint. Calls to either published form contribute dependency edges. The internal MVC controller is transport infrastructure, not a second business operation or public HTTP API.
+For a modeled contract or implementation, `BuildingBlockSummary.Exposure` is populated when its methods share one exposure. The application model keeps `LocalOnly`, `Internal` and `PublicHttp` per operation method. Inspect `HttpBinding` for the operation's resolved route and parameter sources. Local-only operations have no HTTP binding.
 
-Routing badges reflect published API dependencies, active placement and local handler availability before authority overrides. They cannot establish whether a network call actually occurred. Include the published request assembly to retain evidence for peer-only handlers. For configuration units, consult the Startup and Managed contracts in `$monica-application-building-blocks` (`references/templates/configuration.md`) when interpreting reload evidence.
+Routing badges reflect compiled contract dependencies, role placement and local implementation availability. Use HTTP and execution telemetry to inspect an observed call, including product authority overrides. Include the contract assembly to retain evidence for operations implemented by a peer.
 
 Tag clusters use the first declared tag by default. Set `ModuleBuildingBlocksOption.PrimaryTagSelector` to choose another declared tag. To share a specific inspection, use the page URL. `inspect` carries the exact CLR identity, `tab` selects the evidence, and `focus` identifies a graph trace subject. Clearing all kinds (`kinds=none`) produces an empty selection. Omitting `kinds` includes all kinds.
 

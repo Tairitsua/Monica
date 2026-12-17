@@ -5,13 +5,13 @@ using Monica.Core.Modularity.Abstractions;
 using Monica.Modules;
 using Monica.Testing.Hosting;
 using Monica.ApplicationModel.ModelQuery.Annotations;
-using Monica.WebApi.ModelQuery.Abstractions;
-using Monica.WebApi.ModelQuery.Exceptions;
-using Monica.WebApi.ModelQuery.Models;
-using Test.Monica.WebApi.ModelQuery.Abstractions;
+using Monica.ModelQuery.Abstractions;
+using Monica.ModelQuery.Exceptions;
+using Monica.ModelQuery.Models;
+using Test.Monica.ModelQuery.Abstractions;
 using Xunit;
 
-namespace Test.Monica.WebApi.ModelQuery.Providers;
+namespace Test.Monica.ModelQuery.Providers;
 
 public sealed class ModelQueryExpressionTests(ModelQueryTestApplicationFactory factory)
     : IClassFixture<ModelQueryTestApplicationFactory>

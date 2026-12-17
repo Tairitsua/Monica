@@ -31,9 +31,10 @@ internal static class SwaggerOpenApiConfigurator
 
                 options.AddSchemaTransformer<JsonConverterSchemaTransformer>();
                 options.AddSchemaTransformer<ResultEnvelopeSchemaTransformer>();
+                options.AddOperationTransformer<ApplicationOperationOpenApiTransformer>();
                 options.AddOperationTransformer<ResultEnvelopeOperationTransformer>();
                 if (documentation is not null)
-                    options.IncludeXmlDocumentation(documentation, includeControllerXmlComments: true);
+                    options.IncludeXmlDocumentation(documentation, includeOperationGroupXmlComments: true);
                 options.AddSchemaTransformer(enumTransformer);
 
                 options.AddDocumentTransformer((model, _, _) =>

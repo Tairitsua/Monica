@@ -28,30 +28,19 @@ internal sealed class ExecutionTimingCollector
         _statistics.TryRemove(operationKey, out _);
     }
 
-    internal void RegisterStart(
-        Guid invocationId,
-        string operationKey,
-        string displayName,
-        DateTimeOffset startedAt,
-        string? description)
+    internal void RegisterStart(RunningExecutionTimingInfo invocation)
     {
-        var running = new RunningExecutionTimingInfo(
-            invocationId,
-            operationKey,
-            displayName,
-            startedAt,
-            description);
-
-        if (!_runningOperations.TryAdd(invocationId, running))
+        if (!_runningOperations.TryAdd(invocation.InvocationId, invocation))
         {
             throw new InvalidOperationException(
-                $"Execution timing invocation '{invocationId}' is already running.");
+                $"Execution timing invocation '{invocation.InvocationId}' is already running.");
         }
     }
 
-    internal void CompleteRunning(Guid invocationId)
+    internal RunningExecutionTimingInfo? CompleteRunning(Guid invocationId)
     {
-        _runningOperations.TryRemove(invocationId, out _);
+        _runningOperations.TryRemove(invocationId, out var invocation);
+        return invocation;
     }
 
     internal void ApplyRecord(ExecutionTimingCompletedSample sample)
@@ -65,6 +54,7 @@ internal sealed class ExecutionTimingCollector
                 sample.DurationMs,
                 sample.RecordedAt)
             {
+                ExecutionPoint = sample.ExecutionPoint,
                 AverageMemoryBytes = sample.MemoryBytes,
                 LastMemoryBytes = sample.MemoryBytes,
                 LastDurationMs = sample.DurationMs,
@@ -81,6 +71,7 @@ internal sealed class ExecutionTimingCollector
                 return current with
                 {
                     DisplayName = sample.DisplayName,
+                    ExecutionPoint = sample.ExecutionPoint ?? current.ExecutionPoint,
                     ExecutionCount = nextCount,
                     AverageDurationMs = averageDuration,
                     AverageMemoryBytes = averageMemory,

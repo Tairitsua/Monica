@@ -2,13 +2,9 @@
 
 Monica depends on and interoperates with open-source projects across the .NET ecosystem. NuGet package dependency metadata remains the authoritative source for transitive package licenses.
 
-## ABP Framework
+## Historical acknowledgment of ABP Framework
 
-A small subset of Monica modules was informed by the ABP Framework:
-
-https://github.com/abpframework/abp
-
-ABP Framework is licensed under LGPL-3.0. Any directly adapted code keeps its original notices and license terms. Monica is an independent project and is not affiliated with ABP.
+Earlier Monica releases drew on [ABP Framework](https://github.com/abpframework/abp) in areas including conventional service registration, application services, entity auditing, event naming and validation. ABP publishes its framework under [LGPL-3.0](https://github.com/abpframework/abp/blob/9.0.3/LICENSE.md). Monica is an independent project. The source and notices distributed with each earlier release remain relevant to that release.
 
 ## JetBrains Rider
 

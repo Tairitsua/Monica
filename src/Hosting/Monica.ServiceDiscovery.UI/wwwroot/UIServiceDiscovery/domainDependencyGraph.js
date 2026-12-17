@@ -30,7 +30,7 @@ function truncateText(text, max) {
 export function matchRoutingFilter(link, filter) {
     if (!filter || filter === "all") return true;
     if (filter === "remote") return Boolean(link.isRealRemote);
-    if (filter === "runonrole") return Boolean(link.runOnRoleCalls > 0);
+    if (filter === "active-owner") return Boolean(link.activeOwnerCalls > 0);
     if (filter === "risk") return Boolean(link.hasRisk);
     if (filter === "local") return link.routing === "local-ordinary";
     return link.routing === filter;
@@ -640,7 +640,7 @@ function createDomainDependencyGraph(d3, container, callbacks = {}) {
                 event.stopPropagation();
                 callbacks.onSelectPair?.(l.key);
             });
-        badgeJoin.select("text").text(l => l.runOnRoleCalls > 0 ? `${l.count}R` : String(l.count));
+        badgeJoin.select("text").text(l => l.activeOwnerCalls > 0 ? `${l.count}A` : String(l.count));
 
         const nodeJoin = nodeLayer.selectAll("g.sv-d3-node")
             .data(state.nodes, n => n.id)

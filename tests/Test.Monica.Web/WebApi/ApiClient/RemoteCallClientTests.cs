@@ -19,7 +19,8 @@ using Monica.Testing.Hosting;
 using Monica.Core.DependencyInjection.Abstractions;
 using Monica.Core.Execution.Abstractions;
 using Monica.Application.Invocation.Abstractions;
-using Monica.Application.Invocation.Annotations;
+using Monica.ApplicationModel.Abstractions;
+using Monica.ApplicationModel.Models;
 using Monica.Application.Invocation.Models;
 using Xunit;
 
@@ -332,8 +333,8 @@ public sealed class RemoteCallClientTests
     public async Task Registration_WhenApiClientIsOwned_ShouldLeaveUnrelatedClientsAndProviderTimeoutsIsolated()
     {
         await using var host = await new RpcFactory(registerClient: true).CreateAsync(cancellationToken: TestContext.Current.CancellationToken);
-        using var scope = host.Services.CreateScope();
-        Assert.Equal(Timeout.InfiniteTimeSpan, scope.ServiceProvider.GetRequiredService<IProbeApiClient>().Timeout);
+        using var owned = host.Services.GetRequiredService<IHttpClientFactory>().CreateClient("Monica.Application.Invocation.private-app");
+        Assert.Equal(Timeout.InfiniteTimeSpan, owned.Timeout);
         using var unrelated = host.Services.GetRequiredService<IHttpClientFactory>().CreateClient("unrelated");
         Assert.Equal(TimeSpan.FromSeconds(100), unrelated.Timeout);
     }
@@ -443,7 +444,17 @@ public sealed class RemoteCallClientTests
             builder.AddResultEnvelope()
                 .UseResultFieldNames(names => names.Status = "code");
             var rpc = builder.AddApiClient(options => options.MaxResponseBodyBytes = maxBytes)
-                .ConfigDomainInfoProvider(new Domains(registerClient)).ConfigHttpClientRegisterProvider<HttpProvider>();
+                .ConfigHttpClientRegisterProvider<HttpProvider>();
+            if (registerClient)
+            {
+                builder.ConfigureApplication(options => options.AppId = "private-app");
+                builder.AddApplicationModel(options =>
+                {
+                    options.ManifestType = typeof(RemoteClientManifest);
+                    options.Applications = new Dictionary<string, ApplicationPlacement> { ["private-app"] = new() { Roles = [] } };
+                });
+                builder.AddApplicationInvocation();
+            }
             if (sent is not null) rpc.ConfigHttpClientBuilder(client => client.ConfigurePrimaryHttpMessageHandler(() =>
                 new Handler((request, _) =>
                 {
@@ -462,18 +473,19 @@ public sealed class RemoteCallClientTests
         }
     }
 
-    [Flags] private enum Domain { None = 0, Orders = 1 }
+    public sealed class RemoteClientManifest : IApplicationManifest
+    {
+        public IReadOnlyList<ApplicationDomainDefinition> Domains => [];
+        public IReadOnlyList<ApplicationRoleDefinition> Roles => [];
+        public IReadOnlyList<ApplicationOperationDefinition> Operations => [];
+        public IReadOnlyList<ApplicationApiClientDefinition> ApiClients => [];
+    }
+
     private sealed class HttpProvider : IApiHttpClientRegisterProvider
     {
         public void ConfigureHttpClientFactoryOptions(Microsoft.Extensions.Http.HttpClientFactoryOptions options, string appId) =>
             options.HttpClientActions.Add(client => client.Timeout = TimeSpan.FromSeconds(17));
     }
-    private sealed class Domains(bool enabled) : IApiClientDomainInfoProvider
-    {
-        public object GetDependencyDomains() => enabled ? Domain.Orders : Domain.None;
-        public ApiServiceDescriptor GetDomain(Enum domain) => Call.Service;
-    }
-
     private sealed class TestProviderClassifier : IRemoteResponseClassifier
     {
         public string Transport => "test-provider";
@@ -540,17 +552,4 @@ public sealed class RemoteCallClientTests
         public override void Flush() => throw new NotSupportedException();
         public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
     }
-}
-
-public interface IProbeApiClient : IApplicationApi
-{
-    TimeSpan Timeout { get; }
-}
-
-[ApiClientDomain("Orders")]
-public sealed class ProbeApiClient(ICachedServiceProvider services, HttpClient client, ApiServiceDescriptor descriptor)
-    : HttpApiClient(services, client), IProbeApiClient
-{
-    public TimeSpan Timeout => HttpClient.Timeout;
-    public string ServiceName => descriptor.Name;
 }

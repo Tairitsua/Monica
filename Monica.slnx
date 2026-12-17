@@ -24,7 +24,7 @@
     <Project Path="tests/Fixtures/ApplicationInvocation.Role/ApplicationInvocation.Role.csproj" />
     <Project Path="tests/Fixtures/ApplicationModel.Api/ApplicationModel.Api.csproj" />
     <Project Path="tests/Fixtures/Application.LocalInvocation/Application.LocalInvocation.csproj" />
-    <Project Path="tests/Fixtures/Application.CircuitInvocation/Application.CircuitInvocation.csproj" />
+    <Project Path="tests/Fixtures/ResourceQuery.Role/ResourceQuery.Role.csproj" />
     <Project Path="tests/Fixtures/SignalR.Realtime/SignalR.Realtime.csproj" />
     <Project Path="tests/Fixtures/ShellOnly.UI/ShellOnly.UI.csproj" />
   </Folder>
@@ -51,6 +51,7 @@
     <Project Path="src/Application/Monica.Application/Monica.Application.csproj" />
     <Project Path="src/Application/Monica.Application.UI/Monica.Application.UI.csproj" />
     <Project Path="src/Application/Monica.ApplicationModel/Monica.ApplicationModel.csproj" />
+    <Project Path="src/Application/Monica.ModelQuery/Monica.ModelQuery.csproj" />
     <Project Path="src/Application/Monica.Authority/Monica.Authority.csproj" />
   </Folder>
   <Folder Name="/src/BuildingBlocks/">
@@ -60,7 +61,6 @@
   </Folder>
   <Folder Name="/src/Web/">
     <Project Path="src/Web/Monica.WebApi/Monica.WebApi.csproj" />
-    <Project Path="src/Web/Monica.WebApi.Crud/Monica.WebApi.Crud.csproj" />
     <Project Path="src/Web/Monica.WebApi.UI/Monica.WebApi.UI.csproj" />
   </Folder>
   <Folder Name="/src/Hosting/">

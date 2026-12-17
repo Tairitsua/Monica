@@ -39,7 +39,7 @@
     <ProjectReference Include="../../src/Foundation/Monica.Core.UI/Monica.Core.UI.csproj" />
     <ProjectReference Include="../../src/UI/Monica.Utilities.UI/Monica.Utilities.UI.csproj" />
     <ProjectReference Include="../../src/Web/Monica.WebApi.UI/Monica.WebApi.UI.csproj" />
-    <ProjectReference Include="../Fixtures/Application.CircuitInvocation/Application.CircuitInvocation.csproj" />
+    <ProjectReference Include="../Fixtures/Application.LocalInvocation/Application.LocalInvocation.csproj" />
     <ProjectReference Include="../Fixtures/ShellOnly.UI/ShellOnly.UI.csproj" />
   </ItemGroup>
 

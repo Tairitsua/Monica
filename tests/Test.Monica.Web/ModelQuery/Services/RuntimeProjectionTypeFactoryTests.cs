@@ -1,8 +1,8 @@
-using Monica.WebApi.ModelQuery.Models;
-using Monica.WebApi.ModelQuery.Services;
+using Monica.ModelQuery.Models;
+using Monica.ModelQuery.Services;
 using Xunit;
 
-namespace Test.Monica.WebApi.ModelQuery.Services;
+namespace Test.Monica.ModelQuery.Services;
 
 public sealed class RuntimeProjectionTypeFactoryTests
 {

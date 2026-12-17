@@ -79,19 +79,19 @@ public enum BuildingBlockInvocationRoute
     /// <summary>Uses a local handler across ownership boundaries under the local-first rule.</summary>
     LocalFirst,
     /// <summary>Uses the locally active required role and is subject to its health.</summary>
-    LocalRunOnRole,
+    LocalActiveOwner,
     /// <summary>Requires a role assigned to a peer application.</summary>
-    RemoteRunOnRole,
+    RemoteActiveOwner,
     /// <summary>The executable omits the operation's local handler.</summary>
     RemoteArtifact
 }
 
 /// <summary>Default placement verdict for a published call between building blocks.</summary>
 /// <param name="Route">The default route before application invocation authority overrides.</param>
-/// <param name="RequestKey">Full CLR identity of the published request.</param>
+/// <param name="OperationId">Published operation identity.</param>
 /// <param name="RequiredRole">The role required by the request, when declared.</param>
 /// <param name="TargetAppId">Logical destination application.</param>
 /// <param name="RiskStatus">Observed health when the request terminates at an assigned local role.</param>
 public sealed record BuildingBlockInvocation(
-    BuildingBlockInvocationRoute Route, string RequestKey, string? RequiredRole, string TargetAppId,
+    BuildingBlockInvocationRoute Route, string OperationId, string? RequiredRole, string TargetAppId,
     BuildingBlockRuntimeStatus? RiskStatus = null);

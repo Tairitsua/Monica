@@ -46,7 +46,7 @@
     private static readonly string[] GroupDimensions = ["kind", "domain", "role", "tag", "owner", "structure"];
     private static readonly string[] CanvasLabels = ["entryTag", "focusBadge", "isolatedDockLabel", "chordCenterSub", "hopCenter", "hopUp", "hopDown",
         "unassignedCard", "extraTags", "crossMatches", "expandFallback", "collapseFallback", "fallbackCollapsedHint"];
-    private static readonly string[] RoutingLabels = ["remoteRunOnRoleShort", "remoteRunOnRoleFull", "localRunOnRoleShort", "localRunOnRoleFull",
+    private static readonly string[] RoutingLabels = ["remoteActiveOwnerShort", "remoteActiveOwnerFull", "localActiveOwnerShort", "localActiveOwnerFull",
         "remoteArtifactShort", "remoteArtifactFull", "remoteInactiveCard", "localOrdinary", "localOrdinaryShort"];
     private static readonly string[] StructureLabels = ["subdomainsBand", "foundationBand", "platformShared", "domainCoreZone", "roleZone"];
 
@@ -278,9 +278,9 @@
         if (first is null) return null;
         var routeKind = first.Route switch
         {
-            BuildingBlockInvocationRoute.RemoteRunOnRole => "remote-runonrole",
+            BuildingBlockInvocationRoute.RemoteActiveOwner => "remote-runonrole",
             BuildingBlockInvocationRoute.RemoteArtifact => "remote-artifact",
-            BuildingBlockInvocationRoute.LocalRunOnRole => "local-runonrole",
+            BuildingBlockInvocationRoute.LocalActiveOwner => "local-runonrole",
             BuildingBlockInvocationRoute.LocalFirst => "local-ordinary",
             _ => "local"
         };

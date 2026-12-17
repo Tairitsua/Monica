@@ -16,6 +16,11 @@ public sealed record RunningExecutionTimingInfo(
     string? Description)
 {
     /// <summary>
+    /// The originating execution point when supplied by the timing adapter.
+    /// </summary>
+    public string? ExecutionPoint { get; init; }
+
+    /// <summary>
     /// Returns the elapsed time, in milliseconds, from <see cref="StartedAt" /> to now.
     /// </summary>
     public long GetCurrentElapsedMs()

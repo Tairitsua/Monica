@@ -17,6 +17,7 @@ public sealed class DiscoveryEvidenceTests
     public void Ordinary_peer_route_uses_the_reporting_artifact_and_preserves_missing_evidence(
         bool? includesTarget, string route, string? risk)
     {
+        const string operationId = "Receiver.IContractReceiver.QueryAsync";
         var at = DateTime.UnixEpoch.AddHours(1);
         var host = Instance("query", "query-1", at);
         var source = Instance("peer", "peer-1", at);
@@ -26,7 +27,7 @@ public sealed class DiscoveryEvidenceTests
                 known ? ["caller", "callee"] : ["caller"], []);
         target.Diagnostics = new("Receiver.Artifact", TimeSpan.FromSeconds(15), TimeSpan.FromSeconds(46),
             ["callee"], [new("callee", RoleHealthStatus.Faulted, at)]);
-        var topology = new ApplicationTopologySnapshot(true, [new("Sender", "caller", "Receiver", "callee", "Query", "Caller")])
+        var topology = new ApplicationTopologySnapshot(true, [new("Sender", "caller", "Receiver", "callee", operationId, "Caller")])
         {
             Deployment = ApplicationDeployment.Create(host.AppId, new Dictionary<string, ApplicationPlacement>
             {
@@ -46,6 +47,7 @@ public sealed class DiscoveryEvidenceTests
             new CurrentInstanceSnapshot { CurrentInstance = host });
 
         var call = evidence.Calls.Should().ContainSingle().Subject;
+        call.Definition.Operation.Should().Be(operationId);
         call.Route.Should().Be(route);
         call.Risk.Should().Be(risk);
         evidence.RoleById["callee"].Provenance.Should().Be("Heartbeat");

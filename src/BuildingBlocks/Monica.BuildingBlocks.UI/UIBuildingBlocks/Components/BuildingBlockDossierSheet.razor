@@ -225,7 +225,7 @@
                         @if (runtime.AssignedAppId is { } app) { <div><dt>@T("kAssignedHost")</dt><dd><code>@app</code></dd></div> }
                     }
                     @if (runtime?.RequiredRole is { } required)
-                    { <div><dt>@T("kRunOnRole")</dt><dd><code>@($"[RunOnRole(\"{required}\")]")</code></dd></div> }
+                    { <div><dt>@T("kActiveOwner")</dt><dd><code>@($"[ActiveOwner(\"{required}\")]")</code></dd></div> }
                     @if (runtime is { RequiredRole: not null } or { IsLocallyAvailable: false })
                     {
                         var routing = DescribeRouting(runtime);
@@ -353,10 +353,10 @@
         if (runtime.RequiredRole is { } role)
         {
             if (runtime.Status == BuildingBlockRuntimeStatus.Inactive)
-                return ("primary", L["Workbench:structure:routing:remoteRunOnRoleShort", app], T("remoteRoleNote", role, app));
+                return ("primary", L["Workbench:structure:routing:remoteActiveOwnerShort", app], T("remoteRoleNote", role, app));
 
             var status = L[$"Workbench:structure:runtimeShort:{runtime.Status}"].Value;
-            return (RuntimeRole(runtime.Status), L["Workbench:structure:routing:localRunOnRoleShort", status],
+            return (RuntimeRole(runtime.Status), L["Workbench:structure:routing:localActiveOwnerShort", status],
                 T("localRoleNote", role, status));
         }
 
@@ -471,6 +471,10 @@
                                 </span>
                             </div>
                             <code class="bb-method-signature">@method.Signature</code>
+                            @foreach (var id in method.RequirementIds)
+                            {
+                                <span class="mo-vl-mono">@id</span>
+                            }
                             @if (method.Description is not null) { <p class="bb-sheet-hint">@method.Description</p> }
                         </li>
                     }

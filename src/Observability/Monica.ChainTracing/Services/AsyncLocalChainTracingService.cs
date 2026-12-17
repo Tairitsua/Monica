@@ -218,6 +218,7 @@ public class AsyncLocalChainTracingService(IOptions<ModuleChainTracingOption> op
     {
         if (_chainContext.Value is not { } context || !context.NodeMap.TryGetValue(traceId, out var node)) return;
 
+        node.Type = EChainTracingType.RemoteService;
         node.RemoteTraceId = ResolveRemoteTraceId(remoteRes);
         if (remoteRes.Metadata is IDictionary<string, object?> metadata &&
             metadata.TryGetValue(ResultMetadataKeys.RemoteService, out var service))

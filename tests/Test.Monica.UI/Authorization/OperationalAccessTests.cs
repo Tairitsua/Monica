@@ -219,7 +219,7 @@ public sealed class OperationalAccessTests
             builder.AddObservableInstanceUI(options => options.EnableMinimalApi = true);
             builder.AddXmlDocumentation(options => options.EnableMinimalApi = true);
             builder.AddSwagger(options => options.DisableXmlDocumentation = true);
-            builder.AddModelQuery(options => options.EnableMinimalApi = true);
+            builder.AddModelQueryHttp(options => options.EnableMinimalApi = true);
         }
     }
 }

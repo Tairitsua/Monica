@@ -4,7 +4,6 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Monica.Application.Abstractions;
 using Monica.Core.Execution;
-using Monica.Core.Mediator;
 using Monica.Core.Modularity.Abstractions;
 using Monica.Modules;
 using Monica.Core.Results;
@@ -31,7 +30,7 @@ public sealed class QueryTransactionTests
         var token = TestContext.Current.CancellationToken;
         await using var app = await new TransactionFactory().CreateAsync(cancellationToken: token);
         await using var scope = app.CreateScope(token);
-        var api = scope.Resolve<ITestingQueryApi>();
+        var api = scope.Resolve<IContractReadTransaction>();
         if (independent) api = api.WithTransaction(ApiTransaction.Independent);
         var result = await api.ReadTransaction(new(), token);
         Assert.Equal(ResultStatus.Ok, result.Status);
@@ -49,7 +48,7 @@ public sealed class QueryTransactionTests
         {
             scope.Resolve<TransactionPrimaryContext>().Entries.Add(new OperationEntry { Name = "uncommitted" });
             await manager.Current!.FlushAsync(token);
-            var result = await scope.Resolve<ITestingQueryApi>().ReadTransaction(new(), token);
+            var result = await scope.Resolve<IContractReadTransaction>().ReadTransaction(new(), token);
             Assert.True(result.Data!.HasTransaction);
             Assert.Equal(1, result.Data.Rows);
         }, new UnitOfWorkScopeOptions([typeof(TransactionPrimaryContext)]), token);
@@ -70,7 +69,7 @@ public sealed class QueryTransactionTests
         await using var scope = app.CreateScope(token);
         await scope.Resolve<IUnitOfWorkManager>().RunAsync(async () =>
         {
-            var result = await scope.Resolve<ITestingQueryApi>().ReadTransaction(new(rejection), token);
+            var result = await scope.Resolve<IContractReadTransaction>().ReadTransaction(new(rejection), token);
             Assert.Equal(rejection, result.Status);
             scope.Resolve<TransactionPrimaryContext>().Entries.Add(new OperationEntry { Name = "handled query rejection" });
             await scope.Resolve<IDistributedEventBus>().PublishAsync(new TransactionCompleted(), cancellationToken: token);
@@ -99,7 +98,7 @@ public sealed class QueryTransactionTests
         {
             scope.Resolve<TransactionPrimaryContext>().Entries.Add(new OperationEntry { Name = "must roll back" });
             await manager.Current!.FlushAsync(token);
-            var result = await scope.Resolve<ITestingQueryApi>().ReadTransaction(new(rejection), token);
+            var result = await scope.Resolve<IContractReadTransaction>().ReadTransaction(new(rejection), token);
             Assert.Equal(rejection, result.Status);
             Assert.Null(manager.Current!.FirstFailure);
         }, new UnitOfWorkScopeOptions([typeof(TransactionPrimaryContext)]), token);
@@ -120,7 +119,7 @@ public sealed class QueryTransactionTests
         {
             scope.Resolve<TransactionPrimaryContext>().Entries.Add(new OperationEntry { Name = "must roll back" });
             await manager.Current!.FlushAsync(token);
-            var invoke = () => scope.Resolve<ITestingQueryApi>().ReadTransaction(new(Fault: fault), token);
+            var invoke = () => scope.Resolve<IContractReadTransaction>().ReadTransaction(new(Fault: fault), token);
             if (fault == QueryFault.CaughtSql)
                 Assert.Equal(ResultStatus.BadRequest, (await invoke()).Status);
             else if (fault == QueryFault.Cancellation)
@@ -138,7 +137,7 @@ public sealed class QueryTransactionTests
         var token = TestContext.Current.CancellationToken;
         await using var app = await new ConsistencyQueryFactory().CreateAsync(cancellationToken: token);
         await using var scope = app.CreateScope(token);
-        var result = await scope.Resolve<ITestingQueryApi>().ConsistentRead(new QueryConsistentRead(), token);
+        var result = await scope.Resolve<IContractConsistentRead>().ConsistentRead(new QueryConsistentRead(), token);
         Assert.True(result.Data!.HasTransaction);
         Assert.Equal(0, result.Data.Rows);
         await app.VerifyAsync<TransactionPrimaryContext>(async (db, ct) => Assert.Empty(await db.Entries.ToListAsync(ct)), token);
@@ -162,7 +161,7 @@ public sealed class QueryTransactionTests
         await using var scope = app.CreateScope(token);
         // A nontransactional caller preserves the actual exception rather than projecting a presentation result.
         using var caller = scope.Resolve<ExecutionScopeContext>().Enter(scope.ServiceProvider);
-        var rejected = await Assert.ThrowsAsync<InvalidOperationException>(() => scope.Resolve<ITestingQueryApi>()
+        var rejected = await Assert.ThrowsAsync<InvalidOperationException>(() => scope.Resolve<IContractConsistentRead>()
             .ConsistentRead(new QueryConsistentRead(action), token));
         Assert.Contains("read-only root", rejected.Message);
         Assert.Equal(0, app.Services.GetRequiredService<TransactionLedger>().ChildCalls);
@@ -179,7 +178,7 @@ public sealed class QueryTransactionTests
         var token = TestContext.Current.CancellationToken;
         await using var app = await new TransactionFactory(sharedConnection: false).CreateAsync(cancellationToken: token);
         await using var scope = app.CreateScope(token);
-        var result = await scope.Resolve<ITestingQueryApi>().ConsistentRead(new(ConsistencyAction.IndependentCommand), token);
+        var result = await scope.Resolve<IContractConsistentRead>().ConsistentRead(new(ConsistencyAction.IndependentCommand), token);
         Assert.Equal(ResultStatus.Ok, result.Status);
         Assert.True(result.Data!.HasTransaction);
         Assert.Equal(0, result.Data.Rows);
@@ -193,7 +192,7 @@ public sealed class QueryTransactionTests
         var token = TestContext.Current.CancellationToken;
         await using var app = await new TransactionFactory().CreateAsync(cancellationToken: token);
         await using var scope = app.CreateScope(token);
-        var result = await scope.Resolve<ITestingQueryApi>().ConsistentRead(new(ConsistencyAction.OrdinaryEvents), token);
+        var result = await scope.Resolve<IContractConsistentRead>().ConsistentRead(new(ConsistencyAction.OrdinaryEvents), token);
         Assert.Equal(ResultStatus.Ok, result.Status);
         Assert.True(result.Data!.HasTransaction);
         Assert.Equal(2, app.Services.GetRequiredService<RecordingEventBus>().Recorded<OrdinaryQueryNotice>().Count);
@@ -206,15 +205,16 @@ public sealed class QueryTransactionTests
         var token = TestContext.Current.CancellationToken;
         await using var app = await new TransactionFactory().CreateAsync(cancellationToken: token);
         await using var scope = app.CreateScope(token);
-        var handler = scope.Resolve<IRequestHandler<CommandTransactionChild, Result<TransactionReceipt>>>();
-        var descriptor = ExecutionDescriptor.ForInterface<CommandTransactionChild, Result<TransactionReceipt>>(
-            MediatorExecutionPoints.Request, handler.GetType(), typeof(IRequestHandler<CommandTransactionChild, Result<TransactionReceipt>>),
-            isBusinessOperation: true, transactionMode: ExecutionTransactionMode.Automatic);
+        var handler = new object();
+        var descriptor = ExecutionDescriptor.ForOperation<CommandTransactionChild, Result<TransactionReceipt>>(
+            "Ordering.IContractTransactionChild.TransactionChild", typeof(OperationTransactionChild),
+            typeof(OperationTransactionChild).GetMethod(nameof(OperationTransactionChild.TransactionChild))!,
+            typeof(IContractTransactionChild).GetMethod(nameof(IContractTransactionChild.TransactionChild)), OperationIntent.Command);
         var features = new ExecutionFeatureCollection();
         features.Set(new UnitOfWorkScopeOptions(IsReadOnly: true));
         var request = new CommandTransactionChild();
         var rejected = await Assert.ThrowsAsync<InvalidOperationException>(() => scope.Resolve<IExecutionPipeline>()
-            .ExecuteAsync(descriptor, request, handler, () => handler.Handle(request, token), token, features));
+            .ExecuteAsync(descriptor, request, handler, () => Task.FromResult(Result.Success(new TransactionReceipt(default, default, default, null))), token, features));
         Assert.Contains("Command cannot declare read-only", rejected.Message);
         Assert.Equal(0, app.Services.GetRequiredService<TransactionLedger>().ChildCalls);
     }

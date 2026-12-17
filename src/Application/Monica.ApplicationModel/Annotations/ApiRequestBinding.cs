@@ -1,19 +1,19 @@
 namespace Monica.ApplicationModel.Annotations;
 
 /// <summary>
-/// Controls how a request-owned endpoint binds and transports its request model.
+/// Controls how a generated endpoint binds arguments outside the route.
 /// </summary>
 public enum ApiRequestBinding
 {
     /// <summary>Chooses query binding for GET and DELETE and body binding otherwise.</summary>
     Auto,
 
-    /// <summary>Binds request properties from the query string.</summary>
+    /// <summary>Binds individual simple arguments or one expanded input object from the query string.</summary>
     Query,
 
-    /// <summary>Binds the request from a JSON body.</summary>
+    /// <summary>Binds at most one JSON input, including arrays. Simple arguments require a route or query binding.</summary>
     Body,
 
-    /// <summary>Binds the request from form data. Published API requests cannot use this value.</summary>
+    /// <summary>Binds a form object or file on an HTTP-only group method.</summary>
     Form
 }

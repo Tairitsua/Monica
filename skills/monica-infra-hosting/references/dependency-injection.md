@@ -10,15 +10,15 @@ Include the assembly through `ConfigureTypeDiscovery(...)` and enable the module
 | --- | --- |
 | `AddRepository()` | Scoped, non-generic custom repositories and their domain repository interfaces. [DbContext stores](../../monica-infra-persistence/references/repositories.md) have separate registrations. |
 | `AddApplication()` | Transient concrete `DomainService` classes and the service contracts declared on them. |
-| `AddMediator()` | Transient request handlers by concrete type and `IRequestHandler<TRequest,TResponse>`. |
+| `AddApplicationModel()` | Private keyed activation for generated execution bindings. |
 | `AddEventBus()` | Transient concrete event handlers and their local, distributed or batch contracts. Multiple handlers may consume a payload. |
-| `AddAutoControllers()` and `AddWebApiCrud()` | Transient discovered MVC controllers and CRUD services by concrete type, including generated receivers. |
+| `AddApplicationInvocation()` | Contract clients and authority-aware local or remote invocation. |
 
-Explicit registrations made before discovery take precedence for single-service defaults. For an override, register the exact contract that the caller requests. A service and its separately registered implementation can yield distinct instances even in one scope. Deriving from `ApplicationService` alone creates no registration.
+Explicit registrations made before discovery take precedence for single-service defaults. For an override, register the exact contract that the caller requests. A service and its separately registered implementation can yield distinct instances even in one scope. Never register operation implementations or their contract interfaces as ordinary services.
 
 ## Scoped infrastructure cache
 
-Reserve explicit constructor injection of `ICachedServiceProvider` (`Monica.Core.DependencyInjection.Abstractions`) for extensible infrastructure such as `RepositoryDbContext`, `ApiClient` and `CrudService`. Never use it for implicit `Logger` access or business dependencies.
+Reserve explicit constructor injection of `ICachedServiceProvider` (`Monica.Core.DependencyInjection.Abstractions`) for extensible infrastructure such as `RepositoryDbContext`. Never use it for implicit `Logger` access or business dependencies.
 
 The cache reuses results by type and key within one scope, **including transient services**. Missing optional lookups return `null` and required lookups throw in either order. Never capture the cache in a singleton or carry it into background work across scopes.
 

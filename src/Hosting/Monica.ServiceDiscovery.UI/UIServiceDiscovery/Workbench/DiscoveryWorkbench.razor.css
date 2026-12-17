@@ -348,7 +348,7 @@
 .sv-frame ::deep .sv-rcall-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 5px 8px; font-size: 11px; color: var(--mo-color-text-muted); overflow-wrap: anywhere; }
 
 /* Contract & Routing semantic tags shared between Atlas & Dependencies */
-.sv-frame ::deep .sv-runon-tag { display: inline-flex; align-items: center; padding: 1px 6px; border-radius: var(--sv-badge-radius); background: color-mix(in srgb, var(--mo-color-accent) 13%, var(--mo-color-surface)); color: color-mix(in srgb, var(--mo-color-accent) 64%, var(--mo-color-text)); font-size: 10.5px; font-weight: 600; white-space: nowrap; }
+.sv-frame ::deep .sv-active-owner-tag { display: inline-flex; align-items: center; padding: 1px 6px; border-radius: var(--sv-badge-radius); background: color-mix(in srgb, var(--mo-color-accent) 13%, var(--mo-color-surface)); color: color-mix(in srgb, var(--mo-color-accent) 64%, var(--mo-color-text)); font-size: 10.5px; font-weight: 600; white-space: nowrap; }
 .sv-frame ::deep .sv-ord-tag { display: inline-flex; align-items: center; padding: 1px 6px; border-radius: var(--sv-badge-radius); background: var(--mo-color-surface-muted); color: var(--mo-color-text-muted); font-size: 10.5px; font-weight: 500; white-space: nowrap; }
 .sv-frame ::deep .sv-dash-swatch { display: inline-block; width: 14px; height: 0; border-top: 2px dashed var(--mo-color-text-muted); opacity: .72; }
 

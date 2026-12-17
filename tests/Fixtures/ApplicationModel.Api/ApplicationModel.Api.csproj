@@ -2,5 +2,6 @@
   <ItemGroup>
     <ProjectReference Include="../ApplicationModel.Role/ApplicationModel.Role.csproj" />
     <ProjectReference Include="../../../src/Configuration/Monica.Configuration/Monica.Configuration.csproj" />
+    <ProjectReference Include="../../../src/Tooling/Monica.Generators/Monica.Generators.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
   </ItemGroup>
 </Project>

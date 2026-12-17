@@ -1,3 +1,4 @@
+using Monica.Configuration.Binding;
 using System.Collections;
 using System.ComponentModel.DataAnnotations;
 using System.Globalization;
@@ -345,7 +346,7 @@ internal sealed class ConfigurationDefinitionScanner(
     private static ConfigurationNodeKind GetNodeKind(Type type)
     {
         var actual = Nullable.GetUnderlyingType(type) ?? type;
-        if (IsScalar(actual))
+        if (MonicaConfigurationBinder.IsScalar(actual))
         {
             return ConfigurationNodeKind.Scalar;
         }
@@ -387,19 +388,6 @@ internal sealed class ConfigurationDefinitionScanner(
         return enumerableInterface?.GetGenericArguments()[0];
     }
 
-    private static bool IsScalar(Type type)
-    {
-        return type.IsPrimitive
-               || type.IsEnum
-               || type == typeof(string)
-               || type == typeof(decimal)
-               || type == typeof(DateTime)
-               || type == typeof(DateTimeOffset)
-               || type == typeof(TimeSpan)
-               || type == typeof(Uri)
-               || type == typeof(Guid);
-    }
-
     private static ConfigurationValueKind GetValueKind(Type type)
     {
         var actual = Nullable.GetUnderlyingType(type) ?? type;
@@ -438,7 +426,7 @@ internal sealed class ConfigurationDefinitionScanner(
             return ConfigurationValueKind.Uri;
         }
 
-        if (!IsScalar(actual))
+        if (!MonicaConfigurationBinder.IsScalar(actual))
         {
             return ConfigurationValueKind.Json;
         }

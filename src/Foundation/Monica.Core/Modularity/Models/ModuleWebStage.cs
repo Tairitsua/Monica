@@ -13,5 +13,10 @@ public enum ModuleWebStage
     /// <summary>
     /// Runs after Monica calls <c>UseRouting()</c>.
     /// </summary>
-    AfterRouting
+    AfterRouting,
+
+    /// <summary>
+    /// Runs immediately after routing, before regular post-routing middleware can read the request body.
+    /// </summary>
+    AfterRoutingAdmission
 }

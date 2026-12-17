@@ -58,13 +58,13 @@
         if (runtime.RequiredRole is { } requiredRole && Block.Structure?.Tier != BuildingBlockStructuralTier.Platform)
         {
             if (runtime.Status == BuildingBlockRuntimeStatus.Inactive)
-                return ("primary", RouteText("remoteRunOnRoleShort", app), RouteText("remoteRunOnRoleFull", requiredRole, app), false);
+                return ("primary", RouteText("remoteActiveOwnerShort", app), RouteText("remoteActiveOwnerFull", requiredRole, app), false);
 
             var status = L[$"Workbench:structure:runtimeShort:{runtime.Status}"].Value;
             var hasRisk = runtime.Status is BuildingBlockRuntimeStatus.Degraded or BuildingBlockRuntimeStatus.Faulted;
             return (hasRisk ? RuntimeRole(runtime.Status) : "info",
-                hasRisk ? RouteText("localRunOnRoleShort", status) : L["Workbench:structure:runOnRole"].Value,
-                RouteText("localRunOnRoleFull", requiredRole, status), false);
+                hasRisk ? RouteText("localActiveOwnerShort", status) : L["Workbench:structure:activeOwner"].Value,
+                RouteText("localActiveOwnerFull", requiredRole, status), false);
         }
 
         if (!runtime.IsLocallyAvailable)

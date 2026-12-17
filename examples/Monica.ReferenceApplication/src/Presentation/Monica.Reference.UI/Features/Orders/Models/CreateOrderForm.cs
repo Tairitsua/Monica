@@ -1,4 +1,4 @@
-using Platform.Protocol.PublishedLanguages.DomainOrdering.Requests;
+using Platform.Protocol.PublishedLanguages.DomainOrdering.Contracts;
 
 namespace Monica.Reference.UI.Features.Orders.Models;
 
@@ -8,5 +8,6 @@ public sealed class CreateOrderForm
     public string Number { get; set; } = "";
     public string Customer { get; set; } = "";
     public decimal Total { get; set; } = 1;
-    public CommandCreateOrder ToRequest() => new(Number, Customer, Total);
+    /// <summary>Creates the operation input from the current draft.</summary>
+    public InputCreateOrder ToInput() => new(Number, Customer, Total);
 }

@@ -1,10 +1,6 @@
 using System.ComponentModel.DataAnnotations;
 using System.Text.Json;
-using System.Reflection;
-using System.Text.Json.Serialization.Metadata;
 using Microsoft.AspNetCore.Http;
-using Microsoft.AspNetCore.Mvc;
-using Microsoft.AspNetCore.Mvc.ModelBinding;
 using Monica.Core.ExceptionHandling.Abstractions;
 using Monica.Core.ExceptionHandling.Models;
 using Monica.Core.JsonSerialization.Abstractions;
@@ -19,21 +15,10 @@ internal sealed class RequestRejectionFactory(IJsonSerializerOptionsProvider jso
     private const int MAX_PATH_LENGTH = 256;
     private const int MAX_MESSAGE_LENGTH = 256;
 
-    public RequestRejection FromModelState(ActionContext context, ResultStatus status = ResultStatus.BadRequest)
-    {
-        var entries = context.ModelState.Where(pair => pair.Value is { Errors.Count: > 0 }).ToArray();
-        if (entries.Any(pair => pair.Value!.Errors.Any(error => error.Exception is UnsupportedContentTypeException)))
-            status = ResultStatus.UnsupportedMediaType;
-
-        var bodyParameters = context.ActionDescriptor.Parameters
-            .Where(parameter => parameter.BindingInfo?.BindingSource == BindingSource.Body)
-            .Select(parameter => parameter.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
-        var fields = entries.Where(pair => entries.Length == 1 || !bodyParameters.Contains(pair.Key))
-            .Take(MAX_FIELDS)
-            .Select(pair => CreateField(context, pair.Key, pair.Value!))
-            .ToArray();
-        return Create(context.HttpContext, status, ResultErrorCodes.InvalidRequest, fields);
-    }
+    public RequestRejection FromBindingErrors(HttpContext? context, IEnumerable<ResultFieldError> errors,
+        ResultStatus status = ResultStatus.BadRequest) =>
+        Create(context, status, ResultErrorCodes.InvalidRequest, errors.Take(MAX_FIELDS).Select(error =>
+            new ResultFieldError(Limit(error.Path, MAX_PATH_LENGTH), error.Code, Limit(error.Message, MAX_MESSAGE_LENGTH))).ToArray());
 
     public RequestRejection FromBadRequest(HttpContext? context, BadHttpRequestException exception)
     {
@@ -68,54 +53,6 @@ internal sealed class RequestRejectionFactory(IJsonSerializerOptionsProvider jso
             _ => messages.GetMessage(error)
         };
         return new RequestRejection(status, message, error);
-    }
-
-    private ResultFieldError CreateField(ActionContext context, string path, ModelStateEntry entry)
-    {
-        var parts = path.TrimStart('$', '.').Split('.');
-        Type? type = null;
-        var parameter = context.ActionDescriptor.Parameters.FirstOrDefault(parameter => parameter.Name == parts[0]);
-        if (parameter is not null)
-        {
-            type = parameter.ParameterType;
-            if (parts.Length > 1) parts = parts[1..];
-        }
-        else
-        {
-            type = context.ActionDescriptor.Parameters.Select(parameter => parameter.ParameterType)
-                .FirstOrDefault(candidate => FindProperty(candidate, parts[0]) is not null);
-        }
-        for (var index = 0; index < parts.Length && type is not null; index++)
-        {
-            var bracket = parts[index].IndexOf('[');
-            var member = bracket < 0 ? parts[index] : parts[index][..bracket];
-            var property = FindProperty(type, member);
-            if (property is null) break;
-            parts[index] = property.Name + (bracket < 0 ? "" : parts[index][bracket..]);
-            type = property.PropertyType;
-            if (bracket >= 0)
-                type = type.GetElementType() ?? type.GetInterfaces()
-                    .FirstOrDefault(candidate => candidate.IsGenericType && candidate.GetGenericTypeDefinition() == typeof(IEnumerable<>))
-                    ?.GetGenericArguments()[0];
-        }
-
-        var isDateTime = (Nullable.GetUnderlyingType(type ?? typeof(object)) ?? type) == typeof(DateTime);
-        var message = isDateTime
-            ? "Enter a date and time, for example 2026-09-15 14:30:00."
-            : entry.Errors.FirstOrDefault(error => error.Exception is null && !string.IsNullOrWhiteSpace(error.ErrorMessage))?.ErrorMessage
-              ?? "Enter a valid value.";
-        return new ResultFieldError(Limit(string.Join('.', parts), MAX_PATH_LENGTH),
-            isDateTime ? "invalid_date_time" : "invalid_value", Limit(message, MAX_MESSAGE_LENGTH));
-    }
-
-    private JsonPropertyInfo? FindProperty(Type type, string name)
-    {
-        var metadata = jsonOptions.SerializerOptions.GetTypeInfo(type);
-        return metadata.Kind == JsonTypeInfoKind.Object
-            ? metadata.Properties.FirstOrDefault(property =>
-                property.Name.Equals(name, StringComparison.OrdinalIgnoreCase) ||
-                property.AttributeProvider is MemberInfo member && member.Name.Equals(name, StringComparison.OrdinalIgnoreCase))
-            : null;
     }
 
     private string NormalizePath(string path)

@@ -266,7 +266,7 @@
                                         }
                                     </div>
                                 </div>
-                                <p class="sv-deploy-call-hint">@T(Direction == "localrun" ? "atlasLocalRunHint" : Direction == "ordinary" ? "atlasOrdinaryHint" : "routingBoundaryNote")</p>
+                                <p class="sv-deploy-call-hint">@T(Direction == "local-owner" ? "atlasLocalOwnerHint" : Direction == "ordinary" ? "atlasOrdinaryHint" : "routingBoundaryNote")</p>
                                 @if (DockCalls.Count == 0) { <p class="sv-deploy-empty-note sv-dim">@T("atlasNoCalls")</p> }
                                 else
                                 {
@@ -289,7 +289,7 @@
         ("degraded", "atlasFilterDegraded", MoVisualRole.Warning), ("remote", "atlasFilterRemote", MoVisualRole.Primary),
         ("required", "atlasFilterRequired", MoVisualRole.Info)
     ];
-    private static readonly string[] Directions = ["remote", "localrun", "ordinary"];
+    private static readonly string[] Directions = ["remote", "local-owner", "ordinary"];
     private static readonly RoleHealthStatus[] AppHealthStatuses = [RoleHealthStatus.Healthy, RoleHealthStatus.Degraded, RoleHealthStatus.Faulted];
     private IReadOnlyList<ServiceRow> _apps = [];
     private IReadOnlyList<RoleRow> _roles = [];
@@ -347,7 +347,7 @@
 
     private static bool InBucket(CallRow call, string bucket) => bucket switch
     {
-        "remote" => call.Remote, "localrun" => call.Route == "local-runonrole", _ => call.Route is "local-ordinary" or "unknown"
+        "remote" => call.Remote, "local-owner" => call.Route == "local-active-owner", _ => call.Route is "local-ordinary" or "unknown"
     };
 
 

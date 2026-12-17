@@ -2,31 +2,35 @@ using ApplicationModel.Domain;
 using ApplicationModel.Role;
 using Monica.ApplicationModel.Abstractions;
 using Monica.ApplicationModel.Models;
-using Monica.Core.Mediator;
+using Monica.ApplicationModel.Annotations;
+using Monica.Core.Results;
 
 namespace Test.Monica.ApplicationModel;
 
-public sealed record ApiQuery : IRequest<string>;
-public sealed class ApiHandler : IRequestHandler<ApiQuery, string>
+public sealed record ApiQuery;
+
+[ApplicationContract("Ordering", "ordering.api")]
+public interface IContractApi
 {
-    public Task<string> Handle(ApiQuery request, CancellationToken cancellationToken) => Task.FromResult("api");
+    [QueryOperation, LocalOnly]
+    Task<Result<string>> ReadAsync(ApiQuery request, CancellationToken cancellationToken = default);
 }
 
-public sealed class ScenarioManifest : IApplicationManifest
+internal sealed class OperationApi : IContractApi
 {
+    public Task<Result<string>> ReadAsync(ApiQuery request, CancellationToken cancellationToken) => Task.FromResult(Result.Success("api"));
+}
+
+public class ScenarioManifest : IApplicationManifest
+{
+    private static readonly OperationCatalog Catalog = OperationCatalog.FromAssemblies([typeof(Worker).Assembly, typeof(ApiQuery).Assembly]);
     public IReadOnlyList<ApplicationDomainDefinition> Domains { get; } = [new("Ordering", typeof(DomainDeclaration).Assembly.GetName().Name!)];
     public IReadOnlyList<ApplicationRoleDefinition> Roles { get; } =
     [
-        new("ordering.api", "Ordering", typeof(ApiHandler).Assembly.GetName().Name!),
-        new("ordering.worker", "Ordering", typeof(OrdinaryHandler).Assembly.GetName().Name!)
+        new("ordering.api", "Ordering", typeof(ApiQuery).Assembly.GetName().Name!),
+        new("ordering.worker", "Ordering", typeof(Worker).Assembly.GetName().Name!)
     ];
-    public IReadOnlyList<ApplicationOperationDefinition> Operations { get; } =
-    [
-        Operation<ApiQuery, ApiHandler>("ordering.api"),
-        Operation<OrdinaryQuery, OrdinaryHandler>("ordering.worker"),
-        Operation<RoleQuery, RequiredHandler>("ordering.worker", "ordering.worker")
-    ];
-    public IReadOnlyList<ApplicationApiClientDefinition> ApiClients => [];
-    private static ApplicationOperationDefinition Operation<TRequest, THandler>(string role, string? required = null) =>
-        new(typeof(TRequest), typeof(THandler).FullName!, typeof(THandler).Assembly.GetName().Name!, "Ordering", role, required);
+    public IReadOnlyList<ApplicationOperationDefinition> Operations => Catalog.Operations.Where(op => op.DomainId == "Ordering").ToArray();
+    public IReadOnlyList<ApplicationApiClientDefinition> ApiClients => Catalog.ApiClients.Where(c => c.InterfaceType != typeof(IContractExternal)).ToArray();
+    public IReadOnlyList<ApplicationDependencyDefinition> Dependencies => Catalog.Dependencies;
 }
