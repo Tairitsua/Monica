@@ -13,6 +13,8 @@ This project follows semantic versioning for public NuGet packages. Release cand
 
 ### Breaking Changes
 
+- Monica no longer ships MudBlazor or the `Monica.UI` package. Remove `AddUI()`, MudBlazor providers and legacy asset links. Register product pages with `AddUIHost(...)`. Workbench modules compose `Monica.UI.Console` automatically. Move Console navigation contributions to `AddUIConsole(options => options.ConfigureNavigation(...))` and add `AddUIShell()` only for shared navigation.
+- Product and Console have separate documents and circuits. Keep each page assembly on one surface and protect unsaved drafts before leaving. A workbench can change focus mode in place. Replace MudBlazor controls, parameter types and theme variables in custom pages. Rebuild all consumers and publish the executable with its static assets. See [UI composition](PACKAGE_README.md#choose-a-ui-surface) and [host registration](skills/monica-infra-ui/references/application-hosting.md).
 - Removed `Monica.Tool` and its extension methods. Remove the package reference and imports. Use .NET APIs such as `string.Join`, `string.IsNullOrWhiteSpace`, ranges, LINQ and `System.Text.Json` directly. Pass `values ?? []` where a missing sequence represents an empty one.
 - Markdown catalogs and `MarkdownFacade.GetDocumentTreeAsync` now use `Monica.Markdown.Models.MarkdownDocumentNode`. ModelQuery reads `EnumAliasAttribute` from `Monica.ApplicationModel.ModelQuery.Annotations`. For bounded diagnostic output use `Monica.Core.Diagnostics.DiagnosticFormatter.Format`. Type display helpers live in the same namespace and enum labels in `Monica.Core.Localization`.
 - `Monica.Repository` discovers public entity sets directly. Register custom repositories through DI and implement `IAuditPropertySetter` for custom audit behavior. The registrar hierarchy, `UseDbFunction`, generic filter hooks and unused entity helpers have been removed. See [entity conventions](skills/monica-infra-persistence/references/repositories.md#apply-entity-conventions) for named soft-delete filtering and JSON properties.
@@ -20,8 +22,8 @@ This project follows semantic versioning for public NuGet packages. Release cand
 - Applications use a unified domain and role model. Host placement is a deployment decision. Use [application architecture](skills/monica-application/SKILL.md), [deployment](skills/monica-application-deployment/SKILL.md) and [execution](skills/monica-infra-execution/SKILL.md) together when moving an operation.
 - The Framework distribution contains Skills and their release metadata. The independently versioned [Guide client](https://monica.dpdns.org/downloads) can install the bundle for a project. The Framework archive contains no Guide executable.
 
-- Library projects moved from the repository root into 16 vertical pillars under `src/<Pillar>/<Package>/` (71 projects). `Monica.Experimental` remains in the solution under `experiments/` but is not a framework package. Every `Monica.*.UI` package sits beside the runtime it extends and uses a `RootNamespace` equal to its package ID. Repositories that consume Monica from source reference `src/<Pillar>/Monica.<Name>/Monica.<Name>.csproj`.
-- Eleven packages were merged, split, or renamed; see Migration.
+- Library projects moved from the repository root into 16 vertical pillars under `src/<Pillar>/<Package>/`. `Monica.Experimental` remains in the solution under `experiments/` but is not a framework package. Every `Monica.*.UI` package sits beside the runtime it extends and uses a `RootNamespace` equal to its package ID. Repositories that consume Monica from source reference `src/<Pillar>/Monica.<Name>/Monica.<Name>.csproj`.
+- See [Migration](#migration) for package splits, merges and renames.
 - Test projects were consolidated into 12 suites under `tests/Test.Monica.*`.
 
 ### Migration
@@ -31,7 +33,8 @@ Packages that no longer exist, and where their contents went:
 | Retired package | Replacement |
 | --- | --- |
 | `Monica.Framework` | Seeding in `Monica.JobScheduler`, change-tracking contracts in `Monica.ApplicationModel`, change-tracking persistence and the ChainTracing EF interceptor in `Monica.Repository`, ChainTracing core in `Monica.ChainTracing` |
-| `Monica.Framework.UI` | Dependency injection, ObservableInstance, and ExecutionPipeline workbenches in `Monica.UI`; seeding in `Monica.JobScheduler.UI`; the rest in `Monica.EventBus.UI`, `Monica.Logging.UI`, `Monica.BuildingBlocks.UI`, and `Monica.WebApi.UI` |
+| `Monica.UI` | `Monica.UI.Host` owns hosting and page admission. `Monica.UI.Console` owns operator components and the optional Shell. `Monica.UI.Primitives` and `Monica.UI.Content` provide optional interaction and Markdown support. Kernel diagnostics live in `Monica.Core.UI`. |
+| `Monica.Framework.UI` | Dependency injection, ObservableInstance, and ExecutionPipeline workbenches in `Monica.Core.UI`, seeding in `Monica.JobScheduler.UI`, and the other workbenches in `Monica.EventBus.UI`, `Monica.Logging.UI`, `Monica.BuildingBlocks.UI`, and `Monica.WebApi.UI` |
 | `Monica.Framework.Generators`, `Monica.Generators.AutoController` | `Monica.Generators` (`src/Tooling/Monica.Generators/build/Monica.ApplicationCatalog.targets` replaces the old targets file) |
 | `Monica.Invocation` | `Monica.Application` (`Monica.Application.Invocation.*`) |
 | `Monica.ModelQuery` | Runtime in `Monica.WebApi` (`Monica.WebApi.ModelQuery.*`), contracts in `Monica.ApplicationModel` (`Monica.ApplicationModel.ModelQuery.*`) |
@@ -46,7 +49,7 @@ Namespaces follow the owning package and folder. A type's namespace is its packa
 - `Monica.Framework.Seeder.*` became `Monica.JobScheduler.Seeder.*`; `Monica.Framework.ChainTracing.*` became `Monica.ChainTracing.*` (EF interceptor: `Monica.Repository.ChainTracing.*`); `Monica.Framework.ChangeTracking.*` became `Monica.ApplicationModel.ChangeTracking.*`.
 - Each UI namespace now starts with its package ID and keeps its feature folder: `Monica.Markdown.UIMarkdown.*` is `Monica.Markdown.UI.UIMarkdown.*`, `Monica.DataChannel.UIDataChannel.*` is `Monica.DataChannel.UI.UIDataChannel.*`, `Monica.SignalR.UISignalR.*` is `Monica.SignalR.UI.UISignalR.*`, `Monica.Profiling.UI*.*` is `Monica.Profiling.UI.UI*.*`, and `Monica.EventBus.Kafka.UIEventBusKafka.*` is `Monica.Kafka.UI.UIEventBusKafka.*`.
 - `Monica.DevOps.{FileOps,Git,K8S,Terminal}.*` moved to `Monica.DevOps.UI.*`, `Monica.ServiceDiscovery.{Pages,UIServiceDiscovery.*}` to `Monica.ServiceDiscovery.UI.*`, `Monica.Utilities.*` to `Monica.Utilities.UI.*`, and `Monica.JobScheduler.ServiceDiscovery.Providers` to `Monica.JobScheduler.ServiceDiscovery.UI.Providers`.
-- From `Monica.Framework.UI`: `UIDependencyInjection`, `UIExecutionPipeline`, and `UIObservableInstance` moved to `Monica.UI`, `UIEventBus` to `Monica.EventBus.UI`, `UIBuildingBlocks` to `Monica.BuildingBlocks.UI`, `UILogging` to `Monica.Logging.UI`, `UISeeder` to `Monica.JobScheduler.UI`, `UISwagger` to `Monica.WebApi.UI`, and the shared localization resources to each owning UI package's `Localization`.
+- The new UI packages use the `Monica.UI` namespace family. From `Monica.Framework.UI`, `UIDependencyInjection`, `UIExecutionPipeline`, and `UIObservableInstance` moved to `Monica.Core.UI`, `UIEventBus` to `Monica.EventBus.UI`, `UIBuildingBlocks` to `Monica.BuildingBlocks.UI`, `UILogging` to `Monica.Logging.UI`, `UISeeder` to `Monica.JobScheduler.UI`, `UISwagger` to `Monica.WebApi.UI`, and the shared localization resources to each owning UI package's `Localization`.
 
 Other breaking changes since rc.15 are listed by commit in the generated release notes.
 
