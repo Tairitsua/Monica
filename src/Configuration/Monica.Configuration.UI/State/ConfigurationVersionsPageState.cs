@@ -1,3 +1,4 @@
+using Monica.UI.Hosting;
 using Microsoft.Extensions.Localization;
 using Monica.Configuration.Facades;
 using Monica.Configuration.Models;
@@ -22,7 +23,7 @@ internal sealed class ConfigurationVersionsPageState : IAsyncDisposable
     private readonly Action<string> _reportError;
     private readonly IStringLocalizer<ConfigurationUIResource> _localizer;
     private readonly string _loadFailedText;
-    private readonly ConfigurationOperationLifetime _lifetime = new();
+    private readonly OperationLifetime _lifetime = new();
     private readonly Dictionary<VersionComparisonCacheKey, ConfigurationUnifiedVersionComparison> _comparisonCache = new();
     private IReadOnlyList<ConfigurationUnifiedVersionSummary> _versions = [];
     private long _comparisonRequestId;

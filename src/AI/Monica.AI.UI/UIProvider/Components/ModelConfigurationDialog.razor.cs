@@ -1,3 +1,4 @@
+using Monica.UI.Hosting;
 using Microsoft.AspNetCore.Components;
 using Microsoft.JSInterop;
 using Monica.AI.Chat.Models;
@@ -32,7 +33,7 @@ public partial class ModelConfigurationDialog
     /// <summary>Optional cancellable discovery using the owning provider's current connection. Does not persist edits.</summary>
     [Parameter] public Func<CancellationToken, Task<Result<IReadOnlyList<AIModelConfiguration>>>>? OnDiscover { get; set; }
 
-    private readonly AIAdministrationOperationLifetime _lifetime = new();
+    private readonly OperationLifetime _lifetime = new();
     private bool _saving, _fetching;
     private AIModelConfiguration _initialModel = new() { ModelName = string.Empty };
     private ElementReference _nameField, _contextField, _outputField;

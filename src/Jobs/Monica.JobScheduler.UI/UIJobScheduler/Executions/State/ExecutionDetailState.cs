@@ -1,3 +1,4 @@
+using Monica.UI.Hosting;
 using Monica.Core.Results;
 using Monica.JobScheduler.Facades;
 using Monica.JobScheduler.Models.Execution;
@@ -20,7 +21,7 @@ internal sealed class ExecutionDetailState(
     TimeProvider timeProvider,
     string instanceId) : IAsyncDisposable
 {
-    private readonly SchedulerOperationLifetime _lifetime = new();
+    private readonly OperationLifetime _lifetime = new();
     private readonly SemaphoreSlim _loadGate = new(1, 1);
     private readonly SemaphoreSlim _mutationGate = new(1, 1);
     private int _loadVersion;
@@ -321,5 +322,5 @@ internal sealed class ExecutionDetailState(
         return value;
     }
 
-    private static OperationCanceledException RetiredCancellation() => new(new CancellationToken(canceled: true));
+    private OperationCanceledException RetiredCancellation() => new(_lifetime.Token);
 }

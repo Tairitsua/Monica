@@ -1,3 +1,4 @@
+using Monica.UI.Hosting;
 using Microsoft.AspNetCore.Components;
 using Monica.Configuration.Models;
 using Monica.Configuration.UI.State;
@@ -19,7 +20,7 @@ public partial class ConfigurationSourceFileDialog
     /// <summary>Gets or sets the exact runtime source identity without trimming or normalization.</summary>
     [Parameter, EditorRequired] public string SourceKey { get; set; } = string.Empty;
 
-    private readonly ConfigurationOperationLifetime _operations = new();
+    private readonly OperationLifetime _operations = new();
     private ConfigurationSourceFileState? _state;
     private IReadOnlyList<ConfigurationDefinition> _activeDefinitions = [];
     private string? _requestedSourceKey;

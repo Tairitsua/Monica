@@ -97,7 +97,7 @@
     [Inject] private NavigationManager Navigation { get; set; } = null!;
     private static readonly JobExecutionState[] OutcomeStates=[JobExecutionState.Succeeded,JobExecutionState.Failed,JobExecutionState.Skipped];
     private static readonly JobExecutionState[] StateOrder=[JobExecutionState.Succeeded,JobExecutionState.Failed,JobExecutionState.Skipped,JobExecutionState.Running,JobExecutionState.Queued,JobExecutionState.Cancelled];
-    private readonly SchedulerOperationLifetime _lifetime=new();
+    private readonly OperationLifetime _lifetime=new();
     private JobExecutionQuery? _acceptedQuery;
     private JobExecutionDistribution? _distribution;
     private string? _error;

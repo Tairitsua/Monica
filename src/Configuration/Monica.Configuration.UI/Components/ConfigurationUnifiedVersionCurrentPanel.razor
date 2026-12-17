@@ -96,7 +96,7 @@
     /// <summary>Gets or sets the newest returned saved snapshot, not the current effective configuration.</summary>
     [Parameter, EditorRequired] public ConfigurationUnifiedVersionSummary Version { get; set; } = default!;
 
-    private readonly ConfigurationOperationLifetime _scopeLifetime = new();
+    private readonly OperationLifetime _scopeLifetime = new();
     private readonly string _scopeId = $"capture-scope-{Guid.NewGuid():N}";
     private bool _scopeOpen;
     private bool _scopeLoading;

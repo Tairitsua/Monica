@@ -1,3 +1,4 @@
+using Monica.UI.Hosting;
 using Microsoft.Extensions.Localization;
 using Monica.AI.AgentCapabilities.Models;
 using Monica.AI.Facades;
@@ -17,7 +18,7 @@ internal sealed class AgentCapabilityAdministrationState(
     AIWorkspaceProbeJournal probes,
     AgentCapabilityKind catalogKind) : IAsyncDisposable
 {
-    private readonly AIAdministrationOperationLifetime _lifetime = new();
+    private readonly OperationLifetime _lifetime = new();
     internal AgentCapabilityManagementInfo? Management { get; private set; }
     internal DateTimeOffset? CapturedAt { get; private set; }
     internal bool IsBusy { get; private set; }
@@ -187,12 +188,11 @@ internal sealed class AgentCapabilityAdministrationState(
         if (!admitted) return failure;
         try
         {
-            return await _lifetime.RunAsync(async lifetimeToken =>
+            return await _lifetime.RunAsync(async token =>
             {
-                using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(lifetimeToken, ct);
-                cancellation.Token.ThrowIfCancellationRequested();
-                return await work(cancellation.Token);
-            });
+                token.ThrowIfCancellationRequested();
+                return await work(token);
+            }, ct);
         }
         catch (OperationCanceledException) when (_lifetime.Token.IsCancellationRequested || ct.IsCancellationRequested) { return failure; }
         catch (Exception) { _lifetime.TryApply(() => Error = GenericError); return failure; }

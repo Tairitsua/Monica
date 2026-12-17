@@ -73,7 +73,7 @@
     [Parameter] public EventCallback Refresh { get; set; }
     [Parameter] public EventCallback<string> OpenEvidence { get; set; }
 
-    private readonly AIAdministrationOperationLifetime _lifetime = new();
+    private readonly OperationLifetime _lifetime = new();
     private HashSet<string> _allowed = [];
     private KnowledgeCollectionView? Selected => Workbench.Snapshot?.Find(Collection);
     private (int Index, string Url, string NavIcon, string Icon) Current => Routes.Single(route => route.Url == CurrentRoute);

@@ -1,3 +1,4 @@
+using Monica.UI.Hosting;
 using Monica.Core.Results;
 using Monica.JobScheduler.Facades;
 using Monica.JobScheduler.Models.Analytics;
@@ -65,7 +66,7 @@ public sealed class SchedulerStatisticsPageState : IAsyncDisposable
     private readonly PermissionViewState _access;
     private readonly TimeProvider _timeProvider;
     private readonly SchedulerTimePresentation _timePresentation;
-    private readonly SchedulerOperationLifetime _lifetime = new();
+    private readonly OperationLifetime _lifetime = new();
     private readonly SemaphoreSlim _refreshGate = new(1, 1);
     private int _loadVersion;
     private int _accessVersion;

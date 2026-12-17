@@ -1,3 +1,4 @@
+using Monica.UI.Hosting;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Web;
 using Monica.Configuration.Models;
@@ -15,7 +16,7 @@ public partial class ConfigurationVersionsPage
 {
     /// <summary>Gets the Configuration Versions route.</summary>
     public const string PAGE_URL = ConfigurationUiRoutes.VERSIONS_ROUTE;
-    private readonly ConfigurationOperationLifetime _operations = new();
+    private readonly OperationLifetime _operations = new();
     private ConfigurationVersionsPageState State = default!;
     private long? _originVersion;
     private long? _targetVersion;

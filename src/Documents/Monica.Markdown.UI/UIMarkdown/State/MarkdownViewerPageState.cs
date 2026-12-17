@@ -64,7 +64,7 @@ internal sealed class MarkdownViewerPageState(
     LocalizationProfile localizationProfile)
     : IAsyncDisposable
 {
-    private readonly MarkdownViewerOperationLifetime _operations = new();
+    private readonly OperationLifetime _operations = new();
     private readonly TaskCompletionSource _groupsReady =
         new(TaskCreationOptions.RunContinuationsAsynchronously);
     private readonly Lock _locationOperationsLock = new();
@@ -249,14 +249,14 @@ internal sealed class MarkdownViewerPageState(
             return Task.CompletedTask;
         }
 
-        return _initializationTask ??= _operations.RunAsync(InitializeCoreAsync);
+        return _initializationTask ??= RunOperationAsync(InitializeCoreAsync);
     }
 
     /// <summary>
     /// Initializes and synchronizes DOM-bound behavior after the viewer has rendered.
     /// </summary>
     public Task HandleAfterRenderAsync(ElementReference viewerRoot, string modulePath) =>
-        _operations.RunAsync(_ => HandleAfterRenderCoreAsync(viewerRoot, modulePath));
+        RunOperationAsync(_ => HandleAfterRenderCoreAsync(viewerRoot, modulePath));
 
     private async Task HandleAfterRenderCoreAsync(ElementReference viewerRoot, string modulePath)
     {
@@ -312,7 +312,7 @@ internal sealed class MarkdownViewerPageState(
     /// <summary>
     /// Opens the knowledge base switcher dialog.
     /// </summary>
-    public Task OpenGroupSwitcherAsync() => _operations.RunAsync(_ => OpenGroupSwitcherCoreAsync());
+    public Task OpenGroupSwitcherAsync() => RunOperationAsync(_ => OpenGroupSwitcherCoreAsync());
 
     private async Task OpenGroupSwitcherCoreAsync()
     {
@@ -362,7 +362,7 @@ internal sealed class MarkdownViewerPageState(
     /// <summary>
     /// Opens the document search dialog.
     /// </summary>
-    public Task OpenDocumentSearchAsync() => _operations.RunAsync(_ => OpenDocumentSearchCoreAsync());
+    public Task OpenDocumentSearchAsync() => RunOperationAsync(_ => OpenDocumentSearchCoreAsync());
 
     private async Task OpenDocumentSearchCoreAsync()
     {
@@ -397,7 +397,7 @@ internal sealed class MarkdownViewerPageState(
     }
 
     /// <summary>Reads a fresh catalog snapshot and reloads the latest route even when its URL is unchanged.</summary>
-    public Task ReloadAsync() => _operations.RunAsync(async token =>
+    public Task ReloadAsync() => RunOperationAsync(async token =>
     {
         CancelActiveLocation();
         if (await LoadGroupsAsync(token))
@@ -408,7 +408,7 @@ internal sealed class MarkdownViewerPageState(
     });
 
     /// <summary>Rescans the source, retaining the last accepted view when the scan fails.</summary>
-    public Task RescanAsync() => _operations.RunAsync(async token =>
+    public Task RescanAsync() => RunOperationAsync(async token =>
     {
         if (IsRescanning) return;
         IsRescanning = true;
@@ -595,7 +595,7 @@ internal sealed class MarkdownViewerPageState(
     }
 
     /// <summary>Applies the observed workspace content box, after shell, page gutters, and toolbar sizing.</summary>
-    public Task OnViewportChangedAsync(double width, double height) => _operations.RunAsync(async _ =>
+    public Task OnViewportChangedAsync(double width, double height) => RunOperationAsync(async _ =>
     {
         if (IsDisposeRequested || !double.IsFinite(width) || !double.IsFinite(height) || width <= 0 || height <= 0)
             return;
@@ -1330,7 +1330,11 @@ internal sealed class MarkdownViewerPageState(
             }
         }
         CancelLocation(previousCancellation);
-        if (_operations.TryRunAsync(_ => ProcessLocationAsync(location, operationCancellation, forceReload), out var operation))
+        if (_operations.TryRunAsync(async _ =>
+        {
+            await Task.Yield();
+            await ProcessLocationAsync(location, operationCancellation, forceReload);
+        }, out var operation))
             return operation;
         lock (_locationOperationsLock)
         {
@@ -1375,8 +1379,21 @@ internal sealed class MarkdownViewerPageState(
         }
     }
 
-    private Task NotifyStateChangedAsync() => _operations.RunAsync(_ =>
+    private Task NotifyStateChangedAsync() => RunOperationAsync(_ =>
         IsDisposeRequested ? Task.CompletedTask : _renderRequestedAsync?.Invoke() ?? Task.CompletedTask);
+
+    private async Task RunOperationAsync(Func<CancellationToken, Task> producer)
+    {
+        if (!_operations.TryRunAsync(async token =>
+        {
+            await Task.Yield();
+            await producer(token);
+        }, out var operation))
+            return;
+
+        try { await operation; }
+        catch (OperationCanceledException) when (_operations.IsRetired) { }
+    }
 
     private void CancelActiveLocation()
     {

@@ -1,3 +1,4 @@
+using Monica.UI.Hosting;
 using Microsoft.AspNetCore.Components;
 using Monica.Configuration.Models;
 using Monica.Configuration.UI.Support;
@@ -23,7 +24,7 @@ public partial class ConfigurationDefinitionSourcesDialog
 
     [CascadingParameter] private MoDialogSession Dialog { get; set; } = null!;
 
-    private readonly ConfigurationOperationLifetime _operations = new();
+    private readonly OperationLifetime _operations = new();
     private readonly List<ConfigurationDefinitionSourceContribution> _contributions = [];
     private string _definitionKey = string.Empty;
     private string _definitionDisplayName = string.Empty;

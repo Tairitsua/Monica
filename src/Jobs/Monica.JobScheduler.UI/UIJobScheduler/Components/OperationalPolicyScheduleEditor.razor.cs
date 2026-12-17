@@ -1,3 +1,4 @@
+using Monica.UI.Hosting;
 using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.Localization;
 using Monica.JobScheduler.Models.Definitions;
@@ -32,7 +33,7 @@ public partial class OperationalPolicyScheduleEditor : IAsyncDisposable
         new("MonthlyFirst", "0 0 0 1 * *")
     ];
 
-    private readonly SchedulerOperationLifetime _lifetime = new();
+    private readonly OperationLifetime _lifetime = new();
     private readonly CronSimpleScheduleSettings _simpleSettings = new();
     private readonly SemaphoreSlim _previewRefreshSignal = new(0, 1);
     private Task? _previewTask;

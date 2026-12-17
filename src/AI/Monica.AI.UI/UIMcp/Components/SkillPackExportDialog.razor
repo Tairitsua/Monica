@@ -63,7 +63,7 @@
     private string _targetRoot = string.Empty;
     private bool _isExporting, _initialized;
     private string? _error;
-    private readonly AIAdministrationOperationLifetime _lifetime = new();
+    private readonly OperationLifetime _lifetime = new();
 
     private string? EndpointValidationMessage
     {

@@ -1,3 +1,4 @@
+using Monica.UI.Hosting;
 using System.Globalization;
 using System.Runtime.CompilerServices;
 using System.Text;
@@ -134,7 +135,7 @@ public partial class ComplexValueEditorDialog : IAsyncDisposable
 
     private static string Pressed(bool value) => value ? "true" : "false";
 
-    private readonly ConfigurationOperationLifetime _operations = new();
+    private readonly OperationLifetime _operations = new();
     private readonly object _retirementGate = new();
     private TaskCompletionSource? _retirement;
     private IReadOnlyList<PendingChange> _openingChanges = [];

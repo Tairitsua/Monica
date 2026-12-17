@@ -110,7 +110,7 @@
     /// <summary>Owns current comparison preparation and drains actual schema reads on retirement.</summary>
     internal sealed class PreparationSession(Func<string, Task<ConfigurationDefinition?>> loadDefinition) : IAsyncDisposable
     {
-        private readonly ConfigurationOperationLifetime _lifetime = new();
+        private readonly OperationLifetime _lifetime = new();
         private long _generation;
         public PreparedComparison? Prepared { get; private set; }
         public bool Loading { get; private set; } = true;

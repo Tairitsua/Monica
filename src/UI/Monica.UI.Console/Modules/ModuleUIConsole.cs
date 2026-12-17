@@ -1,4 +1,3 @@
-using System.Runtime.CompilerServices;
 using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.DependencyInjection;
 using Monica.Core;
@@ -94,9 +93,11 @@ public class ModuleUIConsoleOption : ModuleOptions<ModuleUIConsole>
     /// </param>
     /// <param name="focusScope">
     /// Optional explicit focus-mode scope shared by all pages registered in this contribution unless overridden per
-    /// page. When omitted, the Console derives the scope from the contributing module type so toggling focus mode applies
-    /// across every route registered by that module. Companion UI modules that share one in-page workbench navigation
-    /// bar should pass a shared scope key.
+    /// page. When omitted inside a module's dependency contribution, the Console derives the scope from the
+    /// contributing module type (<see cref="ModuleOptions{TModule}.CurrentContributorModuleType"/>) regardless of
+    /// where the callback delegate is defined, so toggling focus mode applies across every route registered by that
+    /// module. Host-level contributions without an explicit <paramref name="focusScope"/> leave each page scoped to
+    /// its own route. Companion UI modules that share one in-page workbench navigation bar should pass a shared scope key.
     /// </param>
     /// <remarks>
     /// UI modules should call this from their <c>Describe</c> dependency contribution. Contributions are applied in
@@ -108,30 +109,20 @@ public class ModuleUIConsoleOption : ModuleOptions<ModuleUIConsole>
     public void ConfigureNavigation(Action<INavigationRegistryBuilder> contribution, string? focusScope = null)
     {
         ArgumentNullException.ThrowIfNull(contribution);
-        _navigationContributions.Add((contribution, PageDefinition.NormalizeFocusScope(focusScope)));
+        var defaultFocusScope = PageDefinition.NormalizeFocusScope(focusScope)
+            ?? CurrentContributorModuleType?.FullName
+            ?? CurrentContributorModuleType?.Name;
+        _navigationContributions.Add((contribution, defaultFocusScope));
     }
 
     internal void ApplyNavigation(INavigationRegistryBuilder navigation)
     {
-        foreach (var (contribution, explicitFocusScope) in _navigationContributions)
+        foreach (var (contribution, defaultFocusScope) in _navigationContributions)
         {
-            var defaultFocusScope = explicitFocusScope ?? ResolveDefaultFocusScope(contribution);
             contribution(defaultFocusScope is null
                 ? navigation
                 : new ScopedNavigationRegistryBuilder(navigation, defaultFocusScope));
         }
-    }
-
-    private static string? ResolveDefaultFocusScope(Action<INavigationRegistryBuilder> contribution)
-    {
-        var type = contribution.Method.DeclaringType;
-        while (type is { DeclaringType: { } declaring } &&
-               type.IsDefined(typeof(CompilerGeneratedAttribute), inherit: false))
-        {
-            type = declaring;
-        }
-
-        return type?.FullName ?? type?.Name;
     }
 
     private sealed class ScopedNavigationRegistryBuilder(

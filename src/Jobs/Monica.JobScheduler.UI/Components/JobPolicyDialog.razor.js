@@ -101,13 +101,17 @@ export function attach(form, actions, receiver) {
         const save = lock.querySelector('[type=submit]');
         if (!save || pending || save.matches(':disabled')) return;
         const fields = new Map(Array.from(form.querySelectorAll('[data-policy-field]'), el => [el, el.value]));
+        const snapshot = {};
+        for (const [el, value] of fields) {
+            const key = el.dataset.policyField;
+            if (!key || Object.hasOwn(snapshot, key)) return;
+            snapshot[key] = el.type === 'time' && value.length === 5 ? value + ':00' : value;
+        }
         const mode = form.querySelector('[data-policy-mode][aria-pressed=true]')?.dataset.policyMode ?? '';
         const request = Number(form.dataset.receipt) + 1;
         pending = { request, fields, focus: document.activeElement };
         freeze(true);
         update();
-        const snapshot = Array.from(fields, ([el, value]) =>
-            el.type === 'time' && value.length === 5 ? value + ':00' : value);
         receiver.invokeMethodAsync('SubmitAsync', form.id, request, revision, snapshot, mode).catch(() => {
             if (form.isConnected && connection === 'online' && pending?.request === request) reviewSubmission();
         });

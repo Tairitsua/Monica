@@ -43,7 +43,7 @@
     [Parameter] public IReadOnlyList<ConfigurationValueHistory> GroupRows { get; set; } = [];
     [Parameter] public ConfigurationMutationGroup? Group { get; set; }
     private IReadOnlyList<ConfigurationValueHistory> Rows => GroupRows.Count > 0 ? GroupRows : HistoryRow is { } row ? [row] : [];
-    private readonly ConfigurationOperationLifetime _operations = new();
+    private readonly OperationLifetime _operations = new();
     private readonly Dictionary<string, ConfigurationDefinition> _definitions = new(StringComparer.OrdinalIgnoreCase);
     private ConfigurationHistoryRollbackPreview? _preview;
     private IReadOnlyList<ConfigurationValidationIssue> _writeIssues = [];

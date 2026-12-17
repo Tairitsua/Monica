@@ -1,3 +1,4 @@
+using Monica.UI.Hosting;
 using System.Runtime.ExceptionServices;
 using Microsoft.Extensions.DependencyInjection;
 using Monica.Core.Results;
@@ -52,7 +53,7 @@ public sealed class SchedulerRuntimePageState : IAsyncDisposable
     private readonly IJobSchedulerWorkerInsightProvider? _workerInsight;
     private readonly TimeProvider _timeProvider;
     private readonly TimeSpan _refreshInterval;
-    private readonly SchedulerOperationLifetime _lifetime = new();
+    private readonly OperationLifetime _lifetime = new();
     private TaskCompletionSource? _initialization;
     private TaskCompletionSource? _refreshRead;
     private PeriodicTimer? _timer;

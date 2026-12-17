@@ -17,4 +17,12 @@ internal interface IModuleOptionsContext
     /// </summary>
     /// <param name="application">The owning Monica application.</param>
     void Bind(MonicaApplication application);
+
+    /// <summary>
+    /// Sets the concrete module type currently applying an option contribution and returns the previous value.
+    /// </summary>
+    /// <param name="contributorModuleType">
+    /// The contributing module type, or <see langword="null"/> for host-level contributions or outside finalization.
+    /// </param>
+    Type? SetContributorModule(Type? contributorModuleType);
 }

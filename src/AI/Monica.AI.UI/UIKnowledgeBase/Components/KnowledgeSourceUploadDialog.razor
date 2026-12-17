@@ -54,7 +54,7 @@
 @code {
     [CascadingParameter] private MoDialogSession Dialog { get; set; } = null!;
     private const int MAX_BYTES = 10 * 1024 * 1024;
-    private readonly AIAdministrationOperationLifetime _lifetime = new();
+    private readonly OperationLifetime _lifetime = new();
     protected override void OnInitialized() => Dialog.TryRegisterRetirement(() => _lifetime.RetireAsync().AsTask());
 
     private bool _reading;

@@ -321,7 +321,7 @@ public sealed class PageRouteViewTests
                 registry.RegisterPage<RegisteredTestPage>(RegisteredTestPage.ROUTE, "Registered module page", addToNav: addToNav);
                 registry.RegisterPage<ModuleAPrimaryPage>("mod-a/primary", "Module A Primary", addToNav: true);
                 registry.RegisterPage<ModuleASecondaryPage>("mod-a/secondary", "Module A Secondary", addToNav: false);
-            });
+            }, focusScope: "mod-a");
         }
     }
 
@@ -330,7 +330,8 @@ public sealed class PageRouteViewTests
         public static void Register(ModuleUIConsoleOption options)
         {
             options.ConfigureNavigation(static registry =>
-                registry.RegisterPage<ModuleBPrimaryPage>("mod-b/primary", "Module B Primary", addToNav: true));
+                registry.RegisterPage<ModuleBPrimaryPage>("mod-b/primary", "Module B Primary", addToNav: true),
+                focusScope: "mod-b");
         }
     }
 }

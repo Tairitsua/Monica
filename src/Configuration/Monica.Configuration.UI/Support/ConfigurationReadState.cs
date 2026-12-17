@@ -1,3 +1,4 @@
+using Monica.UI.Hosting;
 using Monica.Core.Results;
 
 namespace Monica.Configuration.UI.Support;
@@ -9,7 +10,7 @@ namespace Monica.Configuration.UI.Support;
 /// local acceptance of that read, not a common capture time or proof of external health. The owning lifetime
 /// drains actual producers; no cancellation wrapper abandons a tokenless read.
 /// </remarks>
-internal sealed class ConfigurationReadState<T>(ConfigurationOperationLifetime lifetime, string unavailableText,
+internal sealed class ConfigurationReadState<T>(OperationLifetime lifetime, string unavailableText,
     TimeProvider? timeProvider = null, Func<T, T>? staleCopy = null) where T : class
 {
     private readonly TimeProvider _timeProvider = timeProvider ?? TimeProvider.System;

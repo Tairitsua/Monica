@@ -41,7 +41,7 @@
     [Parameter] public bool Removable { get; set; }
     [Parameter] public bool Disabled { get; set; }
     [Parameter] public EventCallback<ChatAttachmentReference> OnRemove { get; set; }
-    private readonly AIAdministrationOperationLifetime _operations = new();
+    private readonly OperationLifetime _operations = new();
     private AIAdministrationDialogSession _dialogs = null!;
     private string? _originSessionId;
     private bool _openingPreview;

@@ -109,7 +109,7 @@ else if (_state is { } state)
         </div>
         @if(InitialOwner is not null || InitialJob is not null || _state?.TimeRange==ExecutionTimeRange.Exact || !string.IsNullOrEmpty(_state?.SearchText)) { <div class="ledger-filter-context">@if (InitialJob is not null) { <span>@InitialJob</span> }@if(_state?.LoadedQuery is {} query && (query.CompletedAfterUtc ?? query.CreatedAfterUtc) is {} start && (query.CompletedBeforeUtc ?? query.CreatedBeforeUtc) is {} end) { <time>@TimePresentation.FormatRange(start,end)</time> }<button type="button" @onclick="ResetAsync">@L["Executions:Actions:Reset"] <MoIcon Icon="@MoIcons.Close" Size="12px"/></button></div> }
     </div>;
-    private readonly SchedulerOperationLifetime _lifetime = new();
+    private readonly OperationLifetime _lifetime = new();
     private readonly object _retirementGate = new();
     private TaskCompletionSource? _retirement;
     private JobExecutionsPageState? _state;

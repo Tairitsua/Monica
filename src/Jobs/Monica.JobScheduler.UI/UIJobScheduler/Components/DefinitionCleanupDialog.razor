@@ -61,7 +61,7 @@
     /// <summary>Gets the localized failure for the most recent preview or mutation.</summary>
     [Parameter] public Func<string?>? OperationError { get; set; }
     [CascadingParameter] private MoDialogSession Dialog { get; set; } = null!;
-    private readonly SchedulerOperationLifetime _lifetime = new();
+    private readonly OperationLifetime _lifetime = new();
     private JobId[] _ids = [];
     private JobDefinitionCleanupPlan? _plan;
     private bool _busy, _cancelQueued, _acknowledged, _needsRebuild, _canCancel;

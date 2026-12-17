@@ -1,3 +1,4 @@
+using Monica.UI.Hosting;
 using Monica.JobScheduler.Models;
 using Monica.JobScheduler.UI.UIJobScheduler.Support;
 using Xunit;
@@ -9,7 +10,7 @@ public sealed class SchedulerPagingTests
     [Fact]
     public async Task RowAction_RequiresTheRenderedResultEvenWhenRefreshingTheSamePage()
     {
-        var lifetime = new SchedulerOperationLifetime();
+        var lifetime = new OperationLifetime();
         var refresh = new TaskCompletionSource<QueryResult<int>>(TaskCreationOptions.RunContinuationsAsynchronously);
         var result = new QueryResult<int>([1], 1);
         var first = true;
@@ -37,7 +38,7 @@ public sealed class SchedulerPagingTests
     [Fact]
     public async Task NewerRequest_CancelsOldReadAndRejectsNonCooperativeCompletion()
     {
-        var lifetime = new SchedulerOperationLifetime();
+        var lifetime = new OperationLifetime();
         var late = new TaskCompletionSource<QueryResult<int>>(TaskCreationOptions.RunContinuationsAsynchronously);
         CancellationToken first = default;
         var paging = new SchedulerPaging<int>(lifetime, 10, (page, token) =>
@@ -62,7 +63,7 @@ public sealed class SchedulerPagingTests
     [Fact]
     public async Task RemovedLastPage_RecoversLastValidPageOnce()
     {
-        var lifetime = new SchedulerOperationLifetime();
+        var lifetime = new OperationLifetime();
         var reads = new List<SchedulerPage>();
         var paging = new SchedulerPaging<int>(lifetime, 10, (page, _) =>
         {
@@ -81,7 +82,7 @@ public sealed class SchedulerPagingTests
     [Fact]
     public async Task RetiringDuringRead_DrainsWithoutPublishingOrCorrectingThePage()
     {
-        var lifetime = new SchedulerOperationLifetime();
+        var lifetime = new OperationLifetime();
         var late = new TaskCompletionSource<QueryResult<int>>(TaskCreationOptions.RunContinuationsAsynchronously);
         var reads = 0;
         var paging = new SchedulerPaging<int>(lifetime, 20, (_, _) =>

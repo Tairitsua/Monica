@@ -111,7 +111,7 @@
     };
     private bool _loading;
     private bool _disposed;
-    private readonly ConfigurationOperationLifetime _operations = new();
+    private readonly OperationLifetime _operations = new();
     private Task _pendingProgressRender = Task.CompletedTask;
     private string? _error;
     private int _selection;

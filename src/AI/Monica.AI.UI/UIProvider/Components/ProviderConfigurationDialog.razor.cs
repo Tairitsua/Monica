@@ -1,3 +1,4 @@
+using Monica.UI.Hosting;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Web;
 using Microsoft.JSInterop;
@@ -25,7 +26,7 @@ public partial class ProviderConfigurationDialog
     private ElementReference _modelsHeading;
     private AIProviderConfiguration? _initialConfiguration;
     private ElementReference _idField, _urlField;
-    private readonly AIAdministrationOperationLifetime _lifetime = new();
+    private readonly OperationLifetime _lifetime = new();
     private AIAdministrationDialogSession _modelDialogs = null!;
     private CancellationTokenSource? _discoveryCancellation;
     private bool _discovering, _hasDiscovered;
@@ -172,14 +173,13 @@ public partial class ProviderConfigurationDialog
                     [nameof(ModelConfigurationDialog.ProviderName)] = string.IsNullOrWhiteSpace(_name) ? _id : _name,
                     [nameof(ModelConfigurationDialog.IsProviderDraft)] = true,
                     [nameof(ModelConfigurationDialog.OnDiscover)] = (Func<CancellationToken, Task<Result<IReadOnlyList<AIModelConfiguration>>>>)(ct =>
-                        _lifetime.RunAsync<Result<IReadOnlyList<AIModelConfiguration>>>(async ownerToken =>
+                        _lifetime.RunAsync<Result<IReadOnlyList<AIModelConfiguration>>>(async token =>
                         {
-                            using var linked = CancellationTokenSource.CreateLinkedTokenSource(ct, ownerToken);
-                            var result = await OnDiscover(draft, linked.Token);
-                            linked.Token.ThrowIfCancellationRequested();
+                            var result = await OnDiscover(draft, token);
+                            token.ThrowIfCancellationRequested();
                     if (connection != CurrentConnection) return Result.Failure<IReadOnlyList<AIModelConfiguration>>(L["Settings:DraftConnectionChanged"].Value);
                             return result;
-                        })),
+                        }, ct)),
                     [nameof(ModelConfigurationDialog.OnSave)] = (Func<AIModelConfiguration, Task<string?>>)(saved =>
                         _lifetime.RunAsync(_ => SaveModelDraftAsync(model, saved))),
                     [nameof(ModelConfigurationDialog.OnSaveWithCancellation)] = (Func<AIModelConfiguration, CancellationToken, Task<string?>>)((saved, ct) =>

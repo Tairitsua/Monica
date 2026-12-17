@@ -367,7 +367,13 @@ public sealed class SchedulerOperationalPagesTests
         editor.Instance.Draft.AuthoritativeNextOccurrenceUtc.Should().BeNull();
         editor.Instance.Draft.Evaluation.Occurrences.Should().NotBeEmpty();
         await editor.Find("input[aria-label='Workspace:CronEditor:Expression']").InputAsync("0 */10 * * * *");
-        await SubmitPolicyAsync(provider.FindComponent<JobPolicyDialog>(), ["0 */10 * * * *", "Inherit", "Inherit"], string.Empty);
+        // Verify explicit field-name matching regardless of entry ordering.
+        await SubmitPolicyAsync(provider.FindComponent<JobPolicyDialog>(), new Dictionary<string, string>
+        {
+            ["end:mode"] = "Inherit",
+            ["expression"] = "0 */10 * * * *",
+            ["start:mode"] = "Inherit"
+        }, string.Empty);
         (await dialog.Completion).Accepted.Should().BeTrue();
 
         var persisted = await context.Store.GetOperationalSummaryAsync(JobSchedulerUiTestContext.SCOPE,
@@ -395,7 +401,7 @@ public sealed class SchedulerOperationalPagesTests
 
         var save = FindAction(provider, "Common:Save");
         save.HasAttribute("disabled").Should().BeFalse();
-        await SubmitPolicyAsync(provider.FindComponent<JobPolicyDialog>(), ["", "", "", "", ""], "disabled");
+        await SubmitPolicyAsync(provider.FindComponent<JobPolicyDialog>(), EmptyOperationalPolicyFields(), "disabled");
 
         provider.FindAll("[role=alert]:not([hidden])").Should().NotBeEmpty();
         dialog.Completion.IsCompleted.Should().BeFalse();
@@ -424,7 +430,7 @@ public sealed class SchedulerOperationalPagesTests
         save.HasAttribute("disabled").Should().BeFalse();
 
         context.Access.BlockAuthorization();
-        var saveTask = SubmitPolicyAsync(provider.FindComponent<JobPolicyDialog>(), ["", "", "", "", ""], "disabled");
+        var saveTask = SubmitPolicyAsync(provider.FindComponent<JobPolicyDialog>(), EmptyOperationalPolicyFields(), "disabled");
         try
         {
             await context.Access.AuthorizationStarted.WaitAsync(TimeSpan.FromSeconds(10), Xunit.TestContext.Current.CancellationToken);
@@ -556,7 +562,7 @@ public sealed class SchedulerOperationalPagesTests
     }
 
     // Simulate the local browser adapter's acknowledgement and complete submission, not a second button path.
-    private static Task SubmitPolicyAsync(IRenderedComponent<JobPolicyDialog> editor, string[] fields, string mode)
+    private static Task SubmitPolicyAsync(IRenderedComponent<JobPolicyDialog> editor, Dictionary<string, string> fields, string mode)
     {
         var id = editor.Find("form").Id!;
         return editor.InvokeAsync(async () =>
@@ -565,6 +571,15 @@ public sealed class SchedulerOperationalPagesTests
             await editor.Instance.SubmitAsync(id, 1, 1, fields, mode);
         });
     }
+
+    private static Dictionary<string, string> EmptyOperationalPolicyFields() => new()
+    {
+        ["MaxDays"] = string.Empty,
+        ["MaxRecords"] = string.Empty,
+        ["ExecutionTimeout"] = string.Empty,
+        ["RetryCount"] = string.Empty,
+        ["MaxConcurrency"] = string.Empty
+    };
 
     private static AngleSharp.Dom.IElement FindAction<T>(IRenderedComponent<T> surface, string label)
         where T : IComponent => surface.FindAll("button")

@@ -1,3 +1,4 @@
+using Monica.UI.Hosting;
 using System.Diagnostics;
 using Microsoft.Extensions.Localization;
 using Monica.AI.Configuration.Facades;
@@ -15,7 +16,7 @@ internal sealed class ProviderAdministrationState(
     IStringLocalizer<AIResource> localizer,
     AIWorkspaceProbeJournal probes) : IAsyncDisposable
 {
-    private readonly AIAdministrationOperationLifetime _lifetime = new();
+    private readonly OperationLifetime _lifetime = new();
     internal AIConfigurationSnapshot Snapshot { get; private set; } = new();
     internal DateTimeOffset? CapturedAt { get; private set; }
     internal bool HasLoaded => CapturedAt.HasValue;
@@ -121,14 +122,13 @@ internal sealed class ProviderAdministrationState(
         if (!admitted) return GenericError;
         try
         {
-            return await _lifetime.RunAsync(async lifetimeToken =>
+            return await _lifetime.RunAsync(async token =>
             {
-                using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(lifetimeToken, ct);
-                var diagnostic = await work(cancellation.Token);
-                cancellation.Token.ThrowIfCancellationRequested();
+                var diagnostic = await work(token);
+                token.ThrowIfCancellationRequested();
                 _lifetime.TryApply(() => Error = diagnostic);
                 return diagnostic;
-            });
+            }, ct);
         }
         catch (OperationCanceledException) when (_lifetime.Token.IsCancellationRequested || ct.IsCancellationRequested) { return GenericError; }
         catch (Exception) { _lifetime.TryApply(() => Error = GenericError); return GenericError; }

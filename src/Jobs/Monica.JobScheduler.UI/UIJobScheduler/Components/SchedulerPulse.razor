@@ -247,7 +247,7 @@
     [Parameter] public int RefreshVersion { get; set; }
     [CascadingParameter] private SchedulerWorkspace? Workspace { get; set; }
     private int? AttentionCount => _sample is null ? null : _jobs.Count(job => job.NeedsAttention && job.Definition.IsPresent && !job.Definition.IsDisabled);
-    private readonly SchedulerOperationLifetime _lifetime = new();
+    private readonly OperationLifetime _lifetime = new();
     private readonly SemaphoreSlim _loadGate = new(1, 1);
     private CancellationTokenSource? _loadCancellation;
     private ExecutionDialogSession? _inspectors;

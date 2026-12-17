@@ -1,3 +1,4 @@
+using Monica.UI.Hosting;
 using System.Globalization;
 using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.Localization;
@@ -26,7 +27,7 @@ namespace Monica.JobScheduler.UI.Components;
 /// </remarks>
 public partial class JobPolicyDialog : IAsyncDisposable
 {
-    private readonly SchedulerOperationLifetime _lifetime = new();
+    private readonly OperationLifetime _lifetime = new();
     private JobPolicyEditorState? _state;
     private bool _isSaving;
     private string? _error;
@@ -108,7 +109,7 @@ public partial class JobPolicyDialog : IAsyncDisposable
     /// <summary>Accepts a single form submission for the acknowledged draft, rejecting stale and duplicate deliveries.</summary>
     /// <remarks>The sequence belongs to this dialog only. Persistence remains subject to authorization and optimistic concurrency.</remarks>
     [JSInvokable]
-    public async Task SubmitAsync(string editorId, long requestId, long revision, string[] fields, string mode)
+    public async Task SubmitAsync(string editorId, long requestId, long revision, Dictionary<string, string>? fields, string mode)
     {
         if (IsDisposed || _isSaving || _committed || editorId != _editorId || requestId != _receipt + 1) return;
         if (revision == _edit && MatchesDraft(fields, mode))
@@ -127,24 +128,42 @@ public partial class JobPolicyDialog : IAsyncDisposable
         StateHasChanged();
     }
 
-    private bool MatchesDraft(string[] fields, string mode)
+    private bool MatchesDraft(IReadOnlyDictionary<string, string>? fields, string mode)
     {
-        if (_state is null) return false;
+        if (_state is null || fields is null) return false;
         if (!ScheduleOnly)
+        {
             return mode == (_state.DisabledOverride switch { true => "disabled", false => "enabled", null => "inherit" })
-                && fields.SequenceEqual(_numbers.Select(row => row.Text));
-        return _state.Schedule is { } schedule && fields.SequenceEqual(ScheduleFields(schedule));
+                && MatchesExactFields(fields, _numbers.Select(row => new KeyValuePair<string, string>(row.Field.ToString(), row.Text)));
+        }
+
+        return _state.Schedule is { } schedule && MatchesExactFields(fields, ScheduleFields(schedule));
     }
 
-    private static IEnumerable<string> ScheduleFields(CronPolicyDraft schedule)
+    private static bool MatchesExactFields(
+        IReadOnlyDictionary<string, string> actual,
+        IEnumerable<KeyValuePair<string, string>> expected)
     {
-        yield return schedule.EffectiveExpression;
-        foreach (var boundary in new[] { schedule.StartBoundary, schedule.EndBoundary })
+        var expectedCount = 0;
+        foreach (var (key, value) in expected)
         {
-            yield return boundary.Mode.ToString();
+            expectedCount++;
+            if (!actual.TryGetValue(key, out var observed) || !string.Equals(observed, value, StringComparison.Ordinal))
+                return false;
+        }
+
+        return actual.Count == expectedCount;
+    }
+
+    private static IEnumerable<KeyValuePair<string, string>> ScheduleFields(CronPolicyDraft schedule)
+    {
+        yield return new("expression", schedule.EffectiveExpression);
+        foreach (var (prefix, boundary) in new[] { ("start", schedule.StartBoundary), ("end", schedule.EndBoundary) })
+        {
+            yield return new($"{prefix}:mode", boundary.Mode.ToString());
             if (boundary.Mode != CronBoundaryOverrideMode.Value) continue;
-            yield return boundary.LocalDate?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) ?? string.Empty;
-            yield return boundary.LocalTime?.ToString(@"hh\:mm\:ss", CultureInfo.InvariantCulture) ?? string.Empty;
+            yield return new($"{prefix}:date", boundary.LocalDate?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) ?? string.Empty);
+            yield return new($"{prefix}:time", boundary.LocalTime?.ToString(@"hh\:mm\:ss", CultureInfo.InvariantCulture) ?? string.Empty);
         }
     }
 

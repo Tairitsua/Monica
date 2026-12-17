@@ -87,7 +87,7 @@
     /// <summary>Gets the route for serving-host runtime and separately sourced registry observations.</summary>
     public const string PAGE_URL = "/job-scheduler/runtime";
 
-    private readonly SchedulerOperationLifetime _lifetime = new();
+    private readonly OperationLifetime _lifetime = new();
     private readonly object _retirementGate = new();
     private TaskCompletionSource? _retirement;
     private SchedulerRuntimePageState? _state;

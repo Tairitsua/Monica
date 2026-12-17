@@ -1,3 +1,4 @@
+using Monica.UI.Hosting;
 using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.Localization;
 using Monica.AI.UI.Localization;
@@ -23,7 +24,7 @@ public abstract class KnowledgeRetrievalPageBase : ComponentBase, IAsyncDisposab
     /// <summary>Whether the evidence URL opens the raw-source tab.</summary>
     [SupplyParameterFromQuery(Name = "raw")] public string? InspectionRaw { get; set; }
 
-    private readonly AIAdministrationOperationLifetime _lifetime = new();
+    private readonly OperationLifetime _lifetime = new();
     private AIAdministrationDialogSession _dialogs = null!;
     private Task? _polling;
     private bool _refreshing;

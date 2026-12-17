@@ -7,6 +7,7 @@ namespace Monica.Core.Modularity.Abstractions;
 public abstract class ModuleOptions<TModule> : IModuleOptions, IModuleOptionsContext where TModule : IModule
 {
     private MonicaApplication? _application;
+    private Type? _currentContributorModuleType;
 
     /// <summary>
     /// Gets the application identity defaults owned by the current host.
@@ -25,6 +26,12 @@ public abstract class ModuleOptions<TModule> : IModuleOptions, IModuleOptionsCon
         ?? throw new InvalidOperationException($"{GetType().Name} has not been bound to a Monica host.");
 
     /// <summary>
+    /// Gets the concrete module type currently contributing to this option instance during module option finalization,
+    /// or <see langword="null"/> for host-level contributions or outside option finalization.
+    /// </summary>
+    protected Type? CurrentContributorModuleType => _currentContributorModuleType;
+
+    /// <summary>
     /// Binds host-owned defaults before developer configuration is applied.
     /// </summary>
     /// <param name="application">The owning Monica application.</param>
@@ -38,5 +45,12 @@ public abstract class ModuleOptions<TModule> : IModuleOptions, IModuleOptionsCon
         }
 
         _application = application;
+    }
+
+    Type? IModuleOptionsContext.SetContributorModule(Type? contributorModuleType)
+    {
+        var previous = _currentContributorModuleType;
+        _currentContributorModuleType = contributorModuleType;
+        return previous;
     }
 }

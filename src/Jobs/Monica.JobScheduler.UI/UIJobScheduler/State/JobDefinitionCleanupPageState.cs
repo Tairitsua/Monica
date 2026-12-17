@@ -1,3 +1,4 @@
+using Monica.UI.Hosting;
 using Microsoft.Extensions.Localization;
 using Microsoft.Extensions.Options;
 using Monica.Core.Results;
@@ -22,7 +23,7 @@ internal sealed class JobDefinitionCleanupPageStateFactory(JobSchedulerFacade fa
 internal sealed class JobDefinitionCleanupPageState(JobSchedulerFacade facade, PermissionViewState access,
     ModuleJobSchedulerOption options, IStringLocalizer<JobSchedulerResource> localizer) : IAsyncDisposable
 {
-    private readonly SchedulerOperationLifetime _lifetime = new();
+    private readonly OperationLifetime _lifetime = new();
     private readonly SemaphoreSlim _operations = new(1, 1);
     private readonly HashSet<JobId> _selected = [];
     private int _queryVersion;

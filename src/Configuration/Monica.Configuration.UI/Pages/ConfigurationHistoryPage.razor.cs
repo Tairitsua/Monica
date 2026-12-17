@@ -1,3 +1,4 @@
+using Monica.UI.Hosting;
 using Microsoft.AspNetCore.Components;
 using Monica.Configuration.Exceptions;
 using Monica.Configuration.Models;
@@ -45,14 +46,14 @@ public partial class ConfigurationHistoryPage
     private ConfigurationMutationGroupCursor? _groupsNextCursor;
     private ConfigurationMetadataStoreDiagnostic? _metadataStoreDiagnostic;
 
-    private ConfigurationOperationLifetime _operations = new();
-    private readonly List<ConfigurationOperationLifetime> _routeOwners = [];
+    private OperationLifetime _operations = new();
+    private readonly List<OperationLifetime> _routeOwners = [];
     private readonly object _retirementGate = new();
     private readonly ConfigurationHistoryQuerySession _queries = new();
     private ConfigurationHistoryQuerySession.Query? _activeQuery;
     private (string? DefinitionKey, string? Path, string? Target, string? From, string? To, string? GroupId)? _routeIdentity;
     private TaskCompletionSource? _retirement;
-    private ConfigurationOperationLifetime? _dialogAdmission;
+    private OperationLifetime? _dialogAdmission;
     private bool _disposed;
     private DateTimeOffset? _historyObservedAt;
     private bool _hasLoadedHistory;
@@ -73,14 +74,14 @@ public partial class ConfigurationHistoryPage
     protected override async Task OnParametersSetAsync()
     {
         _selectedTab = Ledger == "groups" ? 1 : 0;
-        ConfigurationOperationLifetime? previous;
-        ConfigurationOperationLifetime owner;
+        OperationLifetime? previous;
+        OperationLifetime owner;
         lock (_retirementGate)
         {
             if (_disposed || _routeIdentity == (RouteDefinitionKey, RoutePath, Target, From, To, GroupId)) return;
             previous = _routeIdentity is null ? null : _operations;
             _routeIdentity = (RouteDefinitionKey, RoutePath, Target, From, To, GroupId);
-            owner = previous is null ? _operations : new ConfigurationOperationLifetime();
+            owner = previous is null ? _operations : new OperationLifetime();
             _operations = owner;
             _routeOwners.Add(owner);
         }
@@ -103,7 +104,7 @@ public partial class ConfigurationHistoryPage
     public ValueTask DisposeAsync()
     {
         TaskCompletionSource completion;
-        ConfigurationOperationLifetime[] owners;
+        OperationLifetime[] owners;
         lock (_retirementGate)
         {
             if (_retirement is not null) return new(_retirement.Task);
@@ -117,7 +118,7 @@ public partial class ConfigurationHistoryPage
         return new(completion.Task);
     }
 
-    private static async Task CompleteRetirementAsync(ConfigurationOperationLifetime[] owners, TaskCompletionSource completion)
+    private static async Task CompleteRetirementAsync(OperationLifetime[] owners, TaskCompletionSource completion)
     {
         var retirements = owners.Select(owner => owner.RetireAsync().AsTask()).ToArray();
         var failures = new List<Exception>();
@@ -130,7 +131,7 @@ public partial class ConfigurationHistoryPage
         else completion.TrySetException(new AggregateException("Configuration History retirement failed.", failures));
     }
 
-    private async Task RunOwnedAsync(Func<ConfigurationOperationLifetime, CancellationToken, Task> producer)
+    private async Task RunOwnedAsync(Func<OperationLifetime, CancellationToken, Task> producer)
     {
         var owner = _operations;
         if (_disposed || owner.IsRetired) return;
@@ -138,7 +139,7 @@ public partial class ConfigurationHistoryPage
         catch (OperationCanceledException) when (owner.IsRetired) { }
     }
 
-    private async Task RunDialogAsync(Func<ConfigurationOperationLifetime, CancellationToken, Task> producer)
+    private async Task RunDialogAsync(Func<OperationLifetime, CancellationToken, Task> producer)
     {
         var owner = _operations;
         if (_disposed || owner.IsRetired || ReferenceEquals(_dialogAdmission, owner)) return;
@@ -148,7 +149,7 @@ public partial class ConfigurationHistoryPage
         finally { if (ReferenceEquals(_dialogAdmission, owner)) _dialogAdmission = null; }
     }
 
-    private bool CanAdopt(ConfigurationOperationLifetime owner, ConfigurationHistoryQuerySession.Query query) =>
+    private bool CanAdopt(OperationLifetime owner, ConfigurationHistoryQuerySession.Query query) =>
         !_disposed && !owner.IsRetired && _queries.IsCurrent(query);
 
     private void ClearQueryEvidence()
@@ -232,7 +233,7 @@ public partial class ConfigurationHistoryPage
         }
     }
 
-    private async Task LoadDefinitionsCoreAsync(ConfigurationOperationLifetime owner, ConfigurationHistoryQuerySession.Query query)
+    private async Task LoadDefinitionsCoreAsync(OperationLifetime owner, ConfigurationHistoryQuerySession.Query query)
     {
         var result = await Facade.GetDefinitionCatalogAsync();
         if (!CanAdopt(owner, query)) return;
@@ -272,7 +273,7 @@ public partial class ConfigurationHistoryPage
         if (query is not null) await LoadQueryCoreAsync(owner, query);
     });
 
-    private async Task LoadQueryCoreAsync(ConfigurationOperationLifetime owner, ConfigurationHistoryQuerySession.Query query)
+    private async Task LoadQueryCoreAsync(OperationLifetime owner, ConfigurationHistoryQuerySession.Query query)
     {
         try
         {
@@ -293,7 +294,7 @@ public partial class ConfigurationHistoryPage
     }
 
     private async Task LoadHistoryPageCoreAsync(ConfigurationHistoryPageRequest request, bool append,
-        ConfigurationOperationLifetime owner, ConfigurationHistoryQuerySession.Query query)
+        OperationLifetime owner, ConfigurationHistoryQuerySession.Query query)
     {
         var result = await Facade.QueryHistoryPageAsync(request);
         if (!CanAdopt(owner, query)) return;
@@ -326,7 +327,7 @@ public partial class ConfigurationHistoryPage
     }
 
     private async Task LoadGroupPageCoreAsync(ConfigurationMutationGroupPageRequest request, bool append,
-        ConfigurationOperationLifetime owner, ConfigurationHistoryQuerySession.Query query)
+        OperationLifetime owner, ConfigurationHistoryQuerySession.Query query)
     {
         var result = await Facade.QueryMutationGroupsPageAsync(request);
         if (!CanAdopt(owner, query)) return;
@@ -429,7 +430,7 @@ public partial class ConfigurationHistoryPage
     });
 
 
-    private async Task<IReadOnlyList<ConfigurationValueHistory>?> GetGroupRowsCoreAsync(ConfigurationMutationGroup group, ConfigurationOperationLifetime owner)
+    private async Task<IReadOnlyList<ConfigurationValueHistory>?> GetGroupRowsCoreAsync(ConfigurationMutationGroup group, OperationLifetime owner)
     {
         var result = await Facade.GetGroupHistoryAsync(group.GroupId);
         if (_disposed || owner.IsRetired) return null;
@@ -440,7 +441,7 @@ public partial class ConfigurationHistoryPage
         return rows.ToArray();
     }
 
-    private async Task HandleRollbackResultAsync(MoDialogOutcome? result, ConfigurationOperationLifetime owner)
+    private async Task HandleRollbackResultAsync(MoDialogOutcome? result, OperationLifetime owner)
     {
         if (_disposed || owner.IsRetired || result is not { Accepted: true, Value: ConfigurationMutationGroupApplyResult applied }) return;
         ConfigurationMutationFeedback.Show(applied, Notifications, L);
@@ -459,7 +460,7 @@ public partial class ConfigurationHistoryPage
     }
 
     private async Task EnsureDefinitionDetailsCoreAsync(IEnumerable<string> definitionKeys,
-        ConfigurationOperationLifetime owner, ConfigurationHistoryQuerySession.Query query)
+        OperationLifetime owner, ConfigurationHistoryQuerySession.Query query)
     {
         var keys = definitionKeys.Where(static key => !string.IsNullOrWhiteSpace(key)).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
         foreach (var definitionKey in keys)

@@ -1,3 +1,4 @@
+using Monica.UI.Hosting;
 using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.Localization;
 using Monica.Core.Results;
@@ -50,7 +51,7 @@ public partial class JobDefinitionDetailPage : IAsyncDisposable
     [Inject] private TimeProvider TimeProvider { get; set; } = null!;
     [Inject] private NavigationManager Navigation { get; set; } = null!;
 
-    private readonly SchedulerOperationLifetime _lifetime = new();
+    private readonly OperationLifetime _lifetime = new();
     private readonly object _disposeGate = new();
     private TaskCompletionSource? _retirement;
     private JobDefinitionDetailPageState? PageState { get; set; }

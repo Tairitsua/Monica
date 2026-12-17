@@ -123,7 +123,7 @@
 </MoDialog>
 
 @code {
-    private readonly SchedulerOperationLifetime _lifetime = new();
+    private readonly OperationLifetime _lifetime = new();
     private readonly string _instanceId = Guid.NewGuid().ToString("N");
 
     [CascadingParameter]

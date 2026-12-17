@@ -124,7 +124,7 @@
     [Parameter] public EventCallback OnDeleted { get; set; }
 
     private static readonly int[] PageSizes = [10, 20, 50];
-    private readonly ConfigurationOperationLifetime _lifetime = new();
+    private readonly OperationLifetime _lifetime = new();
     [Parameter] public string? Search { get; set; }
     private MoQuerySearch? _filterField;
     private long? _deletingVersion;

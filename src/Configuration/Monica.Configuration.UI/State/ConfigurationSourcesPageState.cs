@@ -1,3 +1,4 @@
+using Monica.UI.Hosting;
 using Monica.Configuration.Facades;
 using Monica.Configuration.Models;
 using Monica.Configuration.UI.Support;
@@ -12,15 +13,15 @@ namespace Monica.Configuration.UI.State;
 /// </remarks>
 internal sealed class ConfigurationSourcesPageState : IAsyncDisposable
 {
-    private readonly ConfigurationOperationLifetime _lifetime;
+    private readonly OperationLifetime _lifetime;
     private readonly Func<Task<Result<IReadOnlyList<ConfigurationSourceInventory>>>> _inventories;
 
     internal ConfigurationSourcesPageState(ConfigurationFacade facade, string unavailableText,
-        ConfigurationOperationLifetime lifetime)
+        OperationLifetime lifetime)
         : this(() => facade.GetConfigurationSourceInventoriesAsync(), unavailableText, lifetime: lifetime) { }
 
     internal ConfigurationSourcesPageState(Func<Task<Result<IReadOnlyList<ConfigurationSourceInventory>>>> inventories,
-        string unavailableText, TimeProvider? timeProvider = null, ConfigurationOperationLifetime? lifetime = null)
+        string unavailableText, TimeProvider? timeProvider = null, OperationLifetime? lifetime = null)
     {
         _lifetime = lifetime ?? new();
         _inventories = inventories;

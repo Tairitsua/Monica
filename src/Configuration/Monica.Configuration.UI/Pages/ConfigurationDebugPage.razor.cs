@@ -1,3 +1,4 @@
+using Monica.UI.Hosting;
 using Microsoft.AspNetCore.Components;
 using Monica.Configuration.Models;
 using Monica.UI.Shared.Components.Visual;
@@ -17,7 +18,7 @@ public partial class ConfigurationDebugPage
 {
     /// <summary>Gets the Configuration Diagnostics route.</summary>
     public const string PAGE_URL = ConfigurationUiRoutes.DEBUG_ROUTE;
-    private readonly ConfigurationOperationLifetime _operations = new();
+    private readonly OperationLifetime _operations = new();
     private static readonly IReadOnlySet<int> EmptyRevealedLines = new HashSet<int>();
     private ConfigurationDebugPageState? _state;
     [SupplyParameterFromQuery(Name = "q")] private string? Search { get; set; }

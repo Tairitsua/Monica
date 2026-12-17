@@ -110,7 +110,7 @@
     [Parameter] public EventCallback<bool> SetRaw { get; set; }
     [Parameter] public EventCallback<DocumentQueueItem> StartIndexing { get; set; }
 
-    private readonly AIAdministrationOperationLifetime _lifetime = new();
+    private readonly OperationLifetime _lifetime = new();
     private string? _loadedKey, _collectionId, _documentId, _error, _boundaryError;
     private string _kind = "";
     private bool _loading;

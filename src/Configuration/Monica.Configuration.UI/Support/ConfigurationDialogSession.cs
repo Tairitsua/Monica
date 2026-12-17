@@ -1,6 +1,23 @@
+using Monica.UI.Hosting;
 using Monica.UI.Shared.Components.Dialogs;
 
 namespace Monica.Configuration.UI.Support;
+
+internal static class OperationLifetimeExtensions
+{
+    /// <summary>Retains a dialog decision and waits for registered cleanup, including reentrant retirement.</summary>
+    /// <remarks>
+    /// The actual result is returned even after retirement. A caller must reject late UI adoption, but can reconcile
+    /// a completed persistence outcome against its captured drafts. A cancelled dialog result is never a saved result.
+    /// </remarks>
+    internal static Task<MoDialogOutcome?> ShowDialogAsync(
+        this OperationLifetime lifetime,
+        Func<MoDialogSession> open) => lifetime.RunAsync(async token =>
+    {
+        await using var session = new ConfigurationDialogSession(open, token);
+        return await session.OpenAsync();
+    });
+}
 
 /// <summary>Joins one dialog decision and its registered business cleanup.</summary>
 /// <remarks>

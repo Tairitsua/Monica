@@ -78,7 +78,7 @@
     [Parameter] public string? DefinitionDisplayName { get; set; }
 
     private ConfigurationDownloadInteropSession? _downloadInteropSession;
-    private readonly ConfigurationOperationLifetime _operations = new();
+    private readonly OperationLifetime _operations = new();
     private Task _pendingProgressRender = Task.CompletedTask;
     private bool _disposed;
     private bool _includeSensitive;

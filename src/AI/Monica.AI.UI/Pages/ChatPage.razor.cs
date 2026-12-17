@@ -1,3 +1,4 @@
+using Monica.UI.Hosting;
 using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.Localization;
 using Microsoft.JSInterop;
@@ -46,7 +47,7 @@ public partial class ChatPage : IAsyncDisposable
     [SupplyParameterFromQuery(Name = "trajectoryQ")] private string? TrajectoryQuery { get; set; }
     [SupplyParameterFromQuery(Name = "tab")] private string? TabInUrl { get; set; }
 
-    private readonly AIAdministrationOperationLifetime _inspectionLifetime = new();
+    private readonly OperationLifetime _inspectionLifetime = new();
     private AgentCapabilityAdministrationState _capabilityState = null!;
     private ChatContainer? _chatBody;
     private bool _settingsPending;

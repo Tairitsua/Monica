@@ -111,7 +111,7 @@
     private bool _broadcasting;
     private bool _hasChangeNotifier;
     private bool _popoverOpen;
-    private readonly ConfigurationOperationLifetime _operations = new();
+    private readonly OperationLifetime _operations = new();
 
     private int DriftCount => _report?.DriftCount ?? 0;
 

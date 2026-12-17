@@ -3,14 +3,16 @@ import test from "node:test";
 import { attach } from "../../../../src/Jobs/Monica.JobScheduler.UI/Components/JobPolicyDialog.razor.js";
 
 // Drive the edit/receipt protocol independently of rendering or browser layout.
-function editor() {
+function editor(initialFields = [["MaxConcurrency", "5"], ["RetryCount", "2"]]) {
     const calls = [];
     const events = new Map();
     const dialog = Object.assign(new EventTarget(), { toggleAttribute() {} });
     const lock = { querySelector: () => ({ matches: () => lock.disabled }) };
     const actions = { querySelector: () => lock };
-    const fields = ["5", "2"].map(value => ({
-        value, isConnected: true, getAttribute: () => value, dataset: { policyEdit: "input" }, closest() { return this; }
+    const fields = initialFields.map(([policyField, value, type = "text"]) => ({
+        value, type, isConnected: true, getAttribute: () => value,
+        dataset: { policyEdit: "input", policyField },
+        closest() { return this; }
     }));
     const notice = () => ({ hidden: true, querySelector: () => ({}), scrollIntoView() {} });
     const unknown = notice(), unsynced = notice();
@@ -105,4 +107,22 @@ test("an expired editor retains local text and cannot issue a command", () => {
     assert.equal(e.fields[0].readOnly, true);
     assert.equal(e.lock.disabled, true);
     assert.deepEqual(e.calls, []);
+});
+
+test("submission keys snapshot values by explicit field name regardless of DOM order", () => {
+    const forward = editor([["MaxConcurrency", "5"], ["RetryCount", "2"], ["start:time", "09:30", "time"]]);
+    const reversed = editor([["start:time", "09:30", "time"], ["RetryCount", "2"], ["MaxConcurrency", "5"]]);
+    forward.submit();
+    reversed.submit();
+    const expected = { MaxConcurrency: "5", RetryCount: "2", "start:time": "09:30:00" };
+    assert.deepEqual(forward.calls[0][4], expected);
+    assert.deepEqual(reversed.calls[0][4], expected);
+});
+
+test("duplicate policy field names abort submission without freezing the form", () => {
+    const e = editor([["MaxConcurrency", "5"], ["MaxConcurrency", "2"]]);
+    e.submit();
+    assert.deepEqual(e.calls, []);
+    assert.equal(e.form.inert, false);
+    assert.equal(e.lock.disabled, false);
 });

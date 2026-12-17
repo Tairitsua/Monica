@@ -1,3 +1,4 @@
+using Monica.UI.Hosting;
 using Microsoft.AspNetCore.Components.Forms;
 using Microsoft.Extensions.Localization;
 using Microsoft.Extensions.Options;
@@ -37,7 +38,7 @@ public sealed partial class ChatPageState(
     IStringLocalizer<AIResource> localizer) : IAsyncDisposable
 {
     private readonly CancellationTokenSource _lifetime = new();
-    private readonly AIAdministrationOperationLifetime _operations = new();
+    private readonly OperationLifetime _operations = new();
     private readonly ModuleAIUIOption _options = options.Value;
     private readonly List<ChatAttachmentReference> _attachments = [];
     private CancellationTokenSource? _requestCancellation;
