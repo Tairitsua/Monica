@@ -18,26 +18,44 @@ public abstract class KnowledgeQueuePageBase : KnowledgeRetrievalPageBase
     /// <summary>Explicitly selected document keys, including selections outside the current filter.</summary>
     [SupplyParameterFromQuery(Name = "selected")] public string[]? SelectedDocuments { get; set; }
 
-    // Send one same-page replacement at a time. Later edits compose on the requested URL.
+    // Compose edits on the last requested URL. Only another edit can replace a vetoed request.
     private protected bool QueueNavigationStarted { get; private set; }
     private protected (string From, string To)? QueueChange { get; private set; }
-    private string? _target;
+    private readonly Queue<string> _intermediate = new();
+    private protected string? QueueHistoryState { get; private set; }
     private string[]? _selection;
     private protected string[]? QueueSelection => _selection ?? SelectedDocuments;
+
+    // Native fragment navigation need not notify the router. The browser owns the fragment.
+    private string QueueUrl
+    {
+        get
+        {
+            var hash = Nav.Uri.IndexOf('#');
+            return hash < 0 ? Nav.Uri : Nav.Uri[..hash];
+        }
+    }
 
     /// <inheritdoc />
     protected override void OnParametersSet()
     {
-        if (QueueChange is not { } change || Nav.Uri == change.From) return;
-        if (Nav.Uri == change.To && _target is { } target && target != change.To)
+        if (QueueChange is not { } change || QueueUrl == change.From) return;
+        var current = QueueUrl;
+        if (current != change.To && Nav.HistoryEntryState == QueueHistoryState && _intermediate.Contains(current))
         {
-            QueueChange = (Nav.Uri, target);
+            QueueChange = (current, change.To);
+            _intermediate.Clear();
             return;
         }
 
-        // Anything except an intermediate acknowledgement supersedes the pending edits.
+        CompleteQueueChange(change);
+    }
+
+    private protected void CompleteQueueChange((string From, string To) change)
+    {
+        if (QueueChange != change) return;
         QueueChange = null;
-        _target = null;
+        _intermediate.Clear();
         _selection = null;
     }
 
@@ -46,12 +64,18 @@ public abstract class KnowledgeQueuePageBase : KnowledgeRetrievalPageBase
 
     private protected void SetQueueQuery(IReadOnlyDictionary<string, object?> changes)
     {
-        var from = _target ?? Nav.Uri;
+        var from = QueueChange?.To ?? QueueUrl;
         var to = Nav.GetUriWithQueryParameters(from, changes);
         if (from == to) return;
         QueueNavigationStarted = true;
-        _target = to;
-        QueueChange ??= (Nav.Uri, to);
+        if (QueueChange is { } pending)
+        {
+            // Keep only recent in-flight requests. Unrecognized addresses always win over local edits.
+            if (_intermediate.Count == 16) _intermediate.Dequeue();
+            _intermediate.Enqueue(pending.To);
+        }
+        QueueHistoryState = Nav.HistoryEntryState;
+        QueueChange = (QueueUrl, to);
     }
 
     private bool _admitting;
