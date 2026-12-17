@@ -10,13 +10,15 @@ All Monica UI modules and components must work completely offline in corporate i
 
 ## Font Management and Provenance
 
-### Font Downloader Tool (`scripts/font_downloader.py`)
+Run the font commands below from the root of the Monica checkout.
+
+### Font Downloader Tool
 
 Requires Python 3.6+ and `requests`. Evaluates one candidate family from its Google Fonts CSS URL by downloading its WOFF2 shards and writing a companion local `font-faces.css` manifest preserving `font-style`, `font-display`, `font-weight` (including variable ranges like `100 700`), and `unicode-range` descriptors:
 
 ```bash
-python scripts/font_downloader.py "https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&display=swap" --subsets latin,latin-ext -o ./fonts
-python scripts/font_downloader.py "CSS_URL" --weights 400,500,600 --manifest theme-font-faces.css
+python skills/monica-ui-development/scripts/font_downloader.py "https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&display=swap" --subsets latin,latin-ext -o ./fonts
+python skills/monica-ui-development/scripts/font_downloader.py "CSS_URL" --weights 400,500,600 --manifest theme-font-faces.css
 ```
 
 Google Fonts CSS often splits one family/weight across multiple unicode-range shards. Keep the generated manifest beside its shards (or update relative URLs together), verify glyph coverage before committing, and never rename a single shard as if it were the complete family. Shipped fonts come from the pinned-source conversions recorded in `font-provenance.json`, not from this tool: download into a scratch directory and keep unreferenced shards out of `wwwroot/fonts/`.
@@ -31,22 +33,22 @@ Google Fonts CSS often splits one family/weight across multiple unicode-range sh
 
 ### Font Subsetting Workflow
 
-The three CJK fonts are Monica's only subsets, and all keep one character set from `scripts/subset_ui_font.py --charset gb2312`: every character GB2312 encodes, the common punctuation and symbol ranges in `GB2312_EXTRA_RANGES`, and every character in `src/*/Monica*/Localization/**/*.json` (excluding test projects). It covers all localized UI text and common Simplified Chinese data, stays byte-identical when localization edits use GB2312 characters only, and lets anything else fall back to the declared system stack.
+The three CJK fonts are Monica's only subsets, and all keep one character set from `skills/monica-ui-development/scripts/subset_ui_font.py --charset gb2312`: every character GB2312 encodes, the common punctuation and symbol ranges in `GB2312_EXTRA_RANGES`, and every character in `src/*/Monica*/Localization/**/*.json` (excluding test projects). It covers all localized UI text and common Simplified Chinese data, stays byte-identical when localization edits use GB2312 characters only, and lets anything else fall back to the declared system stack.
 
 Cache the pinned sources recorded in `font-provenance.json` under `.tmp/monica-ui-font-sources/` and regenerate each subset when its source or contract changes:
 
 ```bash
 # Komi-ZCOOL-QingKe-HuangYou.woff2 (default source and target)
-python scripts/subset_ui_font.py --mode generate --charset gb2312
+python skills/monica-ui-development/scripts/subset_ui_font.py --mode generate --charset gb2312
 
 # Xiaolai-Regular.woff2
-python scripts/subset_ui_font.py --mode generate --charset gb2312 --source-font .tmp/monica-ui-font-sources/xiaolai_regular.ttf --target-font src/UI/Monica.UI.Console/wwwroot/fonts/Xiaolai-Regular.woff2
+python skills/monica-ui-development/scripts/subset_ui_font.py --mode generate --charset gb2312 --source-font .tmp/monica-ui-font-sources/xiaolai_regular.ttf --target-font src/UI/Monica.UI.Console/wwwroot/fonts/Xiaolai-Regular.woff2
 
 # NotoSerifSC-Variable.woff2
-python scripts/subset_ui_font.py --mode generate --charset gb2312 --source-font .tmp/monica-ui-font-sources/notoserifsc_variable.ttf --target-font src/UI/Monica.UI.Console/wwwroot/fonts/NotoSerifSC-Variable.woff2
+python skills/monica-ui-development/scripts/subset_ui_font.py --mode generate --charset gb2312 --source-font .tmp/monica-ui-font-sources/notoserifsc_variable.ttf --target-font src/UI/Monica.UI.Console/wwwroot/fonts/NotoSerifSC-Variable.woff2
 
 # Verify a committed subset is current: repeat its source and target with --mode check
-python scripts/subset_ui_font.py --mode check --charset gb2312
+python skills/monica-ui-development/scripts/subset_ui_font.py --mode check --charset gb2312
 ```
 
 Omit `--charset` when a subset should follow the gathered text only (localization resources plus `--extra-text` / `--extra-text-file`). After regenerating, update the font's `subset` and `audit` blocks in `font-provenance.json`. See [repository tooling](repository-tooling.md) for detached-skill flags.

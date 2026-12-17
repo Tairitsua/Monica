@@ -37,8 +37,8 @@ Within a Monica checkout, `subset_ui_font.py` defaults to:
 Explicit `--localization-dir` values replace repository resource discovery and can
 be repeated. Extra text remains additive, and `--charset gb2312` adds every GB2312
 character plus the common punctuation and symbol ranges to the gathered text.
-Detached skills require explicit source and target paths plus localization
-directories or an explicit text input:
+Run these commands from the detached `monica-ui-development` skill directory.
+Supply explicit source and target paths plus localization directories or a text input.
 
 ```text
 python scripts/subset_ui_font.py --source-font <source.ttf> --target-font <target.woff2> --localization-dir <resources>
