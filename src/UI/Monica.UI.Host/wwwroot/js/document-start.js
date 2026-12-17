@@ -16,3 +16,5 @@ document.addEventListener("DOMContentLoaded", async () => {
         console.error(error);
     }
 }, { once: true });
+
+document.currentScript.removeAttribute("data-mo-pending-start");

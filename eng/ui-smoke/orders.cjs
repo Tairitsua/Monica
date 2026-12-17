@@ -78,6 +78,34 @@ async function verify(browser, url, entryStyles = false) {
     await page.close();
 }
 
+async function verifyStartupRecovery(browser, url) {
+    for (const [path, ready] of [
+        ['/orders', 'form button:enabled'],
+        ['/swagger/v1', '.mo-console-document:not([inert]) .sw-root']
+    ]) {
+        const page = await browser.newPage();
+        const failures = [];
+        page.on('pageerror', error => failures.push(error.message));
+        try {
+            const target = url + path + '?source=recovery#draft';
+            // Firefox can request the script twice during a single navigation.
+            const startup = u => /\/document-start(?:\.[^./]+)?\.js$/.test(u.pathname);
+            await page.route(startup, route => route.abort());
+            await page.goto(target);
+            const reload = page.locator('#blazor-error-ui [data-reload]');
+            await reload.waitFor();
+            await page.unroute(startup);
+            await Promise.all([page.waitForEvent('domcontentloaded'), reload.click()]);
+            await page.locator(ready).waitFor();
+            assert.equal(page.url(), target);
+            assert.equal(await reload.isVisible(), false);
+            assert.deepEqual(failures, []);
+        } finally {
+            await page.close();
+        }
+    }
+}
+
 async function verifyDocuments(browser, url) {
     const context = await browser.newContext({ viewport: { width: 1320, height: 840 } });
     const page = await context.newPage();
@@ -182,12 +210,16 @@ async function main() {
         await withHost(process.argv[4], false, url => verify(browser, url, true));
         console.log('Product entry styles stayed isolated with diagnostics installed and disabled.');
         await withHost(process.argv[3], true, async url => {
+            await verifyStartupRecovery(browser, url);
             await verifyDocuments(browser, url);
             const second = await firefox.launch({ headless: true });
-            try { await verifyDocuments(second, url); }
+            try {
+                await verifyStartupRecovery(second, url);
+                await verifyDocuments(second, url);
+            }
             finally { await second.close(); }
         });
-        console.log('Product and Console navigation passed in Chromium and Firefox.');
+        console.log('Product and Console startup recovery and navigation passed in Chromium and Firefox.');
     } finally {
         await browser.close();
     }

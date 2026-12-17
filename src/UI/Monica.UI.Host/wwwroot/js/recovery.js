@@ -11,6 +11,13 @@ for (const button of document.querySelectorAll(".mo-host-recovery [data-reload]"
     button.addEventListener("click", reloadDocument);
 }
 
+// This module runs after the parser-blocking startup script has had a chance to register.
+if (document.querySelector("script[data-mo-pending-start]")) {
+    const errorPanel = document.getElementById("blazor-error-ui");
+    errorPanel.style.display = "block";
+    errorPanel.querySelector(".dismiss").addEventListener("click", () => errorPanel.style.display = "none");
+}
+
 function show(state) {
     panel.dataset.connection = state;
     positionRecovery(panel, state !== "hide");
