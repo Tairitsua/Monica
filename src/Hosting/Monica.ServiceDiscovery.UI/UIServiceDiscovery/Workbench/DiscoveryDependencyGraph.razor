@@ -13,11 +13,11 @@
             <div class="sv-d3-overlay-state"><MoContentState Compact Loading="@(!_failed)"><p>@T(_failed ? "depGraphLoadError" : "loadingTitle")</p></MoContentState></div>
         }
         <div class="sv-d3-hud" role="toolbar" aria-label="@T("depZoomControls")">
-            <button type="button" class="icon-btn" aria-label="@T("depZoomIn")" @onclick='() => InvokeGraphAsync("zoomIn")'><MoIcon Icon="@MoIcons.Add" Size="15px" /></button>
+            <button type="button" class="icon-btn" aria-label="@T("depZoomIn")" @onclick='() => ChangeViewAsync("zoomIn")'><MoIcon Icon="@MoIcons.Add" Size="15px" /></button>
             <span class="sv-d3-zoom-pct mono" @ref="_zoom">100%</span>
-            <button type="button" class="icon-btn" aria-label="@T("depZoomOut")" @onclick='() => InvokeGraphAsync("zoomOut")'><MoIcon Icon="@MoIcons.Minus" Size="15px" /></button>
+            <button type="button" class="icon-btn" aria-label="@T("depZoomOut")" @onclick='() => ChangeViewAsync("zoomOut")'><MoIcon Icon="@MoIcons.Minus" Size="15px" /></button>
             <span class="sv-d3-hud-sep"></span>
-            <button type="button" class="icon-btn" aria-label="@T("depFitView")" @onclick='() => InvokeGraphAsync("fitView")'><MoIcon Icon="@MoIcons.Focus" Size="15px" /></button>
+            <button type="button" class="icon-btn" aria-label="@T("depFitView")" @onclick='() => ChangeViewAsync("fitView")'><MoIcon Icon="@MoIcons.Focus" Size="15px" /></button>
         </div>
         <div class="sv-d3-hint mono" aria-hidden="true">@T("depGestureHint")</div>
     </div>
@@ -97,6 +97,15 @@
     public Task GraphInteraction(string kind, string? key) =>
         _disposed ? Task.CompletedTask : InvokeAsync(() => Interact.InvokeAsync((kind, key)));
 
+    private async Task ChangeViewAsync(string command)
+    {
+        try { await InvokeGraphAsync(command); }
+        catch (Exception error) when (error is JSException or OperationCanceledException)
+        {
+            Logger.LogWarning(error, "The dependency graph could not apply {ViewCommand}.", command);
+        }
+    }
+
     private async Task InvokeGraphAsync(string identifier, params object?[] arguments)
     {
         if (_disposed) return;
@@ -132,6 +141,10 @@
             finally { await _graphController.DisposeAsync(); }
         }
         catch (JSDisconnectedException) { }
+        catch (JSException error)
+        {
+            Logger.LogWarning(error, "The dependency graph failed to release its controller.");
+        }
         catch (OperationCanceledException error)
         {
             // Detaching the canvas also stops its observer if the browser could not acknowledge disposal.
