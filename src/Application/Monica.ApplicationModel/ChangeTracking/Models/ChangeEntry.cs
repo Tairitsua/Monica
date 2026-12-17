@@ -3,7 +3,6 @@ using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Monica.ApplicationModel.ChangeTracking.Abstractions;
-using Monica.Tool.Extensions;
 
 namespace Monica.ApplicationModel.ChangeTracking.Models;
 
@@ -194,7 +193,7 @@ public class ChangeEntry<TTargetEntity, TChangeItemData, TEnumAlterSource> : ICh
         var list = new List<ChangeRecord>();
         if (IsRollback)
         {
-            list.AddIfNotNull(new ChangeRecord()
+            list.Add(new ChangeRecord()
             {
                 IsRollback = IsInvalid,
                 DisplayName = "回滚修改",
@@ -205,7 +204,8 @@ public class ChangeEntry<TTargetEntity, TChangeItemData, TEnumAlterSource> : ICh
         {
             foreach (var propertyAlterData in Data.GetChanges(previousStatus))
             {
-                list.AddIfNotNull(Format(propertyAlterData.DisplayName, propertyAlterData.OldValue, propertyAlterData.NewValue));
+                var record = Format(propertyAlterData.DisplayName, propertyAlterData.OldValue, propertyAlterData.NewValue);
+                if (record is not null) list.Add(record);
             }
             
             static ChangeRecord? Format(string displayName, object? oldValue, object? newValue)
@@ -221,7 +221,7 @@ public class ChangeEntry<TTargetEntity, TChangeItemData, TEnumAlterSource> : ICh
                     {
                         return null;
                     }
-                    if (oldValue is DateTime originDateTime && newValue is DateTime newDateTime && originDateTime.EqualBySecond(newDateTime))
+                    if (oldValue is DateTime originDateTime && newValue is DateTime newDateTime && originDateTime.Ticks / TimeSpan.TicksPerSecond == newDateTime.Ticks / TimeSpan.TicksPerSecond)
                     {
                         return null;
                     }
@@ -299,7 +299,7 @@ public class ChangeEntry<TTargetEntity, TChangeItemData, TEnumAlterSource> : ICh
         string data;
         if (IsRollback)
         {
-            data = $"回滚修改{TargetRollbackIds.StringJoin(",")}";
+            data = $"回滚修改{string.Join(",", TargetRollbackIds ?? [])}";
         }
         else
         {
@@ -313,7 +313,9 @@ public class ChangeEntry<TTargetEntity, TChangeItemData, TEnumAlterSource> : ICh
             data = sb.ToString().TrimEnd();
             static string? Format(string name, object? newValue)
             {
-                return newValue == null ? null : $"{name}变更为{newValue.ToString()?.BeNullIfEmpty() ?? "[空值]"}\n";
+                if (newValue is null) return null;
+                var value = newValue.ToString();
+                return $"{name}变更为{(string.IsNullOrEmpty(value) ? "[空值]" : value)}\n";
             }
         }
 

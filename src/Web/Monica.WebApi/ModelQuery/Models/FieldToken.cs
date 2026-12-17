@@ -1,6 +1,4 @@
-using Monica.Tool.Annotations;
-using Monica.Tool.Extensions;
-
+using Monica.ApplicationModel.ModelQuery.Annotations;
 namespace Monica.WebApi.ModelQuery.Models;
 
 internal class FieldToken(string fieldStr, string conditionStr, string valueStr, int start, int end)
@@ -52,8 +50,9 @@ internal class FieldToken(string fieldStr, string conditionStr, string valueStr,
 
     public override string ToString()
     {
-        return
-            $"{FieldStr} {ConditionStr} \"{ValueStr}\" -> {FieldInfo} {Conditions} \"{ConvertedValue}\" {Features.GetFlagsString(ignoreEnums: EFieldConditionFeatures.None).BeIfNotEmpty(" with {0}", true)}";
+        var flags = string.Join(',', Enum.GetValues<EFieldConditionFeatures>().Where(flag => flag != EFieldConditionFeatures.None && Features.HasFlag(flag)));
+        var suffix = string.IsNullOrEmpty(flags) ? string.Empty : $" with {flags}";
+        return $"{FieldStr} {ConditionStr} \"{ValueStr}\" -> {FieldInfo} {Conditions} \"{ConvertedValue}\" {suffix}";
     }
 }
 

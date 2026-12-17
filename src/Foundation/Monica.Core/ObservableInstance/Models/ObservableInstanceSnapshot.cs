@@ -1,7 +1,7 @@
+using Monica.Core.Diagnostics;
 using System.Text.Json;
 using System.Text.Encodings.Web;
 using Microsoft.Extensions.Logging;
-using Monica.Tool.Extensions;
 
 namespace Monica.Core.ObservableInstance.Models;
 

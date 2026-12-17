@@ -1,4 +1,4 @@
-using Monica.Tool.Extensions;
+using Monica.Core.Diagnostics;
 using Monica.WebApi.Crud.Abstractions;
 
 namespace Monica.WebApi.Crud.Services.Support;
@@ -20,7 +20,7 @@ internal sealed record CrudControllerPrefixMismatch(
     {
         ArgumentNullException.ThrowIfNull(type);
 
-        return type.IsImplementInterface<ICrudApplicationService>()
+        return typeof(ICrudApplicationService).IsAssignableFrom(type)
                && !string.IsNullOrEmpty(requiredPrefix)
                && !type.Name.StartsWith(requiredPrefix, StringComparison.Ordinal)
             ? new CrudControllerPrefixMismatch(

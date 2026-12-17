@@ -2,7 +2,6 @@ namespace Monica.Markdown.Models;
 
 /// <summary>
 /// Data payload for tree nodes representing markdown documents or directories.
-/// Used as <c>TreeNode&lt;MarkdownDocumentNodeData&gt;</c> from Monica.Tool.Algorithm.Tree.
 /// </summary>
 /// <param name="Name">Physical path segment of this node (file name or directory name).</param>
 /// <param name="IsDocument">Whether this node represents a document (leaf) or directory (branch).</param>

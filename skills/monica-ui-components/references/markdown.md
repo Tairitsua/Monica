@@ -35,7 +35,7 @@ builder.AddMonica(monica =>
 ```
 
 - The catalog discovers `.md`/`.markdown`, parses front matter, and excludes common build/tool folders (`AddExcludedFolders` extends; `WithExcludedFolders` replaces). `EnableMultilingualDocuments()` maps top-level supported culture folders (`en-US`, `zh-CN`) as language roots.
-- Programmatic callers use `MarkdownFacade` (`GetAllDocumentGroupsAsync`, `GetDocumentTreeAsync`, `GetDocumentContentAsync`, `SearchDocumentsAsync`, `RefreshGroupAsync`, `RefreshAllAsync`), checking `Result` before reading `Data`. Search defaults to fuzzy matching, min length `2`, max `50` results, and `180` preview characters.
+- Programmatic callers use `MarkdownFacade` (`GetAllDocumentGroupsAsync`, `GetDocumentTreeAsync`, `GetDocumentContentAsync`, `SearchDocumentsAsync`, `RefreshGroupAsync`, `RefreshAllAsync`), checking `Result` before reading `Data`. The document tree is a `MarkdownDocumentNode`. Read each entry through `Data` and traverse `Children` in navigation order. Custom scanners construct the root with `new MarkdownDocumentNode(data)` and call `AddChild(childData)` on the parent. Search defaults to fuzzy matching, min length `2`, max `50` results, and `180` preview characters.
 - `group.FindBySourcePath("en-US/guide.md")` returns the scan's first case-insensitive source match. Get the current group after refreshing. For viewer paths, use `group.FindDocument("guide.md", "en-US")`.
 
 ## Embed Markdown and inspect diagrams

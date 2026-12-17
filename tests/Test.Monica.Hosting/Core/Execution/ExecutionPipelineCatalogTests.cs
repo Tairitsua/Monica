@@ -1,3 +1,4 @@
+using Monica.Core.Diagnostics;
 using AwesomeAssertions;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
@@ -10,7 +11,6 @@ using Monica.Core.Modularity.Abstractions;
 using Monica.Core.Modularity.Extensions;
 using Monica.Core.Results;
 using Monica.Modules;
-using Monica.Tool.Extensions;
 using Xunit;
 
 namespace Test.Monica.Core.Execution;

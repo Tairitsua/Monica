@@ -1,4 +1,4 @@
-using Monica.Tool.Text;
+using Monica.Core.Diagnostics;
 
 namespace Monica.DevOps.FileOps.Models;
 
@@ -61,7 +61,7 @@ public class FileOpsEntrySummary
 
     public bool IsDirectory => Kind == FileOpsEntryKind.Directory;
 
-    public string SizeDisplay => SizeBytes.HasValue ? SizeBytes.Value.FormatByteSize() : "-";
+    public string SizeDisplay => SizeBytes.HasValue ? DiagnosticFormatter.FormatByteSize(SizeBytes.Value) : "-";
 }
 
 public class FileOpsBrowseResult

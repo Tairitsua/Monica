@@ -1,3 +1,4 @@
+using Monica.Core.Diagnostics;
 using System.Collections;
 using System.Collections.Frozen;
 using System.ComponentModel.DataAnnotations.Schema;
@@ -9,7 +10,6 @@ using Monica.ApplicationModel.ModelQuery.Annotations;
 using Monica.WebApi.ModelQuery.Exceptions;
 using Monica.WebApi.ModelQuery.Models;
 using Monica.Modules;
-using Monica.Tool.Extensions;
 
 namespace Monica.WebApi.ModelQuery.Providers;
 
@@ -108,7 +108,7 @@ internal sealed class SnapshotMemoryProvider<TModel> : IModelQuerySnapshot<TMode
                     }
 
                     var searchInfo = new QueryFieldSearchInfo(
-                        typeInfo.TypeFeatures.HasAnyFlag(ETypeFeatures.IsCollection, ETypeFeatures.IsClass) ||
+                        (typeInfo.TypeFeatures & (ETypeFeatures.IsCollection | ETypeFeatures.IsClass)) != 0 ||
                         typeInfo.BasicType is EBasicType.IsChar or EBasicType.IsFloat or EBasicType.IsClass,
                         fieldAttribute?.ExcludeFromDefaultSearch ?? false);
                     var field = new QueryField(fieldAttribute?.Title ?? p.Name, p.Name, typeInfo, searchInfo,

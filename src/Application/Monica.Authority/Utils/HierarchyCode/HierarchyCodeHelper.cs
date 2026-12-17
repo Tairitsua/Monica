@@ -1,5 +1,3 @@
-using Monica.Tool.Extensions;
-
 namespace Monica.Authority.Utils.HierarchyCode;
 
 /// <summary>
@@ -14,7 +12,7 @@ public static class HierarchyCodeHelper
     /// <param name="numbers">Numbers</param>
     public static string CreateCode(params int[] numbers)
     {
-        if (numbers.IsNullOrEmptySet())
+        if (numbers is not { Length: > 0 })
         {
             throw new ArgumentNullException(nameof(numbers), "Given numbers can not be null or empty when create code.");
         }
@@ -30,7 +28,7 @@ public static class HierarchyCodeHelper
             numbers = numbers.Skip(numbers.Length - HierarchyCodeOptions.MaxDepth).ToArray();
         }
 
-        return numbers.Select(number => number.ToString(new string('0', HierarchyCodeOptions.CodeLength))).JoinAsString(".");
+        return string.Join(".", numbers.Select(number => number.ToString(new string('0', HierarchyCodeOptions.CodeLength))));
     }
 
     /// <summary>
@@ -42,7 +40,7 @@ public static class HierarchyCodeHelper
     /// <exception cref="ArgumentNullException">Thrown when code is null or empty</exception>
     public static List<int> ExtractNumbers(string code)
     {
-        if (code.IsNullOrEmptySet())
+        if (string.IsNullOrEmpty(code))
         {
             throw new ArgumentNullException(nameof(code), "code can not be null or empty.");
         }
@@ -73,12 +71,12 @@ public static class HierarchyCodeHelper
     /// <param name="childCode">Child code.</param>
     public static string AppendCode(string? parentCode, string childCode)
     {
-        if (childCode.IsNullOrEmptySet())
+        if (string.IsNullOrEmpty(childCode))
         {
             throw new ArgumentNullException(nameof(childCode), "childCode can not be null or empty.");
         }
 
-        if (parentCode.IsNullOrEmptySet())
+        if (string.IsNullOrEmpty(parentCode))
         {
             return childCode;
         }
@@ -106,12 +104,12 @@ public static class HierarchyCodeHelper
     /// <param name="parentCode">The parent code.</param>
     public static string? GetRelativeCode(string code, string? parentCode)
     {
-        if (code.IsNullOrEmptySet())
+        if (string.IsNullOrEmpty(code))
         {
             throw new ArgumentNullException(nameof(code), "code can not be null or empty.");
         }
 
-        if (parentCode.IsNullOrEmptySet())
+        if (string.IsNullOrEmpty(parentCode))
         {
             return code;
         }
@@ -131,7 +129,7 @@ public static class HierarchyCodeHelper
     /// <param name="code">The code.</param>
     public static string CalculateNextCode(string code)
     {
-        if (code.IsNullOrEmptySet())
+        if (string.IsNullOrEmpty(code))
         {
             throw new ArgumentNullException(nameof(code), "code can not be null or empty.");
         }
@@ -149,7 +147,7 @@ public static class HierarchyCodeHelper
     /// <param name="code">The code.</param>
     public static string GetLastCode(string code)
     {
-        if (code.IsNullOrEmptySet())
+        if (string.IsNullOrEmpty(code))
         {
             throw new ArgumentNullException(nameof(code), "code can not be null or empty.");
         }
@@ -165,7 +163,7 @@ public static class HierarchyCodeHelper
     /// <param name="code">The code.</param>
     public static string? GetParentCode(string code)
     {
-        if (code.IsNullOrEmptySet())
+        if (string.IsNullOrEmpty(code))
         {
             throw new ArgumentNullException(nameof(code), "code can not be null or empty.");
         }
@@ -176,7 +174,7 @@ public static class HierarchyCodeHelper
             return null;
         }
 
-        return splitCode.Take(splitCode.Length - 1).JoinAsString(".");
+        return string.Join(".", splitCode.Take(splitCode.Length - 1));
     }
 
     /// <summary>

@@ -1,3 +1,4 @@
+using Monica.Core.Diagnostics;
 using Monica.Core.Authorization;
 using System.Collections.Concurrent;
 using System.Collections;
@@ -19,7 +20,6 @@ using Monica.EventBus.UI.Localization;
 using Monica.EventBus.UI.UIEventBus.Models;
 using Monica.EventBus.UI.UIEventBus.Support;
 using Monica.Modules;
-using Monica.Tool.Extensions;
 
 namespace Monica.EventBus.UI.UIEventBus.State;
 
@@ -866,7 +866,7 @@ public sealed class EventBusTestService(
             return values.Length > 0 ? values.GetValue(0) : Activator.CreateInstance(type);
         }
 
-        if (type.IsNumeric())
+        if (Type.GetTypeCode(type) is >= TypeCode.SByte and <= TypeCode.Decimal)
         {
             return Activator.CreateInstance(type);
         }

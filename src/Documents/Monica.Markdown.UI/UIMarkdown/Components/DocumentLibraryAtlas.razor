@@ -3,7 +3,6 @@
 @using Monica.Markdown.Models
 @using Monica.Markdown.UI.UIMarkdown.Models
 @using Monica.Markdown.UI.UIMarkdown.Support
-@using Monica.Tool.Algorithms.Trees
 @using Monica.UI.Shared.Components.Visual
 @using Monica.UI.Shared.Services
 @inject IStringLocalizer<MarkdownResource> L
@@ -205,7 +204,7 @@
 @code {
     [CascadingParameter] private MarkdownLibrarySummary Summary { get; set; } = null!;
     [Parameter] public MarkdownDocumentGroup? CurrentGroup { get; set; }
-    [Parameter] public TreeNode<MarkdownDocumentNodeData>? Tree { get; set; }
+    [Parameter] public MarkdownDocumentNode? Tree { get; set; }
     [Parameter] public string? Culture { get; set; }
     [Parameter] public bool IsTreeLoading { get; set; }
     [Parameter] public bool IsTreeUnavailable { get; set; }

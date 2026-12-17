@@ -4,7 +4,6 @@ using Microsoft.Extensions.Logging;
 using Monica.Core.Results;
 using Monica.Markdown.Abstractions;
 using Monica.Markdown.Models;
-using Monica.Tool.Algorithms.Trees;
 
 namespace Monica.Markdown.Facades;
 
@@ -65,12 +64,12 @@ public sealed class MarkdownFacade(
     /// For multilingual groups, providing a culture returns the visible tree
     /// rooted at that language folder.
     /// </summary>
-    public async Task<Result<TreeNode<MarkdownDocumentNodeData>>> GetDocumentTreeAsync(
+    public async Task<Result<MarkdownDocumentNode>> GetDocumentTreeAsync(
         string groupKey,
         string? culture = null)
     {
         var decision = await authorizer.AuthorizeAsync(MarkdownPermissions.View);
-        if (!decision.IsAllowed) return decision.ToFailure<TreeNode<MarkdownDocumentNodeData>>();
+        if (!decision.IsAllowed) return decision.ToFailure<MarkdownDocumentNode>();
 
         try
         {
@@ -81,7 +80,7 @@ public sealed class MarkdownFacade(
         catch (Exception ex)
         {
             logger.LogError(ex, "Failed to load document tree for group '{GroupKey}'.", groupKey);
-            return Result.Failure<TreeNode<MarkdownDocumentNodeData>>("Failed to load document tree.");
+            return Result.Failure<MarkdownDocumentNode>("Failed to load document tree.");
         }
     }
 

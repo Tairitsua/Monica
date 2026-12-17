@@ -1,8 +1,8 @@
+using Monica.Core.Diagnostics;
 using Microsoft.Extensions.Options;
 using Monica.DevOps.Git.Abstractions;
 using Monica.DevOps.Git.Models;
 using Monica.Modules;
-using Monica.Tool.Extensions;
 
 namespace Monica.DevOps.Git.Services;
 

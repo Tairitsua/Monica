@@ -1,7 +1,7 @@
+using Monica.Core.Diagnostics;
 using System.Text.Json;
 using Microsoft.Extensions.Logging;
 using Monica.Core.UI.UIObservableInstance.Support;
-using Monica.Tool.Extensions;
 using Monica.UI.Shared.Components.Visual;
 
 namespace Monica.Core.UI.UIObservableInstance.Models;

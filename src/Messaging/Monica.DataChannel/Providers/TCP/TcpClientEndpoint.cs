@@ -2,7 +2,6 @@ using Microsoft.Extensions.Logging;
 using Monica.DataChannel.Abstractions.Communication;
 using Monica.DataChannel.Pipeline;
 using Monica.DataChannel.Providers.TCP.Utils;
-using Monica.Tool.Extensions;
 
 namespace Monica.DataChannel.Providers.TCP;
 
@@ -49,8 +48,9 @@ public class TcpClientEndpoint(
             data.CancellationToken = token;
             if (!Pipe.UsesTypedMessages)
             {
-                data.Metadata.Set("ConnectionName", eventArgs.ConnectionName);
-                data.Metadata.Set("ConnectionEpoch", eventArgs.ConnectionEpoch);
+                IDictionary<string, object?> metadata = data.Metadata;
+                metadata["ConnectionName"] = eventArgs.ConnectionName;
+                metadata["ConnectionEpoch"] = eventArgs.ConnectionEpoch;
             }
             await SendDataAsync(data);
         };

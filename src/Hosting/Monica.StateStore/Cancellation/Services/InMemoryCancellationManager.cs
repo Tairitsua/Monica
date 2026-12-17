@@ -1,7 +1,6 @@
 using System.Collections.Concurrent;
 using Microsoft.Extensions.Logging;
 using Monica.StateStore.Cancellation.Abstractions;
-using Monica.Tool.Extensions;
 
 namespace Monica.StateStore.Cancellation.Services;
 
@@ -136,7 +135,10 @@ public class InMemoryCancellationManager(ILogger<InMemoryCancellationManager> lo
         // Remove and recreate the cancellation token source
         if (_tokenSources.TryRemove(key, out var oldTokenSource))
         {
-            oldTokenSource.SafeCancelAndDispose();
+            using (oldTokenSource)
+            {
+                oldTokenSource.Cancel();
+            }
         }
 
         var newTokenSource = new CancellationTokenSource();
@@ -162,7 +164,10 @@ public class InMemoryCancellationManager(ILogger<InMemoryCancellationManager> lo
         // Remove and clean the cancellation token source
         if (_tokenSources.TryRemove(key, out var tokenSource))
         {
-            tokenSource.SafeCancelAndDispose();
+            using (tokenSource)
+            {
+                tokenSource.Cancel();
+            }
         }
 
         logger.LogDebug("Deleted token for key: {Key}", key);

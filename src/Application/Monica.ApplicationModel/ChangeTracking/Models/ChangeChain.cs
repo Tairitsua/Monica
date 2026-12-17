@@ -1,9 +1,9 @@
+using System.Reflection;
 using System.Diagnostics.CodeAnalysis;
 using System.Linq.Expressions;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Monica.ApplicationModel.ChangeTracking.Abstractions;
-using Monica.Tool.Extensions;
 
 namespace Monica.ApplicationModel.ChangeTracking.Models;
 
@@ -60,19 +60,51 @@ public class ChangeChain<TTargetEntity, TEntry, TChangeData, TSource>
         Expression<Func<TChangeData, TValue>> expression,
         Expression<Func<TTargetEntity, TNested>>? nestedSelectExpression)
     {
+        var changeProperty = SelectedProperty(expression);
+        var nestedName = nestedSelectExpression is null ? null : SelectedProperty(nestedSelectExpression).Name;
         var state = GetInitialStatus();
-        var currentValue = GetNestedValue(state)?.GetPropertyValue(expression.GetPropertyInfo().Name);
+        var currentValue = ReadValue(state);
         yield return new PropertyHistory<TEntry>(null, currentValue, null);
-        foreach (var entry in _entries.Values.Where(entry => !entry.IsInvalid && !entry.IsRollback
-                     && expression.GetPropertyValue(entry.Data) != null))
+
+        foreach (var entry in _entries.Values)
         {
-            var nextValue = GetNestedValue(entry.ApplyAlter(state))?.GetPropertyValue(expression.GetPropertyInfo().Name);
+            if (entry.IsInvalid || entry.IsRollback || changeProperty.GetValue(entry.Data) is null) continue;
+            var nextValue = ReadValue(entry.ApplyAlter(state));
             yield return new PropertyHistory<TEntry>(currentValue, nextValue, entry);
             currentValue = nextValue;
         }
 
-        object? GetNestedValue(TTargetEntity value) => nestedSelectExpression is null
-            ? value : value.GetPropertyValue(nestedSelectExpression.GetPropertyInfo().Name);
+        object? ReadValue(TTargetEntity entity)
+        {
+            var target = nestedName is null ? entity : ReadProperty(entity, nestedName);
+            return target is null ? null : ReadProperty(target, changeProperty.Name);
+        }
+
+        static PropertyInfo SelectedProperty(LambdaExpression selector) => selector.Body switch
+        {
+            MemberExpression { Member: PropertyInfo property } => property,
+            UnaryExpression { Operand: MemberExpression { Member: PropertyInfo property } } => property,
+            _ => throw new ArgumentException("Select a property to inspect its change history.", nameof(selector))
+        };
+    }
+
+    // Change records and their projected entities can declare the same member on different types.
+    private static object? ReadProperty(object entity, string name)
+    {
+        const BindingFlags members = BindingFlags.Instance | BindingFlags.Static | BindingFlags.DeclaredOnly;
+        var property = Find(BindingFlags.Public) ?? Find(BindingFlags.NonPublic);
+        return property?.GetValue(entity);
+
+        PropertyInfo? Find(BindingFlags visibility)
+        {
+            for (var type = entity.GetType(); type is not null; type = type.BaseType)
+            {
+                var match = type.GetProperty(name, members | visibility);
+                if (match is not null) return match;
+            }
+
+            return null;
+        }
     }
 
     /// <summary>Replaces the chain with accepted facts and rebuilds derived rollback state.</summary>

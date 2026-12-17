@@ -13,7 +13,8 @@ This project follows semantic versioning for public NuGet packages. Release cand
 
 ### Breaking Changes
 
-- `Monica.Tool` drops the general-purpose reflection, async, randomization, signature, unit conversion, comparison, parallelism, language detection, edit-distance and binary-tree helpers. The file helper retains embedded text resources. Use the .NET string, collection, stream and JSON APIs for the removed convenience overloads. CRUD routing and claim parsing now own their conversion rules.
+- Removed `Monica.Tool` and its extension methods. Remove the package reference and imports. Use .NET APIs such as `string.Join`, `string.IsNullOrWhiteSpace`, ranges, LINQ and `System.Text.Json` directly. Pass `values ?? []` where a missing sequence represents an empty one.
+- Markdown catalogs and `MarkdownFacade.GetDocumentTreeAsync` now use `Monica.Markdown.Models.MarkdownDocumentNode`. ModelQuery reads `EnumAliasAttribute` from `Monica.ApplicationModel.ModelQuery.Annotations`. For bounded diagnostic output use `Monica.Core.Diagnostics.DiagnosticFormatter.Format`. Type display helpers live in the same namespace and enum labels in `Monica.Core.Localization`.
 - `Monica.Repository` discovers public entity sets directly. Register custom repositories through DI and implement `IAuditPropertySetter` for custom audit behavior. The registrar hierarchy, `UseDbFunction`, generic filter hooks and unused entity helpers have been removed. See [entity conventions](skills/monica-infra-persistence/references/repositories.md#apply-entity-conventions) for named soft-delete filtering and JSON properties.
 
 - Applications use a unified domain and role model. Host placement is a deployment decision. Use [application architecture](skills/monica-application/SKILL.md), [deployment](skills/monica-application-deployment/SKILL.md) and [execution](skills/monica-infra-execution/SKILL.md) together when moving an operation.
@@ -21,7 +22,7 @@ This project follows semantic versioning for public NuGet packages. Release cand
 
 - Library projects moved from the repository root into 16 vertical pillars under `src/<Pillar>/<Package>/` (71 projects). `Monica.Experimental` remains in the solution under `experiments/` but is not a framework package. Every `Monica.*.UI` package sits beside the runtime it extends and uses a `RootNamespace` equal to its package ID. Repositories that consume Monica from source reference `src/<Pillar>/Monica.<Name>/Monica.<Name>.csproj`.
 - Eleven packages were merged, split, or renamed; see Migration.
-- Test projects were consolidated into 13 suites under `tests/Test.Monica.*`.
+- Test projects were consolidated into 12 suites under `tests/Test.Monica.*`.
 
 ### Migration
 

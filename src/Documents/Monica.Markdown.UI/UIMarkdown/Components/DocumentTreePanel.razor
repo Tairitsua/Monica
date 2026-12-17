@@ -2,7 +2,6 @@
 @using Monica.Markdown.UI.Localization
 @using Monica.Markdown.Models
 @using Monica.Markdown.UI.UIMarkdown.Support
-@using Monica.Tool.Algorithms.Trees
 @inject IStringLocalizer<MarkdownResource> L
 
 <div class="tree-container">
@@ -36,7 +35,7 @@
 
 @code {
     [Parameter, EditorRequired]
-    public TreeNode<MarkdownDocumentNodeData>? TreeRoot { get; set; }
+    public MarkdownDocumentNode? TreeRoot { get; set; }
 
     [Parameter]
     public MarkdownDocument? SelectedDocument { get; set; }
@@ -45,7 +44,7 @@
     public EventCallback<MarkdownDocument?> SelectedDocumentChanged { get; set; }
 
     private readonly HashSet<string> _expandedPaths = new(StringComparer.OrdinalIgnoreCase);
-    private TreeNode<MarkdownDocumentNodeData>? _lastTreeRoot;
+    private MarkdownDocumentNode? _lastTreeRoot;
     [Parameter] public string? TreeFilter { get; set; }
     [Parameter] public EventCallback<string?> TreeFilterChanged { get; set; }
     private MarkdownDocumentNodeData? _selectedValue;

@@ -13,7 +13,6 @@ using Monica.Markdown.UI.UIMarkdown.Dialogs;
 using Monica.Markdown.UI.UIMarkdown.Interop;
 using Monica.Markdown.UI.UIMarkdown.Models;
 using Monica.Modules;
-using Monica.Tool.Algorithms.Trees;
 using Monica.UI.Hosting;
 using Monica.UI.Shared.Components.Dialogs;
 using Monica.UI.Shared.Components.Markdown;
@@ -168,7 +167,7 @@ internal sealed class MarkdownViewerPageState(
     /// <summary>
     /// The loaded tree for the active group.
     /// </summary>
-    public TreeNode<MarkdownDocumentNodeData>? CurrentTree { get; private set; }
+    public MarkdownDocumentNode? CurrentTree { get; private set; }
 
     /// <summary>
     /// The currently selected document.

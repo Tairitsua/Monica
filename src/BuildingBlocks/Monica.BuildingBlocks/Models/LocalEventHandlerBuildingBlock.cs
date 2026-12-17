@@ -1,3 +1,4 @@
+using Monica.Core.Diagnostics;
 using Microsoft.Extensions.Logging;
 using Monica.EventBus;
 using Monica.EventBus.Abstractions.Handlers;
@@ -5,7 +6,6 @@ using Monica.EventBus.Events;
 using Monica.Core.TypeDiscovery.Models;
 using Monica.BuildingBlocks.Services.Support;
 using Monica.Modules;
-using Monica.Tool.Extensions;
 
 namespace Monica.BuildingBlocks.Models;
 

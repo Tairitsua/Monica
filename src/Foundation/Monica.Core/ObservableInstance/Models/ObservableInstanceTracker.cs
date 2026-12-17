@@ -1,5 +1,5 @@
+using Monica.Core.Diagnostics;
 using Microsoft.Extensions.Logging;
-using Monica.Tool.Extensions;
 
 namespace Monica.Core.ObservableInstance.Models;
 

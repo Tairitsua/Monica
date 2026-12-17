@@ -3,7 +3,6 @@ using Monica.Office.Excel.Annotations;
 using Monica.Office.Excel.Models;
 using Monica.Office.Excel.Models.Internal;
 using Monica.Office.Excel.Services.Support;
-using Monica.Tool.Extensions;
 using OfficeOpenXml;
 using OfficeOpenXml.Style;
 
@@ -35,7 +34,8 @@ namespace Monica.Office.Excel.Providers.EpPlus
 
         protected override void SetCellValue(ExcelWorkbook workbook, ExcelWorksheet sheet, ExcelRange cell, Type valueType, object value)
         {
-            if (valueType.IsDateTime())
+            var underlyingType = Nullable.GetUnderlyingType(valueType) ?? valueType;
+            if (underlyingType == typeof(DateTime))
             {
                 var date = value.GetTypedValue<DateTime>();
                 if (date == default)
@@ -47,7 +47,7 @@ namespace Monica.Office.Excel.Providers.EpPlus
                     cell.Value = date;
                 }
             }
-            else if (valueType.IsTimeSpan())
+            else if (underlyingType == typeof(TimeSpan))
             {
                 cell.Value = value.GetTypedValue<DateTime>().ToString(CultureInfo.CurrentCulture);
             }

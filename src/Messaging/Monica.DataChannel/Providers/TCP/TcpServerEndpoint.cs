@@ -2,7 +2,6 @@ using Microsoft.Extensions.Logging;
 using Monica.DataChannel.Abstractions.Communication;
 using Monica.DataChannel.Pipeline;
 using Monica.DataChannel.Providers.TCP.Utils;
-using Monica.Tool.Extensions;
 
 namespace Monica.DataChannel.Providers.TCP;
 
@@ -24,7 +23,10 @@ public class TcpServerEndpoint(TcpServerOptions metadata, ILogger<TcpServerEndpo
         if (Metadata.Direction == ConnectionDirection.Input)
             throw new InvalidOperationException("The TCP endpoint is input-only.");
         var write = data.Data as TcpWrite;
-        var key = write is null ? data.Metadata.GetOrDefault("ConnectionName") as string : write.ConnectionName;
+        IDictionary<string, object?> metadata = data.Metadata;
+        var key = write is null && metadata.TryGetValue("ConnectionName", out var name)
+            ? name as string
+            : write?.ConnectionName;
         var bytes = write?.Payload ?? TransportPayload.GetBytes(data.Data);
         var clients = runtime.GetServerClients(Metadata.ServerAddress.Key)
             .Where(client => client.Connected && (key is null || client.ConnectionName == key)).ToArray();
@@ -53,8 +55,9 @@ public class TcpServerEndpoint(TcpServerOptions metadata, ILogger<TcpServerEndpo
             data.CancellationToken = token;
             if (!Pipe.UsesTypedMessages)
             {
-                data.Metadata.Set("ConnectionName", eventArgs.ConnectionName);
-                data.Metadata.Set("ConnectionEpoch", eventArgs.ConnectionEpoch);
+                IDictionary<string, object?> metadata = data.Metadata;
+                metadata["ConnectionName"] = eventArgs.ConnectionName;
+                metadata["ConnectionEpoch"] = eventArgs.ConnectionEpoch;
             }
             await SendDataAsync(data);
         };

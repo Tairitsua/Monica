@@ -1,7 +1,7 @@
+using Monica.Core.Diagnostics;
 using Microsoft.Extensions.Localization;
 using Microsoft.Extensions.Logging;
 using Monica.Core.UI.UIObservableInstance.Models;
-using Monica.Tool.Extensions;
 
 namespace Monica.Core.UI.Localization;
 

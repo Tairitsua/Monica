@@ -1,3 +1,4 @@
+using Monica.Core.Diagnostics;
 using System.Threading.Channels;
 using Microsoft.Extensions.Localization;
 using Microsoft.Extensions.Logging;
@@ -8,7 +9,6 @@ using Monica.EventBus.Constants;
 using Monica.EventBus.Models;
 using Monica.EventBus.UI.Localization;
 using Monica.EventBus.UI.UIEventBus.Models;
-using Monica.Tool.Extensions;
 
 namespace Monica.EventBus.UI.UIEventBus.State;
 

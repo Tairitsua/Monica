@@ -1,6 +1,5 @@
 using System.Text.Json.Serialization;
 using Monica.Modules;
-using Monica.Tool.Extensions;
 
 namespace Monica.WebApi.ModelQuery.Models;
 
@@ -40,7 +39,9 @@ public sealed class QueryField
 
     [JsonInclude]
     private string? NavigationPropertiesFormat =>
-        NavigationProperties?.Select(p => p.IsCollection ? $"List<{p.PropertyName}>" : p.PropertyName).StringJoin('.');
+        NavigationProperties is null
+            ? null
+            : string.Join('.', NavigationProperties.Select(p => p.IsCollection ? $"List<{p.PropertyName}>" : p.PropertyName));
 
 
     #endregion
@@ -78,6 +79,7 @@ public sealed class QueryField
     public string DefaultQueryName => OmitNavigationPrefix ? ReflectionName : PropertyPath;
     public override string ToString()
     {
-        return $"{NavigationPropertiesFormat?.BeIfNotEmpty("{0}.", true)}{ReflectionName}({string.Join(',', QueryNames)})[{TypeInfo}]";
+        var prefix = NavigationPropertiesFormat is { Length: > 0 } path ? $"{path}." : string.Empty;
+        return $"{prefix}{ReflectionName}({string.Join(',', QueryNames)})[{TypeInfo}]";
     }
 }

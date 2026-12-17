@@ -1,5 +1,4 @@
-using Monica.Tool.Extensions;
-
+using Monica.Core.Diagnostics;
 namespace Monica.Experimental.Decorator;
 
 public class MissingTypeRegistrationException(Type serviceType)

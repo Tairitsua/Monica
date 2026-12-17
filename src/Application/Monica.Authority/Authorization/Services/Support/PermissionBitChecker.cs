@@ -2,7 +2,6 @@ using System.Reflection;
 using System.Security.Claims;
 using Monica.Authority.Authorization.Abstractions;
 using Monica.ApplicationModel.Abstractions;
-using Monica.Tool.Extensions;
 
 namespace Monica.Authority.Authorization.Services.Support;
 
@@ -20,7 +19,7 @@ public class PermissionBitChecker<TEnum>(string claimTypes) : IPermissionBitChec
 
     public bool IsInBits(string permissionBits, TEnum permissionEnum)
     {
-        var index = permissionEnum.ToInt() - 1;
+        var index = Convert.ToInt32(permissionEnum) - 1;
         return permissionBits.ElementAtOrDefault(index) == '1';
     }
 
@@ -55,7 +54,7 @@ public class PermissionBitChecker<TEnum>(string claimTypes) : IPermissionBitChec
     public string GetAdminPermissionBits()
     {
         var totalCount = Enum.GetValues<TEnum>().Length - 1;
-        return totalCount == 0 ? "" : Enumerable.Repeat("1", totalCount).StringJoin("");
+        return new string('1', totalCount);
     }
 
     public Claim GetAdminClaim()
@@ -66,16 +65,14 @@ public class PermissionBitChecker<TEnum>(string claimTypes) : IPermissionBitChec
     public string ToPermissionBits(List<TEnum> permissionEnums)
     {
         var totalCount = Enum.GetValues<TEnum>().Length - 1;
-        var bits = new int[totalCount];
-        Array.Fill(bits, 0);
-        foreach (var @enum in permissionEnums)
+        return string.Create(totalCount, permissionEnums, static (bits, permissions) =>
         {
-            var index = @enum.ToInt() - 1;
-            bits[index] = 1;
-        }
-
-        var bitsString = bits.StringJoin("");
-        return bitsString;
+            bits.Fill('0');
+            foreach (var permission in permissions)
+            {
+                bits[Convert.ToInt32(permission) - 1] = '1';
+            }
+        });
     }
 
     public List<TEnum> GrantedList(string permissionBits)
@@ -93,7 +90,7 @@ public class PermissionBitChecker<TEnum>(string claimTypes) : IPermissionBitChec
         var values = new List<TEnum>();
         foreach (var @enum in permissionScope)
         {
-            if (@enum.ToInt() is { } index and not 0)
+            if (Convert.ToInt32(@enum) is { } index and not 0)
             {
                 var bit = permissionBits.ElementAtOrDefault(index - 1);
                 if (bit == default) return values;
@@ -134,7 +131,7 @@ public class PermissionBitChecker<TEnum>(string claimTypes) : IPermissionBitChec
     public (TEnum, IPermissionBitData)? GetBitData(string key)
     {
         if (!Enum.TryParse(key, false, out TEnum permissionEnum)) return null;
-        if (permissionEnum.ToInt() == 0) return null;
+        if (Convert.ToInt32(permissionEnum) == 0) return null;
         var data = GetAttribute(permissionEnum);
         if (data == null)
             throw new InvalidOperationException(
@@ -144,7 +141,7 @@ public class PermissionBitChecker<TEnum>(string claimTypes) : IPermissionBitChec
 
     public IPermissionBitData? GetBitData(TEnum key)
     {
-        if (key.ToInt() == 0) return null;
+        if (Convert.ToInt32(key) == 0) return null;
         var data = GetAttribute(key);
         if (data == null)
             throw new InvalidOperationException(

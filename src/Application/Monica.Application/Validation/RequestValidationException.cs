@@ -1,7 +1,6 @@
 using System.ComponentModel.DataAnnotations;
 using System.Text;
 using Microsoft.Extensions.Logging;
-using Monica.Tool.Extensions;
 using Monica.Application.Validation.Abstractions;
 
 namespace Monica.Application.Validation;
@@ -79,7 +78,7 @@ public class RequestValidationException : Exception,
 
     public override string ToString()
     {
-        if (ValidationErrors.IsNullOrEmptySet())
+        if (ValidationErrors is not { Count: > 0 })
         {
 
             return base.ToString();

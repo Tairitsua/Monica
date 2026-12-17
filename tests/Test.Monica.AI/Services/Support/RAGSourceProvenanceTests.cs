@@ -14,7 +14,6 @@ using Monica.Markdown.Abstractions;
 using Monica.Markdown.Models;
 using Monica.Modules;
 using Monica.Testing.Hosting;
-using Monica.Tool.Algorithms.Trees;
 using NSubstitute;
 using Test.Monica.AI.Chat.Providers;
 
@@ -774,7 +773,7 @@ public sealed class RAGSourceProvenanceTests
     {
         Key = key, Title = key, BasePath = Path.Combine(Path.GetTempPath(), key), IsValid = true,
         DocumentCount = documents.Length, Documents = documents,
-        RootNode = new TreeNode<MarkdownDocumentNodeData>(new MarkdownDocumentNodeData(key, IsDocument: false))
+        RootNode = new MarkdownDocumentNode(new MarkdownDocumentNodeData(key, IsDocument: false))
     };
 
     private sealed class SourceTestApplicationFactory(string root) : MonicaTestApplicationFactory<RAGSourceProvenanceTests>

@@ -1,3 +1,4 @@
+using Monica.Core.Diagnostics;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Monica.ApplicationModel.Abstractions;
@@ -7,7 +8,6 @@ using Monica.Modules;
 using Monica.Core;
 using Monica.BuildingBlocks.Abstractions;
 using Monica.BuildingBlocks.Models;
-using Monica.Tool.Extensions;
 
 namespace Monica.BuildingBlocks.Services;
 

@@ -1,9 +1,8 @@
+using Monica.Core.Diagnostics;
 using System.Collections.ObjectModel;
 using Monica.Core.Extensions;
 using Monica.DataChannel.Pipeline;
 using Monica.DataChannel.Models;
-using Monica.Tool.Diagnostics;
-using Monica.Tool.Extensions;
 
 namespace Monica.DataChannel.Middlewares;
 
@@ -242,11 +241,11 @@ public class MessageDebuggerMiddleware : PipelineInfoDisplayMiddlewareBase
 
         try
         {
-            return data.ToJsonStringForce()!;
+            return DiagnosticFormatter.Format(data)!;
         }
         catch(Exception e)
         {
-            return $"Failed to format {data.GetCleanFullName()}: {e.GetMessageRecursively()}";
+            return $"Failed to format {data.GetType().GetCleanFullName()}: {e.GetMessageRecursively()}";
         }
     }
 

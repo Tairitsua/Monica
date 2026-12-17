@@ -18,7 +18,6 @@ using Monica.DataChannel.Providers.TCP.Utils;
 using Monica.DataChannel.Providers.UDP;
 using Monica.Modules;
 using Monica.Testing.Hosting;
-using Monica.Tool.Extensions;
 using Xunit;
 
 namespace Test.Monica.DataChannel.Providers;
@@ -135,12 +134,12 @@ public sealed class TransportEndpointTests
         await peer.GetStream().ReadExactlyAsync(buffer, deadline.Token);
         Assert.Equal(expected, buffer);
 
-        var originalEpoch = Assert.IsType<Guid>(input.Metadata.GetOrDefault("ConnectionEpoch"));
+        var originalEpoch = Assert.IsType<Guid>(((IDictionary<string, object?>)input.Metadata)["ConnectionEpoch"]);
         await channel.ReInitialize(deadline.Token);
         using var reconnectedPeer = await listener.AcceptTcpClientAsync(deadline.Token);
         await reconnectedPeer.GetStream().WriteAsync(expected, deadline.Token);
         var nextInput = await factory.Probe.Messages.Reader.ReadAsync(deadline.Token);
-        Assert.NotEqual(originalEpoch, Assert.IsType<Guid>(nextInput.Metadata.GetOrDefault("ConnectionEpoch")));
+        Assert.NotEqual(originalEpoch, Assert.IsType<Guid>(((IDictionary<string, object?>)nextInput.Metadata)["ConnectionEpoch"]));
     }
 
     [Fact]

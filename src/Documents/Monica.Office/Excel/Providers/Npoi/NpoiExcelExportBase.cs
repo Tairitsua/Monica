@@ -3,7 +3,6 @@ using Monica.Office.Excel.Annotations;
 using Monica.Office.Excel.Models;
 using Monica.Office.Excel.Models.Internal;
 using Monica.Office.Excel.Services.Support;
-using Monica.Tool.Extensions;
 using NPOI.HSSF.UserModel;
 using NPOI.SS.UserModel;
 using NPOI.XSSF.UserModel;
@@ -49,11 +48,12 @@ namespace Monica.Office.Excel.Providers.Npoi
         {
             if (value != null)
             {
-                if (valueType.IsNumeric())
+                var underlyingType = Nullable.GetUnderlyingType(valueType) ?? valueType;
+                if (!underlyingType.IsEnum && Type.GetTypeCode(underlyingType) is >= TypeCode.SByte and <= TypeCode.Decimal)
                 {
                     cell.SetCellValue(value.GetTypedValue<double>());
                 }
-                else if (valueType.IsDateTime())
+                else if (underlyingType == typeof(DateTime))
                 {
                     var date = value.GetTypedValue<DateTime>();
                     if (date == default)
@@ -65,11 +65,11 @@ namespace Monica.Office.Excel.Providers.Npoi
                         cell.SetCellValue(date);
                     }
                 }
-                else if (valueType.IsTimeSpan())
+                else if (underlyingType == typeof(TimeSpan))
                 {
                     cell.SetCellValue(value.GetTypedValue<DateTime>().ToString(CultureInfo.CurrentCulture));
                 }
-                else if (valueType.IsBoolean())
+                else if (underlyingType == typeof(bool))
                 {
                     cell.SetCellValue(value.GetTypedValue<bool>());
                 }

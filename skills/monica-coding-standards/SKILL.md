@@ -21,7 +21,9 @@ Keep reusable infrastructure mechanisms in Monica. Application-specific sequenci
 
 First remove obsolete paths, redundant checks, aliases, pass-through wrappers, duplicated state, and unnecessary indirection. Simplify ownership and control flow before adding another conditional. An abstraction should name a real operation, enforce an invariant, or reduce actual coupling; an extra interface or factory is not a quality improvement by itself.
 
-Prefer direct implementations and existing platform capabilities. Avoid speculative configuration switches, migration code, backward-compatibility shims, and permanent old/new implementations unless compatibility or data migration is explicitly requested; instead keep the implementation clean and call out breaking changes clearly. Make expensive I/O and batch preparation explicit rather than hiding repeated work inside a fallback.
+Prefer built-in C# syntax and .NET base class library (BCL) APIs. Do not add extensions or wrappers solely to shorten syntax, enable fluent calls, rename an operation, or reorder arguments. A shared helper must express a framework contract or encapsulate reusable behavior that the platform does not already provide. Keep it with the feature that owns that behavior. See [C# examples](references/csharp-contracts.md#prefer-built-in-operations).
+
+Avoid speculative configuration switches, migration code, backward-compatibility shims, and permanent old/new implementations unless compatibility or data migration is explicitly requested; instead keep the implementation clean and call out breaking changes clearly. Make expensive I/O and batch preparation explicit rather than hiding repeated work inside a fallback.
 
 ### Fail clearly at the boundary that owns the contract
 

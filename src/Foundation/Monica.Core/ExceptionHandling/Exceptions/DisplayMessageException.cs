@@ -1,4 +1,3 @@
-using Monica.Tool.Extensions;
 using Monica.Core.Results;
 
 namespace Monica.Core.ExceptionHandling.Exceptions;
@@ -35,7 +34,7 @@ public abstract class DisplayMessageException : Exception
     /// <param name="displayMessage">The user-facing error message.</param>
     /// <param name="technicalDetail">Optional technical detail for debugging.</param>
     protected DisplayMessageException(string displayMessage, string? technicalDetail = null)
-        : base($"{displayMessage}{technicalDetail?.BeAfter(": ")}")
+        : base(technicalDetail is null ? displayMessage : $"{displayMessage}: {technicalDetail}")
     {
         DisplayMessage = displayMessage;
         TechnicalDetail = technicalDetail;

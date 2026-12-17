@@ -7,7 +7,6 @@ using Monica.Markdown.Models;
 using Monica.Markdown.UI.UIMarkdown.Models;
 using Monica.Markdown.UI.UIMarkdown.Support;
 using Monica.Modules;
-using Monica.Tool.Algorithms.Trees;
 using NSubstitute;
 
 namespace Test.Monica.Markdown.UIMarkdown.Support;
@@ -149,7 +148,7 @@ public sealed class MarkdownLocalAssetServiceTests : IDisposable
             BasePath = root,
             IsValid = true,
             DocumentCount = 0,
-            RootNode = new TreeNode<MarkdownDocumentNodeData>(new("Review", false))
+            RootNode = new MarkdownDocumentNode(new("Review", false))
         };
         var catalog = Substitute.For<IMarkdownDocumentCatalog>();
         catalog.GetDocumentGroupAsync("review").Returns(Task.FromResult(group));

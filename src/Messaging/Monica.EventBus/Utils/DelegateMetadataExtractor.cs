@@ -1,7 +1,7 @@
+using Monica.Core.Diagnostics;
 using System.Reflection;
 using System.Text;
 using Monica.EventBus.Constants;
-using Monica.Tool.Extensions;
 
 namespace Monica.EventBus.Utils;
 

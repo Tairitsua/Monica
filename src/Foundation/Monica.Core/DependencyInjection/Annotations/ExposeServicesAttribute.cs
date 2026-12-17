@@ -1,6 +1,5 @@
 using Monica.Core.TypeDiscovery.Models;
 using Monica.Core.DependencyInjection.Abstractions.Internal;
-using Monica.Tool.Extensions;
 
 namespace Monica.Core.DependencyInjection.Annotations;
 
@@ -33,14 +32,14 @@ public class ExposeServicesAttribute(params Type[] serviceTypes) : Attribute, IE
         {
             foreach (var type in GetDefaultServices(targetShape))
             {
-                serviceList.AddIfNotContains(type);
+                if (!serviceList.Contains(type)) serviceList.Add(type);
             }
 
         }
 
         if (IncludeSelf)
         {
-            serviceList.AddIfNotContains(targetShape.Type);
+            if (!serviceList.Contains(targetShape.Type)) serviceList.Add(targetShape.Type);
         }
 
         return [..serviceList];
@@ -67,7 +66,7 @@ public class ExposeServicesAttribute(params Type[] serviceTypes) : Attribute, IE
 
             if (interfaceName.StartsWith('I'))
             {
-                interfaceName = interfaceName.Right(interfaceName.Length - 1);
+                interfaceName = interfaceName[1..];
             }
 
             if (typeName.EndsWith(interfaceName, StringComparison.OrdinalIgnoreCase))

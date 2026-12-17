@@ -1,10 +1,10 @@
+using Monica.Core.Diagnostics;
 using AwesomeAssertions;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
 using Monica.JobScheduler.Seeder.Models;
 using Monica.JobScheduler.Seeder.Models.Internal;
 using Monica.JobScheduler.Seeder.Services.Support;
 using Monica.Modules;
-using Monica.Tool.Extensions;
 using Xunit;
 
 namespace Test.Monica.JobScheduler.Seeder;

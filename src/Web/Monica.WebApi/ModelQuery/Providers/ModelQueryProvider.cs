@@ -7,7 +7,6 @@ using Monica.WebApi.ModelQuery.Abstractions;
 using Monica.WebApi.ModelQuery.Exceptions;
 using Monica.WebApi.ModelQuery.Models;
 using Monica.WebApi.ModelQuery.Services;
-using Monica.Tool.Text;
 
 namespace Monica.WebApi.ModelQuery.Providers;
 
@@ -140,7 +139,7 @@ internal sealed class ModelQueryProvider<TModel>(
     private ParsedFilter<TModel> CreateCondition(QueryField field, EFieldConditions condition, string value)
     {
         ArgumentNullException.ThrowIfNull(value);
-        var conditionName = condition.GetEnumAlias();
+        var conditionName = QueryEnumAliases.First(condition);
         if (string.IsNullOrEmpty(conditionName))
             throw new ArgumentException("The field condition is not supported.", nameof(condition));
         var token = CreateToken(field, conditionName, value);

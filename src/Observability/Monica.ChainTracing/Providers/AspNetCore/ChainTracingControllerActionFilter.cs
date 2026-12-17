@@ -5,7 +5,6 @@ using Monica.Core.Results.Abstractions;
 using Monica.ChainTracing.Abstractions;
 using Monica.ChainTracing.Models;
 using Monica.ChainTracing.Services.Support;
-using Monica.Tool.Extensions;
 
 namespace Monica.ChainTracing.Providers.AspNetCore;
 
@@ -61,8 +60,11 @@ public class ChainTracingControllerActionFilter(IChainTracing chainTracing, ILog
                 var result = ChainTracingResultHelper.ExtractResult(context.Result);
                 if (result is IResultEnvelope response)
                 {
-                    chainTracing.EndTrace(actionTraceId, $"{ChainTracingResultHelper.GetResponseTypeName(response.GetType())}({response.Status}){(response.Message?.LimitMaxLength(100, "...").BeNullIfWhiteSpace() is { } msg ? $"[{msg}]" : null)}", response.Status == ResultStatus.Ok);
-                  
+                    var message = response.Message;
+                    if (message is { Length: > 100 }) message = message[..100] + "...";
+                    var description = $"{ChainTracingResultHelper.GetResponseTypeName(response.GetType())}({response.Status})";
+                    if (!string.IsNullOrWhiteSpace(message)) description += $"[{message}]";
+                    chainTracing.EndTrace(actionTraceId, description, response.Status == ResultStatus.Ok);
                 }
                 else
                 {

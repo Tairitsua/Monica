@@ -1,9 +1,9 @@
+using Monica.Core.Diagnostics;
 using Microsoft.Extensions.Logging;
 using Monica.DevOps.FileOps.Abstractions;
 using Monica.DevOps.FileOps.Exceptions;
 using Monica.DevOps.FileOps.Models;
 using Monica.DevOps.FileOps.Services.Support;
-using Monica.Tool.Text;
 
 namespace Monica.DevOps.FileOps.Services;
 
@@ -186,7 +186,7 @@ public class FileOpsWorkspaceService(
         var encoding = textInspector.ResolveEncoding(request.EncodingName);
         if (encoding.GetByteCount(request.Content) > runtimeConfig.MaxTextFileSizeBytes)
         {
-            throw FileOpsOperationException.TextFileTooLarge(file.FullPath, runtimeConfig.MaxTextFileSizeBytes.FormatByteSize());
+            throw FileOpsOperationException.TextFileTooLarge(file.FullPath, DiagnosticFormatter.FormatByteSize(runtimeConfig.MaxTextFileSizeBytes));
         }
 
         await File.WriteAllTextAsync(file.FullPath, request.Content, encoding, cancellationToken);

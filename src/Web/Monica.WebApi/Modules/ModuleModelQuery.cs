@@ -10,7 +10,6 @@ using Monica.WebApi.ModelQuery.Services;
 using Monica.Core;
 using Monica.Core.Modularity;
 using Monica.Core.Modularity.Abstractions;
-using Monica.Tool.Extensions;
 
 // ReSharper disable once CheckNamespace
 namespace Monica.Modules;
@@ -70,8 +69,12 @@ public class ModuleModelQuery : MonicaModule<ModuleModelQueryOption>, IWebModule
                 [FromServices] IModelQuerySnapshotFactory factory,
                 [FromQuery] string? modelName = null) =>
             {
-                var snapshots = factory.GetSnapshots().WhereIf(modelName != null,
-                    p => p.Model.Name?.Equals(modelName?.Trim(), StringComparison.OrdinalIgnoreCase) == true).ToList();
+                var snapshots = factory.GetSnapshots();
+                if (modelName is not null)
+                {
+                    var requestedName = modelName.Trim();
+                    snapshots = snapshots.Where(p => string.Equals(p.Model.Name, requestedName, StringComparison.OrdinalIgnoreCase)).ToList();
+                }
                 var res = new
                 {
                     count = snapshots.Count,

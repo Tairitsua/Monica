@@ -4,7 +4,6 @@ using Microsoft.Extensions.Options;
 using Monica.Modules;
 using Monica.AI.RAG.Abstractions;
 using Monica.AI.RAG.Models;
-using Monica.Tool.Runtime;
 
 namespace Monica.AI.RAG.Providers;
 
@@ -21,7 +20,7 @@ internal sealed class FileChunkerRoutingStore(
     };
 
     private readonly string _filePath =
-        RuntimePathHelper.GetRelativePathInRunningPath(options.Value.ChunkerRoutingStoreFilePath);
+        Path.Combine(AppContext.BaseDirectory, options.Value.ChunkerRoutingStoreFilePath);
 
     private readonly SemaphoreSlim _lock = new(1, 1);
 

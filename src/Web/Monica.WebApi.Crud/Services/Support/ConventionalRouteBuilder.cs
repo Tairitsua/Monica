@@ -1,7 +1,7 @@
+using Monica.Core.JsonSerialization.Services.Support;
 using System.Reflection;
 using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.Mvc.ApplicationModels;
-using Monica.Tool.Extensions;
 using Monica.WebApi.Crud.Abstractions;
 
 namespace Monica.WebApi.Crud.Services.Support;
@@ -22,7 +22,7 @@ public class ConventionalRouteBuilder(IConventionalHttpMethodResolver httpMethod
     {
 
         // If rootPath is empty, a custom Route attribute already exists, so a relative path must be used for route composition.
-        var url = rootPath.IsNullOrEmpty() ? $"{NormalizeControllerNameCase(controllerName)}" : $"{rootPath}/{NormalizeControllerNameCase(controllerName)}";
+        var url = string.IsNullOrEmpty(rootPath) ? $"{NormalizeControllerNameCase(controllerName)}" : $"{rootPath}/{NormalizeControllerNameCase(controllerName)}";
 
         //Add {id} path if needed
         var idParameterModel = action.Parameters.FirstOrDefault(p => p.ParameterName == "id");
@@ -47,7 +47,7 @@ public class ConventionalRouteBuilder(IConventionalHttpMethodResolver httpMethod
 
         //Add action name if needed
         var actionNameInUrl = NormalizeUrlActionName(rootPath, controllerName, action, httpMethod);
-        if (!actionNameInUrl.IsNullOrEmpty())
+        if (!string.IsNullOrEmpty(actionNameInUrl))
         {
             url += $"/{NormalizeActionNameCase(actionNameInUrl)}";
 
@@ -80,7 +80,7 @@ public class ConventionalRouteBuilder(IConventionalHttpMethodResolver httpMethod
 
     // Existing routes split only ASCII lowercase-to-uppercase transitions, including after an initial acronym.
     private static string RouteSegment(string name) =>
-        Regex.Replace(name.ToCamelCase(), "(?<=[a-z])[A-Z]", static match => "-" + char.ToLowerInvariant(match.Value[0]));
+        Regex.Replace(JsonCamelCaseNamingPolicy.Instance.ConvertName(name), "(?<=[a-z])[A-Z]", static match => "-" + char.ToLowerInvariant(match.Value[0]));
 
     protected virtual string NormalizeControllerNameCase(string controllerName)
     {

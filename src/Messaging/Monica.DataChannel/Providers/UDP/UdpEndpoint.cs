@@ -3,7 +3,6 @@ using System.Net.Sockets;
 using Microsoft.Extensions.Logging;
 using Monica.DataChannel.Abstractions.Communication;
 using Monica.DataChannel.Pipeline;
-using Monica.Tool.Extensions;
 
 namespace Monica.DataChannel.Providers.UDP;
 
@@ -74,7 +73,11 @@ public class UdpEndpoint(UdpOptions metadata, ILogger<UdpEndpoint> logger) : Com
                     }
                     var context = CreateData(Pipe.UsesTypedMessages ? new UdpDatagram(received.Buffer, received.RemoteEndPoint) : received.Buffer);
                     context.CancellationToken = cancellationToken;
-                    if (!Pipe.UsesTypedMessages) context.Metadata.Set("RemoteEndpoint", received.RemoteEndPoint.ToString());
+                    if (!Pipe.UsesTypedMessages)
+                    {
+                        IDictionary<string, object?> metadata = context.Metadata;
+                        metadata["RemoteEndpoint"] = received.RemoteEndPoint.ToString();
+                    }
                     await SendDataAsync(context);
                 }
                 catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { break; }

@@ -1,5 +1,4 @@
 using System.Text;
-using Monica.Tool.Extensions;
 
 namespace Monica.DataChannel.Middlewares.DataTransformer;
 
@@ -11,11 +10,11 @@ public class BytesAndStringCore(Encoding? encoding = null) : BiDataTransformerMi
 {
     public override string Convert(byte[] data)
     {
-        return data.ConvertToString(encoding ?? Encoding.UTF8);
+        return (encoding ?? Encoding.UTF8).GetString(data);
     }
 
     public override byte[] Convert(string data)
     {
-        return data.ConvertToBytes(encoding ?? Encoding.UTF8);
+        return (encoding ?? Encoding.UTF8).GetBytes(data);
     }
 }

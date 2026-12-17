@@ -5,7 +5,6 @@ using Monica.AI.KnowledgeBase.Abstractions;
 using Monica.AI.KnowledgeBase.Models;
 using Monica.AI.Storage.Providers;
 using Monica.Modules;
-using Monica.Tool.Runtime;
 
 namespace Monica.AI.KnowledgeBase.Providers;
 
@@ -16,7 +15,7 @@ internal sealed class FileKnowledgeDocumentSourceStore(IOptions<ModuleKnowledgeB
     private static readonly UTF8Encoding StrictUtf8 = new(false, throwOnInvalidBytes: true);
 
     private readonly string _rootPath = Path.GetFullPath(
-        RuntimePathHelper.GetRelativePathInRunningPath(options.Value.UploadedDocumentSourceRootPath));
+        Path.Combine(AppContext.BaseDirectory, options.Value.UploadedDocumentSourceRootPath));
 
     // On Windows, replacing an open destination can fail even when the reader shares delete access.
     private readonly SemaphoreSlim _lock = new(1, 1);

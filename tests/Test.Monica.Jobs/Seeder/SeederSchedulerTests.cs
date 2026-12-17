@@ -1,3 +1,4 @@
+using Monica.Core.Diagnostics;
 using AwesomeAssertions;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
@@ -10,7 +11,6 @@ using Monica.JobScheduler.Seeder.Models.Internal;
 using Monica.JobScheduler.Seeder.Services.Support;
 using Monica.Modules;
 using Monica.Testing.Hosting;
-using Monica.Tool.Extensions;
 using Xunit;
 
 namespace Test.Monica.JobScheduler.Seeder;

@@ -52,7 +52,6 @@
         "Monica.Testing",
         "Monica.Testing.Persistence",
         "Monica.Testing.UI",
-        "Monica.Tool",
         "Monica.UI.Console",
         "Monica.UI.Content",
         "Monica.UI.Host",

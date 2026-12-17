@@ -4,7 +4,6 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Abstractions;
 using Microsoft.AspNetCore.Mvc.Controllers;
 using Microsoft.AspNetCore.Mvc.RazorPages;
-using Monica.Tool.Extensions;
 
 namespace Monica.WebApi.AutoControllers.Extensions;
 
@@ -84,7 +83,7 @@ public static class ActionResultHelper
             returnType = returnType.GenericTypeArguments[0];
         }
 
-        if (!excludeTypes.IsNullOrEmptySet() && excludeTypes.Any(t => t.IsAssignableFrom(returnType)))
+        if (excludeTypes is { Length: > 0 } && excludeTypes.Any(t => t.IsAssignableFrom(returnType)))
         {
             return false;
         }

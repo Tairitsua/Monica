@@ -72,6 +72,8 @@ By default an empty success has `totalCount: 0` and `items: []`. Failures have n
 
 The serialized envelope uses `message`, `status`, `metadata`, and, for generic results, `data` under the repository's camelCase policy.
 
+The debugger displays a bounded snapshot. Use `Monica.Core.Diagnostics.DiagnosticFormatter.Format(value)` for similar local inspection. The formatter can truncate values and mark cycles. Use the configured JSON serializer for transport and persistence.
+
 `metadata.error` is reserved for one `ResultError` contract with a stable code, nonempty origin trace, optional logical service/operation, and bounded request field errors. Capture the trace once at the owning boundary. Keep exception text, stack traces, request/response dumps, and call chains in operator diagnostics; public failures get safe application messages. Unexpected defects should reach the host handler. A Facade that deliberately catches an exception logs it under host policy and returns a safe failure. Caller cancellation propagates; it is not a failed business result.
 
 Use `GetResponse()` (or `GetResponse(controller)`) at HTTP boundaries. `Application:DebugMode` controls whether reserved diagnostic metadata may be exposed; ordinary hosts strip it. Configure top-level field names through `monica.AddResultEnvelope().UseResultFieldNames(...)` only when the host needs a different wire convention.

@@ -1,7 +1,7 @@
+using Monica.Core.Diagnostics;
 using System.Reflection;
 using AwesomeAssertions;
 using Monica.Core.Execution;
-using Monica.Tool.Extensions;
 using Xunit;
 
 namespace Test.Monica.Core.Execution;

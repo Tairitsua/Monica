@@ -7,8 +7,6 @@ using Monica.Core.Results.Abstractions;
 using Monica.ChainTracing.Abstractions;
 using Monica.ChainTracing.Models;
 using Monica.Modules;
-using Monica.Tool.Diagnostics;
-using Monica.Tool.Extensions;
 
 namespace Monica.ChainTracing.Services;
 
@@ -221,7 +219,11 @@ public class AsyncLocalChainTracingService(IOptions<ModuleChainTracingOption> op
         if (_chainContext.Value is not { } context || !context.NodeMap.TryGetValue(traceId, out var node)) return;
 
         node.RemoteTraceId = ResolveRemoteTraceId(remoteRes);
-        node.RemoteService ??= AsString(remoteRes.Metadata?.GetOrDefault(ResultMetadataKeys.RemoteService));
+        if (remoteRes.Metadata is IDictionary<string, object?> metadata &&
+            metadata.TryGetValue(ResultMetadataKeys.RemoteService, out var service))
+        {
+            node.RemoteService ??= AsString(service);
+        }
         node.Remote = ExceptionDiagnosticProjection.CaptureRemote(remoteRes, jsonSerializerOptionsProvider.SerializerOptions);
         node.RemoteEnvelope = remoteRes;
 
@@ -237,7 +239,9 @@ public class AsyncLocalChainTracingService(IOptions<ModuleChainTracingOption> op
     /// <returns>The remote trace identifier, or <see langword="null" /> when the remote host publishes none.</returns>
     private string? ResolveRemoteTraceId(IResultEnvelope remoteRes)
     {
-        if (AsString(remoteRes.Metadata?.GetOrDefault(ResultMetadataKeys.TraceId)) is { } metadataTraceId)
+        if (remoteRes.Metadata is IDictionary<string, object?> properties &&
+            properties.TryGetValue(ResultMetadataKeys.TraceId, out var traceId) &&
+            AsString(traceId) is { } metadataTraceId)
             return metadataTraceId;
 
         return remoteRes.TryGetError(jsonSerializerOptionsProvider.SerializerOptions, out var error)

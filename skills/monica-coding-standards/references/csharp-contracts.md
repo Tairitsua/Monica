@@ -11,6 +11,12 @@ Write code comments, XML documentation, and developer-facing annotations in Engl
 - Abstractions explain lifecycle and ownership, nullability, and exception, cancellation, or timeout behavior when relevant.
 - Internal comments explain non-obvious branching, concurrency, normalization, caching, or coordination; omit narration of obvious code.
 
+## Prefer built-in operations
+
+Use `string.Join(", ", names)`, `!string.IsNullOrWhiteSpace(name)`, `code[^3..]`, `items.Insert(0, item)`, and `typeof(IService).IsAssignableFrom(type)` directly.
+
+Check each caller before replacing a helper. Use `string.Join(", ", names ?? [])` only when a missing sequence means empty. Preserve null when it means an omitted field. Also check overload resolution, comparison rules, evaluation order, deferred execution, and resource ownership. Module registration and scoped filters are examples of extensions with framework-specific behavior.
+
 ## C# conventions
 
 Use upper snake case for private constants, such as `DEFAULT_SEARCH_TOOL_NAME`. Use a primary constructor for a dependency-injected class with one constructor. Consume `Module{Name}Option` through `IOptions<T>` or `IOptionsSnapshot<T>` according to the consumer's lifetime; do not add another options accessor solely to retrieve module configuration.

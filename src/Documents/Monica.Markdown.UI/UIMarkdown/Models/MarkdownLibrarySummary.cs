@@ -1,5 +1,4 @@
 using Monica.Markdown.Models;
-using Monica.Tool.Algorithms.Trees;
 
 namespace Monica.Markdown.UI.UIMarkdown.Models;
 
@@ -23,7 +22,7 @@ internal sealed class MarkdownLibrarySummary(IReadOnlyList<MarkdownDocumentGroup
 
     public int Missing => Parity.Sum(parity => parity.Missing);
 
-    public static IEnumerable<MarkdownDocument> DocumentsInOrder(TreeNode<MarkdownDocumentNodeData>? node)
+    public static IEnumerable<MarkdownDocument> DocumentsInOrder(MarkdownDocumentNode? node)
     {
         if (node is null) yield break;
         if (node.Data.Document is { } document) yield return document;
@@ -33,7 +32,7 @@ internal sealed class MarkdownLibrarySummary(IReadOnlyList<MarkdownDocumentGroup
             yield return descendant;
     }
 
-    public static IReadOnlyList<MarkdownFolderBucket> Folders(TreeNode<MarkdownDocumentNodeData>? tree)
+    public static IReadOnlyList<MarkdownFolderBucket> Folders(MarkdownDocumentNode? tree)
     {
         if (tree is null) return [];
 

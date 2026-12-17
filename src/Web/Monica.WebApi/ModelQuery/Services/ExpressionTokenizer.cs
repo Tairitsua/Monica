@@ -7,8 +7,6 @@ using Monica.Core;
 using Monica.WebApi.ModelQuery.Abstractions;
 using Monica.WebApi.ModelQuery.Exceptions;
 using Monica.WebApi.ModelQuery.Models;
-using Monica.Tool.Extensions;
-using Monica.Tool.Text;
 
 namespace Monica.WebApi.ModelQuery.Services;
 
@@ -115,7 +113,7 @@ internal partial class ExpressionTokenizer<TModel>(
 
     public bool NormalizeCondition(FieldToken token)
     {
-        if (!token.ConditionStr.TryParseAlias(out EFieldConditions conditions)) return false;
+        if (!QueryEnumAliases.TryParse(token.ConditionStr, out EFieldConditions conditions)) return false;
         token.Conditions = conditions;
         return true;
     }
@@ -131,7 +129,7 @@ internal partial class ExpressionTokenizer<TModel>(
 
         if (token.Conditions == EFieldConditions.ExpLike)
         {
-            token.ConvertedValue = token.ValueStr.ToEnPunctuation();
+            token.ConvertedValue = QueryLiterals.NormalizePunctuation(token.ValueStr);
             return;
         }
         if (token.Conditions == EFieldConditions.NotLike)
@@ -162,9 +160,8 @@ internal partial class ExpressionTokenizer<TModel>(
     /// <returns>A comma-separated list of supported values.</returns>
     private static string GetEnumRange(Type type)
     {
-        return Enum.GetValues(type).Cast<Enum>()
-            .Select(p => p.GetEnumAlias()).Where(p => p.IsNotNullOrEmpty())
-            .StringJoin(',');
+        return string.Join(',', Enum.GetValues(type).Cast<Enum>()
+            .Select(p => QueryEnumAliases.First(p)).Where(p => !string.IsNullOrEmpty(p)));
     }
 
     /// <summary>

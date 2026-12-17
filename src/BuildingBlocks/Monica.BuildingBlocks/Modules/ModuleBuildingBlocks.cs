@@ -18,7 +18,6 @@ using Monica.BuildingBlocks.Facades;
 using Monica.BuildingBlocks.Models;
 using Monica.BuildingBlocks.Services;
 using Monica.BuildingBlocks.Services.Support;
-using Monica.Tool.Extensions;
 
 // ReSharper disable once CheckNamespace
 namespace Monica.Modules;
@@ -343,7 +342,12 @@ public class BuildingBlockNamingRule
         if (PurposePrefixes.Length > 0)
             return $"Prefix: {string.Join(" or ", PurposePrefixes)} followed by a purpose";
 
-        return $"{Suffix?.Be("Suffix: {0}\n", true)}{Prefix?.Be("Prefix: {0}\n", true)}{Contains?.Be("Contains: {0}\n", true)}{NamespaceContains?.Be("Namespace contains: {0}", true)}".TrimEnd();
+        List<string> rules = [];
+        if (Suffix is not null) rules.Add($"Suffix: {Suffix}");
+        if (Prefix is not null) rules.Add($"Prefix: {Prefix}");
+        if (Contains is not null) rules.Add($"Contains: {Contains}");
+        if (NamespaceContains is not null) rules.Add($"Namespace contains: {NamespaceContains}");
+        return string.Join('\n', rules).TrimEnd();
     }
 }
 

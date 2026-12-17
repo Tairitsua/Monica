@@ -1,8 +1,8 @@
+using Monica.Core.Diagnostics;
 using System.Runtime.CompilerServices;
 using Microsoft.Extensions.DependencyInjection;
 using Monica.Core.DependencyInjection.Models;
 using Monica.Core.DependencyInjection.Models.Internal;
-using Monica.Tool.Extensions;
 
 namespace Monica.Core.DependencyInjection.Services.Support;
 

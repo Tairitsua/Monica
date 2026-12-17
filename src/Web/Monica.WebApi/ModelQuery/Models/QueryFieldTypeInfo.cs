@@ -1,7 +1,7 @@
+using Monica.Core.Diagnostics;
 using System.Collections;
 using System.Text.Json.Serialization;
 using Monica.WebApi.ModelQuery.Exceptions;
-using Monica.Tool.Extensions;
 
 namespace Monica.WebApi.ModelQuery.Models;
 
@@ -85,7 +85,7 @@ public sealed class QueryFieldTypeInfo
                     origin);
         }
 
-        if (parameterType.IsDerivedFromGenericType(typeof(ThreadLocal<>)))
+        if (parameterType.IsGenericType && parameterType.GetGenericTypeDefinition() == typeof(ThreadLocal<>))
         {
             features |= ETypeFeatures.IsThreadLocal;
             parameterType = parameterType.GetGenericArguments().FirstOrDefault();
@@ -95,17 +95,11 @@ public sealed class QueryFieldTypeInfo
                     technicalDetail: $"ThreadLocal 泛型参数为 null: {originParameterTypeName}",
                     origin);
         }
-        if (parameterType.IsNullableValueType())
+        if (Nullable.GetUnderlyingType(parameterType) is { } valueType)
         {
             features |= ETypeFeatures.IsNullable;
-            parameterType = Nullable.GetUnderlyingType(parameterType)!;
+            parameterType = valueType;
         }
-        if (parameterType is { IsClass: true, IsGenericType: true } && parameterType.GetGenericTypeDefinition() == typeof(Nullable<>))
-        {
-            features |= ETypeFeatures.IsNullable;
-            parameterType = Nullable.GetUnderlyingType(parameterType)!;
-        }
-
 
         underlyingType = parameterType;
         if (underlyingType.IsEnum)
@@ -165,8 +159,10 @@ public sealed class QueryFieldTypeInfo
 
     public override string ToString()
     {
-        return
-            $"{BasicType}{TypeFeatures.GetFlagsString(ignoreEnums: ETypeFeatures.None).BeIfNotEmpty(" and {0}", true)}{DeclaringType?.GetCleanFullName().Be("(from {0})", true)}";
+        var features = string.Join(',', Enum.GetValues<ETypeFeatures>().Where(flag => flag != ETypeFeatures.None && TypeFeatures.HasFlag(flag)));
+        var suffix = string.IsNullOrEmpty(features) ? string.Empty : $" and {features}";
+        var source = DeclaringType is null ? string.Empty : $"(from {DeclaringType.GetCleanFullName()})";
+        return $"{BasicType}{suffix}{source}";
     }
 }
 

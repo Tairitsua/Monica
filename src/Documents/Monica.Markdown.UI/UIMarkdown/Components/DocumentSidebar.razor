@@ -1,7 +1,6 @@
 @using Microsoft.Extensions.Localization
 @using Monica.Markdown.UI.Localization
 @using Monica.Markdown.Models
-@using Monica.Tool.Algorithms.Trees
 @inject IStringLocalizer<MarkdownResource> L
 
 <div class="sidebar">
@@ -59,7 +58,7 @@
     public MarkdownDocumentGroup? CurrentGroup { get; set; }
 
     [Parameter]
-    public TreeNode<MarkdownDocumentNodeData>? CurrentTree { get; set; }
+    public MarkdownDocumentNode? CurrentTree { get; set; }
 
     [Parameter]
     public string? CurrentCulture { get; set; }
