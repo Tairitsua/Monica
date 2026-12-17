@@ -53,6 +53,7 @@
       "Restore": "恢复会话",
       "RestoreSelected": "恢复所选",
       "DeleteSelected": "删除所选",
+      "DeleteTargets": "选中待永久删除的会话",
       "DeleteTitle": "永久删除 {0} 个会话？",
       "DeleteWarning": "会话的消息、执行记录和附件将永久删除，且无法撤销。",
       "DeleteConfirm": "永久删除",

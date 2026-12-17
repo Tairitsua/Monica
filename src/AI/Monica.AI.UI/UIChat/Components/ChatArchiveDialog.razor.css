@@ -11,6 +11,9 @@
 .archive-row-title { font-size: .875rem; font-weight: 500; overflow-wrap: anywhere; }
 .archive-row-date { font-size: .75rem; color: var(--mo-color-text-muted); }
 .restore-action { flex-shrink: 0; }
+.archive-delete-targets { max-block-size: min(32vh, 14rem); overflow: auto; margin: 0; padding-inline-start: 1.5rem; }
+.archive-delete-targets li { padding-block: 4px; overflow-wrap: anywhere; }
+.archive-delete-targets .archive-row-date { display: block; }
 .archive-bulk-actions { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
 .archive-bulk-actions .mo-button { text-transform: none; }
 .archive-empty { display: flex; flex-direction: column; align-items: center; gap: 12px; text-align: center; color: var(--mo-color-text-muted); padding: 36px 16px; }
