@@ -769,7 +769,6 @@
           "src/Foundation/Monica.Core/Localization/AuthorizationResource.cs",
           "src/BuildingBlocks/Monica.BuildingBlocks",
           "src/BuildingBlocks/Monica.BuildingBlocks.UI",
-          "src/Application/Monica.ApplicationModel/WebApi",
           "src/Application/Monica.ApplicationModel/Annotations/CollectionResponseAttribute.cs",
           "src/Application/Monica.ApplicationModel/Annotations/BuildingBlockMetadataAttribute.cs",
           "src/Application/Monica.ApplicationModel/Annotations/BuildingBlockRequirementAttribute.cs",
