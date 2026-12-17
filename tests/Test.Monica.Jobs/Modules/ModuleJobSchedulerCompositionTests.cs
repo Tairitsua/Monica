@@ -1,19 +1,45 @@
 using AwesomeAssertions;
 using Microsoft.AspNetCore.Builder;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Monica.Core.Modularity.Exceptions;
 using Monica.Core.Modularity.Extensions;
+using Monica.JobScheduler.Abstractions;
+using Monica.JobScheduler.EfCore;
 using Monica.JobScheduler.Providers;
 using Monica.JobScheduler.Services;
 using Monica.JobScheduler.Services.Support;
 using Monica.Modules;
+using Monica.Testing.Hosting;
 using Xunit;
 
 namespace Test.Monica.JobScheduler.Modules;
 
 public sealed class ModuleJobSchedulerCompositionTests
 {
+    [Fact]
+    public void UseEfCoreStore_WhenConfiguringPersistence_ShouldKeepSchedulerRegistration()
+    {
+        var builder = Host.CreateApplicationBuilder();
+        builder.AddMonica(monica =>
+        {
+            monica.ConfigureTypeDiscovery(static options => options.ExcludeDefault());
+            var scheduler = monica.AddJobScheduler(options => options.ProjectName = "owner-a");
+            var selected = scheduler.UseEfCoreStore(
+                (_, db) => db.UseSqlite("Data Source=:memory:"),
+                options => options.LeaseTable.ExcludeFromMigrations = true);
+            Assert.Same(scheduler, selected);
+            selected.UseSchedulerScope("composition-tests");
+        });
+        builder.Services.AddMonicaTestSeams();
+
+        using var host = builder.Build();
+        Assert.Equal("composition-tests", host.Services.GetRequiredService<ModuleJobSchedulerOption>().SchedulerScopeKey);
+        Assert.True(host.Services.GetRequiredService<ModuleJobSchedulerEfCoreOption>().LeaseTable.ExcludeFromMigrations);
+        Assert.IsType<EfCoreJobSchedulerStore>(host.Services.GetRequiredService<IJobSchedulerStore>());
+    }
+
     [Fact]
     public void AddJobScheduler_WithoutStoreOrScope_ShouldFailFinalization()
     {

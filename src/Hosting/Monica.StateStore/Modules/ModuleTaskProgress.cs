@@ -107,9 +107,10 @@ public static class ModuleTaskProgressRegistrationExtensions
     public static ModuleRegistration<ModuleTaskProgress, ModuleTaskProgressOption> UseDistributedStorage(
         this ModuleRegistration<ModuleTaskProgress, ModuleTaskProgressOption> module)
     {
-        module.Require<ModuleStateStore, ModuleStateStoreOption>()
-            .RequireFeature(ModuleStateStore.DISTRIBUTED_PROVIDER_FEATURE);
-        return module.Configure(options => options.StorageMode = TaskProgressStorageMode.Distributed);
+        return module
+            .Require<ModuleStateStore, ModuleStateStoreOption>(static store =>
+                store.RequireFeature(ModuleStateStore.DISTRIBUTED_PROVIDER_FEATURE))
+            .Configure(options => options.StorageMode = TaskProgressStorageMode.Distributed);
     }
 }
 

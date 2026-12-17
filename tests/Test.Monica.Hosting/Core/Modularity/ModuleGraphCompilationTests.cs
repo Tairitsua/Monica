@@ -8,6 +8,7 @@ using Monica.Core.Modularity.Diagnostics.Models;
 using Monica.Core.Modularity.Diagnostics.Services;
 using Monica.Core.Modularity.Exceptions;
 using Monica.Core.Modularity.Extensions;
+using Monica.Core.Modularity.Models.Internal;
 using Monica.Modules;
 using Xunit;
 
@@ -72,14 +73,126 @@ public sealed class ModuleGraphCompilationTests
     }
 
     [Fact]
-    public void AddMonica_WhenTypedDependencySuppliesNoOptionDefaults_ShouldIncludeDependency()
+    public void Describe_WhenDefaultsAreNull_ShouldRejectCallbackBeforeAddingDependency()
     {
         var builder = Host.CreateApplicationBuilder();
         builder.AddMonica(monica =>
-            monica.AddModule<LegacyDependencyConsumerModule, LegacyDependencyConsumerModuleOption>());
+            monica.AddModule<NullDefaultsModule, NullDefaultsModuleOption>());
 
         using var host = builder.Build();
-        host.Services.GetRequiredService<GraphDependencyModuleOption>().Contributions.Should().BeEmpty();
+        var modules = host.Services.GetRequiredService<MonicaApplication>().Modules;
+        modules.Registrations.Should().NotContainKey(typeof(GraphDependencyModule));
+        modules.CompiledGraph.HardDependencies[typeof(NullDefaultsModule)].Should().BeEmpty();
+    }
+
+    [Fact]
+    public void Registration_WhenScopedCallbacksAreNull_ShouldRejectBothBeforeChangingGraph()
+    {
+        var builder = Host.CreateApplicationBuilder();
+        builder.AddMonica(monica =>
+        {
+            var parent = monica.AddModule<IndependentGraphModule, IndependentGraphModuleOption>();
+            Assert.Throws<ArgumentNullException>("configureDependency", () =>
+                parent.Require<GraphDependencyModule, GraphDependencyModuleOption>(null!));
+            Assert.Throws<ArgumentNullException>("configureCompanion", () =>
+                parent.Include<OptionalTargetModule, OptionalTargetModuleOption>(null!));
+        });
+
+        using var host = builder.Build();
+        var modules = host.Services.GetRequiredService<MonicaApplication>().Modules;
+        modules.Registrations.Keys.Should().Equal(typeof(IndependentGraphModule));
+        modules.CompiledGraph.HardDependencies[typeof(IndependentGraphModule)].Should().BeEmpty();
+        modules.CompanionIncludes.Should().BeEmpty();
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Registration_WhenConfiguringAnotherModule_ShouldKeepReceiverAndCapturedOwner(bool include)
+    {
+        var builder = Host.CreateApplicationBuilder();
+        var owner = typeof(ModuleGraphCompilationTests);
+        var parentType = typeof(IndependentGraphModule);
+        var targetType = typeof(GraphDependencyModule);
+        var applied = new List<(string Label, Type? ConfiguredBy, Type? RegistrationOwner)>();
+        builder.AddMonica(monica =>
+        {
+            void Record(string label, GraphDependencyModuleOption options) =>
+                applied.Add((label, options.Contributor, monica.Composition.RegistrationOwner));
+
+            monica.AddModule<GraphDependencyModule, GraphDependencyModuleOption>(options => Record("host", options))
+                .ConfigureProfile("blue", options => Record("host profile", options));
+            monica.AddModule<PreSealAuthority, PreSealOptions>(authority => authority.Register = (registration, _, _) =>
+            {
+                ModuleRegistration<IndependentGraphModule, IndependentGraphModuleOption> parent = null!;
+                registration.Composition.RunRegistration(owner, () =>
+                    parent = registration.AddModule<IndependentGraphModule, IndependentGraphModuleOption>());
+
+                var calls = 0;
+                void ConfigureTarget(ModuleRegistration<GraphDependencyModule, GraphDependencyModuleOption> target)
+                {
+                    calls++;
+                    target.Configure(options => Record("first", options))
+                        .Configure(options => Record("second", options))
+                        .ConfigureProfile("blue", options => Record("module profile", options));
+                }
+
+                var result = include
+                    ? parent.Include<GraphDependencyModule, GraphDependencyModuleOption>(ConfigureTarget)
+                    : parent.Require<GraphDependencyModule, GraphDependencyModuleOption>(ConfigureTarget);
+                Assert.Same(parent, result);
+                Assert.Equal(1, calls);
+                Assert.Empty(applied);
+            });
+        });
+
+        using var host = builder.Build();
+        var modules = host.Services.GetRequiredService<MonicaApplication>().Modules;
+        Assert.Contains((parentType, owner), modules.HostRoots);
+        Assert.Equal(!include, modules.CompiledGraph.HardDependencies[parentType].Contains(targetType));
+        Assert.Equal(!include, modules.CompiledGraph.OrderingDependencies[parentType].Contains(targetType));
+        Assert.Empty(modules.CompiledGraph.OptionalOrderings[parentType]);
+        Assert.Equal(include, modules.CompanionIncludes.Contains((parentType, targetType)));
+        applied.Should().Equal(
+            ("first", parentType, owner),
+            ("second", parentType, owner),
+            ("host", null, null),
+            ("host profile", null, null),
+            ("module profile", parentType, owner));
+        var target = modules.Registrations[targetType];
+        Assert.Null(((GraphDependencyModuleOption)target.ModuleOption).Contributor);
+        Assert.Null(target.GetProfile<GraphDependencyModuleOption>("blue").Contributor);
+    }
+
+    [Fact]
+    public void AddMonica_WhenModulesAreDeclaredAgain_ShouldKeepFirstIntroductionAndReverseProviderEdge()
+    {
+        var builder = Host.CreateApplicationBuilder();
+        builder.AddMonica(monica =>
+        {
+            monica.AddModule<IndependentGraphModule, IndependentGraphModuleOption>()
+                .Require<GraphConsumerModule, GraphConsumerModuleOption>(consumer =>
+                    consumer.Include<OptionalTargetModule, OptionalTargetModuleOption>(companion =>
+                        companion.Require<GraphConsumerModule>()));
+            monica.AddModule<OptionalTargetModule, OptionalTargetModuleOption>();
+            monica.AddModule<GraphConsumerModule, GraphConsumerModuleOption>();
+        });
+
+        using var host = builder.Build();
+        var modules = host.Services.GetRequiredService<MonicaApplication>().Modules;
+        var root = typeof(IndependentGraphModule);
+        var consumer = typeof(GraphConsumerModule);
+        var companion = typeof(OptionalTargetModule);
+        modules.HostRoots.Should().Equal((root, null), (companion, null), (consumer, null));
+        modules.CompanionIncludes.Should().Equal((consumer, companion));
+        Assert.Equal(new ModuleIntroduction(ModuleIntroductionKind.HostRoot, null), modules.Registrations[root].FirstIntroduction);
+        Assert.Equal(new ModuleIntroduction(ModuleIntroductionKind.Require, root), modules.Registrations[consumer].FirstIntroduction);
+        Assert.Equal(new ModuleIntroduction(ModuleIntroductionKind.Include, consumer), modules.Registrations[companion].FirstIntroduction);
+        Assert.Equal(new ModuleIntroduction(ModuleIntroductionKind.Require, consumer),
+            modules.Registrations[typeof(GraphDependencyModule)].FirstIntroduction);
+        modules.CompiledGraph.HardDependencies[companion].Should().Equal(consumer);
+        modules.CompiledGraph.OrderingDependencies[consumer].Should().NotContain(companion);
+        modules.CompiledGraph.ActiveModules.Should().ContainInOrder(consumer, companion);
     }
 
     [Fact]
@@ -145,6 +258,7 @@ public sealed class ModuleGraphCompilationTests
             monica.AddModule<DisabledGraphModule, DisabledGraphModuleOption>()
                 .Disable("Provider intentionally omitted");
             monica.AddModule<DisabledGraphDependentModule, DisabledGraphDependentModuleOption>();
+            monica.AddModule<OptionalTargetModule, OptionalTargetModuleOption>().Require<DisabledGraphDependentModule>();
             monica.AddModule<IndependentGraphModule, IndependentGraphModuleOption>();
         });
 
@@ -159,9 +273,15 @@ public sealed class ModuleGraphCompilationTests
         diagnostics.Modules.Where(static module => !module.IsActive).Select(static module => module.TypeName)
             .Should().BeEquivalentTo(
                 nameof(DisabledGraphModule),
-                nameof(DisabledGraphDependentModule));
+                nameof(DisabledGraphDependentModule),
+                nameof(OptionalTargetModule));
         diagnostics.Modules.Single(module => module.TypeName == nameof(DisabledGraphDependentModule)).DisabledReason
-            .Should().Contain(nameof(DisabledGraphModule));
+            .Should().Be("Required module DisabledGraphModule was disabled.");
+        var registrations = application.Modules.Registrations;
+        Assert.Null(registrations[typeof(DisabledGraphModule)].DisabledByModuleType);
+        Assert.Equal(typeof(DisabledGraphModule), registrations[typeof(DisabledGraphDependentModule)].DisabledByModuleType);
+        Assert.Equal(typeof(DisabledGraphDependentModule), registrations[typeof(OptionalTargetModule)].DisabledByModuleType);
+        Assert.Equal("Required module DisabledGraphDependentModule was disabled.", registrations[typeof(OptionalTargetModule)].DisabledReason);
     }
 
     [Fact]
@@ -228,17 +348,19 @@ internal sealed class GraphDependencyModule : MonicaModule<GraphDependencyModule
 internal sealed class GraphDependencyModuleOption : ModuleOptions<GraphDependencyModule>
 {
     internal List<string> Contributions { get; } = [];
+    internal Type? Contributor => CurrentContributorModuleType;
 }
 
-internal sealed class LegacyDependencyConsumerModule : MonicaModule<LegacyDependencyConsumerModuleOption>
+internal sealed class NullDefaultsModule : MonicaModule<NullDefaultsModuleOption>
 {
     public override void Describe(ModuleDescriptor module)
     {
-        module.Require<GraphDependencyModule, GraphDependencyModuleOption>(null);
+        Assert.Throws<ArgumentNullException>("configure", () =>
+            module.Require<GraphDependencyModule, GraphDependencyModuleOption>(null!));
     }
 }
 
-internal sealed class LegacyDependencyConsumerModuleOption : ModuleOptions<LegacyDependencyConsumerModule>;
+internal sealed class NullDefaultsModuleOption : ModuleOptions<NullDefaultsModule>;
 
 internal sealed class MismatchedOptionsGraphModule : MonicaModule<GraphDependencyModuleOption>;
 

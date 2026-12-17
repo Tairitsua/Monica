@@ -35,6 +35,8 @@ public sealed class ModuleRegistry(MonicaApplication application)
     private readonly object _compositionCallbackGate = new();
     private readonly object _diagnosticsGate = new();
     private readonly ModuleRegistryState _state = new();
+    private readonly List<(Type ModuleType, Type? RegistrationOwner)> _hostRoots = [];
+    private readonly HashSet<(Type IncluderModuleType, Type CompanionModuleType)> _companionIncludes = [];
     private readonly Dictionary<Type, HashSet<Type>> _hardDependencies = [];
     private readonly Dictionary<Type, HashSet<Type>> _optionalOrderings = [];
     private readonly Dictionary<Type, int> _registrationOrdinals = [];
@@ -79,6 +81,12 @@ public sealed class ModuleRegistry(MonicaApplication application)
     /// Registration information for every module type that has been registered.
     /// </summary>
     internal IReadOnlyDictionary<Type, ModuleRegistrationState> Registrations => _state.Registrations;
+
+    /// <summary>Direct declarations in call order, including later declarations of an existing module.</summary>
+    internal IReadOnlyList<(Type ModuleType, Type? RegistrationOwner)> HostRoots => _hostRoots;
+
+    /// <summary>Companion selection is provenance only and never participates in graph compilation.</summary>
+    internal IReadOnlySet<(Type IncluderModuleType, Type CompanionModuleType)> CompanionIncludes => _companionIncludes;
 
     /// <summary>
     /// Gets the immutable graph compiled for this host.
@@ -195,16 +203,22 @@ public sealed class ModuleRegistry(MonicaApplication application)
         return _state.TryGetRegistration(moduleType, out registration);
     }
 
-    internal ModuleRegistrationState GetOrAddRegistration<TModule>() where TModule : MonicaModule, new()
+    internal void DeclareHostRoot<TModule>(Type? registrationOwner) where TModule : MonicaModule, new()
     {
         EnsureCompositionIsOpen();
-        var registration = GetOrAddRegistrationCore<TModule>();
-        if (registration.IsFinalized && registration.ModuleSingleton is IApplicationCompositionModule)
-            throw new InvalidOperationException("The application authority is finalized and cannot be declared or configured again.");
-        return registration;
+        GetOrAddRegistration<TModule>(new(ModuleIntroductionKind.HostRoot, null)).EnsureCanConfigure();
+        _hostRoots.Add((typeof(TModule), registrationOwner));
     }
 
-    private ModuleRegistrationState GetOrAddRegistrationCore<TModule>() where TModule : MonicaModule, new()
+    internal void Include<TModule>(Type includerModuleType) where TModule : MonicaModule, new()
+    {
+        GetMutableRegistration(includerModuleType);
+        GetOrAddRegistration<TModule>(new(ModuleIntroductionKind.Include, includerModuleType)).EnsureCanConfigure();
+        _companionIncludes.Add((includerModuleType, typeof(TModule)));
+    }
+
+    private ModuleRegistrationState GetOrAddRegistration<TModule>(ModuleIntroduction introduction)
+        where TModule : MonicaModule, new()
     {
         var moduleType = typeof(TModule);
         if (_state.TryGetRegistration(moduleType, out var existing))
@@ -221,7 +235,7 @@ public sealed class ModuleRegistry(MonicaApplication application)
                 $"Its options must derive from {optionBaseType.GetCleanFullName()}.");
         }
 
-        var registration = new ModuleRegistrationState(application, module);
+        var registration = new ModuleRegistrationState(application, module, introduction);
         if (!_state.TryAddRegistration(moduleType, registration))
         {
             throw new ModuleRegistrationException($"Module type {moduleType.FullName} is already registered.");
@@ -231,17 +245,10 @@ public sealed class ModuleRegistry(MonicaApplication application)
         return registration;
     }
 
-    internal void AddOptionContribution<TModule, TOptions>(Type? configuredBy, Action<TOptions> configure, Type? owner)
-        where TModule : MonicaModule<TOptions>, new()
-        where TOptions : ModuleOptions<TModule>, new()
-    {
-        GetOrAddRegistration<TModule>().AddOptionContribution(configuredBy, configure, owner);
-    }
-
     internal ModuleRegistrationState Require<TModule>(Type ownerModuleType)
         where TModule : MonicaModule, new()
     {
-        EnsureRegistrationIsMutable(ownerModuleType);
+        GetMutableRegistration(ownerModuleType);
         return AddHardDependency<TModule>(ownerModuleType);
     }
 
@@ -255,14 +262,14 @@ public sealed class ModuleRegistry(MonicaApplication application)
     private ModuleRegistrationState AddHardDependency<TModule>(Type ownerModuleType)
         where TModule : MonicaModule, new()
     {
-        var dependency = GetOrAddRegistrationCore<TModule>();
+        var dependency = GetOrAddRegistration<TModule>(new(ModuleIntroductionKind.Require, ownerModuleType));
         AddEdge(_hardDependencies, ownerModuleType, typeof(TModule));
         return dependency;
     }
 
     internal void AfterIfPresent(Type ownerModuleType, Type dependencyModuleType)
     {
-        EnsureRegistrationIsMutable(ownerModuleType);
+        GetMutableRegistration(ownerModuleType);
         AddEdge(_optionalOrderings, ownerModuleType, dependencyModuleType);
     }
 
@@ -317,13 +324,6 @@ public sealed class ModuleRegistry(MonicaApplication application)
     {
         EnsureCompositionIsOpen();
         GetRegistration(moduleType).MarkDisabled(reason);
-    }
-
-    internal void AddProfileContribution<TModule, TOptions>(string name, Action<TOptions> configure, Type? owner)
-        where TModule : MonicaModule<TOptions>, new()
-        where TOptions : ModuleOptions<TModule>, new()
-    {
-        GetOrAddRegistration<TModule>().AddProfileContribution(name, configure, owner);
     }
 
     internal TOptions GetProfile<TModule, TOptions>(string name)
@@ -668,7 +668,7 @@ public sealed class ModuleRegistry(MonicaApplication application)
                     continue;
                 }
 
-                dependent.MarkDisabled($"Required module {disabledType.Name} was disabled.");
+                dependent.MarkDisabled($"Required module {disabledType.Name} was disabled.", disabledType);
                 queue.Enqueue(dependentType);
             }
         }
@@ -1113,6 +1113,8 @@ public sealed class ModuleRegistry(MonicaApplication application)
             _composition.Clear();
             RecordDiagnosticsMutationUnderLock();
         }
+        _hostRoots.Clear();
+        _companionIncludes.Clear();
         _hardDependencies.Clear();
         _optionalOrderings.Clear();
         _registrationOrdinals.Clear();
@@ -1136,12 +1138,12 @@ public sealed class ModuleRegistry(MonicaApplication application)
         }
     }
 
-    internal void EnsureRegistrationIsMutable(Type moduleType)
+    internal ModuleRegistrationState GetMutableRegistration(Type moduleType)
     {
         EnsureCompositionIsOpen();
         var registration = GetRegistration(moduleType);
-        if (registration.IsFinalized && registration.ModuleSingleton is IApplicationCompositionModule)
-            throw new InvalidOperationException("The prepared application authority cannot be changed by owned registration.");
+        registration.EnsureCanConfigure();
+        return registration;
     }
 
     private void EnsureActiveDescriptor(Type ownerModuleType)

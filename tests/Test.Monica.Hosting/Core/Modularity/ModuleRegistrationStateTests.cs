@@ -64,8 +64,8 @@ public sealed class ModuleRegistrationStateTests
 
         builder.AddMonica(monica => monica
             .AddModule<DependencyFeatureConsumerModule, DependencyFeatureConsumerModuleOption>()
-            .Require<DependencyFeatureProviderModule, DependencyFeatureProviderModuleOption>()
-            .SatisfyFeature(DependencyFeatureProviderModule.PROVIDER_FEATURE));
+            .Require<DependencyFeatureProviderModule, DependencyFeatureProviderModuleOption>(provider =>
+                provider.SatisfyFeature(DependencyFeatureProviderModule.PROVIDER_FEATURE)));
 
         using var host = builder.Build();
         host.Should().NotBeNull();

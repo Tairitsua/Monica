@@ -275,7 +275,10 @@ class RepositorySkillTests(unittest.TestCase):
                 "ProvidesFor => typeof(global::Acme.Monica.AI.OCR.Modules.ModuleOcr)",
                 provider_text,
             )
-            self.assertIn("UsePaddleOCRProvider", provider_text)
+            target = "global::Acme.Monica.AI.OCR.Modules.ModuleOcr"
+            self.assertIn(f"ModuleRegistration<{target}, {target}Option> UsePaddleOCRProvider(", provider_text)
+            self.assertIn("return target.Include<ModulePaddleOCR, ModulePaddleOCROption>(", provider_text)
+            self.assertIn("provider => provider.Configure(configure)", provider_text)
             ui_text = ui_module.read_text(encoding="utf-8")
             self.assertIn("MonicaModule<ModuleOcrUIOption>, IUIModule", ui_text)
             self.assertIn(

@@ -64,8 +64,8 @@ public static class ModuleConfigurationEfCoreRegistrationExtensions
     /// <returns>The EF Core configuration module registration.</returns>
     public static ModuleRegistration<ModuleConfigurationEfCore, ModuleConfigurationEfCoreOption> UseDbContext(this ModuleRegistration<ModuleConfigurationEfCore, ModuleConfigurationEfCoreOption> module, Action<IServiceProvider, DbContextOptionsBuilder> optionsAction)
     {
-        module.Require<ModuleRepository, ModuleRepositoryOption>()
-            .AddRepositoryDbContext<ConfigurationDbContext>(optionsAction, DbContextProviderType.Default);
+        module.Require<ModuleRepository, ModuleRepositoryOption>(repository =>
+            repository.AddRepositoryDbContext<ConfigurationDbContext>(optionsAction, DbContextProviderType.Default));
         module.SatisfyFeature(nameof(UseDbContext));
         return module;
     }

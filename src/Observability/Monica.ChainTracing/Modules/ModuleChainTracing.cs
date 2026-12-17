@@ -60,12 +60,11 @@ public static class ModuleChainTracingRegistrationExtensions
     public static ModuleRegistration<ModuleChainTracing, ModuleChainTracingOption> UseExecutionTracing(
         this ModuleRegistration<ModuleChainTracing, ModuleChainTracingOption> module)
     {
-        module.Require<ModuleExecutionPipeline, ModuleExecutionPipelineOption>()
-            .AddBehavior(
+        return module.Require<ModuleExecutionPipeline, ModuleExecutionPipelineOption>(static pipeline =>
+            pipeline.AddBehavior(
                 typeof(ChainTracingExecutionBehavior<,>),
                 ExecutionBehaviorOrder.Diagnostics,
-                static descriptor => descriptor.IsBusinessOperation);
-        return module;
+                static descriptor => descriptor.IsBusinessOperation));
     }
 
     /// <summary>

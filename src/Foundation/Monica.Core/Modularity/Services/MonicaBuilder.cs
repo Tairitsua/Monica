@@ -49,7 +49,9 @@ internal sealed class MonicaBuilder(IHostApplicationBuilder hostBuilder, MonicaA
         where TModule : MonicaModule<TModuleOption>, new()
     {
         EnsureCompositionIsOpen();
-        return new ModuleRegistration<TModule, TModuleOption>(application, configuredBy: null)
+        var owner = Composition.RegistrationOwner;
+        application.Modules.DeclareHostRoot<TModule>(owner);
+        return new ModuleRegistration<TModule, TModuleOption>(application, configuredBy: null, owner)
             .Configure(configure);
     }
 

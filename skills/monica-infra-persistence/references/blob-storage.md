@@ -1,6 +1,6 @@
 # Blob storage
 
-Reference `Monica.BlobStorage` for `IBlobStorage` and its byte-array extensions. Reference the optional `Monica.BlobStorage.Minio` package only when selecting Minio. Register one provider inside the host's `AddMonica` callback; no conventional type discovery is required.
+Reference `Monica.BlobStorage` for `IBlobStorage` and its byte-array extensions. Reference `Monica.BlobStorage.Minio` only when selecting Minio. Register one provider inside `AddMonica`. Supply Minio options in the `UseMinio` callback. Further calls on the returned registration configure BlobStorage. No conventional type discovery is required.
 
 ```csharp
 using Monica.Modules;

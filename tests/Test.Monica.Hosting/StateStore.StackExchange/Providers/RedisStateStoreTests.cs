@@ -1,13 +1,18 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Text.Json.Serialization.Metadata;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using Monica.Core.JsonSerialization.Models;
 using Monica.Core.JsonSerialization.Services;
+using Monica.Core.Modularity.Extensions;
 using Monica.Modules;
+using Monica.StateStore.Abstractions;
 using Monica.StateStore.Models;
 using Monica.StateStore.Redis;
+using Monica.StateStore.Redis.Connection;
 using Monica.StateStore.Redis.Scripts;
 using NSubstitute;
 using StackExchange.Redis;
@@ -17,6 +22,35 @@ namespace Test.Monica.StateStore.Redis.Providers;
 
 public sealed class RedisStateStoreTests
 {
+    [Fact]
+    public void AddKeyedRedisStateStore_WithDefaultProvider_ShouldKeepParentAndBindEachProfile()
+    {
+        var builder = Host.CreateApplicationBuilder();
+        builder.AddMonica(monica =>
+        {
+            monica.ConfigureTypeDiscovery(static options => options.ExcludeDefault());
+            var stores = monica.AddStateStore();
+            var selected = stores.UseRedisStateStoreProvider(options => options.KeyPrefix = "default");
+            Assert.Same(stores, selected);
+            Assert.Same(stores, selected.AddKeyedRedisStateStore("blue", options => options.KeyPrefix = "blue-prefix"));
+            selected.AddKeyedRedisStateStore("green", options => options.KeyPrefix = "green-prefix");
+        });
+        var factory = Substitute.For<IRedisConnectionFactory>();
+        factory.CreateConnection(Arg.Any<ModuleRedisStateStoreOption>())
+            .Returns(_ => Substitute.For<IConnectionMultiplexer>());
+        builder.Services.AddSingleton(factory);
+
+        using var host = builder.Build();
+        var blue = Assert.IsType<RedisStateStore>(host.Services.GetRequiredKeyedService<IStateStore>("blue"));
+        var green = Assert.IsType<RedisStateStore>(host.Services.GetRequiredKeyedService<IStateStore>("green"));
+        var common = Assert.IsType<RedisStateStore>(host.Services.GetRequiredService<IStateStore>());
+        Assert.Equal("blue-prefix", blue.GetTarget().KeyPrefix);
+        Assert.Equal("green-prefix", green.GetTarget().KeyPrefix);
+        Assert.Equal("default", common.GetTarget().KeyPrefix);
+        factory.Received(1).CreateConnection(Arg.Is<ModuleRedisStateStoreOption>(options => options.KeyPrefix == "blue-prefix"));
+        factory.Received(1).CreateConnection(Arg.Is<ModuleRedisStateStoreOption>(options => options.KeyPrefix == "green-prefix"));
+    }
+
     [Fact]
     public async Task ExistAsync_WhenStoredJsonIsNull_ShouldReportExistingDataWithoutDeserialization()
     {

@@ -20,8 +20,8 @@ public static class KafkaManagementEfCoreRegistration
     {
         ArgumentNullException.ThrowIfNull(optionsAction);
 
-        module.Require<ModuleRepository, ModuleRepositoryOption>()
-            .AddRepositoryDbContext<KafkaConsoleDbContext>(optionsAction, DbContextProviderType.Default);
+        module.Require<ModuleRepository, ModuleRepositoryOption>(repository =>
+            repository.AddRepositoryDbContext<KafkaConsoleDbContext>(optionsAction, DbContextProviderType.Default));
 
         module.ConfigureServices(context =>
         {

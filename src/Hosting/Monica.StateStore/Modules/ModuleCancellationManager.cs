@@ -97,9 +97,8 @@ public static class ModuleCancellationManagerRegistrationExtensions
         this ModuleRegistration<ModuleCancellationManager, ModuleCancellationManagerOption> module)
     {
         module.Configure(options => options.Mode = CancellationManagerMode.Distributed);
-        module.Require<ModuleStateStore, ModuleStateStoreOption>()
-            .AddKeyedCommonStateStore(nameof(ModuleCancellationManager), useDistributed: true);
-        return module;
+        return module.Require<ModuleStateStore, ModuleStateStoreOption>(static store =>
+            store.AddKeyedCommonStateStore(nameof(ModuleCancellationManager), useDistributed: true));
     }
 
     /// <summary>
@@ -131,7 +130,8 @@ public static class ModuleCancellationManagerRegistrationExtensions
         string key)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(key);
-        module.Require<ModuleStateStore, ModuleStateStoreOption>().AddKeyedCommonStateStore(key, true);
+        module.Require<ModuleStateStore, ModuleStateStoreOption>(store =>
+            store.AddKeyedCommonStateStore(key, useDistributed: true));
         module.ConfigureServices(context =>
         {
             context.Services.AddKeyedSingleton<ICancellationManager>(key, (serviceProvider, _) =>

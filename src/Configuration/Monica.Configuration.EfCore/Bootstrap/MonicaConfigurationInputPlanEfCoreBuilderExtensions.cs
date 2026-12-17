@@ -30,7 +30,7 @@ public static class MonicaConfigurationInputPlanEfCoreBuilderExtensions
         ArgumentNullException.ThrowIfNull(builder);
         ArgumentNullException.ThrowIfNull(configureDbContext);
 
-        return builder.UseStore(module => module.Include<ModuleConfigurationEfCore, ModuleConfigurationEfCoreOption>()
-            .UseDbContext((_, options) => configureDbContext(options)));
+        return builder.UseStore(module => module.Include<ModuleConfigurationEfCore, ModuleConfigurationEfCoreOption>(
+            store => store.UseDbContext((_, options) => configureDbContext(options))));
     }
 }

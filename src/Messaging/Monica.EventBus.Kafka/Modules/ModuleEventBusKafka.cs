@@ -74,8 +74,8 @@ public static class ModuleEventBusKafkaRegistrationExtensions
         var normalized = cluster.Clone().Normalize();
         normalized.CredentialsManagedExternally = false;
 
-        module.Require<ModuleEventBus, ModuleEventBusOption>()
-            .UseDistributedEventBus<KafkaEventBusProvider>();
+        module.Require<ModuleEventBus, ModuleEventBusOption>(static bus =>
+            bus.UseDistributedEventBus<KafkaEventBusProvider>());
         module.Require<ModuleHostedService>();
 
         module.Configure(options =>

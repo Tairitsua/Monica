@@ -50,9 +50,8 @@ public static class ModuleSwaggerUIBuilderExtensions
         /// <returns>The same host-bound registration.</returns>
         public ModuleRegistration<ModuleSwaggerUI, ModuleSwaggerUIOption> SetAsRootRoute()
         {
-            registration.Require<ModuleUIHost, ModuleUIHostOption>()
-                .AddRouteRedirect("/", SwaggerRoutes.DEFAULT_ROUTE);
-            return registration;
+            return registration.Require<ModuleUIHost, ModuleUIHostOption>(static host =>
+                host.AddRouteRedirect("/", SwaggerRoutes.DEFAULT_ROUTE));
         }
 
         /// <summary>

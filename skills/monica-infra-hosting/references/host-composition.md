@@ -14,7 +14,7 @@ Monica composes one host-owned module graph before the .NET host is built. A mod
 
 `AddXmlDocumentation()` caches loaded XML documents and misses. Deploy the generated XML beside the assembly. After replacing or adding a file, call `IXmlDocumentationService.ClearCache()` before looking it up again. `GetCachedDocuments()` returns read-only metadata for loaded documents.
 
-For host-selected graph relationships, call `registration.Require<TDependency>()` to include a hard dependency or `registration.AfterIfPresent<TDependency>()` to order the registered module after an included target. Both return the original registration. Use `registration.Require<TDependency, TDependencyOptions>()` when the composition needs the dependency's typed registration to configure it or select a feature. For relationships intrinsic to a module, see `$monica-development` (`references/registration-runtime.md`).
+Fluent module calls keep the original registration. Use `registration.Require<TDependency>()` for a hard dependency or `registration.AfterIfPresent<TDependency>()` for ordering only. Configure another module inside the synchronous callback of `registration.Require<TDependency, TOptions>(dep => dep.Configure(defaults))` or `registration.Include<TCompanion, TOptions>(provider => provider.Configure(defaults))`. A companion adds no dependency or ordering edge. A subsequent `.Disable(...)` or `.Configure(...)` still targets the original module. For intrinsic relationships, see `$monica-development` (`references/registration-runtime.md`).
 
 ## Start with the host boundary
 

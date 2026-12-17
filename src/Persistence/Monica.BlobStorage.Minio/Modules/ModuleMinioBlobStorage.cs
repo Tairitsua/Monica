@@ -19,13 +19,15 @@ public static class ModuleMinioBlobStorageBuilderExtensions
     /// Configure endpoint and bucket before starting the host. Credentials are required when storage is first resolved,
     /// allowing hosts that never consume blob storage to compose without credentials. Options are fixed for its lifetime.
     /// </remarks>
-    public static ModuleRegistration<ModuleMinioBlobStorage, ModuleMinioBlobStorageOption> UseMinio(
+    /// <returns>The original BlobStorage registration for further composition.</returns>
+    public static ModuleRegistration<ModuleBlobStorage, ModuleBlobStorageOption> UseMinio(
         this ModuleRegistration<ModuleBlobStorage, ModuleBlobStorageOption> registration,
         Action<ModuleMinioBlobStorageOption> configure)
     {
         ArgumentNullException.ThrowIfNull(configure);
         registration.SatisfyFeature(ModuleBlobStorage.PROVIDER_FEATURE);
-        return registration.Include<ModuleMinioBlobStorage, ModuleMinioBlobStorageOption>(configure);
+        return registration.Include<ModuleMinioBlobStorage, ModuleMinioBlobStorageOption>(
+            minio => minio.Configure(configure));
     }
 }
 

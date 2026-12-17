@@ -129,12 +129,14 @@ Use `<Publisher>.Monica.<Capability>.<Provider>` when the provider has a genuine
 Represent the module as `kind: provider`, set `providerFor` to the capability module's full manifest key, and repeat that key in `dependsOn`. The provider project references the capability project; its packed NuGet package depends on the capability package and must not embed the capability assembly.
 
 ```csharp
-public static ModuleRegistration<ModulePaddleOCR, ModulePaddleOCROption> UsePaddleOCRProvider(
+public static ModuleRegistration<global::Acme.Monica.AI.OCR.Modules.ModuleOcr,
+    global::Acme.Monica.AI.OCR.Modules.ModuleOcrOption> UsePaddleOCRProvider(
     this ModuleRegistration<global::Acme.Monica.AI.OCR.Modules.ModuleOcr,
         global::Acme.Monica.AI.OCR.Modules.ModuleOcrOption> target,
     Action<ModulePaddleOCROption>? configure = null)
 {
-    return target.Include<ModulePaddleOCR, ModulePaddleOCROption>(configure);
+    return target.Include<ModulePaddleOCR, ModulePaddleOCROption>(
+        provider => provider.Configure(configure));
 }
 
 public sealed class ModulePaddleOCR
@@ -144,13 +146,12 @@ public sealed class ModulePaddleOCR
 
     public override void Describe(ModuleDescriptor module)
     {
-        module.Require<global::Acme.Monica.AI.OCR.Modules.ModuleOcr,
-            global::Acme.Monica.AI.OCR.Modules.ModuleOcrOption>();
+        module.Require<global::Acme.Monica.AI.OCR.Modules.ModuleOcr>();
     }
 }
 ```
 
-`Include` selects the optional provider without reversing ownership. The provider's `Describe` method supplies the runtime hard edge back to the capability. The manifest `providerFor` and `dependsOn` keys let packaging tools resolve and verify those concrete types; they are not runtime module identities.
+`Include` configures the provider inside a synchronous callback and returns the original capability registration. It adds no dependency or ordering edge. The provider's `Describe` method supplies the hard edge back to the capability. Packaging tools use `providerFor` and `dependsOn` to resolve and verify the concrete module types.
 
 ## Provider connector plus OCI service
 

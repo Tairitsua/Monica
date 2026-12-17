@@ -1,4 +1,5 @@
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
 using Minio;
 using Minio.DataModel;
 using Minio.DataModel.Args;
@@ -6,6 +7,8 @@ using Minio.DataModel.Response;
 using Minio.Exceptions;
 using Monica.BlobStorage.Abstractions;
 using Monica.BlobStorage.Exceptions;
+using Monica.Core.Modularity.Extensions;
+using Monica.Modules;
 using NSubstitute;
 using Test.Monica.BlobStorage.Minio.Support;
 using Xunit;
@@ -14,6 +17,26 @@ namespace Test.Monica.BlobStorage.Minio.Providers;
 
 public sealed class MinioBlobStorageTests
 {
+    [Fact]
+    public void UseMinio_WhenProviderIsConfigured_ShouldReturnBlobStorageRegistration()
+    {
+        var builder = Host.CreateApplicationBuilder();
+        builder.AddMonica(monica =>
+        {
+            monica.ConfigureTypeDiscovery(static options => options.ExcludeDefault());
+            var storage = monica.AddBlobStorage();
+            var selected = storage.UseMinio(options =>
+            {
+                options.Endpoint = "localhost:9000";
+                options.BucketName = "documents";
+            });
+            Assert.Same(storage, selected);
+        });
+
+        using var host = builder.Build();
+        Assert.Equal("documents", host.Services.GetRequiredService<ModuleMinioBlobStorageOption>().BucketName);
+    }
+
     [Fact]
     public async Task UseMinio_WhenCredentialsAreAbsent_ShouldAllowCompositionButRejectStorageActivation()
     {

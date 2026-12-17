@@ -1,16 +1,19 @@
-using Microsoft.Extensions.Logging;
 using Monica.Core.Modularity.Abstractions;
 using Monica.Core.Modularity.Diagnostics.Models;
 using Monica.Core.Modularity.Models;
 
 namespace Monica.Core.Modularity.Models.Internal;
 
+internal enum ModuleIntroductionKind { HostRoot, Require, Include }
+
+internal readonly record struct ModuleIntroduction(ModuleIntroductionKind Kind, Type? SourceModuleType);
+
 /// <summary>
 /// Stores the mutable declaration draft for one module until composition is compiled.
 /// </summary>
 internal sealed class ModuleRegistrationState
 {
-    private readonly List<OptionContribution> _optionContributions = [];
+    private readonly List<OwnedOptionContribution> _optionContributions = [];
     private readonly Dictionary<string, List<OwnedOptionContribution>> _profileContributions =
         new(StringComparer.Ordinal);
     private readonly Dictionary<string, object> _profiles = new(StringComparer.Ordinal);
@@ -24,14 +27,17 @@ internal sealed class ModuleRegistrationState
     private long _requestOrdinal;
     private bool _finalizingOptions;
 
-    internal ModuleRegistrationState(MonicaApplication application, MonicaModule module)
+    internal ModuleRegistrationState(MonicaApplication application, MonicaModule module, ModuleIntroduction introduction)
     {
         Application = application;
         ModuleSingleton = module;
         ModuleType = module.GetType();
+        FirstIntroduction = introduction;
     }
 
     internal MonicaApplication Application { get; }
+
+    internal ModuleIntroduction FirstIntroduction { get; }
 
     /// <summary>
     /// Gets the concrete module type.
@@ -81,6 +87,9 @@ internal sealed class ModuleRegistrationState
 
     internal string? DisabledReason { get; private set; }
 
+    /// <summary>The immediate disabled dependency, or null when this module was disabled directly.</summary>
+    internal Type? DisabledByModuleType { get; private set; }
+
     internal bool RequiresWebHost =>
         ModuleSingleton.RequiresWebHost || _webHostRequirementReasons.Count != 0;
 
@@ -104,18 +113,22 @@ internal sealed class ModuleRegistrationState
 
     internal bool IsFinalized => _moduleOption is not null;
 
-    internal void AddOptionContribution<TOptions>(Type? configuredBy, Action<TOptions> configure, Type? owner = null)
+    internal void EnsureCanConfigure()
+    {
+        if (IsFinalized && ModuleSingleton is IApplicationCompositionModule)
+            throw new InvalidOperationException("The application authority is finalized and cannot be declared or configured again.");
+    }
+
+    internal void AddOptionContribution<TOptions>(Type? configuredBy, Action<TOptions> configure, Type? registrationOwner = null)
         where TOptions : class, IModuleOptions, new()
     {
         ArgumentNullException.ThrowIfNull(configure);
         EnsureNotFinalized();
-        _optionContributions.Add(new OptionContribution(
-            ConfiguredBy: configuredBy,
-            Ordinal: _optionContributions.Count,
-            Apply: option => configure((TOptions)option), Owner: owner));
+        _optionContributions.Add(new OwnedOptionContribution(
+            configuredBy, registrationOwner, _optionContributions.Count, option => configure((TOptions)option)));
     }
 
-    internal void AddProfileContribution<TOptions>(string name, Action<TOptions> configure, Type? owner)
+    internal void AddProfileContribution<TOptions>(string name, Type? configuredBy, Action<TOptions> configure, Type? registrationOwner)
         where TOptions : class, IModuleOptions, new()
     {
         EnsureNotFinalized();
@@ -125,7 +138,8 @@ internal sealed class ModuleRegistrationState
             _profileContributions.Add(name, contributions);
         }
 
-        contributions.Add(new OwnedOptionContribution(option => configure((TOptions)option), owner));
+        contributions.Add(new OwnedOptionContribution(
+            configuredBy, registrationOwner, contributions.Count, option => configure((TOptions)option)));
     }
 
     internal TOptions GetProfile<TOptions>(string name)
@@ -220,11 +234,15 @@ internal sealed class ModuleRegistrationState
         }
     }
 
-    internal void MarkDisabled(string reason)
+    internal void MarkDisabled(string reason, Type? disabledByModuleType = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(reason);
         EnsureNotFinalized();
-        DisabledReason ??= reason;
+        if (DisabledReason is null)
+        {
+            DisabledReason = reason;
+            DisabledByModuleType = disabledByModuleType;
+        }
         ModulePhase = ModulePhase.Disabled;
     }
 
@@ -247,20 +265,11 @@ internal sealed class ModuleRegistrationState
 
         _finalizingOptions = true;
         var option = CreateBoundOption();
-        var optionContext = option as IModuleOptionsContext;
         foreach (var contribution in _optionContributions
-                     .OrderBy(static contribution => contribution.IsHostContribution)
+                     .OrderBy(static contribution => contribution.ConfiguredBy is null)
                      .ThenBy(static contribution => contribution.Ordinal))
         {
-            var previousContributor = optionContext?.SetContributorModule(contribution.ConfiguredBy);
-            try
-            {
-                Application.Composition.RunOwned(contribution.Owner, () => contribution.Apply(option));
-            }
-            finally
-            {
-                optionContext?.SetContributorModule(previousContributor);
-            }
+            ApplyContribution(option, contribution);
         }
 
         _moduleOption = option;
@@ -269,7 +278,7 @@ internal sealed class ModuleRegistrationState
             var profile = CreateBoundOption();
             foreach (var contribution in contributions)
             {
-                Application.Composition.RunOwned(contribution.Owner, () => contribution.Apply(profile));
+                ApplyContribution(profile, contribution);
             }
 
             _profiles.Add(name, profile);
@@ -284,6 +293,20 @@ internal sealed class ModuleRegistrationState
 
         ModuleSingleton.AttachLifecycle(this);
         _finalizingOptions = false;
+    }
+
+    private void ApplyContribution(IModuleOptions option, OwnedOptionContribution contribution)
+    {
+        var context = option as IModuleOptionsContext;
+        var previousContributor = context?.SetContributorModule(contribution.ConfiguredBy);
+        try
+        {
+            Application.Composition.RunOwned(contribution.RegistrationOwner, () => contribution.Apply(option));
+        }
+        finally
+        {
+            context?.SetContributorModule(previousContributor);
+        }
     }
 
     internal void AddLifecycleRequest(
@@ -436,14 +459,9 @@ internal sealed class ModuleRegistrationState
         return $"{ModulePhase} - {ModuleType.Name}";
     }
 
-    private sealed record OptionContribution(
+    private sealed record OwnedOptionContribution(
         Type? ConfiguredBy,
+        Type? RegistrationOwner,
         int Ordinal,
-        Action<object> Apply,
-        Type? Owner)
-    {
-        internal bool IsHostContribution => ConfiguredBy is null;
-    }
-
-    private sealed record OwnedOptionContribution(Action<object> Apply, Type? Owner);
+        Action<object> Apply);
 }

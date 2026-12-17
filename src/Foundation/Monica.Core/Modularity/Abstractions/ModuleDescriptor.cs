@@ -32,20 +32,14 @@ public sealed class ModuleDescriptor
     /// </summary>
     /// <typeparam name="TModule">The concrete dependency module.</typeparam>
     /// <typeparam name="TOptions">The dependency's option type.</typeparam>
-    /// <param name="configure">The option defaults to contribute, or <see langword="null"/> to declare only the dependency.</param>
-    /// <remarks>
-    /// Calls compiled against the former optional callback can pass <see langword="null"/>.
-    /// Use <see cref="Require{TModule}()"/> for graph-only declarations in source.
-    /// </remarks>
-    public void Require<TModule, TOptions>(Action<TOptions>? configure)
+    /// <param name="configure">Required option defaults. Use <see cref="Require{TModule}()"/> for a graph-only declaration.</param>
+    public void Require<TModule, TOptions>(Action<TOptions> configure)
         where TModule : MonicaModule<TOptions>, new()
         where TOptions : ModuleOptions<TModule>, new()
     {
-        var dependency = _application.Modules.DescribeRequire<TModule>(_ownerModuleType);
-        if (configure is not null)
-        {
-            dependency.AddOptionContribution(_ownerModuleType, configure);
-        }
+        ArgumentNullException.ThrowIfNull(configure);
+        _application.Modules.DescribeRequire<TModule>(_ownerModuleType)
+            .AddOptionContribution(_ownerModuleType, configure);
     }
 
     /// <summary>

@@ -44,10 +44,9 @@ public static class ModuleOpenTelemetryBuilderExtensions
         /// <returns>The host-bound OpenTelemetry module registration.</returns>
         public ModuleRegistration<ModuleOpenTelemetry, ModuleOpenTelemetryOption> AddOpenTelemetry(Action<ModuleOpenTelemetryOption>? action = null)
         {
-            var module = builder.AddModule<ModuleOpenTelemetry, ModuleOpenTelemetryOption>(action);
-            module.Require<ModuleLocalization, ModuleLocalizationOption>()
-                .AddResource<OpenTelemetryResource>();
-            return module;
+            return builder.AddModule<ModuleOpenTelemetry, ModuleOpenTelemetryOption>(action)
+                .Require<ModuleLocalization, ModuleLocalizationOption>(static localization =>
+                    localization.AddResource<OpenTelemetryResource>());
         }
     }
 }

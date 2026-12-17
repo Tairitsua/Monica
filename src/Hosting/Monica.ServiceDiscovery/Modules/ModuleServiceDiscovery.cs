@@ -337,9 +337,9 @@ public static class ModuleServiceDiscoveryBuilderExtensions
         /// </summary>
         public ModuleRegistration<ModuleServiceDiscovery, ModuleServiceDiscoveryOption> UseDistributedStorage()
         {
-            registration.Require<ModuleStateStore, ModuleStateStoreOption>()
-                .RequireFeature(ModuleStateStore.DISTRIBUTED_PROVIDER_FEATURE);
             return registration
+                .Require<ModuleStateStore, ModuleStateStoreOption>(static store =>
+                    store.RequireFeature(ModuleStateStore.DISTRIBUTED_PROVIDER_FEATURE))
                 .Configure(options =>
                 {
                     options.StorageMode = ServiceDiscoveryStorageMode.Distributed;

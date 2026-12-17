@@ -45,8 +45,8 @@ public static class ModuleShellUIBuilderExtensions
             string fromPath,
             string toPath)
         {
-            registration.Require<ModuleUIHost, ModuleUIHostOption>().AddRouteRedirect(fromPath, toPath);
-            return registration;
+            return registration.Require<ModuleUIHost, ModuleUIHostOption>(host =>
+                host.AddRouteRedirect(fromPath, toPath));
         }
     }
 }

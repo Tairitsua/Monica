@@ -18,30 +18,25 @@ public static class ModuleRedisStateStoreBuilderExtensions
     /// </summary>
     /// <param name="module">The StateStore registration that will use Redis.</param>
     /// <param name="action">Redis state store configuration delegate</param>
-    /// <returns>The Redis StateStore module registration for chaining.</returns>
+    /// <returns>The original StateStore registration for further composition.</returns>
     /// <remarks>
     /// Typed values use the canonical JSON contract configured for this Monica host. Changing that contract can make
     /// existing persisted state incompatible. The host owns and disposes the created Redis connection.
     /// </remarks>
-    public static ModuleRegistration<ModuleRedisStateStore, ModuleRedisStateStoreOption> UseRedisStateStoreProvider(
+    public static ModuleRegistration<ModuleStateStore, ModuleStateStoreOption> UseRedisStateStoreProvider(
         this ModuleRegistration<ModuleStateStore, ModuleStateStoreOption> module,
         Action<ModuleRedisStateStoreOption>? action = null)
     {
         module.SetCommonDistributedStateStoreProvider<RedisStateStore>();
-        var providerModule = module.Include<ModuleRedisStateStore, ModuleRedisStateStoreOption>(action);
+        module.Include<ModuleRedisStateStore, ModuleRedisStateStoreOption>(redis => redis.Configure(action));
 
-        // Register global IConnectionMultiplexer for common provider
-        module.ConfigureStateStoreServices(services =>
-        {
+        return module.ConfigureStateStoreServices(services =>
             services.AddSingleton<IConnectionMultiplexer>(sp =>
             {
                 var factory = sp.GetRequiredService<IRedisConnectionFactory>();
                 var options = sp.GetRequiredService<IOptions<ModuleRedisStateStoreOption>>().Value;
                 return factory.CreateConnection(options);
-            });
-        });
-
-        return providerModule;
+            }));
     }
 
     /// <summary>
@@ -63,32 +58,23 @@ public static class ModuleRedisStateStoreBuilderExtensions
         ArgumentNullException.ThrowIfNull(serviceKey);
         ArgumentNullException.ThrowIfNull(configureOptions);
 
-        var providerModule = module.Include<ModuleRedisStateStore, ModuleRedisStateStoreOption>()
-            .ConfigureProfile(serviceKey, configureOptions);
-        module.ConfigureStateStoreServices(services =>
+        module.Include<ModuleRedisStateStore, ModuleRedisStateStoreOption>(redis =>
         {
-            var profile = providerModule.GetProfile(serviceKey);
-
-            // Register keyed IConnectionMultiplexer using factory
-            services.AddKeyedSingleton<IConnectionMultiplexer>(serviceKey, (sp, _) =>
+            redis.ConfigureProfile(serviceKey, configureOptions);
+            module.ConfigureStateStoreServices(services =>
             {
-                var factory = sp.GetRequiredService<IRedisConnectionFactory>();
-                return factory.CreateConnection(profile);
-            });
-
-            // Register keyed RedisStateStore
-            services.AddKeyedSingleton<IStateStore>(serviceKey, (sp, _) =>
-            {
-                var keyedConnection = sp.GetRequiredKeyedService<IConnectionMultiplexer>(serviceKey);
-                return ActivatorUtilities.CreateInstance<RedisStateStore>(
-                    sp,
-                    keyedConnection,
-                    Options.Create(profile));
+                var profile = redis.GetProfile(serviceKey);
+                services.AddKeyedSingleton<IConnectionMultiplexer>(serviceKey, (sp, _) =>
+                    sp.GetRequiredService<IRedisConnectionFactory>().CreateConnection(profile));
+                services.AddKeyedSingleton<IStateStore>(serviceKey, (sp, _) =>
+                    ActivatorUtilities.CreateInstance<RedisStateStore>(
+                        sp,
+                        sp.GetRequiredKeyedService<IConnectionMultiplexer>(serviceKey),
+                        Options.Create(profile)));
             });
         });
 
-        module.RecordKeyedServiceKey(serviceKey);
-        return module;
+        return module.RecordKeyedServiceKey(serviceKey);
     }
 }
 

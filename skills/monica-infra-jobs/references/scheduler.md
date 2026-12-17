@@ -11,7 +11,7 @@ builder.AddMonica(monica =>
 });
 ```
 
-`UseSchedulerScope(scopeKey)` defaults to `Deployment:Scope`; a scope key is required. All automatic replicas sharing one logical scheduler must use the same scope key, while unrelated environments must use distinct keys.
+Both `UseInMemoryStore()` and `UseEfCoreStore(...)` return the scheduler registration, so chain `UseSchedulerScope(scopeKey)` after either selection. The required scope key defaults to `Deployment:Scope`. All automatic replicas sharing one logical scheduler must use the same scope key, while unrelated environments must use distinct keys.
 
 ## Store selection and relational layout
 

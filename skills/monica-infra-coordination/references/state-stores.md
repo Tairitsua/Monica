@@ -14,13 +14,18 @@ builder.AddMonica(monica =>
         {
             options.UseNormalConnection("redis", 6379);
             options.KeyPrefix = "my-app";
+        })
+        .AddKeyedRedisStateStore("exports", options =>
+        {
+            options.UseNormalConnection("redis", 6379);
+            options.KeyPrefix = "my-app:exports";
         });
 });
 ```
 
 - `SetCommonDistributedStateStoreProvider<TProvider>()` plugs in a custom `IDistributedStateStore`. Requesting distributed storage without registering a provider fails composition rather than falling back to memory.
 - Custom providers can derive from `StateStoreBase` or `DistributedStateStoreBase`. Both have parameterless constructors. Only providers that log need to inject `ILogger<TProvider>`.
-- **Keyed stores:** use `AddKeyedCommonStateStore(key, useDistributed: true)`, `AddKeyedStateStore<TProvider>(key)`, or `AddKeyedRedisStateStore(key, configureOptions)`, and resolve via `GetRequiredKeyedService<IStateStore>(key)`. Keyed stores never replace the unkeyed default.
+- **Keyed stores:** both Redis calls return the StateStore registration. Each key has its own Redis profile and leaves the default unchanged. Alternatives include `AddKeyedCommonStateStore(key, useDistributed: true)` and `AddKeyedStateStore<TProvider>(key)`. Resolve via `GetRequiredKeyedService<IStateStore>(key)`.
 - **Shared Redis connections:** other Redis infrastructure can reuse `IRedisConnectionFactory.CreateConnection(RedisConnectionConfiguration, ERedisConnectionType)` directly (register multiplexers as host-owned singletons; Cluster mode requires database `0`; Sentinel control credentials are separate via `SentinelUser`/`SentinelPassword` unless using the single-password `UseSentinelConnection` helper).
 
 To diagnose a slow first connection, group factory logs by process and `ConnectionAttempt`. `StageElapsedMs` measures the driver call to open the Sentinel control connection (`Sentinel`) or discover and connect to the managed primary (`Sentinel-Primary`). `TotalElapsedMs` is cumulative from the start of that attempt. Compare these fields on success or failure. A warning that a connection will reconnect in the background means the driver returned before connectivity was established.

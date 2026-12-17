@@ -15,13 +15,14 @@ public static class ModuleConfigurationEventBusBuilderExtensions
     /// <remarks>The selected distributed EventBus must support per-instance subscriptions.</remarks>
     /// <param name="module">The Configuration registration that will include the EventBus bridge.</param>
     /// <param name="action">Optional bridge option configuration.</param>
-    /// <returns>The EventBus bridge module registration.</returns>
-    public static ModuleRegistration<ModuleConfigurationEventBus, ModuleConfigurationEventBusOption> UseEventBus(
+    /// <returns>The original Configuration registration for further composition.</returns>
+    public static ModuleRegistration<ModuleConfiguration, ModuleConfigurationOption> UseEventBus(
         this ModuleRegistration<ModuleConfiguration, ModuleConfigurationOption> module,
         Action<ModuleConfigurationEventBusOption>? action = null)
     {
         ArgumentNullException.ThrowIfNull(module);
-        return module.Include<ModuleConfigurationEventBus, ModuleConfigurationEventBusOption>(action);
+        return module.Include<ModuleConfigurationEventBus, ModuleConfigurationEventBusOption>(
+            bridge => bridge.Configure(action));
     }
 
     /// <summary>
@@ -31,8 +32,8 @@ public static class ModuleConfigurationEventBusBuilderExtensions
     /// <param name="module">The Configuration registration that will include the EventBus bridge.</param>
     /// <param name="distributedEventBusServiceKey">The keyed <see cref="IDistributedEventBus"/> service key.</param>
     /// <param name="action">Optional bridge option configuration.</param>
-    /// <returns>The EventBus bridge module registration.</returns>
-    public static ModuleRegistration<ModuleConfigurationEventBus, ModuleConfigurationEventBusOption> UseEventBus(
+    /// <returns>The original Configuration registration for further composition.</returns>
+    public static ModuleRegistration<ModuleConfiguration, ModuleConfigurationOption> UseEventBus(
         this ModuleRegistration<ModuleConfiguration, ModuleConfigurationOption> module,
         string distributedEventBusServiceKey,
         Action<ModuleConfigurationEventBusOption>? action = null)

@@ -206,9 +206,8 @@ public static class ModuleRAGRegistrationExtensions
     public static ModuleRegistration<ModuleRAG, ModuleRAGOption> UseDocumentIndexStateStore<TStore>(this ModuleRegistration<ModuleRAG, ModuleRAGOption> module)
         where TStore : class, IDocumentIndexStateStore
     {
-        module.Require<ModuleKnowledgeBase, ModuleKnowledgeBaseOption>()
-            .UseDocumentIndexStateStore<TStore>();
-        return module;
+        return module.Require<ModuleKnowledgeBase, ModuleKnowledgeBaseOption>(
+            static knowledge => knowledge.UseDocumentIndexStateStore<TStore>());
     }
 
     /// <summary>
@@ -216,9 +215,8 @@ public static class ModuleRAGRegistrationExtensions
     /// </summary>
     public static ModuleRegistration<ModuleRAG, ModuleRAGOption> UseDocumentIndexStateFileProvider(this ModuleRegistration<ModuleRAG, ModuleRAGOption> module)
     {
-        module.Require<ModuleKnowledgeBase, ModuleKnowledgeBaseOption>()
-            .UseDocumentIndexStateFileProvider();
-        return module;
+        return module.Require<ModuleKnowledgeBase, ModuleKnowledgeBaseOption>(
+            static knowledge => knowledge.UseDocumentIndexStateFileProvider());
     }
 
     /// <summary>
@@ -227,9 +225,8 @@ public static class ModuleRAGRegistrationExtensions
     public static ModuleRegistration<ModuleRAG, ModuleRAGOption> UseKnowledgeDocumentSourceStore<TStore>(this ModuleRegistration<ModuleRAG, ModuleRAGOption> module)
         where TStore : class, IKnowledgeDocumentSourceStore
     {
-        module.Require<ModuleKnowledgeBase, ModuleKnowledgeBaseOption>()
-            .UseKnowledgeDocumentSourceStore<TStore>();
-        return module;
+        return module.Require<ModuleKnowledgeBase, ModuleKnowledgeBaseOption>(
+            static knowledge => knowledge.UseKnowledgeDocumentSourceStore<TStore>());
     }
 
     /// <summary>
@@ -237,9 +234,8 @@ public static class ModuleRAGRegistrationExtensions
     /// </summary>
     public static ModuleRegistration<ModuleRAG, ModuleRAGOption> UseKnowledgeDocumentSourceFileProvider(this ModuleRegistration<ModuleRAG, ModuleRAGOption> module)
     {
-        module.Require<ModuleKnowledgeBase, ModuleKnowledgeBaseOption>()
-            .UseKnowledgeDocumentSourceFileProvider();
-        return module;
+        return module.Require<ModuleKnowledgeBase, ModuleKnowledgeBaseOption>(
+            static knowledge => knowledge.UseKnowledgeDocumentSourceFileProvider());
     }
 
     /// <summary>
@@ -388,7 +384,7 @@ public static class ModuleRAGRegistrationExtensions
             ? $"Fake-Embeddings-{dimensions}d"
             : modelName.Trim();
 
-        module.Require<ModuleAI, ModuleAIOption>()
+        return module.Require<ModuleAI, ModuleAIOption>(ai => ai
             .AddModel(new EmbeddingModelInfo
             {
                 ModelName = resolvedModelName,
@@ -400,9 +396,7 @@ public static class ModuleRAGRegistrationExtensions
                 options.ApiKey = "fake";
                 options.DefaultDimensions = dimensions;
                 options.SupportedModels = [resolvedModelName];
-            }, resolvedProviderId);
-
-        return module;
+            }, resolvedProviderId));
     }
 
     public static ModuleRegistration<ModuleRAG, ModuleRAGOption> AddChunker<TChunker>(this ModuleRegistration<ModuleRAG, ModuleRAGOption> module)

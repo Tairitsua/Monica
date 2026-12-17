@@ -1133,12 +1133,13 @@ public static class Module{module.name}BuilderExtensions
     /// </summary>
     /// <param name="target">The target capability registration.</param>
     /// <param name="configure">Optional provider option configuration.</param>
-    /// <returns>The host-bound provider registration.</returns>
-    public static ModuleRegistration<Module{module.name}, Module{module.name}Option> Use{module.name}Provider(
+    /// <returns>The original capability registration for further composition.</returns>
+    public static ModuleRegistration<{target_module_type}, {target_module_type}Option> Use{module.name}Provider(
         this ModuleRegistration<{target_module_type}, {target_module_type}Option> target,
         Action<Module{module.name}Option>? configure = null)
     {{
-        return target.Include<Module{module.name}, Module{module.name}Option>(configure);
+        return target.Include<Module{module.name}, Module{module.name}Option>(
+            provider => provider.Configure(configure));
     }}
 }}
 """

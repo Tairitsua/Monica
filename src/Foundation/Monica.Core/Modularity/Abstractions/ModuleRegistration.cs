@@ -1,4 +1,3 @@
-using Microsoft.Extensions.Options;
 using Monica.Core.Modularity.Models;
 using Monica.Core.Modularity.Models.Internal;
 
@@ -7,6 +6,7 @@ namespace Monica.Core.Modularity.Abstractions;
 /// <summary>
 /// Represents a host-bound module declaration. Registrations collect configuration and lifecycle contributions
 /// until the enclosing <c>AddMonica</c> owned-registration pass completes, then become permanently sealed.
+/// Fluent calls return this registration. Configure another module inside its synchronous registration callback.
 /// </summary>
 /// <typeparam name="TModule">The module strategy type.</typeparam>
 /// <typeparam name="TOptions">The module's primary option type.</typeparam>
@@ -18,28 +18,23 @@ public sealed class ModuleRegistration<TModule, TOptions>
     private readonly Type? _configuredBy;
     private readonly Type? _registrationOwner;
 
-    internal ModuleRegistration(MonicaApplication application, Type? configuredBy)
-        : this(application, configuredBy, application.Composition.RegistrationOwner)
-    {
-    }
-
     internal ModuleRegistration(MonicaApplication application, Type? configuredBy, Type? registrationOwner)
     {
         _application = application;
         _configuredBy = configuredBy;
         _registrationOwner = registrationOwner;
-        _application.Modules.GetOrAddRegistration<TModule>();
     }
 
     /// <summary>
-    /// Adds a host or feature option contribution. Contributions execute once after dependency defaults,
-    /// in the order in which they were recorded.
+    /// Contributes defaults from a dependency or companion callback, or host options from a direct registration.
+    /// Defaults run before host options, in declaration order within each group.
     /// </summary>
     public ModuleRegistration<TModule, TOptions> Configure(Action<TOptions>? configure)
     {
         if (configure is not null)
         {
-            _application.Modules.AddOptionContribution<TModule, TOptions>(_configuredBy, configure, _registrationOwner);
+            _application.Modules.GetMutableRegistration(typeof(TModule))
+                .AddOptionContribution(_configuredBy, configure, _registrationOwner);
         }
 
         return this;
@@ -48,16 +43,18 @@ public sealed class ModuleRegistration<TModule, TOptions>
     /// <summary>
     /// Includes a companion module without creating a dependency or ordering edge.
     /// </summary>
-    public ModuleRegistration<TCompanion, TCompanionOptions> Include<TCompanion, TCompanionOptions>(
-        Action<TCompanionOptions>? configure = null)
+    /// <param name="configureCompanion">Runs synchronously on the companion registration. Option callbacks run later.</param>
+    /// <returns>This registration for further composition.</returns>
+    public ModuleRegistration<TModule, TOptions> Include<TCompanion, TCompanionOptions>(
+        Action<ModuleRegistration<TCompanion, TCompanionOptions>> configureCompanion)
         where TCompanion : MonicaModule<TCompanionOptions>, new()
         where TCompanionOptions : ModuleOptions<TCompanion>, new()
     {
-        _application.Modules.EnsureRegistrationIsMutable(typeof(TModule));
-        var registration = new ModuleRegistration<TCompanion, TCompanionOptions>(
-            _application,
-            configuredBy: typeof(TModule), _registrationOwner);
-        return registration.Configure(configure);
+        ArgumentNullException.ThrowIfNull(configureCompanion);
+        _application.Modules.Include<TCompanion>(typeof(TModule));
+        configureCompanion(new ModuleRegistration<TCompanion, TCompanionOptions>(
+            _application, configuredBy: typeof(TModule), _registrationOwner));
+        return this;
     }
 
     /// <summary>
@@ -71,24 +68,22 @@ public sealed class ModuleRegistration<TModule, TOptions>
     }
 
     /// <summary>
-    /// Includes and hard-requires another module, returning its registration for explicit feature configuration.
+    /// Adds a hard dependency and configures its registration before continuing on this module.
     /// </summary>
     /// <typeparam name="TDependency">The concrete dependency module.</typeparam>
     /// <typeparam name="TDependencyOptions">The dependency's option type.</typeparam>
-    /// <param name="configure">Optional defaults applied before host option contributions.</param>
-    public ModuleRegistration<TDependency, TDependencyOptions> Require<TDependency, TDependencyOptions>(
-        Action<TDependencyOptions>? configure = null)
+    /// <param name="configureDependency">Runs synchronously on the dependency registration. Option callbacks run later.</param>
+    /// <returns>This registration for further composition.</returns>
+    public ModuleRegistration<TModule, TOptions> Require<TDependency, TDependencyOptions>(
+        Action<ModuleRegistration<TDependency, TDependencyOptions>> configureDependency)
         where TDependency : MonicaModule<TDependencyOptions>, new()
         where TDependencyOptions : ModuleOptions<TDependency>, new()
     {
-        var dependency = _application.Modules.Require<TDependency>(typeof(TModule));
-        if (configure is not null)
-        {
-            dependency.AddOptionContribution(typeof(TModule), configure, _registrationOwner);
-        }
-
-        return new ModuleRegistration<TDependency, TDependencyOptions>(
-            _application, typeof(TModule), _registrationOwner);
+        ArgumentNullException.ThrowIfNull(configureDependency);
+        _application.Modules.Require<TDependency>(typeof(TModule)).EnsureCanConfigure();
+        configureDependency(new ModuleRegistration<TDependency, TDependencyOptions>(
+            _application, configuredBy: typeof(TModule), _registrationOwner));
+        return this;
     }
 
     /// <summary>
@@ -161,7 +156,7 @@ public sealed class ModuleRegistration<TModule, TOptions>
         ArgumentNullException.ThrowIfNull(configure);
         EnsureWebCapability();
         _application.Modules
-            .GetOrAddRegistration<TModule>()
+            .GetMutableRegistration(typeof(TModule))
             .AddApplicationBuilderContributionRequest(
                 stage,
                 context => configure(new WebModuleContext<TOptions>(context)), _registrationOwner);
@@ -192,7 +187,7 @@ public sealed class ModuleRegistration<TModule, TOptions>
     public ModuleRegistration<TModule, TOptions> RecordKeyedServiceKey(string serviceKey)
     {
         ArgumentNullException.ThrowIfNull(serviceKey);
-        _application.Modules.GetOrAddRegistration<TModule>().AddKeyedServiceKey(serviceKey);
+        _application.Modules.GetMutableRegistration(typeof(TModule)).AddKeyedServiceKey(serviceKey);
         return this;
     }
 
@@ -234,7 +229,7 @@ public sealed class ModuleRegistration<TModule, TOptions>
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(reason);
         EnsureWebCapability();
-        _application.Modules.GetOrAddRegistration<TModule>().RequireWebHost(reason);
+        _application.Modules.GetMutableRegistration(typeof(TModule)).RequireWebHost(reason);
         return this;
     }
 
@@ -249,7 +244,8 @@ public sealed class ModuleRegistration<TModule, TOptions>
     }
 
     /// <summary>
-    /// Adds a startup-frozen named option profile for a keyed provider instance.
+    /// Contributes to a startup-frozen named option profile for a keyed provider instance.
+    /// Profile contributions run in declaration order, including contributions from other modules.
     /// </summary>
     public ModuleRegistration<TModule, TOptions> ConfigureProfile(
         string name,
@@ -257,7 +253,8 @@ public sealed class ModuleRegistration<TModule, TOptions>
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(name);
         ArgumentNullException.ThrowIfNull(configure);
-        _application.Modules.AddProfileContribution<TModule, TOptions>(name, configure, _registrationOwner);
+        _application.Modules.GetMutableRegistration(typeof(TModule))
+            .AddProfileContribution(name, _configuredBy, configure, _registrationOwner);
         return this;
     }
 
@@ -276,7 +273,7 @@ public sealed class ModuleRegistration<TModule, TOptions>
         Action<ModuleConfigurationContext> configure)
     {
         _application.Modules
-            .GetOrAddRegistration<TModule>()
+            .GetMutableRegistration(typeof(TModule))
             .AddContributionRequest(phase, order, configure, _registrationOwner);
     }
 

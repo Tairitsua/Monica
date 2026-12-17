@@ -14,6 +14,34 @@ namespace Test.Monica.Configuration.EventBus;
 
 public sealed class ConfigurationEventBusCompositionTests
 {
+    [Theory]
+    [InlineData(null)]
+    [InlineData("reload")]
+    public void UseEventBus_WhenBridgeIsSelected_ShouldKeepConfigurationRegistration(string? key)
+    {
+        var builder = Host.CreateApplicationBuilder();
+        if (key is null)
+            builder.Services.AddSingleton<IDistributedEventBus, NoOpDistributedEventBus>();
+        else
+            builder.Services.AddKeyedSingleton<IDistributedEventBus, NoOpDistributedEventBus>(key);
+
+        builder.AddMonica(monica =>
+        {
+            monica.ConfigureTypeDiscovery(static options => options.ExcludeDefault());
+            var configuration = monica.AddConfiguration();
+            static void Configure(ModuleConfigurationEventBusOption options) => options.TopicName = "test.reload";
+            var selected = key is null
+                ? configuration.UseEventBus(Configure)
+                : configuration.UseEventBus(key, Configure);
+            Assert.Same(configuration, selected);
+        });
+
+        using var host = builder.Build();
+        var bridge = host.Services.GetRequiredService<ModuleConfigurationEventBusOption>();
+        Assert.Equal(key, bridge.DistributedEventBusServiceKey);
+        Assert.Equal("test.reload", bridge.TopicName);
+    }
+
     [Fact]
     public void AddMonica_WhenManual_ShouldRetainExplicitNotificationsWithoutStartingASubscription()
     {
