@@ -29,6 +29,8 @@ Route owners cancel only their pending sessions and wait for registered business
 
 Archive selection survives search changes. **Select visible** targets the displayed results. Restore is immediate. Before permanent deletion, review every selected title and archive time, including filtered-out conversations. If a command arrives after a selection change, verify the refreshed targets and retry.
 
+Model discovery also preserves selections across filters. Updating the model list saves directly. In a provider draft, import first, review the updated list, then save the provider.
+
 ## Operational caveats
 
 - Chat replies and execution text display raw HTML as text. Catalog previews and chunk views allow HTML for host-authored Markdown. Register only trusted sources in the catalog.

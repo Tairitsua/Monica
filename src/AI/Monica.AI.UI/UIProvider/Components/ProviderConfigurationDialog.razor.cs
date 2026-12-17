@@ -29,6 +29,7 @@ public partial class ProviderConfigurationDialog
     private AIAdministrationDialogSession _modelDialogs = null!;
     private CancellationTokenSource? _discoveryCancellation;
     private bool _discovering, _hasDiscovered;
+    private int _discoveryVersion;
     private string? _discoveryError, _defaultModel;
     private string _query = string.Empty;
     private List<AIModelConfiguration> _models = [];
@@ -60,7 +61,8 @@ public partial class ProviderConfigurationDialog
         _models = value.Models.ToList(); _defaultModel = value.DefaultModel;
     }
     private void Cancel() => Dialog.Cancel();
-    private Task SaveAsync() => _lifetime.RunAsync(SaveCoreAsync);
+    private Task SaveAsync(AIModelConfiguration[] models) =>
+        _models.SequenceEqual(models) ? _lifetime.RunAsync(SaveCoreAsync) : Task.CompletedTask;
     private async Task SaveCoreAsync(CancellationToken cancellationToken)
     {
         if (!CanUseDraft) return;
@@ -104,6 +106,7 @@ public partial class ProviderConfigurationDialog
             var error = result.WithoutData();
             var models = result.Data;
             if (result.IsFailure() || models is null) { _discoveryError = error.Message ?? L["Error:Generic"]; return; }
+            _discoveryVersion++;
             _discovered = models; _hasDiscovered = true; _discoveryConnection = connection; _selectedModels.Clear();
         }
         catch (OperationCanceledException) when (cancellation.IsCancellationRequested) { }
@@ -119,11 +122,25 @@ public partial class ProviderConfigurationDialog
     }
 
     private void CancelDiscovery() => _discoveryCancellation?.Cancel();
-    private void SelectModel(string id, bool selected) { if (_saving || _discovering || _editingModel || _lifetime.IsRetired || !DiscoveryMatches) return; if (selected) _selectedModels.Add(id); else _selectedModels.Remove(id); }
-    private void SelectVisible() { if (_saving || _discovering || _editingModel || _lifetime.IsRetired || !DiscoveryMatches) return; foreach (var model in FilteredDiscovery) _selectedModels.Add(model.ModelName); }
-    private void ImportSelected()
+    private bool CanSelect(int discovery) =>
+        discovery == _discoveryVersion && !_saving && !_discovering && !_editingModel && !_lifetime.IsRetired;
+
+    private void SelectModel(int discovery, string id, bool selected)
     {
-        if (_selectedModels.Count == 0 || _saving || _discovering || _editingModel || _lifetime.IsRetired) return;
+        if (!CanSelect(discovery) || !DiscoveryMatches) return;
+        if (selected) _selectedModels.Add(id);
+        else _selectedModels.Remove(id);
+    }
+
+    private void SelectVisible(int discovery, ICollection<AIModelConfiguration> visible)
+    {
+        if (!CanSelect(discovery) || !DiscoveryMatches) return;
+        _selectedModels.UnionWith(visible.Select(model => model.ModelName));
+    }
+
+    private void ImportSelected(int discovery, string[] selection)
+    {
+        if (!CanSelect(discovery) || selection.Length == 0 || !_selectedModels.SetEquals(selection)) return;
         if (!DiscoveryMatches) { _discoveryError = L["Settings:DraftConnectionChanged"]; return; }
         foreach (var model in _discovered.Where(model => _selectedModels.Contains(model.ModelName)))
         {

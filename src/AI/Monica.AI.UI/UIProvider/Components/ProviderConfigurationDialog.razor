@@ -123,6 +123,9 @@
                     }
                     @if (_hasDiscovered && DiscoveryMatches)
                     {
+                        var discovery = _discoveryVersion;
+                        var visible = FilteredDiscovery;
+                        var selection = _selectedModels.ToArray();
                         <div class="discovery-context">
                             <div class="aiw-menu-search discovery-toolbar">
                                 <input class="mo-input aiw-search-field" aria-label="@L["Settings:SearchModels"]"
@@ -130,24 +133,24 @@
                                        placeholder="@L["Settings:SearchModels"]" />
                                 <button type="button" class="mo-button" data-variant="text" data-size="small"
                                         disabled="@(_discovering || _saving || _editingModel)"
-                                        @onclick="SelectVisible">@L["Settings:SelectVisibleModels"]</button>
+                                        @onclick="@(() => SelectVisible(discovery, visible))">@L["Settings:SelectVisibleModels"]</button>
                             </div>
                             <div class="draft-discovery-list">
-                                <Virtualize Items="@FilteredDiscovery" Context="model" ItemSize="56">
+                                <Virtualize Items="@visible" Context="model" ItemSize="56">
                                     <div class="discovered-model" @key="model.ModelName">
                                         <label class="mo-check"><input aria-label="@L["Settings:SelectModel", model.ModelName]"
                                                 type="checkbox" @bind:get="@_selectedModels.Contains(model.ModelName)"
-                                                @bind:set="@(value => SelectModel(model.ModelName, value))"
+                                                @bind:set="@(value => SelectModel(discovery, model.ModelName, value))"
                                                 disabled="@(_discovering || _saving || _editingModel)" /></label>
                                         <div class="discovered-identity"><strong>@model.ModelName</strong><span>@ModelSummary(model)</span></div>
                                     </div>
                                 </Virtualize>
                                 @if (_discovered.Count == 0) { <MoContentState Compact="true"><p class="mo-text mo-body2">@L["Settings:NoDiscoveredModels"]</p></MoContentState> }
-                                else if (FilteredDiscovery.Count == 0) { <MoContentState Compact="true"><p class="mo-text mo-body2">@L["Settings:NoModelMatches"]</p></MoContentState> }
+                                else if (visible.Count == 0) { <MoContentState Compact="true"><p class="mo-text mo-body2">@L["Settings:NoModelMatches"]</p></MoContentState> }
                             </div>
                             <div class="models-heading"><span class="mo-text mo-caption">@L["Settings:DiscoveredModelCount", _discovered.Count]</span><button type="button"
                                     class="mo-button" data-variant="outlined" data-size="small"
-                                    @onclick="ImportSelected"
+                                    @onclick="@(() => ImportSelected(discovery, selection))"
                                     aria-disabled="@((_selectedModels.Count == 0 || _discovering || _saving || _editingModel).ToString().ToLowerInvariant())">@L["Settings:ImportSelectedModels", _selectedModels.Count]</button></div>
                         </div>
                     }
@@ -181,10 +184,11 @@
         </div>
     </ChildContent>
     <FooterContent>
+        @{ var models = _models.ToArray(); }
         <div class="aiw-editor-actions">
             <button type="button" class="mo-button" data-variant="text" @onclick="Cancel">@L["Common:Actions:Cancel"]</button>
             <button type="button" class="mo-button" data-tone="primary" data-variant="filled"
-                    @onclick="SaveAsync" disabled="@(!CanUseDraft)"><MoIcon Icon="@MoIcons.Save" />@L["Settings:Dialog:SaveProvider"]</button>
+                    @onclick="@(() => SaveAsync(models))" disabled="@(!CanUseDraft)"><MoIcon Icon="@MoIcons.Save" />@L["Settings:Dialog:SaveProvider"]</button>
         </div>
     </FooterContent>
 </MoDialog>
