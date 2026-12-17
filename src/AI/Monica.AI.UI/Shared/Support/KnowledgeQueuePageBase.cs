@@ -18,6 +18,42 @@ public abstract class KnowledgeQueuePageBase : KnowledgeRetrievalPageBase
     /// <summary>Explicitly selected document keys, including selections outside the current filter.</summary>
     [SupplyParameterFromQuery(Name = "selected")] public string[]? SelectedDocuments { get; set; }
 
+    // Send one same-page replacement at a time. Later edits compose on the requested URL.
+    private protected bool QueueNavigationStarted { get; private set; }
+    private protected (string From, string To)? QueueChange { get; private set; }
+    private string? _target;
+    private string[]? _selection;
+    private protected string[]? QueueSelection => _selection ?? SelectedDocuments;
+
+    /// <inheritdoc />
+    protected override void OnParametersSet()
+    {
+        if (QueueChange is not { } change || Nav.Uri == change.From) return;
+        if (Nav.Uri == change.To && _target is { } target && target != change.To)
+        {
+            QueueChange = (Nav.Uri, target);
+            return;
+        }
+
+        // Anything except an intermediate acknowledgement supersedes the pending edits.
+        QueueChange = null;
+        _target = null;
+        _selection = null;
+    }
+
+    private protected void SetQueueQuery(string key, object? value) =>
+        SetQueueQuery(new Dictionary<string, object?> { [key] = value });
+
+    private protected void SetQueueQuery(IReadOnlyDictionary<string, object?> changes)
+    {
+        var from = _target ?? Nav.Uri;
+        var to = Nav.GetUriWithQueryParameters(from, changes);
+        if (from == to) return;
+        QueueNavigationStarted = true;
+        _target = to;
+        QueueChange ??= (Nav.Uri, to);
+    }
+
     private bool _admitting;
     private protected bool IsAdmitting => _admitting;
     private protected int Concurrency { get; set; } = 5;
@@ -25,14 +61,18 @@ public abstract class KnowledgeQueuePageBase : KnowledgeRetrievalPageBase
     private protected RAGIndexingFacade IndexingFacade => Indexing;
     private protected RAGVectorStoreFacade VectorFacade => Vectors;
 
-    private protected void SetSelected(string[] selection) =>
-        SetQuery(new Dictionary<string, object?> { ["selected"] = selection.Length > 0 ? selection : null });
+    private protected void SetSelected(string[] selection)
+    {
+        SetQueueQuery("selected", selection.Length > 0 ? selection : null);
+        if (QueueChange is not null) _selection = selection;
+    }
 
     private protected Task StartOneAsync(DocumentQueueItem document) => StartBatchesAsync([document]);
 
     private protected Task StartBatchesAsync(IReadOnlyList<DocumentQueueItem> documents) => RunAsync(async token =>
     {
         if (_admitting || documents.Count == 0) return;
+        var concurrency = Concurrency;
         _admitting = true;
         try
         {
@@ -47,7 +87,7 @@ public abstract class KnowledgeQueuePageBase : KnowledgeRetrievalPageBase
             }
 
             token.ThrowIfCancellationRequested();
-            foreach (var batch in admitted) Workbench.SubmitBatch(batch.Id, batch.Documents, Concurrency);
+            foreach (var batch in admitted) Workbench.SubmitBatch(batch.Id, batch.Documents, concurrency);
             if (admitted.Count == 0) return;
             NeedsBatchObservation = true;
             SetSelected([]);

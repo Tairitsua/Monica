@@ -75,7 +75,7 @@ public partial class KnowledgeBaseManagePage
     private static string? Clean(string? query) => string.IsNullOrEmpty(query) ? null : query;
 
     private void ClearFilters() =>
-        SetQuery(new Dictionary<string, object?> { ["q"] = null, ["status"] = null, ["standing"] = null });
+        SetQueueQuery(new Dictionary<string, object?> { ["q"] = null, ["status"] = null, ["standing"] = null });
 
     private string VectorLabel(KnowledgeCollectionView kb) => !kb.IsBound ? K("lookupOnlyTag")
         : kb.VectorState == "Missing" ? K("missingKeysBadge", kb.Evidence.Validation!.MissingVectorRecordKeys.Count)

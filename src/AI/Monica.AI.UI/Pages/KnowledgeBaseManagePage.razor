@@ -8,6 +8,14 @@
 @using static Monica.AI.UI.Shared.Support.KnowledgeRetrievalRoutes
 
 <PageTitle>@PageHeading</PageTitle>
+@if (QueueNavigationStarted)
+{
+    <Monica.UI.Hosting.MoPageModule Asset="@KnowledgeRetrievalWorkspace.KeyboardModule" />
+}
+@if (QueueChange is { } change)
+{
+    <mo-knowledge-query hidden @key="change" data-from="@change.From" data-to="@change.To"></mo-knowledge-query>
+}
 <KnowledgeRetrievalWorkspace Route="@PAGE_URL" Title="@PageHeading" Collection="@KnowledgeBaseId" Busy="@Refreshing"
                              HasRovingItems="@(KnowledgeBaseId is null && Workbench.Snapshot?.Collections.Count > 0)"
                              Inspection="@Inspection" InspectionChunk="@InspectionChunk" InspectionRaw="@InspectionRaw"
@@ -367,9 +375,9 @@
             </div>
             @if (_sourceError is not null) { <p class="kr-muted" role="alert">@_sourceError</p> }
         </section>
-        <KnowledgeQueueLedger Documents="@kb.Documents" IsCollection="true" Filter="@QueueFilter" Status="@QueueStatus" Selection="@SelectedDocuments"
+        <KnowledgeQueueLedger Documents="@kb.Documents" IsCollection="true" Filter="@QueueFilter" Status="@QueueStatus" Selection="@QueueSelection"
                                Concurrency="@Concurrency" SetConcurrency="value => Concurrency = value" Busy="@(locked || IsAdmitting)"
-                               SetFilter='value => SetQuery("q", Clean(value))' SetStatus='value => SetQuery("status", value)' ClearFilters="ClearFilters"
+                               SetFilter='value => SetQueueQuery("q", Clean(value))' SetStatus='value => SetQueueQuery("status", value)' ClearFilters="ClearFilters"
                                SetSelection="SetSelected" OpenEvidence="@(key => OpenEvidence(key))" StartBatches="StartBatchesAsync" StartOne="StartOneAsync"
                                Reindex="ReindexAsync" Delete="DeleteDocumentAsync">
             <Actions>

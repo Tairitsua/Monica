@@ -7,6 +7,14 @@
 @using static Monica.AI.UI.Shared.Support.KnowledgeRetrievalRoutes
 
 <PageTitle>@K("titles.1")</PageTitle>
+@if (QueueNavigationStarted)
+{
+    <Monica.UI.Hosting.MoPageModule Asset="@KnowledgeRetrievalWorkspace.KeyboardModule" />
+}
+@if (QueueChange is { } change)
+{
+    <mo-knowledge-query hidden @key="change" data-from="@change.From" data-to="@change.To"></mo-knowledge-query>
+}
 <KnowledgeRetrievalWorkspace Route="@PAGE_URL" Title="@K("titles.1")" Busy="@Refreshing" Refresh="RefreshAsync"
                              HasRovingItems="@(Workbench.Snapshot?.Collections.Any(kb => kb.IsBound) == true)"
                              Inspection="@Inspection" InspectionChunk="@InspectionChunk" InspectionRaw="@InspectionRaw"
@@ -128,7 +136,7 @@
                     <div class="kr-band">
                         <header class="kr-section-head"><div><h2>@K("queueLanesTitle")</h2><p>@K("queueLanesDesc")</p></div>
                             @if (KbFilter is not null) { <button type="button" class="mo-button" data-variant="text"
-                                    data-size="small" @onclick="@(() => SetQuery("kb", null))">@K("kbFilterAll")</button> }
+                                    data-size="small" @onclick="@(() => SetQueueQuery("kb", null))">@K("kbFilterAll")</button> }
                         </header>
                         <div class="kr-q-grid" data-kr-roving role="group" aria-label="@K("queueLanesTitle")">
                             @foreach (var kb in bound)
@@ -136,7 +144,7 @@
                                 var selected = string.Equals(KbFilter, kb.Id, StringComparison.OrdinalIgnoreCase);
                                 var work = kb.Pending + kb.Indexing + kb.Errors;
                                 <button @key="kb.Id" type="button" class="kr-q-tile" data-kr-item tabindex="@(kb.Id == focusedId ? 0 : -1)"
-                                        aria-pressed="@(selected ? "true" : "false")" @onclick='() => SetQuery("kb", selected ? null : kb.Id)'>
+                                        aria-pressed="@(selected ? "true" : "false")" @onclick='() => SetQueueQuery("kb", selected ? null : kb.Id)'>
                                     <span class="kr-q-tile-top"><b title="@kb.Collection.Name">@kb.Collection.Name</b><KnowledgeStatus Role="@VectorRole(kb.VectorState)" Pill="false">@K($"vectorState.{kb.VectorState}")</KnowledgeStatus></span>
                                     <KnowledgeDocumentBars Collection="@kb" />
                                     <span class="kr-q-tile-meta"><span>@kb.Done/@kb.Documents.Count</span>@if (work > 0) { <span>@K("queueLaneWork", kb.Pending, kb.Indexing, kb.Errors)</span> }<code title="@kb.Collection.EmbeddingModelName">@kb.Collection.EmbeddingModelName</code></span>
@@ -160,9 +168,9 @@
             }
             else
             {
-                <KnowledgeQueueLedger Documents="@Queue(bound)" Filter="@QueueFilter" Status="@QueueStatus" Selection="@SelectedDocuments"
-                                       Busy="@IsAdmitting" SetFilter='value => SetQuery("q", string.IsNullOrEmpty(value) ? null : value)'
-                                       SetStatus='value => SetQuery("status", value)' SetSelection="SetSelected"
+                <KnowledgeQueueLedger Documents="@Queue(bound)" Filter="@QueueFilter" Status="@QueueStatus" Selection="@QueueSelection"
+                                       Busy="@IsAdmitting" SetFilter='value => SetQueueQuery("q", string.IsNullOrEmpty(value) ? null : value)'
+                                       SetStatus='value => SetQueueQuery("status", value)' SetSelection="SetSelected"
                                        Concurrency="@Concurrency" SetConcurrency="value => Concurrency = value" ClearFilters="ClearFilters"
                                        OpenEvidence="@(key => OpenEvidence(key))" StartBatches="StartBatchesAsync" StartOne="StartOneAsync" Reindex="ReindexAsync">
                     <Actions>

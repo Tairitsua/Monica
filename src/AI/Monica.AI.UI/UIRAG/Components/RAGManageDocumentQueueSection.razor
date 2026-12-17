@@ -6,6 +6,14 @@
 @inject IStringLocalizer<AIResource> L
 
 @{
+    var owner = PageState;
+    var generation = owner.SelectionGeneration;
+    var queue = owner.DocumentQueue;
+    var selection = owner.SelectedDocumentIds.ToArray();
+    bool CurrentQueue() => !owner.IsRetired && ReferenceEquals(owner, PageState)
+        && owner.SelectionGeneration == generation && ReferenceEquals(owner.DocumentQueue, queue);
+    bool CanEditSelection() => CurrentQueue() && !owner.HasActiveQueueWork && !owner.HasRagSupportActionInFlight;
+    bool CurrentSelection() => CanEditSelection() && owner.SelectedDocumentIds.SetEquals(selection);
     var visibleItems = FilterDocuments();
     var hiddenSelectedCount = PageState.SelectedDocumentIds.Except(visibleItems.Select(item => item.Id), StringComparer.OrdinalIgnoreCase).Count();
 }
@@ -26,7 +34,7 @@
                     <div popover="manual" @attributes="actions.Popup" class="document-actions-menu" tabindex="-1"
                          aria-label="@L["KnowledgeWorkbench:DocumentActions"]">
                         <button type="button" role="menuitem" tabindex="-1" class="mo-button" data-tone="error"
-                                @onclick="PageState.ClearDocumentQueueAsync" disabled="@(!PageState.CanClearDocumentQueue)">
+                                @onclick="@(() => CurrentQueue() && owner.CanClearDocumentQueue ? owner.ClearDocumentQueueAsync() : Task.CompletedTask)" disabled="@(!PageState.CanClearDocumentQueue)">
                             <MoIcon Icon="@MoIcons.ClearList" />
                             @L["KnowledgeWorkbench:RemovePendingSources"]
                         </button>
@@ -58,12 +66,12 @@
                 <strong>@L["KnowledgeWorkbench:SelectedDocuments", PageState.SelectedDocumentIds.Count]</strong>
                 <button type="button" class="mo-button" data-variant="text" data-size="small"
                         disabled="@(!PageState.HasIndexableDocuments || PageState.HasActiveQueueWork || PageState.HasRagSupportActionInFlight)"
-                        @onclick="PageState.SelectAllIndexableDocuments">
+                        @onclick="@(() => { if (CanEditSelection()) owner.SelectAllIndexableDocuments(); })">
                     @L["KnowledgeWorkbench:SelectEligible"]
                 </button>
                 <button type="button" class="mo-button" data-variant="text" data-size="small"
                         disabled="@(PageState.SelectedDocumentIds.Count == 0 || PageState.HasActiveQueueWork || PageState.HasRagSupportActionInFlight)"
-                        @onclick="PageState.ClearDocumentSelection">
+                        @onclick="@(() => { if (CurrentSelection()) owner.ClearDocumentSelection(); })">
                     @L["RAG:DocumentQueue:Actions:ClearSelection"]
                 </button>
                 @if (hiddenSelectedCount > 0)
@@ -88,13 +96,14 @@
             </label>
             <MoAuthorize Permission="@RAGPermissions.Manage" Context="access">
                 <button type="button" class="mo-button" data-tone="primary" data-variant="outlined"
-                        disabled="@(!PageState.CanStartBatchIndexing)" @onclick="PageState.StartBatchIndexingAsync">
+                        disabled="@(!PageState.CanStartBatchIndexing)"
+                        @onclick="@(() => CurrentSelection() && owner.CanStartBatchIndexing ? owner.StartBatchIndexingAsync() : Task.CompletedTask)">
                     <MoIcon Icon="@MoIcons.Play" />@L["KnowledgeWorkbench:IndexSelected"]
                 </button>
                 @if (PageState.CanCancelBatchIndexing)
                 {
                     <button type="button" class="mo-button" data-tone="warning" data-variant="outlined"
-                            @onclick="PageState.CancelBatchIndexingAsync">
+                            @onclick="@(() => CurrentQueue() && owner.CanCancelBatchIndexing ? owner.CancelBatchIndexingAsync() : Task.CompletedTask)">
                         <MoIcon Icon="@MoIcons.StopCircle" />@L["KnowledgeWorkbench:CancelBatch"]
                     </button>
                 }
@@ -118,7 +127,7 @@
                 <td data-label="@L["RAG:DocumentQueue:Column:Select"]">
                     <label class="mo-check"><input aria-label="@L["KnowledgeWorkbench:SelectDocument", context.Name]"
                             type="checkbox" @bind:get="@PageState.SelectedDocumentIds.Contains(context.Id)"
-                            @bind:set="(bool selected) => PageState.ToggleDocumentSelection(context, selected)"
+                            @bind:set="(bool selected) => { if (CurrentQueue() && CanSelectDocument(context)) owner.ToggleDocumentSelection(context, selected); }"
                             disabled="@(!CanSelectDocument(context))" /></label>
                 </td>
                 <td data-label="@L["RAG:DocumentQueue:Column:Name"]">
