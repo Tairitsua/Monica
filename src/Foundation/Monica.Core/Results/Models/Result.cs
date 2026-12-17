@@ -1,9 +1,8 @@
+using Monica.Core.Diagnostics;
 using System.Diagnostics;
 using System.Dynamic;
 using System.Text.Json.Serialization;
 using Monica.Core.Results.Abstractions;
-using Monica.Tool.Diagnostics;
-using Monica.Tool.Extensions;
 
 namespace Monica.Core.Results;
 
@@ -95,7 +94,7 @@ public class Result : IRemoteResultEnvelope<Result>
     public override string ToString() => Message ?? "";
 
     internal string GetDebugValue() => Metadata is not null
-        ? $"{Message}({Status})\n{Metadata.ToJsonString()!}"
+        ? $"{Message}({Status})\n{DiagnosticFormatter.Format(Metadata)}"
         : $"{Message}({Status})";
 
     private static void ValidateFailureStatus(ResultStatus status)
@@ -156,7 +155,11 @@ public class Result<T> : IRemoteResultEnvelope<Result<T>>
         Metadata = Result.CopyMetadata(Metadata)
     };
 
-    internal string GetDebugValue() => Metadata is not null
-        ? $"{Message}({Status}) Data: {Data?.ToJsonStringForce()?.LimitMaxLength(500, "...")}\n{Metadata.ToJsonString()?.LimitMaxLength(500, "...")}"
-        : $"{Message}({Status}) Data: {Data?.ToJsonStringForce()?.LimitMaxLength(500, "...")}";
+    internal string GetDebugValue()
+    {
+        var description = $"{Message}({Status}) Data: {Preview(DiagnosticFormatter.Format(Data))}";
+        return Metadata is null ? description : $"{description}\n{Preview(DiagnosticFormatter.Format(Metadata))}";
+
+        static string? Preview(string? text) => text is { Length: > 500 } ? text[..500] + "..." : text;
+    }
 }

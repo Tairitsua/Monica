@@ -3,7 +3,6 @@ using Microsoft.Extensions.Options;
 using Monica.Markdown.Abstractions;
 using Monica.Markdown.Models;
 using Monica.Modules;
-using Monica.Tool.Algorithms.Trees;
 
 namespace Monica.Markdown.Services;
 
@@ -116,7 +115,7 @@ public class MarkdownDocumentCatalogService(
     public async Task<List<MarkdownDocument>> GetDocumentsAsync(string groupKey, string? culture = null)
         => (await GetDocumentGroupAsync(groupKey)).GetDocuments(culture).ToList();
 
-    public async Task<TreeNode<MarkdownDocumentNodeData>>
+    public async Task<MarkdownDocumentNode>
         GetDocumentTreeAsync(string groupKey, string? culture = null)
         => (await GetDocumentGroupAsync(groupKey)).GetDocumentTree(culture);
 

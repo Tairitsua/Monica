@@ -1,3 +1,4 @@
+using Monica.Core.Diagnostics;
 using System.Collections.Concurrent;
 using System.Collections.Immutable;
 using Microsoft.Extensions.Hosting;
@@ -9,7 +10,6 @@ using Monica.Core.Modularity.Models;
 using Monica.Core.Modularity.Models.Internal;
 using Monica.Core.Modularity.State;
 using Monica.Core.TypeDiscovery.Models;
-using Monica.Tool.Extensions;
 using Monica.Modules;
 
 namespace Monica.Core.Modularity.Diagnostics.Services;

@@ -1,3 +1,4 @@
+using Monica.Core.JsonSerialization.Services.Support;
 using System.Collections;
 using System.Collections.Concurrent;
 using System.Globalization;
@@ -6,7 +7,6 @@ using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.Http.Extensions;
 using Microsoft.AspNetCore.Routing.Patterns;
 using Monica.Core.JsonSerialization.Models;
-using Monica.Tool.Extensions;
 
 namespace Monica.Application.Invocation.Extensions;
 
@@ -114,7 +114,7 @@ public static class HttpApiRequestExtensions
                 continue;
             }
 
-            var queryName = property.Name.ToCamelCase();
+            var queryName = JsonCamelCaseNamingPolicy.Instance.ConvertName(property.Name);
             if (value is IEnumerable values and not string)
             {
                 foreach (var item in values)

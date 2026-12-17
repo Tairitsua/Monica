@@ -1,6 +1,6 @@
+using Monica.Core.Diagnostics;
 using System.Reflection;
 using Microsoft.Extensions.DependencyInjection;
-using Monica.Tool.Extensions;
 
 namespace Monica.Core.DependencyInjection.Services.Support;
 

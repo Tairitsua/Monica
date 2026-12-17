@@ -1,6 +1,6 @@
+using Monica.Core.Diagnostics;
 using System.Globalization;
 using Monica.Profiling.ExecutionTiming.Models;
-using Monica.Tool.Text;
 
 namespace Monica.Profiling.UI.UIExecutionTiming.Support;
 
@@ -17,7 +17,7 @@ internal static class ExecutionTimingDisplayFormatter
 
     public static string FormatMemory(long? bytes)
     {
-        return bytes.HasValue ? bytes.Value.FormatByteSize() : "—";
+        return bytes.HasValue ? DiagnosticFormatter.FormatByteSize(bytes.Value) : "—";
     }
 
     public static string FormatRatePerMinute(ExecutionTimingStatistics statistics, DateTimeOffset asOf)

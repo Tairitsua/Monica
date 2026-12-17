@@ -3,7 +3,6 @@ using Microsoft.AspNetCore.Mvc.ApiExplorer;
 using Microsoft.AspNetCore.Mvc.Controllers;
 using Monica.Core.Results;
 using Monica.ApplicationModel.ModelQuery.Abstractions;
-using Monica.Tool.Extensions;
 using Monica.WebApi.Annotations;
 using Monica.WebApi.Crud.Abstractions;
 
@@ -48,12 +47,12 @@ internal sealed class CrudApiDescriptionProvider : IApiDescriptionProvider
     private static Type? FindInheritedRowType(ControllerActionDescriptor action)
     {
         var declaringType = action.MethodInfo.GetBaseDefinition().DeclaringType;
-        if (declaringType is null || !declaringType.IsDerivedFromGenericType(CrudServiceType)) return null;
+        if (declaringType is not { IsGenericType: true } || declaringType.GetGenericTypeDefinition() != CrudServiceType) return null;
 
         // Resolve the closed service even when an override comes through another generic base class.
         for (var type = action.ControllerTypeInfo.BaseType; type is not null; type = type.BaseType)
         {
-            if (type.IsDerivedFromGenericType(CrudServiceType)) return type.GenericTypeArguments[3];
+            if (type.IsGenericType && type.GetGenericTypeDefinition() == CrudServiceType) return type.GenericTypeArguments[3];
         }
 
         return null;

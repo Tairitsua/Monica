@@ -4,7 +4,6 @@ using Microsoft.Extensions.Options;
 using Monica.Modules;
 using Monica.StateStore.Abstractions;
 using Monica.StateStore.Cancellation.Abstractions;
-using Monica.Tool.Extensions;
 
 // ReSharper disable PossiblyMistakenUseOfCancellationToken
 
@@ -215,7 +214,10 @@ public class DistributedCancellationManager(
             // Clean up local resources
             if (_localTokenSources.TryRemove(key, out var tokenSource))
             {
-                await tokenSource.SafeCancelAndDisposeAsync();
+                using (tokenSource)
+                {
+                    await tokenSource.CancelAsync();
+                }
             }
 
             logger.LogInformation("Deleted distributed cancellation token for key: {Key}", key);
@@ -315,7 +317,10 @@ public class DistributedCancellationManager(
                         // A late read from an old observer must not remove a replacement created by reset.
                         if (_localTokenSources.TryRemove(new KeyValuePair<string, CancellationTokenSource>(key, tokenSource)))
                         {
-                            await tokenSource.SafeCancelAndDisposeAsync();
+                            using (tokenSource)
+                            {
+                                await tokenSource.CancelAsync();
+                            }
                         }
                         if (_options.EnableVerboseLogging)
                             logger.LogDebug("Distributed state deleted, cleaned up local resources for key: {Key}", key);

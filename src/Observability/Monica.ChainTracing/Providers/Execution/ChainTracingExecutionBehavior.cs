@@ -5,7 +5,6 @@ using Monica.ChainTracing.Abstractions;
 using Monica.ChainTracing.Extensions;
 using Monica.ChainTracing.Models;
 using Monica.ChainTracing.Services.Support;
-using Monica.Tool.Extensions;
 using Monica.Core.Execution.Abstractions;
 
 namespace Monica.ChainTracing.Providers.Execution;
@@ -47,11 +46,10 @@ public sealed class ChainTracingExecutionBehavior<TInput, TResult>(IChainTracing
             }
 
             var responseTypeName = ChainTracingResultHelper.GetResponseTypeName(typeof(TResult));
-            var description =
-                $"{responseTypeName}({response.Status})" +
-                (response.Message?.LimitMaxLength(1000, "...").BeNullIfWhiteSpace() is { } message
-                    ? $"[{message}]"
-                    : null);
+            var message = response.Message;
+            if (message is { Length: > 1000 }) message = message[..1000] + "...";
+            var description = $"{responseTypeName}({response.Status})";
+            if (!string.IsNullOrWhiteSpace(message)) description += $"[{message}]";
 
             if (isRemoteCall)
             {

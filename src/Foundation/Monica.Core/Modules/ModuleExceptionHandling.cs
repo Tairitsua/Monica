@@ -7,7 +7,6 @@ using Monica.Core.ExceptionHandling.Abstractions;
 using Monica.Core.ExceptionHandling.Services;
 using Monica.Core.Modularity;
 using Monica.Core.Modularity.Abstractions;
-using Monica.Tool.Extensions;
 using Monica.Core.Results;
 
 // ReSharper disable once CheckNamespace

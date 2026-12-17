@@ -1,8 +1,8 @@
+using Monica.Core.Diagnostics;
 using System.Collections.Frozen;
 using Microsoft.Extensions.Logging;
 using Monica.JobScheduler.Exceptions;
 using Monica.JobScheduler.Models;
-using Monica.Tool.Extensions;
 
 namespace Monica.JobScheduler.Services;
 

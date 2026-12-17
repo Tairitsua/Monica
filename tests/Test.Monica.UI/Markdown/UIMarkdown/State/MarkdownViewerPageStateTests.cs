@@ -12,7 +12,6 @@ using Monica.Markdown.UI.UIMarkdown.State;
 using Monica.Markdown.UI.UIMarkdown.Dialogs;
 using Monica.UI.Shared.Components.Markdown;
 using Monica.Testing.Localization;
-using Monica.Tool.Algorithms.Trees;
 using MudBlazor;
 using NSubstitute;
 using Test.Monica.Markdown.Support;
@@ -306,12 +305,11 @@ public sealed class MarkdownViewerPageStateTests
     {
         var document = CreateDocument();
         var group = CreateGroup(document);
-        group.RootNode.AddChild(new TreeNode<MarkdownDocumentNodeData>(
-            new MarkdownDocumentNodeData("guide.md", IsDocument: true, Document: document)));
+        group.RootNode.AddChild(new MarkdownDocumentNodeData("guide.md", IsDocument: true, Document: document));
         var catalog = Substitute.For<IMarkdownDocumentCatalog>();
         catalog.GetAllDocumentGroupsAsync().Returns(Task.FromResult(new List<MarkdownDocumentGroup> { group }));
         catalog.GetDocumentTreeAsync("docs", Arg.Any<string?>()).Returns(
-            Task.FromException<TreeNode<MarkdownDocumentNodeData>>(new InvalidOperationException("tree failure")));
+            Task.FromException<MarkdownDocumentNode>(new InvalidOperationException("tree failure")));
         catalog.GetDocumentContentAsync(document).Returns(Task.FromResult("readable article"));
         var fixture = CreateFixture(catalog, route);
         await using var state = fixture.State;
@@ -574,7 +572,7 @@ public sealed class MarkdownViewerPageStateTests
         MarkdownDocument? additionalDocument = null,
         bool multilingual = false)
     {
-        var root = new TreeNode<MarkdownDocumentNodeData>(
+        var root = new MarkdownDocumentNode(
             new MarkdownDocumentNodeData(string.Empty, IsDocument: false));
 
         return new MarkdownDocumentGroup

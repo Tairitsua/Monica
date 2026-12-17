@@ -1,5 +1,4 @@
 using Monica.Markdown.Models;
-using Monica.Tool.Algorithms.Trees;
 
 namespace Monica.Markdown.Abstractions;
 
@@ -32,7 +31,7 @@ public interface IMarkdownDocumentCatalog
     /// language-relative tree for that language.
     /// </summary>
     /// <exception cref="KeyNotFoundException">Thrown when the group key is not found.</exception>
-    Task<TreeNode<MarkdownDocumentNodeData>> GetDocumentTreeAsync(string groupKey, string? culture = null);
+    Task<MarkdownDocumentNode> GetDocumentTreeAsync(string groupKey, string? culture = null);
 
     /// <summary>
     /// Looks up a document by its absolute or relative file path.

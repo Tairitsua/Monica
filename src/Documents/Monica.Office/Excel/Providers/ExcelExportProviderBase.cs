@@ -5,7 +5,6 @@ using Monica.Office.Excel.Models;
 using Monica.Office.Excel.Models.Internal;
 using Monica.Office.Excel.Services.Support;
 using Monica.StateStore.TaskProgress.Models;
-using Monica.Tool.Extensions;
 
 namespace Monica.Office.Excel.Providers
 {
@@ -569,7 +568,7 @@ namespace Monica.Office.Excel.Providers
                 }
 
                 // Recreate the style when the property declares a style or font attribute, or when the property type is DateTime.
-                if (propertyInfo.HasDataStyleAttr() || propertyInfo.HasDataFontAttr() || propertyInfo.PropertyType.IsDateTime())
+                if (propertyInfo.HasDataStyleAttr() || propertyInfo.HasDataFontAttr() || propertyInfo.PropertyType == typeof(DateTime) || propertyInfo.PropertyType == typeof(DateTime?))
                 {
                     cellStyle = CreateDataStyleAndFont<TExportDto>(workbook, worksheet, dataAttr.StyleAttr,
                         dataAttr.FontAttr);
@@ -587,7 +586,7 @@ namespace Monica.Office.Excel.Providers
         /// <returns></returns>
         private string? SetDefaultDataFormat(Type type)
         {
-            if (type.IsDateTime())
+            if (type == typeof(DateTime) || type == typeof(DateTime?))
             {
                 return "yyyy-MM-dd HH:mm:ss";
             }

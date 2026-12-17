@@ -1,3 +1,4 @@
+using Monica.Core.Diagnostics;
 using System.IO.Compression;
 using Microsoft.AspNetCore.StaticFiles;
 using Microsoft.Extensions.Logging;
@@ -5,7 +6,6 @@ using Monica.DevOps.FileOps.Abstractions;
 using Monica.DevOps.FileOps.Exceptions;
 using Monica.DevOps.FileOps.Models;
 using Monica.DevOps.FileOps.Services.Support;
-using Monica.Tool.Text;
 
 namespace Monica.DevOps.FileOps.Services;
 
@@ -35,7 +35,7 @@ public class FileOpsTransferService(
         var runtimeConfig = runtimeConfigStore.GetCurrent();
         if (contentLength > runtimeConfig.MaxUploadFileSizeBytes)
         {
-            throw FileOpsOperationException.UploadTooLarge(fileName, runtimeConfig.MaxUploadFileSizeBytes.FormatByteSize());
+            throw FileOpsOperationException.UploadTooLarge(fileName, DiagnosticFormatter.FormatByteSize(runtimeConfig.MaxUploadFileSizeBytes));
         }
 
         var targetPath = pathPolicy.ResolveChildPath(runtimeConfig, directoryPath, fileName);
@@ -79,7 +79,7 @@ public class FileOpsTransferService(
         var fileInfo = new FileInfo(file.FullPath);
         if (fileInfo.Length > runtimeConfig.MaxDownloadFileSizeBytes)
         {
-            throw FileOpsOperationException.DownloadTooLarge(file.FullPath, runtimeConfig.MaxDownloadFileSizeBytes.FormatByteSize());
+            throw FileOpsOperationException.DownloadTooLarge(file.FullPath, DiagnosticFormatter.FormatByteSize(runtimeConfig.MaxDownloadFileSizeBytes));
         }
 
         if (!ContentTypeProvider.TryGetContentType(fileInfo.Name, out var contentType))
@@ -255,7 +255,7 @@ public class FileOpsTransferService(
         fileInfo.Refresh();
         if (fileInfo.Length > runtimeConfig.MaxDownloadFileSizeBytes)
         {
-            throw FileOpsOperationException.DownloadTooLarge(fileInfo.FullName, runtimeConfig.MaxDownloadFileSizeBytes.FormatByteSize());
+            throw FileOpsOperationException.DownloadTooLarge(fileInfo.FullName, DiagnosticFormatter.FormatByteSize(runtimeConfig.MaxDownloadFileSizeBytes));
         }
 
         var archiveEntry = archive.CreateEntry(NormalizeArchivePath(archiveFilePath), CompressionLevel.Fastest);

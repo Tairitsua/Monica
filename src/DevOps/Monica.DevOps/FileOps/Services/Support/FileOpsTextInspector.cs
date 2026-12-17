@@ -1,7 +1,7 @@
+using Monica.Core.Diagnostics;
 using System.Text;
 using Monica.DevOps.FileOps.Exceptions;
 using Monica.DevOps.FileOps.Models;
-using Monica.Tool.Text;
 
 namespace Monica.DevOps.FileOps.Services.Support;
 
@@ -47,7 +47,7 @@ public class FileOpsTextInspector
         var fileInfo = new FileInfo(fullPath);
         if (fileInfo.Length > maxBytes)
         {
-            throw FileOpsOperationException.TextFileTooLarge(fullPath, maxBytes.FormatByteSize());
+            throw FileOpsOperationException.TextFileTooLarge(fullPath, DiagnosticFormatter.FormatByteSize(maxBytes));
         }
 
         var buffer = new byte[fileInfo.Length];

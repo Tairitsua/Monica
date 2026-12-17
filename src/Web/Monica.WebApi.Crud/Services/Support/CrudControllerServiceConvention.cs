@@ -5,7 +5,6 @@ using Microsoft.AspNetCore.Mvc.ModelBinding;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Monica.ApplicationModel.Abstractions;
-using Monica.Tool.Extensions;
 using Monica.WebApi.Annotations;
 using Monica.WebApi.Crud.Abstractions;
 using Monica.WebApi.Crud.Models;
@@ -46,7 +45,7 @@ public class CrudControllerServiceConvention(
         {
             var controllerType = controller.ControllerType.AsType();
 
-            if (!controllerType.IsImplementInterface<ICrudApplicationService>())
+            if (!typeof(ICrudApplicationService).IsAssignableFrom(controllerType))
             {
                 continue;
             }
@@ -296,8 +295,8 @@ public class CrudControllerServiceConvention(
     protected virtual bool IsEmptySelector(SelectorModel selector)
     {
         return selector.AttributeRouteModel == null
-               && selector.ActionConstraints.IsNullOrEmptySet()
-               && selector.EndpointMetadata.IsNullOrEmptySet();
+               && selector.ActionConstraints is not { Count: > 0 }
+               && selector.EndpointMetadata is not { Count: > 0 };
     }
     #endregion
 }

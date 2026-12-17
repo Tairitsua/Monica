@@ -3,7 +3,6 @@ using Monica.Core.Execution;
 using Monica.EventBus.Abstractions;
 using Monica.EventBus.Abstractions.Handlers;
 using Monica.EventBus.Models;
-using Monica.Tool.Extensions;
 
 namespace Monica.EventBus.Services.Support;
 

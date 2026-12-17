@@ -4,7 +4,6 @@ using System.Text.Json;
 using Microsoft.Extensions.Logging;
 using Monica.AI.Abstractions;
 using Monica.AI.Skills.Models;
-using Monica.Tool.Runtime;
 
 namespace Monica.AI.Skills.Services;
 
@@ -492,7 +491,7 @@ internal sealed class ReadOnlyFileAccessService(
         var trimmed = path.Trim();
         var absolutePath = Path.IsPathRooted(trimmed)
             ? trimmed
-            : RuntimePathHelper.GetRelativePathInRunningPath(trimmed);
+            : Path.Combine(AppContext.BaseDirectory, trimmed);
 
         return Path.GetFullPath(absolutePath);
     }

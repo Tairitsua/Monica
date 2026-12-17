@@ -89,6 +89,8 @@ Use the field-condition grammar `field operator "value"`, combined with logical 
 
 `in` accepts a single value or a delimited list (`ModelQueryExpressionOptions.FilterMultiSeparator`, comma by default). `explike` combines string patterns, for example `name explike "(alpha|beta)&!gamma"`; parentheses and negation bind before AND, then OR. The `ExpLikeNot`, `ExpLikeAnd`, and `ExpLikeOr` options configure its tokens; empty or malformed operands fail rather than being interpreted as ordinary search text. Configure expression options before model query services are created.
 
+For fuzzy enum searches, apply `EnumAliasAttribute` from `Monica.ApplicationModel.ModelQuery.Annotations` to an enum member, for example `[EnumAlias("in progress", "started")] Running`. Fuzzy matching checks member names and aliases without regard to case. Equality uses the enum value or name.
+
 For a generic blank or nonblank filter, use `field is "empty"` or `field is "not empty"`. Empty means null or empty text for strings and null for other scalar types. A non-nullable enum always has a value, including zero. Do not combine a null check with `field != ""` on a typed field: the empty string must then parse as a value of that type.
 
 Collection paths match when any element satisfies the condition; `notlike` negates the entire path match, including empty or null collections. In-memory filters treat a missing scalar navigation reference as no comparison or fuzzy match; positive `is null` and `is empty` checks match a missing nullable or reference leaf, while their negations do not. Queryable filters remain subject to database provider translation.

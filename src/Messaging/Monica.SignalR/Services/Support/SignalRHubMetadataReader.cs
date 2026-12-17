@@ -1,8 +1,8 @@
+using Monica.Core.Diagnostics;
 using System.Reflection;
 using Monica.Modules;
 using Monica.SignalR.Annotations;
 using Monica.SignalR.Models;
-using Monica.Tool.Extensions;
 
 namespace Monica.SignalR.Services.Support;
 

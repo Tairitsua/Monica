@@ -4,7 +4,6 @@ using Microsoft.Extensions.DependencyInjection;
 using Monica.Core.Modularity.Abstractions;
 using Monica.Modules;
 using Monica.Testing.Hosting;
-using Monica.Tool.Annotations;
 using Monica.ApplicationModel.ModelQuery.Annotations;
 using Monica.WebApi.ModelQuery.Abstractions;
 using Monica.WebApi.ModelQuery.Exceptions;

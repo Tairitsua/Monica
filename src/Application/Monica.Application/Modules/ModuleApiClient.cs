@@ -1,3 +1,5 @@
+using Monica.Core.Localization;
+using Monica.Core.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Http;
@@ -7,7 +9,6 @@ using Monica.Core;
 using Monica.Core.Modularity;
 using Monica.Core.Modularity.Abstractions;
 using Monica.Core.TypeDiscovery.Models;
-using Monica.Tool.Extensions;
 using Monica.Core.Execution.Abstractions;
 using Monica.Application.Invocation.Abstractions;
 using Monica.Application.Invocation.Annotations;
@@ -265,7 +266,7 @@ public class ModuleApiClient : MonicaModule<ModuleApiClientOption>
     private static Type ResolveApiInterface(BusinessTypeShape shape)
     {
         var interfaces = shape.Interfaces
-            .Where(p => p != typeof(IApplicationApi) && p.IsImplementInterface<IApplicationApi>())
+            .Where(p => p != typeof(IApplicationApi) && typeof(IApplicationApi).IsAssignableFrom(p))
             .ToList();
 
         return interfaces.Count switch
@@ -274,7 +275,7 @@ public class ModuleApiClient : MonicaModule<ModuleApiClientOption>
             0 => throw new InvalidOperationException(
                 $"API client type {shape.Type.GetCleanFullName()} must implement exactly one interface extending {nameof(IApplicationApi)}."),
             _ => throw new InvalidOperationException(
-                $"There are multiple interfaces ({interfaces.Select(p => p.GetCleanFullName()).StringJoin(",")}) extend {nameof(IApplicationApi)} for type {shape.Type.GetCleanFullName()}")
+                $"There are multiple interfaces ({string.Join(",", interfaces.Select(p => p.GetCleanFullName()))}) extend {nameof(IApplicationApi)} for type {shape.Type.GetCleanFullName()}")
         };
     }
 
@@ -406,9 +407,8 @@ public class ModuleApiClient : MonicaModule<ModuleApiClientOption>
 
     private static string DescribeRegistrations(IEnumerable<ApiClientRegistration> registrations)
     {
-        return registrations
-            .Select(registration => $"{registration.ClientType.GetCleanFullName()} [{registration.TransportKind?.ToString() ?? "Custom"}]")
-            .StringJoin(", ");
+        return string.Join(", ", registrations
+            .Select(registration => $"{registration.ClientType.GetCleanFullName()} [{registration.TransportKind?.ToString() ?? "Custom"}]"));
     }
 
     private sealed record ApiClientRegistration(

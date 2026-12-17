@@ -1,9 +1,9 @@
+using Monica.Core.Diagnostics;
 using System.Reflection;
 using AwesomeAssertions;
 using Monica.Core.Modularity.Diagnostics.Models;
 using Monica.Core.Modularity.Diagnostics.Services.Support;
 using Monica.Core.Modularity.Models;
-using Monica.Tool.Extensions;
 using Xunit;
 
 namespace Test.Monica.Core.Modularity;

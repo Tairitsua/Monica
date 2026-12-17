@@ -1,6 +1,5 @@
 using System.Reflection;
 using Microsoft.AspNetCore.Mvc.Controllers;
-using Monica.Tool.Extensions;
 using Monica.WebApi.Crud.Abstractions;
 
 namespace Monica.WebApi.Crud.Services.Support;
@@ -18,7 +17,7 @@ public class CrudControllerFeatureProvider : ControllerFeatureProvider
     protected override bool IsController(TypeInfo typeInfo)
     {
         if (typeInfo is not { IsClass: true, IsGenericType: false } ||
-            !typeInfo.AsType().IsImplementInterface<ICrudApplicationService>())
+            !typeof(ICrudApplicationService).IsAssignableFrom(typeInfo.AsType()))
         {
             return false;
         }

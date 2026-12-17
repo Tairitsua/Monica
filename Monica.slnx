@@ -29,7 +29,6 @@
     <Project Path="tests/Fixtures/ShellOnly.UI/ShellOnly.UI.csproj" />
   </Folder>
   <Folder Name="/tests/">
-    <Project Path="tests/Test.Monica.Tool/Test.Monica.Tool.csproj" />
     <Project Path="tests/Test.Monica.Hosting/Test.Monica.Hosting.csproj" />
     <Project Path="tests/Test.Monica.Web/Test.Monica.Web.csproj" />
     <Project Path="tests/Test.Monica.Persistence/Test.Monica.Persistence.csproj" />
@@ -47,7 +46,6 @@
   <Folder Name="/src/Foundation/">
     <Project Path="src/Foundation/Monica.Core/Monica.Core.csproj" />
     <Project Path="src/Foundation/Monica.Core.UI/Monica.Core.UI.csproj" />
-    <Project Path="src/Foundation/Monica.Tool/Monica.Tool.csproj" />
   </Folder>
   <Folder Name="/src/Application/">
     <Project Path="src/Application/Monica.Application/Monica.Application.csproj" />

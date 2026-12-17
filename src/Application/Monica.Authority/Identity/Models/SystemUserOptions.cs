@@ -1,5 +1,4 @@
-﻿using Monica.Tool.Extensions;
-
+﻿using Monica.Core.Localization;
 namespace Monica.Authority.Identity.Models;
 
 public class SystemUserOptions
@@ -19,7 +18,7 @@ public class SystemUserOptions
     {
         SystemUserEnums = typeof(T);
         CurrentSystemUserEnum = curSystemUser;
-        foreach (var (i, key) in Enum.GetValues<T>().WithIndex())
+        foreach (var (i, key) in Enum.GetValues<T>().Index())
         {
             var index = i + 1;
             InfoDict.Add(key, new SystemUserInfo

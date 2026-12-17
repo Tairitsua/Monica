@@ -1,6 +1,5 @@
 using System.Globalization;
 using System.Text.RegularExpressions;
-using Monica.Tool.Extensions;
 
 namespace Monica.WebApi.ModelQuery.Utils;
 
@@ -203,7 +202,7 @@ internal static partial class TemporalValueParser
 
     private static bool HasMathExp(string value)
     {
-        if (value.ContainsAny(_mathOperators)) return true;
+        if (_mathOperators.Any(op => value.Contains(op, StringComparison.Ordinal))) return true;
         return false;
     }
 

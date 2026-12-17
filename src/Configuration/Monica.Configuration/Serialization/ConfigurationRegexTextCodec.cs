@@ -1,9 +1,9 @@
+using System.Globalization;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 using Monica.Configuration.Models;
-using Monica.Tool.Text;
 
 namespace Monica.Configuration.Serialization;
 
@@ -22,7 +22,22 @@ public static class ConfigurationRegexTextCodec
     /// <returns>The normalized pattern.</returns>
     public static string NormalizePattern(string? pattern)
     {
-        return string.IsNullOrEmpty(pattern) ? string.Empty : pattern.ToRegexUnicodeEscaped();
+        if (string.IsNullOrEmpty(pattern)) return string.Empty;
+
+        var result = new StringBuilder(pattern.Length);
+        foreach (var character in pattern)
+        {
+            if (character <= 0x7F)
+            {
+                result.Append(character);
+                continue;
+            }
+
+            result.Append(@"\u");
+            result.Append(((int)character).ToString("X4", CultureInfo.InvariantCulture));
+        }
+
+        return result.ToString();
     }
 
     /// <summary>

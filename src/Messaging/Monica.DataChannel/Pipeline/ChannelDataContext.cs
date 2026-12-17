@@ -1,5 +1,4 @@
 using System.Dynamic;
-using Monica.Tool.Extensions;
 
 namespace Monica.DataChannel.Pipeline;
 
@@ -58,7 +57,8 @@ public class ChannelDataContext
     /// <returns>The current data context instance.</returns>
     public ChannelDataContext CopyMetadata(ChannelDataContext data)
     {
-        Metadata.Copy(data.Metadata);
+        IDictionary<string, object?> destination = Metadata;
+        foreach (var (key, value) in (IDictionary<string, object?>)data.Metadata) destination[key] = value;
         return this;
     }
 }

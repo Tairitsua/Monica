@@ -2,7 +2,6 @@ using Monica.Core.TypeDiscovery.Models;
 using Monica.Core.DependencyInjection.Abstractions.Internal;
 using Monica.Core.DependencyInjection.Annotations;
 using Monica.Core.DependencyInjection.Models.Internal;
-using Monica.Tool.Extensions;
 
 namespace Monica.Core.DependencyInjection.Services.Support;
 
@@ -23,7 +22,7 @@ internal static class ExposedServiceExplorer
             .OfType<IExposedServiceTypesProvider>()
             .ToList();
 
-        if (exposedServiceTypesProviders.IsNullOrEmptySet() &&
+        if (exposedServiceTypesProviders is not { Count: > 0 } &&
             inheritedAttributes.OfType<IExposedKeyedServiceTypesProvider>().Any())
         {
             // If there is any keyed-service exposure but no regular exposure, suppress the default service set.

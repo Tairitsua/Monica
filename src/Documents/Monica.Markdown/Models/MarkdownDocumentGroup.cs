@@ -1,5 +1,3 @@
-using Monica.Tool.Algorithms.Trees;
-
 namespace Monica.Markdown.Models;
 
 /// <summary>
@@ -64,7 +62,7 @@ public class MarkdownDocumentGroup
     /// <summary>
     /// Tree root node containing the hierarchical document structure.
     /// </summary>
-    public required TreeNode<MarkdownDocumentNodeData> RootNode { get; init; }
+    public required MarkdownDocumentNode RootNode { get; init; }
 
     /// <summary>
     /// Flat document list for this scan. Publish a new group when the list changes.
@@ -88,8 +86,8 @@ public class MarkdownDocumentGroup
     /// <summary>
     /// Culture-specific tree roots used by the built-in markdown viewer.
     /// </summary>
-    public IReadOnlyDictionary<string, TreeNode<MarkdownDocumentNodeData>> LanguageRootNodes { get; init; } =
-        new Dictionary<string, TreeNode<MarkdownDocumentNodeData>>(StringComparer.OrdinalIgnoreCase);
+    public IReadOnlyDictionary<string, MarkdownDocumentNode> LanguageRootNodes { get; init; } =
+        new Dictionary<string, MarkdownDocumentNode>(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>
     /// Culture-specific document lists used by the built-in markdown viewer.
@@ -105,7 +103,7 @@ public class MarkdownDocumentGroup
     /// <summary>
     /// Resolves the tree visible for the supplied culture.
     /// </summary>
-    public TreeNode<MarkdownDocumentNodeData> GetDocumentTree(string? culture = null)
+    public MarkdownDocumentNode GetDocumentTree(string? culture = null)
     {
         if (!IsMultilingual || string.IsNullOrWhiteSpace(culture))
         {

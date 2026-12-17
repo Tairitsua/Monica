@@ -1,8 +1,8 @@
+using Monica.Core.Diagnostics;
 using Monica.EventBus.Events;
 using Monica.Core.TypeDiscovery.Models;
 using Monica.Modules;
 using Monica.BuildingBlocks.Services.Support;
-using Monica.Tool.Extensions;
 
 namespace Monica.BuildingBlocks.Models;
 
@@ -58,11 +58,12 @@ public class DomainEventBuildingBlock : BuildingBlock
         try
         {
             var newObj = Activator.CreateInstance(pocoType);
-            if (pocoType.IsImplementInterfaceGeneric(typeof(IEnumerable<>))) return newObj;
+            if (pocoType.GetInterfaces().Any(contract =>
+                    contract.IsGenericType && contract.GetGenericTypeDefinition() == typeof(IEnumerable<>))) return newObj;
             var properties = pocoType.GetProperties();
             foreach (var propertyInfo in properties)
             {
-                if (propertyInfo.PropertyType.IsClassObject() && propertyInfo.CanWrite)
+                if (propertyInfo.CanWrite && propertyInfo.PropertyType.IsClass && propertyInfo.PropertyType != typeof(string))
                 {
                     try
                     {

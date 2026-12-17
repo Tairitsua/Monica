@@ -1,3 +1,4 @@
+using Monica.Core.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Monica.Core.Modularity.Services.Support;
@@ -8,7 +9,6 @@ using Monica.Core.DependencyInjection.Models;
 using Monica.Core.DependencyInjection.Models.Internal;
 using Monica.Core.DependencyInjection.Services.Support;
 using Monica.Modules;
-using Monica.Tool.Extensions;
 
 namespace Monica.Core.DependencyInjection.Services;
 /// <summary>
@@ -80,7 +80,7 @@ internal sealed class ConventionalRegistrar(
             {
                 logger.LogInformation("Auto-registered: {TypeName}->{ServiceTypes} {Lifetime}",
                     typeName,
-                    $"[{exposedServiceAndKeyedServiceTypes.Select(p => p.ServiceType.Name).StringJoin(", ")}]",
+                    $"[{string.Join(", ", exposedServiceAndKeyedServiceTypes.Select(p => p.ServiceType.Name))}]",
                     lifetime);
             }
         }
@@ -271,7 +271,7 @@ internal sealed class ConventionalRegistrar(
         ServiceLifetime lifetime)
     {
         // Forward aliases to a shared registration so scoped and singleton exposures reuse one instance.
-        if (lifetime.EqualsAny(ServiceLifetime.Singleton, ServiceLifetime.Scoped))
+        if (lifetime is ServiceLifetime.Singleton or ServiceLifetime.Scoped)
         {
             var redirectedType = GetRedirectedTypeOrNull(
                 implementationType,

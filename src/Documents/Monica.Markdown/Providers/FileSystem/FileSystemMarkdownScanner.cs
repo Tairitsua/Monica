@@ -2,7 +2,6 @@ using Monica.Core.Localization.Models;
 using Monica.Markdown.Abstractions;
 using Monica.Markdown.Models;
 using Monica.Modules;
-using Monica.Tool.Algorithms.Trees;
 
 namespace Monica.Markdown.Providers.FileSystem;
 
@@ -127,7 +126,7 @@ public static class FileSystemMarkdownScanner
                     .ToArray(),
                 RootNode = CreateEmptyRootNode(registration.Title),
                 Documents = [],
-                LanguageRootNodes = new Dictionary<string, TreeNode<MarkdownDocumentNodeData>>(
+                LanguageRootNodes = new Dictionary<string, MarkdownDocumentNode>(
                     StringComparer.OrdinalIgnoreCase),
                 LanguageDocuments = new Dictionary<string, IReadOnlyList<MarkdownDocument>>(
                     StringComparer.OrdinalIgnoreCase)
@@ -142,7 +141,7 @@ public static class FileSystemMarkdownScanner
         ApplyLanguageRootMetadata(rootNode, languages);
         rootNode.SortChildrenRecursive(CompareNavigationNodes);
 
-        var languageRootNodes = new Dictionary<string, TreeNode<MarkdownDocumentNodeData>>(
+        var languageRootNodes = new Dictionary<string, MarkdownDocumentNode>(
             StringComparer.OrdinalIgnoreCase);
         var languageDocuments = new Dictionary<string, IReadOnlyList<MarkdownDocument>>(
             StringComparer.OrdinalIgnoreCase);
@@ -210,41 +209,42 @@ public static class FileSystemMarkdownScanner
         };
     }
 
-    private static TreeNode<MarkdownDocumentNodeData> BuildDocumentTree(
+    private static MarkdownDocumentNode BuildDocumentTree(
         IReadOnlyCollection<MarkdownDocument> documents,
         Func<MarkdownDocument, string> pathSelector,
         string rootDisplayName)
     {
-        if (documents.Count == 0)
+        var root = CreateEmptyRootNode(rootDisplayName);
+        var directories = new Dictionary<string, MarkdownDocumentNode>(StringComparer.Ordinal);
+        foreach (var document in documents)
         {
-            return CreateEmptyRootNode(rootDisplayName);
+            var parts = pathSelector(document).Split('/', StringSplitOptions.RemoveEmptyEntries);
+            if (parts.Length == 0) continue;
+
+            var parent = root;
+            for (var i = 0; i < parts.Length - 1; i++)
+            {
+                var path = string.Join('/', parts, 0, i + 1);
+                if (!directories.TryGetValue(path, out var directory))
+                {
+                    directory = parent.AddChild(new MarkdownDocumentNodeData(parts[i], IsDocument: false));
+                    directories.Add(path, directory);
+                }
+
+                parent = directory;
+            }
+
+            parent.AddChild(new MarkdownDocumentNodeData(
+                parts[^1], IsDocument: true, Document: document,
+                DisplayName: document.NavigationTitle, NavigationOrder: document.NavigationOrder));
         }
 
-        var rootNode = TreeBuilder.BuildFromPaths(
-            items: documents,
-            pathSelector: pathSelector,
-            directoryDataFactory: dirName =>
-                new MarkdownDocumentNodeData(dirName, IsDocument: false),
-            leafDataFactory: (document, name) =>
-                new MarkdownDocumentNodeData(
-                    name,
-                    IsDocument: true,
-                    Document: document,
-                    DisplayName: document.NavigationTitle,
-                    NavigationOrder: document.NavigationOrder),
-            separator: '/');
-
-        rootNode.Data = new MarkdownDocumentNodeData(
-            string.Empty,
-            IsDocument: false,
-            DisplayName: rootDisplayName);
-
-        return rootNode;
+        return root;
     }
 
-    private static TreeNode<MarkdownDocumentNodeData> CreateEmptyRootNode(string displayName)
+    private static MarkdownDocumentNode CreateEmptyRootNode(string displayName)
     {
-        return new TreeNode<MarkdownDocumentNodeData>(
+        return new MarkdownDocumentNode(
             new MarkdownDocumentNodeData(
                 string.Empty,
                 IsDocument: false,
@@ -462,14 +462,14 @@ public static class FileSystemMarkdownScanner
     }
 
     private static void ApplyFolderMetadata(
-        TreeNode<MarkdownDocumentNodeData> rootNode,
+        MarkdownDocumentNode rootNode,
         IReadOnlyDictionary<string, MarkdownFolderMetadata> folderMetadata)
     {
         ApplyFolderMetadata(rootNode, folderMetadata, string.Empty);
     }
 
     private static void ApplyFolderMetadata(
-        TreeNode<MarkdownDocumentNodeData> node,
+        MarkdownDocumentNode node,
         IReadOnlyDictionary<string, MarkdownFolderMetadata> folderMetadata,
         string currentPath)
     {
@@ -495,7 +495,7 @@ public static class FileSystemMarkdownScanner
     }
 
     private static void ApplyLanguageRootMetadata(
-        TreeNode<MarkdownDocumentNodeData> rootNode,
+        MarkdownDocumentNode rootNode,
         IReadOnlyList<MarkdownDocumentLanguage> languages)
     {
         if (languages.Count == 0)
@@ -526,8 +526,8 @@ public static class FileSystemMarkdownScanner
     }
 
     private static int CompareNavigationNodes(
-        TreeNode<MarkdownDocumentNodeData> left,
-        TreeNode<MarkdownDocumentNodeData> right)
+        MarkdownDocumentNode left,
+        MarkdownDocumentNode right)
     {
         var orderComparison = CompareNavigationOrder(
             left.Data.NavigationOrder,

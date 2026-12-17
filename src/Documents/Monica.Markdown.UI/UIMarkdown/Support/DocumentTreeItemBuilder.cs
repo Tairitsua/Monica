@@ -1,5 +1,4 @@
 using Monica.Markdown.Models;
-using Monica.Tool.Algorithms.Trees;
 using MudBlazor;
 
 namespace Monica.Markdown.UI.UIMarkdown.Support;
@@ -14,7 +13,7 @@ public static class DocumentTreeItemBuilder
     /// </summary>
     public static void ResetExpandedPaths(
         HashSet<string> expandedPaths,
-        TreeNode<MarkdownDocumentNodeData>? node)
+        MarkdownDocumentNode? node)
     {
         ArgumentNullException.ThrowIfNull(expandedPaths);
 
@@ -32,7 +31,7 @@ public static class DocumentTreeItemBuilder
     /// Builds tree items for rendering, optionally filtering by search text.
     /// </summary>
     public static List<DocumentTreeItem>? BuildTreeItems(
-        TreeNode<MarkdownDocumentNodeData>? node,
+        MarkdownDocumentNode? node,
         string? searchText,
         HashSet<string> expandedPaths,
         string currentPath = "",
@@ -79,7 +78,7 @@ public static class DocumentTreeItemBuilder
     /// Resolves the tree node that corresponds to the selected document.
     /// </summary>
     public static MarkdownDocumentNodeData? FindSelectedValue(
-        TreeNode<MarkdownDocumentNodeData>? node,
+        MarkdownDocumentNode? node,
         MarkdownDocument? selectedDocument)
     {
         if (node is null || selectedDocument is null)
@@ -110,7 +109,7 @@ public static class DocumentTreeItemBuilder
 
     private static void RegisterExpandedPaths(
         HashSet<string> expandedPaths,
-        TreeNode<MarkdownDocumentNodeData> node,
+        MarkdownDocumentNode node,
         string currentPath = "")
     {
         foreach (var child in node.Children)
@@ -128,7 +127,7 @@ public static class DocumentTreeItemBuilder
     }
 
     private static bool MatchesSearch(
-        TreeNode<MarkdownDocumentNodeData> node,
+        MarkdownDocumentNode node,
         string currentPath,
         string? searchText)
     {

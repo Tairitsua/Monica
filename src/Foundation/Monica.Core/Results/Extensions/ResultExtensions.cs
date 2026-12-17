@@ -4,7 +4,6 @@ using System.Net;
 using System.Text;
 using Monica.Core.Results.Abstractions;
 
-using Monica.Tool.Extensions;
 // ReSharper disable once CheckNamespace
 namespace Monica.Core.Results;
 
@@ -69,7 +68,7 @@ public static class ResultExtensions
     public static T SetMetadata<T>(this T res, string name, object? info = null) where T : IResultEnvelope
     {
         res.Metadata ??= new ExpandoObject();
-        res.Metadata.Set(name, info);
+        ((IDictionary<string, object?>)res.Metadata)[name] = info ?? "<null>";
         return res;
     }
     /// <summary>
@@ -81,7 +80,10 @@ public static class ResultExtensions
     public static T AppendMetadata<T>(this T res, string name, object? info = null) where T : IResultEnvelope
     {
         res.Metadata ??= new ExpandoObject();
-        res.Metadata.Append(name, info);
+        IDictionary<string, object?> metadata = res.Metadata;
+        var key = name;
+        for (var suffix = 1; metadata.ContainsKey(key); suffix++) key = $"{name}_{suffix}";
+        metadata[key] = info ?? "<null>";
         return res;
     }
 
@@ -134,8 +136,7 @@ public static class ResultExtensions
 
             if (res.Metadata is { } metadata)
             {
-                result.Metadata ??= new ExpandoObject();
-                result.Metadata.Append("bulk", metadata);
+                result.AppendMetadata("bulk", metadata);
             }
             if (res.IsFailure() && result.Status == ResultStatus.Ok)
             {

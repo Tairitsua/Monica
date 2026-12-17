@@ -1,7 +1,0 @@
-﻿<Project Sdk="Microsoft.NET.Sdk">
-
-  <PropertyGroup>
-    <PackageDescription>Common utilities and helper functions for Monica framework including extension methods, type converters, and general-purpose tools.</PackageDescription>
-  </PropertyGroup>
-
-</Project>

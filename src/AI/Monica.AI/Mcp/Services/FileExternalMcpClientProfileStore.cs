@@ -7,7 +7,6 @@ using Monica.AI.Mcp.Abstractions;
 using Monica.AI.Mcp.Models;
 using Monica.AI.Storage.Providers;
 using Monica.Modules;
-using Monica.Tool.Runtime;
 
 namespace Monica.AI.Mcp.Services;
 
@@ -25,7 +24,7 @@ internal sealed class FileExternalMcpClientProfileStore(
     };
 
     private readonly string _filePath = Path.GetFullPath(
-        RuntimePathHelper.GetRelativePathInRunningPath(options.Value.ExternalMcpClientProfileStoreFilePath));
+        Path.Combine(AppContext.BaseDirectory, options.Value.ExternalMcpClientProfileStoreFilePath));
 
     /// <inheritdoc />
     public async Task<IReadOnlyList<ExternalMcpClientProfile>> LoadAsync(CancellationToken ct = default)

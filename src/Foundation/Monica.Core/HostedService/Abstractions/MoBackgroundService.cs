@@ -9,7 +9,6 @@ using Monica.Core.ObservableInstance.Abstractions;
 using Monica.Core.ObservableInstance.Abstractions.Internal;
 using Monica.Core.ObservableInstance.Models;
 using Monica.Modules;
-using Monica.Tool.Extensions;
 
 namespace Monica.Core.HostedService.Abstractions;
 
@@ -431,8 +430,8 @@ public abstract class MoBackgroundService : BackgroundService, IMoHostedService,
     /// </summary>
     public override void Dispose()
     {
-        _heartbeatCts.SafeCancelAndDispose();
-        _heartbeatCts = null;
+        using var heartbeat = Interlocked.Exchange(ref _heartbeatCts, null);
+        heartbeat?.Cancel();
         base.Dispose();
     }
 }

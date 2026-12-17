@@ -21,6 +21,9 @@ public sealed class AuthorizationRegistrationTests
         var principal = new ClaimsPrincipal(new ClaimsIdentity(
             [new Claim("permissions", checker.ToPermissionBits([Permission.Read]))], "test"));
 
+        Assert.Equal("00", checker.ToPermissionBits([]));
+        Assert.Equal("01", checker.ToPermissionBits([Permission.Write, Permission.Write]));
+        Assert.Equal("11", checker.GetAdminPermissionBits());
         Assert.True(checker.IsGranted(principal, Permission.Read));
         Assert.False(checker.IsGranted(principal, Permission.Write));
         await using var scope = application.CreateScope(TestContext.Current.CancellationToken);

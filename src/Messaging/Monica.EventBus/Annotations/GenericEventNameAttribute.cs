@@ -1,5 +1,3 @@
-using Monica.Tool.Extensions;
-
 namespace Monica.EventBus.Annotations;
 
 [AttributeUsage(AttributeTargets.Class)]
@@ -24,12 +22,12 @@ public class GenericEventNameAttribute : Attribute, IEventNameProvider
 
         var eventName = EventNameAttribute.GetNameOrDefault(genericArguments[0]);
 
-        if (!Prefix.IsNullOrEmpty())
+        if (!string.IsNullOrEmpty(Prefix))
         {
             eventName = Prefix + eventName;
         }
 
-        if (!Postfix.IsNullOrEmpty())
+        if (!string.IsNullOrEmpty(Postfix))
         {
             eventName += Postfix;
         }

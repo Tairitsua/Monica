@@ -6,7 +6,6 @@ using Monica.DataChannel.Abstractions;
 using Monica.DataChannel.Abstractions.Communication;
 using Monica.DataChannel.Abstractions.Pipeline;
 using Monica.DataChannel.Models;
-using Monica.Tool.Extensions;
 
 namespace Monica.DataChannel.Pipeline;
 
@@ -430,20 +429,20 @@ public class ChannelPipeline : IObservableInstance
             return;
         }
         // Run transform middleware.
-        await TransformMiddlewares.DoAsync(async p =>
+        foreach (var middleware in TransformMiddlewares)
         {
             cancellationToken.ThrowIfCancellationRequested();
             try
             {
-                data = await p.PassAsync(data);
+                data = await middleware.PassAsync(data);
                 data.CancellationToken = cancellationToken;
             }
             catch (Exception ex)
             {
-                CollectException(ex, p);
-                throw; // Rethrow to preserve the existing behavior.
+                CollectException(ex, middleware);
+                throw;
             }
-        });
+        }
 
 
         cancellationToken.ThrowIfCancellationRequested();
@@ -505,7 +504,7 @@ public class ChannelPipeline : IObservableInstance
             var endpoints = GetEndpoints().OfType<ICommunicationEndpoint>().ToArray();
             InnerEndpoint.Pipe = this;
             OuterEndpoint.Pipe = this;
-            GetMiddlewares().OfType<IPipelineAware>().Do(p => p.Pipe = this);
+            foreach (var middleware in GetMiddlewares().OfType<IPipelineAware>()) middleware.Pipe = this;
             foreach (var proxy in GetMiddlewares().OfType<TransientPipeTransformMiddlewareProxy>())
                 proxy.Pipeline = this;
 

@@ -6,7 +6,6 @@ using Monica.Core.TypeDiscovery.Models;
 using Monica.Modules;
 using Monica.BuildingBlocks.Abstractions;
 using Monica.BuildingBlocks.Models;
-using Monica.Tool.Extensions;
 
 namespace Monica.BuildingBlocks.Services.Support;
 
@@ -234,17 +233,26 @@ internal sealed class BuildingBlockCatalog : IBuildingBlockCatalog
             return false;
         }
 
-        Type? optionsInterface;
-        if (parameterType.IsImplementInterfaceGeneric(typeof(IOptionsMonitor<>), out optionsInterface))
+        Type? Match(Type definition)
         {
+            bool Matches(Type type) => type.IsGenericType && type.GetGenericTypeDefinition() == definition;
+            return Matches(parameterType) ? parameterType : Array.Find(parameterType.GetInterfaces(), Matches);
+        }
+
+        Type optionsInterface;
+        if (Match(typeof(IOptionsMonitor<>)) is { } monitor)
+        {
+            optionsInterface = monitor;
             usageType = EConfigurationUsageType.OnlineMonitor;
         }
-        else if (parameterType.IsImplementInterfaceGeneric(typeof(IOptionsSnapshot<>), out optionsInterface))
+        else if (Match(typeof(IOptionsSnapshot<>)) is { } snapshot)
         {
+            optionsInterface = snapshot;
             usageType = EConfigurationUsageType.OnlineSnapshot;
         }
-        else if (parameterType.IsImplementInterfaceGeneric(typeof(IOptions<>), out optionsInterface))
+        else if (Match(typeof(IOptions<>)) is { } options)
         {
+            optionsInterface = options;
             usageType = EConfigurationUsageType.Offline;
         }
         else

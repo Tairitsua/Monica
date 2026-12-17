@@ -1,9 +1,9 @@
+using Monica.Core.Localization;
 using System.ComponentModel;
 using System.Reflection;
 using Monica.BuildingBlocks.Abstractions;
 using Monica.BuildingBlocks.Annotations;
 using Monica.BuildingBlocks.Models;
-using Monica.Tool.Extensions;
 
 namespace Monica.BuildingBlocks.Services;
 

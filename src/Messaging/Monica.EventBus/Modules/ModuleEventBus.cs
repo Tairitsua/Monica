@@ -1,3 +1,4 @@
+using Monica.Core.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
 using Monica.Core.ApplicationRoles;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -12,7 +13,6 @@ using Monica.EventBus.Providers.Local;
 using Monica.EventBus.Providers.NoOp;
 using Monica.EventBus.Services;
 using Monica.EventBus.Services.Support;
-using Monica.Tool.Extensions;
 
 // ReSharper disable once CheckNamespace
 namespace Monica.Modules;

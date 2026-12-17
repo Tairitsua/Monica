@@ -1,5 +1,4 @@
 using System.ComponentModel;
-using Monica.Tool.Extensions;
 
 namespace Monica.Office.Excel.Services.Support
 {
@@ -21,11 +20,12 @@ namespace Monica.Office.Excel.Services.Support
                 return cellValue;
             }
 
-            if (valueType.IsDateTime())
+            var underlyingType = Nullable.GetUnderlyingType(valueType) ?? valueType;
+            if (underlyingType == typeof(DateTime))
             {
                 cellValue = cellValue.GetTypedValue<DateTime>();
             }
-            else if (valueType.IsTimeSpan())
+            else if (underlyingType == typeof(TimeSpan))
             {
                 cellValue = cellValue.GetTypedValue<TimeSpan>();
             }

@@ -7,7 +7,6 @@ using Microsoft.Extensions.Options;
 using Monica.DevOps.Terminal.Models;
 using Monica.DevOps.Terminal.Services.Support;
 using Monica.Modules;
-using Monica.Tool.Extensions;
 
 namespace Monica.DevOps.Terminal.Services;
 
@@ -55,7 +54,12 @@ public sealed class TerminalSessionService(TerminalCommandRunner commandRunner,
         SessionState session;
         lock (_lifetimeLock)
         {
-            var owner = _owners.GetOrAdd(ActiveOwnerKey(ownerKey), static _ => new());
+            var key = ActiveOwnerKey(ownerKey);
+            if (!_owners.TryGetValue(key, out var owner))
+            {
+                owner = new OwnerState();
+                _owners.Add(key, owner);
+            }
             var name = string.IsNullOrWhiteSpace(request?.Name) ? $"Terminal {++owner.CreatedCount}" : request.Name.Trim();
             session = new SessionState(name, directory);
             owner.Sessions.TryAdd(session.Id, session);

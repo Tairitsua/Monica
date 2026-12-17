@@ -5,7 +5,6 @@ using Monica.AI.KnowledgeBase.Abstractions;
 using Monica.AI.KnowledgeBase.Models;
 using Monica.AI.Storage.Providers;
 using Monica.Modules;
-using Monica.Tool.Runtime;
 using DocumentIndexStateModel = Monica.AI.KnowledgeBase.Models.DocumentIndexState;
 using KnowledgeBaseModel = Monica.AI.KnowledgeBase.Models.KnowledgeBase;
 
@@ -24,7 +23,7 @@ internal sealed class FileDocumentIndexStateStore(
     };
 
     private readonly string _filePath =
-        Path.GetFullPath(RuntimePathHelper.GetRelativePathInRunningPath(options.Value.DocumentIndexStateStoreFilePath));
+        Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, options.Value.DocumentIndexStateStoreFilePath));
 
     private readonly SemaphoreSlim _lock = new(1, 1);
 

@@ -10,11 +10,6 @@
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\Monica.Tool\Monica.Tool.csproj" />
-  </ItemGroup>
-
-
-  <ItemGroup>
     <EmbeddedResource Include="Localization\**\*.json" />
   </ItemGroup>
 </Project>

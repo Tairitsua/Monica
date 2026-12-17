@@ -1,11 +1,10 @@
+using Monica.Core.Diagnostics;
 using System.Collections;
 using Microsoft.Extensions.Options;
 using Monica.WebApi.ModelQuery.Abstractions;
 using Monica.WebApi.ModelQuery.Exceptions;
 using Monica.WebApi.ModelQuery.Models;
 using Monica.WebApi.ModelQuery.Utils;
-using Monica.Tool.Extensions;
-using Monica.Tool.Text;
 
 namespace Monica.WebApi.ModelQuery.Services;
 
@@ -22,7 +21,7 @@ internal class TypeConverter(IOptions<ModelQueryExpressionOptions> options) : IM
 
     public object ConvertEntrance(string value, QueryFieldTypeInfo typeSetting, EFieldConditionFeatures features)
     {
-        if (features.HasTheFlag(EFieldConditionFeatures.Multi) && value.Contains(Options.FilterMultiSeparator))
+        if (features.HasFlag(EFieldConditionFeatures.Multi) && value.Contains(Options.FilterMultiSeparator))
         {
             return ToStrongTypeList(value.Split(Options.FilterMultiSeparator, StringSplitOptions.RemoveEmptyEntries)
                 .Select(singleValue => ConvertEntrance(singleValue, typeSetting, features)), typeSetting.OriginUnderlyingType);
@@ -66,7 +65,7 @@ internal class TypeConverter(IOptions<ModelQueryExpressionOptions> options) : IM
 
     public object ConvertBoolean(string value, QueryFieldTypeInfo typeSetting, EFieldConditionFeatures features)
     {
-        if (TextValueParser.TryToBool(value.ToLower(), out var boolResult))
+        if (QueryLiterals.TryParseBoolean(value, out var boolResult))
         {
             return boolResult;
         }
@@ -224,8 +223,9 @@ internal class TypeConverter(IOptions<ModelQueryExpressionOptions> options) : IM
     {
         if ((features & EFieldConditionFeatures.Fuzzy) != 0)
         {
-            return EnumAliasParser.TryParseAlias(typeSetting.OriginUnderlyingType, value, out var matches, true)
-                ? ToStrongTypeList((List<Enum>)matches, typeSetting.OriginUnderlyingType)
+            var matches = QueryEnumAliases.Find(typeSetting.OriginUnderlyingType, value);
+            return matches.Count > 0
+                ? ToStrongTypeList(matches, typeSetting.OriginUnderlyingType)
                 : FieldResult.JumpThisField();
         }
         try

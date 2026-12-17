@@ -1,5 +1,5 @@
+using Monica.Core.Diagnostics;
 using Monica.StateStore.TaskProgress.Abstractions;
-using Monica.Tool.Extensions;
 
 namespace Monica.StateStore.TaskProgress.Models;
 

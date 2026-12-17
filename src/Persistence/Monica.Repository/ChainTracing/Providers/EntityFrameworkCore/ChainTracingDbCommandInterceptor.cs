@@ -4,7 +4,6 @@ using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.Logging;
 using Monica.ChainTracing.Models;
 using Monica.ChainTracing.Services.Support;
-using Monica.Tool.Extensions;
 
 namespace Monica.Repository.ChainTracing.Providers.EntityFrameworkCore;
 
@@ -26,7 +25,7 @@ internal sealed class ChainTracingDbCommandInterceptor(
             var text = command.CommandText;
             var shape = command.CommandType + ":" + text;
             var operation = recorder.Start(scope, DatabaseTracePhase.CommandExecute,
-                text.LimitMaxLength(1000, "..."), shape,
+                text.Length > 1000 ? text[..1000] + "..." : text, shape,
                 contextType, data.ConnectionId, data.CommandId,
                 new { command.CommandTimeout, ParameterCount = command.Parameters.Count });
             if (operation is not null)
