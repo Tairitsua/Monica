@@ -233,18 +233,23 @@ public partial class UISwaggerPage
         await PersistDocumentCredentialsAsync(document);
     }
 
-    public async Task SaveCredentialsBatchAsync(IReadOnlyCollection<string> documents, IReadOnlyDictionary<string, SwaggerAuthCredential?> updates)
+    /// <summary>Applies every scheme to the specified documents before writing the session snapshots.</summary>
+    public Task SaveCredentialsBatchAsync(IReadOnlyCollection<string> documents, IReadOnlyDictionary<string, SwaggerAuthCredential?> updates)
     {
         foreach (var (scheme, credential) in updates)
             Session.SetCredentialsBatch(documents, scheme, credential);
-        Changed();
-        foreach (var document in documents)
-            await PersistDocumentCredentialsAsync(document);
+        return PersistCredentialChangesAsync(documents);
     }
 
-    public async Task ClearCredentialsBatchAsync(IReadOnlyCollection<string> documents)
+    /// <summary>Clears the specified documents and persists the resulting session snapshots when enabled.</summary>
+    public Task ClearCredentialsBatchAsync(IReadOnlyCollection<string> documents)
     {
         Session.ClearCredentials(documents);
+        return PersistCredentialChangesAsync(documents);
+    }
+
+    internal async Task PersistCredentialChangesAsync(IReadOnlyCollection<string> documents)
+    {
         Changed();
         foreach (var document in documents)
             await PersistDocumentCredentialsAsync(document);
