@@ -1,4 +1,4 @@
-﻿<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
     <PackageDescription>Web API infrastructure for Monica including controller exposure, ModelQuery, Swagger integration, HTTP publication, and validation mapping.</PackageDescription>
@@ -9,6 +9,7 @@
     <PackageReference Include="Microsoft.OpenApi" Version="2.10.0" />
   </ItemGroup>
   <ItemGroup>
+    <ProjectReference Include="../../Application/Monica.ModelQuery/Monica.ModelQuery.csproj" />
     <ProjectReference Include="../../Application/Monica.ApplicationModel/Monica.ApplicationModel.csproj" />
     <ProjectReference Include="../../Application/Monica.Application/Monica.Application.csproj" />
     <ProjectReference Include="..\..\Foundation\Monica.Core\Monica.Core.csproj" />

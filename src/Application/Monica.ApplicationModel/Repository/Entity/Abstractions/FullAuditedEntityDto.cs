@@ -3,7 +3,7 @@ using Monica.Repository.Entity.Abstractions.Auditing;
 namespace Monica.Repository.Entity.Abstractions;
 
 /// <summary>
-/// This class can be inherited by DTO classes to implement <see cref="IFullAuditedObject"/> interface.
+/// Carries creation, modification and soft-deletion details alongside entity data.
 /// </summary>
 [Serializable]
 public abstract class FullAuditedEntityDto : EntityDto, IFullAuditedObject
@@ -18,9 +18,9 @@ public abstract class FullAuditedEntityDto : EntityDto, IFullAuditedObject
 }
 
 /// <summary>
-/// This class can be inherited by DTO classes to implement <see cref="IFullAuditedObject"/> interface.
+/// Carries creation, modification and soft-deletion details alongside entity data.
 /// </summary>
-/// <typeparam name="TPrimaryKey">Type of primary key</typeparam>
+/// <typeparam name="TPrimaryKey">The key type of the source entity.</typeparam>
 [Serializable]
 public abstract class FullAuditedEntityDto<TPrimaryKey> : EntityDto<TPrimaryKey>, IFullAuditedObject
 {

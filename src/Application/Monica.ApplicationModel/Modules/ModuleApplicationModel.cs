@@ -121,8 +121,25 @@ public sealed class ModuleApplicationModel : MonicaModule<ModuleApplicationModel
             typeof(ApplicationRoleMetrics));
         context.Services.AddSingleton<Monica.Core.Domains.Abstractions.IDomainCatalogSource, ApplicationDomainCatalogSource>();
         context.Services.AddSingleton(model.Deployment);
+        foreach (var operation in model.Operations.Values)
+            operation.Binding?.Register(context.Services);
         foreach (var client in _clients)
             context.Services.AddScoped(client.InterfaceType, client.ImplementationType);
+    }
+
+    /// <inheritdoc />
+    public override void PostConfigureServices(ModuleContext<ModuleApplicationModelOption> context)
+    {
+        var publicServices = context.Services.Where(service => !service.IsKeyedService).ToLookup(service => service.ServiceType);
+        foreach (var client in _clients)
+        {
+            var registrations = publicServices[client.InterfaceType];
+            if (registrations.Count() != 1 || registrations.First().ImplementationType != client.ImplementationType)
+                throw new InvalidOperationException($"Application contract '{client.InterfaceType}' must have exactly one generated client.");
+        }
+        foreach (var operation in _model!.Operations.Values)
+            if (operation.Binding is { } binding && publicServices.Contains(binding.ImplementationType))
+                throw new InvalidOperationException($"Operation implementation '{binding.ImplementationType}' cannot be registered as a public service.");
     }
 }
 

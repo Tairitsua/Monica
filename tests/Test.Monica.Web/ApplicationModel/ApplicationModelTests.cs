@@ -1,3 +1,4 @@
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using System.Reflection;
 using ApplicationModel.Domain;
 using ApplicationModel.Role;
@@ -9,7 +10,7 @@ using Monica.ApplicationModel.Abstractions;
 using Monica.ApplicationModel.Annotations;
 using Monica.ApplicationModel.Models;
 using Monica.Core;
-using Monica.Core.Mediator;
+using Monica.Core.Results;
 using Monica.Core.Modularity.Abstractions;
 using Monica.Core.TypeDiscovery.Abstractions;
 using Monica.Modules;
@@ -36,7 +37,7 @@ public sealed class ApplicationModelTests
         Assert.Throws<InvalidOperationException>(() => policy.GetWorkloadOwner(typeof(Worker), typeof(ApiQuery)));
         Assert.DoesNotContain(app.Services.GetServices<IHostedService>(), service => service is Worker);
         await using var scope = app.CreateScope(TestContext.Current.CancellationToken);
-        Assert.Equal("required", await scope.Resolve<IMediator>().Send(new RoleQuery(), TestContext.Current.CancellationToken));
+        Assert.Equal("required", (await scope.Resolve<IContractWorker>().RequiredAsync(new(), TestContext.Current.CancellationToken)).Data);
         Assert.Contains(app.Services.GetRequiredService<MonicaApplication>().ActivationResources,
             resource => resource.ImplementationType == typeof(Worker) && resource.Mode == ActivationMode.Manual);
     }
@@ -83,14 +84,14 @@ public sealed class ApplicationModelTests
         await using var app = await new ModelFactory("api").CreateAsync(cancellationToken: TestContext.Current.CancellationToken);
         await using var scope = app.CreateScope(TestContext.Current.CancellationToken);
         var model = app.Services.GetRequiredService<IApplicationModel>();
-        var mediator = scope.Resolve<IMediator>();
-        Assert.Equal("ordinary", await mediator.Send(new OrdinaryQuery(), TestContext.Current.CancellationToken));
-        Assert.Equal("api", await mediator.Send(new ApiQuery(), TestContext.Current.CancellationToken));
+        Assert.Equal("ordinary", (await scope.Resolve<IContractWorker>().OrdinaryAsync(new(), TestContext.Current.CancellationToken)).Data);
+        Assert.Equal("api", (await scope.Resolve<IContractApi>().ReadAsync(new(), TestContext.Current.CancellationToken)).Data);
         Assert.False(model.IsRoleActive("ordering.worker"));
         Assert.Equal("worker", model.ResolveRoleAppId("ordering.worker"));
-        var failure = await Assert.ThrowsAsync<InvalidOperationException>(() => mediator.Send(new RoleQuery(), TestContext.Current.CancellationToken));
-        Assert.Contains("requires role 'ordering.worker'", failure.Message);
-        Assert.Null(scope.Resolve<IServiceProvider>().GetService<RequiredHandler>());
+        var constrained = await scope.Resolve<IContractWorker>().RequiredAsync(new(), TestContext.Current.CancellationToken);
+        Assert.False(constrained.IsSuccess());
+        var target = model.GetOperation("Ordering.IContractWorker.RequiredAsync").Binding!.ImplementationType;
+        Assert.Null(scope.Resolve<IServiceProvider>().GetService(target));
         Assert.DoesNotContain(app.Services.GetServices<IHostedService>(), service => service is Worker);
     }
 
@@ -99,7 +100,7 @@ public sealed class ApplicationModelTests
     {
         await using var app = await new ModelFactory("worker").CreateAsync(cancellationToken: TestContext.Current.CancellationToken);
         await using var scope = app.CreateScope(TestContext.Current.CancellationToken);
-        Assert.Equal("required", await scope.Resolve<IMediator>().Send(new RoleQuery(), TestContext.Current.CancellationToken));
+        Assert.Equal("required", (await scope.Resolve<IContractWorker>().RequiredAsync(new(), TestContext.Current.CancellationToken)).Data);
         var activation = app.Services.GetRequiredService<ITypeActivationPolicy>();
         Assert.Equal("ordering.worker", activation.GetWorkloadOwner(typeof(Worker)));
         Assert.Equal(ActivationMode.Automatic, activation.GetActivation(typeof(Worker), TypeActivationKind.Job));
@@ -170,8 +171,15 @@ public sealed class ApplicationModelTests
     {
         protected override IEnumerable<Assembly> TypeDiscoveryAssemblies => excludeWorker
             ? [typeof(ApiQuery).Assembly, typeof(DomainDeclaration).Assembly]
-            : [typeof(ApiQuery).Assembly, typeof(DomainDeclaration).Assembly, typeof(OrdinaryHandler).Assembly];
+            : [typeof(ApiQuery).Assembly, typeof(DomainDeclaration).Assembly, typeof(Worker).Assembly];
         protected override void ConfigureHost(WebApplicationBuilder builder) => builder.Services.AddHostedService<Worker>();
+        protected override void ConfigureServices(IServiceCollection services)
+        {
+            base.ConfigureServices(services);
+            services.RemoveAll<IHttpClientFactory>();
+            services.AddHttpClient();
+        }
+
         protected override void ConfigureMonica(IMonicaBuilder builder)
         {
             builder.ConfigureApplication(options => { options.AppId = appId; options.AutonomousWork = autonomousWork; });
@@ -180,7 +188,7 @@ public sealed class ApplicationModelTests
                 options.ManifestType = typeof(ScenarioManifest);
                 options.Applications = placements ?? Placements();
             });
-            builder.AddMediator();
+            builder.AddTestRouting();
             builder.AddDependencyInjection();
         }
     }

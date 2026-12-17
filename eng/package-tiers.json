@@ -39,6 +39,7 @@
         "Monica.Logging.UI",
         "Monica.Markdown",
         "Monica.Markdown.UI",
+        "Monica.ModelQuery",
         "Monica.OpenTelemetry",
         "Monica.OpenTelemetry.UI",
         "Monica.Repository",
@@ -58,7 +59,6 @@
         "Monica.UI.Primitives",
         "Monica.Utilities.UI",
         "Monica.WebApi",
-        "Monica.WebApi.Crud",
         "Monica.WebApi.UI"
       ]
     },

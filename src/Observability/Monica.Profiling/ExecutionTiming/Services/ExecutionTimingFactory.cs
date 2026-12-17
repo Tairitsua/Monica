@@ -25,7 +25,8 @@ internal sealed class ExecutionTimingFactory(
         string operationKey,
         string displayName,
         Guid invocationId,
-        string? description = null)
+        string? description = null,
+        string? executionPoint = null)
     {
         if (invocationId == Guid.Empty)
         {
@@ -38,6 +39,7 @@ internal sealed class ExecutionTimingFactory(
             invocationId,
             description,
             logger,
-            coordinator);
+            coordinator,
+            executionPoint);
     }
 }

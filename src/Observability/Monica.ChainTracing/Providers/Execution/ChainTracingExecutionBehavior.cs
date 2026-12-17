@@ -5,7 +5,6 @@ using Monica.ChainTracing.Abstractions;
 using Monica.ChainTracing.Extensions;
 using Monica.ChainTracing.Models;
 using Monica.ChainTracing.Services.Support;
-using Monica.Core.Execution.Abstractions;
 
 namespace Monica.ChainTracing.Providers.Execution;
 
@@ -23,16 +22,11 @@ public sealed class ChainTracingExecutionBehavior<TInput, TResult>(IChainTracing
         ExecutionDelegate<TResult> next)
     {
         var descriptor = context.Descriptor;
-        var isRemoteCall = typeof(IApplicationApi).IsAssignableFrom(descriptor.ComponentType)
-                           || (descriptor.EntryMethod?.DeclaringType is { } declaringType
-                               && typeof(IApplicationApi).IsAssignableFrom(declaringType));
-        var traceType = isRemoteCall ? EChainTracingType.RemoteService : EChainTracingType.Unknown;
-
         var ownsChain = chainTracing.GetCurrentChain() is null;
         using var scope = chainTracing.BeginScope(
             descriptor.DisplayName,
             descriptor.ComponentType.Name,
-            type: traceType);
+            type: EChainTracingType.Unknown);
         var ownedChain = ownsChain ? chainTracing.GetCurrentChain() : null;
 
         try
@@ -51,7 +45,7 @@ public sealed class ChainTracingExecutionBehavior<TInput, TResult>(IChainTracing
             var description = $"{responseTypeName}({response.Status})";
             if (!string.IsNullOrWhiteSpace(message)) description += $"[{message}]";
 
-            if (isRemoteCall)
+            if (response.Metadata is IDictionary<string, object?> metadata && metadata.ContainsKey(ResultMetadataKeys.RemoteService))
             {
                 scope.MergeRemoteChain(response);
             }

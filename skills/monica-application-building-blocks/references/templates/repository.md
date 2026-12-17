@@ -60,7 +60,7 @@ public sealed class OrderingDbContext(
 ## Common mistakes
 
 - Mutate the tracked instance returned by `FindForApprovalAsync`, not an attached replacement. The operation owns saving and commit. Protect [concurrent writes](../scenarios/aggregate-concurrency.md) separately.
-- Keep `IQueryable`, `DbContext`, `IEfEntityStore` and save methods off the business interface. Materialize reads before the scope ends. Only the adopted [bounded CRUD adapter](../model/adapters-and-support-types.md#bounded-crud) may consume this implementation's wide EF view.
+- Keep `IQueryable`, `DbContext`, `IEfEntityStore` and save methods off the business interface. Materialize reads before the scope ends. Role-owned [resource operations](../../../monica-infra-web/references/resource-operations.md) can compose an EF query executor for query windows.
 - Reuse `ApplyDetails` for a canonical loading graph; do not load that graph merely to project a summary. See the [connected example](../scenarios/connected-use-case.md) for a smaller aggregate.
 
 ## Related infrastructure

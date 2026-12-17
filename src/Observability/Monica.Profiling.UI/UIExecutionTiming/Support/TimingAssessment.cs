@@ -21,21 +21,22 @@ internal static class TimingAssessment
         return "steady";
     }
 
-    internal static string Point(string key) => ExecutionOperationKey.ReadIdentity(key)?.Point ?? "direct-scope";
-    internal static string Group(string key) => Point(key) switch
+    internal static string Point(string key, string? executionPoint) =>
+        executionPoint ?? ExecutionOperationKey.ReadIdentity(key)?.Point ?? "direct-scope";
+
+    internal static string Group(string key, string? executionPoint) => Point(key, executionPoint) switch
     {
-        "mediator.request" => "mediator",
+        var point when point == ApplicationExecutionPoints.Operation.Value => "operation",
         "jobs.recurring-attempt" or "jobs.triggered-attempt" => "jobs",
         "eventbus.local-handler" or "eventbus.distributed-handler" or "eventbus.distributed-batch-handler" => "eventbus",
-        "webapi.mvc-action" => "mvc",
         "hosted-service.start" or "hosted-service.stop" or "hosted-service.work-item" or "seeder.run" => "hosted",
         "direct-scope" => "direct",
         var other => other
     };
 
-    internal static string PointRole(string key) => Group(key) switch
+    internal static string PointRole(string key, string? executionPoint) => Group(key, executionPoint) switch
     {
-        "mediator" or "mvc" => "primary",
+        "operation" => "primary",
         "jobs" or "hosted" => "third",
         "eventbus" => "info",
         _ => "neutral"

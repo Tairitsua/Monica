@@ -17,7 +17,7 @@ using Monica.Configuration.Abstractions;
 using Monica.Configuration.Annotations;
 using Monica.Configuration.Models;
 using Monica.Core;
-using Monica.Core.Mediator;
+using Monica.Core.Execution;
 using Monica.Core.Results;
 using Monica.Core.TypeDiscovery.Models;
 using Monica.Core.XmlDocumentation.Abstractions;
@@ -26,7 +26,6 @@ using Monica.EventBus.Events;
 using Monica.JobScheduler.Seeder.Abstractions;
 using Monica.Modules;
 using Monica.Testing.Authorization;
-using Monica.WebApi.Crud.Abstractions;
 using NSubstitute;
 using Xunit;
 
@@ -52,12 +51,8 @@ public sealed class BuildingBlockCatalogTests
     [InlineData(typeof(PrioritySeederHostedService), "Prefix: Seeder")]
     [InlineData(typeof(HostedServicePoll), "Prefix: BackgroundService")]
     [InlineData(typeof(BackgroundServiceConnection), "Prefix: HostedService")]
-    [InlineData(typeof(QueryWritesOrder), "Prefix: Command")]
-    [InlineData(typeof(CommandReadsOrder), "Prefix: Query")]
-    [InlineData(typeof(Query<int>), "followed by a purpose")]
-    [InlineData(typeof(AnnotatedRequest), "Prefix: Command or Query")]
-    [InlineData(typeof(QueryHandlerApplyOrder), "Prefix: CommandHandler")]
-    [InlineData(typeof(CommandHandlerReadEnvelope), "Prefix: QueryHandler")]
+    [InlineData(typeof(ApprovalResource), "Prefix: Operation")]
+    [InlineData(typeof(IApprovalEndpoint), "Prefix: IContract")]
     public void DefaultNamingRule_WhenGlobalStrict_ShouldRejectInvalidName(Type type, string expectedRule)
     {
         var exception = Assert.Throws<InvalidOperationException>(() => CreateNamingCatalog(type, BuildingBlockNamingMode.Strict));
@@ -69,11 +64,8 @@ public sealed class BuildingBlockCatalogTests
     [InlineData(typeof(SeederDefaults))]
     [InlineData(typeof(BackgroundServicePoll))]
     [InlineData(typeof(HostedServiceConnection))]
-    [InlineData(typeof(CommandApply))]
-    [InlineData(typeof(QueryDownload))]
-    [InlineData(typeof(QueryReadEnvelope))]
-    [InlineData(typeof(CommandHandlerApply))]
-    [InlineData(typeof(QueryHandlerDownload))]
+    [InlineData(typeof(OperationApproval))]
+    [InlineData(typeof(IContractApproval))]
     public void DefaultNamingRule_WhenPurposeMatchesContract_ShouldAcceptName(Type type)
     {
         var unit = CreateNamingCatalog(type, BuildingBlockNamingMode.Strict).GetAll().Single();
@@ -81,12 +73,11 @@ public sealed class BuildingBlockCatalogTests
     }
 
     [Fact]
-    public void HandlerNaming_WhenCommandUsesQueryName_ShouldRetainCommandIdentityInWarningMode()
+    public void OperationNaming_WhenPrefixIsMissing_ShouldRetainOperationIdentityInWarningMode()
     {
-        var catalog = CreateNamingCatalog(typeof(QueryHandlerApplyOrder), BuildingBlockNamingMode.Warning);
-        var handler = Assert.Single(catalog.GetAll<ApplicationRequestHandlerBuildingBlock>());
-        Assert.True(handler.IsCommand);
-        Assert.Contains(handler.Alerts, alert => alert.Source == "NamingConvention" && alert.Level == EAlertLevel.Warning);
+        var catalog = CreateNamingCatalog(typeof(ApprovalResource), BuildingBlockNamingMode.Warning);
+        var operation = Assert.Single(catalog.GetAll<OperationBuildingBlock>());
+        Assert.Contains(operation.Alerts, alert => alert.Source == "NamingConvention" && alert.Level == EAlertLevel.Warning);
     }
 
     [Fact]
@@ -176,44 +167,44 @@ public sealed class BuildingBlockCatalogTests
     }
 
     [Fact]
-    public void Discovery_WhenHandlerUsesNativeRequest_ShouldLinkItsRequestContract()
+    public async Task Discovery_WhenOperationImplementsContract_ShouldRetainMethodsRequirementsAndDependencies()
     {
-        var catalog = CreateCatalog(typeof(QueryDownload), typeof(QueryHandlerDownload));
-        var request = catalog.FindByFullName<RequestDtoBuildingBlock>(typeof(QueryDownload).FullName);
-        var service = catalog.FindByFullName<ApplicationRequestHandlerBuildingBlock>(typeof(QueryHandlerDownload).FullName)!;
+        var catalog = CreateCatalog(typeof(IContractApproval), typeof(OperationApproval),
+            typeof(DependencyDomainService), typeof(DomainApprovalCaller));
+        var contract = Assert.Single(catalog.GetAll<ApplicationContractBuildingBlock>());
+        var operation = Assert.Single(catalog.GetAll<OperationBuildingBlock>());
+        Assert.Equal(BuildingBlockKind.ApplicationContract, contract.Kind);
+        Assert.Equal(BuildingBlockKind.Operation, operation.Kind);
+        Assert.Empty(contract.ExecutionPoints);
+        Assert.Equal([ApplicationExecutionPoints.Operation.Value], operation.ExecutionPoints);
 
-        request.Should().NotBeNull();
-        service.Dependencies.Should().Contain(request!);
-        service.Alerts.Should().NotContain(alert => alert.Source == "RequestTypeAssociation");
-        service.ResponseType.Should().Be(typeof(byte[]));
-    }
+        var approval = Assert.Single(contract.Methods, method => method.MethodName == nameof(IContractApproval.ApproveAsync));
+        Assert.Equal(typeof(Task<Result>), approval.ReturnType);
+        Assert.Equal([typeof(ApprovalInput), typeof(CancellationToken)], approval.Parameters.Select(parameter => parameter.ParameterType));
+        Assert.Equal(["ORD-APPROVE"], approval.RequirementIds);
 
-    [Theory]
-    [InlineData(typeof(QueryHandlerDownload), typeof(QueryDownload), typeof(byte[]))]
-    [InlineData(typeof(QueryHandlerReadText), typeof(QueryReadText), typeof(Result<string>))]
-    [InlineData(typeof(CommandHandlerApply), typeof(CommandApply), typeof(Result))]
-    [InlineData(typeof(QueryHandlerReadEnvelope), typeof(QueryReadEnvelope), typeof(CustomResponse))]
-    public void Discovery_WhenHandlerDeclaresResponse_ShouldRetainExactMediatorContract(
-        Type handlerType, Type requestType, Type responseType)
-    {
-        var catalog = CreateCatalog(handlerType, requestType);
+        var approveImplementation = Assert.Single(operation.Methods, method => method.MethodName == nameof(OperationApproval.ApproveAsync));
+        var history = Assert.Single(operation.Methods, method => method.MethodName == nameof(OperationApproval.GetApprovalAsync));
+        Assert.Equal(["ORD-LOCAL-APPROVE"], approveImplementation.RequirementIds);
+        Assert.Equal(["ORD-READ"], history.RequirementIds);
+        Assert.Equal(typeof(Task<Result<int>>), history.ReturnType);
+        Assert.Equal(["ORD-LOCAL-APPROVE", "ORD-READ"], operation.RequirementIds.OrderBy(id => id));
+        Assert.Contains(operation.Dependencies, unit => unit.ClrType == typeof(DependencyDomainService));
+        Assert.Contains(catalog.FindByFullName(typeof(DomainApprovalCaller).FullName)!.Dependencies,
+            unit => unit.ClrType == typeof(IContractApproval));
 
-        var handler = catalog.GetAll<ApplicationRequestHandlerBuildingBlock>().Should().ContainSingle().Which;
-        handler.Kind.Should().Be(BuildingBlockKind.ApplicationRequestHandler);
-        handler.RequestType.Should().Be(requestType);
-        handler.ResponseType.Should().Be(responseType);
-        handler.ExecutionPoints.Should().Equal(MediatorExecutionPoints.Request.Value);
-        handler.Dependencies.Should().ContainSingle(unit => unit.ClrType == requestType);
+        var detail = await CreateService(catalog).GetDetailAsync(typeof(OperationApproval).FullName!,
+            TestContext.Current.CancellationToken);
+        var method = Assert.Single(detail.Methods, item => item.Name == nameof(OperationApproval.GetApprovalAsync));
+        Assert.Equal(["ORD-READ"], method.RequirementIds);
     }
 
     [Fact]
-    public void Discovery_WhenOnlyApplicationInfrastructureBaseIsPresent_ShouldNotClaimRequestExecution()
+    public void Discovery_WhenOnlyUnannotatedApplicationTypesArePresent_ShouldSkipThem()
     {
-        var catalog = CreateCatalog(typeof(CommonApplicationInfrastructure), typeof(PriorityCrudApplicationService));
+        var catalog = CreateCatalog(typeof(ApprovalInput), typeof(CommonApplicationInfrastructure));
 
-        catalog.FindByFullName(typeof(CommonApplicationInfrastructure).FullName).Should().BeNull();
-        catalog.GetAll<ApplicationRequestHandlerBuildingBlock>().Should().BeEmpty();
-        catalog.GetAll<CrudApplicationServiceBuildingBlock>().Should().ContainSingle();
+        Assert.Empty(catalog.GetAll());
     }
 
     [Theory]
@@ -246,9 +237,9 @@ public sealed class BuildingBlockCatalogTests
     [Fact]
     public void Discovery_normalizes_explicit_metadata_and_requirement_identifiers()
     {
-        var catalog = CreateCatalog(typeof(AnnotatedRequest), typeof(InheritedMetadataRequest));
+        var catalog = CreateCatalog(typeof(OperationAnnotated), typeof(OperationInheritedMetadata));
 
-        var unit = catalog.FindByFullName(typeof(AnnotatedRequest).FullName);
+        var unit = catalog.FindByFullName(typeof(OperationAnnotated).FullName);
 
         unit.Should().NotBeNull();
         unit!.HasExplicitMetadata.Should().BeTrue();
@@ -259,7 +250,7 @@ public sealed class BuildingBlockCatalogTests
         unit.RequirementIds.Should().Equal("ord-req-001", "ORD-REQ-002");
         unit.Alerts.Should().BeEmpty();
 
-        var inheritedUnit = catalog.FindByFullName(typeof(InheritedMetadataRequest).FullName);
+        var inheritedUnit = catalog.FindByFullName(typeof(OperationInheritedMetadata).FullName);
         inheritedUnit.Should().NotBeNull();
         inheritedUnit!.HasExplicitMetadata.Should().BeFalse();
         inheritedUnit.MetadataTitle.Should().BeNull();
@@ -268,14 +259,14 @@ public sealed class BuildingBlockCatalogTests
     [Fact]
     public void Discovery_records_warnings_for_malformed_explicit_annotations()
     {
-        var catalog = CreateCatalog(typeof(MalformedRequest));
+        var catalog = CreateCatalog(typeof(OperationMalformed));
 
-        var unit = catalog.FindByFullName(typeof(MalformedRequest).FullName);
+        var unit = catalog.FindByFullName(typeof(OperationMalformed).FullName);
 
         unit.Should().NotBeNull();
         unit!.HasExplicitMetadata.Should().BeTrue();
         unit.MetadataTitle.Should().BeNull();
-        unit.Title.Should().Be(nameof(MalformedRequest));
+        unit.Title.Should().Be(nameof(OperationMalformed));
         unit.Tags.Should().Equal("valid");
         unit.RequirementIds.Should().BeEmpty();
         unit.Alerts.Select(alert => alert.Source).Should().BeEquivalentTo(
@@ -288,12 +279,12 @@ public sealed class BuildingBlockCatalogTests
     public void Discovery_preserves_specific_category_priority_for_multi_role_types()
     {
         var catalog = CreateCatalog(
-            typeof(PriorityCrudApplicationService),
+            typeof(OperationPriorityDomainService),
             typeof(PrioritySeederHostedService));
 
         catalog.GetAll().Should().HaveCount(2);
-        catalog.FindByFullName(typeof(PriorityCrudApplicationService).FullName)
-            .Should().BeOfType<CrudApplicationServiceBuildingBlock>();
+        catalog.FindByFullName(typeof(OperationPriorityDomainService).FullName)
+            .Should().BeOfType<OperationBuildingBlock>();
         catalog.FindByFullName(typeof(PrioritySeederHostedService).FullName)
             .Should().BeOfType<SeederBuildingBlock>();
     }
@@ -459,15 +450,15 @@ public sealed class BuildingBlockCatalogTests
         readBeforePublish.Should().Throw<InvalidOperationException>()
             .WithMessage("*discovery has not completed*");
 
-        plan.Publish([CreateShape(typeof(AnnotatedRequest))]);
+        plan.Publish([CreateShape(typeof(OperationAnnotated))]);
         plan.GetRequiredSnapshot().Should().ContainSingle(shape =>
-            shape.Type == typeof(AnnotatedRequest));
+            shape.Type == typeof(OperationAnnotated));
 
-        Action publishAgain = () => plan.Publish([CreateShape(typeof(ResolverRequest))]);
+        Action publishAgain = () => plan.Publish([CreateShape(typeof(OperationResolver))]);
         publishAgain.Should().Throw<InvalidOperationException>()
             .WithMessage("*published more than once*");
         plan.GetRequiredSnapshot().Should().ContainSingle(shape =>
-            shape.Type == typeof(AnnotatedRequest));
+            shape.Type == typeof(OperationAnnotated));
     }
 
     [Fact]
@@ -488,7 +479,7 @@ public sealed class BuildingBlockCatalogTests
     [Fact]
     public async Task Detail_resolves_each_requirement_independently_and_rejects_unsafe_links()
     {
-        var catalog = CreateCatalog(typeof(ResolverRequest));
+        var catalog = CreateCatalog(typeof(OperationResolver));
         var resolver = new TestRequirementLinkResolver(requirementId => requirementId switch
         {
             "REQ-RESOLVED" => new BuildingBlockRequirementLink("Resolved requirement", "/requirements/REQ-RESOLVED"),
@@ -498,7 +489,7 @@ public sealed class BuildingBlockCatalogTests
         var service = CreateService(catalog, resolver);
 
         var detail = await service.GetDetailAsync(
-            typeof(ResolverRequest).FullName!,
+            typeof(OperationResolver).FullName!,
             TestContext.Current.CancellationToken);
 
         detail.Requirements.Should().HaveCount(3);
@@ -651,7 +642,8 @@ public sealed class BuildingBlockCatalogTests
     [BuildingBlockRequirement(" ord-req-001 ")]
     [BuildingBlockRequirement("ORD-REQ-001")]
     [BuildingBlockRequirement("ORD-REQ-002")]
-    public sealed class AnnotatedRequest : IResultRequest
+    [OperationGroup]
+    public sealed class OperationAnnotated
     {
     }
 
@@ -660,13 +652,15 @@ public sealed class BuildingBlockCatalogTests
     {
     }
 
-    public sealed class InheritedMetadataRequest : MetadataBase, IResultRequest
+    [OperationGroup]
+    public sealed class OperationInheritedMetadata : MetadataBase
     {
     }
 
     [BuildingBlockMetadata(" ", Tags = ["", " valid "])]
     [BuildingBlockRequirement(" ")]
-    public sealed class MalformedRequest : IResultRequest
+    [OperationGroup]
+    public sealed class OperationMalformed
     {
     }
 
@@ -687,13 +681,15 @@ public sealed class BuildingBlockCatalogTests
     [BuildingBlockRequirement("REQ-RESOLVED")]
     [BuildingBlockRequirement("REQ-UNSAFE")]
     [BuildingBlockRequirement("REQ-FAILED")]
-    public sealed class ResolverRequest : IResultRequest
+    [OperationGroup]
+    public sealed class OperationResolver
     {
     }
 
-    public sealed class PriorityCrudApplicationService : ApplicationService, ICrudApplicationService;
+    [OperationGroup]
+    public sealed class OperationPriorityDomainService : DomainService;
 
-    public sealed class CommonApplicationInfrastructure : ApplicationService;
+    public sealed class CommonApplicationInfrastructure;
 
     [BuildingBlockMetadata("Changed payload")]
     public sealed class EventChanged<T> : DomainEvent
@@ -738,56 +734,13 @@ public sealed class BuildingBlockCatalogTests
             => Task.CompletedTask;
     }
 
-    public sealed class QueryDownload : IRequest<byte[]>, global::Monica.Core.Mediator.IQueryRequest;
+    [OperationGroup]
+    public sealed class ApprovalResource;
 
-    public sealed class QueryHandlerDownload : ApplicationRequestHandler<QueryDownload, byte[]>
+    public sealed class DomainApprovalCaller(IContractApproval approval) : DomainService
     {
-        public override Task<byte[]> Handle(QueryDownload request, CancellationToken cancellationToken) => Task.FromResult(Array.Empty<byte>());
-    }
-
-    public abstract class ProjectRequestHandler<TRequest, TResponse> : ApplicationRequestHandler<TRequest, TResponse>
-        where TRequest : IRequest<TResponse>;
-
-    public sealed record QueryReadText : IQuery<string>;
-
-    public sealed class QueryHandlerReadText : ProjectRequestHandler<QueryReadText, Result<string>>
-    {
-        public override Task<Result<string>> Handle(QueryReadText request, CancellationToken cancellationToken)
-            => Task.FromResult(Result.Success("text"));
-    }
-
-    public sealed record CommandApply : ICommand;
-
-    public sealed record QueryWritesOrder : ICommand;
-    public sealed record CommandReadsOrder : IQuery<int>;
-    public sealed record Query<T> : IQuery<int>;
-
-    public sealed class QueryHandlerApplyOrder : ApplicationRequestHandler<QueryWritesOrder, Result>
-    {
-        public override Task<Result> Handle(QueryWritesOrder request, CancellationToken token) => Task.FromResult(Result.Success());
-    }
-
-    public sealed record QueryReadDetails : IRequest<CustomResponse>;
-
-    public sealed class CommandHandlerReadEnvelope : ApplicationRequestHandler<QueryReadDetails, CustomResponse>
-    {
-        public override Task<CustomResponse> Handle(QueryReadDetails request, CancellationToken token) => Task.FromResult(new CustomResponse("test"));
-    }
-
-    public sealed class CommandHandlerApply : ApplicationRequestHandler<CommandApply, Result>
-    {
-        public override Task<Result> Handle(CommandApply request, CancellationToken cancellationToken)
-            => Task.FromResult(Result.Success());
-    }
-
-    public sealed record CustomResponse(string Value);
-
-    public sealed record QueryReadEnvelope : IRequest<CustomResponse>;
-
-    public sealed class QueryHandlerReadEnvelope : ApplicationRequestHandler<QueryReadEnvelope, CustomResponse>
-    {
-        public override Task<CustomResponse> Handle(QueryReadEnvelope request, CancellationToken cancellationToken)
-            => Task.FromResult(new CustomResponse("custom"));
+        public Task<Result> ApproveAsync(ApprovalInput input, CancellationToken cancellationToken)
+            => approval.ApproveAsync(input, cancellationToken);
     }
 
     public sealed class SeederDefaults : ISeeder
@@ -876,4 +829,35 @@ public sealed class BuildingBlockCatalogTests
             return ValueTask.FromResult(resolve(requirementId));
         }
     }
+}
+
+
+[ApplicationContract("Ordering", "ordering.resource-query-probe")]
+public interface IApprovalEndpoint;
+
+[ApplicationContract("Ordering", "ordering.resource-query-probe")]
+public interface IContractApproval
+{
+    [CommandOperation]
+    [LocalOnly]
+    [BuildingBlockRequirement("ORD-APPROVE")]
+    Task<Result> ApproveAsync(ApprovalInput input, CancellationToken cancellationToken);
+}
+
+public sealed record ApprovalInput(int Id);
+
+[OperationGroup("approval")]
+public sealed class OperationApproval(BuildingBlockCatalogTests.DependencyDomainService domain) : IContractApproval
+{
+    public BuildingBlockCatalogTests.DependencyDomainService Domain { get; } = domain;
+
+    [BuildingBlockRequirement("ORD-LOCAL-APPROVE")]
+    public Task<Result> ApproveAsync(ApprovalInput input, CancellationToken cancellationToken)
+        => Task.FromResult(Result.Success());
+
+    [QueryOperation]
+    [PublicHttp(ApiHttpMethod.Get, "{id}")]
+    [BuildingBlockRequirement("ORD-READ")]
+    public Task<Result<int>> GetApprovalAsync(int id, CancellationToken cancellationToken)
+        => Task.FromResult(Result.Success(id));
 }

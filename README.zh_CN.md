@@ -40,15 +40,20 @@ dotnet run --project examples/Monica.ReferenceApplication/src/AppHost/Monica.Ref
 
 ## 明天把报表拆出去，调用方要改吗？
 
-订单应用需要统计草稿数量。这项查询只供内部调用，并且必须由报表角色执行。两个决定都写在请求上。
+订单应用需要统计草稿数量。[报表契约](examples/Monica.ReferenceApplication/src/Shared/Platform.Protocol/PublishedLanguages/DomainOrdering/Contracts/IContractOrderReports.cs)把查询限定为内部调用，并要求由已激活的报表角色执行。
 
 ```csharp
-[ApplicationOperation]
-[RunOnRole(ReferenceRoles.OrderingReporting)]
-public sealed record QueryGetOrderBacklog : IQuery<OrderBacklogDto>;
+[ApplicationContract(ReferenceDomains.Ordering, ReferenceRoles.OrderingReporting)]
+public interface IContractOrderReports
+{
+    [QueryOperation(Placement = OperationPlacement.ActiveOwner), InternalOperation]
+    [RequirePermission("Ordering.ReadBacklog")]
+    Task<Result<OrderBacklogDto>> GetOrderBacklogAsync(
+        QueryGetOrderBacklog request, CancellationToken cancellationToken = default);
+}
 ```
 
-合并部署或拆分部署，[调用方](examples/Monica.ReferenceApplication/src/Domains/Ordering/Roles.Ordering/DomainServices/DomainOrderBacklog.cs)都使用生成的 `IOrderingQueryApi` 调用同一个方法。[处理器](examples/Monica.ReferenceApplication/src/Domains/Ordering/Roles.Ordering.Reporting/HandlersQuery/QueryHandlerGetOrderBacklog.cs)检查 `ReadOrderBacklog` 权限。[这项请求](examples/Monica.ReferenceApplication/src/Shared/Platform.Protocol/PublishedLanguages/DomainOrdering/Requests/QueryGetOrderBacklog.cs)不会出现在公开 API 描述中。
+合并或拆分部署时，[调用方](examples/Monica.ReferenceApplication/src/Domains/Ordering/Roles.Ordering/DomainServices/DomainOrderBacklog.cs)都注入 `IContractOrderReports` 并调用同一个方法。执行前检查 `Ordering.ReadBacklog` 权限。内部查询不出现在公开 API 描述中。
 
 宿主配置好角色、接收端、传输和调用方信任后，可以用[行为测试](tests/Test.Monica.Reference.Api/Composition/InternalOperationTests.cs)核对三条路径。
 
@@ -88,4 +93,4 @@ dotnet test tests/Test.Monica.Reference.Api --filter FullyQualifiedName~Internal
 
 [文档](https://monica.dpdns.org/zh-CN) · [只读 API](https://api.monica.dpdns.org/) · [更新日志](CHANGELOG.md) · [参与贡献](CONTRIBUTING.md) · [问题反馈](https://github.com/Tairitsua/Monica/issues) · [讨论](https://github.com/Tairitsua/Monica/discussions) · [安全](SECURITY.md)
 
-Monica 使用 [MIT 许可证](LICENSE.txt)。少量模块的设计参考了 [ABP Framework](https://github.com/abpframework/abp)（LGPL-3.0）。直接改编的代码保留原始声明。Monica 为独立项目，与 ABP 无隶属关系。
+Monica 使用 [MIT 许可证](LICENSE.txt)。项目历史与第三方组件说明见[第三方声明](THIRD-PARTY-NOTICES.md)。

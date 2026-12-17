@@ -13,11 +13,9 @@ public class ModuleWebApi : MonicaModule<ModuleWebApiOption>
     public override void Describe(ModuleDescriptor module)
     {
         module.Require<ModuleApplication>();
-        module.Require<ModuleAutoControllers>();
-        module.Require<ModuleModelQuery>();
+        module.Require<ModuleApplicationEndpoints>();
         module.Require<ModuleDependencyInjection>();
         module.Require<ModuleSwagger>();
-        module.Require<ModuleMediator>();
     }
 }
 

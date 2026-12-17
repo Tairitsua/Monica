@@ -11,20 +11,18 @@ internal static class BuildingBlockPresentation
 
     internal static (string Layer, string Icon, int Stratum, bool Complex, bool Entry) Kind(BuildingBlockKind kind) => kind switch
     {
-        BuildingBlockKind.HttpApi => ("app", MoIcons.Globe, 0, true, true),
         BuildingBlockKind.GrpcApi => ("app", MoIcons.Plug, 0, true, true),
         BuildingBlockKind.RecurringJob => ("app", MoIcons.History, 0, true, true),
         BuildingBlockKind.TriggeredJob => ("app", MoIcons.Clock, 0, true, true),
         BuildingBlockKind.HostedService => ("app", MoIcons.HardHat, 0, true, true),
         BuildingBlockKind.Seeder => ("app", MoIcons.Sprout, 0, false, true),
         BuildingBlockKind.DistributedEventHandler => ("messaging", MoIcons.CalendarCheck, 0, true, true),
-        BuildingBlockKind.ApplicationRequestHandler => ("app", MoIcons.Briefcase, 1, true, false),
-        BuildingBlockKind.CrudApplicationService => ("app", MoIcons.NotebookEdit, 1, true, true),
+        BuildingBlockKind.Operation => ("app", MoIcons.Briefcase, 1, true, false),
+        BuildingBlockKind.ApplicationContract => ("app", MoIcons.NotebookEdit, 1, true, true),
         BuildingBlockKind.LocalEventHandler => ("messaging", MoIcons.CalendarDays, 1, true, false),
         BuildingBlockKind.DomainEvent => ("messaging", MoIcons.Calendar, 2, false, false),
         BuildingBlockKind.EventBus => ("messaging", MoIcons.Network, 2, false, false),
         BuildingBlockKind.DomainService => ("domain", MoIcons.Building, 2, true, false),
-        BuildingBlockKind.RequestDto => ("domain", MoIcons.Braces, 2, false, false),
         BuildingBlockKind.Actor => ("domain", MoIcons.User, 2, true, false),
         BuildingBlockKind.Repository => ("domain", MoIcons.Database, 3, false, false),
         BuildingBlockKind.Entity => ("domain", MoIcons.Table, 4, false, false),

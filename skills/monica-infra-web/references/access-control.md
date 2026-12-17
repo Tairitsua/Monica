@@ -40,7 +40,7 @@ Names are case-insensitive across the host. Conflicting declarations fail startu
 
 `EvaluateAvailabilityAsync` returns `RequiresResource` only when the caller still needs to supply a resource for the decision. A denied or unconfigured rule already has a final outcome. It returns `Denied` even when a mandatory resource is missing. The compiled resource mode still applies to endpoint validation.
 
-Use `[RequirePermission("Orders.View")]` on a handler, MVC controller or action, or `.RequirePermission("Orders.View")` on a Minimal API. MVC authorization runs in middleware. Generated HTTP receivers and local calls enforce the handler's attributes in the execution pipeline. Do not combine a permission attribute with `[AllowAnonymous]` or apply a resource-free permission gate when the effective policy requires an object.
+Use `[RequirePermission("Orders.View")]` on an operation method or application contract. Local and HTTP operation calls enforce the combined declaration and implementation policies in the execution pipeline. `[AllowAnonymous]` admits an explicitly public operation. Use `.RequirePermission("Orders.View")` on a host-owned Minimal API endpoint. When the effective policy requires a resource, evaluate it with the loaded object.
 
 For resource checks, map the endpoint with `.AuthorizeInFacade("Orders.Delete")`. This records ownership only. In the facade or handler, load the resource and enforce access before returning protected data or mutating state.
 

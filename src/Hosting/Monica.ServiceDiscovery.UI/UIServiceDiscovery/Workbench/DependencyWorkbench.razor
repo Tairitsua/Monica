@@ -180,13 +180,13 @@
     private static readonly string[] Layouts = ["layered", "radial", "force"];
     private static readonly (string Key, MoVisualRole Role)[] Filters =
     [
-        ("remote", MoVisualRole.Primary), ("runonrole", MoVisualRole.Info),
+        ("remote", MoVisualRole.Primary), ("active-owner", MoVisualRole.Info),
         ("risk", MoVisualRole.Error), ("local", MoVisualRole.Neutral)
     ];
     private static readonly (string Route, string Role, string Label)[] Reasons =
     [
-        ("remote-runonrole", "primary", "depReasonRemoteRunOn"), ("remote-artifact", "third", "depReasonRemoteArtifact"),
-        ("local-runonrole", "info", "depReasonLocalRunOn"), ("local-ordinary", "neutral", "depReasonOrdinary"), ("risk", "error", "depReasonRisk")
+        ("remote-active-owner", "primary", "depReasonRemoteActiveOwner"), ("remote-artifact", "third", "depReasonRemoteArtifact"),
+        ("local-active-owner", "info", "depReasonLocalActiveOwner"), ("local-ordinary", "neutral", "depReasonOrdinary"), ("risk", "error", "depReasonRisk")
     ];
     private DiscoveryEvidence Evidence => Workbench.Evidence!;
     private bool Available => Evidence.Topology.IsAvailable;
@@ -218,7 +218,7 @@
     private IReadOnlyList<DiscoverySignature.Fact> Facts =>
     [
         new("primary", T("depFactRemote"), Count(RemoteCalls), T("depFactRemoteSub", _pairs.Count(pair => pair.Remote))),
-        new("info", T("depFactRunOnRole"), Count(_pairs.Sum(pair => pair.Calls.Count(call => call.Definition.RequiredRole is not null))), T("depFactRunOnRoleSub", _pairs.Count(pair => Matches(pair, "runonrole")))),
+        new("info", T("depFactActiveOwner"), Count(_pairs.Sum(pair => pair.Calls.Count(call => call.Definition.RequiredRole is not null))), T("depFactActiveOwnerSub", _pairs.Count(pair => Matches(pair, "active-owner")))),
         new("neutral", T("depFactLocalOrdinary"), Count(_pairs.Count(pair => Matches(pair, "local"))), T("depFactLocalOrdinarySub")),
         new(_pairs.Any(pair => pair.Severity > 0) ? "error" : "success", T("depFactRisk"), Count(_pairs.Count(pair => pair.Severity > 0)), T("depFactRiskSub",
             _pairs.Count(pair => pair.Calls.Any(call => call.Risk == "target-faulted")),
@@ -269,7 +269,7 @@
             {
                 pair.Key, SourceId = pair.Source, TargetId = pair.Target, Count = pair.Calls.Count, EdgeIndex = index,
                 Routing = Dominant(pair).Route, RoutingLabel = T("depRoutingLabels:" + Dominant(pair).Route),
-                Role = PairRole(pair), IsRealRemote = pair.Remote, RunOnRoleCalls = pair.Calls.Count(call => call.Definition.RequiredRole is not null),
+                Role = PairRole(pair), IsRealRemote = pair.Remote, ActiveOwnerCalls = pair.Calls.Count(call => call.Definition.RequiredRole is not null),
                 HasRisk = pair.Severity > 0, HasReverse = _pairById.ContainsKey($"{pair.Target}→{pair.Source}")
             }).ToArray(),
             Layout, Granularity = Roles ? "role" : "domain", FocusDomain = Focus, SelectedPairKey = Pair,
@@ -305,7 +305,7 @@
     private static bool Matches(CallPair pair, string filter) => filter switch
     {
         "all" => true, "remote" => pair.Remote, "risk" => pair.Severity > 0,
-        "runonrole" => pair.Calls.Any(call => call.Definition.RequiredRole is not null),
+        "active-owner" => pair.Calls.Any(call => call.Definition.RequiredRole is not null),
         "local" => pair.Calls.Any(call => call.Route == "local-ordinary"),
         _ => pair.Calls.Any(call => call.Route == filter)
     };
@@ -352,7 +352,7 @@
         </div>
         <div class="sv-dock-card-meta">
             @CompactRoute(dominant)
-            @if (constrained > 0) { <span class="sv-runon-tag mono">[RunOnRole] ×@constrained</span> }
+            @if (constrained > 0) { <span class="sv-active-owner-tag mono">@T("activeOwnerCount", constrained)</span> }
             <div class="sv-dep-hosts mono">
                 @Hosts(pair.Calls.Select(call => call.SourceApp))
                 <span class="sv-dep-arrow" aria-hidden="true">→</span>
@@ -366,18 +366,18 @@
                     @foreach (var call in pair.Calls)
                     {
                         <li class="sv-dock-ev">
-                            <div class="sv-dock-ev-top mono"><span class="sv-dock-ev-op" title="@call.Definition.Operation">@ShortName(call.Definition.Operation)</span>@CompactRoute(call)</div>
+                            <div class="sv-dock-ev-top mono"><span class="sv-dock-ev-op">@call.Definition.Operation</span>@CompactRoute(call)</div>
                             <div class="sv-dock-ev-contract mono">
                                 <span class="sv-dock-ev-roles"><span>@(call.SourceRole ?? call.SourceDomain)</span><span aria-hidden="true">→</span><b>@call.TargetRole</b></span>
-                                @if (call.Definition.RequiredRole is { } required) { <span class="sv-runon-tag">[RunOnRole(@required)]</span> }
-                                else { <span class="sv-ord-tag">@T(call.Route == "remote-artifact" ? "depOmittedArtifactTag" : "ordinaryContract")</span> }
+                                @if (call.Definition.RequiredRole is { } required) { <span class="sv-active-owner-tag">@T("activeOwnerRole", required)</span> }
+                                else { <span class="sv-ord-tag">@T(call.Route == "remote-artifact" ? "depOmittedArtifactTag" : "localFirstPlacement")</span> }
                             </div>
                             <div class="sv-dock-ev-verdict">
                                 <span>@T("routesVerdict:" + call.Route)
                                     @if (call.TargetApp is { } target) { <code>@target</code> }
                                 </span>
                                 @if (call.Remote) { <span>@T("targetInstanceEvidence", call.TargetInstances)</span> }
-                                @if (call.Route == "local-runonrole") { <span>@T("splitImpact")</span> }
+                                @if (call.Route == "local-active-owner") { <span>@T("splitImpact")</span> }
                                 @if (Workbench.CanOpenRoleHealth && call.Risk == "target-faulted" && Evidence.RoleById.GetValueOrDefault(call.TargetRole)?.Local is not null)
                                 {
                                     <a class="sv-rcall-health-link" href="@Workbench.Link(DiscoveryWorkbench.ROLE_HEALTH, ("role", call.TargetRole))">@T("openLocalRoleHealth")<MoIcon Icon="@MoIcons.ArrowUpRight" Size="12px" /></a>

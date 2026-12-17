@@ -172,7 +172,7 @@
         {
             var active = _hasFocus ? _focused : _hovered ?? _focused;
             var focus = _lanes[active];
-            var point = TimingAssessment.Point(focus.OperationKey);
+            var point = TimingAssessment.Point(focus.OperationKey, focus.ExecutionPoint);
             var refRatio = _mean / _driftAxis.Ceiling;
             <div class="et-drift" role="region" aria-label="@L["Design:BenchTitle"]">
                 <header class="et-band-head">
@@ -210,10 +210,10 @@
                            href="@Url(item.OperationKey, null)" role="option" aria-selected="@(index == _focused ? "true" : "false")" tabindex="@(index == _focused ? 0 : -1)"
                            data-lane @onfocus="@(() => Select(index))" @onblur="@(() => _hasFocus = false)" @onmouseenter="@(() => _hovered = index)">
                             <span class="et-lane-id">
-                                <span class="et-lane-name" title="@item.DisplayName"><i class="et-point-dot mo-vl-role--@TimingAssessment.PointRole(item.OperationKey)"></i><b>@TimingAssessment.NameParts(item.DisplayName).Leaf</b></span>
+                                <span class="et-lane-name" title="@item.DisplayName"><i class="et-point-dot mo-vl-role--@TimingAssessment.PointRole(item.OperationKey, item.ExecutionPoint)"></i><b>@TimingAssessment.NameParts(item.DisplayName).Leaf</b></span>
                                 <span class="et-lane-sub">
                                     <span class="et-mono">@L["Design:BenchReadoutSamples", item.ExecutionCount.ToString("N0")]</span>
-                                    @if (_collisions.Contains(item.DisplayName)) { <span class="et-mini-tag et-mono mo-vl-role--neutral">@TimingAssessment.Point(item.OperationKey)</span> }
+                                    @if (_collisions.Contains(item.DisplayName)) { <span class="et-mini-tag et-mono mo-vl-role--neutral">@TimingAssessment.Point(item.OperationKey, item.ExecutionPoint)</span> }
                                     @if (matching.Any()) { <span class="et-mini-tag mo-vl-role--@(matching.Any(run => run.Lingering) ? "warning" : "info")">@L["Design:PillInFlight", matching.Count()]</span> }
                                 </span>
                             </span>
@@ -242,7 +242,7 @@
                     }
                 </div>
                 <div class="et-readout">
-                    <div class="et-readout-id"><i class="et-point-dot mo-vl-role--@TimingAssessment.PointRole(focus.OperationKey)"></i><strong title="@focus.DisplayName">@TimingAssessment.NameParts(focus.DisplayName).Leaf</strong><span class="et-readout-point et-mono" title="@point">@point</span></div>
+                    <div class="et-readout-id"><i class="et-point-dot mo-vl-role--@TimingAssessment.PointRole(focus.OperationKey, focus.ExecutionPoint)"></i><strong title="@focus.DisplayName">@TimingAssessment.NameParts(focus.DisplayName).Leaf</strong><span class="et-readout-point et-mono" title="@point">@point</span></div>
                     <div class="et-readout-stats et-mono">
                         <span>@L["Design:BenchColMean"] <b>@TimingAssessment.Milliseconds(focus.AverageDurationMs)</b></span>
                         <span>@L["Design:BenchColLatest"] <b class="et-readout-ink mo-vl-role--@TimingAssessment.DriftRole(TimingAssessment.Drift(focus))">@TimingAssessment.Milliseconds(focus.LastDurationMs)</b></span>

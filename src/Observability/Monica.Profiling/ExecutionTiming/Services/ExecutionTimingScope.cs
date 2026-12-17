@@ -14,7 +14,8 @@ public sealed class ExecutionTimingScope : ExecutionTimingRecorder
         Guid? invocationId,
         string? description,
         ILogger logger,
-        IExecutionTimingCoordinator coordinator)
+        IExecutionTimingCoordinator coordinator,
+        string? executionPoint = null)
         : base(
             operationKey,
             displayName,
@@ -22,7 +23,8 @@ public sealed class ExecutionTimingScope : ExecutionTimingRecorder
             logger,
             coordinator,
             invocationId,
-            stopOnDispose: true)
+            stopOnDispose: true,
+            executionPoint: executionPoint)
     {
         Start();
     }

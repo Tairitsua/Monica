@@ -6,12 +6,10 @@ namespace Monica.BuildingBlocks.CodeAnalysis.Services;
 
 internal sealed class BuildingBlockSymbolClassifier
 {
-    private const string APPLICATION_SERVICE = "Monica.Application.Abstractions.ApplicationService";
-    private const string APPLICATION_REQUEST_HANDLER = "Monica.Application.Abstractions.ApplicationRequestHandler`2";
+    private const string CONTRACT = "Monica.ApplicationModel.Annotations.ApplicationContractAttribute";
+    private const string OPERATION_GROUP = "Monica.ApplicationModel.Annotations.OperationGroupAttribute";
     private const string DISTRIBUTED_EVENT_HANDLER_EXECUTION_POINT = "eventbus.distributed-handler";
-    private const string CONTROLLER_BASE = "Microsoft.AspNetCore.Mvc.ControllerBase";
     private const string CONFIGURATION_ATTRIBUTE = "Monica.Configuration.Annotations.ConfigurationAttribute";
-    private const string CRUD_APPLICATION_SERVICE = "Monica.WebApi.Crud.Abstractions.ICrudApplicationService";
     private const string DISTRIBUTED_EVENT_HANDLER = "Monica.EventBus.Abstractions.Handlers.IDistributedEventHandler`1";
     private const string DISTRIBUTED_BATCH_EVENT_HANDLER = "Monica.EventBus.Abstractions.Handlers.IDistributedBatchEventHandler`1";
     private const string DOMAIN_EVENT = "Monica.EventBus.Events.IDomainEvent";
@@ -25,11 +23,8 @@ internal sealed class BuildingBlockSymbolClassifier
     private const string HOSTED_SERVICE_STOP_EXECUTION_POINT = "hosted-service.stop";
     private const string HOSTED_SERVICE_WORK_ITEM_EXECUTION_POINT = "hosted-service.work-item";
     private const string LOCAL_EVENT_HANDLER_EXECUTION_POINT = "eventbus.local-handler";
-    private const string MEDIATED_CONTROLLER_ATTRIBUTE = "Monica.Core.Execution.Mvc.MediatedControllerAttribute";
-    private const string MEDIATOR_REQUEST_EXECUTION_POINT = "mediator.request";
     private const string MO_BACKGROUND_SERVICE = "Monica.Core.HostedService.Abstractions.MoBackgroundService";
     private const string MO_HOSTED_SERVICE = "Monica.Core.HostedService.Abstractions.MoHostedService";
-    private const string MVC_ACTION_EXECUTION_POINT = "webapi.mvc-action";
     private const string RECURRING_JOB_EXECUTION_POINT = "jobs.recurring-attempt";
     private const string SEEDER = "Monica.JobScheduler.Seeder.Abstractions.ISeeder";
     private const string SEEDER_RUN_EXECUTION_POINT = "seeder.run";
@@ -37,8 +32,6 @@ internal sealed class BuildingBlockSymbolClassifier
     private const string METADATA_ATTRIBUTE = "Monica.ApplicationModel.Annotations.BuildingBlockMetadataAttribute";
     private const string RECURRING_JOB = "Monica.JobScheduler.Abstractions.RecurringJob";
     private const string REPOSITORY = "Monica.Repository.Persistence.Abstractions.IRepository`1";
-    private const string REQUEST = "Monica.ApplicationModel.Abstractions.IResultRequestBase";
-    private const string NATIVE_REQUEST = "Monica.Core.Mediator.IRequest`1";
     private const string REQUIREMENT_ATTRIBUTE = "Monica.ApplicationModel.Annotations.BuildingBlockRequirementAttribute";
     private const string TRIGGERED_JOB = "Monica.JobScheduler.Abstractions.TriggeredJob`1";
     private const string TRIGGERED_JOB_EXECUTION_POINT = "jobs.triggered-attempt";
@@ -48,7 +41,8 @@ internal sealed class BuildingBlockSymbolClassifier
 
     internal BuildingBlockSymbolCandidate? Classify(INamedTypeSymbol symbol)
     {
-        if (symbol is not { TypeKind: TypeKind.Class, IsAbstract: false, Arity: 0 })
+        if (symbol is not { TypeKind: TypeKind.Class, IsAbstract: false, Arity: 0 }
+            && symbol is not { TypeKind: TypeKind.Interface, Arity: 0 })
         {
             return null;
         }
@@ -119,7 +113,8 @@ internal sealed class BuildingBlockSymbolClassifier
         }
 
         var requirements = NormalizeValues(
-            symbol.GetAttributes()
+            symbol.GetAttributes().Concat(symbol.GetMembers().OfType<IMethodSymbol>()
+                    .SelectMany(method => method.GetAttributes()))
                 .Where(attribute => string.Equals(
                     attribute.AttributeClass?.GetMetadataName(),
                     REQUIREMENT_ATTRIBUTE,
@@ -146,31 +141,16 @@ internal sealed class BuildingBlockSymbolClassifier
 
     private static BuildingBlockTypeClassification? ClassifyType(INamedTypeSymbol symbol)
     {
-        var isApplicationService = symbol.DerivesFrom(APPLICATION_SERVICE);
-        if (isApplicationService && symbol.FindInterface(CRUD_APPLICATION_SERVICE) is not null)
-        {
-            return new(
-                SourceBuildingBlockKind.CrudApplicationService,
-                [MVC_ACTION_EXECUTION_POINT],
-                AnalyzeConstructorDependencies: true);
-        }
+        if (symbol.TypeKind == TypeKind.Interface)
+            return symbol.FindAttribute(CONTRACT, inherit: false) is null
+                ? null : new(SourceBuildingBlockKind.ApplicationContract, [], AnalyzeConstructorDependencies: false);
 
-        if (symbol.FindBaseType(APPLICATION_REQUEST_HANDLER) is not null)
-        {
-            return new(
-                SourceBuildingBlockKind.ApplicationRequestHandler,
-                [MEDIATOR_REQUEST_EXECUTION_POINT],
-                AnalyzeConstructorDependencies: true);
-        }
+        if (symbol.ContainingNamespace.ToDisplayString() == "Monica.Generated")
+            return null;
 
-        if (symbol.DerivesFrom(CONTROLLER_BASE)
-            && symbol.FindInterface(CRUD_APPLICATION_SERVICE) is null)
-        {
-            var executionPoints = symbol.FindAttribute(MEDIATED_CONTROLLER_ATTRIBUTE) is null
-                ? new[] { MVC_ACTION_EXECUTION_POINT }
-                : [];
-            return new(SourceBuildingBlockKind.HttpApi, executionPoints, AnalyzeConstructorDependencies: true);
-        }
+        if (symbol.FindAttribute(OPERATION_GROUP, inherit: false) is not null
+            || symbol.AllInterfaces.Any(type => type.FindAttribute(CONTRACT, inherit: false) is not null))
+            return new(SourceBuildingBlockKind.Operation, ["application.operation"], AnalyzeConstructorDependencies: true);
 
         if (symbol.FindAttribute(CONFIGURATION_ATTRIBUTE, inherit: false) is not null)
         {
@@ -259,11 +239,6 @@ internal sealed class BuildingBlockSymbolClassifier
             return new(SourceBuildingBlockKind.HostedService, executionPoints, AnalyzeConstructorDependencies: true);
         }
 
-        if (symbol.FindInterface(REQUEST) is not null || symbol.FindInterface(NATIVE_REQUEST) is not null)
-        {
-            return new(SourceBuildingBlockKind.RequestDto, [], AnalyzeConstructorDependencies: false);
-        }
-
         return null;
     }
 
@@ -274,13 +249,6 @@ internal sealed class BuildingBlockSymbolClassifier
         var dependencies = new List<BuildingBlockSymbolDependency>();
         switch (classification.Kind)
         {
-            case SourceBuildingBlockKind.ApplicationRequestHandler:
-                var requestHandlerBase = symbol.FindBaseType(APPLICATION_REQUEST_HANDLER);
-                if (requestHandlerBase?.TypeArguments.FirstOrDefault() is INamedTypeSymbol request)
-                {
-                    dependencies.Add(new(request, "BuildingBlock.ApplicationRequestHandler.Request.NotFound"));
-                }
-                break;
             case SourceBuildingBlockKind.DistributedEventHandler:
                 if ((symbol.FindInterface(DISTRIBUTED_EVENT_HANDLER) ?? symbol.FindInterface(DISTRIBUTED_BATCH_EVENT_HANDLER))
                     ?.TypeArguments.FirstOrDefault() is INamedTypeSymbol distributedEvent)

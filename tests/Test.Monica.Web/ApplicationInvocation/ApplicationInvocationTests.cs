@@ -3,6 +3,7 @@ using System.ComponentModel.DataAnnotations;
 using System.Diagnostics.Metrics;
 using System.Net;
 using System.Net.Http.Headers;
+using System.Net.Http.Json;
 using System.Security.Claims;
 using System.Reflection;
 using System.Text;
@@ -13,7 +14,6 @@ using global::ApplicationInvocation.Fixtures;
 using Microsoft.AspNetCore.Hosting.Server;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
-using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -23,13 +23,11 @@ using Microsoft.Extensions.Http;
 using Monica.ApplicationModel.Abstractions;
 using Monica.ApplicationModel.Annotations;
 using Monica.ApplicationModel.Models;
-using Monica.Core.Execution.Mvc;
 using Monica.Configuration.Annotations;
 using Monica.Configuration.Models;
 using Monica.Core.ApplicationRoles;
 using Monica.Core.Execution;
 using Monica.Core.Identity;
-using Monica.Core.Mediator;
 using Monica.Core.Modularity;
 using Monica.Core.Modularity.Abstractions;
 using Monica.Core.Results;
@@ -39,14 +37,15 @@ using Monica.Application.Invocation.Models;
 using Monica.Repository.UnitOfWork.Abstractions;
 using Monica.Repository.UnitOfWork.Models;
 using Monica.Testing.Hosting;
+using Monica.WebApi.ApplicationEndpoints;
 using Xunit;
 
 namespace Test.Monica.ApplicationInvocation;
 
 public sealed class ApplicationInvocationTests
 {
-    private static readonly ApiHttpEndpoint OrdinaryEndpoint = new("POST", "api/v1/Ordering/invocation/ordinary", false, true);
-    private static readonly ApiHttpEndpoint RequiredEndpoint = new("POST", "api/v1/Ordering/invocation/constrained", false, true);
+    private const string ORDINARY_ROUTE = "/api/v1/Ordering/invocation/ordinary";
+    private const string CONSTRAINED_ROUTE = "/api/v1/Ordering/invocation/constrained";
 
     [Theory]
     [InlineData(false)]
@@ -61,8 +60,9 @@ public sealed class ApplicationInvocationTests
         await using var scope = host.CreateScope(token);
         var operation = () => scope.Resolve<IUnitOfWorkManager>().RunAsync(async () =>
         {
-            var result = await scope.Resolve<IApplicationApiInvoker>().InvokeAsync(new QueryOrdinary("query"), OrdinaryEndpoint, token,
-                independent ? ApiTransaction.Independent : ApiTransaction.Shared);
+            var result = await scope.Resolve<IContractInvocation>()
+                .WithTransaction(independent ? ApiTransaction.Independent : ApiTransaction.Shared)
+                .OrdinaryAsync(new QueryOrdinary("query"), token);
             Assert.Equal(ResultStatus.Ok, result.Status);
         }, new UnitOfWorkScopeOptions([typeof(OrderingContext)]), token);
         if (independent) await operation();
@@ -87,8 +87,8 @@ public sealed class ApplicationInvocationTests
         await manager.RunAsync(async () =>
         {
             scope.Resolve<OrderingContext>().Orders.Add(new StoredOrder { Name = "handled routing rejection" });
-            var rejected = await Assert.ThrowsAsync<InvalidOperationException>(() => scope.Resolve<IApplicationApiInvoker>()
-                .InvokeAsync(new CommandConstrained(9), RequiredEndpoint, token));
+            var rejected = await Assert.ThrowsAsync<InvalidOperationException>(() => scope.Resolve<IContractInvocation>()
+                .ConstrainedAsync(new CommandConstrained(9), token));
             Assert.Contains("Independent", rejected.Message);
             Assert.Null(manager.Current!.FirstFailure);
         }, new UnitOfWorkScopeOptions([typeof(OrderingContext)]), token);
@@ -109,8 +109,9 @@ public sealed class ApplicationInvocationTests
         await using var scope = host.CreateScope(token);
         await scope.Resolve<IUnitOfWorkManager>().RunAsync(async () =>
         {
-            var result = await scope.Resolve<IApplicationApiInvoker>().InvokeAsync(new CommandConstrained(9), RequiredEndpoint, token,
-                independent ? ApiTransaction.Independent : ApiTransaction.Shared);
+            var result = await scope.Resolve<IContractInvocation>()
+                .WithTransaction(independent ? ApiTransaction.Independent : ApiTransaction.Shared)
+                .ConstrainedAsync(new CommandConstrained(9), token);
             Assert.Equal(ResultStatus.Ok, result.Status);
             Assert.Equal(independent ? 501 : 42, result.Data);
         }, new UnitOfWorkScopeOptions([typeof(OrderingContext)]), token);
@@ -130,8 +131,8 @@ public sealed class ApplicationInvocationTests
             host.Services.GetRequiredService<AuthorityChoice>().Destination = new ApplicationInvocationDestination("remote", "primary");
         await using var scope = host.CreateScope(TestContext.Current.CancellationToken);
 
-        var result = await scope.Resolve<IApplicationApiInvoker>()
-            .InvokeAsync(new CommandConstrained(88), RequiredEndpoint, scope.CancellationToken);
+        var result = await scope.Resolve<IContractInvocation>()
+            .ConstrainedAsync(new CommandConstrained(88), scope.CancellationToken);
 
         Assert.Equal(ResultStatus.Ok, result.Status);
         Assert.Equal(501, result.Data);
@@ -150,14 +151,15 @@ public sealed class ApplicationInvocationTests
         PrepareCaller(host);
         await using var scope = host.CreateScope(TestContext.Current.CancellationToken);
 
-        var result = await scope.Resolve<IApplicationApiInvoker>().InvokeAsync(new QueryRemoteOnly(17), OrdinaryEndpoint, scope.CancellationToken);
+        var result = await scope.Resolve<IApplicationApiInvoker>().InvokeAsync<Result<int>>(
+            RemoteOnlyInvocationManifest.OperationId, [new QueryRemoteOnly(17)], scope.CancellationToken);
 
         Assert.Equal(501, result.Data);
         var sent = Assert.Single(host.Services.GetRequiredService<RecordingTransport>().Calls);
-        Assert.Equal("https://invocation.test/external/api/v1/Ordering/invocation/ordinary", sent.Uri);
+        Assert.Equal("https://invocation.test/external/external/v1/invocation/ordinary", sent.Uri);
         Assert.Equal("Bearer scenario-token", sent.Authorization);
         var policy = Assert.IsType<ApplicationInvocationAuthorityContext>(host.Services.GetRequiredService<AuthorityChoice>().Context);
-        Assert.Null(policy.HandlerType);
+        Assert.Null(policy.Operation.Binding);
         Assert.Equal("ordering.external", policy.Operation.RoleId);
         Assert.Equal(0, host.Services.GetRequiredService<InvocationLedger>().OrdinaryCalls);
         Assert.DoesNotContain(AppDomain.CurrentDomain.GetAssemblies(), assembly => assembly.GetName().Name == "ApplicationInvocation.UnavailableRole");
@@ -171,7 +173,8 @@ public sealed class ApplicationInvocationTests
         host.Services.GetRequiredService<RecordingTransport>().Fail = true;
         await using var scope = host.CreateScope(TestContext.Current.CancellationToken);
 
-        var result = await scope.Resolve<IApplicationApiInvoker>().InvokeAsync(new QueryRemoteOnly(17), OrdinaryEndpoint, scope.CancellationToken);
+        var result = await scope.Resolve<IApplicationApiInvoker>().InvokeAsync<Result<int>>(
+            RemoteOnlyInvocationManifest.OperationId, [new QueryRemoteOnly(17)], scope.CancellationToken);
 
         Assert.Equal(ResultStatus.ServiceUnavailable, result.Status);
         Assert.Single(host.Services.GetRequiredService<RecordingTransport>().Calls);
@@ -192,10 +195,10 @@ public sealed class ApplicationInvocationTests
         await using var host = await new InvocationApplicationFactory().CreateAsync(cancellationToken: TestContext.Current.CancellationToken);
         PrepareCaller(host);
         await using var scope = host.CreateScope(TestContext.Current.CancellationToken);
-        var invoker = scope.Resolve<IApplicationApiInvoker>();
+        var invoker = scope.Resolve<IContractInvocation>();
 
-        var ordinary = await invoker.InvokeAsync(new QueryOrdinary("local"), OrdinaryEndpoint, scope.CancellationToken);
-        var constrained = await invoker.InvokeAsync(new CommandConstrained(88), RequiredEndpoint, scope.CancellationToken);
+        var ordinary = await invoker.OrdinaryAsync(new QueryOrdinary("local"), scope.CancellationToken);
+        var constrained = await invoker.ConstrainedAsync(new CommandConstrained(88), scope.CancellationToken);
 
         Assert.Equal(41, ordinary.Data);
         Assert.Equal(501, constrained.Data);
@@ -215,10 +218,10 @@ public sealed class ApplicationInvocationTests
         await using var host = await new InvocationApplicationFactory(colocated: true, httpProvider: false)
             .CreateAsync(cancellationToken: TestContext.Current.CancellationToken);
         await using var scope = host.CreateScope(TestContext.Current.CancellationToken);
-        var invoker = scope.Resolve<IApplicationApiInvoker>();
+        var invoker = scope.Resolve<IContractInvocation>();
 
-        Assert.Equal(41, (await invoker.InvokeAsync(new QueryOrdinary("one"), OrdinaryEndpoint, scope.CancellationToken)).Data);
-        Assert.Equal(42, (await invoker.InvokeAsync(new CommandConstrained(3), RequiredEndpoint, scope.CancellationToken)).Data);
+        Assert.Equal(41, (await invoker.OrdinaryAsync(new QueryOrdinary("one"), scope.CancellationToken)).Data);
+        Assert.Equal(42, (await invoker.ConstrainedAsync(new CommandConstrained(3), scope.CancellationToken)).Data);
         Assert.Empty(host.Services.GetRequiredService<RecordingTransport>().Calls);
     }
 
@@ -230,8 +233,8 @@ public sealed class ApplicationInvocationTests
         host.Services.GetRequiredService<RecordingTransport>().Fail = true;
         await using var scope = host.CreateScope(TestContext.Current.CancellationToken);
 
-        var result = await scope.Resolve<IApplicationApiInvoker>()
-            .InvokeAsync(new CommandConstrained(9), RequiredEndpoint, scope.CancellationToken);
+        var result = await scope.Resolve<IContractInvocation>()
+            .ConstrainedAsync(new CommandConstrained(9), scope.CancellationToken);
 
         Assert.Equal(ResultStatus.ServiceUnavailable, result.Status);
         Assert.Single(host.Services.GetRequiredService<RecordingTransport>().Calls);
@@ -247,7 +250,7 @@ public sealed class ApplicationInvocationTests
         transport.WaitForCancellation = true;
         await using var scope = host.CreateScope(TestContext.Current.CancellationToken);
         using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(scope.CancellationToken);
-        var pending = scope.Resolve<IApplicationApiInvoker>().InvokeAsync(new CommandConstrained(9), RequiredEndpoint, cancellation.Token);
+        var pending = scope.Resolve<IContractInvocation>().ConstrainedAsync(new CommandConstrained(9), cancellation.Token);
         await transport.Entered.Task.WaitAsync(scope.CancellationToken);
         await cancellation.CancelAsync();
 
@@ -262,19 +265,19 @@ public sealed class ApplicationInvocationTests
         await using var host = await new InvocationApplicationFactory(authority: true).CreateAsync(cancellationToken: token);
         PrepareCaller(host);
         await using var scope = host.CreateScope(token);
-        var invoker = scope.Resolve<IApplicationApiInvoker>();
+        var invoker = scope.Resolve<IContractInvocation>();
         var steps = new List<string>();
         var choice = host.Services.GetRequiredService<AuthorityChoice>();
         choice.Configure = context =>
         {
-            context.EnterLocalScope = () => new RoutingLease(steps);
+            context.EnterLocalScope = _ => new RoutingLease(steps);
             context.ConfigureRemoteRequest = message => steps.Add(message.RequestUri!.OriginalString);
         };
 
-        var local = await invoker.InvokeAsync(new QueryOrdinary("local"), OrdinaryEndpoint, token);
+        var local = await invoker.OrdinaryAsync(new QueryOrdinary("local"), token);
         Assert.Equal(41, local.Data);
         Assert.Equal(["enter", "dispose"], steps);
-        var remote = await invoker.InvokeAsync(new CommandConstrained(88), RequiredEndpoint, token);
+        var remote = await invoker.ConstrainedAsync(new CommandConstrained(88), token);
         Assert.Equal(501, remote.Data);
         Assert.Equal(["enter", "dispose", "api/v1/Ordering/invocation/constrained"], steps);
     }
@@ -290,11 +293,11 @@ public sealed class ApplicationInvocationTests
         var request = new QueryOrdinary("authority");
         await using var scope = host.CreateScope(TestContext.Current.CancellationToken);
 
-        var result = await scope.Resolve<IApplicationApiInvoker>().InvokeAsync(request, OrdinaryEndpoint, scope.CancellationToken);
+        var result = await scope.Resolve<IContractInvocation>().OrdinaryAsync(request, scope.CancellationToken);
 
         Assert.Equal(501, result.Data);
-        Assert.Same(request, choice.Context!.Request);
-        Assert.Equal(typeof(OrdinaryApiHandler), choice.Context.HandlerType);
+        Assert.Same(request, Assert.Single(choice.Context!.Arguments));
+        Assert.Equal("OperationInvocation", choice.Context!.Operation.Binding?.ImplementationType?.Name);
         Assert.Equal("ordering.invocation", choice.Context.Operation.RoleId);
         Assert.StartsWith("https://primary.test/remote/", Assert.Single(host.Services.GetRequiredService<RecordingTransport>().Calls).Uri);
         Assert.Equal(0, host.Services.GetRequiredService<InvocationLedger>().OrdinaryCalls);
@@ -310,12 +313,12 @@ public sealed class ApplicationInvocationTests
             .CreateAsync(cancellationToken: TestContext.Current.CancellationToken);
         host.Services.GetRequiredService<AuthorityChoice>().Destination = new ApplicationInvocationDestination(appId, providerKey);
         await using var scope = host.CreateScope(TestContext.Current.CancellationToken);
-        var invoker = scope.Resolve<IApplicationApiInvoker>();
+        var invoker = scope.Resolve<IContractInvocation>();
 
         if (constrained)
-            await Assert.ThrowsAsync<InvalidOperationException>(() => invoker.InvokeAsync(new CommandConstrained(1), RequiredEndpoint, scope.CancellationToken));
+            await Assert.ThrowsAsync<InvalidOperationException>(() => invoker.ConstrainedAsync(new CommandConstrained(1), scope.CancellationToken));
         else
-            await Assert.ThrowsAsync<InvalidOperationException>(() => invoker.InvokeAsync(new QueryOrdinary("invalid"), OrdinaryEndpoint, scope.CancellationToken));
+            await Assert.ThrowsAsync<InvalidOperationException>(() => invoker.OrdinaryAsync(new QueryOrdinary("invalid"), scope.CancellationToken));
         Assert.Empty(host.Services.GetRequiredService<RecordingTransport>().Calls);
         Assert.Equal(0, host.Services.GetRequiredService<InvocationLedger>().OrdinaryCalls);
         Assert.Equal(0, host.Services.GetRequiredService<InvocationLedger>().ConstrainedCalls);
@@ -332,27 +335,26 @@ public sealed class ApplicationInvocationTests
     [Theory]
     [InlineData("local", true)]
     [InlineData("remote", false)]
-    public async Task Map_WhenOneControllerContainsSeveralRoleOwners_ShouldSelectActionsIndependently(string appId, bool workerActive)
+    public async Task Map_WhenTransportExposesOperationsOwnedByDifferentRoles_ShouldAdmitByRole(string appId, bool workerActive)
     {
         await using var host = await new InvocationApplicationFactory(appId: appId, receivers: true)
             .CreateAsync(cancellationToken: TestContext.Current.CancellationToken);
         using var client = ((TestServer)host.Services.GetRequiredService<IServer>()).CreateClient();
 
-        using var worker = await client.GetAsync("/invocation-selection/worker", TestContext.Current.CancellationToken);
-        using var ordinary = await client.GetAsync("/invocation-selection/ordinary", TestContext.Current.CancellationToken);
-        using var constrained = await client.GetAsync("/invocation-selection/constrained", TestContext.Current.CancellationToken);
-        using var unrelated = await client.GetAsync("/invocation-selection/unrelated", TestContext.Current.CancellationToken);
+        var token = TestContext.Current.CancellationToken;
+        using var worker = await client.PostAsJsonAsync(WorkerRoute(host), new OrdinaryQuery(), token);
+        using var ordinary = await client.PostAsJsonAsync(ORDINARY_ROUTE, new QueryOrdinary("http"), token);
+        using var constrained = await client.PostAsJsonAsync(CONSTRAINED_ROUTE, new CommandConstrained(1), token);
 
         Assert.Equal(workerActive ? HttpStatusCode.OK : HttpStatusCode.NotFound, worker.StatusCode);
         Assert.Equal(workerActive ? HttpStatusCode.NotFound : HttpStatusCode.OK, ordinary.StatusCode);
         Assert.Equal(workerActive ? HttpStatusCode.NotFound : HttpStatusCode.OK, constrained.StatusCode);
-        Assert.Equal(HttpStatusCode.OK, unrelated.StatusCode);
     }
 
     [Theory]
     [InlineData("local", HttpStatusCode.NotFound)]
     [InlineData("remote", HttpStatusCode.OK)]
-    public async Task Map_WhenCrudControllerBelongsToARole_ShouldUseItsDomainRouteOnlyOnTheOwningApplication(string appId, HttpStatusCode expected)
+    public async Task Map_WhenPublicOperationBelongsToARole_ShouldAdmitOnlyOnTheOwningApplication(string appId, HttpStatusCode expected)
     {
         await using var host = await new InvocationApplicationFactory(appId: appId, receivers: true)
             .CreateAsync(cancellationToken: TestContext.Current.CancellationToken);
@@ -360,10 +362,10 @@ public sealed class ApplicationInvocationTests
 
         using var response = await client.GetAsync("/api/v1/Ordering/ledger", TestContext.Current.CancellationToken);
         using var wrongDomain = await client.GetAsync("/api/v1/Other/ledger", TestContext.Current.CancellationToken);
-        using var manual = await client.GetAsync("/role-owned/manual", TestContext.Current.CancellationToken);
+        using var inherited = await client.GetAsync("/api/v1/Ordering/inherited-ledger", TestContext.Current.CancellationToken);
 
         Assert.Equal(expected, response.StatusCode);
-        Assert.Equal(expected, manual.StatusCode);
+        Assert.Equal(expected, inherited.StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, wrongDomain.StatusCode);
         if (expected == HttpStatusCode.OK)
         {
@@ -409,33 +411,40 @@ public sealed class ApplicationInvocationTests
         Assert.Contains(("ordering.invocation", "Optional", "StartupConfiguration", 2), states);
         Assert.Contains(("ordering.worker", "Required", "none", 0), states);
         using var client = ((TestServer)host.Services.GetRequiredService<IServer>()).CreateClient();
-        foreach (var path in new[] { "/invocation-selection/ordinary", "/invocation-selection/constrained", "/role-owned/manual", "/api/v1/Ordering/ledger", "/role-owned/minimal" })
+        foreach (var (method, path) in new[]
         {
-            using var response = await client.GetAsync(path, token);
+            (HttpMethod.Post, ORDINARY_ROUTE), (HttpMethod.Post, CONSTRAINED_ROUTE),
+            (HttpMethod.Get, "/api/v1/Ordering/ledger"), (HttpMethod.Get, "/api/v1/Ordering/inherited-ledger"),
+            (HttpMethod.Get, "/role-owned/minimal")
+        })
+        {
+            using var request = new HttpRequestMessage(method, path);
+            if (method == HttpMethod.Post)
+                request.Content = new StringContent("malformed", Encoding.UTF8, "application/json");
+            using var response = await client.SendAsync(request, token);
             Assert.Equal(HttpStatusCode.ServiceUnavailable, response.StatusCode);
             using var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync(token));
             Assert.Equal(503, body.RootElement.GetProperty("code").GetInt32());
         }
-        using var healthy = await client.GetAsync("/invocation-selection/worker", token);
+        using var healthy = await client.PostAsJsonAsync(WorkerRoute(host), new OrdinaryQuery(), token);
         Assert.Equal(HttpStatusCode.OK, healthy.StatusCode);
         await using var scope = host.CreateScope(token);
-        var invoker = scope.Resolve<IApplicationApiInvoker>();
-        var ordinary = await invoker.InvokeAsync(new QueryOrdinary("local"), OrdinaryEndpoint, token);
-        var constrained = await invoker.InvokeAsync(new CommandConstrained(1), RequiredEndpoint, token);
+        var invoker = scope.Resolve<IContractInvocation>();
+        var ordinary = await invoker.OrdinaryAsync(new QueryOrdinary("local"), token);
+        var constrained = await invoker.ConstrainedAsync(new CommandConstrained(1), token);
         Assert.Equal(ResultStatus.ServiceUnavailable, ordinary.Status);
         Assert.Equal(ResultStatus.ServiceUnavailable, constrained.Status);
         Assert.Empty(host.Services.GetRequiredService<RecordingTransport>().Calls);
-        await Assert.ThrowsAsync<RoleUnavailableException>(() => scope.Resolve<IMediator>().Send(new QueryOrdinary("direct"), token));
         Assert.Equal(0, host.Services.GetRequiredService<InvocationLedger>().OrdinaryCalls);
         Assert.Equal(0, host.Services.GetRequiredService<InvocationLedger>().ConstrainedCalls);
 
         host.Services.GetRequiredService<AuthorityChoice>().Destination = new ApplicationInvocationDestination("external", "primary");
-        var remote = await invoker.InvokeAsync(new QueryOrdinary("authority"), OrdinaryEndpoint, token, ApiTransaction.Independent);
+        var remote = await invoker.WithTransaction(ApiTransaction.Independent).OrdinaryAsync(new QueryOrdinary("authority"), token);
         Assert.Equal(501, remote.Data);
         Assert.StartsWith("https://primary.test/external/", Assert.Single(host.Services.GetRequiredService<RecordingTransport>().Calls).Uri);
 
         var coordinator = host.Services.GetRequiredService<IRoleFaultCoordinator>();
-        var fault = RoleFaultRecord.ForResource(RoleFaultStage.RuntimeResource, typeof(OrdinaryHandler));
+        var fault = RoleFaultRecord.ForResource(RoleFaultStage.RuntimeResource, typeof(IContractWorker));
         await coordinator.ReportRuntimeResourceFaultAsync("ordering.worker", false, fault, token);
         states.Clear();
         listener.RecordObservableInstruments();
@@ -444,11 +453,16 @@ public sealed class ApplicationInvocationTests
         states.Clear();
         listener.RecordObservableInstruments();
         Assert.Contains(("ordering.worker", "Required", "RuntimeResource", 2), states);
-        Assert.Equal(8, rejected.Count);
+        Assert.Equal(7, rejected.Count);
         Assert.All(rejected, point => Assert.Equal(("ordering.invocation", 1L), (point.Role, point.Value)));
         Assert.Equal(5, rejected.Count(point => point.Transport == "http"));
-        Assert.Equal(3, rejected.Count(point => point.Transport == "local"));
+        Assert.Equal(2, rejected.Count(point => point.Transport == "local"));
     }
+
+    private static string WorkerRoute(MonicaTestApplication host) =>
+        host.Services.GetRequiredService<IApplicationModel>().Operations.Values
+            .Single(operation => operation.ContractMethod?.DeclaringType == typeof(IContractWorker) &&
+                operation.MethodName == nameof(IContractWorker.OrdinaryAsync)).HttpBindings.Single().Route;
 
     private static void PrepareCaller(MonicaTestApplication host)
     {
@@ -466,7 +480,7 @@ public sealed class ApplicationInvocationTests
             TestTypeDiscovery.InNamespace("Test.Monica.ApplicationInvocation");
 
         protected override IEnumerable<Assembly> TypeDiscoveryAssemblies =>
-            [typeof(ApplicationInvocationTests).Assembly, typeof(DomainDeclaration).Assembly, typeof(OrdinaryHandler).Assembly, typeof(OrdinaryApiHandler).Assembly];
+            [typeof(ApplicationInvocationTests).Assembly, typeof(DomainDeclaration).Assembly, typeof(IContractWorker).Assembly, typeof(IContractInvocation).Assembly];
 
         protected override void ConfigureHost(WebApplicationBuilder builder)
         {
@@ -518,7 +532,7 @@ public sealed class ApplicationInvocationTests
             if (httpProvider) apiClients.ConfigHttpClientRegisterProvider<OrdinaryHttpProvider>();
             if (authority)
                 applicationInvocation.UseAuthorityPolicy<FixedAuthorityPolicy>().ConfigAuthorityHttpClientProvider<PrimaryHttpProvider>("primary");
-            if (receivers) builder.AddWebApiCrud(configureCrud: options => options.RoutePath = "api/v1/{domain}");
+            if (receivers) builder.AddApplicationEndpoints();
         }
 
         protected override void ConfigureServices(IServiceCollection services)
@@ -530,6 +544,7 @@ public sealed class ApplicationInvocationTests
             services.AddSingleton<InvocationLedger>();
             services.AddSingleton<RecordingTransport>();
             services.AddSingleton<AuthorityChoice>();
+            if (receivers) services.AddSingleton<IApplicationOperationAdmissionPolicy, ScenarioAdmissionPolicy>();
         }
     }
 
@@ -544,19 +559,25 @@ public sealed class ApplicationInvocationTests
             seams.With<IOutboundCredentialProvider>(sp => new CircuitCredentials(sp.GetRequiredService<CallerPrincipalScope>()));
         }, ct);
         await using var scope = host.CreateScope(ct);
-        var invoker = scope.Resolve<IApplicationApiInvoker>();
+        var invoker = scope.Resolve<IContractInvocation>();
         var callers = scope.Resolve<CallerPrincipalScope>();
         var sent = scope.Resolve<RecordingTransport>().Calls;
 
-        await invoker.InvokeAsync(new CommandConstrained(88), RequiredEndpoint, ct);
+        await invoker.ConstrainedAsync(new CommandConstrained(88), ct);
         Assert.Null(callers.Current);
         using (callers.Use(new ClaimsPrincipal(new ClaimsIdentity())))
-            await invoker.InvokeAsync(new CommandConstrained(88), RequiredEndpoint, ct);
+            await invoker.ConstrainedAsync(new CommandConstrained(88), ct);
         circuit.User = "second";
-        await invoker.InvokeAsync(new CommandConstrained(88), RequiredEndpoint, ct);
+        await invoker.ConstrainedAsync(new CommandConstrained(88), ct);
 
         Assert.Equal(new string?[] { "Bearer first", null, "Bearer second" }, sent.Select(r => r.Authorization));
         Assert.Null(callers.Current);
+    }
+
+    private sealed class ScenarioAdmissionPolicy : IApplicationOperationAdmissionPolicy
+    {
+        public ValueTask<int?> GetRejectionStatusAsync(HttpContext context, ApplicationOperationDefinition operation,
+            OperationHttpBinding binding, CancellationToken cancellationToken) => ValueTask.FromResult<int?>(null);
     }
 
     private sealed class TestCircuit : ICircuitPrincipalAccessor
@@ -665,7 +686,12 @@ public sealed class ApplicationInvocationTests
     }
 }
 
-public sealed record QueryRemoteOnly(int Value) : IQuery<int>;
+public sealed record QueryRemoteOnly(int Value);
+
+public interface IExternalInvocation
+{
+    Task<Result<int>> OrdinaryAsync(QueryRemoteOnly request, CancellationToken cancellationToken = default);
+}
 
 [Configuration("InvocationStartup", Kind = ConfigurationKind.Startup, RequiredByRoles = ["ordering.invocation"])]
 public sealed class InvocationStartupOptions
@@ -675,49 +701,35 @@ public sealed class InvocationStartupOptions
 
 public sealed class RemoteOnlyInvocationManifest : IApplicationManifest
 {
+    internal const string OperationId = "Ordering.IExternalInvocation.OrdinaryAsync";
     private readonly IApplicationManifest _local = new InvocationScenarioManifest();
     public IReadOnlyList<string> LocalAssemblies => _local.LocalAssemblies;
     public IReadOnlyList<ApplicationDomainDefinition> Domains => _local.Domains;
     public IReadOnlyList<ApplicationRoleDefinition> Roles =>
         [.. _local.Roles, new("ordering.external", "Ordering", "ApplicationInvocation.UnavailableRole")];
     public IReadOnlyList<ApplicationOperationDefinition> Operations =>
-        [.. _local.Operations, new(typeof(QueryRemoteOnly), "External.OrdinaryHandler", "ApplicationInvocation.UnavailableRole", "Ordering", "ordering.external", null)];
-    public IReadOnlyList<ApplicationApiClientDefinition> ApiClients => [];
+    [
+        .. _local.Operations,
+        new(OperationId, "Ordering", "ordering.external", nameof(IExternalInvocation.OrdinaryAsync),
+            OperationIntent.Query, OperationPlacement.LocalWhenAvailable, ApplicationOperationExposure.PublicHttp,
+            typeof(IExternalInvocation).GetMethod(nameof(IExternalInvocation.OrdinaryAsync)),
+            [new("POST", "external/v1/invocation/ordinary", OperationId, ApiRequestBinding.Body, true)])
+    ];
+    public IReadOnlyList<ApplicationApiClientDefinition> ApiClients => _local.ApiClients;
 }
 
 public sealed class InvocationScenarioManifest : IApplicationManifest
 {
+    private readonly OperationCatalog _catalog = OperationCatalog.FromAssemblies(
+        [typeof(IContractWorker).Assembly, typeof(IContractInvocation).Assembly]);
     public IReadOnlyList<ApplicationDomainDefinition> Domains =>
         [new("Ordering", typeof(DomainDeclaration).Assembly.GetName().Name!)];
     public IReadOnlyList<ApplicationRoleDefinition> Roles =>
     [
-        new("ordering.worker", "Ordering", typeof(OrdinaryHandler).Assembly.GetName().Name!),
-        new("ordering.invocation", "Ordering", typeof(OrdinaryApiHandler).Assembly.GetName().Name!)
+        new("ordering.worker", "Ordering", typeof(IContractWorker).Assembly.GetName().Name!),
+        new("ordering.invocation", "Ordering", typeof(IContractInvocation).Assembly.GetName().Name!)
     ];
     public IReadOnlyList<ApplicationOperationDefinition> Operations =>
-    [
-        Operation<OrdinaryQuery, OrdinaryHandler>("ordering.worker"),
-        Operation<RoleQuery, RequiredHandler>("ordering.worker", "ordering.worker"),
-        Operation<QueryOrdinary, OrdinaryApiHandler>("ordering.invocation"),
-        Operation<CommandConstrained, ConstrainedApiHandler>("ordering.invocation", "ordering.invocation")
-    ];
-    public IReadOnlyList<ApplicationApiClientDefinition> ApiClients => [];
-    private static ApplicationOperationDefinition Operation<TRequest, THandler>(string role, string? required = null) =>
-        new(typeof(TRequest), typeof(THandler).FullName!, typeof(THandler).Assembly.GetName().Name!, "Ordering", role, required);
-}
-
-[ApiController, Route("invocation-selection"), MediatedController]
-public sealed class ApplicationApiReceiverController(IMediator mediator) : ControllerBase
-{
-    [HttpGet("worker"), ApplicationApiReceiver(typeof(OrdinaryQuery))]
-    public Task<string> Worker(CancellationToken cancellationToken) => mediator.Send(new OrdinaryQuery(), cancellationToken);
-
-    [HttpGet("ordinary"), ApplicationApiReceiver(typeof(QueryOrdinary))]
-    public Task<Result<int>> Ordinary(CancellationToken cancellationToken) => mediator.Send(new QueryOrdinary("http"), cancellationToken);
-
-    [HttpGet("constrained"), ApplicationApiReceiver(typeof(CommandConstrained))]
-    public Task<Result<int>> Constrained(CancellationToken cancellationToken) => mediator.Send(new CommandConstrained(1), cancellationToken);
-
-    [HttpGet("unrelated")]
-    public string Unrelated() => "available";
+        _catalog.Operations.Where(operation => operation.Binding?.ImplementationType.Name != "OperationEndpointTransportProbe").ToArray();
+    public IReadOnlyList<ApplicationApiClientDefinition> ApiClients => _catalog.ApiClients;
 }

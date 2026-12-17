@@ -2,15 +2,24 @@ using ApplicationModel.Domain;
 using ApplicationModel.Role;
 using Monica.ApplicationModel.Abstractions;
 using Monica.ApplicationModel.Models;
-using Monica.Core.Mediator;
+using Monica.Core.Execution;
+using Monica.Core.Results;
 using Monica.ApplicationModel.Annotations;
 
 namespace Test.Monica.ApplicationModel;
 
-public sealed record ExternalQuery : IRequest<string>;
+public sealed record ExternalQuery;
+public sealed record ExternalRequiredQuery;
 
-[RunOnRole("vision.ocr")]
-public sealed record ExternalRequiredQuery : IRequest<string>;
+[ApplicationContract("Vision", "vision.ocr")]
+public interface IContractExternal
+{
+    [QueryOperation, InternalOperation]
+    Task<Result<string>> ReadAsync(ExternalQuery request, CancellationToken cancellationToken = default);
+
+    [QueryOperation(Placement = OperationPlacement.ActiveOwner), InternalOperation]
+    Task<Result<string>> RequiredAsync(ExternalRequiredQuery request, CancellationToken cancellationToken = default);
+}
 
 public class SelectiveManifest : IApplicationManifest
 {
@@ -20,13 +29,8 @@ public class SelectiveManifest : IApplicationManifest
         [.. _local.Domains, new("Vision", "ApplicationModel.UnavailableDomain")];
     public IReadOnlyList<ApplicationRoleDefinition> Roles =>
         [.. _local.Roles, new("vision.ocr", "Vision", "ApplicationModel.UnavailableRole")];
-    public IReadOnlyList<ApplicationOperationDefinition> Operations =>
-    [
-        .. _local.Operations,
-        new(typeof(ExternalQuery), "External.QueryHandler", "ApplicationModel.UnavailableRole", "Vision", "vision.ocr", null),
-        new(typeof(ExternalRequiredQuery), "External.RequiredHandler", "ApplicationModel.UnavailableRole", "Vision", "vision.ocr", "vision.ocr")
-    ];
-    public IReadOnlyList<ApplicationApiClientDefinition> ApiClients => [];
+    public IReadOnlyList<ApplicationOperationDefinition> Operations => OperationCatalog.FromAssemblies([typeof(Worker).Assembly, typeof(ApiQuery).Assembly]).Operations;
+    public IReadOnlyList<ApplicationApiClientDefinition> ApiClients => OperationCatalog.FromAssemblies([typeof(ApiQuery).Assembly, typeof(Worker).Assembly]).ApiClients;
 }
 
 public sealed class InconsistentSelectiveManifest : SelectiveManifest

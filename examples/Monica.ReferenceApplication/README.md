@@ -20,7 +20,7 @@ The default build includes the diagnostic packages. `ReferenceUI:EnableDiagnosti
 dotnet publish examples/Monica.ReferenceApplication/src/AppHost/Monica.Reference.Api -c Release -p:IncludeDiagnostics=false
 ```
 
-The UI uses generated `IOrderingCommandApi` and `IOrderingQueryApi` contracts, operation scopes, its own Ordering layout, native forms, a product color scheme and Monica localization. The overview is at `/overview`. This demo has public use cases without authorization attributes; production hosts configure identity and policies.
+The UI injects `IContractOrder` and `IContractOrderReports`. It uses operation scopes, an Ordering layout, native forms, a product color scheme and Monica localization. The overview is at `/overview`. Production hosts configure identity and policies.
 
 ## Ownership and composition
 
@@ -83,7 +83,7 @@ dotnet run --project examples/Monica.ReferenceApplication/src/AppHost/Monica.Ref
 
 Both processes contain the implementations. Placement controls HTTP ingress and autonomous ownership; the ordinary host still serves the UI's `GetOrderSummary` call locally while its reporting role is remote. Only the reporting owner composes that role's scheduler and exposes its summary receiver. In Manual mode its job stays available for explicit execution; Automatic mode permits scheduling. These demo processes have independent dictionaries. A real split requires shared domain stores appropriate for ordinary local calls.
 
-The internal [draft-count request](src/Shared/Platform.Protocol/PublishedLanguages/DomainOrdering/Requests/QueryGetOrderBacklog.cs) uses `[ApplicationOperation]` and `[RunOnRole(ReferenceRoles.OrderingReporting)]`. [Ordering](src/Domains/Ordering/Roles.Ordering/DomainServices/DomainOrderBacklog.cs) calls the same generated `IOrderingQueryApi` in either placement. The [handler](src/Domains/Ordering/Roles.Ordering.Reporting/HandlersQuery/QueryHandlerGetOrderBacklog.cs) requires `ReadOrderBacklog`. This internal query is separate from the UI's public order summary.
+The [reporting contract](src/Shared/Platform.Protocol/PublishedLanguages/DomainOrdering/Contracts/IContractOrderReports.cs) declares the draft count as an internal query with `ActiveOwner` placement and `Ordering.ReadBacklog` permission. [Ordering](src/Domains/Ordering/Roles.Ordering/DomainServices/DomainOrderBacklog.cs) calls the same `IContractOrderReports` in either placement. The [implementation](src/Domains/Ordering/Roles.Ordering.Reporting/Operations/OperationOrderReports.cs) also supplies the public order summary.
 
 The [two-host tests](../../tests/Test.Monica.Reference.Api/Composition/InternalOperationTests.cs) configure HTTP routing and caller admission. They check local execution, one remote call after the split, and zero sends when a shared physical transaction prevents crossing the process boundary. The two launch profiles alone do not configure that test topology.
 

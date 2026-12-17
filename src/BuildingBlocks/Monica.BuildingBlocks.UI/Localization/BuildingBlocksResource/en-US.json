@@ -28,8 +28,8 @@
       "NextMatch": "Next match"
     },
     "BuildingBlockKinds": {
-      "ApplicationRequestHandler": "Application Request Handler",
-      "CrudApplicationService": "CRUD Application Service",
+      "Operation": "Operation",
+      "ApplicationContract": "Application Contract",
       "DomainService": "Domain Service",
       "Repository": "Repository",
       "DomainEvent": "Domain Event",
@@ -39,13 +39,11 @@
       "RecurringJob": "Recurring Job",
       "TriggeredJob": "Triggered Job",
       "HostedService": "Hosted Service",
-      "HttpApi": "HTTP API",
       "GrpcApi": "gRPC API",
       "StateStore": "State Store",
       "EventBus": "Event Bus",
       "Actor": "Actor",
       "Entity": "Entity",
-      "RequestDto": "Request DTO",
       "Configuration": "Configuration"
     },
     "Counts": {
@@ -421,8 +419,8 @@
       "legendIn": "Upstream (used by)",
       "legendOut": "Downstream (depends on)",
       "legendRemoteArt": "Solid third: remote artifact HTTP",
-      "legendRemoteRor": "Solid primary: [RunOnRole] remote HTTP",
-      "mediatorNote": "Note: HTTP APIs typically invoke Application Request Handlers via Mediator, so constructor analysis shows only direct references.",
+      "legendRemoteRor": "Solid primary: ActiveOwner remote HTTP",
+      "operationNote": "Callers use the application contract. Edges identify the operations they invoke.",
       "methodsLabel": "Methods",
       "modeLabel": "View mode",
       "modes": {
@@ -582,7 +580,7 @@
       "kPublishedDomain": "Published for subdomain",
       "kReloadMode": "Inferred reload behavior",
       "kRole": "Owning runtime role",
-      "kRunOnRole": "[RunOnRole] constraint",
+      "kActiveOwner": "ActiveOwner constraint",
       "kRuntimeStatus": "Instance runtime state",
       "kTags": "Tags",
       "kTier": "Structural tier",
@@ -654,10 +652,10 @@
       "hostLayer": "Host composition",
       "inspectRoleHealth": "Inspect in Role health",
       "invocationBadgeLocalOrd": "Cross-role local-first ({0})",
-      "invocationBadgeLocalRor": "[RunOnRole] local risk ({0})",
+      "invocationBadgeLocalRor": "ActiveOwner local risk ({0})",
       "invocationBadgeRemoteArt": "Remote artifact HTTP ({0})",
-      "invocationBadgeRemoteRor": "[RunOnRole] remote HTTP ({0})",
-      "invocationHeading": "Cross-host [RunOnRole] & remote call chains",
+      "invocationBadgeRemoteRor": "ActiveOwner remote HTTP ({0})",
+      "invocationHeading": "Cross-host ActiveOwner & remote call chains",
       "openRoleHealth": "Open Role health",
       "openServiceDeps": "View routing in Service Discovery",
       "ownerZoneSub": "Owner responsibility zone",
@@ -667,15 +665,15 @@
       "routing": {
         "localOrdinary": "In-process · Local-first",
         "localOrdinaryShort": "Local-first",
-        "localRunOnRoleFull": "[RunOnRole(\"{0}\")] · {1}",
-        "localRunOnRoleShort": "RunOnRole · {0}",
+        "localActiveOwnerFull": "ActiveOwner · {0} · {1}",
+        "localActiveOwnerShort": "ActiveOwner · {0}",
         "remoteArtifactFull": "Remote artifact → {0} · HTTP",
         "remoteArtifactShort": "Remote → {0}",
         "remoteInactiveCard": "Remote · {0}",
-        "remoteRunOnRoleFull": "[RunOnRole(\"{0}\")] → {1} · HTTP",
-        "remoteRunOnRoleShort": "RunOnRole → {0}"
+        "remoteActiveOwnerFull": "ActiveOwner · {0} → {1} · HTTP",
+        "remoteActiveOwnerShort": "ActiveOwner → {0}"
       },
-      "runOnRole": "RunOnRole",
+      "activeOwner": "ActiveOwner",
       "runtimeFilterLabels": {
         "all": "All runtime states",
         "Degraded": "Degraded role",
@@ -684,7 +682,7 @@
         "inactive": "Inactive (remote host)",
         "issue": "Faulted / Degraded role",
         "remoteHttp": "Cross-host remote HTTP",
-        "runOnRole": "Has [RunOnRole] constraint",
+        "activeOwner": "Has ActiveOwner constraint",
         "shared": "Shared Platform / Host",
         "working": "Working in this host"
       },

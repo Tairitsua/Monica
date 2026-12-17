@@ -11,7 +11,6 @@ using Monica.Core.Authorization;
 using Monica.Core.Authorization.Exceptions;
 using Monica.Core.Authorization.Models;
 using Monica.Core.Execution;
-using Monica.Core.Execution.Mvc;
 using Monica.Core.Identity;
 using Monica.Core.Localization;
 using Monica.Core.Modularity;
@@ -39,8 +38,7 @@ public class ModuleAuthorization : MonicaModule<ModuleAuthorizationOption>, IWeb
             options => options.AddExceptionMapper<AuthorizationExceptionMapper>());
         module.Require<ModuleExecutionPipeline, ModuleExecutionPipelineOption>(options =>
             options.AddBehavior(typeof(ExecutionAuthorizationBehavior<,>), ExecutionBehaviorOrder.Authorization,
-                descriptor => descriptor.Point != MvcExecutionPoints.Action &&
-                              ExecutionAuthorizationMetadata.RequiresAuthorization(descriptor)));
+                ExecutionAuthorizationMetadata.RequiresAuthorization));
     }
 
     public override void ConfigureServices(ModuleContext<ModuleAuthorizationOption> context)
@@ -48,7 +46,7 @@ public class ModuleAuthorization : MonicaModule<ModuleAuthorizationOption>, IWeb
         var services = context.Services;
         services.AddCallerIdentity();
         services.TryAddScoped<ExecutionPipelineCatalogFacade>();
-        // MVC may already have installed the platform default. Preserve any host implementation.
+        // Replace the platform default while preserving any host implementation.
         var existing = services.LastOrDefault(s => s.ServiceType == typeof(IAuthorizationMiddlewareResultHandler) && !s.IsKeyedService);
         if (existing?.ImplementationType == typeof(AuthorizationMiddlewareResultHandler)) services.Remove(existing);
         services.TryAddSingleton<IAuthorizationMiddlewareResultHandler, MonicaAuthorizationMiddlewareResultHandler>();
@@ -61,7 +59,7 @@ public class ModuleAuthorization : MonicaModule<ModuleAuthorizationOption>, IWeb
             return sp.GetRequiredService<PermissionPolicyCompiler>().Catalog;
         });
         services.TryAddScoped<IPermissionAuthorizer, PermissionAuthorizer>();
-        // Inspect active implementations, including jobs, event consumers and mediator handlers.
+        // Inspect active implementations, including operations, jobs, and event consumers.
         Type[] executionTypes = [];
         context.Composition.OnServicesFinalized(static _ => { }, descriptors =>
             executionTypes = descriptors.Select(descriptor => descriptor.IsKeyedService

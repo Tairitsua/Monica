@@ -2,7 +2,7 @@
 
 `AddChainTracing()` (package `Monica.ChainTracing`, zero external NuGet dependencies) registers request and operation call-chain tracing; integrations are opt-in. Response disclosure is controlled by the shared [application debug policy](../../monica-infra-hosting/references/debug-mode.md) (`Application:DebugMode`, default `false`).
 
-## Register controller, execution, and EF Core tracing
+## Register HTTP operation, execution, and EF Core tracing
 
 ```csharp
 monica.ConfigureApplication(options => options.DebugMode = true);
@@ -12,16 +12,15 @@ monica.AddChainTracing(options =>
         options.ServiceVersion = typeof(Program).Assembly
             .GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion;
     })
-    .UseControllerTracing()
+    .UseEndpointTracing()
     .UseExecutionTracing()
-    .UseEntityFrameworkCoreTracing()
-    .AttachControllerTraceMetadata();
+    .UseEntityFrameworkCoreTracing();
 ```
 
-- **`UseControllerTracing()` + `AttachControllerTraceMetadata()`:** records MVC actions and attaches `metadata.chain` on both normal results and exception responses after async filters unwind (defaults: `MaxChainDepth = 50`, `MaxNodeCount = 1000`).
+- **`UseEndpointTracing()`** records admitted application HTTP operations. Envelopes carry a trace identifier. Debug mode includes the chain on normal and exception responses. A streamed response completes its trace when enumeration and writing finish. The default maximum depth is 50 and the maximum node count is 1,000.
 - **`UseExecutionTracing()`:** traces execution-pipeline operations with `IsBusinessOperation = true` (including event handlers and jobs). Diagnostic failure status never requests transaction rollback.
 - **`UseEntityFrameworkCoreTracing()` (package `Monica.Repository`):** attaches host-owned EF Core interceptors automatically across `AddDbContext`, `AddDbContextFactory`, pooled contexts, and Monica repositories. For manual/sharding `DbContextOptionsBuilder` instances outside EF DI, call `optionsBuilder.UseChainTracing(hostServices)` (`Monica.Repository.ChainTracing.Extensions`). Omit on migration/design-time hosts.
-- **Parent requirement:** database tracing requires an active controller, execution, or explicit `IChainTracing.BeginScope(...)` parent—unowned background polling (such as outbox scans) is skipped rather than creating root chains.
+- **Parent requirement:** database tracing requires an active HTTP operation, execution, or explicit `IChainTracing.BeginScope(...)` parent—unowned background polling (such as outbox scans) is skipped rather than creating root chains.
 
 ## Reading database and remote chain nodes
 

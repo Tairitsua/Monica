@@ -40,21 +40,26 @@ Open [Orders](http://localhost:5275/orders) and approve `MON-1002`. In a fresh i
 
 ## What happens when reporting moves to another process?
 
-The order app has an internal query for counting drafts. Reporting must run it. The request expresses both decisions.
+The [reporting contract](examples/Monica.ReferenceApplication/src/Shared/Platform.Protocol/PublishedLanguages/DomainOrdering/Contracts/IContractOrderReports.cs) declares an internal draft-count query that requires an active reporting role.
 
 ```csharp
-[ApplicationOperation]
-[RunOnRole(ReferenceRoles.OrderingReporting)]
-public sealed record QueryGetOrderBacklog : IQuery<OrderBacklogDto>;
+[ApplicationContract(ReferenceDomains.Ordering, ReferenceRoles.OrderingReporting)]
+public interface IContractOrderReports
+{
+    [QueryOperation(Placement = OperationPlacement.ActiveOwner), InternalOperation]
+    [RequirePermission("Ordering.ReadBacklog")]
+    Task<Result<OrderBacklogDto>> GetOrderBacklogAsync(
+        QueryGetOrderBacklog request, CancellationToken cancellationToken = default);
+}
 ```
 
-The [caller](examples/Monica.ReferenceApplication/src/Domains/Ordering/Roles.Ordering/DomainServices/DomainOrderBacklog.cs) uses the same generated `IOrderingQueryApi` method in either deployment. The [handler](examples/Monica.ReferenceApplication/src/Domains/Ordering/Roles.Ordering.Reporting/HandlersQuery/QueryHandlerGetOrderBacklog.cs) checks `ReadOrderBacklog`. The [request](examples/Monica.ReferenceApplication/src/Shared/Platform.Protocol/PublishedLanguages/DomainOrdering/Requests/QueryGetOrderBacklog.cs) stays out of the public API description.
+The [caller](examples/Monica.ReferenceApplication/src/Domains/Ordering/Roles.Ordering/DomainServices/DomainOrderBacklog.cs) injects `IContractOrderReports` in both deployments. Execution requires `Ordering.ReadBacklog` permission. The internal query stays out of the public API description.
 
 With the host’s roles, receivers, transport and caller trust configured, the [behavior tests](tests/Test.Monica.Reference.Api/Composition/InternalOperationTests.cs) exercise three paths.
 
 | Placement | What you can verify |
 | --- | --- |
-| Reporting is local | The handler runs in process. Zero outbound calls. |
+| Reporting is local | The operation runs in process. Zero outbound calls. |
 | Reporting is remote | One call reaches Reporting. Admission and business authorization both apply. |
 | A shared physical transaction is active | A required remote call fails before sending. Zero outbound calls. |
 
@@ -88,4 +93,4 @@ The public workbenches are read-only. You can [create and approve an order](http
 
 [Documentation](https://monica.dpdns.org/) · [Read-only API](https://api.monica.dpdns.org/) · [Changelog](CHANGELOG.md) · [Contributing](CONTRIBUTING.md) · [Issues](https://github.com/Tairitsua/Monica/issues) · [Discussions](https://github.com/Tairitsua/Monica/discussions) · [Security](SECURITY.md)
 
-Monica is [MIT licensed](LICENSE.txt). A small subset of modules was informed by the [ABP Framework](https://github.com/abpframework/abp) (LGPL-3.0). Directly adapted code retains its original notices. Monica is independent of ABP.
+Monica is [MIT licensed](LICENSE.txt). See [third-party notices](THIRD-PARTY-NOTICES.md) for project acknowledgments and component information.

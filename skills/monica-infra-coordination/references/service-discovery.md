@@ -40,7 +40,7 @@ Election uses `IExclusiveLeaseStore` and `LeaseCoordinator` rather than StateSto
 `CaptureServicesAsync`, `CaptureDomainsAsync`, `CaptureTopologyAsync`, and `CaptureCurrentInstanceAsync` return detached `Result<T>` snapshots (storage/enumeration failures propagate as errors rather than empty lists).
 
 - Unexpired `reg:{AppId}:{InstanceId}` entries map to `Running` (presence only, **not** a health probe); predefined services without registrations report `Offline`.
-- `CaptureTopologyAsync()` projects compiled calls from `IApplicationModel` (see [compiled API dependency evidence](../../monica-infra-hosting/references/application-model.md#compiled-api-dependency-evidence)); request-time authority policies are outside this static projection.
+- `CaptureTopologyAsync()` projects [static contract calls](../../monica-infra-hosting/references/application-model.md#compiled-api-dependency-evidence) between domain and role assemblies by operation ID. Local availability means an execution binding is packaged. Placement, health and authority determine actual delivery. Consult the operation manifest for calls originating in a host or shared infrastructure assembly.
 - A registration's `IsLeader` flag is heartbeat-reported and can lag the authoritative `service-discovery:<AppId>` lease. Force-delete removes only the leader key, not registrations or processes.
 
 ## Outbound endpoint discovery

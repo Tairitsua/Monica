@@ -1,24 +1,19 @@
 # UnitOfWork transactions
 
-Monica's automatic UnitOfWork owns saving and commit for an operation. Register `RepositoryDbContext<TContext>` in `DbContextProviderType.UnitOfWork` mode (see [repositories](repositories.md), which requires `ModuleUnitOfWork`) and resolve handlers, repositories, and contexts from the operation's DI scope.
+Monica's automatic UnitOfWork owns saving and commit for an operation. Register `RepositoryDbContext<TContext>` in `DbContextProviderType.UnitOfWork` mode (see [repositories](repositories.md), which requires `ModuleUnitOfWork`) and resolve operations, repositories, and contexts from the operation's DI scope.
 
 ## Ordinary writes and adapter defaults
 
-An ordinary command handler needs no transaction attribute. Stage writes via `IRepository<TEntity>.Add` / `Remove`; UnitOfWork begins a relational transaction, drains same-scope domain events, flushes participants, and commits on normal return:
+An ordinary command needs no transaction attribute. Stage writes via `IRepository<TEntity>.Add` or `Remove`. UnitOfWork begins a relational transaction, drains same-scope domain events, flushes participants and commits on normal return.
 
 ```csharp
-using Monica.Core.Mediator;
-using Monica.Core.Results;
-using Monica.Repository.Persistence.Abstractions;
-
-public sealed record CommandSaveOrder(Order Order) : IRequest<Result>;
-
-public sealed class CommandHandlerSaveOrder(IRepository<Order> orders)
-    : IRequestHandler<CommandSaveOrder, Result>
+[OperationGroup("orders")]
+public sealed class OperationOrder(IRepository<Order> orders)
 {
-    public Task<Result> Handle(CommandSaveOrder request, CancellationToken cancellationToken)
+    [CommandOperation, PublicHttp(ApiHttpMethod.Post, "create")]
+    public Task<Result> CreateAsync(CreateOrder request, CancellationToken cancellationToken)
     {
-        orders.Add(request.Order);
+        orders.Add(new Order(request.Id));
         return Task.FromResult(Result.Success());
     }
 }
@@ -26,14 +21,14 @@ public sealed class CommandHandlerSaveOrder(IRepository<Order> orders)
 
 | Entry point | Default transaction mode |
 | --- | --- |
-| Mediator handler | `IQueryRequest` → `None`; commands and unclassified requests → `Automatic` |
-| MVC action | `None` for `GET`, `HEAD`, `OPTIONS`; `Automatic` for other verbs |
+| `[QueryOperation]` | `None` |
+| `[CommandOperation]` | `Automatic` |
 | EventBus handler / Seeder / Hosted-service work item | `Automatic` |
 | JobScheduler job / Hosted-service start-stop lifecycle | `None` |
 
 ## Business outcomes and explicit abort
 
-Business failure and transaction rollback are strictly separate decisions across commands, queries, MVC actions, and nested calls:
+Business failure and transaction rollback are strictly separate decisions across commands, queries, and nested calls:
 - **Returned failures commit:** returning a failed `Result` / `Result<T>`, custom envelope, or HTTP error status is normal completion and **commits** staged/flushed writes.
 - **Caught exceptions do not mark rollback:** catching an exception from a nested Shared call or handler never secretly marks the shared transaction.
 - **Escaping exceptions roll back:** an exception escaping the outermost owning operation triggers automatic rollback and rethrows unchanged.
@@ -105,7 +100,7 @@ var result = await inventoryApi
 
 ## Query contracts and failure propagation
 
-Declare application requests with `IQuery<TData>` / `IQuery` or `ICommand<TData>` / `ICommand` (or custom `IRequest<TResult>` with `IQueryRequest` / `ICommandRequest`; never both). Generated endpoints require intent matching the Query/Command prefix.
+Declare intent on each method with `[QueryOperation]` or `[CommandOperation]`. Use the contract for shared methods and the implementation for HTTP-only methods. The HTTP verb and the DTO name do not select a transaction.
 
 Ordinary queries default to `None` (no root transaction); Shared queries join an active caller to read flushed, uncommitted data. A Query with an explicit consistency transaction or a manual root with `UnitOfWorkScopeOptions(IsReadOnly: true)` establishes an immutable **read-only root**; a Command cannot declare this feature. `IUnitOfWork.IsReadOnly` reports the root capability. Nested read-only participants inherit it, including writability inside a writable root. Nested writable `RunAsync` (including null options) and Shared commands cannot join a read-only root.
 
@@ -124,7 +119,7 @@ Apply `[ExecutionTransaction]` (`Monica.Core.Execution`) on the **concrete execu
     ExecutionTransactionMode.Automatic,
     DbContextTypes = new[] { typeof(OrdersDbContext), typeof(OrderProjectionDbContext) },
     IsolationLevel = System.Data.IsolationLevel.Serializable)]
-public Task<Result> Handle(ApproveOrder request, CancellationToken cancellationToken)
+public Task<Result> ApproveOrderAsync(ApproveOrder request, CancellationToken cancellationToken)
 ```
 
 - `None` skips the automatic outer UnitOfWork (useful for cache/external-only commands or partial-success orchestrators calling `Independent` children); `None` rejects `IsolationLevel` and nonempty `DbContextTypes`.

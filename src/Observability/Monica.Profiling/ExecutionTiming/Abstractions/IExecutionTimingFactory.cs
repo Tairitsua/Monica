@@ -28,10 +28,12 @@ public interface IExecutionTimingFactory
     /// <param name="displayName">Human-readable operation name used by diagnostic views and logs.</param>
     /// <param name="invocationId">Unique identity of this concrete invocation.</param>
     /// <param name="description">Optional supplementary display text.</param>
+    /// <param name="executionPoint">The pipeline point, or null for an invocation without a known point.</param>
     /// <returns>A disposable recorder that has already been started.</returns>
     IExecutionTimingRecorder BeginInvocation(
         string operationKey,
         string displayName,
         Guid invocationId,
-        string? description = null);
+        string? description = null,
+        string? executionPoint = null);
 }

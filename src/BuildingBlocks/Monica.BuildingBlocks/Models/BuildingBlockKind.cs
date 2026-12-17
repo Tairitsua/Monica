@@ -14,14 +14,6 @@ public enum BuildingBlockKind
     /// </summary>
     None = 0,
     /// <summary>
-    /// Application handler for one mediator request.
-    /// </summary>
-    ApplicationRequestHandler = 1,
-    /// <summary>
-    /// CRUD application service that participates in automatic controller generation.
-    /// </summary>
-    CrudApplicationService = 2,
-    /// <summary>
     /// Domain service.
     /// </summary>
     DomainService = 3,
@@ -54,10 +46,6 @@ public enum BuildingBlockKind
     /// </summary>
     TriggeredJob = 10,
     /// <summary>
-    /// HTTP API.
-    /// </summary>
-    HttpApi = 11,
-    /// <summary>
     /// gRPC API.
     /// </summary>
     GrpcApi = 12,
@@ -78,15 +66,15 @@ public enum BuildingBlockKind
     /// </summary>
     Entity = 16,
     /// <summary>
-    /// Request DTO.
-    /// </summary>
-    RequestDto = 17,
-    /// <summary>
     /// Configuration model.
     /// </summary>
     Configuration = 18,
     /// <summary>
     /// Host-managed long-running or lifecycle service.
     /// </summary>
-    HostedService = 19
+    HostedService = 19,
+    /// <summary>Executable application methods.</summary>
+    Operation = 20,
+    /// <summary>Published typed application contract.</summary>
+    ApplicationContract = 21
 }

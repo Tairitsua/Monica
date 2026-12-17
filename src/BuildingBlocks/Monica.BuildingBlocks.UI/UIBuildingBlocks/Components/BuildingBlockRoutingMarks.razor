@@ -2,14 +2,14 @@
 {
     var (role, label) = observation.Route switch
     {
-        BuildingBlockInvocationRoute.RemoteRunOnRole => ("primary", T("remoteRunOnRoleShort", observation.TargetAppId)),
+        BuildingBlockInvocationRoute.RemoteActiveOwner => ("primary", T("remoteActiveOwnerShort", observation.TargetAppId)),
         BuildingBlockInvocationRoute.RemoteArtifact => ("third", T("remoteArtifactShort", observation.TargetAppId)),
-        BuildingBlockInvocationRoute.LocalRunOnRole => (RuntimeRole(observation.RiskStatus), T("localRunOnRoleShort", Runtime(observation.RiskStatus))),
+        BuildingBlockInvocationRoute.LocalActiveOwner => (RuntimeRole(observation.RiskStatus), T("localActiveOwnerShort", Runtime(observation.RiskStatus))),
         BuildingBlockInvocationRoute.LocalFirst => ("neutral", T("localOrdinary")),
         _ => ("neutral", T("local"))
     };
     <span class="bb-route-badge role-@role @(observation.Route == BuildingBlockInvocationRoute.LocalFirst ? "is-dashed" : null)"
-          title="@observation.RequestKey">
+          title="@observation.OperationId">
         @if (!DotMarker)
         { <MoIcon Icon="@MoIcons.Route" Size="11px" /> }
         else if (observation.Route != BuildingBlockInvocationRoute.LocalFirst)

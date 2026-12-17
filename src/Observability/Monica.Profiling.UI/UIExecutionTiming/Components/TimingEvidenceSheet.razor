@@ -18,7 +18,7 @@
                 <h2 title="@DisplayName">@MoIdentifier.Wrap(DisplayName is { } name ? TimingAssessment.NameParts(name).Leaf : L["Design:SheetNotFoundTitle"].Value)</h2>
                 @if (_op is not null)
                 {
-                    <div class="timing-sheet-tags"><code class="mo-vl-capsule mo-vl-role--@TimingAssessment.PointRole(_op.OperationKey)">@TimingAssessment.Point(_op.OperationKey)</code>
+                    <div class="timing-sheet-tags"><code class="mo-vl-capsule mo-vl-role--@TimingAssessment.PointRole(_op.OperationKey, _op.ExecutionPoint)">@TimingAssessment.Point(_op.OperationKey, _op.ExecutionPoint)</code>
                         @if (_related.Count > 0)
                         {
                             <span class="mo-vl-capsule mo-vl-role--@(_related.Any(IsLingering) ? "warning" : "info")"><i class="mo-vl-swatch"></i>@L["Design:PillInFlight", _related.Count]</span>
@@ -53,6 +53,7 @@
             {
                 var key = _run?.OperationKey ?? _op!.OperationKey;
                 var identity = ExecutionOperationKey.ReadIdentity(key);
+                var executionPoint = _run?.ExecutionPoint ?? _op?.ExecutionPoint;
                 @if (_op is { } item)
                 {
                     var highest = Math.Max(1, Math.Max(item.AverageDurationMs, item.LastDurationMs));
@@ -117,7 +118,7 @@
                         <div><dt>@L["Details:OperationKey"]</dt><dd class="timing-key-field"><code class="timing-exact-key">@MoIdentifier.Wrap(key)</code>
                             <button type="button" class="mo-icon-button" data-size="small" @onclick="@(() => CopyAsync(key))" aria-label="@L["Design:CopyKey"]"><MoIcon Icon="@MoIcons.Copy" /></button>
                         </dd></div>
-                        <div><dt>@L["Design:KExecutionPoint"]</dt><dd><code class="mo-vl-capsule mo-vl-role--@TimingAssessment.PointRole(key)">@(identity?.Point ?? L["Design:Points:Direct"].Value)</code></dd></div>
+                        <div><dt>@L["Design:KExecutionPoint"]</dt><dd><code class="mo-vl-capsule mo-vl-role--@TimingAssessment.PointRole(key, executionPoint)">@(executionPoint ?? identity?.Point ?? L["Design:Points:Direct"].Value)</code></dd></div>
                         @if (identity is { } pipeline)
                         {
                             var separator = pipeline.Component.IndexOf(':');

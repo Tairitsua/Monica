@@ -46,11 +46,6 @@ public class ModuleJsonSerialization : MonicaModule<ModuleJsonSerializationOptio
             plan.ApplyTo(options.SerializerOptions);
             options.SerializerOptions.MakeReadOnly();
         });
-        services.PostConfigure<Microsoft.AspNetCore.Mvc.JsonOptions>(options =>
-        {
-            plan.ApplyTo(options.JsonSerializerOptions);
-            options.JsonSerializerOptions.MakeReadOnly();
-        });
     }
 }
 

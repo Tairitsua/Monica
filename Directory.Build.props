@@ -34,7 +34,7 @@
     <PackageTags>monica;dotnet;aspnetcore;blazor;ddd;ai-agent;jobscheduler;modular;recurringjob</PackageTags>
 
     <!-- Package Release Notes -->
-    <PackageReleaseNotes>Breaking UI change. Replace the retired Monica.UI package with Monica.UI.Host for product pages or the relevant workbench packages for diagnostics. Rebuild UI consumers and republish their static assets. See the package README for registration options.</PackageReleaseNotes>
+    <PackageReleaseNotes>Breaking application change. Declare method-based operations, inject contract clients, and rebuild all roles and hosts together. Resource queries now use Monica.ModelQuery. Breaking UI change. Replace the retired Monica.UI package with Monica.UI.Host for product pages or the relevant workbench packages for diagnostics. Rebuild UI consumers and republish their static assets. See the package README for registration options.</PackageReleaseNotes>
 
     <!-- Symbol Packages -->
     <IncludeSymbols>true</IncludeSymbols>

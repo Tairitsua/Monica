@@ -97,7 +97,12 @@ public abstract class BuildingBlock
     /// <summary>
     /// Gets normalized, case-insensitively deduplicated requirement identifiers.
     /// </summary>
-    public IReadOnlyList<string> RequirementIds { get; private set; } = [];
+    public IReadOnlyList<string> RequirementIds => _requirements ??= NormalizeRequirements()
+        .Concat(Methods.SelectMany(method => method.RequirementIds))
+        .Distinct(StringComparer.OrdinalIgnoreCase)
+        .ToArray();
+
+    private IReadOnlyList<string>? _requirements;
 
     /// <summary>
     /// Gets the represented CLR type.
@@ -179,7 +184,7 @@ public abstract class BuildingBlock
             Tags = NormalizeTags(metadata.Tags ?? []);
         }
 
-        RequirementIds = NormalizeRequirements();
+
     }
 
     /// <summary>

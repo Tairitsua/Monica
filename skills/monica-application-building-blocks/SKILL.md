@@ -15,8 +15,8 @@ For a new feature, start with the object that can reject an invalid change. For 
 
 | Business task | Primary building block | Template |
 | --- | --- | --- |
-| Publish an operation or expose a role-local HTTP route | `RequestDto` | [Request](references/templates/request.md) |
-| Implement a command or query and return its outcome | `ApplicationRequestHandler` | [Handler](references/templates/request-handler.md) |
+| Publish shared methods | `ApplicationContract` | [Application contract](references/templates/application-contract.md) |
+| Implement a command, query, or a role-local HTTP method | `Operation` | [Operation](references/templates/operation.md) |
 | Protect an aggregate transition or persisted state | `Entity` | [Entity](references/templates/entity.md) |
 | Coordinate a rule spanning domain objects | `DomainService` | [Domain service](references/templates/domain-service.md) |
 | Load a tracked aggregate or project a read | `Repository` | [Repository and context](references/templates/repository.md) |
@@ -26,12 +26,12 @@ For a new feature, start with the object that can reject an invalid change. For 
 | Define a Startup or Managed setting | `Configuration` | [Options](references/templates/configuration.md) |
 | Own a connection or continuous consumer | `HostedService` | [Hosted service](references/templates/hosted-service.md) |
 
-For [bounded CRUD](references/model/adapters-and-support-types.md#bounded-crud), [startup seeders](references/model/adapters-and-support-types.md#startup-seeder), [HTTP controllers](references/model/adapters-and-support-types.md#controller) or [Facades, mappers and helpers](references/model/adapters-and-support-types.md#facade-and-other-support-types), go straight to the relevant boundary.
+For [resource operations](references/model/adapters-and-support-types.md#resource-operations), [startup seeders](references/model/adapters-and-support-types.md#startup-seeder) or [Facades, mappers and helpers](references/model/adapters-and-support-types.md#facade-and-other-support-types), go straight to the relevant boundary.
 
 ## Choose execution semantics
 
-- Start from the simplest local composition that satisfies the business promise: compose cross-domain joint-success writes through generated `I{Domain}CommandApi` calls with default `ApiTransaction.Shared` when local execution, a shared scoped connection and compatible isolation apply. Introduce independent commits, queues, events, jobs, locks or extra states only for a demonstrated constraint, and verify what guarantees any removed legacy boundary provided ([design order & deletion test](references/scenarios/composition-by-semantics.md)).
-- Choose among two published declarations, role-local HTTP and a private step: outside the published `PublishedLanguages` request namespace only `[HttpEndpoint]` can expose local HTTP; `[ApplicationOperation]` triggers `AC1005` ([request choices](references/templates/request.md)).
+- Start from the simplest local composition that satisfies the business promise: compose cross-domain joint-success writes through generated `IContract{Subject}` clients with default `ApiTransaction.Shared` when local execution, a shared scoped connection and compatible isolation apply. Introduce independent commits, queues, events, jobs, locks or extra states only for a demonstrated constraint, and verify what guarantees any removed legacy boundary provided ([design order & deletion test](references/scenarios/composition-by-semantics.md)).
+- Declare operation exposure and placement on the method. Use the [application contract](references/templates/application-contract.md) for shared calls and the [operation](references/templates/operation.md) for role-local HTTP. Keep private steps on their state owner.
 - Keep writes that must commit together in one transaction, directly or through a [before-commit reaction](references/scenarios/composition-by-semantics.md#what-must-commit-together) using `IDomainEventHandler<T>`.
 - Ordinary local publication waits for `LocalEventHandler` in a separate scope, not the original transaction ([failure boundaries](references/scenarios/composition-by-semantics.md#what-must-survive-failure)).
 - Choose `[Outbox]` for durability independently of Local versus Distributed [delivery](references/scenarios/composition-by-semantics.md#what-must-survive-failure).
@@ -47,5 +47,5 @@ For [bounded CRUD](references/model/adapters-and-support-types.md#bounded-crud),
 ## Follow connected scenarios
 
 - [Compose by semantics](references/scenarios/composition-by-semantics.md) as an order workflow gains new requirements.
-- [Trace a local HTTP use case](references/scenarios/connected-use-case.md) from request to tracked mutation and materialized read.
+- [Trace a local HTTP use case](references/scenarios/connected-use-case.md) from operation method to tracked mutation and materialized read.
 - [Protect concurrent aggregate writes](references/scenarios/aggregate-concurrency.md) across all entry points and replicas.

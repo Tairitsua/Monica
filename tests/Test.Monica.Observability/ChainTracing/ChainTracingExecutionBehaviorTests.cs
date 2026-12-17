@@ -5,7 +5,6 @@ using Monica.Core.Results.Abstractions;
 using Monica.ChainTracing.Abstractions;
 using Monica.ChainTracing.Models;
 using Monica.ChainTracing.Providers.Execution;
-using Monica.Core.Execution.Abstractions;
 using Xunit;
 
 namespace Test.Monica.ChainTracing;
@@ -119,18 +118,18 @@ public sealed class ChainTracingExecutionBehaviorTests
     }
 
     [Fact]
-    public async Task ExecuteAsync_WhenComponentIsRemoteApi_ShouldMergeRemoteTraceBeforeCompletion()
+    public async Task ExecuteAsync_WhenResultHasRemoteMetadata_ShouldMergeRemoteTraceBeforeCompletion()
     {
         var tracing = new TrackingChainTracing();
         var behavior = new ChainTracingExecutionBehavior<string, Result<string>>(tracing);
         var expected = Result.Success<string>("remote result");
+        expected.SetMetadata(ResultMetadataKeys.RemoteService, "orders");
 
         var result = await behavior.ExecuteAsync(
-            CreateContext<RemoteComponent, Result<string>>(),
+            CreateContext<LocalComponent, Result<string>>(),
             () => Task.FromResult(expected));
 
         result.Should().BeSameAs(expected);
-        tracing.BeginType.Should().Be(EChainTracingType.RemoteService);
         tracing.MergedResponse.Should().BeSameAs(expected);
         tracing.CallOrder.Should().Equal("begin", "merge", "end");
     }
@@ -237,12 +236,5 @@ public sealed class ChainTracingExecutionBehaviorTests
     private sealed class FailedOutcome : IExecutionOutcome
     {
         public bool IsFailure => true;
-    }
-
-    private sealed class RemoteComponent : IApplicationApi
-    {
-        public void Execute()
-        {
-        }
     }
 }

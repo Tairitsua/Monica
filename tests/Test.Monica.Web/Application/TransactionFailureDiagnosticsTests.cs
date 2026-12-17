@@ -31,7 +31,7 @@ public sealed class TransactionFailureDiagnosticsTests
             var db = scope.Resolve<TransactionPrimaryContext>();
             db.Entries.Add(new OperationEntry { Name = "must roll back" });
             await manager.Current!.FlushAsync(token);
-            var original = await Assert.ThrowsAsync<InvalidOperationException>(() => scope.Resolve<ITestingQueryApi>()
+            var original = await Assert.ThrowsAsync<InvalidOperationException>(() => scope.Resolve<IContractReadTransaction>()
                 .ReadTransaction(new(Fault: QueryFault.Exception), token));
             Assert.Null(manager.Current.FirstFailure);
 
@@ -68,7 +68,7 @@ public sealed class TransactionFailureDiagnosticsTests
             ExceptionDiagnosticProjection.Capture(diagnostics, flush);
             Assert.True(diagnostics.Contains(original));
             var cause = Assert.Single(diagnostics.Exceptions, entry => entry.Type == original.GetType().FullName);
-            Assert.Contains(cause.StackTrace, frame => frame.Contains(nameof(QueryHandlerReadTransaction), StringComparison.Ordinal));
+            Assert.Contains(cause.StackTrace, frame => frame.Contains(nameof(OperationReadTransaction), StringComparison.Ordinal));
         }, new UnitOfWorkScopeOptions([typeof(TransactionPrimaryContext)]), token));
         Assert.Same(first, committed.FirstFailure);
         await app.VerifyAsync<TransactionPrimaryContext>(async (db, ct) =>
@@ -121,7 +121,7 @@ public sealed class TransactionFailureDiagnosticsTests
         var manager = scope.Resolve<IUnitOfWorkManager>();
         await manager.RunAsync(async () =>
         {
-            var api = scope.Resolve<ITestingQueryApi>();
+            var api = scope.Resolve<IContractReadTransaction>();
             Assert.Equal(ResultStatus.NotFound, (await api.ReadTransaction(new(ResultStatus.NotFound), token)).Status);
             var independent = await api.WithTransaction(ApiTransaction.Independent)
                 .ReadTransaction(new(Fault: QueryFault.Exception), token);

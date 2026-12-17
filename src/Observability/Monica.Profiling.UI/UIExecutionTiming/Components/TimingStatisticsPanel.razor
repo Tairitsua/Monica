@@ -57,7 +57,7 @@
                         var drift = TimingAssessment.Drift(item);
                         var driftRole = TimingAssessment.DriftRole(drift);
                         var ownRuns = _runsByKey[item.OperationKey];
-                        var point = TimingAssessment.Point(item.OperationKey);
+                        var point = TimingAssessment.Point(item.OperationKey, item.ExecutionPoint);
                         <tr @key="item.OperationKey" data-operation-key="@item.OperationKey" class="@(drift == "spike" ? "timing-spike" : null)">
                             <td class="timing-identity-column">
                                 <button type="button" class="timing-operation-name" title="@item.DisplayName" @onclick="@(() => OnInspect.InvokeAsync(new TimingCompletedEvidence(item, CapturedAt)))">
@@ -65,7 +65,7 @@
                                     <strong>@MoIdentifier.Wrap(name.Leaf)</strong>
                                 </button>
                                 <div class="timing-row-tags">
-                                    <span class="timing-tag mo-vl-role--@TimingAssessment.PointRole(item.OperationKey)"><code>@point</code></span>
+                                    <span class="timing-tag mo-vl-role--@TimingAssessment.PointRole(item.OperationKey, item.ExecutionPoint)"><code>@point</code></span>
                                     @if (ownRuns.Any()) { <span class="timing-tag mo-vl-role--@(ownRuns.Any(run => TimingAssessment.Lingering(TimingAssessment.Age(run, CapturedAt), item)) ? "warning" : "info")">@L["Design:PillInFlight", ownRuns.Count()]</span> }
                                     @if (_collisions.Contains(item.DisplayName)) { <span class="timing-tag mo-vl-role--warning">@L["Design:CollisionBadge"]</span> }
                                 </div>
@@ -136,7 +136,7 @@
     [Parameter] public string? Sort { get; set; }
     [Parameter] public string? PageNumber { get; set; }
     private const int PageSize = 12;
-    private static readonly string[] KnownGroups = ["mediator", "jobs", "eventbus", "mvc", "hosted", "direct"];
+    private static readonly string[] KnownGroups = ["operation", "jobs", "eventbus", "hosted", "direct"];
     private int _page;
     private double _peak;
     private HashSet<string> _collisions = [];
@@ -150,11 +150,11 @@
     private bool MatchesSignal(ExecutionTimingStatistics s,string? signal) => signal switch {
         "spike" => TimingAssessment.Drift(s) == "spike", "inflight" => _runsByKey.Contains(s.OperationKey), "alloc" => s.AverageMemoryBytes.HasValue, _ => true };
     private string GroupLabel(string group) => group switch {
-        "mediator" => L["Design:Points:Mediator"], "jobs" => L["Design:Points:Jobs"], "eventbus" => L["Design:Points:Eventbus"], "mvc" => L["Design:Points:Mvc"],
+        "operation" => L["Design:Points:Operation"], "jobs" => L["Design:Points:Jobs"], "eventbus" => L["Design:Points:Eventbus"],
         "hosted" => L["Design:Points:Hosted"], "direct" => L["Design:Points:Direct"], _ => group };
     private static MoVisualRole PointRole(string group) => group switch
     {
-        "mediator" or "mvc" => MoVisualRole.Primary,
+        "operation" => MoVisualRole.Primary,
         "jobs" or "hosted" => MoVisualRole.Secondary,
         "eventbus" => MoVisualRole.Info,
         _ => MoVisualRole.Neutral
@@ -163,7 +163,7 @@
     private IEnumerable<ExecutionTimingStatistics> PageItems => Matches.Skip((_page-1)*PageSize).Take(PageSize);
     protected override void OnParametersSet()
     {
-        _points = Statistics.ToDictionary(s => s.OperationKey,s => TimingAssessment.Group(s.OperationKey));
+        _points = Statistics.ToDictionary(s => s.OperationKey,s => TimingAssessment.Group(s.OperationKey, s.ExecutionPoint));
         var groups = _points.Values.ToHashSet(StringComparer.Ordinal);
         _groups = KnownGroups.Where(groups.Contains).Concat(groups.Except(KnownGroups).Order(StringComparer.Ordinal)).ToArray();
         _collisions = Statistics.GroupBy(s => s.DisplayName).Where(g => g.Count()>1).Select(g => g.Key).ToHashSet();

@@ -4,6 +4,6 @@ namespace Monica.Application.Abstractions;
 /// <remarks>Register in the caller scope. Do not retain the supplied provider, change registrations, or overwrite caller identity.</remarks>
 public interface IApplicationOperationContributor
 {
-    /// <summary>Initializes context before the mediator resolves a handler. Exceptions abort the operation.</summary>
+    /// <summary>Initializes context before activation of the local implementation. Exceptions abort the operation.</summary>
     Task InitializeAsync(IServiceProvider operationServices, CancellationToken cancellationToken);
 }

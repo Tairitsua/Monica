@@ -6,7 +6,6 @@ using Monica.Core.Authorization;
 using Monica.Core.Authorization.Exceptions;
 using Monica.Core.Authorization.Models;
 using Monica.Core.Execution;
-using Monica.Core.Execution.Mvc;
 using Monica.Core.Identity;
 using Monica.Core.Modularity.Abstractions;
 using Monica.Modules;
@@ -56,7 +55,7 @@ public sealed class ExecutionAuthorizationTests
     }
 
     [Fact]
-    public async Task ExecuteAsync_WhenPolicyNeedsTarget_ShouldUseCallerScopeAndKeepNonMvcTargetInHttp()
+    public async Task ExecuteAsync_WhenPolicyNeedsTarget_ShouldUseCallerScopeAndKeepOperationTargetInHttp()
     {
         var ct = TestContext.Current.CancellationToken;
         await using var app = await new Factory().CreateAsync(cancellationToken: ct);
@@ -97,7 +96,7 @@ public sealed class ExecutionAuthorizationTests
     }
 
     [Fact]
-    public async Task ExecuteAsync_WhenForbiddenCanceledOrMvc_ShouldRespectEachBoundary()
+    public async Task ExecuteAsync_WhenForbiddenOrCanceled_ShouldRespectEachBoundary()
     {
         var ct = TestContext.Current.CancellationToken;
         await using var app = await new Factory().CreateAsync(cancellationToken: ct);
@@ -107,13 +106,12 @@ public sealed class ExecutionAuthorizationTests
         var error = await Assert.ThrowsAsync<AuthorizationException>(() => Run(pipeline, typeof(Protected), nameof(Protected.Denied), ct));
         Assert.Equal(AuthorizationException.ExceptionType.PermissionDenied, error.Type);
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => Run(pipeline, typeof(Protected), nameof(Protected.Standard), new CancellationToken(true)));
-        Assert.Equal(42, await Run(pipeline, typeof(Protected), nameof(Protected.Denied), ct, mvc: true));
     }
 
-    private static Task<int> Run(IExecutionPipeline pipeline, Type type, string? method, CancellationToken ct, bool mvc = false)
+    private static Task<int> Run(IExecutionPipeline pipeline, Type type, string? method, CancellationToken ct)
     {
         var descriptor = ExecutionDescriptor.ForMethod<string, int>(
-            mvc ? MvcExecutionPoints.Action : new ExecutionPoint("test.authorization"), type,
+            new ExecutionPoint("test.authorization"), type,
             method is null ? null : type.GetMethod(method), false, ExecutionTransactionMode.Automatic);
         return pipeline.ExecuteAsync(descriptor, "request", new Protected(), () => Task.FromResult(42), ct);
     }

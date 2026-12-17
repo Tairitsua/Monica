@@ -1,0 +1,94 @@
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
+using Monica.ApplicationModel.Models;
+using Monica.Core.Execution;
+using Monica.Core.Modularity.Extensions;
+using Monica.Modules;
+using Monica.Testing.Hosting;
+using Xunit;
+
+namespace Test.Monica.Core.Execution;
+
+public sealed class OperationPipelineTests
+{
+    [Theory]
+    [InlineData(true, OperationIntent.Command, false)]
+    [InlineData(false, OperationIntent.Query, false)]
+    [InlineData(false, OperationIntent.Command, true)]
+    public async Task Execute_WhenBound_ShouldUseOnlyThePrivateKeyAndCurrentScope(
+        bool registerFirst, OperationIntent intent, bool shortCircuit)
+    {
+        var binding = new OperationExecutionBinding<Target, Input, Guid>("Test.Read",
+            typeof(Target).GetMethod(nameof(Target.Read))!, null, intent,
+            args => (Input)args[0]!, (target, input, ct) => target.Read(input, ct));
+        var builder = Host.CreateApplicationBuilder();
+        if (registerFirst) binding.Register(builder.Services);
+        builder.AddMonicaWithTestDiscovery(typeof(OperationPipelineTests).Assembly,
+            TestTypeDiscovery.InNamespace("Test.Monica.Core"), monica => monica.AddExecutionPipeline().AddBehavior<Observe>());
+        builder.Services.AddScoped<Marker>();
+        if (!registerFirst) binding.Register(builder.Services);
+        using var host = builder.Build();
+        await using var first = host.Services.CreateAsyncScope();
+        await using var second = host.Services.CreateAsyncScope();
+        foreach (var provider in new[] { first.ServiceProvider, second.ServiceProvider })
+        {
+            Assert.Null(provider.GetService<Target>());
+            var marker = provider.GetRequiredService<Marker>();
+            var id = Guid.NewGuid();
+            var result = await binding.ExecuteAsync(provider, [new Input(shortCircuit)], TestContext.Current.CancellationToken, id);
+            Assert.Equal(shortCircuit ? Guid.Empty : marker.Id, result);
+            Assert.Equal(!shortCircuit, marker.Called);
+            Assert.Equal(id, marker.Invocation);
+            Assert.Equal(intent, marker.Descriptor!.Intent);
+            Assert.Equal(ApplicationExecutionPoints.Operation, marker.Descriptor.Point);
+            Assert.Equal(intent == OperationIntent.Query, marker.Descriptor.IsReadOnly);
+            Assert.Equal(intent == OperationIntent.Query ? ExecutionTransactionMode.None : ExecutionTransactionMode.Automatic,
+                marker.Descriptor.TransactionMode);
+        }
+        Assert.NotEqual(first.ServiceProvider.GetRequiredService<Marker>().Id, second.ServiceProvider.GetRequiredService<Marker>().Id);
+    }
+
+    [Theory]
+    [InlineData(nameof(Target.ReadTransaction), OperationIntent.Query, ExecutionTransactionMode.Automatic)]
+    [InlineData(nameof(Target.Orchestrate), OperationIntent.Command, ExecutionTransactionMode.None)]
+    public void Descriptor_WhenOverridden_ShouldKeepDeclaredIntent(string name, OperationIntent intent, ExecutionTransactionMode mode)
+    {
+        var descriptor = ExecutionDescriptor.ForOperation<Input, Guid>(name, typeof(Target),
+            typeof(Target).GetMethod(name)!, null, intent);
+        Assert.Equal(mode, descriptor.TransactionMode);
+        Assert.Equal(intent == OperationIntent.Query, descriptor.IsReadOnly);
+    }
+
+    private sealed record Input(bool ShortCircuit);
+    private sealed class Marker
+    {
+        internal Guid Id { get; } = Guid.NewGuid();
+        internal bool Called { get; set; }
+        internal Guid Invocation { get; set; }
+        internal ExecutionDescriptor? Descriptor { get; set; }
+    }
+
+    private sealed class Target(Marker marker)
+    {
+        public Task<Guid> Read(Input input, CancellationToken cancellationToken)
+        {
+            marker.Called = true;
+            return Task.FromResult(marker.Id);
+        }
+
+        [ExecutionTransaction(ExecutionTransactionMode.Automatic)]
+        public Task<Guid> ReadTransaction(Input input, CancellationToken token) => Read(input, token);
+        [ExecutionTransaction(ExecutionTransactionMode.None)]
+        public Task<Guid> Orchestrate(Input input, CancellationToken token) => Read(input, token);
+    }
+
+    private sealed class Observe(Marker marker) : IExecutionBehavior<Input, Guid>
+    {
+        public Task<Guid> ExecuteAsync(ExecutionContext<Input> context, ExecutionDelegate<Guid> next)
+        {
+            marker.Invocation = context.InvocationId;
+            marker.Descriptor = context.Descriptor;
+            return context.Input.ShortCircuit ? Task.FromResult(Guid.Empty) : next();
+        }
+    }
+}

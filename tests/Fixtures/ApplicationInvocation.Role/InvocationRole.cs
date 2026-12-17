@@ -1,26 +1,28 @@
 using global::ApplicationModel.Domain;
 using Microsoft.AspNetCore.Builder;
-using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Routing;
 using Monica.Application.Abstractions;
 using Monica.ApplicationModel.Abstractions;
 using Monica.ApplicationModel.Annotations;
 using Monica.Core.Results;
-using Monica.WebApi.Crud.Abstractions;
 
 [assembly: ApplicationRole("ordering.invocation", DomainId.Ordering)]
-[assembly: HttpApiContract("api/v1", DomainName = "Ordering")]
 
 namespace ApplicationInvocation.Fixtures;
 
-/// <summary>Reads ordinary state without requiring its ingress role to be active.</summary>
-[HttpEndpoint(ApiHttpMethod.Post, "invocation/ordinary")]
-public sealed record QueryOrdinary(string Name) : IQuery<int>;
+public sealed record QueryOrdinary(string Name);
+public sealed record CommandConstrained(int Value);
 
-/// <summary>Executes an operation requiring its role's runtime ownership.</summary>
-[HttpEndpoint(ApiHttpMethod.Post, "invocation/constrained")]
-[RunOnRole("ordering.invocation")]
-public sealed record CommandConstrained(int Value) : ICommand<int>;
+[ApplicationContract(DomainId.Ordering, "ordering.invocation")]
+public interface IContractInvocation
+{
+    /// <summary>Reads the ordinary invocation result.</summary>
+    [QueryOperation, PublicHttp(ApiHttpMethod.Post, "api/v1/Ordering/invocation/ordinary")]
+    Task<Result<int>> OrdinaryAsync(QueryOrdinary request, CancellationToken cancellationToken = default);
+
+    [CommandOperation(Placement = OperationPlacement.ActiveOwner), PublicHttp(ApiHttpMethod.Post, "api/v1/Ordering/invocation/constrained")]
+    Task<Result<int>> ConstrainedAsync(CommandConstrained request, CancellationToken cancellationToken = default);
+}
 
 public sealed class InvocationLedger
 {
@@ -32,39 +34,29 @@ public sealed class InvocationLedger
     public void RecordConstrained() => Interlocked.Increment(ref _constrained);
 }
 
-public sealed class CrudServiceLedger : ICrudApplicationService
-{
-    public Result<int> Get() => Result.Success(43);
-}
-
-public sealed class CrudServiceInheritedLedger : SharedCrudServiceBase, ICrudApplicationService;
-
-[ApiController, Route("role-owned/manual")]
-public sealed class RoleOwnedController : ControllerBase
-{
-    [HttpGet]
-    public string Get() => "role-owned";
-}
-
 public static class RoleOwnedMinimalApi
 {
     public static void Map(IEndpointRouteBuilder endpoints)
         => endpoints.MapGet("/role-owned/minimal", (int requiredValue) => requiredValue).AllowAnonymous();
 }
 
-public sealed class OrdinaryApiHandler(InvocationLedger calls) : ApplicationRequestHandler<QueryOrdinary, Result<int>>
+[OperationGroup("api/v1/Ordering")]
+internal sealed class OperationInvocation(InvocationLedger calls) : IContractInvocation
 {
-    public override Task<Result<int>> Handle(QueryOrdinary request, CancellationToken cancellationToken)
+    [QueryOperation, PublicHttp(ApiHttpMethod.Get, "ledger")]
+    public Task<Result<int>> LedgerAsync() => Task.FromResult(Result.Success(43));
+
+    [QueryOperation, PublicHttp(ApiHttpMethod.Get, "inherited-ledger")]
+    public Task<Result<int>> InheritedLedgerAsync() => Task.FromResult(Result.Success(44));
+
+    public Task<Result<int>> OrdinaryAsync(QueryOrdinary request, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
         calls.RecordOrdinary();
         return Task.FromResult(Result.Success(41));
     }
-}
 
-public sealed class ConstrainedApiHandler(InvocationLedger calls) : ApplicationRequestHandler<CommandConstrained, Result<int>>
-{
-    public override Task<Result<int>> Handle(CommandConstrained request, CancellationToken cancellationToken)
+    public Task<Result<int>> ConstrainedAsync(CommandConstrained request, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
         calls.RecordConstrained();

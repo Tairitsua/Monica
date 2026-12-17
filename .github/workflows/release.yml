@@ -315,6 +315,12 @@ jobs:
       - name: Build solution
         run: dotnet build Monica.slnx --configuration "${CONFIGURATION}" --no-restore -m -p:Version=${{ steps.version.outputs.version }}
 
+      - name: Verify application operation contracts
+        run: |
+          python3 -m unittest discover -s scripts/tests -p test_operation_manifest.py
+          python3 scripts/check_operation_manifest.py tests/Test.Monica.Reference.Api/operation-contracts.json examples/Monica.ReferenceApplication/src/AppHost/Monica.Reference.Api/bin/"${CONFIGURATION}"/net10.0/operation-manifest.json
+
+
       - name: Check UI dependencies and run tests
         shell: pwsh
         run: scripts/run-tests.ps1 -NoBuild '--verbosity' 'minimal' '--logger' 'trx;LogFilePrefix=release-tests' '--results-directory' 'tests/TestResults'

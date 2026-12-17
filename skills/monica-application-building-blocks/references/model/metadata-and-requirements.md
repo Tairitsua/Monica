@@ -26,22 +26,21 @@ Keep `Owner`, tags, requirement IDs, namespaces and CLR type names stable. Local
 ## Annotation pattern
 
 ```csharp
-using Monica.Application.Abstractions;
-using Monica.Core.Results;
 using Monica.ApplicationModel.Annotations;
+using Monica.Core.Results;
 
-[BuildingBlockMetadata(
-    "$Title$",
-    Description = "$Description$",
-    Tags = ["$SubdomainTag$", "$FeatureTag$"])]
-[BuildingBlockRequirement("$RequirementId$")]
-public sealed class CommandHandlerApproveOrder : ApplicationRequestHandler<CommandApproveOrder, Result>
+[OperationGroup("orders")]
+[BuildingBlockMetadata("$Title$", Description = "$Description$", Tags = ["$SubdomainTag$", "$FeatureTag$"])]
+internal sealed class OperationOrders
 {
-    // Implementation omitted.
+    /// <summary>Returns the order summary.</summary>
+    [QueryOperation, PublicHttp(ApiHttpMethod.Get, "{id}")]
+    [BuildingBlockRequirement("$RequirementId$")]
+    public Task<Result<OrderSummary>> GetAsync(long id, CancellationToken cancellationToken) => ...;
 }
 ```
 
-Apply metadata directly to every application-authored [discovered class or record](building-blocks.md). Omit unresolved requirement attributes and tags instead of shipping placeholders. Metadata does not flow from a base class. Add another `[BuildingBlockRequirement("...")]` for each independently traceable requirement.
+Apply metadata directly to discovered application-authored types, including contract interfaces. Use method XML summaries for operation descriptions. Put a requirement on the method when it applies specifically to that operation. Use type-level requirements for responsibility shared by the type. Omit unresolved requirement attributes and tags.
 
 ## Coverage debt and diagnostics
 

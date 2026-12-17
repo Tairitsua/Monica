@@ -3,9 +3,9 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 using Monica.Core;
 using Monica.Core.ExceptionHandling.Abstractions;
 using Monica.Core.Execution;
+using Monica.Core.Execution.Http;
 using Monica.Core.Modularity;
 using Monica.Core.Modularity.Abstractions;
-using Monica.Core.Modularity.Models;
 using Monica.ChainTracing.Abstractions;
 using Monica.ChainTracing.Providers.AspNetCore;
 using Monica.ChainTracing.Providers.Execution;
@@ -69,31 +69,18 @@ public static class ModuleChainTracingRegistrationExtensions
     }
 
     /// <summary>
-    /// Traces ASP.NET Core controller actions.
+    /// Traces admitted application HTTP operations from binding through response projection.
+    /// Result envelopes carry a public trace identifier. Debug mode also exposes the completed chain
+    /// and shared exception diagnostics. Register application endpoints in the Web API module.
     /// </summary>
-    public static ModuleRegistration<ModuleChainTracing, ModuleChainTracingOption> UseControllerTracing(
-        this ModuleRegistration<ModuleChainTracing, ModuleChainTracingOption> module)
-    {
-        module.Require<ModuleControllers, ModuleControllersOption>()
-            .ConfigMvcOption(options => options.Filters.Add<ChainTracingControllerActionFilter>());
-        return module;
-    }
-
-    /// <summary>
-    /// Completes controller tracing and attaches a public trace identifier to result envelopes. Hosts that
-    /// enable <see cref="Monica.Core.IMonicaApplicationOptions.DebugMode"/> also expose the call chain
-    /// and a shared exception catalog. The same policy applies to exception-built responses.
-    /// </summary>
-    public static ModuleRegistration<ModuleChainTracing, ModuleChainTracingOption> AttachControllerTraceMetadata(
+    public static ModuleRegistration<ModuleChainTracing, ModuleChainTracingOption> UseEndpointTracing(
         this ModuleRegistration<ModuleChainTracing, ModuleChainTracingOption> module)
     {
         module.Require<ModuleExceptionHandling>();
-        module.Require<ModuleControllers, ModuleControllersOption>()
-            .ConfigMvcOption(options => options.Filters.Add<ChainTracingResultMetadataActionFilter>(
-                ChainTracingResultMetadataActionFilter.ExecutionOrder));
         module.ConfigureServices(context =>
         {
             context.Services.TryAddSingleton<ChainResultMetadataAttacher>();
+            context.Services.TryAddSingleton<IApplicationEndpointTracing, ApplicationEndpointTracing>();
             context.Services.TryAddSingleton<ExceptionResponseChainDiagnostics>();
             context.Services.TryAddSingleton<IExceptionResponseDiagnostics, ExceptionResponseChainDiagnostics>();
         });

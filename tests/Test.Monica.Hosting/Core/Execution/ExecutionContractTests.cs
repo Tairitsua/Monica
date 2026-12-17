@@ -11,8 +11,8 @@ public sealed class ExecutionContractTests
     [Theory]
     [InlineData("")]
     [InlineData(" ")]
-    [InlineData(" mediator.request")]
-    [InlineData("mediator.request ")]
+    [InlineData(" application.operation")]
+    [InlineData("application.operation ")]
     public void ExecutionPoint_WhenValueIsNotStable_ShouldRejectIt(string value)
     {
         Action create = () => _ = new ExecutionPoint(value);

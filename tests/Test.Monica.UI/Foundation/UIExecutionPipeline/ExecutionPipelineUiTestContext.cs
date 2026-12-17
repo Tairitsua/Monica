@@ -69,7 +69,7 @@ internal sealed class ExecutionPipelineUiTestContext : BunitContext
                 : DateTimeOffset.Parse("2026-07-29T00:00:01Z"),
             new ExecutionDescriptorSnapshot(
                 new ExecutionOperationId($"op_{name}"),
-                new ExecutionPoint("Mediator.Handler"),
+                ApplicationExecutionPoints.Operation,
                 Type("Example.Component"),
                 Type("Example.Contract"),
                 new ExecutionMethodSnapshot(
@@ -97,7 +97,7 @@ internal sealed class ExecutionPipelineUiTestContext : BunitContext
             Type($"Example.{name}<Example.Input, Example.Result>"),
             order,
             ServiceLifetime.Scoped,
-            ModuleKey.FromModuleType(typeof(ModuleMediator)));
+            ModuleKey.FromModuleType(typeof(ModuleExecutionPipeline)));
     }
 
     internal static ExecutionBehaviorRegistrationSnapshot CreateRegistration(
@@ -108,7 +108,7 @@ internal sealed class ExecutionPipelineUiTestContext : BunitContext
             Type($"Example.{name}<,>"),
             order,
             ServiceLifetime.Scoped,
-            ModuleKey.FromModuleType(typeof(ModuleMediator)),
+            ModuleKey.FromModuleType(typeof(ModuleExecutionPipeline)),
             IsOpenGeneric: true,
             HasDescriptorFilter: true);
     }

@@ -1,3 +1,6 @@
+using Monica.ApplicationModel.Annotations;
+using Monica.ApplicationModel.Models;
+using System.Text.Json.Serialization;
 using Monica.Core.JsonSerialization.Services.Support;
 using System.Collections;
 using System.Collections.Concurrent;
@@ -114,7 +117,7 @@ public static class HttpApiRequestExtensions
                 continue;
             }
 
-            var queryName = JsonCamelCaseNamingPolicy.Instance.ConvertName(property.Name);
+            var queryName = property.GetCustomAttribute<JsonPropertyNameAttribute>()?.Name ?? JsonCamelCaseNamingPolicy.Instance.ConvertName(property.Name);
             if (value is IEnumerable values and not string)
             {
                 foreach (var item in values)
@@ -132,6 +135,41 @@ public static class HttpApiRequestExtensions
         }
 
         return route + builder;
+    }
+
+    internal static (string Uri, object? Body) BindOperation(MethodInfo method, object?[] arguments,
+        OperationHttpBinding endpoint, DateTimeWireFormat format)
+    {
+        var path = endpoint.Route;
+        var parameters = method.GetParameters();
+        var scalarQuery = new QueryBuilder();
+        object? payload = null;
+        for (var index = 0; index < arguments.Length; index++)
+        {
+            var parameter = parameters[index];
+            var value = arguments[index];
+            var name = parameter.Name!;
+            var type = Nullable.GetUnderlyingType(parameter.ParameterType) ?? parameter.ParameterType;
+            if (!(type.IsPrimitive || type.IsEnum || type == typeof(string) || type == typeof(Guid) ||
+                  type == typeof(DateTime) || type == typeof(DateTimeOffset) || type == typeof(decimal) ||
+                  type == typeof(DateOnly) || type == typeof(TimeOnly)))
+            {
+                payload = value;
+                continue;
+            }
+            if (RoutePlaceholderPattern.Matches(path).Cast<Match>().Any(m => string.Equals(m.Groups["name"].Value, name, StringComparison.OrdinalIgnoreCase)))
+                path = RoutePlaceholderPattern.Replace(path, match =>
+                    string.Equals(match.Groups["name"].Value, name, StringComparison.OrdinalIgnoreCase)
+                        ? Uri.EscapeDataString(FormatValue(value ?? throw new InvalidOperationException($"Missing route parameter '{name}'."), format))
+                        : match.Value);
+            else if (value is not null)
+                scalarQuery.Add(name, FormatValue(value, format));
+        }
+        if (payload is not null) path = payload.BuildApiRequestUri(path, endpoint.Binding == ApiRequestBinding.Query, format);
+        if (RoutePlaceholderPattern.IsMatch(path)) throw new InvalidOperationException($"Unbound operation route '{path}'.");
+        var scalar = scalarQuery.ToString();
+        if (scalar.Length > 0) path += path.Contains('?') ? "&" + scalar[1..] : scalar;
+        return (path, endpoint.Binding == ApiRequestBinding.Body ? payload : null);
     }
 
     private static IReadOnlyDictionary<string, PropertyInfo> GetReadableProperties(Type requestType)

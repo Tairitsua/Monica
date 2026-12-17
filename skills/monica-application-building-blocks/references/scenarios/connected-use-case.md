@@ -1,78 +1,50 @@
 # Connected Use-Case Example
 
-This illustrative domain-owned role use case connects local HTTP requests, handlers, an entity, a narrow repository, and its EF implementation. An approval command loads the tracked state owner and calls its invariant directly. A query receives a completed read projection. Neither use case needs a DomainService, event, or job for this requirement.
+This example connects two role-owned methods with an entity and a repository. The command loads tracked state and approves it. The query returns a materialized projection.
 
-`Order` and the `Ordering` names are examples. Replace `$RequirementId$` with an applicable actual project requirement when available; follow [metadata debt handling](../model/metadata-and-requirements.md) otherwise. Split these sections into the project's normal source files. Place handlers in Roles.Ordering and the entity/repository in Domains.Ordering under the unified layout.
+## Operation group
 
-## Local Requests and Handlers
-
-Both handlers inject only `IRepositoryOrder`. Neither writes application logs. A handler that logs adds `ILogger<THandler>` to its own primary constructor.
-
-These role-local `[HttpEndpoint]` requests sit outside `PublishedLanguages`. They do not generate domain client methods. For published operations see the [request template](../templates/request.md). Put the wire declaration in the role assembly's HttpApiContract.cs, reference the declared role assembly from the complete ApplicationHost, the command in `Roles.Ordering/HandlersCommand/CommandHandlerApproveOrder.cs`, and the query in `Roles.Ordering/HandlersQuery/QueryHandlerGetOrder.cs`.
+Put `OperationOrders.cs` in `Roles.Ordering/Operations/`. For typed callers across a role boundary, publish the method through an [application contract](../templates/application-contract.md).
 
 ```csharp
 using System.Threading;
 using System.Threading.Tasks;
-using Monica.Core.Results;
-using Monica.ApplicationModel.Annotations;
-using Monica.Application.Abstractions;
-using Monica.ApplicationModel.Abstractions;
 using Domains.Ordering.Interfaces;
 using Domains.Ordering.Models;
+using Monica.ApplicationModel.Annotations;
+using Monica.Core.Results;
 
-[assembly: HttpApiContract("api/v1", DomainName = "Ordering")]
+namespace Roles.Ordering.Operations;
 
-namespace Domains.Ordering.Application.HandlersCommand
+[OperationGroup("api/v1/ordering/orders")]
+[BuildingBlockMetadata("Orders", Description = "Approves existing orders and returns their summaries.")]
+[BuildingBlockRequirement("$RequirementId$")]
+internal sealed class OperationOrders(IRepositoryOrder repository)
 {
-    [HttpEndpoint(ApiHttpMethod.Post, "approve", Binding = ApiRequestBinding.Body)]
-    [BuildingBlockMetadata("Approve Order Command",
-        Description = "Requests approval of an existing order.", Tags = ["ordering", "approval"])]
-    [BuildingBlockRequirement("$RequirementId$")]
-    public sealed record CommandApproveOrder(long Id) : ICommand;
-
-    [BuildingBlockMetadata("Approve Order",
-        Description = "Loads the order and coordinates its approval transition.", Tags = ["ordering", "approval"])]
-    [BuildingBlockRequirement("$RequirementId$")]
-    public sealed class CommandHandlerApproveOrder(IRepositoryOrder repository)
-        : ApplicationRequestHandler<CommandApproveOrder, Result>
+    [CommandOperation, PublicHttp(ApiHttpMethod.Post, "{id}/approve")]
+    public async Task<Result> ApproveAsync(long id, CancellationToken cancellationToken)
     {
-        public override async Task<Result> Handle(CommandApproveOrder request, CancellationToken cancellationToken)
-        {
-            var order = await repository.GetAsync(request.Id, cancellationToken);
-            order.Approve();
-            return Result.Success();
-        }
+        var order = await repository.FindAsync(id, cancellationToken);
+        if (order is null) return Result.Failure("Order was not found.", ResultStatus.NotFound);
+
+        order.Approve();
+        return Result.Success();
     }
-}
 
-namespace Domains.Ordering.Application.HandlersQuery
-{
-    [HttpEndpoint(ApiHttpMethod.Get, "summary", Binding = ApiRequestBinding.Query)]
-    [BuildingBlockMetadata("Order Summary Query",
-        Description = "Requests an order summary without persistence internals.", Tags = ["ordering", "approval"])]
-    [BuildingBlockRequirement("$RequirementId$")]
-    public sealed record QueryGetOrder(long Id) : IQuery<OrderSummary>;
-
-    [BuildingBlockMetadata("Get Order Summary",
-        Description = "Returns a materialized order summary from its owning repository.", Tags = ["ordering", "approval"])]
-    [BuildingBlockRequirement("$RequirementId$")]
-    public sealed class QueryHandlerGetOrder(IRepositoryOrder repository)
-        : ApplicationRequestHandler<QueryGetOrder, Result<OrderSummary>>
+    [QueryOperation, PublicHttp(ApiHttpMethod.Get, "{id}")]
+    public async Task<Result<OrderSummary>> GetAsync(long id, CancellationToken cancellationToken)
     {
-        public override async Task<Result<OrderSummary>> Handle(QueryGetOrder request, CancellationToken cancellationToken)
-        {
-            var summary = await repository.FindSummaryAsync(request.Id, cancellationToken);
-            return summary is null
-                ? Result.Failure<OrderSummary>("Order was not found.", ResultStatus.NotFound)
-                : Result.Success<OrderSummary>(summary);
-        }
+        var summary = await repository.FindSummaryAsync(id, cancellationToken);
+        return summary is null
+            ? Result.Failure<OrderSummary>("Order was not found.", ResultStatus.NotFound)
+            : Result.Success(summary);
     }
 }
 ```
 
 ## Entity
 
-Place the state owner in `Entities/Order.cs`. Approval rejects a repeated transition independently of the caller; the handler does not assign the approval flag.
+Place the state owner in `Entities/Order.cs`. Approval rejects a repeated transition independently of the caller; the operation invokes the transition.
 
 ```csharp
 using System;
@@ -158,7 +130,7 @@ namespace Domains.Ordering.Repository
 
 ## Context
 
-Place the context in `Repository/OrderingDbContext.cs`. Pass `ICachedServiceProvider` directly to the context base for scoped infrastructure. Keep the handlers independent of that cache. The example uses caller-assigned keys. Apply the project's adopted ID policy when creating orders; the command above mutates an existing order.
+Place the context in `Repository/OrderingDbContext.cs`. Pass `ICachedServiceProvider` directly to the context base for scoped infrastructure. Operation implementations use normal constructor injection. The example uses caller-assigned keys. Apply the project's adopted ID policy when creating orders; the command above mutates an existing order.
 
 ```csharp
 using Microsoft.EntityFrameworkCore;
@@ -185,6 +157,6 @@ public sealed class OrderingDbContext(
 
 ## Composition and Verification
 
-Use the established host modules to register the context with `AddRepositoryDbContext<OrderingDbContext>` and the provider, discover the domain assembly, and expose `IRepositoryOrder` and its implementation against the same scoped context. The command executes through the existing mediator/execution pipeline; that operation owns commit and rollback. A direct `Handle` call alone does not establish transaction semantics.
+Use the established host modules to register the context with `AddRepositoryDbContext<OrderingDbContext>` and the provider, discover the domain assembly, and expose `IRepositoryOrder` and its implementation against the same scoped context. Map the application's HTTP operations with `AddApplicationEndpoints()`. Register UnitOfWork for the command's default transaction policy. The execution pipeline owns commit and rollback.
 
 Use `$monica-application-unit-testing` to verify scoped identity, persisted approval, rejection and rollback, and the materialized read through the real host. No production repository save loop or detached update is involved.

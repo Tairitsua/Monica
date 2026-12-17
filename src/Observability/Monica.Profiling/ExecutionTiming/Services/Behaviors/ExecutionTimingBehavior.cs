@@ -19,7 +19,8 @@ public sealed class ExecutionTimingBehavior<TInput, TResult>(IExecutionTimingFac
             descriptor.OperationKey,
             descriptor.DisplayName,
             context.InvocationId,
-            $"{descriptor.Point.Value}: {descriptor.ComponentType.FullName ?? descriptor.ComponentType.Name}");
+            $"{descriptor.Point.Value}: {descriptor.ComponentType.FullName ?? descriptor.ComponentType.Name}",
+            descriptor.Point.Value);
         return await next();
     }
 }

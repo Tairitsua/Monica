@@ -1,0 +1,190 @@
+{
+  "schemaVersion": 1,
+  "operations": [
+    {
+      "operationId": "Ordering.IContractOrder.ApproveOrderAsync",
+      "domainId": "Ordering",
+      "roleId": "ordering",
+      "contract": "Platform.Protocol.PublishedLanguages.DomainOrdering.Contracts.IContractOrder.ApproveOrderAsync",
+      "parameters": [
+        {
+          "name": "request",
+          "type": "Platform.Protocol.PublishedLanguages.DomainOrdering.Contracts.InputApproveOrder"
+        },
+        {
+          "name": "cancellationToken",
+          "type": "System.Threading.CancellationToken"
+        }
+      ],
+      "result": "System.Threading.Tasks.Task<Monica.Core.Results.Result<Platform.Protocol.PublishedLanguages.DomainOrdering.Models.OrderDto>>",
+      "intent": "Command",
+      "placement": "LocalWhenAvailable",
+      "exposure": "PublicHttp",
+      "httpBindings": [
+        {
+          "method": "POST",
+          "route": "api/v1/Ordering/commands/ApproveOrder",
+          "transportBindingId": "Ordering.IContractOrder.ApproveOrderAsync.POST.api.v1.Ordering.commands.ApproveOrder",
+          "binding": "Body",
+          "canonical": true
+        }
+      ],
+      "transaction": {
+        "mode": "Automatic",
+        "isolation": "Unspecified",
+        "contexts": []
+      },
+      "authorization": {
+        "allowAnonymous": false,
+        "policies": []
+      }
+    },
+    {
+      "operationId": "Ordering.IContractOrder.CreateOrderAsync",
+      "domainId": "Ordering",
+      "roleId": "ordering",
+      "contract": "Platform.Protocol.PublishedLanguages.DomainOrdering.Contracts.IContractOrder.CreateOrderAsync",
+      "parameters": [
+        {
+          "name": "request",
+          "type": "Platform.Protocol.PublishedLanguages.DomainOrdering.Contracts.InputCreateOrder"
+        },
+        {
+          "name": "cancellationToken",
+          "type": "System.Threading.CancellationToken"
+        }
+      ],
+      "result": "System.Threading.Tasks.Task<Monica.Core.Results.Result<Platform.Protocol.PublishedLanguages.DomainOrdering.Models.OrderDto>>",
+      "intent": "Command",
+      "placement": "LocalWhenAvailable",
+      "exposure": "PublicHttp",
+      "httpBindings": [
+        {
+          "method": "POST",
+          "route": "api/v1/Ordering/commands/CreateOrder",
+          "transportBindingId": "Ordering.IContractOrder.CreateOrderAsync.POST.api.v1.Ordering.commands.CreateOrder",
+          "binding": "Body",
+          "canonical": true
+        }
+      ],
+      "transaction": {
+        "mode": "Automatic",
+        "isolation": "Unspecified",
+        "contexts": []
+      },
+      "authorization": {
+        "allowAnonymous": false,
+        "policies": []
+      }
+    },
+    {
+      "operationId": "Ordering.IContractOrder.GetOrdersAsync",
+      "domainId": "Ordering",
+      "roleId": "ordering",
+      "contract": "Platform.Protocol.PublishedLanguages.DomainOrdering.Contracts.IContractOrder.GetOrdersAsync",
+      "parameters": [
+        {
+          "name": "cancellationToken",
+          "type": "System.Threading.CancellationToken"
+        }
+      ],
+      "result": "System.Threading.Tasks.Task<Monica.Core.Results.Result<System.Collections.Generic.IReadOnlyList<Platform.Protocol.PublishedLanguages.DomainOrdering.Models.OrderDto>>>",
+      "intent": "Query",
+      "placement": "LocalWhenAvailable",
+      "exposure": "PublicHttp",
+      "httpBindings": [
+        {
+          "method": "POST",
+          "route": "api/v1/Ordering/queries/GetOrders",
+          "transportBindingId": "Ordering.IContractOrder.GetOrdersAsync.POST.api.v1.Ordering.queries.GetOrders",
+          "binding": "Body",
+          "canonical": true
+        }
+      ],
+      "transaction": {
+        "mode": "None",
+        "isolation": "Unspecified",
+        "contexts": []
+      },
+      "authorization": {
+        "allowAnonymous": false,
+        "policies": []
+      }
+    },
+    {
+      "operationId": "Ordering.IContractOrderReports.GetOrderBacklogAsync",
+      "domainId": "Ordering",
+      "roleId": "ordering.reporting",
+      "contract": "Platform.Protocol.PublishedLanguages.DomainOrdering.Contracts.IContractOrderReports.GetOrderBacklogAsync",
+      "parameters": [
+        {
+          "name": "cancellationToken",
+          "type": "System.Threading.CancellationToken"
+        }
+      ],
+      "result": "System.Threading.Tasks.Task<Monica.Core.Results.Result<Platform.Protocol.PublishedLanguages.DomainOrdering.Models.OrderBacklogDto>>",
+      "intent": "Query",
+      "placement": "ActiveOwner",
+      "exposure": "Internal",
+      "httpBindings": [
+        {
+          "method": "POST",
+          "route": "_monica/internal/v1/Ordering.IContractOrderReports.GetOrderBacklogAsync",
+          "transportBindingId": "Ordering.IContractOrderReports.GetOrderBacklogAsync.POST._monica.internal.v1.Ordering.IContractOrderReports.GetOrderBacklogAsync",
+          "binding": "Body",
+          "canonical": true
+        }
+      ],
+      "transaction": {
+        "mode": "None",
+        "isolation": "Unspecified",
+        "contexts": []
+      },
+      "authorization": {
+        "allowAnonymous": false,
+        "policies": [
+          {
+            "permission": "Ordering.ReadBacklog",
+            "policy": "monica:perm:Ordering.ReadBacklog",
+            "roles": null,
+            "authenticationSchemes": null
+          }
+        ]
+      }
+    },
+    {
+      "operationId": "Ordering.IContractOrderReports.GetOrderSummaryAsync",
+      "domainId": "Ordering",
+      "roleId": "ordering.reporting",
+      "contract": "Platform.Protocol.PublishedLanguages.DomainOrdering.Contracts.IContractOrderReports.GetOrderSummaryAsync",
+      "parameters": [
+        {
+          "name": "cancellationToken",
+          "type": "System.Threading.CancellationToken"
+        }
+      ],
+      "result": "System.Threading.Tasks.Task<Monica.Core.Results.Result<Platform.Protocol.PublishedLanguages.DomainOrdering.Models.OrderSummaryDto>>",
+      "intent": "Query",
+      "placement": "LocalWhenAvailable",
+      "exposure": "PublicHttp",
+      "httpBindings": [
+        {
+          "method": "POST",
+          "route": "api/v1/Ordering/queries/GetOrderSummary",
+          "transportBindingId": "Ordering.IContractOrderReports.GetOrderSummaryAsync.POST.api.v1.Ordering.queries.GetOrderSummary",
+          "binding": "Body",
+          "canonical": true
+        }
+      ],
+      "transaction": {
+        "mode": "None",
+        "isolation": "Unspecified",
+        "contexts": []
+      },
+      "authorization": {
+        "allowAnonymous": false,
+        "policies": []
+      }
+    }
+  ]
+}

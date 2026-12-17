@@ -7,6 +7,6 @@ public interface IRoleQuarantineRequestMetrics
     /// <summary>Records an incoming HTTP request rejected before local execution.</summary>
     void RecordHttpRejection(string roleId);
 
-    /// <summary>Records a typed invocation or direct mediator call rejected before local execution.</summary>
+    /// <summary>Records a local operation rejected before local execution.</summary>
     void RecordLocalRejection(string roleId);
 }

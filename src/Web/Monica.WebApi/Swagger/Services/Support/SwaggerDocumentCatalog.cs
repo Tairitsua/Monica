@@ -1,15 +1,14 @@
 using System.Collections.Concurrent;
 using System.Reflection;
 using Microsoft.AspNetCore.Mvc.ApiExplorer;
-using Microsoft.AspNetCore.Mvc.Controllers;
 using Microsoft.AspNetCore.SignalR;
 using Microsoft.Extensions.Logging;
 using Microsoft.OpenApi;
 using Monica.ApplicationModel.Abstractions;
-using Monica.ApplicationModel.Annotations;
 using Monica.Core;
 using Monica.Core.Modularity.Models;
 using Monica.Modules;
+using Monica.WebApi.ApplicationEndpoints;
 using Monica.WebApi.Swagger.Models;
 
 namespace Monica.WebApi.Swagger.Services.Support;
@@ -98,15 +97,11 @@ internal sealed class SwaggerDocumentCatalog
     private string? ResolveRole(ApiDescription description)
     {
         if (_model is null) return null;
-        var controller = description.ActionDescriptor as ControllerActionDescriptor;
-        var receiver = description.ActionDescriptor.EndpointMetadata.OfType<ApplicationApiReceiverAttribute>().SingleOrDefault()
-            ?? controller?.MethodInfo.GetCustomAttribute<ApplicationApiReceiverAttribute>();
-        if (receiver is not null) return _model.GetOperation(receiver.RequestType).RoleId;
+        var metadata = description.ActionDescriptor.EndpointMetadata;
+        if (metadata.OfType<ApplicationOperationEndpointMetadata>().LastOrDefault() is { } application)
+            return application.Operation.RoleId;
 
-        // Inherited controller and hub methods belong to their concrete receiver's role.
-        // Minimal handlers use their actual method metadata when available.
-        var assembly = controller?.ControllerTypeInfo.Assembly
-            ?? description.ActionDescriptor.EndpointMetadata.OfType<HubMetadata>().LastOrDefault()?.HubType.Assembly
+        var assembly = metadata.OfType<HubMetadata>().LastOrDefault()?.HubType.Assembly
             ?? description.ActionDescriptor.EndpointMetadata.OfType<MethodInfo>().LastOrDefault()?.DeclaringType?.Assembly;
         return assembly is null ? null : _model.FindRole(assembly)?.Id;
     }

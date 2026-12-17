@@ -1,4 +1,3 @@
-using Monica.Core.Mediator;
 using Monica.Core.Results.Abstractions;
 using Monica.ApplicationModel.Models;
 
@@ -13,7 +12,7 @@ public interface ILocalApiInvoker
     /// Shared retains an active logical unit of work's scope; otherwise it resolves the target and its dependencies
     /// in a fresh scope. Independent always uses a fresh scope. The target's policy decides whether to open a transaction.
     /// </remarks>
-    Task<TResult> InvokeAsync<TResult>(IRequest<TResult> request, CancellationToken cancellationToken = default,
-        ApiTransaction transaction = ApiTransaction.Shared)
+    Task<TResult> InvokeAsync<TResult>(IOperationExecutionBinding binding, object?[] arguments, CancellationToken cancellationToken = default,
+        ApiTransaction transaction = ApiTransaction.Shared, Guid? invocationId = null)
         where TResult : class, IRemoteResultEnvelope<TResult>;
 }

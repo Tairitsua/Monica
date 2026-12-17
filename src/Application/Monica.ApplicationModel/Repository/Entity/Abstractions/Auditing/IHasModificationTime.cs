@@ -1,12 +1,8 @@
 namespace Monica.Repository.Entity.Abstractions.Auditing;
 
-/// <summary>
-/// A standard interface to add DeletionTime property to a class.
-/// </summary>
+/// <summary>Exposes the last change tracked by repository auditing.</summary>
 public interface IHasModificationTime
 {
-    /// <summary>
-    /// The last modified time for this entity.
-    /// </summary>
-    DateTime? LastModificationTime { get; }//TODO rename to last modified time. 
+    /// <summary>Gets the latest recorded update time, if any.</summary>
+    DateTime? LastModificationTime { get; }
 }

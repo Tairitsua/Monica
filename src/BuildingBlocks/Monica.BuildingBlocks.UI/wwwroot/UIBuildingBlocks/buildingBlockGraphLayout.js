@@ -54,7 +54,7 @@ function nodeRadius(rec) {
 
 /** Builds structured metadata pills for a card's bottom compartment.
     - When `displayFields.health` is ON, every card explicitly displays its runtime/routing posture
-      (`RunOnRole → flash-integration`, `RunOnRole · 熔断 503`, `远端 · flash-integration`, `正常`, `共享`, etc.).
+      (`ActiveOwner → flash-integration`, `ActiveOwner · 熔断 503`, `远端 · flash-integration`, `正常`, `共享`, etc.).
     - When `displayFields.health` is OFF, all runtime/routing badges disappear cleanly for static architecture view.
     - `displayFields.owner` is strictly OFF by default. */
 function buildCardMetaTokens(rec, displayFields, mode, groupBy, copy) {
@@ -64,7 +64,7 @@ function buildCardMetaTokens(rec, displayFields, mode, groupBy, copy) {
         if (rec.requiredRole && rec.tier !== "platform") {
             if (!rec.runtime.isActiveOnCurrentHost) {
                 tokens.push({
-                    text: copy.routing.remoteRunOnRoleShort(rec.runtime.assignedAppId),
+                    text: copy.routing.remoteActiveOwnerShort(rec.runtime.assignedAppId),
                     role: "primary",
                     kind: "routing",
                     dot: true,
@@ -77,7 +77,7 @@ function buildCardMetaTokens(rec, displayFields, mode, groupBy, copy) {
                         ? "warning"
                         : "info";
                 tokens.push({
-                    text: copy.routing.localRunOnRoleShort(rec.runtime.status),
+                    text: copy.routing.localActiveOwnerShort(rec.runtime.status),
                     role: riskRole,
                     kind: "routing",
                     dot: true,
@@ -353,8 +353,8 @@ export function constellationEdgeGeometry(src, tgt) {
 }
 
 /** Resolves directed edge visual styling & optional inline callout badge.
-    When `displayFields.health` is ON, highlights Monica [RunOnRole] remote HTTP, selective-artifact remote HTTP,
-    co-located [RunOnRole] fault/degraded risk, and dashed local-first ordinary cross-role calls.
+    When `displayFields.health` is ON, highlights Monica [ActiveOwner] remote HTTP, selective-artifact remote HTTP,
+    co-located [ActiveOwner] fault/degraded risk, and dashed local-first ordinary cross-role calls.
     When OFF, renders plain compile-time structural edges. */
 function resolveEdgeVisual(edge, defaultRole, isCross, displayFields, mode, copy) {
     const inv = edge.invocation;
@@ -366,8 +366,8 @@ function resolveEdgeVisual(edge, defaultRole, isCross, displayFields, mode, copy
                 dash: null,
                 opacity: 0.94,
                 isRouting: true,
-                callout: copy.routing.remoteRunOnRoleShort(inv.targetAppId),
-                tooltip: copy.routing.remoteRunOnRoleFull(inv.requiredRole, inv.targetAppId)
+                callout: copy.routing.remoteActiveOwnerShort(inv.targetAppId),
+                tooltip: copy.routing.remoteActiveOwnerFull(inv.requiredRole, inv.targetAppId)
             };
         }
         if (inv.routeKind === "remote-artifact") {
@@ -389,8 +389,8 @@ function resolveEdgeVisual(edge, defaultRole, isCross, displayFields, mode, copy
                 dash: null,
                 opacity: 0.9,
                 isRouting: true,
-                callout: mode === "trace" ? copy.routing.localRunOnRoleShort(inv.riskStatus) : null,
-                tooltip: copy.routing.localRunOnRoleFull(inv.requiredRole, inv.riskStatus)
+                callout: mode === "trace" ? copy.routing.localActiveOwnerShort(inv.riskStatus) : null,
+                tooltip: copy.routing.localActiveOwnerFull(inv.requiredRole, inv.riskStatus)
             };
         }
         if (inv.routeKind === "local-ordinary") {

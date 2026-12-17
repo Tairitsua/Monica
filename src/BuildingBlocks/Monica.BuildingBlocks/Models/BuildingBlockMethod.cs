@@ -1,3 +1,4 @@
+using Monica.ApplicationModel.Annotations;
 using Monica.Core.Diagnostics;
 using System.Reflection;
 
@@ -17,6 +18,14 @@ public class BuildingBlockMethod
     /// method name
     /// </summary>
     public string MethodName => MethodInfo.Name;
+
+    /// <summary>Requirements specific to this method, independent of its siblings.</summary>
+    public IReadOnlyList<string> RequirementIds => MethodInfo
+        .GetCustomAttributes<BuildingBlockRequirementAttribute>(inherit: false)
+        .Select(attribute => attribute.RequirementId.Trim())
+        .Where(id => id.Length != 0)
+        .Distinct(StringComparer.OrdinalIgnoreCase)
+        .ToArray();
     
     /// <summary>
     /// Method description (obtained from XML annotation, or empty if none)

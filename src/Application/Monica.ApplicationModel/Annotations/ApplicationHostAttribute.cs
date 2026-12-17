@@ -14,13 +14,3 @@ public sealed class GeneratedApplicationManifestAttribute(Type providerType) : A
     /// <summary>Gets the manifest provider type.</summary>
     public Type ProviderType { get; } = providerType;
 }
-
-/// <summary>Associates a generated receiver action with its application request for publication selection.</summary>
-/// <param name="requestType">The request implemented by the action.</param>
-/// <remarks>Generated for both public HTTP and internal application receivers.</remarks>
-[AttributeUsage(AttributeTargets.Method)]
-public sealed class ApplicationApiReceiverAttribute(Type requestType) : Attribute
-{
-    /// <summary>Gets the request implemented by the receiver.</summary>
-    public Type RequestType { get; } = requestType;
-}

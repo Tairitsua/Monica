@@ -31,7 +31,7 @@ The core `IRepository<TEntity>` stages `Add`/`AddRange` and `Remove`/`RemoveRang
 
 Repository contexts use EF's standard options composition, including `ConfigureDbContext<TContext>` contributions. Contexts remain scoped and options are transient; options callbacks resolve scoped dependencies from the requesting scope. The owned factory creates a fresh scope and consumes the same options pipeline instead of constructing a separate options builder. Disposing a factory-created context also disposes that scope. Registration, configuration contribution, scoped connection identity, and factory disposal are covered by `tests/Test.Monica.Persistence/Repository/Hosting/RepositoryOptionsCompositionTests.cs`.
 
-The read adapter owns DTO conversion. For a provider-translated read, apply a typed projection to the repository query. A [typed CRUD service](../../monica-infra-web/references/typed-crud.md) can also convert rows after the filtered, ordered entity window is materialized.
+Use `monica.AddRepository().AddResourceQueries()` for EF Core ModelQuery translation and scoped `IResourceQueryExecutor<TEntity>` services. Operations supply the filtered source and typed projection. See [resource operations](../../monica-infra-web/references/resource-operations.md) for paging, selected fields, and streaming.
 
 ## Apply entity conventions
 
@@ -58,11 +58,11 @@ public override IQueryable<Order> ApplyDetails(IQueryable<Order> query)
     => query.Include(order => order.Lines);
 ```
 
-The repository implements `IRepositoryDetailsConfigurator<TEntity>`, so native CRUD adapters also apply this graph when their `WithDetail()` override returns `true`. Plain `Query` access and tracked `FindAsync`/`GetAsync` do not apply the graph. Keep any existing query filters and tracking behavior when extending the input; use `Details.AsTracking()` or apply the configurator to an explicitly tracked query for mutation loading. Enumerate these queries within the owning operation scope and keep them off business repository interfaces.
+Use `repository.Details` when the operation needs the default graph. To add it to an existing query, call `IRepositoryDetailsConfigurator<TEntity>.ApplyDetails`. Use `Details.AsTracking()` or apply the configurator to an explicitly tracked query for mutation loading. Enumerate queries within the owning operation scope.
 
-`IsShardingTable` defaults to `false`; a provider-specific concrete repository can override it for projected CRUD queries that require different sorting behavior. The native repository does not detect a sharding provider or change transaction ownership.
+`IsShardingTable` defaults to `false`; a provider-specific concrete repository can override it for selected-field projections that require different sorting behavior. The native repository does not detect a sharding provider or change transaction ownership.
 
-`tests/Test.Monica.Persistence/Repository/Persistence/Services/EfRepositoryTests.cs` covers default details, overridden graphs, CRUD query integration, and tracked operation commits.
+`tests/Test.Monica.Persistence/Repository/Persistence/Services/EfRepositoryTests.cs` covers default details, overridden graphs, resource query integration, and tracked operation commits.
 
 ## Insert prepared rows through a native provider
 

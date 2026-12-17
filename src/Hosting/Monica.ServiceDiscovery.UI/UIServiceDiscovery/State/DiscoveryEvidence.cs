@@ -91,10 +91,10 @@ internal sealed class DiscoveryEvidence
             var binding = SourceBinding(source, dependency);
             var route = dependency.RequiredRole is not null
                 ? source is null || target?.App is null ? "unknown"
-                    : source == target.App ? "local-runonrole" : "remote-runonrole"
+                    : source == target.App ? "local-active-owner" : "remote-active-owner"
                 : binding switch { true => "local-ordinary", false => "remote-artifact", _ => "unknown" };
             var remote = route.StartsWith("remote-", StringComparison.Ordinal);
-            var admission = route is "remote-runonrole" or "local-runonrole" or "remote-artifact";
+            var admission = route is "remote-active-owner" or "local-active-owner" or "remote-artifact";
             var risk = remote && target?.Service?.Offline != false ? "target-offline"
                 : admission && target?.Status == RoleHealthStatus.Faulted ? "target-faulted"
                 : admission && target?.Status == RoleHealthStatus.Degraded ? "target-degraded"
@@ -162,7 +162,7 @@ public sealed record CallRow(DomainDependencyInfo Definition, string? SourceApp,
     public string TargetRole => Definition.TargetRoleId;
     public string SourceDomain => Definition.SourceDomainId;
     public string TargetDomain => Definition.TargetDomainId;
-    public bool Remote => Route is "remote-runonrole" or "remote-artifact";
+    public bool Remote => Route is "remote-active-owner" or "remote-artifact";
     public int Severity => Risk switch { "target-offline" or "target-faulted" => 2, null => 0, _ => 1 };
 }
 

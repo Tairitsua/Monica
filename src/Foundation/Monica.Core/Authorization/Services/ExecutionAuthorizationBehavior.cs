@@ -7,7 +7,7 @@ using Monica.Core.Identity;
 
 namespace Monica.Core.Authorization;
 
-/// <summary>Authorizes non-MVC executions using the native combined policy and the current operation's caller.</summary>
+/// <summary>Authorizes execution using the native combined policy and the current operation's caller.</summary>
 public sealed class ExecutionAuthorizationBehavior<TInput, TResult>(
     ICallerPrincipalResolver caller,
     IAuthorizationPolicyProvider policies,
@@ -18,7 +18,7 @@ public sealed class ExecutionAuthorizationBehavior<TInput, TResult>(
     {
         var ct = context.CancellationToken;
         var descriptor = context.Descriptor;
-        var data = ExecutionAuthorizationMetadata.GetAuthorizationData(descriptor.EntryMethod, descriptor.ComponentType);
+        var data = ExecutionAuthorizationMetadata.GetAuthorizationData(descriptor);
         var principal = await caller.GetPrincipalAsync(ct);
         var policy = await AuthorizationPolicy.CombineAsync(policies, data);
         ct.ThrowIfCancellationRequested();

@@ -2,7 +2,6 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
 using Microsoft.Extensions.DependencyInjection;
 using Monica.Core.Execution;
-using Monica.Core.Mediator;
 using Monica.Core.Modularity.Abstractions;
 using Monica.Modules;
 using Monica.Repository.Persistence.Abstractions;
@@ -27,7 +26,7 @@ public sealed class ExecutionTransactionPolicyTests
         if (!incompatible)
         {
             Assert.Equal(System.Data.IsolationLevel.Serializable,
-                await scope.Resolve<IMediator>().Send(new RequiredIsolation(), token));
+                await Run(scope.Resolve<IExecutionPipeline>(), scope.Resolve<RequiredIsolationHandler>().Handle, new RequiredIsolation(), token));
             return;
         }
         await scope.Resolve<IUnitOfWorkManager>().RunAsync(async () =>
@@ -39,10 +38,17 @@ public sealed class ExecutionTransactionPolicyTests
         }, new UnitOfWorkScopeOptions(IsolationLevel: System.Data.IsolationLevel.Serializable), token);
     }
 
-    private sealed record RequiredIsolation : IRequest<System.Data.IsolationLevel>;
+    private static Task<TResult> Run<TInput, TResult>(IExecutionPipeline pipeline,
+        Func<TInput, CancellationToken, Task<TResult>> method, TInput input, CancellationToken token)
+    {
+        var descriptor = ExecutionDescriptor.ForOperation<TInput, TResult>(method.Method.DeclaringType!.Name,
+            method.Method.DeclaringType, method.Method, null, OperationIntent.Command);
+        return pipeline.ExecuteAsync(descriptor, input, method.Target, () => method(input, token), token);
+    }
+
+    private sealed record RequiredIsolation;
 
     private sealed class RequiredIsolationHandler(TestRepositoryDbContext db, IUnitOfWorkManager manager)
-        : IRequestHandler<RequiredIsolation, System.Data.IsolationLevel>
     {
         [ExecutionTransaction(ExecutionTransactionMode.Automatic, IsolationLevel = System.Data.IsolationLevel.Serializable)]
         public Task<System.Data.IsolationLevel> Handle(RequiredIsolation request, CancellationToken cancellationToken)
@@ -62,13 +68,13 @@ public sealed class ExecutionTransactionPolicyTests
         if (enclosing)
         {
             sawEnclosingUnitOfWork = await application.ExecuteAsync(
-                scope => scope.Resolve<IMediator>().Send(new StageWriteRequest("enclosing"), token),
+                scope => Run(scope.Resolve<IExecutionPipeline>(), scope.Resolve<StageWriteHandler>().Handle, new StageWriteRequest("enclosing"), token),
                 cancellationToken: token);
         }
         else
         {
             await using var scope = application.CreateScope(token);
-            sawEnclosingUnitOfWork = await scope.Resolve<IMediator>().Send(new StageWriteRequest("uncommitted"), token);
+            sawEnclosingUnitOfWork = await Run(scope.Resolve<IExecutionPipeline>(), scope.Resolve<StageWriteHandler>().Handle, new StageWriteRequest("uncommitted"), token);
         }
 
         Assert.Equal(enclosing, sawEnclosingUnitOfWork);
@@ -86,11 +92,11 @@ public sealed class ExecutionTransactionPolicyTests
         }, token);
     }
 
-    private sealed record StageWriteRequest(string Title) : IRequest<bool>;
+    private sealed record StageWriteRequest(string Title);
 
     private sealed class StageWriteHandler(
         IRepository<HardDeleteRow> repository,
-        IUnitOfWorkManager manager) : IRequestHandler<StageWriteRequest, bool>
+        IUnitOfWorkManager manager)
     {
         [ExecutionTransaction(ExecutionTransactionMode.None)]
         public Task<bool> Handle(StageWriteRequest request, CancellationToken cancellationToken)
@@ -109,14 +115,14 @@ public sealed class ExecutionTransactionPolicyTests
         {
             builder.AddRepository()
                 .AddRepositoryDbContext<TestRepositoryDbContext>((_, options) => options.UseSqlite("Data Source=unused"));
-            builder.AddMediator();
+            builder.AddExecutionPipeline();
         }
 
         protected override void ConfigureServices(IServiceCollection services)
         {
             base.ConfigureServices(services);
-            services.AddScoped<IRequestHandler<StageWriteRequest, bool>, StageWriteHandler>();
-            services.AddScoped<IRequestHandler<RequiredIsolation, System.Data.IsolationLevel>, RequiredIsolationHandler>();
+            services.AddScoped<StageWriteHandler>();
+            services.AddScoped<RequiredIsolationHandler>();
             services.UseTestDatabase<TestRepositoryDbContext>();
         }
     }

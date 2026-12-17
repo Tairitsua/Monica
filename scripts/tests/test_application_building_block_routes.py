@@ -47,7 +47,7 @@ class ApplicationBuildingBlockRouteTests(unittest.TestCase):
     def test_compose_cross_domain_transaction_and_invocation_semantics(self) -> None:
         self.assert_task_routes(
             "scenarios/composition-by-semantics.md",
-            "monica-infra-execution/references/invocation.md#contract-and-generation-ownership",
+            "monica-infra-execution/references/invocation.md",
             "monica-infra-persistence/references/transactions.md#business-outcomes-and-explicit-abort",
         )
 
@@ -61,13 +61,13 @@ class ApplicationBuildingBlockRouteTests(unittest.TestCase):
 
     def test_publish_an_operation(self) -> None:
         self.assert_task_routes(
-            "templates/request.md",
-            "monica-infra-execution/references/invocation.md#contract-and-generation-ownership",
+            "templates/application-contract.md",
+            "monica-infra-execution/references/invocation.md",
         )
 
     def test_implement_a_command_or_query(self) -> None:
         self.assert_task_routes(
-            "templates/request-handler.md",
+            "templates/operation.md",
             "monica-infra-execution/references/results.md",
             "monica-infra-persistence/references/transactions.md",
         )

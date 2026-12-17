@@ -4,7 +4,6 @@ using Monica.Core.Identity;
 using Monica.Core.ExceptionHandling.Abstractions;
 using Monica.Core.Execution;
 using Monica.Core.JsonSerialization.Abstractions;
-using Monica.Core.Mediator;
 using Monica.Core.Results;
 using Monica.Core.Results.Abstractions;
 using Monica.Application.Invocation.Abstractions;
@@ -19,17 +18,17 @@ internal sealed class ApplicationLocalApiInvoker(
     CallerPrincipalScope principalContext,
     IEnumerable<IApplicationOperationContributor> contributors) : ILocalApiInvoker
 {
-    public async Task<TResult> InvokeAsync<TResult>(IRequest<TResult> request, CancellationToken cancellationToken = default,
-        ApiTransaction transaction = ApiTransaction.Shared)
+    public async Task<TResult> InvokeAsync<TResult>(IOperationExecutionBinding binding, object?[] arguments, CancellationToken cancellationToken = default,
+        ApiTransaction transaction = ApiTransaction.Shared, Guid? invocationId = null)
         where TResult : class, IRemoteResultEnvelope<TResult>
     {
-        ArgumentNullException.ThrowIfNull(request);
+        ArgumentNullException.ThrowIfNull(binding);
         if (!Enum.IsDefined(transaction)) throw new ArgumentOutOfRangeException(nameof(transaction));
         cancellationToken.ThrowIfCancellationRequested();
         if (transaction == ApiTransaction.Shared && operation.GetActiveUnitOfWorkServices() is { } activeServices)
         {
             // Nested failures must unwind the existing pipeline before any boundary maps them to results.
-            return await activeServices.GetRequiredService<IMediator>().Send(request, cancellationToken);
+            return (TResult)(await binding.ExecuteAsync(activeServices, arguments, cancellationToken, invocationId))!;
         }
 
         var parent = operation.Services;
@@ -45,7 +44,7 @@ internal sealed class ApplicationLocalApiInvoker(
         {
             foreach (var contributor in contributors)
                 await contributor.InitializeAsync(services, cancellationToken);
-            result = await services.GetRequiredService<IMediator>().Send(request, cancellationToken);
+            result = (TResult)(await binding.ExecuteAsync(services, arguments, cancellationToken, invocationId))!;
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {

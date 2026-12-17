@@ -54,6 +54,12 @@ Each `monica.Add*()` call returns a host-bound `ModuleRegistration<,>` that prov
 
 Hosts that call `monica.AddModuleSystem()` receive an immutable, revisioned diagnostics snapshot, lazy assembly inventory, bounded option catalog with sensitive-value redaction, and sanitized portable exports. When `Monica.Core.UI` is installed, `monica.AddModuleSystemUI()` includes that Core diagnostics module automatically.
 
+## Application operations
+
+This release changes the application programming model. Put typed methods on `[ApplicationContract]` interfaces and HTTP-only methods in `[OperationGroup]` classes. Each method declares its intent and exposure. Inject the shared interface for business calls. Hosts enable `AddApplicationInvocation()` and map HTTP operations with `AddApplicationEndpoints()`. Rebuild the contract, role and host projects together.
+
+For resource queries, reference `Monica.ModelQuery` and use `AddRepository().AddResourceQueries()` for the EF Core executor. See the [reference application](https://github.com/Tairitsua/Monica/tree/dev/examples/Monica.ReferenceApplication) and [third-party notices](https://github.com/Tairitsua/Monica/blob/dev/THIRD-PARTY-NOTICES.md).
+
 ## Choose a UI surface
 
 **Upgrading from the retired `Monica.UI` package?** Remove the old package reference and select the layers below. The `Monica.UI` namespace remains in use. Replace `AddUI(...)` with the registrations for your pages. Move workbench navigation configuration to `AddUIConsole(options => options.ConfigureNavigation(...))`. Rebuild all consumers against one Monica version and publish into a clean directory.

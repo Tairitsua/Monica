@@ -15,7 +15,7 @@ public static class MonicaTestApplicationExtensions
 {
     /// <summary>
     /// Runs one write operation through the production execution pipeline in a fresh scope.
-    /// Requires a registered Repository unit of work. Resolve the handler inside the callback; nested mediator calls join the same transaction.
+    /// Requires a registered Repository unit of work. Resolve dependencies inside the callback. Nested shared operations participate in the same transaction.
     /// </summary>
     public static async Task<TResult> ExecuteAsync<TResult>(
         this MonicaTestApplication application,

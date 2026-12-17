@@ -3,12 +3,12 @@ using Microsoft.Extensions.DependencyInjection;
 using Monica.Core.Modularity.Abstractions;
 using Monica.Modules;
 using Monica.Testing.Hosting;
-using Monica.WebApi.ModelQuery.Abstractions;
-using Monica.WebApi.ModelQuery.Exceptions;
+using Monica.ModelQuery.Abstractions;
+using Monica.ModelQuery.Exceptions;
 using NSubstitute;
 using Xunit;
 
-namespace Test.Monica.WebApi.ModelQuery.Providers;
+namespace Test.Monica.ModelQuery.Providers;
 
 public sealed class ModelQueryLikeTranslationTests
 {
@@ -37,13 +37,13 @@ public sealed class ModelQueryLikeTranslationTests
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public async Task EfTranslationIsOptInAndDoesNotRequireControllersOrRepositories(bool enableEf)
+    public async Task EfTranslationUsesRepositoryRegistrationWithoutHttpModules(bool enableEf)
     {
         var token = TestContext.Current.CancellationToken;
         await using var host = await new Factory(enableEf).CreateAsync(cancellationToken: token);
-        Assert.False(host.Application.Modules.IsRegistered(typeof(ModuleWebApiCrud)));
-        Assert.False(host.Application.Modules.IsRegistered(typeof(ModuleAutoControllers)));
-        Assert.False(host.Application.Modules.IsRegistered(typeof(ModuleRepository)));
+        Assert.False(host.Application.Modules.IsRegistered(typeof(ModuleModelQueryHttp)));
+        Assert.False(host.Application.Modules.IsRegistered(typeof(ModuleApplicationEndpoints)));
+        Assert.Equal(enableEf, host.Application.Modules.IsRegistered(typeof(ModuleRepository)));
         var query = host.Services.GetRequiredService<IModelQuery<Row>>();
         await using var database = new QueryContext(new DbContextOptionsBuilder<QueryContext>()
             .UseSqlite("Data Source=:memory:").Options);
@@ -75,8 +75,8 @@ public sealed class ModelQueryLikeTranslationTests
     {
         protected override void ConfigureMonica(IMonicaBuilder builder)
         {
-            var modelQuery = builder.AddModelQuery();
-            if (enableEf) modelQuery.UseEntityFrameworkCore();
+            builder.AddModelQuery();
+            if (enableEf) builder.AddRepository().AddResourceQueries();
         }
     }
 

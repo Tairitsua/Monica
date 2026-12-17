@@ -55,7 +55,6 @@ public class ModuleBuildingBlocks : MonicaModule<ModuleBuildingBlocksOption>, IW
                 permissions.Read(BuildingBlocksPermissions.View);
             }, typeof(ModuleBuildingBlocks)));
         module.Require<ModuleJsonSerialization>();
-        module.AfterIfPresent<ModuleWebApiCrud>();
     }
 
     /// <inheritdoc />
@@ -89,7 +88,7 @@ public class ModuleBuildingBlocks : MonicaModule<ModuleBuildingBlocksOption>, IW
         // unresolved defaults.
         _catalog = BuildingBlockCatalog.CreateAnalyzed(
             Option,
-            CreateEffectiveNamingOptions(context.Modules),
+            Option.Naming,
             Logger,
             _discoveryPlan.GetRequiredSnapshot(),
             ResolveDefinitionRegistry(context.Services));
@@ -184,32 +183,6 @@ public class ModuleBuildingBlocks : MonicaModule<ModuleBuildingBlocksOption>, IW
         });
     }
 
-    /// <summary>
-    /// Reads the service prefix only when the host activates CRUD controllers.
-    /// An explicit Building Blocks convention remains authoritative.
-    /// </summary>
-    private BuildingBlockNamingOptions CreateEffectiveNamingOptions(IModuleOptionReader modules)
-    {
-        var configured = Option.Naming;
-        var effective = new BuildingBlockNamingOptions
-        {
-            Rules = new Dictionary<BuildingBlockKind, BuildingBlockNamingRule>(configured.Rules),
-            Enabled = configured.Enabled,
-            Mode = configured.Mode
-        };
-
-        if (!effective.Rules.ContainsKey(BuildingBlockKind.CrudApplicationService)
-            && modules.TryGet<ModuleWebApiCrud, ModuleWebApiCrudOption>(out var crudOptions)
-            && !string.IsNullOrEmpty(crudOptions?.Crud.ServiceNamePrefix))
-        {
-            effective.Rules[BuildingBlockKind.CrudApplicationService] = new BuildingBlockNamingRule
-            {
-                Prefix = crudOptions.Crud.ServiceNamePrefix
-            };
-        }
-
-        return effective;
-    }
 }
 
 /// <summary>

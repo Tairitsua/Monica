@@ -1,10 +1,8 @@
 # Query model fields and data
 
-The optional `GET /model-query/status` endpoint requires `ModelQuery.View`. For example, configure `monica.AddAuthorization(a => a.For(ModelQueryPermissions.View).RequirePolicy("Operations"))` after registering that host policy. Model-query construction and execution remain independent of this diagnostics permission.
+Register `monica.AddModelQuery()` for query metadata, deferred filters, wildcard searches, and dynamic field selection. The engine lives in `Monica.ModelQuery`. Data contracts and annotations live in `Monica.ApplicationModel.ModelQuery`.
 
-ModelQuery (pure annotations and filter/field-selection contracts in `Monica.ApplicationModel` under `Monica.ApplicationModel.ModelQuery.*`; execution engine in `Monica.WebApi` under `Monica.WebApi.ModelQuery.*`) describes the queryable fields of an existing CLR model and uses those descriptions for filters, wildcard searches and dynamic field selection. Register it independently with `AddModelQuery()` or as part of `AddWebApi()`.
-
-For EF Core, reference `Monica.WebApi.Crud` and call `monica.AddModelQuery().UseEntityFrameworkCore()` in the host. This enables translation without MVC or repositories; `AddWebApiCrud()` already enables it. `Like`, `ExpLike` and `ApplySearch` use in-memory matching for collections and `List<T>.AsQueryable()`. Only an EF Core `IAsyncQueryProvider` receives `EF.Functions.Like`. For other remote providers register an `IModelQueryLikeExpressionTranslator` that returns `null` for unsupported providers. Without a match, composition throws `ModelQueryExpressionGenerationException` instead of enumerating remotely sourced data locally.
+Use `monica.AddRepository().AddResourceQueries()` for EF Core composition. This includes ModelQuery and uses `EF.Functions.Like` for LIKE expressions. The in-memory overloads use local matching. For another remote provider, register an `IModelQueryLikeExpressionTranslator` that returns `null` for unsupported providers. A missing translation produces `ModelQueryExpressionGenerationException`.
 
 ## Register and declare fields
 
@@ -50,7 +48,7 @@ Inject `IModelQuery<T>` for either source shape. `T` must be a reference type; t
 For an injected `IModelQuery<Order> query` and an existing `IQueryable<Order> orders`:
 
 ```csharp
-using Monica.WebApi.ModelQuery.Models;
+using Monica.ModelQuery.Models;
 
 var filtered = query.ApplyFilter(orders, "total >= \"100\"");
 var matchingNumber = query.ApplySearch(filtered, "SO-%", ["number"]);
@@ -112,7 +110,7 @@ Search values are parameters, not filter-language fragments; quotation marks in 
 
 `SelectFields(source, FieldSelection.Include(...))` projects named fields. `FieldSelection.Exclude(...)` selects their complement. Field names are separate array items; a comma-separated string is not a field list. Selection is immutable and preserves the caller's selected-field order. Query names select CLR fields, so output retains the projection member names.
 
-The projection uses public runtime row classes with writable properties and equality over all property values. The ordered `(Name, Type)` signature determines the cached type. For custom expression-tree projections, use `RuntimeProjectionTypeFactory.GetOrCreateType` (`Monica.WebApi.ModelQuery.Services`) with `RuntimeProjectionProperty` values (`Monica.WebApi.ModelQuery.Models`). Initialize the named properties before using a row as a distinct or hash key.
+The projection uses public runtime row classes with writable properties and equality over all property values. The ordered `(Name, Type)` signature determines the cached type. For custom expression-tree projections, use `RuntimeProjectionTypeFactory.GetOrCreateType` (`Monica.ModelQuery.Services`) with `RuntimeProjectionProperty` values (`Monica.ModelQuery.Models`). Initialize the named properties before using a row as a distinct or hash key.
 
 `GetFields()` returns all field descriptions. `ResolveFields(selection)` strictly resolves a selection; unknown or blank names and an empty final selection fail. Direct projection through collection navigation is unsupported; excluding those fields permits projection of the remaining fields.
 
@@ -120,11 +118,7 @@ Use `MatchFields(names)` only when the caller deliberately owns another field vo
 
 ## HTTP request contract
 
-CRUD list execution passes the active HTTP request's `RequestAborted` token to counts, selected-field reads and
-DTO/entity materialization, including split queries. Derived CRUD adapters use the protected
-`QueryCancellationToken` for their additional repository or API reads and propagate cancellation. Outside HTTP
-the default token is uncancellable; an adapter with another execution owner can override the property. Query
-composition and authorization remain unchanged, and cancellation does not introduce cross-caller result reuse.
+Declare query and field-selection properties on the operation input and pass its cancellation token to database reads. See [resource operations](resource-operations.md) for page and stream execution.
 
 | Interface | Property | Type and meaning |
 | --- | --- | --- |
@@ -134,7 +128,7 @@ composition and authorization remain unchanged, and cancellation does not introd
 | `IFieldSelectionRequest` | `IncludeFields` | Optional `string[]` of fields to project. |
 | `IFieldSelectionRequest` | `ExcludeFields` | Optional `string[]` of fields to omit. |
 
-`GetFieldSelection()` validates the selection request and returns an optional `FieldSelection`. Empty arrays mean no projection request. Both include and exclude arrays being nonempty is an error; a nonempty array cannot contain blank names. Pagination, sorting and CRUD features remain outside ModelQuery.
+`GetFieldSelection()` validates the selection request and returns an optional `FieldSelection`. Empty arrays mean no projection request. Both include and exclude arrays being nonempty is an error; a nonempty array cannot contain blank names. The repository executor implements pagination and sorting.
 
 JSON bodies use real arrays:
 
@@ -162,8 +156,8 @@ All of these `ModuleModelQueryOption` switches default to `false`:
 | `IncludeNotMappedProperties` | Includes otherwise eligible unannotated `[NotMapped]` properties. |
 | `ThrowOnUnsupportedFieldType` | Fails on unsupported field types instead of skipping them. |
 
-When common module minimal APIs are enabled, `GET /model-query/status` lists this host's activated snapshots. The optional `modelName` query parameter filters by model name, case-insensitively. The response includes `count`, `models`, and `snapshots` containing model and field metadata under the host's normal JSON naming policy. This endpoint inspects cached metadata; it does not scan all assemblies or run business queries. Configure exposure using the shared [API visibility contract](api-documentation-and-visibility.md).
+`monica.AddModelQueryHttp()` enables the optional metadata endpoint when module Minimal APIs are enabled. `GET /model-query/status` lists activated snapshots and requires `ModelQuery.View`. The optional `modelName` query parameter filters by model name, case-insensitively. The response includes `count`, `models`, and `snapshots` containing model and field metadata under the host's normal JSON naming policy. This endpoint inspects cached metadata; it does not scan all assemblies or run business queries. Configure exposure using the shared [API visibility contract](api-documentation-and-visibility.md).
 
 Expression logging follows the frozen [application debug policy](../../monica-infra-hosting/references/debug-mode.md) and the host's logger filters. Debug logs can contain original expressions and values; ModelQuery has no separate debug switch.
 
-`src/Web/Monica.WebApi/Modules/ModuleModelQuery.cs`, `src/Web/Monica.WebApi/ModelQuery/`, and `src/Application/Monica.ApplicationModel/ModelQuery/` own this contract. Behavioral checks live in `tests/Test.Monica.Web/ModelQuery/`. [Typed CRUD services](typed-crud.md) use ModelQuery for entity filters and selected fields.
+`src/Application/Monica.ModelQuery/` owns query execution. Model annotations and query request contracts live in `src/Application/Monica.ApplicationModel/ModelQuery/`. Behavioral checks live in `tests/Test.Monica.Web/ModelQuery/`.

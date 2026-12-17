@@ -1,3 +1,5 @@
+using Monica.Profiling.ExecutionTiming.Models;
+
 namespace Monica.Profiling.ExecutionTiming.Abstractions.Internal;
 
 /// <summary>
@@ -8,12 +10,7 @@ internal interface IExecutionTimingCoordinator : IExecutionTimingQuery
     /// <summary>
     /// Registers that a timing sample has started.
     /// </summary>
-    void RegisterStart(
-        Guid invocationId,
-        string operationKey,
-        string displayName,
-        DateTimeOffset startedAt,
-        string? description);
+    void RegisterStart(RunningExecutionTimingInfo invocation);
 
     /// <summary>
     /// Completes a timing sample and forwards it to the active aggregation strategy.

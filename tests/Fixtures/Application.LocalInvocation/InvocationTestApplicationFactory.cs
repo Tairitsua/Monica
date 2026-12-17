@@ -1,3 +1,4 @@
+using Monica.Core.Execution;
 using Monica.Core.Authorization;
 using Monica.Core.Authorization.Models;
 using Monica.Core.Identity;
@@ -26,10 +27,13 @@ using Test.Monica.Application.PublishedLanguages.DomainTesting.Requests;
 
 namespace Test.Monica.Application;
 
-internal class InvocationTestApplicationFactory : MonicaTestApplicationFactory<CommandHandlerStore>
+internal class InvocationTestApplicationFactory : MonicaTestApplicationFactory<OperationStore>
 {
     internal bool AllowAnonymousIdentity { get; init; }
     internal bool RequireIdentityResource { get; init; }
+
+    protected override IEnumerable<System.Reflection.Assembly> TypeDiscoveryAssemblies =>
+        [typeof(OperationStore).Assembly, typeof(global::ApplicationModel.Domain.DomainDeclaration).Assembly];
 
     protected override void ConfigureMonica(IMonicaBuilder builder)
     {
@@ -45,8 +49,8 @@ internal class InvocationTestApplicationFactory : MonicaTestApplicationFactory<C
             if (AllowAnonymousIdentity) options.For("Testing.Identity").AllowAnonymous();
             else options.For("Testing.Identity").RequirePolicy("use");
         });
-        builder.AddApiClient().ConfigDomainInfoProvider(new TestingRpcDomains()).UseLocalTransport();
-        builder.AddWebApi();
+        builder.AddTestingOperations<IdentityManifest>();
+        builder.AddApplicationEndpoints();
         builder.ConfigureApplication(options => options.DebugMode = true);
         builder.AddRepository().AddRepositoryDbContext<OperationDbContext>((_, options) => options.UseSqlite("Data Source=unused"));
     }
@@ -96,10 +100,11 @@ public sealed class OperationDbContext(DbContextOptions<OperationDbContext> opti
 }
 
 [Authorize(Policy = "use")]
-public sealed class CommandHandlerStore(OperationDbContext db, OperationLease lease, ITestingQueryApi queries, ITestingCommandApi commands,
-    ICallerPrincipalResolver principal) : ApplicationRequestHandler<CommandStore, Result<OperationReceipt>>
+public sealed class OperationStore(OperationDbContext db, OperationLease lease, IContractIdentity queries, IContractStore commands,
+    ICallerPrincipalResolver principal) : IContractStore
 {
-    public override async Task<Result<OperationReceipt>> Handle(CommandStore request, CancellationToken cancellationToken)
+    [ExecutionTransaction(ExecutionTransactionMode.Automatic, DbContextTypes = [typeof(OperationDbContext)])]
+    public async Task<Result<OperationReceipt>> Store(CommandStore request, CancellationToken cancellationToken)
     {
         var nested = await queries.Identity(new QueryIdentity(), cancellationToken);
         db.Entries.Add(new OperationEntry { Name = request.Name });
@@ -115,10 +120,9 @@ public sealed class CommandHandlerStore(OperationDbContext db, OperationLease le
 }
 
 [RequirePermission("Testing.Identity")]
-public sealed class QueryHandlerIdentity(OperationLease lease, ICallerPrincipalResolver principal, ScopeLedger ledger)
-    : ApplicationRequestHandler<QueryIdentity, Result<OperationReceipt>>
+public sealed class OperationIdentity(OperationLease lease, ICallerPrincipalResolver principal, ScopeLedger ledger) : IContractIdentity
 {
-    public override async Task<Result<OperationReceipt>> Handle(QueryIdentity request, CancellationToken cancellationToken)
+    public async Task<Result<OperationReceipt>> Identity(QueryIdentity request, CancellationToken cancellationToken)
     {
         if (request.WaitForPeer) await ledger.WaitAsync(cancellationToken);
         return Result.Success(new OperationReceipt(lease.Id, principal.Principal.Identity?.Name));
@@ -132,12 +136,4 @@ internal sealed class HeaderAuthentication(IOptionsMonitor<AuthenticationSchemeO
         Request.Headers["X-Test-User"].FirstOrDefault() is { } user
             ? AuthenticateResult.Success(new AuthenticationTicket(InvocationTestApplicationFactory.Principal(user), Scheme.Name))
             : AuthenticateResult.NoResult());
-}
-
-[Flags]
-internal enum TestingDomains { None = 0, Testing = 1 }
-internal sealed class TestingRpcDomains : IApiClientDomainInfoProvider
-{
-    public object GetDependencyDomains() => TestingDomains.Testing;
-    public ApiServiceDescriptor GetDomain(Enum domain) => throw new NotSupportedException("Local calls need no network destination.");
 }

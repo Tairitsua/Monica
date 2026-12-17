@@ -10,7 +10,7 @@ namespace Monica.Core.Execution;
 /// require the registered unit-of-work behavior and participating relational contexts. Use
 /// <see cref="ExecutionTransactionMode.None"/> for operations that need no automatic outer unit of work, including
 /// orchestration that resolves each independently committed child operation from a fresh service scope. This does not
-/// suppress an already active transaction. Apply the declaration to the concrete handler method or MVC action;
+/// suppress an already active transaction. Apply the declaration to the execution method. Method
 /// declarations on overridden base methods are inherited.
 /// </remarks>
 /// <param name="mode">The transaction policy that overrides this method's execution default.</param>

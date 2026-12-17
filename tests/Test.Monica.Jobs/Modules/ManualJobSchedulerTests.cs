@@ -132,9 +132,8 @@ public sealed class ManualJobSchedulerTests
     {
         public ActivationMode GetActivation(Type implementationType, TypeActivationKind kind, Type? registrationOwner = null) =>
             kind == TypeActivationKind.Job && implementationType != typeof(Recurring) && implementationType != typeof(Retrying)
-                ? ActivationMode.Disabled : kind is TypeActivationKind.Service or TypeActivationKind.RequestHandler or TypeActivationKind.Endpoint
+                ? ActivationMode.Disabled : kind is TypeActivationKind.Service or TypeActivationKind.Endpoint
                     ? ActivationMode.Automatic : ActivationMode.Manual;
-        public void EnsureCanExecuteRequest(Type requestType) { }
         public string? GetWorkloadOwner(Type implementationType, Type? registrationOwner = null) => null;
     }
     private sealed class Probe

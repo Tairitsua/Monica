@@ -37,7 +37,7 @@ public sealed class RoleHealthFacade
         if (_roles is null) return Result.Success<RoleHealthDashboardSnapshot?>(null);
         var snapshot = _roles.GetSnapshot(includeCandidateValidation: true);
         var resources = _application.ActivationResources
-            .Where(resource => resource.Kind is not (TypeActivationKind.Service or TypeActivationKind.RequestHandler))
+            .Where(resource => resource.Kind != TypeActivationKind.Service)
             .Select(resource => (Role: _roles.GetRoleId(resource.ImplementationType ?? typeof(object),
                 resource.Kind == TypeActivationKind.Outbox ? null : resource.RegistrationOwner), Resource: resource))
             .Where(item => item.Role is not null)

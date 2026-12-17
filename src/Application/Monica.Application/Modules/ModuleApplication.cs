@@ -8,7 +8,6 @@ using Monica.Application.Invocation.Abstractions;
 using Monica.Application.Validation;
 using Monica.Core;
 using Monica.Core.Execution;
-using Monica.Core.Mediator;
 using Monica.Core.Modularity;
 using Monica.Core.Modularity.Abstractions;
 using Monica.Core.TypeDiscovery.Abstractions;
@@ -21,7 +20,7 @@ public static class ModuleApplicationBuilderExtensions
 {
     extension(IMonicaBuilder builder)
     {
-        /// <summary>Registers mediator dispatch, dependency injection, authorization, and shared input validation.</summary>
+        /// <summary>Registers application execution, dependency injection, authorization, and shared input validation.</summary>
         /// <remarks>Persistence and UnitOfWork remain explicit host choices. This module does not publish endpoints.</remarks>
         public ModuleRegistration<ModuleApplication, ModuleApplicationOption> AddApplication(Action<ModuleApplicationOption>? configure = null)
             => builder.AddModule<ModuleApplication, ModuleApplicationOption>(configure);
@@ -34,14 +33,14 @@ public class ModuleApplication : MonicaModule<ModuleApplicationOption>
     /// <inheritdoc />
     public override void Describe(ModuleDescriptor module)
     {
-        module.Require<ModuleMediator>();
+        module.Require<ModuleExecutionPipeline>();
         module.Require<ModuleDependencyInjection>();
         module.Require<ModuleAuthorization>();
         module.Require<ModuleExceptionHandling, ModuleExceptionHandlingOption>(
             options => options.AddExceptionMapper<ValidationExceptionMapper>());
         module.Require<ModuleExecutionPipeline, ModuleExecutionPipelineOption>(options => options.AddBehavior(
             typeof(ApplicationValidationBehavior<,>), ExecutionBehaviorOrder.Validation,
-            descriptor => descriptor.Point == MediatorExecutionPoints.Request));
+            descriptor => descriptor.Point == ApplicationExecutionPoints.Operation));
         module.Require<ModuleExecutionPipeline, ModuleExecutionPipelineOption>(options => options.AddBehavior(
             typeof(ApplicationOperationBehavior<,>), ExecutionBehaviorOrder.Diagnostics - 100,
             descriptor => descriptor.IsBusinessOperation));

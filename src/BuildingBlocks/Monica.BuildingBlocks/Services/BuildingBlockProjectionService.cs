@@ -125,6 +125,7 @@ internal sealed class BuildingBlockProjectionService(
                 {
                     Name = method.MethodName,
                     Signature = method.MethodSignature,
+                    RequirementIds = method.RequirementIds,
                     Description = Normalize(method.Description),
                     IsStatic = method.MethodInfo.IsStatic,
                     IsVirtual = method.MethodInfo.IsVirtual,
@@ -216,7 +217,7 @@ internal sealed class BuildingBlockProjectionService(
         return references;
     }
 
-    private BuildingBlockSummary CreateSummary(BuildingBlock unit, BuildingBlockStructuralOwnership structure,
+    private BuildingBlockSummary CreateSummary(BuildingBlock unit, BuildingBlockRuntimeProjection runtime, BuildingBlockStructuralOwnership structure,
         BuildingBlockRuntimePosture posture, IReadOnlyList<BuildingBlockReference> dependencies, int dependedByCount)
     {
         var selectedTag = options?.Value.PrimaryTagSelector?.Invoke(unit);
@@ -230,8 +231,7 @@ internal sealed class BuildingBlockProjectionService(
             PrimaryTag = unit.Tags.FirstOrDefault(tag =>
                 string.Equals(tag, selectedTag, StringComparison.OrdinalIgnoreCase)) ?? unit.Tags.FirstOrDefault(),
             Structure = structure,
-            Exposure = applicationModel?.Operations.GetValueOrDefault(
-                unit is ApplicationRequestHandlerBuildingBlock handler ? handler.RequestType : unit.ClrType)?.Exposure,
+            Exposure = runtime.Exposure(unit.ClrType),
             Runtime = posture,
             Kind = unit.Kind,
             ExecutionPoints = unit.ExecutionPoints.ToList(),
@@ -277,16 +277,22 @@ internal sealed class BuildingBlockProjectionService(
             target => target.Key, _ => new List<BuildingBlockInvocation>(), StringComparer.Ordinal), StringComparer.Ordinal);
         if (applicationModel is not null)
         {
+            foreach (var operation in applicationModel.Operations.Values)
+            {
+                if (operation.ContractMethod?.DeclaringType?.FullName is { } contract
+                    && operation.Binding?.ImplementationType.FullName is { } implementation
+                    && edges.TryGetValue(contract, out var outgoing) && records.ContainsKey(implementation))
+                    outgoing.TryAdd(implementation, []);
+            }
+
             foreach (var dependency in applicationModel.Dependencies)
             {
                 if (!structures.TryGetValue(dependency.SourceTypeName, out var source)
                     || source.AssemblyName != dependency.SourceAssemblyName)
                     continue;
 
-                var operation = applicationModel.Operations[dependency.RequestType];
-                var localHandler = applicationModel.LocalHandlers.GetValueOrDefault(operation.RequestType)?.FullName;
-                var target = localHandler is not null && records.ContainsKey(localHandler)
-                    ? localHandler : operation.RequestType.FullName!;
+                var operation = applicationModel.Operations[dependency.OperationId];
+                var target = operation.ContractMethod?.DeclaringType?.FullName ?? operation.Binding!.ImplementationType.FullName!;
                 if (!records.ContainsKey(target) || target == dependency.SourceTypeName)
                     continue;
 
@@ -299,7 +305,7 @@ internal sealed class BuildingBlockProjectionService(
 
         var incoming = edges.Values.SelectMany(edge => edge.Keys).CountBy(key => key, StringComparer.Ordinal)
             .ToDictionary(StringComparer.Ordinal);
-        var summaries = units.ToDictionary(unit => unit.Key, unit => CreateSummary(unit, structures[unit.Key],
+        var summaries = units.ToDictionary(unit => unit.Key, unit => CreateSummary(unit, runtime, structures[unit.Key],
             runtime.Posture(unit.ClrType, structures[unit.Key]),
             edges[unit.Key].Select(edge => CreateReference(records[edge.Key], edge.Value))
                 .OrderBy(reference => reference.Title, StringComparer.OrdinalIgnoreCase).ToArray(),

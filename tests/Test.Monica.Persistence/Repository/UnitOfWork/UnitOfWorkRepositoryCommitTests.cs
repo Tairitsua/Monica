@@ -1,7 +1,5 @@
 using Microsoft.EntityFrameworkCore;
 using Monica.Core.Execution;
-using Microsoft.AspNetCore.Mvc;
-using Monica.Core.Execution.Mvc;
 using Monica.Core.Results;
 using Monica.Repository.Outbox.Models;
 using Monica.Repository.Persistence.Abstractions;
@@ -17,29 +15,28 @@ public sealed class UnitOfWorkRepositoryCommitTests
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
     [Theory]
-    [InlineData(ResultStatus.Created, true, false)]
-    [InlineData(ResultStatus.Ok, true, true)]
-    [InlineData(ResultStatus.Conflict, true, false)]
-    [InlineData(ResultStatus.BadRequest, true, true)]
-    public async Task MvcOutcome_WhenReturned_ShouldCommitRegardlessOfEnvelopeStatus(ResultStatus status, bool committed, bool json)
+    [InlineData(ResultStatus.Created)]
+    [InlineData(ResultStatus.Ok)]
+    [InlineData(ResultStatus.Conflict)]
+    [InlineData(ResultStatus.BadRequest)]
+    public async Task ExecuteAsync_WhenEnvelopeReturnsAnyStatus_ShouldCommit(ResultStatus status)
     {
         await using var app = await new RepositoryScenarioFactory().CreateAsync(cancellationToken: Token);
         await app.ExecuteAsync(scope =>
         {
-            scope.Resolve<IRepository<SoftDeleteAuditRow>>().Add(new() { Title = "mvc" });
+            scope.Resolve<IRepository<SoftDeleteAuditRow>>().Add(new() { Title = "outcome" });
             var envelope = (status switch
             {
                 ResultStatus.Created => Result.Created(),
                 ResultStatus.Ok => Result.Success(),
                 _ => Result.Failure("outcome", status)
             }).WithMessage("outcome");
-            IActionResult result = json ? new JsonResult(envelope) : new ObjectResult(envelope);
-            return Task.FromResult(MvcActionExecutionResult.ShortCircuit(result));
+            return Task.FromResult(envelope);
         }, cancellationToken: Token);
         await app.VerifyAsync<TestRepositoryDbContext>(async (db, ct) =>
         {
-            Assert.Equal(committed ? 1 : 0, await db.SoftDeleteRows.CountAsync(ct));
-            Assert.Equal(committed ? 1 : 0, await db.Set<OutboxMessage>().CountAsync(ct));
+            Assert.Equal(1, await db.SoftDeleteRows.CountAsync(ct));
+            Assert.Equal(1, await db.Set<OutboxMessage>().CountAsync(ct));
         }, Token);
     }
 

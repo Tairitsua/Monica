@@ -37,7 +37,7 @@ public sealed class ExecutionContext<TInput>
         }
 
         Descriptor = descriptor;
-        InvocationId = Guid.NewGuid();
+        InvocationId = features?.InvocationId ?? Guid.NewGuid();
         Input = input;
         Target = target;
         CancellationToken = cancellationToken;

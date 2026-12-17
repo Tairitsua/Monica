@@ -8,8 +8,6 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Hosting.Server;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.AspNetCore.Mvc.ApiExplorer;
-using Microsoft.AspNetCore.Mvc.ApplicationModels;
-using Microsoft.AspNetCore.Mvc.Controllers;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.OpenApi;
 using Monica.ApplicationModel.Models;
@@ -19,6 +17,7 @@ using Monica.Core.Modularity.Models;
 using Monica.Modules;
 using Monica.Testing.Hosting;
 using Monica.WebApi.Swagger.Models;
+using Monica.WebApi.ApplicationEndpoints;
 using Monica.WebApi.Swagger.Abstractions;
 using Xunit;
 
@@ -30,7 +29,7 @@ public sealed class SwaggerRoleDocumentTests
     private const string INVOCATION_DOCUMENT = "role.ordering.invocation";
 
     [Fact]
-    public async Task Swagger_WhenManualHostContainsMixedRoleActionsAndInheritedCrud_ShouldUseEachMappedOperationOwner()
+    public async Task Swagger_WhenHostMapsApplicationOperations_ShouldUseEachOperationOwner()
     {
         await using var host = await new SwaggerFactory().CreateAsync(cancellationToken: TestContext.Current.CancellationToken);
         var swagger = host.Services.GetRequiredService<ISwaggerDocumentProvider>();
@@ -39,15 +38,12 @@ public sealed class SwaggerRoleDocumentTests
         var business = await swagger.GetDocumentAsync("v1", TestContext.Current.CancellationToken);
         var framework = await swagger.GetDocumentAsync("monica", TestContext.Current.CancellationToken);
 
-        Assert.Contains("/invocation-selection/worker", worker.Paths.Keys);
-        Assert.DoesNotContain("/invocation-selection/ordinary", worker.Paths.Keys);
-        Assert.Contains("/invocation-selection/ordinary", invocation.Paths.Keys);
-        Assert.Contains("/invocation-selection/constrained", invocation.Paths.Keys);
-        Assert.DoesNotContain("/invocation-selection/worker", invocation.Paths.Keys);
-        Assert.Contains("/role-owned/manual", invocation.Paths.Keys);
+        Assert.Empty(worker.Paths);
+        Assert.DoesNotContain("/api/v1/Ordering/invocation/ordinary", worker.Paths.Keys);
+        Assert.Contains("/api/v1/Ordering/invocation/ordinary", invocation.Paths.Keys);
+        Assert.Contains("/api/v1/Ordering/invocation/constrained", invocation.Paths.Keys);
         Assert.Contains("/api/v1/Ordering/ledger", invocation.Paths.Keys);
         Assert.Contains("/api/v1/Ordering/inherited-ledger", invocation.Paths.Keys);
-        Assert.Contains("/invocation-selection/unrelated", business.Paths.Keys);
         Assert.Contains("/role-swagger/default", business.Paths.Keys);
         Assert.Contains("/role-swagger/framework", framework.Paths.Keys);
         Assert.DoesNotContain("/role-swagger/framework", business.Paths.Keys);
@@ -55,21 +51,19 @@ public sealed class SwaggerRoleDocumentTests
         Assert.Equal("ordering.invocation", invocation.Info.Title);
 
         using var client = ((TestServer)host.Services.GetRequiredService<IServer>()).CreateClient();
-        using var http = await client.GetAsync($"/swagger/{WORKER_DOCUMENT.ToUpperInvariant()}/swagger.json",
+        using var http = await client.GetAsync($"/swagger/{INVOCATION_DOCUMENT.ToUpperInvariant()}/swagger.json",
             TestContext.Current.CancellationToken);
         http.EnsureSuccessStatusCode();
         using var json = JsonDocument.Parse(await http.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
         Assert.StartsWith("3.0", json.RootElement.GetProperty("openapi").GetString());
-        Assert.True(json.RootElement.GetProperty("paths").TryGetProperty("/invocation-selection/worker", out _));
+        Assert.True(json.RootElement.GetProperty("paths").TryGetProperty("/api/v1/Ordering/invocation/ordinary", out _));
         if (json.RootElement.TryGetProperty("components", out var components) && components.TryGetProperty("schemas", out var schemas))
             Assert.All(schemas.EnumerateObject(), schema => Assert.Matches("^[A-Za-z0-9._-]+$", schema.Name));
         await Assert.ThrowsAsync<KeyNotFoundException>(() => swagger.GetDocumentAsync("missing", TestContext.Current.CancellationToken));
 
-        var inherited = Descriptions(host).Single(description => description.ActionDescriptor is ControllerActionDescriptor action
-            && action.ControllerTypeInfo.AsType() == typeof(CrudServiceInheritedLedger));
-        var inheritedAction = Assert.IsType<ControllerActionDescriptor>(inherited.ActionDescriptor);
-        Assert.Equal(typeof(SharedCrudServiceBase), inheritedAction.MethodInfo.DeclaringType);
-        Assert.NotEqual(inheritedAction.ControllerTypeInfo.Assembly, inheritedAction.MethodInfo.DeclaringType!.Assembly);
+        var inherited = Descriptions(host).Single(description => description.RelativePath == "api/v1/Ordering/inherited-ledger");
+        var operation = Assert.Single(inherited.ActionDescriptor.EndpointMetadata.OfType<ApplicationOperationEndpointMetadata>());
+        Assert.Equal("ordering.invocation", operation.Operation.RoleId);
         Assert.Equal(0, host.Services.GetRequiredService<InvocationLedger>().OrdinaryCalls);
         Assert.Equal(0, host.Services.GetRequiredService<InvocationLedger>().ConstrainedCalls);
     }
@@ -82,9 +76,9 @@ public sealed class SwaggerRoleDocumentTests
         Assert.Contains(WORKER_DOCUMENT, documents);
         Assert.DoesNotContain(INVOCATION_DOCUMENT, documents);
         var worker = await host.Services.GetRequiredService<ISwaggerDocumentProvider>().GetDocumentAsync(WORKER_DOCUMENT, TestContext.Current.CancellationToken);
-        Assert.Contains("/invocation-selection/worker", worker.Paths.Keys);
-        Assert.DoesNotContain(Descriptions(host), description => description.RelativePath == "invocation-selection/ordinary"
-            || description.RelativePath == "role-owned/manual" || description.RelativePath == "api/v1/Ordering/ledger");
+        Assert.Empty(worker.Paths);
+        Assert.DoesNotContain(Descriptions(host), description => description.RelativePath == "api/v1/Ordering/invocation/ordinary"
+            || description.RelativePath == "api/v1/Ordering/ledger");
     }
 
     [Fact]
@@ -104,16 +98,16 @@ public sealed class SwaggerRoleDocumentTests
         {
             options.AdditionalDocuments.Add(new SwaggerDocumentDescriptor { Name = "selected" });
             options.AdditionalDocuments.Add(new SwaggerDocumentDescriptor { Name = "grouped" });
-            options.DocumentNameResolver = description => description.RelativePath == "invocation-selection/ordinary"
-                ? "SELECTED" : description.RelativePath == "invocation-selection/worker" ? "unknown-document" : null;
+            options.DocumentNameResolver = description => description.RelativePath == "api/v1/Ordering/invocation/ordinary"
+                ? "SELECTED" : description.RelativePath == "api/v1/Ordering/invocation/constrained" ? "unknown-document" : null;
         }).CreateAsync(cancellationToken: TestContext.Current.CancellationToken);
         var swagger = host.Services.GetRequiredService<ISwaggerDocumentProvider>();
-        Assert.Contains("/invocation-selection/ordinary", (await swagger.GetDocumentAsync("selected", TestContext.Current.CancellationToken)).Paths.Keys);
-        Assert.Contains("/invocation-selection/constrained", (await swagger.GetDocumentAsync("grouped", TestContext.Current.CancellationToken)).Paths.Keys);
+        Assert.Contains("/api/v1/Ordering/invocation/ordinary", (await swagger.GetDocumentAsync("selected", TestContext.Current.CancellationToken)).Paths.Keys);
+        Assert.Contains("/role-swagger/grouped", (await swagger.GetDocumentAsync("grouped", TestContext.Current.CancellationToken)).Paths.Keys);
         var invocation = await swagger.GetDocumentAsync(INVOCATION_DOCUMENT, TestContext.Current.CancellationToken);
-        Assert.DoesNotContain("/invocation-selection/ordinary", invocation.Paths.Keys);
-        Assert.DoesNotContain("/invocation-selection/constrained", invocation.Paths.Keys);
-        Assert.Contains("/invocation-selection/worker", (await swagger.GetDocumentAsync(WORKER_DOCUMENT, TestContext.Current.CancellationToken)).Paths.Keys);
+        Assert.DoesNotContain("/api/v1/Ordering/invocation/ordinary", invocation.Paths.Keys);
+        Assert.Contains("/api/v1/Ordering/invocation/constrained", invocation.Paths.Keys);
+        Assert.Empty((await swagger.GetDocumentAsync(WORKER_DOCUMENT, TestContext.Current.CancellationToken)).Paths);
     }
 
     [Fact]
@@ -122,19 +116,18 @@ public sealed class SwaggerRoleDocumentTests
         await using var host = await new SwaggerFactory(configure: options => options.ExtendOpenApiAction = swagger =>
         {
             swagger.AddDocument("external", new OpenApiInfo { Title = "Host-owned", Version = "v1" });
-            swagger.DocInclusionPredicate((_, description) => description.RelativePath != "invocation-selection/constrained");
+            swagger.DocInclusionPredicate((_, description) => description.RelativePath != "api/v1/Ordering/invocation/constrained");
         }).CreateAsync(cancellationToken: TestContext.Current.CancellationToken);
         var provider = host.Services.GetRequiredService<ISwaggerDocumentProvider>();
         var worker = await provider.GetDocumentAsync(WORKER_DOCUMENT, TestContext.Current.CancellationToken);
         var invocation = await provider.GetDocumentAsync(INVOCATION_DOCUMENT, TestContext.Current.CancellationToken);
         var external = await provider.GetDocumentAsync("external", TestContext.Current.CancellationToken);
-        Assert.DoesNotContain("/invocation-selection/ordinary", worker.Paths.Keys);
-        Assert.DoesNotContain("/invocation-selection/worker", invocation.Paths.Keys);
-        Assert.Contains("/invocation-selection/ordinary", invocation.Paths.Keys);
-        Assert.DoesNotContain("/invocation-selection/constrained", invocation.Paths.Keys);
-        Assert.Contains("/invocation-selection/worker", external.Paths.Keys);
-        Assert.Contains("/invocation-selection/ordinary", external.Paths.Keys);
-        Assert.DoesNotContain("/invocation-selection/constrained", external.Paths.Keys);
+        Assert.DoesNotContain("/api/v1/Ordering/invocation/ordinary", worker.Paths.Keys);
+        Assert.Contains("/api/v1/Ordering/invocation/ordinary", invocation.Paths.Keys);
+        Assert.DoesNotContain("/api/v1/Ordering/invocation/constrained", invocation.Paths.Keys);
+        Assert.DoesNotContain(external.Paths.Keys, path => path.StartsWith("/_monica/internal", StringComparison.Ordinal));
+        Assert.Contains("/api/v1/Ordering/invocation/ordinary", external.Paths.Keys);
+        Assert.DoesNotContain("/api/v1/Ordering/invocation/constrained", external.Paths.Keys);
     }
 
     [Theory]
@@ -192,7 +185,7 @@ public sealed class SwaggerRoleDocumentTests
 
         protected override IEnumerable<Assembly> TypeDiscoveryAssemblies => model
             ? [typeof(SwaggerRoleDocumentTests).Assembly, typeof(DomainDeclaration).Assembly,
-                typeof(OrdinaryHandler).Assembly, typeof(OrdinaryApiHandler).Assembly]
+                typeof(IContractWorker).Assembly, typeof(IContractInvocation).Assembly]
             : [typeof(SwaggerRoleDocumentTests).Assembly];
 
         protected override void ConfigureHost(WebApplicationBuilder builder) => builder.Services.AddEndpointsApiExplorer();
@@ -214,22 +207,10 @@ public sealed class SwaggerRoleDocumentTests
                 builder.AddAuthentication(options => options.Secret = "test-only-jwt-signing-secret");
                 builder.AddApplication().ConfigureServices(context => context.Services.AddSingleton<InvocationLedger>());
             }
-            if (receivers) builder.AddWebApiCrud(configureCrud: options => options.RoutePath = "api/v1/{domain}");
-            if (groupConstrained) builder.AddControllers().ConfigMvcOption(options => options.Conventions.Add(new GroupConstrainedAction()));
+            if (receivers) builder.AddApplicationEndpoints();
             builder.AddAuthorization(a => a.For(SwaggerPermissions.View).AllowAnonymous());
             builder.AddSwagger(options => { options.DisableXmlDocumentation = true; configure?.Invoke(options); });
-            builder.AddModule<SwaggerTestEndpoints, SwaggerTestEndpointsOptions>();
-        }
-    }
-
-    private sealed class GroupConstrainedAction : IApplicationModelConvention
-    {
-        public void Apply(Microsoft.AspNetCore.Mvc.ApplicationModels.ApplicationModel application)
-        {
-            foreach (var action in application.Controllers.SelectMany(controller => controller.Actions))
-                if (action.ActionMethod.DeclaringType == typeof(ApplicationApiReceiverController)
-                    && action.ActionMethod.Name == nameof(ApplicationApiReceiverController.Constrained))
-                    action.ApiExplorer.GroupName = "grouped";
+            builder.AddModule<SwaggerTestEndpoints, SwaggerTestEndpointsOptions>(options => options.MapGrouped = groupConstrained);
         }
     }
 
@@ -239,10 +220,15 @@ public sealed class SwaggerRoleDocumentTests
             => context.ApplicationBuilder.UseEndpoints(endpoints =>
             {
                 endpoints.MapGet("/role-swagger/default", () => "default");
+                if (Option.MapGrouped)
+                    endpoints.MapGet("/role-swagger/grouped", () => "grouped").WithGroupName("grouped");
                 endpoints.MapGet("/role-swagger/framework", () => "framework")
                     .WithMetadata(new MonicaEndpointMetadata(MonicaEndpointKind.MinimalApi));
             });
     }
 
-    private sealed class SwaggerTestEndpointsOptions : ModuleOptions<SwaggerTestEndpoints>;
+    private sealed class SwaggerTestEndpointsOptions : ModuleOptions<SwaggerTestEndpoints>
+    {
+        public bool MapGrouped { get; set; }
+    }
 }

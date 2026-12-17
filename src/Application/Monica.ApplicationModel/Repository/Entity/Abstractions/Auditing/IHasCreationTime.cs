@@ -1,12 +1,8 @@
 namespace Monica.Repository.Entity.Abstractions.Auditing;
 
-/// <summary>
-/// A standard interface to add CreationTime property.
-/// </summary>
+/// <summary>Exposes the creation timestamp used by repository auditing.</summary>
 public interface IHasCreationTime
 {
-    /// <summary>
-    /// Creation time.
-    /// </summary>
+    /// <summary>Gets the recorded creation time.</summary>
     DateTime CreationTime { get; }
 }

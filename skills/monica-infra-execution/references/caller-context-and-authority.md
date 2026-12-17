@@ -1,6 +1,6 @@
 # Capture callers and select an authority
 
-Caller identity and routing do not authorize a handler. See [Web access control](../../monica-infra-web/references/access-control.md) for authentication, claims, permissions and CORS.
+Caller identity and routing do not authorize an operation. See [Web access control](../../monica-infra-web/references/access-control.md) for authentication, claims, permissions and CORS.
 
 ## Carry trusted context into Local execution
 
@@ -8,7 +8,7 @@ Caller identity and routing do not authorize a handler. See [Web access control]
 
 Use the singleton `CallerPrincipalScope` only in a trusted adapter. It clones the principal and restores the previous value on disposal. Never reconstruct a caller or tenant membership from request DTOs. `AddApiClient()` works without JWT. The optional `IOutboundCredentialProvider` supplies credentials per request. Monica JWT authentication forwards an inbound bearer credential when available. Background work must explicitly supply a service credential when remote access requires one.
 
-An outer Local call captures the principal before opening a fresh operation scope. Use caller-scoped `IApplicationOperationContributor` implementations to initialize trusted application context in that scope before handler resolution. Do not retain its provider or detach work. Nested calls inherit the operation principal, including Independent children. Await each call; the enclosing identity is restored on exit. For a remote generated API call, the invoker exposes the active circuit principal through `CallerPrincipalScope.Current` while awaiting the HTTP request. An existing explicit scope wins. Provide an `IOutboundCredentialProvider` that can obtain a trusted credential for that caller without resolving a circuit service from the pooled HTTP handler. A principal alone cannot authenticate a remote request.
+An outer Local call captures the principal before opening a fresh operation scope. Use caller-scoped `IApplicationOperationContributor` implementations to initialize trusted application context in that scope before resolving the implementation. Do not retain its provider or detach work. Nested calls inherit the operation principal, including Independent children. Await each call; the enclosing identity is restored on exit. For a remote generated API call, the invoker exposes the active circuit principal through `CallerPrincipalScope.Current` while awaiting the HTTP request. An existing explicit scope wins. Provide an `IOutboundCredentialProvider` that can obtain a trusted credential for that caller without resolving a circuit service from the pooled HTTP handler. A principal alone cannot authenticate a remote request.
 
 ## Route through a product authority
 
@@ -20,7 +20,7 @@ monica.AddApplicationInvocation()
     .ConfigAuthorityHttpClientProvider<PrimaryHttpProvider>("primary");
 ```
 
-Implement `Monica.Application.Invocation.Abstractions.IApplicationInvocationAuthorityPolicy.ResolveAsync` using `context.Operation` and trusted deployment settings. Remote-only `context.HandlerType` is null. Never accept caller-selected destinations, dispatch from the policy or retry on failure.
+Implement `Monica.Application.Invocation.Abstractions.IApplicationInvocationAuthorityPolicy.ResolveAsync` using `context.Operation` and trusted deployment settings. Remote-only `context.Operation.Binding?.ImplementationType` is null. Never accept caller-selected destinations, dispatch from the policy or retry on failure.
 
 - `null` preserves [placement](invocation.md#application-hosts-placement-and-authority), not necessarily Local execution. Configure the ordinary HTTP provider for remote owners.
 - `new ApplicationInvocationDestination(appId, "primary")` forces HTTP even to the same logical AppId. Omit the key for the ordinary provider. Required roles still fix the AppId.
@@ -28,14 +28,14 @@ Implement `Monica.Application.Invocation.Abstractions.IApplicationInvocationAuth
 
 ## Scope one authority decision
 
-`context.EnterLocalScope` can open an `IDisposable` lease around awaited Local dispatch. Match only that request. Each child resolves its own authority and may inherit a preference, not a bypass. `context.ConfigureRemoteRequest` stamps only the new outbound message, after transaction admission, even when placement selected HTTP. Never mutate or replay an outer request. Background calls may have no `HttpContext`. Verify any routing proof at the receiver before skipping a second decision.
+`context.EnterLocalScope` can open an `IDisposable` lease around awaited Local dispatch. Use the provided invocation ID to match this call. Each child resolves its own authority and may inherit a preference, not a bypass. `context.ConfigureRemoteRequest` stamps only the new outbound message, after transaction admission, even when placement selected HTTP. Never mutate or replay an outer request. Background calls may have no `HttpContext`. Verify any routing proof at the receiver before skipping a second decision.
 
 ## Authenticate the receiving transport
 
-Restrict network reachability, admit the calling service, then authorize the business principal. Register a host policy alongside AutoControllers:
+Restrict network reachability, admit the calling service, then authorize the business principal. Register a host policy alongside `AddApplicationEndpoints()`.
 
 ```csharp
-builder.Services.AddScoped<IInternalApplicationOperationAdmissionPolicy, TrustedPeerAdmission>();
+builder.Services.AddScoped<IApplicationOperationAdmissionPolicy, TrustedPeerAdmission>();
 ```
 
-Implement `AdmitAsync(HttpContext)` (`ValueTask<bool>`, `Monica.WebApi.AutoControllers`) using a verified peer or operation-bound service credential. Missing policy or rejection returns 403 before binding; admitted quarantined roles return 503. Preserve caller identity, `ExecutionAuthorizationMetadata` and handler authorization.
+Implement `IApplicationOperationAdmissionPolicy.GetRejectionStatusAsync` (`Monica.WebApi.ApplicationEndpoints`). Verify the peer or an operation-bound service credential using transport metadata before reading the body. Return a denial status or `null` to admit. Internal operations default to 403 without a policy. Admitted quarantined roles return 503. Keep caller authentication and operation authorization in force. Use `EnterExecutionScope` when the host needs a lease bound to the admitted invocation ID.

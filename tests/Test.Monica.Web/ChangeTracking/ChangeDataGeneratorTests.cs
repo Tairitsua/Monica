@@ -1,7 +1,7 @@
 using AwesomeAssertions;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
 using Monica.Generators.ChangeDataGenerator;
-using Test.Monica.Generators.AutoController;
+using Test.Monica.Generators.Operations;
 using Xunit;
 
 namespace Test.Monica.Generators.ChangeTracking;

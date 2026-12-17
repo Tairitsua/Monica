@@ -107,6 +107,12 @@ jobs:
       - name: Build solution
         run: dotnet build Monica.slnx --no-restore --configuration Release -m
 
+      - name: Verify application operation contracts
+        run: |
+          python3 -m unittest discover -s scripts/tests -p test_operation_manifest.py
+          python3 scripts/check_operation_manifest.py tests/Test.Monica.Reference.Api/operation-contracts.json examples/Monica.ReferenceApplication/src/AppHost/Monica.Reference.Api/bin/Release/net10.0/operation-manifest.json
+
+
       - name: Run unit tests
         shell: pwsh
         # The default gate includes the UI (bUnit) test projects.

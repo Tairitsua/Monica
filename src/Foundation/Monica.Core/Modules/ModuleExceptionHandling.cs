@@ -1,6 +1,5 @@
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
-using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
 using Monica.Core.ExceptionHandling.Abstractions;
@@ -101,14 +100,6 @@ public class ModuleExceptionHandling : MonicaModule<ModuleExceptionHandlingOptio
 
         // Minimal API binding otherwise writes an empty 400 response outside Development before endpoint code runs.
         services.Configure<RouteHandlerOptions>(options => options.ThrowOnBadRequest = true);
-        services.Configure<MvcOptions>(RequestBindingMessages.Configure);
-
-        services.PostConfigure<ApiBehaviorOptions>(options =>
-        {
-            options.InvalidModelStateResponseFactory = context =>
-                Monica.Core.Results.Services.ResultHttpProjection.ToMvcResult(context.HttpContext.RequestServices
-                    .GetRequiredService<IRequestRejectionFactory>().FromModelState(context).ToResult());
-        });
     }
 }
 

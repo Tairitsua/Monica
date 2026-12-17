@@ -1,8 +1,8 @@
 using Monica.ApplicationModel.ModelQuery.Annotations;
-using Monica.WebApi.ModelQuery.Services;
+using Monica.ModelQuery.Services;
 using Xunit;
 
-namespace Test.Monica.WebApi.ModelQuery.Services;
+namespace Test.Monica.ModelQuery.Services;
 
 public sealed class QueryLiteralTests
 {

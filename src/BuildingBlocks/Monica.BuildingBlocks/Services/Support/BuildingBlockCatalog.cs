@@ -89,7 +89,6 @@ internal sealed class BuildingBlockCatalog : IBuildingBlockCatalog
         {
             DistributedEventHandlerBuildingBlock handler => handler.EventType,
             LocalEventHandlerBuildingBlock handler => handler.EventType,
-            ApplicationRequestHandlerBuildingBlock service => service.RequestType,
             _ => null
         }).OfType<Type>().Distinct().ToArray();
         foreach (var type in referencedTypes)

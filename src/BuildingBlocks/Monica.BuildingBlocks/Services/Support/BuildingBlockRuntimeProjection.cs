@@ -12,7 +12,7 @@ internal sealed class BuildingBlockRuntimeProjection
     private readonly IApplicationModel? _model;
     private readonly IReadOnlyDictionary<string, ApplicationDomainDefinition> _domains;
     private readonly IReadOnlyDictionary<string, ApplicationRoleDefinition> _roles;
-    private readonly IReadOnlyDictionary<Type, ApplicationOperationDefinition[]> _handlerOperations;
+    private readonly IReadOnlyDictionary<Type, ApplicationOperationDefinition[]> _operations;
     private readonly IReadOnlyDictionary<string, RoleHealthEntrySnapshot> _health;
 
     internal BuildingBlockRuntimeProjection(IApplicationModel? model, RoleHealthSnapshot? health)
@@ -22,8 +22,11 @@ internal sealed class BuildingBlockRuntimeProjection
             ?? new Dictionary<string, ApplicationDomainDefinition>();
         _roles = model?.Roles.Values.ToDictionary(role => role.AssemblyName, StringComparer.Ordinal)
             ?? new Dictionary<string, ApplicationRoleDefinition>();
-        _handlerOperations = model?.LocalHandlers.GroupBy(binding => binding.Value)
-            .ToDictionary(group => group.Key, group => group.Select(binding => model.Operations[binding.Key]).ToArray())
+        _operations = model?.Operations.Values
+            .SelectMany(operation => new[] { operation.ContractMethod?.DeclaringType, operation.Binding?.ImplementationType }
+                .OfType<Type>().Select(type => (Type: type, Operation: operation)))
+            .GroupBy(entry => entry.Type)
+            .ToDictionary(group => group.Key, group => group.Select(entry => entry.Operation).ToArray())
             ?? new Dictionary<Type, ApplicationOperationDefinition[]>();
         _health = health?.Roles.ToDictionary(role => role.RoleId, StringComparer.Ordinal)
             ?? new Dictionary<string, RoleHealthEntrySnapshot>();
@@ -42,22 +45,25 @@ internal sealed class BuildingBlockRuntimeProjection
             return new(BuildingBlockStructuralTier.Host, name);
 
         return new(BuildingBlockStructuralTier.Platform, name,
-            PublishedDomainId: _model?.Operations.GetValueOrDefault(type)?.DomainId);
+            PublishedDomainId: _operations.GetValueOrDefault(type)?[0].DomainId);
     }
+
+    internal ApplicationOperationExposure? Exposure(Type type) =>
+        _operations.TryGetValue(type, out var operations) && operations.All(op => op.Exposure == operations[0].Exposure)
+            ? operations[0].Exposure : null;
 
     internal BuildingBlockRuntimePosture Posture(Type type, BuildingBlockStructuralOwnership structure)
     {
         if (_model is null)
             return new(BuildingBlockRuntimeStatus.NotApplicable, true);
 
-        var request = _model.Operations.GetValueOrDefault(type);
-        var handlerOperations = _handlerOperations.GetValueOrDefault(type);
-        var required = request?.RequiredRole ?? CommonRequiredRole(handlerOperations);
-        var roleId = required ?? structure.RoleId ?? structure.BackgroundRoleId;
-        var available = request is null || _model.LocalHandlers.ContainsKey(type);
-        if (request is not null && !available)
-            return new(BuildingBlockRuntimeStatus.Inactive, false, required, request.RoleId,
-                _model.RoleApplications.GetValueOrDefault(request.RoleId), _health.GetValueOrDefault(request.RoleId)?.EffectiveCriticality);
+        var operations = _operations.GetValueOrDefault(type);
+        var required = CommonRequiredRole(operations);
+        var roleId = required ?? structure.RoleId ?? structure.BackgroundRoleId ?? operations?[0].RoleId;
+        var available = operations is null || operations.Any(operation => operation.Binding is not null);
+        if (!available && roleId is not null)
+            return new(BuildingBlockRuntimeStatus.Inactive, false, required, roleId,
+                _model.RoleApplications.GetValueOrDefault(roleId), _health.GetValueOrDefault(roleId)?.EffectiveCriticality);
 
         if (roleId is not null)
         {
@@ -77,16 +83,16 @@ internal sealed class BuildingBlockRuntimeProjection
         var model = _model!;
         var roleId = operation.RequiredRole ?? operation.RoleId;
         var appId = model.ResolveRoleAppId(roleId);
-        var local = model.LocalHandlers.ContainsKey(operation.RequestType);
+        var local = operation.Binding is not null;
         var roleActive = model.IsRoleActive(roleId);
-        var route = operation.RequiredRole is not null && !roleActive ? BuildingBlockInvocationRoute.RemoteRunOnRole
+        var route = operation.RequiredRole is not null && !roleActive ? BuildingBlockInvocationRoute.RemoteActiveOwner
             : !local ? BuildingBlockInvocationRoute.RemoteArtifact
-            : operation.RequiredRole is not null ? BuildingBlockInvocationRoute.LocalRunOnRole
+            : operation.RequiredRole is not null ? BuildingBlockInvocationRoute.LocalActiveOwner
             : source.RoleId == roleId ? BuildingBlockInvocationRoute.Local
             : BuildingBlockInvocationRoute.LocalFirst;
         var isLocal = route is BuildingBlockInvocationRoute.Local or BuildingBlockInvocationRoute.LocalFirst
-            or BuildingBlockInvocationRoute.LocalRunOnRole;
-        return new(route, operation.RequestType.FullName!, operation.RequiredRole, isLocal ? model.AppId : appId,
+            or BuildingBlockInvocationRoute.LocalActiveOwner;
+        return new(route, operation.OperationId, operation.RequiredRole, isLocal ? model.AppId : appId,
             isLocal ? Status(_health.GetValueOrDefault(roleId)) : null);
     }
 

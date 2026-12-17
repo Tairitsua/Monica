@@ -1,3 +1,5 @@
+using Monica.ApplicationModel.Annotations;
+using Monica.Core.Execution;
 using AwesomeAssertions;
 using Microsoft.Extensions.DependencyInjection;
 using Monica.ApplicationModel.Abstractions;
@@ -28,10 +30,16 @@ public sealed class ServiceDiscoveryQueryServiceTests
             ["flight.api"] = new("flight.api", "Flight", "Roles.Flight"),
             ["user.api"] = new("user.api", "User", "Roles.User")
         });
-        model.Dependencies.Returns(new[] { new ApplicationDependencyDefinition("Roles.Flight", "Flight.FindOwner", typeof(FindUser)) });
-        model.GetOperation(typeof(FindUser)).Returns(new ApplicationOperationDefinition(typeof(FindUser),
-            "User.FindUserHandler", "Roles.User", "User", "user.api", "user.api"));
-        model.LocalHandlers.Returns(new Dictionary<Type, Type> { [typeof(FindUser)] = typeof(FindUser) });
+        const string operationId = "User.IContractUser.FindAsync";
+        model.Dependencies.Returns(new[]
+        {
+            new ApplicationDependencyDefinition("Roles.Flight", "Flight.FindOwner", operationId),
+            new ApplicationDependencyDefinition("Platform.Infrastructure", "SessionCache", operationId),
+            new ApplicationDependencyDefinition("TestHost", "Dashboard", operationId)
+        });
+        model.GetOperation(operationId).Returns(new ApplicationOperationDefinition(operationId,
+            "User", "user.api", "FindAsync", OperationIntent.Query, OperationPlacement.ActiveOwner,
+            ApplicationOperationExposure.Internal, null, [], Substitute.For<IOperationExecutionBinding>()));
         var deployment = ApplicationDeployment.Create("combined", new Dictionary<string, ApplicationPlacement>
         {
             ["combined"] = new() { Roles = ["flight.api", "user.api"] }
@@ -74,7 +82,6 @@ public sealed class ServiceDiscoveryQueryServiceTests
         new ServiceDiscoveryQueryService(provider).GetApplicationTopology().IsAvailable.Should().BeFalse();
     }
 
-    private sealed record FindUser;
 
     [Fact]
     public void DomainMembership_PreservesOrdinalDomainIdentities()

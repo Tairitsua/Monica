@@ -35,8 +35,8 @@ public static class BuildingBlocksLocalizationExtensions
     {
         return kind switch
         {
-            BuildingBlockKind.ApplicationRequestHandler => localizer["Shared:BuildingBlockKinds:ApplicationRequestHandler"].Value,
-            BuildingBlockKind.CrudApplicationService => localizer["Shared:BuildingBlockKinds:CrudApplicationService"].Value,
+            BuildingBlockKind.Operation => localizer["Shared:BuildingBlockKinds:Operation"].Value,
+            BuildingBlockKind.ApplicationContract => localizer["Shared:BuildingBlockKinds:ApplicationContract"].Value,
             BuildingBlockKind.DomainService => localizer["Shared:BuildingBlockKinds:DomainService"].Value,
             BuildingBlockKind.Repository => localizer["Shared:BuildingBlockKinds:Repository"].Value,
             BuildingBlockKind.DomainEvent => localizer["Shared:BuildingBlockKinds:DomainEvent"].Value,
@@ -46,13 +46,11 @@ public static class BuildingBlocksLocalizationExtensions
             BuildingBlockKind.RecurringJob => localizer["Shared:BuildingBlockKinds:RecurringJob"].Value,
             BuildingBlockKind.TriggeredJob => localizer["Shared:BuildingBlockKinds:TriggeredJob"].Value,
             BuildingBlockKind.HostedService => localizer["Shared:BuildingBlockKinds:HostedService"].Value,
-            BuildingBlockKind.HttpApi => localizer["Shared:BuildingBlockKinds:HttpApi"].Value,
             BuildingBlockKind.GrpcApi => localizer["Shared:BuildingBlockKinds:GrpcApi"].Value,
             BuildingBlockKind.StateStore => localizer["Shared:BuildingBlockKinds:StateStore"].Value,
             BuildingBlockKind.EventBus => localizer["Shared:BuildingBlockKinds:EventBus"].Value,
             BuildingBlockKind.Actor => localizer["Shared:BuildingBlockKinds:Actor"].Value,
             BuildingBlockKind.Entity => localizer["Shared:BuildingBlockKinds:Entity"].Value,
-            BuildingBlockKind.RequestDto => localizer["Shared:BuildingBlockKinds:RequestDto"].Value,
             BuildingBlockKind.Configuration => localizer["Shared:BuildingBlockKinds:Configuration"].Value,
             _ => kind.ToString()
         };

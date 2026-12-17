@@ -14,7 +14,7 @@ namespace Monica.ChainTracing.Services.Support;
 
 /// <summary>
 /// Attaches completed chain-trace metadata to a result envelope at the owning HTTP boundary. Shared by
-/// the MVC result filter and the exception-response diagnostics hook so normal and exception paths expose
+/// application endpoint tracing and the exception-response diagnostics hook so normal and exception paths expose
 /// the same correlation members.
 /// </summary>
 public sealed class ChainResultMetadataAttacher(
