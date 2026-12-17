@@ -30,7 +30,7 @@ public sealed class GraphVisualizationLifetimeTests
         AttachController(graph, controller, lifetime);
 
         var activeCommand = InvokeGraphAsync(graph, "blocked-command");
-        await controller.CommandStarted.WaitAsync(TestContext.Current.CancellationToken);
+        await WaitForStartAsync(controller.CommandStarted, activeCommand);
 
         var waitingCommands = Enumerable.Range(0, 16)
             .Select(index => InvokeGraphAsync(graph, $"waiting-command-{index}"))
@@ -69,10 +69,10 @@ public sealed class GraphVisualizationLifetimeTests
         var controller = new ControlledGraphController(blockDispose: true);
         var callbackReference = CreateCallbackReference(graphType, graph);
         AttachController(graph, controller, lifetime);
-        SetField(graph, graphType == typeof(BuildingBlockGraphCanvas) ? "_receiver" : "_dotNetReference", callbackReference);
+        AttachReceiver(graph, callbackReference);
 
         var disposal = graph.DisposeAsync().AsTask();
-        await controller.DisposeStarted.WaitAsync(TestContext.Current.CancellationToken);
+        await WaitForStartAsync(controller.DisposeStarted, disposal);
 
         ReadCallbackTarget(callbackReference).Should().BeSameAs(graph);
         controller.ReleaseDispose();
@@ -84,15 +84,16 @@ public sealed class GraphVisualizationLifetimeTests
         controller.DisposeCalls.Should().Be(1);
     }
 
-    [Fact]
-    public async Task Closed_building_block_circuit_releases_the_callback_without_contacting_the_browser()
+    [Theory]
+    [MemberData(nameof(GraphTypes))]
+    public async Task Closed_circuit_releases_the_callback_without_contacting_the_browser(Type graphType)
     {
         using var lifetime = new UIBrowserLifetime(Options.Create(new CircuitOptions()));
-        var graph = new BuildingBlockGraphCanvas();
+        var graph = CreateGraph(graphType);
         var controller = new ControlledGraphController();
-        var receiver = DotNetObjectReference.Create(graph);
+        var receiver = CreateCallbackReference(graphType, graph);
         AttachController(graph, controller, lifetime);
-        SetField(graph, "_receiver", receiver);
+        AttachReceiver(graph, receiver);
 
         await InvokeGraphAsync(graph, "paint");
         await lifetime.OnCircuitClosedAsync(null!, CancellationToken.None);
@@ -100,8 +101,12 @@ public sealed class GraphVisualizationLifetimeTests
 
         controller.InvocationIdentifiers.Should().Equal("paint");
         controller.DisposeCalls.Should().Be(0);
-        Assert.Throws<ObjectDisposedException>(() => receiver.Value);
+        Assert.IsType<ObjectDisposedException>(
+            Assert.Throws<TargetInvocationException>(() => ReadCallbackTarget(receiver)).InnerException);
     }
+
+    private static void AttachReceiver(IAsyncDisposable graph, object receiver) =>
+        SetField(graph, graph is BuildingBlockGraphCanvas ? "_receiver" : "_dotNetReference", receiver);
 
     private static void AttachController(IAsyncDisposable graph, IJSObjectReference controller, UIBrowserLifetime lifetime)
     {
@@ -117,6 +122,8 @@ public sealed class GraphVisualizationLifetimeTests
             return;
         }
 
+        typeof(DiscoveryDependencyGraph).GetProperty("Browser", BindingFlags.NonPublic | BindingFlags.Instance)!
+            .SetValue(graph, lifetime);
         SetField(graph, "_graphController", controller);
     }
 
@@ -168,6 +175,15 @@ public sealed class GraphVisualizationLifetimeTests
             ?? throw new InvalidOperationException($"{fieldName} was not found on {target.GetType().FullName}.");
         return (TField)(field.GetValue(target)
             ?? throw new InvalidOperationException($"{fieldName} was null."));
+    }
+
+    private static async Task WaitForStartAsync(Task started, Task operation)
+    {
+        // Surface early faults from the component instead of waiting for an unreachable browser signal.
+        var first = await Task.WhenAny(started, operation)
+            .WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
+        await first;
+        Assert.Same(started, first);
     }
 
     private static async Task WaitUntilAsync(Func<bool> condition, CancellationToken cancellationToken)
